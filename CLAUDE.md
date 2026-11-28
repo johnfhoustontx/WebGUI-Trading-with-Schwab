@@ -654,7 +654,8 @@ a worktree needs its absolute path.
   A mid price is `shared/quotes.py`; never write `(bid + ask) / 2` again. An
   expected move is `shared/expected_move.py`; never write `sqrt(days / 365)` again.
   The market console's image and pages decide through `shared/console_read.py`;
-  `shared/tests/test_console_read.py` fails on a copy growing back.
+  `shared/tests/test_console_read.py` fails on a copy growing back. The normal
+  CDF is `options_calculator.norm_cdf` (`tests/test_one_normal_cdf.py`).
 - A heredoc mangles backslash escapes into a test that asserts nothing: write
   test files with the editor, not `cat <<EOF`.
 

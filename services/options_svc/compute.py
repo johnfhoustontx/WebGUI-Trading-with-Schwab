@@ -1634,8 +1634,9 @@ def _covered_pop(spot, breakeven, leg_iv, dte):
     sigma = _em.one_sigma(s, _em.iv_decimal(iv), max(d, 0.5))
     if not sigma:
         return None
+    from options_calculator import norm_cdf   # lazy: see the note at calc_*
     z = (be - s) / sigma
-    return round((1.0 - 0.5 * (1 + math.erf(z / math.sqrt(2)))) * 100.0, 1)
+    return round(norm_cdf(-z) * 100.0, 1)     # P(S_T > breakeven)
 
 
 def _covered_row(symbol, lot, quantity, basis, exp, dte, leg_data, spot, status):

@@ -4,7 +4,23 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-11-28 (**One market console read: the phone image and the console pages decide the same way.**)
+**Last updated:** 2026-11-28 (**One normal CDF: `options_calculator.norm_cdf`.**)
+
+- **The duplicate.** `strategy_scanner._norm_cdf` (the Strategy Finder's
+  probability of profit, `pop_from_payoff`) and the inline formula in
+  `compute._covered_pop` (the covered-call board's probability) each wrote
+  `0.5 * (1 + erf(x / sqrt(2)))` beside the calculator's
+  `0.5 * erfc(-x / sqrt(2))`. The two agree to 1e-15 within 6 sigma; past about
+  8 sigma the erf form cancels to exactly 0 or 1 where erfc still resolves.
+- **The fix.** Both call `options_calculator.norm_cdf` (`_covered_pop` through a
+  lazy import, as the rest of `compute` does). Measured through each caller:
+  `_covered_pop` 0 of 1,440 inputs changed, `pop_from_payoff` 0 of 100 (both round
+  to 0.1%).
+- **The pin.** `tests/test_one_normal_cdf.py` reads every non-test source and
+  fails on a `math.erf` / `math.erfc` call or a `norm_cdf` def outside
+  `options_calculator.py`.
+
+**Prior —** 2026-11-28 (**One market console read: the phone image and the console pages decide the same way.**)
 
 - **The duplicate.** About eighteen pure functions were copied between
   `services/options_svc/market_console.py` (the 30-minute phone image) and the

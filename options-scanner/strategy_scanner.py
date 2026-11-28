@@ -397,8 +397,8 @@ def payoff_metrics(legs, spot, symbol=None, now=None):
     }
 
 
-def _norm_cdf(x):
-    return 0.5 * (1 + math.erf(x / math.sqrt(2)))
+# The one standard normal CDF (erfc form: no cancellation in the tails).
+_norm_cdf = _oc.norm_cdf
 
 
 # With no clock time and no whole days to go on, half a day of movement. Only
