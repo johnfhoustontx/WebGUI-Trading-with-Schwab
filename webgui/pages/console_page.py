@@ -36,7 +36,7 @@ from zoneinfo import ZoneInfo
 from pages import console as K
 from pages import console_cards as CARDS
 from pages import console_regime as REG
-from pages import regime_mix as RM
+from shared import console_read as _cr  # the console's read, shared with the pushed image
 
 CT = ZoneInfo("America/Chicago")
 
@@ -96,23 +96,9 @@ def close_note(now=None, as_of=None):
         return ""
 
 
-def footer_summary(points):
-    """The one-line reading under the console — leader, margin, and any band
-    sitting dormant."""
-    rows = RM.rank_rows(points) if RM.session_points(points) else []
-    if not rows:
-        return "Waiting for the regime classifier"
-    _key, margin, tightest = RM.lead_margin(points)
-    parts = []
-    if len(rows) > 1 and margin is not None:
-        parts.append(f"{rows[0]['label']} leads {rows[1]['label']} "
-                     f"by {margin * 100:.2f} pp")
-    if tightest is not None:
-        parts.append(f"tightest spread today {tightest * 100:.2f} pp")
-    dormant = [r["label"].lower() for r in rows if r["now"] <= 0.0]
-    if dormant:
-        parts.append(f"{', '.join(dormant)} dormant")
-    return " · ".join(parts)
+# The one-line reading under the console: leader, margin, dormant bands
+# (shared.console_read, which the pushed image prints too).
+footer_summary = _cr.footer_summary
 
 
 # --- render -----------------------------------------------------------------

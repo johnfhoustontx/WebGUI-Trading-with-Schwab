@@ -376,8 +376,9 @@ def test_footer_summary_names_the_leader_the_margin_and_the_dormant():
            {"ts": 2, "memberships": {"trending": 0.5, "crisis": 0.3,
                                      "breakout": 0.0}}]
     line = mc.footer_summary(pts)
-    assert "Trending leads Stressed by 20.0 pp" in line
-    assert "tightest spread today 10.0 pp" in line
+    # Two decimals since 2026-11-28: the image now prints what the page prints.
+    assert "Trending leads Stressed by 20.00 pp" in line
+    assert "tightest spread today 10.00 pp" in line
     assert "balanced, breakout, whipsaw dormant" in line
     assert mc.footer_summary([]) == "Waiting for the regime classifier"
 

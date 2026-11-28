@@ -50,6 +50,7 @@ from pages import ui_kit as kit
 from pages.options.theme import THEME
 from pages.ui_guard import guard
 from pages import copy as _copy  # the ONE copy (pages/copy.py)
+from shared import console_read as _cr  # the console's tones, shared with the pushed image
 
 # ``pages.options.theme`` itself is no longer imported: the only two names this
 # page took from the module rather than through ``THEME`` were the console
@@ -625,8 +626,12 @@ SIGNAL_TILE_DEFS = [
 
 
 def _band_tone(total):
-    """Composite traffic band -> tone key (same >=6.5 / <=4.5 cuts as traffic_color)."""
-    return {CLR_GREEN: "pos", CLR_RED: "neg"}.get(traffic_color(total), "warn")
+    """Composite traffic band -> tone key (>= 6.5 pos / <= 4.5 neg / else warn).
+
+    shared.console_read.band_tone since 2026-11-28: a total that is no reading
+    is FLAT. Through ``traffic_color`` it read the caution tone, so a NaN
+    yesterday drew an amber YESTERDAY tile beside its em-dash."""
+    return _cr.band_tone(total)
 
 
 # The BIAS and SIGNAL tiles carry ``live_composite.signal_band``'s OWN two
@@ -635,27 +640,8 @@ def _band_tone(total):
 # composite's ``bias`` field, so ``bias_color``'s bull/bear substring test does
 # not cover them ("Long" would read amber forever). Colour each tile from its
 # OWN word, so the colour can never contradict the text beside it.
-_WORD_TONE = {
-    "long": "pos", "bullish": "pos", "strong bull": "pos",
-    "neutral": "warn", "cautious": "warn",
-    "short": "neg", "bearish": "neg", "strong bear": "neg",
-}
-
-
-def _word_tone(word):
-    """A BIAS/SIGNAL band word -> tone key. '—' (cold cache) -> flat."""
-    w = str(word or "").strip().lower()
-    if not w or w == "—":
-        return "flat"
-    if w in _WORD_TONE:
-        return _WORD_TONE[w]
-    # Unknown wording (the vocabulary is service-side and could grow): fall back
-    # to the same substring read the rest of the page uses.
-    if "bull" in w or "long" in w:
-        return "pos"
-    if "bear" in w or "short" in w:
-        return "neg"
-    return "warn"
+_WORD_TONE = _cr.WORD_TONE
+_word_tone = _cr.word_tone     # a BIAS/SIGNAL band word -> tone; '—' -> flat
 
 
 # The hover on a BIAS or SIGNAL word. Both come from ONE number —
@@ -704,17 +690,7 @@ def band_word_picture(key, word):
     return table.get(str(word or "").strip().lower(), "")
 
 
-def _change_tone(change):
-    """Signed change string -> tone. '—' / unparseable / exactly flat -> 'flat'."""
-    try:
-        v = float(str(change).replace("+", ""))
-    except (TypeError, ValueError):
-        return "flat"
-    if v > 0:
-        return "pos"
-    if v < 0:
-        return "neg"
-    return "flat"
+_change_tone = _cr.change_tone   # signed change string -> tone; '—' / flat -> flat
 
 
 def signal_tile_rows(t, prev_total):

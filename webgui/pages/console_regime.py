@@ -13,6 +13,7 @@ from pages import console_dial
 from pages import regime_mix as RM
 from pages.console_cards import CLOSE_META, pill_tooltip
 from pages.options import theme
+from shared import console_read as _cr  # the console's read, shared with the pushed image
 
 _C = theme.CONSOLE_COLORS
 # The APP's card since 2026-09-19 (the consistency standard): its ground, its
@@ -116,15 +117,10 @@ def sparkline_svg(series, color, dashed=False, width=SPARK_W, height=SPARK_H):
 
 
 def change_text(row):
-    """"+2.0pp" / "−8.4pp", or an em-dash for a band that never moved."""
-    if not isinstance(row, dict):
-        return "—", K._ABSENT
-    if row.get("flat"):
-        return "—", K._ABSENT
-    change = K._safe(row.get("change")) or 0.0
-    if change >= 0:
-        return f"+{change * 100:.2f}pp", _C["positive"]
-    return f"−{abs(change) * 100:.2f}pp", _C["negative"]
+    """"+2.00pp" / "−8.40pp", or an em-dash for a band that never moved
+    (shared.console_read.change_pp, which the pushed image prints too)."""
+    text, tone = _cr.change_pp(row)
+    return text, {"pos": _C["positive"], "neg": _C["negative"]}.get(tone, K._ABSENT)
 
 
 # --- 5.3 dial card ----------------------------------------------------------

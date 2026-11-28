@@ -32,6 +32,10 @@ Pure functions, no NiceGUI import. The inline-SVG panel this module first
 drew was superseded by the console's share table, which renders these rows.
 """
 from pages.options.theme import THEME
+# The ranking, the session slice, the callouts and the vocabulary are
+# shared.console_read since 2026-11-28 (the pushed image imports it too);
+# only REGIME_COLORS and the hover tables are this tier's own.
+from shared import console_read as _cr
 
 # Same 5-color value palette as the rest of /sentiment (config/theme.toml
 # [charts]) — imported here rather than from ``sentiment`` because that module
@@ -40,11 +44,10 @@ _CH = THEME["charts"]
 
 # Fixed key order. No longer a reading position (the rows are ranked), but still
 # the deterministic tie-break, and still the order the service publishes in.
-REGIME_ORDER = ("mean_reversion", "trending", "breakout", "choppy", "crisis")
+REGIME_ORDER = _cr.REGIME_ORDER
 # Mirrors ``sentiment-dashboard/scoring/market_regime.REGIME_DISPLAY``, which the
 # webgui cannot import (Tier-1 takes no engine imports).
-REGIME_LABELS = {"mean_reversion": "Balanced", "trending": "Trending",
-                 "breakout": "Breakout", "choppy": "Whipsaw", "crisis": "Stressed"}
+REGIME_LABELS = _cr.REGIME_LABELS
 REGIME_COLORS = {"mean_reversion": _CH["cyan"], "trending": _CH["green"],
                  "breakout": _CH["yellow"], "choppy": _CH["flat"],
                  "crisis": _CH["red"]}
@@ -53,16 +56,11 @@ REGIME_COLORS = {"mean_reversion": _CH["cyan"], "trending": _CH["green"],
 # the tape DOES in that regime, which the display word alone does not say
 # ("Whipsaw" names the state; "chop, no edge" says what it means for a trade).
 # Static copy, not data.
-REGIME_NOTES = {"mean_reversion": "TWO-SIDED FLOW",
-                "trending": "DIRECTIONAL PERSIST",
-                "breakout": "RANGE EXPANSION",
-                "choppy": "CHOP · NO EDGE",
-                "crisis": "VOL EXPANSION"}
-# What a regime at exactly zero says instead — it is not doing its thing at all,
-# so its usual gloss would be a description of something absent.
-ZERO_NOTE = "DORMANT"
+REGIME_NOTES = _cr.REGIME_NOTES
+# What a regime at exactly zero says instead — it is not doing its thing at all.
+ZERO_NOTE = _cr.ZERO_NOTE
 # Below this a share counts as "was at nothing" for the emerging callout.
-_EMERGING_FLOOR = 0.005
+_EMERGING_FLOOR = _cr.EMERGING_FLOOR
 
 # The hover on the Market Regime word, keyed by the DISPLAYED word — the service
 # publishes it with its direction already applied (``regime["label"]``), so the
@@ -146,146 +144,33 @@ def regime_text(word):
 # whatever the previous session happened to end on. The published history is
 # one session (``handlers._record_regime`` loads ``n_days=1``), so this only
 # ever fires near a day boundary — but it is one comparison to be right.
-SESSION_GAP_SEC = 4 * 60 * 60
-# Below this a series is flat to the eye; draw the dashed "did not move" rule
-# instead of a line, so a dead-flat Breakout reads as dead flat rather than as
-# noise amplified to full scale by its own auto-scaling.
-_FLAT_EPS = 1e-6
+SESSION_GAP_SEC = _cr.SESSION_GAP_SEC
+# Below this a series is flat to the eye: the dashed "did not move" rule.
+_FLAT_EPS = _cr.FLAT_EPS
 
-
-def _safe_frac(v):
-    """Membership as a finite float in [0, 1]; junk/NaN/inf -> 0.0.
-
-    Zero rather than None: a regime the classifier scored at nothing IS zero
-    here (Breakout sits there for whole sessions), and the panel has a separate
-    channel — the dashed flat rule — for "no movement to show"."""
-    try:
-        f = float(v)
-    except (TypeError, ValueError):
-        return 0.0
-    if f != f or f in (float("inf"), float("-inf")):
-        return 0.0
-    return max(0.0, min(1.0, f))
-
-
-def _memberships(point):
-    """The membership dict off a history point, defensively."""
-    if not isinstance(point, dict):
-        return {}
-    m = point.get("memberships")
-    return m if isinstance(m, dict) else {}
-
-
-def _point_ts(point):
-    if not isinstance(point, dict):
-        return None
-    try:
-        return float(point.get("ts"))
-    except (TypeError, ValueError):
-        return None
-
-
-def session_points(points):
-    """The trailing run of points belonging to the CURRENT session.
-
-    Splits on ``SESSION_GAP_SEC`` and keeps the last segment, so "since open"
-    means this session's open. Unparseable timestamps do not split (they cannot
-    be positioned), they simply stay with the run.
-    """
-    pts = [p for p in (points or []) if isinstance(p, dict)]
-    start, prev = 0, None
-    for i, p in enumerate(pts):
-        ts = _point_ts(p)
-        if ts is not None and prev is not None and (ts - prev) > SESSION_GAP_SEC:
-            start = i
-        if ts is not None:
-            prev = ts
-    return pts[start:]
-
-
-def series_for(points, key):
-    """One regime's membership series over ``points``."""
-    return [_safe_frac(_memberships(p).get(key)) for p in points]
+_safe_frac = _cr.frac            # junk / NaN / inf -> 0.0 (zero IS a reading here)
+_memberships = _cr.memberships
+session_points = _cr.session_points
+series_for = _cr.series_for
 
 
 def rank_rows(points):
-    """Ranked rows for the panel, richest-first.
+    """Ranked rows for the panel, richest-first:
+    ``[{key, label, color, now, change, series, flat}, ...]``.
 
-    ``[{key, label, color, now, change, series, flat}, ...]`` sorted by current
-    membership descending, ties broken on ``REGIME_ORDER`` so a repaint of
-    identical data cannot reorder the rows.
-    """
-    pts = session_points(points)
-    rows = []
-    for i, key in enumerate(REGIME_ORDER):
-        ser = series_for(pts, key)
-        now = ser[-1] if ser else 0.0
-        change = (ser[-1] - ser[0]) if len(ser) >= 2 else 0.0
-        span = (max(ser) - min(ser)) if ser else 0.0
-        rows.append({"key": key, "label": REGIME_LABELS[key],
-                     "color": REGIME_COLORS[key], "now": now, "change": change,
-                     "series": ser, "flat": span < _FLAT_EPS})
-    rows.sort(key=lambda r: (-r["now"], REGIME_ORDER.index(r["key"])))
-    return rows
+    The ranking is shared.console_read.rank_rows; ``color`` is this tier's."""
+    return [{"key": r["key"], "label": r["label"], "color": REGIME_COLORS[r["key"]],
+             "now": r["now"], "change": r["change"], "series": r["series"],
+             "flat": r["flat"]} for r in _cr.rank_rows(points)]
 
 
-def regime_note(row):
-    """The gloss for one ranked row — its dormant note when it holds nothing."""
-    if not isinstance(row, dict):
-        return ""
-    if _safe_frac(row.get("now")) <= 0.0:
-        return ZERO_NOTE
-    return REGIME_NOTES.get(row.get("key"), "")
+regime_note = _cr.regime_note
 
 
 def callouts(points):
-    """``{dominant, biggest_move, emerging}`` — the console's 3-up summary strip.
-
-    Each is a ranked row (or None), picked by a stated rule rather than by eye:
-
-    * **dominant** — the largest current share.
-    * **biggest_move** — the largest ABSOLUTE change since the session open,
-      whichever way it went. The day's most-moved band is the news regardless of
-      sign; on 2026-08-14 that was Balanced at −8.4pp.
-    * **emerging** — a regime that started the session at ~nothing and is now
-      rising (Stressed, 0 → +4.9pp). This is the one worth its own tile: a band
-      waking from zero is a change of KIND, not of degree, and it is invisible
-      in a share ranking because it is still tiny. Falls back to the largest
-      riser that is not already the biggest_move, so the tile is not usually
-      blank; None when nothing is rising at all.
-    """
-    rows = rank_rows(points)
-    if not rows or not session_points(points):
-        return {"dominant": None, "biggest_move": None, "emerging": None}
-    dominant = rows[0]
-    biggest = max(rows, key=lambda r: abs(r["change"]))
-    risers = [r for r in rows if r["change"] > 0]
-    from_zero = [r for r in risers
-                 if (r["series"][0] if r["series"] else 0.0) <= _EMERGING_FLOOR]
-    if from_zero:
-        emerging = max(from_zero, key=lambda r: r["change"])
-    else:
-        others = [r for r in risers if r["key"] != biggest["key"]]
-        emerging = max(others, key=lambda r: r["change"]) if others else None
-    return {"dominant": dominant, "biggest_move": biggest, "emerging": emerging}
+    """``{dominant, biggest_move, emerging}`` — the console's 3-up summary strip
+    (shared.console_read.callouts, over this tier's coloured rows)."""
+    return _cr.callouts(points, rows=rank_rows(points))
 
 
-def lead_margin(points):
-    """``(leader_row_key, margin_now, margin_min)`` over the session.
-
-    ``margin_min`` is the tightest the top two ever got today — the number that
-    says whether the day's committed label was ever a coin toss. All three are
-    None when there is nothing to rank.
-    """
-    pts = session_points(points)
-    if not pts:
-        return None, None, None
-    mins = []
-    for p in pts:
-        vals = sorted((_safe_frac(_memberships(p).get(k)) for k in REGIME_ORDER),
-                      reverse=True)
-        mins.append(vals[0] - vals[1])
-    rows = rank_rows(points)
-    return rows[0]["key"], (rows[0]["now"] - rows[1]["now"]), min(mins)
-
-
+lead_margin = _cr.lead_margin   # (leader_key, margin_now, margin_min)

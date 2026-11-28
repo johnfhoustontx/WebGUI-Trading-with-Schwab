@@ -19,6 +19,10 @@ tested; the ``mount_*`` helpers are the thin NiceGUI wrappers the cards call, so
 the meters cannot drift between the Sentiment and Trend cards.
 """
 from pages.fmt import clamp as _clamp  # the ONE copy (pages/fmt.py)
+# Every pure decision of the console's read is shared.console_read since
+# 2026-11-28, the module the pushed image imports too; only the colours and
+# the NiceGUI mounts are this tier's own.
+from shared import console_read as _cr
 from pages.options import theme
 from pages.options.theme import console_glow
 
@@ -57,28 +61,10 @@ MUTED = theme.MUTED
 DIM = f"text-[{_P['icon']}]"
 
 # --- scale ------------------------------------------------------------------
-# 0-100 score -> band colour. The five thresholds are FITTED to the handoff's
-# own five readings (day 73 + month 83 green, trend day 68 yellow, week 60
-# olive, month 53 amber) and reproduce all five exactly.
-#
-# The bottom band is an EXTRAPOLATION, not from the handoff: its lowest sample
-# is 53. A 20 reading is not the same "caution" as a 53, so a bearish floor gets
-# the negative red rather than sharing amber. Revisit if the design ever shows
-# a low value.
-_BANDS = ((70.0, "positive"), (65.0, "yellow"), (55.0, "olive"),
-          (35.0, "warning"))
-
-
-def score_band(value):
-    """Semantic band key for a 0-100 score — the finite set the colour maps
-    index (never a runtime-built colour)."""
-    v = _safe(value)
-    if v is None:
-        return "muted"
-    for floor, key in _BANDS:
-        if v >= floor:
-            return key
-    return "negative"
+# 0-100 score -> band key: shared.console_read.score_band (thresholds fitted
+# to the handoff's five readings; the negative floor is an extrapolation).
+_BANDS = _cr.BANDS
+score_band = _cr.score_band
 
 
 def band_hex(key):
@@ -88,32 +74,9 @@ def band_hex(key):
             "negative": _C["negative"], "muted": _ABSENT}.get(key, _ABSENT)
 
 
-def _safe(v):
-    """Finite float, else None. None is how every primitive here says NO DATA —
-    which the console draws as a hatched track, never as a zero-length bar."""
-    if v is None or isinstance(v, bool):
-        return None
-    try:
-        f = float(v)
-    except (TypeError, ValueError):
-        return None
-    return None if f != f or f in (float("inf"), float("-inf")) else f
-
-
-def _hex_rgb(value):
-    h = str(value).lstrip("#")
-    if len(h) != 6:
-        return 255, 255, 255
-    try:
-        return int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
-    except ValueError:
-        return 255, 255, 255
-
-
-def _mix(value, other, t):
-    a, b = _hex_rgb(value), _hex_rgb(other)
-    return "#%02x%02x%02x" % tuple(
-        int(round(a[i] + (b[i] - a[i]) * t)) for i in range(3))
+_safe = _cr.reading     # finite float, else None: None is NO DATA, never a zero
+_hex_rgb = _cr.hex_rgb
+_mix = _cr.mix
 
 
 def marker_hex(value):
@@ -180,23 +143,10 @@ def left_class(pct):
 
 
 # --- segmented meter (model confidence) -------------------------------------
-SEGMENTS = 10
+SEGMENTS = _cr.SEGMENTS
 
 
-def segmented_cells(confidence, n=SEGMENTS):
-    """``[bool] * n`` — how many discrete cells are lit.
-
-    N cells via flex+gap, which is what the handoff itself recommends over its
-    prototype's ``repeating-linear-gradient`` hack. 10 cells = one per 10%, so
-    the count is readable at a glance instead of needing the % label."""
-    c = _safe(confidence)
-    if c is None:
-        return [False] * n
-    # Half-UP, not round(): Python rounds halves to even, so round(4.5)==4 while
-    # round(5.5)==6 — a meter whose midpoint behaviour flips on the parity of
-    # the cell count is a surprise nobody wants to debug at 0.45 vs 0.55.
-    lit = min(n, int(_clamp(c, 0.0, 1.0) * n + 0.5))
-    return [i < lit for i in range(n)]
+segmented_cells = _cr.segmented_cells   # half-UP rounding, shared.console_read
 
 
 # --- bipolar meter (ROC / z-score) ------------------------------------------
@@ -206,7 +156,7 @@ def segmented_cells(confidence, n=SEGMENTS):
 # are self-consistent at scale 2.5, and the README calls the rendering the
 # visual source of truth — so 2.5 it is, for both. Verified: 1.63 -> 32.6%,
 # 0.48 -> 9.6%, 1.11 -> 22.2%.
-BIPOLAR_SCALE = 2.5
+BIPOLAR_SCALE = _cr.BIPOLAR_SCALE
 
 
 def bipolar_geometry(value, scale=BIPOLAR_SCALE):
@@ -214,17 +164,10 @@ def bipolar_geometry(value, scale=BIPOLAR_SCALE):
 
     ``pct`` is a share of the FULL track (the fill starts at the centre and
     reaches at most 50%), so it can be handed straight to ``width_class``."""
-    v = _safe(value)
-    if v is None:
-        return {"side": "none", "pct": 0.0, "text": "—", "hex": _ABSENT,
-                "value": None}
-    sc = _safe(scale) or BIPOLAR_SCALE
-    if sc <= 0:
-        sc = BIPOLAR_SCALE
-    pct = _clamp(abs(v) / sc, 0.0, 1.0) * 50.0
-    return {"side": "right" if v >= 0 else "left", "pct": pct,
-            "text": f"{v:+.2f}",
-            "hex": _C["positive"] if v >= 0 else _C["negative"], "value": v}
+    g = _cr.bipolar(value, scale)
+    hexv = {"pos": _C["positive"], "neg": _C["negative"]}.get(g["tone"], _ABSENT)
+    return {"side": g["side"], "pct": g["pct"], "text": g["text"], "hex": hexv,
+            "value": g["value"]}
 
 
 # --- chrome -----------------------------------------------------------------
@@ -249,26 +192,8 @@ def chip_value_class(severity):
     return f"text-[{_C['negative'] if severity == 'warn' else _C['accent']}]"
 
 
-def split_tag(text):
-    """``"Balanced profile 0.53"`` -> ``("BALANCED PROFILE", "0.53")``.
-
-    The design colours a tag's number differently from its words, and the
-    classifier emits one string with the number at EITHER end ("3 failed OR
-    breaks" vs "Band-hug 50%"). Display-tier concern, so it lives here rather
-    than pushing more structure through Tier 2. Returns ``(label, "")`` when
-    there is no numeric token to lift."""
-    words = str(text or "").split()
-    if not words:
-        return "", ""
-    if len(words) > 1 and _looks_numeric(words[-1]):
-        return " ".join(words[:-1]).upper(), words[-1]
-    if len(words) > 1 and _looks_numeric(words[0]):
-        return " ".join(words[1:]).upper(), words[0]
-    return " ".join(words).upper(), ""
-
-
-def _looks_numeric(token):
-    return any(ch.isdigit() for ch in token) and not token.strip("+-").isalpha()
+split_tag = _cr.split_tag         # "Balanced profile 0.53" -> ("BALANCED PROFILE", "0.53")
+_looks_numeric = _cr.looks_numeric
 
 
 # --- NiceGUI mounts ---------------------------------------------------------

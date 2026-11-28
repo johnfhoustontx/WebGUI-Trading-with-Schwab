@@ -22,6 +22,7 @@ the page still renders, just wrong).
 from pages.gauge import _esc
 from pages.options import theme
 from pages.rings import _arc_path, _id_token
+from shared import console_read as _cr  # the console's read, shared with the pushed image
 
 # The dial's ARC is the reading and keeps the console accent. Its rings, its
 # regime word, its caption and its no-reading em-dash are furniture, and take
@@ -70,17 +71,8 @@ VALUE_Y, VALUE_SIZE = 127.0, 26
 CAPTION_Y, CAPTION_SIZE = 149.0, 9.5
 
 
-def _safe_confidence(v):
-    """Clamp to [0, 1]; junk/NaN/inf -> None (track-only, and an em-dash)."""
-    if v is None or isinstance(v, bool):
-        return None
-    try:
-        f = float(v)
-    except (TypeError, ValueError):
-        return None
-    if f != f or f in (float("inf"), float("-inf")):
-        return None
-    return max(0.0, min(1.0, f))
+# Clamp to [0, 1]; junk/NaN/inf -> None (track-only, and an em-dash).
+_safe_confidence = _cr.dial_confidence
 
 
 def _text(x, y, body, size, fill, weight=None, spacing=None, family=None):

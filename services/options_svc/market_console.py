@@ -55,6 +55,12 @@ raise, and injectable for tests.
 import html as _html
 import math
 
+# Every pure DECISION (bands, tones, meters, the regime ranking, the share-change
+# and footer text) is shared.console_read since 2026-11-28, the same module the
+# page imports, so the image and the page can no longer drift. Only the palette
+# and the HTML below are this renderer's own.
+from shared import console_read as _cr
+
 # ── palette ─────────────────────────────────────────────────────────────────
 # MIRRORS config/theme.toml [console]. Hard-coded rather than read, because this
 # module is Tier 2 and ``market_snapshot`` is documented as reading nothing —
@@ -114,21 +120,8 @@ def _alpha_hex(value, alpha):
     return f"{value}{a:02x}"
 
 
-def _hex_rgb(value):
-    h = str(value).lstrip("#")
-    if len(h) != 6:
-        return 255, 255, 255
-    try:
-        return int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
-    except ValueError:
-        return 255, 255, 255
-
-
-def _mix(value, other, t):
-    """MIRRORS console._mix."""
-    a, b = _hex_rgb(value), _hex_rgb(other)
-    return "#%02x%02x%02x" % tuple(
-        int(round(a[i] + (b[i] - a[i]) * t)) for i in range(3))
+_hex_rgb = _cr.hex_rgb
+_mix = _cr.mix
 
 
 def _glow(value, px=16, alpha=0.45):
@@ -137,38 +130,16 @@ def _glow(value, px=16, alpha=0.45):
     return f"box-shadow:0 0 {px}px rgba({r},{g},{b},{alpha})"
 
 
-def _safe(v):
-    """Finite float, else None. MIRRORS console._safe — None is how every
-    primitive here says NO DATA, which is never drawn as a zero."""
-    if v is None or isinstance(v, bool):
-        return None
-    try:
-        f = float(v)
-    except (TypeError, ValueError):
-        return None
-    return None if f != f or f in (float("inf"), float("-inf")) else f
-
-
-def _clamp(v, lo, hi):
-    return max(lo, min(hi, v))
+_safe = _cr.reading
+_clamp = _cr.clamp
 
 
 def _e(v):
     return _html.escape(str(v if v is not None else ""))
 
 
-# ── score bands (MIRRORS console._BANDS / score_band / band_hex) ────────────
-_BANDS = ((70.0, "positive"), (65.0, "yellow"), (55.0, "olive"), (35.0, "warning"))
-
-
-def score_band(value):
-    v = _safe(value)
-    if v is None:
-        return "muted"
-    for floor, key in _BANDS:
-        if v >= floor:
-            return key
-    return "negative"
+# ── score bands (shared.console_read; the hex is this renderer's) ───────────
+score_band = _cr.score_band
 
 
 def band_hex(key):
@@ -183,24 +154,20 @@ def marker_hex(value):
     return _mix(value, "#ffffff", 0.8)
 
 
-# ── hero / delta (MIRRORS console_cards.hero_parts / delta_parts) ───────────
+# ── hero / delta (shared.console_read.hero_text / delta) ────────────────────
 def hero_parts(value):
-    v = _safe(value)
-    if v is None:
-        return "—", _P["text_dim"]
-    return f"{v:.0f}", band_hex(score_band(v))
+    text, band = _cr.hero_text(value)
+    return text, band_hex(band)
 
 
 def delta_parts(day, other, label):
     """``(arrow, text, hex)`` for "▲ +13 vs WEEK", or None when either side is
     missing."""
-    a, b = _safe(day), _safe(other)
-    if a is None or b is None:
+    d = _cr.delta(day, other, label)
+    if d is None:
         return None
-    d = a - b
-    if d >= 0:
-        return "▲", f"+{d:.0f} vs {label}", _P["positive"]
-    return "▼", f"−{abs(d):.0f} vs {label}", _P["warning"]
+    arrow, text, tone = d
+    return arrow, text, _P["positive"] if tone == "pos" else _P["warning"]
 
 
 # ── timeframe meter (MIRRORS console.meter_row + mount_timeframe_meter) ─────
@@ -258,17 +225,9 @@ def _meters_html(arcs):
               f'<span class="cn-meter-v"></span></div></div>')
 
 
-# ── segmented confidence meter (MIRRORS console.segmented_cells) ────────────
-SEGMENTS = 10
-
-
-def segmented_cells(confidence, n=SEGMENTS):
-    c = _safe(confidence)
-    if c is None:
-        return [False] * n
-    # Half-UP, not round() — see the Tier-1 note on banker's rounding.
-    lit = min(n, int(_clamp(c, 0.0, 1.0) * n + 0.5))
-    return [i < lit for i in range(n)]
+# ── segmented confidence meter (shared.console_read) ────────────────────────
+SEGMENTS = _cr.SEGMENTS
+segmented_cells = _cr.segmented_cells
 
 
 def _segmented_html(confidence, hexv):
@@ -283,22 +242,15 @@ def _segmented_html(confidence, hexv):
     return f'<div class="cn-seg">{"".join(cells)}</div>'
 
 
-# ── bipolar ROC / z meter (MIRRORS console.bipolar_geometry) ────────────────
-BIPOLAR_SCALE = 2.5
+# ── bipolar ROC / z meter (shared.console_read.bipolar) ─────────────────────
+BIPOLAR_SCALE = _cr.BIPOLAR_SCALE
 
 
 def bipolar_geometry(value, scale=BIPOLAR_SCALE):
-    v = _safe(value)
-    if v is None:
-        return {"side": "none", "pct": 0.0, "text": "—",
-                "hex": _P["text_dim"], "value": None}
-    sc = _safe(scale) or BIPOLAR_SCALE
-    if sc <= 0:
-        sc = BIPOLAR_SCALE
-    pct = _clamp(abs(v) / sc, 0.0, 1.0) * 50.0
-    return {"side": "right" if v >= 0 else "left", "pct": pct,
-            "text": f"{v:+.2f}",
-            "hex": _P["positive"] if v >= 0 else _P["negative"], "value": v}
+    g = _cr.bipolar(value, scale)
+    hexv = {"pos": _P["positive"], "neg": _P["negative"]}.get(g["tone"], _P["text_dim"])
+    return {"side": g["side"], "pct": g["pct"], "text": g["text"], "hex": hexv,
+            "value": g["value"]}
 
 
 def _bipolar_html(label, geom):
@@ -335,47 +287,11 @@ SIGNAL_DEFS = (
     ("change", "CHANGE", "VS YESTERDAY"),
 )
 
-# MIRRORS sentiment._WORD_TONE.
-_WORD_TONE = {"long": "pos", "bullish": "pos", "strong bull": "pos",
-              "neutral": "warn", "cautious": "warn",
-              "short": "neg", "bearish": "neg", "strong bear": "neg"}
-
-
-def word_tone(word):
-    """MIRRORS sentiment._word_tone — colour a BIAS/SIGNAL cell from its OWN
-    word, so the colour can never contradict the text beside it."""
-    w = str(word or "").strip().lower()
-    if not w or w == "—":
-        return "flat"
-    if w in _WORD_TONE:
-        return _WORD_TONE[w]
-    if "bull" in w or "long" in w:
-        return "pos"
-    if "bear" in w or "short" in w:
-        return "neg"
-    return "warn"
-
-
-def band_tone(total):
-    """MIRRORS sentiment._band_tone (>=6.5 pos / <=4.5 neg / else warn) over the
-    0-10 composite."""
-    v = _safe(total)
-    if v is None:
-        return "flat"
-    if v >= 6.5:
-        return "pos"
-    if v <= 4.5:
-        return "neg"
-    return "warn"
-
-
-def change_tone(change):
-    """MIRRORS sentiment._change_tone."""
-    try:
-        v = float(str(change).replace("+", "").replace("−", "-"))
-    except (TypeError, ValueError):
-        return "flat"
-    return "pos" if v > 0 else ("neg" if v < 0 else "flat")
+# The tones (shared.console_read): the page's are the same functions.
+_WORD_TONE = _cr.WORD_TONE
+word_tone = _cr.word_tone
+band_tone = _cr.band_tone
+change_tone = _cr.change_tone
 
 
 def signal_rows(bias, signal, total, prev_total):
@@ -400,47 +316,19 @@ def signal_rows(bias, signal, total, prev_total):
             for k, lab, desc in SIGNAL_DEFS]
 
 
-# ── divergence (MIRRORS console_cards.divergence_bars / divergence_text) ────
-DIVERGENCE_BAR_H = 30
+# ── divergence (shared.console_read) ────────────────────────────────────────
+DIVERGENCE_BAR_H = _cr.DIVERGENCE_BAR_H
+divergence_bars = _cr.divergence_bars
+divergence_text = _cr.divergence_text
 
 
-def divergence_bars(detail):
-    d = detail if isinstance(detail, dict) else {}
-    hi, lo = d.get("high"), d.get("low")
-    if not isinstance(hi, dict) or not isinstance(lo, dict):
-        return []
-    out = []
-    for side, opacity in ((hi, 0.85), (lo, 0.45)):
-        score = _safe(side.get("score"))
-        if score is None:
-            return []
-        h = max(2, round(_clamp(score, 0.0, 10.0) / 10.0 * DIVERGENCE_BAR_H))
-        out.append((str(side.get("name") or ""), score, h, opacity))
-    return out
-
-
-def divergence_text(detail):
-    bars = divergence_bars(detail)
-    if not bars:
-        return ""
-    return f"{bars[0][0]} {bars[0][1]:.0f} vs {bars[1][0]} {bars[1][1]:.0f}"
-
-
-# ── regime ranking (MIRRORS regime_mix.py) ──────────────────────────────────
-REGIME_ORDER = ("mean_reversion", "trending", "breakout", "choppy", "crisis")
-# MIRRORS scoring/market_regime.REGIME_DISPLAY (via regime_mix.REGIME_LABELS).
-REGIME_LABELS = {"mean_reversion": "Balanced", "trending": "Trending",
-                 "breakout": "Breakout", "choppy": "Whipsaw",
-                 "crisis": "Stressed"}
-REGIME_NOTES = {"mean_reversion": "TWO-SIDED FLOW",
-                "trending": "DIRECTIONAL PERSIST",
-                "breakout": "RANGE EXPANSION",
-                "choppy": "CHOP · NO EDGE",
-                "crisis": "VOL EXPANSION"}
-ZERO_NOTE = "DORMANT"
-_EMERGING_FLOOR = 0.005
-SESSION_GAP_SEC = 4 * 60 * 60
-_FLAT_EPS = 1e-6
+# ── regime ranking (shared.console_read) ────────────────────────────────────
+REGIME_ORDER = _cr.REGIME_ORDER
+REGIME_LABELS = _cr.REGIME_LABELS
+REGIME_NOTES = _cr.REGIME_NOTES
+ZERO_NOTE = _cr.ZERO_NOTE
+SESSION_GAP_SEC = _cr.SESSION_GAP_SEC
+_EMERGING_FLOOR = _cr.EMERGING_FLOOR
 
 # Direction words. MIRRORS scoring/market_regime — the pushed image must never
 # print a raw contract key, which is the bug the rename exists to prevent.
@@ -468,109 +356,20 @@ def regime_hex(key, share=None):
     return _P.get(f"regime_{key}", _P["text_muted"])
 
 
-def _frac(v):
-    try:
-        f = float(v)
-    except (TypeError, ValueError):
-        return 0.0
-    if f != f or f in (float("inf"), float("-inf")):
-        return 0.0
-    return max(0.0, min(1.0, f))
-
-
-def _memberships(point):
-    if not isinstance(point, dict):
-        return {}
-    m = point.get("memberships")
-    return m if isinstance(m, dict) else {}
-
-
-def session_points(points):
-    """The trailing run belonging to the CURRENT session. MIRRORS
-    regime_mix.session_points, so "change vs open" means THIS session's open."""
-    pts = [p for p in (points or []) if isinstance(p, dict)]
-    start, prev = 0, None
-    for i, p in enumerate(pts):
-        try:
-            ts = float(p.get("ts"))
-        except (TypeError, ValueError):
-            ts = None
-        if ts is not None and prev is not None and (ts - prev) > SESSION_GAP_SEC:
-            start = i
-        if ts is not None:
-            prev = ts
-    return pts[start:]
-
-
-def rank_rows(points):
-    """MIRRORS regime_mix.rank_rows — richest first, ties on REGIME_ORDER."""
-    pts = session_points(points)
-    rows = []
-    for key in REGIME_ORDER:
-        ser = [_frac(_memberships(p).get(key)) for p in pts]
-        now = ser[-1] if ser else 0.0
-        change = (ser[-1] - ser[0]) if len(ser) >= 2 else 0.0
-        span = (max(ser) - min(ser)) if ser else 0.0
-        rows.append({"key": key, "label": REGIME_LABELS[key], "now": now,
-                     "change": change, "series": ser, "flat": span < _FLAT_EPS})
-    rows.sort(key=lambda r: (-r["now"], REGIME_ORDER.index(r["key"])))
-    return rows
-
-
-def regime_note(row):
-    if not isinstance(row, dict):
-        return ""
-    if _frac(row.get("now")) <= 0.0:
-        return ZERO_NOTE
-    return REGIME_NOTES.get(row.get("key"), "")
-
-
-def lead_margin(points):
-    """``(leader_key, margin_now, margin_min)``. MIRRORS regime_mix.lead_margin.
-
-    ``margin_min`` is the tightest the top two got today — the number that says
-    whether the committed headline was ever a coin toss, which ``unclear`` (an
-    evidence-strength measure) does not cover."""
-    pts = session_points(points)
-    if not pts:
-        return None, None, None
-    mins = []
-    for p in pts:
-        vals = sorted((_frac(_memberships(p).get(k)) for k in REGIME_ORDER),
-                      reverse=True)
-        mins.append(vals[0] - vals[1])
-    rows = rank_rows(points)
-    return rows[0]["key"], (rows[0]["now"] - rows[1]["now"]), min(mins)
-
-
-def callouts(points):
-    """MIRRORS regime_mix.callouts — DOMINANT / BIGGEST MOVE / EMERGING."""
-    rows = rank_rows(points)
-    if not rows or not session_points(points):
-        return {"dominant": None, "biggest_move": None, "emerging": None}
-    dominant = rows[0]
-    biggest = max(rows, key=lambda r: abs(r["change"]))
-    risers = [r for r in rows if r["change"] > 0]
-    from_zero = [r for r in risers
-                 if (r["series"][0] if r["series"] else 0.0) <= _EMERGING_FLOOR]
-    if from_zero:
-        emerging = max(from_zero, key=lambda r: r["change"])
-    else:
-        others = [r for r in risers if r["key"] != biggest["key"]]
-        emerging = max(others, key=lambda r: r["change"]) if others else None
-    return {"dominant": dominant, "biggest_move": biggest, "emerging": emerging}
+_frac = _cr.frac
+_memberships = _cr.memberships
+session_points = _cr.session_points
+rank_rows = _cr.rank_rows
+regime_note = _cr.regime_note
+lead_margin = _cr.lead_margin
+callouts = _cr.callouts
 
 
 def change_text(row):
-    """MIRRORS console_regime.change_text."""
-    if not isinstance(row, dict):
-        return "—", _P["text_dim"]
-    if row.get("flat"):
-        return "—", _P["text_dim"]
-    change = _safe(row.get("change")) or 0.0
-    if change >= 0:
-        return f"+{change * 100:.1f}pp", _P["positive"]
-    return f"−{abs(change) * 100:.1f}pp", _P["negative"]
+    """``(text, hex)`` from shared.console_read.change_pp: two decimals since
+    2026-11-28, as the page prints it (the image printed one)."""
+    text, tone = _cr.change_pp(row)
+    return text, {"pos": _P["positive"], "neg": _P["negative"]}.get(tone, _P["text_dim"])
 
 
 SPARK_W, SPARK_H = 132, 34
@@ -634,16 +433,7 @@ def _dial_arc(cx, cy, r, d0, d1):
     return f"M {x0:.2f} {y0:.2f} A {r:.2f} {r:.2f} 0 {large} 1 {x1:.2f} {y1:.2f}"
 
 
-def _dial_conf(v):
-    if v is None or isinstance(v, bool):
-        return None
-    try:
-        f = float(v)
-    except (TypeError, ValueError):
-        return None
-    if f != f or f in (float("inf"), float("-inf")):
-        return None
-    return max(0.0, min(1.0, f))
+_dial_conf = _cr.dial_confidence
 
 
 def _dial_ring(r, stroke, width, opacity=None):
@@ -701,21 +491,9 @@ def dial_svg(confidence, name, accent=None):
     return "".join(parts)
 
 
-# ── diagnostic tags (MIRRORS console.split_tag / chip_classes) ──────────────
-def split_tag(text):
-    """``"Balanced profile 0.53"`` -> ``("BALANCED PROFILE", "0.53")``."""
-    words = str(text or "").split()
-    if not words:
-        return "", ""
-    if len(words) > 1 and _looks_numeric(words[-1]):
-        return " ".join(words[:-1]).upper(), words[-1]
-    if len(words) > 1 and _looks_numeric(words[0]):
-        return " ".join(words[1:]).upper(), words[0]
-    return " ".join(words).upper(), ""
-
-
-def _looks_numeric(token):
-    return any(ch.isdigit() for ch in token) and not token.strip("+-").isalpha()
+# ── diagnostic tags (shared.console_read; the chip HTML is this renderer's) ─
+split_tag = _cr.split_tag
+_looks_numeric = _cr.looks_numeric
 
 
 def _chip_html(text, severity="info"):
@@ -796,23 +574,8 @@ def session_chip(now=None):
     return "US EQUITIES · CLOSED"
 
 
-def footer_summary(points):
-    """MIRRORS console_page.footer_summary — leader, margin, and any band
-    sitting dormant."""
-    rows = rank_rows(points) if session_points(points) else []
-    if not rows:
-        return "Waiting for the regime classifier"
-    _key, margin, tightest = lead_margin(points)
-    parts = []
-    if len(rows) > 1 and margin is not None:
-        parts.append(f"{rows[0]['label']} leads {rows[1]['label']} "
-                     f"by {margin * 100:.1f} pp")
-    if tightest is not None:
-        parts.append(f"tightest spread today {tightest * 100:.1f} pp")
-    dormant = [r["label"].lower() for r in rows if r["now"] <= 0.0]
-    if dormant:
-        parts.append(f"{', '.join(dormant)} dormant")
-    return " · ".join(parts)
+# Two decimals since 2026-11-28, as the page prints it (the image printed one).
+footer_summary = _cr.footer_summary
 
 
 def _chip_box(label, value, hexv, accent=True):

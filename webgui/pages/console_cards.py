@@ -15,6 +15,7 @@ This module must NOT import ``pages.sentiment`` — that module imports this one
 Everything it needs arrives as plain data.
 """
 from pages import console as K
+from shared import console_read as _cr  # the console's read, shared with the pushed image
 from pages.options import theme
 from pages.options.theme import CON_ACCENT
 
@@ -42,22 +43,18 @@ def hero_parts(value):
     """``(text, hex)`` for a card's hero number. A missing read is an em-dash in
     the muted tint — never a 0, which on a 0-100 score means 'maximally
     bearish' rather than 'no reading'."""
-    v = K._safe(value)
-    if v is None:
-        return "—", K._ABSENT
-    return f"{v:.0f}", K.band_hex(K.score_band(v))
+    text, band = _cr.hero_text(value)
+    return text, K.band_hex(band)
 
 
 def delta_parts(day, other, label):
     """``(arrow, text, hex)`` for "▲ +13 vs WEEK", or None when either side is
     missing. Sign drives both glyph and colour."""
-    a, b = K._safe(day), K._safe(other)
-    if a is None or b is None:
+    d = _cr.delta(day, other, label)
+    if d is None:
         return None
-    d = a - b
-    if d >= 0:
-        return "▲", f"+{d:.0f} vs {label}", _C["positive"]
-    return "▼", f"−{abs(d):.0f} vs {label}", _C["warning"]
+    arrow, text, tone = d
+    return arrow, text, _C["positive"] if tone == "pos" else _C["warning"]
 
 
 def pill_classes(hexv):
@@ -83,33 +80,9 @@ def cell_tint(hexv):
     return K._mix(K._P["card_bg"], hexv, 0.10)
 
 
-DIVERGENCE_BAR_H = 30       # px at a full 10/10 component score
-
-
-def divergence_bars(detail):
-    """``[(label, score, height_px, opacity)]`` for the two-bar mini chart, or []
-    when Tier 2 published no divergence. Heights are proportional to the 0-10
-    component scores, so the pair reads as the DISAGREEMENT it represents."""
-    d = detail if isinstance(detail, dict) else {}
-    hi, lo = d.get("high"), d.get("low")
-    if not isinstance(hi, dict) or not isinstance(lo, dict):
-        return []
-    out = []
-    for side, opacity in ((hi, 0.85), (lo, 0.45)):
-        score = K._safe(side.get("score"))
-        if score is None:
-            return []
-        h = max(2, round(K._clamp(score, 0.0, 10.0) / 10.0 * DIVERGENCE_BAR_H))
-        out.append((str(side.get("name") or ""), score, h, opacity))
-    return out
-
-
-def divergence_text(detail):
-    """"Market Breadth 10 vs Rotation 5" from the structured pair."""
-    bars = divergence_bars(detail)
-    if not bars:
-        return ""
-    return f"{bars[0][0]} {bars[0][1]:.0f} vs {bars[1][0]} {bars[1][1]:.0f}"
+DIVERGENCE_BAR_H = _cr.DIVERGENCE_BAR_H   # px at a full 10/10 component score
+divergence_bars = _cr.divergence_bars     # [(label, score, height_px, opacity)]
+divergence_text = _cr.divergence_text     # "Market Breadth 10 vs Rotation 5"
 
 
 # --- shared chrome ----------------------------------------------------------

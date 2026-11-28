@@ -144,6 +144,10 @@ whether a zero bid is one is the caller's `zero_bid_max_ask`) ·
 by `webgui/tests/test_expected_move_tier1.py`: the ONE `spot * iv * sqrt(days/365)`,
 `one_sigma`, its inversion and the percent/decimal IV idiom; the day-count floor
 stays the caller's) ·
+`shared.console_read` (since 2026-11-28; `shared.numeric` only, pinned by
+`webgui/tests/test_console_read_tier1.py`: the market console's decisions -
+bands, tones, the regime ranking and its words - held once for the phone image
+and the console pages; each tier keeps its own palette) ·
 `shared.config_toml` (since 2026-09-19; stdlib-only — `tomllib`/`os`/`json`/`re`
 — used by `config_store.py` behind Settings → Configuration to read the shipped
 files and write the operator's `config/local/` overrides) ·
@@ -649,6 +653,8 @@ a worktree needs its absolute path.
   `shared/tests/test_numeric.py` fails on a NEW private `_num` / `_finite`.
   A mid price is `shared/quotes.py`; never write `(bid + ask) / 2` again. An
   expected move is `shared/expected_move.py`; never write `sqrt(days / 365)` again.
+  The market console's image and pages decide through `shared/console_read.py`;
+  `shared/tests/test_console_read.py` fails on a copy growing back.
 - A heredoc mangles backslash escapes into a test that asserts nothing: write
   test files with the editor, not `cat <<EOF`.
 

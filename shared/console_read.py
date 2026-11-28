@@ -1,0 +1,377 @@
+"""The Market Regime Console's READ: every pure decision both of its renderers make.
+
+Two renderers draw the console. ``webgui/pages/console*.py`` + ``regime_mix.py``
+paint it live on ``/sentiment``, ``/desk`` and ``/symbol`` (Tier 1), and
+``services/options_svc/market_console.py`` builds the 30-minute phone image as
+HTML strings (Tier 2). Neither can import the other, so until 2026-11-28 each
+carried its own copy of every decision below, about 20 functions, kept in step
+by a "MIRRORS ..." comment, with only ``REGIME_LABELS`` pinned by a test.
+
+Measured 2026-11-28 by running each pair over one battery, they had drifted:
+
+* the share change and the footer printed ONE decimal on the image ("+10.0pp")
+  and two on the page ("+10.00pp"), the app's standard since the two-decimal
+  rule;
+* a composite that is no reading took the CAUTION tone on the page's YESTERDAY
+  tile (amber beside an em-dash) and a flat tone on the image.
+
+What stays with each renderer: the colours. A tone or band KEY comes out of
+here; each tier maps it to its own palette (``config/theme.toml [console]``
+for the page, ``market_console.PALETTE`` for the image), because the image
+deliberately does not restyle itself when the app's theme is edited.
+
+``shared.numeric`` only, so every tier may import it; pinned for Tier 1 by
+``webgui/tests/test_console_read_tier1.py``.
+"""
+from __future__ import annotations
+
+from shared.numeric import parsed_finite
+
+# A finite float, else None: None is how every primitive here says NO DATA,
+# which the console draws as a hatched track or an em-dash, never as a zero.
+reading = parsed_finite
+
+DASH = "—"
+MINUS = "−"        # U+2212, the typographic minus the console prints
+
+
+def clamp(v, lo, hi):
+    return max(lo, min(hi, v))
+
+
+# ── colour arithmetic (the tiers' palettes differ; the maths does not) ──────
+def hex_rgb(value):
+    """``'#788ca0'`` -> ``(120, 140, 160)``; anything else is white."""
+    h = str(value).lstrip("#")
+    if len(h) != 6:
+        return 255, 255, 255
+    try:
+        return int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+    except ValueError:
+        return 255, 255, 255
+
+
+def mix(value, other, t):
+    """Blend two hex colours, ``t`` of the way from ``value`` to ``other``."""
+    a, b = hex_rgb(value), hex_rgb(other)
+    return "#%02x%02x%02x" % tuple(
+        int(round(a[i] + (b[i] - a[i]) * t)) for i in range(3))
+
+
+# ── score bands ──────────────────────────────────────────────────────────────
+# 0-100 score -> band key. The thresholds are FITTED to the design handoff's
+# own five readings; the bottom (negative) band is an extrapolation.
+BANDS = ((70.0, "positive"), (65.0, "yellow"), (55.0, "olive"), (35.0, "warning"))
+
+
+def score_band(value):
+    """Band key for a 0-100 score; ``"muted"`` for no reading."""
+    v = reading(value)
+    if v is None:
+        return "muted"
+    for floor, key in BANDS:
+        if v >= floor:
+            return key
+    return "negative"
+
+
+def hero_text(value):
+    """``(text, band)`` for a card's hero number. No reading is an em-dash in
+    the muted band, never a 0 (on a 0-100 score 0 means maximally bearish)."""
+    v = reading(value)
+    if v is None:
+        return DASH, "muted"
+    return f"{v:.0f}", score_band(v)
+
+
+def delta(day, other, label):
+    """``(arrow, text, tone)`` for "▲ +13 vs WEEK", tone ``pos`` or ``warn``;
+    None when either side is missing."""
+    a, b = reading(day), reading(other)
+    if a is None or b is None:
+        return None
+    d = a - b
+    if d >= 0:
+        return "▲", f"+{d:.0f} vs {label}", "pos"
+    return "▼", f"{MINUS}{abs(d):.0f} vs {label}", "warn"
+
+
+# ── segmented confidence meter ───────────────────────────────────────────────
+SEGMENTS = 10
+
+
+def segmented_cells(confidence, n=SEGMENTS):
+    """``[bool] * n``: how many of the meter's cells are lit."""
+    c = reading(confidence)
+    if c is None:
+        return [False] * n
+    # Half-UP, not round(): Python rounds halves to even, so round(4.5) == 4
+    # while round(5.5) == 6.
+    lit = min(n, int(clamp(c, 0.0, 1.0) * n + 0.5))
+    return [i < lit for i in range(n)]
+
+
+# ── bipolar ROC / z meter ────────────────────────────────────────────────────
+# The handoff's stated scale (5 for ROC) disagrees with its rendered widths;
+# all three widths are self-consistent at 2.5, and the rendering is the source.
+BIPOLAR_SCALE = 2.5
+
+
+def bipolar(value, scale=BIPOLAR_SCALE):
+    """``{side, pct, text, tone, value}`` for one signed meter. ``pct`` is a
+    share of the FULL track (at most 50, from the centre); ``tone`` is ``pos``,
+    ``neg``, or None for no reading."""
+    v = reading(value)
+    if v is None:
+        return {"side": "none", "pct": 0.0, "text": DASH, "tone": None, "value": None}
+    sc = reading(scale) or BIPOLAR_SCALE
+    if sc <= 0:
+        sc = BIPOLAR_SCALE
+    return {"side": "right" if v >= 0 else "left",
+            "pct": clamp(abs(v) / sc, 0.0, 1.0) * 50.0,
+            "text": f"{v:+.2f}", "tone": "pos" if v >= 0 else "neg", "value": v}
+
+
+# ── diagnostic tags ──────────────────────────────────────────────────────────
+def looks_numeric(token):
+    return any(ch.isdigit() for ch in token) and not token.strip("+-").isalpha()
+
+
+def split_tag(text):
+    """``"Balanced profile 0.53"`` -> ``("BALANCED PROFILE", "0.53")``. The
+    number may sit at either end; ``(label, "")`` when there is none."""
+    words = str(text or "").split()
+    if not words:
+        return "", ""
+    if len(words) > 1 and looks_numeric(words[-1]):
+        return " ".join(words[:-1]).upper(), words[-1]
+    if len(words) > 1 and looks_numeric(words[0]):
+        return " ".join(words[1:]).upper(), words[0]
+    return " ".join(words).upper(), ""
+
+
+# ── the Signals tones ────────────────────────────────────────────────────────
+# BIAS and SIGNAL carry live_composite.signal_band's two vocabularies; each tile
+# is coloured from its OWN word so the colour cannot contradict the text.
+WORD_TONE = {"long": "pos", "bullish": "pos", "strong bull": "pos",
+             "neutral": "warn", "cautious": "warn",
+             "short": "neg", "bearish": "neg", "strong bear": "neg"}
+
+
+def word_tone(word):
+    """A BIAS / SIGNAL word -> tone. An em-dash (cold cache) is flat; an
+    unknown word falls back to the bull / bear substring read."""
+    w = str(word or "").strip().lower()
+    if not w or w == DASH:
+        return "flat"
+    if w in WORD_TONE:
+        return WORD_TONE[w]
+    if "bull" in w or "long" in w:
+        return "pos"
+    if "bear" in w or "short" in w:
+        return "neg"
+    return "warn"
+
+
+def band_tone(total):
+    """The 0-10 composite's traffic band as a tone: >= 6.5 pos, <= 4.5 neg,
+    else warn. No reading is FLAT, never the caution tone."""
+    v = reading(total)
+    if v is None:
+        return "flat"
+    if v >= 6.5:
+        return "pos"
+    if v <= 4.5:
+        return "neg"
+    return "warn"
+
+
+def change_tone(change):
+    """A signed change string ("+0.30", "−0.30") -> tone; unparseable or
+    exactly flat is flat."""
+    v = reading(str(change).replace("+", "").replace(MINUS, "-"))
+    if v is None:
+        return "flat"
+    return "pos" if v > 0 else ("neg" if v < 0 else "flat")
+
+
+# ── divergence ───────────────────────────────────────────────────────────────
+DIVERGENCE_BAR_H = 30       # px at a full 10/10 component score
+
+
+def divergence_bars(detail):
+    """``[(label, score, height_px, opacity)]`` for the two-bar mini chart, or
+    [] when no divergence was published."""
+    d = detail if isinstance(detail, dict) else {}
+    hi, lo = d.get("high"), d.get("low")
+    if not isinstance(hi, dict) or not isinstance(lo, dict):
+        return []
+    out = []
+    for side, opacity in ((hi, 0.85), (lo, 0.45)):
+        score = reading(side.get("score"))
+        if score is None:
+            return []
+        h = max(2, round(clamp(score, 0.0, 10.0) / 10.0 * DIVERGENCE_BAR_H))
+        out.append((str(side.get("name") or ""), score, h, opacity))
+    return out
+
+
+def divergence_text(detail):
+    """"Market Breadth 10 vs Rotation 5" from the structured pair."""
+    bars = divergence_bars(detail)
+    if not bars:
+        return ""
+    return f"{bars[0][0]} {bars[0][1]:.0f} vs {bars[1][0]} {bars[1][1]:.0f}"
+
+
+# ── the confidence dial ──────────────────────────────────────────────────────
+def dial_confidence(v):
+    """Clamped to [0, 1]; no reading is None (track only, and an em-dash)."""
+    f = reading(v)
+    return None if f is None else clamp(f, 0.0, 1.0)
+
+
+# ── regime ranking ───────────────────────────────────────────────────────────
+REGIME_ORDER = ("mean_reversion", "trending", "breakout", "choppy", "crisis")
+# Mirrors sentiment-dashboard/scoring/market_regime.REGIME_DISPLAY (pinned by
+# shared/tests/test_cross_tier_mirrors.py).
+REGIME_LABELS = {"mean_reversion": "Balanced", "trending": "Trending",
+                 "breakout": "Breakout", "choppy": "Whipsaw", "crisis": "Stressed"}
+# What the tape DOES in each regime, under its name on the share table.
+REGIME_NOTES = {"mean_reversion": "TWO-SIDED FLOW",
+                "trending": "DIRECTIONAL PERSIST",
+                "breakout": "RANGE EXPANSION",
+                "choppy": "CHOP · NO EDGE",
+                "crisis": "VOL EXPANSION"}
+ZERO_NOTE = "DORMANT"          # a regime at exactly zero is not doing its thing
+EMERGING_FLOOR = 0.005         # below this a share "was at nothing"
+SESSION_GAP_SEC = 4 * 60 * 60  # a session boundary
+FLAT_EPS = 1e-6                # below this a series is flat to the eye
+
+
+def frac(v):
+    """A membership in [0, 1]; junk, NaN or infinity is 0.0. Zero rather than
+    None: a regime scored at nothing IS zero (Breakout sits there all day)."""
+    f = reading(v)
+    return 0.0 if f is None else clamp(f, 0.0, 1.0)
+
+
+def memberships(point):
+    """The membership dict off a history point, defensively."""
+    if not isinstance(point, dict):
+        return {}
+    m = point.get("memberships")
+    return m if isinstance(m, dict) else {}
+
+
+def _point_ts(point):
+    return reading(point.get("ts")) if isinstance(point, dict) else None
+
+
+def session_points(points):
+    """The trailing run of points in the CURRENT session, so "since open" means
+    this session's open. A point with no usable timestamp stays with its run."""
+    pts = [p for p in (points or []) if isinstance(p, dict)]
+    start, prev = 0, None
+    for i, p in enumerate(pts):
+        ts = _point_ts(p)
+        if ts is not None and prev is not None and (ts - prev) > SESSION_GAP_SEC:
+            start = i
+        if ts is not None:
+            prev = ts
+    return pts[start:]
+
+
+def series_for(points, key):
+    """One regime's membership series over ``points``."""
+    return [frac(memberships(p).get(key)) for p in points]
+
+
+def rank_rows(points):
+    """``[{key, label, now, change, series, flat}]``, richest first; ties break
+    on ``REGIME_ORDER`` so a repaint of identical data cannot reorder rows."""
+    pts = session_points(points)
+    rows = []
+    for key in REGIME_ORDER:
+        ser = series_for(pts, key)
+        span = (max(ser) - min(ser)) if ser else 0.0
+        rows.append({"key": key, "label": REGIME_LABELS[key],
+                     "now": ser[-1] if ser else 0.0,
+                     "change": (ser[-1] - ser[0]) if len(ser) >= 2 else 0.0,
+                     "series": ser, "flat": span < FLAT_EPS})
+    rows.sort(key=lambda r: (-r["now"], REGIME_ORDER.index(r["key"])))
+    return rows
+
+
+def regime_note(row):
+    """The gloss for one ranked row: its dormant note when it holds nothing."""
+    if not isinstance(row, dict):
+        return ""
+    if frac(row.get("now")) <= 0.0:
+        return ZERO_NOTE
+    return REGIME_NOTES.get(row.get("key"), "")
+
+
+def lead_margin(points):
+    """``(leader_key, margin_now, margin_min)``; ``margin_min`` is the tightest
+    the top two got today. All None when there is nothing to rank."""
+    pts = session_points(points)
+    if not pts:
+        return None, None, None
+    mins = []
+    for p in pts:
+        vals = sorted((frac(memberships(p).get(k)) for k in REGIME_ORDER), reverse=True)
+        mins.append(vals[0] - vals[1])
+    rows = rank_rows(points)
+    return rows[0]["key"], (rows[0]["now"] - rows[1]["now"]), min(mins)
+
+
+def callouts(points, rows=None):
+    """``{dominant, biggest_move, emerging}``, each a ranked row or None.
+
+    dominant is the largest share; biggest_move the largest ABSOLUTE change
+    since the open; emerging a regime that started at ~nothing and is rising,
+    else the largest riser that is not already the biggest move. ``rows`` lets
+    a renderer pass its own ranked rows (the page's carry a colour)."""
+    rows = rank_rows(points) if rows is None else rows
+    if not rows or not session_points(points):
+        return {"dominant": None, "biggest_move": None, "emerging": None}
+    biggest = max(rows, key=lambda r: abs(r["change"]))
+    risers = [r for r in rows if r["change"] > 0]
+    from_zero = [r for r in risers
+                 if (r["series"][0] if r["series"] else 0.0) <= EMERGING_FLOOR]
+    if from_zero:
+        emerging = max(from_zero, key=lambda r: r["change"])
+    else:
+        others = [r for r in risers if r["key"] != biggest["key"]]
+        emerging = max(others, key=lambda r: r["change"]) if others else None
+    return {"dominant": rows[0], "biggest_move": biggest, "emerging": emerging}
+
+
+def change_pp(row):
+    """``(text, tone)``: "+2.00pp" (pos) / "−8.40pp" (neg), or an em-dash with
+    tone None for a band that never moved. Two decimals, the app's standard."""
+    if not isinstance(row, dict) or row.get("flat"):
+        return DASH, None
+    change = reading(row.get("change")) or 0.0
+    if change >= 0:
+        return f"+{change * 100:.2f}pp", "pos"
+    return f"{MINUS}{abs(change) * 100:.2f}pp", "neg"
+
+
+def footer_summary(points):
+    """The one-line reading under the console: leader, margin, dormant bands."""
+    rows = rank_rows(points) if session_points(points) else []
+    if not rows:
+        return "Waiting for the regime classifier"
+    _key, margin, tightest = lead_margin(points)
+    parts = []
+    if len(rows) > 1 and margin is not None:
+        parts.append(f"{rows[0]['label']} leads {rows[1]['label']} "
+                     f"by {margin * 100:.2f} pp")
+    if tightest is not None:
+        parts.append(f"tightest spread today {tightest * 100:.2f} pp")
+    dormant = [r["label"].lower() for r in rows if r["now"] <= 0.0]
+    if dormant:
+        parts.append(f"{', '.join(dormant)} dormant")
+    return " · ".join(parts)

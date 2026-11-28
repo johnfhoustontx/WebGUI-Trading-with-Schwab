@@ -4,7 +4,34 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-11-28 (**One expected move: a NaN, infinite or bool input is no move anywhere.**)
+**Last updated:** 2026-11-28 (**One market console read: the phone image and the console pages decide the same way.**)
+
+- **The duplicate.** About eighteen pure functions were copied between
+  `services/options_svc/market_console.py` (the 30-minute phone image) and the
+  Tier-1 console pages (`console*.py`, `regime_mix.py`, `sentiment.py`), each
+  marked "MIRRORS", with only `REGIME_LABELS` pinned. Each pair was run over one
+  input battery before the change. They disagreed in four places:
+  - the image printed a regime's change and the footer's margins to one decimal,
+    the page to two;
+  - the page's composite band gave a total that is no reading the CAUTION tone
+    (through `traffic_color`'s 5.0 default), so a NaN yesterday drew an amber
+    YESTERDAY tile beside its em-dash; the image gave it flat;
+  - an infinite change string read as a rise on one side;
+  - a `True` membership counted as a full 100% share.
+- **The fix.** `shared/console_read.py` holds the decisions once (bands, tones,
+  the bipolar bar, the divergence bars, the dial's confidence, the regime ranking,
+  callouts, margins, notes, words and footer), through `shared.numeric`. Each tier
+  keeps only its palette: the image's wrappers map a tone to its hex, the page's
+  to its classes. After: no reading is flat on both, an infinite change is flat,
+  a bool membership is 0, and both print two decimals. Every other input in the
+  battery gives the same answer as before.
+- **The pins.** `shared/tests/test_console_read.py` (the drifts above, and an AST
+  check that all eight renderers import the module and grow no copy back);
+  `webgui/tests/test_console_read_tier1.py` (the import set);
+  `test_cross_tier_mirrors.py` now pins the one copy of the regime words against
+  `REGIME_DISPLAY`, and that the image and the page bind to it.
+
+**Prior —** 2026-11-28 (**One expected move: a NaN, infinite or bool input is no move anywhere.**)
 
 - **The duplicate.** `spot * iv * sqrt(days / 365)` was written out at a dozen
   sites in six files, and the ATM-IV inversion (`daily_move * sqrt(365) / spot`)

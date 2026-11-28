@@ -40,10 +40,31 @@ def _const(rel_path, name):
 # silently until a user noticed a screen disagreeing with another.
 
 REGIME_SOURCE = "sentiment-dashboard/scoring/market_regime.py"
+# Since 2026-11-28 the image (market_console) and the page (regime_mix) both
+# read the ONE copy in shared/console_read.py; the scoring package still cannot
+# be imported by either, so that copy is the mirror pinned here.
 REGIME_MIRRORS = [
-    ("services/options_svc/market_console.py", "REGIME_LABELS"),
-    ("webgui/pages/regime_mix.py", "REGIME_LABELS"),
+    ("shared/console_read.py", "REGIME_LABELS"),
 ]
+REGIME_DELEGATES = [
+    "services/options_svc/market_console.py",
+    "webgui/pages/regime_mix.py",
+]
+
+
+def test_the_console_and_the_page_take_the_shared_regime_words():
+    """A literal dict back in either file would be a third copy this pin
+    could not see."""
+    for rel in REGIME_DELEGATES:
+        tree = ast.parse((ROOT / rel).read_text(encoding="utf-8"))
+        for node in tree.body:
+            if isinstance(node, ast.Assign) and any(
+                    getattr(t, "id", None) == "REGIME_LABELS"
+                    for t in node.targets):
+                assert ast.unparse(node.value) == "_cr.REGIME_LABELS", rel
+                break
+        else:
+            pytest.fail(f"{rel} no longer defines REGIME_LABELS")
 
 
 def test_regime_display_words_agree_across_every_tier():
