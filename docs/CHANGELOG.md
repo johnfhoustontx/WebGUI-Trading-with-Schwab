@@ -4,7 +4,30 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-11-28 (**One normal CDF: `options_calculator.norm_cdf`.**)
+**Last updated:** 2026-11-28 (**One relative-strength percentile: a bad bar is neutral, never NaN or an extreme.**)
+
+- **The duplicate.** `0.5 + excess / 0.40`, clipped to 0..1, was written out four
+  times: `recommendation._rs_percentile` (the Position verdict),
+  `trade_svc.compute.rs_percentile` (the Investor verdict's six RS inputs),
+  `compute._rs_score_series` (the reconstructed daily composite the Markov
+  forecast reads), and `sector_strength` on a 0.20 scale. Measured before the
+  change: on 1,200 healthy scalar reads and 400 healthy histories the copies
+  agreed exactly. On a bad bar they did not:
+  - a NaN close in either window end made the scalar percentile NaN; the scorer's
+    `int(round(nan))` then raised, and the Investor verdict fell back to
+    "HOLD, score 0, error" for the whole analysis;
+  - a zero base close made the return infinite and scored a full +100 (or -100
+    for the reference); a negative close scored -100;
+  - the engine's copy raised on a missing reference series.
+- **The fix.** `src/analysis/factors.py`: `RS_SCALE` (0.40), `SECTOR_RS_SCALE`
+  (0.20), `rs_from_excess`, `rs_percentile` and `rs_percentile_series`. A window
+  end that is missing, not finite, or not a price (<= 0) is neutral 0.5. All four
+  sites call it. After: the healthy cases are unchanged, every bad bar reads 0.5.
+- **The pin.** `trade-analyzer/tests/analysis/test_rs_percentile.py` (the bad
+  bars, the series agreeing with the scalar at every bar, and a source scan that
+  fails on the formula written out again in trade-analyzer or `trade_svc`).
+
+**Prior —** 2026-11-28 (**One normal CDF: `options_calculator.norm_cdf`.**)
 
 - **The duplicate.** `strategy_scanner._norm_cdf` (the Strategy Finder's
   probability of profit, `pop_from_payoff`) and the inline formula in

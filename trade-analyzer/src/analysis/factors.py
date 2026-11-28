@@ -114,6 +114,70 @@ def rs_sector(df: pd.DataFrame, ref_close: Optional[pd.Series] = None) -> pd.Ser
     return _excess_return(_close(df), ref_close, 63)
 
 
+# --- the relative-strength PERCENTILE (the legacy verdicts' RS input) --------
+# An excess return mapped onto 0..1 around a neutral 0.5: ``0.5 + excess /
+# scale``, clipped. A stock's excess of +scale/2 reads 1.0. A sector moves less
+# against SPY than one stock, so its scale is half. The ONE copy: the Position
+# and Investor verdicts, the daily composite reconstruction (trade_svc) and the
+# sector read all come here (2026-11-28; it had been written out four times).
+RS_SCALE = 0.40
+SECTOR_RS_SCALE = 0.20
+RS_NEUTRAL = 0.5
+
+
+def rs_from_excess(excess, scale: float = RS_SCALE) -> float:
+    """``excess`` (a decimal return over the reference) -> 0..1. An excess
+    that is no reading (None, NaN, infinite) is neutral, never an extreme."""
+    try:
+        x = float(excess)
+    except (TypeError, ValueError):
+        return RS_NEUTRAL
+    if isinstance(excess, bool) or not np.isfinite(x):
+        return RS_NEUTRAL
+    return float(np.clip(RS_NEUTRAL + x / scale, 0.0, 1.0))
+
+
+def _window_return(close, lookback):
+    """Last close over the close ``lookback`` bars before it, minus 1; None when
+    either is missing, not finite, or not a price (<= 0)."""
+    if close is None or len(close) < lookback + 1:
+        return None
+    last, base = float(close.iloc[-1]), float(close.iloc[-lookback - 1])
+    if not (np.isfinite(last) and np.isfinite(base)) or last <= 0 or base <= 0:
+        return None
+    return last / base - 1.0
+
+
+def rs_percentile(sym_close, ref_close, lookback: int,
+                  scale: float = RS_SCALE) -> float:
+    """Relative-strength percentile of ``sym`` vs ``ref`` over ``lookback`` bars.
+
+    Neutral (0.5) when either series is missing or too short, or either window
+    end is not a usable price: a bad bar degrades to no reading. Until
+    2026-11-28 a NaN close made the percentile NaN (the scorer then raised and
+    the whole Investor verdict fell back to HOLD 0) and a zero base close read
+    as a full +-100 score."""
+    a, b = _window_return(sym_close, lookback), _window_return(ref_close, lookback)
+    if a is None or b is None:
+        return RS_NEUTRAL
+    return rs_from_excess(a - b, scale)
+
+
+def rs_percentile_series(sym_close: pd.Series, ref_close: Optional[pd.Series],
+                         lookback: int, scale: float = RS_SCALE) -> pd.Series:
+    """Per-bar ``rs_percentile`` (vectorised): the same rule at every bar, so
+    the reconstructed history and the live read cannot part."""
+    if ref_close is None:
+        return pd.Series(RS_NEUTRAL, index=sym_close.index)
+
+    def _ret(c):
+        c = c.astype("float64").where(lambda v: v > 0)          # not a price -> NaN
+        return c / c.shift(lookback) - 1.0
+
+    pct = (RS_NEUTRAL + (_ret(sym_close) - _ret(ref_close)) / scale)
+    return pct.replace([np.inf, -np.inf], np.nan).clip(0.0, 1.0).fillna(RS_NEUTRAL)
+
+
 # --- short-side slate ------------------------------------------------------
 # The ten factors above describe a RISING name and express a falling one only by
 # inversion. These four are asymmetric by construction: each measures something

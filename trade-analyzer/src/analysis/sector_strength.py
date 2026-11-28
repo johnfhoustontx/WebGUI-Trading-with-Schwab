@@ -8,6 +8,8 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
+from src.analysis.factors import SECTOR_RS_SCALE, rs_from_excess
+
 
 @dataclass
 class SectorStrength:
@@ -43,7 +45,7 @@ def compute_sector_strength(
     spy_3m = _three_month_return(spy_history)
 
     excess = sector_3m - spy_3m
-    rs_pct = float(np.clip(0.5 + excess / 0.20, 0.0, 1.0))
+    rs_pct = rs_from_excess(excess, SECTOR_RS_SCALE)
 
     closes = sector_history["close"].dropna()
     ema50 = closes.ewm(span=50, adjust=False).mean()

@@ -176,19 +176,9 @@ def _fetch_timeframes(symbol):
     return out
 
 
-def rs_percentile(sym_close, ref_close, lookback):
-    """Relative-strength percentile of ``sym`` vs ``ref`` over ``lookback`` bars.
-
-    Returns 0.5 (neutral) when either series is too short or ``ref`` is missing —
-    the legacy ``_rs_percentile_safe`` behavior, so a missing sector/SPY history
-    degrades to a neutral RS rather than a spurious extreme.
-    """
-    if ref_close is None or len(ref_close) < lookback + 1 or len(sym_close) < lookback + 1:
-        return 0.5
-    sym_ret = sym_close.iloc[-1] / sym_close.iloc[-lookback - 1] - 1
-    ref_ret = ref_close.iloc[-1] / ref_close.iloc[-lookback - 1] - 1
-    excess = sym_ret - ref_ret
-    return float(np.clip(0.5 + excess / 0.40, 0.0, 1.0))
+# The one relative-strength percentile (src.analysis.factors): neutral 0.5 when
+# either history is missing or short, or a window end is not a usable price.
+rs_percentile = _factors.rs_percentile
 
 
 def resolve_sector(symbol):
@@ -272,9 +262,7 @@ def _rs_score_series(sym_close, ref_close, lookback):
     (0) where the reference is missing or the window isn't filled yet."""
     if ref_close is None:
         return pd.Series(0.0, index=sym_close.index)
-    sym_ret = sym_close / sym_close.shift(lookback) - 1
-    ref_ret = ref_close / ref_close.shift(lookback) - 1
-    pct = (0.5 + (sym_ret - ref_ret) / 0.40).clip(0.0, 1.0).fillna(0.5)
+    pct = _factors.rs_percentile_series(sym_close, ref_close, lookback)
     return pct.map(lambda p: _scoring.score_relative_strength_percentile(float(p)))
 
 

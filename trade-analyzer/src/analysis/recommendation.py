@@ -6,6 +6,7 @@ import math
 import numpy as np
 import pandas as pd
 
+from src.analysis.factors import rs_percentile
 from src.analysis.fundamentals import Fundamentals
 from src.analysis.scoring import (
     score_adx_directional,
@@ -61,13 +62,7 @@ class PositionInputs:
     squeeze_reason: Optional[str] = None
 
 
-def _rs_percentile(symbol_close: pd.Series, spy_close: pd.Series, lookback: int) -> float:
-    if len(symbol_close) < lookback + 1 or len(spy_close) < lookback + 1:
-        return 0.5
-    sym_ret = symbol_close.iloc[-1] / symbol_close.iloc[-lookback - 1] - 1
-    spy_ret = spy_close.iloc[-1] / spy_close.iloc[-lookback - 1] - 1
-    excess = sym_ret - spy_ret
-    return float(np.clip(0.5 + excess / 0.40, 0.0, 1.0))
+_rs_percentile = rs_percentile   # the one copy: src.analysis.factors
 
 
 def _dist_from_52wk_high_pct(daily: pd.DataFrame) -> float:
