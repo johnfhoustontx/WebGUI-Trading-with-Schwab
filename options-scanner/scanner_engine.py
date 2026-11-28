@@ -39,6 +39,7 @@ from shared import scanner_config as _scfg  # noqa: E402
 from shared import vol_gate as _vol_gate  # noqa: E402
 from shared import structures as _structures  # noqa: E402
 from shared import quotes as _quotes  # noqa: E402 - the ONE mid price
+from shared import expected_move as _em  # noqa: E402 - the ONE expected move
 from shared.numeric import positive_finite as _positive_finite  # noqa: E402
 from shared import iv_history as _iv_history  # noqa: E402
 from repo_paths import IV_HISTORY_DB  # noqa: E402
@@ -800,13 +801,9 @@ def decimal_atm_iv(daily_em, price, iv_data):
     One function, so the single-leg pass and the structures pass cannot read
     the same symbol's volatility two ways.
     """
-    atm_iv = None
-    if daily_em and price and price > 0:
-        atm_iv = (daily_em * math.sqrt(365.0)) / price
-    if not atm_iv:
-        civ = (iv_data or {}).get("current_iv")
-        atm_iv = (civ / 100.0) if (civ and civ > 1.5) else (civ or 0.20)
-    return atm_iv
+    # shared.expected_move since 2026-11-28: a negative, NaN, infinite or bool
+    # reading falls through to the next source instead of becoming the IV.
+    return _em.scan_atm_iv(daily_em, price, (iv_data or {}).get("current_iv"))
 
 
 def get_min_credit_pct(regime, trade_type):

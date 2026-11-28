@@ -30,6 +30,8 @@ _sys.path.insert(0, str(_pathlib.Path(__file__).resolve().parents[1]))  # repo r
 from shared import greeks as _greeks  # noqa: E402
 from shared import quotes as _quotes  # noqa: E402 - the ONE mid price
 from shared.numeric import positive_finite as _positive_finite  # noqa: E402
+from shared.numeric import finite as _finite  # noqa: E402
+from shared import expected_move as _em  # noqa: E402 - the ONE expected move
 from shared import structures as _structures  # noqa: E402
 
 _GRID_LO, _GRID_HI, _GRID_N = 0.5, 1.5, 401   # ±50% of spot payoff grid
@@ -506,7 +508,7 @@ def payoff_curve(legs, spot, atm_iv, dte, n=25, width_moves=2.0, now=None):
     except (TypeError, ValueError):
         days = 1.0
     days = max(int(days), 1) if math.isfinite(days) else 1
-    move = s * iv * math.sqrt(days / 365.0)
+    move = _em.one_sigma(s, iv, days)        # s, iv and days are already usable
     lo, hi = s - width_moves * move, s + width_moves * move
     points = []
     try:
@@ -584,9 +586,16 @@ def _listed_strikes(chain, map_key, exp):
 
 
 def _half_em(spot, atm_iv, dte):
-    """Half the 1-sigma expected move to ``dte`` - the wing target (design doc)."""
-    iv = atm_iv if (atm_iv is not None and math.isfinite(atm_iv)) else 0.0   # `nan or 0` is nan
-    return spot * max(iv, 0.0) * math.sqrt(max(dte, 1) / 365.0) / 2.0
+    """Half the 1-sigma expected move to ``dte`` - the wing target (design doc).
+
+    0.0 (no target) when the spot or the IV is unusable. A missing or NaN
+    ``dte`` spans one day, as in :func:`payoff_curve` (until 2026-11-28 it
+    raised or returned NaN, and a negative spot gave a negative target)."""
+    d = _finite(dte)
+    iv = _finite(atm_iv)
+    move = _em.one_sigma(spot, max(iv, 0.0) if iv is not None else 0.0,
+                         max(d, 1) if d is not None else 1)
+    return move / 2.0 if move else 0.0
 
 
 def _symmetric_wing(strikes, center, target):

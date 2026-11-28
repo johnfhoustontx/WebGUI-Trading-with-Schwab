@@ -16,15 +16,14 @@ Two rules run through the whole module:
   such as ``$VIX`` has a structure panel but no Vol Rank, so the page asks per
   fact where it came from rather than per symbol whether it is "known".
 
-Tier 1: imports only ``pages.*`` and ``shared.symbols``.
+Tier 1: imports only ``pages.*``, ``shared.symbols`` and ``shared.expected_move``.
 """
-import math
-
 from pages import bullbear as _bb
 from pages import desk as _desk
 from pages.fmt import num as _num  # the ONE copy (pages/fmt.py)
 from pages.options import flow as _flow
 from pages.options import scanner as _scanner
+from shared import expected_move as _em  # the ONE expected move
 from shared.symbols import clean_symbol
 
 # ── coverage ────────────────────────────────────────────────────────────────
@@ -63,7 +62,6 @@ IV_HV_LOW = 0.9
 
 # ── expected move ───────────────────────────────────────────────────────────
 _EM_DAYS = {"day": 1, "week": 7}
-_DAYS_PER_YEAR = 365
 
 # ── the three books ──────────────────────────────────────────────────────────
 # (tag, view, list key). The ledger is included here where the Desk leaves it
@@ -158,8 +156,7 @@ def expected_move(spot, atm_iv_pct):
     s, iv = _num(spot), _num(atm_iv_pct)
     if s is None or iv is None or s <= 0 or iv <= 0:
         return dict.fromkeys(_EM_DAYS)
-    return {k: s * (iv / 100.0) * math.sqrt(d / _DAYS_PER_YEAR)
-            for k, d in _EM_DAYS.items()}
+    return {k: _em.one_sigma(s, iv / 100.0, d) for k, d in _EM_DAYS.items()}
 
 
 def _text(v):

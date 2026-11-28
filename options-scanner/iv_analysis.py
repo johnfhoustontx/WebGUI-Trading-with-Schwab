@@ -32,8 +32,14 @@ Version 1.0.1 Changes:
 
 import math
 import logging
+import pathlib as _pathlib
+import sys as _sys
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
+
+_sys.path.insert(0, str(_pathlib.Path(__file__).resolve().parents[1]))  # repo root
+from shared import expected_move as _em  # noqa: E402 - the ONE expected move
+from shared.numeric import finite as _finite  # noqa: E402
 
 log = logging.getLogger("scanner")
 TZ = ZoneInfo("America/Chicago")
@@ -253,11 +259,15 @@ def calc_expected_move(price, iv_pct, dte):
         dict with move_dollars, move_pct, upper_1sd, lower_1sd,
         upper_2sd, lower_2sd
     """
-    if not price or not iv_pct or iv_pct <= 0 or dte < 0:
+    # Since 2026-11-28 a NaN, an infinity or a bool is no reading (it used to
+    # come back as a NaN or infinite move), nor is a negative price, and a
+    # missing or text ``dte`` is None rather than a TypeError.
+    iv, d = _finite(iv_pct), _finite(dte)
+    if iv is None or iv <= 0 or d is None or d < 0:
         return None
-
-    iv = iv_pct / 100.0
-    em_1sd = price * iv * math.sqrt(max(dte, 0.25) / 365.0)
+    em_1sd = _em.one_sigma(price, iv / 100.0, max(d, 0.25))
+    if not em_1sd:
+        return None
     em_2sd = em_1sd * 2.0
     em_pct = em_1sd / price * 100.0
 

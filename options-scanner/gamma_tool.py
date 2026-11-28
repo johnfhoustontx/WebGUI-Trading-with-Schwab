@@ -349,49 +349,6 @@ class GammaEngine:
 
         return result
 
-    def calc_expected_move_from_chain(self, chain):
-        """Calculate 0-DTE expected move from ATM IV.
-
-        EM = spot * atm_iv * sqrt(hours_left / (365 * 24))
-        Returns float or None.
-        """
-        if not chain:
-            return None
-
-        spot = chain.get("underlyingPrice", 0)
-        if spot <= 0:
-            return None
-
-        call_map = chain.get("callExpDateMap", {})
-        put_map = chain.get("putExpDateMap", {})
-        today = datetime.now(TZ).strftime("%Y-%m-%d")
-
-        strikes_data = {}
-        exp_key, _ = self._find_nearest_exp_key(call_map, today)
-        if exp_key:
-            for sk, contracts in call_map[exp_key].items():
-                strikes_data.setdefault(sk, []).extend(contracts)
-        exp_key, _ = self._find_nearest_exp_key(put_map, today)
-        if exp_key:
-            for sk, contracts in put_map[exp_key].items():
-                strikes_data.setdefault(sk, []).extend(contracts)
-
-        atm_iv = self._get_atm_iv(strikes_data, spot)
-        if atm_iv is None or atm_iv <= 0:
-            return None
-
-        # Hours left until close (4:15 PM ET = 3:15 PM CT)
-        now = datetime.now(TZ)
-        close_hour, close_min = 15, 15  # 3:15 PM CT
-        hours_left = (close_hour - now.hour) + (close_min - now.minute) / 60.0
-        if hours_left <= 0:
-            hours_left = 0.1  # small default if past close
-
-        # atm_iv from Schwab is in percentage (e.g. 25.5 for 25.5%)
-        iv_decimal = atm_iv / 100.0
-        em = spot * iv_decimal * math.sqrt(hours_left / (365 * 24))
-        return round(em, 2)
-
     def calc_charm_from_chain(self, chain, use_volume=False):
         """Compute Charm Exposure (ChEX) by strike from an option chain.
 

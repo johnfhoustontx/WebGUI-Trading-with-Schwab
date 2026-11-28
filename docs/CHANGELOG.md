@@ -4,7 +4,41 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-11-28 (**One mid price: a crossed, non-finite or bool quote is no market anywhere.**)
+**Last updated:** 2026-11-28 (**One expected move: a NaN, infinite or bool input is no move anywhere.**)
+
+- **The duplicate.** `spot * iv * sqrt(days / 365)` was written out at a dozen
+  sites in six files, and the ATM-IV inversion (`daily_move * sqrt(365) / spot`)
+  twice, word for word (`scanner_engine.decimal_atm_iv`,
+  `compute.scan_vol_inputs`). One input battery, run through every caller
+  before the change, showed:
+  - `iv_analysis.calc_expected_move` (the engine's root, read by the scan,
+    scoring and the trade analyzer) turned a NaN or infinite IV or day count
+    into a NaN or infinite move, a negative spot into a negative move, and
+    raised on a missing or text `dte`;
+  - `em_cone` raised `OverflowError` on an infinite `dte` and drew NaN or
+    negative cones; `project_em_cone` drew NaN fans;
+  - the two inversions passed a negative, NaN or infinite IV on as the scan's
+    volatility, and a negative `current_iv` came back as -20.0;
+  - `strategy_scanner._half_em` raised on a missing `dte` and gave a negative
+    wing target for a negative spot;
+  - a `True` spot or IV priced as 1 in most of them.
+- **The fix.** `shared/expected_move.py`: `one_sigma(spot, iv, days)` (IV a
+  decimal, calendar days), `iv_from_daily_move`, `iv_decimal` (the >1.5
+  percent idiom) and `scan_atm_iv`. Each site keeps its own day-count floor
+  (a quarter day, half a day, one day). Moved: `iv_analysis`, `scanner_engine`,
+  `strategy_scanner`, five sites in `compute.py`, and the Symbol page's
+  `symbol_facts.expected_move` (Tier 1 may import it:
+  `webgui/tests/test_expected_move_tier1.py`).
+- **Removed:** `gamma_tool.GammaEngine.calc_expected_move_from_chain`, which had
+  no caller and computed time to close inline at 15:15 CT.
+- **Re-measured after:** every valid input gives the same answer it did;
+  `symbol_facts.expected_move`, `_covered_pop` and `payoff_curve` are
+  unchanged over the whole battery.
+- **Left alone:** the measurement tools (`tools/sweep_*`,
+  `tools/measure_structure_scan.py`), which mirror production on clean data,
+  and the `daily_em * sqrt(dte)` rescalings of a move already computed.
+
+**Prior —** 2026-11-28 (**One mid price: a crossed, non-finite or bool quote is no market anywhere.**)
 
 - **The duplicate.** `(bid + ask) / 2` was written out at 24 sites in 17 files,
   with five ideas of a market. One quote battery, run through every caller

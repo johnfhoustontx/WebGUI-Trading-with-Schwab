@@ -140,6 +140,10 @@ usable number" the same way) ·
 `webgui/tests/test_quotes_tier1.py`: the ONE mid price, `mid` / `contract_mid`
 / `mark_or_mid`; a crossed, non-finite or bool quote is never a market, and
 whether a zero bid is one is the caller's `zero_bid_max_ask`) ·
+`shared.expected_move` (since 2026-11-28; `math` + `shared.numeric` only, pinned
+by `webgui/tests/test_expected_move_tier1.py`: the ONE `spot * iv * sqrt(days/365)`,
+`one_sigma`, its inversion and the percent/decimal IV idiom; the day-count floor
+stays the caller's) ·
 `shared.config_toml` (since 2026-09-19; stdlib-only — `tomllib`/`os`/`json`/`re`
 — used by `config_store.py` behind Settings → Configuration to read the shipped
 files and write the operator's `config/local/` overrides) ·
@@ -643,7 +647,8 @@ a worktree needs its absolute path.
   `scoring/_common.py` holds `clamp` and `num`; `shared/numeric.py` holds the
   named numeric guards (`finite`, `parsed_finite`), and
   `shared/tests/test_numeric.py` fails on a NEW private `_num` / `_finite`.
-  A mid price is `shared/quotes.py`; never write `(bid + ask) / 2` again.
+  A mid price is `shared/quotes.py`; never write `(bid + ask) / 2` again. An
+  expected move is `shared/expected_move.py`; never write `sqrt(days / 365)` again.
 - A heredoc mangles backslash escapes into a test that asserts nothing: write
   test files with the editor, not `cat <<EOF`.
 

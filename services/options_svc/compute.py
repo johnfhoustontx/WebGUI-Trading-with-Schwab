@@ -72,6 +72,8 @@ from shared.numeric import positive_finite as _usable_spot  # noqa: E402
 # float is None rather than an OverflowError (audit CQ-07, group 4).
 from shared.numeric import parsed_finite as _num  # noqa: E402
 from shared import quotes as _quotes  # noqa: E402 - the ONE mid price
+from shared import expected_move as _em  # noqa: E402 - the ONE expected move
+from shared.numeric import positive_finite as _positive_finite  # noqa: E402
 
 
 def run_scan() -> dict:
@@ -931,14 +933,12 @@ def scan_vol_inputs(iv, spot):
     which avoids the percent/decimal trap (``dem = spot·iv_dec·√(1/365)``); failing
     that, ``current_iv`` (a PERCENT above 1.5), else 0.20."""
     iv = iv or {}
-    dem = ((iv.get("expected_moves") or {}).get("daily") or {}).get("move_dollars")
-    atm_iv = None
-    if dem and spot and spot > 0:
-        atm_iv = (dem * math.sqrt(365.0)) / spot
-    if not atm_iv:
-        civ = iv.get("current_iv")
-        atm_iv = (civ / 100.0) if (civ and civ > 1.5) else (civ or 0.20)
-    return dem, atm_iv
+    # shared.expected_move since 2026-11-28 (the same function as
+    # scanner_engine.decimal_atm_iv): an unusable move is None, and a negative,
+    # NaN, infinite or bool reading is never the scan's volatility.
+    dem = _positive_finite(
+        ((iv.get("expected_moves") or {}).get("daily") or {}).get("move_dollars"))
+    return dem, _em.scan_atm_iv(dem, spot, iv.get("current_iv"))
 
 
 def swing_scan(symbol, dte_min, dte_max, put_d_min, put_d_max,
@@ -1631,9 +1631,8 @@ def _covered_pop(spot, breakeven, leg_iv, dte):
     d = _num(dte)
     if s is None or be is None or iv is None or d is None or s <= 0 or iv <= 0:
         return None
-    iv_dec = iv / 100.0 if iv > 1.5 else iv
-    sigma = s * iv_dec * math.sqrt(max(d, 0.5) / 365.0)
-    if sigma <= 0:
+    sigma = _em.one_sigma(s, _em.iv_decimal(iv), max(d, 0.5))
+    if not sigma:
         return None
     z = (be - s) / sigma
     return round((1.0 - 0.5 * (1 + math.erf(z / math.sqrt(2)))) * 100.0, 1)
@@ -5528,13 +5527,12 @@ def _session_expected_move(chain):
     """A stable **1-day** expected move (``spot · ATM_IV · √(1/365)``) for the Analyze
     briefing — the time-of-day-independent 'expected move' a trader reads.
 
-    The engine's ``calc_expected_move_from_chain`` is a 0-DTE *remaining-hours-to-close*
-    EM: off-hours / on weekends ``hours_left`` clamps to 0.1h and near the close it
-    decays to ~0, so it collapses to a misleadingly tiny number (e.g. SPX ≈ 3). This
-    uses the same nearest-expiry ATM IV but a fixed 1-day horizon so the EM band on
-    the ladder + the 'Exp. move' tile stay meaningful all day. Returns float or None
-    (fully defensive — reuses the engine's static ATM-IV helpers)."""
-    import math
+    A remaining-hours-to-close EM (the engine once had one, removed 2026-11-28 with
+    no caller) collapses off-hours and near the close to a misleadingly tiny number
+    (e.g. SPX ≈ 3). This uses the nearest-expiry ATM IV with a fixed 1-day horizon
+    so the EM band on the ladder + the 'Exp. move' tile stay meaningful all day.
+    Returns float or None (fully defensive — reuses the engine's static ATM-IV
+    helpers; the move is ``shared.expected_move.one_sigma``)."""
     import datetime as _dt
     import gamma_tool as gt
     try:
@@ -5550,10 +5548,11 @@ def _session_expected_move(chain):
             if key:
                 for sk, contracts in mp[key].items():
                     strikes.setdefault(sk, []).extend(contracts)
-        atm_iv = gt.GammaEngine._get_atm_iv(strikes, spot)  # percent, e.g. 12.5
-        if not atm_iv or atm_iv <= 0:
+        atm_iv = _finite(gt.GammaEngine._get_atm_iv(strikes, spot))  # percent, e.g. 12.5
+        if atm_iv is None or atm_iv <= 0:
             return None
-        return round(spot * (atm_iv / 100.0) * math.sqrt(1.0 / 365.0), 2)
+        em = _em.one_sigma(spot, atm_iv / 100.0, 1)
+        return round(em, 2) if em else None
     except Exception:  # noqa: BLE001 — EM is best-effort; missing → None → '—'.
         _degrade.degraded("options._session_expected_move")
         return None
@@ -5645,15 +5644,16 @@ def project_em_cone(spot, atm_iv, marks, now):
     """Up/mid/down expected-move fan over the future marks (flat-spot midline).
     half_width(τ) = spot*atm_iv*sqrt(τ/365), τ = calendar days from ``now`` to the mark.
     ``now`` (and the marks) must be timezone-aware; a naive ``now`` degrades to empty
-    lists defensively. Returns {"mid":[...], "up":[...], "down":[...]} (empty if unusable)."""
-    import math
+    lists defensively. Returns {"mid":[...], "up":[...], "down":[...]} (empty if unusable).
+    A NaN, infinite or bool spot or IV is unusable (it drew a NaN fan until 2026-11-28)."""
     out = {"mid": [], "up": [], "down": []}
     try:
-        if not spot or spot <= 0 or not atm_iv or atm_iv <= 0 or not marks:
+        spot, atm_iv = _finite(spot), _finite(atm_iv)
+        if spot is None or spot <= 0 or atm_iv is None or atm_iv <= 0 or not marks:
             return out
         for m in marks:
             tau_days = max(0.0, (m - now).total_seconds() / 86400.0)
-            hw = spot * atm_iv * math.sqrt(tau_days / 365.0)
+            hw = _em.one_sigma(spot, atm_iv, tau_days)
             out["mid"].append(spot)
             out["up"].append(spot + hw)
             out["down"].append(spot - hw)
@@ -9007,14 +9007,17 @@ def em_cone(spot, atm_iv, dte, start_ts_ms, holidays=None, trading_days_only=Fal
     nobody enumerated is still correct. ``holidays`` is an OPTIONAL container of
     EXTRA closures unioned on top (ad-hoc closures the calendar cannot derive:
     days of mourning, weather); it is not the source of the holiday list."""
-    import math
     import datetime as _dt
     from shared import market_calendar as _mc
-    if not isinstance(spot, (int, float)) or not isinstance(atm_iv, (int, float)):
+    # Since 2026-11-28 a NaN, infinite or bool spot or IV and a non-positive spot
+    # draw no cone (they drew NaN or negative ones), and an infinite dte is no
+    # dte (it raised OverflowError). A zero IV is still a real, flat cone.
+    spot, atm_iv = _finite(spot), _finite(atm_iv)
+    if spot is None or spot <= 0 or atm_iv is None:
         return {"upper": [], "lower": []}
     try:
         dte = int(dte)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return {"upper": [], "lower": []}
     if dte <= 0 or atm_iv < 0:
         return {"upper": [], "lower": []}
@@ -9027,7 +9030,7 @@ def em_cone(spot, atm_iv, dte, start_ts_ms, holidays=None, trading_days_only=Fal
             if not _mc.is_trading_day(d) or d in holidays:
                 continue
         ts = int(start_ts_ms) + t * _DAY_MS
-        width = spot * atm_iv * math.sqrt(t / 365.0)
+        width = _em.one_sigma(spot, atm_iv, t)
         upper.append([ts, round(spot + width, 2)])
         lower.append([ts, round(spot - width, 2)])
     return {"upper": upper, "lower": lower}
