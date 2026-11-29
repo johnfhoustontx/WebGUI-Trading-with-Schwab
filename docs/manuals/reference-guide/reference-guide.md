@@ -4902,7 +4902,8 @@ is strictly read-only; no action on this page can affect your account.
 trade on the Holdings cards and pushes one notice when its price is close to its
 stop and one when it reaches it (the *Portfolio stop* row under Settings → General).
 The stop is your working stop order at Schwab, read from the account once a minute;
-a trade with no stop order gets no notice. The app sends nothing to Schwab. The User Guide's Portfolio section has the detail.
+a trade with no stop order is judged against one worked out from your ThinkorSwim
+stop percentages, and the notice says so. The app sends nothing to Schwab. The User Guide's Portfolio section has the detail.
 
 **Holdings** — one card per Schwab account, named by the alias you gave it for live
 orders (Settings → Configuration, `config/local/live_orders.toml`); an account with no

@@ -1829,8 +1829,8 @@ then Shares / Options / Other tables inside it. The rows are the service's
   (`market_calendar.is_session_open`), and pushes to the `portfolio_stop`
   category when an option row's mark is close to, then through, its working
   stop order at Schwab (each watched account's orders read every `orders_sec`
-  through the proxy's `GET /orders/{hash}`; `fallback` can name a computed stop
-  for a trade with none) (`services/portfolio_svc/stop_alerts.py`). It writes
+  through the proxy's `GET /orders/{hash}`; a trade with none is judged against
+  `fallback`, a computed stop) (`services/portfolio_svc/stop_alerts.py`). It writes
   no cache view; its memory is `portfolio-analyzer/data/stop_alerts.json`, and
   an account's hash stays in the service's memory.
 

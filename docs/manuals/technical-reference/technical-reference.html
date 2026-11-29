@@ -4877,7 +4877,7 @@ exactly its legs' symbols. A stated <code>stopPrice</code> gives the <em>order</
 several, the one the mark reaches first). A <code>TRAILING_STOP</code> with no price gives
 the <em>trailing</em> rule from its own <code>stopPriceOffset</code> (<code>stopPriceLinkType</code>
 <code>PERCENT</code> or <code>VALUE</code>). A trade with no working stop gets <code>fallback</code>'s computed
-rule, or none (<code>"none"</code>, shipped) and is not judged. A read older than five
+rule (<code>"thinkorswim"</code>, shipped), or none (<code>"none"</code>) and is not judged. A read older than five
 times <code>orders_sec</code> makes the account's stops unknown and its trades unjudged.
 The computed rules (<code>fixed</code>, <code>trailing</code>, <code>thinkorswim</code> = <code>tos_order.toml
 stop_type</code>) take their percentages from <code>config/tos_order.toml</code>.</p>

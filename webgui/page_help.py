@@ -2016,8 +2016,9 @@ Your **real** Schwab holdings, with context.
 - P&L streams live; **Refresh** rebuilds the grades.
 - **Stop notices** — in market hours you get one push when an open option trade
   is close to its stop and one when it reaches it. The stop is your working
-  stop order at Schwab, re-read every minute; a trade with no stop order gets
-  no notice. It only tells you; nothing is sent to Schwab (Settings →
+  stop order at Schwab, re-read every minute; a trade with no stop order is
+  judged against a stop worked out from your ThinkorSwim stop percentages, and
+  the notice says which. It only tells you; nothing is sent to Schwab (Settings →
   Configuration → Portfolio).
 """,
     "/market": """

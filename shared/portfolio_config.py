@@ -25,7 +25,7 @@ DEFAULTS = {
         # "schwab": the working stop order at Schwab.
         "stop": "schwab",
         # What a trade with no working stop order is judged against.
-        "fallback": "none",
+        "fallback": "thinkorswim",
         "near_pct": 20.0,
         "interval_sec": 5,
         "confirm_sec": 15,

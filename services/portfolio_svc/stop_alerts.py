@@ -20,8 +20,9 @@ Rules it keeps:
   carrying a stop whose legs are exactly a trade's contracts is that trade's
   stop. A trailing order that states no price is followed from its own offset
   and the best mark seen, which is an estimate. A trade with no such order is
-  not judged unless ``fallback`` names a computed stop: the opening price
-  moved by ``config/tos_order.toml``'s percentages, fixed or trailing. While
+  judged against ``fallback``, a computed stop (the opening price moved by
+  ``config/tos_order.toml``'s percentages, fixed or trailing), or not at all
+  with ``fallback = "none"``. While
   the orders cannot be read, no trade is judged: unknown is not "no stop".
 * **No reading is not a breach.** A leg with no market value, or a trade whose
   mark comes out at zero or below, has no mark: its timers reset and nothing

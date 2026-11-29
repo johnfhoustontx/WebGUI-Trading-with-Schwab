@@ -3733,9 +3733,9 @@ _PORTFOLIO = ConfigFile(
                   kind="choice",
                   choices=("schwab", "thinkorswim", "fixed", "trailing")),
             Field("stop_alerts.fallback", "A trade with no stop order",
-                  "Only with Which stop on schwab. none leaves a trade with "
-                  "no working stop order unjudged; the others judge it "
-                  "against that computed stop.",
+                  "Only with Which stop on schwab. A trade with no working "
+                  "stop order is judged against this computed stop, and the "
+                  "notice says so. none leaves it unjudged.",
                   kind="choice",
                   choices=("none", "thinkorswim", "fixed", "trailing")),
             Field("stop_alerts.near_pct", "Close to the stop",

@@ -27,7 +27,8 @@ last = ["IRA"]
 # are exactly a trade's contracts is that trade's stop. A trailing order that
 # states no price is followed from its own offset and the best mark the monitor
 # has seen, which is an estimate. A trade with no working stop order is judged
-# against `fallback`, or not at all with fallback = "none".
+# against `fallback`, a computed stop (the operator's choice, 2026-11-29), or
+# not at all with fallback = "none". The notice says which stop it is about.
 #
 # The computed stops (for `stop` or `fallback`) come from the price the trade
 # opened at and config/tos_order.toml's [credit] / [debit] percentages:
@@ -37,7 +38,7 @@ last = ["IRA"]
 enabled = true
 skip = ["IRA"]                 # accounts whose NAME holds one of these whole words are not watched ([] = watch all)
 stop = "schwab"                # "schwab" (your working stop orders), or a computed stop: "thinkorswim", "fixed", "trailing"
-fallback = "none"              # with stop = "schwab", a trade with no working stop order: "none" (not judged), "thinkorswim", "fixed" or "trailing"
+fallback = "thinkorswim"       # with stop = "schwab", a trade with no working stop order: a computed stop ("thinkorswim", "fixed", "trailing") or "none" (not judged)
 near_pct = 20.0                # "close to the stop": this % or less of the way from the opening (or best) price to the stop is left
 interval_sec = 5               # how often the marks are checked (they arrive on the option stream; no Schwab call)
 confirm_sec = 15               # the mark must stay near, or through, the stop this long before a notice goes out

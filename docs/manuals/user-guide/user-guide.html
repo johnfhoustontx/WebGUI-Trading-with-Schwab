@@ -4370,9 +4370,12 @@ trade bought for 2.00 with its stop order at 1.00 is "close" from 1.20.</p>
 <li>A <strong>trailing</strong> stop order that does not state its current level is followed
   from its own trail amount and the best price the app has seen, and the
   notice says the level is estimated.</li>
-<li><strong>A trade with no working stop order gets no notice</strong> as shipped. To have
-  such trades judged against a stop worked out from the price they opened at
-  and your ThinkorSwim stop percentages, set <em>A trade with no stop order</em>.</li>
+<li><strong>A trade with no working stop order</strong> is judged against a stop worked out
+  from the price it opened at and your ThinkorSwim stop percentages (Settings
+  → Configuration → <em>ThinkorSwim order</em>): a 1.00 credit with a 100% stop has
+  its stop at 2.00. The notice says <em>computed</em> so you know no order is
+  working. Set <em>A trade with no stop order</em> to <em>none</em> to leave such trades
+  alone.</li>
 <li>If Schwab's orders cannot be read for about five minutes, no trade is judged
   until they can be: the app does not guess.</li>
 <li>A stop order entered more than 60 days ago is not found.</li>

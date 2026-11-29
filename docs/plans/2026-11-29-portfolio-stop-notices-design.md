@@ -25,7 +25,8 @@ been breached."
   `GET /orders/{hash}` (built for the live-order reconcile), and the
   percentages in `config/tos_order.toml` that the ThinkorSwim paste order and
   the live ticket use. **The operator chose the working orders** (2026-11-29);
-  the computed stop stays as a setting and as the optional fallback.
+  the computed stop stays as a setting, and the operator also chose it as the
+  fallback for a trade with no working stop order (`fallback = "thinkorswim"`).
 
 ## Decisions
 
@@ -33,8 +34,8 @@ been breached."
   which position an order closes, so a live stop order whose legs' symbols are
   exactly the trade's legs is that trade's stop. Quantity is not compared: a
   stop on part of the position still marks the level.
-- **Unknown is not "no stop".** A trade with no working stop is unjudged (or
-  on the fallback); an account whose orders could not be read for five
+- **Unknown is not "no stop".** A trade with no working stop is on the fallback
+  (or unjudged with `"none"`); an account whose orders could not be read for five
   intervals is unjudged whatever the fallback says.
 - **A trailing order with no stated price** is followed from its own offset
   and the best mark seen, and the notice says "level estimated": the monitor

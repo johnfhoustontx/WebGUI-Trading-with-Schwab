@@ -23,10 +23,11 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
   the trade's contracts is that trade's stop (`working_stops`, `order_rule`).
   A trailing order that states no price is followed from its own offset and
   the best mark seen, and the notice says the level is estimated. A trade with
-  no working stop order is not judged unless `fallback` names a computed stop
-  (the opening price moved by `config/tos_order.toml`'s percentages: `fixed`,
-  `trailing`, or `thinkorswim` for whichever that file uses); `stop` can be set
-  to one of those to skip the orders altogether. While an account's orders
+  no working stop order is judged against `fallback`, a computed stop (the
+  opening price moved by `config/tos_order.toml`'s percentages: `fixed`,
+  `trailing`, or `thinkorswim`, shipped, for whichever that file uses);
+  `"none"` leaves it unjudged, and the notice says which stop it is about.
+  `stop` can be set to a computed one to skip the orders altogether. While an account's orders
   cannot be read (five missed reads), its trades are not judged: unknown is
   not "no stop". "Close" is `near_pct` (20) or less of the way from the
   opening (or best) price to the stop left.

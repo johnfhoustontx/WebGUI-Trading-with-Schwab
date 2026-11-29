@@ -63,7 +63,7 @@ def test_the_order_uses_the_configured_words(monkeypatch):
 
 def test_the_shipped_stop_alert_settings():
     assert pc.stop_alerts() == {
-        "enabled": True, "skip": ["IRA"], "stop": "schwab", "fallback": "none",
+        "enabled": True, "skip": ["IRA"], "stop": "schwab", "fallback": "thinkorswim",
         "near_pct": 20.0, "interval_sec": 5, "confirm_sec": 15,
         "orders_sec": 60, "orders_lookback_days": 60}
 
