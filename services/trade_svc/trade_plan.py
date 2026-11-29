@@ -39,18 +39,10 @@ ATR_STOP_MULTIPLE = 1.8
 # opened and closed model positions and crashed the trade plan's int().
 from shared.numeric import parsed_finite as _num
 
-def _add_trading_days(start, n):
-    """``n`` trading days after ``start`` (weekends skipped).
-
-    Holidays are NOT skipped: this is a review date, and being one session out
-    twice a year costs nothing, while importing a market calendar here would
-    buy precision the number does not have."""
-    d, added = start, 0
-    while added < n:
-        d += dt.timedelta(days=1)
-        if d.weekday() < 5:
-            added += 1
-    return d
+# ``n`` sessions after ``start`` on the NYSE calendar. Until 2026-11-28 this and
+# the model book each counted weekdays only, so a 20-day time stop crossing a
+# holiday fell one session early and could land on a closed day.
+from shared.market_calendar import add_trading_days as _add_trading_days
 
 
 def _side_from(swing):

@@ -37,14 +37,9 @@ _TRADEABLE_STATUS = "ok"
 # An infinity (and an int too large for a float) is no reading either: it
 # opened and closed model positions and crashed the trade plan's int().
 from shared.numeric import parsed_finite as _num
-
-def _add_trading_days(start, n):
-    d, added = start, 0
-    while added < n:
-        d += dt.timedelta(days=1)
-        if d.weekday() < 5:
-            added += 1
-    return d
+# The trade plan's time stop and this book's are the SAME date: both count
+# sessions on the one NYSE calendar.
+from shared.market_calendar import add_trading_days as _add_trading_days
 
 
 def wanted_symbols(board):

@@ -44,10 +44,11 @@ class TestTheTimeStop:
         plan = tp.build(_analysis(), today=dt.date(2026, 8, 24))
         assert plan["time_stop_trading_days"] == 20
 
-    def test_it_resolves_to_a_real_DATE_skipping_weekends(self):
-        # 2026-08-24 is a Monday; 20 trading days later is 2026-09-21.
+    def test_it_resolves_to_a_real_DATE_skipping_weekends_and_holidays(self):
+        # 2026-08-24 is a Monday; 20 SESSIONS later is 2026-09-22, because
+        # Labor Day (09-07) is shut. Weekdays only said 09-21 until 2026-11-28.
         plan = tp.build(_analysis(), today=dt.date(2026, 8, 24))
-        assert plan["time_stop_date"] == "2026-09-21"
+        assert plan["time_stop_date"] == "2026-09-22"
 
     def test_it_says_WHY_rather_than_just_when(self):
         plan = tp.build(_analysis(), today=dt.date(2026, 8, 24))

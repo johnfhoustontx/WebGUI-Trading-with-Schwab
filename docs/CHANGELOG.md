@@ -4,7 +4,23 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-11-28 (**One rank correlation: `shared.ml.metrics.ranks` / `spearman`.**)
+**Last updated:** 2026-11-28 (**One "N sessions later": `shared.market_calendar.add_trading_days`.**)
+
+- **The duplicate.** `services/trade_svc/trade_plan.py` (the Trade Plan's time
+  stop) and `services/trade_svc/model_book.py` (the model book's `time_stop_on`)
+  each counted weekdays only. Measured over two years of start dates and
+  n in (0, 1, 5, 20): 641 of 2,920 answers moved, each a session or more later,
+  and 104 of the old answers were an NYSE holiday.
+- **The fix.** `shared/market_calendar.add_trading_days(d, n)` counts sessions on
+  the one calendar (weekends and holidays skipped; `d` itself for n <= 0), and
+  both callers bind it. A 20-session time stop now ends on the 20th session.
+  Positions already open keep the date they stored.
+- **The pin.** `shared/tests/test_add_trading_days.py` (Thanksgiving, Christmas,
+  every answer a session, both callers bound, no private counter grows back).
+  `test_trade_plan`'s date pin was the bug itself (09-21 across Labor Day) and now
+  says 09-22.
+
+**Prior —** 2026-11-28 (**One rank correlation: `shared.ml.metrics.ranks` / `spearman`.**)
 
 - **The duplicate.** `sentiment-dashboard/scoring/daily_direction.py` (the
   five-state validation's ordinal IC) and `services/trade_svc/live_ic.py` (the

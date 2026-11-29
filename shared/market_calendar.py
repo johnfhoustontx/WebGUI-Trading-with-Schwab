@@ -211,6 +211,16 @@ def next_trading_day(d):
     raise ValueError(f"no trading day within {_MAX_SPAN_DAYS} days after {d}")
 
 
+def add_trading_days(d, n):
+    """The ``n``-th trading day after ``d`` (weekends AND NYSE holidays
+    skipped); ``d`` itself when ``n`` is 0 or less. ``d`` need not be a
+    trading day. A model that predicts "20 sessions" ends on the 20th
+    session, not on the 20th weekday."""
+    for _ in range(max(0, int(n))):
+        d = next_trading_day(d)
+    return d
+
+
 # ---------------------------------------------------------------------------
 # Sessions, config loading and the extended-hours activation gate
 # ---------------------------------------------------------------------------
