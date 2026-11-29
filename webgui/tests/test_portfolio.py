@@ -358,14 +358,16 @@ def test_the_option_columns_are_the_services_keys():
     # own test pins those headers): the page's fields are the service's keys.
     from_service = ["name", "strikes", "expiry", "contracts", "price",
                     "change_pct", "trade_price", "total_pl", "total_pl_pct",
-                    "day_pl"]
+                    "day_pl", "verdict"]
     assert [c["field"] for c in portfolio.OPTION_COLS] == from_service
+    assert portfolio.OPTION_COLS[-1]["label"] == "Progress"
+    # Shares ends in an empty column, under the Options table's Progress
     assert [c["field"] for c in portfolio.HOLDINGS_COLS] == [
         "symbol", "name", "quantity", "price", "change_pct", "trade_price",
-        "total_pl", "total_pl_pct", "day_pl"]
+        "total_pl", "total_pl_pct", "day_pl", "pad"]
     assert [c["label"] for c in portfolio.HOLDINGS_COLS] == [
         "Symbol", "Name", "Shares", "Current price", "Change %", "Trade Price",
-        "Unrealized P/L $", "Unrealized P/L %", "Day P/L"]
+        "Unrealized P/L $", "Unrealized P/L %", "Day P/L", ""]
 
 
 def _render_with(monkeypatch, payload):
@@ -394,11 +396,12 @@ def test_each_account_is_a_card_with_its_shares_and_options_tables(monkeypatch):
     assert [c["name"] for c in option_tbl._props["columns"]] == [
         c["name"] for c in portfolio.OPTION_COLS]
     # the P/L cells are coloured and the expiration can be highlighted
-    assert {"body-cell-day_pl", "body-cell-total_pl", "body-cell-expiry"} <= set(
-        option_tbl.slots)
+    assert {"body-cell-day_pl", "body-cell-total_pl", "body-cell-expiry",
+            "body-cell-strikes", "body-cell-verdict"} <= set(option_tbl.slots)
     shares_tbl = next(t for t in tables if any(r.get("symbol") == "S0" for r in t.rows))
     assert {"body-cell-day_pl", "body-cell-total_pl"} <= set(shares_tbl.slots)
-    assert "body-cell-expiry" not in shares_tbl.slots
+    assert not {"body-cell-expiry", "body-cell-strikes",
+                "body-cell-verdict"} & set(shares_tbl.slots)
     assert all("_day_pl_class" in r for r in option_tbl.rows)
 
 
@@ -438,9 +441,11 @@ def test_the_shares_and_options_columns_line_up():
     assert set(options) == {c["name"] for c in portfolio.OPTION_COLS}
     assert set(shares.values()) | set(options.values()) <= set(portfolio._W)
     # the six shared figure columns end at the same place: their widths match
-    tail = [c["name"] for c in portfolio.OPTION_COLS][-6:]
-    assert tail == [c["name"] for c in portfolio.HOLDINGS_COLS][-6:]
+    tail = [c["name"] for c in portfolio.OPTION_COLS][-7:-1]
+    assert tail == [c["name"] for c in portfolio.HOLDINGS_COLS][-7:-1]
     assert [shares[k] for k in tail] == [options[k] for k in tail]
+    # and after them, the empty Shares column is as wide as Progress
+    assert shares["pad"] == options["verdict"]
     # and Shares sits over Contracts
     assert shares["quantity"] == options["contracts"]
     cols, _num = portfolio._table_spec("OPTION")
@@ -450,14 +455,29 @@ def test_the_shares_and_options_columns_line_up():
 
 # ── Trade progress (services/portfolio_svc/progress.py) ──────────────────────
 
-def test_the_progress_table_is_one_of_an_accounts_tables_after_options():
+def test_progress_is_the_options_tables_last_column_not_a_table_of_its_own():
     keys = [key for key, _title, _spec in portfolio.ACCOUNT_TABLES]
-    assert keys.index("progress_rows") == keys.index("option_rows") + 1
-    cols, numeric = portfolio._table_spec("PROGRESS")
-    assert [c["field"] for c in cols] == ["trade", "verdict", "detail", "coming"]
-    assert numeric == ()
-    widths = portfolio.COLUMN_WIDTHS["PROGRESS"]
-    assert sum(widths.values()) == 100 and set(widths.values()) <= set(portfolio._W)
+    assert keys == ["shares_rows", "option_rows", "other_rows"]
+    assert "Trade progress" not in _src()
+    cols, _numeric = portfolio._table_spec("OPTION")
+    assert cols[-1]["name"] == "verdict" and cols[-2]["name"] == "day_pl"
+
+
+def test_where_a_trade_stands_is_the_verdicts_hover_text():
+    tpl = portfolio._VERDICT_SLOT
+    assert "<q-tooltip" in tpl and "props.row.verdict_detail" in tpl
+    assert 'v-if="props.row.verdict_detail"' in tpl          # no empty tooltip
+    assert ":class=\"props.row._verdict_class\"" in tpl and "style" not in tpl
+
+
+def test_the_short_strike_is_red_and_the_long_strike_green_with_no_words():
+    tpl = portfolio._STRIKES_SLOT
+    short = tpl[tpl.index("strike_short"):tpl.index("</span>")]
+    assert portfolio.TXT_DOWN in tpl.split("props.row.strike_short }}")[0]
+    long_part = tpl.split("props.row.strike_long }}")[0].rsplit("<span", 1)[1]
+    assert portfolio.TXT_UP in long_part and portfolio.TXT_DOWN not in long_part
+    assert "Short" not in tpl and "Long" not in tpl and "style" not in tpl
+    assert short
 
 
 def test_a_verdicts_tone_becomes_a_fixed_class():
@@ -468,11 +488,6 @@ def test_a_verdicts_tone_becomes_a_fixed_class():
         portfolio.VERDICT_CLASS["warn"], portfolio.VERDICT_CLASS["flat"], ""]
     assert portfolio.TXT_UP in portfolio.VERDICT_CLASS["pos"]
     assert portfolio.TXT_DOWN in portfolio.VERDICT_CLASS["neg"]
-
-
-def test_a_warning_coming_up_is_amber_and_anything_else_is_plain():
-    rows = portfolio.stamp_rows([{"coming_tone": "warn"}, {"coming_tone": "flat"}, {}])
-    assert [r["_coming_class"] for r in rows] == [portfolio.VERDICT_CLASS["warn"], "", ""]
 
 
 def test_every_tone_the_service_sends_has_a_class():

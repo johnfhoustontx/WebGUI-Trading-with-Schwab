@@ -46,8 +46,8 @@ orders_sec = 60                # how often each watched account's orders are rea
 orders_lookback_days = 60      # a stop order entered longer ago than this is not found (Schwab limits how far back the list goes)
 
 [progress]
-# The "Trade progress" table on each Holdings account card: one line per open
-# option trade saying how it is doing (services/portfolio_svc/progress.py). It
+# The Progress column of each Holdings account card's Options table: one word
+# per open option trade (and a sentence on hover) saying how it is doing (services/portfolio_svc/progress.py). It
 # describes; it recommends nothing and sends nothing. The mark is placed between
 # the price the trade opened at, its target (config/tos_order.toml target_pct)
 # and its stop (the one the stop notice uses: your working stop order at
@@ -85,7 +85,7 @@ grace_min = 20                 # a summary that could not be sent on time is sen
 # What is coming up for each open option trade (services/portfolio_svc/
 # events.py): an earnings report before it expires, an ex-dividend date for a
 # trade short a call, a short leg that could be assigned, and a pin on
-# expiration day. Shown in Trade progress and in the summary; a WARNING is also
+# expiration day. Shown in the Progress column's hover text and in the summary; a WARNING is also
 # pushed once (an assignment or pin once per session), in the regular session,
 # for the accounts the stop notice watches. It only tells. The dates come from
 # the earnings calendar and the dividend pull the trade service makes once a day

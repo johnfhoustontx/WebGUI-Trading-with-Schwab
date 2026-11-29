@@ -286,7 +286,8 @@ def test_format_payload_groups_shares_and_spreads_per_account(monkeypatch):
     assert len(group["option_rows"]) == 1
     row = group["option_rows"][0]
     assert row["name"] == "SPY Put Credit Spread"
-    assert row["strikes"] == "Short 600.00 / Long 595.00"
+    assert row["strikes"] == "600.00 / 595.00"
+    assert (row["strike_short"], row["strike_long"]) == ("600.00", "595.00")
     assert row["trade_price"] == "2.00" and row["price"] == "1.50"
 
 

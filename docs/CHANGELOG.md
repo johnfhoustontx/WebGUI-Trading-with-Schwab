@@ -4,7 +4,22 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-11-29 (**A tool that measures what Schwab serves overnight.**)
+**Last updated:** 2026-11-29 (**Portfolio: progress moves into the Options table.**)
+
+- **Names.** The two debit verticals are *Call Debit Spread* and *Put Debit
+  Spread* (were Bull Call Spread and Bear Put Spread), beside Call / Put Credit
+  Spread (`portfolio-analyzer/src/grouping.py`). The stop and progress pushes
+  use the same label, so they change too.
+- **Strikes.** The short strike is red and the long strike green, with no
+  "Short" / "Long" words (`strike_short`, `strike_long` on the row).
+- **Expiration.** The days left follow the date in parentheses.
+- **Progress.** The Options table ends in a Progress column: the verdict, with
+  where the trade stands and what is coming up as its hover text, and an amber
+  mark when something coming up is a warning. The separate Trade progress table
+  is gone from the page; `progress_rows` is still published for the dividend
+  pull. The Shares table has an empty last column so the figures stay in line.
+
+**Prior —** 2026-11-29 (**A tool that measures what Schwab serves overnight.**)
 
 - **Why.** Stocks start trading overnight (20:00 to 03:00 Central) on Sunday
   2026-12-06; listed options do not. Whether Schwab's quotes, chains, volume and

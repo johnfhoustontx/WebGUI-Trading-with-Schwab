@@ -7,8 +7,8 @@ formatting live in ``services/portfolio_svc``; the page reads the cached
 Holdings / Sectors / Performance — plus a per-position suggestion detail pane.
 
 **Holdings is by account** (2026-11-24): one card per linked Schwab account,
-named by its alias, each with a Shares table and an Options table, and a
-vertical spread is ONE options row (the pairing is the service's,
+named by its alias, each with a Shares table and an Options table (whose last
+column is each trade's progress), and a vertical spread is ONE options row (the pairing is the service's,
 ``portfolio-analyzer/src/grouping.py``). Sectors and Performance stay
 whole-book, keyed by symbol.
 
@@ -61,6 +61,9 @@ HOLDINGS_COLS = [
     {"name": "total_pl", "label": "Unrealized P/L $", "field": "total_pl"},
     {"name": "total_pl_pct", "label": "Unrealized P/L %", "field": "total_pl_pct"},
     {"name": "day_pl", "label": "Day P/L", "field": "day_pl"},
+    # Nothing in it: the Options table's Progress column sits to the right of
+    # the figures, and this keeps the two tables' figure columns in line.
+    {"name": "pad", "label": "", "field": "pad", "align": "left"},
 ]
 
 # The Options table under each account (``view_model.OPTION_COLUMNS``). One row
@@ -77,38 +80,32 @@ OPTION_COLS = [
     {"name": "total_pl", "label": "Unrealized P/L $", "field": "total_pl"},
     {"name": "total_pl_pct", "label": "Unrealized P/L %", "field": "total_pl_pct"},
     {"name": "day_pl", "label": "Day P/L", "field": "day_pl"},
-]
-
-# Trade progress under each account's Options (``portfolio_svc/progress.py``):
-# one row per open option trade, a verdict from a fixed set and a sentence.
-PROGRESS_COLS = [
-    {"name": "trade", "label": "Trade", "field": "trade", "align": "left"},
+    # How the trade is doing (``portfolio_svc/progress.py``): a verdict from a
+    # fixed set; where it stands, and what is coming up, is its hover text.
     {"name": "verdict", "label": "Progress", "field": "verdict", "align": "left"},
-    {"name": "detail", "label": "Where it stands", "field": "detail", "align": "left"},
-    {"name": "coming", "label": "Coming up", "field": "coming", "align": "left"},
 ]
 
 # Column widths, in percent of the card, so the Shares and Options tables of
 # one account line up: the six figure columns they share sit at the same
-# place in both, and Shares sits over Contracts. Each table's widths add to
+# place in both, Shares sits over Contracts, and the Shares table's empty
+# last column sits under Progress. Each table's widths add to
 # 100 (``test_portfolio`` holds it), and the table is ``table-fixed`` so the
 # browser keeps them whatever the cells hold. Fixed classes, one per width.
-_W = {7: "w-[7%]", 8: "w-[8%]", 9: "w-[9%]", 10: "w-[10%]",
-      12: "w-[12%]", 15: "w-[15%]", 17: "w-[17%]", 22: "w-[22%]",
-      28: "w-[28%]", 33: "w-[33%]", 40: "w-[40%]"}
-_SHARED_WIDTHS = {"price": 8, "change_pct": 8, "trade_price": 8,
-                  "total_pl": 10, "total_pl_pct": 9, "day_pl": 9}
+_W = {6: "w-[6%]", 7: "w-[7%]", 8: "w-[8%]", 9: "w-[9%]", 10: "w-[10%]",
+      12: "w-[12%]", 15: "w-[15%]", 29: "w-[29%]"}
+_SHARED_WIDTHS = {"price": 8, "change_pct": 7, "trade_price": 7,
+                  "total_pl": 9, "total_pl_pct": 9, "day_pl": 7}
 COLUMN_WIDTHS = {
-    "HOLDINGS": {"symbol": 8, "name": 33, "quantity": 7, **_SHARED_WIDTHS},
-    "OPTION": {"name": 17, "strikes": 15, "expiry": 9, "contracts": 7,
-               **_SHARED_WIDTHS},
-    "PROGRESS": {"trade": 22, "verdict": 10, "detail": 40, "coming": 28},
+    "HOLDINGS": {"symbol": 8, "name": 29, "quantity": 6, **_SHARED_WIDTHS,
+                 "pad": 10},
+    "OPTION": {"name": 15, "strikes": 12, "expiry": 10, "contracts": 6,
+               **_SHARED_WIDTHS, "verdict": 10},
 }
 # On the q-table, for the <table> inside it (Quasar's ``table-class`` prop
 # lands on the scroll wrapper, not the table). The fixed layout squeezes
 # rather than scrolls, so below the minimum the card scrolls sideways
 # instead of wrapping every cell.
-ACCOUNT_TABLE_CLASS = "[&_table]:table-fixed [&_table]:min-w-[960px]"
+ACCOUNT_TABLE_CLASS = "[&_table]:table-fixed [&_table]:min-w-[1100px]"
 
 
 def _sized(columns, widths):
@@ -122,7 +119,6 @@ def _sized(columns, widths):
 ACCOUNT_TABLES = (
     ("shares_rows", "Shares", "HOLDINGS"),
     ("option_rows", "Options", "OPTION"),
-    ("progress_rows", "Trade progress", "PROGRESS"),
     ("other_rows", "Other", "HOLDINGS"),
 )
 
@@ -220,8 +216,7 @@ def _table_spec(which):
     return {"HOLDINGS": (_sized(HOLDINGS_COLS, COLUMN_WIDTHS["HOLDINGS"]),
                          HOLDINGS_NUMERIC),
             "OPTION": (_sized(OPTION_COLS, COLUMN_WIDTHS["OPTION"]),
-                       OPTION_NUMERIC),
-            "PROGRESS": (_sized(PROGRESS_COLS, COLUMN_WIDTHS["PROGRESS"]), ())}[which]
+                       OPTION_NUMERIC)}[which]
 
 
 def account_layout(groups):
@@ -249,24 +244,31 @@ _PL_SLOT = r'''
     <span :class="props.row._{field}_class">{{{{ props.value }}}}</span>
   </q-td>
 '''
-# A trade's progress verdict → its colour, FIXED classes picked by the
+# A trade's progress verdict -> its colour, FIXED classes picked by the
 # service's ``verdict_tone`` (pos / neg / warn / flat).
 VERDICT_CLASS = {"pos": f"{TXT_UP} font-semibold", "neg": f"{TXT_DOWN} font-semibold",
                  "warn": f"{_t.TXT_WARN} font-semibold", "flat": "font-semibold"}
-_VERDICT_SLOT = r'''
+# The verdict, with where the trade stands (and what is coming up) as its
+# hover text. A row with no reading has none and shows no tooltip.
+# An amber mark follows it when something coming up for the trade is a warning.
+_VERDICT_SLOT = rf'''
   <q-td :props="props">
-    <span :class="props.row._verdict_class">{{ props.value }}</span>
+    <span :class="props.row._verdict_class">{{{{ props.value }}}}
+      <q-tooltip v-if="props.row.verdict_detail" max-width="360px"
+                 class="text-sm whitespace-pre-line">{{{{ props.row.verdict_detail }}}}</q-tooltip>
+    </span>
+    <span v-if="props.row.coming_tone === 'warn'" class="{_t.TXT_WARN}"> &#9888;</span>
   </q-td>
 '''
-# The trade's name and the sentence wrap: a fixed-layout table would
-# otherwise run one over the next column and cut the other off.
-_DETAIL_SLOT = r'''
-  <q-td :props="props" class="whitespace-normal">{{ props.value }}</q-td>
-'''
-# What is coming up for the trade: amber when one of its lines is a warning.
-_COMING_SLOT = r'''
-  <q-td :props="props" class="whitespace-normal">
-    <span :class="props.row._coming_class">{{ props.value }}</span>
+# The strikes: the short one red and the long one green, FIXED classes. A
+# row with neither half (an option whose symbol could not be read) shows the
+# service's own text.
+_STRIKES_SLOT = rf'''
+  <q-td :props="props">
+    <span v-if="props.row.strike_short" class="{TXT_DOWN}">{{{{ props.row.strike_short }}}}</span>
+    <span v-if="props.row.strike_short && props.row.strike_long"> / </span>
+    <span v-if="props.row.strike_long" class="{TXT_UP}">{{{{ props.row.strike_long }}}}</span>
+    <span v-if="!props.row.strike_short && !props.row.strike_long">{{{{ props.value }}}}</span>
   </q-td>
 '''
 _EXPIRY_SLOT = r'''
@@ -285,7 +287,6 @@ def stamp_rows(rows):
         for field in TONED_FIELDS:
             r[f"_{field}_class"] = TONE_CLASS.get(r.get(f"{field}_tone"), "")
         r["_expiry_class"] = EXPIRY_TODAY_CLASS if r.get("expires_today") else ""
-        r["_coming_class"] = VERDICT_CLASS["warn"] if r.get("coming_tone") == "warn" else ""
         r["_verdict_class"] = VERDICT_CLASS.get(r.get("verdict_tone"), "")
     return rows or []
 
@@ -419,17 +420,13 @@ def render():
                                 tbl = kit.table(cols_, row_key="row_id",
                                                 numeric=num_)
                                 tbl.classes(ACCOUNT_TABLE_CLASS)
-                                if spec == "PROGRESS":
-                                    tbl.add_slot("body-cell-verdict", _VERDICT_SLOT)
-                                    tbl.add_slot("body-cell-detail", _DETAIL_SLOT)
-                                    tbl.add_slot("body-cell-trade", _DETAIL_SLOT)
-                                    tbl.add_slot("body-cell-coming", _COMING_SLOT)
-                                else:
-                                    for field in TONED_FIELDS:
-                                        tbl.add_slot(f"body-cell-{field}",
-                                                     _PL_SLOT.format(field=field))
+                                for field in TONED_FIELDS:
+                                    tbl.add_slot(f"body-cell-{field}",
+                                                 _PL_SLOT.format(field=field))
                                 if spec == "OPTION":
                                     tbl.add_slot("body-cell-expiry", _EXPIRY_SLOT)
+                                    tbl.add_slot("body-cell-strikes", _STRIKES_SLOT)
+                                    tbl.add_slot("body-cell-verdict", _VERDICT_SLOT)
                                 tables[key] = tbl
                             if not tables:
                                 kit.empty("No positions in this account.")

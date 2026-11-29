@@ -146,6 +146,30 @@ def test_attach_gives_each_account_its_rows_from_the_monitors_stop(config):
     assert len(monitor.asked) == 1
 
 
+def test_attach_puts_each_trades_progress_on_its_own_options_row(config):
+    """The page's Progress column: the i-th option group is row ``a<n>:opt:<i>``,
+    and a group that is not a watched trade (here: expired) keeps its own cells."""
+    old = {"symbol": "AAPL  261120C00200000", "underlying": "AAPL",
+           "asset_type": "OPTION", "quantity": 1, "avg_price": 1.0, "market_value": 0.0}
+    model = {"accounts": [{"label": "Trading", "positions": [old] + _spread(1.30)}]}
+    payload = _payload(model)
+    payload["account_groups"][0]["option_rows"] = [
+        {"row_id": "a0:opt:0", "verdict": "—"}, {"row_id": "a0:opt:1", "verdict": "—"}]
+    pg.attach(payload, model, today=_DAY, monitor=_Monitor(None))
+    expired, spread = payload["account_groups"][0]["option_rows"]
+    assert expired == {"row_id": "a0:opt:0", "verdict": "—"}
+    assert (spread["verdict"], spread["verdict_tone"]) == ("Behind", "warn")
+    assert "Stop 2.00 (computed fixed stop)" in spread["verdict_detail"]
+    assert len(payload["account_groups"][0]["progress_rows"]) == 1
+
+
+def test_the_hover_text_is_where_it_stands_then_what_is_coming_up():
+    row = {"verdict": "Behind", "verdict_tone": "warn", "detail": "Now 1.30.",
+           "coming": "Earnings Tue.", "coming_tone": "warn"}
+    assert pg.option_cells(row)["verdict_detail"] == "Now 1.30.\nEarnings Tue."
+    assert pg.option_cells(dict(row, coming="–"))["verdict_detail"] == "Now 1.30."
+
+
 def test_a_trade_the_monitor_has_no_stop_for_is_read_against_the_computed_one(config):
     model = {"accounts": [{"label": "Trading", "positions": _spread(1.30)}]}
     payload = _payload(model)

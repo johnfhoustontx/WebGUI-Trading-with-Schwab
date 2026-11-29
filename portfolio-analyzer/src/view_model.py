@@ -18,6 +18,7 @@ Column definitions
 """
 from __future__ import annotations
 
+import datetime as _dt
 import math
 
 from src.evaluation import grade_letter
@@ -236,6 +237,7 @@ OPTION_COLUMNS = [
     {"key": "total_pl", "header": "Unrealized P/L $"},
     {"key": "total_pl_pct", "header": "Unrealized P/L %"},
     {"key": "day_pl", "header": "Day P/L"},
+    {"key": "verdict", "header": "Progress"},
 ]
 
 # The Shares (and Other) table under each account, one row per position.
@@ -314,12 +316,35 @@ def _price(value) -> str:
     return f"{value:,.2f}"
 
 
-def _strikes_cell(group) -> str:
+def _strike_cells(group) -> dict:
+    """``strikes`` (the whole cell as text, the short strike first), and the
+    two halves the page colours: ``strike_short`` and ``strike_long``, each
+    ``""`` when the row has no such leg. A single option is one or the other,
+    by the side it is held on."""
     if group.get("kind") == "spread":
-        return (f"Short {group['short_strike']:,.2f} / "
-                f"Long {group['long_strike']:,.2f}")
+        short = f"{group['short_strike']:,.2f}"
+        long_ = f"{group['long_strike']:,.2f}"
+        return {"strikes": f"{short} / {long_}",
+                "strike_short": short, "strike_long": long_}
     strikes = group.get("strikes") or ()
-    return f"{strikes[0]:,.2f}" if strikes else DASH
+    if not strikes:
+        return {"strikes": DASH, "strike_short": "", "strike_long": ""}
+    text = f"{strikes[0]:,.2f}"
+    is_short = float(group.get("contracts") or 0) < 0
+    return {"strikes": text, "strike_short": text if is_short else "",
+            "strike_long": "" if is_short else text}
+
+
+def _expiry_cell(expiry, today) -> str:
+    """The expiration date with the days left after it: ``2026-12-18 (19)``.
+    The date alone with no ``today`` or an unreadable date."""
+    if not expiry:
+        return DASH
+    try:
+        days = (_dt.date.fromisoformat(expiry) - _dt.date.fromisoformat(today)).days
+    except (TypeError, ValueError):
+        return expiry
+    return f"{expiry} ({days})"
 
 
 def _option_row(account_key, i, group, today=None) -> dict:
@@ -339,8 +364,11 @@ def _option_row(account_key, i, group, today=None) -> dict:
         "underlying": underlying,
         "strategy": group.get("label") or DASH,
         "name": f"{underlying} {group.get('label') or ''}".strip(),
-        "strikes": _strikes_cell(group),
-        "expiry": group.get("expiry") or DASH,
+        **_strike_cells(group),
+        "expiry": _expiry_cell(group.get("expiry"), today),
+        # The progress service fills these in (``portfolio_svc/progress.py``);
+        # a row it has no reading for keeps the dash.
+        "verdict": DASH, "verdict_tone": "flat", "verdict_detail": "",
         "contracts": _fmt_qty(abs(float(group.get("contracts") or 0))),
         # Per share like a quote. For a spread, the net: what it is worth now
         # (a credit spread: what it costs to buy back) and what it opened at.

@@ -3733,8 +3733,9 @@ P&L streams live tick-by-tick; press **Refresh** to rebuild sectors and grades.
 
 ### Trade progress — how each option trade is doing
 
-Under each account's Options table is a **Trade progress** table with one line
-per open option trade (a vertical spread is one trade). It places the trade's
+The last column of each account's Options table, **Progress**, says in a word
+how each open option trade is doing (a vertical spread is one trade). Hover
+over the word for where the trade stands. It places the trade's
 current price between three prices: the price it **opened** at, its **target**
 (the take-profit percentage of your ThinkorSwim orders: 50% below a credit, 70%
 above a debit as shipped) and its **stop** (the same stop the stop notices use:
@@ -3752,7 +3753,7 @@ ThinkorSwim stop percentage).
 | **Past its stop** | At or through the stop. |
 | **No price** | No usable price right now. |
 
-*Where it stands* gives the numbers: the price now, the price it opened at, how
+The hover text (*where it stands*) gives the numbers: the price now, the price it opened at, how
 far along it is, the stop and where that stop comes from, and the days left. A
 trade sold for 1.00 that costs 0.75 to buy back is "50% of the way to the 0.50
 target".
@@ -3782,8 +3783,9 @@ Settings → Configuration → *Portfolio* → *Scheduled summary*. To get just 
 day, set `after_open_min` or `before_close_min` to an empty list in
 `config/local/portfolio.toml`.
 
-**Coming up.** The last column says what is ahead of each trade. A line in amber
-is a warning, and is also pushed to you once while the market is open (an
+**Coming up.** The same hover text then says what is ahead of each trade. When
+one of those lines is a warning, an amber mark follows the progress word, and
+the warning is also pushed to you once while the market is open (an
 assignment or pin once per day), after it has held for a minute.
 
 | Line | When it shows | When it is a warning |
@@ -3801,7 +3803,7 @@ current stock price nothing is said about assignment. The pushes are the
 **Portfolio trade events** row under Settings → General → Push notifications;
 the limits are under Settings → Configuration → *Portfolio* → *Coming up*.
 
-The table describes each trade; it does not tell you what to do and sends
+The column describes each trade; it does not tell you what to do and sends
 nothing to Schwab. Working **target** orders are not read: the target is always
 the computed one. The percentages and the 2 days are under Settings →
 Configuration → *Portfolio* → *Trade progress*.

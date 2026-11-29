@@ -6590,10 +6590,10 @@ is strictly read-only; no action on this page can affect your account.</p>
 </table>
 <h3 id="reading-the-screen_28">Reading the screen</h3>
 <p><strong>Three subtabs: Holdings · Sectors · Performance.</strong></p>
-<p><strong>Trade progress.</strong> Under each account's Options, one line per open option trade says
-how it is doing (<em>On track</em>, <em>Near target</em>, <em>Behind</em>, <em>At risk</em>, <em>Past its stop</em>) and
-where its price stands between the price it opened at, its target and its stop. Open
-it to see at a glance which trades need a look; it describes, it does not advise.
+<p><strong>Trade progress.</strong> The last column of each account's Options table says how each open
+option trade is doing (<em>On track</em>, <em>Near target</em>, <em>Behind</em>, <em>At risk</em>, <em>Past its stop</em>);
+hover over it for where its price stands between the price it opened at, its target and
+its stop. Read it to see at a glance which trades need a look; it describes, it does not advise.
 A change of progress (to <em>Near target</em>, <em>Target reached</em>, <em>Behind</em> or <em>At risk</em>) also
 sends one push while the market is open, and a summary of every open trade is pushed
 half an hour after the open and half an hour before the close. Its <strong>Coming up</strong> column
@@ -6669,15 +6669,15 @@ spreads; legs in two expirations stay two rows.</p>
 <tbody>
 <tr>
 <td><strong>NAME</strong></td>
-<td>The underlying and the strategy: <em>SPY Put Credit Spread</em>, <em>Call Credit Spread</em> (credit), <em>Bull Call Spread</em>, <em>Bear Put Spread</em> (debit), or <em>Long/Short Call/Put</em> for an unpaired leg. Credit or debit is read off the strikes, never today's prices.</td>
+<td>The underlying and the strategy: <em>SPY Put Credit Spread</em>, <em>Call Credit Spread</em> (credit), <em>Call Debit Spread</em>, <em>Put Debit Spread</em> (debit), or <em>Long/Short Call/Put</em> for an unpaired leg. Credit or debit is read off the strikes, never today's prices.</td>
 </tr>
 <tr>
 <td><strong>STRIKES</strong></td>
-<td>The short and the long strike of a spread; the strike of a single option.</td>
+<td>The short strike in red, then the long strike in green; a single option shows its one strike in the colour of the side you hold.</td>
 </tr>
 <tr>
 <td><strong>EXPIRATION</strong></td>
-<td>The expiration date; an option that expires <strong>today</strong> (0 DTE) shows it as an amber badge.</td>
+<td>The expiration date, then the days left in parentheses: <em>2026-12-18 (19)</em>. An option that expires <strong>today</strong> (0 DTE) shows it as an amber badge.</td>
 </tr>
 <tr>
 <td><strong>CONTRACTS</strong></td>
@@ -6698,6 +6698,10 @@ spreads; legs in two expirations stay two rows.</p>
 <tr>
 <td><strong>DAY P/L</strong></td>
 <td>Today's profit or loss, summed over the legs.</td>
+</tr>
+<tr>
+<td><strong>PROGRESS</strong></td>
+<td>How the trade is doing, in a word; hover for where it stands and what is coming up. An amber mark after it means something coming up is a warning.</td>
 </tr>
 </tbody>
 </table>

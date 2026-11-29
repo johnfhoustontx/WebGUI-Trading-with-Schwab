@@ -1,5 +1,8 @@
 """How each open option trade in a Schwab account is doing, in a word and a
-sentence, for the Holdings tab's "Trade progress" table.
+sentence, for the Progress column of the Holdings tab's Options table (the
+word in the cell, the sentence on hover). There was a "Trade progress" table
+of its own until 2026-11-29; ``progress_rows`` is still published, for the
+dividend pull and the summary.
 
 A trade is what ``stop_alerts`` watches: one Holdings option row, a vertical
 spread as one trade. Its progress is where its mark stands between three
@@ -190,10 +193,22 @@ def rows_for(account_key, trades, today, settings, tos, stop_of, coming=None) ->
     return rows
 
 
+def option_cells(row) -> dict:
+    """What one progress row puts on its trade's Options row: the Progress
+    column's verdict and tone, and the hover text (where it stands, then what
+    is coming up when there is anything)."""
+    coming = row["coming"] if row["coming"] != "–" else ""
+    return {"verdict": row["verdict"], "verdict_tone": row["verdict_tone"],
+            "verdict_detail": "\n".join(p for p in (row["detail"], coming) if p),
+            "coming_tone": row["coming_tone"]}
+
+
 def attach(payload, model, today=None, monitor=None, prices=None, now=None) -> None:
-    """Give each account section of ``payload`` its ``progress_rows``. Mutates
+    """Give each account section of ``payload`` its ``progress_rows``, and each
+    of its ``option_rows`` its trade's progress (:func:`option_cells`): the
+    page shows it as the Options table's last column. Mutates
     ``payload["account_groups"]``. Never raises: a fault leaves the sections
-    without the table and is counted as a degrade.
+    without the progress and is counted as a degrade.
 
     The sections are in ``model["accounts"]`` order (``format_account_groups``),
     which is how a section finds its account's positions; a payload built with
@@ -211,11 +226,26 @@ def attach(payload, model, today=None, monitor=None, prices=None, now=None) -> N
         tos = tos_order_config.settings()
         stop_settings = portfolio_config.stop_alerts()
         for n, (acct, group) in enumerate(zip(accounts, groups)):
-            trades = stop_alerts.watched_trades([acct], [], today)
-            group["progress_rows"] = rows_for(
+            # The account's option groups in the order the Options table's
+            # rows were built in (``view_model.format_account_groups``): the
+            # i-th group is the row ``a<n>:opt:<i>``.
+            watched = [
+                (i, trade) for i, trade in enumerate(
+                    stop_alerts._trade(acct.get("label"), g)
+                    for g in stop_alerts.grouping.group_positions(
+                        acct.get("positions")).get("options") or [])
+                if trade is not None and trade["expiry"] >= today]
+            trades = [trade for _i, trade in watched]
+            rows = rows_for(
                 f"a{n}", trades, today, settings, tos,
                 lambda trade: monitor.stop_of(trade, stop_settings),
                 coming_up(trades, prices, now))
+            group["progress_rows"] = rows
+            on_row = {r.get("row_id"): r for r in group.get("option_rows") or []}
+            for (i, _trade), row in zip(watched, rows):
+                target = on_row.get(f"a{n}:opt:{i}")
+                if target is not None:
+                    target.update(option_cells(row))
     except Exception:  # noqa: BLE001 - the page keeps its other tables
         _degrade.degraded("portfolio.progress")
 

@@ -3712,7 +3712,7 @@ _PORTFOLIO = ConfigFile(
     name="portfolio.toml", title="Portfolio", icon="account_balance_wallet",
     summary="The order the Portfolio page's Holdings tab shows your Schwab "
             "accounts in, the notice when an option trade nears its stop, and the "
-            "Trade progress table.",
+            "Progress column.",
     # The portfolio service reads this file on every account fetch.
     restart=(),
     sections=(
@@ -3773,8 +3773,8 @@ _PORTFOLIO = ConfigFile(
                   "Schwab limits how far back its order list goes.",
                   kind="int", unit="days", min=1, max=365, step=1),
         )),
-        Section("Trade progress", "The table under each account's Options "
-                "that says how every open option trade is doing: where its "
+        Section("Trade progress", "The Progress column of each account's "
+                "Options table, which says how every open option trade is doing: where its "
                 "price stands between the price it opened at, its target "
                 "(the ThinkorSwim order page's target percentage) and its "
                 "stop (the one the stop notice uses). It describes; it "

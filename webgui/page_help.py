@@ -2014,10 +2014,11 @@ Your **real** Schwab holdings, with context.
 - **Sectors** — are you over- or under-weight vs the S&P?
 - **Performance** — letter grades per position; click one for advice.
 - P&L streams live; **Refresh** rebuilds the grades.
-- **Trade progress** — under each account's Options, one line per open option
-  trade: *On track*, *Near target*, *Behind*, *At risk*, *Past its stop* and so
-  on, with where its price stands between the price it opened at, its target
-  and its stop. It describes the trade; it does not tell you what to do.
+- **Progress** — the last column of each account's Options table, one word per
+  open option trade: *On track*, *Near target*, *Behind*, *At risk*, *Past its
+  stop* and so on. Hover over it for where the price stands between the price
+  it opened at, its target and its stop. It describes the trade; it does not
+  tell you what to do.
   When a trade's progress changes (say *On track* to *At risk*) you get one
   push, in market hours, and a summary of every open trade is pushed half an
   hour after the open and half an hour before the close. **Coming up** lists

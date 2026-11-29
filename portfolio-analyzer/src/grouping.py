@@ -41,13 +41,13 @@ OPTION_MULTIPLIER = 100
 # strike times 1000 in eight digits ("SPY   261218P00600000").
 _OCC_RE = re.compile(r"^\s*([A-Z0-9.$/]{1,6})\s*(\d{2})(\d{2})(\d{2})([CP])(\d{8})\s*$")
 
-# The four verticals, by (right, credit?). The names are the ones the rest of
-# the app shows (scanner_structures, tracked_view).
+# The four verticals, by (right, credit?), each named by its right and by
+# which way the money went.
 _SPREAD_NAME = {
     ("P", True): "Put Credit Spread",
     ("C", True): "Call Credit Spread",
-    ("C", False): "Bull Call Spread",
-    ("P", False): "Bear Put Spread",
+    ("C", False): "Call Debit Spread",
+    ("P", False): "Put Debit Spread",
 }
 _RIGHT_WORD = {"C": "Call", "P": "Put"}
 

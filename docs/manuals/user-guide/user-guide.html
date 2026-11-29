@@ -4336,8 +4336,9 @@ pair against SPY, since relative return is what the model actually predicts.</p>
 </ul>
 <p>P&amp;L streams live tick-by-tick; press <strong>Refresh</strong> to rebuild sectors and grades.</p>
 <h3 id="trade-progress-how-each-option-trade-is-doing">Trade progress — how each option trade is doing</h3>
-<p>Under each account's Options table is a <strong>Trade progress</strong> table with one line
-per open option trade (a vertical spread is one trade). It places the trade's
+<p>The last column of each account's Options table, <strong>Progress</strong>, says in a word
+how each open option trade is doing (a vertical spread is one trade). Hover
+over the word for where the trade stands. It places the trade's
 current price between three prices: the price it <strong>opened</strong> at, its <strong>target</strong>
 (the take-profit percentage of your ThinkorSwim orders: 50% below a credit, 70%
 above a debit as shipped) and its <strong>stop</strong> (the same stop the stop notices use:
@@ -4385,7 +4386,7 @@ ThinkorSwim stop percentage).</p>
 </tr>
 </tbody>
 </table>
-<p><em>Where it stands</em> gives the numbers: the price now, the price it opened at, how
+<p>The hover text (<em>where it stands</em>) gives the numbers: the price now, the price it opened at, how
 far along it is, the stop and where that stop comes from, and the days left. A
 trade sold for 1.00 that costs 0.75 to buy back is "50% of the way to the 0.50
 target".</p>
@@ -4412,8 +4413,9 @@ General → Push notifications; the times and the on/off switch are under
 Settings → Configuration → <em>Portfolio</em> → <em>Scheduled summary</em>. To get just one a
 day, set <code>after_open_min</code> or <code>before_close_min</code> to an empty list in
 <code>config/local/portfolio.toml</code>.</p>
-<p><strong>Coming up.</strong> The last column says what is ahead of each trade. A line in amber
-is a warning, and is also pushed to you once while the market is open (an
+<p><strong>Coming up.</strong> The same hover text then says what is ahead of each trade. When
+one of those lines is a warning, an amber mark follows the progress word, and
+the warning is also pushed to you once while the market is open (an
 assignment or pin once per day), after it has held for a minute.</p>
 <table>
 <thead>
@@ -4453,7 +4455,7 @@ be assigned, so they show nothing here, and funds have no earnings line. With no
 current stock price nothing is said about assignment. The pushes are the
 <strong>Portfolio trade events</strong> row under Settings → General → Push notifications;
 the limits are under Settings → Configuration → <em>Portfolio</em> → <em>Coming up</em>.</p>
-<p>The table describes each trade; it does not tell you what to do and sends
+<p>The column describes each trade; it does not tell you what to do and sends
 nothing to Schwab. Working <strong>target</strong> orders are not read: the target is always
 the computed one. The percentages and the 2 days are under Settings →
 Configuration → <em>Portfolio</em> → <em>Trade progress</em>.</p>

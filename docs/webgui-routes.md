@@ -1823,12 +1823,22 @@ then Shares / Options / Other tables inside it. The rows are the service's
 - **Unrealized P/L** is the column once called Total P/L: Schwab's open P/L
   since entry, on the position still held. The page rebuilds the cards only when `account_layout` changes (an
   account or a table appears or goes); a tick writes rows in place.
-- **Trade progress (2026-11-29).** A third table on each account card, under
-  Options: `account_groups[*].progress_rows` (`row_id`, `trade`, `verdict`,
-  `verdict_tone`, `detail`), built by `services/portfolio_svc/progress.py` and
-  attached in `handlers.publish_current`. The page maps `verdict_tone` (pos /
-  neg / warn / flat) to a fixed class (`VERDICT_CLASS`) and lets the trade and
-  the sentence wrap. A payload with no per-account fetch has no such table.
+- **Trade progress (2026-11-29).** The Options table's last column, Progress.
+  `services/portfolio_svc/progress.py` (attached in `handlers.publish_current`)
+  puts `verdict`, `verdict_tone`, `verdict_detail` and `coming_tone` on each
+  option row whose trade it reads, finding the row by `row_id` (`a<n>:opt:<i>`,
+  the i-th option group of the n-th account). The page maps `verdict_tone`
+  (pos / neg / warn / flat) to a fixed class (`VERDICT_CLASS`), shows
+  `verdict_detail` (where it stands, then what is coming up) as the cell's
+  tooltip, and adds an amber mark when `coming_tone` is `warn`. A row with no
+  reading shows a dash. `account_groups[*].progress_rows` is still published
+  (the dividend pull reads its underlyings) but the page draws no table from it.
+  The Shares table ends in an empty `pad` column as wide as Progress, so the
+  two tables' figure columns stay in line.
+- **Strikes and expiration.** An option row carries `strike_short` and
+  `strike_long` (each `""` when it has no such leg) beside the `strikes` text;
+  the page draws the short one red and the long one green. `expiry` is the date
+  with the days left in parentheses.
   A verdict that changes also pushes once (`progress.Notifier`, category
   `portfolio_progress`), and a scheduled summary of all of them is pushed
   (`digest.Digest`, category `portfolio_digest`); neither is on the page. The

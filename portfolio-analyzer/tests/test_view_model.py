@@ -263,13 +263,39 @@ def test_an_option_expiring_today_is_flagged():
         _pos("SPY   261125P00600000", "OPTION", qty=-1, mv=-90.0),
     ]), today="2026-11-24")[0]
     by_expiry = {r["expiry"]: r["expires_today"] for r in g["option_rows"]}
-    assert by_expiry == {"2026-11-24": True, "2026-11-25": False}
+    # the days left follow the date, in parentheses
+    assert by_expiry == {"2026-11-24 (0)": True, "2026-11-25 (1)": False}
 
 
 def test_without_a_date_nothing_is_flagged():
     g = format_account_groups(_acct_model([
         _pos("SPY   261124P00600000", "OPTION", qty=-1, mv=-30.0)]))[0]
     assert g["option_rows"][0]["expires_today"] is False
+    assert g["option_rows"][0]["expiry"] == "2026-11-24"     # and no day count
+
+
+def test_a_spreads_strikes_come_apart_short_first_with_no_words():
+    g = format_account_groups(_acct_model([
+        _pos("SPY   261218P00600000", "OPTION", qty=-1, mv=-300.0),
+        _pos("SPY   261218P00595000", "OPTION", qty=1, mv=200.0),
+        _pos("QQQ   261218C00500000", "OPTION", qty=2, mv=400.0),
+        _pos("IWM   261218P00200000", "OPTION", qty=-1, mv=-50.0),
+    ]), today="2026-11-24")[0]
+    by_name = {r["underlying"]: r for r in g["option_rows"]}
+    spread = by_name["SPY"]
+    assert spread["strikes"] == "600.00 / 595.00"
+    assert (spread["strike_short"], spread["strike_long"]) == ("600.00", "595.00")
+    assert spread["expiry"] == "2026-12-18 (24)"
+    # a single option is one colour, by the side it is held on
+    assert (by_name["QQQ"]["strike_short"], by_name["QQQ"]["strike_long"]) == ("", "500.00")
+    assert (by_name["IWM"]["strike_short"], by_name["IWM"]["strike_long"]) == ("200.00", "")
+
+
+def test_an_option_row_has_no_progress_until_the_service_gives_it_one():
+    g = format_account_groups(_acct_model([
+        _pos("SPY   261124P00600000", "OPTION", qty=-1, mv=-30.0)]))[0]
+    row = g["option_rows"][0]
+    assert (row["verdict"], row["verdict_tone"], row["verdict_detail"]) == ("—", "flat", "")
 
 
 # --- the account's cash and net liquidity ------------------------------------
@@ -319,7 +345,7 @@ def test_the_share_and_option_columns_are_the_operators():
         "Unrealized P/L $", "Unrealized P/L %", "Day P/L"]
     assert [c["header"] for c in OPTION_COLUMNS] == [
         "Name", "Strikes", "Expiration", "Contracts", "Current price", "Change %",
-        "Trade Price", "Unrealized P/L $", "Unrealized P/L %", "Day P/L"]
+        "Trade Price", "Unrealized P/L $", "Unrealized P/L %", "Day P/L", "Progress"]
 
 
 def test_every_column_has_its_cell():

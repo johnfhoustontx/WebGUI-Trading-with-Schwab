@@ -56,8 +56,8 @@ def test_group_positions_tolerates_none():
 @pytest.mark.parametrize("short_sym,long_sym,label,credit", [
     ("SPY   261218P00600000", "SPY   261218P00595000", "Put Credit Spread", True),
     ("SPY   261218C00700000", "SPY   261218C00705000", "Call Credit Spread", True),
-    ("SPY   261218C00705000", "SPY   261218C00700000", "Bull Call Spread", False),
-    ("SPY   261218P00595000", "SPY   261218P00600000", "Bear Put Spread", False),
+    ("SPY   261218C00705000", "SPY   261218C00700000", "Call Debit Spread", False),
+    ("SPY   261218P00595000", "SPY   261218P00600000", "Put Debit Spread", False),
 ])
 def test_a_long_and_a_short_leg_pair_into_one_spread(short_sym, long_sym, label, credit):
     groups = pair_options([_opt(short_sym, -2, 3.0, -500.0),

@@ -4898,10 +4898,10 @@ is strictly read-only; no action on this page can affect your account.
 
 **Three subtabs: Holdings · Sectors · Performance.**
 
-**Trade progress.** Under each account's Options, one line per open option trade says
-how it is doing (*On track*, *Near target*, *Behind*, *At risk*, *Past its stop*) and
-where its price stands between the price it opened at, its target and its stop. Open
-it to see at a glance which trades need a look; it describes, it does not advise.
+**Trade progress.** The last column of each account's Options table says how each open
+option trade is doing (*On track*, *Near target*, *Behind*, *At risk*, *Past its stop*);
+hover over it for where its price stands between the price it opened at, its target and
+its stop. Read it to see at a glance which trades need a look; it describes, it does not advise.
 A change of progress (to *Near target*, *Target reached*, *Behind* or *At risk*) also
 sends one push while the market is open, and a summary of every open trade is pushed
 half an hour after the open and half an hour before the close. Its **Coming up** column
@@ -4947,14 +4947,15 @@ spreads; legs in two expirations stay two rows.
 
 | Column | Meaning |
 |---|---|
-| **NAME** | The underlying and the strategy: *SPY Put Credit Spread*, *Call Credit Spread* (credit), *Bull Call Spread*, *Bear Put Spread* (debit), or *Long/Short Call/Put* for an unpaired leg. Credit or debit is read off the strikes, never today's prices. |
-| **STRIKES** | The short and the long strike of a spread; the strike of a single option. |
-| **EXPIRATION** | The expiration date; an option that expires **today** (0 DTE) shows it as an amber badge. |
+| **NAME** | The underlying and the strategy: *SPY Put Credit Spread*, *Call Credit Spread* (credit), *Call Debit Spread*, *Put Debit Spread* (debit), or *Long/Short Call/Put* for an unpaired leg. Credit or debit is read off the strikes, never today's prices. |
+| **STRIKES** | The short strike in red, then the long strike in green; a single option shows its one strike in the colour of the side you hold. |
+| **EXPIRATION** | The expiration date, then the days left in parentheses: *2026-12-18 (19)*. An option that expires **today** (0 DTE) shows it as an amber badge. |
 | **CONTRACTS** | How many (a spread counts each pair once). |
 | **CURRENT PRICE** / **TRADE PRICE** | Per share, like a quote: what the position is worth now (for a credit spread, what it costs to buy back), and the net credit taken or debit paid when it opened. |
 | **CHANGE %** | Today's move in that price. For a credit spread a rise costs you: read it with Day P/L. |
 | **UNREALIZED P/L $** / **%** | Since it opened, in dollars and as a percent of the credit taken or the debit paid (+50% on a credit spread = half the credit kept). |
 | **DAY P/L** | Today's profit or loss, summed over the legs. |
+| **PROGRESS** | How the trade is doing, in a word; hover for where it stands and what is coming up. An amber mark after it means something coming up is a warning. |
 
 Prices and P/Ls stream live from Schwab's own option mark. Change % and Day P/L run
 from yesterday's close for a position held overnight, and from the fill for one opened
