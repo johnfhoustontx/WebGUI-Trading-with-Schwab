@@ -4,7 +4,20 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-11-29 (**Open Interest and Term: every contract at a strike counts.**)
+**Last updated:** 2026-11-29 (**A tool that measures what Schwab serves overnight.**)
+
+- **Why.** Stocks start trading overnight (20:00 to 03:00 Central) on Sunday
+  2026-12-06; listed options do not. Whether Schwab's quotes, chains, volume and
+  daily bars follow is not known, and several readers assume a still overnight.
+- **`tools/overnight_probe.py`.** `--watch` samples SPY, QQQ, NVDA, $SPX and $NDX
+  through the proxy's `/passthrough` every 5 minutes until 08:45 and appends each
+  sample to `schwab-proxy/data/overnight_probe/`; `--report` answers six
+  questions from the file (does the price move, do the indices print, what a
+  chain's `underlyingPrice` reads, whether `totalVolume` counts the night, whether
+  the daily bar changes, whether index open interest reads zero). Market data
+  only; it changes nothing in the app.
+
+**Prior —** 2026-11-29 (**Open Interest and Term: every contract at a strike counts.**)
 
 - **The bug.** `GammaEngine.compute_term_grid` read only `contracts[0]` at each
   strike. A $SPX monthly expiry lists the AM-settled SPX contract and the PM-settled

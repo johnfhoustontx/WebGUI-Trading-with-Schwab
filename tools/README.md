@@ -106,6 +106,22 @@ significance by roughly √(rows/days) — measured on prod, 793 rows span 49 en
 days. The bottom score bucket reads `t +2.45` and `tDay −0.88`: the naive column
 alone would have reported edge where there is none.
 
+## `overnight_probe.py` — what does Schwab serve overnight?
+
+Stocks trade overnight (20:00 to 03:00 Central) from 2026-12-06; options do not.
+This samples quotes, chains and price bars for SPY, QQQ, NVDA, $SPX and $NDX
+through the proxy's `/passthrough` and reports whether prices move, what a
+chain's `underlyingPrice` reads, whether volume and the daily bar change, and
+whether index open interest reads zero. Run on the box with the proxy, with
+`.env` loaded, starting before 20:00:
+
+```bash
+set -a; . ./.env; set +a
+.venv/bin/python tools/overnight_probe.py --once       # check it works
+nohup .venv/bin/python tools/overnight_probe.py --watch > /tmp/overnight_probe.log 2>&1 &
+.venv/bin/python tools/overnight_probe.py --report     # next morning, or any time
+```
+
 ## Tests
 
 ```powershell
