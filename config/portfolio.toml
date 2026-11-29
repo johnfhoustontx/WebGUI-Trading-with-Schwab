@@ -19,18 +19,27 @@ last = ["IRA"]
 # A notice when an open OPTION trade in a Schwab account is close to its stop,
 # and a second when it is through it (services/portfolio_svc/stop_alerts.py).
 # It only tells you: nothing is ever sent to Schwab. Regular session only.
-#
-# The stop is worked out from the price the trade opened at and the percentages
-# your ThinkorSwim orders already use (config/tos_order.toml [credit] / [debit]):
-#   fixed     the stop sits at stop_pct from the opening price
-#   trailing  the stop follows the best mark by trail_pct. The monitor knows
-#             only the marks it has seen since it first watched the trade, so
-#             this is an estimate of ThinkorSwim's own trailing stop
 # A vertical spread is one trade priced as a spread. Sent to the "Portfolio
 # stop" push category (Settings -> General).
+#
+# stop = "schwab": the stop is your WORKING STOP ORDER at Schwab. Each watched
+# account's orders are read every orders_sec, and a live stop order whose legs
+# are exactly a trade's contracts is that trade's stop. A trailing order that
+# states no price is followed from its own offset and the best mark the monitor
+# has seen, which is an estimate. A trade with no working stop order is judged
+# against `fallback`, or not at all with fallback = "none".
+#
+# The computed stops (for `stop` or `fallback`) come from the price the trade
+# opened at and config/tos_order.toml's [credit] / [debit] percentages:
+#   fixed        the stop sits at stop_pct from the opening price
+#   trailing     the stop follows the best mark seen by trail_pct (an estimate)
+#   thinkorswim  fixed or trailing, as tos_order.toml stop_type says
 enabled = true
 skip = ["IRA"]                 # accounts whose NAME holds one of these whole words are not watched ([] = watch all)
-stop = "thinkorswim"           # "thinkorswim" (follow tos_order.toml stop_type), "fixed" or "trailing"
+stop = "schwab"                # "schwab" (your working stop orders), or a computed stop: "thinkorswim", "fixed", "trailing"
+fallback = "none"              # with stop = "schwab", a trade with no working stop order: "none" (not judged), "thinkorswim", "fixed" or "trailing"
 near_pct = 20.0                # "close to the stop": this % or less of the way from the opening (or best) price to the stop is left
 interval_sec = 5               # how often the marks are checked (they arrive on the option stream; no Schwab call)
 confirm_sec = 15               # the mark must stay near, or through, the stop this long before a notice goes out
+orders_sec = 60                # how often each watched account's orders are read from Schwab (one request per account)
+orders_lookback_days = 60      # a stop order entered longer ago than this is not found (Schwab limits how far back the list goes)

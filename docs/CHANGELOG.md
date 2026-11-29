@@ -11,19 +11,31 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
   and sends one push when its mark is close to its stop and one when it is
   through it (`services/portfolio_svc/stop_alerts.py`, called from the
   scheduler loop). It only tells: nothing is placed, replaced or cancelled,
-  and it makes no Schwab or proxy call. The marks are the ones the Holdings
+  and the only Schwab call is a READ of the orders. The marks are the ones the Holdings
   tab shows, kept current by the option stream.
 - **A trade** is one Holdings option row (`grouping.group_positions`): a
   vertical spread is one trade priced as a spread, an unpaired leg a single
   option, an iron condor its two spreads. Shares are not watched.
-- **The stop is computed.** A Schwab position carries none, so it is the
-  opening price moved by the percentages the ThinkorSwim orders use
-  (`config/tos_order.toml`): fixed at `stop_pct`, or trailing the best mark by
-  `trail_pct`; `[stop_alerts] stop = "thinkorswim"` (shipped) follows that
-  file's `stop_type`. The trailing stop knows only the marks seen since the
-  trade was first watched, so it estimates ThinkorSwim's own. "Close" is
-  `near_pct` (20) or less of the way from the opening (or best) price to the
-  stop left.
+- **The stop is your working stop order at Schwab** (`[stop_alerts] stop =
+  "schwab"`, shipped). Each watched account's orders are read through the
+  proxy's existing `GET /orders/{hash}` every `orders_sec` (60 s; a read, one
+  request per account), and a live order carrying a stop whose legs are exactly
+  the trade's contracts is that trade's stop (`working_stops`, `order_rule`).
+  A trailing order that states no price is followed from its own offset and
+  the best mark seen, and the notice says the level is estimated. A trade with
+  no working stop order is not judged unless `fallback` names a computed stop
+  (the opening price moved by `config/tos_order.toml`'s percentages: `fixed`,
+  `trailing`, or `thinkorswim` for whichever that file uses); `stop` can be set
+  to one of those to skip the orders altogether. While an account's orders
+  cannot be read (five missed reads), its trades are not judged: unknown is
+  not "no stop". "Close" is `near_pct` (20) or less of the way from the
+  opening (or best) price to the stop left.
+- ⚠ **Not yet seen on prod:** the JSON of a ThinkorSwim-placed stop on a
+  SPREAD. Schwab's API refuses to ACCEPT one (Phase 0), so the reader is
+  written from Schwab's documented order fields (`orderType`, `stopPrice`,
+  `stopPriceLinkType`, `stopPriceOffset`, `status`, `orderLegCollection`,
+  `childOrderStrategies`) and takes any live order that states a stop price.
+  The first session must confirm a spread's stop is found.
 - **Once each.** A notice needs the condition to hold `confirm_sec` (15 s),
   and goes out once per trade per session; what was sent and each trade's best
   mark are kept in `portfolio-analyzer/data/stop_alerts.json` (gitignored), so

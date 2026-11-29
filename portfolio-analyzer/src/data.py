@@ -120,6 +120,19 @@ class PortfolioData:
         _checked(r)
         return r.json().get("transactions", [])
 
+    def get_orders(self, account_hash: str, from_time: str, to_time: str,
+                   timeout: float = 30) -> list:
+        """The account's orders entered between two UTC ISO times
+        (``2026-11-06T14:30:00.000Z``), Schwab's own JSON. A READ: the proxy's
+        ``GET /orders/{hash}``. Raises when the proxy does not answer 200.
+
+        ⚠ An order names its account: what this returns stays in Tier 2."""
+        r = _checked(self.session.get(
+            f"{self.base}/orders/{account_hash}",
+            params={"from_time": from_time, "to_time": to_time}, timeout=timeout))
+        body = r.json()
+        return body if isinstance(body, list) else []
+
     def get_daily_history(self, symbol: str, months: int = 12):
         import pandas as pd
         if months <= 1:

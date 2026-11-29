@@ -20,20 +20,28 @@ been breached."
   proxy's `/stream/options` (`scheduler._stream_worker`,
   `live.apply_option_tick`). The monitor reads that model. It adds no stream,
   no poll and no proxy request.
-- **Where a stop comes from.** A Schwab position carries none, and the app
-  reads no working orders. The one place the operator has stated a stop for a
-  real trade is `config/tos_order.toml`: the percentages the ThinkorSwim paste
-  order and the live ticket use. The monitor computes the stop from the
-  position's own opening price and those percentages, so there is one set of
-  stop percentages in the app.
+- **Where a stop comes from.** A Schwab position carries none. Two sources
+  exist: the working stop orders at Schwab, readable through the proxy's
+  `GET /orders/{hash}` (built for the live-order reconcile), and the
+  percentages in `config/tos_order.toml` that the ThinkorSwim paste order and
+  the live ticket use. **The operator chose the working orders** (2026-11-29);
+  the computed stop stays as a setting and as the optional fallback.
 
 ## Decisions
 
-- **Fixed or trailing follows ThinkorSwim** (`stop = "thinkorswim"`), because a
-  fixed notice on a trade whose real stop trails fires late on a trade that
-  first went the right way. The trailing level is an ESTIMATE: the monitor
-  knows the marks since it first watched the trade, not since the fill, and
-  not while the stream was down. The notice says "estimated".
+- **An order belongs to a trade by its contracts.** Schwab says nothing about
+  which position an order closes, so a live stop order whose legs' symbols are
+  exactly the trade's legs is that trade's stop. Quantity is not compared: a
+  stop on part of the position still marks the level.
+- **Unknown is not "no stop".** A trade with no working stop is unjudged (or
+  on the fallback); an account whose orders could not be read for five
+  intervals is unjudged whatever the fallback says.
+- **A trailing order with no stated price** is followed from its own offset
+  and the best mark seen, and the notice says "level estimated": the monitor
+  knows the marks since it first watched the trade, not since the order was
+  placed, and not while the stream was down.
+- **One request per watched account per minute**, in the session only. The
+  hash is looked up per read and never stored or logged.
 - **A trade is a Holdings option row**, so the notice and the page agree on
   the mark. An iron condor is two trades, each against its own side's credit,
   because `grouping` pairs one right at a time.
@@ -48,9 +56,11 @@ been breached."
 
 ## Not built
 
-- Reading the working stop orders at Schwab (the true stop, including a
-  trailing one's current level). It needs the account's orders read on a
-  schedule and the JSON of a ThinkorSwim-placed stop on a spread, which has
-  not been captured.
+- ⚠ Not yet confirmed on prod: the JSON of a ThinkorSwim-placed stop on a
+  spread. The API refuses to accept one, so none has been captured; the reader
+  takes any live order that states a `stopPrice`. If the first session shows a
+  spread's stop is not found, capture one order's JSON and widen
+  `working_stops`.
+- A notice that a trade has NO stop order, and one when the stop order fills.
 - A Stop column on the Holdings cards.
 - Notices for shares.

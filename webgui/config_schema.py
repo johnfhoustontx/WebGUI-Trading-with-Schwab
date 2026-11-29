@@ -3713,9 +3713,8 @@ _PORTFOLIO = ConfigFile(
         Section("Stop notices", "A push when an open option trade in a Schwab "
                 "account is close to its stop, and a second when it is through "
                 "it. It only tells you: nothing is sent to Schwab. The stop is "
-                "worked out from the price the trade opened at and the "
-                "percentages on the ThinkorSwim order page. Regular session "
-                "only. The channels are the Portfolio stop row on Settings → "
+                "your working stop order at Schwab, read from the account. "
+                "Regular session only. The channels are the Portfolio stop row on Settings → "
                 "General.", (
             Field("stop_alerts.enabled", "Send stop notices", "", kind="bool"),
             Field("stop_alerts.skip", "Accounts not watched",
@@ -3723,12 +3722,22 @@ _PORTFOLIO = ConfigFile(
                   "left out. Leave it empty to watch every account.",
                   kind="phrases", optional=True),
             Field("stop_alerts.stop", "Which stop",
-                  "thinkorswim follows the stop type your ThinkorSwim orders "
-                  "use. fixed sits at the stop percentage from the opening "
-                  "price. trailing follows the best mark by the trail "
-                  "percentage; it knows only the marks seen since the trade "
-                  "was first watched, so it estimates ThinkorSwim's own.",
-                  kind="choice", choices=("thinkorswim", "fixed", "trailing")),
+                  "schwab is your working stop order at Schwab: the app reads "
+                  "each watched account's orders and takes the stop order "
+                  "whose legs are exactly the trade's. The others are worked "
+                  "out from the price the trade opened at and the ThinkorSwim "
+                  "order percentages: fixed sits at the stop percentage, "
+                  "trailing follows the best mark seen by the trail "
+                  "percentage (an estimate), thinkorswim is whichever of the "
+                  "two your ThinkorSwim orders use.",
+                  kind="choice",
+                  choices=("schwab", "thinkorswim", "fixed", "trailing")),
+            Field("stop_alerts.fallback", "A trade with no stop order",
+                  "Only with Which stop on schwab. none leaves a trade with "
+                  "no working stop order unjudged; the others judge it "
+                  "against that computed stop.",
+                  kind="choice",
+                  choices=("none", "thinkorswim", "fixed", "trailing")),
             Field("stop_alerts.near_pct", "Close to the stop",
                   "The first notice goes out when this much or less of the "
                   "way from the opening (or best) price to the stop is left.",
@@ -3740,6 +3749,15 @@ _PORTFOLIO = ConfigFile(
                   "The mark must stay close to, or through, the stop this "
                   "long. 0 sends on the first check.",
                   kind="int", unit="s", min=0, max=600, step=5),
+            Field("stop_alerts.orders_sec", "Read the orders every",
+                  "How often each watched account's orders are read from "
+                  "Schwab: one request per account. A stop you place or move "
+                  "is picked up at the next read.",
+                  kind="int", unit="s", min=15, max=900, step=5),
+            Field("stop_alerts.orders_lookback_days", "Orders entered within",
+                  "A stop order entered longer ago than this is not found. "
+                  "Schwab limits how far back its order list goes.",
+                  kind="int", unit="days", min=1, max=365, step=1),
         )),
     ),
 )

@@ -212,7 +212,7 @@ async def loop(bus) -> None:
                     await loop_.run_in_executor(None, handlers.publish_current,
                                                 bus, state)
                 # The stop monitor (notices only; it reads the model the ticks
-                # keep current and makes no Schwab call). It gates itself on
+                # keep current; its one Schwab call is a READ of the orders). It gates itself on
                 # its switch and the session, and never raises.
                 if stop_check_due(secs_since_stop_check,
                                   portfolio_config.stop_alerts()["interval_sec"]):

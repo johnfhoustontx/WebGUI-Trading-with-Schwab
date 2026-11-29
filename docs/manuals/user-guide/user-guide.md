@@ -3743,23 +3743,36 @@ is one trade) and sends up to two pushes per trade per day:
 | **Stop reached** | The price is at or through the stop, and has stayed there for 15 seconds. A trade that goes straight through gets this notice only. |
 
 Each names the account, the trade, its price now, the stop and the price it
-opened at. **It only tells you: the app sends nothing to Schwab**, and a stop
-order you have working in ThinkorSwim is neither read nor changed.
+opened at. **It only tells you: the app sends nothing to Schwab.** Your orders
+are read, never changed.
 
-The stop is worked out, because a Schwab position does not carry one: it is the
-price the trade opened at, moved by the stop percentages of your ThinkorSwim
-orders (Settings → Configuration → *ThinkorSwim order*). A trade sold for a
-1.00 credit with a 100% stop has its stop at 2.00 and is "close" from 1.80; a
-trade bought for 2.00 with a 50% stop has its stop at 1.00 and is "close" from
-1.20. If your ThinkorSwim stop is a **trailing** one, the notice trails too,
-from the best price the app has seen since it first watched the trade, so
-treat its level as an estimate of ThinkorSwim's own. A trade with no usable
-price is skipped, never reported.
+**The stop is your working stop order at Schwab.** Once a minute the app reads
+each watched account's orders and, for every open option trade, looks for a
+live stop order on exactly that trade's contracts (both legs of a spread; the
+one contract of a single option). That order's stop price is the stop. A trade
+sold for a 1.00 credit with its stop order at 2.00 is "close" from 1.80; a
+trade bought for 2.00 with its stop order at 1.00 is "close" from 1.20.
+
+- A stop you place, move or cancel is picked up within a minute.
+- A **trailing** stop order that does not state its current level is followed
+  from its own trail amount and the best price the app has seen, and the
+  notice says the level is estimated.
+- **A trade with no working stop order gets no notice** as shipped. To have
+  such trades judged against a stop worked out from the price they opened at
+  and your ThinkorSwim stop percentages, set *A trade with no stop order*.
+- If Schwab's orders cannot be read for about five minutes, no trade is judged
+  until they can be: the app does not guess.
+- A stop order entered more than 60 days ago is not found.
+- A trade with no usable price is skipped, never reported.
+
+The notice is about the trade's **mark**. Your stop order at Schwab fires on
+whatever it was set to watch, so a spread whose mark is through the stop may
+not have filled yet: that is what the second notice is for.
 
 The pushes are the **Portfolio stop** row under Settings → General → Push
 notifications. Accounts with *IRA* in their name are not watched as shipped;
-that, the 20%, the 15 seconds, fixed or trailing, and the on/off switch are
-under Settings → Configuration → *Portfolio* → *Stop notices*.
+that, the 20%, the 15 seconds, which stop is used, how often the orders are
+read, and the on/off switch are under Settings → Configuration → *Portfolio* → *Stop notices*.
 
 ---
 

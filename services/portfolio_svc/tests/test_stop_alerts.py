@@ -9,13 +9,35 @@ from services.portfolio_svc.state import PortfolioState
 from shared import market_calendar as mc
 from shared import portfolio_config
 
-_SETTINGS = {"enabled": True, "skip": ["IRA"], "stop": "fixed", "near_pct": 20.0,
-             "interval_sec": 5, "confirm_sec": 15}
+_SETTINGS = {"enabled": True, "skip": ["IRA"], "stop": "fixed", "fallback": "none",
+             "near_pct": 20.0, "interval_sec": 5, "confirm_sec": 15,
+             "orders_sec": 60, "orders_lookback_days": 60}
 _TOS = {"stop_type": "trailing",
         "credit": {"stop_pct": 100.0, "trail_pct": 100.0, "target_pct": 50.0},
         "debit": {"stop_pct": 50.0, "trail_pct": 50.0, "target_pct": 70.0}}
-_FIXED = {"kind": "fixed", "credit": 100.0, "debit": 50.0}
-_TRAIL = {"kind": "trailing", "credit": 100.0, "debit": 50.0}
+_FIXED = {"credit": {"kind": "fixed", "source": "computed", "pct": 100.0},
+          "debit": {"kind": "fixed", "source": "computed", "pct": 50.0}}
+_TRAIL = {"credit": {"kind": "trailing", "unit": "percent", "source": "computed",
+                     "offset": 100.0},
+          "debit": {"kind": "trailing", "unit": "percent", "source": "computed",
+                    "offset": 50.0}}
+_SHORT = "SPY   261218P00600000"
+_LONG = "SPY   261218P00595000"
+
+
+def _by_side(rules):
+    return lambda trade: rules[trade["side"]]
+
+
+def _stop_order(price=None, *, kind="STOP", status="WORKING", symbols=(_SHORT, _LONG), **more):
+    order = {"orderType": kind, "status": status, "orderStrategyType": "SINGLE",
+             "orderLegCollection": [
+                 {"instruction": "BUY_TO_CLOSE" if s == _SHORT else "SELL_TO_CLOSE",
+                  "quantity": 2, "instrument": {"assetType": "OPTION", "symbol": s}}
+                 for s in symbols], **more}
+    if price is not None:
+        order["stopPrice"] = price
+    return order
 _DAY = "2026-12-01"
 _OPEN = dt.datetime(2026, 12, 1, 10, 0, tzinfo=mc.CT)      # a Tuesday, in session
 _CLOSED = dt.datetime(2026, 12, 1, 18, 0, tzinfo=mc.CT)
@@ -53,6 +75,7 @@ def test_a_vertical_spread_is_one_trade_priced_as_a_spread():
     assert t["contracts"] == 2
     assert t["strikes"] == "600.00/595.00"
     assert "Trading" in t["key"] and "SPY" in t["key"]
+    assert t["symbols"] == (_LONG, _SHORT)
 
 
 def test_a_debit_spread_and_single_options_take_their_own_side():
@@ -93,16 +116,18 @@ def test_a_trade_with_no_opening_price_is_not_watched():
 
 # ── the stop ─────────────────────────────────────────────────────────────────
 
-def test_the_rule_follows_thinkorswim_unless_told():
-    assert sa.stop_rule({**_SETTINGS, "stop": "thinkorswim"}, _TOS) == _TRAIL
-    assert sa.stop_rule({**_SETTINGS, "stop": "fixed"}, _TOS) == _FIXED
+def test_the_computed_rule_follows_thinkorswim_unless_told():
+    assert sa.computed_rules("thinkorswim", _TOS) == _TRAIL
+    assert sa.computed_rules("fixed", _TOS) == _FIXED
+    assert sa.computed_rules("trailing", _TOS) == _TRAIL
+    assert sa.computed_rules("none", _TOS) is None
     tos = {**_TOS, "stop_type": "fixed", "credit": {**_TOS["credit"], "stop_pct": 150.0}}
-    assert sa.stop_rule({**_SETTINGS, "stop": "thinkorswim"}, tos)["credit"] == 150.0
+    assert sa.computed_rules("thinkorswim", tos)["credit"]["pct"] == 150.0
 
 
 def test_fixed_stop_levels():
-    assert sa.stop_level("credit", 1.00, 0.40, _FIXED) == (pytest.approx(2.00), 1.00)
-    assert sa.stop_level("debit", 2.00, 3.00, _FIXED) == (pytest.approx(1.00), 2.00)
+    assert sa.stop_level("credit", 1.00, 0.40, _FIXED["credit"]) == (pytest.approx(2.00), 1.00)
+    assert sa.stop_level("debit", 2.00, 3.00, _FIXED["debit"]) == (pytest.approx(1.00), 2.00)
 
 
 def test_trailing_stop_follows_the_best_mark():
@@ -111,8 +136,60 @@ def test_trailing_stop_follows_the_best_mark():
     assert sa.best_mark("credit", 1.00, 1.50, None) == 1.00       # never worse than the entry
     assert sa.best_mark("debit", 2.00, 3.00, 2.50) == 3.00
     assert sa.best_mark("debit", 2.00, None, None) == 2.00
-    assert sa.stop_level("credit", 1.00, 0.60, _TRAIL) == (pytest.approx(1.20), 0.60)
-    assert sa.stop_level("debit", 2.00, 3.00, _TRAIL) == (pytest.approx(1.50), 3.00)
+    assert sa.stop_level("credit", 1.00, 0.60, _TRAIL["credit"]) == (pytest.approx(1.20), 0.60)
+    assert sa.stop_level("debit", 2.00, 3.00, _TRAIL["debit"]) == (pytest.approx(1.50), 3.00)
+    by_value = {"kind": "trailing", "unit": "value", "source": "schwab", "offset": 0.50}
+    assert sa.stop_level("credit", 1.00, 0.60, by_value) == (pytest.approx(1.10), 0.60)
+    assert sa.stop_level("debit", 2.00, 3.00, by_value) == (pytest.approx(2.50), 3.00)
+
+
+def test_a_working_orders_stop_is_its_own_price():
+    rule = {"kind": "order", "source": "schwab", "price": 1.75}
+    assert sa.stop_level("credit", 1.00, 0.40, rule) == (1.75, 1.00)
+
+
+# ── the working stop orders ──────────────────────────────────────────────────
+
+def test_working_stops_finds_live_stop_orders_children_included():
+    orders = [
+        # An opening order that filled, its exits still working under it.
+        {"orderType": "NET_CREDIT", "status": "FILLED", "orderStrategyType": "TRIGGER",
+         "orderLegCollection": [{"instrument": {"symbol": _SHORT}}],
+         "childOrderStrategies": [{"orderStrategyType": "OCO", "childOrderStrategies": [
+             {"orderType": "NET_DEBIT", "status": "WORKING", "price": 0.50,
+              "orderLegCollection": [{"instrument": {"symbol": _SHORT}},
+                                     {"instrument": {"symbol": _LONG}}]},
+             _stop_order(2.00)]}]},
+        _stop_order(3.00, status="CANCELED"),
+        _stop_order(3.00, status="FILLED"),
+        _stop_order(None, kind="TRAILING_STOP", symbols=("AAPL  261218C00200000",),
+                    stopPriceLinkType="PERCENT", stopPriceOffset=30),
+        _stop_order(None, kind="TRAILING_STOP", stopPriceLinkType="TICK", stopPriceOffset=3),
+        _stop_order(None),                              # a stop that states nothing
+        {"orderType": "LIMIT", "status": "WORKING", "price": 1.0,
+         "orderLegCollection": [{"instrument": {"symbol": _SHORT}}]},
+        "not an order",
+    ]
+    assert sa.working_stops(orders) == [
+        {"symbols": (_LONG, _SHORT), "price": 2.00, "trail": None},
+        {"symbols": ("AAPL  261218C00200000",), "price": None,
+         "trail": {"unit": "percent", "offset": 30.0}},
+    ]
+    assert sa.working_stops(None) == [] and sa.working_stops({"error": "x"}) == []
+
+
+def test_an_order_is_a_trades_stop_only_when_its_legs_are_the_trades():
+    trade = _one(_credit_spread(2.50, 1.0))
+    stops = sa.working_stops([_stop_order(2.40), _stop_order(1.90),
+                              _stop_order(1.20, symbols=(_SHORT,))])
+    # Two orders on the spread: the one the mark reaches first.
+    assert sa.order_rule(trade, stops) == {"kind": "order", "source": "schwab", "price": 1.90}
+    assert sa.order_rule(trade, sa.working_stops([_stop_order(1.2, symbols=(_SHORT,))])) is None
+    assert sa.order_rule(trade, []) is None
+    trailing = sa.working_stops([_stop_order(None, kind="TRAILING_STOP",
+                                             stopPriceLinkType="VALUE", stopPriceOffset=0.4)])
+    assert sa.order_rule(trade, trailing) == {
+        "kind": "trailing", "source": "schwab", "unit": "value", "offset": 0.4}
 
 
 def test_status_lines():
@@ -138,7 +215,8 @@ def _run(marks, *, rule=_FIXED, settings=_SETTINGS, memory=None, day=_DAY, every
         legs = (_credit_spread(None, 1.0) if cost is None
                 else _credit_spread(cost + 1.0, 1.0))
         trades = sa.watched_trades(_accounts(legs), ["IRA"], day)
-        alerts, memory = sa.step(memory, trades, 1000.0 + i * every, day, settings, rule)
+        alerts, memory = sa.step(memory, trades, 1000.0 + i * every, day, settings,
+                                 rule if callable(rule) else _by_side(rule))
         sent.append([a["level"] for a in alerts])
     return sent, memory
 
@@ -193,13 +271,27 @@ def test_a_trailing_stop_tightens_as_the_trade_works():
     assert not any(sent)
 
 
+def test_a_trade_with_no_stop_is_never_reported_but_its_best_mark_is_kept():
+    sent, mem = _run([0.50] * 3 + [5.0] * 6, rule=lambda trade: None)
+    assert not any(sent)
+    (m,) = mem.values()
+    assert m["best"] == pytest.approx(0.50) and m["sent"] == {}
+
+
+def test_a_working_order_is_judged_at_its_own_price():
+    order = lambda trade: {"kind": "order", "source": "schwab", "price": 1.50}  # noqa: E731
+    # Stop 1.50 on a 1.00 credit: close from 1.40.
+    sent, _ = _run([1.30] * 4 + [1.45] * 5 + [1.55] * 5, rule=order)
+    assert [lvl for c in sent for lvl in c] == ["near", "breached"]
+
+
 def test_a_trade_missing_from_one_check_keeps_its_memory_for_a_while():
     _sent, mem = _run([1.85] * 5)
-    _alerts, mem = sa.step(mem, [], 2000.0, _DAY, _SETTINGS, _FIXED)
+    _alerts, mem = sa.step(mem, [], 2000.0, _DAY, _SETTINGS, _by_side(_FIXED))
     assert len(mem) == 1
     again, _ = _run([1.85] * 5, memory=mem)
     assert not any(again)
-    _alerts, gone = sa.step(mem, [], 3000.0, "2026-12-09", _SETTINGS, _FIXED)
+    _alerts, gone = sa.step(mem, [], 3000.0, "2026-12-09", _SETTINGS, _by_side(_FIXED))
     assert gone == {}
 
 
@@ -214,14 +306,20 @@ def test_step_does_not_change_the_memory_it_was_given():
 
 def test_the_notice_names_the_trade_its_price_and_its_stop():
     trade = _one(_credit_spread(2.85, 1.0))
-    title, lines = sa.message({**trade, "level": "near", "stop": 2.0, "rule": "fixed"})
+    title, lines = sa.message({**trade, "level": "near", "stop": 2.0,
+                               "rule": {"kind": "order", "source": "schwab", "price": 2.0}})
     text = title + "\n" + "\n".join(lines)
     assert title == "Close to the stop: SPY Put Credit Spread"
     assert "Trading: SPY 2026-12-18 600.00/595.00 Put Credit Spread, 2 contracts" in text
-    assert "Now 1.85 to buy back. Stop 2.00 (fixed stop), opened for a 1.00 credit." in text
+    assert ("Now 1.85 to buy back. Stop 2.00 (your working stop at Schwab), "
+            "opened for a 1.00 credit.") in text
     assert "nothing was sent to Schwab" in text
-    title, lines = sa.message({**trade, "level": "breached", "stop": 2.0, "rule": "trailing"})
-    assert title.startswith("Stop reached:") and "trailing stop, estimated" in lines[1]
+    title, lines = sa.message({**trade, "level": "breached", "stop": 2.0,
+                               "rule": _TRAIL["credit"]})
+    assert title.startswith("Stop reached:") and "computed trailing stop, estimated" in lines[1]
+    assert sa.stop_words(_FIXED["credit"]) == "computed fixed stop"
+    assert "at Schwab, level estimated" in sa.stop_words(
+        {"kind": "trailing", "source": "schwab", "unit": "value", "offset": 1})
 
 
 # ── the cycle ────────────────────────────────────────────────────────────────
@@ -293,7 +391,7 @@ def test_the_stored_memory_holds_no_timer(tmp_path, settings):
 
 def test_send_is_silent_when_notifications_are_off():
     trade = _one(_credit_spread(2.85, 1.0))
-    alert = {**trade, "level": "near", "stop": 2.0, "rule": "fixed"}
+    alert = {**trade, "level": "near", "stop": 2.0, "rule": _FIXED["credit"]}
     assert sa.send(alert, config={"enabled": False}) == []
     assert sa.send(alert, config={"enabled": True}) == []      # no destination set
 
@@ -309,7 +407,133 @@ def test_send_goes_to_the_portfolio_stop_category(monkeypatch):
            "discord": {"webhook_url": "https://general"},
            "routes": {"portfolio_stop": {"discord": "https://stops", "telegram_chat_id": 7}}}
     trade = _one(_credit_spread(2.85, 1.0))
-    assert sa.send({**trade, "level": "near", "stop": 2.0, "rule": "fixed"},
+    assert sa.send({**trade, "level": "near", "stop": 2.0, "rule": _FIXED["credit"]},
                    config=cfg) == ["telegram", "discord"]
     assert calls[0][:2] == ("telegram", 7) and "Close to the stop" in calls[0][2]
     assert calls[1][1] == "https://stops"
+
+
+# ── the cycle on Schwab's own orders ─────────────────────────────────────────
+
+class _Data:
+    """A data client: two accounts, the orders each was asked for."""
+
+    def __init__(self, orders, fail=()):
+        self.orders, self.fail, self.asked = orders, set(fail), []
+
+    def get_accounts(self):
+        return [{"hashValue": "HASH-A", "accountNumber": "11112222"},
+                {"hashValue": "HASH-B", "accountNumber": "33334444"}]
+
+    def get_orders(self, account_hash, from_time, to_time, timeout=30):
+        self.asked.append((account_hash, from_time, to_time))
+        if account_hash in self.fail:
+            raise RuntimeError("the proxy said no, about " + account_hash)
+        return self.orders.get(account_hash, [])
+
+
+@pytest.fixture
+def labels(monkeypatch):
+    names = {"11112222": "Trading", "33334444": "Roth IRA"}
+    monkeypatch.setattr(sa.compute, "account_label", lambda number, i: names[number])
+
+
+def test_fetch_stops_reads_each_watched_account_once(labels):
+    data = _Data({"HASH-A": [_stop_order(2.0)], "HASH-B": [_stop_order(9.0)]})
+    got = sa.fetch_stops(data, ["IRA"], 1_800_000_000, 60)
+    assert got == {"Trading": [{"symbols": (_LONG, _SHORT), "price": 2.0, "trail": None}]}
+    ((asked, start, end),) = data.asked                # the IRA was not asked for
+    assert asked == "HASH-A"
+    # 60 days back from 2027-01-15 08:00 UTC, one day ahead.
+    assert (start, end) == ("2026-11-16T08:00:00.000Z", "2027-01-16T08:00:00.000Z")
+    assert set(sa.fetch_stops(data, [], 1_800_000_000, 60)) == {"Trading", "Roth IRA"}
+
+
+def test_an_account_whose_orders_cannot_be_read_is_left_out_and_not_logged_by_hash(
+        labels, caplog):
+    data = _Data({}, fail=["HASH-A"])
+    with caplog.at_level("WARNING"):
+        assert sa.fetch_stops(data, ["IRA"], 1_800_000_000, 60) == {}
+    assert "HASH-A" not in caplog.text and "RuntimeError" in caplog.text
+
+
+def _book(data, clock):
+    return sa.OrderBook(make_data=lambda: data, clock=lambda: clock[0])
+
+
+def test_the_order_book_rereads_on_its_interval_and_goes_stale(labels):
+    data, clock = _Data({"HASH-A": [_stop_order(2.0)]}), [100.0]
+    book = _book(data, clock)
+    assert book.stops("Trading", _SETTINGS) is None            # never read: unknown
+    book.refresh(_SETTINGS, 1_800_000_000)
+    assert len(book.stops("Trading", _SETTINGS)) == 1
+    clock[0] += 59
+    book.refresh(_SETTINGS, 1_800_000_000)
+    assert len(data.asked) == 1
+    clock[0] += 1
+    data.orders = {"HASH-A": []}                               # the stop was cancelled
+    book.refresh(_SETTINGS, 1_800_000_000)
+    assert len(data.asked) == 2 and book.stops("Trading", _SETTINGS) == []
+    # Schwab stops answering: the last read is trusted for five intervals.
+    data.fail = {"HASH-A"}
+    clock[0] += 300
+    book.refresh(_SETTINGS, 1_800_000_000)
+    assert book.stops("Trading", _SETTINGS) == []
+    clock[0] += 1
+    assert book.stops("Trading", _SETTINGS) is None
+
+
+def test_the_order_book_survives_an_unreadable_account_list(labels):
+    class _Down(_Data):
+        def get_accounts(self):
+            raise RuntimeError("down")
+    book = _book(_Down({}), [0.0])
+    book.refresh(_SETTINGS, 1_800_000_000)
+    assert book.stops("Trading", _SETTINGS) is None
+
+
+def _schwab_monitor(tmp_path, data, clock):
+    sent = []
+    mon = sa.Monitor(path=tmp_path / "stop_alerts.json", sender=sent.append,
+                     orders=_book(data, clock))
+    return mon, sent
+
+
+def test_cycle_judges_a_trade_against_its_working_stop_at_schwab(
+        tmp_path, settings, labels):
+    settings.update(stop="schwab", fallback="none")
+    data, clock = _Data({"HASH-A": [_stop_order(1.50)]}), [0.0]
+    mon, sent = _schwab_monitor(tmp_path, data, clock)
+    # 1.45 to close: nowhere near the computed 2.00, close to the order's 1.50.
+    (alert,) = mon.cycle(_state(_credit_spread(2.45, 1.0)), _OPEN)
+    assert (alert["level"], alert["stop"], alert["rule"]["source"]) == ("near", 1.50, "schwab")
+    (alert,) = mon.cycle(_state(_credit_spread(2.60, 1.0)), _OPEN + dt.timedelta(seconds=5))
+    assert alert["level"] == "breached"
+    assert "HASH" not in (tmp_path / "stop_alerts.json").read_text()
+    assert "HASH" not in repr(sent) and "1111" not in repr(sent)
+
+
+def test_cycle_with_no_working_stop_says_nothing_unless_a_fallback_is_set(
+        tmp_path, settings, labels):
+    settings.update(stop="schwab", fallback="none")
+    through = _state(_credit_spread(3.20, 1.0))          # 2.20: through the computed 2.00
+    mon, sent = _schwab_monitor(tmp_path, _Data({}), [0.0])
+    assert mon.cycle(through, _OPEN) == []
+    settings["fallback"] = "fixed"
+    (alert,) = mon.cycle(through, _OPEN + dt.timedelta(seconds=5))
+    assert alert["level"] == "breached" and alert["rule"]["source"] == "computed"
+
+
+def test_cycle_does_not_fall_back_while_the_orders_are_unknown(
+        tmp_path, settings, labels):
+    settings.update(stop="schwab", fallback="fixed")
+    mon, sent = _schwab_monitor(tmp_path, _Data({}, fail=["HASH-A"]), [0.0])
+    assert mon.cycle(_state(_credit_spread(3.20, 1.0)), _OPEN) == []
+    assert sent == []
+
+
+def test_a_computed_stop_setting_reads_no_orders(tmp_path, settings, labels):
+    data = _Data({})
+    mon, _sent = _schwab_monitor(tmp_path, data, [0.0])
+    assert len(mon.cycle(_state(_credit_spread(3.20, 1.0)), _OPEN)) == 1
+    assert data.asked == []

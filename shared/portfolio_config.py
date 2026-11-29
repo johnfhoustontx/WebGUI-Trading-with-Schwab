@@ -22,19 +22,28 @@ DEFAULTS = {
         "enabled": True,
         # Accounts whose name holds one of these as a whole word are not watched.
         "skip": ["IRA"],
-        # "thinkorswim" follows config/tos_order.toml's stop_type.
-        "stop": "thinkorswim",
+        # "schwab": the working stop order at Schwab.
+        "stop": "schwab",
+        # What a trade with no working stop order is judged against.
+        "fallback": "none",
         "near_pct": 20.0,
         "interval_sec": 5,
         "confirm_sec": 15,
+        "orders_sec": 60,
+        "orders_lookback_days": 60,
     },
 }
 
-#: Where the watched stop comes from. "thinkorswim" follows the stop type the
-#: ThinkorSwim paste order uses (config/tos_order.toml ``stop_type``).
-STOP_KINDS = ("thinkorswim", "fixed", "trailing")
+#: The computed stops: "thinkorswim" follows the stop type the ThinkorSwim
+#: paste order uses (config/tos_order.toml ``stop_type``).
+COMPUTED_STOPS = ("thinkorswim", "fixed", "trailing")
+#: Where the watched stop comes from: the working order at Schwab, or computed.
+STOP_KINDS = ("schwab",) + COMPUTED_STOPS
+#: What stands in for a trade with no working stop order ("schwab" only).
+FALLBACKS = ("none",) + COMPUTED_STOPS
 _STOP_RANGES = {"near_pct": (1.0, 90.0), "interval_sec": (2, 300),
-                "confirm_sec": (0, 600)}
+                "confirm_sec": (0, 600), "orders_sec": (15, 900),
+                "orders_lookback_days": (1, 365)}
 
 load_raw, reset_cache = toml_loader(PORTFOLIO_TOML, DEFAULTS, label="portfolio.toml")
 
@@ -83,6 +92,9 @@ def stop_alerts() -> dict:
     kind = raw.get("stop")
     kind = kind.strip().lower() if isinstance(kind, str) else None
     out["stop"] = kind if kind in STOP_KINDS else base["stop"]
+    fallback = raw.get("fallback")
+    fallback = fallback.strip().lower() if isinstance(fallback, str) else None
+    out["fallback"] = fallback if fallback in FALLBACKS else base["fallback"]
     for key, (lo, hi) in _STOP_RANGES.items():
         v = raw.get(key)
         if isinstance(v, bool) or not isinstance(v, (int, float))                 or not math.isfinite(v) or not lo <= v <= hi:

@@ -1827,10 +1827,12 @@ then Shares / Options / Other tables inside it. The rows are the service's
   same in-memory model the Holdings rows are built from, every
   `config/portfolio.toml [stop_alerts] interval_sec` in the regular session
   (`market_calendar.is_session_open`), and pushes to the `portfolio_stop`
-  category when an option row's mark is close to, then through, a stop worked
-  out from its trade price and `config/tos_order.toml`'s percentages
-  (`services/portfolio_svc/stop_alerts.py`). It writes no cache view; its
-  memory is `portfolio-analyzer/data/stop_alerts.json`.
+  category when an option row's mark is close to, then through, its working
+  stop order at Schwab (each watched account's orders read every `orders_sec`
+  through the proxy's `GET /orders/{hash}`; `fallback` can name a computed stop
+  for a trade with none) (`services/portfolio_svc/stop_alerts.py`). It writes
+  no cache view; its memory is `portfolio-analyzer/data/stop_alerts.json`, and
+  an account's hash stays in the service's memory.
 
 ## `/eod` · `/eod/detail`
 
