@@ -65,7 +65,7 @@ DEFAULTS = {
         "no_earnings": ["SPY", "QQQ", "IWM", "DIA", "VOO", "VTI", "RSP", "MDY",
                         "XLB", "XLC", "XLE", "XLF", "XLI", "XLK", "XLP", "XLRE",
                         "XLU", "XLV", "XLY", "SMH", "SOXX", "XBI", "IBB", "KRE",
-                        "XOP", "GDX", "XHB", "XRT", "IGV", "ARKK", "GLD", "SLV",
+                        "XOP", "GDX", "SHLD", "XHB", "XRT", "IGV", "ARKK", "GLD", "SLV",
                         "USO", "UNG", "IBIT", "TLT", "IEF", "HYG", "LQD", "EEM",
                         "EFA", "FXI", "EWZ", "TQQQ", "SQQQ", "SOXL", "SOXS",
                         "UVXY", "VXX"],

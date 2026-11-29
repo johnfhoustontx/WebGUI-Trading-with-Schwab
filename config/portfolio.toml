@@ -103,4 +103,4 @@ price_max_age_sec = 900        # in the session, a stock price older than this i
 calendar_sec = 600             # how often the two local calendars are re-read
 calendar_max_age_days = 7      # a calendar not refreshed for longer than this knows nothing
 # Funds report no earnings, so nothing is said about theirs.
-no_earnings = ["SPY", "QQQ", "IWM", "DIA", "VOO", "VTI", "RSP", "MDY", "XLB", "XLC", "XLE", "XLF", "XLI", "XLK", "XLP", "XLRE", "XLU", "XLV", "XLY", "SMH", "SOXX", "XBI", "IBB", "KRE", "XOP", "GDX", "XHB", "XRT", "IGV", "ARKK", "GLD", "SLV", "USO", "UNG", "IBIT", "TLT", "IEF", "HYG", "LQD", "EEM", "EFA", "FXI", "EWZ", "TQQQ", "SQQQ", "SOXL", "SOXS", "UVXY", "VXX"]
+no_earnings = ["SPY", "QQQ", "IWM", "DIA", "VOO", "VTI", "RSP", "MDY", "XLB", "XLC", "XLE", "XLF", "XLI", "XLK", "XLP", "XLRE", "XLU", "XLV", "XLY", "SMH", "SOXX", "XBI", "IBB", "KRE", "XOP", "GDX", "SHLD", "XHB", "XRT", "IGV", "ARKK", "GLD", "SLV", "USO", "UNG", "IBIT", "TLT", "IEF", "HYG", "LQD", "EEM", "EFA", "FXI", "EWZ", "TQQQ", "SQQQ", "SOXL", "SOXS", "UVXY", "VXX"]
