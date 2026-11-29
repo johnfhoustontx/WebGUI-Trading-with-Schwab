@@ -4,7 +4,20 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-11-29 (**What is coming up for each open option trade: earnings, ex-dividend, assignment.**)
+**Last updated:** 2026-11-29 (**Open Interest and Term: every contract at a strike counts.**)
+
+- **The bug.** `GammaEngine.compute_term_grid` read only `contracts[0]` at each
+  strike. A $SPX monthly expiry lists the AM-settled SPX contract and the PM-settled
+  SPXW contract under ONE strike key, SPX first: measured on prod's 2026-12-18 chain,
+  536 of 608 strikes list both. So the Open Interest tab's bars, totals, walls, put /
+  call ratio and max pain, and the Term view's GEX, left out the SPXW weekly's open
+  interest on every monthly expiry they show. The one-minute GEX path already sums
+  every contract, so it was not affected.
+- **The fix.** Each strike sums every contract's open interest, and its GEX sums each
+  contract's open interest times its OWN gamma, as `calc_from_chain` already did.
+  Forward only: term snapshots already stored keep the old values.
+
+**Prior —** 2026-11-29 (**What is coming up for each open option trade: earnings, ex-dividend, assignment.**)
 
 - **Trade progress gains a "Coming up" column** (`services/portfolio_svc/
   events.py`): an earnings report before the trade expires; an ex-dividend date
