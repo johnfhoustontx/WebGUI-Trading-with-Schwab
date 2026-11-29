@@ -68,6 +68,10 @@ telegram = true
 discord = true
 telegram = true
 
+[channels.portfolio_digest]    # the scheduled summary of every open option trade (config/portfolio.toml [digest])
+discord = true
+telegram = true
+
 # Server alerts (shared/notify/system_alert.py). Sent by systemd when a unit ends
 # up failed, and by the daily token watch. Read when the alert is sent.
 [system]

@@ -2596,6 +2596,7 @@ NOTIFY_CATEGORY_NAMES = {
     "x_feed": "X feed posts",
     "portfolio_stop": "Portfolio stop",
     "portfolio_progress": "Portfolio trade progress",
+    "portfolio_digest": "Portfolio summary",
 }
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -3797,6 +3798,24 @@ _PORTFOLIO = ConfigFile(
                   "The new progress must stay this long, so a price sitting "
                   "on a line does not send.",
                   kind="int", unit="s", min=0, max=3600, step=5),
+        )),
+        Section("Scheduled summary", "One push listing every open option "
+                "trade and how it is doing, worst first, with its open profit "
+                "or loss. Trading days only, for the accounts the stop notice "
+                "watches. The channels are the Portfolio summary row on "
+                "Settings → General.", (
+            Field("digest.enabled", "Send the summary", "", kind="bool"),
+            Field("digest.after_open_min", "Minutes after the open",
+                  "One number per summary: 30 is 09:00 Central.",
+                  kind="numbers", unit="min", min=0, max=390),
+            Field("digest.before_close_min", "Minutes before the close",
+                  "One number per summary, counted from the day's own close: "
+                  "30 is 14:30 Central, or 11:30 on a half day.",
+                  kind="numbers", unit="min", min=0, max=390),
+            Field("digest.grace_min", "Send late by up to",
+                  "A summary that could not be sent on time (a restart, Schwab "
+                  "not answering) still goes out this late, then is skipped.",
+                  kind="int", unit="min", min=1, max=120, step=1),
         )),
     ),
 )

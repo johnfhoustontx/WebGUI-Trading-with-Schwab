@@ -42,7 +42,17 @@ DEFAULTS = {
         "notify_verdicts": ["Target reached", "Near target", "Behind", "At risk"],
         "notify_hold_sec": 60,
     },
+    "digest": {
+        "enabled": True,
+        # Minutes after the session's open, and before its own close.
+        "after_open_min": [30],
+        "before_close_min": [30],
+        "grace_min": 20,
+    },
 }
+#: The regular session is 390 minutes long.
+_DIGEST_MAX_MIN = 390
+_DIGEST_GRACE = (1, 120)
 _PROGRESS_RANGES = {"near_target_pct": (1.0, 99.0), "flat_pct": (0.0, 50.0),
                     "at_risk_pct": (1.0, 99.0), "late_dte": (0, 60),
                     "notify_hold_sec": (0, 3600)}
@@ -144,4 +154,25 @@ def progress() -> dict:
                                   if isinstance(w, str) and w.strip().lower() in by_name]
     else:
         out["notify_verdicts"] = list(base["notify_verdicts"])
+    return out
+
+
+def digest() -> dict:
+    """The scheduled summary's settings (``[digest]``). A list that is not a
+    list is the default; an entry that is not a whole number of minutes inside
+    the session is dropped. An empty list is a real answer (no such summary)."""
+    base = DEFAULTS["digest"]
+    raw = load_raw().get("digest")
+    raw = raw if isinstance(raw, dict) else {}
+    out = {"enabled": raw["enabled"] if isinstance(raw.get("enabled"), bool)
+           else base["enabled"]}
+    for key in ("after_open_min", "before_close_min"):
+        value = raw.get(key)
+        out[key] = sorted({int(v) for v in value if type(v) in (int, float)
+                           and 0 <= v <= _DIGEST_MAX_MIN and v == int(v)}) \
+            if isinstance(value, list) else list(base[key])
+    grace = raw.get("grace_min")
+    lo, hi = _DIGEST_GRACE
+    out["grace_min"] = grace if type(grace) is int and lo <= grace <= hi \
+        else base["grace_min"]
     return out

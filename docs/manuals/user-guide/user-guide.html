@@ -4399,6 +4399,19 @@ the stop notice below. It covers the accounts the stop notices watch. The
 pushes are the <strong>Portfolio trade progress</strong> row under Settings → General → Push
 notifications; which words send, the minute, and the on/off switch are under
 Settings → Configuration → <em>Portfolio</em> → <em>Trade progress</em>.</p>
+<p><strong>A summary twice a day.</strong> On a trading day you get one push listing every open
+option trade, worst first within each account, half an hour after the open
+(09:00 Central) and again half an hour before the close (14:30, or 11:30 on a
+half day). Each line has the trade's progress, its open profit or loss in
+dollars before commissions, and the same <em>Where it stands</em> sentence; the top of
+the push has the total. A trade with no price is listed and left out of the
+total. With no open option trade nothing is sent, and a summary more than 20
+minutes late (the app was down) is skipped. It covers the accounts the stop
+notices watch. The channels are the <strong>Portfolio summary</strong> row under Settings →
+General → Push notifications; the times and the on/off switch are under
+Settings → Configuration → <em>Portfolio</em> → <em>Scheduled summary</em>. To get just one a
+day, set <code>after_open_min</code> or <code>before_close_min</code> to an empty list in
+<code>config/local/portfolio.toml</code>.</p>
 <p>The table describes each trade; it does not tell you what to do and sends
 nothing to Schwab. Working <strong>target</strong> orders are not read: the target is always
 the computed one. The percentages and the 2 days are under Settings →

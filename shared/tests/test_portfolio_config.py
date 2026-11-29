@@ -122,3 +122,24 @@ def test_progress_settings_are_read_and_a_bad_value_is_that_keys_default(monkeyp
     assert got["notify_verdicts"] == pc.DEFAULTS["progress"]["notify_verdicts"]
     _with(monkeypatch, {"progress": 3})
     assert pc.progress() == pc.DEFAULTS["progress"]
+
+
+# ── [digest] ─────────────────────────────────────────────────────────────────
+
+def test_the_shipped_digest_settings():
+    assert pc.digest() == {"enabled": True, "after_open_min": [30],
+                           "before_close_min": [30], "grace_min": 20}
+
+
+def test_digest_settings_are_read_and_a_bad_value_is_dropped(monkeypatch):
+    _with(monkeypatch, {"digest": {"enabled": False, "after_open_min": [240, 60.0, 60],
+                                   "before_close_min": [], "grace_min": 5}})
+    assert pc.digest() == {"enabled": False, "after_open_min": [60, 240],
+                           "before_close_min": [], "grace_min": 5}
+    _with(monkeypatch, {"digest": {"enabled": 1, "after_open_min": [True, -5, 391, "30", 45, 7.5,
+                                                      float("nan")],
+                                   "before_close_min": 30, "grace_min": 0}})
+    assert pc.digest() == {"enabled": True, "after_open_min": [45],
+                           "before_close_min": [30], "grace_min": 20}
+    _with(monkeypatch, {"digest": "on"})
+    assert pc.digest() == pc.DEFAULTS["digest"]

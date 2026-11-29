@@ -80,7 +80,8 @@ plan, smallest first:
    after it has held a minute, once per verdict per trade per session, never
    on first sight. Its own category, so it can be routed and switched apart
    from the stop notice. Rules only: no Claude call.
-3. A scheduled digest of every open trade with its verdict.
+3. **Built:** a scheduled summary of every open trade with its verdict and
+   open result (`digest.Digest`), twice a session.
 4. Event and assignment checks (earnings, ex-dividend, a short leg in the
    money near expiry), which need the stock's price and calendar joined in.
 
@@ -97,5 +98,12 @@ Decisions made for step 1:
 - Step 2 leaves *Past its stop* to the stop notice, and *On track* / *Little
   change* unsent, so the two feeds do not say one thing twice and a quiet
   trade stays quiet. All three are a config list away.
-- Open for steps 3-4: rules only or a written comment from Claude; shares or
-  options only; how often the digest arrives.
+- Step 3 was started before the operator answered the open questions, so it
+  takes the smallest answer to each, all changeable: rules only (no Claude
+  call), options only, twice a session. The times count from the open and from
+  the day's own close rather than being clock times, so a half day needs no
+  case of its own.
+- The summary never skips a trade whose stop is unknown: it is a snapshot, so
+  it falls back to the computed stop and its sentence says so. The change push
+  does skip it, because there a changed source would read as a changed trade.
+- Open for step 4: whether to join a written comment from Claude, and shares.

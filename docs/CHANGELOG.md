@@ -4,7 +4,27 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-11-29 (**A push when an open option trade's progress changes.**)
+**Last updated:** 2026-11-29 (**A scheduled summary of every open option trade.**)
+
+- One push listing every open option trade, worst first within each account:
+  its Trade progress verdict, its open profit or loss in dollars (before
+  commissions), the trade and the table's sentence, under a total
+  (`services/portfolio_svc/digest.py`, called from the scheduler loop after the
+  progress push). Step 3 of four.
+- **Twice a session as shipped**: 30 minutes after the open (09:00 CT) and 30
+  before the day's own close (14:30, or 11:30 on a half day), each a list in
+  `config/portfolio.toml [digest]`. A slot is sent once (kept in
+  `portfolio-analyzer/data/progress_digest.json`, gitignored) and up to
+  `grace_min` (20) late, then skipped.
+- Rules only: no Claude call, no Schwab call, options only, in the accounts the
+  stop notice watches. No open trade sends nothing; a long list is split
+  into numbered messages. New push category `portfolio_digest` ("Portfolio
+  summary").
+- **Fixed with it:** a progress push now waits while an account's orders are
+  unread or stale (`Monitor.stops_known`). The trade's stop was then the
+  computed one, so its verdict could change because the stop's source did.
+
+**Prior —** 2026-11-29 (**A push when an open option trade's progress changes.**)
 
 - In the regular session, a trade whose Trade progress verdict has moved to
   one of `[progress] notify_verdicts` (shipped: *Target reached*, *Near

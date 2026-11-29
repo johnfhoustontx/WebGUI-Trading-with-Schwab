@@ -2185,7 +2185,24 @@ held `notify_hold_sec` (60), and is pushed then if it is in `notify_verdicts`
 and has not been pushed for that trade that session day. *No price* clears the
 hold and changes nothing. Stored in
 `portfolio-analyzer/data/progress_alerts.json`. Push category
-`portfolio_progress`.
+`portfolio_progress`. A trade whose account's orders are unread or stale is
+not judged.
+
+**Scheduled summary** (`services/portfolio_svc/digest.py`, `config/portfolio.toml
+[digest]`, the stop notice's accounts):
+
+```
+slots  = session open + after_open_min (30) · session close − before_close_min (30)
+         (the day's own close: earlier on a half day)
+sent   when slot ≤ now < slot + grace_min (20), once per slot per day
+result = (entry − mark) × contracts × 100   credit     (before commissions)
+       = (mark − entry) × contracts × 100   debit
+order  = Past its stop · At risk · Behind · Target reached · Near target ·
+         Little change · On track · No price
+```
+
+Sent slots are kept in `portfolio-analyzer/data/progress_digest.json`. Push
+category `portfolio_digest`.
 
 **Stop notices** (`services/portfolio_svc/stop_alerts.py`,
 `config/portfolio.toml [stop_alerts]`). Every `interval_sec` (5) while

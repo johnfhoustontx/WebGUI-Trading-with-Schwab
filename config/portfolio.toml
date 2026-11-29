@@ -68,3 +68,15 @@ late_dte = 2                   # a losing trade with this many days or fewer lef
 notify = true
 notify_verdicts = ["Target reached", "Near target", "Behind", "At risk"]
 notify_hold_sec = 60           # the new verdict must hold this long before the push
+
+[digest]
+# A summary of every open option trade and how it is doing: the Trade progress
+# table in one push, worst first, with each trade's open profit or loss
+# (services/portfolio_svc/digest.py). Trading days only, in the accounts the
+# stop notice watches ([stop_alerts] skip). It describes; it recommends nothing,
+# sends nothing to Schwab and asks Schwab and Claude nothing. No open trade, no
+# summary. The "Portfolio summary" push category (Settings -> General).
+enabled = true
+after_open_min = [30]          # sent this many minutes after the open (30 = 09:00 Central); one number per summary, [] for none
+before_close_min = [30]        # sent this many minutes before the day's own close (30 = 14:30 Central, 11:30 on a half day); [] for none
+grace_min = 20                 # a summary that could not be sent on time is sent up to this many minutes late, then skipped

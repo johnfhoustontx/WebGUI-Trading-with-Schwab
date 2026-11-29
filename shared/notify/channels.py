@@ -225,6 +225,9 @@ ROUTE_CATEGORIES = (
     # An open option trade's progress verdict changed
     # (services/portfolio_svc/progress.py).
     "portfolio_progress",
+    # The scheduled summary of every open option trade
+    # (services/portfolio_svc/digest.py).
+    "portfolio_digest",
 )
 
 # Category -> the pre-`routes` config key it used to read (back-compat only).
