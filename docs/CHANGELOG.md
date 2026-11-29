@@ -12,8 +12,14 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
   (`trade_idea.py`), the rated trade (`rate_trade.py`), the tracked rows
   (`tracked_view.py`), Settings, the page help, the manuals and the site's
   glossary. The internal type codes (`BULL_CALL`, `BEAR_PUT`) are unchanged.
-  Forward only: an idea already posted or booked keeps the label it was
-  stored with.
+  An idea already booked in the Ledger keeps the label it was stored with.
+- **The ideas the site already holds** are renamed by a one-off tool,
+  `tools/rename_idea_spreads.py` (dry run by default): `label`, the caption
+  and `card.label` in `ideas.json`, each card redrawn from its stored `card`,
+  and each idea's own page under `t/`, including pages whose idea has left
+  the manifest. Run it outside market hours.
+- **The glossary** names the credit verticals Put credit spread / call credit
+  spread (manual and the site's page).
 
 **Prior —** 2026-11-29 (**Portfolio: progress moves into the Options table.**)
 

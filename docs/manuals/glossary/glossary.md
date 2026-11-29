@@ -220,7 +220,7 @@ The greeks measure how an option's price reacts to different things changing.
 
 **Call debit spread / put debit spread** — Debit verticals betting up or down.
 
-**Bull put spread / bear call spread** — Credit verticals betting the price stays above or below a level.
+**Put credit spread / call credit spread** — Credit verticals betting the price stays above or below a level.
 
 **Calendar spread (time spread)** — Sell a near expiration, buy a further one at the same strike. Profits from the near contract decaying faster.
 
@@ -512,8 +512,8 @@ Relevant if you're calculating any of this yourself rather than reading it off a
 
 | If you think... | Consider |
 |---|---|
-| Price goes up | Long call, call debit spread, short put spread |
-| Price goes down | Long put, put debit spread, short call spread |
+| Price goes up | Long call, call debit spread, put credit spread |
+| Price goes down | Long put, put debit spread, call credit spread |
 | Price goes nowhere | Iron condor, short strangle, calendar |
 | Big move, direction unknown | Long straddle, long strangle, backspread |
 | IV is too high | Sell premium: credit spreads, condors |
