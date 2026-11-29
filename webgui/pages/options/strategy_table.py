@@ -158,21 +158,8 @@ def grade_class(grade):
     return TXT_NEUTRAL
 
 
-# Which SIDE of a signal's payoff is unbounded. The engine emits explicit
-# ``unbounded_profit``/``unbounded_loss`` flags, but a signal cached BEFORE those
-# existed carries only the legacy ``unbounded`` (True for either side). The two
-# helpers below are the single place that reasoning lives — keep them together so
-# the profit and loss cells can never drift into disagreeing about the same signal.
-#
-# The legacy fallback partitions ``unbounded`` by ``max_profit``, which is exact:
-# only an unbounded-PROFIT long carries max_profit=None (``payoff_metrics``'
-# ``call_coeff > 0`` branch), a naked short carries its credit-capped max_profit,
-# and ``_normalize_credit``'s unknown-reward case (max_profit=None too) carries
-# unbounded=False so it never reaches the fallback. Exactly one side can be
-# unbounded, so the two are exclusive. Both engine invariants are pinned by
-# ``options-scanner/tests/test_strategy_scanner.py`` (see the adapter's
-# unknown-reward + flag-normalization tests) — they are enforced across a process
-# boundary and a Redis cache, so a comment here would not survive alone.
+# Which SIDE of a signal's payoff is unbounded: ``shared.structures`` holds the
+# one rule (the reasoning is there), shared with finder_view.
 #
 # TODO: delete the legacy fallback (and this note) once no signal cached before
 # the unbounded_profit/unbounded_loss keys existed can still be served — i.e.
@@ -180,18 +167,8 @@ def grade_class(grade):
 # cache:options:scan view. Until then a stale naked short would render its margin
 # proxy as a finite risk cap, so the fallback is load-bearing, not decoration.
 
-def _profit_is_unbounded(signal):
-    """True when the PROFIT side is unbounded (a long call)."""
-    if signal.get("unbounded_profit"):
-        return True
-    return bool(signal.get("unbounded")) and signal.get("max_profit") is None
-
-
-def _loss_is_unbounded(signal):
-    """True when the LOSS side is unbounded (a naked short)."""
-    if signal.get("unbounded_loss"):
-        return True
-    return bool(signal.get("unbounded")) and signal.get("max_profit") is not None
+from shared.structures import profit_unbounded as _profit_is_unbounded  # noqa: E402
+from shared.structures import loss_unbounded as _loss_is_unbounded  # noqa: E402
 
 
 def _fmt_max_profit(signal):

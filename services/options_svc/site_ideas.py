@@ -152,14 +152,8 @@ def exit_levels(facts):
 _IV_LO, _IV_HI = 0.01, 5.0
 
 
-def _calc():
-    """options-scanner's pricing module - the ONE home of the rate, the pricer
-    and time-to-expiry (CLAUDE.md: never re-declare them)."""
-    import sys
-    if str(repo_paths.OPTIONS_SCANNER) not in sys.path:
-        sys.path.insert(0, str(repo_paths.OPTIONS_SCANNER))
-    import options_calculator
-    return options_calculator
+# options-scanner's pricing module (the rate, the pricer, time-to-expiry).
+from services.options_svc.options_pricing import calculator as _calc  # noqa: E402
 
 
 def _settlement(expiration):

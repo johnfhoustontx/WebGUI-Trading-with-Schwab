@@ -67,15 +67,8 @@ DEFAULT_SYMBOLS = ("SPY", "QQQ", "$SPX", "IWM", "NVDA", "AAPL",
 
 # ── pure: what a result says ─────────────────────────────────────────────────
 
-def loss_unbounded(sig) -> bool:
-    """Whether a row's LOSS is unbounded (decision D4).
-
-    The engine's explicit flag first; a row carrying only the legacy
-    ``unbounded`` is partitioned by ``max_profit``, the rule
-    ``webgui/pages/options/finder_view._loss_unbounded`` uses."""
-    if sig.get("unbounded_loss"):
-        return True
-    return bool(sig.get("unbounded")) and sig.get("max_profit") is not None
+# Whether a row's LOSS is unbounded (decision D4): the one rule the Finder uses.
+from shared.structures import loss_unbounded  # noqa: E402
 
 
 def is_naked_short_put(sig) -> bool:

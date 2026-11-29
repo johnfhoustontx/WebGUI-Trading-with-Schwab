@@ -422,7 +422,7 @@ def _spread_max_loss_dollars(width, qty, total_credit_dollars) -> float:
     a narrow realizes its cash at once; counting that again here reserved the
     realized loss a second time ($1,060 against $760 on a 10-wide spread sold
     for 2.40, closed at 5.40 and reopened for 2.40 - audit AC-13)."""
-    return round(max(0.0, width * 100 * qty - total_credit_dollars), 2)
+    return _structures.credit_spread_max_loss(width, qty, total_credit_dollars)
 
 
 def _add_days(expiry, n) -> str:

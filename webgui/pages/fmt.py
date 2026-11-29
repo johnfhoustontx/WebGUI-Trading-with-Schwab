@@ -42,6 +42,51 @@ def num(v):
     return f if math.isfinite(f) else None
 
 
+def _breakeven_parts(text):
+    """``text`` split on "/" and on a comma followed by whitespace; None when
+    a comma is bare. (No ``re``: pages that import this module pin their
+    imports.)"""
+    parts = []
+    for chunk in text.split("/"):
+        pieces = chunk.split(",")
+        if any(not p[:1].isspace() for p in pieces[1:]):
+            return None
+        parts.extend(pieces)
+    return parts
+
+
+def breakevens(raw):
+    """A breakeven field as a list of floats, ``[]`` when it cannot be read.
+
+    A credit spread stores one number; an iron condor the string
+    ``"put_be/call_be"``; the paper ledger's DEBIT rows joined two with ", "
+    until 2026-09-13 (now " / "), so comma-plus-SPACE separates too. A bare
+    comma does not, so a thousands-separated "1,234.5" stays junk rather than
+    becoming two numbers. A part that is not a finite number makes the whole
+    field unreadable. The one parser for the detail panel, the checklist and
+    the scanner's rows (2026-11-28): the panel printed ``$nan`` for a NaN
+    breakeven, and the other two showed a dash for a ", " row it read.
+    """
+    if raw is None or isinstance(raw, bool):
+        return []
+    if isinstance(raw, (int, float)):
+        v = num(raw)
+        return [] if v is None else [v]
+    parts = _breakeven_parts(str(raw))
+    if parts is None:
+        return []
+    out = []
+    for part in parts:
+        try:
+            v = float(part.strip())
+        except (TypeError, ValueError):
+            return []
+        if not math.isfinite(v):
+            return []
+        out.append(v)
+    return out
+
+
 def float_or(v, default=None):
     """``float(v)``, or ``default`` when it will not coerce.
 

@@ -126,11 +126,8 @@ def _credit_legs(sig, kind):
 def _credit_breakevens(raw):
     """``"99.40"``, or ``"98.90 / 121.10"`` for an iron condor's
     ``"put_be/call_be"`` string. A dash for anything unreadable."""
-    if isinstance(raw, str):
-        values = [_fmt.num(part.strip()) for part in raw.split("/")]
-    else:
-        values = [_fmt.num(raw)]
-    if not values or any(v is None for v in values):
+    values = _fmt.breakevens(raw)
+    if not values:
         return _DASH
     return " / ".join(f"{v:.2f}" for v in values)
 

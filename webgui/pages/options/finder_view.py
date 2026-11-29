@@ -8,7 +8,8 @@ and wires them to these functions.
 
 Deliberately imports no widget code - not even ``strategy_table``, whose import of
 ``scanner`` drags the UI library in. The few facts shared with that module (the
-unbounded-side predicates) are restated here with a pointer back.
+unbounded-side predicates) come from ``shared.structures``, which imports only
+``math``.
 
 Design: ``docs/plans/2026-09-13-strategy-finder-redesign-design.md``.
 """
@@ -805,20 +806,9 @@ def _width(pct):
     return _WIDTH[_snap(pct)]
 
 
-# Which side of a payoff is unbounded. Restated from strategy_table's
-# ``_profit_is_unbounded`` / ``_loss_is_unbounded`` (that module cannot be imported
-# here, see the docstring): the explicit engine flags first, then the legacy
-# ``unbounded`` partitioned by ``max_profit`` for a row cached before them.
-def _profit_unbounded(sig):
-    if sig.get("unbounded_profit"):
-        return True
-    return bool(sig.get("unbounded")) and sig.get("max_profit") is None
-
-
-def _loss_unbounded(sig):
-    if sig.get("unbounded_loss"):
-        return True
-    return bool(sig.get("unbounded")) and sig.get("max_profit") is not None
+# Which side of a payoff is unbounded: the one rule, shared with strategy_table.
+from shared.structures import profit_unbounded as _profit_unbounded  # noqa: E402
+from shared.structures import loss_unbounded as _loss_unbounded  # noqa: E402
 
 
 _INFINITY = "∞"

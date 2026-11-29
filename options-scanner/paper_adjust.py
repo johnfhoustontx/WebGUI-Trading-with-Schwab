@@ -453,7 +453,7 @@ def _standalone_max_loss(width, qty, credit_per_share):
         return None
     if not (width > 0 and qty > 0) or credit != credit:      # NaN credit
         return None
-    return round(max(0.0, (width - credit) * MULTIPLIER * qty), 2)
+    return _structures.credit_spread_max_loss(width, qty, credit * MULTIPLIER * qty)
 
 
 def _partition_roll_legs(candidate, right):

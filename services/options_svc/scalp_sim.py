@@ -35,7 +35,6 @@ import math
 from typing import NamedTuple
 from zoneinfo import ZoneInfo
 
-import repo_paths
 from shared import scalp_config
 from services.options_svc.scalp_fetch import ct
 from services.options_svc.scalp_store import Bar
@@ -68,14 +67,8 @@ class Outcome(NamedTuple):
     both_in_bar: bool
 
 
-def _calc():
-    """options-scanner's pricing module - the ONE home of the rate, the pricer
-    and time-to-expiry (CLAUDE.md: never re-declare them)."""
-    import sys
-    if str(repo_paths.OPTIONS_SCANNER) not in sys.path:
-        sys.path.insert(0, str(repo_paths.OPTIONS_SCANNER))
-    import options_calculator
-    return options_calculator
+# options-scanner's pricing module (the rate, the pricer, time-to-expiry).
+from services.options_svc.options_pricing import calculator as _calc  # noqa: E402
 
 
 def structure_for(role: str, direction: int) -> str:

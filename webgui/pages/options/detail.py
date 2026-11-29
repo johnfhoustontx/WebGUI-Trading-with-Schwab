@@ -33,7 +33,6 @@ to bring its own anchor — this panel no longer provides one.
 """
 import json
 import logging
-import re
 
 from nicegui import background_tasks, core, run, ui
 
@@ -488,33 +487,8 @@ def cost_row(signal):
     return (label, money_for(s, abs(v)))
 
 
-def breakevens(raw):
-    """Normalize a breakeven field to a list of floats.
-
-    Iron condors store TWO breakevens as the string "put_be/call_be"
-    (scanner_engine.py:1069). The old code formatted with ``_money``, which
-    requires a number, so every IC rendered an em-dash. Credit spreads store a
-    plain float. Both shapes are handled; anything unparseable yields [].
-
-    ⚠ The paper ledger's DEBIT rows joined two breakevens with ", " until
-    2026-09-13 (now " / "), so a butterfly or condor stored before then would
-    render an em-dash; comma-plus-SPACE is accepted as a separator too. A bare
-    comma is not, so a thousands-separated "1,234.5" stays junk rather than
-    becoming two numbers.
-    """
-    if raw is None:
-        return []
-    if isinstance(raw, bool):
-        return []
-    if isinstance(raw, (int, float)):
-        return [float(raw)]
-    out = []
-    for part in re.split(r"/|,\s+", str(raw)):
-        try:
-            out.append(float(part.strip()))
-        except (TypeError, ValueError):
-            return []
-    return out
+# The one breakeven parser (``pages.fmt.breakevens``).
+breakevens = _fmt.breakevens
 
 
 def breakeven_text(raw):

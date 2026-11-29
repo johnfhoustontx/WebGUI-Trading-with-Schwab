@@ -21,7 +21,7 @@ import math
 
 from shared import book_caps
 
-from ..fmt import num
+from ..fmt import breakevens as _breakevens_of, num
 from . import book_fit, ev
 
 log = logging.getLogger(__name__)
@@ -191,7 +191,7 @@ def _breakevens(row):
         values = [num(v) for v in raw]
     else:
         text = row.get("breakeven")
-        values = [num(p) for p in text.split("/")] if isinstance(text, str) else []
+        values = _breakevens_of(text) if isinstance(text, str) else []
     values = [v for v in values if v is not None]
     if len(values) < 2:
         return None

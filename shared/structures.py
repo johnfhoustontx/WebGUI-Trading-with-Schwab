@@ -158,6 +158,46 @@ def option_legs(strategy) -> int:
     return _LEGS.get(normalise(strategy), _DEFAULT_LEGS)
 
 
+# ── which side of a payoff is unbounded ────────────────────────────────────
+# The engine emits explicit ``unbounded_profit`` / ``unbounded_loss`` flags; a
+# signal cached before them carries only the legacy ``unbounded`` (True for
+# either side), partitioned by ``max_profit``: only an unbounded-PROFIT long
+# carries ``max_profit=None``. Exactly one side can be unbounded. The engine
+# invariants behind that are pinned by options-scanner/tests/test_strategy_scanner.py.
+# Until 2026-11-28 this was held three times (strategy_table, finder_view,
+# tools/measure_finder_public).
+
+def profit_unbounded(signal) -> bool:
+    """True when the PROFIT side is unbounded (a long call)."""
+    s = signal or {}
+    if s.get("unbounded_profit"):
+        return True
+    return bool(s.get("unbounded")) and s.get("max_profit") is None
+
+
+def loss_unbounded(signal) -> bool:
+    """True when the LOSS side is unbounded (a naked short)."""
+    s = signal or {}
+    if s.get("unbounded_loss"):
+        return True
+    return bool(s.get("unbounded")) and s.get("max_profit") is not None
+
+
+# ── a credit spread's own max loss ─────────────────────────────────────────
+
+#: Shares per equity option contract.
+CONTRACT_MULTIPLIER = 100
+
+
+def credit_spread_max_loss(width, qty, credit_dollars) -> float:
+    """A defined-risk spread's max loss in dollars, never below zero:
+    ``width x 100 x qty`` less ``credit_dollars``, the credit the spread that
+    REMAINS was sold for (all contracts). Rescue's candidates and the paper
+    Account's applied rescue reserve this one figure (2026-11-28; 200,000
+    measured inputs gave the same rounded figure as both old forms)."""
+    return round(max(0.0, width * CONTRACT_MULTIPLIER * qty - credit_dollars), 2)
+
+
 # ── the scanner's greek sign convention ────────────────────────────────────
 
 def _finite(value):
