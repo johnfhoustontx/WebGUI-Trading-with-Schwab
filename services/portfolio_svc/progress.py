@@ -25,7 +25,8 @@ to one of ``notify_verdicts`` and stayed there ``notify_hold_sec`` gets ONE
 push naming the old and the new verdict. Once per verdict per trade per
 session, so a mark sitting on a line cannot send twice; the first sight of a
 trade sets its baseline and sends nothing; "No price" is no verdict and
-changes nothing. What was last confirmed and sent is kept on disk, so a
+changes nothing, and neither does a trade whose account's orders are unread
+(its stop is then unknown). What was last confirmed and sent is kept on disk, so a
 restart sends nothing again. *Past its stop* is left out as shipped: the stop
 notice already says it.
 """
@@ -305,6 +306,8 @@ class Notifier:
         readings = []
         for trade in stop_alerts.watched_trades(model["accounts"],
                                                 stop_settings["skip"], today):
+            if not monitor.stops_known(trade, stop_settings):
+                continue     # its stop would be a guess: a change could be the guess's
             verdict = read_trade(trade, today, settings, tos,
                                  lambda t: monitor.stop_of(t, stop_settings))
             readings.append({"trade": trade, **verdict})

@@ -139,6 +139,11 @@ def _state(cost, label="Trading", proxy_up=True):
 
 
 class _NoStops:
+    known = True
+
+    def stops_known(self, trade, settings):
+        return self.known
+
     def stop_of(self, trade, settings):
         return None
 
@@ -190,6 +195,33 @@ def test_cycle_does_nothing_off_session_switched_off_or_in_a_skipped_account(
     ira.cycle(_state(0.80, label="Roth IRA"), _OPEN)
     assert ira.cycle(_state(1.60, label="Roth IRA"), _OPEN) == [] and ira_sent == []
     assert len(note.cycle(moved, _OPEN)) == 1                      # the partner: it does fire
+
+
+def test_a_trade_whose_orders_are_unread_changes_nothing(tmp_path, config):
+    note, sent = _notifier(tmp_path)
+    note.cycle(_state(0.80), _OPEN)
+    note._monitor.known = False
+    assert note.cycle(_state(1.60), _OPEN) == []
+    note._monitor.known = True
+    assert len(note.cycle(_state(1.60), _OPEN)) == 1              # the partner
+
+
+def test_stops_known_is_about_the_read_not_about_having_a_stop(tmp_path):
+    from services.portfolio_svc import stop_alerts as sa
+
+    class _Book:
+        def __init__(self, answer):
+            self.answer = answer
+
+        def stops(self, label, settings):
+            return self.answer
+
+    trade = {"account": "Trading"}
+    unread, none_found = (sa.Monitor(path=tmp_path / "m.json", orders=_Book(a))
+                          for a in (None, []))
+    assert unread.stops_known(trade, {"stop": "schwab"}) is False
+    assert none_found.stops_known(trade, {"stop": "schwab"}) is True
+    assert unread.stops_known(trade, {"stop": "fixed"}) is True
 
 
 def test_cycle_never_raises(tmp_path, config):

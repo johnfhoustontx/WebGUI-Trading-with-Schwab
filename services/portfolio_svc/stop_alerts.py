@@ -534,6 +534,12 @@ class Monitor:
             self._sender(alert)
         return alerts
 
+    def stops_known(self, trade, settings) -> bool:
+        """Whether ``trade``'s stop can be told at all right now: False while
+        its account's orders are unread or too old. Not "has a stop order"."""
+        return (settings["stop"] != "schwab"
+                or self._orders.stops(trade["account"], settings) is not None)
+
     def stop_of(self, trade, settings):
         """``(stop, rule)`` for ``trade`` as the notices would judge it, or
         None when the monitor has no stop for it. Reads what the last check
