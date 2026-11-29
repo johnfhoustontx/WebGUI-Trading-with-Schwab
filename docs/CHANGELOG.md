@@ -4,7 +4,24 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-11-28 (**Parsing held once: the news money figure, the sentiment breadth reader; the indicators measured and left.**)
+**Last updated:** 2026-11-29 (**The standby's nightly sync had never finished: the backup left SQLite's working files beside every store.**)
+
+- **The cause.** `backup_local.verify` opened each finished copy read-only to
+  run `integrity_check`. A copy of a WAL-mode store is in WAL mode, and SQLite
+  creates a `-wal` and a `-shm` beside one on any open. Every generation since
+  at least 2026-10-30 carried a pair per store. The standby refuses a path the
+  backup does not itself produce; the pairs under a swept data folder passed,
+  the pairs beside `options-scanner/gex_history.db` and
+  `services/xfeed_svc/data/xfeed.db` did not, and every night from 2026-11-25
+  ended "the copy holds paths the backup never writes" with the copy deleted.
+- **The backup.** `verify` opens the copy with `immutable=1`, which creates
+  nothing. The older neighbour test passed because its store was not in WAL
+  mode; the new tests use one that is.
+- **The standby.** `RsyncRemote.fetch` does not pull `*-wal` / `*-shm`, so the
+  generations already on prod can be synced. `allowed_path` is unchanged: a
+  sidecar that arrives some other way is still refused.
+
+**Prior —** 2026-11-28 (**Parsing held once: the news money figure, the sentiment breadth reader; the indicators measured and left.**)
 
 - **The news money figure.** `shared/news_format.money` (no imports; joins the
   Tier-1 allow-list, pinned by `webgui/tests/test_news_format_tier1.py`)

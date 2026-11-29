@@ -555,6 +555,50 @@ def test_neighbour_sqlite_goes_through_online_backup(tmp_path):
     assert not list((out / bl.NEIGHBOURS_DIR).rglob("*-shm"))
 
 
+def _wal_store(path):
+    """A store in WAL mode, as every live store is. The journal mode is in the
+    file's header, so the online backup's copy is in WAL mode too."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    con = sqlite3.connect(path)
+    assert con.execute("PRAGMA journal_mode=WAL").fetchone()[0] == "wal"
+    con.execute("create table t(x)")
+    con.execute("insert into t values (7)")
+    con.commit()
+    con.close()
+
+
+def test_checking_a_wal_copy_leaves_no_sidecar_files(tmp_path):
+    """Opening a WAL-mode copy to check it, even read-only, makes SQLite create
+    ``-wal`` and ``-shm`` beside it. Every generation carried them until
+    2026-11-29, and the standby refuses a path the backup does not itself
+    produce, so its nightly sync never once finished."""
+    src, dst = tmp_path / "live" / "s.db", tmp_path / "gen" / "s.db"
+    _wal_store(src)
+    bl.backup_db(src, dst)
+    assert bl.verify(dst) == "ok"
+    assert sorted(p.name for p in dst.parent.iterdir()) == ["s.db"]
+
+
+def test_a_damaged_wal_copy_is_still_reported(tmp_path):
+    """The partner of the test above: the check that leaves no files behind
+    still reads the copy."""
+    src, dst = tmp_path / "live" / "s.db", tmp_path / "gen" / "s.db"
+    _wal_store(src)
+    bl.backup_db(src, dst)
+    raw = bytearray(dst.read_bytes())
+    raw[100:] = b"\xff" * (len(raw) - 100)
+    dst.write_bytes(bytes(raw))
+    assert bl.verify(dst) != "ok"
+
+
+def test_neighbour_wal_copy_leaves_no_sidecar_files(tmp_path):
+    home, out = tmp_path / "home", tmp_path / "gen"
+    _wal_store(home / "cos-hub" / "data" / "hub.sqlite3")
+    assert bl.backup_neighbour(_spec(), home, out, run=lambda c, **k: _Done()) == []
+    assert not list((out / bl.NEIGHBOURS_DIR).rglob("*-wal"))
+    assert not list((out / bl.NEIGHBOURS_DIR).rglob("*-shm"))
+
+
 def test_neighbour_excludes(tmp_path):
     home, out = tmp_path / "home", tmp_path / "gen"
     for rel in (".venv/x", "logs/a.jsonl", "prompts/p.md"):

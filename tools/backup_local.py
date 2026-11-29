@@ -275,9 +275,14 @@ def verify(path):
     A backup nobody has verified is a hypothesis. Checking at write time is what
     makes the difference between finding corruption now and finding it during a
     restore, which is the worst possible moment.
+
+    ``immutable=1`` because the copy is finished and nothing else has it open:
+    without it SQLite creates a ``-wal`` and ``-shm`` beside a WAL-mode copy
+    even on a read-only open, and those are files the backup does not mean to
+    produce (the standby's sync refuses a generation that holds them).
     """
     try:
-        con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+        con = sqlite3.connect(f"file:{path}?mode=ro&immutable=1", uri=True)
         try:
             return con.execute("PRAGMA integrity_check").fetchone()[0]
         finally:

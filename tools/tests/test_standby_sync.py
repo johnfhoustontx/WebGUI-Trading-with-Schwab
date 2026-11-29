@@ -385,6 +385,22 @@ def test_rsync_fetch_flags(tmp_path):
     assert any(a.startswith("--link-dest=") for a in fake.argv)
 
 
+def test_rsync_fetch_leaves_sqlite_sidecars_on_the_peer(tmp_path):
+    """Generations made before 2026-11-29 hold a ``-wal`` and ``-shm`` beside
+    every store (the backup's own integrity check made them). They are not part
+    of a store's copy, so they are not pulled; a sidecar that arrives some other
+    way is still refused by ``allowed_path``."""
+    def fake(argv, **kw):
+        fake.argv = argv
+        return subprocess.CompletedProcess(argv, 0, "", "")
+    r = ss.RsyncRemote(["up"], home=tmp_path, run=fake)
+    r._target = "up"
+    r.fetch(GEN, tmp_path / "d", None)
+    assert "--exclude=*-wal" in fake.argv and "--exclude=*-shm" in fake.argv
+    assert not ss.allowed_path(pathlib.PurePosixPath("options-scanner/gex_history.db-wal"))
+    assert not ss.allowed_path(pathlib.PurePosixPath("options-scanner/gex_history.db-shm"))
+
+
 def _planted(tmp_path, rel):
     gen = _neighbour_gen(tmp_path)
     f = gen / "neighbours" / "cos-hub" / "files" / rel

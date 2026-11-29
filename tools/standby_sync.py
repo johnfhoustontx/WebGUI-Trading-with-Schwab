@@ -48,6 +48,11 @@ SYNCED = "SYNCED"                # written last: the whole night finished
 RSYNC_NO_FILE = 23               # rsync's "file not found"; any other failure is an outage
 # Settings the backup must never rewrite on the standby: they are the sync's own guards.
 SKIP_RESTORE = ("config/local/standby.toml",)
+# SQLite's own working files, never part of a store's copy. A generation made
+# before 2026-11-29 holds a pair beside every store (the backup's integrity
+# check created them); they are left on the peer. One that arrives some other
+# way is still refused by ``allowed_path``.
+SIDECAR_EXCLUDES = ("--exclude=*-wal", "--exclude=*-shm")
 
 
 class SyncError(Exception):
@@ -140,7 +145,7 @@ class RsyncRemote:
 
     def fetch(self, gen: str, dest: pathlib.Path, basis: pathlib.Path | None) -> int:
         target = self._pick()
-        args = ["-a", "--no-links", "--stats"]
+        args = ["-a", "--no-links", "--stats", *SIDECAR_EXCLUDES]
         if basis is not None:
             args.append(f"--link-dest={pathlib.Path(basis).resolve()}")
         dest = pathlib.Path(dest)
