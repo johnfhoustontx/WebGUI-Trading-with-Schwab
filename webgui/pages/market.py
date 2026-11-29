@@ -591,7 +591,9 @@ def render():
 
     with wrap:
         kit.header("Macro Board", view=VIEW, stale=True)
-        with kit.control_bar():
+        # !py-2: the bar holds three short lines, so the card's own padding
+        # made the frame mostly empty space.
+        with kit.control_bar().classes("!py-2"):
             # Every row in the bar is the same fixed height, so the breadth
             # meter's two lines sit level with the new highs / lows' two rows.
             _NH_CELL = "h-[15px] flex items-center"
@@ -633,8 +635,6 @@ def render():
                     for _side, line in _NH_LINES:
                         nh_line_labels.append(
                             ui.label(line.upper()).classes(f"{_LBL} {_NH_CELL}"))
-                    nh_stale = ui.label("AS OF THE CLOSE").classes(_LBL)
-                    nh_stale.set_visibility(False)
                 for wkey, wlabel in _NH_WINDOWS:
                     # One column per window, right-aligned: the counts' last
                     # digits line up under the window's name, whatever the digits.
@@ -657,6 +657,12 @@ def render():
                             nh_menus[(wkey, side)] = {"menu": menu, "box": box,
                                                       "cell": cell, "inside": False}
                             nh_cells[i].append(cell)
+                # AS OF THE CLOSE sits on the header line, after the windows. A
+                # line of its own under the names made this group taller than
+                # the breadth meter, and the bar aligns to the end: the meter's
+                # two lines then sat a row below the new highs / lows.
+                nh_stale = ui.label("AS OF THE CLOSE").classes(f"{_LBL} {_NH_HEAD}")
+                nh_stale.set_visibility(False)
             ui.space()
             # ⚠ TWO RAW ``ui.button``s, with their reason recorded in the ui-kit
             # guard's ALLOWED: this is a SEGMENTED PICKER — mutually exclusive by
