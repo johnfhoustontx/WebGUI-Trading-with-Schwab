@@ -10,7 +10,8 @@ code. Tier 1 (the webgui) never imports it. Numpy only until a phase needs more.
 * ``baselines``: the usual rate, a group's win share on earlier days.
 * ``metrics``: Brier score, log loss, the reliability table and a
   day-clustered bootstrap of the difference between two scores, the
-  pinball loss and a weighted quantile.
+  pinball loss, a weighted quantile, average ranks and the Spearman
+  correlation.
 
 Design: docs/plans/2026-11-14-ml-foundation-design.md.
 """

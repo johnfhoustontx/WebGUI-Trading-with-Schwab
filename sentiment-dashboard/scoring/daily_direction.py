@@ -19,6 +19,7 @@ from __future__ import annotations
 
 from scoring import effort, rejection_defense, aggression, market_state, trend_regime
 from ._common import clamp as _clamp, num as _num
+from shared.ml import metrics as _ml_metrics
 
 
 # --- direction-score tunables -------------------------------------------------
@@ -209,37 +210,11 @@ def per_state_stats(states, fwd):
     return stats
 
 
-def _ranks(xs):
-    """Fractional (average) ranks — ties share the mean of their positions."""
-    order = sorted(range(len(xs)), key=lambda i: xs[i])
-    ranks = [0.0] * len(xs)
-    i = 0
-    while i < len(order):
-        j = i
-        while j + 1 < len(order) and xs[order[j + 1]] == xs[order[i]]:
-            j += 1
-        avg = (i + j) / 2.0 + 1.0
-        for k in range(i, j + 1):
-            ranks[order[k]] = avg
-        i = j + 1
-    return ranks
-
-
 def _spearman(a, b):
-    """Spearman rank correlation = Pearson correlation of the fractional ranks.
-    Zero variance in either ranked series -> 0.0."""
-    ra, rb = _ranks(a), _ranks(b)
-    n = len(ra)
-    if n == 0:
-        return 0.0
-    ma = sum(ra) / n
-    mb = sum(rb) / n
-    cov = sum((ra[i] - ma) * (rb[i] - mb) for i in range(n))
-    va = sum((r - ma) ** 2 for r in ra)
-    vb = sum((r - mb) ** 2 for r in rb)
-    if va <= 0 or vb <= 0:
-        return 0.0
-    return cov / (va ** 0.5 * vb ** 0.5)
+    """Spearman rank correlation (``shared.ml.metrics.spearman``). This
+    module's rule: no pairs or zero variance in either ranked series -> 0.0."""
+    r = _ml_metrics.spearman(a, b)
+    return 0.0 if r is None else r
 
 
 def ordinal_ic(states, fwd):

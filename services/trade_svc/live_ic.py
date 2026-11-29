@@ -26,7 +26,6 @@ the market's own direction.
 **Too little data is an answer.** Three readings is not a thin edge; it is no
 measurement, and it must not render as one.
 """
-import math
 from services import _degrade
 
 HORIZON_KEY = "fwd_20d"          # the model's own horizon
@@ -45,6 +44,7 @@ MIN_NAMES_PER_DATE = 5
 # An infinity (and an int too large for a float) is no reading either: it
 # opened and closed model positions and crashed the trade plan's int().
 from shared.numeric import parsed_finite as _num
+from shared.ml import metrics as _ml_metrics
 
 def _spearman(pairs):
     """Rank correlation over ``[(x, y), …]``. None when it cannot be computed."""
@@ -54,32 +54,7 @@ def _spearman(pairs):
            if fa is not None and fb is not None]
     if len(pts) < 5:
         return None
-    xs = _ranks([p[0] for p in pts])
-    ys = _ranks([p[1] for p in pts])
-    n = len(xs)
-    mx, my = sum(xs) / n, sum(ys) / n
-    sxy = sum((a - mx) * (b - my) for a, b in zip(xs, ys))
-    sxx = sum((a - mx) ** 2 for a in xs)
-    syy = sum((b - my) ** 2 for b in ys)
-    if sxx <= 0 or syy <= 0:
-        return None
-    return sxy / math.sqrt(sxx * syy)
-
-
-def _ranks(vals):
-    """Average ranks, so ties do not manufacture an ordering."""
-    order = sorted(range(len(vals)), key=lambda i: vals[i])
-    out = [0.0] * len(vals)
-    i = 0
-    while i < len(order):
-        j = i
-        while j + 1 < len(order) and vals[order[j + 1]] == vals[order[i]]:
-            j += 1
-        avg = (i + j) / 2.0 + 1.0
-        for k in range(i, j + 1):
-            out[order[k]] = avg
-        i = j + 1
-    return out
+    return _ml_metrics.spearman([p[0] for p in pts], [p[1] for p in pts])
 
 
 def _side(rows, want):

@@ -4,7 +4,25 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-11-28 (**One relative-strength percentile: a bad bar is neutral, never NaN or an extreme.**)
+**Last updated:** 2026-11-28 (**One rank correlation: `shared.ml.metrics.ranks` / `spearman`.**)
+
+- **The duplicate.** `sentiment-dashboard/scoring/daily_direction.py` (the
+  five-state validation's ordinal IC) and `services/trade_svc/live_ic.py` (the
+  swing model's live-edge monitor) each held a byte-identical `_ranks` and their
+  own `_spearman`. Measured over 3,000 random inputs: the ranks agreed on every
+  one; the correlations differed by at most 2.2e-16, from two ways of writing the
+  last division.
+- **The fix.** `shared/ml/metrics.py` gains `ranks` (average ranks for ties) and
+  `spearman` (None when there are no pairs, unequal lengths or a constant side).
+  Each caller keeps its own rule: `daily_direction` still answers 0.0 for "cannot
+  compute", `live_ic` still parses its readings and refuses under five pairs. The
+  pandas Spearman in `trade-analyzer/src/analysis/backtest.py` stays: it is the
+  monthly refit's own statistic, and moving its floats would move the fit.
+- **The pin.** `shared/tests/test_ml_rank_correlation.py`: known values
+  (including one checked against scipy), the cannot-compute cases, the callers'
+  own rules, and an AST check that neither grows a private `_ranks` back.
+
+**Prior —** 2026-11-28 (**One relative-strength percentile: a bad bar is neutral, never NaN or an extreme.**)
 
 - **The duplicate.** `0.5 + excess / 0.40`, clipped to 0..1, was written out four
   times: `recommendation._rs_percentile` (the Position verdict),

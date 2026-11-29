@@ -221,6 +221,41 @@ def _missing_share(sample):
     return sum(1 for x in sample if finite(x) is None) / len(sample)
 
 
+def ranks(values) -> list:
+    """1-based average ranks: tied values share the mean of their positions,
+    so a tie does not manufacture an ordering. The caller filters readings
+    first; a NaN has no place in an ordering."""
+    order = sorted(range(len(values)), key=lambda i: values[i])
+    out = [0.0] * len(values)
+    i = 0
+    while i < len(order):
+        j = i
+        while j + 1 < len(order) and values[order[j + 1]] == values[order[i]]:
+            j += 1
+        avg = (i + j) / 2.0 + 1.0
+        for k in range(i, j + 1):
+            out[order[k]] = avg
+        i = j + 1
+    return out
+
+
+def spearman(xs, ys) -> float | None:
+    """Spearman rank correlation: the Pearson correlation of ``ranks``. None
+    when it cannot be computed (no pairs, unequal lengths, or either side
+    constant). How few pairs are too few is the caller's rule."""
+    if not xs or len(xs) != len(ys):
+        return None
+    rx, ry = ranks(xs), ranks(ys)
+    n = len(rx)
+    mx, my = sum(rx) / n, sum(ry) / n
+    sxy = sum((a - mx) * (b - my) for a, b in zip(rx, ry))
+    sxx = sum((a - mx) ** 2 for a in rx)
+    syy = sum((b - my) ** 2 for b in ry)
+    if sxx <= 0 or syy <= 0:
+        return None
+    return sxy / math.sqrt(sxx * syy)
+
+
 __all__ = ["brier", "log_loss", "reliability", "pinball", "weighted_quantile",
            "day_bootstrap_diff", "psi",
-           "psi_by_session"]
+           "psi_by_session", "ranks", "spearman"]
