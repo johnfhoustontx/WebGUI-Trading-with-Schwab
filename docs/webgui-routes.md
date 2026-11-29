@@ -1764,6 +1764,10 @@ then Shares / Options / Other tables inside it. The rows are the service's
   `config/local/live_orders.toml` `[[accounts]]` (matched on `last4`), else
   *Account N* in Schwab's order. ⚠ Never the digits: `cache:*` is publicly
   readable, and `account_label` is where the number is dropped.
+- **Order.** Schwab's own, except that an account whose name holds a word from
+  `config/portfolio.toml` `[holdings] last` (shipped: `IRA`, whole word, any
+  case) comes after the others (`shared/portfolio_config.order_accounts`, in
+  `fetch_accounts`). An IRA with no alias is *Account N* and does not move.
 - **Spreads.** Within one account, underlying, expiration and right, the
   long/short pair with the closest strikes pairs first, one contract for one;
   a remainder stays a single option, its money split by contract count. Credit

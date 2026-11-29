@@ -1,0 +1,59 @@
+"""config/portfolio.toml - which accounts the Holdings tab shows last."""
+import pytest
+
+from shared import portfolio_config as pc
+
+
+@pytest.fixture(autouse=True)
+def _fresh():
+    pc.reset_cache()
+    yield
+    pc.reset_cache()
+
+
+def _with(monkeypatch, raw):
+    """Patch the RAW loader, so a test proves the value is read, not merely equal."""
+    monkeypatch.setattr(pc, "load_raw", lambda: raw)
+
+
+def test_the_shipped_word_is_ira():
+    assert pc.holdings_last() == ["IRA"]
+
+
+def test_the_words_are_read_from_the_file(monkeypatch):
+    _with(monkeypatch, {"holdings": {"last": [" Trust ", "", 7, "Roth"]}})
+    assert pc.holdings_last() == ["Trust", "Roth"]
+
+
+def test_an_empty_list_is_kept_and_a_bad_value_is_the_default(monkeypatch):
+    _with(monkeypatch, {"holdings": {"last": []}})
+    assert pc.holdings_last() == []
+    _with(monkeypatch, {"holdings": {"last": "IRA"}})
+    assert pc.holdings_last() == ["IRA"]
+    _with(monkeypatch, {"holdings": "nonsense"})
+    assert pc.holdings_last() == ["IRA"]
+
+
+@pytest.mark.parametrize("label, last", [
+    ("IRA", True), ("Roth IRA", True), ("ira account", True), ("My-IRA", True),
+    ("Miranda", False), ("Trading account", False), ("Account 2", False),
+    (None, False),
+])
+def test_a_word_matches_whole_and_in_any_case(label, last):
+    assert pc.goes_last(label, ["IRA"]) is last
+
+
+def test_named_accounts_move_after_the_others_and_each_side_keeps_its_order():
+    accounts = [{"label": "Roth IRA"}, {"label": "Trading account"},
+                {"label": "IRA"}, {"label": "Account 4"}]
+    assert [a["label"] for a in pc.order_accounts(accounts, ["IRA"])] == [
+        "Trading account", "Account 4", "Roth IRA", "IRA"]
+    # no words: Schwab's order stands
+    assert pc.order_accounts(accounts, []) == accounts
+
+
+def test_the_order_uses_the_configured_words(monkeypatch):
+    _with(monkeypatch, {"holdings": {"last": ["Trading"]}})
+    accounts = [{"label": "Trading account"}, {"label": "IRA"}]
+    assert [a["label"] for a in pc.order_accounts(accounts)] == [
+        "IRA", "Trading account"]

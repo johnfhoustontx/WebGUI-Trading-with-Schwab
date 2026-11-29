@@ -202,6 +202,27 @@ def test_build_raw_model_keeps_each_account_and_merges_the_book(monkeypatch):
     assert model["accounts"][1]["positions"][0]["market_value"] == 550.0
 
 
+def test_an_ira_account_is_shown_after_the_others(monkeypatch):
+    monkeypatch.setattr(compute.live_orders_config, "accounts",
+                        lambda: [{"last4": "1191", "alias": "Roth IRA",
+                                  "default": False},
+                                 {"last4": "6763", "alias": "Trading account",
+                                  "default": True}])
+    data = _FakeData()
+    data.by_account = [
+        {"account_number": "12341191", "positions": [_equity_position(mv=1100.0)]},
+        {"account_number": "99996763", "positions": [_equity_position(mv=550.0)]},
+    ]
+    accounts = compute.fetch_accounts(data)
+    assert [a["label"] for a in accounts] == ["Trading account", "Roth IRA"]
+    # each account keeps its own positions through the move
+    assert accounts[0]["positions"][0]["market_value"] == 550.0
+    # and the words are the configured ones: with none, Schwab's order stands
+    monkeypatch.setattr(compute.portfolio_config, "holdings_last", lambda: [])
+    assert [a["label"] for a in compute.fetch_accounts(data)] == [
+        "Roth IRA", "Trading account"]
+
+
 def test_no_account_number_reaches_the_payload(monkeypatch):
     monkeypatch.setattr(compute.live_orders_config, "accounts", lambda: [])
     data = _FakeData()

@@ -4,7 +4,19 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-11-29 (**The standby's nightly sync had never finished: the backup left SQLite's working files beside every store.**)
+**Last updated:** 2026-11-29 (**Portfolio → Holdings shows an IRA account after the others.**)
+
+- Holdings listed the accounts in Schwab's own order, which put the IRA first.
+  `portfolio_svc`'s `fetch_accounts` now moves any account whose name holds a
+  word from the new `config/portfolio.toml` `[holdings] last` (shipped: `IRA`,
+  whole word, any letter case) after the others; each side keeps Schwab's
+  order (`shared/portfolio_config.py`). Settings → Configuration → Portfolio
+  edits the words; read on every fetch, nothing to restart.
+- The match is on the account's NAME, its alias from
+  `config/local/live_orders.toml` `[[accounts]]`. An IRA with no alias is
+  *Account N* and does not move.
+
+**Prior —** 2026-11-29 (**The standby's nightly sync had never finished: the backup left SQLite's working files beside every store.**)
 
 - **The cause.** `backup_local.verify` opened each finished copy read-only to
   run `integrity_check`. A copy of a WAL-mode store is in WAL mode, and SQLite

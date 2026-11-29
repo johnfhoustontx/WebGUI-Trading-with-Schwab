@@ -3694,6 +3694,24 @@ _ETF_HOLDINGS = ConfigFile(
 # ─────────────────────────────────────────────────────────────────────────────
 # The Macro Board's new highs / lows — config/new_highs.toml
 # ─────────────────────────────────────────────────────────────────────────────
+_PORTFOLIO = ConfigFile(
+    name="portfolio.toml", title="Portfolio", icon="account_balance_wallet",
+    summary="The order the Portfolio page's Holdings tab shows your Schwab "
+            "accounts in.",
+    # The portfolio service reads this file on every account fetch.
+    restart=(),
+    sections=(
+        Section("Holdings", "One card per account, in Schwab's own order.", (
+            Field("holdings.last", "Accounts shown last",
+                  "An account whose name holds one of these as a whole word, "
+                  "in any letter case, is shown after the others: IRA matches "
+                  "Roth IRA. The names are the ones you gave your accounts for "
+                  "live orders. Leave it empty to keep Schwab's order.",
+                  kind="phrases", optional=True),
+        )),
+    ),
+)
+
 _NEW_HIGHS = ConfigFile(
     name="new_highs.toml", title="New highs / lows", icon="trending_up",
     summary="How many US-listed stocks made a new 52, 13 and 4-week high and "
@@ -3882,7 +3900,7 @@ _XFEED = ConfigFile(
 
 FILES = (_COMMANDS, _SCANNER, _PAPER, _TRADE_MGMT, _FLOW, _NOTIFY, _LOGIN_PUSH, _TOS_ORDER, _LIVE_ORDERS, _SESSIONS, _SYMBOLS, _NEWS, _BLOG, _XFEED, _SECTORS, _MOMENTUM, _SENTIMENT,
          _FINDER_PUBLIC, _RESCUE_PUBLIC, _TOOLS_PUBLIC, _GAMMA_PUBLIC, _GAMMA_HEAT, _GEX_ARCHIVE, _MODEL_HEALTH, _BACKUP, _STANDBY, _SOCIAL_CARDS, _META_POST, _FEED, _SCALP, _EDGE, _SWING_MODEL, _LISTED_STOCKS, _COMMISSIONS, _MARKETDATA,
-         _MARKET_READ, _ETF_HOLDINGS, _NEW_HIGHS, _BREADTH, _PORTS, _ENVS)
+         _MARKET_READ, _ETF_HOLDINGS, _NEW_HIGHS, _PORTFOLIO, _BREADTH, _PORTS, _ENVS)
 EDITABLE = tuple(f for f in FILES if f.editable)
 BY_NAME = {f.name: f for f in FILES}
 

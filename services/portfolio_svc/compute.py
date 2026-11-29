@@ -30,6 +30,7 @@ from repo_paths import PORTFOLIO_ANALYZER
 from services import _proxy
 from services._parallel import parallel_map
 from shared import live_orders_config
+from shared import portfolio_config
 from shared.positions import merge_positions
 
 # ── isolated engine imports (separate process — no cross-app name collision) ──
@@ -126,12 +127,15 @@ def account_label(account_number, index) -> str:
 def fetch_accounts(data) -> list:
     """``[{"label", "positions", "cash"}]``, one per linked account; raises on
     a total failure. The account number is turned into its label here and
-    dropped. ``cash`` is ``None`` when the proxy sent none."""
+    dropped. ``cash`` is ``None`` when the proxy sent none. Schwab's order,
+    except that an account ``config/portfolio.toml [holdings] last`` names
+    (shipped: an IRA) comes after the others."""
     out = []
     for i, acct in enumerate(data.get_account_positions()):
         out.append({"label": account_label(acct.get("account_number"), i),
                     "positions": list(acct.get("positions") or []),
                     "cash": acct.get("cash")})
+    out = portfolio_config.order_accounts(out)
     _fill_names(data, [p for a in out for p in a["positions"]])
     return out
 

@@ -1,0 +1,16 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# config/portfolio.toml — THE PORTFOLIO PAGE
+#
+#   Read by portfolio_svc each time it fetches the accounts
+#   (shared/portfolio_config.py), so a saved change shows at the next refresh:
+#   nothing to restart.
+# ─────────────────────────────────────────────────────────────────────────────
+
+[holdings]
+# Holdings shows one card per linked Schwab account, in Schwab's own order.
+# An account whose NAME (its alias from config/local/live_orders.toml
+# [[accounts]]) contains one of these as a whole word, in any letter case, is
+# shown after the others: "IRA" matches "Roth IRA" and "ira", not "Miranda".
+# Accounts on the same side of the line keep Schwab's order. An empty list
+# leaves Schwab's order alone.
+last = ["IRA"]
