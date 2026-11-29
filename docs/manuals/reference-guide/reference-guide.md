@@ -4898,6 +4898,11 @@ is strictly read-only; no action on this page can affect your account.
 
 **Three subtabs: Holdings · Sectors · Performance.**
 
+**Trade progress.** Under each account's Options, one line per open option trade says
+how it is doing (*On track*, *Near target*, *Behind*, *At risk*, *Past its stop*) and
+where its price stands between the price it opened at, its target and its stop. Open
+it to see at a glance which trades need a look; it describes, it does not advise.
+
 **Stop notices.** While the market is open the app also watches each open option
 trade on the Holdings cards and pushes one notice when its price is close to its
 stop and one when it reaches it (the *Portfolio stop* row under Settings → General).

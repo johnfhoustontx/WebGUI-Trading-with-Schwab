@@ -525,6 +525,25 @@ class Monitor:
             self._sender(alert)
         return alerts
 
+    def stop_of(self, trade, settings):
+        """``(stop, rule)`` for ``trade`` as the notices would judge it, or
+        None when the monitor has no stop for it. Reads what the last check
+        left (the orders it read, the best mark it kept); fetches nothing."""
+        tos = tos_order_config.settings()
+        if settings["stop"] != "schwab":
+            rule = computed_rules(settings["stop"], tos)[trade["side"]]
+        else:
+            stops = self._orders.stops(trade["account"], settings)
+            rule = order_rule(trade, stops) if stops is not None else None
+            if rule is None:
+                fallback = computed_rules(settings["fallback"], tos)
+                if stops is None or fallback is None:
+                    return None
+                rule = fallback[trade["side"]]
+        best = best_mark(trade["side"], trade["entry"], trade["mark"],
+                         _num(((self._memory or {}).get(trade["key"]) or {}).get("best")))
+        return stop_level(trade["side"], trade["entry"], best, rule)[0], rule
+
     def _rules(self, settings, now_ts):
         """``rule_of(trade)`` for this check."""
         tos = tos_order_config.settings()

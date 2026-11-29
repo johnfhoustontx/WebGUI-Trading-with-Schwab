@@ -171,6 +171,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 </li>
 <li><a href="#account-what-do-i-own">ACCOUNT — what do I own?</a><ul>
 <li><a href="#portfolio">Portfolio</a><ul>
+<li><a href="#trade-progress-how-each-option-trade-is-doing">Trade progress — how each option trade is doing</a></li>
 <li><a href="#stop-notices-being-told-when-an-option-trade-nears-its-stop">Stop notices — being told when an option trade nears its stop</a></li>
 </ul>
 </li>
@@ -4334,6 +4335,64 @@ pair against SPY, since relative return is what the model actually predicts.</p>
   see its <strong>advisory suggestions</strong> below the table.</li>
 </ul>
 <p>P&amp;L streams live tick-by-tick; press <strong>Refresh</strong> to rebuild sectors and grades.</p>
+<h3 id="trade-progress-how-each-option-trade-is-doing">Trade progress — how each option trade is doing</h3>
+<p>Under each account's Options table is a <strong>Trade progress</strong> table with one line
+per open option trade (a vertical spread is one trade). It places the trade's
+current price between three prices: the price it <strong>opened</strong> at, its <strong>target</strong>
+(the take-profit percentage of your ThinkorSwim orders: 50% below a credit, 70%
+above a debit as shipped) and its <strong>stop</strong> (the same stop the stop notices use:
+your working stop order at Schwab, else the one worked out from your
+ThinkorSwim stop percentage).</p>
+<table>
+<thead>
+<tr>
+<th>Progress</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Target reached</strong></td>
+<td>The price is at or past the target.</td>
+</tr>
+<tr>
+<td><strong>Near target</strong></td>
+<td>80% or more of the way from the opening price to the target.</td>
+</tr>
+<tr>
+<td><strong>On track</strong></td>
+<td>In profit, short of that.</td>
+</tr>
+<tr>
+<td><strong>Little change</strong></td>
+<td>Within 10% of the way either side of the opening price.</td>
+</tr>
+<tr>
+<td><strong>Behind</strong></td>
+<td>Losing, less than half way to the stop.</td>
+</tr>
+<tr>
+<td><strong>At risk</strong></td>
+<td>Half way or more to the stop, or losing with 2 days or fewer left.</td>
+</tr>
+<tr>
+<td><strong>Past its stop</strong></td>
+<td>At or through the stop.</td>
+</tr>
+<tr>
+<td><strong>No price</strong></td>
+<td>No usable price right now.</td>
+</tr>
+</tbody>
+</table>
+<p><em>Where it stands</em> gives the numbers: the price now, the price it opened at, how
+far along it is, the stop and where that stop comes from, and the days left. A
+trade sold for 1.00 that costs 0.75 to buy back is "50% of the way to the 0.50
+target".</p>
+<p>The table describes each trade; it does not tell you what to do and sends
+nothing to Schwab. Working <strong>target</strong> orders are not read: the target is always
+the computed one. The percentages and the 2 days are under Settings →
+Configuration → <em>Portfolio</em> → <em>Trade progress</em>.</p>
 <h3 id="stop-notices-being-told-when-an-option-trade-nears-its-stop">Stop notices — being told when an option trade nears its stop</h3>
 <p>In the regular session the app watches every open <strong>option</strong> trade in your
 Schwab accounts (each row of a Holdings card's Options table; a vertical spread

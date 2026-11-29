@@ -65,3 +65,31 @@ been breached."
 - A notice that a trade has NO stop order, and one when the stop order fills.
 - A Stop column on the Holdings cards.
 - Notices for shares.
+
+## Trade progress (step 1 of four, 2026-11-29)
+
+The operator then asked for feedback on how each trade is progressing. The
+plan, smallest first:
+
+1. **Built:** a "Trade progress" table on each Holdings account card
+   (`services/portfolio_svc/progress.py`): a verdict from a fixed set and a
+   sentence, from the mark's place between the opening price, the target
+   (`tos_order.toml target_pct`) and the stop the stop notice uses. It reads
+   only what the service already holds.
+2. A push when a trade's verdict changes, once per change.
+3. A scheduled digest of every open trade with its verdict.
+4. Event and assignment checks (earnings, ex-dividend, a short leg in the
+   money near expiry), which need the stock's price and calendar joined in.
+
+Decisions made for step 1:
+
+- **The real trades' own percentages, not the paper books' exit rules.** The
+  first sketch reused `trade_mgmt.structure_rules`; the target and stop a real
+  trade actually carries are the ThinkorSwim order's, and the stop notice
+  already reads them, so the table uses the same ones.
+- **A table of its own, not a column.** The Options table's widths are pinned
+  to the Shares table's so the two line up; a sentence does not fit a column.
+- **Describes, never advises.** No "close it" or "take profit": the app gives
+  no advice on a real position.
+- Open for steps 2-4: rules only or a written comment from Claude; shares or
+  options only; how often the digest arrives.

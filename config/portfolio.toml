@@ -44,3 +44,16 @@ interval_sec = 5               # how often the marks are checked (they arrive on
 confirm_sec = 15               # the mark must stay near, or through, the stop this long before a notice goes out
 orders_sec = 60                # how often each watched account's orders are read from Schwab (one request per account)
 orders_lookback_days = 60      # a stop order entered longer ago than this is not found (Schwab limits how far back the list goes)
+
+[progress]
+# The "Trade progress" table on each Holdings account card: one line per open
+# option trade saying how it is doing (services/portfolio_svc/progress.py). It
+# describes; it recommends nothing and sends nothing. The mark is placed between
+# the price the trade opened at, its target (config/tos_order.toml target_pct)
+# and its stop (the one the stop notice uses: your working stop order at
+# Schwab, else the computed stop).
+enabled = true
+near_target_pct = 80.0         # "Near target" from this % of the way from the opening price to the target
+flat_pct = 10.0                # "Little change" while under this % of the way to the target or to the stop
+at_risk_pct = 50.0             # "At risk" from this % of the way from the opening price to the stop
+late_dte = 2                   # a losing trade with this many days or fewer left is "At risk" whatever the distance

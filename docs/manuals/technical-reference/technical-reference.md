@@ -2154,6 +2154,30 @@ and refreshed on a cadence, plus a fast **live** P&L update per tick —
 producing per-position letter grades (Return / Capital / Risk / Entry), a composite,
 annualized return, and drawdown, with advisory suggestions.
 
+**Trade progress** (`services/portfolio_svc/progress.py`, `config/portfolio.toml
+[progress]`). For each trade the stop monitor would watch (all accounts), on
+every publish:
+
+```
+target = entry × (1 − target_pct / 100)   credit      (config/tos_order.toml)
+       = entry × (1 + target_pct / 100)   debit
+stop   = the stop monitor's for this trade (Monitor.stop_of), else the computed fixed stop
+gain   = entry − mark (credit) · mark − entry (debit)
+
+mark at or through the stop                      → Past its stop
+gain ≥ 0:  share = gain / |target − entry|
+           share ≥ 1                             → Target reached
+           share ≥ near_target_pct (80)          → Near target
+           share <  flat_pct (10)                → Little change
+           otherwise                             → On track
+gain < 0:  share = −gain / (entry → stop distance)
+           share ≥ at_risk_pct (50)              → At risk
+           days left ≤ late_dte (2)              → At risk
+           share <  flat_pct (10)                → Little change
+           otherwise                             → Behind
+no usable mark                                   → No price
+```
+
 **Stop notices** (`services/portfolio_svc/stop_alerts.py`,
 `config/portfolio.toml [stop_alerts]`). Every `interval_sec` (5) while
 `market_calendar.is_session_open`, each account's option groups

@@ -446,3 +446,35 @@ def test_the_shares_and_options_columns_line_up():
     cols, _num = portfolio._table_spec("OPTION")
     assert cols[0]["headerClasses"] == portfolio._W[options["name"]]
     assert "table-fixed" in portfolio.ACCOUNT_TABLE_CLASS
+
+
+# ── Trade progress (services/portfolio_svc/progress.py) ──────────────────────
+
+def test_the_progress_table_is_one_of_an_accounts_tables_after_options():
+    keys = [key for key, _title, _spec in portfolio.ACCOUNT_TABLES]
+    assert keys.index("progress_rows") == keys.index("option_rows") + 1
+    cols, numeric = portfolio._table_spec("PROGRESS")
+    assert [c["field"] for c in cols] == ["trade", "verdict", "detail"]
+    assert numeric == ()
+    widths = portfolio.COLUMN_WIDTHS["PROGRESS"]
+    assert sum(widths.values()) == 100 and set(widths.values()) <= set(portfolio._W)
+
+
+def test_a_verdicts_tone_becomes_a_fixed_class():
+    rows = portfolio.stamp_rows([{"verdict_tone": "pos"}, {"verdict_tone": "neg"},
+                                 {"verdict_tone": "warn"}, {"verdict_tone": "flat"}, {}])
+    assert [r["_verdict_class"] for r in rows] == [
+        portfolio.VERDICT_CLASS["pos"], portfolio.VERDICT_CLASS["neg"],
+        portfolio.VERDICT_CLASS["warn"], portfolio.VERDICT_CLASS["flat"], ""]
+    assert portfolio.TXT_UP in portfolio.VERDICT_CLASS["pos"]
+    assert portfolio.TXT_DOWN in portfolio.VERDICT_CLASS["neg"]
+
+
+def test_every_tone_the_service_sends_has_a_class():
+    import pathlib
+    import re
+    src = (pathlib.Path(__file__).resolve().parents[2] / "services" / "portfolio_svc"
+           / "progress.py").read_text(encoding="utf-8")
+    block = src[src.index("VERDICTS = {"):src.index("}", src.index("VERDICTS = {"))]
+    tones = set(re.findall(r': "(\w+)"', block))
+    assert tones and tones <= set(portfolio.VERDICT_CLASS)

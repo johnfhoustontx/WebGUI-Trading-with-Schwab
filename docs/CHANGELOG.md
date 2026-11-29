@@ -4,7 +4,28 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-11-29 (**A notice when an open option trade in a Schwab account nears its stop.**)
+**Last updated:** 2026-11-29 (**Portfolio → Holdings says how each open option trade is doing.**)
+
+- **A "Trade progress" table** under each account's Options: one row per open
+  option trade (the same trades the stop notice watches; a vertical spread is
+  one) with a verdict and a sentence. The verdict is one of a fixed set:
+  *Target reached*, *Near target*, *On track*, *Little change*, *Behind*, *At
+  risk*, *Past its stop*, *No price* (`services/portfolio_svc/progress.py`,
+  attached in `handlers.publish_current`; `account_groups[*].progress_rows`).
+- **What it measures.** Where the mark stands between the price the trade
+  opened at, its target (`config/tos_order.toml target_pct`; working target
+  orders at Schwab are not read) and its stop. The stop is the one the stop
+  notice uses (`stop_alerts.Monitor.stop_of`: the working stop order at
+  Schwab, else the computed stop), so the table and the notice cannot
+  disagree; the sentence says which. A losing trade with `late_dte` (2) days
+  or fewer left is *At risk* whatever the distance.
+- It describes: it recommends nothing, sends nothing and makes no Schwab call.
+  IRA accounts are shown too. Thresholds are `config/portfolio.toml
+  [progress]` (Settings → Configuration → Portfolio → Trade progress).
+- This is step 1 of four; pushes on a changed verdict, a scheduled digest and
+  the earnings / dividend / assignment checks are not built.
+
+**Prior —** 2026-11-29 (**A notice when an open option trade in a Schwab account nears its stop.**)
 
 - **What it does.** In the regular session `portfolio_svc` checks every open
   OPTION trade in the Schwab accounts every `[stop_alerts] interval_sec` (5 s)

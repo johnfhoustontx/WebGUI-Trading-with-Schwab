@@ -32,7 +32,16 @@ DEFAULTS = {
         "orders_sec": 60,
         "orders_lookback_days": 60,
     },
+    "progress": {
+        "enabled": True,
+        "near_target_pct": 80.0,
+        "flat_pct": 10.0,
+        "at_risk_pct": 50.0,
+        "late_dte": 2,
+    },
 }
+_PROGRESS_RANGES = {"near_target_pct": (1.0, 99.0), "flat_pct": (0.0, 50.0),
+                    "at_risk_pct": (1.0, 99.0), "late_dte": (0, 60)}
 
 #: The computed stops: "thinkorswim" follows the stop type the ThinkorSwim
 #: paste order uses (config/tos_order.toml ``stop_type``).
@@ -100,4 +109,22 @@ def stop_alerts() -> dict:
         if isinstance(v, bool) or not isinstance(v, (int, float))                 or not math.isfinite(v) or not lo <= v <= hi:
             v = base[key]
         out[key] = float(v) if key == "near_pct" else int(v)
+    return out
+
+
+def progress() -> dict:
+    """The Trade progress table's settings (``[progress]``), validated one key
+    at a time like :func:`stop_alerts`."""
+    base = DEFAULTS["progress"]
+    raw = load_raw().get("progress")
+    raw = raw if isinstance(raw, dict) else {}
+    out = dict(base)
+    if isinstance(raw.get("enabled"), bool):
+        out["enabled"] = raw["enabled"]
+    for key, (lo, hi) in _PROGRESS_RANGES.items():
+        v = raw.get(key)
+        if isinstance(v, bool) or not isinstance(v, (int, float)) \
+                or not math.isfinite(v) or not lo <= v <= hi:
+            v = base[key]
+        out[key] = int(v) if key == "late_dte" else float(v)
     return out

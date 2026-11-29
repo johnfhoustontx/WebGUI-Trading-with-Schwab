@@ -79,19 +79,29 @@ OPTION_COLS = [
     {"name": "day_pl", "label": "Day P/L", "field": "day_pl"},
 ]
 
+# Trade progress under each account's Options (``portfolio_svc/progress.py``):
+# one row per open option trade, a verdict from a fixed set and a sentence.
+PROGRESS_COLS = [
+    {"name": "trade", "label": "Trade", "field": "trade", "align": "left"},
+    {"name": "verdict", "label": "Progress", "field": "verdict", "align": "left"},
+    {"name": "detail", "label": "Where it stands", "field": "detail", "align": "left"},
+]
+
 # Column widths, in percent of the card, so the Shares and Options tables of
 # one account line up: the six figure columns they share sit at the same
 # place in both, and Shares sits over Contracts. Each table's widths add to
 # 100 (``test_portfolio`` holds it), and the table is ``table-fixed`` so the
 # browser keeps them whatever the cells hold. Fixed classes, one per width.
 _W = {7: "w-[7%]", 8: "w-[8%]", 9: "w-[9%]", 10: "w-[10%]",
-      15: "w-[15%]", 17: "w-[17%]", 33: "w-[33%]"}
+      12: "w-[12%]", 15: "w-[15%]", 17: "w-[17%]", 33: "w-[33%]",
+      55: "w-[55%]"}
 _SHARED_WIDTHS = {"price": 8, "change_pct": 8, "trade_price": 8,
                   "total_pl": 10, "total_pl_pct": 9, "day_pl": 9}
 COLUMN_WIDTHS = {
     "HOLDINGS": {"symbol": 8, "name": 33, "quantity": 7, **_SHARED_WIDTHS},
     "OPTION": {"name": 17, "strikes": 15, "expiry": 9, "contracts": 7,
                **_SHARED_WIDTHS},
+    "PROGRESS": {"trade": 33, "verdict": 12, "detail": 55},
 }
 # On the q-table, for the <table> inside it (Quasar's ``table-class`` prop
 # lands on the scroll wrapper, not the table). The fixed layout squeezes
@@ -111,6 +121,7 @@ def _sized(columns, widths):
 ACCOUNT_TABLES = (
     ("shares_rows", "Shares", "HOLDINGS"),
     ("option_rows", "Options", "OPTION"),
+    ("progress_rows", "Trade progress", "PROGRESS"),
     ("other_rows", "Other", "HOLDINGS"),
 )
 
@@ -208,7 +219,8 @@ def _table_spec(which):
     return {"HOLDINGS": (_sized(HOLDINGS_COLS, COLUMN_WIDTHS["HOLDINGS"]),
                          HOLDINGS_NUMERIC),
             "OPTION": (_sized(OPTION_COLS, COLUMN_WIDTHS["OPTION"]),
-                       OPTION_NUMERIC)}[which]
+                       OPTION_NUMERIC),
+            "PROGRESS": (_sized(PROGRESS_COLS, COLUMN_WIDTHS["PROGRESS"]), ())}[which]
 
 
 def account_layout(groups):
@@ -236,6 +248,20 @@ _PL_SLOT = r'''
     <span :class="props.row._{field}_class">{{{{ props.value }}}}</span>
   </q-td>
 '''
+# A trade's progress verdict → its colour, FIXED classes picked by the
+# service's ``verdict_tone`` (pos / neg / warn / flat).
+VERDICT_CLASS = {"pos": f"{TXT_UP} font-semibold", "neg": f"{TXT_DOWN} font-semibold",
+                 "warn": f"{_t.TXT_WARN} font-semibold", "flat": "font-semibold"}
+_VERDICT_SLOT = r'''
+  <q-td :props="props">
+    <span :class="props.row._verdict_class">{{ props.value }}</span>
+  </q-td>
+'''
+# The trade's name and the sentence wrap: a fixed-layout table would
+# otherwise run one over the next column and cut the other off.
+_DETAIL_SLOT = r'''
+  <q-td :props="props" class="whitespace-normal">{{ props.value }}</q-td>
+'''
 _EXPIRY_SLOT = r'''
   <q-td :props="props">
     <span :class="props.row._expiry_class">{{ props.value }}</span>
@@ -252,6 +278,7 @@ def stamp_rows(rows):
         for field in TONED_FIELDS:
             r[f"_{field}_class"] = TONE_CLASS.get(r.get(f"{field}_tone"), "")
         r["_expiry_class"] = EXPIRY_TODAY_CLASS if r.get("expires_today") else ""
+        r["_verdict_class"] = VERDICT_CLASS.get(r.get("verdict_tone"), "")
     return rows or []
 
 
@@ -384,9 +411,14 @@ def render():
                                 tbl = kit.table(cols_, row_key="row_id",
                                                 numeric=num_)
                                 tbl.classes(ACCOUNT_TABLE_CLASS)
-                                for field in TONED_FIELDS:
-                                    tbl.add_slot(f"body-cell-{field}",
-                                                 _PL_SLOT.format(field=field))
+                                if spec == "PROGRESS":
+                                    tbl.add_slot("body-cell-verdict", _VERDICT_SLOT)
+                                    tbl.add_slot("body-cell-detail", _DETAIL_SLOT)
+                                    tbl.add_slot("body-cell-trade", _DETAIL_SLOT)
+                                else:
+                                    for field in TONED_FIELDS:
+                                        tbl.add_slot(f"body-cell-{field}",
+                                                     _PL_SLOT.format(field=field))
                                 if spec == "OPTION":
                                     tbl.add_slot("body-cell-expiry", _EXPIRY_SLOT)
                                 tables[key] = tbl

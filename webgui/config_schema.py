@@ -3698,7 +3698,8 @@ _ETF_HOLDINGS = ConfigFile(
 _PORTFOLIO = ConfigFile(
     name="portfolio.toml", title="Portfolio", icon="account_balance_wallet",
     summary="The order the Portfolio page's Holdings tab shows your Schwab "
-            "accounts in, and the notice when an option trade nears its stop.",
+            "accounts in, the notice when an option trade nears its stop, and the "
+            "Trade progress table.",
     # The portfolio service reads this file on every account fetch.
     restart=(),
     sections=(
@@ -3758,6 +3759,28 @@ _PORTFOLIO = ConfigFile(
                   "A stop order entered longer ago than this is not found. "
                   "Schwab limits how far back its order list goes.",
                   kind="int", unit="days", min=1, max=365, step=1),
+        )),
+        Section("Trade progress", "The table under each account's Options "
+                "that says how every open option trade is doing: where its "
+                "price stands between the price it opened at, its target "
+                "(the ThinkorSwim order page's target percentage) and its "
+                "stop (the one the stop notice uses). It describes; it "
+                "recommends nothing.", (
+            Field("progress.enabled", "Show Trade progress", "", kind="bool"),
+            Field("progress.near_target_pct", "Near target from",
+                  "This much of the way from the opening price to the target.",
+                  kind="float", unit="%", min=1, max=99, step=1),
+            Field("progress.flat_pct", "Little change under",
+                  "Under this much of the way to the target or to the stop, "
+                  "the trade has hardly moved.",
+                  kind="float", unit="%", min=0, max=50, step=1),
+            Field("progress.at_risk_pct", "At risk from",
+                  "This much of the way from the opening price to the stop.",
+                  kind="float", unit="%", min=1, max=99, step=1),
+            Field("progress.late_dte", "Little time left",
+                  "A losing trade with this many days or fewer to expiration "
+                  "is At risk whatever the distance to its stop.",
+                  kind="int", unit="days", min=0, max=60, step=1),
         )),
     ),
 )

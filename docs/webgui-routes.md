@@ -1823,6 +1823,12 @@ then Shares / Options / Other tables inside it. The rows are the service's
 - **Unrealized P/L** is the column once called Total P/L: Schwab's open P/L
   since entry, on the position still held. The page rebuilds the cards only when `account_layout` changes (an
   account or a table appears or goes); a tick writes rows in place.
+- **Trade progress (2026-11-29).** A third table on each account card, under
+  Options: `account_groups[*].progress_rows` (`row_id`, `trade`, `verdict`,
+  `verdict_tone`, `detail`), built by `services/portfolio_svc/progress.py` and
+  attached in `handlers.publish_current`. The page maps `verdict_tone` (pos /
+  neg / warn / flat) to a fixed class (`VERDICT_CLASS`) and lets the trade and
+  the sentence wrap. A payload with no per-account fetch has no such table.
 - **Stop notices (2026-11-29)** are not on the page: `portfolio_svc` reads the
   same in-memory model the Holdings rows are built from, every
   `config/portfolio.toml [stop_alerts] interval_sec` in the regular session

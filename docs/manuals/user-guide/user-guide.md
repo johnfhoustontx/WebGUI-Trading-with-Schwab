@@ -3731,6 +3731,37 @@ Your live Schwab portfolio, with sector context and a performance scorecard.
 
 P&L streams live tick-by-tick; press **Refresh** to rebuild sectors and grades.
 
+### Trade progress — how each option trade is doing
+
+Under each account's Options table is a **Trade progress** table with one line
+per open option trade (a vertical spread is one trade). It places the trade's
+current price between three prices: the price it **opened** at, its **target**
+(the take-profit percentage of your ThinkorSwim orders: 50% below a credit, 70%
+above a debit as shipped) and its **stop** (the same stop the stop notices use:
+your working stop order at Schwab, else the one worked out from your
+ThinkorSwim stop percentage).
+
+| Progress | Meaning |
+|---|---|
+| **Target reached** | The price is at or past the target. |
+| **Near target** | 80% or more of the way from the opening price to the target. |
+| **On track** | In profit, short of that. |
+| **Little change** | Within 10% of the way either side of the opening price. |
+| **Behind** | Losing, less than half way to the stop. |
+| **At risk** | Half way or more to the stop, or losing with 2 days or fewer left. |
+| **Past its stop** | At or through the stop. |
+| **No price** | No usable price right now. |
+
+*Where it stands* gives the numbers: the price now, the price it opened at, how
+far along it is, the stop and where that stop comes from, and the days left. A
+trade sold for 1.00 that costs 0.75 to buy back is "50% of the way to the 0.50
+target".
+
+The table describes each trade; it does not tell you what to do and sends
+nothing to Schwab. Working **target** orders are not read: the target is always
+the computed one. The percentages and the 2 days are under Settings →
+Configuration → *Portfolio* → *Trade progress*.
+
 ### Stop notices — being told when an option trade nears its stop
 
 In the regular session the app watches every open **option** trade in your

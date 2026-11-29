@@ -1,0 +1,204 @@
+"""Trade progress: where a trade's mark stands between its opening price, its
+target and its stop, as one of a fixed set of verdicts."""
+import pytest
+
+from services.portfolio_svc import progress as pg
+from services.portfolio_svc import stop_alerts as sa
+from shared import portfolio_config
+
+_SETTINGS = {"enabled": True, "near_target_pct": 80.0, "flat_pct": 10.0,
+             "at_risk_pct": 50.0, "late_dte": 2}
+_TOS = {"stop_type": "fixed",
+        "credit": {"stop_pct": 100.0, "trail_pct": 100.0, "target_pct": 50.0},
+        "debit": {"stop_pct": 50.0, "trail_pct": 50.0, "target_pct": 70.0}}
+_DAY = "2026-12-01"
+
+
+def _credit(mark, expiry="2026-12-18"):
+    """Sold for 1.00: target 0.50, stop 2.00."""
+    return {"side": "credit", "entry": 1.00, "mark": mark, "expiry": expiry}
+
+
+def _debit(mark, expiry="2026-12-18"):
+    """Bought for 2.00: target 3.40, stop 1.00."""
+    return {"side": "debit", "entry": 2.00, "mark": mark, "expiry": expiry}
+
+
+def _read(trade, stop=None, target=None, day=_DAY, settings=_SETTINGS):
+    credit = trade["side"] == "credit"
+    stop = stop if stop is not None else (2.00 if credit else 1.00)
+    target = target if target is not None else pg.target_level(
+        trade["side"], trade["entry"], _TOS)
+    return pg.read(trade, stop, "computed fixed stop", target, day, settings)
+
+
+def test_the_target_is_below_a_credit_and_above_a_debit():
+    assert pg.target_level("credit", 1.00, _TOS) == pytest.approx(0.50)
+    assert pg.target_level("debit", 2.00, _TOS) == pytest.approx(3.40)
+
+
+@pytest.mark.parametrize("mark, verdict", [
+    (0.50, "Target reached"), (0.40, "Target reached"),
+    (0.60, "Near target"),                  # 80% of the way
+    (0.61, "On track"), (0.94, "On track"),
+    (0.96, "Little change"), (1.00, "Little change"), (1.09, "Little change"),
+    (1.10, "Behind"), (1.49, "Behind"),
+    (1.50, "At risk"), (1.99, "At risk"),
+    (2.00, "Past its stop"), (3.00, "Past its stop"),
+    (None, "No price"),
+])
+def test_a_credit_trades_verdicts(mark, verdict):
+    got = _read(_credit(mark))
+    assert got["verdict"] == verdict
+    assert got["tone"] == pg.VERDICTS[verdict]
+
+
+@pytest.mark.parametrize("mark, verdict", [
+    (3.40, "Target reached"), (3.20, "Near target"), (2.50, "On track"),
+    (2.05, "Little change"), (1.95, "Little change"),
+    (1.80, "Behind"), (1.40, "At risk"), (1.00, "Past its stop"), (0.50, "Past its stop"),
+])
+def test_a_debit_trades_verdicts(mark, verdict):
+    assert _read(_debit(mark))["verdict"] == verdict
+
+
+def test_the_sentence_names_the_prices_the_stop_and_the_time_left():
+    got = _read(_credit(0.75))
+    assert got["detail"] == ("Now 0.75 to buy back, opened at 1.00: 50% of the way to "
+                             "the 0.50 target. Stop 2.00 (computed fixed stop). 17 days left.")
+    assert _read(_debit(1.80))["detail"].startswith(
+        "Now 1.80 to sell, opened at 2.00: 20% of the way to the stop.")
+    assert _read(_credit(0.75, expiry=_DAY))["detail"].endswith("Expires today.")
+    assert _read(_credit(0.75, expiry="2026-12-02"))["detail"].endswith("1 day left.")
+    assert _read(_credit(0.75, expiry="soon"))["detail"].endswith("(computed fixed stop).")
+
+
+def test_a_losing_trade_with_little_time_left_is_at_risk():
+    assert _read(_credit(1.20))["verdict"] == "Behind"
+    late = _read(_credit(1.20, expiry="2026-12-03"))
+    assert late["verdict"] == "At risk" and "little time left" in late["detail"]
+    # Even one that has hardly moved, but never a winning one.
+    assert _read(_credit(1.05, expiry="2026-12-03"))["verdict"] == "At risk"
+    assert _read(_credit(0.80, expiry="2026-12-03"))["verdict"] == "On track"
+
+
+def test_a_stop_moved_into_profit_is_still_a_stop():
+    # Sold for 1.00, the stop order since moved down to 0.80.
+    assert _read(_credit(0.70), stop=0.80)["verdict"] == "On track"
+    assert _read(_credit(0.85), stop=0.80)["verdict"] == "Past its stop"
+
+
+def test_the_thresholds_are_read_from_the_settings():
+    loose = {**_SETTINGS, "near_target_pct": 40.0, "at_risk_pct": 20.0, "flat_pct": 0.0}
+    assert _read(_credit(0.75), settings=loose)["verdict"] == "Near target"
+    assert _read(_credit(1.20), settings=loose)["verdict"] == "At risk"
+    assert _read(_credit(0.99), settings=loose)["verdict"] == "On track"
+
+
+# ── the rows ─────────────────────────────────────────────────────────────────
+
+def _leg(strike, qty, avg, mark):
+    return {"symbol": f"SPY   261218P{int(strike * 1000):08d}", "underlying": "SPY",
+            "asset_type": "OPTION", "quantity": qty, "avg_price": avg,
+            "market_value": qty * mark * 100}
+
+
+def _spread(cost):
+    """A 600/595 put credit spread opened for 1.00, now ``cost`` to buy back."""
+    return [_leg(600, -2, 2.50, cost + 1.0), _leg(595, 2, 1.50, 1.0)]
+
+
+class _Monitor:
+    def __init__(self, answer):
+        self.answer, self.asked = answer, []
+
+    def stop_of(self, trade, settings):
+        self.asked.append(trade["key"])
+        return self.answer
+
+
+@pytest.fixture
+def config(monkeypatch):
+    live = dict(_SETTINGS)
+    monkeypatch.setattr(portfolio_config, "progress", lambda: live)
+    monkeypatch.setattr(pg.tos_order_config, "settings", lambda: _TOS)
+    return live
+
+
+def _payload(model):
+    return {"account_groups": [{"account": a["label"]} for a in model["accounts"]]}
+
+
+def test_attach_gives_each_account_its_rows_from_the_monitors_stop(config):
+    model = {"accounts": [{"label": "Trading", "positions": _spread(1.30)},
+                          {"label": "Roth IRA", "positions": []}]}
+    payload = _payload(model)
+    order = {"kind": "order", "source": "schwab", "price": 1.50}
+    monitor = _Monitor((1.50, order))
+    pg.attach(payload, model, today=_DAY, monitor=monitor)
+    (row,) = payload["account_groups"][0]["progress_rows"]
+    assert row["row_id"] == "a0:progress:0"
+    assert row["trade"] == "SPY Put Credit Spread 600.00/595.00 · 2026-12-18"
+    # 1.30 against the order's 1.50: 60% of the way, where the computed 2.00 is 30%.
+    assert (row["verdict"], row["verdict_tone"]) == ("At risk", "neg")
+    assert "Stop 1.50 (your working stop at Schwab)" in row["detail"]
+    assert payload["account_groups"][1]["progress_rows"] == []     # the IRA is shown too
+    assert len(monitor.asked) == 1
+
+
+def test_a_trade_the_monitor_has_no_stop_for_is_read_against_the_computed_one(config):
+    model = {"accounts": [{"label": "Trading", "positions": _spread(1.30)}]}
+    payload = _payload(model)
+    pg.attach(payload, model, today=_DAY, monitor=_Monitor(None))
+    (row,) = payload["account_groups"][0]["progress_rows"]
+    assert row["verdict"] == "Behind"
+    assert "Stop 2.00 (computed fixed stop)" in row["detail"]
+
+
+def test_attach_adds_nothing_when_off_or_with_no_per_account_model(config):
+    model = {"accounts": [{"label": "Trading", "positions": _spread(1.30)}]}
+    merged = {"account_groups": [{"account": "All accounts"}]}
+    pg.attach(merged, {"holdings": []}, today=_DAY, monitor=_Monitor(None))
+    assert "progress_rows" not in merged["account_groups"][0]
+    config["enabled"] = False
+    payload = _payload(model)
+    pg.attach(payload, model, today=_DAY, monitor=_Monitor(None))
+    assert "progress_rows" not in payload["account_groups"][0]
+    config["enabled"] = True                                       # the partner
+    pg.attach(payload, model, today=_DAY, monitor=_Monitor(None))
+    assert len(payload["account_groups"][0]["progress_rows"]) == 1
+
+
+def test_attach_never_raises(config):
+    payload = {"account_groups": [{"account": "Trading"}]}
+    pg.attach(payload, {"accounts": ["not an account"]}, today=_DAY, monitor=_Monitor(None))
+    assert "progress_rows" not in payload["account_groups"][0]
+
+
+# ── the monitor's side of it ─────────────────────────────────────────────────
+
+def test_the_monitor_answers_with_the_stop_its_notices_use(tmp_path, monkeypatch):
+    monkeypatch.setattr(sa.tos_order_config, "settings", lambda: _TOS)
+    trade = sa.watched_trades([{"label": "Trading", "positions": _spread(1.30)}], [], _DAY)[0]
+    settings = {"stop": "fixed", "fallback": "none", "orders_sec": 60}
+    mon = sa.Monitor(path=tmp_path / "m.json", sender=lambda a: None)
+    stop, rule = mon.stop_of(trade, settings)
+    assert stop == pytest.approx(2.00) and rule["source"] == "computed"
+    # On Schwab's orders with none read yet: unknown, whatever the fallback.
+    assert mon.stop_of(trade, {**settings, "stop": "schwab", "fallback": "fixed"}) is None
+
+    class _Book:
+        def __init__(self, stops):
+            self._stops = stops
+
+        def stops(self, label, settings):
+            return self._stops
+
+    symbols = trade["symbols"]
+    mon = sa.Monitor(path=tmp_path / "m.json", sender=lambda a: None,
+                     orders=_Book([{"symbols": symbols, "price": 1.50, "trail": None}]))
+    assert mon.stop_of(trade, {**settings, "stop": "schwab"})[0] == 1.50
+    mon = sa.Monitor(path=tmp_path / "m.json", sender=lambda a: None, orders=_Book([]))
+    assert mon.stop_of(trade, {**settings, "stop": "schwab"}) is None
+    assert mon.stop_of(trade, {**settings, "stop": "schwab", "fallback": "fixed"})[0] \
+        == pytest.approx(2.00)

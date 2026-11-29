@@ -16,7 +16,7 @@ Each publish validates the payload against ``PortfolioModel`` as a gate against
 gross drift BEFORE caching, then publishes a change event so the GUI version-poll
 repaints. Kept synchronous — the scaffold's consumer/scheduler loops drive them.
 """
-from services.portfolio_svc import compute
+from services.portfolio_svc import compute, progress
 from services.portfolio_svc.state import STATE
 from shared.contracts.portfolio import PortfolioModel
 
@@ -34,6 +34,8 @@ def publish_current(bus, state) -> int:
         errors = list(state.errors)
     payload = compute.format_payload(model, baselines, proxy_up=proxy_up,
                                      streaming=streaming, errors=errors)
+    # Each account's "Trade progress" rows (never raises; no Schwab call).
+    progress.attach(payload, model)
     pm = PortfolioModel(**payload)
     version = bus.cache_set(CACHE, pm.model_dump())
     bus.publish(EVENT, {"version": version})

@@ -87,3 +87,19 @@ def test_a_bad_stop_alert_value_is_that_keys_default(monkeypatch):
     assert pc.stop_alerts() == pc.DEFAULTS["stop_alerts"]
     _with(monkeypatch, {"stop_alerts": "on"})
     assert pc.stop_alerts() == pc.DEFAULTS["stop_alerts"]
+
+
+# ── [progress] ───────────────────────────────────────────────────────────────
+
+def test_the_shipped_progress_settings():
+    assert pc.progress() == {"enabled": True, "near_target_pct": 80.0,
+                             "flat_pct": 10.0, "at_risk_pct": 50.0, "late_dte": 2}
+
+
+def test_progress_settings_are_read_and_a_bad_value_is_that_keys_default(monkeypatch):
+    _with(monkeypatch, {"progress": {"enabled": False, "near_target_pct": 60,
+                                     "flat_pct": 0, "at_risk_pct": 99.5, "late_dte": True}})
+    assert pc.progress() == {"enabled": False, "near_target_pct": 60.0,
+                             "flat_pct": 0.0, "at_risk_pct": 50.0, "late_dte": 2}
+    _with(monkeypatch, {"progress": 3})
+    assert pc.progress() == pc.DEFAULTS["progress"]
