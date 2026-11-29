@@ -45,18 +45,38 @@ def test_spearman_none_when_it_cannot_be_computed(xs, ys):
 
 
 def test_the_callers_keep_their_own_rules():
-    import sys
-    sys.path.insert(0, str(ROOT / "sentiment-dashboard"))
-    from scoring import daily_direction as dd
+    # daily_direction's 0.0 rule is pinned in sentiment-dashboard/tests
+    # (its `scoring` package collides with options-scanner's here).
     from services.trade_svc import live_ic as li
-    assert dd._spearman([1, 1, 1], [1, 2, 3]) == 0.0      # its "cannot" is 0.0
     assert li._spearman([(1, 1), (2, 2), (3, 3)]) is None   # under five pairs
     assert li._spearman([(1, "x")] * 6) is None             # nothing parsed
     random.seed(11)
     xs = [random.gauss(0, 1) for _ in range(50)]
     ys = [x + random.gauss(0, 1) for x in xs]
     r = metrics.spearman(xs, ys)
-    assert dd._spearman(xs, ys) == r == li._spearman(list(zip(xs, ys)))
+    assert r == li._spearman(list(zip(xs, ys)))
+
+
+def test_pearson_known_values_and_none():
+    assert metrics.pearson([1, 2, 3], [2, 4, 6]) == pytest.approx(1.0)
+    # statistics.correlation([1, 2, 3, 4], [1, 3, 2, 5]) = 0.8315218406202999
+    assert metrics.pearson([1, 2, 3, 4], [1, 3, 2, 5]) == pytest.approx(
+        0.8315218406202999)
+    assert metrics.pearson([], []) is None
+    assert metrics.pearson([1, 2], [1]) is None
+    assert metrics.pearson([2, 2, 2], [1, 2, 3]) is None
+
+
+def test_the_flow_tools_keep_their_own_rules():
+    # Pearson moved out of tools/flow_sides_report.py and
+    # tools/measure_flow_remark.py on 2026-11-28 (3,000 inputs: no None
+    # changed, values within 4.2e-16, the rounded figure identical).
+    from tools import flow_sides_report as fs, measure_flow_remark as mf
+    assert fs._correlation([1, 2], [1, 2]) is None           # under three
+    assert mf._corr([1, 2, 3, 4], [1, 3, 2, 5]) == 0.83      # rounded to 2
+    for rel in ("tools/flow_sides_report.py", "tools/measure_flow_remark.py"):
+        src = (ROOT / rel).read_text(encoding="utf-8")
+        assert "statistics.correlation" not in src and "sxx" not in src, rel
 
 
 @pytest.mark.parametrize("rel", ["sentiment-dashboard/scoring/daily_direction.py",

@@ -46,6 +46,7 @@ if str(OPTIONS_SCANNER) not in sys.path:
 import gex_history_db as gh  # noqa: E402
 
 from shared.numeric import finite as _finite  # noqa: E402
+from shared.ml.metrics import pearson as _pearson  # noqa: E402
 
 KEYS = ("bought", "sold", "unlabelled")
 
@@ -83,10 +84,7 @@ def _correlation(xs, ys):
     """Pearson's r, or None with fewer than three points or no spread."""
     if len(xs) < 3:
         return None
-    try:
-        return statistics.correlation(xs, ys)
-    except statistics.StatisticsError:
-        return None
+    return _pearson(xs, ys)
 
 
 def compare(rows, min_since=MIN_SINCE) -> dict:

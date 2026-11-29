@@ -13,6 +13,7 @@ Version 1.0.0 Changes:
 """
 
 from iv_analysis import calc_historical_vol_series
+from shared.ml.metrics import share_at_or_below as _share_at_or_below
 
 
 def percentile_rank(closes, value):
@@ -24,9 +25,7 @@ def percentile_rank(closes, value):
     """
     if not closes:
         return None
-    n = len(closes)
-    below_or_equal = sum(1 for c in closes if c <= value)
-    return 100.0 * below_or_equal / n
+    return _share_at_or_below(value, closes, 100.0)
 
 
 def realized_vol_trend(candles, window=5, lookback=3):

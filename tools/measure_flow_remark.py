@@ -37,7 +37,6 @@ from __future__ import annotations
 
 import argparse
 import datetime as _dt
-import math
 import pathlib
 import sqlite3
 import sys
@@ -56,6 +55,7 @@ import gex_history_db as gh  # noqa: E402
 from services.options_svc import flow_alerts  # noqa: E402
 from shared.market_calendar import _session_bounds, window_bounds  # noqa: E402
 from shared.numeric import finite  # noqa: E402
+from shared.ml.metrics import pearson as _pearson  # noqa: E402
 from tools import measure_prem_remark as remark  # noqa: E402
 
 TRADED_VIEW = "tprem"
@@ -90,15 +90,10 @@ def _pct(part, whole):
 
 def _corr(xs, ys):
     """Pearson's r, or None with too little to say."""
-    n = len(xs)
-    if n < 3:
+    if len(xs) < 3:
         return None
-    mx, my = sum(xs) / n, sum(ys) / n
-    sxx = sum((x - mx) ** 2 for x in xs)
-    syy = sum((y - my) ** 2 for y in ys)
-    if sxx <= 0 or syy <= 0:
-        return None
-    return round(sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / math.sqrt(sxx * syy), 2)
+    r = _pearson(xs, ys)
+    return None if r is None else round(r, 2)
 
 
 def net_stats(rows):

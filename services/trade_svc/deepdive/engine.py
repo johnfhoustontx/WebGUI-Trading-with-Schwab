@@ -367,8 +367,7 @@ def realized_vol(series, period=20):
     """Annualized close-to-close realized volatility (%)"""
     if series is None or len(series) < period + 1:
         return None
-    returns = np.log(series / series.shift())
-    return returns.rolling(period).std() * math.sqrt(TRADING_DAYS) * 100
+    return ivh.rolling_realized_vol(series, period)
 
 
 def find_pivots(df, left=5, right=5):

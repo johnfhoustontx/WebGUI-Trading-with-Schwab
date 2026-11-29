@@ -13,6 +13,8 @@ import math
 
 import numpy as np
 
+from shared.ml.metrics import mid_rank_percentiles as _mid_rank_percentiles
+
 TRADING_DAYS = 252
 
 TREND_WINDOW = 90
@@ -217,10 +219,7 @@ def percentile_rank(values):
     present = _present(values)
     if not present:
         return out
-    arr = np.array([v for _, v in present], dtype=float)
-    n = len(arr)
-    for idx, v in present:
-        below = int((arr < v).sum())
-        ties = int((arr == v).sum())
-        out[idx] = 100.0 * (below + 0.5 * ties) / n
+    pcts = _mid_rank_percentiles([float(v) for _, v in present])
+    for (idx, _v), pct in zip(present, pcts):
+        out[idx] = pct
     return out

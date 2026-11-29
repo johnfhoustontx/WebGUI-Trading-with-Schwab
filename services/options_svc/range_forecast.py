@@ -30,7 +30,7 @@ import numpy as np
 
 from shared import market_calendar as mc
 from shared import model_health_config as cfg
-from shared.ml import linear, metrics
+from shared.ml import linear, metrics, walkforward
 
 from services.options_svc import scalp_store
 
@@ -204,31 +204,27 @@ def walk_forward(rows_, *, min_train_days=None, lam=None) -> dict:
     scored. Each day is predicted by fits on earlier days only."""
     min_train = cfg.range_min_train_days() if min_train_days is None else min_train_days
     lam = cfg.range_ridge() if lam is None else lam
-    days = sorted({r.day for r in rows_})
-    by_day = defaultdict(list)
-    for r in rows_:
-        by_day[r.day].append(r)
     cols = {m: np.array([[r.inputs[c] for c in names] for r in rows_])
             for m, names in MODELS.items()}
     y_all = np.array([r.y for r in rows_])
     day_all = [r.day for r in rows_]
-    index = defaultdict(list)
-    for i, d in enumerate(day_all):
-        index[d].append(i)
-    out = {m: [] for m in MODELS}
-    scored = []
-    train_idx = []
-    for j, day in enumerate(days):
-        if j >= min_train and train_idx:
-            test = index[day]
-            w = _weights([day_all[i] for i in train_idx])
-            for m in MODELS:
-                model, resid_q = _fit(cols[m][train_idx], y_all[train_idx], w, lam)
-                mean = linear.predict(model, cols[m][test])
-                out[m].extend([[float(mu + q) for q in resid_q] for mu in mean])
-            scored.extend(rows_[i] for i in test)
-        train_idx.extend(index[day])
-    out["rows"] = scored
+
+    def fit(train):
+        w = _weights([day_all[i] for i in train])
+        return {m: _fit(cols[m][train], y_all[train], w, lam) for m in MODELS}
+
+    def predict(fits, i):
+        return {m: [float(mu + q) for q in resid_q]
+                for m, (model, resid_q) in fits.items()
+                for mu in linear.predict(model, cols[m][[i]])}
+
+    # The one walk-forward (shared.ml.walkforward): each day is predicted by a
+    # fit on the rows of earlier days, scoring from the min_train-th day on
+    # and never from the first (there is nothing before it to fit on).
+    scored, _n = walkforward.walk_forward(len(rows_), day_all.__getitem__,
+                                          max(1, min_train), fit, predict)
+    out = {m: [pred[m] for _i, pred in scored] for m in MODELS}
+    out["rows"] = [rows_[i] for i, _pred in scored]
     return out
 
 

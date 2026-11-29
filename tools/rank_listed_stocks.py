@@ -47,6 +47,7 @@ from repo_paths import LISTED_STOCKS_CSV, PROXY_URL                     # noqa: 
 # DEFAULTS is not used in this file: the tests read the tool's settings off it.
 from shared.listed_stocks_config import DEFAULTS, load_config          # noqa: E402,F401
 from shared.numeric import parsed_finite                                # noqa: E402
+from shared.ml.metrics import mid_rank_percentiles                      # noqa: E402
 
 # The columns this tool owns, in the order they are written after the file's own.
 RANK_COLUMNS = ("Avg_Volume", "Avg_Volume_Basis", "Price_USD", "Avg_Dollar_Volume_USD",
@@ -68,14 +69,8 @@ def percentiles(values):
 
     Zero means "missing": it scores 0.0 and is not part of the field the others
     are measured against. Equal values share one percentile."""
-    present = sorted(v for v in values if v > 0)
-    first, last = {}, {}
-    for i, v in enumerate(present):
-        first.setdefault(v, i)
-        last[v] = i
-    n = len(present)
-    return [100.0 * ((first[v] + last[v]) / 2 + 0.5) / n if v > 0 else 0.0
-            for v in values]
+    pcts = iter(mid_rank_percentiles([v for v in values if v > 0]))
+    return [next(pcts) if v > 0 else 0.0 for v in values]
 
 
 def _whole(value) -> str:

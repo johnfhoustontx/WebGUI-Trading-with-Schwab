@@ -15,6 +15,8 @@ import math
 
 import numpy as np
 
+from shared.ml.metrics import share_at_or_below as _share_at_or_below
+
 ATR_PERIOD = 14         # default ATR look-back (Wilder's standard)
 BOLL_PERIOD = 20        # default Bollinger window
 BOLL_K = 2.0            # default Bollinger band width in std-devs
@@ -85,4 +87,4 @@ def percentile_of_last(values, min_n=PCTL_MIN_N):
     prior = present[:-1]
     if not prior:                     # min_n < 2 caller edge: no basis to rank
         return None
-    return float(sum(1 for v in prior if v <= last) / len(prior))
+    return float(_share_at_or_below(last, prior))

@@ -239,23 +239,57 @@ def ranks(values) -> list:
     return out
 
 
-def spearman(xs, ys) -> float | None:
-    """Spearman rank correlation: the Pearson correlation of ``ranks``. None
-    when it cannot be computed (no pairs, unequal lengths, or either side
-    constant). How few pairs are too few is the caller's rule."""
+def share_at_or_below(value, pool, scale=1.0) -> float | None:
+    """``scale`` times the share of ``pool`` at or below ``value`` (a tie
+    counts as at or below); None for an empty pool. The caller filters the
+    pool and owns its minimum-sample rule. ``scale=100`` gives percent with
+    the same float as ``100.0 * k / n``."""
+    n = len(pool)
+    if not n:
+        return None
+    return scale * sum(1 for v in pool if v <= value) / n
+
+
+def mid_rank_percentiles(values) -> list:
+    """Each value's mid-rank percentile, 0..100: ``(below + half the ties) /
+    N``, so equal values share one figure and the sample maximum reads below
+    100. ``values`` are already clean; what counts as missing is the
+    caller's."""
+    order = sorted(values)
+    first, last = {}, {}
+    for i, v in enumerate(order):
+        first.setdefault(v, i)
+        last[v] = i
+    n = len(order)
+    return [100.0 * (first[v] + 0.5 * (last[v] - first[v] + 1)) / n
+            for v in values]
+
+
+def pearson(xs, ys) -> float | None:
+    """Pearson's correlation. None when it cannot be computed (no pairs,
+    unequal lengths, or either side constant). How few pairs are too few is
+    the caller's rule, and so is rounding."""
     if not xs or len(xs) != len(ys):
         return None
-    rx, ry = ranks(xs), ranks(ys)
-    n = len(rx)
-    mx, my = sum(rx) / n, sum(ry) / n
-    sxy = sum((a - mx) * (b - my) for a, b in zip(rx, ry))
-    sxx = sum((a - mx) ** 2 for a in rx)
-    syy = sum((b - my) ** 2 for b in ry)
+    n = len(xs)
+    mx, my = sum(xs) / n, sum(ys) / n
+    sxy = sum((a - mx) * (b - my) for a, b in zip(xs, ys))
+    sxx = sum((a - mx) ** 2 for a in xs)
+    syy = sum((b - my) ** 2 for b in ys)
     if sxx <= 0 or syy <= 0:
         return None
     return sxy / math.sqrt(sxx * syy)
 
 
+def spearman(xs, ys) -> float | None:
+    """Spearman rank correlation: :func:`pearson` of :func:`ranks`; None on
+    the same terms."""
+    if not xs or len(xs) != len(ys):
+        return None
+    return pearson(ranks(xs), ranks(ys))
+
+
 __all__ = ["brier", "log_loss", "reliability", "pinball", "weighted_quantile",
            "day_bootstrap_diff", "psi",
-           "psi_by_session", "ranks", "spearman"]
+           "psi_by_session", "ranks", "pearson", "spearman",
+           "share_at_or_below", "mid_rank_percentiles"]

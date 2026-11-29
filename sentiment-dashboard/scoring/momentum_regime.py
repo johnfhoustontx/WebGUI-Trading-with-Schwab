@@ -16,6 +16,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from shared.numeric import parsed_finite as _parsed_finite
+from shared.ml.metrics import share_at_or_below as _share_at_or_below
 
 # Tunables — a backtest can sweep these without touching the rules.
 SMA_LONG = 200
@@ -90,7 +91,7 @@ def dispersion_percentile(current, history):
     prior = _finite(history)
     if len(prior) < DISPERSION_MIN_HISTORY:
         return None
-    return float(sum(1 for v in prior if v <= float(current)) / len(prior))
+    return float(_share_at_or_below(float(current), prior))
 
 
 def realized_vol_percentile(closes, n=REALIZED_VOL_WINDOW):
@@ -109,7 +110,7 @@ def realized_vol_percentile(closes, n=REALIZED_VOL_WINDOW):
     if len(vols) < 2:
         return None
     last, prior = vols[-1], vols[:-1]
-    return float(sum(1 for v in prior if v <= last) / len(prior))
+    return float(_share_at_or_below(last, prior))
 
 
 def _pct_return(arr, n):

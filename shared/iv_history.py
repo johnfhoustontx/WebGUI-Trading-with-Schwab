@@ -421,6 +421,15 @@ def _as_candle_frame(candles):
     return frame[~frame.index.duplicated(keep="last")].sort_index()
 
 
+def rolling_realized_vol(close, window):
+    """Annualised close-to-close realized volatility in PERCENT: the rolling
+    sample standard deviation of log returns over ``window`` bars, times
+    sqrt(252) times 100. The one formula behind the stored ``rvol_20d`` /
+    ``rvol_60d`` and the Deep Dive's realized volatility."""
+    log_returns = np.log(close / close.shift())
+    return log_returns.rolling(window).std() * math.sqrt(TRADING_DAYS) * 100
+
+
 def backfill_rv(conn, symbol, candles):
     """Recompute and store the realized-vol series from price history.
 
@@ -443,12 +452,11 @@ def backfill_rv(conn, symbol, candles):
 
     symbol = symbol.lstrip('$').upper()
     close = candles['close']
-    log_returns = np.log(close / close.shift())
 
     frame = pd.DataFrame({
         'close': close,
-        'rvol_20d': log_returns.rolling(20).std() * math.sqrt(TRADING_DAYS) * 100,
-        'rvol_60d': log_returns.rolling(60).std() * math.sqrt(TRADING_DAYS) * 100,
+        'rvol_20d': rolling_realized_vol(close, 20),
+        'rvol_60d': rolling_realized_vol(close, 60),
     }).dropna(subset=['rvol_20d'])
 
     if frame.empty:

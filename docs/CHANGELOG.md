@@ -4,7 +4,37 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-11-28 (**One "N sessions later": `shared.market_calendar.add_trading_days`.**)
+**Last updated:** 2026-11-28 (**One set of statistics: Pearson, two percentile ranks, realized volatility, the walk-forward.**)
+
+- **Pearson.** `tools/flow_sides_report.py` (via `statistics.correlation`) and
+  `tools/measure_flow_remark.py` (by hand) now call
+  `shared.ml.metrics.pearson`, and `spearman` is `pearson` of `ranks`. 3,000
+  inputs: no None changed, values within 4.2e-16, the rounded figure identical.
+- **Two percentile ranks.** `share_at_or_below(value, pool, scale)` serves
+  `iv_percentile.percentile_rank`, `volatility.percentile_of_last` and
+  `momentum_regime`'s two percentiles; `mid_rank_percentiles(values)` serves
+  `momentum.percentile_rank` and `tools/rank_listed_stocks.percentiles`. 4,000
+  inputs with ties: every answer identical. Each caller keeps its own missing
+  and minimum-sample rules.
+- **Realized volatility.** `shared.iv_history.rolling_realized_vol` is the
+  stored `rvol_20d` / `rvol_60d` and the Deep Dive's `realized_vol` (same
+  operations, same floats).
+- **The walk-forward.** `range_forecast.walk_forward` runs on
+  `shared.ml.walkforward` (37,953 forecast values within 7.9e-15).
+- **Left apart, measured as different statistics.** raw_shadow's nearest-rank
+  quantile, portfolio-analyzer's `entry_percentile` (range position) and
+  `annualized_volatility` (simple returns), trade-analyzer's
+  `factors._realized_vol` (simple, unannualised, a fitted model's input),
+  `momentum_regime`'s ddof-0 window, `exit_chance`'s walk-forward (trains only
+  on trades closed before the day), `scalp_model`'s running rate and
+  `backtest`'s sliding windows.
+- **The pins.** `shared/tests/test_shared_statistics.py`,
+  `sentiment-dashboard/tests/test_shared_statistics_callers.py` and
+  `test_ml_rank_correlation.py`'s Pearson cases. The sentiment caller checks
+  moved to that suite: its `scoring` package collides with options-scanner's in
+  the shared suite's process.
+
+**Prior —** 2026-11-28 (**One "N sessions later": `shared.market_calendar.add_trading_days`.**)
 
 - **The duplicate.** `services/trade_svc/trade_plan.py` (the Trade Plan's time
   stop) and `services/trade_svc/model_book.py` (the model book's `time_stop_on`)
