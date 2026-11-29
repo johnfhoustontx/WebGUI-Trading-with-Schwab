@@ -4898,6 +4898,12 @@ is strictly read-only; no action on this page can affect your account.
 
 **Three subtabs: Holdings · Sectors · Performance.**
 
+**Stop notices.** While the market is open the app also watches each open option
+trade on the Holdings cards and pushes one notice when its price is close to its
+stop and one when it reaches it (the *Portfolio stop* row under Settings → General).
+The stop is worked out from the Trade Price and your ThinkorSwim stop percentages;
+the app sends nothing to Schwab. The User Guide's Portfolio section has the detail.
+
 **Holdings** — one card per Schwab account, named by the alias you gave it for live
 orders (Settings → Configuration, `config/local/live_orders.toml`); an account with no
 alias is *Account 1*, *Account 2*, in Schwab's order. The account number never appears.

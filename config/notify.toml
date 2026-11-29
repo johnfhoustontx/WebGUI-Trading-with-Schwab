@@ -60,6 +60,10 @@ telegram = true
 [channels.x_feed]              # the X feed's live posts as links (Discord only; off until config/xfeed.toml [discord])
 discord = true
 
+[channels.portfolio_stop]      # an open option trade in a Schwab account close to, or through, its stop (config/portfolio.toml [stop_alerts])
+discord = true
+telegram = true
+
 # Server alerts (shared/notify/system_alert.py). Sent by systemd when a unit ends
 # up failed, and by the daily token watch. Read when the alert is sent.
 [system]

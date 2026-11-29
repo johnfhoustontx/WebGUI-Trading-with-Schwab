@@ -2594,6 +2594,7 @@ NOTIFY_CATEGORY_NAMES = {
     "trade_idea": "Trade idea",
     "system": "Server alerts",
     "x_feed": "X feed posts",
+    "portfolio_stop": "Portfolio stop",
 }
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -3697,7 +3698,7 @@ _ETF_HOLDINGS = ConfigFile(
 _PORTFOLIO = ConfigFile(
     name="portfolio.toml", title="Portfolio", icon="account_balance_wallet",
     summary="The order the Portfolio page's Holdings tab shows your Schwab "
-            "accounts in.",
+            "accounts in, and the notice when an option trade nears its stop.",
     # The portfolio service reads this file on every account fetch.
     restart=(),
     sections=(
@@ -3708,6 +3709,37 @@ _PORTFOLIO = ConfigFile(
                   "Roth IRA. The names are the ones you gave your accounts for "
                   "live orders. Leave it empty to keep Schwab's order.",
                   kind="phrases", optional=True),
+        )),
+        Section("Stop notices", "A push when an open option trade in a Schwab "
+                "account is close to its stop, and a second when it is through "
+                "it. It only tells you: nothing is sent to Schwab. The stop is "
+                "worked out from the price the trade opened at and the "
+                "percentages on the ThinkorSwim order page. Regular session "
+                "only. The channels are the Portfolio stop row on Settings → "
+                "General.", (
+            Field("stop_alerts.enabled", "Send stop notices", "", kind="bool"),
+            Field("stop_alerts.skip", "Accounts not watched",
+                  "An account whose name holds one of these as a whole word is "
+                  "left out. Leave it empty to watch every account.",
+                  kind="phrases", optional=True),
+            Field("stop_alerts.stop", "Which stop",
+                  "thinkorswim follows the stop type your ThinkorSwim orders "
+                  "use. fixed sits at the stop percentage from the opening "
+                  "price. trailing follows the best mark by the trail "
+                  "percentage; it knows only the marks seen since the trade "
+                  "was first watched, so it estimates ThinkorSwim's own.",
+                  kind="choice", choices=("thinkorswim", "fixed", "trailing")),
+            Field("stop_alerts.near_pct", "Close to the stop",
+                  "The first notice goes out when this much or less of the "
+                  "way from the opening (or best) price to the stop is left.",
+                  kind="float", unit="%", min=1, max=90, step=1),
+            Field("stop_alerts.interval_sec", "Check every",
+                  "The marks arrive on the option stream; a check makes no "
+                  "Schwab call.", kind="int", unit="s", min=2, max=300, step=1),
+            Field("stop_alerts.confirm_sec", "Hold before a notice",
+                  "The mark must stay close to, or through, the stop this "
+                  "long. 0 sends on the first check.",
+                  kind="int", unit="s", min=0, max=600, step=5),
         )),
     ),
 )

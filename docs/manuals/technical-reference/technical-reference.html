@@ -71,7 +71,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 <div class="titleblock">
   <div class="lockup"><svg class="mark" viewBox="0 0 64 64" width="34" height="34" aria-hidden="true"><rect x="5" y="30.75" width="54" height="2.5" rx="1.25" fill="#5d5294"/><path d="M20 11 L32 23 L44 11" fill="none" stroke="#5d5294" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 53 L32 41 L44 53" fill="none" stroke="#5d5294" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="word">NeuralStrike</span></div>
   <h1>Technical Reference</h1>
-  <div class="meta">NeuralStrike · Generated 2026-11-27</div>
+  <div class="meta">NeuralStrike · Generated 2026-11-29</div>
 </div>
 <div class="toc"><span class="toctitle">Contents</span><ul>
 <li><a href="#about-this-document">About this document</a><ul>
@@ -4846,6 +4846,30 @@ quadrant rule as the sentiment RRG.</p>
 and refreshed on a cadence, plus a fast <strong>live</strong> P&amp;L update per tick —
 producing per-position letter grades (Return / Capital / Risk / Entry), a composite,
 annualized return, and drawdown, with advisory suggestions.</p>
+<p><strong>Stop notices</strong> (<code>services/portfolio_svc/stop_alerts.py</code>,
+<code>config/portfolio.toml [stop_alerts]</code>). Every <code>interval_sec</code> (5) while
+<code>market_calendar.is_session_open</code>, each account's option groups
+(<code>grouping.group_positions</code>; accounts named in <code>skip</code> left out, expired trades
+dropped) are judged from the in-memory model. No Schwab call is made.</p>
+<pre><code>entry  = short avg − long avg (credit spread) · long avg − short avg (debit spread) · |avg| (single)
+mark   = −Σ(leg market value) / (contracts × 100)   for a credit trade (cost to buy back)
+       =  Σ(leg market value) / (contracts × 100)   for a debit trade
+         a leg with no finite market value, or mark ≤ 0, is no reading
+
+fixed     stop = entry × (1 ± stop_pct / 100)        ref = entry
+trailing  stop = best  × (1 ± trail_pct / 100)       ref = best
+          best = lowest (credit) / highest (debit) of entry and every mark seen
+          + for a credit trade, − for a debit trade; percentages from config/tos_order.toml
+
+left     = stop − mark (credit) · mark − stop (debit)
+breached = left ≤ 0
+near     = left ≤ |stop − ref| × near_pct / 100
+</code></pre>
+<p><code>stop = "thinkorswim"</code> takes fixed or trailing from <code>tos_order.toml stop_type</code>.
+A notice is sent once the state has held <code>confirm_sec</code> (15), once per trade per
+session day, "breached" also marking "near" as sent. The best mark and what was
+sent are stored in <code>portfolio-analyzer/data/stop_alerts.json</code>; timers are not.
+Push category <code>portfolio_stop</code>.</p>
 <hr />
 <h1 id="black-scholes-the-simulator">Black-Scholes &amp; the Simulator</h1>
 <p><strong>File:</strong> <code>options-scanner/options_calculator.py</code>.</p>
@@ -8723,7 +8747,7 @@ the source; this table is a summary of them.</p>
 </tr>
 <tr>
 <td>portfolio_svc</td>
-<td>Live SSE ticks; throttled publish ≤ every <strong>2 s</strong> (<code>PUBLISH_INTERVAL_SEC</code>); full rebuild every <strong>600 s</strong> (<code>REBUILD_INTERVAL_SEC</code>), or <strong>3600 s</strong> off-hours (<code>OFFHOURS_REBUILD_INTERVAL_SEC</code>), or on demand.</td>
+<td>Live SSE ticks; throttled publish ≤ every <strong>2 s</strong> (<code>PUBLISH_INTERVAL_SEC</code>); full rebuild every <strong>600 s</strong> (<code>REBUILD_INTERVAL_SEC</code>), or <strong>3600 s</strong> off-hours (<code>OFFHOURS_REBUILD_INTERVAL_SEC</code>), or on demand. Stop notices: checked every <strong>5 s</strong> in the regular session (<code>config/portfolio.toml [stop_alerts] interval_sec</code>), sent after <strong>15 s</strong> held (<code>confirm_sec</code>).</td>
 </tr>
 <tr>
 <td>trade_svc</td>

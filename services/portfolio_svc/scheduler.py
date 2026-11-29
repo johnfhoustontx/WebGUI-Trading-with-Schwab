@@ -22,9 +22,10 @@ import threading
 from zoneinfo import ZoneInfo
 
 from services import _heartbeat
-from services.portfolio_svc import compute, handlers
+from services.portfolio_svc import compute, handlers, stop_alerts
 from services.portfolio_svc.state import STATE
 from shared import market_calendar as mc
+from shared import portfolio_config
 
 _log = logging.getLogger("portfolio_svc.scheduler")
 
@@ -88,6 +89,12 @@ def reconnect_delay(consecutive_failures, *, base=RECONNECT_WAIT_SEC,
     """
     n = max(0, int(consecutive_failures))
     return min(base * (2 ** n), cap)
+
+
+def stop_check_due(secs_since_check, interval_sec) -> bool:
+    """Whether the stop monitor's next check is due (pure). The loop wakes
+    every ``PUBLISH_INTERVAL_SEC``, so a shorter interval acts as that."""
+    return secs_since_check >= interval_sec
 
 
 def apply_tick_to_state(state, tick, apply=None) -> None:
@@ -185,11 +192,13 @@ async def loop(bus) -> None:
         pass
     stop = _start_stream()
     secs_since_rebuild = 0
+    secs_since_stop_check = 0
     try:
         while True:
             await asyncio.sleep(PUBLISH_INTERVAL_SEC)
             _heartbeat.tick()
             secs_since_rebuild += PUBLISH_INTERVAL_SEC
+            secs_since_stop_check += PUBLISH_INTERVAL_SEC
             try:
                 if rebuild_due(secs_since_rebuild, state.rebuild_requested):
                     state.rebuild_requested = False
@@ -202,6 +211,13 @@ async def loop(bus) -> None:
                         state.dirty = False
                     await loop_.run_in_executor(None, handlers.publish_current,
                                                 bus, state)
+                # The stop monitor (notices only; it reads the model the ticks
+                # keep current and makes no Schwab call). It gates itself on
+                # its switch and the session, and never raises.
+                if stop_check_due(secs_since_stop_check,
+                                  portfolio_config.stop_alerts()["interval_sec"]):
+                    secs_since_stop_check = 0
+                    await loop_.run_in_executor(None, stop_alerts.MONITOR.cycle, state)
             except asyncio.CancelledError:
                 raise
             except Exception:  # noqa: BLE001 — never let the scheduler die.

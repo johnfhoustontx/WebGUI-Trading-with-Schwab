@@ -57,3 +57,29 @@ def test_the_order_uses_the_configured_words(monkeypatch):
     accounts = [{"label": "Trading account"}, {"label": "IRA"}]
     assert [a["label"] for a in pc.order_accounts(accounts)] == [
         "IRA", "Trading account"]
+
+
+# ── [stop_alerts] ────────────────────────────────────────────────────────────
+
+def test_the_shipped_stop_alert_settings():
+    assert pc.stop_alerts() == {
+        "enabled": True, "skip": ["IRA"], "stop": "thinkorswim",
+        "near_pct": 20.0, "interval_sec": 5, "confirm_sec": 15}
+
+
+def test_stop_alert_settings_are_read_from_the_file(monkeypatch):
+    _with(monkeypatch, {"stop_alerts": {
+        "enabled": False, "skip": [], "stop": " Fixed ", "near_pct": 10,
+        "interval_sec": 30, "confirm_sec": 0}})
+    assert pc.stop_alerts() == {
+        "enabled": False, "skip": [], "stop": "fixed",
+        "near_pct": 10.0, "interval_sec": 30, "confirm_sec": 0}
+
+
+def test_a_bad_stop_alert_value_is_that_keys_default(monkeypatch):
+    _with(monkeypatch, {"stop_alerts": {
+        "enabled": "yes", "skip": "IRA", "stop": "market", "near_pct": 0,
+        "interval_sec": True, "confirm_sec": float("nan")}})
+    assert pc.stop_alerts() == pc.DEFAULTS["stop_alerts"]
+    _with(monkeypatch, {"stop_alerts": "on"})
+    assert pc.stop_alerts() == pc.DEFAULTS["stop_alerts"]

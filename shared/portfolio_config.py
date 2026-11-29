@@ -7,6 +7,7 @@ Tier 1 does not read it: the order travels in ``cache:portfolio:positions``.
 Missing file / bad TOML / missing key / unusable value -> the built-in default
 for that key, never a raise.
 """
+import math
 import re
 
 from repo_paths import PORTFOLIO_TOML
@@ -17,7 +18,23 @@ DEFAULTS = {
         # Account names holding one of these as a whole word go last.
         "last": ["IRA"],
     },
+    "stop_alerts": {
+        "enabled": True,
+        # Accounts whose name holds one of these as a whole word are not watched.
+        "skip": ["IRA"],
+        # "thinkorswim" follows config/tos_order.toml's stop_type.
+        "stop": "thinkorswim",
+        "near_pct": 20.0,
+        "interval_sec": 5,
+        "confirm_sec": 15,
+    },
 }
+
+#: Where the watched stop comes from. "thinkorswim" follows the stop type the
+#: ThinkorSwim paste order uses (config/tos_order.toml ``stop_type``).
+STOP_KINDS = ("thinkorswim", "fixed", "trailing")
+_STOP_RANGES = {"near_pct": (1.0, 90.0), "interval_sec": (2, 300),
+                "confirm_sec": (0, 600)}
 
 load_raw, reset_cache = toml_loader(PORTFOLIO_TOML, DEFAULTS, label="portfolio.toml")
 
@@ -28,9 +45,7 @@ def holdings_last() -> list[str]:
     string is dropped. An empty list is a real answer (no account moves)."""
     section = load_raw().get("holdings")
     value = section.get("last") if isinstance(section, dict) else None
-    if not isinstance(value, list):
-        return list(DEFAULTS["holdings"]["last"])
-    return [w.strip() for w in value if isinstance(w, str) and w.strip()]
+    return _words(value, DEFAULTS["holdings"]["last"])
 
 
 def goes_last(label, words) -> bool:
@@ -47,3 +62,30 @@ def order_accounts(accounts: list, words=None) -> list:
     names moved after the others; each side keeps the order it came in."""
     words = holdings_last() if words is None else words
     return sorted(accounts, key=lambda a: goes_last(a.get("label"), words))
+
+
+def _words(value, default) -> list[str]:
+    if not isinstance(value, list):
+        return list(default)
+    return [w.strip() for w in value if isinstance(w, str) and w.strip()]
+
+
+def stop_alerts() -> dict:
+    """The stop monitor's settings (``[stop_alerts]``), validated one key at a
+    time: a missing, mistyped or out-of-range value is that key's default."""
+    base = DEFAULTS["stop_alerts"]
+    raw = load_raw().get("stop_alerts")
+    raw = raw if isinstance(raw, dict) else {}
+    out = dict(base)
+    if isinstance(raw.get("enabled"), bool):
+        out["enabled"] = raw["enabled"]
+    out["skip"] = _words(raw.get("skip"), base["skip"])
+    kind = raw.get("stop")
+    kind = kind.strip().lower() if isinstance(kind, str) else None
+    out["stop"] = kind if kind in STOP_KINDS else base["stop"]
+    for key, (lo, hi) in _STOP_RANGES.items():
+        v = raw.get(key)
+        if isinstance(v, bool) or not isinstance(v, (int, float))                 or not math.isfinite(v) or not lo <= v <= hi:
+            v = base[key]
+        out[key] = float(v) if key == "near_pct" else int(v)
+    return out

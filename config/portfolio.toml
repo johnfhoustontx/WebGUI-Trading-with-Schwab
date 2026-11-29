@@ -14,3 +14,23 @@
 # Accounts on the same side of the line keep Schwab's order. An empty list
 # leaves Schwab's order alone.
 last = ["IRA"]
+
+[stop_alerts]
+# A notice when an open OPTION trade in a Schwab account is close to its stop,
+# and a second when it is through it (services/portfolio_svc/stop_alerts.py).
+# It only tells you: nothing is ever sent to Schwab. Regular session only.
+#
+# The stop is worked out from the price the trade opened at and the percentages
+# your ThinkorSwim orders already use (config/tos_order.toml [credit] / [debit]):
+#   fixed     the stop sits at stop_pct from the opening price
+#   trailing  the stop follows the best mark by trail_pct. The monitor knows
+#             only the marks it has seen since it first watched the trade, so
+#             this is an estimate of ThinkorSwim's own trailing stop
+# A vertical spread is one trade priced as a spread. Sent to the "Portfolio
+# stop" push category (Settings -> General).
+enabled = true
+skip = ["IRA"]                 # accounts whose NAME holds one of these whole words are not watched ([] = watch all)
+stop = "thinkorswim"           # "thinkorswim" (follow tos_order.toml stop_type), "fixed" or "trailing"
+near_pct = 20.0                # "close to the stop": this % or less of the way from the opening (or best) price to the stop is left
+interval_sec = 5               # how often the marks are checked (they arrive on the option stream; no Schwab call)
+confirm_sec = 15               # the mark must stay near, or through, the stop this long before a notice goes out

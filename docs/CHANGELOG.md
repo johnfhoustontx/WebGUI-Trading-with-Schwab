@@ -4,7 +4,40 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-11-29 (**Portfolio → Holdings shows an IRA account after the others.**)
+**Last updated:** 2026-11-29 (**A notice when an open option trade in a Schwab account nears its stop.**)
+
+- **What it does.** In the regular session `portfolio_svc` checks every open
+  OPTION trade in the Schwab accounts every `[stop_alerts] interval_sec` (5 s)
+  and sends one push when its mark is close to its stop and one when it is
+  through it (`services/portfolio_svc/stop_alerts.py`, called from the
+  scheduler loop). It only tells: nothing is placed, replaced or cancelled,
+  and it makes no Schwab or proxy call. The marks are the ones the Holdings
+  tab shows, kept current by the option stream.
+- **A trade** is one Holdings option row (`grouping.group_positions`): a
+  vertical spread is one trade priced as a spread, an unpaired leg a single
+  option, an iron condor its two spreads. Shares are not watched.
+- **The stop is computed.** A Schwab position carries none, so it is the
+  opening price moved by the percentages the ThinkorSwim orders use
+  (`config/tos_order.toml`): fixed at `stop_pct`, or trailing the best mark by
+  `trail_pct`; `[stop_alerts] stop = "thinkorswim"` (shipped) follows that
+  file's `stop_type`. The trailing stop knows only the marks seen since the
+  trade was first watched, so it estimates ThinkorSwim's own. "Close" is
+  `near_pct` (20) or less of the way from the opening (or best) price to the
+  stop left.
+- **Once each.** A notice needs the condition to hold `confirm_sec` (15 s),
+  and goes out once per trade per session; what was sent and each trade's best
+  mark are kept in `portfolio-analyzer/data/stop_alerts.json` (gitignored), so
+  a restart does not send it again. Straight through the stop sends the
+  "reached" notice only. A leg with no value, or a mark at zero or below, is
+  no reading: timers reset, nothing is sent.
+- **Where it goes.** A new push category, `portfolio_stop` ("Portfolio stop"
+  on Settings → General; `routes.portfolio_stop` in
+  `shared/notifications.json` gives it a channel of its own). Accounts named
+  in `[stop_alerts] skip` (shipped: `IRA`) are not watched. Every value is on
+  Settings → Configuration → Portfolio → Stop notices.
+- Design: `docs/plans/2026-11-29-portfolio-stop-notices-design.md`.
+
+**Prior —** 2026-11-29 (**Portfolio → Holdings shows an IRA account after the others.**)
 
 - Holdings listed the accounts in Schwab's own order, which put the IRA first.
   `portfolio_svc`'s `fetch_accounts` now moves any account whose name holds a

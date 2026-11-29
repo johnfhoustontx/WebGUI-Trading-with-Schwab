@@ -193,3 +193,9 @@ def test_the_equity_worker_leaves_option_legs_off_its_stream(monkeypatch):
     scheduler._stream_worker(state, _OnceStop())
     assert _PUT not in seen["symbols"]
     assert seen["symbols"] == ["AAPL", "XLK", "SPY"]
+
+
+def test_stop_check_due_on_its_interval():
+    assert scheduler.stop_check_due(4, 5) is False
+    assert scheduler.stop_check_due(6, 5) is True
+    assert scheduler.stop_check_due(2, 2) is True

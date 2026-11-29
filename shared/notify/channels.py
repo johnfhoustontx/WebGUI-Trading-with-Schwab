@@ -219,6 +219,9 @@ ROUTE_CATEGORIES = (
     # (services/xfeed_svc/discord_feed.py). Discord only, and ROUTE ONLY: see
     # ``discord_route_only``.
     "x_feed",
+    # An open option trade in a Schwab account close to, or through, its stop
+    # (services/portfolio_svc/stop_alerts.py).
+    "portfolio_stop",
 )
 
 # Category -> the pre-`routes` config key it used to read (back-compat only).

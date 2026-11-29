@@ -1823,6 +1823,14 @@ then Shares / Options / Other tables inside it. The rows are the service's
 - **Unrealized P/L** is the column once called Total P/L: Schwab's open P/L
   since entry, on the position still held. The page rebuilds the cards only when `account_layout` changes (an
   account or a table appears or goes); a tick writes rows in place.
+- **Stop notices (2026-11-29)** are not on the page: `portfolio_svc` reads the
+  same in-memory model the Holdings rows are built from, every
+  `config/portfolio.toml [stop_alerts] interval_sec` in the regular session
+  (`market_calendar.is_session_open`), and pushes to the `portfolio_stop`
+  category when an option row's mark is close to, then through, a stop worked
+  out from its trade price and `config/tos_order.toml`'s percentages
+  (`services/portfolio_svc/stop_alerts.py`). It writes no cache view; its
+  memory is `portfolio-analyzer/data/stop_alerts.json`.
 
 ## `/eod` · `/eod/detail`
 

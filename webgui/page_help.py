@@ -2014,6 +2014,10 @@ Your **real** Schwab holdings, with context.
 - **Sectors** — are you over- or under-weight vs the S&P?
 - **Performance** — letter grades per position; click one for advice.
 - P&L streams live; **Refresh** rebuilds the grades.
+- **Stop notices** — in market hours you get one push when an open option trade
+  is close to its stop and one when it reaches it. The stop comes from the
+  trade price and your ThinkorSwim stop percentages. It only tells you; nothing
+  is sent to Schwab (Settings → Configuration → Portfolio).
 """,
     "/market": """
 **Market Dashboard — the simple version**
