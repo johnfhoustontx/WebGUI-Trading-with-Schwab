@@ -148,6 +148,9 @@ stays the caller's) ·
 `webgui/tests/test_console_read_tier1.py`: the market console's decisions -
 bands, tones, the regime ranking and its words - held once for the phone image
 and the console pages; each tier keeps its own palette) ·
+`shared.news_format` (since 2026-11-28; no imports, pinned by
+`webgui/tests/test_news_format_tier1.py`: the news feed's `$136.4M` money
+figure, one formatter for a Form 4 reason and the page's detail line) ·
 `shared.config_toml` (since 2026-09-19; stdlib-only — `tomllib`/`os`/`json`/`re`
 — used by `config_store.py` behind Settings → Configuration to read the shipped
 files and write the operator's `config/local/` overrides) ·

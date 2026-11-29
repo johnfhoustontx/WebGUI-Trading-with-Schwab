@@ -725,3 +725,21 @@ def test_sentiment_breadth_reads_the_view_and_windows_the_market_service_publish
     assert _const("sentiment-dashboard/composite_config.py", "HIGHS_LOWS_WINDOWS") == market_windows
     default = _const("sentiment-dashboard/composite_config.py", "DEFAULTS")["breadth"]
     assert default["highs_lows_window"] in market_windows
+
+
+# --- the sentiment history's composite series (2026-11-28) --------------------
+# The page draws the trend arc from it and the service derives the prior scores
+# from it. Tier 1 cannot import the service, so the function is held twice; this
+# pins the two bodies as ONE function, and the bad-number tests of each tier pin
+# its behaviour on NaN, infinity and bool.
+def _func_dump(rel, name):
+    tree = ast.parse((ROOT / rel).read_text(encoding="utf-8"))
+    for node in ast.walk(tree):
+        if isinstance(node, ast.FunctionDef) and node.name == name:
+            return ast.dump(node)
+    raise AssertionError(f"{rel}: no {name}")
+
+
+def test_the_composite_series_is_one_function_in_both_tiers():
+    assert (_func_dump("services/sentiment_svc/compute.py", "composite_series")
+            == _func_dump("webgui/pages/sentiment.py", "composite_series"))

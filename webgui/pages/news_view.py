@@ -394,23 +394,8 @@ def reason_text(reasons) -> str:
                      if isinstance(r, str) and r.strip())
 
 
-_MONEY_UNITS = ((1e9, "B", 1), (1e6, "M", 1), (1e3, "K", 0), (1.0, "", 0))
-
-
-def _money(v):
-    """``$136.4M``-style, matching the service's Form 4 titles.
-
-    A figure that ROUNDS to 1000 of its unit steps up one unit, so 999,600
-    reads ``$1.0M``, never ``$1000K``."""
-    sign, a = ("-" if v < 0 else ""), abs(v)
-    i = next((k for k, (scale, _, _) in enumerate(_MONEY_UNITS) if a >= scale),
-             len(_MONEY_UNITS) - 1)
-    while True:
-        scale, suffix, places = _MONEY_UNITS[i]
-        text = f"{a / scale:.{places}f}"
-        if i == 0 or float(text) < 1000:
-            return f"{sign}${text}{suffix}"
-        i -= 1
+# ``$136.4M``-style, the same formatter the service's Form 4 reasons use.
+from shared.news_format import money as _money  # noqa: E402
 
 
 def detail_line(row) -> str:

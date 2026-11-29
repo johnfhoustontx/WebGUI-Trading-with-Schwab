@@ -39,7 +39,6 @@ _ANALYSIS_LIB = SHARED / "analysis_lib"
 if str(_ANALYSIS_LIB) not in sys.path:
     sys.path.insert(0, str(_ANALYSIS_LIB))
 
-from shared.numeric import parsed_finite as _parsed_finite  # noqa: E402
 from scoring import WEIGHTS  # noqa: E402,F401
 from scoring import composite as scoring_composite  # noqa: E402,F401
 from scoring import trend_regime as trend_regime  # noqa: E402
@@ -61,7 +60,7 @@ from scoring import momentum_regime  # noqa: E402
 import live_composite  # noqa: E402,F401  (eager: pins module; never lazy)
 from live_composite import (  # noqa: E402
     signal_band, compute_live, build_bridge_payload, composite_reading,
-    _BREADTH, _last, _VIX_SYMS)  # noqa: F401
+    _BREADTH, _last, _VIX_SYMS, first_reading, _safe_float)  # noqa: F401
 import technical  # noqa: E402  (shared indicator lib, standalone import)
 
 # (component_scores key, display name) — mirrors the page's COMPONENTS minus
@@ -77,12 +76,8 @@ COMPONENTS = [
 ]
 
 
-def _safe_float(v, default=0.0):
-    """``v`` as a float, or ``default`` when it is no reading: NaN, the
-    infinities and a bool take the default as a missing value does (an
-    infinite total reached the composite series, 2026-11-28)."""
-    out = _parsed_finite(v)
-    return default if out is None else out
+# ``_safe_float`` is live_composite's (imported above): ``v`` as a float, or the
+# default for NaN, an infinity or a bool, as for a missing value.
 
 
 def composite_series(snapshots):
@@ -561,13 +556,7 @@ def compute_intraday_trend(schwab, sector_data=None, prior_history=None,
             bq = schwab.get_quotes(
                 [s for v in _BREADTH.values() for s in v]) or {}
 
-            def _first(group):
-                for sym in _BREADTH[group]:
-                    v = _last(bq.get(sym))
-                    if v is not None:
-                        return v
-                return None
-            advn, decn = _first("advn"), _first("decn")
+            advn, decn = first_reading(bq, "advn"), first_reading(bq, "decn")
             net_ad = ((advn - decn) / (advn + decn)
                       if (advn and decn and (advn + decn) > 0) else None)
             highs, lows = highs_lows if highs_lows else (None, None)

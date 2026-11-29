@@ -4,7 +4,52 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-11-28 (**One set of statistics: Pearson, two percentile ranks, realized volatility, the walk-forward.**)
+**Last updated:** 2026-11-28 (**Parsing held once: the news money figure, the sentiment breadth reader; the indicators measured and left.**)
+
+- **The news money figure.** `shared/news_format.money` (no imports; joins the
+  Tier-1 allow-list, pinned by `webgui/tests/test_news_format_tier1.py`)
+  replaces `news_svc/impact._money` and `pages/news_view._money`. 100,000
+  inputs: identical text.
+- **The sentiment breadth reader.** `live_composite.first_reading` replaces the
+  inline `_first` in `compute_live` and in `sentiment_svc.compute`'s intraday
+  trend; `compute` binds `live_composite._safe_float` instead of its own
+  byte-identical copy. `composite_series`, held by the service and the page
+  (Tier 1 cannot import the service), is pinned as ONE function by an AST
+  check in `test_cross_tier_mirrors.py`.
+- **The indicators: measured, not merged.** The EMA / RSI / ATR / MACD copies
+  seed differently and treat a no-loss window differently. On 30-bar series
+  the Deep Dive's RSI sits up to 14 points from `technical.calculate_rsi`; on
+  the year of bars it actually reads (252) every copy is within 2e-6 points.
+  `scalp_trend.rsi` already equals the reference exactly. Portfolio's
+  `latest_atr` is a simple mean by design. Merging would move fitted inputs
+  for no visible gain, so they stay.
+
+**Prior —** 2026-11-28 (**Payoff and risk facts held once: the unbounded side, a spread's max loss, the breakeven reader, the pricing loader.**)
+
+- **Which side is unbounded.** `shared.structures.profit_unbounded` /
+  `loss_unbounded` replace the copies in `strategy_table`, `finder_view` and
+  `tools/measure_finder_public` (same rule; a `None` signal now reads "no"
+  rather than raising). `finder_view` may import it: `shared.structures`
+  imports only `math`.
+- **A credit spread's max loss.** `shared.structures.credit_spread_max_loss`
+  serves `rescue._spread_max_loss_dollars` and
+  `paper_adjust._standalone_max_loss` (each keeps its own guards and credit
+  units). 200,000 inputs: the same rounded figure as both old forms.
+- **The breakeven reader.** `pages.fmt.breakevens` replaces the detail
+  panel's, the checklist's and the scanner rows' parsers. Two drifts went: the
+  panel printed `$nan` / `$inf` for a non-finite breakeven, and the checklist
+  and the scanner rows showed a dash for a paper-ledger debit row's
+  `"a, b"` that the panel read.
+- **The pricing loader.** `services/options_svc/options_pricing.calculator`
+  replaces the scalp simulator's and the site ideas' identical `_calc`.
+- **Left apart.** The max loss read off the payoff (`shared.live_order`,
+  the Calculator, `trade_idea.economics`): three leg shapes with three refusal
+  rules, and an adapter per shape would be larger than the three-line minimum
+  each holds.
+- **The pins.** `shared/tests/test_payoff_risk_one_home.py`,
+  `webgui/tests/test_fmt_breakevens.py`.
+
+**Prior —** 2026-11-28 (**One set of statistics: Pearson, two percentile ranks, realized volatility, the walk-forward.**)
 
 - **Pearson.** `tools/flow_sides_report.py` (via `statistics.correlation`) and
   `tools/measure_flow_remark.py` (by hand) now call

@@ -280,6 +280,17 @@ def _last(qd):
     return None
 
 
+def first_reading(quotes, group):
+    """The first usable last price among ``_BREADTH[group]``'s symbols in
+    ``quotes`` (a get_quotes mapping), or None. The live composite and the
+    service's intraday trend read A/D through this one function."""
+    for sym in _BREADTH[group]:
+        v = _last(quotes.get(sym))
+        if v is not None:
+            return v
+    return None
+
+
 # Sector P/C TTL cache (see compute_live's P/C block for the why).
 PCR_TTL_SEC = 900  # 15 min — the P/C is a slow-moving cumulative volume ratio
 _PCR_CACHE = {"ts": 0.0, "pcr": None}
@@ -341,13 +352,7 @@ def compute_live(schwab, sector_data, prior_vix1d=0.0, prior_sector_trends=None,
     vix_complex = _vix.score_complex(term, v1d_r, slope)
 
     # --- breadth ---
-    def _first(group):
-        for s in _BREADTH[group]:
-            v = _last(bq.get(s))
-            if v is not None:
-                return v
-        return None
-    advn, decn = _live_counts(_first("advn"), _first("decn"),
+    advn, decn = _live_counts(first_reading(bq, "advn"), first_reading(bq, "decn"),
                               composite_config.min_breadth_issues())
     highs, lows = highs_lows if highs_lows else (None, None)
     ratio = _breadth_ratio(advn, decn)

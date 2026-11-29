@@ -81,22 +81,8 @@ def _points(v) -> int:
     return int(n) if n is not None else 0
 
 
-# Copied from webgui/pages/news_view._money (Tier 1 cannot import services, and
-# the reverse would drag a page module into the service) so a ``form4:`` reason
-# reads the same figure the page's detail line does.
-_MONEY_UNITS = ((1e9, "B", 1), (1e6, "M", 1), (1e3, "K", 0), (1.0, "", 0))
-
-
-def _money(v):
-    sign, a = ("-" if v < 0 else ""), abs(v)
-    i = next((k for k, (scale, _, _) in enumerate(_MONEY_UNITS) if a >= scale),
-             len(_MONEY_UNITS) - 1)
-    while True:
-        scale, suffix, places = _MONEY_UNITS[i]
-        text = f"{a / scale:.{places}f}"
-        if i == 0 or float(text) < 1000:
-            return f"{sign}${text}{suffix}"
-        i -= 1
+# The page's detail line prints the same figure: one formatter for both tiers.
+from shared.news_format import money as _money  # noqa: E402
 
 
 # ── fingerprint + keyword compilation ─────────────────────────────────────────

@@ -301,7 +301,9 @@ def test_news_view_imports_only_stdlib_and_shared_symbols():
             found.add(node.module)
     # shared.numeric joined the Tier-1 allow-list on 2026-11-28 (math only,
     # pinned by test_numeric_tier1.py); the page's _finite is bound to it.
-    allowed = {"shared.symbols", "shared.numeric"}
+    # shared.news_format joined it the same day (no imports at all, pinned by
+    # test_news_format_tier1.py): the page's _money is the service's.
+    allowed = {"shared.symbols", "shared.numeric", "shared.news_format"}
     bad = {m for m in found
            if m not in allowed and m.split(".")[0] not in sys.stdlib_module_names
            # CPython generates this one per platform at build time, so it is
