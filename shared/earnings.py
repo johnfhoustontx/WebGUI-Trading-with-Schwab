@@ -75,11 +75,14 @@ def close_db(conn):
 
 # ── read ────────────────────────────────────────────────────────────────────
 
-def lookup(conn, symbol, as_of=None):
+def lookup(conn, symbol, as_of=None, recorded_since=None):
     """The symbol's NEXT scheduled report on/after ``as_of``, or None.
 
     A symbol carries several scheduled quarters; the gate cares about the next
     one. A date already past is never returned as upcoming.
+    ``recorded_since`` (an ISO day) leaves out a row the pulls since then have
+    not listed: the store never deletes, so a report the vendor has moved keeps
+    its old date beside the new one.
 
     ⚠ Reads through a CURSOR carrying its own ``row_factory`` rather than
     ``conn.execute``, so the result is a name-indexable row no matter how the
@@ -97,8 +100,10 @@ def lookup(conn, symbol, as_of=None):
         cur.row_factory = sqlite3.Row
         return cur.execute(
             "SELECT * FROM earnings WHERE symbol = ? AND report_date >= ? "
+            "AND (? IS NULL OR recorded_at >= ?) "
             "ORDER BY report_date ASC LIMIT 1",
-            ((symbol or "").strip().upper(), as_of.isoformat())).fetchone()
+            ((symbol or "").strip().upper(), as_of.isoformat(),
+             recorded_since, recorded_since)).fetchone()
     except Exception:
         # A read failure here is genuinely unknown-not-absent, and the callers
         # distinguish those (see `coverage`). Logged rather than silent, so a
@@ -136,6 +141,14 @@ def coverage(conn, symbol, as_of=None):
         # would come to describe a broken store as a patchy vendor.
         logger.warning("earnings.coverage failed for %s", symbol, exc_info=True)
         return "not_listed"
+
+
+def last_recorded(conn):
+    """The UTC ISO time the calendar was last pulled, or None. A calendar that
+    has stopped being pulled answers "none scheduled" for reports it has never
+    heard of, so a reader that must not fail open asks this first."""
+    row = conn.execute("SELECT MAX(recorded_at) FROM earnings").fetchone()
+    return row[0] if row else None
 
 
 def days_to_earnings(conn, symbol, as_of=None):

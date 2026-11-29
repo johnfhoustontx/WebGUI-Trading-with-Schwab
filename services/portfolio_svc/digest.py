@@ -34,9 +34,6 @@ ORDER = ("Past its stop", "At risk", "Behind", "Target reached", "Near target",
          "Little change", "On track", "No price")
 #: The verdicts the title counts.
 LOOK = ("Past its stop", "At risk", "Target reached")
-#: Telegram refuses a text over 4096 characters and Discord a description over
-#: 4096. The text is escaped after it is split, so leave room.
-MAX_CHARS = 3400
 
 _IO_LOCK = threading.Lock()
 
@@ -97,13 +94,21 @@ def _trades(n) -> str:
     return "1 open option trade" if n == 1 else f"{n} open option trades"
 
 
+def _coming(reading) -> list:
+    """What is coming up for the trade, without the "not known" lines (the
+    Holdings page has those)."""
+    return [e["text"] for e in reading.get("events") or ()
+            if not e["kind"].endswith("_unknown")]
+
+
 def build(readings) -> list:
     """``[(title, lines)]``: one message, or several when it is too long for
     one. ``readings`` are ``[{"trade", "verdict", "detail", "tone"}]``; an empty
-    list builds nothing. PURE."""
+    list builds nothing. A reading may carry ``events`` (``events.find``). PURE."""
     if not readings:
         return []
-    look = sum(r["verdict"] in LOOK for r in readings)
+    look = sum(r["verdict"] in LOOK or any(e["warn"] for e in r.get("events") or ())
+               for r in readings)
     title = _trades(len(readings))
     if look:
         title += f", {look} to look at"
@@ -128,19 +133,9 @@ def build(readings) -> list:
             money = "" if value is None else f", {_dollars(value)}"
             lines.append(f"• {r['verdict']}{money}: {t['underlying']} {t['expiry']} "
                          f"{t['strikes']} {t['label']} ×{_count(t['contracts'])}. "
-                         f"{r['detail']}")
+                         f"{' '.join([r['detail'], *_coming(r)])}")
     lines.append("A summary only: nothing was sent to Schwab.")
-
-    parts, size = [[]], 0
-    for line in lines:
-        if parts[-1] and size + len(line) + 1 > MAX_CHARS:
-            parts.append([])
-            size = 0
-        parts[-1].append(line)
-        size += len(line) + 1
-    if len(parts) == 1:
-        return [(title, parts[0])]
-    return [(f"{title} ({i} of {len(parts)})", part) for i, part in enumerate(parts, 1)]
+    return stop_alerts.split(title, lines)
 
 
 def send(messages, readings, *, config=None) -> list:
@@ -187,9 +182,10 @@ class Digest:
         with state.lock:
             model = state.raw_model
             live = state.proxy_up
+            prices = dict(state.prices)
         if not live or "accounts" not in model:
             return []                # the slot waits, within its grace
-        readings = self._readings(model["accounts"], today)
+        readings = self._readings(model["accounts"], today, prices, now)
         messages = build(readings)
         with _IO_LOCK:
             # Before the sends: a crash between loses one summary, never repeats one.
@@ -200,16 +196,17 @@ class Digest:
             self._sender(messages, readings)
         return messages
 
-    def _readings(self, accounts, today) -> list:
+    def _readings(self, accounts, today, prices, now) -> list:
         settings = portfolio_config.progress()
         stop_settings = portfolio_config.stop_alerts()
         monitor = self._monitor or stop_alerts.MONITOR
         tos = tos_order_config.settings()
-        return [{"trade": trade, **progress.read_trade(
-                    trade, today, settings, tos,
-                    lambda t: monitor.stop_of(t, stop_settings))}
-                for trade in stop_alerts.watched_trades(
-                    accounts, stop_settings["skip"], today)]
+        trades = stop_alerts.watched_trades(accounts, stop_settings["skip"], today)
+        coming = progress.coming_up(trades, prices, now)
+        return [{"trade": trade, "events": coming.get(trade["key"], []),
+                 **progress.read_trade(trade, today, settings, tos,
+                                       lambda t: monitor.stop_of(t, stop_settings))}
+                for trade in trades]
 
 
 def _load(path=None) -> dict:

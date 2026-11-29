@@ -499,6 +499,7 @@ def test_route_categories_cover_every_notification_category():
         "portfolio_stop",  # a Schwab option trade near its stop (portfolio_svc), added 2026-11-29
         "portfolio_progress",  # a Schwab option trade's progress changed, added 2026-11-29
         "portfolio_digest",  # the scheduled summary of those trades, added 2026-11-29
+        "portfolio_event",  # earnings / dividend / assignment ahead, added 2026-11-29
     }
     # Every legacy key belongs to a real category (no typo'd orphans).
     assert set(ch._LEGACY_DISCORD_KEYS) <= set(ch.ROUTE_CATEGORIES)

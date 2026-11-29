@@ -80,3 +80,27 @@ enabled = true
 after_open_min = [30]          # sent this many minutes after the open (30 = 09:00 Central); one number per summary, [] for none
 before_close_min = [30]        # sent this many minutes before the day's own close (30 = 14:30 Central, 11:30 on a half day); [] for none
 grace_min = 20                 # a summary that could not be sent on time is sent up to this many minutes late, then skipped
+
+[events]
+# What is coming up for each open option trade (services/portfolio_svc/
+# events.py): an earnings report before it expires, an ex-dividend date for a
+# trade short a call, a short leg that could be assigned, and a pin on
+# expiration day. Shown in Trade progress and in the summary; a WARNING is also
+# pushed once (an assignment or pin once per session), in the regular session,
+# for the accounts the stop notice watches. It only tells. The dates come from
+# the earnings calendar and the dividend pull the trade service makes once a day
+# (config/news.toml [calendar.earnings] / [calendar.dividends]); a date those
+# do not have is "not known". The "Portfolio trade events" push category.
+enabled = true
+notify = true
+earnings_days = 3              # warn when the report is this many days away or fewer
+dividend_days = 3              # warn when the ex-dividend date is this close and a short call could be assigned for it
+assign_dte = 3                 # warn about a short leg in the money with this many days or fewer left
+assign_time_value = 0.10       # ... or with this much time value or less (per share), whatever the days left
+pin_pct = 0.5                  # on expiration day, warn when the stock is within this % of a short strike
+notify_hold_sec = 60           # a warning must hold this long before it is pushed
+price_max_age_sec = 900        # in the session, a stock price older than this is no price
+calendar_sec = 600             # how often the two local calendars are re-read
+calendar_max_age_days = 7      # a calendar not refreshed for longer than this knows nothing
+# Funds report no earnings, so nothing is said about theirs.
+no_earnings = ["SPY", "QQQ", "IWM", "DIA", "VOO", "VTI", "RSP", "MDY", "XLB", "XLC", "XLE", "XLF", "XLI", "XLK", "XLP", "XLRE", "XLU", "XLV", "XLY", "SMH", "SOXX", "XBI", "IBB", "KRE", "XOP", "GDX", "XHB", "XRT", "IGV", "ARKK", "GLD", "SLV", "USO", "UNG", "IBIT", "TLT", "IEF", "HYG", "LQD", "EEM", "EFA", "FXI", "EWZ", "TQQQ", "SQQQ", "SOXL", "SOXS", "UVXY", "VXX"]

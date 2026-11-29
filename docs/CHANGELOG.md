@@ -4,7 +4,36 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-11-29 (**A scheduled summary of every open option trade.**)
+**Last updated:** 2026-11-29 (**What is coming up for each open option trade: earnings, ex-dividend, assignment.**)
+
+- **Trade progress gains a "Coming up" column** (`services/portfolio_svc/
+  events.py`): an earnings report before the trade expires; an ex-dividend date
+  for a trade short a call; a short leg in the money, with a warning at
+  `assign_dte` (3) days or `assign_time_value` (0.10) of time value; a pin on
+  expiration day. Index options get none of it. The same lines are in the
+  scheduled summary, where a warning counts as a trade to look at. Step 4 of
+  four.
+- **A warning is pushed** after it has held a minute: a dated one (earnings,
+  dividend) once, an assignment or pin once per session, everything due in one
+  push. Regular session, the stop notice's accounts, new push category
+  `portfolio_event`. Memory is `portfolio-analyzer/data/portfolio_events.json`.
+- **Unknown is said.** A date the calendars do not have, or a calendar not
+  refreshed for `calendar_max_age_days` (7), reads "not known", never as clear;
+  no stock price makes no assignment line. Stock prices come off the quote
+  stream (`stream_symbols` now includes the stocks under the option legs;
+  `state.prices`); the calendars are local stores. No new Schwab request in
+  `portfolio_svc`.
+- **Fixed: the earnings calendar had not been refreshed since 2026-10-30.** Only
+  a Trade analysis pulled it, and none had run, so every earnings gate that
+  reads it (the Scanner, the Income Window, the Finder, Rescue) was answering
+  from a month-old list. `trade_svc` now pulls it once a trading day at 06:25 CT
+  (`scheduler.earnings_step`, `config/news.toml [calendar.earnings]`, one Alpha
+  Vantage request).
+- **The daily dividend pull also covers the stocks under the open option
+  trades** (`dividends.held_underlyings`): 8 of 12 were not in the watchlist.
+  news_svc still reads the store by its own ticker list.
+
+**Prior —** 2026-11-29 (**A scheduled summary of every open option trade.**)
 
 - One push listing every open option trade, worst first within each account:
   its Trade progress verdict, its open profit or loss in dollars (before

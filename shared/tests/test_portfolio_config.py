@@ -143,3 +143,23 @@ def test_digest_settings_are_read_and_a_bad_value_is_dropped(monkeypatch):
                            "before_close_min": [30], "grace_min": 20}
     _with(monkeypatch, {"digest": "on"})
     assert pc.digest() == pc.DEFAULTS["digest"]
+
+
+# ── [events] ─────────────────────────────────────────────────────────────────
+
+def test_the_shipped_event_settings_are_the_defaults():
+    assert pc.events() == pc.DEFAULTS["events"]
+    assert (pc.events()["earnings_days"], pc.events()["assign_time_value"]) == (3, 0.10)
+
+
+def test_event_settings_are_read_and_a_bad_value_is_that_keys_default(monkeypatch):
+    _with(monkeypatch, {"events": {"notify": False, "earnings_days": 10, "pin_pct": 1,
+                                   "no_earnings": [" spy ", 3]}})
+    got = pc.events()
+    assert (got["notify"], got["earnings_days"], got["pin_pct"], got["no_earnings"]) == (
+        False, 10, 1.0, ["SPY"])
+    _with(monkeypatch, {"events": {"enabled": 1, "assign_dte": -1, "calendar_sec": True,
+                                   "assign_time_value": float("nan"), "no_earnings": "SPY"}})
+    assert pc.events() == pc.DEFAULTS["events"]
+    _with(monkeypatch, {"events": []})
+    assert pc.events() == pc.DEFAULTS["events"]

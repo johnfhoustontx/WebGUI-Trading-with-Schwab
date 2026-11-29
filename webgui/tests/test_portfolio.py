@@ -454,7 +454,7 @@ def test_the_progress_table_is_one_of_an_accounts_tables_after_options():
     keys = [key for key, _title, _spec in portfolio.ACCOUNT_TABLES]
     assert keys.index("progress_rows") == keys.index("option_rows") + 1
     cols, numeric = portfolio._table_spec("PROGRESS")
-    assert [c["field"] for c in cols] == ["trade", "verdict", "detail"]
+    assert [c["field"] for c in cols] == ["trade", "verdict", "detail", "coming"]
     assert numeric == ()
     widths = portfolio.COLUMN_WIDTHS["PROGRESS"]
     assert sum(widths.values()) == 100 and set(widths.values()) <= set(portfolio._W)
@@ -468,6 +468,11 @@ def test_a_verdicts_tone_becomes_a_fixed_class():
         portfolio.VERDICT_CLASS["warn"], portfolio.VERDICT_CLASS["flat"], ""]
     assert portfolio.TXT_UP in portfolio.VERDICT_CLASS["pos"]
     assert portfolio.TXT_DOWN in portfolio.VERDICT_CLASS["neg"]
+
+
+def test_a_warning_coming_up_is_amber_and_anything_else_is_plain():
+    rows = portfolio.stamp_rows([{"coming_tone": "warn"}, {"coming_tone": "flat"}, {}])
+    assert [r["_coming_class"] for r in rows] == [portfolio.VERDICT_CLASS["warn"], "", ""]
 
 
 def test_every_tone_the_service_sends_has_a_class():

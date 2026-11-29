@@ -2271,6 +2271,16 @@ _NEWS_CALENDAR_SECTIONS = (
               "pull again.", kind="int", unit="min", min=1, max=1440, step=1,
               restart=(TRADE,)),
     ), restart=(TRADE, NEWS)),
+    Section("Earnings calendar", "The dates every earnings check in the app "
+            "reads. One request a day for the whole market, made by the trade "
+            "service.", (
+        Field("calendar.earnings.enabled", "Earnings dates on", "", kind="bool"),
+        Field("calendar.earnings.refresh_at", "Refresh at",
+              "Central time, trading days.", kind="time"),
+        Field("calendar.earnings.retry_min", "Retry a failed pull after",
+              "The free tier allows 25 requests a day.",
+              kind="int", unit="min", min=1, max=1440, step=1),
+    ), restart=(TRADE,)),
     Section("Economic indicators", "One entry per indicator, in tile order. "
             "Indicators sharing a tile name are shown together.", (
         Field("calendar.indicators.*.enabled", "Enabled", "", kind="bool"),
@@ -2597,6 +2607,7 @@ NOTIFY_CATEGORY_NAMES = {
     "portfolio_stop": "Portfolio stop",
     "portfolio_progress": "Portfolio trade progress",
     "portfolio_digest": "Portfolio summary",
+    "portfolio_event": "Portfolio trade events",
 }
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -3816,6 +3827,51 @@ _PORTFOLIO = ConfigFile(
                   "A summary that could not be sent on time (a restart, Schwab "
                   "not answering) still goes out this late, then is skipped.",
                   kind="int", unit="min", min=1, max=120, step=1),
+        )),
+        Section("Coming up", "What is ahead for each open option trade: an "
+                "earnings report before it expires, an ex-dividend date for a "
+                "trade short a call, a short leg that could be assigned, and "
+                "a pin on expiration day. It only tells. The channels are the "
+                "Portfolio trade events row on Settings → General.", (
+            Field("events.enabled", "Watch for these", "", kind="bool"),
+            Field("events.notify", "Push a warning",
+                  "One push per warning (an assignment or pin: once per "
+                  "session), in the regular session, for the accounts the "
+                  "stop notice watches.", kind="bool"),
+            Field("events.earnings_days", "Earnings warning from",
+                  "Warn when the report is this many days away or fewer.",
+                  kind="int", unit="days", min=0, max=60, step=1),
+            Field("events.dividend_days", "Dividend warning from",
+                  "Warn when the ex-dividend date is this close and a short "
+                  "call could be assigned for it.",
+                  kind="int", unit="days", min=0, max=60, step=1),
+            Field("events.assign_dte", "Assignment: days left",
+                  "Warn about a short leg in the money with this many days or "
+                  "fewer left.", kind="int", unit="days", min=0, max=60, step=1),
+            Field("events.assign_time_value", "Assignment: time value left",
+                  "Warn about a short leg in the money with this much time "
+                  "value or less, per share, whatever the days left.",
+                  kind="money", min=0, max=50, step=0.01),
+            Field("events.pin_pct", "Pin distance",
+                  "On expiration day, warn when the stock is within this much "
+                  "of a short strike.",
+                  kind="float", unit="%", min=0, max=10, step=0.1),
+            Field("events.notify_hold_sec", "Hold before the push",
+                  "A warning must hold this long before it is pushed.",
+                  kind="int", unit="s", min=0, max=3600, step=5),
+            Field("events.price_max_age_sec", "Oldest stock price used",
+                  "In the session, a stock price older than this is treated "
+                  "as no price.", kind="int", unit="s", min=30, max=86400, step=30),
+            Field("events.calendar_sec", "Re-read the calendars every",
+                  "The earnings and dividend calendars are local files.",
+                  kind="int", unit="s", min=10, max=86400, step=10),
+            Field("events.calendar_max_age_days", "Oldest calendar used",
+                  "A calendar not refreshed for longer than this is treated "
+                  "as knowing no dates.",
+                  kind="int", unit="days", min=1, max=60, step=1),
+            Field("events.no_earnings", "Funds",
+                  "These report no earnings, so nothing is said about theirs.",
+                  kind="symbols"),
         )),
     ),
 )

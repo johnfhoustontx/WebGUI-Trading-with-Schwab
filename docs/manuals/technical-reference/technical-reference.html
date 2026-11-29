@@ -4888,6 +4888,30 @@ order  = Past its stop · At risk · Behind · Target reached · Near target ·
 </code></pre>
 <p>Sent slots are kept in <code>portfolio-analyzer/data/progress_digest.json</code>. Push
 category <code>portfolio_digest</code>.</p>
+<p><strong>Coming up</strong> (<code>services/portfolio_svc/events.py</code>, <code>config/portfolio.toml
+[events]</code>). None of it for an index option.</p>
+<pre><code>earnings     today ≤ report ≤ expiration; warning when report − today ≤ earnings_days (3)
+dividend     short a call, today &lt; ex-date ≤ expiration; warning when
+             ex-date − today ≤ dividend_days (3) and that call is in the money and
+             (amount unknown, or time value unknown, or time value &lt; amount)
+assignment   a short leg in the money; warning when days left ≤ assign_dte (3) or
+             time value ≤ assign_time_value (0.10)
+pin          expiration day, out of the money by ≤ pin_pct (0.5) % of the strike: warning
+time value = max(0, leg mark − max(0, in-the-money amount))
+</code></pre>
+<p>The stock's price is its last tick on the quote stream; in the session one
+older than <code>price_max_age_sec</code> (900) is no price. The calendars are
+<code>shared/earnings.py</code> and <code>shared/dividends.py</code>, re-read every <code>calendar_sec</code>
+(600); a symbol they do not list, and any calendar older than
+<code>calendar_max_age_days</code> (7), is "not known". A warning is pushed after
+<code>notify_hold_sec</code> (60): earnings and dividend once per date, assignment and pin
+once per session. Push category <code>portfolio_event</code>; memory in
+<code>portfolio-analyzer/data/portfolio_events.json</code>.</p>
+<p><strong>The two calendars' pulls</strong> (<code>services/trade_svc/scheduler.py</code>, trading days):
+earnings at 06:25 CT, one Alpha Vantage request for the market
+(<code>config/news.toml [calendar.earnings]</code>); dividends at 06:40 CT, one quote
+request per symbol, for the watchlist and the stocks under the open option
+trades (<code>[calendar.dividends]</code>).</p>
 <p><strong>Stop notices</strong> (<code>services/portfolio_svc/stop_alerts.py</code>,
 <code>config/portfolio.toml [stop_alerts]</code>). Every <code>interval_sec</code> (5) while
 <code>market_calendar.is_session_open</code>, each account's option groups

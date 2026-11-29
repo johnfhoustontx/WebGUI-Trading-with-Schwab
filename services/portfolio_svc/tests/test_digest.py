@@ -104,6 +104,17 @@ def test_a_trade_without_a_price_is_listed_and_left_out_of_the_total():
     assert title == "1 open option trade" and lines[0] == "Trading:"
 
 
+def test_what_is_coming_up_is_on_the_trades_line_and_a_warning_counts():
+    unknown = {"kind": "earnings_unknown", "warn": False, "id": "", "text": "Earnings date not known."}
+    soon = {"kind": "earnings", "warn": True, "id": "x", "text": "Earnings 2026-12-03."}
+    ((title, lines),) = dg.build([{**_reading("On track"), "events": [soon, unknown]},
+                                  {**_reading("On track", underlying="QQQ"),
+                                   "events": [{**soon, "warn": False}]}])
+    assert title == "2 open option trades, 1 to look at"
+    assert "the On track sentence. Earnings 2026-12-03." in lines[2]
+    assert not any("not known" in line for line in lines)
+
+
 def test_no_trades_is_no_message_and_every_verdict_has_a_place():
     assert dg.build([]) == []
     assert set(dg.ORDER) == set(pg.VERDICTS) and set(dg.LOOK) <= set(dg.ORDER)
@@ -114,7 +125,7 @@ def test_a_long_summary_is_split_without_losing_a_trade():
     parts = dg.build(many)
     assert len(parts) > 1
     assert parts[0][0] == f"80 open option trades (1 of {len(parts)})"
-    assert all(len("\n".join(lines)) <= dg.MAX_CHARS for _t, lines in parts)
+    assert all(len("\n".join(lines)) <= dg.stop_alerts.MAX_CHARS for _t, lines in parts)
     text = "\n".join(line for _t, lines in parts for line in lines)
     assert all(f"T{i:03d}" in text for i in range(80))
 

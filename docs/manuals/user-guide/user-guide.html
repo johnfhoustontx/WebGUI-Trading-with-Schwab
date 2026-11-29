@@ -4412,6 +4412,47 @@ General → Push notifications; the times and the on/off switch are under
 Settings → Configuration → <em>Portfolio</em> → <em>Scheduled summary</em>. To get just one a
 day, set <code>after_open_min</code> or <code>before_close_min</code> to an empty list in
 <code>config/local/portfolio.toml</code>.</p>
+<p><strong>Coming up.</strong> The last column says what is ahead of each trade. A line in amber
+is a warning, and is also pushed to you once while the market is open (an
+assignment or pin once per day), after it has held for a minute.</p>
+<table>
+<thead>
+<tr>
+<th>Line</th>
+<th>When it shows</th>
+<th>When it is a warning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Earnings</strong></td>
+<td>The company reports on or before the expiration date</td>
+<td>3 days away or fewer</td>
+</tr>
+<tr>
+<td><strong>Ex-dividend</strong></td>
+<td>The trade is short a call and the stock goes ex-dividend before it expires</td>
+<td>3 days away or fewer, and the call is in the money with less time value than the dividend</td>
+</tr>
+<tr>
+<td><strong>Short leg in the money</strong></td>
+<td>The stock is past a short strike</td>
+<td>3 days or fewer left, or 0.10 or less of time value: it could be assigned</td>
+</tr>
+<tr>
+<td><strong>Expires today</strong></td>
+<td>Expiration day, the stock within 0.5% of a short strike</td>
+<td>Always: it could finish on either side</td>
+</tr>
+</tbody>
+</table>
+<p><em>Earnings date not known</em> or <em>Dividend date not known</em> means exactly that: the
+app's calendars do not have the date (or have not been refreshed for a week), so
+do not read it as "none". Index options (such as SPX) settle in cash and cannot
+be assigned, so they show nothing here, and funds have no earnings line. With no
+current stock price nothing is said about assignment. The pushes are the
+<strong>Portfolio trade events</strong> row under Settings → General → Push notifications;
+the limits are under Settings → Configuration → <em>Portfolio</em> → <em>Coming up</em>.</p>
 <p>The table describes each trade; it does not tell you what to do and sends
 nothing to Schwab. Working <strong>target</strong> orders are not read: the target is always
 the computed one. The percentages and the 2 days are under Settings →

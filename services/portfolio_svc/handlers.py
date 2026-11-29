@@ -32,10 +32,11 @@ def publish_current(bus, state) -> int:
         proxy_up = state.proxy_up
         streaming = state.streaming
         errors = list(state.errors)
+        prices = dict(state.prices)
     payload = compute.format_payload(model, baselines, proxy_up=proxy_up,
                                      streaming=streaming, errors=errors)
     # Each account's "Trade progress" rows (never raises; no Schwab call).
-    progress.attach(payload, model)
+    progress.attach(payload, model, prices=prices)
     pm = PortfolioModel(**payload)
     version = bus.cache_set(CACHE, pm.model_dump())
     bus.publish(EVENT, {"version": version})

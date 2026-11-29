@@ -158,6 +158,8 @@ DEFAULTS = {
         "ipo": {"min_offer_usd": 100_000_000, "lookback_days": 7},
         "dividends": {"enabled": True, "refresh_at": "06:40", "horizon_days": 30,
                       "lookback_days": 3, "retry_min": 15},
+        # The whole market's earnings dates, one request (trade_svc).
+        "earnings": {"enabled": True, "refresh_at": "06:25", "retry_min": 240},
         # Tile order is THIS built-in order: the loader deep-merges the file
         # onto these defaults, so an indicator the file adds appends after
         # them, and removing a table from the file does NOT remove it (the
@@ -674,6 +676,24 @@ def dividends_config() -> dict:
             good = default[key]
         out[key] = good
     return copy.deepcopy(out)
+
+
+def earnings_config() -> dict:
+    """``[calendar.earnings]`` validated the way :func:`dividends_config` is:
+    ``enabled`` (not a real bool -> False), ``refresh_at`` and ``retry_min``."""
+    default = DEFAULTS["calendar"]["earnings"]
+    raw = _table(_calendar(), "earnings") or {}
+    enabled = raw.get("enabled", default["enabled"])
+    out = {"enabled": enabled is True}
+    for key, check in (("refresh_at", _hhmm), ("retry_min", _retry_minutes)):
+        good = check(raw.get(key, default[key]))
+        if good is None:
+            _warn_once(("calendar.earnings", key, repr(raw.get(key))),
+                       "news.toml: [calendar.earnings] %s = %r is not usable - using %r",
+                       key, raw.get(key), default[key])
+            good = default[key]
+        out[key] = good
+    return out
 
 
 def calendar_source(name) -> dict:

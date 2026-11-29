@@ -72,6 +72,10 @@ telegram = true
 discord = true
 telegram = true
 
+[channels.portfolio_event]     # earnings, an ex-dividend date or a possible assignment on an open option trade (config/portfolio.toml [events])
+discord = true
+telegram = true
+
 # Server alerts (shared/notify/system_alert.py). Sent by systemd when a unit ends
 # up failed, and by the daily token watch. Read when the alert is sent.
 [system]

@@ -4904,7 +4904,9 @@ where its price stands between the price it opened at, its target and its stop. 
 it to see at a glance which trades need a look; it describes, it does not advise.
 A change of progress (to *Near target*, *Target reached*, *Behind* or *At risk*) also
 sends one push while the market is open, and a summary of every open trade is pushed
-half an hour after the open and half an hour before the close.
+half an hour after the open and half an hour before the close. Its **Coming up** column
+lists earnings before the trade expires, an ex-dividend date for a short call, and a
+short leg that could be assigned; a warning there is also pushed.
 
 **Stop notices.** While the market is open the app also watches each open option
 trade on the Holdings cards and pushes one notice when its price is close to its

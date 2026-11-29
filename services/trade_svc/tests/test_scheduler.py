@@ -85,6 +85,7 @@ class _Harness:
         monkeypatch.setattr(scheduler, "_monotonic",
                             lambda: (self.now - start).total_seconds())
         monkeypatch.setattr(scheduler, "dividends_config", lambda: dict(C))
+        monkeypatch.setattr(scheduler, "earnings_config", lambda: {"enabled": False})
         monkeypatch.setattr(scheduler, "_read_last_run", lambda: self.last_run)
         monkeypatch.setattr(scheduler, "_refresh", self.refresh)
         monkeypatch.setattr(scheduler._heartbeat, "tick", self.tick)
@@ -319,3 +320,83 @@ def test_the_fallback_is_the_shared_default_not_a_second_literal(monkeypatch):
     monkeypatch.setattr(nc, "DEFAULTS", dict(nc.DEFAULTS, calendar=cal))
     assert scheduler.refresh_at_time({"refresh_at": "junk"}) == dt.time(5, 15)
     assert not hasattr(scheduler, "_DEFAULT_REFRESH_AT")
+
+
+# ── the earnings-calendar pull ───────────────────────────────────────────────
+
+_E = {"enabled": True, "refresh_at": "06:25", "retry_min": 240}
+
+
+class _Earn:
+    def __init__(self, monkeypatch, *, now, stored, ran=None, cfg=_E):
+        self.now, self.stored, self.ran, self.calls, self.memo = now, stored, ran, 0, {}
+        self.mono = 0.0
+        monkeypatch.setattr(scheduler, "_utcnow", lambda: self.now)
+        monkeypatch.setattr(scheduler, "_monotonic", lambda: self.mono)
+        monkeypatch.setattr(scheduler, "earnings_config", lambda: dict(cfg))
+        monkeypatch.setattr(scheduler, "_earnings_ran", lambda: self.ran)
+        monkeypatch.setattr(scheduler, "_earnings_refresh", self.pull)
+
+    def pull(self):
+        self.calls += 1
+        if isinstance(self.stored, Exception):
+            raise self.stored
+        return self.stored
+
+    def step(self):
+        async def go():
+            await scheduler.earnings_step(asyncio.get_running_loop(), self.memo)
+        asyncio.run(go())
+
+
+def test_the_earnings_calendar_is_pulled_once_a_trading_day(monkeypatch):
+    e = _Earn(monkeypatch, now=ct("2026-11-30 06:24"), stored=1800)
+    e.step()
+    assert e.calls == 0
+    e.now = ct("2026-11-30 06:25")
+    e.step(), e.step()
+    assert e.calls == 1
+    e.now = ct("2026-12-01 06:30")
+    e.step()
+    assert e.calls == 2
+    e.now = ct("2026-12-05 09:00")                          # Saturday
+    e.step()
+    assert e.calls == 2
+
+
+def test_a_restart_or_an_analysis_that_already_pulled_today_is_not_repeated(monkeypatch):
+    e = _Earn(monkeypatch, now=ct("2026-11-30 09:00"), stored=1800, ran="2026-11-30")
+    e.step()
+    assert e.calls == 0 and e.memo["ran"] == "2026-11-30"
+
+
+@pytest.mark.parametrize("bad", [0, RuntimeError("down")])
+def test_a_pull_that_stores_nothing_waits_for_the_retry(monkeypatch, bad):
+    e = _Earn(monkeypatch, now=ct("2026-11-30 06:30"), stored=bad)
+    e.step()
+    e.mono = 239 * 60
+    e.step()
+    assert e.calls == 1
+    e.mono, e.stored = 240 * 60, 5
+    e.step()
+    assert e.calls == 2 and e.memo["ran"] == "2026-11-30"
+
+
+def test_the_earnings_pull_can_be_switched_off(monkeypatch):
+    e = _Earn(monkeypatch, now=ct("2026-11-30 09:00"), stored=5,
+              cfg={**_E, "enabled": False})
+    e.step()
+    assert e.calls == 0
+
+
+def test_the_day_the_calendar_was_pulled_is_a_central_day(monkeypatch, tmp_path):
+    from shared import earnings as store
+    path = tmp_path / "e.db"
+    real = store.init_db
+    monkeypatch.setattr(store, "init_db", lambda *_a: real(path))
+    assert scheduler._earnings_ran() is None
+    conn = real(path)
+    conn.execute("INSERT INTO earnings VALUES ('X','2026-12-20',NULL,NULL,"
+                 "'2026-12-01T03:00:00+00:00')")
+    conn.commit(), conn.close()
+    assert scheduler._earnings_ran() == "2026-11-30"

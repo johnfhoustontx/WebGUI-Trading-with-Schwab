@@ -404,3 +404,16 @@ def test_a_forced_pull_waits_for_the_running_one_then_runs(tmp_path):
     t1.join(5)
     t2.join(5)
     assert out == {"a": 1, "b": 1} and calls == ["JPM", "JPM"]
+
+
+def test_the_pull_covers_the_stocks_the_open_option_trades_are_on(monkeypatch):
+    from shared.bus import Bus
+    from shared.bus.client import reset_fake_bus
+    reset_fake_bus()
+    assert dividends.held_underlyings() == []
+    Bus().cache_set("cache:portfolio:positions", {"account_groups": [
+        {"progress_rows": [{"underlying": "ZZZ"}, {"underlying": None}, {}]},
+        {"progress_rows": [{"underlying": "ZZZ"}, {"underlying": "$SPX"}]}, {}]})
+    assert dividends.held_underlyings() == ["$SPX", "ZZZ"]
+    syms = dividends._clean_symbols(dividends._default_symbols())
+    assert "ZZZ" in syms and "$SPX" not in syms and "SPY" in syms

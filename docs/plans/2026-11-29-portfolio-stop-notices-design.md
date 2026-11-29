@@ -82,8 +82,9 @@ plan, smallest first:
    from the stop notice. Rules only: no Claude call.
 3. **Built:** a scheduled summary of every open trade with its verdict and
    open result (`digest.Digest`), twice a session.
-4. Event and assignment checks (earnings, ex-dividend, a short leg in the
-   money near expiry), which need the stock's price and calendar joined in.
+4. **Built:** event and assignment checks (`events.py`): earnings, ex-dividend,
+   a short leg in the money, a pin. The stock's price comes off the quote stream
+   and the dates from the two local calendars.
 
 Decisions made for step 1:
 
@@ -106,4 +107,12 @@ Decisions made for step 1:
 - The summary never skips a trade whose stop is unknown: it is a snapshot, so
   it falls back to the computed stop and its sentence says so. The change push
   does skip it, because there a changed source would read as a changed trade.
-- Open for step 4: whether to join a written comment from Claude, and shares.
+- Step 4 found the earnings calendar a month stale (only a Trade analysis
+  pulled it), which would have made every "no earnings" line false, so the pull
+  became a daily job of `trade_svc`. A calendar past its age limit answers
+  "not known", and so does a symbol with no date listed: the vendor lists a
+  report only once it has a date for it.
+- `shared/earnings.lookup(recorded_since=)` leaves out a date the recent pulls no
+  longer list: the store never deletes, so a moved report keeps its old date.
+- Not built: a written comment from Claude, shares, and a long option's
+  automatic exercise at expiration.

@@ -2204,6 +2204,35 @@ order  = Past its stop · At risk · Behind · Target reached · Near target ·
 Sent slots are kept in `portfolio-analyzer/data/progress_digest.json`. Push
 category `portfolio_digest`.
 
+**Coming up** (`services/portfolio_svc/events.py`, `config/portfolio.toml
+[events]`). None of it for an index option.
+
+```
+earnings     today ≤ report ≤ expiration; warning when report − today ≤ earnings_days (3)
+dividend     short a call, today < ex-date ≤ expiration; warning when
+             ex-date − today ≤ dividend_days (3) and that call is in the money and
+             (amount unknown, or time value unknown, or time value < amount)
+assignment   a short leg in the money; warning when days left ≤ assign_dte (3) or
+             time value ≤ assign_time_value (0.10)
+pin          expiration day, out of the money by ≤ pin_pct (0.5) % of the strike: warning
+time value = max(0, leg mark − max(0, in-the-money amount))
+```
+
+The stock's price is its last tick on the quote stream; in the session one
+older than `price_max_age_sec` (900) is no price. The calendars are
+`shared/earnings.py` and `shared/dividends.py`, re-read every `calendar_sec`
+(600); a symbol they do not list, and any calendar older than
+`calendar_max_age_days` (7), is "not known". A warning is pushed after
+`notify_hold_sec` (60): earnings and dividend once per date, assignment and pin
+once per session. Push category `portfolio_event`; memory in
+`portfolio-analyzer/data/portfolio_events.json`.
+
+**The two calendars' pulls** (`services/trade_svc/scheduler.py`, trading days):
+earnings at 06:25 CT, one Alpha Vantage request for the market
+(`config/news.toml [calendar.earnings]`); dividends at 06:40 CT, one quote
+request per symbol, for the watchlist and the stocks under the open option
+trades (`[calendar.dividends]`).
+
 **Stop notices** (`services/portfolio_svc/stop_alerts.py`,
 `config/portfolio.toml [stop_alerts]`). Every `interval_sec` (5) while
 `market_calendar.is_session_open`, each account's option groups

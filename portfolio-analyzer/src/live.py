@@ -186,9 +186,15 @@ def stream_symbols(model: dict, extra=("SPY",)) -> list[str]:
         # The stream is Schwab's EQUITY stream (LEVELONE_EQUITIES): it cannot
         # quote an option contract and answers one with zeros. An option leg
         # keeps the value Schwab's positions gave it until the next rebuild;
-        # its underlying's sector ETF is still streamed.
+        # its underlying's sector ETF is still streamed, and so is the
+        # underlying itself (an index cannot be, nor a future).
         if holding.get("asset_type") != "OPTION":
             symbols.append(holding.get("symbol"))
+        else:
+            under = holding.get("underlying")
+            if isinstance(under, str) and under[:1].isalpha() \
+                    and under != holding.get("symbol"):
+                symbols.append(under)
         symbols.append(holding.get("sector_etf"))
     symbols.extend(extra)
 

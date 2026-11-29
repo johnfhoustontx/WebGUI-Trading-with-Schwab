@@ -49,7 +49,32 @@ DEFAULTS = {
         "before_close_min": [30],
         "grace_min": 20,
     },
+    "events": {
+        "enabled": True,
+        "notify": True,
+        "earnings_days": 3,
+        "dividend_days": 3,
+        "assign_dte": 3,
+        "assign_time_value": 0.10,
+        "pin_pct": 0.5,
+        "notify_hold_sec": 60,
+        "price_max_age_sec": 900,
+        "calendar_sec": 600,
+        "calendar_max_age_days": 7,
+        # Funds: they report no earnings, so "not known" would be noise.
+        "no_earnings": ["SPY", "QQQ", "IWM", "DIA", "VOO", "VTI", "RSP", "MDY",
+                        "XLB", "XLC", "XLE", "XLF", "XLI", "XLK", "XLP", "XLRE",
+                        "XLU", "XLV", "XLY", "SMH", "SOXX", "XBI", "IBB", "KRE",
+                        "XOP", "GDX", "XHB", "XRT", "IGV", "ARKK", "GLD", "SLV",
+                        "USO", "UNG", "IBIT", "TLT", "IEF", "HYG", "LQD", "EEM",
+                        "EFA", "FXI", "EWZ", "TQQQ", "SQQQ", "SOXL", "SOXS",
+                        "UVXY", "VXX"],
+    },
 }
+_EVENT_RANGES = {"earnings_days": (0, 60), "dividend_days": (0, 60), "assign_dte": (0, 60),
+                 "assign_time_value": (0.0, 50.0), "pin_pct": (0.0, 10.0),
+                 "notify_hold_sec": (0, 3600), "price_max_age_sec": (30, 86400),
+                 "calendar_sec": (10, 86400), "calendar_max_age_days": (1, 60)}
 #: The regular session is 390 minutes long.
 _DIGEST_MAX_MIN = 390
 _DIGEST_GRACE = (1, 120)
@@ -175,4 +200,24 @@ def digest() -> dict:
     lo, hi = _DIGEST_GRACE
     out["grace_min"] = grace if type(grace) is int and lo <= grace <= hi \
         else base["grace_min"]
+    return out
+
+
+def events() -> dict:
+    """What is watched for coming up (``[events]``), validated one key at a
+    time like :func:`stop_alerts`."""
+    base = DEFAULTS["events"]
+    raw = load_raw().get("events")
+    raw = raw if isinstance(raw, dict) else {}
+    out = {}
+    for key in ("enabled", "notify"):
+        out[key] = raw[key] if isinstance(raw.get(key), bool) else base[key]
+    for key, (lo, hi) in _EVENT_RANGES.items():
+        v = raw.get(key)
+        if isinstance(v, bool) or not isinstance(v, (int, float)) \
+                or not math.isfinite(v) or not lo <= v <= hi:
+            v = base[key]
+        out[key] = float(v) if key in ("assign_time_value", "pin_pct") else int(v)
+    out["no_earnings"] = [w.upper() for w in _words(raw.get("no_earnings"),
+                                                    base["no_earnings"])]
     return out

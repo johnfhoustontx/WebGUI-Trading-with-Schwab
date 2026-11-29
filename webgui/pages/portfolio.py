@@ -85,6 +85,7 @@ PROGRESS_COLS = [
     {"name": "trade", "label": "Trade", "field": "trade", "align": "left"},
     {"name": "verdict", "label": "Progress", "field": "verdict", "align": "left"},
     {"name": "detail", "label": "Where it stands", "field": "detail", "align": "left"},
+    {"name": "coming", "label": "Coming up", "field": "coming", "align": "left"},
 ]
 
 # Column widths, in percent of the card, so the Shares and Options tables of
@@ -93,15 +94,15 @@ PROGRESS_COLS = [
 # 100 (``test_portfolio`` holds it), and the table is ``table-fixed`` so the
 # browser keeps them whatever the cells hold. Fixed classes, one per width.
 _W = {7: "w-[7%]", 8: "w-[8%]", 9: "w-[9%]", 10: "w-[10%]",
-      12: "w-[12%]", 15: "w-[15%]", 17: "w-[17%]", 33: "w-[33%]",
-      55: "w-[55%]"}
+      12: "w-[12%]", 15: "w-[15%]", 17: "w-[17%]", 22: "w-[22%]",
+      28: "w-[28%]", 33: "w-[33%]", 40: "w-[40%]"}
 _SHARED_WIDTHS = {"price": 8, "change_pct": 8, "trade_price": 8,
                   "total_pl": 10, "total_pl_pct": 9, "day_pl": 9}
 COLUMN_WIDTHS = {
     "HOLDINGS": {"symbol": 8, "name": 33, "quantity": 7, **_SHARED_WIDTHS},
     "OPTION": {"name": 17, "strikes": 15, "expiry": 9, "contracts": 7,
                **_SHARED_WIDTHS},
-    "PROGRESS": {"trade": 33, "verdict": 12, "detail": 55},
+    "PROGRESS": {"trade": 22, "verdict": 10, "detail": 40, "coming": 28},
 }
 # On the q-table, for the <table> inside it (Quasar's ``table-class`` prop
 # lands on the scroll wrapper, not the table). The fixed layout squeezes
@@ -262,6 +263,12 @@ _VERDICT_SLOT = r'''
 _DETAIL_SLOT = r'''
   <q-td :props="props" class="whitespace-normal">{{ props.value }}</q-td>
 '''
+# What is coming up for the trade: amber when one of its lines is a warning.
+_COMING_SLOT = r'''
+  <q-td :props="props" class="whitespace-normal">
+    <span :class="props.row._coming_class">{{ props.value }}</span>
+  </q-td>
+'''
 _EXPIRY_SLOT = r'''
   <q-td :props="props">
     <span :class="props.row._expiry_class">{{ props.value }}</span>
@@ -278,6 +285,7 @@ def stamp_rows(rows):
         for field in TONED_FIELDS:
             r[f"_{field}_class"] = TONE_CLASS.get(r.get(f"{field}_tone"), "")
         r["_expiry_class"] = EXPIRY_TODAY_CLASS if r.get("expires_today") else ""
+        r["_coming_class"] = VERDICT_CLASS["warn"] if r.get("coming_tone") == "warn" else ""
         r["_verdict_class"] = VERDICT_CLASS.get(r.get("verdict_tone"), "")
     return rows or []
 
@@ -415,6 +423,7 @@ def render():
                                     tbl.add_slot("body-cell-verdict", _VERDICT_SLOT)
                                     tbl.add_slot("body-cell-detail", _DETAIL_SLOT)
                                     tbl.add_slot("body-cell-trade", _DETAIL_SLOT)
+                                    tbl.add_slot("body-cell-coming", _COMING_SLOT)
                                 else:
                                     for field in TONED_FIELDS:
                                         tbl.add_slot(f"body-cell-{field}",

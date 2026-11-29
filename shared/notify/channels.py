@@ -228,6 +228,9 @@ ROUTE_CATEGORIES = (
     # The scheduled summary of every open option trade
     # (services/portfolio_svc/digest.py).
     "portfolio_digest",
+    # Earnings, an ex-dividend date or a possible assignment ahead of one
+    # (services/portfolio_svc/events.py).
+    "portfolio_event",
 )
 
 # Category -> the pre-`routes` config key it used to read (back-compat only).

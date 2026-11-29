@@ -216,9 +216,26 @@ def _today_ct():
     return dt.datetime.now(_CT).date().isoformat()
 
 
+def held_underlyings():
+    """The stocks the operator's open option trades are on, from the Portfolio
+    view; ``[]`` when there is none. Their ex-dividend dates are what
+    ``portfolio_svc/events.py`` reads. news_svc reads the store by its own
+    ticker list, so a held name never reaches the news calendar this way."""
+    try:
+        from shared.bus import Bus
+        got = Bus().cache_get("cache:portfolio:positions")
+        groups = (got.payload if got else {}).get("account_groups") or []
+        return sorted({row["underlying"] for g in groups
+                       for row in g.get("progress_rows") or []
+                       if isinstance(row.get("underlying"), str) and row["underlying"]})
+    except Exception:
+        _degrade.degraded("trade.dividends", detail="held underlyings")
+        return []
+
+
 def _default_symbols():
     from shared import news_config
-    return news_config.ticker_set()
+    return [*news_config.ticker_set(), *held_underlyings()]
 
 
 def _default_fetch():

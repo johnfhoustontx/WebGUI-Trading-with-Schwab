@@ -116,6 +116,15 @@ def _trade(account, group):
         if not mark > 0:
             mark = None
 
+    parts = []
+    for leg, value in zip(legs, values):
+        occ = grouping.parse_option_symbol(leg.get("symbol")) or {}
+        leg_mark = None if value is None else abs(value) / (
+            contracts * grouping.OPTION_MULTIPLIER)
+        parts.append({"short": (_num(leg.get("quantity")) or 0.0) < 0,
+                      "right": occ.get("right"), "strike": occ.get("strike"),
+                      "mark": leg_mark if leg_mark else None})
+
     strikes = "/".join(_px(k) for k in (
         (group["short_strike"], group["long_strike"])
         if group.get("kind") == "spread" else group["strikes"]))
@@ -125,7 +134,7 @@ def _trade(account, group):
             "symbols": tuple(sorted(str(leg.get("symbol")) for leg in legs)),
             "expiry": group["expiry"], "label": group.get("label") or "Option",
             "strikes": strikes, "contracts": contracts, "side": side,
-            "entry": entry, "mark": mark}
+            "entry": entry, "mark": mark, "legs": parts}
 
 
 def watched_trades(accounts, skip_words, today) -> list:
@@ -358,6 +367,26 @@ def send(alert, *, config=None) -> list:
     return push(CATEGORY, title, lines,
                 _DISCORD_RED if alert["level"] == "breached" else _DISCORD_AMBER,
                 config=config)
+
+
+#: Telegram refuses a text over 4096 characters and Discord a description over
+#: 4096. The text is escaped after it is split, so leave room.
+MAX_CHARS = 3400
+
+
+def split(title, lines) -> list:
+    """``[(title, lines)]``: one message, or several numbered ones when the
+    lines are too long for one. No line is lost."""
+    parts, size = [[]], 0
+    for line in lines:
+        if parts[-1] and size + len(line) + 1 > MAX_CHARS:
+            parts.append([])
+            size = 0
+        parts[-1].append(line)
+        size += len(line) + 1
+    if len(parts) == 1:
+        return [(title, parts[0])]
+    return [(f"{title} ({i} of {len(parts)})", part) for i, part in enumerate(parts, 1)]
 
 
 def push(category, title, lines, color, *, config=None) -> list:

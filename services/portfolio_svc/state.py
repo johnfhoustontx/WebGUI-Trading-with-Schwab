@@ -20,6 +20,9 @@ class PortfolioState:
         self.baselines = {}
         self.baseline_sig = None        # signature of the inputs baselines were built from
         self.trades = []
+        # symbol -> (last streamed price, monotonic time). Kept across rebuilds:
+        # it holds the STOCKS the option trades are on, held or not.
+        self.prices = {}
         self.proxy_up = False
         self.streaming = False
         self.errors = []

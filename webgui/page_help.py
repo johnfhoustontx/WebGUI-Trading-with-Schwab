@@ -2020,7 +2020,9 @@ Your **real** Schwab holdings, with context.
   and its stop. It describes the trade; it does not tell you what to do.
   When a trade's progress changes (say *On track* to *At risk*) you get one
   push, in market hours, and a summary of every open trade is pushed half an
-  hour after the open and half an hour before the close.
+  hour after the open and half an hour before the close. **Coming up** lists
+  earnings before the trade expires, an ex-dividend date for a short call, and
+  a short leg that could be assigned; a warning is amber and pushed once.
 - **Stop notices** — in market hours you get one push when an open option trade
   is close to its stop and one when it reaches it. The stop is your working
   stop order at Schwab, re-read every minute; a trade with no stop order is

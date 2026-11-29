@@ -3782,6 +3782,25 @@ Settings → Configuration → *Portfolio* → *Scheduled summary*. To get just 
 day, set `after_open_min` or `before_close_min` to an empty list in
 `config/local/portfolio.toml`.
 
+**Coming up.** The last column says what is ahead of each trade. A line in amber
+is a warning, and is also pushed to you once while the market is open (an
+assignment or pin once per day), after it has held for a minute.
+
+| Line | When it shows | When it is a warning |
+|---|---|---|
+| **Earnings** | The company reports on or before the expiration date | 3 days away or fewer |
+| **Ex-dividend** | The trade is short a call and the stock goes ex-dividend before it expires | 3 days away or fewer, and the call is in the money with less time value than the dividend |
+| **Short leg in the money** | The stock is past a short strike | 3 days or fewer left, or 0.10 or less of time value: it could be assigned |
+| **Expires today** | Expiration day, the stock within 0.5% of a short strike | Always: it could finish on either side |
+
+*Earnings date not known* or *Dividend date not known* means exactly that: the
+app's calendars do not have the date (or have not been refreshed for a week), so
+do not read it as "none". Index options (such as SPX) settle in cash and cannot
+be assigned, so they show nothing here, and funds have no earnings line. With no
+current stock price nothing is said about assignment. The pushes are the
+**Portfolio trade events** row under Settings → General → Push notifications;
+the limits are under Settings → Configuration → *Portfolio* → *Coming up*.
+
 The table describes each trade; it does not tell you what to do and sends
 nothing to Schwab. Working **target** orders are not read: the target is always
 the computed one. The percentages and the 2 days are under Settings →

@@ -1,4 +1,5 @@
-"""trade_svc's scheduler: ONE branch, the daily watchlist dividend pull.
+"""trade_svc's scheduler: the daily watchlist dividend pull and the daily
+earnings-calendar pull (:func:`earnings_step`).
 
 trade_svc was on-demand only until news v2 (design, "trade_svc gains a
 scheduler"). The pull (``services/trade_svc/dividends.refresh``) runs once a
@@ -134,14 +135,77 @@ def _refresh():
     return dividends.refresh()
 
 
+# ── the daily earnings-calendar pull ─────────────────────────────────────────
+# One vendor request a day. Until 2026-11-29 the calendar was pulled only by a
+# Trade analysis, so with none run it went stale (a month, on prod) while every
+# earnings gate that reads it went on answering "none scheduled".
+
+def earnings_config() -> dict:
+    from shared import news_config as nc
+    return nc.earnings_config()
+
+
+def _earnings_ran():
+    """The CT day the calendar was last pulled, or None."""
+    from shared import earnings as store
+    conn = store.init_db()
+    try:
+        at = store.last_recorded(conn)
+    finally:
+        store.close_db(conn)
+    return _local(dt.datetime.fromisoformat(at)).date().isoformat() if at else None
+
+
+def _earnings_refresh() -> int:
+    from services.trade_svc import earnings_calendar as ec
+    conn = ec.init_db()
+    try:
+        return ec.refresh(conn)
+    finally:
+        ec.close_db(conn)
+
+
+async def earnings_step(ev, memo) -> None:
+    """One pass of the earnings pull. ``memo`` is the loop's own dict (``ran``
+    the CT day done, ``failed_at``). Never raises: a pull that stores nothing
+    is retried after ``retry_min``."""
+    try:
+        cfg = earnings_config()
+        now = _utcnow()
+        if not dividends_due(now, memo.get("ran"), cfg):
+            return
+        failed_at = memo.get("failed_at")
+        if failed_at is not None and _monotonic() - failed_at < cfg["retry_min"] * 60:
+            return
+        today = _local(now).date().isoformat()
+        if await ev.run_in_executor(None, _earnings_ran) == today:
+            memo["ran"] = today
+            return
+        n = await ev.run_in_executor(None, _earnings_refresh)
+        if n:
+            memo.update(ran=today, failed_at=None)
+            _log.info("earnings calendar: %s reports stored", n)
+        else:
+            memo["failed_at"] = _monotonic()
+            _log.warning("earnings calendar: nothing stored - retrying in %s min",
+                         cfg["retry_min"])
+    except asyncio.CancelledError:
+        raise
+    except Exception:  # never let a bad pull kill the scheduler
+        memo["failed_at"] = _monotonic()
+        _log.exception("earnings calendar pull failed")
+
+
 async def loop(bus) -> None:
     ev = asyncio.get_running_loop()
     failed_at = None
     check_failing = False
     ran_day = None   # the CT day a pull last succeeded (or the store said ran)
     retry_s = retry_after_fail_s(None)
+    earnings_memo = {}
     while True:
         _heartbeat.tick()
+        await earnings_step(ev, earnings_memo)
         try:
             cfg = dividends_config()
             retry_s = retry_after_fail_s(cfg)

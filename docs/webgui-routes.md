@@ -1831,7 +1831,10 @@ then Shares / Options / Other tables inside it. The rows are the service's
   the sentence wrap. A payload with no per-account fetch has no such table.
   A verdict that changes also pushes once (`progress.Notifier`, category
   `portfolio_progress`), and a scheduled summary of all of them is pushed
-  (`digest.Digest`, category `portfolio_digest`); neither is on the page.
+  (`digest.Digest`, category `portfolio_digest`); neither is on the page. The
+  **Coming up** column is the row's `coming` text, amber when `coming_tone` is
+  `warn` (`services/portfolio_svc/events.py`; a warning is also pushed, category
+  `portfolio_event`). The row's `underlying` is read by trade_svc's dividend pull.
 - **Stop notices (2026-11-29)** are not on the page: `portfolio_svc` reads the
   same in-memory model the Holdings rows are built from, every
   `config/portfolio.toml [stop_alerts] interval_sec` in the regular session

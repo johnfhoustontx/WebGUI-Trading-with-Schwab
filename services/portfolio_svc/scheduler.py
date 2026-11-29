@@ -19,10 +19,11 @@ import asyncio
 import datetime as _dt
 import logging
 import threading
+import time
 from zoneinfo import ZoneInfo
 
 from services import _heartbeat
-from services.portfolio_svc import compute, digest, handlers, progress, stop_alerts
+from services.portfolio_svc import compute, digest, events, handlers, progress, stop_alerts
 from services.portfolio_svc.state import STATE
 from shared import market_calendar as mc
 from shared import portfolio_config
@@ -101,7 +102,11 @@ def apply_tick_to_state(state, tick, apply=None) -> None:
     """Apply one streamed tick to the shared raw model; mark dirty. ``apply``
     is the rule (``compute.apply_tick`` for a stock tick by default)."""
     apply = apply or compute.apply_tick
+    last = tick.get("last") if apply is compute.apply_tick else None
     with state.lock:
+        # What events.py reads an option trade's stock price from.
+        if isinstance(last, (int, float)) and last > 0 and tick.get("symbol"):
+            state.prices[tick["symbol"]] = (float(last), time.monotonic())
         state.raw_model = apply(state.raw_model, tick)
         state.dirty = True
 
@@ -222,6 +227,7 @@ async def loop(bus) -> None:
                     # the monitor has just refreshed.
                     await loop_.run_in_executor(None, progress.NOTIFIER.cycle, state)
                     await loop_.run_in_executor(None, digest.DIGEST.cycle, state)
+                    await loop_.run_in_executor(None, events.NOTIFIER.cycle, state)
             except asyncio.CancelledError:
                 raise
             except Exception:  # noqa: BLE001 — never let the scheduler die.

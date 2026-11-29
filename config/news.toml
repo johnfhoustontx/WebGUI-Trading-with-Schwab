@@ -434,6 +434,13 @@ horizon_days = 30
 lookback_days = 3
 retry_min = 15             # a failed pull is retried after this many minutes (1-1440)
 
+# The earnings calendar every earnings check in the app reads (one Alpha Vantage
+# request for the whole market; the free tier allows 25 a day).
+[calendar.earnings]
+enabled = true
+refresh_at = "06:25"       # CT, trading days, run by trade_svc
+retry_min = 240            # a pull that stored nothing is retried after this many minutes (1-1440)
+
 # One table per indicator. Tile order is the BUILT-IN order (shared/news_config.py
 # DEFAULTS), not this file's: a new indicator added here appends after them, and
 # deleting a table here does NOT remove it - set enabled = false instead.

@@ -36,7 +36,7 @@ import threading
 
 from repo_paths import PORTFOLIO_ANALYZER
 from services import _degrade
-from services.portfolio_svc import stop_alerts
+from services.portfolio_svc import events, stop_alerts
 from shared import market_calendar as _mc
 from shared import portfolio_config, tos_order_config
 
@@ -157,13 +157,29 @@ def read_trade(trade, today, settings, tos, stop_of) -> dict:
                 target_level(trade["side"], trade["entry"], tos), today, settings)
 
 
-def rows_for(account_key, trades, today, settings, tos, stop_of) -> list:
+def coming_up(trades, prices, now) -> dict:
+    """``{trade key: [lines]}`` (``events.lines_for``); empty on any fault,
+    which is counted: the progress itself stands without it."""
+    try:
+        return events.lines_for(trades, prices, now, portfolio_config.events())
+    except Exception:  # noqa: BLE001
+        _degrade.degraded("portfolio.coming_up")
+        return {}
+
+
+def rows_for(account_key, trades, today, settings, tos, stop_of, coming=None) -> list:
     """The "Trade progress" rows for one account's trades. ``stop_of(trade)``
-    is ``(stop, rule)`` from the stop monitor, or None when it has none."""
+    is ``(stop, rule)`` from the stop monitor, or None when it has none;
+    ``coming`` is :func:`coming_up`'s answer. ``underlying`` is what the trade
+    service's dividend pull reads (``services/trade_svc/dividends.py``)."""
     rows = []
     for i, trade in enumerate(trades):
         verdict = read_trade(trade, today, settings, tos, stop_of)
+        lines = (coming or {}).get(trade["key"]) or []
         rows.append({
+            "underlying": trade["underlying"],
+            "coming": " ".join(line["text"] for line in lines) or "–",
+            "coming_tone": "warn" if any(line["warn"] for line in lines) else "flat",
             "row_id": f"{account_key}:progress:{i}",
             "trade": (f"{trade['underlying']} {trade['label']} "
                       f"{trade['strikes']} · {trade['expiry']}"),
@@ -174,7 +190,7 @@ def rows_for(account_key, trades, today, settings, tos, stop_of) -> list:
     return rows
 
 
-def attach(payload, model, today=None, monitor=None) -> None:
+def attach(payload, model, today=None, monitor=None, prices=None, now=None) -> None:
     """Give each account section of ``payload`` its ``progress_rows``. Mutates
     ``payload["account_groups"]``. Never raises: a fault leaves the sections
     without the table and is counted as a degrade.
@@ -189,7 +205,8 @@ def attach(payload, model, today=None, monitor=None) -> None:
         groups = payload.get("account_groups") or []
         if not settings["enabled"] or not accounts or len(accounts) != len(groups):
             return
-        today = today or _dt.date.today().isoformat()
+        now = now or _dt.datetime.now(_mc.CT)
+        today = today or now.date().isoformat()
         monitor = monitor or stop_alerts.MONITOR
         tos = tos_order_config.settings()
         stop_settings = portfolio_config.stop_alerts()
@@ -197,7 +214,8 @@ def attach(payload, model, today=None, monitor=None) -> None:
             trades = stop_alerts.watched_trades([acct], [], today)
             group["progress_rows"] = rows_for(
                 f"a{n}", trades, today, settings, tos,
-                lambda trade: monitor.stop_of(trade, stop_settings))
+                lambda trade: monitor.stop_of(trade, stop_settings),
+                coming_up(trades, prices, now))
     except Exception:  # noqa: BLE001 - the page keeps its other tables
         _degrade.degraded("portfolio.progress")
 

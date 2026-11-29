@@ -4,8 +4,8 @@ Assembles the shared scaffold with this domain's command handler and its
 scheduler. Trade analysis is **on-demand only**: the GUI Trade page enqueues an
 ``analyze`` command with a symbol and the consumer runs
 ``handlers.handle_command`` → ``analyze`` → compute → cache + publish. The
-scheduler has ONE branch, the daily watchlist dividend pull (``scheduler.py``,
-news v2), gated like every loop by the environment's ``schedulers`` flag.
+scheduler makes two daily pulls, the watchlist dividends and the earnings
+calendar (``scheduler.py``), gated like every loop by the environment's ``schedulers`` flag.
 
 Importable without side effects; only starts uvicorn under ``__main__`` on the
 ``trade`` service port (8213) from ``repo_paths.SERVICE_PORTS``.
