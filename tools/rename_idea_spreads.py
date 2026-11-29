@@ -14,6 +14,11 @@ An idea with no stored ``card`` is renamed in text and keeps its old image: ther
 is nothing to redraw it from. Nothing else about an idea changes, and a second run
 finds nothing to do.
 
+``--ledger`` renames the Paper Ledger's idea rows instead: the ``idea_label``
+column of ``options-scanner/data/trades.db``, the one place the Ledger stores the
+name (the Ledger page, End of Day and the weekly review read it). One UPDATE in one
+transaction; no price, status or P&L column is touched.
+
 ``--write`` has no lock against ``options_svc``, which rewrites ``ideas.json`` on
 every post and results pass. Run it outside market hours, when no idea is posting.
 It re-reads ``ideas.json`` just before it writes, so a row added meanwhile is kept.
@@ -21,6 +26,8 @@ It re-reads ``ideas.json`` just before it writes, so a row added meanwhile is ke
     .venv/bin/python -m tools.rename_idea_spreads                  # dry run
     .venv/bin/python -m tools.rename_idea_spreads --root DIR       # a copy of deploy/site
     .venv/bin/python -m tools.rename_idea_spreads --write          # replace the files
+    .venv/bin/python -m tools.rename_idea_spreads --ledger         # dry run, the Ledger
+    .venv/bin/python -m tools.rename_idea_spreads --ledger --write
 """
 import argparse
 import copy
@@ -28,6 +35,7 @@ import datetime as _dt
 import json
 import logging
 import pathlib
+import sqlite3
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
@@ -143,11 +151,47 @@ def _page_pass(root, in_manifest, write):
     return count
 
 
+def ledger_path():
+    """The Paper Ledger's store (``trades_db.DEFAULT_DB_PATH``)."""
+    return pathlib.Path(repo_paths.OPTIONS_SCANNER) / "data" / "trades.db"
+
+
+def rename_ledger(db_path=None, *, write=False) -> int:
+    """Rename ``trades.idea_label`` in the Ledger's store; the number of rows
+    that hold (dry run) or held (``write``) an old name. One transaction."""
+    path = pathlib.Path(db_path) if db_path is not None else ledger_path()
+    if not path.is_file():
+        print(f"no Ledger store at {path}", file=sys.stderr)
+        return 0
+    conn = sqlite3.connect(path, timeout=30)
+    try:
+        total = 0
+        with conn:
+            for old, new in RENAMES.items():
+                like = f"%{old}%"
+                total += conn.execute(
+                    "SELECT COUNT(*) FROM trades WHERE idea_label LIKE ?", (like,)).fetchone()[0]
+                if write:
+                    conn.execute(
+                        "UPDATE trades SET idea_label = REPLACE(idea_label, ?, ?) "
+                        "WHERE idea_label LIKE ?", (old, new, like))
+        return total
+    finally:
+        conn.close()
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--root", default=None, help="the site folder (default deploy/site)")
     ap.add_argument("--write", action="store_true", help="replace the files (default: dry run)")
+    ap.add_argument("--ledger", action="store_true",
+                    help="rename the Paper Ledger's idea rows instead of the site's files")
+    ap.add_argument("--db", default=None, help="the Ledger store (default trades.db)")
     args = ap.parse_args(argv)
+    if args.ledger:
+        n = rename_ledger(args.db, write=args.write)
+        print(f"{n} Ledger row(s) {'renamed' if args.write else 'to rename'}")
+        return 0
     root = pathlib.Path(args.root) if args.root else site_ideas.SITE_ROOT
     manifest = site_ideas.read_manifest(root)
     if not manifest:

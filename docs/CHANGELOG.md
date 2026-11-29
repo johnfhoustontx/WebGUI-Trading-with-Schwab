@@ -12,7 +12,8 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
   (`trade_idea.py`), the rated trade (`rate_trade.py`), the tracked rows
   (`tracked_view.py`), Settings, the page help, the manuals and the site's
   glossary. The internal type codes (`BULL_CALL`, `BEAR_PUT`) are unchanged.
-  An idea already booked in the Ledger keeps the label it was stored with.
+  The Ledger's idea rows are renamed by the same tool with `--ledger`: one
+  UPDATE of `trades.idea_label`, the only column that stores the name.
 - **The ideas the site already holds** are renamed by a one-off tool,
   `tools/rename_idea_spreads.py` (dry run by default): `label`, the caption
   and `card.label` in `ideas.json`, each card redrawn from its stored `card`,

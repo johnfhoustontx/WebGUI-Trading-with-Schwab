@@ -145,3 +145,56 @@ def test_a_page_whose_idea_left_the_manifest_is_renamed_too(tmp_path):
     data = trade_pages.read_row(site, PID)
     assert data["label"] == data["card"]["label"] == "Put Debit Spread"
     assert data["full"] == f"t/{PID}/card.jpg"      # still its own folder's image
+
+
+# ── the Paper Ledger's idea rows (--ledger) ──────────────────────────────────
+
+def _ledger(tmp_path):
+    import sqlite3
+    path = tmp_path / "trades.db"
+    conn = sqlite3.connect(path)
+    conn.execute("CREATE TABLE trades (trade_id TEXT, idea_label TEXT, status TEXT, pnl REAL)")
+    conn.executemany("INSERT INTO trades VALUES (?, ?, ?, ?)", [
+        ("a", "Bear Put Spread", "OPEN", -30.1),
+        ("b", "Bull Call Spread", "CLOSED", 120.0),
+        ("c", "Iron Condor", "OPEN", 5.0),
+        ("d", None, "OPEN", 0.0),                    # the operator's own trade
+    ])
+    conn.commit()
+    conn.close()
+    return path
+
+
+def _rows(path):
+    import sqlite3
+    conn = sqlite3.connect(path)
+    try:
+        return conn.execute("SELECT * FROM trades ORDER BY trade_id").fetchall()
+    finally:
+        conn.close()
+
+
+def test_the_ledger_dry_run_counts_and_changes_nothing(tmp_path, capsys):
+    path = _ledger(tmp_path)
+    before = _rows(path)
+    assert r.main(["--ledger", "--db", str(path)]) == 0
+    assert "2 Ledger row(s) to rename" in capsys.readouterr().out
+    assert _rows(path) == before
+
+
+def test_the_ledger_write_renames_the_label_and_nothing_else(tmp_path, capsys):
+    path = _ledger(tmp_path)
+    assert r.main(["--ledger", "--db", str(path), "--write"]) == 0
+    assert "2 Ledger row(s) renamed" in capsys.readouterr().out
+    assert _rows(path) == [
+        ("a", "Put Debit Spread", "OPEN", -30.1),
+        ("b", "Call Debit Spread", "CLOSED", 120.0),
+        ("c", "Iron Condor", "OPEN", 5.0),
+        ("d", None, "OPEN", 0.0)]
+    assert r.rename_ledger(path, write=True) == 0          # a second run finds nothing
+
+
+def test_a_missing_ledger_store_is_said_not_created(tmp_path, capsys):
+    path = tmp_path / "none.db"
+    assert r.rename_ledger(path, write=True) == 0
+    assert not path.exists() and "no Ledger store" in capsys.readouterr().err
