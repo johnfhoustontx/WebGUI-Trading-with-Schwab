@@ -677,36 +677,38 @@ class GammaEngine:
             return {"call_gex_usd": 0.0, "put_gex_usd": 0.0, "net_gex_usd": 0.0,
                     "call_oi": 0.0, "put_oi": 0.0}
 
+        def _oi_and_gex(contracts) -> tuple:
+            """``(open interest, GEX)`` over EVERY contract at one strike.
+
+            A $SPX third Friday lists the AM-settled monthly (SPX) and the
+            PM-settled weekly (SPXW) under one strike key, and both are open
+            positions. Until 2026-11-28 only ``contracts[0]`` was read, so the
+            other root's open interest vanished from the Open Interest tab and the
+            Term view. Each contract's GEX uses its OWN gamma, as calc_from_chain
+            does. Per-1% dollar-gamma (SqueezeMetrics/SpotGamma convention):
+            OI * gamma * 100(contract multiplier) * S^2 * 0.01 - the SAME unit as
+            the intraday path. Without the * 0.01 the grid would be 100x."""
+            oi = gex = 0.0
+            for c in contracts or ():
+                if not isinstance(c, dict):
+                    continue
+                c_oi = float(c.get("openInterest") or 0)
+                oi += c_oi
+                gex += c_oi * _gamma(c) * (S ** 2) * 100 * 0.01
+            return oi, gex
+
         cells: dict = {}
         for exp_key in all_exp_keys:
             exp_date = _exp_date(exp_key)
             per_strike: dict = {}
 
             for strike_key, contracts in call_map.get(exp_key, {}).items():
-                K = float(strike_key)
-                c = contracts[0] if contracts else {}
-                gamma_c = _gamma(c)
-                oi_c = float(c.get("openInterest") or 0)
-                # Per-1% dollar-gamma (SqueezeMetrics/SpotGamma convention):
-                # OI * gamma * 100(contract multiplier) * S^2 * 0.01 — the SAME
-                # unit as the intraday GEX path in calc_from_chain. Without the
-                # * 0.01 the term grid would be 100x (per-$1^2, not per-1%).
-                call_gex = oi_c * gamma_c * (S ** 2) * 100 * 0.01
-                cell = per_strike.setdefault(K, _empty_term_cell())
-                cell["call_gex_usd"] = call_gex
-                cell["call_oi"] = oi_c
+                cell = per_strike.setdefault(float(strike_key), _empty_term_cell())
+                cell["call_oi"], cell["call_gex_usd"] = _oi_and_gex(contracts)
 
             for strike_key, contracts in put_map.get(exp_key, {}).items():
-                K = float(strike_key)
-                p = contracts[0] if contracts else {}
-                gamma_p = _gamma(p)
-                oi_p = float(p.get("openInterest") or 0)
-                # Per-1% dollar-gamma — matches call_gex above and the intraday
-                # calc_from_chain path (see the * 0.01 note there).
-                put_gex = oi_p * gamma_p * (S ** 2) * 100 * 0.01
-                cell = per_strike.setdefault(K, _empty_term_cell())
-                cell["put_gex_usd"] = put_gex
-                cell["put_oi"] = oi_p
+                cell = per_strike.setdefault(float(strike_key), _empty_term_cell())
+                cell["put_oi"], cell["put_gex_usd"] = _oi_and_gex(contracts)
 
             for K, cell in per_strike.items():
                 cell["net_gex_usd"] = cell["call_gex_usd"] - cell["put_gex_usd"]
