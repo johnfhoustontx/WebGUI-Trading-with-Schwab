@@ -548,7 +548,9 @@ is in git; `--install` also arms the timers). Start order: Redis (a system unit)
 - ⚠ `generate_caddyfile.py --install` rewrites ALL of `/etc/caddy/Caddyfile`, so
   a host it does not emit is deleted (`cos.` was, on 2026-11-18). Every host on
   the box goes in the generator, never by hand; any secret a host needs is read
-  from a gitignored `shared/` file, because this repo is public.
+  from a gitignored `shared/` file, because this repo is public. On a standby
+  the file holds only that box's mail host (Mailcow behind Caddy, `mail_hosts`
+  in `config/standby.toml`); the role in `box.toml` decides.
 - The Schwab sign-in lasts 7 days from the SIGN-IN and is renewed in the app
   (Status → Authorize → `proxy.auth_exchange` → the proxy's `/auth/exchange`).
   A token refresh must never move `RefreshTokenExpiresAt`, and the recovery

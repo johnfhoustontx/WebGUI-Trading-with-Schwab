@@ -1092,3 +1092,108 @@ def test_a_leftover_feed_login_file_stays_out_of_git():
 def test_no_bcrypt_hash_is_committed_in_the_generator():
     source = pathlib.Path(caddy.__file__).read_text(encoding="utf-8")
     assert not re.search(r"\$2[aby]\$\d\d\$", source)
+
+
+# --- the mail host (Mailcow, on the box that runs it) -------------------------
+#
+# vps3 runs Mailcow in Docker, and until 2026-11-29 Mailcow's own web server
+# held ports 80 and 443 there. Caddy could not start on that box, so a takeover
+# would have brought the stack up with no way in. Mailcow now listens on
+# loopback and Caddy fronts it: all the time on the standby, where the mail host
+# is the ONLY thing Caddy serves, and beside the other hosts once the box is prod.
+
+from shared.standby_config import Identity  # noqa: E402
+
+MAIL = {"hosts": ["mail.neuralstrike.co"], "http_port": 8080}
+
+
+def _as(monkeypatch, name, role, site=MAIL):
+    monkeypatch.setattr(caddy, "_identity", lambda: Identity(name, role, False))
+    monkeypatch.setattr(caddy, "mail_site", lambda box: site if box == name else None)
+
+
+def test_a_box_with_no_identity_file_emits_what_it_always_did(monkeypatch, cfg):
+    monkeypatch.setattr(caddy, "_identity", lambda: None)
+    assert caddy.render() == cfg
+    assert "mail." not in cfg
+
+
+def test_prod_without_mail_emits_no_mail_host(monkeypatch, cfg):
+    _as(monkeypatch, "vps2", "prod", site=None)
+    assert caddy.render() == cfg
+
+
+def test_the_standby_serves_the_mail_host_and_nothing_else(monkeypatch):
+    _as(monkeypatch, "vps3", "standby")
+    text = caddy.render()
+    assert set(_blocks(text)) == {"mail.neuralstrike.co", "http://mail.neuralstrike.co"}
+    for name in (repo_paths.APP_HOST, repo_paths.LIVE_HOST, repo_paths.COS_HOST,
+                 f"www.{repo_paths.SITE_HOST}", "file_server", "root *"):
+        assert name not in text, name
+    for port in (caddy.NICEGUI_PORT, caddy.NICEGUI_LIVE_PORT, caddy.COS_HUB_PORT):
+        assert f":{port}" not in text, port
+
+
+def test_a_standby_with_no_mail_site_refuses(monkeypatch):
+    """There is nothing for a standby's Caddy to serve; an empty file would
+    start a Caddy that answers nothing and reads as set up."""
+    _as(monkeypatch, "vps2", "standby", site=None)
+    with pytest.raises(SystemExit, match="standby"):
+        caddy.render()
+
+
+def test_once_the_box_is_prod_it_serves_everything_and_the_mail_host(monkeypatch, cfg):
+    _as(monkeypatch, "vps3", "prod")
+    text = caddy.render()
+    blocks = _blocks(text)
+    for host in (repo_paths.SITE_HOST, repo_paths.LIVE_HOST, repo_paths.APP_HOST,
+                 repo_paths.COS_HOST, "mail.neuralstrike.co", "http://mail.neuralstrike.co"):
+        assert host in blocks, host
+    assert text.startswith(cfg.rstrip())             # the other hosts are untouched
+
+
+def test_the_mail_host_proxies_to_mailcow_on_loopback(monkeypatch):
+    _as(monkeypatch, "vps3", "standby", site={"hosts": ["mail.neuralstrike.co"],
+                                             "http_port": 8090})
+    block = _block(caddy.render(), "mail.neuralstrike.co")
+    assert "reverse_proxy 127.0.0.1:8090" in block
+    assert "Strict-Transport-Security" in block
+    assert "0.0.0.0" not in block
+
+
+def test_mailcows_own_certificate_requests_reach_it_over_plain_http(monkeypatch):
+    """Mailcow keeps renewing its own certificate (its SMTP and IMAP ports
+    serve it), and the authority checks that over plain HTTP on port 80. That
+    one path goes straight through; everything else is sent to HTTPS."""
+    _as(monkeypatch, "vps3", "standby")
+    block = _block(caddy.render(), "http://mail.neuralstrike.co")
+    assert "@acme path /.well-known/acme-challenge/*" in block
+    acme, rest = block.split("handle @acme", 1)[1].split("handle {", 1)
+    assert "reverse_proxy 127.0.0.1:8080" in acme and "redir" not in acme
+    assert "redir https://{host}{uri} 308" in rest and "reverse_proxy" not in rest
+
+
+def test_every_mail_name_is_served_on_both_schemes(monkeypatch):
+    _as(monkeypatch, "vps3", "standby",
+        site={"hosts": ["mail.neuralstrike.co", "autodiscover.neuralstrike.co"],
+              "http_port": 8080})
+    text = caddy.render()
+    lines = text.splitlines()
+    assert "mail.neuralstrike.co, autodiscover.neuralstrike.co {" in lines
+    assert "http://mail.neuralstrike.co, http://autodiscover.neuralstrike.co {" in lines
+
+
+@pytest.mark.parametrize("role", ["standby", "prod"])
+def test_the_file_wide_rules_hold_with_the_mail_host(monkeypatch, role):
+    _as(monkeypatch, "vps3", role)
+    text = caddy.render()
+    assert text.count("reverse_proxy") == text.count("header_up X-Edge 1")
+    assert text.isascii()
+    assert "basic_auth" not in text and "rate_limit" not in text
+
+
+def test_the_standby_still_refuses_a_dev_checkout(monkeypatch):
+    _as(monkeypatch, "vps3", "standby")
+    monkeypatch.setattr(caddy, "ENV_NAME", "dev")
+    with pytest.raises(SystemExit):
+        caddy.render()

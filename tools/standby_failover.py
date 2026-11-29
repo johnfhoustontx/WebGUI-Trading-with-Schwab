@@ -256,7 +256,10 @@ def _operator_steps(box: dict, out) -> None:
     port = repo_paths.PROXY_PORT
     out(f"  2. sudo tailscale serve --bg --https={port} http://127.0.0.1:{port}")
     out("     (the peer's probes and the Authorize link reach this box's proxy through it)")
-    out(f"  3. sudo {py} -m deploy.caddy.generate_caddyfile --install, then enable and start Caddy")
+    out(f"  3. sudo {py} -m deploy.caddy.generate_caddyfile --install, then")
+    out("     sudo -u caddy caddy validate --config /etc/caddy/Caddyfile")
+    out("     sudo systemctl enable caddy && sudo systemctl reload-or-restart caddy")
+    out("     (a box that fronts its own mail host already runs Caddy: this adds the stack's hosts)")
     out(f"  4. At Wix, point these four A records at {ip}:")
     for label, host in (("@", repo_paths.SITE_HOST), ("app", repo_paths.APP_HOST),
                         ("live", repo_paths.LIVE_HOST), ("cos", repo_paths.COS_HOST)):

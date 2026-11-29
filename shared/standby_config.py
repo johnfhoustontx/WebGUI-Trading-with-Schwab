@@ -9,6 +9,7 @@ It is read with ``tomllib`` directly and written atomically with mode 0600.
 import json
 import os
 import pathlib
+import re
 import tempfile
 import tomllib
 from dataclasses import dataclass
@@ -49,6 +50,9 @@ DEFAULTS = {
             "ssh": ["trading-standby", "192.227.249.22"],
             "public_ip": "192.227.249.22",
             "proxy_health": "https://trading-standby.tail3050ed.ts.net:8100/health",
+            "mail_hosts": ["mail.neuralstrike.co", "autodiscover.neuralstrike.co",
+                           "autoconfig.neuralstrike.co"],
+            "mail_http_port": 8080,
         },
     },
     "neighbours": [
@@ -151,6 +155,37 @@ def boxes() -> dict:
     return out or {k: dict(v) for k, v in DEFAULTS["boxes"].items()}
 
 
+# A box may run a mail server of its own (Mailcow in Docker, on vps3) whose web
+# side sits behind this stack's Caddy. The port is the loopback port Mailcow's
+# web server is moved to (HTTP_PORT in mailcow.conf); 8081, 9081 and 65510 are
+# the ones Mailcow's documentation forbids.
+MAIL_HTTP_PORT = 8080
+MAIL_PORTS_FORBIDDEN = (8081, 9081, 65510)
+# A plain lower-case DNS name of two labels or more: it is written into the
+# Caddyfile as a bare token, so no scheme, port, space, brace or upper case.
+MAIL_HOST_RE = re.compile(
+    r"^(?=.{4,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?"
+    r"(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$")
+
+
+def mail_site(name: str) -> dict | None:
+    """``{hosts, http_port}`` for the box ``name`` when it fronts a mail server
+    (``mail_hosts`` in its ``[boxes.*]`` table), else None. Any host that is
+    not a plain DNS name means no site at all; a bad port is the shipped one."""
+    entry = _table("boxes").get(name)
+    if not isinstance(entry, dict):
+        return None
+    hosts = entry.get("mail_hosts")
+    if (not isinstance(hosts, list) or not hosts
+            or not all(isinstance(h, str) and MAIL_HOST_RE.match(h) for h in hosts)):
+        return None
+    port = entry.get("mail_http_port", MAIL_HTTP_PORT)
+    if (isinstance(port, bool) or not isinstance(port, int)
+            or not 1024 <= port <= 65535 or port in MAIL_PORTS_FORBIDDEN):
+        port = MAIL_HTTP_PORT
+    return {"hosts": list(hosts), "http_port": port}
+
+
 def neighbours() -> list:
     """The file's ``[[neighbours]]`` list when it has one, else the defaults'.
 
@@ -232,5 +267,6 @@ def peer(identity: Identity) -> tuple[str, dict]:
 
 
 __all__ = ["DEFAULTS", "load", "reset_cache", "sync_settings", "fence_settings",
-           "watch_settings", "FENCE_BOUNDS", "boxes", "neighbours",
+           "watch_settings", "FENCE_BOUNDS", "boxes", "neighbours", "mail_site",
+           "MAIL_HTTP_PORT", "MAIL_PORTS_FORBIDDEN", "MAIL_HOST_RE",
            "Identity", "read_identity", "write_identity", "peer", "ROLES"]

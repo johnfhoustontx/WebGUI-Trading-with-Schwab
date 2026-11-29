@@ -21,6 +21,18 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
   generations already on prod can be synced. `allowed_path` is unchanged: a
   sidecar that arrives some other way is still refused.
 
+- **The standby's mail host goes behind Caddy.** vps3 runs Mailcow, whose web
+  server published ports 80 and 443; Caddy's one start there (at install,
+  2026-11-23) failed on the port, and a takeover's "start Caddy" step would have
+  failed the same way. `config/standby.toml [boxes.vps3]` gains `mail_hosts` /
+  `mail_http_port` (`standby_config.mail_site`), and the Caddyfile generator
+  reads the box's identity: a standby gets the mail host only, prod gets every
+  host plus the mail host when the box runs mail, a standby with none is
+  refused. Mailcow's own certificate renewal is passed through over plain HTTP.
+  `provision.sh` no longer disables a Caddy that runs the generated config. The
+  one-time steps on vps3 (they need sudo) are in the runbook, "The standby's
+  mail host"; until they are run, nothing on the box changes.
+
 **Prior —** 2026-11-28 (**Parsing held once: the news money figure, the sentiment breadth reader; the indicators measured and left.**)
 
 - **The news money figure.** `shared/news_format.money` (no imports; joins the

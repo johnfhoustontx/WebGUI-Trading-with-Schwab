@@ -35,6 +35,11 @@ proxy_health = "https://trading-prod-2.tail3050ed.ts.net:8100/health"
 ssh = ["trading-standby", "192.227.249.22"]
 public_ip = "192.227.249.22"
 proxy_health = "https://trading-standby.tail3050ed.ts.net:8100/health"
+# This box also runs Mailcow (Docker). Its web side listens on loopback and this
+# stack's Caddy fronts it, so Caddy can hold ports 80 and 443 at a takeover.
+# Every name Mailcow's web side answers to: mail clients look the two auto* names up.
+mail_hosts = ["mail.neuralstrike.co", "autodiscover.neuralstrike.co", "autoconfig.neuralstrike.co"]
+mail_http_port = 8080        # HTTP_PORT in mailcow.conf (never 8081, 9081 or 65510)
 
 [[neighbours]]
 name = "cos-hub"

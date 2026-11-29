@@ -195,7 +195,10 @@ written so a second run changes nothing. It:
 - installs the packages the stack needs that the bare image lacks. The list comes
   from comparing what vps2 has installed (`python3-venv`, `redis-server`,
   `caddy`, `age`, `zstd`, `rclone`, `rsync`, and whatever the report and card
-  renderers need) against vps3. Caddy is installed but **disabled**.
+  renderers need) against vps3. Caddy is installed but **disabled**. (Since
+  2026-11-29 the standby's Caddy runs, serving only the box's own mail host:
+  Mailcow held ports 80 and 443 there, which would have stopped Caddy starting
+  at a takeover. See the runbook, "The standby's mail host".)
 - sets up Redis exactly as on vps2: `requirepass` and the read-only `live` ACL
   user, using the values in the restored `.env` and `.env.live`. Redis runs on the
   standby: it is empty and holds nothing.
@@ -281,7 +284,8 @@ standby is the thing being used.
    - `sudo ufw allow 80,443/tcp`
    - `sudo tailscale serve --bg --https=8100 http://127.0.0.1:8100`, so the
      peer's probes and the tailnet Authorize link reach this box's proxy
-   - `sudo` the Caddyfile generator's `--install`, then enable and start Caddy
+   - `sudo` the Caddyfile generator's `--install`, then validate and reload
+     Caddy (already running on vps3 for the mail host)
    - at Wix: change the A records for `@`, `app`, `live`, `cos` to 192.227.249.22
    - sign in to Schwab again from Status → Authorize if the restored sign-in is
      past its 7 days

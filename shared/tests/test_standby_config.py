@@ -128,3 +128,57 @@ def test_import_set_is_stdlib_config_toml_repo_paths():
              if m.split(".")[0] not in stdlib
              and m not in {"repo_paths", "shared.config_toml"}}
     assert not extra, extra
+
+
+# --- a box's own mail site (Mailcow on the standby) ---------------------------
+
+def test_only_the_box_that_runs_mail_has_a_mail_site():
+    assert sc.mail_site("vps3") == {
+        "hosts": ["mail.neuralstrike.co", "autodiscover.neuralstrike.co",
+                  "autoconfig.neuralstrike.co"], "http_port": 8080}
+    assert sc.mail_site("vps3") == {
+        "hosts": sc.DEFAULTS["boxes"]["vps3"]["mail_hosts"],
+        "http_port": sc.DEFAULTS["boxes"]["vps3"]["mail_http_port"]}
+    assert sc.mail_site("vps2") is None
+    assert sc.mail_site("nobody") is None
+
+
+def test_a_mail_site_is_read_from_the_file(monkeypatch, tmp_path):
+    _from(monkeypatch, tmp_path, """
+[boxes.vps2]
+mail_hosts = ["mail.example.org", "autodiscover.example.org"]
+mail_http_port = 8090
+""")
+    assert sc.mail_site("vps2") == {
+        "hosts": ["mail.example.org", "autodiscover.example.org"], "http_port": 8090}
+
+
+@pytest.mark.parametrize("hosts", [
+    [], "mail.example.org", ["mail.example.org", 7], ["mail example.org"],
+    ["mail.example.org {"], ["http://mail.example.org"], ["MAIL.example.org"],
+    ["mail.example.org:8443"], ["localhost"], ["-mail.example.org"],
+])
+def test_an_unusable_mail_host_means_no_mail_site(monkeypatch, tmp_path, hosts):
+    """A host is written into the Caddyfile as a bare token, so one that is not
+    a plain lower-case DNS name gives no site at all, never a broken file."""
+    import json
+    _from(monkeypatch, tmp_path, "\n".join(
+        ["[boxes.vps2]", f"mail_hosts = {json.dumps(hosts)}", ""]))
+    assert sc.mail_site("vps2") is None
+
+
+@pytest.mark.parametrize("port", [0, 80, 443, 1023, 65536, 8081, 9081, 65510, True, "8080", 8.5])
+def test_an_unusable_mail_port_reads_as_the_shipped_one(monkeypatch, tmp_path, port):
+    """8081, 9081 and 65510 are the ports Mailcow's own documentation forbids."""
+    import json
+    _from(monkeypatch, tmp_path, "\n".join(
+        ["[boxes.vps2]", 'mail_hosts = ["mail.example.org"]',
+         f"mail_http_port = {json.dumps(port)}", ""]))
+    assert sc.mail_site("vps2")["http_port"] == sc.MAIL_HTTP_PORT
+
+
+def test_the_mail_port_is_none_of_this_stacks_own():
+    import repo_paths
+    ours = {v for k, v in vars(repo_paths).items()
+            if k.endswith("_PORT") and isinstance(v, int)}
+    assert sc.MAIL_HTTP_PORT not in ours

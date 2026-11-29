@@ -3511,6 +3511,13 @@ _STANDBY = ConfigFile(
             Field("boxes.*.ssh", "SSH names", "", kind="phrases"),
             Field("boxes.*.public_ip", "Public address", "", kind="text"),
             Field("boxes.*.proxy_health", "Proxy health URL", "", kind="text"),
+            Field("boxes.*.mail_hosts", "Mail host names",
+                  "Only on a server that also runs a mail server: the names its "
+                  "web side answers to, served by this stack's Caddy.",
+                  kind="phrases", optional=True),
+            Field("boxes.*.mail_http_port", "Mail web port",
+                  "The loopback port the mail server's web side listens on.",
+                  kind="int", min=1024, max=65535, step=1, optional=True),
         ), readonly=True),
         Section("Neighbour apps", "Copied with the stack. Read-only here: a "
                 "list in config/local would replace the whole shipped list.", (

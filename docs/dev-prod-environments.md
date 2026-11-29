@@ -1301,7 +1301,7 @@ box must be set on the other by hand.
 | `trading-prod-standby-watch.timer` | **07:40 CT** daily | absent |
 | Start fence | on every stack service | nothing to fence |
 | Redis | the stack's | installed and empty |
-| Caddy | serving | installed, **disabled** |
+| Caddy | serving every host | serving **the mail host only** (see "The standby's mail host") |
 
 ### The identity file
 
@@ -1445,7 +1445,9 @@ Everything root-owned is the operator's; nothing here needs passwordless sudo.
    line, **the peer's ssh host keys** in `~/.ssh/known_hosts`, the age **public**
    line (the standby never holds the private key), the identity file
    (`role = "standby"`), and the one unit pair `standby-sync.service` + `.timer`.
-   It installs **no** stack unit and leaves Caddy disabled.
+   It installs **no** stack unit and leaves Caddy disabled (run again later, it
+   leaves a Caddy that already runs the generated config alone). Putting the
+   mail host behind Caddy is a separate, one-time step: "The standby's mail host".
 
    The host keys matter because both the pull and the watch run ssh with
    `BatchMode=yes`: an unknown host key is "Host key verification failed", a
@@ -1572,7 +1574,11 @@ DONE steps by hand, or set `role = "standby"` and run it again.
    Authorize link reach this box's proxy). From then on a returning old prod's
    fence sees this proxy answer and holds its stack.
 3. `sudo .venv/bin/python -m deploy.caddy.generate_caddyfile --install`, then
-   enable and start Caddy (certificates arrive once the new A records resolve)
+   `sudo -u caddy caddy validate --config /etc/caddy/Caddyfile`, then
+   `sudo systemctl enable caddy && sudo systemctl reload-or-restart caddy`
+   (certificates arrive once the new A records resolve). On vps3 Caddy is
+   already running for the mail host; the role is `prod` by now, so the
+   generator adds the stack's hosts beside it
 4. At Wix, point `@`, `app`, `live` and `cos` at this box's public IP
 5. Sign in to Schwab again (Status → Authorize) if the restored sign-in is past
    its 7 days
@@ -1747,7 +1753,53 @@ with its role kept. In this order:
   If `proxy_public_url` in `config/env.local.toml` was changed, the next sync's
   restore puts prod's copy back. If `sudo tailscale serve` or Caddy were already
   set up, undo them too (`sudo tailscale serve reset`;
-  `sudo systemctl disable --now caddy`).
+  `sudo systemctl disable --now caddy`; on a box that fronts its own mail host,
+  run the generator's `--install` again with the role back at `standby` and
+  reload Caddy instead, which leaves only the mail host).
+
+### The standby's mail host
+
+vps3 also runs **Mailcow** (Docker; `mail.`, `autodiscover.` and `autoconfig.`
+`neuralstrike.co`), which is no part of this repo. Mailcow's own web server used to publish ports 80 and 443, so Caddy
+could not start on that box and a takeover would have had nothing in front of the
+stack. Mailcow's web side now listens on loopback and this stack's Caddy fronts
+it. The mail ports (25, 465, 587, 993) are Mailcow's own and are not touched.
+
+- `config/standby.toml [boxes.vps3]` names it: `mail_hosts` and `mail_http_port`.
+- On a **standby** the generated Caddyfile holds the mail host and nothing else;
+  after a takeover (`role = "prod"`) it holds every host and the mail host. A
+  standby with no `mail_hosts` has nothing to serve and the generator refuses.
+- Mailcow keeps renewing its own certificate (its mail ports serve it). The
+  check for that arrives over plain HTTP and Caddy passes that one path through.
+- Caddy's config on the standby is NOT refreshed by the nightly sync (writing it
+  needs sudo). After a change to the mail block, run the install by hand.
+
+**One-time setup on vps3** (web mail is down between the second and last steps):
+
+```bash
+# 1. Mailcow's web side to loopback. In /opt/mailcow-dockerized/mailcow.conf set:
+#      HTTP_BIND=127.0.0.1    HTTP_PORT=8080
+#      HTTPS_BIND=127.0.0.1   HTTPS_PORT=8443
+#      HTTP_REDIRECT=n        (Caddy redirects; with y every request loops)
+#    Leave SKIP_LETS_ENCRYPT as it is: Mailcow keeps its own certificate.
+cd /opt/mailcow-dockerized && sudo docker compose up -d
+
+# 2. Caddy, with the generated config (the standby's: the mail host only).
+sudo ufw allow 80,443/tcp
+cd /home/administrator/dev
+sudo .venv/bin/python -m deploy.caddy.generate_caddyfile --install
+sudo -u caddy caddy validate --config /etc/caddy/Caddyfile
+sudo systemctl enable --now caddy
+
+# 3. Check: the page answers, and nothing but Caddy holds 80 and 443.
+curl -sI https://mail.neuralstrike.co | head -3
+curl -sI https://autodiscover.neuralstrike.co | head -3
+sudo ss -ltnp | grep -E ':(80|443) '
+```
+
+The generator must be at a commit that knows the mail host; the standby's
+checkout follows prod's nightly backup, so run this after the first sync that
+follows the promote.
 
 ### The two neighbour apps
 
