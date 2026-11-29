@@ -217,9 +217,16 @@ def _spread_pct(values):
     return (max(values) - min(values)) / min(values) * 100.0
 
 
-def price_verdict(samples, symbol):
-    """``(verdict, detail)`` for a symbol's overnight quote samples."""
+def price_verdict(samples, symbol, block=None):
+    """``(verdict, detail)`` for a symbol's overnight quote samples.
+
+    ``block="extended"`` judges the quote's ``extended`` block instead of its
+    main fields: on 2026-11-29 that block's last trade was stamped 03:00 Central,
+    the end of Schwab's own overnight session, so the overnight price may arrive
+    there and not in ``lastPrice``."""
     rows = [q for _s, q in _usable(samples, "quotes", symbol)]
+    if block:
+        rows = [q[block] for q in rows if isinstance(q.get(block), dict)]
     if not rows:
         return "NO SAMPLES", "no usable overnight quote"
     prices = [q.get("lastPrice") for q in rows]
@@ -316,7 +323,9 @@ def build_report(samples, night_start, night_end, stocks=STOCKS, indices=INDICES
         lines.extend("  " + r for r in rows)
 
     section("1. Does a stock's lastPrice move overnight?",
-            [f"{s:<5} {v}: {d}" for s in stocks for v, d in [price_verdict(night, s)]])
+            [f"{s:<5} {v}: {d}" for s in stocks for v, d in [price_verdict(night, s)]]
+            + [f"{s:<5} extended block {v}: {d}" for s in stocks
+               for v, d in [price_verdict(night, s, "extended")]])
     section("2. Do the indices print overnight?",
             [f"{s:<5} {v}: {d}" for s in indices for v, d in [price_verdict(night, s)]])
     section("3. A chain's underlyingPrice overnight",

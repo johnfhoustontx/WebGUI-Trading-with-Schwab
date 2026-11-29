@@ -21,8 +21,8 @@ def _ms(when):
 class Schwab:
     """Answers the four requests a sample makes, and remembers them."""
 
-    def __init__(self, price=500.0, under=499.0, oi=10, fail=()):
-        self.price, self.under, self.oi, self.fail = price, under, oi, set(fail)
+    def __init__(self, price=500.0, under=499.0, oi=10, fail=(), ext=None):
+        self.price, self.under, self.oi, self.fail, self.ext = price, under, oi, set(fail), ext
         self.calls = []
 
     def __call__(self, endpoint, query):
@@ -34,7 +34,9 @@ class Schwab:
             sym = params["symbols"]
             return 200, {sym: {"quote": {"lastPrice": self.price, "closePrice": 498.0,
                                          "totalVolume": 1000, "tradeTime": int(self.price * 1000)},
-                               "regular": {"regularMarketLastPrice": 498.5}}}
+                               "regular": {"regularMarketLastPrice": 498.5},
+                               "extended": {"lastPrice": self.ext or self.price,
+                                            "tradeTime": int((self.ext or self.price) * 1000)}}}
         if endpoint == "/chains":
             row = {"openInterest": self.oi, "delta": 0.4, "bid": 1.0, "ask": 1.1, "totalVolume": 3}
             return 200, {"underlyingPrice": self.under, "underlying": {"last": self.price},
@@ -100,6 +102,15 @@ def test_a_price_that_moves_and_one_that_does_not():
     assert tool.price_verdict(still, "SPY")[0] == "FROZEN"
     assert tool.price_verdict([], "SPY")[0] == "NO SAMPLES"
     assert tool.price_verdict([_sample(21, fail={"/quotes"})], "SPY")[0] == "NO SAMPLES"
+
+
+def test_the_extended_block_is_judged_apart_from_the_last_price():
+    night = [_sample(21, ext=501.0), _sample(22, ext=507.0)]
+    assert tool.price_verdict(night, "SPY")[0] == "FROZEN"
+    assert tool.price_verdict(night, "SPY", "extended")[0] == "MOVES"
+    assert "SPY   extended block MOVES" in tool.build_report(night, *NIGHT)
+    # An index quote carries no such block.
+    assert tool.price_verdict(night, "$SPX", "missing")[0] == "NO SAMPLES"
 
 
 def test_a_pinned_underlying_reports_its_gap_to_the_quote():
