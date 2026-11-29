@@ -64,6 +64,10 @@ discord = true
 discord = true
 telegram = true
 
+[channels.portfolio_progress]  # an open option trade's progress changed, e.g. On track -> At risk (config/portfolio.toml [progress] notify)
+discord = true
+telegram = true
+
 # Server alerts (shared/notify/system_alert.py). Sent by systemd when a unit ends
 # up failed, and by the daily token watch. Read when the alert is sent.
 [system]

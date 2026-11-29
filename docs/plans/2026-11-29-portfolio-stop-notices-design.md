@@ -76,7 +76,10 @@ plan, smallest first:
    sentence, from the mark's place between the opening price, the target
    (`tos_order.toml target_pct`) and the stop the stop notice uses. It reads
    only what the service already holds.
-2. A push when a trade's verdict changes, once per change.
+2. **Built:** a push when a trade's verdict changes (`progress.Notifier`):
+   after it has held a minute, once per verdict per trade per session, never
+   on first sight. Its own category, so it can be routed and switched apart
+   from the stop notice. Rules only: no Claude call.
 3. A scheduled digest of every open trade with its verdict.
 4. Event and assignment checks (earnings, ex-dividend, a short leg in the
    money near expiry), which need the stock's price and calendar joined in.
@@ -91,5 +94,8 @@ Decisions made for step 1:
   to the Shares table's so the two line up; a sentence does not fit a column.
 - **Describes, never advises.** No "close it" or "take profit": the app gives
   no advice on a real position.
-- Open for steps 2-4: rules only or a written comment from Claude; shares or
+- Step 2 leaves *Past its stop* to the stop notice, and *On track* / *Little
+  change* unsent, so the two feeds do not say one thing twice and a quiet
+  trade stays quiet. All three are a config list away.
+- Open for steps 3-4: rules only or a written comment from Claude; shares or
   options only; how often the digest arrives.

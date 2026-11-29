@@ -2595,6 +2595,7 @@ NOTIFY_CATEGORY_NAMES = {
     "system": "Server alerts",
     "x_feed": "X feed posts",
     "portfolio_stop": "Portfolio stop",
+    "portfolio_progress": "Portfolio trade progress",
 }
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -3781,6 +3782,21 @@ _PORTFOLIO = ConfigFile(
                   "A losing trade with this many days or fewer to expiration "
                   "is At risk whatever the distance to its stop.",
                   kind="int", unit="days", min=0, max=60, step=1),
+            Field("progress.notify", "Push when the progress changes",
+                  "One push when a trade's progress changes to one of the "
+                  "words below, in the regular session, for the accounts the "
+                  "stop notice watches. The channels are the Portfolio trade "
+                  "progress row on Settings → General.", kind="bool"),
+            Field("progress.notify_verdicts", "Push for these",
+                  "Any of: Target reached, Near target, On track, Little "
+                  "change, Behind, At risk, Past its stop. Past its stop is "
+                  "left out as shipped because the stop notice already says "
+                  "it. Each is sent once per trade per session.",
+                  kind="phrases", optional=True),
+            Field("progress.notify_hold_sec", "Hold before the push",
+                  "The new progress must stay this long, so a price sitting "
+                  "on a line does not send.",
+                  kind="int", unit="s", min=0, max=3600, step=5),
         )),
     ),
 )

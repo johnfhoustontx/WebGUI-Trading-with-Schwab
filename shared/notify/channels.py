@@ -222,6 +222,9 @@ ROUTE_CATEGORIES = (
     # An open option trade in a Schwab account close to, or through, its stop
     # (services/portfolio_svc/stop_alerts.py).
     "portfolio_stop",
+    # An open option trade's progress verdict changed
+    # (services/portfolio_svc/progress.py).
+    "portfolio_progress",
 )
 
 # Category -> the pre-`routes` config key it used to read (back-compat only).

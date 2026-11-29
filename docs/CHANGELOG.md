@@ -4,7 +4,26 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-11-29 (**Portfolio → Holdings says how each open option trade is doing.**)
+**Last updated:** 2026-11-29 (**A push when an open option trade's progress changes.**)
+
+- In the regular session, a trade whose Trade progress verdict has moved to
+  one of `[progress] notify_verdicts` (shipped: *Target reached*, *Near
+  target*, *Behind*, *At risk*) and stayed there `notify_hold_sec` (60 s) gets
+  one push naming the new and the old verdict, the trade, and the table's own
+  sentence (`progress.Notifier`, called from the scheduler loop right after the
+  stop monitor; `step_changes` is the pure decision).
+- **Once per verdict per trade per session**, so a mark sitting on a line
+  cannot send twice. The first sight of a trade sets its baseline and sends
+  nothing (so the promote itself sends nothing); *No price* changes nothing;
+  a verdict not in the list is confirmed silently. *Past its stop* is left out
+  as shipped because the stop notice already says it.
+- The accounts are the ones the stop notice watches (`[stop_alerts] skip`).
+  Memory is `portfolio-analyzer/data/progress_alerts.json` (gitignored), so a
+  restart repeats nothing. New push category `portfolio_progress` ("Portfolio
+  trade progress" on Settings → General); `stop_alerts.push` is now the one
+  sender both notices use. Step 2 of four.
+
+**Prior —** 2026-11-29 (**Portfolio → Holdings says how each open option trade is doing.**)
 
 - **A "Trade progress" table** under each account's Options: one row per open
   option trade (the same trades the stop notice watches; a vertical spread is

@@ -354,6 +354,17 @@ def stop_words(rule) -> str:
 def send(alert, *, config=None) -> list:
     """Push one notice to the ``portfolio_stop`` category's channels; the
     channels a send was made on. Never raises."""
+    title, lines = message(alert)
+    return push(CATEGORY, title, lines,
+                _DISCORD_RED if alert["level"] == "breached" else _DISCORD_AMBER,
+                config=config)
+
+
+def push(category, title, lines, color, *, config=None) -> list:
+    """``title`` and ``lines`` to ``category``'s Telegram chat and Discord
+    webhook; the channels a send was made on. Nothing is sent when
+    notifications are off (the master switch, a dev checkout, a test run), the
+    category is switched off, or no destination is set. Never raises."""
     from shared.notify.channels import (discord_target, load_config, send_discord,
                                         send_telegram, telegram_target)
     try:
@@ -362,25 +373,23 @@ def send(alert, *, config=None) -> list:
         return []
     if not isinstance(cfg, dict) or not cfg.get("enabled", True):
         return []
-    title, lines = message(alert)
     sent = []
     try:
-        tok, chat = telegram_target(cfg, CATEGORY)
+        tok, chat = telegram_target(cfg, category)
         if tok and chat not in (None, ""):
             send_telegram(tok, chat, "<b>" + html.escape(title) + "</b>\n" + "\n".join(
                 html.escape(line) for line in lines))
             sent.append("telegram")
     except Exception as exc:  # noqa: BLE001 - the type only: the text holds the bot token
-        log.warning("stop alert: telegram send failed (%s)", type(exc).__name__)
+        log.warning("%s: telegram send failed (%s)", category, type(exc).__name__)
     try:
-        webhook = discord_target(cfg, CATEGORY)
+        webhook = discord_target(cfg, category)
         if webhook:
-            send_discord(webhook, {
-                "title": title, "description": "\n".join(lines),
-                "color": _DISCORD_RED if alert["level"] == "breached" else _DISCORD_AMBER})
+            send_discord(webhook, {"title": title, "description": "\n".join(lines),
+                                   "color": color})
             sent.append("discord")
     except Exception as exc:  # noqa: BLE001
-        log.warning("stop alert: discord send failed (%s)", type(exc).__name__)
+        log.warning("%s: discord send failed (%s)", category, type(exc).__name__)
     return sent
 
 

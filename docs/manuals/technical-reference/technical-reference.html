@@ -4867,6 +4867,14 @@ gain &lt; 0:  share = −gain / (entry → stop distance)
            otherwise                             → Behind
 no usable mark                                   → No price
 </code></pre>
+<p><strong>Push on a change</strong> (<code>progress.Notifier</code>, with the stop monitor's cadence,
+regular session, the stop notice's accounts). Per trade: the first verdict
+seen is the baseline; a different verdict becomes the confirmed one once it has
+held <code>notify_hold_sec</code> (60), and is pushed then if it is in <code>notify_verdicts</code>
+and has not been pushed for that trade that session day. <em>No price</em> clears the
+hold and changes nothing. Stored in
+<code>portfolio-analyzer/data/progress_alerts.json</code>. Push category
+<code>portfolio_progress</code>.</p>
 <p><strong>Stop notices</strong> (<code>services/portfolio_svc/stop_alerts.py</code>,
 <code>config/portfolio.toml [stop_alerts]</code>). Every <code>interval_sec</code> (5) while
 <code>market_calendar.is_session_open</code>, each account's option groups

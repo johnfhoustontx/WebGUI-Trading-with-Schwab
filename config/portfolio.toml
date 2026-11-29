@@ -57,3 +57,14 @@ near_target_pct = 80.0         # "Near target" from this % of the way from the o
 flat_pct = 10.0                # "Little change" while under this % of the way to the target or to the stop
 at_risk_pct = 50.0             # "At risk" from this % of the way from the opening price to the stop
 late_dte = 2                   # a losing trade with this many days or fewer left is "At risk" whatever the distance
+
+# A push when a trade's verdict CHANGES to one of notify_verdicts and stays
+# there notify_hold_sec. Regular session only, once per verdict per trade per
+# session, in the accounts the stop notice watches ([stop_alerts] skip). The
+# "Portfolio trade progress" push category (Settings -> General). "Past its
+# stop" is left out because the stop notice already says it; the full list is
+# Target reached, Near target, On track, Little change, Behind, At risk,
+# Past its stop.
+notify = true
+notify_verdicts = ["Target reached", "Near target", "Behind", "At risk"]
+notify_hold_sec = 60           # the new verdict must hold this long before the push

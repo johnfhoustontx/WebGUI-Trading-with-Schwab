@@ -2018,6 +2018,8 @@ Your **real** Schwab holdings, with context.
   trade: *On track*, *Near target*, *Behind*, *At risk*, *Past its stop* and so
   on, with where its price stands between the price it opened at, its target
   and its stop. It describes the trade; it does not tell you what to do.
+  When a trade's progress changes (say *On track* to *At risk*) you get one
+  push, in market hours.
 - **Stop notices** — in market hours you get one push when an open option trade
   is close to its stop and one when it reaches it. The stop is your working
   stop order at Schwab, re-read every minute; a trade with no stop order is

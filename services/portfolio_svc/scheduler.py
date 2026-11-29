@@ -22,7 +22,7 @@ import threading
 from zoneinfo import ZoneInfo
 
 from services import _heartbeat
-from services.portfolio_svc import compute, handlers, stop_alerts
+from services.portfolio_svc import compute, handlers, progress, stop_alerts
 from services.portfolio_svc.state import STATE
 from shared import market_calendar as mc
 from shared import portfolio_config
@@ -218,6 +218,9 @@ async def loop(bus) -> None:
                                   portfolio_config.stop_alerts()["interval_sec"]):
                     secs_since_stop_check = 0
                     await loop_.run_in_executor(None, stop_alerts.MONITOR.cycle, state)
+                    # After it, so a changed verdict is read against the stop
+                    # the monitor has just refreshed.
+                    await loop_.run_in_executor(None, progress.NOTIFIER.cycle, state)
             except asyncio.CancelledError:
                 raise
             except Exception:  # noqa: BLE001 — never let the scheduler die.

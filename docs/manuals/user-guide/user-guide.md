@@ -3757,6 +3757,17 @@ far along it is, the stop and where that stop comes from, and the days left. A
 trade sold for 1.00 that costs 0.75 to buy back is "50% of the way to the 0.50
 target".
 
+**A push when the progress changes.** In the regular session, when a trade's
+progress moves to *Target reached*, *Near target*, *Behind* or *At risk* and
+stays there for a minute, you get one push: the trade, its new progress, what
+it was before, and the same *Where it stands* sentence. Each of those is sent
+once per trade per day, so a price hovering on a line does not keep sending.
+A trade seen for the first time sends nothing, and *Past its stop* is left to
+the stop notice below. It covers the accounts the stop notices watch. The
+pushes are the **Portfolio trade progress** row under Settings → General → Push
+notifications; which words send, the minute, and the on/off switch are under
+Settings → Configuration → *Portfolio* → *Trade progress*.
+
 The table describes each trade; it does not tell you what to do and sends
 nothing to Schwab. Working **target** orders are not read: the target is always
 the computed one. The percentages and the 2 days are under Settings →

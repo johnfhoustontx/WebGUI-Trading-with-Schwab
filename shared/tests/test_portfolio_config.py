@@ -92,14 +92,33 @@ def test_a_bad_stop_alert_value_is_that_keys_default(monkeypatch):
 # ── [progress] ───────────────────────────────────────────────────────────────
 
 def test_the_shipped_progress_settings():
-    assert pc.progress() == {"enabled": True, "near_target_pct": 80.0,
-                             "flat_pct": 10.0, "at_risk_pct": 50.0, "late_dte": 2}
+    assert pc.progress() == {
+        "enabled": True, "near_target_pct": 80.0, "flat_pct": 10.0,
+        "at_risk_pct": 50.0, "late_dte": 2, "notify": True,
+        "notify_verdicts": ["Target reached", "Near target", "Behind", "At risk"],
+        "notify_hold_sec": 60}
 
 
 def test_progress_settings_are_read_and_a_bad_value_is_that_keys_default(monkeypatch):
     _with(monkeypatch, {"progress": {"enabled": False, "near_target_pct": 60,
                                      "flat_pct": 0, "at_risk_pct": 99.5, "late_dte": True}})
-    assert pc.progress() == {"enabled": False, "near_target_pct": 60.0,
-                             "flat_pct": 0.0, "at_risk_pct": 50.0, "late_dte": 2}
+    got = pc.progress()
+    assert {k: got[k] for k in ("enabled", "near_target_pct", "flat_pct",
+                                "at_risk_pct", "late_dte")} == {
+        "enabled": False, "near_target_pct": 60.0, "flat_pct": 0.0,
+        "at_risk_pct": 50.0, "late_dte": 2}
+    _with(monkeypatch, {"progress": {"notify": False, "notify_hold_sec": 5,
+                                     "notify_verdicts": [" at RISK ", "Nonsense", 3,
+                                                         "past its stop"]}})
+    got = pc.progress()
+    assert (got["notify"], got["notify_hold_sec"]) == (False, 5)
+    assert got["notify_verdicts"] == ["At risk", "Past its stop"]
+    _with(monkeypatch, {"progress": {"notify_verdicts": []}})
+    assert pc.progress()["notify_verdicts"] == []          # an empty list is a real answer
+    _with(monkeypatch, {"progress": {"notify": 1, "notify_verdicts": "At risk",
+                                     "notify_hold_sec": -1}})
+    got = pc.progress()
+    assert (got["notify"], got["notify_hold_sec"]) == (True, 60)
+    assert got["notify_verdicts"] == pc.DEFAULTS["progress"]["notify_verdicts"]
     _with(monkeypatch, {"progress": 3})
     assert pc.progress() == pc.DEFAULTS["progress"]

@@ -18,12 +18,35 @@ The verdict is one of a FIXED set (:data:`VERDICTS`), each with a fixed tone
 the page maps to a fixed class. It describes; it recommends nothing and sends
 nothing. The decision (:func:`read`) is pure and reads nothing but its
 arguments; :func:`attach` is the one function that reads the service's state.
+
+**A push when a verdict changes** (:class:`Notifier`, ``[progress] notify``).
+In the regular session, a trade in a watched account whose verdict has moved
+to one of ``notify_verdicts`` and stayed there ``notify_hold_sec`` gets ONE
+push naming the old and the new verdict. Once per verdict per trade per
+session, so a mark sitting on a line cannot send twice; the first sight of a
+trade sets its baseline and sends nothing; "No price" is no verdict and
+changes nothing. What was last confirmed and sent is kept on disk, so a
+restart sends nothing again. *Past its stop* is left out as shipped: the stop
+notice already says it.
 """
 import datetime as _dt
+import json
+import threading
 
+from repo_paths import PORTFOLIO_ANALYZER
 from services import _degrade
 from services.portfolio_svc import stop_alerts
+from shared import market_calendar as _mc
 from shared import portfolio_config, tos_order_config
+
+CATEGORY = "portfolio_progress"
+_COLOR = {"pos": 0x27AE60, "neg": 0xC0392B, "warn": 0xD68910, "flat": 0x7F8C8D}
+_IO_LOCK = threading.Lock()
+
+
+def memory_path():
+    """Where each trade's confirmed verdict and sent notices are kept."""
+    return PORTFOLIO_ANALYZER / "data" / "progress_alerts.json"
 
 #: verdict -> tone. The tone is ``pos`` / ``neg`` / ``warn`` / ``flat``.
 VERDICTS = {
@@ -119,19 +142,26 @@ def read(trade, stop, stop_words, target, today, settings) -> dict:
     return out("Behind", f"{toward}.")
 
 
+def read_trade(trade, today, settings, tos, stop_of) -> dict:
+    """:func:`read` for ``trade`` against the stop ``stop_of(trade)`` gives
+    (``(stop, rule)`` from the stop monitor), or the computed fixed stop when
+    it gives None."""
+    got = stop_of(trade)
+    if got is None:
+        rule = stop_alerts.computed_rules("fixed", tos)[trade["side"]]
+        got = (stop_alerts.stop_level(trade["side"], trade["entry"],
+                                      trade["entry"], rule)[0], rule)
+    stop, rule = got
+    return read(trade, stop, stop_alerts.stop_words(rule),
+                target_level(trade["side"], trade["entry"], tos), today, settings)
+
+
 def rows_for(account_key, trades, today, settings, tos, stop_of) -> list:
     """The "Trade progress" rows for one account's trades. ``stop_of(trade)``
     is ``(stop, rule)`` from the stop monitor, or None when it has none."""
     rows = []
     for i, trade in enumerate(trades):
-        got = stop_of(trade)
-        if got is None:
-            rule = stop_alerts.computed_rules("fixed", tos)[trade["side"]]
-            got = (stop_alerts.stop_level(trade["side"], trade["entry"],
-                                          trade["entry"], rule)[0], rule)
-        stop, rule = got
-        verdict = read(trade, stop, stop_alerts.stop_words(rule),
-                       target_level(trade["side"], trade["entry"], tos), today, settings)
+        verdict = read_trade(trade, today, settings, tos, stop_of)
         rows.append({
             "row_id": f"{account_key}:progress:{i}",
             "trade": (f"{trade['underlying']} {trade['label']} "
@@ -169,3 +199,145 @@ def attach(payload, model, today=None, monitor=None) -> None:
                 lambda trade: monitor.stop_of(trade, stop_settings))
     except Exception:  # noqa: BLE001 - the page keeps its other tables
         _degrade.degraded("portfolio.progress")
+
+
+# ── a push when a verdict changes ────────────────────────────────────────────
+
+def step_changes(memory, readings, now_ts, today, settings):
+    """One check. ``(alerts, memory)``: the changes to push now and the memory
+    to carry (a new dict). PURE.
+
+    ``readings`` are ``[{"trade", "verdict", "detail", "tone"}]``. Per trade
+    the memory holds ``verdict`` (the last one confirmed), ``pending`` and
+    ``since`` (a different verdict and the epoch second it has held from),
+    ``sent`` (``{verdict: day}``) and ``seen`` (the last day it was open).
+    """
+    alerts, out = [], {}
+    wanted = set(settings["notify_verdicts"])
+    for r in readings:
+        trade, verdict = r["trade"], r["verdict"]
+        mem = dict(memory.get(trade["key"]) or {})
+        sent = {v: d for v, d in (mem.get("sent") or {}).items() if d == today}
+        known, pending, since = mem.get("verdict"), mem.get("pending"), mem.get("since")
+        if verdict == "No price":
+            pending = since = None                      # no reading: nothing moves
+        elif known is None:
+            known, pending, since = verdict, None, None  # first sight: the baseline
+        elif verdict == known:
+            pending = since = None
+        else:
+            if pending != verdict or since is None:
+                pending, since = verdict, now_ts
+            if now_ts - since >= settings["notify_hold_sec"]:
+                if verdict in wanted and verdict not in sent:
+                    sent[verdict] = today
+                    alerts.append({**r, "was": known})
+                known, pending, since = verdict, None, None
+        out[trade["key"]] = {"verdict": known, "pending": pending, "since": since,
+                             "sent": sent, "seen": today}
+    for key, mem in memory.items():
+        if key not in out and stop_alerts._days_between(
+                mem.get("seen"), today) <= stop_alerts.FORGET_DAYS:
+            out[key] = {**mem, "pending": None, "since": None}
+    return alerts, out
+
+
+def change_message(alert) -> tuple:
+    """``(title, lines)`` for one changed verdict. The alias, never a number."""
+    trade = alert["trade"]
+    count = trade["contracts"]
+    count = f"{count:.0f}" if count == int(count) else f"{count:.2f}"
+    return (f"{trade['underlying']} {trade['label']}: {alert['verdict']} "
+            f"(was {alert['was']})", [
+                f"{trade['account']}: {trade['underlying']} {trade['expiry']} "
+                f"{trade['strikes']} {trade['label']}, {count} "
+                f"{'contract' if count == '1' else 'contracts'}",
+                alert["detail"],
+                "A notice only: nothing was sent to Schwab.",
+            ])
+
+
+def send_change(alert, *, config=None) -> list:
+    title, lines = change_message(alert)
+    return stop_alerts.push(CATEGORY, title, lines,
+                            _COLOR.get(alert.get("tone"), _COLOR["flat"]), config=config)
+
+
+def _stored(memory) -> dict:
+    return {k: {f: m.get(f) for f in ("verdict", "sent", "seen")}
+            for k, m in memory.items()}
+
+
+class Notifier:
+    """The memory between checks, and the function the scheduler calls."""
+
+    def __init__(self, path=None, sender=send_change, monitor=None):
+        self._path = path
+        self._sender = sender
+        self._monitor = monitor
+        self._memory = None
+        self._written = None
+
+    def cycle(self, state, now=None) -> list:
+        """One check of ``state``'s watched accounts; the changes pushed.
+        Never raises."""
+        try:
+            return self._cycle(state, now)
+        except Exception:  # noqa: BLE001 - must not stop the publish loop
+            _degrade.degraded("portfolio.progress_notify")
+            return []
+
+    def _cycle(self, state, now):
+        settings = portfolio_config.progress()
+        now = now or _dt.datetime.now(_mc.CT)
+        if not settings["enabled"] or not settings["notify"] \
+                or not _mc.is_session_open(now):
+            return []
+        with state.lock:
+            model = state.raw_model
+            live = state.proxy_up
+        if not live or "accounts" not in model:
+            return []
+        today = now.date().isoformat()
+        stop_settings = portfolio_config.stop_alerts()
+        monitor = self._monitor or stop_alerts.MONITOR
+        tos = tos_order_config.settings()
+        readings = []
+        for trade in stop_alerts.watched_trades(model["accounts"],
+                                                stop_settings["skip"], today):
+            verdict = read_trade(trade, today, settings, tos,
+                                 lambda t: monitor.stop_of(t, stop_settings))
+            readings.append({"trade": trade, **verdict})
+        with _IO_LOCK:
+            if self._memory is None:
+                self._memory = _load(self._path)
+            alerts, self._memory = step_changes(self._memory, readings,
+                                                now.timestamp(), today, settings)
+            stored = _stored(self._memory)
+            if stored != self._written:
+                # Before the sends: a crash between loses one notice, never repeats one.
+                _save(stored, self._path)
+                self._written = stored
+        for alert in alerts:
+            self._sender(alert)
+        return alerts
+
+
+def _load(path=None) -> dict:
+    try:
+        raw = json.loads((path or memory_path()).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return {k: v for k, v in raw.items() if isinstance(v, dict)} \
+        if isinstance(raw, dict) else {}
+
+
+def _save(stored, path=None) -> None:
+    path = path or memory_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(stored, indent=1, sort_keys=True), encoding="utf-8")
+    tmp.replace(path)
+
+
+NOTIFIER = Notifier()

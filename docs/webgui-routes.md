@@ -1829,6 +1829,8 @@ then Shares / Options / Other tables inside it. The rows are the service's
   attached in `handlers.publish_current`. The page maps `verdict_tone` (pos /
   neg / warn / flat) to a fixed class (`VERDICT_CLASS`) and lets the trade and
   the sentence wrap. A payload with no per-account fetch has no such table.
+  A verdict that changes also pushes once (`progress.Notifier`, category
+  `portfolio_progress`), which is not on the page.
 - **Stop notices (2026-11-29)** are not on the page: `portfolio_svc` reads the
   same in-memory model the Holdings rows are built from, every
   `config/portfolio.toml [stop_alerts] interval_sec` in the regular session

@@ -38,10 +38,17 @@ DEFAULTS = {
         "flat_pct": 10.0,
         "at_risk_pct": 50.0,
         "late_dte": 2,
+        "notify": True,
+        "notify_verdicts": ["Target reached", "Near target", "Behind", "At risk"],
+        "notify_hold_sec": 60,
     },
 }
 _PROGRESS_RANGES = {"near_target_pct": (1.0, 99.0), "flat_pct": (0.0, 50.0),
-                    "at_risk_pct": (1.0, 99.0), "late_dte": (0, 60)}
+                    "at_risk_pct": (1.0, 99.0), "late_dte": (0, 60),
+                    "notify_hold_sec": (0, 3600)}
+#: The verdicts a push may be asked for ("No price" is no verdict).
+NOTIFY_VERDICTS = ("Target reached", "Near target", "On track", "Little change",
+                   "Behind", "At risk", "Past its stop")
 
 #: The computed stops: "thinkorswim" follows the stop type the ThinkorSwim
 #: paste order uses (config/tos_order.toml ``stop_type``).
@@ -126,5 +133,15 @@ def progress() -> dict:
         if isinstance(v, bool) or not isinstance(v, (int, float)) \
                 or not math.isfinite(v) or not lo <= v <= hi:
             v = base[key]
-        out[key] = int(v) if key == "late_dte" else float(v)
+        out[key] = int(v) if key in ("late_dte", "notify_hold_sec") else float(v)
+    if isinstance(raw.get("notify"), bool):
+        out["notify"] = raw["notify"]
+    wanted = raw.get("notify_verdicts")
+    if isinstance(wanted, list):
+        # Matched in any letter case, stored in the app's own spelling.
+        by_name = {v.lower(): v for v in NOTIFY_VERDICTS}
+        out["notify_verdicts"] = [by_name[w.strip().lower()] for w in wanted
+                                  if isinstance(w, str) and w.strip().lower() in by_name]
+    else:
+        out["notify_verdicts"] = list(base["notify_verdicts"])
     return out

@@ -4902,6 +4902,8 @@ is strictly read-only; no action on this page can affect your account.
 how it is doing (*On track*, *Near target*, *Behind*, *At risk*, *Past its stop*) and
 where its price stands between the price it opened at, its target and its stop. Open
 it to see at a glance which trades need a look; it describes, it does not advise.
+A change of progress (to *Near target*, *Target reached*, *Behind* or *At risk*) also
+sends one push while the market is open.
 
 **Stop notices.** While the market is open the app also watches each open option
 trade on the Holdings cards and pushes one notice when its price is close to its

@@ -4389,6 +4389,16 @@ ThinkorSwim stop percentage).</p>
 far along it is, the stop and where that stop comes from, and the days left. A
 trade sold for 1.00 that costs 0.75 to buy back is "50% of the way to the 0.50
 target".</p>
+<p><strong>A push when the progress changes.</strong> In the regular session, when a trade's
+progress moves to <em>Target reached</em>, <em>Near target</em>, <em>Behind</em> or <em>At risk</em> and
+stays there for a minute, you get one push: the trade, its new progress, what
+it was before, and the same <em>Where it stands</em> sentence. Each of those is sent
+once per trade per day, so a price hovering on a line does not keep sending.
+A trade seen for the first time sends nothing, and <em>Past its stop</em> is left to
+the stop notice below. It covers the accounts the stop notices watch. The
+pushes are the <strong>Portfolio trade progress</strong> row under Settings → General → Push
+notifications; which words send, the minute, and the on/off switch are under
+Settings → Configuration → <em>Portfolio</em> → <em>Trade progress</em>.</p>
 <p>The table describes each trade; it does not tell you what to do and sends
 nothing to Schwab. Working <strong>target</strong> orders are not read: the target is always
 the computed one. The percentages and the 2 days are under Settings →
