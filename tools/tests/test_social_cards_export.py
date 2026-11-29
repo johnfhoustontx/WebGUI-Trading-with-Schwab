@@ -25,7 +25,7 @@ def _site(tmp_path):
     (tmp_path / "blog" / "no-card-yet").mkdir()
 
     ideas = {"days": [{"date": "2026-11-06", "ideas": [
-        {"full": "ideas/2026-11-06/1440-META.png", "alt": "Trade idea: META Bear Put Spread"},
+        {"full": "ideas/2026-11-06/1440-META.png", "alt": "Trade idea: META Put Debit Spread"},
         {"full": "ideas/2026-11-06/0940-AVGO.png", "alt": "old card, no JPEG"},
         {"full": "ideas/../../secret.png", "alt": "bad"},
     ]}]}
@@ -59,7 +59,7 @@ def test_every_card_with_both_files_and_its_caption(tmp_path):
     assert files["Blog/2026-11-03 palantir-stock-thesis.txt"].decode("utf-8") == (
         "Palantir a Buy?\n\nRevenue doubled.\n\n"
         "Read it at https://example.test/blog/palantir-stock-thesis/\n\n#AI #Software\n")
-    assert files["Trade Ideas/2026-11-06 1440-META.txt"] == b"Trade idea: META Bear Put Spread\n"
+    assert files["Trade Ideas/2026-11-06 1440-META.txt"] == b"Trade idea: META Put Debit Spread\n"
 
 
 def test_no_name_leaves_its_folder(tmp_path):

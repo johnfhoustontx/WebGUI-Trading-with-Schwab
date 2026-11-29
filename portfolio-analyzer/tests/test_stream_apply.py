@@ -293,7 +293,7 @@ def test_apply_tick_adds_no_accounts_key_to_a_model_without_one():
 # --- option legs and a zero price (2026-11-24, seen on prod) ------------------
 # The proxy's /stream/quotes is Schwab's EQUITY stream. An option symbol sent
 # there came back as last 0 / net change 0, and every option leg was set to a
-# market value of 0 and a P/L of minus its whole cost: a Bear Put Spread entered
+# market value of 0 and a P/L of minus its whole cost: a Put Debit Spread entered
 # at 7.80 x 2 showed Mark 0.00, Market Value $0.00 and Total P/L -$1,560.00.
 
 def test_stream_symbols_leaves_option_legs_off_the_equity_stream():

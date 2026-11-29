@@ -1242,7 +1242,7 @@ def test_held_formats():
 def test_idea_table_speaks_in_whole_words():
     """Reasons, held time, the Entry/Exit headers and the structure name are
     worded exactly as the weekly review words them."""
-    trades = [_idea(symbol="AAA", strategy="BULL_CALL", idea_label="Bull Call Spread"),
+    trades = [_idea(symbol="AAA", strategy="BULL_CALL", idea_label="Call Debit Spread"),
               _idea(symbol="BBB", exit_reason="STOP"),
               _idea(symbol="CCC", exit_reason="EXPIRED", status="EXPIRED"),
               _idea(symbol="DDD", exit_reason="MANUAL")]
@@ -1251,7 +1251,7 @@ def test_idea_table_speaks_in_whole_words():
         assert f"<td>{words}</td>" in html, words
     for raw in ("TARGET", "STOP", "EXPIRED", "MANUAL"):
         assert f"<td>{raw}</td>" not in html, raw
-    assert "<td>Bull Call Spread</td>" in html and "BULL_CALL" not in html
+    assert "<td>Call Debit Spread</td>" in html and "BULL_CALL" not in html
     assert "<td>PCS</td>" in html                   # no label stored: the key
     assert "<td>2 hours 5 minutes</td>" in html
     assert f"<th>{eod.IDEA_ENTRY_COL}</th>" in html

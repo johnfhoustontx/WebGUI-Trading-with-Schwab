@@ -1309,7 +1309,7 @@ payload); the limit publishes 510 (1.07 MB). The Income board passes no limit.
 |---|---|---|---|
 | `LONG` | long call/put, long straddle/strangle, protective put | 40 / R:R 0.8 / 30 | 70 / 1.5 / 45 |
 | `NAKED` | short call/put, short straddle/strangle, covered call | 40 / capeff 0.10 per yr / 65 | 70 / 0.20 / 78 |
-| `DEBIT` | bull call, bear put, call/put/iron butterfly, call/put condor, call/put calendar, call/put diagonal, collar | 45 / R:R 0.6 / 30 | 75 / 1.2 / 45 |
+| `DEBIT` | call debit, put debit, call/put/iron butterfly, call/put condor, call/put calendar, call/put diagonal, collar | 45 / R:R 0.6 / 30 | 75 / 1.2 / 45 |
 | `CREDIT` | PCS, CCS | 45 / R:R 0.15 / 60 | 75 / 0.33 / 72 |
 | `NEUTRAL` | iron condor | 45 / R:R 0.12 / 55 | 75 / 0.25 / 68 |
 
@@ -1594,7 +1594,7 @@ window (DTE 5–15), every structure that is not a credit spread
 
 | Family | Structures | Window |
 |---|---|---|
-| `VERTICAL` | bull call spread, bear put spread | both |
+| `VERTICAL` | call debit spread, put debit spread | both |
 | `STRADDLE` | long and short straddle, long and short strangle | both |
 | `BUTTERFLY` | call and put butterfly, iron butterfly, call and put condor | both |
 | `CALENDAR` | call and put calendar, call and put diagonal | Swing |

@@ -444,10 +444,10 @@ def test_report_names_structures_in_words():
     """The structure is the name the idea card carried (``idea_label``, stored at
     booking), in the closed, open and By structure tables; a row without one
     falls back to its key."""
-    trades = [row(idea_id="a", strategy="BULL_CALL", idea_label="Bull Call Spread"),
+    trades = [row(idea_id="a", strategy="BULL_CALL", idea_label="Call Debit Spread"),
               row(idea_id="o", status="OPEN", exit_reason=None, exit_time=None,
                   realized_pnl=None, unrealized_pnl=5.0, strategy="BULL_CALL",
-                  idea_label="Bull Call Spread"),
+                  idea_label="Call Debit Spread"),
               row(idea_id="b", strategy="PCS")]
     html = w.render(_facts(trades), None, "2026-W42")
     assert "BULL_CALL" not in html
@@ -455,7 +455,7 @@ def test_report_names_structures_in_words():
     opened = html.split("<h2>Open trades</h2>", 1)[1].split("<h2", 1)[0]
     by_structure = html.split("By structure", 1)[1].split("<h3", 1)[0]
     for part in (closed, opened, by_structure):
-        assert "<td>Bull Call Spread</td>" in part
+        assert "<td>Call Debit Spread</td>" in part
     assert "<td>PCS</td>" in closed and "<td>PCS</td>" in by_structure
 
 

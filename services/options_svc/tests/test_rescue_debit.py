@@ -1,14 +1,14 @@
 """Debit-vertical rescue engine — heat model + advisory candidate economics.
 
 Covers ``rescue.assess_debit_risk`` and ``rescue.debit_candidates`` (Phase 1b:
-VERT_CALL_DEBIT = bull call / VERT_PUT_DEBIT = bear put). Pure — no I/O.
+VERT_CALL_DEBIT = call debit / VERT_PUT_DEBIT = put debit). Pure — no I/O.
 Advisory-only. See docs/plans/2026-06-24-rescue-debit-verticals-design.md.
 """
 from services.options_svc import rescue
 
 
 def _pos(**kw):
-    # bull call: long lower call (100) + short higher call (105); debit paid.
+    # call debit: long lower call (100) + short higher call (105); debit paid.
     p = {
         "symbol": "AAPL",
         "strategy": "VERT_CALL_DEBIT",
@@ -68,7 +68,7 @@ def test_bull_call_comfortably_itm_small_loss_is_low():
 
 
 def test_bear_put_otm_depth_uses_upside():
-    # bear put: long higher put (100), losing when underlying is ABOVE long_strike.
+    # put debit: long higher put (100), losing when underlying is ABOVE long_strike.
     pos = _pos(strategy="VERT_PUT_DEBIT", long_strike=100.0, short_strike=95.0,
                entry_credit=-2.00, quantity=1)
     mark = _mark(current_underlying=120.0, current_value=0.10,

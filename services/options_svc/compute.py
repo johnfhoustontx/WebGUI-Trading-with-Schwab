@@ -9903,7 +9903,7 @@ def _adhoc_single(spec) -> dict:
 
 def _advisory_from_debit(pos, *, source: str = "adhoc",
                          position_id="adhoc") -> dict:
-    """Rescue-advisory core for a DEBIT vertical (bull call / bear put).
+    """Rescue-advisory core for a DEBIT vertical (call debit / put debit).
 
     ``reprice_swing`` only handles PCS/CCS/IC, so the two legs are priced DIRECTLY
     via ``_make_leg_pricer`` (per-share chain mids) and the current spread value
@@ -10201,7 +10201,7 @@ def compute_rescue_adhoc(spec) -> dict:
         # Single-option strategies route to the dedicated single path.
         if strategy in _SINGLE_STRATEGIES:
             return _adhoc_single(spec)
-        # Debit verticals (bull call / bear put) route to the debit path.
+        # Debit verticals (call debit / put debit) route to the debit path.
         if strategy in _DEBIT_STRATEGIES:
             return _adhoc_debit(spec)
         # Single-type range structures (condors / butterflies) route to the range path.

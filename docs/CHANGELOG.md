@@ -4,7 +4,18 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-11-29 (**Portfolio: progress moves into the Options table.**)
+**Last updated:** 2026-11-29 (**The debit verticals are Call Debit Spread and Put Debit Spread everywhere.**)
+
+- Every name the app shows or writes for the two debit verticals now reads
+  *Call Debit Spread* / *Put Debit Spread*: the scanner and Strategy Finder
+  (`strategy_scanner.py`), the hourly trade idea and its posts
+  (`trade_idea.py`), the rated trade (`rate_trade.py`), the tracked rows
+  (`tracked_view.py`), Settings, the page help, the manuals and the site's
+  glossary. The internal type codes (`BULL_CALL`, `BEAR_PUT`) are unchanged.
+  Forward only: an idea already posted or booked keeps the label it was
+  stored with.
+
+**Prior —** 2026-11-29 (**Portfolio: progress moves into the Options table.**)
 
 - **Names.** The two debit verticals are *Call Debit Spread* and *Put Debit
   Spread* (were Bull Call Spread and Bear Put Spread), beside Call / Put Credit

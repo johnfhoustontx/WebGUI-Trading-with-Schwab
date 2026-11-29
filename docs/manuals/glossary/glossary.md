@@ -218,7 +218,7 @@ The greeks measure how an option's price reacts to different things changing.
 
 **Vertical spread** — Buy one strike, sell another in the same expiration. Caps both risk and reward. A *debit spread* costs money and needs movement; a *credit spread* collects money and profits from time or non-movement.
 
-**Bull call spread / bear put spread** — Debit verticals betting up or down.
+**Call debit spread / put debit spread** — Debit verticals betting up or down.
 
 **Bull put spread / bear call spread** — Credit verticals betting the price stays above or below a level.
 
@@ -246,7 +246,7 @@ The greeks measure how an option's price reacts to different things changing.
 
 **Synthetic long / short** — Buy a call and sell a put at the same strike (synthetic long stock), or the reverse. Replicates share exposure using options.
 
-**Box spread** — A bull call spread plus a bear put spread at the same strikes. Locks in a fixed payoff; used as a financing trade, essentially a loan.
+**Box spread** — A call debit spread plus a put debit spread at the same strikes. Locks in a fixed payoff; used as a financing trade, essentially a loan.
 
 **Jelly roll** — The combined value of a calendar spread on both calls and puts. Prices the cost of carry between two expirations.
 
@@ -512,8 +512,8 @@ Relevant if you're calculating any of this yourself rather than reading it off a
 
 | If you think... | Consider |
 |---|---|
-| Price goes up | Long call, bull call spread, short put spread |
-| Price goes down | Long put, bear put spread, short call spread |
+| Price goes up | Long call, call debit spread, short put spread |
+| Price goes down | Long put, put debit spread, short call spread |
 | Price goes nowhere | Iron condor, short strangle, calendar |
 | Big move, direction unknown | Long straddle, long strangle, backspread |
 | IV is too high | Sell premium: credit spreads, condors |

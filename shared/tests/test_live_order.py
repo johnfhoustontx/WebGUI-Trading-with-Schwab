@@ -357,7 +357,7 @@ TODAY = __import__("datetime").date(2026, 11, 5)
 
 
 def _spec(**kw):
-    s = {"symbol": "intc", "label": "INTC Bull Call Spread <b>",
+    s = {"symbol": "intc", "label": "INTC Call Debit Spread <b>",
          "price": 1.5, "legs": [
              {"kind": "Call", "side": "LONG", "strike": 95, "qty": 2, "expiration": EXP},
              {"kind": "call", "side": "short", "strike": 100, "qty": 2.0,
@@ -369,7 +369,7 @@ def _spec(**kw):
 def test_read_spec_checks_and_normalises_a_panels_trade():
     got = lo.read_spec(_spec(), TODAY)
     assert got["symbol"] == "INTC" and got["price"] == 1.5
-    assert got["label"] == "INTC Bull Call Spread b"            # no markup survives
+    assert got["label"] == "INTC Call Debit Spread b"            # no markup survives
     assert got["legs"] == [
         {"kind": "call", "side": "long", "strike": 95, "qty": 1, "expiration": EXP},
         {"kind": "call", "side": "short", "strike": 100, "qty": 1, "expiration": EXP}]

@@ -328,7 +328,7 @@ _SCANNER = ConfigFile(
 _STRUCT_LABELS = {
     "SHORT_PUT": "Cash-secured put", "COVERED_CALL": "Covered call",
     "LONG_CALL": "Long call", "LONG_PUT": "Long put",
-    "BULL_CALL": "Bull call (debit) spread", "BEAR_PUT": "Bear put (debit) spread",
+    "BULL_CALL": "Call debit spread", "BEAR_PUT": "Put debit spread",
     "CALL_BACKSPREAD": "Call backspread (tracked)",
     "PUT_BACKSPREAD": "Put backspread (tracked)",
 }

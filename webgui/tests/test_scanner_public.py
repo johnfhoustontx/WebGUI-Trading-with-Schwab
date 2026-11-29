@@ -700,7 +700,7 @@ def _long_call(**over):
 
 def _debit_vertical():
     return _long_call(id="ORCL_BULL_CALL_2026-10-17_110_115", type="BULL_CALL",
-                      strategy_label="Bull Call Spread", group="DEBIT",
+                      strategy_label="Call Debit Spread", group="DEBIT",
                       legs=[_leg("call", "long", 110.0), _leg("call", "short", 115.0)],
                       net_debit=180.0, max_profit=320.0, max_loss=180.0, rr=1.78,
                       breakevens=[111.8], unbounded_profit=False)

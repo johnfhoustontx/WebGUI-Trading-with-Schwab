@@ -214,9 +214,9 @@ def _legs(expiration, *specs):
 
 
 def structure(**over):
-    """A bear put spread; ``over`` turns it into any other structure."""
+    """A put debit spread; ``over`` turns it into any other structure."""
     row = {"id": "NFLX_BEAR_PUT_2026-10-09_70.0_68.0", "symbol": "NFLX",
-           "type": "BEAR_PUT", "group": "VERTICAL", "strategy_label": "Bear Put Spread",
+           "type": "BEAR_PUT", "group": "VERTICAL", "strategy_label": "Put Debit Spread",
            "bias": "bearish", "expiration": "2026-10-09", "dte": 2,
            "legs": _legs("2026-10-09", ("long", 1, 70.0, "put"), ("short", 1, 68.0, "put")),
            "pop_pct": 49.4, "underlying_price": 69.08, "net_debit": 97.0,
@@ -293,7 +293,7 @@ def test_the_other_structures_tables_are_candidates_too():
 
 def test_a_debit_spread_from_the_structures_table_is_per_contract():
     idea = _by_id(T.candidates({"structures_0dte": [structure()]}))[structure()["id"]]
-    assert idea["label"] == "Bear Put Spread" and idea["bias"] == "bearish"
+    assert idea["label"] == "Put Debit Spread" and idea["bias"] == "bearish"
     assert idea["max_loss"] == pytest.approx(99.6)          # the $97 debit + commission
     assert idea["max_profit"] == pytest.approx(100.4)       # 2 wide x 100 - 99.60
     assert idea["breakevens"] == [pytest.approx(69.0, abs=0.01)]

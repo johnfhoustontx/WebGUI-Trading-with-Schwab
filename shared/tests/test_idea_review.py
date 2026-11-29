@@ -138,17 +138,17 @@ def test_structures_carry_their_display_names():
     """Groups stay keyed by the structure key (the fact ids Claude cites); each
     line carries the idea card's name and ``structure_names`` maps key to name,
     a key with no stored name keeping its own text."""
-    f = ir.facts([row(idea_id="a", strategy="BULL_CALL", idea_label="Bull Call Spread"),
+    f = ir.facts([row(idea_id="a", strategy="BULL_CALL", idea_label="Call Debit Spread"),
                   row(idea_id="b", strategy="BULL_CALL", idea_label=None),
                   row(idea_id="c", strategy="PCS"),
                   row(idea_id="o", strategy="LONG_CALL", idea_label="Long Call",
                       status="OPEN", exit_reason=None, exit_time=None)],
                  TODAY, CFG)
     assert "week.strategy.BULL_CALL" in ir.fact_ids(f)
-    assert f["structure_names"] == {"BULL_CALL": "Bull Call Spread", "PCS": "PCS",
+    assert f["structure_names"] == {"BULL_CALL": "Call Debit Spread", "PCS": "PCS",
                                     "LONG_CALL": "Long Call"}
     assert [x["structure"] for x in f["closed_week"]] == [
-        "Bull Call Spread", "BULL_CALL", "PCS"]
+        "Call Debit Spread", "BULL_CALL", "PCS"]
     assert [x["structure"] for x in f["open"]] == ["Long Call"]
 
 

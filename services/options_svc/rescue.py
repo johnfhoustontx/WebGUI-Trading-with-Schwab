@@ -1268,8 +1268,8 @@ def single_candidates(position, mark, price_leg, gex=None, regime=None) -> list[
 #############################################
 # DEBIT VERTICALS (pure) — Phase 1b
 #############################################
-# Coverage for defined-risk DEBIT verticals: VERT_CALL_DEBIT (bull call = long
-# lower call + short higher call) and VERT_PUT_DEBIT (bear put = long higher put
+# Coverage for defined-risk DEBIT verticals: VERT_CALL_DEBIT (call debit = long
+# lower call + short higher call) and VERT_PUT_DEBIT (put debit = long higher put
 # + short lower put). Defined max loss = the debit paid; directional. Advisory-
 # only. See docs/plans/2026-06-24-rescue-debit-verticals-design.md.
 #

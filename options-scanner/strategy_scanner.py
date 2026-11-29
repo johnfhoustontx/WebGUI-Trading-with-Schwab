@@ -6,7 +6,7 @@ capital) in per-contract dollars. ``net_debit`` / ``net_credit`` are gross; max
 profit, max loss and capital are net of round-trip commission.
 
 * ``build_directional`` - long/short call and put, nearest expiry in the window.
-* ``build_debit_verticals`` - bull call and bear put spreads, nearest expiry.
+* ``build_debit_verticals`` - call debit and put debit spreads, nearest expiry.
 * ``build_straddles_strangles`` - long/short straddle and strangle.
 * ``build_butterflies_condors`` - call/put butterfly, iron butterfly, call/put condor.
 * ``build_calendars`` - call/put calendar and the call/put diagonal.
@@ -699,8 +699,8 @@ _DEBIT_BUY, _DEBIT_SELL = 0.60, 0.30
 
 def build_debit_verticals(chain, symbol, spot, atm_iv, dte_min, dte_max):
     out = []
-    for stype, kind, bias, label in [("BULL_CALL", "call", "bullish", "Bull Call Spread"),
-                                      ("BEAR_PUT", "put", "bearish", "Bear Put Spread")]:
+    for stype, kind, bias, label in [("BULL_CALL", "call", "bullish", "Call Debit Spread"),
+                                      ("BEAR_PUT", "put", "bearish", "Put Debit Spread")]:
         fe = _front_exp(extract_options(chain, kind, dte_min, dte_max))
         if not fe:
             continue

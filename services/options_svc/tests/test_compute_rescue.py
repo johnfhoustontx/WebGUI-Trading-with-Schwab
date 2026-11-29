@@ -498,7 +498,7 @@ def test_compute_rescue_adhoc_single_never_raises(monkeypatch):
 # ── compute_rescue_adhoc — DEBIT verticals ───────────────────────────────────
 
 def _debit_spec(**kw):
-    # bull call: long lower call (100) + short higher call (105); debit paid.
+    # call debit: long lower call (100) + short higher call (105); debit paid.
     base = dict(symbol="SPY", strategy="VERT_CALL_DEBIT", long_strike=100.0,
                 short_strike=105.0, expiration="2099-07-31", quantity=2,
                 entry_credit=-2.00)
@@ -507,7 +507,7 @@ def _debit_spec(**kw):
 
 
 def test_compute_rescue_adhoc_vert_call_debit(monkeypatch):
-    _patch_single_happy(monkeypatch, spot=95.0)   # underwater bull call
+    _patch_single_happy(monkeypatch, spot=95.0)   # underwater call debit
     result = compute.compute_rescue_adhoc(_debit_spec(strategy="VERT_CALL_DEBIT"))
     assert result.get("error") is None
     adv = RescueAdvisory(**result)
@@ -522,7 +522,7 @@ def test_compute_rescue_adhoc_vert_call_debit(monkeypatch):
 
 
 def test_compute_rescue_adhoc_vert_put_debit(monkeypatch):
-    _patch_single_happy(monkeypatch, spot=110.0)  # underwater bear put
+    _patch_single_happy(monkeypatch, spot=110.0)  # underwater put debit
     result = compute.compute_rescue_adhoc(
         _debit_spec(strategy="VERT_PUT_DEBIT", long_strike=100.0, short_strike=95.0))
     assert result.get("error") is None

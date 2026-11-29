@@ -456,7 +456,7 @@ def test_the_band_lists_the_scanners_other_structures_under_their_tab():
     same builder the Directional rows do, never the credit one."""
     env = _day_env()
     env["structures_swing"] = [_structure()]
-    env["structures_0dte"] = [_structure("x0", "BULL_CALL", "Bull Call Spread")]
+    env["structures_0dte"] = [_structure("x0", "BULL_CALL", "Call Debit Spread")]
     rows = {r["id"]: r for r in sp.signal_band("MU", env, TODAY)["rows"]}
     assert set(rows) == {"s1", "x1", "x0"}
     assert rows["x1"]["list"] == "Swing" and rows["x0"]["list"] == "0-DTE"

@@ -853,9 +853,9 @@ def test_q_liq_real_liquid_equity_legs_are_not_scored_zero():
 
 def test_q_liq_real_liquid_equity_structures_clear_the_min_gate_bar():
     """These markets must clear the DEBIT/LONG min liquidity bar (45/40)."""
-    assert sc.q_liq(_sig([_AAPL_325C, _AAPL_332_5C])) >= 45   # AAPL bull call
-    assert sc.q_liq(_sig([_MSFT_392_5C, _MSFT_405C])) >= 45   # MSFT bull call
-    assert sc.q_liq(_sig([_IWM_294C, _IWM_298C])) >= 45       # IWM bull call
+    assert sc.q_liq(_sig([_AAPL_325C, _AAPL_332_5C])) >= 45   # AAPL call debit
+    assert sc.q_liq(_sig([_MSFT_392_5C, _MSFT_405C])) >= 45   # MSFT call debit
+    assert sc.q_liq(_sig([_IWM_294C, _IWM_298C])) >= 45       # IWM call debit
     assert sc.q_liq(_sig([_MSFT_395C])) >= 40                 # MSFT long call
 
 

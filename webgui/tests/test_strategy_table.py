@@ -29,7 +29,7 @@ def _long_call():
 def _bull_call_debit():
     return {
         "id": "bc1", "symbol": "MSFT", "type": "BULL_CALL", "family": "VERTICAL",
-        "strategy_label": "Bull Call Spread", "bias": "bullish",
+        "strategy_label": "Call Debit Spread", "bias": "bullish",
         "legs": [{"kind": "call", "side": "long", "strike": 450,
                   "expiration": "2026-08-21", "qty": 1, "mark": 5.00},
                  {"kind": "call", "side": "short", "strike": 455,

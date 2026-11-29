@@ -2290,7 +2290,7 @@ rest in the same table as its credit spreads:
 
 | Family | What it lists | Tabs |
 | --- | --- | --- |
-| **Debit spreads** | bull call spread, bear put spread | both |
+| **Debit spreads** | call debit spread, put debit spread | both |
 | **Straddles and strangles** | long and short straddle, long and short strangle | both |
 | **Butterflies and condors** | call and put butterfly, iron butterfly, call and put condor | both |
 | **Calendars** | call and put calendar, call and put diagonal | Swing |
@@ -3452,7 +3452,7 @@ contract.
 | Group | Builds | How the strikes are picked |
 | --- | --- | --- |
 | **Directional** | long call, long put, short call, short put | long legs near 0.55 delta; shorts at the middle of your delta band. The short put is the cash-secured put |
-| **Spreads** | bull call, bear put, put credit, call credit | debit spreads buy ~0.60 delta and sell ~0.30; credit spreads use your delta band and **Min credit %** |
+| **Spreads** | call debit, put debit, put credit, call credit | debit spreads buy ~0.60 delta and sell ~0.30; credit spreads use your delta band and **Min credit %** |
 | **Neutral** | iron condor | built from the credit spreads |
 | **Straddles & strangles** | long and short straddle, long and short strangle | straddle at the money; long strangle buys both sides near 0.30 delta; short strangle sells at the middle of your delta band |
 | **Butterflies & condors** | call butterfly, put butterfly, iron butterfly, call condor, put condor | body at the money; wings the same distance either side, the listed distance nearest half the expected move. A condor's shorts sit one wing out, its longs two |
@@ -3472,7 +3472,7 @@ Things worth knowing before you read the results:
   expiration in turn as its near month.
 - **Only the best 25 of each strategy are listed.** A whole chain can produce
   hundreds of ideas, so after the quality bar the Finder keeps the 25
-  highest-scoring of each strategy — for example the best 25 bull call spreads
+  highest-scoring of each strategy — for example the best 25 call debit spreads
   across every expiration — and counts the rest in the summary as *lower-scoring
   ideas not shown*. Narrow the expiry range to see a different 25.
 - **Straddles, strangles, butterflies, the iron butterfly, condors and the share

@@ -384,7 +384,7 @@ def test_adhoc_spec_from_legs_only_shorts_errors():
 
 
 def test_adhoc_spec_from_legs_bear_put_debit():
-    # long higher put + short lower put = bear put debit spread.
+    # long higher put + short lower put = put debit spread.
     legs = [_leg("put", "long", 500, premium=1.20),
             _leg("put", "short", 495, premium=0.60)]
     spec = rescue.adhoc_spec_from_legs("SPY", legs)
@@ -395,7 +395,7 @@ def test_adhoc_spec_from_legs_bear_put_debit():
 
 
 def test_adhoc_spec_from_legs_bull_call_debit():
-    # long lower call + short higher call = bull call debit spread.
+    # long lower call + short higher call = call debit spread.
     legs = [_leg("call", "long", 500, premium=3.00),
             _leg("call", "short", 505, premium=1.50)]
     spec = rescue.adhoc_spec_from_legs("SPY", legs)

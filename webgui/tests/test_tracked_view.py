@@ -31,7 +31,7 @@ def _open(**over):
 
 def test_every_scanner_code_reads_as_whole_words():
     assert tv.label("LONG_STRADDLE") == "Long straddle"
-    assert tv.label("bull_call") == "Bull call spread"
+    assert tv.label("bull_call") == "Call debit spread"
     assert tv.label("CALENDAR_PUT") == "Put calendar"
     assert tv.label("CALL_BACKSPREAD") == "Call backspread"
 

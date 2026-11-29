@@ -4318,7 +4318,7 @@ not what is built:
 | Group | Structures |
 |---|---|
 | **Directional** | long and naked short calls and puts (the short put is the cash-secured put) |
-| **Spreads** | debit (bull call, bear put) and credit (PCS, CCS) |
+| **Spreads** | debit (call debit, put debit) and credit (PCS, CCS) |
 | **Neutral** | iron condors |
 | **Straddles & strangles** | long and short straddle, long and short strangle |
 | **Butterflies & condors** | call, put and iron butterfly; call and put condor |
@@ -4496,7 +4496,7 @@ On a low-volatility tape this is the usual answer, and it is a decision, not a f
 
 - **Lower-scoring ideas not shown** — a whole chain can produce hundreds of ideas, so
   after the quality bar the Finder keeps the **best 25 of each strategy** (the 25
-  highest-scoring bull call spreads across every expiration, say) and counts the rest.
+  highest-scoring call debit spreads across every expiration, say) and counts the rest.
   The chip counts cover only what is listed.
 - **N expirations could not be loaded** — part of the chain did not arrive; the ideas
   come from the rest of it, so a thin list is not the whole story.
@@ -4552,7 +4552,7 @@ stock leg. ⚠ Clicking an expiration pill on the Calculator afterwards moves **
 option leg to that one date, which collapses a calendar into a single-expiry trade.
 
 **Send to Paper trade** appears for credit structures (PCS, CCS, IC), defined-risk debit
-structures (long call/put, bull call, bear put) and the **call and put butterflies and
+structures (long call/put, call debit, put debit) and the **call and put butterflies and
 condors**. The ledger refuses a debit structure that arrives with no positive debit,
 rather than opening it as a free trade whose every later mark would overstate the
 result. Every trade the button sends is checked against the ledger's [risk

@@ -43,7 +43,7 @@ CHAIN = {
 def _row(**kw):
     row = {"trade_id": TRADE, "source": "trade_idea", "status": "OPEN", "symbol": "SPY",
            "strategy": "BULL_CALL_SPREAD", "expiration": EXP, "idea_posted": POSTED,
-           "idea_label": "SPY bull call spread", "entry_credit": -1.40,
+           "idea_label": "SPY call debit spread", "entry_credit": -1.40,
            "legs": [{"kind": "call", "side": "long", "strike": 100, "qty": 1, "expiration": EXP},
                     {"kind": "call", "side": "short", "strike": 105, "qty": 1, "expiration": EXP}]}
     row.update(kw)

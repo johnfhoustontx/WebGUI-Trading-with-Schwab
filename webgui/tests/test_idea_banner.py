@@ -11,7 +11,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 
 def _posted(**kw):
     p = {"status": "posted", "at": "2026-11-06T09:00:00-06:00",
-         "idea": {"symbol": "PLTR", "label": "Bull Call Spread",
+         "idea": {"symbol": "PLTR", "label": "Call Debit Spread",
                   "expiration": "2026-11-21"},
          "ledger": {"status": "booked", "trade_id": "ab12cd34"}}
     p.update(kw)
@@ -21,7 +21,7 @@ def _posted(**kw):
 def test_a_booked_idea_offers_its_ticket():
     got = ib.banner_for(_posted(), NOW, mode="preview", prompt=PROMPT)
     assert got == {"trade_id": "ab12cd34", "href": "/send-order?trade=ab12cd34",
-                   "text": "New trade idea: PLTR Bull Call Spread, 21 Nov 26"}
+                   "text": "New trade idea: PLTR Call Debit Spread, 21 Nov 26"}
 
 
 def test_the_banner_names_the_symbol():

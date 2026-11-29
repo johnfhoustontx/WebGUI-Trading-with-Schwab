@@ -474,7 +474,7 @@ four top picks, and the full ranked list.
   place of the whole count when the scan itself broke.
 - **The best 25 of each strategy are listed.** A whole chain can hold hundreds of
   ideas, so after the quality bar the page keeps the 25 highest-scoring of each
-  strategy — the best 25 bull call spreads across all expirations, say — and
+  strategy — the best 25 call debit spreads across all expirations, say — and
   counts the rest as *lower-scoring ideas not shown*.
 - **An empty list says why**, naming the symbol and — when one was read — its
   price: nothing cleared the quality bar, premium is too cheap to sell, no option
@@ -557,7 +557,7 @@ four top picks, and the full ranked list.
 
 - **Directional** — long and short calls and puts. A short put is also the
   cash-secured put.
-- **Spreads** — bull call and bear put (you pay), put and call credit spreads
+- **Spreads** — call debit and put debit (you pay), put and call credit spreads
   (you collect).
 - **Neutral** — iron condors.
 - **Straddles & strangles** — a straddle buys or sells the call and put at the

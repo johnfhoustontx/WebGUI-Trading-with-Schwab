@@ -71,7 +71,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 <div class="titleblock">
   <div class="lockup"><svg class="mark" viewBox="0 0 64 64" width="34" height="34" aria-hidden="true"><rect x="5" y="30.75" width="54" height="2.5" rx="1.25" fill="#5d5294"/><path d="M20 11 L32 23 L44 11" fill="none" stroke="#5d5294" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 53 L32 41 L44 53" fill="none" stroke="#5d5294" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="word">NeuralStrike</span></div>
   <h1>Options Glossary</h1>
-  <div class="meta">NeuralStrike · Generated 2026-11-22</div>
+  <div class="meta">NeuralStrike · Generated 2026-11-29</div>
 </div>
 <h1 id="options-trading-glossary">Options Trading Glossary</h1>
 <p>Plain-English definitions of the terms you'll run into trading and analyzing options.</p>
@@ -183,7 +183,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 <p><strong>Protective put</strong> — Own shares, buy a put as insurance.</p>
 <p><strong>Collar</strong> — Own shares, buy a put, sell a call to pay for it. Boxes in your range.</p>
 <p><strong>Vertical spread</strong> — Buy one strike, sell another in the same expiration. Caps both risk and reward. A <em>debit spread</em> costs money and needs movement; a <em>credit spread</em> collects money and profits from time or non-movement.</p>
-<p><strong>Bull call spread / bear put spread</strong> — Debit verticals betting up or down.</p>
+<p><strong>Call debit spread / put debit spread</strong> — Debit verticals betting up or down.</p>
 <p><strong>Bull put spread / bear call spread</strong> — Credit verticals betting the price stays above or below a level.</p>
 <p><strong>Calendar spread (time spread)</strong> — Sell a near expiration, buy a further one at the same strike. Profits from the near contract decaying faster.</p>
 <p><strong>Diagonal spread</strong> — A calendar with different strikes too.</p>
@@ -197,7 +197,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 <p><strong>Backspread</strong> — The reverse: sell one near, buy two further out. Cheap or free exposure to a large move.</p>
 <p><strong>Broken wing butterfly</strong> — A butterfly with unequal wings, structured so one side has no risk (or a credit) at the cost of more risk on the other.</p>
 <p><strong>Synthetic long / short</strong> — Buy a call and sell a put at the same strike (synthetic long stock), or the reverse. Replicates share exposure using options.</p>
-<p><strong>Box spread</strong> — A bull call spread plus a bear put spread at the same strikes. Locks in a fixed payoff; used as a financing trade, essentially a loan.</p>
+<p><strong>Box spread</strong> — A call debit spread plus a put debit spread at the same strikes. Locks in a fixed payoff; used as a financing trade, essentially a loan.</p>
 <p><strong>Jelly roll</strong> — The combined value of a calendar spread on both calls and puts. Prices the cost of carry between two expirations.</p>
 <p><strong>Risk reversal</strong> — Sell a put and buy a call (or the reverse), both OTM. Bullish exposure financed by selling downside. The building block behind collars and the standard way skew gets traded.</p>
 <p><strong>Poor man's covered call (PMCC)</strong> — A long-dated deep ITM call standing in for shares, with a short-dated OTM call sold against it. A diagonal that mimics a covered call for a fraction of the capital, at the cost of assignment and vol risk.</p>
@@ -339,11 +339,11 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 <tbody>
 <tr>
 <td>Price goes up</td>
-<td>Long call, bull call spread, short put spread</td>
+<td>Long call, call debit spread, short put spread</td>
 </tr>
 <tr>
 <td>Price goes down</td>
-<td>Long put, bear put spread, short call spread</td>
+<td>Long put, put debit spread, short call spread</td>
 </tr>
 <tr>
 <td>Price goes nowhere</td>

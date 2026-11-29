@@ -36,7 +36,7 @@ MULTIPLIER = 100.0
 _LABELS = {
     "LONG_CALL": "Long call", "LONG_PUT": "Long put",
     "SHORT_CALL": "Short call", "SHORT_PUT": "Short put",
-    "BULL_CALL": "Bull call spread", "BEAR_PUT": "Bear put spread",
+    "BULL_CALL": "Call debit spread", "BEAR_PUT": "Put debit spread",
     "LONG_STRADDLE": "Long straddle", "SHORT_STRADDLE": "Short straddle",
     "LONG_STRANGLE": "Long strangle", "SHORT_STRANGLE": "Short strangle",
     "BUTTERFLY_CALL": "Call butterfly", "BUTTERFLY_PUT": "Put butterfly",
