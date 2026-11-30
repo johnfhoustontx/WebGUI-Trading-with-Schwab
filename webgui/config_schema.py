@@ -2115,6 +2115,18 @@ _SENTIMENT = ConfigFile(
                   "different days.",
                   kind="int", unit="min", min=1, max=1440, step=5),
         )),
+        Section("Momentum", "The Momentum tile on the Sentiment page: how far "
+                "the 0 to 10 score has moved against its close three sessions "
+                "ago.", (
+            Field("momentum.flat", "Flat within",
+                  "A move smaller than this, either way, reads Flat.",
+                  kind="float", min=0.05, max=5.0, step=0.05),
+            Field("momentum.fast", "Fast from",
+                  "A move this large or larger reads Rising Fast or Falling "
+                  "Fast. Must be above the flat value, or both go back to the "
+                  "shipped pair.",
+                  kind="float", min=0.1, max=10.0, step=0.1),
+        )),
         Section("After the close", "What the Sentiment page shows once the "
                 "session is over.", (
             Field("after_close.hold", "Keep the closing reading",

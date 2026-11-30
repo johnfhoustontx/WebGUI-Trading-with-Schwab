@@ -569,9 +569,11 @@ def previous_total(derived, live, snaps):
     return prior[-1] if prior else None
 
 
-def tiles(latest, prev_total, band=None):
+def tiles(latest, prev_total, band=None, momentum=None, roc_3d=None):
     """Signal tiles. ``band`` = service-computed ``(size, bias, signal)`` from
-    ``derived`` (size_modifier/bias/signal); when absent, those three show '—'."""
+    ``derived`` (size_modifier/bias/signal); when absent, those three show '—'.
+    ``momentum`` is ``derived.momentum`` (the service's word) and ``roc_3d``
+    the three-session change it was read from."""
     comp = latest.get("composite") or {}
     total = _total_or_none(comp)
     if band:
@@ -586,7 +588,11 @@ def tiles(latest, prev_total, band=None):
         # No total today is no change, not "0 minus yesterday".
         change = ("—" if total is None
                   else f"{total - prev:+.2f}")
+    roc = _reading(roc_3d)
     return {"modifier": size, "bias": bias, "signal": signal,
+            "momentum": str(momentum).strip() if momentum else "—",
+            "total": "—" if total is None else f"{total:.2f}",
+            "roc_3d": "—" if roc is None else f"{roc:+.2f}",
             "yesterday": yest, "change": change}
 
 
@@ -613,11 +619,19 @@ def tiles(latest, prev_total, band=None):
 
 
 # Per-tile static chrome: header icon + label, footer circled icon + descriptor.
+# STRENGTH and MOMENTUM were ONE tile until 2026-11-30 ("SIGNAL", captioned
+# "STRENGTH & MOMENTUM") that showed only the score's band: "Bearish" for a
+# 4.66 that had risen 3.66 points in five sessions. Strength is where the score
+# IS (the band word, key ``signal`` as the service publishes it); Momentum is
+# which way it has MOVED over three sessions (``derived.momentum``). BIAS is
+# ``wide``: five tiles in two columns, so it takes the first row to itself.
 SIGNAL_TILE_DEFS = [
-    {"key": "bias", "label": "BIAS", "icon": "explore",
+    {"key": "bias", "label": "BIAS", "icon": "explore", "wide": True,
      "foot_icon": "adjust", "descriptor": "MARKET DIRECTION"},
-    {"key": "signal", "label": "SIGNAL", "icon": "bolt",
-     "foot_icon": "radio_button_checked", "descriptor": "STRENGTH & MOMENTUM"},
+    {"key": "signal", "label": "STRENGTH", "icon": "bolt",
+     "foot_icon": "radio_button_checked", "descriptor": "SCORE LEVEL"},
+    {"key": "momentum", "label": "MOMENTUM", "icon": "trending_up",
+     "foot_icon": "speed", "descriptor": "3-SESSION CHANGE"},
     {"key": "yesterday", "label": "YESTERDAY", "icon": "history",
      "foot_icon": "schedule", "descriptor": "PREVIOUS CLOSE"},
     {"key": "change", "label": "CHANGE", "icon": "swap_vert",
@@ -671,6 +685,23 @@ BAND_WORD_PICTURE = {
                  "conditions are under heavy stress. Smallest position size, "
                  "0.70x.",
     },
+    "momentum": {
+        "rising fast": "The sentiment composite is well above its close three "
+                       "sessions ago: conditions are improving quickly. This "
+                       "says which way the score is moving, not where it is.",
+        "rising": "The sentiment composite is above its close three sessions "
+                  "ago: conditions are improving. This says which way the "
+                  "score is moving, not where it is.",
+        "flat": "The sentiment composite is about where it closed three "
+                "sessions ago: no clear move either way.",
+        "falling": "The sentiment composite is below its close three sessions "
+                   "ago: conditions are worsening. This says which way the "
+                   "score is moving, not where it is.",
+        "falling fast": "The sentiment composite is well below its close "
+                        "three sessions ago: conditions are worsening quickly. "
+                        "This says which way the score is moving, not where "
+                        "it is.",
+    },
     "signal": {
         "strong bull": "The sentiment composite is 9 or higher: very calm, "
                        "supportive conditions, the strongest reading in favor "
@@ -707,6 +738,7 @@ def signal_tile_rows(t, prev_total):
     tones = {
         "bias": _word_tone(t.get("bias")),
         "signal": _word_tone(t.get("signal")),
+        "momentum": _cr.momentum_tone(t.get("momentum")),
         "yesterday": "flat" if prev_total is None else _band_tone(prev_total),
         "change": _change_tone(t.get("change")),
     }
@@ -718,11 +750,15 @@ def signal_tile_rows(t, prev_total):
     # The position size the band carries was computed and shown nowhere but
     # the Bias word's hover. It is the one number the band turns into an
     # action, so the Bias tile states it.
-    size = str(t.get("modifier") or "").strip()
-    if size and size != "—":
-        for r in rows:
-            if r["key"] == "bias":
-                r["descriptor"] = f"{SIZE_DESCRIPTOR} {size}"
+    # ... and each of the two reads beside it states the number it came from.
+    facts = {"bias": (SIZE_DESCRIPTOR, t.get("modifier"), ""),
+             "signal": ("SCORE", t.get("total"), " OF 10"),
+             "momentum": ("3-SESSION CHANGE", t.get("roc_3d"), "")}
+    for r in rows:
+        head, value, tail = facts.get(r["key"], ("", None, ""))
+        value = str(value or "").strip()
+        if value and value != "—":
+            r["descriptor"] = f"{head} {value}{tail}"
     return rows
 
 
@@ -989,7 +1025,10 @@ def render():
         if derived.get("size") is not None:
             band_labels = (derived.get("size", "—"), derived.get("bias", "—"),
                            derived.get("signal", "—"))
-        t = tiles(latest, prev_total, band_labels)
+        t = tiles(latest, prev_total, band_labels,
+                  momentum=derived.get("momentum"),
+                  roc_3d=((derived.get("velocity") or {}).get("values")
+                          or {}).get("roc_3d"))
         # The console repaints from the SAME derived values the rest of the page
         # uses, so the two halves can never disagree about a number.
         _trend = derived.get("trend") or {}

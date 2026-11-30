@@ -110,6 +110,8 @@ def commit_trend_regime(spy_closes, lookback_days=trend_regime.HYSTERESIS_DAYS +
 
 from scoring.put_call import pcr_from_chain  # noqa: E402  (the ONE copy)
 from services import _degrade  # noqa: E402
+from shared import console_read  # noqa: E402
+import composite_config  # noqa: E402  (sentiment-dashboard, config/sentiment.toml)
 
 def _pct_change_n(closes, n):
     """%-change from n sessions ago to last close, or None. Mirrors source
@@ -1754,6 +1756,10 @@ def derive_composite_extras(live, snaps, spy, trend=None, trend_30d=None,
         "bias": bias,
         "signal": signal,
         "velocity": velocity,
+        # Which way the score has moved over three sessions, as a word for the
+        # Momentum tile. None with too little like-for-like history.
+        "momentum": console_read.momentum_word(
+            velocity["values"].get("roc_3d"), *composite_config.momentum_bands()),
         "divergence": divergence,
         "divergence_detail": divergence_detail,
         # The prior session's total on the SAME basis as today's, for the

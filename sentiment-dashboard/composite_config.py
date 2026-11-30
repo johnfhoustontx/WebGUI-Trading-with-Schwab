@@ -6,6 +6,8 @@
   print may be and still be paired with it.
 * ``highs_lows_window`` — which window of the market service's new highs / lows
   view (``cache:market:new_highs``) breadth reads: ``52w``, ``13w`` or ``4w``.
+* ``momentum_bands`` — how far the composite must have moved in three sessions
+  to read as rising or falling, and as fast (``[momentum] flat`` / ``fast``).
 * ``hold_after_close`` — whether the composite and the trend stop at the
   session's last reading once it has closed (``[after_close] hold``).
 
@@ -20,6 +22,7 @@ DEFAULTS = {
     "breadth": {"min_issues": 500, "highs_lows_window": "52w"},
     "vix": {"max_skew_min": 30},
     "after_close": {"hold": True},
+    "momentum": {"flat": 0.5, "fast": 1.5},
 }
 
 # The windows ``services/market_svc/new_highs.py`` publishes (its ``WINDOWS``
@@ -58,3 +61,20 @@ def hold_after_close() -> bool:
     sec = load().get("after_close")
     raw = sec.get("hold") if isinstance(sec, dict) else None
     return raw if isinstance(raw, bool) else DEFAULTS["after_close"]["hold"]
+
+
+def momentum_bands():
+    """``([momentum] flat, fast)`` in composite points: two positive numbers
+    with ``fast`` above ``flat``, else the shipped pair."""
+    sec = load().get("momentum")
+    sec = sec if isinstance(sec, dict) else {}
+    pair = []
+    for key in ("flat", "fast"):
+        raw = sec.get(key)
+        if isinstance(raw, bool) or not isinstance(raw, (int, float)):
+            raw = DEFAULTS["momentum"][key]
+        pair.append(float(raw))
+    flat, fast = pair
+    if not (0 < flat < fast < float("inf")):
+        return DEFAULTS["momentum"]["flat"], DEFAULTS["momentum"]["fast"]
+    return flat, fast

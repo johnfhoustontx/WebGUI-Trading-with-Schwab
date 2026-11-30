@@ -39,10 +39,13 @@ def test_gauge_figure_is_no_longer_imported():
 # ───────────────────────── Signals column (1x4 glowing tiles) ─────────────────
 def test_signal_tile_defs_carry_the_full_reference_anatomy():
     defs = S.SIGNAL_TILE_DEFS
-    assert [d["key"] for d in defs] == ["bias", "signal", "yesterday", "change"]
-    assert [d["label"] for d in defs] == ["BIAS", "SIGNAL", "YESTERDAY", "CHANGE"]
+    assert [d["key"] for d in defs] == [
+        "bias", "signal", "momentum", "yesterday", "change"]
+    assert [d["label"] for d in defs] == [
+        "BIAS", "STRENGTH", "MOMENTUM", "YESTERDAY", "CHANGE"]
     assert [d["descriptor"] for d in defs] == [
-        "MARKET DIRECTION", "STRENGTH & MOMENTUM", "PREVIOUS CLOSE", "VS YESTERDAY"]
+        "MARKET DIRECTION", "SCORE LEVEL", "3-SESSION CHANGE", "PREVIOUS CLOSE",
+        "VS YESTERDAY"]
     # every tile carries its header + footer icon
     assert all(d["icon"] and d["foot_icon"] for d in defs)
 

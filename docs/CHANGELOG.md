@@ -4,7 +4,22 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-11-30 (**Sentiment: the closing reading is kept after the close, and five smaller fixes on the page.**)
+**Last updated:** 2026-11-30 (**Sentiment: Strength and Momentum are two tiles.**)
+
+- One tile, "SIGNAL", captioned "STRENGTH & MOMENTUM", showed only the score's
+  band: "Bearish" for a 4.66 that had risen 3.66 points in five sessions.
+- **STRENGTH** is that band word, with the score under it ("SCORE 4.66 OF 10").
+- **MOMENTUM** is new: the score against its close three sessions ago, as
+  Rising Fast, Rising, Flat, Falling or Falling Fast, with the change under it.
+  The service publishes the word (`derived.momentum`,
+  `shared.console_read.momentum_word`); under 0.5 points is Flat and 1.5 or
+  more is Fast (`config/sentiment.toml [momentum]`, both judgements, not
+  fitted). Too little history shows a dash, never Flat.
+- The Signals card is five tiles: Bias takes the first row.
+- The Desk's strip tile is titled **Strength** (it read "Strength & Momentum"
+  for a day). The Desk has no momentum tile.
+
+**Prior —** 2026-11-30 (**Sentiment: the closing reading is kept after the close, and five smaller fixes on the page.**)
 
 Found by checking the page against the published data at 15:46 CT: every input
 was present and the numbers reconciled, but six things could mislead.

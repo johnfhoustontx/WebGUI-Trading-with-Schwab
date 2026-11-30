@@ -1275,7 +1275,7 @@ def test_trend_pill_hover_is_the_sentiment_pages_own_picture():
 
 def test_signal_band_facts_are_the_consoles_own_two_tiles_in_its_order():
     """Each tile's title is the console's own word (its BIAS label and its
-    STRENGTH & MOMENTUM descriptor), lifted from ``SIGNAL_TILE_DEFS``, so a wording change
+    STRENGTH labels), lifted from ``SIGNAL_TILE_DEFS``, so a wording change
     there reaches this strip instead of leaving two screens describing one
     number differently."""
     from pages import sentiment as S
@@ -1286,7 +1286,7 @@ def test_signal_band_facts_are_the_consoles_own_two_tiles_in_its_order():
         assert f["label"] in (defs[f["key"]]["label"],
                               defs[f["key"]]["descriptor"])
         assert "descriptor" not in f
-    assert [f["label"] for f in facts] == ["BIAS", "STRENGTH & MOMENTUM"]
+    assert [f["label"] for f in facts] == ["BIAS", "STRENGTH"]
 
 
 def test_signal_band_facts_read_the_two_words_off_derived():
@@ -1638,7 +1638,7 @@ def test_the_strip_still_fits_one_row_at_the_pages_documented_minimum():
 
 
 def test_the_longest_verdict_title_fits_its_tile_on_one_line():
-    """The titles carry what the footers used to: STRENGTH & MOMENTUM is the
+    """The titles carry what the footers used to: STRENGTH is the
     longest, and a wrapped title would add a line of height to the strip."""
     import re
     size = _cls_px(d._VERDICT_EYEBROW, "text")
@@ -1662,7 +1662,7 @@ def test_the_verdict_tiles_and_the_clock_have_no_foot_line(monkeypatch):
     texts = [t for t in _rendered_texts() if t]
     assert texts.count("BIAS") == 1 and texts.count("REGIME") == 1
     assert not any(t.startswith("MARKET ") for t in texts)
-    assert texts.count("STRENGTH & MOMENTUM") == 1
+    assert texts.count("STRENGTH") == 1
     assert not any(t.startswith(("confidence ", "as of ")) for t in texts)
     assert not hasattr(d, "regime_foot")
 
@@ -1879,7 +1879,7 @@ def test_render_paints_all_four_panels_from_a_full_payload_set(monkeypatch):
     assert "Rallying" in texts                  # the regime word in the strip
     # The two band tiles that replaced VIX, each with the console's descriptor.
     assert "Cautious" in texts and "Bearish" in texts
-    assert "BIAS" in texts and "STRENGTH & MOMENTUM" in texts
+    assert "BIAS" in texts and "STRENGTH" in texts
 
 
 def test_render_never_puts_a_buy_or_sell_word_on_the_flow_feed(monkeypatch):

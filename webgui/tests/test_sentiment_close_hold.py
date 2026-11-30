@@ -113,7 +113,7 @@ def _rows(**tile):
 def test_the_bias_tile_states_the_position_size():
     rows = _rows()
     assert rows["bias"]["descriptor"] == "POSITION SIZE 0.85x"
-    assert rows["signal"]["descriptor"] == "STRENGTH & MOMENTUM"
+    assert rows["signal"]["descriptor"] == "SCORE LEVEL"      # no total given
 
 
 def test_no_band_is_no_size():

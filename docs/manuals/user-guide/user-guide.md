@@ -584,7 +584,7 @@ structure · what should I act on · what is being said.*
 
 | Panel | What it gives you |
 |-------|-------------------|
-| **Top strip** | Clock, two dials showing **Day / Week / Month** for sentiment and trend, then **Bias** (Long / Neutral / Cautious / Short), **Signal** (Strong Bull … Strong Bear) and the **market regime** word |
+| **Top strip** | Clock, two dials showing **Day / Week / Month** for sentiment and trend, then **Bias** (Long / Neutral / Cautious / Short), **Strength** (Strong Bull … Strong Bear) and the **market regime** word |
 | **Dealer Positioning** | One row each for **$SPX, SPY, QQQ, $NDX** — price, gamma flip and distance to it, call and put walls, net gamma, and a pins-or-runs chip |
 | **Opportunity Board** | The six hottest names, with implied volatility and whether it is rising or falling, and a setup tag |
 | **Live Flow Alerts** | The newest unusual-options events. A row that names one contract can carry a bar under it: the estimated share of its volume that was bought (green), sold (red), or could not be told (grey) |
@@ -651,7 +651,7 @@ as the scanner chime.
   below with more context; showing them twice from two separately-updating sources
   could briefly display two different prices for the same symbol. (VIX used to be
   the one exception; Bias and Signal took its tile on 2026-08-24.)
-- **Bias and Signal can look like the same word said twice.** They are two reads of
+- **Bias and Strength can look like the same word said twice.** They are two reads of
   one number: Bias is how to be *positioned*, Signal is how *strong* the reading is.
   A dash in either means the sentiment service has not published — not "Neutral".
 - **The Desk goes silent on a fresh tab, and an *Enable spoken alerts* button
@@ -734,7 +734,7 @@ Anything in between is **Neutral**.
 
 - **Not a forecast and not advice.** It counts six rules. Nobody has yet measured
   whether more tailwinds than headwinds means anything about what happens next.
-- **Not the same as Bias and Signal.** Those come from the sentiment score at the
+- **Not the same as Bias and Strength.** Those come from the sentiment score at the
   top of the page. The two can disagree, and when they do, that is information.
 - **The Flow row is the weakest.** It rests on an estimate, and on its first live
   day that estimate was nearly even between bought and sold. Expect it to read

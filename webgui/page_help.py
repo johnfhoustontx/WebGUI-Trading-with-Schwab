@@ -58,9 +58,9 @@ on · what is being said.*
   **sentiment** and **trend** (the three lines in each bar mark 25, 50
   and 75 on the 0 to 100 scale), then the three verdict tiles: **Bias**
   (how to be positioned — Long / Neutral / Cautious / Short),
-  **Strength & Momentum** (how strong the move is — Strong Bull … Strong Bear)
+  **Strength** (where the sentiment score sits — Strong Bull … Strong Bear)
   and the **market regime** word (Rallying / Balanced / Whipsaw / Stressed…).
-  The first two are the Sentiment page's Bias and Signal, read off the same
+  The first two are the Sentiment page's Bias and Strength, read off the same
   composite score; the Desk never computes its own. **Hover any of the three
   words** and a sentence explains what it means and what tends to work in it.
 - **Bull / Bear sectors** — a chip for each of the eleven sectors, and every chip
@@ -139,7 +139,7 @@ on · what is being said.*
   **Since last** says what changed: "was Neutral" when the chip flipped,
   otherwise how far the row's main number moved.
   It is a count of rules, **not a forecast** and not advice, and it is a
-  different thing from Bias and Strength & Momentum above. **No reading** means that row's
+  different thing from Bias and Strength above. **No reading** means that row's
   data was missing or out of date, which is not the same as Neutral; Structure
   says *Dealer levels are not current* when the gamma collector has fallen
   behind. If the
@@ -1725,7 +1725,13 @@ pulls it *down*.
   5 minutes during market hours; outside them it holds the last read and says
   when it was taken (**AS OF WED 14:56 CT**). Says
   "Unclear" when the evidence is genuinely weak rather than guessing.
-- **After the close** — the score, the Bias and Signal tiles and the Market
+- **Strength and Momentum** — two separate tiles. **Strength** is where the
+  score sits (Strong Bull, Bullish, Neutral, Bearish, Strong Bear) and prints
+  the score under the word. **Momentum** is which way it has moved against its
+  close three sessions ago (Rising Fast, Rising, Flat, Falling, Falling Fast)
+  and prints that change. They can disagree: a low score that is climbing
+  reads **Bearish** and **Rising**.
+- **After the close** — the score, the Bias, Strength and Momentum tiles and the Market
   Trend card all stay at the session's last reading, and each card says when
   it was taken (**AS OF MON 14:58 CT**, **AT MON CLOSE**). Nothing is scored on
   after-hours quotes. On a half day the session ends at the early close.

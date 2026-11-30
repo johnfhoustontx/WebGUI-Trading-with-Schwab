@@ -219,7 +219,8 @@ def signals_meta(reads, close=""):
 
 
 def render_signals_card(rows, velocity_values, divergence_detail, close=""):
-    """2x2 readout matrix + the three signed ROC/z meters + divergence alert.
+    """Readout matrix (two columns; a ``wide`` row takes both) + the three
+    signed ROC/z meters + divergence alert.
 
     The 2x2 restores the handoff's layout. The page's own 1x4 stack exists
     because a 2x2 left a void beside the 460px-tall rings — and the console
@@ -240,7 +241,8 @@ def render_signals_card(rows, velocity_values, divergence_detail, close=""):
                 hexv = tone_hex(r.get("tone"))
                 with ui.column().classes(
                         f"gap-[6px] px-4 pt-4 pb-[14px] "
-                        f"bg-[{cell_tint(hexv)}]"):
+                        f"bg-[{cell_tint(hexv)}]"
+                        + (" col-span-2" if r.get("wide") else "")):
                     ui.label(str(r.get("label", ""))).classes(
                         f"text-[9.5px] tracking-[.24em] {K.DIM}")
                     pill_tooltip(ui.label(str(r.get("value", "—"))).classes(

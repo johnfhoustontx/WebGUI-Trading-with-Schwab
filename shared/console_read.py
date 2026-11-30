@@ -173,6 +173,33 @@ def word_tone(word):
     return "warn"
 
 
+# The MOMENTUM tile's words: which way the 0-10 composite has moved over three
+# sessions. A separate read from the band words above, which say where the
+# score IS. Until 2026-11-30 one tile captioned "STRENGTH & MOMENTUM" showed
+# only the band: "Bearish" on a score that had risen 3.66 in five sessions.
+MOMENTUM_TONE = {"rising fast": "pos", "rising": "pos", "flat": "warn",
+                 "falling": "neg", "falling fast": "neg"}
+
+
+def momentum_word(roc, flat, fast):
+    """The composite's three-session change as a word, or None for no reading.
+
+    Within ``flat`` of zero is "Flat"; at or beyond ``fast`` it is "... Fast".
+    The two thresholds are the caller's (``config/sentiment.toml [momentum]``)."""
+    v = reading(roc)
+    if v is None:
+        return None
+    if abs(v) < flat:
+        return "Flat"
+    word = "Rising" if v > 0 else "Falling"
+    return f"{word} Fast" if abs(v) >= fast else word
+
+
+def momentum_tone(word):
+    """A MOMENTUM word -> tone; anything else (the cold-cache dash) is flat."""
+    return MOMENTUM_TONE.get(str(word or "").strip().lower(), "flat")
+
+
 def band_tone(total):
     """The 0-10 composite's traffic band as a tone: >= 6.5 pos, <= 4.5 neg,
     else warn. No reading is FLAT, never the caution tone."""

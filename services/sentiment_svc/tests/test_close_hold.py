@@ -320,3 +320,37 @@ def test_the_sector_figure_comes_from_the_quotes_the_score_read():
 def test_no_sector_quotes_is_no_figure(live):
     from services.sentiment_svc import compute
     assert compute._live_sector_pct(live) is None
+
+
+# --- the Momentum word ----------------------------------------------------------
+
+def test_the_momentum_word_is_published_from_the_three_session_change(monkeypatch):
+    from services.sentiment_svc import compute
+    live = {"composite": {"total_score": "4.66", "aggregate_confidence": 0.9}}
+    out = compute.derive_composite_extras(
+        live, [], [], live_closes=[1.0, 3.0, 3.51, 3.18, 5.5])
+    assert out["velocity"]["values"]["roc_3d"] == pytest.approx(1.15)
+    assert out["momentum"] == "Rising"
+    monkeypatch.setattr(compute.composite_config, "momentum_bands",
+                        lambda: (2.0, 3.0))
+    out = compute.derive_composite_extras(
+        live, [], [], live_closes=[1.0, 3.0, 3.51, 3.18, 5.5])
+    assert out["momentum"] == "Flat"
+
+
+def test_too_little_history_publishes_no_momentum_word():
+    from services.sentiment_svc import compute
+    live = {"composite": {"total_score": "4.66", "aggregate_confidence": 0.9}}
+    out = compute.derive_composite_extras(live, [], [], live_closes=[5.5])
+    assert out["momentum"] is None
+
+
+def test_the_momentum_bands_come_from_config_and_refuse_a_bad_pair(monkeypatch):
+    import composite_config as cc
+    assert cc.momentum_bands() == (0.5, 1.5)
+    for bad in ({"flat": 2.0, "fast": 1.0}, {"flat": 0, "fast": 1.0},
+                {"flat": True, "fast": "x"}, "nonsense"):
+        monkeypatch.setattr(cc, "load", lambda bad=bad: {"momentum": bad})
+        assert cc.momentum_bands() == (0.5, 1.5), bad
+    monkeypatch.setattr(cc, "load", lambda: {"momentum": {"flat": 1, "fast": 2.5}})
+    assert cc.momentum_bands() == (1.0, 2.5)

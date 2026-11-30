@@ -985,11 +985,12 @@ def trend_pill_tooltip(derived):
 # returns (size, bias, signal) and the service writes all three onto ``derived``
 # — so the strip reads them rather than deriving anything, and needs no
 # composite total of its own. The titles are the Market Regime console's own
-# words, BIAS (its label) and STRENGTH & MOMENTUM (its descriptor; by request,
-# 2026-11-30), imported rather than restated for the reason at the
+# words, BIAS and STRENGTH (its labels; the tile read "Strength & Momentum"
+# for a day, until the console split the two and the band word kept only the
+# first), imported rather than restated for the reason at the
 # top of this file: the two screens describe one number, and the words that
 # explain it are as easy to drift as the number would be.
-_BAND_TITLE_FIELD = {"bias": "label", "signal": "descriptor"}
+_BAND_TITLE_FIELD = {"bias": "label", "signal": "label"}
 _BAND_TILES = tuple((x["key"], x[_BAND_TITLE_FIELD[x["key"]]])
                     for x in _SIGNAL_TILE_DEFS
                     if x["key"] in ("bias", "signal"))
@@ -1004,7 +1005,7 @@ _BAND_TONE_CLASS = {"pos": CON_POS, "neg": CON_NEG, "warn": CON_WARN,
 
 
 def signal_band_facts(derived):
-    """The strip's Bias and Strength & Momentum tiles: ``{"key",
+    """The strip's Bias and Strength tiles: ``{"key",
     "label", "value", "cls", "tip"}`` each, in the console's own order.
 
     A cold composite prints the em dash at the muted tone and NEVER a band

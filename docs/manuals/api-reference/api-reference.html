@@ -1126,7 +1126,7 @@ outside the session.</p>
 <tr>
 <td><code>cache:sentiment:composite</code></td>
 <td><code>events:sentiment:composite</code></td>
-<td><code>{live, composite_at, proxy_up, derived, session, held, refresh_sec}</code>: <code>session</code> is the ISO date of the session the reading was scored in (null outside one), <code>held</code> is true while the closing reading is being kept (<code>composite_at</code> is then the time of that reading), <code>refresh_sec</code> is the time to the next refresh; <code>derived.sector_value</code> is the cap-weighted sector move the Sector Performance score was read from</td>
+<td><code>{live, composite_at, proxy_up, derived, session, held, refresh_sec}</code>: <code>session</code> is the ISO date of the session the reading was scored in (null outside one), <code>held</code> is true while the closing reading is being kept (<code>composite_at</code> is then the time of that reading), <code>refresh_sec</code> is the time to the next refresh; <code>derived.sector_value</code> is the cap-weighted sector move the Sector Performance score was read from; <code>derived.momentum</code> is the three-session change as a word (Rising Fast, Rising, Flat, Falling, Falling Fast, or null with too little history)</td>
 </tr>
 <tr>
 <td><code>cache:sentiment:history</code></td>

@@ -39,3 +39,11 @@ max_skew_min = 30
 # the close, under a label that said "at the close". false = score around the
 # clock, as before.
 hold = true
+
+[momentum]
+# The Momentum tile on the Sentiment page: how far the 0 to 10 score has moved
+# against its closing value three sessions ago. Less than `flat` either way
+# reads Flat; `fast` or more reads Rising Fast or Falling Fast; in between,
+# Rising or Falling. Both are judgements, not fitted values.
+flat = 0.5
+fast = 1.5
