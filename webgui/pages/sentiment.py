@@ -625,6 +625,10 @@ SIGNAL_TILE_DEFS = [
 ]
 
 
+# The Bias tile's footer once the band has a size: "POSITION SIZE 0.85x".
+SIZE_DESCRIPTOR = "POSITION SIZE"
+
+
 def _band_tone(total):
     """Composite traffic band -> tone key (>= 6.5 pos / <= 4.5 neg / else warn).
 
@@ -708,9 +712,18 @@ def signal_tile_rows(t, prev_total):
     }
     # ``tip`` is the word's hover — "" on YESTERDAY / CHANGE, and on a dashed
     # BIAS / SIGNAL tile, so an absent reading has nothing to explain.
-    return [dict(d, value=t.get(d["key"], "—"), tone=tones[d["key"]],
+    rows = [dict(d, value=t.get(d["key"], "—"), tone=tones[d["key"]],
                  tip=band_word_picture(d["key"], t.get(d["key"])))
             for d in SIGNAL_TILE_DEFS]
+    # The position size the band carries was computed and shown nowhere but
+    # the Bias word's hover. It is the one number the band turns into an
+    # action, so the Bias tile states it.
+    size = str(t.get("modifier") or "").strip()
+    if size and size != "—":
+        for r in rows:
+            if r["key"] == "bias":
+                r["descriptor"] = f"{SIZE_DESCRIPTOR} {size}"
+    return rows
 
 
 def _parse_iso(value):
@@ -770,6 +783,10 @@ def render():
         state["live"] = composite.get("live")
         state["composite_at"] = composite.get("composite_at")
         state["proxy_up"] = composite.get("proxy_up")
+        # After the close the service keeps publishing the closing reading
+        # (``held``), and says when its next reading is due (``refresh_sec``).
+        state["held"] = bool(composite.get("held"))
+        state["refresh_sec"] = composite.get("refresh_sec")
         # Scoring-derived values (weights/size/bias/signal/velocity/divergence/
         # trend) computed in the service; the page only formats them.
         state["derived"] = composite.get("derived") or {}
@@ -796,6 +813,7 @@ def render():
         "snaps": [], "spy": [], "intraday": [], "sector": None, "live": None,
         "industries": {}, "expanded": set(), "derived": {}, "sector_summary": {},
         "composite_at": None, "sector_at": None, "proxy_up": None,
+        "held": False, "refresh_sec": None,
         "regime": {}, "regime_points": [],
         # last-seen bus cache versions for the fetch-free repaint timer
         "comp_ver": None, "sec_ver": None, "regime_ver": None,
@@ -937,14 +955,20 @@ def render():
                     ui.label(r["conf"]).classes("text-sm w-[50px]")
 
     def _comp_context():
-        """(rotation_value, sector_value) from loaded sector data, or (None, None).
-        ``sector_value`` (cap-weighted pct) comes from the service-computed
-        sector summary; ``rotation_value`` is the dual-momentum interp string."""
-        sec = state["sector"]
-        if not sec:
-            return None, None
+        """(rotation_value, sector_value) for the Components popup.
+        ``sector_value`` (cap-weighted pct) is the composite's own figure;
+        ``rotation_value`` is the sectors view's dual-momentum string, used
+        only when the composite snapshot carries none of its own."""
+        sec = state["sector"] or {}
         rotation_value = (sec.get("dual") or {}).get("interp")
-        wpct = (state.get("sector_summary") or {}).get("wpct")
+        derived = state.get("derived") or {}
+        if "sector_value" in derived:
+            # The move the Sector Performance SCORE was read from. The hourly
+            # sectors view is up to an hour older than the score beside it:
+            # +0.67% (scored 6.67 at 14:38) sat next to a live 6.11.
+            wpct = _reading(derived.get("sector_value"))
+        else:               # a payload from before the service published it
+            wpct = (state.get("sector_summary") or {}).get("wpct") if sec else None
         sector_value = f"{wpct:+.2f}%" if wpct is not None else None
         return rotation_value, sector_value
 
@@ -969,7 +993,11 @@ def render():
         # The console repaints from the SAME derived values the rest of the page
         # uses, so the two halves can never disagree about a number.
         _trend = derived.get("trend") or {}
+        # A held reading says when it was taken, on both cards it feeds.
+        _held_note = (console_page.close_note(as_of=state.get("composite_at"))
+                      if state.get("held") else "")
         console_page.apply(console_root, {
+            "sentiment_close": _held_note,
             "sent_arcs": sentiment_arcs(live, snaps),
             "trend_arcs": trend_arcs(derived),
             "bias": comp.get("bias"),
@@ -1057,6 +1085,14 @@ def render():
 
     from datetime import timedelta
 
+    def _refresh_sec():
+        """Seconds to the next reading, as the service published it: 2 minutes
+        in session, 15 off-hours. The line added a fixed 2 minutes, so after
+        the close it promised a read thirteen minutes early. 120 for a payload
+        from before the field existed."""
+        sec = _reading(state.get("refresh_sec"))
+        return sec if sec is not None and sec > 0 else 120
+
     @guard
     def _render_status():
         """The one status line: what the header's Updated stamp cannot say.
@@ -1070,8 +1106,12 @@ def render():
         when the SECTOR feed last published, and whether the proxy is up."""
         parts = [console_page.session_label()]
         ca = _parse_iso(state.get("composite_at"))
-        if ca:
-            parts.append(f"Next ~{_ct_clock(ca + timedelta(seconds=120))} CT")
+        if ca and state.get("held"):
+            # Nothing is due: the closing reading stays until the next session.
+            parts.append(f"Closing read {_ct_clock(ca)} CT")
+        elif ca:
+            parts.append(
+                f"Next ~{_ct_clock(ca + timedelta(seconds=_refresh_sec()))} CT")
         sa_str = _ct_clock(state.get("sector_at"), "%H:%M:%S")
         if sa_str:
             parts.append(f"Sectors {sa_str} CT")

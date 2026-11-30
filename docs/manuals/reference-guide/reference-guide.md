@@ -1640,8 +1640,8 @@ convention: 50 is neutral, 100 is strongly bullish.
 |---|---|
 | Service | `sentiment_svc` (:8210) |
 | Cache keys | `cache:sentiment:composite`, `:regime`, `:regime_history`, `:intraday_history`, `:sectors` |
-| Composite refresh | **Every 2 minutes** during market hours (every 15 minutes off-hours) |
-| Trend refresh | **Every 15 minutes** |
+| Composite refresh | **Every 2 minutes** during market hours. From the close until midnight Central before the next session the closing reading is kept; before the open it is read every 15 minutes |
+| Trend refresh | **Every 15 minutes** during market hours; kept at the close outside them |
 | Regime refresh | **Every 5 minutes** during market hours; holds the last read outside them, and the dial says when it was read |
 | Intraday graphs | Recorded every 2 minutes, rolling last 5 trading days |
 
@@ -5709,7 +5709,7 @@ What updates when. All times US Central.
 | Gamma collection | **1 min** | 08:00–15:20 | ~90 symbols; five series each. A poll that overruns its minute skips the next one |
 | Flow-alert detection | **1 min** | With the gamma collection | |
 | Opportunity Board | **1 min** | With the gamma collection | Spot/Day % overlaid on the ~30 s header tick |
-| Sentiment composite | **2 min** | Market hours | 15 min off-hours |
+| Sentiment composite | **2 min** | Market hours | Kept at the closing reading after the close; 15 min before the open |
 | Dealer Positioning page | **2 min** | | The page; the data collects every minute |
 | Market Scanner auto-scan | **15 min** | 08:00–15:15 | |
 | Market Trend | **15 min** | | |

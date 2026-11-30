@@ -3231,10 +3231,13 @@ and lowest components.</p>
 <h2 id="intraday-market-trend-directional-0100">Intraday Market Trend (directional 0–100)</h2>
 <p><strong>File:</strong> <code>scoring/intraday_trend.py</code></p>
 <p>A directional 0–100 trend score (50 = neutral, 100 = max bull) recomputed every
-15 minutes, blended from four sub-scores by <code>TREND_WEIGHTS</code>. Its bars are
-regular-hours only, so outside 08:30–15:00 CT "today's session" is the last one,
-and the Market Trend cards say so where the scale usually sits ("AT WED CLOSE",
-from the calendar, since the payload carries no time of its own):</p>
+15 minutes during the session, blended from four sub-scores by <code>TREND_WEIGHTS</code>.
+Its bars are regular-hours only, so outside 08:30–15:00 CT (or a half day's
+early close) it is not recomputed: the last in-session value is kept, and the
+Market Trend cards say so where the scale usually sits ("AT WED CLOSE", from
+the calendar, since the payload carries no time of its own). After a restart
+outside the session the service takes the trend back from
+<code>cache:sentiment:composite</code> instead of computing a new one:</p>
 <pre><code>TREND_WEIGHTS = {price: 0.45, breadth: 0.25, sector: 0.20, vix: 0.10}
 </code></pre>
 <p>Each sub-score returns <code>TrendSub(score, confidence)</code>; <code>blend_trend</code> combines them
@@ -8820,7 +8823,7 @@ the source; this table is a summary of them.</p>
 <tbody>
 <tr>
 <td>sentiment_svc</td>
-<td>Composite refresh every <strong>120 s</strong> (<code>REFRESH_INTERVAL_SEC</code>), throttled to one refresh per <strong>15 min</strong> off-hours (<code>_OFFHOURS_INTERVAL_MIN</code>); directional trend recompute every <strong>900 s</strong> (<code>TREND_INTERVAL_SEC</code>); market-regime recompute every <strong>5 min</strong> (<code>REGIME_INTERVAL_MIN</code>); order-flow publish every <strong>30 s</strong> (<code>ORDER_FLOW_PUBLISH_SEC</code>); <strong>momentum cascade once nightly at 16:20</strong> (<code>momentum_due</code>); rotation at startup / on demand.</td>
+<td>Composite refresh every <strong>120 s</strong> (<code>REFRESH_INTERVAL_SEC</code>) in session, one per <strong>15 min</strong> off-hours (<code>_OFFHOURS_INTERVAL_MIN</code>); from the session close until midnight Central before the next session that refresh republishes the closing reading instead of scoring a new one (<code>config/sentiment.toml [after_close] hold</code>); directional trend recompute every <strong>900 s</strong> (<code>TREND_INTERVAL_SEC</code>), in session only while the hold is on; market-regime recompute every <strong>5 min</strong> (<code>REGIME_INTERVAL_MIN</code>); order-flow publish every <strong>30 s</strong> (<code>ORDER_FLOW_PUBLISH_SEC</code>); <strong>momentum cascade once nightly at 16:20</strong> (<code>momentum_due</code>); rotation at startup / on demand.</td>
 </tr>
 <tr>
 <td>options_svc</td>

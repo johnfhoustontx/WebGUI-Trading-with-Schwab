@@ -1625,6 +1625,20 @@ def _usable_closes(live_closes) -> list:
     return out
 
 
+def _live_sector_pct(live):
+    """Cap-weighted sector move (percent) from the live snapshot's own sector
+    quotes - the quotes ``sectors_score`` scored - or None when it has none."""
+    rt = (live or {}).get("_sector_runtime")
+    if not isinstance(rt, dict) or not rt.get("quotes"):
+        return None
+    try:
+        wpct, _ = scoring_sector.weighted_sector_pct(
+            rt.get("sector_data"), rt.get("quotes"))
+    except Exception:  # noqa: BLE001 — no figure, never a wrong one.
+        return None
+    return _as_finite(wpct)
+
+
 def derive_composite_extras(live, snaps, spy, trend=None, trend_30d=None,
                             trend_7d=None, live_closes=None):
     """Scoring-derived values for the GUI's composite view.
@@ -1745,6 +1759,10 @@ def derive_composite_extras(live, snaps, spy, trend=None, trend_30d=None,
         # The prior session's total on the SAME basis as today's, for the
         # Yesterday and Change tiles. None when there is no such session.
         "prev_total": prior_scores[-1] if prior_scores else None,
+        # The cap-weighted sector move the Sector Performance SCORE was read
+        # from, for the Components popup. The popup used the hourly sectors
+        # view figure instead: +0.67% from 14:38 beside a 6.11 scored later.
+        "sector_value": _live_sector_pct(live),
         "trend": trend if trend is not None else _neutral_trend(),
         "trend_7d": trend_7d if trend_7d is not None else _neutral_trend(),
         "trend_30d_ago": trend_30d if trend_30d is not None else _neutral_trend(),

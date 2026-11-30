@@ -425,6 +425,11 @@ Detail: [development notes](docs/reference/webgui-dev-notes.md) (the NaN section
   no VWAP term and one timeframe of one. Velocity, the regime-break flag and
   `derived.prev_total` compare the live composite with LIVE closes, never with the
   stored history.
+- After the session close the composite and the trend are HELD at the last
+  in-session reading (`handlers._held_composite`, `_trend_is_held`;
+  `config/sentiment.toml [after_close]`), and the composite is live again from
+  midnight Central on a trading day. The sentiment gates end at
+  `session_close_on`, so a half day stops at its early close.
 - A session-scoped scorer gets ONE session (`_session_frame`);
   `calculate_ema_alignment` raises on a timeframe name it does not know.
 - `technical.calculate_adx` and `_adx_series` seed differently on purpose: compare

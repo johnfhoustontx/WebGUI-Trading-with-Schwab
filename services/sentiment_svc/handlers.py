@@ -31,6 +31,9 @@ from services.sentiment_svc import (
 from shared.contracts.sentiment import (CompositeSnapshot, MomentumSnapshot,
                                         RegimeState)
 
+# ``compute`` (imported above) has put sentiment-dashboard on ``sys.path``.
+import composite_config  # noqa: E402  (config/sentiment.toml)
+
 log = logging.getLogger(__name__)
 
 # Persisted directional Market-Trend state. ``last_ts`` is a monotonic timestamp
@@ -104,6 +107,8 @@ def _maybe_recompute_trend(bus, highs_lows=None):
     from services import _proxy
     pending_alert = None   # (prev, new, trend) captured under the lock, SENT after
     with _TREND_LOCK:
+        if _trend_is_held(bus):
+            return
         now = time.monotonic()
         if not scheduler.trend_due(now, _TREND["last_ts"]):
             return
@@ -182,6 +187,73 @@ def _maybe_recompute_trend(bus, highs_lows=None):
             state_alert.send_state_transition(*pending_alert)
         except Exception:  # noqa: BLE001
             log.exception("state transition notify failed")
+
+
+def _trend_is_held(bus) -> bool:
+    """True when the trend must NOT be recomputed: the session is closed, the
+    hold is on, and there is a trend to keep. Call under ``_TREND_LOCK``.
+
+    The trend reads regular-hours bars, and the page labels it "AT MON CLOSE"
+    outside them - but it was recomputed every 15 minutes all night on
+    after-hours quotes, its smoothing sliding the number under that label (65
+    at the 2026-11-30 close, 59 forty-five minutes later). After a restart
+    outside the session the trend is taken back from the published view rather
+    than computed fresh; with nothing published, one compute seeds it."""
+    if not composite_config.hold_after_close() or _is_rth_now():
+        return False
+    if _TREND["trend"] is not None:
+        return True
+    return _seed_trend_from_cache(bus)
+
+
+def _seed_trend_from_cache(bus) -> bool:
+    """Refill ``_TREND`` from the published composite view: its trend, with the
+    hysteresis and smoothing carry. False when there is none to take (no view,
+    or the neutral placeholder, which has confidence 0)."""
+    try:
+        env = bus.cache_get(CACHE_COMPOSITE)
+        derived = (env.payload or {}).get("derived") if env is not None else None
+        trend = (derived or {}).get("trend")
+        if not isinstance(trend, dict) or not trend.get("confidence"):
+            return False
+        _TREND.update(
+            history=list(trend.get("state_history") or []),
+            committed=trend.get("state"),
+            smoothed=trend.get("smoothed_score"),
+            trend=trend,
+            trend_7d=derived.get("trend_7d"),
+            trend_30d=derived.get("trend_30d_ago"))
+        return True
+    except Exception:  # noqa: BLE001 — no seed means one fresh compute.
+        log.exception("held trend could not be read back")
+        return False
+
+
+def _held_composite(bus, now=None):
+    """The closing ``cache:sentiment:composite`` payload to keep publishing, or
+    None when the composite should be scored live.
+
+    Held: the hold is on, the clock is outside ``scheduler.live_window``, and
+    the published payload was scored IN the session that last closed (its
+    ``session`` stamp). Anything else - no payload, one from an older session,
+    one scored off-hours before this rule existed - is not a closing reading,
+    and the refresh scores live as it always did."""
+    try:
+        if not composite_config.hold_after_close():
+            return None
+        now = now or _dt.datetime.now(_ZI("America/Chicago"))
+        if scheduler.live_window(now):
+            return None
+        env = bus.cache_get(CACHE_COMPOSITE)
+        payload = env.payload if env is not None else None
+        if not isinstance(payload, dict) or not payload.get("live"):
+            return None
+        if payload.get("session") != scheduler.last_session(now):
+            return None
+        return payload
+    except Exception:  # noqa: BLE001 — unreadable means score live.
+        log.exception("held composite could not be read")
+        return None
 
 
 # Cross-service views (published by options_svc) feeding the aggression axis /
@@ -328,8 +400,12 @@ def _session_date_iso() -> str:
     return _dt.datetime.now(_ZI("America/Chicago")).date().isoformat()
 
 
-def _live_closes() -> list:
+def _live_closes(before=None) -> list:
     """The LIVE composite's last reading of each prior session, oldest first.
+
+    ``before`` is the ISO date the series stops short of: today by default, or
+    the held session's own date, so a closing reading shown on a later day is
+    never differenced against itself.
 
     This is the history the velocity and the regime-break flag are measured
     against. The stored 30-day history is scored by a different method (it has
@@ -347,7 +423,7 @@ def _live_closes() -> list:
                 intraday_history_db.seed_closes(conn)
                 _CLOSES_SEEDED = True
             rows = intraday_history_db.load_closes(
-                conn, before=_session_date_iso())
+                conn, before=before or _session_date_iso())
         return [float(t) for _d, t in rows]
     except Exception:  # noqa: BLE001
         log.exception("live composite closes could not be read")
@@ -703,12 +779,18 @@ def refresh(bus, with_sectors: bool = False) -> None:
     # Breadth's new highs / lows: Schwab has none, so they come from the market
     # service's view (None when they are not today's and fresh).
     highs_lows = new_highs_input.read(bus)
-    live = compute.load_live(highs_lows=highs_lows)
+    # After the close the last reading of the session is HELD, not rescored on
+    # after-hours quotes (config/sentiment.toml [after_close]).
+    held = _held_composite(bus)
+    if held is None:
+        live = compute.load_live(highs_lows=highs_lows)
+        # Validation gate — fail loudly if the composite shape drifts.
+        _composite_gate(live, snaps)
+    else:
+        live = held.get("live")
 
-    # Validation gate — fail loudly if the composite shape drifts.
-    _composite_gate(live, snaps)
-
-    # 15-min directional Market-Trend recompute (gated + state persisted).
+    # 15-min directional Market-Trend recompute (gated + state persisted; it
+    # holds itself outside the session, see ``_trend_is_held``).
     _maybe_recompute_trend(bus, highs_lows=highs_lows)
 
     # Blended market regime: its own 5-min RTH slot, plus the crisis fast path on
@@ -724,17 +806,32 @@ def refresh(bus, with_sectors: bool = False) -> None:
         log.exception("regime crisis check failed")
 
     now_iso = datetime.now(timezone.utc).isoformat()
-    live_closes = _live_closes()
-
-    version = bus.cache_set(CACHE_COMPOSITE, {
-        "live": live,
-        "composite_at": now_iso,
-        "proxy_up": compute.proxy_up(),
-        "derived": compute.derive_composite_extras(
-            live, snaps, spy,
-            trend=_TREND["trend"], trend_30d=_TREND["trend_30d"],
-            trend_7d=_TREND["trend_7d"], live_closes=live_closes),
-    })
+    now_ct = _dt.datetime.now(_ZI("America/Chicago"))
+    if held is None:
+        live_closes = _live_closes()
+        payload = {
+            "live": live,
+            "composite_at": now_iso,
+            "derived": compute.derive_composite_extras(
+                live, snaps, spy,
+                trend=_TREND["trend"], trend_30d=_TREND["trend_30d"],
+                trend_7d=_TREND["trend_7d"], live_closes=live_closes),
+            # The session this reading was scored IN, or None outside one. The
+            # last in-session payload is what ``_held_composite`` keeps.
+            "session": (now_ct.date().isoformat() if _is_rth_now()
+                        else None),
+            "held": False,
+        }
+    else:
+        # Verbatim: the reading, its ``composite_at`` and everything derived
+        # from it stay the closing ones. Republished so a manual Refresh still
+        # gets a version to repaint on and the view does not read as stale.
+        live_closes = _live_closes(before=held.get("session"))
+        payload = dict(held, held=True)
+    payload["proxy_up"] = compute.proxy_up()
+    # When the next reading is due, for the status line on the page.
+    payload["refresh_sec"] = scheduler.refresh_interval_sec(now_ct)
+    version = bus.cache_set(CACHE_COMPOSITE, payload)
     bus.publish(EVENT_COMPOSITE, {"version": version})
 
     # skip_unchanged: the 30-day history is cached per session-day, so most ticks

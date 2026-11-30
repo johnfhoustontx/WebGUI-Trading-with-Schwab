@@ -71,7 +71,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 <div class="titleblock">
   <div class="lockup"><svg class="mark" viewBox="0 0 64 64" width="34" height="34" aria-hidden="true"><rect x="5" y="30.75" width="54" height="2.5" rx="1.25" fill="#5d5294"/><path d="M20 11 L32 23 L44 11" fill="none" stroke="#5d5294" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 53 L32 41 L44 53" fill="none" stroke="#5d5294" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="word">NeuralStrike</span></div>
   <h1>API / Developer Reference</h1>
-  <div class="meta">NeuralStrike · Generated 2026-11-24</div>
+  <div class="meta">NeuralStrike · Generated 2026-11-30</div>
 </div>
 <div class="toc"><span class="toctitle">Contents</span><ul>
 <li><a href="#about-this-document">About this document</a><ul>
@@ -245,7 +245,7 @@ keys that feed it. Menu order matches the rail.</p>
 <tr>
 <td><strong>Paper Ledger</strong></td>
 <td><code>options_svc</code></td>
-<td><code>cache:options:paper_trades</code>, <code>:paper_analyze</code>, <code>:paper_create</code> (the Paper button's answer, read by Market Scanner and Strategy Finder)</td>
+<td><code>cache:options:paper_trades</code>, <code>:paper_analyze</code>, <code>:paper_create</code> (the Paper button's answer, read by Market Scanner and Strategy Finder), <code>:paper_live</code> (the open trades' live P&amp;L, <code>{"marks": {trade_id: {"unrealized_pnl": total $, "current_value": per share}}}</code>, every 3 s in the regular session, <code>skip_unchanged</code>; <code>{"marks": {}}</code> outside it)</td>
 </tr>
 <tr>
 <td><strong>Paper Account</strong></td>
@@ -1027,7 +1027,7 @@ a contract (listed in <em>Cache Key Index</em>).</p>
 <td><code>PortfolioModel</code></td>
 <td><code>portfolio.py</code></td>
 <td><code>cache:portfolio:positions</code></td>
-<td><code>holdings_rows[]</code>, <code>sector_rows[]</code>, <code>performance_rows[]</code>, <code>suggestions{}</code>, <code>proxy_up</code>, <code>streaming</code>, <code>errors[]</code>, <code>timestamp</code></td>
+<td><code>holdings_rows[]</code>, <code>account_groups[]</code> (per account: alias, totals, <code>shares_rows</code>, <code>option_rows</code>, <code>other_rows</code>), <code>sector_rows[]</code>, <code>performance_rows[]</code>, <code>suggestions{}</code>, <code>proxy_up</code>, <code>streaming</code>, <code>errors[]</code>, <code>timestamp</code></td>
 </tr>
 <tr>
 <td><code>MarketDashboard</code></td>
@@ -1086,7 +1086,11 @@ side-effect commands older than <code>side_effect_max_sec</code> (180 s). A drop
 <code>paper_create</code> or <code>x_post</code> is answered on its result view.</p>
 <h2 id="sentiment-service-8210">Sentiment service — :8210</h2>
 <p><strong>Entry:</strong> <code>services/sentiment_svc/app.py</code>. <strong>Scheduler:</strong> full refresh at startup,
-composite-only every 120 s, trend recompute gated to 15 min, rotation at startup.</p>
+composite-only every 120 s, trend recompute gated to 15 min, rotation at startup.
+After the session close (<code>config/sentiment.toml [after_close] hold</code>, on by
+default) the composite view is republished unchanged with <code>held: true</code> until
+midnight Central before the next session, and the trend is not recomputed
+outside the session.</p>
 <p><strong>Commands (<code>cmd:sentiment</code>):</strong></p>
 <table>
 <thead>
@@ -1122,7 +1126,7 @@ composite-only every 120 s, trend recompute gated to 15 min, rotation at startup
 <tr>
 <td><code>cache:sentiment:composite</code></td>
 <td><code>events:sentiment:composite</code></td>
-<td><code>{live, composite_at, proxy_up, derived}</code></td>
+<td><code>{live, composite_at, proxy_up, derived, session, held, refresh_sec}</code>: <code>session</code> is the ISO date of the session the reading was scored in (null outside one), <code>held</code> is true while the closing reading is being kept (<code>composite_at</code> is then the time of that reading), <code>refresh_sec</code> is the time to the next refresh; <code>derived.sector_value</code> is the cap-weighted sector move the Sector Performance score was read from</td>
 </tr>
 <tr>
 <td><code>cache:sentiment:history</code></td>
@@ -3303,7 +3307,7 @@ missing header, <strong>401</strong>. <code>proxy_client._apply_secret(session)<
 <tr>
 <td><code>/positions/{account_hash}</code></td>
 <td>GET</td>
-<td>Normalized positions (net qty; options carry underlying)</td>
+<td>Normalized positions (net qty; options carry underlying; <code>description</code> is Schwab's name, <code>""</code> when absent), and <code>balances: {cash}</code> - Schwab's <code>cashBalance</code> from the same response, <code>null</code> when absent</td>
 </tr>
 <tr>
 <td><code>/transactions/{account_hash}</code></td>

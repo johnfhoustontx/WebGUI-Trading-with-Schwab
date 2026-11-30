@@ -30,3 +30,12 @@ highs_lows_window = "52w"
 # left out of the VIX complex. Outside regular hours $VIX keeps printing while
 # the other two stop at 15:15 CT, so their ratios paired two different days.
 max_skew_min = 30
+
+[after_close]
+# Once the session has closed (the early close on a half day), keep showing
+# its last reading of the composite and the trend until midnight Central before
+# the next session, instead of scoring after-hours quotes. On 2026-11-30 the
+# composite moved 4.76 to 4.67 and the trend 65 to 59 in the 45 minutes after
+# the close, under a label that said "at the close". false = score around the
+# clock, as before.
+hold = true

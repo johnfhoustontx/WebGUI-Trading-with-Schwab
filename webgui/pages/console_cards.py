@@ -149,16 +149,18 @@ def _link(text):
 
 
 # --- 4.1 Sentiment ----------------------------------------------------------
-def render_sentiment_card(arcs, bias, total, confidence, picture=""):
+def render_sentiment_card(arcs, bias, total, confidence, picture="", close=""):
     """Hero + bias pill + Day/Week/Month meters + model-confidence footer.
-    ``picture`` is the Bias word's hover sentence."""
+    ``picture`` is the Bias word's hover sentence; ``close`` says when a HELD
+    reading was taken ("AS OF MON 14:58 CT"), empty for a live one."""
     from nicegui import ui
     day = (arcs[0].get("value") if arcs else None)
     week = (arcs[1].get("value") if arcs and len(arcs) > 1 else None)
     _, hero_hex = hero_parts(day)
     conf = K._safe(confidence)
     with ui.column().classes(CARD_SHELL):
-        _card_head("MARKET SENTIMENT", "SCALE 0—100")
+        _card_head("MARKET SENTIMENT", card_meta(close),
+                   CLOSE_META if close else None)
         pill = f"{str(bias or '').upper()} {total}".strip() if bias else ""
         _hero(day, pill, hero_hex, "DAY READ",
               delta_parts(day, week, "WEEK"), pill_tip=picture)
@@ -210,7 +212,13 @@ def render_trend_card(arcs, short_state, verdict, guidance, picture="",
 
 
 # --- 4.3 Signals ------------------------------------------------------------
-def render_signals_card(rows, velocity_values, divergence_detail):
+def signals_meta(reads, close=""):
+    """The Signals card's head note: how many tiles have a reading, and whether
+    they are live or the held closing ones. It read "LIVE" all night."""
+    return f"{reads} READS · {close or 'LIVE'}"
+
+
+def render_signals_card(rows, velocity_values, divergence_detail, close=""):
     """2x2 readout matrix + the three signed ROC/z meters + divergence alert.
 
     The 2x2 restores the handoff's layout. The page's own 1x4 stack exists
@@ -221,8 +229,9 @@ def render_signals_card(rows, velocity_values, divergence_detail):
     rows = list(rows or [])
     reads = sum(1 for r in rows if str(r.get("value", "—")) != "—")
     with ui.column().classes(f"{CARD_SHELL} gap-4"):
-        _card_head("SIGNALS", f"{reads} READS · LIVE",
-                   f"text-[10px] tracking-[.18em] {CON_ACCENT}")
+        _card_head("SIGNALS", signals_meta(reads, close),
+                   CLOSE_META if close
+                   else f"text-[10px] tracking-[.18em] {CON_ACCENT}")
         # The 1px gap IS the hairline grid — the handoff's own technique.
         with ui.element("div").classes(
                 f"grid grid-cols-2 gap-px w-full {K.HAIRLINE} "

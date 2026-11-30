@@ -52,7 +52,7 @@ def session_label(now=None):
         now = now or dt.datetime.now(CT)
         if not cal.is_trading_day(now.date()):
             return "US EQUITIES · CLOSED"
-        if cal.is_regular_hours(now):
+        if cal.is_session_open(now):       # ends at a half day's early close
             return "US EQUITIES · RTH"
         if cal.is_extended_hours(now):
             return "US EQUITIES · EXT"
@@ -77,7 +77,10 @@ def close_note(now=None, as_of=None):
     try:
         from shared import market_calendar as cal
         now = now or dt.datetime.now(CT)
-        if cal.is_regular_hours(now):
+        # ``is_session_open``, not ``is_regular_hours``: on a half day the
+        # session is over at its early close, and from then on the reading IS
+        # that day's close.
+        if cal.is_session_open(now):
             return ""
         if isinstance(as_of, str) and as_of:
             try:
@@ -87,7 +90,7 @@ def close_note(now=None, as_of=None):
             if at is not None and at.tzinfo is not None:
                 return f"AS OF {at.astimezone(CT):%a %H:%M} CT".upper()
         today = now.astimezone(CT).date()
-        if cal.is_trading_day(today) and now >= cal.regular_close_on(today):
+        if cal.is_trading_day(today) and now >= cal.session_close_on(today):
             day = today
         else:
             day = cal.prev_trading_day(today)
@@ -121,14 +124,16 @@ def apply(container, ctx):
                 "grid grid-cols-[1fr_1fr_1.05fr] gap-5 w-full items-stretch"):
             CARDS.render_sentiment_card(
                 ctx.get("sent_arcs"), ctx.get("bias"), ctx.get("total"),
-                ctx.get("confidence"), ctx.get("bias_picture"))
+                ctx.get("confidence"), ctx.get("bias_picture"),
+                close=ctx.get("sentiment_close"))
             CARDS.render_trend_card(
                 ctx.get("trend_arcs"), ctx.get("trend_short"),
                 ctx.get("trend_verdict"), ctx.get("trend_guidance"),
                 ctx.get("trend_picture"), close=ctx.get("trend_close"))
             CARDS.render_signals_card(
                 ctx.get("signal_rows"), ctx.get("velocity_values"),
-                ctx.get("divergence_detail"))
+                ctx.get("divergence_detail"),
+                close=ctx.get("sentiment_close"))
         points = ctx.get("regime_points")
         with ui.element("div").classes(
                 "grid grid-cols-[minmax(340px,396px)_1fr] gap-[22px] w-full "

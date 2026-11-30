@@ -1725,14 +1725,23 @@ pulls it *down*.
   5 minutes during market hours; outside them it holds the last read and says
   when it was taken (**AS OF WED 14:56 CT**). Says
   "Unclear" when the evidence is genuinely weak rather than guessing.
-- **Before the open and overnight** — the Market Trend card reads the last
-  session too (**AT WED CLOSE** in its corner). The score keeps updating on
-  fewer inputs: breadth, put/call, VIX1D and VIX9D have no live reading then, so
-  they are left out rather than scored.
+- **After the close** — the score, the Bias and Signal tiles and the Market
+  Trend card all stay at the session's last reading, and each card says when
+  it was taken (**AS OF MON 14:58 CT**, **AT MON CLOSE**). Nothing is scored on
+  after-hours quotes. On a half day the session ends at the early close.
+- **Before the open** — from midnight Central on a trading day the score is
+  live again, on fewer inputs: breadth, put/call, VIX1D and VIX9D have no live
+  reading then, so they are left out rather than scored. The Market Trend card
+  keeps the last session's close until the open.
+- **Position size** — the line under the Bias word (**POSITION SIZE 0.85x**) is
+  the size that goes with it: 1.25x or 1.10x when Long, 1.00x when Neutral,
+  0.85x when Cautious, 0.70x when Short.
 - **Daily Sentiment & Trend** — the two color-coded intraday graphs (last 5 days).
 - **Sector & Industry**, **Sector Rotation** and **RRG** now have their own tabs
   along the top.
-- Updates itself every ~2 minutes; **Refresh** forces it.
+- Updates itself every ~2 minutes during the session; **Refresh** forces it.
+  The line under the title says when the next reading is due, or
+  **Closing read 14:58 CT** while the closing one is being kept.
 """,
     "/sentiment/sectors": """
 **Sector & Industry — the simple version**

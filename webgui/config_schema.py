@@ -2115,6 +2115,15 @@ _SENTIMENT = ConfigFile(
                   "different days.",
                   kind="int", unit="min", min=1, max=1440, step=5),
         )),
+        Section("After the close", "What the Sentiment page shows once the "
+                "session is over.", (
+            Field("after_close.hold", "Keep the closing reading",
+                  "On: from the close (the early close on a half day) until "
+                  "midnight Central before the next session, the sentiment "
+                  "score and the trend stay at the session's last reading. "
+                  "Off: both are scored around the clock on after-hours "
+                  "quotes.", kind="bool"),
+        )),
     ),
 )
 

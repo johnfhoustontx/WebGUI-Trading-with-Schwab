@@ -10,6 +10,7 @@ scaffold as ``make_app(scheduler=loop)``; the scaffold runs it once and the
 loop+sleep here own the cadence.
 """
 import asyncio
+import datetime as _dt
 import logging
 from datetime import time as _time
 from zoneinfo import ZoneInfo
@@ -56,7 +57,8 @@ _MOMENTUM_AT = ((lambda t: (t.hour, t.minute))(mc.slot_times("momentum")["at"]))
 
 
 def _is_rth(now):
-    """Mon-Fri, not a holiday, 08:30 <= t < 15:00 CT (mirrors handlers._is_rth_now).
+    """Mon-Fri, not a holiday, 08:30 <= t < 15:00 CT, or < the early close on a
+    half day (mirrors handlers._is_rth_now).
 
     **The close is EXCLUSIVE, and that is deliberate** — do NOT simplify this to
     a bare ``mc.is_regular_hours(now)``, which is INCLUSIVE at both ends and would
@@ -66,7 +68,46 @@ def _is_rth(now):
     ``test_sentiment_rth_is_one_minute_narrower_than_is_regular_hours`` (and its
     two siblings), which must keep passing after any change here.
     """
-    return mc.is_regular_hours(now) and now.time() < _RTH_END_T
+    ct = _ct(now)
+    return mc.is_regular_hours(now) and ct < _session_close(ct)
+
+
+def _ct(now):
+    """``now`` on the Central clock; a naive ``now`` is Central already."""
+    return now.replace(tzinfo=_CT) if now.tzinfo is None else now.astimezone(_CT)
+
+
+def _session_close(ct):
+    """The close of ``ct``'s session: 15:00 CT (the ``market_snapshot`` window's
+    end, exclusive), or the early close on a half day. Until 2026-11-30 this
+    gate read 15:00 on a half day too, so on 2026-11-27 the composite and the
+    trend were recorded for three hours after the noon close."""
+    regular = _dt.datetime.combine(ct.date(), _RTH_END_T, tzinfo=_CT)
+    return min(regular, mc.session_close_on(ct.date()))
+
+
+def live_window(now) -> bool:
+    """True from midnight Central on a trading day until that session's close:
+    the hours in which the composite is scored from live quotes (the premarket
+    read included). Outside it the closing reading is held - see
+    ``handlers._held_composite``."""
+    ct = _ct(now)
+    return mc.is_trading_day(ct.date()) and ct < _session_close(ct)
+
+
+def last_session(now) -> str:
+    """ISO date of the most recent session that has closed."""
+    ct = _ct(now)
+    d = ct.date()
+    if mc.is_trading_day(d) and ct >= _session_close(ct):
+        return d.isoformat()
+    return mc.prev_trading_day(d).isoformat()
+
+
+def refresh_interval_sec(now) -> int:
+    """Seconds until the next composite refresh is due at ``now``."""
+    return (REFRESH_INTERVAL_SEC if _is_rth(now)
+            else _OFFHOURS_INTERVAL_MIN * 60)
 
 
 def refresh_due(now, last_slot):
@@ -187,7 +228,6 @@ def regime_due(now, last_slot):
 
 
 def _market_now():
-    import datetime as _dt
     return _dt.datetime.now(_CT)
 
 

@@ -49,3 +49,15 @@ def _reset_compute_ttl_caches():
     _clear()
     yield
     _clear()
+
+
+@pytest.fixture(autouse=True)
+def _no_close_hold(monkeypatch):
+    """The after-close hold is OFF unless a test turns it on.
+
+    The hold reads the wall clock (is the session closed?), so with it on,
+    every older test that calls ``handlers.refresh`` would take one path at
+    noon and another at night. Tests of the hold itself set it back and pin
+    the clock."""
+    monkeypatch.setattr(handlers.composite_config, "hold_after_close",
+                        lambda: False)

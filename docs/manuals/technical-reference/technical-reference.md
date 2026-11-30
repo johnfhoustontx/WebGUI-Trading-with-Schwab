@@ -953,10 +953,13 @@ and lowest components.
 **File:** `scoring/intraday_trend.py`
 
 A directional 0–100 trend score (50 = neutral, 100 = max bull) recomputed every
-15 minutes, blended from four sub-scores by `TREND_WEIGHTS`. Its bars are
-regular-hours only, so outside 08:30–15:00 CT "today's session" is the last one,
-and the Market Trend cards say so where the scale usually sits ("AT WED CLOSE",
-from the calendar, since the payload carries no time of its own):
+15 minutes during the session, blended from four sub-scores by `TREND_WEIGHTS`.
+Its bars are regular-hours only, so outside 08:30–15:00 CT (or a half day's
+early close) it is not recomputed: the last in-session value is kept, and the
+Market Trend cards say so where the scale usually sits ("AT WED CLOSE", from
+the calendar, since the payload carries no time of its own). After a restart
+outside the session the service takes the trend back from
+`cache:sentiment:composite` instead of computing a new one:
 
 ```
 TREND_WEIGHTS = {price: 0.45, breadth: 0.25, sector: 0.20, vix: 0.10}
@@ -5227,7 +5230,7 @@ the source; this table is a summary of them.
 
 | Service | Cadence |
 |---------|---------|
-| sentiment_svc | Composite refresh every **120 s** (`REFRESH_INTERVAL_SEC`), throttled to one refresh per **15 min** off-hours (`_OFFHOURS_INTERVAL_MIN`); directional trend recompute every **900 s** (`TREND_INTERVAL_SEC`); market-regime recompute every **5 min** (`REGIME_INTERVAL_MIN`); order-flow publish every **30 s** (`ORDER_FLOW_PUBLISH_SEC`); **momentum cascade once nightly at 16:20** (`momentum_due`); rotation at startup / on demand. |
+| sentiment_svc | Composite refresh every **120 s** (`REFRESH_INTERVAL_SEC`) in session, one per **15 min** off-hours (`_OFFHOURS_INTERVAL_MIN`); from the session close until midnight Central before the next session that refresh republishes the closing reading instead of scoring a new one (`config/sentiment.toml [after_close] hold`); directional trend recompute every **900 s** (`TREND_INTERVAL_SEC`), in session only while the hold is on; market-regime recompute every **5 min** (`REGIME_INTERVAL_MIN`); order-flow publish every **30 s** (`ORDER_FLOW_PUBLISH_SEC`); **momentum cascade once nightly at 16:20** (`momentum_due`); rotation at startup / on demand. |
 | options_svc | Loop tick **30 s** (`POLL_INTERVAL_SEC`). Auto-scan 15-min slots, 08:00–15:15 (`autoscan_due`); **GEX collection every 1 min**, 08:00–15:20 (`_GEX_INTERVAL_MIN`, mirroring `gex_collector.POLL_INTERVAL_MIN`); term structure every **5 min** (`TERM_POLL_INTERVAL_MIN`); **captured-signal** management every **5 min** (`_CAPTURED_MANAGE_INTERVAL_MIN`); **manual** paper entry+manage **hourly at the top of the hour, 09:00–14:00** (`_PAPER_HOURS`, `_PAPER_GRACE_MIN` = 20); paper **expiry settlement at 15:05** — a settle-only pass over the Account and the Ledger, and over the posted trade ideas' Ledger rows (`paper_settle_due`, `[slots.paper_settle]`, grace 120 min); the **trade ideas' Ledger rows** are marked every **5 min** (`idea_marks_due`, `[idea_trades] mark_interval_min`) inside 08:30–15:00 CT at minutes clear of the proxy's busy ones (the scan burst follows `[windows.scan] offset_min`), one slot at most per interval — see *Trade ideas in the Paper Ledger*; header + GEX status each tick in market hours, throttled to one per **5 min** off-hours (`periodic_refresh_due`, skip-unchanged); **Opening Scalp** morning call at **08:36** (`scalp_call_due`, `[slots.scalp]`, grace 20 min), a new 15-minute Opening Scalp call at each of **08:51, 09:06 ... 13:51** (`scalp_intraday_due`, `[intraday]`, grace 5 min) and, at **16:20**, a nightly pass of bar top-up, both study rebuilds, both gradings, the scorecard republish and Model Health (`scalp_bars_due`, `[slots.scalp_bars]`, grace 120 min) and, on **Saturday at 08:00**, the weekly refit of the chance-of-target weights (`scalp_prob_due`, `[slots.scalp_prob]`, grace 180 min) — see *Opening Scalp*. |
 | portfolio_svc | Live SSE ticks; throttled publish ≤ every **2 s** (`PUBLISH_INTERVAL_SEC`); full rebuild (the positions read again from Schwab) every **120 s** (`config/portfolio.toml [refresh] positions_sec`), or **3600 s** off-hours (`offhours_sec`), or on demand. Stop notices: checked every **5 s** in the regular session (`config/portfolio.toml [stop_alerts] interval_sec`), sent after **15 s** held (`confirm_sec`); each watched account's orders read every **60 s** (`orders_sec`). |
 | trade_svc | Analysis on demand. One scheduled job: the watchlist **dividend pull**, once a trading day at or after **06:40 CT** (`[calendar.dividends] refresh_at` in `config/news.toml`); the loop wakes every **60 s** and retries a failed pull after **15 min**. |

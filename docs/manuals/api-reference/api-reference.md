@@ -257,6 +257,10 @@ side-effect commands older than `side_effect_max_sec` (180 s). A dropped
 
 **Entry:** `services/sentiment_svc/app.py`. **Scheduler:** full refresh at startup,
 composite-only every 120 s, trend recompute gated to 15 min, rotation at startup.
+After the session close (`config/sentiment.toml [after_close] hold`, on by
+default) the composite view is republished unchanged with `held: true` until
+midnight Central before the next session, and the trend is not recomputed
+outside the session.
 
 **Commands (`cmd:sentiment`):**
 
@@ -269,7 +273,7 @@ composite-only every 120 s, trend recompute gated to 15 min, rotation at startup
 
 | Cache key | Event | Payload |
 |-----------|-------|---------|
-| `cache:sentiment:composite` | `events:sentiment:composite` | `{live, composite_at, proxy_up, derived}` |
+| `cache:sentiment:composite` | `events:sentiment:composite` | `{live, composite_at, proxy_up, derived, session, held, refresh_sec}`: `session` is the ISO date of the session the reading was scored in (null outside one), `held` is true while the closing reading is being kept (`composite_at` is then the time of that reading), `refresh_sec` is the time to the next refresh; `derived.sector_value` is the cap-weighted sector move the Sector Performance score was read from |
 | `cache:sentiment:history` | (none) | `{snaps[], spy[]}` |
 | `cache:sentiment:sectors` | `events:sentiment:sectors` | `{sector, industries, sector_at, summary}` |
 | `cache:sentiment:rotation` | `events:sentiment:rotation` | `{assessment, weights, risk_threshold, error}` |

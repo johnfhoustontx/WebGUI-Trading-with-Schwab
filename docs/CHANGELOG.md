@@ -4,7 +4,40 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-11-30 (**Portfolio: the positions are read again every 2 minutes, and the interval is a setting.**)
+**Last updated:** 2026-11-30 (**Sentiment: the closing reading is kept after the close, and five smaller fixes on the page.**)
+
+Found by checking the page against the published data at 15:46 CT: every input
+was present and the numbers reconciled, but six things could mislead.
+
+- **The composite and the trend stop at the close.** The service scored both on
+  after-hours quotes every 15 minutes all night: the composite went 4.76 to
+  4.67 and the trend 65 to 59 in 45 minutes, the trend under "AT MON CLOSE" and
+  the tiles under "LIVE". Now `handlers.refresh` republishes the last
+  in-session payload unchanged (`held: true`) from the close until midnight
+  Central before the next session, and `_maybe_recompute_trend` runs in session
+  only. A payload that was not scored in the session that last closed is not
+  held, and the refresh scores live as before. After a restart outside the
+  session the trend, with its smoothing and hysteresis, is read back from the
+  published view. The bridge is still written from the held reading.
+  `config/sentiment.toml [after_close] hold` (Settings → Configuration →
+  Sentiment inputs) turns it off.
+- **Half days.** The service's session gate (`scheduler._is_rth`) ended at
+  15:00 on a half day, so on 2026-11-27 points were recorded until 14:58. It
+  now ends at `market_calendar.session_close_on`. The page's `close_note` and
+  `session_label` use the same close.
+- **The page says when a held reading was taken.** Market Sentiment and Signals
+  read "AS OF MON 14:58 CT"; the status line reads "Closing read 14:58 CT".
+- **"Next ~" is the service's own interval** (`refresh_sec` in the payload: 2
+  minutes in session, 15 off-hours). The page added a fixed 2 minutes.
+- **The Components popup's Sector Performance value** is the move the score was
+  read from (`derived.sector_value`). It showed the hourly sectors view's
+  +0.67% (scored 6.67 at 14:38) beside a live 6.11.
+- **Position size is on the Bias tile** ("POSITION SIZE 0.85x"). It was only in
+  the word's hover.
+- Not changed: the Sector & Industry tabs still take their last read at 14:38,
+  and the Desk's sentiment tiles carry no "as of" note of their own yet.
+
+**Prior —** 2026-11-30 (**Portfolio: the positions are read again every 2 minutes, and the interval is a setting.**)
 
 - `portfolio_svc` read the accounts' positions again every 10 minutes in the
   regular session and hourly outside it, from two constants in

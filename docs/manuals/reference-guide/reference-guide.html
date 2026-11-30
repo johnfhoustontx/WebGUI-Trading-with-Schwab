@@ -71,7 +71,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 <div class="titleblock">
   <div class="lockup"><svg class="mark" viewBox="0 0 64 64" width="34" height="34" aria-hidden="true"><rect x="5" y="30.75" width="54" height="2.5" rx="1.25" fill="#5d5294"/><path d="M20 11 L32 23 L44 11" fill="none" stroke="#5d5294" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 53 L32 41 L44 53" fill="none" stroke="#5d5294" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="word">NeuralStrike</span></div>
   <h1>Reference Guide</h1>
-  <div class="meta">NeuralStrike · Generated 2026-11-29</div>
+  <div class="meta">NeuralStrike · Generated 2026-11-30</div>
 </div>
 <div class="toc"><span class="toctitle">Contents</span><ul>
 <li><a href="#the-app-in-one-page">The app in one page</a><ul>
@@ -2440,11 +2440,11 @@ convention: 50 is neutral, 100 is strongly bullish.</p>
 </tr>
 <tr>
 <td>Composite refresh</td>
-<td><strong>Every 2 minutes</strong> during market hours (every 15 minutes off-hours)</td>
+<td><strong>Every 2 minutes</strong> during market hours. From the close until midnight Central before the next session the closing reading is kept; before the open it is read every 15 minutes</td>
 </tr>
 <tr>
 <td>Trend refresh</td>
-<td><strong>Every 15 minutes</strong></td>
+<td><strong>Every 15 minutes</strong> during market hours; kept at the close outside them</td>
 </tr>
 <tr>
 <td>Regime refresh</td>
@@ -7559,7 +7559,7 @@ in the rail is the one that stops things.</p>
 <td>Sentiment composite</td>
 <td><strong>2 min</strong></td>
 <td>Market hours</td>
-<td>15 min off-hours</td>
+<td>Kept at the closing reading after the close; 15 min before the open</td>
 </tr>
 <tr>
 <td>Dealer Positioning page</td>
