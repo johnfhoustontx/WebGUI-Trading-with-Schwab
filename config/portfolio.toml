@@ -6,6 +6,15 @@
 #   nothing to restart.
 # ─────────────────────────────────────────────────────────────────────────────
 
+[refresh]
+# How often the positions themselves are read again from Schwab (a new or
+# closed trade shows at the next read; the Refresh button reads at once).
+# Prices and marks do not wait for it: they arrive on the streams. Each read
+# is a few Schwab requests and restarts the two price streams on the fresh
+# holdings (services/portfolio_svc/scheduler.py).
+positions_sec = 120            # in the regular session
+offhours_sec = 3600            # outside it, on weekends and on holidays
+
 [holdings]
 # Holdings shows one card per linked Schwab account, in Schwab's own order.
 # An account whose NAME (its alias from config/local/live_orders.toml

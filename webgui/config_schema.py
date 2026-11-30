@@ -3710,12 +3710,25 @@ _ETF_HOLDINGS = ConfigFile(
 # ─────────────────────────────────────────────────────────────────────────────
 _PORTFOLIO = ConfigFile(
     name="portfolio.toml", title="Portfolio", icon="account_balance_wallet",
-    summary="The order the Portfolio page's Holdings tab shows your Schwab "
+    summary="How often your positions are read again from Schwab, the order "
+            "the Portfolio page's Holdings tab shows your "
             "accounts in, the notice when an option trade nears its stop, and the "
             "Progress column.",
     # The portfolio service reads this file on every account fetch.
     restart=(),
     sections=(
+        Section("Refresh", "How often your positions are read again from "
+                "Schwab. A trade you open or close shows at the next read; the "
+                "page's Refresh button reads at once. Prices do not wait for "
+                "it: they arrive on the streams.", (
+            Field("refresh.positions_sec", "In market hours, every",
+                  "Each read is a few Schwab requests and briefly restarts "
+                  "the price streams.",
+                  kind="int", unit="s", min=30, max=3600, step=30),
+            Field("refresh.offhours_sec", "Outside market hours, every",
+                  "Evenings, weekends and holidays, when little changes.",
+                  kind="int", unit="s", min=60, max=86400, step=60),
+        )),
         Section("Holdings", "One card per account, in Schwab's own order.", (
             Field("holdings.last", "Accounts shown last",
                   "An account whose name holds one of these as a whole word, "

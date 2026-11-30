@@ -4,7 +4,20 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-11-30 (**The Desk's top strip is more compact.**)
+**Last updated:** 2026-11-30 (**Portfolio: the positions are read again every 2 minutes, and the interval is a setting.**)
+
+- `portfolio_svc` read the accounts' positions again every 10 minutes in the
+  regular session and hourly outside it, from two constants in
+  `scheduler.py`. Both are now `config/portfolio.toml [refresh]`:
+  `positions_sec` (shipped **120**, was 600) and `offhours_sec` (3600,
+  unchanged), on Settings → Configuration → Portfolio → Refresh.
+- Read each scheduler cycle (`portfolio_config.refresh`), so a saved change
+  needs no restart. A trade opened or closed at Schwab now shows within 2
+  minutes; the Refresh button still reads at once.
+- Each read is a few Schwab requests and restarts the two price streams; the
+  per-symbol history pass is still reused while the holdings are unchanged.
+
+**Prior —** 2026-11-30 (**The Desk's top strip is more compact.**)
 
 - The strip is 73px tall at 1920px, down from 92px (`webgui/pages/desk.py`).
 - The clock tile's "Live · 1m ago" line is a dot at the right of its title:

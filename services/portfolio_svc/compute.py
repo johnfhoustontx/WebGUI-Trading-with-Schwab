@@ -211,7 +211,7 @@ def baseline_signature(model, trades, day=None):
     set of EQUITY holdings (symbol + sector ETF), the cost-weighted entries, or
     the calendar day changes — NOT on every periodic rebuild. ``rebuild`` reuses
     the cached baselines when this is unchanged, eliminating the ~2N+1 serial
-    history fetches the 10-min rebuild used to make unconditionally. The day is
+    history fetches the periodic rebuild used to make unconditionally. The day is
     included so history-derived baselines still refresh at least daily even when
     holdings are static. Defensive — malformed inputs degrade to a best-effort
     signature rather than raising."""

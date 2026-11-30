@@ -31,14 +31,11 @@ from shared import portfolio_config
 _log = logging.getLogger("portfolio_svc.scheduler")
 
 PUBLISH_INTERVAL_SEC = 2      # publish at most this often when ticks are pending
-REBUILD_INTERVAL_SEC = 600    # full rebuild (refresh baselines/sectors) ~10 min
-# Off-hours/weekend/holiday throttle for the PERIODIC full rebuild: the model
-# barely changes when the market is closed, so drop the round-the-clock ~10-min
-# rebuild (each = proxy trade-sync + sector fan-out + baseline stats) to once an
-# hour off-hours. The live tick republish + an explicit "Refresh" command still
-# rebuild immediately (they bypass this gate). Mirrors options_svc's
-# periodic_refresh_due off-hours-throttle pattern.
-OFFHOURS_REBUILD_INTERVAL_SEC = 3600   # full rebuild at most hourly off-hours
+# The PERIODIC full rebuild (the positions read again from Schwab) runs every
+# ``config/portfolio.toml [refresh] positions_sec`` in the regular session and
+# every ``offhours_sec`` outside it, where the model barely changes. Both are
+# read each cycle, so a saved change needs no restart. An explicit "Refresh"
+# command rebuilds at once (it bypasses this gate).
 RECONNECT_WAIT_SEC = 3.0      # base pause before reconnecting a dropped stream
 RECONNECT_WAIT_MAX_SEC = 60.0  # cap on the exponential reconnect backoff
 
@@ -61,18 +58,22 @@ def _market_now():
 
 
 def rebuild_due(secs_since_rebuild, rebuild_requested, *,
-                interval=REBUILD_INTERVAL_SEC,
-                offhours_interval=OFFHOURS_REBUILD_INTERVAL_SEC, now=None):
-    """Whether the loop should do a full PERIODIC rebuild this cycle (pure).
+                interval=None, offhours_interval=None, now=None):
+    """Whether the loop should do a full PERIODIC rebuild this cycle.
 
     An explicit ``rebuild_requested`` (a user "Refresh" command) always forces a
     rebuild, bypassing the market gate. Otherwise the periodic rebuild fires at
-    the normal ``interval`` during regular trading hours, but throttles to the
-    longer ``offhours_interval`` off-hours/weekends/holidays (the model barely
-    changes when the market is closed). ``now`` defaults to the CT market clock.
+    ``interval`` during regular trading hours and at ``offhours_interval``
+    off-hours/weekends/holidays. Either one left out is read from
+    ``config/portfolio.toml [refresh]``. ``now`` defaults to the CT market clock.
     """
     if rebuild_requested:
         return True
+    if interval is None or offhours_interval is None:
+        settings = portfolio_config.refresh()
+        interval = settings["positions_sec"] if interval is None else interval
+        offhours_interval = (settings["offhours_sec"] if offhours_interval is None
+                             else offhours_interval)
     now = now or _market_now()
     threshold = interval if _is_rth(now) else offhours_interval
     return secs_since_rebuild >= threshold

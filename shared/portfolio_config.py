@@ -14,6 +14,11 @@ from repo_paths import PORTFOLIO_TOML
 from shared.config_toml import toml_loader
 
 DEFAULTS = {
+    "refresh": {
+        # Seconds between full re-reads of the positions from Schwab.
+        "positions_sec": 120,     # in the regular session
+        "offhours_sec": 3600,     # outside it
+    },
     "holdings": {
         # Account names holding one of these as a whole word go last.
         "last": ["IRA"],
@@ -96,7 +101,26 @@ _STOP_RANGES = {"near_pct": (1.0, 90.0), "interval_sec": (2, 300),
                 "confirm_sec": (0, 600), "orders_sec": (15, 900),
                 "orders_lookback_days": (1, 365)}
 
+_REFRESH_RANGES = {"positions_sec": (30, 3600), "offhours_sec": (60, 86400)}
+
 load_raw, reset_cache = toml_loader(PORTFOLIO_TOML, DEFAULTS, label="portfolio.toml")
+
+
+def refresh() -> dict:
+    """How often the positions are read again (``[refresh]``), validated one
+    key at a time: a missing, mistyped or out-of-range value is that key's
+    default."""
+    base = DEFAULTS["refresh"]
+    raw = load_raw().get("refresh")
+    raw = raw if isinstance(raw, dict) else {}
+    out = {}
+    for key, (lo, hi) in _REFRESH_RANGES.items():
+        v = raw.get(key)
+        if isinstance(v, bool) or not isinstance(v, (int, float)) \
+                or not math.isfinite(v) or not lo <= v <= hi:
+            v = base[key]
+        out[key] = int(v)
+    return out
 
 
 def holdings_last() -> list[str]:

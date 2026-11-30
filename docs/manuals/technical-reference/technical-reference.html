@@ -71,7 +71,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 <div class="titleblock">
   <div class="lockup"><svg class="mark" viewBox="0 0 64 64" width="34" height="34" aria-hidden="true"><rect x="5" y="30.75" width="54" height="2.5" rx="1.25" fill="#5d5294"/><path d="M20 11 L32 23 L44 11" fill="none" stroke="#5d5294" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 53 L32 41 L44 53" fill="none" stroke="#5d5294" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="word">NeuralStrike</span></div>
   <h1>Technical Reference</h1>
-  <div class="meta">NeuralStrike · Generated 2026-11-29</div>
+  <div class="meta">NeuralStrike · Generated 2026-11-30</div>
 </div>
 <div class="toc"><span class="toctitle">Contents</span><ul>
 <li><a href="#about-this-document">About this document</a><ul>
@@ -8828,7 +8828,7 @@ the source; this table is a summary of them.</p>
 </tr>
 <tr>
 <td>portfolio_svc</td>
-<td>Live SSE ticks; throttled publish ≤ every <strong>2 s</strong> (<code>PUBLISH_INTERVAL_SEC</code>); full rebuild every <strong>600 s</strong> (<code>REBUILD_INTERVAL_SEC</code>), or <strong>3600 s</strong> off-hours (<code>OFFHOURS_REBUILD_INTERVAL_SEC</code>), or on demand. Stop notices: checked every <strong>5 s</strong> in the regular session (<code>config/portfolio.toml [stop_alerts] interval_sec</code>), sent after <strong>15 s</strong> held (<code>confirm_sec</code>); each watched account's orders read every <strong>60 s</strong> (<code>orders_sec</code>).</td>
+<td>Live SSE ticks; throttled publish ≤ every <strong>2 s</strong> (<code>PUBLISH_INTERVAL_SEC</code>); full rebuild (the positions read again from Schwab) every <strong>120 s</strong> (<code>config/portfolio.toml [refresh] positions_sec</code>), or <strong>3600 s</strong> off-hours (<code>offhours_sec</code>), or on demand. Stop notices: checked every <strong>5 s</strong> in the regular session (<code>config/portfolio.toml [stop_alerts] interval_sec</code>), sent after <strong>15 s</strong> held (<code>confirm_sec</code>); each watched account's orders read every <strong>60 s</strong> (<code>orders_sec</code>).</td>
 </tr>
 <tr>
 <td>trade_svc</td>

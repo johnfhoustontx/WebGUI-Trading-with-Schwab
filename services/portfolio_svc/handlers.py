@@ -63,7 +63,7 @@ def rebuild(bus, state) -> None:
     model, errs = compute.build_raw_model(data, trades)
     # Baselines are the slow per-symbol history pass (~2N proxy calls). Recompute
     # them only when the holdings/trades/day signature changed — otherwise reuse
-    # the cached ones, so the periodic 10-min rebuild stops re-fetching unchanged
+    # the cached ones, so the periodic rebuild does not re-fetch unchanged
     # history every cycle.
     sig = compute.baseline_signature(model, trades)
     with state.lock:

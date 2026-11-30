@@ -2016,7 +2016,10 @@ Your **real** Schwab holdings, with context.
   option expiring **today** has its date in amber.
 - **Sectors** — are you over- or under-weight vs the S&P?
 - **Performance** — letter grades per position; click one for advice.
-- P&L streams live; **Refresh** rebuilds the grades.
+- P&L streams live. The positions themselves are read again from Schwab every
+  2 minutes in market hours and hourly outside them (Settings → Configuration
+  → Portfolio), so a trade you just opened or closed shows within 2 minutes;
+  **Refresh** reads them at once and rebuilds the grades.
 - **Progress** — the last column of each account's Options table, one word per
   open option trade: *On track*, *Near target*, *Behind*, *At risk*, *Past its
   stop* and so on. Hover over it for where the price stands between the price

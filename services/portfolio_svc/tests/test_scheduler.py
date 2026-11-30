@@ -20,7 +20,7 @@ _WEEKEND = dt.datetime(2026, 7, 4, 10, 0, tzinfo=_CT)  # Saturday
 
 
 def test_rebuild_due_on_interval_during_rth():
-    # During market hours the normal ~10-min interval governs.
+    # During market hours the session interval governs.
     assert scheduler.rebuild_due(0, False, interval=600, now=_RTH) is False
     assert scheduler.rebuild_due(599, False, interval=600, now=_RTH) is False
     assert scheduler.rebuild_due(600, False, interval=600, now=_RTH) is True
@@ -35,10 +35,33 @@ def test_rebuild_due_on_request():
     assert scheduler.rebuild_due(0, True, interval=600, now=_WEEKEND) is True
 
 
+def _settings(monkeypatch, positions_sec, offhours_sec):
+    monkeypatch.setattr(scheduler.portfolio_config, "refresh", lambda: {
+        "positions_sec": positions_sec, "offhours_sec": offhours_sec})
+
+
+def test_the_rebuild_intervals_are_read_from_the_config(monkeypatch):
+    _settings(monkeypatch, 90, 900)
+    assert scheduler.rebuild_due(89, False, now=_RTH) is False
+    assert scheduler.rebuild_due(90, False, now=_RTH) is True
+    assert scheduler.rebuild_due(899, False, now=_OFFHOURS) is False
+    assert scheduler.rebuild_due(900, False, now=_OFFHOURS) is True
+    # a saved change is seen at the next cycle: nothing is bound at import
+    _settings(monkeypatch, 300, 7200)
+    assert scheduler.rebuild_due(90, False, now=_RTH) is False
+    assert scheduler.rebuild_due(900, False, now=_WEEKEND) is False
+    assert scheduler.rebuild_due(7200, False, now=_WEEKEND) is True
+
+
+def test_the_shipped_session_interval_is_two_minutes():
+    assert scheduler.rebuild_due(118, False, now=_RTH) is False
+    assert scheduler.rebuild_due(120, False, now=_RTH) is True
+
+
 def test_rebuild_due_offhours_throttled_to_longer_interval():
     # Off-hours the normal interval is NOT enough — it throttles to the longer
     # off-hours interval before a periodic rebuild is due.
-    oh = scheduler.OFFHOURS_REBUILD_INTERVAL_SEC
+    oh = scheduler.portfolio_config.refresh()["offhours_sec"]
     assert oh > 600
     assert scheduler.rebuild_due(600, False, interval=600, now=_OFFHOURS) is False
     assert scheduler.rebuild_due(oh - 1, False, interval=600, now=_OFFHOURS) is False
@@ -48,7 +71,7 @@ def test_rebuild_due_offhours_throttled_to_longer_interval():
 
 def test_rebuild_due_weekend_throttled_like_offhours():
     # Weekends/holidays are off-hours: normal interval insufficient, long one is.
-    oh = scheduler.OFFHOURS_REBUILD_INTERVAL_SEC
+    oh = scheduler.portfolio_config.refresh()["offhours_sec"]
     assert scheduler.rebuild_due(600, False, interval=600, now=_WEEKEND) is False
     assert scheduler.rebuild_due(oh, False, interval=600, now=_WEEKEND) is True
 

@@ -59,6 +59,26 @@ def test_the_order_uses_the_configured_words(monkeypatch):
         "IRA", "Trading account"]
 
 
+# ── [refresh] ────────────────────────────────────────────────────────────────
+
+def test_the_shipped_refresh_settings():
+    assert pc.refresh() == {"positions_sec": 120, "offhours_sec": 3600}
+
+
+def test_refresh_settings_are_read_from_the_file(monkeypatch):
+    _with(monkeypatch, {"refresh": {"positions_sec": 300, "offhours_sec": 7200.0}})
+    assert pc.refresh() == {"positions_sec": 300, "offhours_sec": 7200}
+
+
+def test_a_bad_refresh_value_is_that_keys_default(monkeypatch):
+    _with(monkeypatch, {"refresh": {"positions_sec": 5, "offhours_sec": True}})
+    assert pc.refresh() == pc.DEFAULTS["refresh"]
+    _with(monkeypatch, {"refresh": {"positions_sec": float("nan"), "offhours_sec": "1h"}})
+    assert pc.refresh() == pc.DEFAULTS["refresh"]
+    _with(monkeypatch, {"refresh": 120})
+    assert pc.refresh() == pc.DEFAULTS["refresh"]
+
+
 # ── [stop_alerts] ────────────────────────────────────────────────────────────
 
 def test_the_shipped_stop_alert_settings():
