@@ -54,10 +54,10 @@ on · what is being said.*
 
 - **Top strip** — the clock, with a **dot** beside its title (green when the
   dealer data is live, amber when it is stale or its age is unknown; hover it
-  for the age), two cards showing **Day / Week / Month** bars for market
-  **sentiment** and market **trend** (the three lines in each bar mark 25, 50
-  and 75 on the 0 to 100 scale), then the three verdict tiles: **Market
-  Direction** (how to be positioned — Long / Neutral / Cautious / Short),
+  for the age), two cards showing **Day / Week / Month** bars for
+  **sentiment** and **trend** (the three lines in each bar mark 25, 50
+  and 75 on the 0 to 100 scale), then the three verdict tiles: **Bias**
+  (how to be positioned — Long / Neutral / Cautious / Short),
   **Strength & Momentum** (how strong the move is — Strong Bull … Strong Bear)
   and the **market regime** word (Rallying / Balanced / Whipsaw / Stressed…).
   The first two are the Sentiment page's Bias and Signal, read off the same
@@ -139,7 +139,7 @@ on · what is being said.*
   **Since last** says what changed: "was Neutral" when the chip flipped,
   otherwise how far the row's main number moved.
   It is a count of rules, **not a forecast** and not advice, and it is a
-  different thing from Market Direction and Strength & Momentum above. **No reading** means that row's
+  different thing from Bias and Strength & Momentum above. **No reading** means that row's
   data was missing or out of date, which is not the same as Neutral; Structure
   says *Dealer levels are not current* when the gamma collector has fallen
   behind. If the

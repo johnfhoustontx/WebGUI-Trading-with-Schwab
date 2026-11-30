@@ -11,8 +11,11 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
   green for live, amber for stale or unknown, with the words on its hover.
 - The Sentiment and Trend bars carry lines at 25, 50 and 75; the 0 to 100
   ruler under them is gone.
-- The Bias and Signal tiles are titled **Market Direction** and **Strength &
-  Momentum** and have no foot line. The Market Regime tile has no foot line
+- No tile title says "Market": the five are **Sentiment**, **Trend**,
+  **Bias**, **Strength & Momentum** (was Signal) and **Regime**, all in the
+  score cards' title style. The three verdict tiles are 206px wide (was 180)
+  so the longest title fits, and the score cards' floor is 415px (was 440).
+- The Bias and Strength & Momentum tiles have no foot line. The Market Regime tile has no foot line
   either (it was the confidence in regular hours and "as of ..." outside
   them; `regime_foot` is removed).
 - The Market read button's caption is the reading's time alone: no

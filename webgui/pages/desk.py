@@ -984,12 +984,13 @@ def trend_pill_tooltip(derived):
 # BIAS and SIGNAL are ONE call's output — ``live_composite.signal_band(total)``
 # returns (size, bias, signal) and the service writes all three onto ``derived``
 # — so the strip reads them rather than deriving anything, and needs no
-# composite total of its own. Each tile is TITLED by the Market Regime console's
-# descriptor (MARKET DIRECTION, STRENGTH & MOMENTUM; by request, 2026-11-30),
-# imported rather than restated for the reason at the
+# composite total of its own. The titles are the Market Regime console's own
+# words, BIAS (its label) and STRENGTH & MOMENTUM (its descriptor; by request,
+# 2026-11-30), imported rather than restated for the reason at the
 # top of this file: the two screens describe one number, and the words that
 # explain it are as easy to drift as the number would be.
-_BAND_TILES = tuple((x["key"], x["descriptor"])
+_BAND_TITLE_FIELD = {"bias": "label", "signal": "descriptor"}
+_BAND_TILES = tuple((x["key"], x[_BAND_TITLE_FIELD[x["key"]]])
                     for x in _SIGNAL_TILE_DEFS
                     if x["key"] in ("bias", "signal"))
 
@@ -1003,7 +1004,7 @@ _BAND_TONE_CLASS = {"pos": CON_POS, "neg": CON_NEG, "warn": CON_WARN,
 
 
 def signal_band_facts(derived):
-    """The strip's Market Direction and Strength & Momentum tiles: ``{"key",
+    """The strip's Bias and Strength & Momentum tiles: ``{"key",
     "label", "value", "cls", "tip"}`` each, in the console's own order.
 
     A cold composite prints the em dash at the muted tone and NEVER a band
@@ -3087,15 +3088,16 @@ _STRIP_VALUE = f"text-[28px] leading-none tabular-nums {LABEL}"
 # browser rather than reasoned. JetBrains Mono advances 0.6em, so the widest
 # word either vocabulary can emit — "Strong Bear", 11 characters — measures
 # 159px at 24px (126 at 19, 172 at 26, 185 at 28) and needs a 180px tile once
-# ``_TILE``'s 10px padding is counted both sides. Three of those, the 168px
-# clock and five 16px gaps leave the two score cards 455px at the page's
-# documented 1877px MINIMUM — clear of their 440px floor. At 26px the tile is
-# 192px and the cards fall to 437px, so the strip would WRAP at a width the
-# page claims to support. No ``tabular-nums`` on any of them: nothing here is
+# ``_TILE``'s 10px padding is counted both sides. The tile is 206px since
+# 2026-11-30, because its TITLE now binds (see ``_VERDICT_EYEBROW``). Three of
+# those, the 168px clock and five 16px gaps leave the two score cards 416px at
+# the page's documented 1877px MINIMUM — clear of their 415px floor. A wider
+# tile and the strip would WRAP at a width the page claims to support.
+# No ``tabular-nums`` on any of them: nothing here is
 # a digit — that belongs to the clock, which keeps its own 28px because a
 # countdown is a number and not a verdict.
 _STRIP_WORD = "text-[24px] leading-none font-semibold whitespace-nowrap"
-_STRIP_VERDICT_W = "w-[180px]"
+_STRIP_VERDICT_W = "w-[206px]"
 # The regime word's mark shares its line: the arrow before it, "mixed" after
 # it, each smaller than the word so RETREATING with its arrow still fits the
 # tile (pinned by test_desk's width test).
@@ -3120,11 +3122,12 @@ def _paint_regime_mark(arrow, mixed, reg):
     arrow.set_visibility(bool(reg["arrow"]))
     mixed.text = _RM.MIXED if reg["mixed"] else ""
     mixed.set_visibility(reg["mixed"])
-# The three verdict tiles' titles. Tighter tracking than ``_STRIP_EYEBROW``:
-# "STRENGTH & MOMENTUM" is 19 characters and must fit one line of a 180px tile
-# (19 x (6 + 1) = 133px of the 158px inside the padding and border).
-_VERDICT_EYEBROW = (f"text-[10px] leading-none tracking-[.1em] "
-                    f"whitespace-nowrap {_DIM}")
+# The three verdict tiles are titled in the score cards' own title style (by
+# request, 2026-11-30), so all five tiles read as one row. "STRENGTH &
+# MOMENTUM" sets the tile width: it measured 182px in the browser (the bold
+# title advances about 0.64em, wider than the 0.6em of the words below it),
+# inside the 206px tile less its padding and border.
+_VERDICT_EYEBROW = f"{_CARD_TITLE} whitespace-nowrap"
 # Each strip tile is its own card. The strip used to be ONE card holding
 # everything, which meant a card inside a card once the score cards arrived —
 # and, more practically, its own padding on top of theirs, which is height this
@@ -3813,8 +3816,8 @@ def render():
             # by cell — the console's own choice, and for the same reason: the
             # card carries no interactive state, and threading a dozen element
             # handles through the painter buys nothing.
-            sent_box = ui.column().classes("flex-1 min-w-[440px] gap-0")
-            trend_box = ui.column().classes("flex-1 min-w-[440px] gap-0")
+            sent_box = ui.column().classes("flex-1 min-w-[415px] gap-0")
+            trend_box = ui.column().classes("flex-1 min-w-[415px] gap-0")
             # Built in their COLD state, which is exactly what the painter
             # produces for a composite that has not published — so the tiles
             # never flash a band word they have not read.
@@ -3834,7 +3837,7 @@ def render():
                     band_tips.append(_fact["tip"])
             with ui.column().classes(
                     f"{_TILE} {_STRIP_VERDICT_W} shrink-0"):
-                ui.label("MARKET REGIME").classes(_VERDICT_EYEBROW)
+                ui.label("REGIME").classes(_VERDICT_EYEBROW)
                 regime_arrow, regime_lbl, regime_mixed = _regime_word_row()
                 # The hover the regime word currently carries — "" at build.
                 regime_tip = {"text": ""}
@@ -3999,7 +4002,7 @@ def render():
             # Day vs WEEK on Sentiment, Day vs MONTH on Trend — the console's own
             # pairing, kept because each names the horizon that horizon's card
             # is actually judged against.
-            _compact_card("MARKET SENTIMENT", sent_arcs,
+            _compact_card("SENTIMENT", sent_arcs,
                           sentiment_pill_text(live, snaps),
                           _CC.delta_parts(_arc_value(sent_arcs, 0),
                                           _arc_value(sent_arcs, 1), "WEEK"),
@@ -4007,7 +4010,7 @@ def render():
         t_arcs = _trend_arcs(derived)
         trend_box.clear()
         with trend_box:
-            _compact_card("MARKET TREND", t_arcs, trend_pill_text(derived),
+            _compact_card("TREND", t_arcs, trend_pill_text(derived),
                           _CC.delta_parts(_arc_value(t_arcs, 0),
                                           _arc_value(t_arcs, 2), "MONTH"),
                           pill_tip=trend_pill_tooltip(derived),

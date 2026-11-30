@@ -1274,8 +1274,8 @@ def test_trend_pill_hover_is_the_sentiment_pages_own_picture():
 
 
 def test_signal_band_facts_are_the_consoles_own_two_tiles_in_its_order():
-    """Each tile's title is the console's descriptor (MARKET DIRECTION,
-    STRENGTH & MOMENTUM), lifted from ``SIGNAL_TILE_DEFS``, so a wording change
+    """Each tile's title is the console's own word (its BIAS label and its
+    STRENGTH & MOMENTUM descriptor), lifted from ``SIGNAL_TILE_DEFS``, so a wording change
     there reaches this strip instead of leaving two screens describing one
     number differently."""
     from pages import sentiment as S
@@ -1283,10 +1283,10 @@ def test_signal_band_facts_are_the_consoles_own_two_tiles_in_its_order():
     assert [f["key"] for f in facts] == ["bias", "signal"]
     defs = {x["key"]: x for x in S.SIGNAL_TILE_DEFS}
     for f in facts:
-        assert f["label"] == defs[f["key"]]["descriptor"]
+        assert f["label"] in (defs[f["key"]]["label"],
+                              defs[f["key"]]["descriptor"])
         assert "descriptor" not in f
-    assert [f["label"] for f in facts] == ["MARKET DIRECTION",
-                                           "STRENGTH & MOMENTUM"]
+    assert [f["label"] for f in facts] == ["BIAS", "STRENGTH & MOMENTUM"]
 
 
 def test_signal_band_facts_read_the_two_words_off_derived():
@@ -1627,10 +1627,10 @@ def test_the_strip_still_fits_one_row_at_the_pages_documented_minimum():
     At the documented 1877px minimum the page hands its content 1698px. The
     strip spends that on the 168px clock, three verdict tiles and five 16px
     gaps; what is left is split between the two score cards, which carry a
-    440px floor of their own. Cross that and the row wraps — at a width the
+    415px floor of their own. Cross that and the row wraps — at a width the
     page claims to support."""
     CONTENT_AT_MIN_PX = 1698        # browser-measured at innerWidth 1877
-    CLOCK_PX, GAP_PX, GAPS, CARD_FLOOR_PX = 168, 16, 5, 440
+    CLOCK_PX, GAP_PX, GAPS, CARD_FLOOR_PX = 168, 16, 5, 415
     tiles = 3 * _cls_px(d._STRIP_VERDICT_W, "w")
     per_card = (CONTENT_AT_MIN_PX - CLOCK_PX - tiles - GAP_PX * GAPS) / 2
     assert per_card >= CARD_FLOOR_PX, (
@@ -1645,9 +1645,11 @@ def test_the_longest_verdict_title_fits_its_tile_on_one_line():
     track = float(re.search(r"tracking-\[([.\d]+)em\]",
                             d._VERDICT_EYEBROW).group(1))
     width = _cls_px(d._STRIP_VERDICT_W, "w")
-    longest = max(["MARKET REGIME"] + [f["label"]
+    longest = max(["REGIME"] + [f["label"]
                                        for f in d.signal_band_facts(None)], key=len)
-    needed = (_MONO_ADVANCE + track) * size * len(longest)
+    # The bold title advances 0.64em, measured in the browser (182px for the
+    # 19 characters at 12px with this tracking), not the words' 0.6em.
+    needed = (0.64 + track) * size * len(longest)
     assert needed <= width - _TILE_PAD_PX, (longest, needed)
     assert "whitespace-nowrap" in d._VERDICT_EYEBROW
 
@@ -1658,8 +1660,8 @@ def test_the_verdict_tiles_and_the_clock_have_no_foot_line(monkeypatch):
     alone, with its words on the dot's hover."""
     _seed_bus(monkeypatch, _full_payloads())
     texts = [t for t in _rendered_texts() if t]
-    assert "BIAS" not in texts      # (SIGNAL is still the board's column head)
-    assert texts.count("MARKET DIRECTION") == 1
+    assert texts.count("BIAS") == 1 and texts.count("REGIME") == 1
+    assert not any(t.startswith("MARKET ") for t in texts)
     assert texts.count("STRENGTH & MOMENTUM") == 1
     assert not any(t.startswith(("confidence ", "as of ")) for t in texts)
     assert not hasattr(d, "regime_foot")
@@ -1877,7 +1879,7 @@ def test_render_paints_all_four_panels_from_a_full_payload_set(monkeypatch):
     assert "Rallying" in texts                  # the regime word in the strip
     # The two band tiles that replaced VIX, each with the console's descriptor.
     assert "Cautious" in texts and "Bearish" in texts
-    assert "MARKET DIRECTION" in texts and "STRENGTH & MOMENTUM" in texts
+    assert "BIAS" in texts and "STRENGTH & MOMENTUM" in texts
 
 
 def test_render_never_puts_a_buy_or_sell_word_on_the_flow_feed(monkeypatch):
@@ -1904,7 +1906,7 @@ def test_render_mounts_both_score_cards_with_the_consoles_own_anatomy(monkeypatc
     }
     _seed_bus(monkeypatch, payloads)
     texts = [t for t in _rendered_texts() if t]
-    assert "MARKET SENTIMENT" in texts and "MARKET TREND" in texts
+    assert "SENTIMENT" in texts and "TREND" in texts
     assert texts.count("SCALE 0—100") == 2
     assert texts.count("DAY READ") == 2
     assert "CAUTIOUS 4.45" in texts               # the sentiment hero pill
