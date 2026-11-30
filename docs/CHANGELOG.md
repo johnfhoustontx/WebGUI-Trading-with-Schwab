@@ -4,7 +4,22 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-11-29 (**The debit verticals are Call Debit Spread and Put Debit Spread everywhere.**)
+**Last updated:** 2026-11-30 (**The Desk's top strip is more compact.**)
+
+- The strip is 73px tall at 1920px, down from 92px (`webgui/pages/desk.py`).
+- The clock tile's "Live · 1m ago" line is a dot at the right of its title:
+  green for live, amber for stale or unknown, with the words on its hover.
+- The Sentiment and Trend bars carry lines at 25, 50 and 75; the 0 to 100
+  ruler under them is gone.
+- The Bias and Signal tiles are titled **Market Direction** and **Strength &
+  Momentum** and have no foot line. The Market Regime tile has no foot line
+  either (it was the confidence in regular hours and "as of ..." outside
+  them; `regime_foot` is removed).
+- The Market read button's caption is the reading's time alone: no
+  "previous session" and no tailwind / headwind count. The count stays inside
+  the popup.
+
+**Prior —** 2026-11-29 (**The debit verticals are Call Debit Spread and Put Debit Spread everywhere.**)
 
 - Every name the app shows or writes for the two debit verticals now reads
   *Call Debit Spread* / *Put Debit Spread*: the scanner and Strategy Finder

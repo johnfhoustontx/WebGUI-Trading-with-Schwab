@@ -855,22 +855,6 @@ def regime_display(regime_view):
     }
 
 
-def regime_foot(confidence, close):
-    """The regime tile's foot: the confidence in regular hours, and off-hours
-    WHEN the regime was read (``console_page.close_note``). The regime is
-    recomputed in regular hours only, so overnight its confidence is the
-    afternoon's and the time is the fact worth the line. A withheld confidence
-    prints nothing - never 0%, which is a reading."""
-    if close:
-        # "AS OF WED 14:56 CT" -> "as of Wed 14:56 CT", in the tile's case.
-        return " ".join(w.title() if w in _WEEKDAYS else w if w == "CT"
-                        else w.lower() for w in close.split())
-    return "" if confidence is None else f"confidence {confidence * 100:.2f}%"
-
-
-_WEEKDAYS = frozenset({"MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"})
-
-
 def regime_tone(reg):
     """The regime word's colour: follows the direction the service committed,
     and ONLY when it committed one — a fixed green would paint "Retreating" as
@@ -1000,11 +984,12 @@ def trend_pill_tooltip(derived):
 # BIAS and SIGNAL are ONE call's output — ``live_composite.signal_band(total)``
 # returns (size, bias, signal) and the service writes all three onto ``derived``
 # — so the strip reads them rather than deriving anything, and needs no
-# composite total of its own. Both the label and the FOOTER DESCRIPTOR are the
-# Market Regime console's, imported rather than restated for the reason at the
+# composite total of its own. Each tile is TITLED by the Market Regime console's
+# descriptor (MARKET DIRECTION, STRENGTH & MOMENTUM; by request, 2026-11-30),
+# imported rather than restated for the reason at the
 # top of this file: the two screens describe one number, and the words that
 # explain it are as easy to drift as the number would be.
-_BAND_TILES = tuple((x["key"], x["label"], x["descriptor"])
+_BAND_TILES = tuple((x["key"], x["descriptor"])
                     for x in _SIGNAL_TILE_DEFS
                     if x["key"] in ("bias", "signal"))
 
@@ -1018,8 +1003,8 @@ _BAND_TONE_CLASS = {"pos": CON_POS, "neg": CON_NEG, "warn": CON_WARN,
 
 
 def signal_band_facts(derived):
-    """The strip's BIAS and SIGNAL tiles: ``{"key", "label", "descriptor",
-    "value", "cls", "tip"}`` each, in the console's own order.
+    """The strip's Market Direction and Strength & Momentum tiles: ``{"key",
+    "label", "value", "cls", "tip"}`` each, in the console's own order.
 
     A cold composite prints the em dash at the muted tone and NEVER a band
     word — "Neutral" is the middle reading, and an absent one is not a reading
@@ -1028,10 +1013,10 @@ def signal_band_facts(derived):
     """
     d = derived if isinstance(derived, dict) else {}
     out = []
-    for key, label, descriptor in _BAND_TILES:
+    for key, label in _BAND_TILES:
         raw = d.get(key)
         word = "" if raw is None else str(raw).strip()
-        out.append({"key": key, "label": label, "descriptor": descriptor,
+        out.append({"key": key, "label": label,
                     "value": word or _DASH,
                     "cls": _BAND_TONE_CLASS[_band_word_tone(word)],
                     "tip": _band_word_picture(key, word)})
@@ -1685,7 +1670,7 @@ def read_header(view, now):
             when = f"{day.strftime('%a')} {day.day} {day.strftime('%b')} · "
         except (TypeError, ValueError):
             when = ""
-        return {"state": "stale", "text": f"{when}{slot} · previous session",
+        return {"state": "stale", "text": f"{when}{slot}",
                 "tally": tally}
     if view.get("final") is True:
         return {"state": "close", "text": f"{slot} · the close", "tally": tally}
@@ -1698,9 +1683,9 @@ def read_header(view, now):
 
 
 def read_status(header):
-    """The caption inside the Market read button: when the reading was taken
-    and its count, so the page says something with the dialog closed."""
-    return " · ".join(p for p in (header["text"], header["tally"]) if p)
+    """The caption inside the Market read button: when the reading was taken.
+    The count stays in the dialog."""
+    return header["text"]
 
 
 # How long the two header buttons glow after a new reading or report. The
@@ -3079,7 +3064,13 @@ _CARD_DELTA = "text-[9px] leading-none whitespace-nowrap"
 _METER_LABEL = (f"w-[34px] shrink-0 text-[8px] leading-none tracking-[.18em] "
                 f"{MUTED}")
 _METER_VALUE = "w-[24px] shrink-0 text-right text-[11px] leading-none font-medium"
-_RULER_MARK = f"text-[8px] leading-none {MUTED}"
+# The quadrant lines at 25 / 50 / 75 inside each meter track. They replaced
+# the 0-100 ruler under the stack (by request, 2026-11-30): the lines say where
+# a reading sits and cost no line of height.
+_QUADRANT_LINES = ("left-[25%]", "left-[50%]", "left-[75%]")
+# Translucent white, not the card border: the border's colour is the empty
+# track's own, so a line past the reading vanished (seen in the browser).
+_QUADRANT_LINE = "absolute top-0 bottom-0 w-px bg-white/[0.35]"
 
 # The strip's own vocabulary. Its eyebrows sit at 10px rather than the 13px the
 # panels' type ladder gives: a strip tile is one reading, so its label has no
@@ -3129,10 +3120,11 @@ def _paint_regime_mark(arrow, mixed, reg):
     arrow.set_visibility(bool(reg["arrow"]))
     mixed.text = _RM.MIXED if reg["mixed"] else ""
     mixed.set_visibility(reg["mixed"])
-# One footer size across the three as well, so their three lines sit on three
-# shared baselines. 11px carries "STRENGTH & MOMENTUM" in 143px of a 160px box.
-_STRIP_FOOT = f"text-[11px] leading-none mt-auto {MUTED}"
-_BAND_FOOT = f"{_STRIP_FOOT} tracking-[.08em] whitespace-nowrap"
+# The three verdict tiles' titles. Tighter tracking than ``_STRIP_EYEBROW``:
+# "STRENGTH & MOMENTUM" is 19 characters and must fit one line of a 180px tile
+# (19 x (6 + 1) = 133px of the 158px inside the padding and border).
+_VERDICT_EYEBROW = (f"text-[10px] leading-none tracking-[.1em] "
+                    f"whitespace-nowrap {_DIM}")
 # Each strip tile is its own card. The strip used to be ONE card holding
 # everything, which meant a card inside a card once the score cards arrived —
 # and, more practically, its own padding on top of theirs, which is height this
@@ -3147,13 +3139,13 @@ _BAND_FOOT = f"{_STRIP_FOOT} tracking-[.08em] whitespace-nowrap"
 # `flex-1`, which works because a holder in a COLUMN flex container has a
 # definite main axis. `mt-auto` on a tile's last row depends on this too.
 # ⚠ NOT ``theme.CARD``. That token carries ``px-4 py-3.5 rounded-[12px]`` and
-# a strip tile needs ``px-[10px] py-[9px] rounded-none`` — two utilities for ONE
+# a strip tile needs ``px-[10px] py-[6px] rounded-none`` — two utilities for ONE
 # property at equal specificity, whose winner is decided by stylesheet order
 # rather than by anything written here (the ``.desk-neon`` tie, one floor down).
 # So the tile takes the app card's GROUND and BORDER directly, and keeps its own
 # geometry unopposed. The panel card below has no such conflict and takes CARD.
 _TILE = (f"bg-[{_P['card_bg']}] border border-[{_P['card_border']}] "
-         f"rounded-none px-[10px] py-[9px] gap-[6px]")
+         f"rounded-none px-[10px] py-[6px] gap-[5px]")
 
 
 def _compact_pill(hexv):
@@ -3185,23 +3177,15 @@ def _mount_meter(row):
                 ui.element("div").classes(
                     f"absolute left-0 top-0 bottom-0 "
                     f"{_K.width_class(row['pct'])} {row['fill']} {row['glow']}")
+            # Over the fill and under the marker, so a line shows on both
+            # sides of a reading and never hides where the reading is.
+            for left in _QUADRANT_LINES:
+                ui.element("div").classes(f"{_QUADRANT_LINE} {left}")
+            if not row["no_read"]:
                 ui.element("div").classes(
                     f"absolute w-[2px] -top-[2px] -bottom-[2px] "
                     f"{_K.left_class(row['pct'])} {row['marker']}")
         ui.label(row["text"]).classes(f"{_METER_VALUE} text-[{row['hex']}]")
-
-
-def _mount_ruler():
-    """The 0/25/50/75/100 rule under the meter stack. The two spacers match the
-    meter row's label and value columns, so the ticks line up with the TRACK
-    rather than with the row."""
-    with ui.row().classes("items-center gap-2 w-full flex-nowrap"):
-        ui.element("div").classes("w-[34px] shrink-0")
-        with ui.row().classes(
-                f"flex-1 justify-between border-t {_RULE} pt-[3px]"):
-            for mark in _K.RULER_MARKS:
-                ui.label(str(mark)).classes(_RULER_MARK)
-        ui.element("div").classes("w-[24px] shrink-0")
 
 
 def _compact_card(title, arcs, pill_text, delta, pill_tip="", close=""):
@@ -3237,13 +3221,11 @@ def _compact_card(title, arcs, pill_text, delta, pill_tip="", close=""):
                             ui.label(f"{arrow} {dtext}").classes(
                                 f"{_CARD_DELTA} text-[{dhex}]")
             # `min-w-0` so the meter column can actually shrink: a grid/flex
-            # item's automatic minimum is its content, and without it the ruler's
-            # five marks would hold the card wider than its track.
+            # item's automatic minimum is its content.
             with ui.column().classes("flex-1 min-w-0 gap-[3px]"):
                 for arc in arcs:
                     _mount_meter(_K.meter_row(arc.get("caption", ""),
                                               arc.get("value")))
-                _mount_ruler()
     card.on("click", lambda _e: _shell.navigate_to(SENTIMENT_ROUTE))
 
 
@@ -3814,17 +3796,19 @@ def render():
                 # The caption is part of the READING here, not a static label:
                 # "TO CLOSE" and "TO OPEN" count to different things, so it is a
                 # handle the clock tick rewrites rather than a fixed word.
-                clock_cap = ui.label(COUNTDOWN_LABELS["to_open"]).classes(
-                    _STRIP_EYEBROW)
-                clock_lbl = ui.label(_DASH).classes(_STRIP_VALUE)
                 # Feed freshness lives with the clock: both answer "is what I am
-                # looking at current", and the pair reads as one status block.
-                with ui.row().classes("items-center gap-2 mt-auto"):
+                # looking at current". It is the dot alone, at the title's right
+                # (by request, 2026-11-30): green and pulsing for live, amber
+                # for stale or unknown, with the words on its hover.
+                with ui.row().classes(
+                        "items-center justify-between w-full flex-nowrap"):
+                    clock_cap = ui.label(COUNTDOWN_LABELS["to_open"]).classes(
+                        _STRIP_EYEBROW)
                     fresh_dot = ui.element("div").classes(
                         "w-[8px] h-[8px] rounded-full shrink-0")
-                    fresh_lbl = ui.label(_DASH).classes(
-                        f"text-[11px] leading-none tracking-[.1em] "
-                        f"{MUTED}")
+                    with fresh_dot:
+                        fresh_lbl = ui.tooltip(_DASH)
+                clock_lbl = ui.label(_DASH).classes(_STRIP_VALUE)
             # Both score cards are REBUILT on repaint rather than updated cell
             # by cell — the console's own choice, and for the same reason: the
             # card carries no interactive state, and threading a dozen element
@@ -3841,19 +3825,17 @@ def render():
             for _fact in signal_band_facts(None):
                 with ui.column().classes(
                         f"{_TILE} {_STRIP_VERDICT_W} shrink-0"):
-                    ui.label(_fact["label"]).classes(_STRIP_EYEBROW)
+                    # The title says what the word measures: "Cautious" beside
+                    # "Bearish" reads as one word said twice unless the tiles say
+                    # that one is direction and the other is strength.
+                    ui.label(_fact["label"]).classes(_VERDICT_EYEBROW)
                     band_lbls.append(ui.label(_fact["value"]).classes(
                         f"{_STRIP_WORD} {_fact['cls']}"))
                     band_tips.append(_fact["tip"])
-                    # The console's descriptor earns its line: "Cautious" beside
-                    # "Bearish" reads as one word said twice unless the tiles say
-                    # that one is positioning and the other is strength.
-                    ui.label(_fact["descriptor"]).classes(_BAND_FOOT)
             with ui.column().classes(
                     f"{_TILE} {_STRIP_VERDICT_W} shrink-0"):
-                ui.label("MARKET REGIME").classes(_STRIP_EYEBROW)
+                ui.label("MARKET REGIME").classes(_VERDICT_EYEBROW)
                 regime_arrow, regime_lbl, regime_mixed = _regime_word_row()
-                regime_sub = ui.label("").classes(_STRIP_FOOT)
                 # The hover the regime word currently carries — "" at build.
                 regime_tip = {"text": ""}
 
@@ -3979,14 +3961,9 @@ def render():
             regime_lbl.clear()
             _CC.pill_tooltip(regime_lbl, reg["tip"])
             regime_tip["text"] = reg["tip"]
-        regime_sub.text = regime_foot(
-            reg["confidence"],
-            _CP.close_note(as_of=_mapping("sentiment:regime").get("as_of")))
 
         fresh = freshness_facts(_view("options:gex_status"))
         fresh_lbl.text = fresh["label"]
-        fresh_lbl.classes(remove=_ALL_STATE_TEXT,
-                          add=CON_WARN if fresh["stale"] else CON_POS)
         fresh_dot.classes(
             remove=_ALL_DOT_BG,
             add=(f"bg-[{_C['warning']}]" if fresh["stale"]

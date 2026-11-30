@@ -1274,16 +1274,19 @@ def test_trend_pill_hover_is_the_sentiment_pages_own_picture():
 
 
 def test_signal_band_facts_are_the_consoles_own_two_tiles_in_its_order():
-    """Both the label and the descriptor are lifted from the console's
-    ``SIGNAL_TILE_DEFS``, so a wording change there reaches this strip instead
-    of leaving two screens describing one number differently."""
+    """Each tile's title is the console's descriptor (MARKET DIRECTION,
+    STRENGTH & MOMENTUM), lifted from ``SIGNAL_TILE_DEFS``, so a wording change
+    there reaches this strip instead of leaving two screens describing one
+    number differently."""
     from pages import sentiment as S
     facts = d.signal_band_facts({"bias": "Long", "signal": "Bullish"})
     assert [f["key"] for f in facts] == ["bias", "signal"]
     defs = {x["key"]: x for x in S.SIGNAL_TILE_DEFS}
     for f in facts:
-        assert f["label"] == defs[f["key"]]["label"]
-        assert f["descriptor"] == defs[f["key"]]["descriptor"]
+        assert f["label"] == defs[f["key"]]["descriptor"]
+        assert "descriptor" not in f
+    assert [f["label"] for f in facts] == ["MARKET DIRECTION",
+                                           "STRENGTH & MOMENTUM"]
 
 
 def test_signal_band_facts_read_the_two_words_off_derived():
@@ -1634,9 +1637,44 @@ def test_the_strip_still_fits_one_row_at_the_pages_documented_minimum():
         f"score cards get {per_card:.0f}px, under their {CARD_FLOOR_PX}px floor")
 
 
-def test_the_three_verdict_tiles_share_one_footer_size():
-    """Three tiles the same width with two footer sizes read as a mistake."""
-    assert _cls_px(d._STRIP_FOOT, "text") == _cls_px(d._BAND_FOOT, "text")
+def test_the_longest_verdict_title_fits_its_tile_on_one_line():
+    """The titles carry what the footers used to: STRENGTH & MOMENTUM is the
+    longest, and a wrapped title would add a line of height to the strip."""
+    import re
+    size = _cls_px(d._VERDICT_EYEBROW, "text")
+    track = float(re.search(r"tracking-\[([.\d]+)em\]",
+                            d._VERDICT_EYEBROW).group(1))
+    width = _cls_px(d._STRIP_VERDICT_W, "w")
+    longest = max(["MARKET REGIME"] + [f["label"]
+                                       for f in d.signal_band_facts(None)], key=len)
+    needed = (_MONO_ADVANCE + track) * size * len(longest)
+    assert needed <= width - _TILE_PAD_PX, (longest, needed)
+    assert "whitespace-nowrap" in d._VERDICT_EYEBROW
+
+
+def test_the_verdict_tiles_and_the_clock_have_no_foot_line(monkeypatch):
+    """By request (2026-11-30): no descriptor under the two band words, no
+    confidence or "as of" under the regime word, and feed freshness is the dot
+    alone, with its words on the dot's hover."""
+    _seed_bus(monkeypatch, _full_payloads())
+    texts = [t for t in _rendered_texts() if t]
+    assert "BIAS" not in texts      # (SIGNAL is still the board's column head)
+    assert texts.count("MARKET DIRECTION") == 1
+    assert texts.count("STRENGTH & MOMENTUM") == 1
+    assert not any(t.startswith(("confidence ", "as of ")) for t in texts)
+    assert not hasattr(d, "regime_foot")
+
+
+def test_the_meters_draw_quadrant_lines_and_no_ruler(monkeypatch):
+    """Three lines in each of the six meter tracks, and no 0-100 ruler."""
+    _seed_bus(monkeypatch, _full_payloads())
+    classes = _rendered_classes()
+    for left in d._QUADRANT_LINES:
+        assert sum(1 for c in classes if left in c and "w-px" in c) == 6
+    _seed_bus(monkeypatch, _full_payloads())
+    texts = [t for t in _rendered_texts() if t]
+    for mark in ("25", "75", "100"):
+        assert mark not in texts
 
 
 def test_the_countdown_keeps_its_own_type_because_it_is_a_number():
@@ -4297,21 +4335,6 @@ def test_the_strip_points_to_the_news_page_only_where_it_exists(monkeypatch):
         shell.unpublish()
 
 
-# ── off-hours, the regime tile says when the regime was read (2026-10-29) ────
-
-def test_the_regime_foot_is_the_confidence_in_regular_hours():
-    assert d.regime_foot(0.7676, "") == "confidence 76.76%"
-
-
-def test_the_regime_foot_is_the_time_it_was_read_off_hours():
-    assert d.regime_foot(0.7676, "AS OF WED 14:56 CT") == "as of Wed 14:56 CT"
-
-
-def test_a_withheld_confidence_still_prints_nothing_in_regular_hours():
-    assert d.regime_foot(None, "") == ""
-    assert d.regime_foot(None, "AS OF WED 14:56 CT") == "as of Wed 14:56 CT"
-
-
 def test_the_desk_trend_card_takes_the_console_meta():
     import inspect
     src = inspect.getsource(d._compact_card)
@@ -4320,7 +4343,7 @@ def test_the_desk_trend_card_takes_the_console_meta():
 
 def test_off_hours_the_desk_trend_card_and_regime_tile_say_when(monkeypatch):
     """The twin of the anatomy test: outside regular hours the trend card's
-    scale is replaced by its close note and the regime tile names its time."""
+    scale is replaced by its close note; the regime tile stays the word alone."""
     from pages import console_page
     monkeypatch.setattr(console_page, "close_note",
                         lambda now=None, as_of=None:
@@ -4337,4 +4360,5 @@ def test_off_hours_the_desk_trend_card_and_regime_tile_say_when(monkeypatch):
     texts = [t for t in _rendered_texts() if t]
     assert texts.count("SCALE 0—100") == 1          # the sentiment card's
     assert texts.count("AT WED CLOSE") == 1         # the trend card's
-    assert "as of Wed 14:56 CT" in texts            # the regime tile's foot
+    # The regime tile has no foot line (by request, 2026-11-30).
+    assert not any(t.lower().startswith("as of") for t in texts)

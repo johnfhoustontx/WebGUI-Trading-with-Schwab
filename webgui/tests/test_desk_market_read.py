@@ -245,7 +245,7 @@ def test_a_reading_from_another_day_is_stale_and_names_its_day():
     view = _view(date="2026-10-02", slot="15:00", ts=_ts(15, 0, "2026-10-02"),
                  next_slot=None, final=True)
     h = d.read_header(view, _at(8, 0))
-    assert (h["state"], h["text"]) == ("stale", "Fri 2 Oct · 15:00 CT · previous session")
+    assert (h["state"], h["text"]) == ("stale", "Fri 2 Oct · 15:00 CT")
 
 
 @pytest.mark.parametrize("view", [None, {}, 5, {"rows": []}, {"date": MON}])
@@ -399,16 +399,17 @@ def test_the_dialog_draws_a_seeded_reading(monkeypatch):
     assert "2 tailwinds · 2 headwinds · 1 neutral · 1 no reading" in texts
 
 
-def test_the_status_beside_the_button_is_the_time_and_the_count(monkeypatch):
-    """With the dialog closed the page still says when the reading was taken
-    and how it counts."""
-    _visible, status, _texts = _draw(monkeypatch, _now_view())
-    assert status == ("12:45 CT · next 13:00 · "
-                      "2 tailwinds · 2 headwinds · 1 neutral · 1 no reading")
+def test_the_status_beside_the_button_is_the_time_alone(monkeypatch):
+    """With the dialog closed the page still says when the reading was taken.
+    The count is in the dialog, not on the button (by request, 2026-11-30)."""
+    _visible, status, texts = _draw(monkeypatch, _now_view())
+    assert status == "12:45 CT · next 13:00"
+    assert "2 tailwinds · 2 headwinds · 1 neutral · 1 no reading" in texts
 
 
 def test_read_status_leaves_out_what_is_blank():
     assert d.read_status({"text": "12:45 CT", "tally": ""}) == "12:45 CT"
+    assert d.read_status({"text": "12:45 CT", "tally": "2 tailwinds"}) == "12:45 CT"
     assert d.read_status({"text": "", "tally": ""}) == ""
 
 
@@ -442,8 +443,9 @@ def test_the_public_dialog_draws_the_flow_row_as_not_shown(monkeypatch):
     visible, status, texts = _draw(monkeypatch, view)
     assert visible is True and d.READ_NOT_SHOWN in texts
     assert not any("points bought over sold" in t for t in texts)
-    # The count beside the button is of the rows as drawn.
-    assert status.endswith("2 tailwinds · 2 headwinds · 2 no reading")
+    # The count in the dialog is of the rows as drawn.
+    assert "2 tailwinds · 2 headwinds · 2 no reading" in texts
+    assert "tailwind" not in status
 
 
 def test_a_stale_reading_greys_its_status(monkeypatch):
@@ -455,7 +457,7 @@ def test_a_stale_reading_greys_its_status(monkeypatch):
     monkeypatch.setattr(d, "build_popups", lambda actions: made.append(real(actions)) or made[0])
     d.render()
     assert "opacity-50" in made[0].read_status._classes
-    assert made[0].read_status.text.startswith("Fri 2 Oct · 15:00 CT · previous session")
+    assert made[0].read_status.text == "Fri 2 Oct · 15:00 CT"
 
 
 def test_a_reading_withdrawn_while_the_dialog_is_open_closes_it(monkeypatch):

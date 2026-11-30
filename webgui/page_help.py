@@ -52,14 +52,17 @@ The **home page**. One screen answering, top to bottom, the four questions you a
 in order: *what is the market doing · where is the structure · what should I act
 on · what is being said.*
 
-- **Top strip** — the clock, two dials showing **Day / Week / Month** for market
-  **sentiment** and market **trend**, then the three verdict tiles: **Bias** (how
-  to be positioned — Long / Neutral / Cautious / Short), **Signal** (how strong
-  the move is — Strong Bull … Strong Bear) and the **market regime** word
-  (Rallying / Balanced / Whipsaw / Stressed…). Bias and Signal are the same two
-  the Sentiment page's Signals column shows, read off the same composite score;
-  the Desk never computes its own. **Hover Bias, Signal, or the regime word** and
-  a sentence explains what it means and what tends to work in it.
+- **Top strip** — the clock, with a **dot** beside its title (green when the
+  dealer data is live, amber when it is stale or its age is unknown; hover it
+  for the age), two cards showing **Day / Week / Month** bars for market
+  **sentiment** and market **trend** (the three lines in each bar mark 25, 50
+  and 75 on the 0 to 100 scale), then the three verdict tiles: **Market
+  Direction** (how to be positioned — Long / Neutral / Cautious / Short),
+  **Strength & Momentum** (how strong the move is — Strong Bull … Strong Bear)
+  and the **market regime** word (Rallying / Balanced / Whipsaw / Stressed…).
+  The first two are the Sentiment page's Bias and Signal, read off the same
+  composite score; the Desk never computes its own. **Hover any of the three
+  words** and a sentence explains what it means and what tends to work in it.
 - **Bull / Bear sectors** — a chip for each of the eleven sectors, and every chip
   shows **two different time frames at once**. The **colour, and the order left to
   right, are today**: whichever sector is doing best on the session sits first.
@@ -119,7 +122,7 @@ on · what is being said.*
 - **Market read** (button, top right) — opens a popup of seven readings, each
   marked **Tailwind**, **Headwind** or **Neutral** under the heading **For
   stocks**. The smaller text under its name, inside the button, is the time of
-  the reading and its count, so you can read it without opening anything. A new reading is taken every 15
+  the reading; the count of tailwinds and headwinds is inside the popup. A new reading is taken every 15
   minutes while the market is open, on the clock (12:45, 13:00…), and the last
   one of the day is the close. Each row is something already on another page:
   **Direction** (the S&P 500 and Nasdaq 100 on the day), **Breadth** (how many
@@ -136,7 +139,7 @@ on · what is being said.*
   **Since last** says what changed: "was Neutral" when the chip flipped,
   otherwise how far the row's main number moved.
   It is a count of rules, **not a forecast** and not advice, and it is a
-  different thing from Bias and Signal above. **No reading** means that row's
+  different thing from Market Direction and Strength & Momentum above. **No reading** means that row's
   data was missing or out of date, which is not the same as Neutral; Structure
   says *Dealer levels are not current* when the gamma collector has fallen
   behind. If the
