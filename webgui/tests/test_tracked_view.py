@@ -68,7 +68,7 @@ def test_an_open_row_carries_words_for_every_signed_figure():
     assert row["id"] == "s1" and row["symbol"] == "SPY"
     assert row["structure"] == "Long straddle"
     assert row["legs"] == "L 500.00C / L 500.00P"
-    assert row["opened"] == "2026-10-07 10:00" and row["expiry"] == "10/16"
+    assert row["opened"] == "2026-10-07 10:00" and row["expiry"] == "2026-10-16"
     assert row["entry"] == "5.40 paid" and row["now"] == "5.60 to sell"
     assert row["max_loss"] == "$542.60"
     assert row["unrealized_pnl"] == 20.0 and row["_pnl_class"] == TXT_POS
@@ -80,8 +80,8 @@ def test_a_calendar_shows_its_back_month_in_the_legs():
     (row,) = tv.open_rows({"open": [_open(strategy="CALENDAR_PUT", legs=[
         {"kind": "put", "side": "short", "strike": 500.0, "expiration": FRONT, "qty": 1},
         {"kind": "put", "side": "long", "strike": 500.0, "expiration": BACK, "qty": 1}])]})
-    assert row["legs"] == "S 500.00P / L 500.00P 11/13"
-    assert row["expiry"] == "10/16"
+    assert row["legs"] == "S 500.00P / L 500.00P 2026-11-13"
+    assert row["expiry"] == "2026-10-16"
 
 
 def test_a_row_never_marked_says_so_and_is_not_coloured():

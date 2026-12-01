@@ -86,7 +86,7 @@ def test_set_chain_paints_the_nearest_expiry_and_the_complete_ladder(saved):
     assert panel.set_chain(_chain(), 571.0) == "2026-09-19"
     assert _strikes(root) == [float(k) for k in range(500, 651, 5)]     # every strike
     assert _body(root).visible and not _all(root, "entry-empty")[0].visible
-    assert [e.text for e in _all(root, "entry-expiry")] == ["Sep 19 · 7d", "Sep 26 · 14d"]
+    assert [e.text for e in _all(root, "entry-expiry")] == ["2026-09-19 (7)", "2026-09-26 (14)"]
 
 
 def test_set_chain_keeps_a_requested_expiry_then_the_current_one(saved):
@@ -222,7 +222,7 @@ def test_the_strip_lists_every_expiration_not_just_the_loaded_ones(saved):
     panel, root = _panel()
     panel.set_chain(_chain(), 571.0, expirations=_ALL)
     assert [e.text for e in _all(root, "entry-expiry")] == [
-        "Sep 19 · 7d", "Sep 26 · 14d", "Oct 30 · 48d", "Nov 20 · 69d"]
+        "2026-09-19 (7)", "2026-09-26 (14)", "2026-10-30 (48)", "2026-11-20 (69)"]
 
 
 def test_clicking_an_unloaded_expiration_notifies_and_says_it_is_loading(saved):

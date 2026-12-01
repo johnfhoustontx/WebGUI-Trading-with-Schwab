@@ -20,7 +20,7 @@ What the store holds, and what a reader must not get wrong:
 """
 from pages import fmt as _fmt
 
-from .strategy_table import _short_exp, legs_summary
+from .strategy_table import legs_summary
 from .theme import BADGE_MUTED, BADGE_WARN, TXT_NEG, TXT_POS
 
 EXPLAINER = ("Structures the scanner recorded to measure how they turn out. "
@@ -142,7 +142,7 @@ def open_rows(payload):
             "legs": legs_summary(r.get("legs")),
             "opened": _opened(r.get("first_seen_ts")),
             "_opened_raw": str(r.get("first_seen_ts") or ""),
-            "expiry": _short_exp(r.get("expiration")),
+            "expiry": _fmt.expiry(r.get("expiration")),
             "entry": entry_text(r.get("entry_credit")),
             "now": now_text(r.get("current_value")),
             "max_loss": risk_text(r),

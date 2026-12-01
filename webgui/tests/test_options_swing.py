@@ -112,7 +112,7 @@ def test_a_calendar_row_names_its_back_month():
                      "expiration": "2026-10-16", "qty": 1}]}
     (row,) = swing.finder_rows([cal])
     strikes = row["strikes"].replace(" ", " ")
-    assert strikes == strategy_table.legs_summary(cal["legs"]) == "S 220.00P / L 220.00P 10/16"
+    assert strikes == strategy_table.legs_summary(cal["legs"]) == "S 220.00P / L 220.00P 2026-10-16"
 
 
 def test_card_view_adds_legs_and_the_paper_gate():

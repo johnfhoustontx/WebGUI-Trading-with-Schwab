@@ -79,7 +79,7 @@ def test_a_put_credit_spread_reads_in_the_shared_columns():
     assert row["type"] == "PCS"
     assert row["strategy_label"] == "Put Credit Spread" and row["bias"] == "bullish"
     assert row["legs"] == "S 100.00P / L 97.50P"          # the short leg leads
-    assert row["expiration"] == "10/17" and row["dte"] == 12
+    assert row["expiration"] == "2026-10-17" and row["dte"] == 12
     # Per CONTRACT, as every other row in the table is: 0.60 a share is $60.
     assert row["debit_credit"] == "+60.00 credit"
     assert row["max_profit"] == "60.00" and row["max_loss"] == "190.00"

@@ -162,7 +162,7 @@ def credit_rows(signals):
             "strategy_label": _CREDIT_LABEL.get(kind, kind),
             "bias": bias,
             "legs": strategy_table.legs_summary(_credit_legs(s, kind)),
-            "expiration": scanner._short_exp(s.get("expiration")),
+            "expiration": _fmt.expiry(s.get("expiration")),
             "dte": s.get("dte"),
             "debit_credit": (_DASH if credit is None
                              else f"+{credit * _CONTRACT:.2f} credit"),

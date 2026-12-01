@@ -31,6 +31,7 @@ import bus_client
 # infinities and a bool are not (a NaN mark printed "$nan" and counted as
 # priced - tests/test_bad_numbers_money_pages.py).
 from shared.numeric import parsed_finite as _float
+from pages import fmt as _fmt
 from pages.fmt import round_or_none as _round  # the ONE copy (pages/fmt.py)
 from pages import ui_kit as kit
 from nicegui import ui
@@ -196,7 +197,7 @@ def captured_rows(signals):
             "strategy": s.get("strategy", ""),
             "mode": s.get("mode", ""),
             "opened": fmt_opened(s.get("first_seen_ts")),
-            "expiration": s.get("expiration", ""),
+            "expiration": _fmt.expiry_with_days(s.get("expiration", "")),
             "dte": s.get("dte_at_entry"),
             "credit": _round(s.get("entry_credit")),
             # Current option price = the live spread mark (what it'd cost to close).

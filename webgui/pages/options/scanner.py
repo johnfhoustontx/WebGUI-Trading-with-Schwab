@@ -46,6 +46,7 @@ import threading
 from zoneinfo import ZoneInfo
 
 import bus_client
+from pages import fmt as _fmt
 from pages.fmt import round_or_none as _round  # the ONE copy (pages/fmt.py)
 from pages.fmt import strike_text as _fmt_k  # '1085.00'; '?' when missing
 from pages import copy as _copy  # the ONE copy (pages/copy.py)
@@ -231,7 +232,7 @@ def signal_rows(signals):
             "id": s.get("id"),
             "symbol": s.get("symbol", ""),
             "type": s.get("type", ""),
-            "expiration": _short_exp(s.get("expiration")),
+            "expiration": _fmt.expiry(s.get("expiration")),
             "dte": s.get("dte"),
             "strikes": _strikes_text(s),
             "credit": _round(s.get("credit")),

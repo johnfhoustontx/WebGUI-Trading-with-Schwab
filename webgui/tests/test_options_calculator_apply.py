@@ -513,7 +513,7 @@ def test_every_listed_expiration_gets_a_pill(page):
     bus_client.bus().cache_set("cache:options:calc_chain", _lazy_payload())
     _drive(root, polls)
     pills = [el.text for el in _hooked(root, "entry-expiry")]
-    assert len(pills) == 3 and any(t.startswith("Oct 30") for t in pills)
+    assert len(pills) == 3 and any(t.startswith("2026-10-30") for t in pills)
 
 
 def test_an_unloaded_expiry_is_fetched_then_the_legs_move_when_it_lands(page, sent_commands):
@@ -521,7 +521,7 @@ def test_an_unloaded_expiry_is_fetched_then_the_legs_move_when_it_lands(page, se
     cc = _lazy_payload()
     bus_client.bus().cache_set("cache:options:calc_chain", cc)
     _drive(root, polls)
-    far_pill = [el for el in _hooked(root, "entry-expiry") if el.text.startswith("Oct 30")][0]
+    far_pill = [el for el in _hooked(root, "entry-expiry") if el.text.startswith("2026-10-30")][0]
     _fire(root, far_pill, "click")
 
     req = [c for c in sent_commands if c["type"] == "calc_load_expiry"]
@@ -552,7 +552,7 @@ def test_a_failed_expiry_fetch_stops_waiting_and_says_so(page):
     cc = _lazy_payload()
     bus_client.bus().cache_set("cache:options:calc_chain", cc)
     _drive(root, polls)
-    far_pill = [el for el in _hooked(root, "entry-expiry") if el.text.startswith("Oct 30")][0]
+    far_pill = [el for el in _hooked(root, "entry-expiry") if el.text.startswith("2026-10-30")][0]
     _fire(root, far_pill, "click")
     bus_client.bus().cache_set("cache:options:calc_chain", dict(cc, added=_FAR, failed=True))
     _drive(root, polls)

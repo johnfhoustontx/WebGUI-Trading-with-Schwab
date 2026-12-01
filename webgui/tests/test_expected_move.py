@@ -273,8 +273,8 @@ def test_expiry_options_labels_carry_dte():
     import datetime as dt
     today = dt.date(2026, 8, 12)
     opts = em.expiry_options(["2026-08-14", "2026-09-18"], today=today)
-    assert opts["2026-08-14"] == "2026-08-14  (2d)"
-    assert opts["2026-09-18"] == "2026-09-18  (37d)"
+    assert opts["2026-08-14"] == "2026-08-14 (2)"
+    assert opts["2026-09-18"] == "2026-09-18 (37)"
     assert em.expiry_options([], today=today) == {}
 
 

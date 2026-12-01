@@ -131,7 +131,7 @@ def test_detail_is_total_over_missing_fields():
 
 def test_detail_dated_expiry_when_not_zero_dte():
     a = dict(_UOA, dte=2, expiry="2026-08-11", side="put")
-    assert flow.alert_detail(a).startswith("08/11 737.00P · ")
+    assert flow.alert_detail(a).startswith("2026-08-11 737.00P · ")
 
 
 def test_tone_class_maps_direction_to_a_fixed_palette_class():
@@ -855,7 +855,7 @@ def test_followup_row_reads_in_whole_words():
     assert row == {
         "id": "SPY|uoa|call|770|2026-10-09",
         "symbol": "SPY",
-        "contract": "10/09 770.00C",
+        "contract": "2026-10-09 770.00C",
         "kind": "Unusual volume",
         "volume": 1000.0,
         "sides": "≈ bought 62.00% · sold 30.00% · unknown 8.00%",
@@ -889,7 +889,7 @@ def test_a_followup_row_still_waiting_prints_no_invented_figures():
 def test_a_followup_put_and_an_outsized_bet_are_labelled():
     (row,) = flow.followup_rows(_followup([_fu(side="put", alert_type="big_delta",
                                                oi_ratio=-0.7, verdict="closed")]))
-    assert row["contract"] == "10/09 770.00P"
+    assert row["contract"] == "2026-10-09 770.00P"
     assert row["kind"] == "Outsized bet"
     assert row["change"] == "-70.00% of volume"
 

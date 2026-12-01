@@ -153,6 +153,39 @@ def plain(v):
     return NO_READING if f is None else f"{f:g}"
 
 
+def days_to_expiry(expiry, today=None):
+    """Whole calendar days from ``today`` to an ISO expiration; ``None`` for a
+    value that is not a date. Negative once the expiration has passed."""
+    # Imported here: modules with a pinned import set load this file
+    # (``tests/test_funnel_view.py``), and none of them counts days.
+    import datetime as _dt
+    try:
+        day = _dt.date.fromisoformat(str(expiry)[:10])
+    except (TypeError, ValueError):
+        return None
+    return (day - (today or _dt.date.today())).days
+
+
+def expiry_with_days(text, expiry=None, today=None):
+    """An expiry as it is shown, with its days to expiry after it:
+    ``2026-12-11 (10)``. ``text`` is the date as the page prints it and
+    ``expiry`` the ISO date it stands for (``text`` itself when not given).
+    A date already past, or a value that is not a date, comes back unchanged:
+    a closed trade has no days left to count."""
+    if not text:
+        return text
+    days = days_to_expiry(text if expiry is None else expiry, today)
+    return text if days is None or days < 0 else f"{text} ({days})"
+
+
+def expiry(value, today=None):
+    """An expiration as every Options page prints it: the full date and its
+    days to expiry, ``2026-12-11 (10)``. NO_READING for an absent one."""
+    if not value:
+        return NO_READING
+    return expiry_with_days(str(value)[:10], today=today)
+
+
 def price(v):
     """An underlying or option price, or a level: ``6,712.81`` / ``450.00``."""
     f = num(v)

@@ -105,16 +105,16 @@ def cost_text(sig):
 
 
 def expiry_text(sig):
-    """``"Oct 16 · 8d"`` - the front expiry and its days to expiry."""
+    """``"2026-10-16 (8)"`` - the front expiry and its days to expiry."""
     s = sig or {}
     try:
         d = _dt.date.fromisoformat(str(s.get("expiration"))[:10])
     except (TypeError, ValueError):
         return NO_READING
-    text = f"{_MONTHS[d.month - 1]} {d.day}"
+    text = d.isoformat()
     dte = _fmt.num(s.get("dte"))
     if dte is not None:
-        text += f" · {int(dte)}d"
+        text += f" ({int(dte)})"
     return text
 
 

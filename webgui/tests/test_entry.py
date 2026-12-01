@@ -77,9 +77,9 @@ def test_expiry_label_is_a_short_month_day_and_passes_junk_through():
     assert E.expiry_label(None) == ""
 
 
-def test_expiry_options_map_iso_values_to_short_labels():
+def test_expiry_options_show_the_full_date_over_iso_values():
     assert E.expiry_options(["2026-09-14", "2026-09-18"]) == {
-        "2026-09-14": "Sep 14", "2026-09-18": "Sep 18"}
+        "2026-09-14": "2026-09-14", "2026-09-18": "2026-09-18"}
 
 
 # ── a grid click moves the matching leg (2026-09-12) ────────────────────────

@@ -466,7 +466,7 @@ def test_an_expiry_pill_moves_every_leg():
     _fire(container, "_poll_meta")
     _run_async(container, "_poll_chain", asyncio)
     pills = _hooked(container, "entry-expiry")
-    assert [p.text.split(" · ")[0] for p in pills] == ["Jun 26", "Jul 3"]
+    assert [p.text for p in pills] == ["2026-06-26", "2026-07-03"]
     _fire_click_on(pills[1])
     legs = _last_command("sim_run")["args"]["legs"]
     assert {l["expiry"] for l in legs} == {"2026-07-03"}
@@ -842,7 +842,7 @@ def test_an_unloaded_expiry_is_fetched_then_every_leg_moves_there():
     _run_async(container, "_poll_chain", asyncio)
 
     pills = _hooked(container, "entry-expiry")
-    assert [p.text.split(" · ")[0] for p in pills] == ["Jun 26", "Jul 3", "Jul 17"]
+    assert [p.text for p in pills] == ["2026-06-26", "2026-07-03", "2026-07-17"]
     _fire_click_on(pills[2])
     req = _last_command("sim_fetch_expiry")
     assert req["args"] == {"symbol": "SPY", "expiry": "2026-07-17"}

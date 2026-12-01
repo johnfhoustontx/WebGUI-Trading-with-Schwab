@@ -86,7 +86,7 @@ def nearest_strike(strikes, spot):
 
 
 def expiry_options(expirations, today=None):
-    """{expiry: "YYYY-MM-DD  (Nd)"} for the expiry ui.select.
+    """{expiry: "YYYY-MM-DD (N)"} for the expiry ui.select.
 
     The DTE suffix is what makes the list scannable — a bare date column of 50
     weeklies does not tell you which one is the 0-DTE. Unparseable entries fall
@@ -97,7 +97,7 @@ def expiry_options(expirations, today=None):
     out = {}
     for e in expirations or []:
         try:
-            out[e] = f"{e}  ({(dt.date.fromisoformat(str(e)) - today).days}d)"
+            out[e] = f"{e} ({(dt.date.fromisoformat(str(e)) - today).days})"
         except (ValueError, TypeError):
             out[e] = str(e)
     return out

@@ -55,12 +55,12 @@ def test_cost_text_counts_share_lots():
 
 
 def test_expiry_text():
-    assert fv.expiry_text({"expiration": "2026-10-16", "dte": 8}) == "Oct 16 · 8d"
+    assert fv.expiry_text({"expiration": "2026-10-16", "dte": 8}) == "2026-10-16 (8)"
     assert fv.expiry_text({}) == "—"
 
 
 def test_expiry_text_without_dte_or_with_a_bad_date():
-    assert fv.expiry_text({"expiration": "2026-01-02"}) == "Jan 2"
+    assert fv.expiry_text({"expiration": "2026-01-02"}) == "2026-01-02"
     assert fv.expiry_text({"expiration": "garbage", "dte": 3}) == "—"
 
 
@@ -470,7 +470,7 @@ def test_finder_rows_carry_shape_bars_and_paper_gate():
     assert 'width="72"' in row["_payoff_svg"] and 'height="20"' in row["_payoff_svg"]
     assert row["_pop"]["label"] == "31.50%" and row["pop"] == "31.50%"
     assert row["_pop_fill"] == fv.POP_FILL["warn"]
-    assert row["expiry"] == "Oct 16 · 30d" and row["_dte"] == 30
+    assert row["expiry"] == "2026-10-16 (30)" and row["_dte"] == 30
     assert row["max_profit"] == "$374.80" and row["max_loss"] == "$125.20"
     assert row["_max_profit_n"] == 374.8 and row["_max_loss_n"] == 125.2
     assert "_rr" not in row            # no list slot draws the split bar
@@ -542,7 +542,7 @@ def test_finder_rows_are_ranked_best_first():
 def test_card_facts_for_a_top_pick():
     c = fv.card_facts(_FLY)
     assert c["title"] == "Call Butterfly" and c["score"] == 72.1 and c["grade"] == "Good"
-    assert c["expiry"] == "Oct 16 · 30d" and c["cost"] == "$120.00 debit"
+    assert c["expiry"] == "2026-10-16 (30)" and c["cost"] == "$120.00 debit"
     # A card is ~300px wide: the shape fills it rather than sitting in a corner.
     assert 'width="280"' in c["payoff_svg"] and 'height="56"' in c["payoff_svg"]
     _assert_dompurify_clean(c["payoff_svg"])

@@ -458,7 +458,7 @@ def test_columns_include_exp_and_dte():
 def test_rows_carry_exp_and_dte():
     row = st.strategy_rows([{"id": "x", "type": "PCS", "expiration": "2026-10-28",
                              "dte": 120, "composite_score": 50}])[0]
-    assert row["expiration"] == "10/28"
+    assert row["expiration"] == "2026-10-28"
     assert row["dte"] == 120
 
 
@@ -535,7 +535,7 @@ def test_legs_summary_prints_a_share_lot():
 def test_legs_summary_dates_only_a_leg_on_a_LATER_expiry():
     legs = [{"kind": "call", "side": "short", "strike": 100.0, "expiration": "2026-10-16"},
             {"kind": "call", "side": "long", "strike": 100.0, "expiration": "2026-11-13"}]
-    assert st.legs_summary(legs) == "S 100.00C / L 100.00C 11/13"
+    assert st.legs_summary(legs) == "S 100.00C / L 100.00C 2026-11-13"
 
 
 def test_legs_summary_single_expiry_is_unchanged():
@@ -596,14 +596,14 @@ def test_legs_summary_string_qty_renders_as_one_lot_without_raising():
 def test_legs_summary_later_dated_multi_lot_leg_carries_both():
     legs = [{"kind": "call", "side": "long", "strike": 100.0, "expiration": "2026-10-16", "qty": 1},
             {"kind": "call", "side": "short", "strike": 100.0, "expiration": "2026-11-13", "qty": 2}]
-    assert st.legs_summary(legs) == "L 100.00C / S 2×100.00C 11/13"
+    assert st.legs_summary(legs) == "L 100.00C / S 2×100.00C 2026-11-13"
 
 
 def test_legs_summary_undated_leg_gets_no_date_and_does_not_move_the_front():
     legs = [{"kind": "call", "side": "short", "strike": 100.0, "expiration": "2026-10-16"},
             {"kind": "put", "side": "long", "strike": 95.0, "expiration": None},
             {"kind": "call", "side": "long", "strike": 100.0, "expiration": "2026-11-13"}]
-    assert st.legs_summary(legs) == "S 100.00C / L 95.00P / L 100.00C 11/13"
+    assert st.legs_summary(legs) == "S 100.00C / L 95.00P / L 100.00C 2026-11-13"
 
 
 

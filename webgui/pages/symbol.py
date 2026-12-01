@@ -653,7 +653,7 @@ def _display_rows(key, signals, setups):
             "id": r.get("id"), "list": _LIST_LABELS.get(key, key),
             "what": r.get("type") or r.get("strategy_label") or _DASH,
             "strikes": r.get("strikes") or r.get("legs") or "",
-            "expiration": r.get("expiration") or "", "dte": r.get("dte"),
+            "expiration": str(sig.get("expiration") or "")[:10], "dte": r.get("dte"),
             "score": r.get("composite_score"),
             "score_class": r.get("_score_class", ""),
             "seen_since": r.get("seen_since", _DASH),

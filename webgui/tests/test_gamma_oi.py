@@ -332,8 +332,19 @@ def test_a_summed_row_names_the_strike_and_two_levels_share_a_tag():
 
 
 def test_an_expiry_says_its_weekday_and_which_one_is_next_or_monthly():
-    assert [e["sub"] for e in _model()["expiries"]] == [
+    # No day count here: a count belongs to the day the page is read, so this
+    # test pins the clock past every expiry. The next test counts.
+    import datetime as dt
+    mdl, _ = oi.model(_grid(), 100.0, CFG, today=dt.date(2100, 1, 1))
+    assert [e["sub"] for e in mdl["expiries"]] == [
         "Mon · next", "Fri · monthly", "Fri · monthly"]
+
+
+def test_an_expiry_says_its_days_to_expiry():
+    import datetime as dt
+    first = dt.date.fromisoformat(EXPS[0])
+    mdl, _ = oi.model(_grid(), 100.0, CFG, today=first - dt.timedelta(days=3))
+    assert mdl["expiries"][0]["sub"] == "Mon · (3) · next"
 
 
 def test_the_read_states_the_counts_and_distances():

@@ -17,6 +17,7 @@ import bus_client
 # somewhere else and most of them nowhere at all, so the route is RESOLVED
 # rather than emitted. In the private app the resolution is the identity.
 import shell as _shell
+from pages import fmt as _fmt
 from pages import ui_kit as kit
 
 from .theme import MUTED, TXT_NEG, TXT_POS
@@ -374,7 +375,7 @@ def paper_dialog_view(signal, caps, qty):
     title = " ".join(part for part in ("Paper trade", str(sig.get("symbol") or ""),
                                        label) if part)
     if sig.get("expiration"):
-        title += f" · {sig['expiration']}"
+        title += f" · {_fmt.expiry_with_days(sig['expiration'])}"
 
     one = book_caps.booked_risk(sig.get("ledger_risk_basis"), 1)
     risk_text = (f"Risk {book_caps.money(one)} per contract"
@@ -600,7 +601,8 @@ def open_in_paper_account(row):
     kind = "cash-secured put" if row.get("type") == "SHORT_PUT" else "covered call"
     # ephemeral: built per click, like the Paper dialog above.
     dlg = kit.confirm(
-        f"Open {row.get('symbol')} {kind} {row.get('expiration', '')}",
+        f"Open {row.get('symbol')} {kind} "
+        f"{_fmt.expiry_with_days(row.get('expiration', ''))}",
         "This opens into the paper account: collateral is reserved, and an "
         "assignment becomes shares.",
         confirm_text="Open", ephemeral=True, on_confirm=lambda: _open())

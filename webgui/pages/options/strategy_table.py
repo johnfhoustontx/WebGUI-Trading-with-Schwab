@@ -79,7 +79,7 @@ def legs_summary(legs):
         text = f"{side} {lots}{_fmt_strike(leg.get('strike'))}{kind}"
         exp = leg.get("expiration")
         if exp and front and exp != front:
-            text += f" {_short_exp(exp)}"
+            text += f" {_fmt.expiry(exp)}"
         parts.append(text)
     return " / ".join(parts) if parts else "—"
 
@@ -216,7 +216,7 @@ def strategy_rows(signals):
             "strategy_label": s.get("strategy_label", ""),
             "bias": s.get("bias", ""),
             "legs": legs_summary(s.get("legs")),
-            "expiration": _short_exp(s.get("expiration")),
+            "expiration": _fmt.expiry(s.get("expiration")),
             "dte": s.get("dte"),
             "debit_credit": debit_credit_text(s),
             "max_profit": _fmt_max_profit(s),

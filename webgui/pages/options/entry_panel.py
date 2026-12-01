@@ -25,6 +25,7 @@ from types import SimpleNamespace
 from nicegui import ui
 
 import app_settings
+from pages import fmt as _fmt
 from pages import ui_kit as kit
 
 from . import chain_grid as cg
@@ -266,7 +267,7 @@ def build_entry_panel(*, tokens=None, strategy_value="PCS", strategy_exclude=Non
         with strip:
             for p in pills:
                 on = p["value"] == state["expiry"]
-                ui.button(f"{p['label']} · {p['dte']}d", color=None,
+                ui.button(_fmt.expiry(p["value"], _today()), color=None,
                           on_click=lambda e, v=p["value"]: _select(v)) \
                     .props("flat dense no-caps") \
                     .classes(f"entry-expiry text-[10px] border rounded-[2px] px-2 "
@@ -298,7 +299,8 @@ def build_entry_panel(*, tokens=None, strategy_value="PCS", strategy_exclude=Non
         chain, expiry = state["chain"], state["expiry"]
         call_cols, put_cols = side_columns(state["columns"])
         track = _GRID_TRACKS[len(put_cols)]
-        grid_title.text = f"CHAIN · {expiry}" if expiry else "CHAIN"
+        grid_title.text = (f"CHAIN · {_fmt.expiry_with_days(expiry)}"
+                           if expiry else "CHAIN")
         g = cg.chain_grid_rows(chain, expiry, state["spot"])
         has = bool(g["rows"])
         if not chain:

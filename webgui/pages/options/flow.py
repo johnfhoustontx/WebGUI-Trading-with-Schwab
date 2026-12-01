@@ -302,7 +302,8 @@ def _exp_short(expiry, dte):
         return "0DTE"
     try:
         _, m, d = str(expiry).split("-")
-        return f"{int(m):02d}/{int(d):02d}"
+        int(m), int(d)
+        return _fmt.expiry(expiry)
     except (AttributeError, TypeError, ValueError):
         return str(expiry or "")
 

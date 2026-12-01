@@ -71,9 +71,9 @@ def test_signal_rows_builds_strikes_for_iron_condor():
     assert rows[0]["strikes"] == "P450.00/445.00 C460.00/465.00"
 
 
-def test_signal_rows_shortens_expiration_to_mmdd():
+def test_signal_rows_show_the_full_expiration():
     rows = scanner.signal_rows([{"symbol": "SPY", "expiration": "2026-06-26"}])
-    assert rows[0]["expiration"] == "06/26"
+    assert rows[0]["expiration"] == "2026-06-26"
 
 
 def test_signal_rows_strikes_print_two_places():

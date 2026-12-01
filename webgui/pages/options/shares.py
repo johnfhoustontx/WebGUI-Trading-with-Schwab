@@ -136,7 +136,7 @@ def covering_text(pos) -> str:
     parts = []
     if strike is not None:
         parts.append(f"{_fmt.strike(strike)}c")
-    exp = _st._short_exp(pos.get("expiration"))
+    exp = _fmt.expiry(pos.get("expiration"))
     if exp != _fmt.NO_READING:
         parts.append(exp)
     # A call IS open even when neither field reads — say so rather than dashing,

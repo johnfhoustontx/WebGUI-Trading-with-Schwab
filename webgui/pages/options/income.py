@@ -173,7 +173,7 @@ def _dte_text(row) -> str:
 
 def _expiry_text(row) -> str:
     exp = (row or {}).get("expiration")
-    return _st._short_exp(exp) if exp else _fmt.NO_READING
+    return _fmt.expiry(exp)
 
 
 def candidate_rows(candidates):

@@ -167,7 +167,7 @@ def _year(date):
         return None
 
 
-def _sub(date, first):
+def _sub(date, first, today=None):
     """The line under an expiry's label: its weekday, ``next`` for the nearest
     and ``monthly`` for a third Friday."""
     try:
@@ -175,6 +175,9 @@ def _sub(date, first):
     except ValueError:
         return "next" if first else ""
     parts = [day.strftime("%a")]
+    left = _fmt.days_to_expiry(date, today)
+    if left is not None and left >= 0:
+        parts.append(f"({left})")
     if first:
         parts.append("next")
     if day.weekday() == 4 and 15 <= day.day <= 21:
@@ -189,7 +192,7 @@ def _largest(strikes, side):
     return max(held)[1] if held else None
 
 
-def model(term_grid, spot, cfg=None):
+def model(term_grid, spot, cfg=None, today=None):
     """``(model, reason)``. ``model`` is ``None`` when there is nothing to
     draw and ``reason`` is then the sentence to show.
 
@@ -245,7 +248,7 @@ def model(term_grid, spot, cfg=None):
         pain = max_pain(ks)
         expiries.append({
             "date": date, "label": _label(date, _year(dates[0])),
-            "sub": _sub(date, not expiries), "calls": calls, "puts": puts,
+            "sub": _sub(date, not expiries, today), "calls": calls, "puts": puts,
             "ratio": puts / calls if calls > 0 else None,
             "call_wall": call_wall, "put_wall": put_wall, "max_pain": pain,
             "top_call": _largest(ks, 0), "top_put": _largest(ks, 1),

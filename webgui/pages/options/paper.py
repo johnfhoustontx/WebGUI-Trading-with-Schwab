@@ -281,7 +281,7 @@ def paper_rows(trades):
             "symbol": t.get("symbol", ""),
             "strategy": t.get("strategy", ""),
             "strikes": _strikes(t),
-            "expiration": t.get("expiration", ""),
+            "expiration": _fmt.expiry_with_days(t.get("expiration", "")),
             "quantity": t.get("quantity"),
             "entry_credit_total": _round(t.get("entry_credit_total")),
             "max_loss_total": _round(t.get("max_loss_total")),

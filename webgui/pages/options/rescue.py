@@ -194,7 +194,7 @@ def _row_from(src, source, id_field, strategy_field, alt_strategy_field=None):
         "strategy": strategy or "",
         "strikes": _strikes_text(src),
         "dte": src.get("dte"),
-        "expiration": src.get("expiration"),
+        "expiration": _fmt.expiry_with_days(src.get("expiration")),
         "underlying_vs_short": _underlying_vs_short(src),
         "short_delta": _round2(_num(src.get("current_short_delta"))),
         "pnl": _round2(_num(src.get("unrealized_pnl"))),

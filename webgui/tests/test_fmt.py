@@ -198,3 +198,24 @@ def test_the_public_calculator_reads_its_fields_through_num():
     assert bound == ["num"]
     assert not [n for n in ast.walk(tree)
                 if isinstance(n, ast.FunctionDef) and n.name == "_num"]
+
+
+def test_an_expiry_carries_its_days_to_expiry():
+    import datetime as dt
+    from pages import fmt
+    today = dt.date(2026, 12, 1)
+    assert fmt.days_to_expiry("2026-12-11", today) == 10
+    assert fmt.expiry_with_days("2026-12-11", today=today) == "2026-12-11 (10)"
+    assert fmt.expiry_with_days("12/11", "2026-12-11", today) == "12/11 (10)"
+    assert fmt.expiry_with_days("2026-12-01", today=today) == "2026-12-01 (0)"
+
+
+def test_a_past_or_unreadable_expiry_is_left_as_it_is():
+    import datetime as dt
+    from pages import fmt
+    today = dt.date(2026, 12, 1)
+    assert fmt.expiry_with_days("2026-11-20", today=today) == "2026-11-20"
+    assert fmt.expiry_with_days("soon", today=today) == "soon"
+    assert fmt.expiry_with_days("", today=today) == ""
+    assert fmt.expiry_with_days(None, today=today) is None
+    assert fmt.days_to_expiry(None, today) is None

@@ -8,6 +8,8 @@ recalculation debounce. No nicegui import.
 import datetime as dt
 import math
 
+from pages import fmt as _fmt
+
 #: A grid click's column → the leg's side. Clicking the Bid sells, the Ask buys
 #: (the thinkorswim convention).
 _PICK_SIDE = {"bid": "short", "ask": "long"}
@@ -104,7 +106,7 @@ def expiry_label(expiry):
 def expiry_options(expiries):
     """``{iso: short label}`` for a select: the VALUE stays the ISO date every
     consumer keys on, only the text shown changes."""
-    return {e: expiry_label(e) for e in (expiries or [])}
+    return {e: _fmt.expiry(e) for e in (expiries or [])}
 
 
 def should_refill(field, manual):

@@ -4,7 +4,23 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-01 (**The header's market pill names the part of the day, from 2026-12-06.**)
+**Last updated:** 2026-12-01 (**Every expiry on the Options pages is the full date with its days to expiry.**)
+
+- An expiry now reads `2026-12-11 (10)`: the full date, then the calendar days
+  left in brackets. It replaces the short forms (`12/11`, `Dec 11`) and the
+  older day suffixes (`Dec 11 · 10d`, `(10d)`) on the Market Scanner, the other
+  structures and Directional rows, tracked rows, Income, Shares, the Paper
+  Ledger, Captured Signals, the Paper Account, Rescue, Flow Alerts, the Strategy
+  Finder, the detail panel, the Paper dialog, the chain title and expiry pills,
+  the leg editor's expiry dropdowns and the Expected Move dropdown.
+- A date already past carries no count, so closed and expired rows show the
+  date alone. Flow Alerts still says `0DTE` for a same-day contract.
+- Dealer Positioning's open interest strip keeps its `Dec 11` heading and adds
+  the count to the line under it (`Fri · (10) · monthly`).
+- One formatter: `pages/fmt.expiry` (and `expiry_with_days`, `days_to_expiry`).
+  The public screens draw the same modules, so they changed too.
+
+**Prior —** 2026-12-01 (**The header's market pill names the part of the day, from 2026-12-06.**)
 
 - From Sunday 2026-12-06 (the overnight stock session's first evening) the pill
   beside the countdown has five readings instead of two, all Central:

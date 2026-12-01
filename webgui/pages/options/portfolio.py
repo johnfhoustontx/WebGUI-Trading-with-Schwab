@@ -100,7 +100,7 @@ def position_rows(positions):
             "strategy": p.get("strategy", ""),
             "strikes": (f"{_fmt.strike_text(sk)}/{_fmt.strike_text(lk)}"
                         if sk is not None else "—"),
-            "expiration": p.get("expiration", ""),
+            "expiration": _fmt.expiry_with_days(p.get("expiration", "")),
             "quantity": p.get("quantity"),
             "entry_credit": _round(p.get("entry_credit")),
             "current_value": _round(p.get("current_value")),

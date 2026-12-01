@@ -594,7 +594,7 @@ def _leg_instruction(leg, with_expiry=False):
     text = f"{action} {mult}{_fmt.strike(strike)} {right}"
     exp = leg.get("expiration")
     if with_expiry and exp:
-        text += f"  {exp}"
+        text += f"  {_fmt.expiry_with_days(exp)}"
     return text
 
 
@@ -615,7 +615,7 @@ def expiry_caption(signal):
     if len(_option_expiries(s.get("legs"))) > 1:
         return None
     exp = s.get("expiration")
-    return f"Exp {exp}" if exp else None
+    return f"Exp {_fmt.expiry_with_days(exp)}" if exp else None
 
 
 def _lines_from_legs(legs):

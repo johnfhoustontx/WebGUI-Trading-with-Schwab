@@ -131,7 +131,7 @@ def test_no_positions_means_no_covering_call():
 def test_the_covering_cell_names_the_strike_and_the_expiry():
     text = shares.covering_text(_COVERING)
     assert "210" in text
-    assert "10/16" in text
+    assert "2026-10-16" in text
 
 
 def test_the_covering_cell_shows_the_contract_count_only_when_it_is_more_than_one():
