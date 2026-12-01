@@ -113,18 +113,22 @@ def test_component_table_rows_cold_cache_empty():
 
 
 def test_tiles_uses_service_band():
-    # size/bias/signal now arrive from the service-computed derived band.
+    # size and bias arrive from the service-computed derived band; momentum is
+    # its own word. There is no "signal" (the Strength tile went 2026-11-30).
     t = S.tiles(_full_snap(6.81), prev_total=6.81,
-                band=("1.00x", "Neutral", "Neutral"))
-    assert t["modifier"] == "1.00x" and t["bias"] == "Neutral" and t["signal"] == "Neutral"
+                band=("1.00x", "Neutral"), momentum="Rising", roc_3d=0.8)
+    assert t["modifier"] == "1.00x" and t["bias"] == "Neutral"
+    assert t["momentum"] == "Rising" and t["roc_3d"] == "+0.80"
+    assert "signal" not in t
     assert t["yesterday"] == "6.81"
     assert t["change"] == "+0.00"
 
 
 def test_tiles_cold_cache_placeholders():
-    # No band (cold cache) -> size/bias/signal show '—'.
+    # No band (cold cache) -> size, bias and momentum show '—'.
     t = S.tiles(_full_snap(6.81), None)
-    assert t["modifier"] == "—" and t["bias"] == "—" and t["signal"] == "—"
+    assert t["modifier"] == "—" and t["bias"] == "—" and t["momentum"] == "—"
+    assert t["roc_3d"] == "—"
     assert t["yesterday"] == "—"
 
 
