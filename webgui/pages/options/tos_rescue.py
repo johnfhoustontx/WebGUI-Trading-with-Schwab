@@ -40,6 +40,8 @@ PASTE_TEXT = "Paste it with Order Entry Tools > Paste order from clipboard."
 _HELD = {
     "PCS": (("PUT", "short_strike", -1), ("PUT", "long_strike", +1)),
     "CCS": (("CALL", "short_strike", -1), ("CALL", "long_strike", +1)),
+    "IC": (("PUT", "short_strike", -1), ("PUT", "long_strike", +1),
+           ("CALL", "call_short", -1), ("CALL", "call_long", +1)),
     "VERT_CALL_DEBIT": (("CALL", "long_strike", +1), ("CALL", "short_strike", -1)),
     "VERT_PUT_DEBIT": (("PUT", "long_strike", +1), ("PUT", "short_strike", -1)),
     "LONG_CALL": (("CALL", "short_strike", +1),),
@@ -66,9 +68,22 @@ def held_legs(spec):
     layout = _HELD.get(str(s.get("strategy") or "").upper())
     qty = _contracts(s.get("quantity"))
     expiry = str(s.get("expiration") or "")[:10]
-    if layout is None or qty is None or not expiry:
+    if qty is None or not expiry:
         return None
     out = []
+    if s.get("legs"):               # a butterfly: per-contract legs on the spec
+        for leg in s["legs"]:
+            leg = leg if isinstance(leg, dict) else {}
+            right, side = str(leg.get("right") or "").upper(), str(leg.get("side") or "").lower()
+            strike, n = num(leg.get("strike")), _contracts(leg.get("qty"))
+            if right not in ("CALL", "PUT") or side not in ("long", "short") \
+                    or strike is None or strike <= 0 or n is None:
+                return None
+            out.append({"right": right, "qty": (n if side == "long" else -n) * qty,
+                        "strike": strike, "expiry": expiry})
+        return out or None
+    if layout is None:
+        return None
     for right, key, sign in layout:
         strike = num(s.get(key))
         if strike is None or strike <= 0:
@@ -153,13 +168,13 @@ def orders(spec, candidate):
         action = cand.get("action")
         if action not in ("close", "partial_close"):
             return []
-        qty = abs(held[0]["qty"])
-        if action == "partial_close":
-            qty //= _PARTIAL_DIVISOR
+        total = _contracts(spec.get("quantity"))
+        qty = total // _PARTIAL_DIVISOR if action == "partial_close" else total
         gross = num(cand.get("gross_cash"))
         if gross is None or qty < 1:
             return []
-        reversed_ = [dict(h, qty=-int(math.copysign(qty, h["qty"]))) for h in held]
+        # Each leg in its own ratio (a butterfly's body is two a contract).
+        reversed_ = [dict(h, qty=-(h["qty"] // total) * qty) for h in held]
         line = _line(symbol, reversed_, "TO CLOSE", limit=abs(gross) / (100 * qty))
         return [_entry("Copy order", line, "close")] if line else []
     closing = [l for l in legs if _closes(l, held)]

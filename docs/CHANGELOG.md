@@ -4,7 +4,27 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-01 (**Rescue: every choice says what the whole trade can still make or lose.**)
+**Last updated:** 2026-12-01 (**Portfolio: a butterfly or an iron condor is one row.**)
+
+- Two spreads that are one trade show as ONE Options row on the Holdings tab:
+  a debit and a credit spread of one right sharing their short strike with
+  equal wings is a **butterfly** (what a debit spread becomes when the rescue
+  sells a credit spread against it); a put credit spread with a call credit
+  spread is an **iron condor**, or an **iron butterfly** on equal short
+  strikes. Same account, underlying, expiration and contract count only;
+  unequal wings stay two rows (`grouping.combine_spreads`).
+- The row's Current price and Trade Price are the net of all its legs, and its
+  strikes are listed low to high, each in its side's colour.
+- Progress, the stop notices, the summaries and Rescue read the combined trade
+  at its net price. ⚠ A working stop order on just one of the two spreads no
+  longer matches the combined trade, which is then judged against the computed
+  stop.
+- Rescue sends a butterfly as the engine's range family and an iron condor as
+  `IC`; the ThinkorSwim text closes each in its own ratio.
+- Config: `config/portfolio.toml [holdings] combine` (shipped on), in
+  Settings → Configuration → Portfolio → Holdings.
+
+**Prior —** 2026-12-01 (**Rescue: every choice says what the whole trade can still make or lose.**)
 
 - Every rescue card now shows the **worst case** and **best case** for the
   whole trade if that choice is taken, the **chance of profit**, and the

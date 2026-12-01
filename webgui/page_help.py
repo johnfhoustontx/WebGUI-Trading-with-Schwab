@@ -2040,7 +2040,8 @@ Your **real** Schwab holdings, with context.
 - **Holdings** — one card per account, topped by its **Free Cash** and **Net
   Liquidity** (cash + market value): **Shares** and **Options** apart (price,
   change %, trade price, unrealized P/L in $ and %, day P/L), and a
-  credit or debit **spread is one row**. Live P&L (green gain, red loss), and an
+  credit or debit **spread is one row**, and so is a **butterfly** or an
+  **iron condor** made of two spreads. Live P&L (green gain, red loss), and an
   option expiring **today** has its date in amber.
 - **Sectors** — are you over- or under-weight vs the S&P?
 - **Performance** — letter grades per position; click one for advice.

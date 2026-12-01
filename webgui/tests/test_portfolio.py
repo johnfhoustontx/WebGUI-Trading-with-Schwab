@@ -666,3 +666,14 @@ def test_another_trades_menu_on_the_key_is_not_painted(monkeypatch):
     assert "Close now" not in _labels(els)
     els, _sent = _rescue_page(monkeypatch, _ADVISORY)              # the partner
     assert "Close now" in _labels(els)
+
+
+def test_a_butterfly_or_condor_row_draws_every_strike_in_its_own_colour():
+    tpl = portfolio._STRIKES_SLOT
+    assert 'v-for="(part, i) in props.row.strike_parts"' in tpl
+    assert f"part.short ? '{portfolio.TXT_DOWN}' : '{portfolio.TXT_UP}'" in tpl
+    assert "{{ part.text }}" in tpl and "style" not in tpl
+    # the two-strike halves and the plain text are still there for other rows
+    assert "props.row.strike_short" in tpl and "props.row.strike_long" in tpl
+    assert ("!props.row.strike_parts && !props.row.strike_short && "
+            "!props.row.strike_long") in tpl

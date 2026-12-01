@@ -1804,8 +1804,21 @@ then Shares / Options / Other tables inside it. The rows are the service's
 - **Spreads.** Within one account, underlying, expiration and right, the
   long/short pair with the closest strikes pairs first, one contract for one;
   a remainder stays a single option, its money split by contract count. Credit
-  or debit by the strikes. No calendars, no butterflies (a butterfly shows as
-  two verticals), an iron condor as its two spreads.
+  or debit by the strikes. No calendars.
+- **Combined spreads (2026-12-01).** `grouping.combine_spreads` then makes two
+  spreads of one account, underlying, expiration and contract count ONE group:
+  a debit and a credit spread of one right sharing the short strike with equal
+  wings is `kind = "butterfly"`; a put credit and a call credit spread, put
+  short at or below call short, is `kind = "condor"` (label Iron Condor, or
+  Iron Butterfly on equal shorts; `right` None). The body's two parts are
+  merged back into one leg. `group_positions` reads the switch
+  (`[holdings] combine`) itself, once, because the Options table, the stop
+  monitor and the progress reader find a row by its index and must group
+  alike. The row carries `strike_parts` (`[{text, short}]`, ascending) and the
+  strikes slot draws each in its side's colour; entry and mark are the net
+  (`grouping.net_entry`). `stop_alerts._trade`, `rescue_spec` (a butterfly as
+  the range family with `legs`, an iron condor as `IC`) and
+  `tos_rescue.held_legs` read the new kinds.
 - **Live.** `live.apply_tick` updates `model["accounts"]` by the same rule as
   the holdings, so a card and the whole-book rows cannot disagree between
   rebuilds. ⚠ The stream is Schwab's EQUITY stream: `stream_symbols` leaves

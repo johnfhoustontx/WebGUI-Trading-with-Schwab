@@ -201,3 +201,13 @@ def test_event_settings_are_read_and_a_bad_value_is_that_keys_default(monkeypatc
     assert pc.events() == pc.DEFAULTS["events"]
     _with(monkeypatch, {"events": []})
     assert pc.events() == pc.DEFAULTS["events"]
+
+
+def test_two_spreads_that_are_one_trade_are_combined_as_shipped(monkeypatch):
+    assert pc.holdings_combine() is True
+    _with(monkeypatch, {"holdings": {"combine": False}})
+    assert pc.holdings_combine() is False
+    _with(monkeypatch, {"holdings": {"combine": "yes"}})
+    assert pc.holdings_combine() is True                 # not a true or false: the default
+    _with(monkeypatch, {"holdings": 3})
+    assert pc.holdings_combine() is True

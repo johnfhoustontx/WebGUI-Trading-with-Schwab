@@ -189,3 +189,109 @@ def test_a_bad_leg_value_reads_as_a_missing_one(bad):
     def value(v):
         return group_value({"legs": [{"market_value": v}, {"market_value": 100.0}]})
     assert value(bad) == value(None)
+
+
+# --- two spreads that are one trade (2026-12-01) ------------------------------
+
+from src.grouping import combine_spreads, net_entry  # noqa: E402
+
+
+def _tsla_butterfly(n=2):
+    """Bought the 420/430 call spread for 4.81, then sold the 430/440 for 1.42:
+    Schwab reports the 430 as ONE position, short twice the contracts."""
+    return [
+        _opt("TSLA  261202C00420000", n, 12.00, n * 1150.0, day=-60.0, total=-100.0,
+             underlying="TSLA"),
+        _opt("TSLA  261202C00430000", -2 * n, 7.19 - 0.90, -2 * n * 400.0, day=-30.0,
+             total=40.0, underlying="TSLA"),
+        _opt("TSLA  261202C00440000", n, 3.47, n * 50.0, day=5.0, total=-18.0,
+             underlying="TSLA"),
+    ]
+
+
+def test_a_debit_and_a_credit_spread_sharing_the_short_strike_are_a_butterfly():
+    (g,) = pair_options(_tsla_butterfly(), combine=True)
+    assert (g["kind"], g["label"]) == ("butterfly", "Call Butterfly")
+    assert g["strikes"] == (420.0, 430.0, 440.0) and g["contracts"] == 2
+    assert g["right"] == "C" and g["credit"] is False
+    # the body is one position again, short twice the contracts
+    assert [(p["quantity"]) for p in g["legs"]] == [2, -4, 2]
+    assert g["legs"][1]["market_value"] == pytest.approx(-1600.0)
+    assert g["legs"][1]["total_pl"] == pytest.approx(40.0)
+    v = group_value(g)
+    # nothing is created or lost by the merge
+    assert v["market_value"] == pytest.approx(2300.0 - 1600.0 + 100.0)
+    assert v["day_pl"] == pytest.approx(-85.0) and v["total_pl"] == pytest.approx(-78.0)
+    # 12.00 - 2 x 6.29 + 3.47 = 2.89 a share paid; worth 8.00 / 2 = 4.00 now
+    assert v["entry"] == pytest.approx(2.89) and net_entry(g) == pytest.approx(2.89)
+    assert v["mark"] == pytest.approx(4.00)
+
+
+def test_without_combine_the_same_legs_stay_two_spreads():
+    groups = pair_options(_tsla_butterfly())
+    assert sorted(g["label"] for g in groups) == ["Call Credit Spread", "Call Debit Spread"]
+
+
+def test_unequal_wings_or_unequal_contracts_stay_two_spreads():
+    broken = _tsla_butterfly()
+    broken[2] = _opt("TSLA  261202C00445000", 2, 3.0, 80.0, underlying="TSLA")
+    assert sorted(g["kind"] for g in pair_options(broken, combine=True)) == [
+        "spread", "spread"]
+    uneven = [
+        _opt("TSLA  261202C00420000", 3, 12.0, 3450.0, underlying="TSLA"),
+        _opt("TSLA  261202C00430000", -5, 6.0, -2000.0, underlying="TSLA"),
+        _opt("TSLA  261202C00440000", 2, 3.0, 100.0, underlying="TSLA"),
+    ]
+    assert sorted(g["kind"] for g in pair_options(uneven, combine=True)) == [
+        "spread", "spread"]
+
+
+def _condor(call_short=620.0, call_long=625.0, n=1):
+    return [
+        _opt("SPY   261218P00590000", -n, 2.0, -n * 150.0),
+        _opt("SPY   261218P00585000", n, 1.0, n * 80.0),
+        _opt(f"SPY   261218C{int(call_short * 1000):08d}", -n, 2.5, -n * 160.0),
+        _opt(f"SPY   261218C{int(call_long * 1000):08d}", n, 1.2, n * 70.0),
+    ]
+
+
+def test_a_put_and_a_call_credit_spread_are_an_iron_condor():
+    (g,) = pair_options(_condor(), combine=True)
+    assert (g["kind"], g["label"], g["right"]) == ("condor", "Iron Condor", None)
+    assert g["strikes"] == (585.0, 590.0, 620.0, 625.0) and g["credit"] is True
+    v = group_value(g)
+    # took in 2.0 - 1.0 + 2.5 - 1.2 = 2.30; costs (150 - 80 + 160 - 70) / 100 = 1.60 to buy back
+    assert v["entry"] == pytest.approx(2.30) and v["mark"] == pytest.approx(1.60)
+
+
+def test_equal_short_strikes_are_an_iron_butterfly():
+    (g,) = pair_options(_condor(call_short=590.0, call_long=595.0), combine=True)
+    assert g["label"] == "Iron Butterfly"
+    assert g["strikes"] == (585.0, 590.0, 595.0) and len(g["legs"]) == 4
+
+
+def test_what_is_not_one_trade_is_left_alone():
+    # the call side below the put side is no condor
+    inverted = _condor(call_short=580.0, call_long=582.0)
+    assert sorted(g["kind"] for g in pair_options(inverted, combine=True)) == [
+        "spread", "spread"]
+    # another expiration never joins
+    other = _condor()
+    other[2]["symbol"] = "SPY   270115C00620000"
+    other[3]["symbol"] = "SPY   270115C00625000"
+    assert sorted(g["kind"] for g in pair_options(other, combine=True)) == [
+        "spread", "spread"]
+    # a debit spread and a single stay as they are
+    lone = pair_options(_tsla_butterfly()[:2] + [_opt("QQQ   261218P00500000", 1, 2.0, 200.0,
+                                                     underlying="QQQ")], combine=True)
+    assert sorted(g["kind"] for g in lone) == ["single", "single", "spread"]
+    assert combine_spreads([]) == []
+
+
+def test_group_positions_reads_the_switch_once_for_every_caller(monkeypatch):
+    from src import grouping
+    positions = _condor()
+    assert len(group_positions(positions)["options"]) == 1            # shipped: on
+    monkeypatch.setattr(grouping._portfolio_config, "holdings_combine", lambda: False)
+    assert len(group_positions(positions)["options"]) == 2
+    assert len(group_positions(positions, combine=True)["options"]) == 1

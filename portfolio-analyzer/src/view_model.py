@@ -22,7 +22,8 @@ import datetime as _dt
 import math
 
 from src.evaluation import grade_letter
-from src.grouping import group_positions, group_value
+from src.grouping import (COMBINED_KINDS, group_positions, group_value,
+                          parse_option_symbol)
 
 # The em-dash placeholder used everywhere a value is missing / not applicable.
 DASH = "—"
@@ -320,7 +321,21 @@ def _strike_cells(group) -> dict:
     """``strikes`` (the whole cell as text, the short strike first), and the
     two halves the page colours: ``strike_short`` and ``strike_long``, each
     ``""`` when the row has no such leg. A single option is one or the other,
-    by the side it is held on."""
+    by the side it is held on.
+
+    A butterfly or an iron condor has three or four strikes, so it carries
+    ``strike_parts`` instead (``[{"text", "short"}]``, ascending) and leaves
+    the two halves empty."""
+    if group.get("kind") in COMBINED_KINDS:
+        parts = []
+        for leg in group.get("legs") or []:
+            occ = parse_option_symbol(leg.get("symbol")) or {}
+            if occ.get("strike") is None:
+                continue
+            parts.append({"text": f"{occ['strike']:,.2f}",
+                          "short": float(leg.get("quantity") or 0) < 0})
+        return {"strikes": " / ".join(p["text"] for p in parts),
+                "strike_short": "", "strike_long": "", "strike_parts": parts}
     if group.get("kind") == "spread":
         short = f"{group['short_strike']:,.2f}"
         long_ = f"{group['long_strike']:,.2f}"

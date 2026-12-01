@@ -3722,7 +3722,20 @@ Your live Schwab portfolio, with sector context and a performance scorecard.
   Change %, Trade Price, Unrealized P/L $ and %, Day P/L. Options: a credit or debit
   **vertical spread is one row** (Name, Strikes, Expiration, Contracts, Current
   price, Change %, Trade Price, Unrealized P/L $ and %, Day P/L); an unpaired leg is its
-  own row. Option marks and P&L update live; gains are green and losses red,
+  own row. Two spreads that are one trade are also **one row**: a debit and a
+  credit spread that share their short strike, with equal wings, show as a
+  **butterfly** (what a debit spread becomes when you sell a credit spread
+  against it), and a put credit spread with a call credit spread as an **iron
+  condor** (an *iron butterfly* when the two short strikes are the same). They
+  must be in the same account, on the same expiration, with the same number of
+  contracts. The row's prices are the net of all its legs, and its strikes are
+  listed low to high, red where you are short and green where you are long.
+  Progress, the stop notices and Rescue then judge it as one trade at that net
+  price. A working stop order you placed on just one of the two spreads no
+  longer counts as the combined trade's stop, so it is measured against the
+  computed stop instead. To see the two spreads apart again, switch off *Show
+  a butterfly or iron condor as one row* under Settings → Configuration →
+  *Portfolio* → *Holdings*. Option marks and P&L update live; gains are green and losses red,
   and an option expiring today has its expiration highlighted in amber.
 - **Sectors** tab — your sector weights vs the benchmark.
 - **Performance** tab — per-position letter grades (Return / Capital / Risk /
@@ -3809,8 +3822,8 @@ close filling and the open filling.
 
 A choice that is an idea and not an order (a futures hedge, say) has no Copy
 button, and neither has one with a leg the app could not price. A trade the
-rescue engine cannot read has no Rescue button. An iron condor is two rows on
-this page, so each side is rescued from its own row. Which progress words show
+rescue engine cannot read has no Rescue button. A butterfly or an iron condor
+shown as one row is rescued as one trade. Which progress words show
 the button, and the on/off switch, are under Settings → Configuration →
 *Portfolio* → *Rescue button*.
 

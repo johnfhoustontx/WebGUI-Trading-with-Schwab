@@ -23,6 +23,14 @@ offhours_sec = 3600            # outside it, on weekends and on holidays
 # Accounts on the same side of the line keep Schwab's order. An empty list
 # leaves Schwab's order alone.
 last = ["IRA"]
+# Two vertical spreads that are one trade are shown, and judged, as ONE row:
+# a debit and a credit spread sharing their short strike with equal wings is a
+# butterfly; a put credit spread and a call credit spread is an iron condor.
+# Same account, underlying, expiration and number of contracts only. Progress,
+# the stop notices and Rescue then read the combined trade at its net price,
+# and a working stop order on just one of the two spreads no longer matches
+# it. false shows the two spreads apart again.
+combine = true
 
 [stop_alerts]
 # A notice when an open OPTION trade in a Schwab account is close to its stop,

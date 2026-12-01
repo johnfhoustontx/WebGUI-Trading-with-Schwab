@@ -409,3 +409,28 @@ def test_no_basis_is_no_percent():
     assert pl_fraction(50.0, 50.0) is None
     assert change_fraction(None, 1.0) is None
     assert pl_fraction("x", 1.0) is None
+
+
+def test_a_butterfly_and_a_condor_are_one_row_with_every_strike():
+    g = format_account_groups(_acct_model([
+        _pos("TSLA  261202C00420000", "OPTION", qty=2, mv=2300.0, total=-100.0, avg=12.0),
+        _pos("TSLA  261202C00430000", "OPTION", qty=-4, mv=-1600.0, total=40.0, avg=6.29),
+        _pos("TSLA  261202C00440000", "OPTION", qty=2, mv=100.0, total=-18.0, avg=3.47),
+        _pos("SPY   261218P00590000", "OPTION", qty=-1, mv=-150.0, avg=2.0),
+        _pos("SPY   261218P00585000", "OPTION", qty=1, mv=80.0, avg=1.0),
+        _pos("SPY   261218C00620000", "OPTION", qty=-1, mv=-160.0, avg=2.5),
+        _pos("SPY   261218C00625000", "OPTION", qty=1, mv=70.0, avg=1.2),
+    ]), today="2026-12-01")[0]
+    by_name = {r["name"]: r for r in g["option_rows"]}
+    assert set(by_name) == {"TSLA Call Butterfly", "SPY Iron Condor"}
+    fly = by_name["TSLA Call Butterfly"]
+    assert fly["strikes"] == "420.00 / 430.00 / 440.00"
+    assert fly["strike_parts"] == [{"text": "420.00", "short": False},
+                                   {"text": "430.00", "short": True},
+                                   {"text": "440.00", "short": False}]
+    assert (fly["strike_short"], fly["strike_long"]) == ("", "")
+    assert (fly["contracts"], fly["price"], fly["trade_price"]) == ("2", "4.00", "2.89")
+    assert fly["total_pl"] == "-$78.00"
+    condor = by_name["SPY Iron Condor"]
+    assert [p["short"] for p in condor["strike_parts"]] == [False, True, True, False]
+    assert (condor["price"], condor["trade_price"]) == ("1.60", "2.30")

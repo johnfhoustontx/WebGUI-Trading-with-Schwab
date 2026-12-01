@@ -114,3 +114,42 @@ def test_the_tooltip_says_what_is_copied_and_how_to_paste_it():
         "Copies the ThinkorSwim order to close this vertical at 2.35, for the "
         "day, with no attached exits. Paste it with Order Entry Tools > Paste "
         "order from clipboard.")
+
+
+# ── a butterfly and an iron condor ───────────────────────────────────────────
+
+FLY = {"symbol": "TSLA", "strategy": "BUTTERFLY_CALL", "expiration": "2026-12-18",
+       "quantity": 2, "entry_credit": -2.89, "legs": [
+           {"right": "CALL", "side": "long", "strike": 420.0, "qty": 1},
+           {"right": "CALL", "side": "short", "strike": 430.0, "qty": 2},
+           {"right": "CALL", "side": "long", "strike": 440.0, "qty": 1}]}
+IC = {"symbol": "NVDA", "strategy": "IC", "short_strike": 170.0, "long_strike": 165.0,
+      "call_short": 190.0, "call_long": 195.0, "expiration": "2026-12-18",
+      "quantity": 2, "entry_credit": 1.80}
+
+
+def test_closing_a_butterfly_sells_it_back_in_its_own_ratio():
+    assert tr.held_legs(FLY) == [
+        {"right": "CALL", "qty": 2, "strike": 420.0, "expiry": "2026-12-18"},
+        {"right": "CALL", "qty": -4, "strike": 430.0, "expiry": "2026-12-18"},
+        {"right": "CALL", "qty": 2, "strike": 440.0, "expiry": "2026-12-18"}]
+    close = {"action": "close", "gross_cash": 600.0, "est_fill_legs": []}
+    assert _texts(FLY, close) == [(
+        "Copy order",
+        "SELL -2 BUTTERFLY TSLA 100 18 DEC 26 420/430/440 CALL @3.00 LMT "
+        "[TO CLOSE/TO CLOSE/TO CLOSE]")]
+    part = {"action": "partial_close", "gross_cash": 300.0, "est_fill_legs": []}
+    assert _texts(FLY, part)[0][1].startswith("SELL -1 BUTTERFLY TSLA 100 ")
+
+
+def test_closing_an_iron_condor_buys_all_four_legs_back():
+    close = {"action": "close", "gross_cash": -500.0, "est_fill_legs": []}
+    assert _texts(IC, close) == [(
+        "Copy order",
+        "BUY +2 IRON CONDOR NVDA 100 18 DEC 26 190/195/170/165 CALL/PUT @2.50 LMT "
+        "[TO CLOSE/TO CLOSE/TO CLOSE/TO CLOSE]")]
+
+
+def test_a_butterfly_spec_with_an_unreadable_leg_has_no_text():
+    bad = dict(FLY, legs=[dict(FLY["legs"][0], strike=None)] + FLY["legs"][1:])
+    assert tr.orders(bad, {"action": "close", "gross_cash": 600.0}) == []

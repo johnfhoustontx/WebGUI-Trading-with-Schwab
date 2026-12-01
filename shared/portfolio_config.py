@@ -22,6 +22,8 @@ DEFAULTS = {
     "holdings": {
         # Account names holding one of these as a whole word go last.
         "last": ["IRA"],
+        # Two spreads that are one trade (a butterfly, an iron condor) are one row.
+        "combine": True,
     },
     "stop_alerts": {
         "enabled": True,
@@ -135,6 +137,14 @@ def holdings_last() -> list[str]:
     section = load_raw().get("holdings")
     value = section.get("last") if isinstance(section, dict) else None
     return _words(value, DEFAULTS["holdings"]["last"])
+
+
+def holdings_combine() -> bool:
+    """Whether two spreads that are one trade are shown, and judged, as one
+    (``[holdings] combine``). Anything but a true or false is the default."""
+    section = load_raw().get("holdings")
+    value = section.get("combine") if isinstance(section, dict) else None
+    return value if isinstance(value, bool) else DEFAULTS["holdings"]["combine"]
 
 
 def goes_last(label, words) -> bool:

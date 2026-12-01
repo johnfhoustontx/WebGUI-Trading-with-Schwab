@@ -81,8 +81,11 @@ access or a local token file.
   `Thresholds`-injected so rule boundaries stay tunable and testable.
 - **`thresholds.py`** — tunable rule boundaries persisted to
   `data/eval_settings.json`.
-- **`grouping.py`** — pure: one account's positions into Shares / Options /
-  Other, option legs paired into vertical spreads (credit or debit by strikes).
+- **`grouping.py`** — one account's positions into Shares / Options /
+  Other, option legs paired into vertical spreads (credit or debit by strikes),
+  and two spreads that are one trade combined into a butterfly or an iron
+  condor (`combine_spreads`; `group_positions` reads the `[holdings] combine`
+  switch itself so every caller groups alike).
 - **`view_model.py`** / **`entries.py`** — GUI-facing view model and trade-entry
   shaping.
 

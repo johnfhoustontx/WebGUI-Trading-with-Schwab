@@ -9,9 +9,17 @@ back on ``cmd:options`` unchanged. It holds nothing the row does not already
 show except the structure code and the signed opening price, and never an
 account.
 
+A butterfly goes up as the engine's range family (per-contract ``legs``), an
+iron condor or iron butterfly as ``IC``.
+
 PURE: reads nothing but its argument.
 """
+from services.portfolio_svc import compute  # noqa: F401  (puts portfolio-analyzer on sys.path)
 from shared.numeric import parsed_finite as _num
+
+from src import grouping as _grouping  # noqa: E402
+
+_COMBINED = _grouping.COMBINED_KINDS
 
 #: (right, opened for a credit?) -> the engine's code for a vertical.
 _SPREADS = {("P", True): "PCS", ("C", True): "CCS",
@@ -42,9 +50,13 @@ def spec_for(group):
     symbol = str(group.get("underlying") or "").strip().upper()
     legs = group.get("legs") or []
     quantity = _whole(group.get("contracts"))
-    if right not in ("C", "P") or not expiry or not symbol or quantity is None:
+    iron = group.get("kind") == "condor"
+    if (right not in ("C", "P") and not iron) or not expiry or not symbol \
+            or quantity is None:
         return None
     out = {"symbol": symbol, "expiration": expiry, "quantity": quantity}
+    if group.get("kind") in _COMBINED:
+        return _combined_spec(group, out)
     if group.get("kind") == "spread":
         credit = group.get("credit")
         short, long_ = _num(group.get("short_strike")), _num(group.get("long_strike"))
@@ -72,10 +84,44 @@ def spec_for(group):
     return out
 
 
+def _combined_spec(group, out):
+    """The spec for a butterfly (the engine's range family: per-contract
+    ``legs``, a NEGATIVE entry) or an iron condor / iron butterfly (``IC``,
+    a positive entry). None when a leg cannot be read."""
+    quantity = out["quantity"]
+    legs = []
+    for leg in group.get("legs") or []:
+        occ = _grouping.parse_option_symbol(leg.get("symbol"))
+        held = _num(leg.get("quantity"))
+        if occ is None or not held or abs(held) % quantity:
+            return None
+        legs.append({"right": "CALL" if occ["right"] == "C" else "PUT",
+                     "side": "long" if held > 0 else "short",
+                     "strike": occ["strike"], "qty": int(abs(held) // quantity)})
+    entry = _grouping.net_entry(group)
+    if entry is None or not entry > 0:
+        return None
+    if group["kind"] == "butterfly":
+        if [(l["side"], l["qty"]) for l in legs] != [("long", 1), ("short", 2), ("long", 1)]:
+            return None
+        out.update(strategy=f"BUTTERFLY_{legs[0]['right']}", legs=legs,
+                   entry_credit=-entry)
+        return out
+    by = {(l["right"], l["side"]): l["strike"] for l in legs}
+    if len(legs) != 4 or len(by) != 4 or any(l["qty"] != 1 for l in legs):
+        return None
+    out.update(strategy="IC", short_strike=by[("PUT", "short")],
+               long_strike=by[("PUT", "long")], call_short=by[("CALL", "short")],
+               call_long=by[("CALL", "long")], entry_credit=entry)
+    return out
+
+
 def title_for(group):
     """The dialog's name for the trade: ``NVDA Put Credit Spread 170.00 /
     165.00 · 2026-12-18``."""
-    if group.get("kind") == "spread":
+    if group.get("kind") in _COMBINED:
+        strikes = " / ".join(f"{k:,.2f}" for k in group.get("strikes") or ())
+    elif group.get("kind") == "spread":
         strikes = f"{group['short_strike']:,.2f} / {group['long_strike']:,.2f}"
     else:
         strikes = " / ".join(f"{k:,.2f}" for k in group.get("strikes") or ())

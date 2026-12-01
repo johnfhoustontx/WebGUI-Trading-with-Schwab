@@ -70,3 +70,62 @@ def test_the_title_names_the_trade():
     assert rs.title_for(spread) == "NVDA Put Credit Spread 170.00 / 165.00 · 2026-12-18"
     single = _group(_pos("C", 1170, 1, 2.50))
     assert rs.title_for(single) == "NVDA Long Call 1,170.00 · 2026-12-18"
+
+
+# ── a butterfly and an iron condor (two spreads shown as one trade) ──────────
+
+def _combined(*positions):
+    (group,) = sa.grouping.pair_options(list(positions), combine=True)
+    return group
+
+
+def _fly():
+    return _combined(_pos("C", 420, 2, 12.00, root="TSLA"),
+                     _pos("C", 430, -4, 6.29, root="TSLA"),
+                     _pos("C", 440, 2, 3.47, root="TSLA"))
+
+
+def _ic():
+    return _combined(_pos("P", 170, -2, 2.50), _pos("P", 165, 2, 1.50),
+                     _pos("C", 190, -2, 2.00), _pos("C", 195, 2, 1.20))
+
+
+def test_a_butterfly_goes_up_as_the_engines_range_family():
+    spec = rs.spec_for(_fly())
+    assert spec == {
+        "symbol": "TSLA", "expiration": "2026-12-18", "quantity": 2,
+        "strategy": "BUTTERFLY_CALL", "entry_credit": pytest.approx(-2.89),
+        "legs": [{"right": "CALL", "side": "long", "strike": 420.0, "qty": 1},
+                 {"right": "CALL", "side": "short", "strike": 430.0, "qty": 2},
+                 {"right": "CALL", "side": "long", "strike": 440.0, "qty": 1}]}
+    assert rs.title_for(_fly()) == (
+        "TSLA Call Butterfly 420.00 / 430.00 / 440.00 · 2026-12-18")
+
+
+def test_an_iron_condor_goes_up_as_ic_with_a_positive_entry():
+    spec = rs.spec_for(_ic())
+    assert spec == {
+        "symbol": "NVDA", "expiration": "2026-12-18", "quantity": 2, "strategy": "IC",
+        "short_strike": 170.0, "long_strike": 165.0, "call_short": 190.0,
+        "call_long": 195.0, "entry_credit": pytest.approx(1.80)}
+
+
+def test_a_combined_trade_with_no_opening_price_has_no_spec():
+    fly = _fly()
+    fly["legs"][1]["avg_price"] = None
+    assert rs.spec_for(fly) is None
+    assert rs.spec_for(_fly()) is not None              # the partner
+
+
+def test_the_stop_monitor_reads_a_combined_trade_at_its_net_price():
+    trade = sa._trade("Trading", _fly())
+    assert (trade["side"], trade["strikes"]) == ("debit", "420.00/430.00/440.00")
+    assert trade["entry"] == pytest.approx(2.89)
+    # 2 x 12.00 - 4 x 6.29 + 2 x 3.47 per the helper's marks = its opening value
+    assert trade["mark"] == pytest.approx(2.89)
+    assert len(trade["symbols"]) == 3 and trade["contracts"] == 2
+    # each leg's mark is per contract of THAT leg: the body is not doubled
+    assert [round(leg["mark"], 2) for leg in trade["legs"]] == [12.00, 6.29, 3.47]
+    ic = sa._trade("Trading", _ic())
+    assert (ic["side"], ic["entry"]) == ("credit", pytest.approx(1.80))
+    assert ic["mark"] == pytest.approx(1.80) and len(ic["symbols"]) == 4

@@ -93,7 +93,11 @@ def _trade(account, group):
     contracts = abs(_num(group.get("contracts")) or 0.0)
     if not legs or not contracts:
         return None
-    if group.get("kind") == "spread":
+    if group.get("kind") in grouping.COMBINED_KINDS:
+        # A butterfly or an iron condor: one trade, priced as its net.
+        side = "credit" if group.get("credit") else "debit"
+        entry = grouping.net_entry(group)
+    elif group.get("kind") == "spread":
         side = "credit" if group.get("credit") else "debit"
         short, long_ = _num(legs[0].get("avg_price")), _num(legs[1].get("avg_price"))
         if short is None or long_ is None:
@@ -119,8 +123,10 @@ def _trade(account, group):
     parts = []
     for leg, value in zip(legs, values):
         occ = grouping.parse_option_symbol(leg.get("symbol")) or {}
+        # Per contract of THIS leg: a butterfly's body is twice the trade's.
+        held = abs(_num(leg.get("quantity")) or 0.0) or contracts
         leg_mark = None if value is None else abs(value) / (
-            contracts * grouping.OPTION_MULTIPLIER)
+            held * grouping.OPTION_MULTIPLIER)
         parts.append({"short": (_num(leg.get("quantity")) or 0.0) < 0,
                       "right": occ.get("right"), "strike": occ.get("strike"),
                       "mark": leg_mark if leg_mark else None})

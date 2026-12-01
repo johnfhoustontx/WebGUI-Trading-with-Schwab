@@ -4978,8 +4978,11 @@ The sector comparisons (vs Sector) are on the **Performance** tab.
 short leg of the same underlying, expiration and call/put are paired, closest strikes
 first. Schwab does not say which legs were opened together, so this is inferred, as a
 broker's own position view does it. A leg with more contracts than its partner pairs the
-partner's count and the rest shows as its own row; an iron condor shows as its two
-spreads; legs in two expirations stay two rows.
+partner's count and the rest shows as its own row; legs in two expirations stay two rows.
+Two spreads that are one trade then become **one row**: a debit and a credit spread
+sharing their short strike with equal wings is a **butterfly**, and a put credit spread
+with a call credit spread is an **iron condor**, when they have the same number of
+contracts. Its prices are the net of all its legs.
 
 | Column | Meaning |
 |---|---|

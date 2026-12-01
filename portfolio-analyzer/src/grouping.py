@@ -19,7 +19,23 @@ then the next closest, until one side runs out. Contracts pair one for one; a
 leg with more contracts than its partner pairs the partner's count and the rest
 stays a single option. That remainder's market value and P&L are the leg's
 share by contract count. Two expirations never pair (a calendar stays two
-options), and an iron condor shows as its two spreads, one per right.
+options).
+
+**Two spreads that are one trade become one row** (``combine_spreads``,
+2026-12-01; ``config/portfolio.toml [holdings] combine``). Within one account,
+underlying and expiration, and only with the SAME number of contracts:
+
+* a debit spread and a credit spread of one right that share their SHORT
+  strike, with equal wings, are a **butterfly** (long the wings, short the
+  body twice): what a debit spread becomes when the rescue sells a credit
+  spread against it. Unequal wings stay two spreads.
+* a put credit spread and a call credit spread, the put short strike at or
+  below the call short strike, are an **iron condor**; with the two short
+  strikes equal, an **iron butterfly**.
+
+A combined group has ``kind`` ``"butterfly"`` or ``"condor"``, its ``strikes``
+ascending, ``right`` None for an iron structure, and ``legs`` with the two
+halves of a shared contract merged back into one position part.
 
 **Credit or debit is decided by the strikes, never by today's prices**: a put
 spread short the HIGHER strike, or a call spread short the LOWER strike, took in
@@ -29,6 +45,7 @@ from __future__ import annotations
 
 import re
 
+from shared import portfolio_config as _portfolio_config
 from shared.numeric import parsed_finite as _parsed_finite
 
 #: Asset types the Shares group holds.
@@ -36,6 +53,9 @@ SHARE_TYPES = ("EQUITY", "COLLECTIVE_INVESTMENT", "ETF")
 
 #: Contract multiplier: an option's quoted price is per share of 100.
 OPTION_MULTIPLIER = 100
+
+#: The kinds :func:`combine_spreads` makes from two spreads.
+COMBINED_KINDS = ("butterfly", "condor")
 
 # OCC option symbol as Schwab sends it: root padded to six, YYMMDD, C/P, the
 # strike times 1000 in eight digits ("SPY   261218P00600000").
@@ -131,8 +151,89 @@ def _spread(short: dict, long_: dict, contracts: float, occ_s: dict, occ_l: dict
     }
 
 
-def pair_options(options: list) -> list:
-    """Pair one account's option positions into spreads and single options.
+def _merged_legs(*groups) -> list:
+    """The groups' leg parts as one list, two parts of the SAME contract
+    (a butterfly's body, sold once in each spread) merged into one."""
+    out: dict = {}
+    for group in groups:
+        for leg in group["legs"]:
+            sym = leg.get("symbol")
+            if sym not in out:
+                out[sym] = dict(leg)
+                continue
+            have = out[sym]
+            have["quantity"] = _num(have.get("quantity")) + _num(leg.get("quantity"))
+            for key in ("market_value", "day_pl", "total_pl"):
+                if have.get(key) is not None or leg.get(key) is not None:
+                    have[key] = _num(have.get(key)) + _num(leg.get(key))
+    return sorted(out.values(),
+                  key=lambda p: (parse_option_symbol(p.get("symbol")) or {}).get("strike", 0.0))
+
+
+def _combined(kind, label, right, credit, *groups) -> dict:
+    first = groups[0]
+    return {
+        "kind": kind,
+        "underlying": first["underlying"],
+        "expiry": first["expiry"],
+        "right": right,
+        "label": label,
+        "strikes": tuple(sorted({k for g in groups for k in g["strikes"]})),
+        "contracts": first["contracts"],
+        "legs": _merged_legs(*groups),
+        "credit": credit,
+    }
+
+
+def _same_trade(a, b) -> bool:
+    return (a["underlying"] == b["underlying"] and a["expiry"] == b["expiry"]
+            and abs(_num(a["contracts"])) == abs(_num(b["contracts"])))
+
+
+def combine_spreads(groups: list) -> list:
+    """``groups`` with each pair of spreads that is one trade made one group:
+    a butterfly, an iron condor or an iron butterfly (module docstring). A
+    spread joins at most one other; butterflies are looked for first."""
+    spreads = [g for g in groups if g.get("kind") == "spread"]
+    used: set = set()
+    out = [g for g in groups if g.get("kind") != "spread"]
+
+    def take(a, b, made):
+        used.update((id(a), id(b)))
+        out.append(made)
+
+    for d in spreads:
+        if d["credit"] is not False or id(d) in used:
+            continue
+        for c in spreads:
+            if (c["credit"] is True and id(c) not in used and _same_trade(d, c)
+                    and c["right"] == d["right"]
+                    and c["short_strike"] == d["short_strike"]
+                    and abs(c["long_strike"] - c["short_strike"])
+                    == abs(d["long_strike"] - d["short_strike"])):
+                take(d, c, _combined(
+                    "butterfly", f"{_RIGHT_WORD[d['right']]} Butterfly",
+                    d["right"], False, d, c))
+                break
+    for p in spreads:
+        if p["credit"] is not True or p["right"] != "P" or id(p) in used:
+            continue
+        for c in spreads:
+            if (c["credit"] is True and c["right"] == "C" and id(c) not in used
+                    and _same_trade(p, c) and p["short_strike"] <= c["short_strike"]):
+                iron_fly = p["short_strike"] == c["short_strike"]
+                take(p, c, _combined(
+                    "condor", "Iron Butterfly" if iron_fly else "Iron Condor",
+                    None, True, p, c))
+                break
+    out.extend(g for g in spreads if id(g) not in used)
+    return out
+
+
+def pair_options(options: list, combine: bool = False) -> list:
+    """Pair one account's option positions into spreads and single options;
+    with ``combine``, two spreads that are one trade are then made one group
+    (:func:`combine_spreads`).
 
     ``options`` are position dicts (``symbol``, ``underlying``, ``quantity``,
     ``avg_price``, ``market_value``, ``day_pl``, ``total_pl``). Returns option
@@ -175,7 +276,9 @@ def pair_options(options: list) -> list:
                 sign = 1 if _num(pos.get("quantity")) > 0 else -1
                 groups.append(_single(_part(pos, sign * left[i]), occ))
 
-    groups.sort(key=lambda g: (g["underlying"] or "", g["expiry"], g["right"],
+    if combine:
+        groups = combine_spreads(groups)
+    groups.sort(key=lambda g: (g["underlying"] or "", g["expiry"], g["right"] or "",
                                min(g["strikes"])))
     for pos in unparsed:
         groups.append({"kind": "single", "underlying": pos.get("underlying") or pos.get("symbol"),
@@ -185,12 +288,19 @@ def pair_options(options: list) -> list:
     return groups
 
 
-def group_positions(positions: list) -> dict:
+def group_positions(positions: list, combine=None) -> dict:
     """``{"shares": [...], "options": [option groups], "other": [...]}``.
 
     ``shares`` and ``other`` are the position dicts themselves (sorted by
     symbol); ``options`` is :func:`pair_options` over the account's options.
+    ``combine`` (two spreads that are one trade become one group) is read from
+    ``config/portfolio.toml [holdings] combine`` when not given, HERE and
+    nowhere else: the Options table, the stop monitor and the progress reader
+    each group the same positions and find a row by its index, so they must
+    all group the same way.
     """
+    if combine is None:
+        combine = _portfolio_config.holdings_combine()
     shares, options, other = [], [], []
     for pos in positions or []:
         kind = pos.get("asset_type")
@@ -202,8 +312,20 @@ def group_positions(positions: list) -> dict:
             other.append(pos)
     by_symbol = lambda p: p.get("symbol") or ""  # noqa: E731
     return {"shares": sorted(shares, key=by_symbol),
-            "options": pair_options(options),
+            "options": pair_options(options, combine=bool(combine)),
             "other": sorted(other, key=by_symbol)}
+
+
+def net_entry(group: dict):
+    """A combined group's opening price per share, as a magnitude: the legs'
+    average prices times their contracts (bought less sold), over the group's
+    contracts. None when a leg has no average price. The group's ``credit``
+    flag says which way the money went."""
+    contracts = abs(_num(group.get("contracts")))
+    legs = group.get("legs") or []
+    if not contracts or any(_parsed_finite(p.get("avg_price")) is None for p in legs):
+        return None
+    return abs(sum(_num(p.get("avg_price")) * _num(p.get("quantity")) for p in legs)) / contracts
 
 
 def group_value(group: dict) -> dict:
@@ -223,7 +345,10 @@ def group_value(group: dict) -> dict:
     total = sum(_num(p.get("total_pl")) for p in legs)
     contracts = abs(_num(group.get("contracts")))
     per = contracts * OPTION_MULTIPLIER
-    if group.get("kind") == "spread":
+    if group.get("kind") in COMBINED_KINDS:
+        entry = net_entry(group)
+        mark = (abs(mv) / per) if per else None
+    elif group.get("kind") == "spread":
         short, long_ = legs[0], legs[1]
         entry = _num(short.get("avg_price")) - _num(long_.get("avg_price"))
         if group.get("credit") is False:
