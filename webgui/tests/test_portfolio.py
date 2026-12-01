@@ -498,3 +498,16 @@ def test_every_tone_the_service_sends_has_a_class():
     block = src[src.index("VERDICTS = {"):src.index("}", src.index("VERDICTS = {"))]
     tones = set(re.findall(r': "(\w+)"', block))
     assert tones and tones <= set(portfolio.VERDICT_CLASS)
+
+
+def test_every_numeric_column_sorts_on_its_number_not_its_text():
+    """The service sends each figure as text ("+$120.50", "-$50.00"), which
+    Quasar would sort by its characters."""
+    for cols, numeric in ((portfolio.HOLDINGS_COLS, portfolio.HOLDINGS_NUMERIC),
+                          (portfolio.OPTION_COLS, portfolio.OPTION_NUMERIC),
+                          (portfolio.SECTOR_COLS, portfolio.SECTOR_NUMERIC),
+                          (portfolio.PERF_COLS, portfolio.PERF_NUMERIC)):
+        for col in portfolio.numeric_sorted(cols, numeric):
+            assert (col.get(":sort") == portfolio.NUMERIC_SORT) == (
+                col["name"] in numeric), col["name"]
+    assert ":sort" not in portfolio.HOLDINGS_COLS[0]      # the source is untouched

@@ -57,7 +57,8 @@ BAR_H = 12.0
 HEAD_H = 62.0                   # every column's header, expiry buttons included
 HEAD_GAP = 10.0                 # clear space between a header and the rows
 STRIKE_W = 64.0
-HEAT_COL_W = 80.0               # an expiry is never narrower than this
+HEAT_COL_W = 116.0              # an expiry is never narrower than this: its
+                                # heading is the full date and its days left
 HEAT_GAP = 3.0
 # strike · expiry strip · puts · calls · tag. The strip takes 60% of what the
 # strike and tag columns leave and the two sides of the bars 20% each (the
@@ -167,7 +168,7 @@ def _year(date):
         return None
 
 
-def _sub(date, first, today=None):
+def _sub(date, first):
     """The line under an expiry's label: its weekday, ``next`` for the nearest
     and ``monthly`` for a third Friday."""
     try:
@@ -175,9 +176,6 @@ def _sub(date, first, today=None):
     except ValueError:
         return "next" if first else ""
     parts = [day.strftime("%a")]
-    left = _fmt.days_to_expiry(date, today)
-    if left is not None and left >= 0:
-        parts.append(f"({left})")
     if first:
         parts.append("next")
     if day.weekday() == 4 and 15 <= day.day <= 21:
@@ -248,7 +246,8 @@ def model(term_grid, spot, cfg=None, today=None):
         pain = max_pain(ks)
         expiries.append({
             "date": date, "label": _label(date, _year(dates[0])),
-            "sub": _sub(date, not expiries, today), "calls": calls, "puts": puts,
+            "head": _fmt.expiry(date, today),
+            "sub": _sub(date, not expiries), "calls": calls, "puts": puts,
             "ratio": puts / calls if calls > 0 else None,
             "call_wall": call_wall, "put_wall": put_wall, "max_pain": pain,
             "top_call": _largest(ks, 0), "top_put": _largest(ks, 1),
@@ -677,7 +676,7 @@ def _expiry_columns(mdl, u):
     buttons = "".join(
         f'<button type="button" id="{u}-e-{j}" class="{T_SMALL}" '
         f'style="{_expiry_style(j == 0)}">'
-        f'<span style="display:block;font-weight:600">{_fx._esc(exp["label"])}'
+        f'<span style="display:block;font-weight:600">{_fx._esc(exp["head"])}'
         f'</span><span style="display:block;opacity:.8">'
         f'{_fx._esc(exp["sub"])}</span></button>'
         for j, exp in enumerate(exps))

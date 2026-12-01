@@ -108,6 +108,24 @@ COLUMN_WIDTHS = {
 ACCOUNT_TABLE_CLASS = "[&_table]:table-fixed [&_table]:min-w-[1100px]"
 
 
+# Every figure on this page reaches the browser as TEXT the service formatted
+# ("+$120.50", "-$50.00", "+8.00%", "1,250", "3.4 (A)"), and Quasar sorts text
+# by its characters: "+$9.00" before "-$50.00", "$1,000.00" before "$200.00".
+# A numeric column is sorted on the number its text holds instead. A cell with
+# no number (the em dash) sorts below every number.
+NUMERIC_SORT = (
+    "(a, b) => { const n = (v) => { const x = parseFloat(String(v ?? '')"
+    ".replace(/[^0-9.+-]/g, '')); return Number.isNaN(x) ? -Infinity : x; }; "
+    "const x = n(a), y = n(b); return x < y ? -1 : (x > y ? 1 : 0); }")
+
+
+def numeric_sorted(columns, numeric):
+    """The columns with :data:`NUMERIC_SORT` on each one named in ``numeric``.
+    PURE."""
+    return [dict(c, **{":sort": NUMERIC_SORT}) if c["name"] in numeric else c
+            for c in columns]
+
+
 def _sized(columns, widths):
     """The columns with each one's width class on its header. PURE."""
     return [dict(c, headerClasses=_W[widths[c["name"]]]) for c in columns]
@@ -365,10 +383,12 @@ def render():
                     # One card per account; built by ``_paint_accounts``.
                     accounts_box = ui.column().classes("w-full gap-4")
                 with ui.tab_panel("Sectors"):
-                    sectors_tbl = kit.table(SECTOR_COLS, row_key="sector",
+                    sectors_tbl = kit.table(numeric_sorted(SECTOR_COLS, SECTOR_NUMERIC),
+                                            row_key="sector",
                                             numeric=SECTOR_NUMERIC)
                 with ui.tab_panel("Performance"):
-                    perf_tbl = kit.table(PERF_COLS, row_key="symbol",
+                    perf_tbl = kit.table(numeric_sorted(PERF_COLS, PERF_NUMERIC),
+                                         row_key="symbol",
                                          numeric=PERF_NUMERIC)
                     ui.label("Select a row to see its suggestions.") \
                         .classes(f"text-xs {_t.MUTED} q-mt-sm")
@@ -417,7 +437,8 @@ def render():
                                 ui.label(title).classes(
                                     f"text-sm font-semibold {_t.LABEL} q-mt-sm")
                                 cols_, num_ = _table_spec(spec)
-                                tbl = kit.table(cols_, row_key="row_id",
+                                tbl = kit.table(numeric_sorted(cols_, num_),
+                                                row_key="row_id",
                                                 numeric=num_)
                                 tbl.classes(ACCOUNT_TABLE_CLASS)
                                 for field in TONED_FIELDS:

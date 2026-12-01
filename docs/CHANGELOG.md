@@ -15,8 +15,15 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
   the leg editor's expiry dropdowns and the Expected Move dropdown.
 - A date already past carries no count, so closed and expired rows show the
   date alone. Flow Alerts still says `0DTE` for a same-day contract.
-- Dealer Positioning's open interest strip keeps its `Dec 11` heading and adds
-  the count to the line under it (`Fri · (10) · monthly`).
+- Dealer Positioning's open interest strip heads each expiry the same way
+  (`2026-12-11 (10)`, weekday on the line under it); a column is 116 px wide
+  to hold it, was 80.
+- **Portfolio: a figure column sorts by its number.** The service sends every
+  figure as text (`+$120.50`, `-$50.00`), and a header click sorted it by its
+  characters, so Day P/L and the other figure columns came out in the wrong
+  order. Every numeric column on the Holdings, Sectors and Performance tabs
+  now sorts on the number its text holds (`portfolio.NUMERIC_SORT`); a cell
+  with no reading sorts below every number.
 - One formatter: `pages/fmt.expiry` (and `expiry_with_days`, `days_to_expiry`).
   The public screens draw the same modules, so they changed too.
 
