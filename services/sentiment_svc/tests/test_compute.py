@@ -62,7 +62,7 @@ def test_derive_composite_extras_shape_and_values():
     assert set(out) == {"weights", "size", "bias", "velocity",
                         "divergence", "divergence_detail", "trend", "trend_7d",
                         "trend_30d_ago", "prev_total", "sector_value",
-                        "momentum"}     # prev_total: AC-48
+                        "momentum", "momentum_pos"}     # prev_total: AC-48
     # weights = sentiment v4.3 WEIGHTS (credit_pulse excluded, sums to 1.0).
     assert abs(sum(out["weights"].values()) - 1.0) < 1e-9
     assert "credit_pulse" not in out["weights"]

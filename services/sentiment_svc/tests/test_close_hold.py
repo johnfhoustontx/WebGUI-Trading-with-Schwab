@@ -354,3 +354,16 @@ def test_the_momentum_bands_come_from_config_and_refuse_a_bad_pair(monkeypatch):
         assert cc.momentum_bands() == (0.5, 1.5), bad
     monkeypatch.setattr(cc, "load", lambda: {"momentum": {"flat": 1, "fast": 2.5}})
     assert cc.momentum_bands() == (1.0, 2.5)
+
+
+def test_the_momentum_position_is_published_beside_the_word():
+    """The Desk's Momentum gauge needle: worked out in the service, because
+    the bands are this tier's config."""
+    from services.sentiment_svc import compute
+    live = {"composite": {"total_score": "4.66", "aggregate_confidence": 0.9}}
+    out = compute.derive_composite_extras(
+        live, [], [], live_closes=[1.0, 3.0, 3.51, 3.18, 5.5])
+    # +1.15 against bands of 0.5 and 1.5: 65% of the way through Rising.
+    assert out["momentum_pos"] == pytest.approx((3 + 0.65) / 5)
+    cold = compute.derive_composite_extras(live, [], [], live_closes=[5.5])
+    assert cold["momentum_pos"] is None

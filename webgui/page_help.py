@@ -54,17 +54,22 @@ on · what is being said.*
 
 - **Top strip** — the clock, with a **dot** beside its title (green when the
   dealer data is live, amber when it is stale or its age is unknown; hover it
-  for the age), two cards showing **Day / Week / Month** bars for
-  **sentiment** and **trend** (the three lines in each bar mark 25, 50
-  and 75 on the 0 to 100 scale), then the three verdict tiles: **Bias**
-  (where the sentiment score sits — Bullish / Leans Bullish / Neutral /
-  Leans Bearish / Bearish),
-  **Momentum** (which way that score has moved in three sessions — Rising
-  Fast, Rising, Flat, Falling, Falling Fast)
-  and the **market regime** word (Rallying / Balanced / Whipsaw / Stressed…).
-  The first two are the Sentiment page's Bias and Momentum, read off the same
-  composite score; the Desk never computes its own. **Hover any of the three
-  words** and a sentence explains what it means and what tends to work in it.
+  for the age), then four **gauges**, each a half dial of five coloured
+  segments with a needle:
+  **Sentiment** (where the sentiment score sits — Bearish / Leans Bearish /
+  Neutral / Leans Bullish / Bullish),
+  **Trend** (the trend score — Strong Down / Down / Flat / Up / Strong Up),
+  **Momentum** (which way the sentiment score has moved in three sessions —
+  Falling Fast / Falling / Flat / Rising / Rising Fast)
+  and **Regime** (Balanced / Trending / Breakout / Whipsaw / Stressed, calm
+  on the left to stressed on the right).
+  The **needle** is today's reading. On Sentiment and Trend the small **W**
+  and **M** pointers on the rim are the week and month readings. A dimmed
+  gauge with no needle has no reading yet. Sentiment and Momentum are the
+  Sentiment page's Bias and Momentum, read off the same composite score; the
+  Desk never computes its own. **Hover a gauge** for the reading in words,
+  its numbers, and a sentence on what it means; the Regime hover also names
+  the direction (Rallying, Retreating…).
 - **Bull / Bear sectors** — a chip for each of the eleven sectors, and every chip
   shows **two different time frames at once**. The **colour, and the order left to
   right, are today**: whichever sector is doing best on the session sits first.
@@ -141,7 +146,7 @@ on · what is being said.*
   **Since last** says what changed: "was Neutral" when the chip flipped,
   otherwise how far the row's main number moved.
   It is a count of rules, **not a forecast** and not advice, and it is a
-  different thing from Bias and Momentum above. **No reading** means that row's
+  different thing from the Sentiment and Momentum gauges above. **No reading** means that row's
   data was missing or out of date, which is not the same as Neutral; Structure
   says *Dealer levels are not current* when the gamma collector has fallen
   behind. If the

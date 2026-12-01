@@ -203,6 +203,27 @@ def test_every_band_word_the_service_publishes_has_a_hover_quoting_its_band():
                 "bias_band uses")
 
 
+def test_the_gauge_cut_offs_and_words_are_bias_bands():
+    """shared.console_read places the Desk's Sentiment needle with its own copy
+    of the cut-offs (Tier 1 cannot import the engine). A cut-off moved in one
+    place would point the needle at a segment the word does not name."""
+    from shared import console_read as cr
+    bands = _signal_bands()                      # high to low
+    cuts = tuple(float(b[0]) for b in bands if b[0] is not None)
+    assert cr.BIAS_CUTS == tuple(sorted(cuts))
+    assert cr.BIAS_WORDS == tuple(b[2] for b in reversed(bands))
+    # ... and every reading lands in the segment its own word names.
+    def engine_word(total):                      # bias_band's own ladder
+        for threshold, _size, word in bands:
+            if threshold is None or total >= threshold:
+                return word
+
+    for t in [x / 20 for x in range(0, 201)]:
+        word = engine_word(t)
+        seg = min(int(cr.band_position(t) * 5), 4)
+        assert cr.BIAS_WORDS[seg] == word, (t, word, seg)
+
+
 # --- the covered-call identifier --------------------------------------------
 # ONE string, "COVERED_CALL", in three places — now anchored on the one home
 # rather than on a chain of peers:

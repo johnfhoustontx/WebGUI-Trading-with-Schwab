@@ -1276,97 +1276,6 @@ def test_trend_pill_hover_is_the_sentiment_pages_own_picture():
 # five words of its own.
 
 
-def test_signal_band_facts_are_the_consoles_own_two_tiles_in_its_order():
-    """Each tile's title is the console's own label, lifted from
-    ``SIGNAL_TILE_DEFS``, so a wording change there reaches this strip instead
-    of leaving two screens describing one number differently."""
-    from pages import sentiment as S
-    facts = d.signal_band_facts({"bias": "Bullish", "momentum": "Rising"})
-    assert [f["key"] for f in facts] == ["bias", "momentum"]
-    defs = {x["key"]: x for x in S.SIGNAL_TILE_DEFS}
-    for f in facts:
-        assert f["label"] == defs[f["key"]]["label"]
-        assert "descriptor" not in f
-    assert [f["label"] for f in facts] == ["BIAS", "MOMENTUM"]
-
-
-def test_signal_band_facts_read_the_two_words_off_derived():
-    """The service writes them there; nothing is recomputed here, which is why
-    this page needs no composite total at all. A payload still carrying the
-    old ``signal`` word does not get a tile for it."""
-    facts = d.signal_band_facts({"bias": "Leans Bearish", "signal": "Bearish",
-                                 "momentum": "Rising"})
-    assert [f["value"] for f in facts] == ["Leans Bearish", "Rising"]
-
-
-def test_the_momentum_tile_is_toned_from_its_own_vocabulary():
-    """A low score that is climbing reads Leans Bearish and Rising: red beside
-    green. The band words' bull / bear substring read knows neither momentum
-    word."""
-    def tone(word):
-        return d.signal_band_facts({"momentum": word})[1]["cls"]
-    assert tone("Rising") == d.CON_POS and tone("Rising Fast") == d.CON_POS
-    assert tone("Falling") == d.CON_NEG and tone("Falling Fast") == d.CON_NEG
-    assert tone("Flat") == d.CON_WARN
-    assert tone(None) == d.MUTED and tone("") == d.MUTED
-    facts = d.signal_band_facts({"bias": "Leans Bearish", "momentum": "Rising"})
-    assert (facts[0]["cls"], facts[1]["cls"]) == (d.CON_NEG, d.CON_POS)
-
-
-def test_signal_band_facts_tone_every_word_bias_band_can_emit():
-    """The producer's five bands, end to end — a word the desk cannot tone
-    would render at the cold-cache grey while saying something definite."""
-    import sys, pathlib as _pl
-    sys.path.insert(0, str(_pl.Path(__file__).resolve().parents[2]
-                           / "sentiment-dashboard"))
-    from live_composite import bias_band
-    expected = {"Bullish": d.CON_POS, "Leans Bullish": d.CON_POS,
-                "Neutral": d.CON_WARN,
-                "Leans Bearish": d.CON_NEG, "Bearish": d.CON_NEG}
-    seen = set()
-    for total in (9.5, 7.0, 5.0, 3.0, 1.0):
-        _size, bias = bias_band(total)
-        facts = d.signal_band_facts({"bias": bias})
-        assert facts[0]["cls"] == expected[bias], bias
-        seen.add(bias)
-    assert seen == set(expected)
-
-
-def test_signal_band_facts_print_a_dash_for_a_cold_cache_never_neutral():
-    """'Neutral' is a reading. A composite that has not published is not one,
-    and the strip must not turn the absence into the middle band."""
-    for cold in (None, {}, "nonsense", {"bias": None, "momentum": ""}):
-        facts = d.signal_band_facts(cold)
-        assert [f["value"] for f in facts] == [d._DASH, d._DASH]
-        assert all(f["cls"] == d.MUTED for f in facts)
-
-
-def test_signal_band_facts_survive_a_word_the_producer_has_not_shipped_yet():
-    """The vocabulary is service-side and could grow. An unknown Bias word
-    still renders — toned by the same substring read the console falls back
-    to. An unknown Momentum word renders at the muted tone."""
-    facts = d.signal_band_facts({"bias": "Very Bullish", "momentum": "Wat"})
-    assert facts[0]["value"] == "Very Bullish" and facts[0]["cls"] == d.CON_POS
-    assert facts[1]["value"] == "Wat" and facts[1]["cls"] == d.MUTED
-    assert d.signal_band_facts({"bias": "Wat"})[0]["cls"] == d.CON_WARN
-
-
-def test_signal_band_facts_carry_the_consoles_own_hover():
-    """The same sentence the /sentiment tiles carry, keyed by tile AND word —
-    the strip must not describe one word two ways."""
-    from pages import sentiment as S
-    facts = d.signal_band_facts({"bias": "Leans Bearish", "momentum": "Rising"})
-    assert facts[0]["tip"] == S.band_word_picture("bias", "Leans Bearish")
-    assert facts[1]["tip"] == S.band_word_picture("momentum", "Rising")
-    assert all(f["tip"] for f in facts)
-
-
-def test_a_cold_or_unknown_band_tile_carries_no_hover():
-    for derived in (None, {}, "nonsense", {"bias": None, "momentum": ""},
-                    {"bias": "Very Bullish", "momentum": "Wat"}):
-        assert [f["tip"] for f in d.signal_band_facts(derived)] == ["", ""]
-
-
 def test_sentiment_pill_hover_is_its_bias_words():
     """The pill's word IS the Bias word — live_composite writes both from one
     signal_band call — so it carries the Bias tile's sentence."""
@@ -1388,49 +1297,30 @@ def test_regime_display_carries_the_regime_words_hover():
     assert d.regime_display(None)["tip"] == RM.regime_picture("Unclear")
 
 
-def test_regime_tone_follows_the_committed_direction_only():
-    assert d.regime_tone({"unclear": True, "direction": 1}) == d.MUTED
-    assert d.regime_tone({"unclear": False, "direction": 0}) == d.LABEL
-    assert d.regime_tone({"unclear": False, "direction": 1}) == d.CON_POS
-    assert d.regime_tone({"unclear": False, "direction": -1}) == d.CON_NEG
-    assert d.regime_tone({"unclear": True, "direction": -1}) == d.MUTED
-
-
 def test_render_hangs_the_regime_words_hover_on_the_strip(monkeypatch):
     from pages import regime_mix as RM
     _seed_bus(monkeypatch, _full_payloads())          # regime label "Rallying"
     texts = [t for t in _rendered_texts() if t]
-    assert RM.regime_picture("Rallying") in texts
-
-
-def test_render_puts_the_arrow_beside_the_regime_word(monkeypatch):
-    _seed_bus(monkeypatch, _full_payloads())          # regime label "Rallying"
-    texts = [t for t in _rendered_texts() if t]
-    assert "▲" in texts and "Rallying" in texts
-    assert "▼" not in texts and "mixed" not in texts
-
-
-def test_render_says_mixed_beside_a_bare_trending(monkeypatch):
-    data = _full_payloads()
-    data["sentiment:regime"] = {"label": "Trending", "committed_label": "trending",
-                                "confidence": 0.6, "direction": 0}
-    _seed_bus(monkeypatch, data)
-    texts = [t for t in _rendered_texts() if t]
-    assert "Trending" in texts and "mixed" in texts
-    assert "▲" not in texts and "▼" not in texts
+    # The regime word left the tile; it and its sentence are the gauge's hover.
+    # (with its arrow in front: the hover's first words are "▲ Rallying").
+    assert any("Rallying" in t and RM.regime_picture("Rallying") in t
+               for t in texts)
 
 
 def test_render_hangs_each_band_words_hover_on_the_strip(monkeypatch):
     from pages import sentiment as S
     _seed_bus(monkeypatch, _full_payloads())
     texts = [t for t in _rendered_texts() if t]
-    assert S.band_word_picture("bias", "Leans Bearish") in texts
-    assert S.band_word_picture("momentum", "Rising") in texts
+    # The Momentum gauge's hover carries its word's own /sentiment sentence.
+    # (This payload has no live composite, so the Sentiment gauge has no
+    # reading; its hover is the next test's.)
+    assert any(t.startswith("Rising.")
+               and S.band_word_picture("momentum", "Rising") in t for t in texts)
 
 
-def test_render_hangs_the_bias_words_hover_on_the_sentiment_pill(monkeypatch):
-    """``derived`` carries no band here, so the strip tiles dash — any Long
-    hover on the page can only be the pill's."""
+def test_render_hangs_the_bias_words_hover_on_the_sentiment_gauge(monkeypatch):
+    """The Sentiment gauge's hover opens with the Bias word and the score, then
+    the three horizons, then the word's own sentence."""
     from pages import sentiment as S
     payloads = _full_payloads()
     payloads["sentiment:composite"] = {
@@ -1438,8 +1328,9 @@ def test_render_hangs_the_bias_words_hover_on_the_sentiment_pill(monkeypatch):
         "derived": {}}
     _seed_bus(monkeypatch, payloads)
     texts = [t for t in _rendered_texts() if t]
-    assert "LEANS BULLISH 7.45" in texts
-    assert S.band_word_picture("bias", "Leans Bullish") in texts
+    tip = next(t for t in texts if t.startswith("Leans Bullish 7.45."))
+    assert "Day 74" in tip or "Day 75" in tip
+    assert S.band_word_picture("bias", "Leans Bullish") in tip
 
 
 # ── the Market report ────────────────────────────────────────────────────────
@@ -1518,20 +1409,6 @@ def test_the_desk_reads_the_market_summary_on_its_one_poll():
     assert d._REGION_VIEWS["summary"] == ("market:summary",)
 
 
-def test_the_desk_band_words_match_the_console_tiles_for_one_payload():
-    """The two screens read the same two fields off the same ``derived``, so
-    for any payload their BIAS and MOMENTUM text must be identical."""
-    from pages import sentiment as S
-    derived = {"size": "0.85x", "bias": "Leans Bearish", "momentum": "Rising"}
-    rows = S.signal_tile_rows(
-        S.tiles({"composite": {"total_score": 3.88}}, None,
-                (derived["size"], derived["bias"]),
-                momentum=derived["momentum"]), None)
-    console = {r["key"]: r["value"] for r in rows}
-    for f in d.signal_band_facts(derived):
-        assert f["value"] == console[f["key"]]
-
-
 def test_the_desk_no_longer_polls_the_options_header_view():
     """VIX was its only reader. A view left in ``VIEWS`` with nothing reading
     it is a Redis probe every 2 s for the life of the session, plus a repaint
@@ -1580,144 +1457,50 @@ def _cls_px(classes, prefix):
     return int(found[0])
 
 
-def test_the_three_verdict_tiles_share_one_type_size_and_one_width():
-    """BIAS, SIGNAL and MARKET REGIME are PEERS on the strip and must look it —
-    a reader should not have to work out which one matters most from how big it
-    is. One constant each, read by all three, so a size change cannot reach two
-    of them and quietly miss the third."""
-    src = _desk_src()
-    # Both band tiles and the regime tile open with the same class expression…
-    assert src.count('f"{_TILE} {_STRIP_VERDICT_W} shrink-0"') == 2
-    # …and all three values are typed by the one word constant.
-    assert src.count("{_STRIP_WORD} ") == 2      # the band loop, and regime
-    # Nothing may re-declare a size for them.
-    assert "text-[28px]" not in src.split("_STRIP_WORD")[1].split(
-        "def _compact_pill")[0]
-
-
-def test_the_verdict_tile_fits_the_longest_word_either_vocabulary_can_print():
-    """The tiles are a FIXED width carrying ``whitespace-nowrap``, so a word
-    that does not fit CLIPS — silently, and only on the most extreme readings
-    the app has, which are exactly the ones worth reading. Checked against both
-    vocabularies rather than today's words."""
-    size = _cls_px(d._STRIP_WORD, "text")
-    width = _cls_px(d._STRIP_VERDICT_W, "w")
-    longest = max(_BAND_WORDS + _REGIME_WORDS, key=len)
-    needed = _MONO_ADVANCE * size * len(longest)
-    assert needed <= width - _TILE_PAD_PX, (
-        f"{longest!r} needs {needed:.0f}px at {size}px; the tile offers "
-        f"{width - _TILE_PAD_PX}px")
-
-
-def test_the_regime_tile_fits_each_word_with_its_mark():
-    """The arrow (before) and "mixed" (after) share the tile's one line with
-    the word, at their own smaller sizes, so the longest word plus its mark
-    must still fit — RETREATING with its arrow is the binding case."""
-    from pages import regime_mix as RM
-    size = _cls_px(d._STRIP_WORD, "text")
-    width = _cls_px(d._STRIP_VERDICT_W, "w")
-    gap = _cls_px(d._STRIP_WORD_ROW, "gap")
-    arrow = _cls_px(d._STRIP_ARROW, "text")
-    qual = _cls_px(d._STRIP_QUALIFIER, "text")
-    for word in _REGIME_WORDS:
-        needed = _MONO_ADVANCE * size * len(word)
-        if RM.regime_arrow(word):
-            needed += _MONO_ADVANCE * arrow + gap
-        if RM.regime_mixed(word):
-            needed += _MONO_ADVANCE * qual * len(RM.MIXED) + gap
-        assert needed <= width - _TILE_PAD_PX, (word, needed)
-
-
 def test_the_strip_still_fits_one_row_at_the_pages_documented_minimum():
     """The strip must not become the constraint that binds before the panels do.
 
-    At the documented 1877px minimum the page hands its content 1698px. The
-    strip spends that on the 168px clock, three verdict tiles and five 16px
-    gaps; what is left is split between the two score cards, which carry a
-    floor of their own. Cross that and the row wraps — at a width the
-    page claims to support."""
-    CONTENT_AT_MIN_PX = 1698        # browser-measured at innerWidth 1877
+    At the documented 1877px minimum the page hands its content 1698px, less
+    a 15px scrollbar when the page is taller than the window. The strip spends
+    that on the 168px clock and the four gauge tiles, with a 16px gap between
+    each. Cross it and the row wraps — at a width the page claims to support."""
+    from pages import desk_gauges as DG
+    CONTENT_AT_MIN_PX = 1698 - 15   # browser-measured at innerWidth 1877
     CLOCK_PX, GAP_PX = 168, 16
-    CARD_FLOOR_PX = _cls_px(d._STRIP_CARD_MIN, "min-w")
-    # Browser-measured: a card overflows at 320 with an 8-letter Bias word in
-    # its pill, and "LEANS BEARISH" is five letters longer.
-    assert CARD_FLOOR_PX >= 380
-    n_tiles = len(d.signal_band_facts(None)) + 1          # + the regime tile
-    GAPS = 1 + 2 + n_tiles - 1      # clock, two cards and the tiles, between them
-    tiles = n_tiles * _cls_px(d._STRIP_VERDICT_W, "w")
-    per_card = (CONTENT_AT_MIN_PX - CLOCK_PX - tiles - GAP_PX * GAPS) / 2
-    assert per_card >= CARD_FLOOR_PX, (
-        f"score cards get {per_card:.0f}px, under their {CARD_FLOOR_PX}px floor")
-
-
-def test_the_longest_verdict_title_fits_its_tile_on_one_line():
-    """The titles carry what the footers used to: MOMENTUM is the
-    longest, and a wrapped title would add a line of height to the strip."""
-    import re
-    size = _cls_px(d._VERDICT_EYEBROW, "text")
-    track = float(re.search(r"tracking-\[([.\d]+)em\]",
-                            d._VERDICT_EYEBROW).group(1))
-    width = _cls_px(d._STRIP_VERDICT_W, "w")
-    longest = max(["REGIME"] + [f["label"]
-                                       for f in d.signal_band_facts(None)], key=len)
-    # The bold title advances 0.64em, measured in the browser (182px for the
-    # 19 characters at 12px with this tracking), not the words' 0.6em.
-    needed = (0.64 + track) * size * len(longest)
-    assert needed <= width - _TILE_PAD_PX, (longest, needed)
-    assert "whitespace-nowrap" in d._VERDICT_EYEBROW
+    floor = _cls_px(d._STRIP_GAUGE_MIN, "min-w")
+    n = len(DG.ORDER)
+    assert CLOCK_PX + n * floor + n * GAP_PX <= CONTENT_AT_MIN_PX
+    # ... and the dial fits inside the narrowest tile, less its padding.
+    assert _cls_px(d._GAUGE_DIAL, "max-w") <= floor - _TILE_PAD_PX
 
 
 def test_the_verdict_tiles_and_the_clock_have_no_foot_line(monkeypatch):
-    """By request (2026-11-30): no descriptor under the two band words, no
-    confidence or "as of" under the regime word, and feed freshness is the dot
-    alone, with its words on the dot's hover."""
+    """By request (2026-11-30): a gauge tile is its title and its dial. No
+    word, score, confidence or "as of" line on the tile; feed freshness is the
+    dot alone, with its words on the dot's hover."""
     _seed_bus(monkeypatch, _full_payloads())
     texts = [t for t in _rendered_texts() if t]
-    assert texts.count("BIAS") == 1 and texts.count("REGIME") == 1
+    for title in ("SENTIMENT", "TREND", "MOMENTUM", "REGIME"):
+        assert texts.count(title) == 1, title
+    assert "BIAS" not in texts and "STRENGTH" not in texts
     assert not any(t.startswith("MARKET ") for t in texts)
-    assert texts.count("MOMENTUM") == 1
-    assert "STRENGTH" not in texts     # (SIGNAL is the board's own column)
+    # The words are in the hovers, never printed on a tile.
+    for word in ("Leans Bearish", "Rising", "Rallying"):
+        assert word not in texts, word
     assert not any(t.startswith(("confidence ", "as of ")) for t in texts)
     assert not hasattr(d, "regime_foot")
 
 
-def test_the_meters_draw_quadrant_lines_and_no_ruler(monkeypatch):
-    """Three lines in each of the six meter tracks, and no 0-100 ruler."""
-    _seed_bus(monkeypatch, _full_payloads())
-    classes = _rendered_classes()
-    for left in d._QUADRANT_LINES:
-        assert sum(1 for c in classes if left in c and "w-px" in c) == 6
-    _seed_bus(monkeypatch, _full_payloads())
-    texts = [t for t in _rendered_texts() if t]
-    for mark in ("25", "75", "100"):
-        assert mark not in texts
-
-
 def test_the_countdown_keeps_its_own_type_because_it_is_a_number():
-    """The clock is NOT a fourth verdict — it is a running figure, and it keeps
-    ``tabular-nums`` so its digits do not jitter. Unifying it with the three
-    would be unifying two different kinds of reading."""
+    """The clock is a running figure, and it keeps ``tabular-nums`` so its
+    digits do not jitter."""
     assert "tabular-nums" in d._STRIP_VALUE
-    assert "tabular-nums" not in d._STRIP_WORD
 
 
 def test_the_strip_repaints_its_band_when_the_composite_moves():
     """BIAS and SIGNAL ride ``sentiment:composite``. Without it the two words
     would freeze at whatever the page built with."""
     assert "sentiment:composite" in d._REGION_VIEWS["strip"]
-
-
-def test_the_compact_cards_reuse_the_consoles_own_hero_and_delta():
-    """Size is the ONLY thing the Desk's cards change. Every number and every
-    colour still comes from ``console_cards``/``console``, so the two renderings
-    cannot say different things about one payload."""
-    src = (pathlib.Path(__file__).resolve().parents[1] / "pages" / "desk.py"
-           ).read_text(encoding="utf-8")
-    assert "_CC.hero_parts" in src
-    assert "_CC.delta_parts" in src
-    assert "_K.meter_row" in src
-    # …and it must not have grown a private copy of the band arithmetic.
-    assert "score_band" not in src
 
 
 # ── countdown_facts ──────────────────────────────────────────────────────────
@@ -1890,10 +1673,11 @@ def test_render_paints_all_four_panels_from_a_full_payload_set(monkeypatch):
     # ...and no position panel: no flag chip, no book summary line.
     assert "AT RISK" not in texts
     assert not any(t.startswith("OPEN ") for t in texts)
-    assert "Rallying" in texts                  # the regime word in the strip
-    # The two band tiles that replaced VIX, each with the console's descriptor.
-    assert "Leans Bearish" in texts and "Rising" in texts
-    assert "BIAS" in texts and "MOMENTUM" in texts
+    # The strip: four gauges, each reading in its hover.
+    for title in ("SENTIMENT", "TREND", "MOMENTUM", "REGIME"):
+        assert title in texts, title
+    assert any("Rallying" in t for t in texts)                # the regime
+    assert any(t.startswith("Rising.") for t in texts)        # momentum
 
 
 def test_render_never_puts_a_buy_or_sell_word_on_the_flow_feed(monkeypatch):
@@ -1903,33 +1687,6 @@ def test_render_never_puts_a_buy_or_sell_word_on_the_flow_feed(monkeypatch):
     _seed_bus(monkeypatch, {"options:flow_alerts": {"alerts": [_alert(1)]}})
     blob = " ".join(t for t in _rendered_texts() if t).lower()
     assert "bought" not in blob and "sold" not in blob
-
-
-def test_render_mounts_both_score_cards_with_the_consoles_own_anatomy(monkeypatch):
-    """Head, hero and the three meters — the console card minus its footer. The
-    two SCALE 0—100 metas are what prove there are two cards, not one. The
-    clock is held in regular hours: off-hours the trend card wears its close
-    note there instead (the twin below)."""
-    from pages import console_page
-    monkeypatch.setattr(console_page, "close_note", lambda now=None, as_of=None: "")
-    payloads = _full_payloads()
-    payloads["sentiment:composite"] = {
-        "live": {"composite": {"bias": "Leans Bearish", "total_score": 4.45}},
-        "derived": {"trend": {"state": "lack_of_bearishness", "score": 39.0,
-                              "confidence": 0.8}},
-    }
-    _seed_bus(monkeypatch, payloads)
-    texts = [t for t in _rendered_texts() if t]
-    assert "SENTIMENT" in texts and "TREND" in texts
-    assert texts.count("SCALE 0—100") == 2
-    assert texts.count("DAY READ") == 2
-    assert "LEANS BEARISH 4.45" in texts               # the sentiment hero pill
-    assert "GLIDING" in texts                     # the trend hero pill
-    from pages import sentiment as S               # ...and its hover
-    assert S.trend_picture("lack_of_bearishness") in texts
-    # Three meters per card, each captioned by ``console.meter_row``.
-    for caption in ("DAY", "WEEK", "MONTH"):
-        assert texts.count(caption) == 2
 
 
 def test_render_drops_the_console_card_footers(monkeypatch):
@@ -2291,8 +2048,8 @@ def test_a_measured_zero_mid_session_is_a_known_false_bearish_reading():
 def test_render_wires_every_bullbear_chip_through_to_the_map(monkeypatch):
     """A chip is a pointer — the strip carries eleven sectors, the map under it
     carries the industries and stocks inside each. A chip that draws but does
-    not navigate is the one failure a text-only smoke test cannot see. The two
-    /sentiment clicks are the score cards, and they are what proves this counts
+    not navigate is the one failure a text-only smoke test cannot see. The four
+    /sentiment clicks are the gauges, and they are what proves this counts
     only the chips."""
     from nicegui import ui
     routes = []
@@ -2301,7 +2058,7 @@ def test_render_wires_every_bullbear_chip_through_to_the_map(monkeypatch):
     for handler in _click_handlers():
         handler(None)
     assert routes.count("/sentiment/bullbear") == 2
-    assert routes.count("/sentiment") == 2
+    assert routes.count("/sentiment") == 4
 
 
 def test_render_draws_no_breadth_groove_where_there_is_no_reading(monkeypatch):
@@ -4034,12 +3791,8 @@ def test_the_three_price_steps_survive_because_the_app_ladder_has_two():
 def test_an_absent_reading_takes_the_apps_neutral_step_not_a_console_one():
     """A text step is SURFACE wherever it lives. "Unclear", "flat", "no side",
     "no sign" and "no IV state" are all the ABSENCE of a reading, so they take
-    the app's muted step; a directionless regime word is a plain value and
-    takes the app's brightest."""
+    the app's muted step."""
     from pages.options import theme
-    assert d.regime_tone({"unclear": True, "direction": 1}) == theme.MUTED
-    assert d.regime_tone({"unclear": False, "direction": 0}) == theme.LABEL
-    assert d._BAND_TONE_CLASS["flat"] == theme.MUTED
     assert d.signed_class(None) == theme.MUTED
     assert d.signed_class(0.0) == theme.MUTED
     assert d.flip_side_class(None) == theme.MUTED
@@ -4048,28 +3801,11 @@ def test_an_absent_reading_takes_the_apps_neutral_step_not_a_console_one():
 
 def test_the_chromatic_console_tokens_survive_because_each_is_a_reading():
     """MUST-NOT-CHANGE. The chromatic console tokens are readings and stay:
-    the band tones, the IV state, the flip side."""
+    the IV state, the flip side."""
     from pages.options import theme
-    assert d._BAND_TONE_CLASS["pos"] == theme.CON_POS
-    assert d._BAND_TONE_CLASS["neg"] == theme.CON_NEG
-    assert d._BAND_TONE_CLASS["warn"] == theme.CON_WARN
     assert d._IV_STATE_CLASS["spiking"] == theme.CON_WARN
     assert d._IV_STATE_CLASS["collapsing"] == theme.CON_ACCENT
     assert d._SIDE_CLASS == {"above": theme.CON_POS, "below": theme.CON_NEG}
-
-
-def test_the_reactive_remove_set_covers_every_class_its_painters_apply():
-    """MUST-NOT-CHANGE, and the guard the ladder swap needed.
-
-    A repainted label STACKS classes unless the previous one is removed
-    explicitly, so the first colour painted wins forever. Derived from the
-    producers rather than restated beside them - the ``_SIGNED_CLASSES``
-    lesson from the Symbol Dossier."""
-    applied = set(d._BAND_TONE_CLASS.values())
-    applied |= {d.regime_tone({"unclear": u, "direction": s})
-                for u in (True, False) for s in (-1, 0, 1)}
-    applied |= {d.CON_WARN, d.CON_POS}          # the freshness label's pair
-    assert applied <= set(d._ALL_STATE_TEXT.split())
 
 
 # ── the headlines panel (news feed, Task 14) ─────────────────────────────────
@@ -4351,15 +4087,9 @@ def test_the_strip_points_to_the_news_page_only_where_it_exists(monkeypatch):
         shell.unpublish()
 
 
-def test_the_desk_trend_card_takes_the_console_meta():
-    import inspect
-    src = inspect.getsource(d._compact_card)
-    assert "SCALE 0—100" not in src
-
-
 def test_off_hours_the_desk_trend_card_and_regime_tile_say_when(monkeypatch):
-    """The twin of the anatomy test: outside regular hours the trend card's
-    scale is replaced by its close note; the regime tile stays the word alone."""
+    """Outside regular hours the Trend gauge wears its close note beside the
+    title; the Regime gauge has no such line."""
     from pages import console_page
     monkeypatch.setattr(console_page, "close_note",
                         lambda now=None, as_of=None:
@@ -4374,7 +4104,7 @@ def test_off_hours_the_desk_trend_card_and_regime_tile_say_when(monkeypatch):
                                         as_of="2026-10-28T19:56:32+00:00")
     _seed_bus(monkeypatch, payloads)
     texts = [t for t in _rendered_texts() if t]
-    assert texts.count("SCALE 0—100") == 1          # the sentiment card's
-    assert texts.count("AT WED CLOSE") == 1         # the trend card's
+    assert "SCALE 0—100" not in texts               # no scale note on a gauge
+    assert texts.count("AT WED CLOSE") == 1         # the Trend gauge's
     # The regime tile has no foot line (by request, 2026-11-30).
     assert not any(t.lower().startswith("as of") for t in texts)

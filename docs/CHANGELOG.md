@@ -4,7 +4,30 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-11-30 (**Bias has five words, and the Strength tile is gone.**)
+**Last updated:** 2026-11-30 (**The Desk's top strip is four gauges.**)
+
+- By request, from a reference image: the strip is the clock and four half-dial
+  gauges of one size, **Sentiment**, **Trend**, **Momentum** and **Regime**.
+  Each has five coloured, labelled segments, a chrome bezel and a needle.
+- They replace the two score cards and the Bias, Momentum and Regime word
+  tiles. There is no Bias gauge: Sentiment's needle is the Bias word (one
+  score, the same five bands), so the two would always point at the same spot.
+- Sentiment and Trend carry **W** and **M** pointers on the rim for the week and
+  month readings, in place of the Day / Week / Month bars.
+- Nothing but the title is printed on a tile. The reading in words, its
+  numbers, the Trend flight word and the Regime direction are in each gauge's
+  hover. A gauge with no reading is dimmed and has no needle.
+- Needle positions: `shared.console_read.band_position` (five equal segments
+  over the unequal score bands), `trend_position`, `regime_position`, and the
+  service's new `derived.momentum_pos`. Regime runs calm to stressed, green to
+  red, the reverse of the other three.
+- New: `webgui/pages/gauge3d.py` (the drawing) and `pages/desk_gauges.py` (the
+  four gauges' facts). Removed from `desk.py`: the compact score card, its
+  meters, the verdict tiles and their helpers. The strip is about 162px tall
+  (was 73).
+- The Sentiment page is unchanged.
+
+**Prior —** 2026-11-30 (**Bias has five words, and the Strength tile is gone.**)
 
 - **Strength is dropped** from the Sentiment page, the Desk strip and the
   pushed market image. It was the same five score bands as Bias in other

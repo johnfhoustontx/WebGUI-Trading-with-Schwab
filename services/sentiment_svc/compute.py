@@ -1759,6 +1759,10 @@ def derive_composite_extras(live, snaps, spy, trend=None, trend_30d=None,
         # Momentum tile. None with too little like-for-like history.
         "momentum": console_read.momentum_word(
             velocity["values"].get("roc_3d"), *composite_config.momentum_bands()),
+        # ... and where that change sits on the Desk's Momentum gauge (0..1),
+        # worked out HERE because the bands are this tier's config.
+        "momentum_pos": console_read.momentum_position(
+            velocity["values"].get("roc_3d"), *composite_config.momentum_bands()),
         "divergence": divergence,
         "divergence_detail": divergence_detail,
         # The prior session's total on the SAME basis as today's, for the

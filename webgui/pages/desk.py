@@ -64,10 +64,10 @@ import voice as _voice
 from nicegui import run, ui
 
 from pages import bullbear as _bb
-from pages import console as _K
 from pages import console_cards as _CC
 from pages import console_page as _CP
 from pages import console_regime as _CR
+from pages import desk_gauges as _DG
 from pages import regime_mix as _RM
 from pages.regime_mix import regime_picture as _regime_picture
 # The map page, for its ONE sentence. ``headline_line`` is the count line
@@ -115,10 +115,7 @@ from pages import ui_kit as kit
 # the vocabulary the console's Trend pill prints, and the Desk shows the SAME
 # pill — copying the five words here is exactly the drift this page exists to
 # avoid, so it is imported rather than restated.
-from pages.sentiment import SIGNAL_TILE_DEFS as _SIGNAL_TILE_DEFS
 from pages.sentiment import _TREND_SHORT as _TREND_WORDS
-from pages.sentiment import _word_tone as _band_word_tone
-from shared.console_read import momentum_tone as _momentum_tone
 from pages.sentiment import band_word_picture as _band_word_picture
 from pages.sentiment import sentiment_arcs as _sentiment_arcs
 from pages.sentiment import trend_arcs as _trend_arcs
@@ -856,18 +853,6 @@ def regime_display(regime_view):
     }
 
 
-def regime_tone(reg):
-    """The regime word's colour: follows the direction the service committed,
-    and ONLY when it committed one — a fixed green would paint "Retreating" as
-    bullish. Shared by the strip tile and the summary chip."""
-    if reg.get("unclear"):
-        return MUTED
-    direction = reg.get("direction")
-    if direction:
-        return CON_POS if direction > 0 else CON_NEG
-    return LABEL
-
-
 # ── the Market report (cache:market:summary) ─────────────────────────────────
 # market_svc reads the latest published market report off its page and
 # publishes which report it is and where it lives (no Claude call of its own).
@@ -980,71 +965,6 @@ def trend_pill_tooltip(derived):
     """The pill word's hover sentence — ``pages.sentiment.trend_picture``, the
     same sentence the console's pill carries. "" whenever the pill is empty."""
     return _trend_picture(_day_trend_state(derived))
-
-
-# BIAS is ``live_composite.bias_band(total)``'s word, which the service writes
-# onto ``derived`` with its size — so the strip reads it rather than deriving
-# anything, and needs no composite total of its own. The titles are the Market Regime console's own
-# words (its labels), imported rather than restated for the reason at the
-# top of this file: the two screens describe one number, and the words that
-# explain it are as easy to drift as the number would be.
-#
-# MOMENTUM (2026-11-30) is the second: ``derived.momentum``, the service's word
-# for which way the score has moved over three sessions. It is a different
-# read from the band (a low score that is climbing is Leans Bearish and
-# Rising), and it has its own tones (``console_read.momentum_tone``). A second
-# band tile (SIGNAL, then STRENGTH) was dropped the same day: the same five
-# bands as Bias in other words.
-_BAND_TITLE_FIELD = {"bias": "label", "momentum": "label"}
-_BAND_TILES = tuple((x["key"], x[_BAND_TITLE_FIELD[x["key"]]])
-                    for x in _SIGNAL_TILE_DEFS
-                    if x["key"] in _BAND_TITLE_FIELD)
-
-
-def _strip_word_tone(key, word):
-    """A strip tile's tone, from its OWN word and its own vocabulary."""
-    return _momentum_tone(word) if key == "momentum" else _band_word_tone(word)
-
-# ``_word_tone``'s four tone keys -> this page's palette. It is the console's
-# own read, and it colours each tile from its OWN word: the two carry different
-# vocabularies (where the score is; which way it has moved), so one shared tone
-# would sooner or later paint a colour that contradicts the word beside it.
-_BAND_TONE_CLASS = {"pos": CON_POS, "neg": CON_NEG, "warn": CON_WARN,
-                    "flat": MUTED}
-
-
-def signal_band_facts(derived):
-    """The strip's Bias and Momentum tiles: ``{"key",
-    "label", "value", "cls", "tip"}`` each, in the console's own order.
-
-    A cold composite prints the em dash at the muted tone and NEVER a band
-    word — "Neutral" is the middle reading, and an absent one is not a reading
-    at all. ``tip`` is the word's hover, the /sentiment tile's own sentence; ""
-    when there is no band word to explain.
-    """
-    d = derived if isinstance(derived, dict) else {}
-    out = []
-    for key, label in _BAND_TILES:
-        raw = d.get(key)
-        word = "" if raw is None else str(raw).strip()
-        out.append({"key": key, "label": label,
-                    "value": word or _DASH,
-                    "cls": _BAND_TONE_CLASS[_strip_word_tone(key, word)],
-                    "tip": _band_word_picture(key, word)})
-    return out
-
-
-def _arc_value(arcs, i):
-    """The i-th arc's 0-100 value, or None.
-
-    ``sentiment_arcs``/``trend_arcs`` always return three entries, so this is a
-    guard rather than a branch anyone expects to take — but the hero delta is
-    decoration on a card whose numbers are elsewhere, and it must degrade to no
-    delta rather than take the strip down with an IndexError."""
-    try:
-        return arcs[i].get("value")
-    except (IndexError, KeyError, AttributeError, TypeError):
-        return None
 
 
 # ── the Opportunity Board panel head ─────────────────────────────────────────
@@ -3030,119 +2950,24 @@ _BB_FILL = {True: f"bg-[{_C['negative']}]", False: f"bg-[{_C['positive']}]"}
 # card border; only the FILL above encodes anything.
 _BB_TRACK = f"h-[3px] w-full rounded-full overflow-hidden bg-[{_P['card_border']}]"
 
-# A reactive text colour is repainted in place, so the previous one has to be
+# A reactive colour is repainted in place, so the previous one has to be
 # removed explicitly or the classes stack and the first colour painted wins
 # forever.
-_ALL_STATE_TEXT = " ".join(sorted({CON_POS, CON_NEG, CON_WARN, LABEL,
-                                   MUTED}))
 _ALL_DOT_BG = f"bg-[{_C['warning']}] bg-[{_C['positive']}] con-pulse"
 
 
-# ── the compact Sentiment / Trend cards ──────────────────────────────────────
-# These are the Market Regime Console's own two cards at roughly 62% of its type
-# scale, with the footer (model-confidence meter, verdict block, the two
-# "→" links) dropped: the Desk is a glance surface and the whole card already
-# click-throughs to /sentiment, where all three live at full size.
-#
-# They are built HERE rather than by calling ``console_cards.render_*`` because
-# every size in that module is baked into its class strings — a 76px hero, an
-# 18px meter track, a 20px card padding — and this strip has to fit inside ~90px
-# in total. Parameterising them would put a size argument on a page nobody asked
-# to change. What IS shared is everything that decides a NUMBER or a COLOUR:
-# ``console.meter_row`` (band, fill gradient, marker tint, the no-read hatch),
-# ``console_cards.hero_parts`` and ``console_cards.delta_parts``. So the two
-# renderings can differ in size and in nothing else — which is the only kind of
-# divergence this page can afford.
-#
-# The size ladder, console -> Desk: title 19->12, meta 10->8, hero 76->46,
-# kicker 10->8, pill 12->9, meter label 10->8, meter track 18->11, meter value
-# 17->11, ruler mark 9.5->8. Every one of those is ~60-65% EXCEPT the four
-# already at 9.5-10px, which stop at 8: below that a wide-tracked cap label is
-# not small, it is unreadable, and the point of keeping the console's anatomy is
-# that the reader can still read it.
-#
-# ``leading-none`` is on every text class here, not decoration: a Tailwind
-# arbitrary ``text-[Npx]`` sets the font SIZE only and leaves line-height to the
-# app-wide `[typography]` rule, so without it each of these lines would carry
-# ~50% of inherited leading and the strip would overshoot its height budget by
-# more than the type scale saved.
+# ── the strip tiles' title ────────────────────────────────────────────────────
+# ``leading-none`` is not decoration: a Tailwind arbitrary ``text-[Npx]`` sets
+# the font SIZE only and leaves line-height to the app-wide `[typography]`
+# rule, so without it the line would carry ~50% of inherited leading.
 _CARD_TITLE = (f"text-[12px] leading-none font-bold "
                f"tracking-[.16em] {LABEL}")
-_CARD_META = f"text-[8px] leading-none tracking-[.18em] {_DIM}"
-_CARD_HERO = "text-[46px] font-semibold leading-[.85] tracking-[-.02em]"
-_CARD_KICKER = f"text-[8px] leading-none tracking-[.24em] {MUTED}"
-_CARD_DELTA = "text-[9px] leading-none whitespace-nowrap"
-_METER_LABEL = (f"w-[34px] shrink-0 text-[8px] leading-none tracking-[.18em] "
-                f"{MUTED}")
-_METER_VALUE = "w-[24px] shrink-0 text-right text-[11px] leading-none font-medium"
-# The quadrant lines at 25 / 50 / 75 inside each meter track. They replaced
-# the 0-100 ruler under the stack (by request, 2026-11-30): the lines say where
-# a reading sits and cost no line of height.
-_QUADRANT_LINES = ("left-[25%]", "left-[50%]", "left-[75%]")
-# Translucent white, not the card border: the border's colour is the empty
-# track's own, so a line past the reading vanished (seen in the browser).
-_QUADRANT_LINE = "absolute top-0 bottom-0 w-px bg-white/[0.35]"
 
 # The strip's own vocabulary. Its eyebrows sit at 10px rather than the 13px the
 # panels' type ladder gives: a strip tile is one reading, so its label has no
 # column of numbers to compete with and does not need the panels' weight.
 _STRIP_EYEBROW = f"text-[10px] leading-none tracking-[.22em] {_DIM}"
 _STRIP_VALUE = f"text-[28px] leading-none tabular-nums {LABEL}"
-# The THREE VERDICT TILES — BIAS, MOMENTUM and REGIME — share ONE type
-# size and ONE width (by request, 2026-08-24). They are peers: a reader should
-# not have to work out which of them matters most from how big it is. One
-# constant each, read by all three, because a size change that reaches two of
-# them and misses the others is exactly what a shared vocabulary prevents.
-#
-# 24px in a 206px tile. The widest words are "Leans Bearish" / "Leans Bullish"
-# (13 characters) and "Falling Fast" (12). Measured in the browser 2026-11-30
-# on the app's proportional face, a word advances about 0.5em, so 13
-# characters are about 156px at 24px, inside the tile's 184px less padding.
-# Three tiles, the 168px clock and five 16px gaps leave the two score cards
-# 416px each at the page's documented 1877px MINIMUM, clear of their floor
-# (``_STRIP_CARD_MIN``). A wider tile and the strip would WRAP at a width the
-# page claims to support.
-# No ``tabular-nums`` on any of them: nothing here is
-# a digit — that belongs to the clock, which keeps its own 28px because a
-# countdown is a number and not a verdict.
-_STRIP_WORD = "text-[24px] leading-none font-semibold whitespace-nowrap"
-_STRIP_VERDICT_W = "w-[206px]"
-# The two score cards' floor. Measured in the browser 2026-11-30 with the pill
-# reading "CAUTIOUS 4.66": a card's content (hero, pill, delta, three meters)
-# fits down to about 334px and overflows at 320. The pill now carries up to
-# five more characters ("LEANS BEARISH 4.66"), which 400 leaves room for. It
-# was 415, which left the strip 2px of slack at the page's minimum width: a
-# 15px scrollbar wrapped it (seen in the page harness the same day).
-_STRIP_CARD_MIN = "min-w-[400px]"
-# The regime word's mark shares its line: the arrow before it, "mixed" after
-# it, each smaller than the word so RETREATING with its arrow still fits the
-# tile (pinned by test_desk's width test).
-_STRIP_WORD_ROW = "items-baseline gap-[4px] flex-nowrap"
-_STRIP_ARROW = "text-[16px] leading-none shrink-0"
-_STRIP_QUALIFIER = f"text-[11px] leading-none whitespace-nowrap {MUTED}"
-
-
-def _regime_word_row():
-    """The regime tile's word line: ``(arrow, word, mixed)`` labels."""
-    with ui.row().classes(_STRIP_WORD_ROW):
-        arrow = ui.label("").classes(f"{_STRIP_ARROW} {LABEL}")
-        word = ui.label(_DASH).classes(f"{_STRIP_WORD} {LABEL}")
-        mixed = ui.label("").classes(_STRIP_QUALIFIER)
-    return arrow, word, mixed
-
-
-def _paint_regime_mark(arrow, mixed, reg):
-    """The arrow takes the word's own colour; "mixed" stays muted."""
-    arrow.text = reg["arrow"]
-    arrow.classes(remove=_ALL_STATE_TEXT, add=regime_tone(reg))
-    arrow.set_visibility(bool(reg["arrow"]))
-    mixed.text = _RM.MIXED if reg["mixed"] else ""
-    mixed.set_visibility(reg["mixed"])
-# The verdict tiles are titled in the score cards' own title style (by
-# request, 2026-11-30), so every tile reads as one row. The bold title
-# advances about 0.64em (measured in the browser), wider than the 0.6em of the
-# words below it; the longest, "MOMENTUM", is well inside the tile.
-_VERDICT_EYEBROW = f"{_CARD_TITLE} whitespace-nowrap"
 # Each strip tile is its own card. The strip used to be ONE card holding
 # everything, which meant a card inside a card once the score cards arrived —
 # and, more practically, its own padding on top of theirs, which is height this
@@ -3166,85 +2991,45 @@ _TILE = (f"bg-[{_P['card_bg']}] border border-[{_P['card_border']}] "
          f"rounded-none px-[10px] py-[6px] gap-[5px]")
 
 
-def _compact_pill(hexv):
-    """The hero pill, in ``console_cards.pill_classes``' shape at Desk scale.
-
-    Same border/fill/text relationship, smaller box: an outlined word, not a
-    filled badge. The alpha is written as Tailwind's ``/[0.16]`` opacity form
-    rather than the console's 8-digit hex — the two render identically and this
-    one needs no extra import."""
-    return (f"border border-[{hexv}]/[0.45] bg-[{hexv}]/[0.16] "
-            f"px-[6px] py-[1px] text-[9px] leading-none tracking-[.14em] "
-            f"whitespace-nowrap text-[{hexv}]")
+# A strip gauge tile (``pages.desk_gauges`` decides what it shows,
+# ``pages.gauge3d`` draws it). Four share the row with the clock, so each takes
+# an equal share; the dial itself is capped, because at the full tile width it
+# would be nearly 200px tall. Measured in the browser 2026-11-30: at 230px wide
+# the dial is 128px tall and its segment labels are about 9.5px.
+_STRIP_GAUGE_MIN = "min-w-[250px]"
+_GAUGE_TILE = f"{_TILE} flex-1 {_STRIP_GAUGE_MIN} cursor-pointer"
+_GAUGE_DIAL = "w-full max-w-[230px] self-center"
 
 
-def _mount_meter(row):
-    """One Day/Week/Month meter: label · track · value.
-
-    Every decision in ``row`` — the band, the fill gradient, the marker tint,
-    whether it is a NO READ hatch — was already made by ``console.meter_row``.
-    This only sizes it."""
-    with ui.row().classes("items-center gap-2 w-full flex-nowrap"):
-        ui.label(row["label"]).classes(_METER_LABEL)
-        with ui.element("div").classes(f"flex-1 h-[11px] {_K.track_classes()}"):
-            if row["no_read"]:
-                # A hatch, never an empty track: "the instrument is absent" and
-                # "the value is zero" must not look the same on a 0-100 scale.
-                ui.element("div").classes(f"absolute inset-0 {_K.NO_READ_HATCH}")
-            else:
-                ui.element("div").classes(
-                    f"absolute left-0 top-0 bottom-0 "
-                    f"{_K.width_class(row['pct'])} {row['fill']} {row['glow']}")
-            # Over the fill and under the marker, so a line shows on both
-            # sides of a reading and never hides where the reading is.
-            for left in _QUADRANT_LINES:
-                ui.element("div").classes(f"{_QUADRANT_LINE} {left}")
-            if not row["no_read"]:
-                ui.element("div").classes(
-                    f"absolute w-[2px] -top-[2px] -bottom-[2px] "
-                    f"{_K.left_class(row['pct'])} {row['marker']}")
-        ui.label(row["text"]).classes(f"{_METER_VALUE} text-[{row['hex']}]")
+def _mount_gauge(key):
+    """One gauge tile, with no reading yet. Returns the handles the painter
+    updates in place: the dial, its hover, and the note beside the title."""
+    with ui.column().classes(_GAUGE_TILE) as tile:
+        with ui.row().classes(
+                "items-baseline justify-between w-full gap-3 flex-nowrap"):
+            ui.label(_DG.TITLES[key]).classes(_CARD_TITLE)
+            meta = ui.label("").classes(_CC.CLOSE_META)
+        empty = _DG.svg({"key": key, "title": _DG.TITLES[key],
+                         "segments": _DG.SEGMENTS[key], "needle": None,
+                         "marks": ()})
+        dial = ui.html(empty).classes(_GAUGE_DIAL)
+        # The words that left the tile (the reading, its numbers, what it
+        # means) are the hover, on the whole tile.
+        tip = ui.tooltip(_DG.NO_READING).props(_CC.PILL_TIP_PROPS)
+    tile.on("click", lambda _e: _shell.navigate_to(SENTIMENT_ROUTE))
+    return {"dial": dial, "tip": tip, "meta": meta, "svg": empty}
 
 
-def _compact_card(title, arcs, pill_text, delta, pill_tip="", close=""):
-    """One compact score card: head · hero · three meters, in an app card.
-
-    The hero and the meters sit SIDE BY SIDE, where the console stacks them.
-    That is the whole height saving: stacked, the two blocks are ~39px and ~54px
-    and the card cannot fit the strip's budget; side by side the card is as tall
-    as the taller of them. Nothing is dropped to buy it.
-
-    ``pill_tip`` is the pill's hover sentence, hung the way the console hangs
-    its own (``console_cards.pill_tooltip``). ``close`` is the console's
-    off-hours note (``console_page.close_note``), worn where the scale sits.
-    """
-    arcs = list(arcs or [])
-    text, hexv = _CC.hero_parts(arcs[0].get("value") if arcs else None)
-    with ui.column().classes(f"{_TILE} w-full flex-1 cursor-pointer") as card:
-        with ui.row().classes("items-baseline justify-between w-full gap-3"):
-            ui.label(title).classes(_CARD_TITLE)
-            ui.label(_CC.card_meta(close)).classes(
-                _CARD_META if not close else _CC.CLOSE_META)
-        with ui.row().classes("items-end gap-4 w-full flex-nowrap"):
-            with ui.row().classes("items-end gap-2 shrink-0"):
-                ui.label(text).classes(f"{_CARD_HERO} text-[{hexv}]")
-                with ui.column().classes("gap-[5px]"):
-                    ui.label("DAY READ").classes(_CARD_KICKER)
-                    with ui.row().classes("items-center gap-[6px]"):
-                        if pill_text:
-                            _CC.pill_tooltip(ui.label(pill_text).classes(
-                                _compact_pill(hexv)), pill_tip)
-                        if delta:
-                            arrow, dtext, dhex = delta
-                            ui.label(f"{arrow} {dtext}").classes(
-                                f"{_CARD_DELTA} text-[{dhex}]")
-            # `min-w-0` so the meter column can actually shrink: a grid/flex
-            # item's automatic minimum is its content.
-            with ui.column().classes("flex-1 min-w-0 gap-[3px]"):
-                for arc in arcs:
-                    _mount_meter(_K.meter_row(arc.get("caption", ""),
-                                              arc.get("value")))
-    card.on("click", lambda _e: _shell.navigate_to(SENTIMENT_ROUTE))
+def _paint_gauge(handle, facts):
+    """Repaint one gauge from its facts. The SVG is replaced only when it
+    CHANGED: this runs on every composite bump, and swapping an identical
+    dial would restart the browser's paint of it for nothing."""
+    drawn = _DG.svg(facts)
+    if drawn != handle["svg"]:
+        handle["dial"].content = drawn
+        handle["svg"] = drawn
+    handle["tip"].text = facts["tip"]
+    handle["meta"].text = facts["meta"]
 
 
 # The panel heads, as DATA rather than four ``_panel(...)`` argument lists.
@@ -3793,22 +3578,18 @@ def render():
         # replaced on 2026-08-24 by BIAS and SIGNAL, and with it went the strip's
         # only reader of ``options:header`` — that view left the poll batch in
         # the same change.
-        # SIX tiles, and the ORDER is the argument the strip makes. The
+        # FIVE tiles, and the ORDER is the argument the strip makes. The
         # countdown owns the left edge because it is the temporal anchor —
         # everything else on the page is a reading taken AT some point in the
         # session, and how much session is left is what says whether a reading
-        # is still actionable. The two score cards take the flexible middle
-        # because they are the only tiles whose content scales with width. The
-        # three VERDICT tiles group at the right end, regime outermost: BIAS is
-        # what the composite score to its left RESOLVES TO, and MOMENTUM is
-        # which way that score has moved, so they sit beside it and read as
-        # its conclusion; MARKET REGIME is the coarsest and most independent read on
-        # the strip — its own committed direction, not the composite's — so it
-        # terminates it.
+        # is still actionable. Then four gauges of one size: SENTIMENT (where
+        # the composite score is), TREND, MOMENTUM (which way the score has
+        # moved, so it reads as Sentiment's qualifier) and REGIME, the
+        # coarsest and most independent read — its own committed direction,
+        # not the composite's — so it terminates the row.
         #
-        # The strip is a plain row now, not a card of its own: six console
-        # cards inside a sixth would be a frame around frames, and its padding
-        # would be height this strip cannot spare.
+        # The strip is a plain row, not a card of its own: five cards inside a
+        # sixth would be a frame around frames.
         with ui.row().classes("w-full items-stretch gap-4 flex-wrap"):
             with ui.column().classes(f"{_TILE} w-[168px] shrink-0"):
                 # The caption is part of the READING here, not a static label:
@@ -3827,34 +3608,11 @@ def render():
                     with fresh_dot:
                         fresh_lbl = ui.tooltip(_DASH)
                 clock_lbl = ui.label(_DASH).classes(_STRIP_VALUE)
-            # Both score cards are REBUILT on repaint rather than updated cell
-            # by cell — the console's own choice, and for the same reason: the
-            # card carries no interactive state, and threading a dozen element
-            # handles through the painter buys nothing.
-            sent_box = ui.column().classes(f"flex-1 {_STRIP_CARD_MIN} gap-0")
-            trend_box = ui.column().classes(f"flex-1 {_STRIP_CARD_MIN} gap-0")
-            # Built in their COLD state, which is exactly what the painter
-            # produces for a composite that has not published — so the tiles
-            # never flash a band word they have not read.
-            band_lbls = []
-            # The hover each band word currently carries — "" at build, since a
-            # cold tile has no word to explain. The painter compares against it.
-            band_tips = []
-            for _fact in signal_band_facts(None):
-                with ui.column().classes(
-                        f"{_TILE} {_STRIP_VERDICT_W} shrink-0"):
-                    # The title says what the word measures: where the score
-                    # is (Bias) and which way it has moved (Momentum).
-                    ui.label(_fact["label"]).classes(_VERDICT_EYEBROW)
-                    band_lbls.append(ui.label(_fact["value"]).classes(
-                        f"{_STRIP_WORD} {_fact['cls']}"))
-                    band_tips.append(_fact["tip"])
-            with ui.column().classes(
-                    f"{_TILE} {_STRIP_VERDICT_W} shrink-0"):
-                ui.label("REGIME").classes(_VERDICT_EYEBROW)
-                regime_arrow, regime_lbl, regime_mixed = _regime_word_row()
-                # The hover the regime word currently carries — "" at build.
-                regime_tip = {"text": ""}
+            # Four gauges (``pages.desk_gauges``): Sentiment, Trend, Momentum
+            # and Regime, all the same size. Built with NO READING, which is
+            # what the painter draws for a view that has not published - so a
+            # gauge never shows a needle it has not been given.
+            gauges = {key: _mount_gauge(key) for key in _DG.ORDER}
 
         # ── the Bull / Bear sector strip ─────────────────────────────────────
         # It sits between the TOP STRIP and the panels, and that position is
@@ -3968,16 +3726,8 @@ def render():
         return v if isinstance(v, dict) else {}
 
     def _paint_strip():
-        reg = regime_display(_view("sentiment:regime"))
-        regime_lbl.text = reg["word"]
-        regime_lbl.classes(remove=_ALL_STATE_TEXT, add=regime_tone(reg))
-        _paint_regime_mark(regime_arrow, regime_mixed, reg)
-        # Updated in place, so the hover is swapped only when its sentence
-        # changes — clearing an unchanged one would close it under the cursor.
-        if reg["tip"] != regime_tip["text"]:
-            regime_lbl.clear()
-            _CC.pill_tooltip(regime_lbl, reg["tip"])
-            regime_tip["text"] = reg["tip"]
+        _paint_gauge(gauges["regime"],
+                     _DG.regime_gauge(regime_display(_view("sentiment:regime"))))
 
         fresh = freshness_facts(_view("options:gex_status"))
         fresh_lbl.text = fresh["label"]
@@ -3997,38 +3747,16 @@ def render():
         derived = derived if isinstance(derived, dict) else {}
         live = comp.get("live")
 
-        for _i, (_lbl, _fact) in enumerate(
-                zip(band_lbls, signal_band_facts(derived))):
-            _lbl.text = _fact["value"]
-            _lbl.classes(remove=_ALL_STATE_TEXT, add=_fact["cls"])
-            # These tiles are updated in place, not rebuilt, so the hover is
-            # replaced only when its sentence CHANGES: this painter runs on
-            # every composite bump, and clearing an unchanged tooltip would
-            # close it under the reader's cursor.
-            if _fact["tip"] != band_tips[_i]:
-                _lbl.clear()
-                _CC.pill_tooltip(_lbl, _fact["tip"])
-                band_tips[_i] = _fact["tip"]
-
-        sent_arcs = _sentiment_arcs(live, snaps)
-        sent_box.clear()
-        with sent_box:
-            # Day vs WEEK on Sentiment, Day vs MONTH on Trend — the console's own
-            # pairing, kept because each names the horizon that horizon's card
-            # is actually judged against.
-            _compact_card("SENTIMENT", sent_arcs,
-                          sentiment_pill_text(live, snaps),
-                          _CC.delta_parts(_arc_value(sent_arcs, 0),
-                                          _arc_value(sent_arcs, 1), "WEEK"),
-                          pill_tip=sentiment_pill_tooltip(live, snaps))
-        t_arcs = _trend_arcs(derived)
-        trend_box.clear()
-        with trend_box:
-            _compact_card("TREND", t_arcs, trend_pill_text(derived),
-                          _CC.delta_parts(_arc_value(t_arcs, 0),
-                                          _arc_value(t_arcs, 2), "MONTH"),
-                          pill_tip=trend_pill_tooltip(derived),
-                          close=_CP.close_note())
+        # The needle is the Day reading and the W / M rim markers are the Week
+        # and Month ones - the three meters each score card used to draw.
+        _paint_gauge(gauges["sentiment"], _DG.sentiment_gauge(
+            _sentiment_arcs(live, snaps), sentiment_pill_text(live, snaps),
+            sentiment_pill_tooltip(live, snaps)))
+        _paint_gauge(gauges["trend"], _DG.trend_gauge(
+            _trend_arcs(derived), trend_pill_text(derived),
+            trend_pill_tooltip(derived), _CP.close_note()))
+        _paint_gauge(gauges["momentum"], _DG.momentum_gauge(
+            derived, _band_word_picture("momentum", derived.get("momentum"))))
 
     # The seat order the strip last drew, fed back into ``by_day_move`` so its
     # hysteresis has something to hold: the sorter is a pure function of

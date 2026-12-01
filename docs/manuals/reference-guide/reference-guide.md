@@ -215,29 +215,41 @@ out loud and the arriving row glows for ten seconds (see *Spoken arrivals* below
 
 ### The panels
 
-**Top strip.** The clock; two dials showing **Day / Week / Month** for market
-**sentiment** and market **trend**; then three verdict tiles — **Bias**, **Momentum**
-and the **market regime** word (Rallying, Balanced, Whipsaw, Stressed…).
+**Top strip.** The clock, then four gauges of the same size: **Sentiment**,
+**Trend**, **Momentum** and **Regime**. Each is a half dial of five coloured
+segments with a needle, and nothing else is printed on the tile.
 
-**Bias** says where the market sentiment composite sits — **Bullish**, **Leans
-Bullish**, **Neutral**, **Leans Bearish** or **Bearish**. It says nothing about
-which way the score is moving; that is **Momentum** — **Rising Fast**, **Rising**,
-**Flat**, **Falling** or **Falling Fast**, the score against its close three
-sessions ago. The two can disagree: a low score that is climbing reads Leans
-Bearish and Rising. They are the same two tiles the
-Sentiment page's Signals column carries, and each is coloured from its own word, so
-the colour can never contradict the text beside it. Before either has been
-published they show a dash rather than "Neutral": Neutral is the middle reading,
-and no reading at all is not the same thing.
+| Gauge | Segments, left to right | Needle |
+|---|---|---|
+| **Sentiment** | Bearish, Leans Bearish, Neutral, Leans Bullish, Bullish | Today's sentiment score |
+| **Trend** | Strong Down, Down, Flat, Up, Strong Up | Today's trend score, in five 20-point bands |
+| **Momentum** | Falling Fast, Falling, Flat, Rising, Rising Fast | The sentiment score against its close three sessions ago |
+| **Regime** | Balanced, Trending, Breakout, Whipsaw, Stressed | The middle of the current regime's segment |
+
+On Sentiment and Trend the two small pointers on the rim, **W** and **M**, are the
+week and month readings, so today can be read against its recent normal. The
+segments are drawn the same width although the score bands are not (Sentiment's
+are 0 to 3, 3 to 5, 5 to 7, 7 to 9 and 9 to 10): the needle sits as far through
+its segment as the score is through its band. Regime runs calm (green, left) to
+stressed (red, right), the reverse of the other three, where the left end is the
+weak one.
+
+The Sentiment gauge is the Sentiment page's **Bias**: the same score through the
+same five words. It says nothing about which way the score is moving; that is
+**Momentum**. The two can disagree: a low score that is climbing points at Leans
+Bearish and at Rising. A gauge with **no reading** is drawn dimmed with no needle,
+never with a needle parked at one end.
 
 **Market Regime** is a separate and independent read — the tape's own committed
 direction, not the composite's — which is why it sits at the far end.
 
-**Hover Bias, Momentum or the regime word** and a sentence explains what it means —
-for Bias, the position size that band implies; for the regime word, what tends to
-work while the tape is in it. The regime hover is the same table the Market
-Regime Console's dial uses on `/sentiment`, so the two screens never explain the
-same word two different ways.
+**Hover a gauge** for what the tile no longer prints: the reading in words, its
+numbers (the score and the Day, Week and Month values, or the three-session
+change), and a sentence on what it means. The Trend hover names the flight word
+(Climbing, Stalling, Circling, Gliding, Diving) and the Regime hover names the
+direction (Rallying, Retreating…). The regime sentence is the same table the
+Market Regime Console's dial uses on `/sentiment`, so the two screens never
+explain the same word two different ways.
 
 Note the strip shows *no price at all*, and that is deliberate. SPX and QQQ appear
 in Dealer Positioning immediately below with more context, and the two panels read

@@ -203,6 +203,66 @@ def momentum_tone(word):
     return MOMENTUM_TONE.get(str(word or "").strip().lower(), "flat")
 
 
+# ── gauge positions (the Desk's strip gauges) ───────────────────────────────
+# Where a needle sits on a dial of FIVE EQUAL segments, 0 at the left edge and
+# 1 at the right. The segments are equal on the dial and unequal in value (the
+# Bias bands are 0-3, 3-5, 5-7, 7-9, 9-10), so a position is piecewise: a
+# reading sits as far through its segment as it is through its band.
+GAUGE_SEGMENTS = 5
+# live_composite.bias_band's cut-offs and words, low to high (pinned by
+# shared/tests/test_cross_tier_mirrors.py).
+BIAS_CUTS = (3.0, 5.0, 7.0, 9.0)
+BIAS_WORDS = ("Bearish", "Leans Bearish", "Neutral", "Leans Bullish", "Bullish")
+MOMENTUM_WORDS = ("Falling Fast", "Falling", "Flat", "Rising", "Rising Fast")
+# The 0-100 trend score in five equal 20-point bands.
+TREND_GAUGE_WORDS = ("Strong Down", "Down", "Flat", "Up", "Strong Up")
+
+
+def _piecewise(v, edges):
+    """``v`` as a 0..1 position over ``len(edges) - 1`` equal segments whose
+    value bounds are ``edges`` (ascending). Clamped; None for no reading."""
+    v = reading(v)
+    if v is None:
+        return None
+    n = len(edges) - 1
+    if v <= edges[0]:
+        return 0.0
+    if v >= edges[-1]:
+        return 1.0
+    for i in range(n):
+        lo, hi = edges[i], edges[i + 1]
+        if v < hi:
+            return (i + (v - lo) / (hi - lo)) / n
+    return 1.0
+
+
+def band_position(total):
+    """The 0-10 composite's needle position across the five Bias segments."""
+    return _piecewise(total, (0.0,) + BIAS_CUTS + (10.0,))
+
+
+def momentum_position(roc, flat, fast):
+    """The three-session change's needle position across the five Momentum
+    segments. The outer segments run from ``fast`` to twice ``fast``; a larger
+    move pins the needle at the end."""
+    return _piecewise(roc, (-2 * fast, -fast, -flat, flat, fast, 2 * fast))
+
+
+def trend_position(score):
+    """The 0-100 trend score's needle position (five equal 20-point bands)."""
+    return _piecewise(score, (0.0, 20.0, 40.0, 60.0, 80.0, 100.0))
+
+
+def word_position(word, words):
+    """The centre of ``word``'s segment, or None: for a reading that arrives
+    as a word with no number behind it."""
+    w = str(word or "").strip().lower()
+    for i, name in enumerate(words):
+        if name.lower() == w:
+            return (i + 0.5) / len(words)
+    return None
+
+
 def band_tone(total):
     """The 0-10 composite's traffic band as a tone: >= 6.5 pos, <= 4.5 neg,
     else warn. No reading is FLAT, never the caution tone."""
@@ -273,6 +333,17 @@ REGIME_NOTES = {"mean_reversion": "TWO-SIDED FLOW",
                 "breakout": "RANGE EXPANSION",
                 "choppy": "CHOP · NO EDGE",
                 "crisis": "VOL EXPANSION"}
+
+
+def regime_position(key):
+    """The centre of a regime KEY's segment on the Regime gauge, whose
+    segments are ``REGIME_ORDER`` left to right (calm to stressed). A regime
+    has no position inside itself. None for a key that is not a regime."""
+    if key not in REGIME_ORDER:
+        return None
+    return (REGIME_ORDER.index(key) + 0.5) / len(REGIME_ORDER)
+
+
 ZERO_NOTE = "DORMANT"          # a regime at exactly zero is not doing its thing
 EMERGING_FLOOR = 0.005         # below this a share "was at nothing"
 SESSION_GAP_SEC = 4 * 60 * 60  # a session boundary
