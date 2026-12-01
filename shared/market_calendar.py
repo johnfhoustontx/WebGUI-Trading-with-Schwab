@@ -393,6 +393,12 @@ _DEFAULTS = {
         "daily_condor": {"grace_min": 10, "at": "08:45"},
     },
     "alerts": {"fire_in_extended_hours": False},
+    # The stock market's day as the app header's market pill names it, from
+    # ``from`` on (the overnight session's first evening, Sunday 2026-12-06).
+    # Pre-market ends at the regular open and post-market starts at the day's
+    # close, so those two bounds are [sessions.regular]'s and are not repeated.
+    "day_phases": {"from": "2026-12-06", "overnight_start": "20:00",
+                   "premarket_start": "03:00", "postmarket_end": "19:00"},
 }
 
 _TOML_PATH = SESSIONS_TOML
@@ -689,6 +695,104 @@ def is_session_open(now) -> bool:
         return False
     ct = _ct_of(now)
     return ct <= session_close_on(ct.date())
+
+
+class DayPhase(Enum):
+    """Which part of the stock market's day a moment falls in: what the app
+    header's market pill names. Separate from :class:`Session`, which is the
+    OPTIONS sessions (GTH, Curb) and gates collection and alerts; this gates
+    nothing."""
+
+    CLOSED = "closed"
+    OVERNIGHT = "overnight"
+    PREMARKET = "premarket"
+    REGULAR = "regular"
+    POSTMARKET = "postmarket"
+
+
+def _iso_date(raw, fallback: str) -> date:
+    for candidate in (raw, fallback):
+        if isinstance(candidate, date) and not isinstance(candidate, datetime):
+            return candidate
+        try:
+            return date.fromisoformat(str(candidate))
+        except ValueError:
+            continue
+    raise ValueError(f"unparseable date fallback {fallback!r}")
+
+
+def day_phases_from() -> date:
+    """The first date the day is read in phases (``[day_phases] from``). A value
+    that is not a date is the default."""
+    return _iso_date(load_config().get("day_phases", {}).get("from"),
+                     _DEFAULTS["day_phases"]["from"])
+
+
+def day_phases_active(d: date) -> bool:
+    """True on and after ``[day_phases] from``. Before it the pill is the
+    two-state one it always was."""
+    return d >= day_phases_from()
+
+
+def _strict_time(raw):
+    """``"HH:MM"`` -> ``time``, or ``None``. Silent, unlike ``_parse_time``: the
+    caller falls back to the defaults whole."""
+    if not isinstance(raw, str) or len(raw) != 5 or raw[2] != ":":
+        return None
+    try:
+        return time(int(raw[:2]), int(raw[3:]))
+    except ValueError:
+        return None
+
+
+def day_phase_bounds():
+    """``(premarket_start, postmarket_end, overnight_start)`` from
+    ``[day_phases]``. They must run in order around the regular session
+    (pre-market start before the open, the close not after the post-market end,
+    that not after the overnight start); a set that does not is the defaults
+    whole, so one bad value cannot leave two phases overlapping."""
+    cfg = load_config().get("day_phases", {})
+    dflt = _DEFAULTS["day_phases"]
+    keys = ("premarket_start", "postmarket_end", "overnight_start")
+    got = tuple(_strict_time(cfg.get(k)) for k in keys)
+    reg_start, reg_end = _session_bounds("regular")
+    if None not in got:
+        pre, post, night = got
+        if pre < reg_start and reg_end <= post <= night:
+            return got
+    return tuple(_strict_time(dflt[k]) for k in keys)
+
+
+def day_phase(now) -> DayPhase:
+    """Which phase of the stock market's day ``now`` falls in (naive is Central).
+
+    On a trading day: OVERNIGHT from midnight to the pre-market start,
+    PREMARKET to the regular open, REGULAR to the day's close
+    (``session_close_on``, so a half day ends early and its post-market starts
+    then), POSTMARKET to its end. Each phase includes its start and not its
+    end, save REGULAR, which includes the close instant as ``is_session_open``
+    does. From the overnight start to midnight it is OVERNIGHT when TOMORROW
+    trades: Sunday evening is, Friday evening and the evening before a holiday
+    are not. Everything else is CLOSED.
+
+    This does not ask ``day_phases_active``: the caller decides what the day
+    looked like before that date.
+    """
+    ct = _ct_of(now)
+    d, t = ct.date(), ct.time()
+    pre, post, night = day_phase_bounds()
+    if is_trading_day(d):
+        if t < pre:
+            return DayPhase.OVERNIGHT
+        if ct < regular_open_on(d):
+            return DayPhase.PREMARKET
+        if ct <= session_close_on(d):
+            return DayPhase.REGULAR
+        if t < post:
+            return DayPhase.POSTMARKET
+    if t >= night and is_trading_day(d + timedelta(days=1)):
+        return DayPhase.OVERNIGHT
+    return DayPhase.CLOSED
 
 
 def regular_open_on(d) -> datetime:

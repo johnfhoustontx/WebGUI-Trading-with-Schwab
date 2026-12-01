@@ -45,6 +45,26 @@ end   = "15:15"   # 16:15 ET
 days = ["2026-11-27", "2026-12-24", "2027-11-26"]
 time = "12:00"   # 13:00 ET
 
+# -- The day in phases (the app header's market pill) ---------------------------
+# From `from` on, the pill beside the countdown names the part of the stock
+# market's day instead of only open or closed (Central):
+#   overnight_start - midnight    Overnight     amber   (only when tomorrow trades:
+#   midnight - premarket_start    Overnight     amber    Sunday evening yes, Friday no)
+#   premarket_start - the open    Pre-market    amber
+#   the open - the close          Market open   green   ([sessions.regular]; a half
+#                                                        day ends at [early_close])
+#   the close - postmarket_end    Post-market   amber
+#   postmarket_end - overnight_start, weekends, holidays   Market closed   grey
+# 2026-12-06 is the Sunday evening the overnight stock session starts. Before it
+# the pill is as it was: open 08:00 to 15:00 on a trading day, closed otherwise.
+# The three times must run in order around the regular session, or all three
+# read as the shipped values. The pill only names the time; it gates nothing.
+[day_phases]
+from            = "2026-12-06"
+overnight_start = "20:00"   # 21:00 ET
+premarket_start = "03:00"   # 04:00 ET
+postmarket_end  = "19:00"   # 20:00 ET
+
 # -- Named operating windows (service cadence windows, NOT market sessions) --
 # These legitimately differ from each other and are kept distinct, not merged.
 [windows.scan]

@@ -59,7 +59,7 @@ def test_the_app_header_mounts_it_beside_the_market_pill():
     import main
     src = inspect.getsource(main)
     mount = src.index("session_clock.mount()")
-    pill = src.index("_mkt_label, _mkt_open = market_status_parts()")
+    pill = src.index("            mount_market_pill()")
     assert 0 < pill - mount < 200, "the countdown is not next to the pill"
     assert src.count("session_clock.mount()") == 1
 

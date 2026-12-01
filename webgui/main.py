@@ -38,7 +38,8 @@ import page_help  # noqa: E402
 import proxy  # noqa: E402
 from pages.options import theme  # noqa: E402  (config/theme.toml typography + menu)
 from pages import session_clock  # noqa: E402
-from pages.ui_guard import guard_async  # noqa: E402
+from pages.ui_guard import guard, guard_async  # noqa: E402
+from shared import market_calendar as _market_calendar  # noqa: E402
 from pages.ui_guard import install_deleted_slot_log_filter  # noqa: E402
 from repo_paths import APP_HOST, IS_DEV, NICEGUI_PORT, SERVICE_URLS  # noqa: E402
 
@@ -1137,6 +1138,62 @@ def market_status_parts(now=None):
         return "MARKET CLOSED", False
 
 
+# The pill's words and its FIXED colour class per phase of the day (the classes
+# are in _NAV_CSS). Overnight, pre-market and post-market share the amber one.
+_PILL_BY_PHASE = {
+    "overnight": ("OVERNIGHT", "mkt-extended"),
+    "premarket": ("PRE-MARKET", "mkt-extended"),
+    "regular": ("MARKET OPEN", "mkt-open"),
+    "postmarket": ("POST-MARKET", "mkt-extended"),
+    "closed": ("MARKET CLOSED", "mkt-closed"),
+}
+# How often an open page re-reads the phase, seconds. The pill changes five
+# times a day, so this is only how late a page left open may be.
+_PILL_REFRESH_SEC = 15.0
+
+
+def market_pill_parts(now=None):
+    """``(label, css_class)`` for the header pill.
+
+    From ``[day_phases] from`` in ``config/sessions.toml`` (2026-12-06) the pill
+    names the phase of the stock market's day, decided by
+    ``market_calendar.day_phase``. Before that date it is the two-state pill of
+    ``market_status_parts``, unchanged."""
+    from datetime import datetime
+    try:
+        n = now if now is not None else datetime.now(alerts.CT)
+        if _market_calendar.day_phases_active(n.astimezone(alerts.CT).date()):
+            return _PILL_BY_PHASE[_market_calendar.day_phase(n).value]
+        label, is_open = market_status_parts(n)
+        return label, ("mkt-open" if is_open else "mkt-closed")
+    except Exception:  # noqa: BLE001 — chrome must never break a page render.
+        return _PILL_BY_PHASE["closed"]
+
+
+def mount_market_pill():
+    """Draw the header pill and keep it current: a page left open across the
+    open, the close or 19:00 changes its word and colour without a reload."""
+    label, cls = market_pill_parts()
+    with ui.row().classes(f"mkt-pill {cls} no-wrap") as pill:
+        ui.element("div").classes("dot")
+        text = ui.label(label).classes(
+            "lbl text-[11.5px] font-medium tracking-[.03em]")
+    shown = {"label": label, "cls": cls}
+
+    @guard
+    def _tick():
+        new_label, new_cls = market_pill_parts()
+        if new_cls != shown["cls"]:
+            pill.classes(remove=shown["cls"], add=new_cls)
+            shown["cls"] = new_cls
+        if new_label != shown["label"]:
+            text.text = new_label
+            shown["label"] = new_label
+
+    ui.timer(_PILL_REFRESH_SEC, _tick)
+    return pill, text
+
+
 # ── Nav rail geometry (2026-07-15) ──────────────────────────────────────────
 # The drawer is an ICON RAIL that expands on hover. NAV_WIDTH_RAIL is the width
 # Quasar lays out with (so the page's left offset is always the rail width);
@@ -1726,6 +1783,10 @@ _NAV_CSS = """
 .mkt-closed { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.09); }
 .mkt-closed .dot { background: #6d76a0; }
 .mkt-closed .lbl { color: #8891ab; }
+/* Overnight, pre-market and post-market: trading, but not the regular session. */
+.mkt-extended { background: rgba(245,181,66,0.12); border: 1px solid rgba(245,181,66,0.30); }
+.mkt-extended .dot { background: #f5b542; box-shadow: 0 0 8px rgba(245,181,66,0.7); }
+.mkt-extended .lbl { color: #f7c869; }
 /* Header brand mark — theme.build_brand_css sizes it; this adds the design's
    hairline so the logo doesn't float on the bar. */
 .brand-mark { border: 1px solid rgba(255,255,255,.1); }
@@ -2376,11 +2437,7 @@ def _layout(active: str, title: str):
         # "Rejected" section.
         with ui.row().classes("items-center gap-3 no-wrap"):
             session_clock.mount()
-            _mkt_label, _mkt_open = market_status_parts()
-            with ui.row().classes(
-                    f"mkt-pill {'mkt-open' if _mkt_open else 'mkt-closed'} no-wrap"):
-                ui.element("div").classes("dot")
-                ui.label(_mkt_label).classes("lbl text-[11.5px] font-medium tracking-[.03em]")
+            mount_market_pill()
 
     # Sub-menu TAB STRIP (2026-07-11): the active group's child pages as
     # folder-style tabs across the top of the page (.compact-tabs in _NAV_CSS).

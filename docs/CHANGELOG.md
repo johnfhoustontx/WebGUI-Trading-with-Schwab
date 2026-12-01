@@ -4,7 +4,26 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-11-30 (**The countdown is in the app header, and the Desk's gauges fill their tiles.**)
+**Last updated:** 2026-12-01 (**The header's market pill names the part of the day, from 2026-12-06.**)
+
+- From Sunday 2026-12-06 (the overnight stock session's first evening) the pill
+  beside the countdown has five readings instead of two, all Central:
+  **Overnight** 20:00 to 03:00 (amber), **Pre-market** 03:00 to 08:30 (amber),
+  **Market open** 08:30 to 15:00 (green, as before), **Post-market** 15:00 to
+  19:00 (amber), **Market closed** 19:00 to 20:00 (grey, as before). Weekends
+  and holidays are Market closed; an evening is Overnight only when the next
+  day trades (Sunday yes, Friday no). On a half day Post-market starts at the
+  early close.
+- Before that date the pill is exactly as it was. One difference after it: the
+  old pill turned green at 08:00; the new one says Pre-market until 08:30.
+- The pill now follows the clock on a page left open (it was drawn once per
+  page load): `main.mount_market_pill`, re-read every 15 seconds.
+- The decision is `shared/market_calendar.day_phase` (`DayPhase`); the date and
+  the three times are `config/sessions.toml [day_phases]`, in Settings →
+  Configuration → Market hours & schedules → Market pill. It gates nothing.
+  The countdown still counts to the regular open and close.
+
+**Prior —** 2026-11-30 (**The countdown is in the app header, and the Desk's gauges fill their tiles.**)
 
 - **The session countdown** (time to the close, or to the next open) moved from
   the Desk's top strip to the app header, immediately left of the MARKET OPEN /

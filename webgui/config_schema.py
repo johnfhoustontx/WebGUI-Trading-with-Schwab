@@ -687,6 +687,22 @@ _SESSIONS = ConfigFile(
                   "Central time: after the regular open and not after the "
                   "regular close.", kind="time"),
         )),
+        Section("Market pill",
+                "The pill in the app header. From the start date it names the "
+                "part of the stock market's day: Overnight, Pre-market and "
+                "Post-market in amber, Market open in green, Market closed in "
+                "grey. Pre-market ends at the regular open and Post-market "
+                "starts at the day's close. Overnight shows in the evening only "
+                "when the next day trades. It gates nothing.", (
+            Field("day_phases.from", "Phases begin on",
+                  "Before this date the pill only says open or closed.",
+                  kind="date"),
+            Field("day_phases.overnight_start", "Overnight starts", "", kind="time"),
+            Field("day_phases.premarket_start", "Pre-market starts",
+                  "Overnight runs to this time.", kind="time"),
+            Field("day_phases.postmarket_end", "Post-market ends",
+                  "Market closed from here to the overnight start.", kind="time"),
+        ), restart=(WEBGUI,)),
         _window("scan", "Auto-scan window",
                 "When the options service runs its 15-minute rescans.",
                 (OPTIONS, WEBGUI), extra=(
@@ -4433,6 +4449,15 @@ def cross_check(name, values):
         if isinstance(close, str) and not (str(opens) < close <= str(ends)):
             errs.append("Half days: the early close must be after the regular open "
                         "and not after the regular close.")
+        pre = g("day_phases", "premarket_start")
+        post = g("day_phases", "postmarket_end")
+        night = g("day_phases", "overnight_start")
+        if all(isinstance(v, str) for v in (pre, post, night)) and not (
+                pre < str(opens) and str(ends) <= post <= night):
+            # the loader would put all three back to the shipped values, silently
+            errs.append("Market pill: pre-market must start before the regular "
+                        "open, and post-market must end at or after the regular "
+                        "close and not after the overnight start.")
     if name == "trade_mgmt.toml":
         st, gb = g("protect", "trail_start"), g("protect", "trail_giveback")
         if _real(st) and _real(gb) and st > 0 and gb >= st:

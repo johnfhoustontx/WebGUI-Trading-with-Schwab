@@ -865,3 +865,88 @@ def test_an_unusable_early_close_time_is_the_default(monkeypatch, raw):
 def test_a_half_day_s_session_close_is_inside_the_regular_session():
     close = mc.session_close_on(date(2026, 11, 27))
     assert mc.is_regular_hours(close) is True
+
+
+# --- the day in phases (the header's market pill) ------------------------------
+# [day_phases] in config/sessions.toml. Mon 2026-12-07 is an ordinary session.
+P = mc.DayPhase
+
+
+def test_the_phases_start_on_the_overnight_session_s_first_sunday():
+    assert mc.day_phases_from() == date(2026, 12, 6)
+    assert mc.day_phases_active(date(2026, 12, 5)) is False
+    assert mc.day_phases_active(date(2026, 12, 6)) is True
+    assert mc.day_phase_bounds() == (dt.time(3, 0), dt.time(19, 0), dt.time(20, 0))
+
+
+@pytest.mark.parametrize("hh, mm, ss, want", [
+    (0, 0, 0, P.OVERNIGHT), (2, 59, 59, P.OVERNIGHT),
+    (3, 0, 0, P.PREMARKET), (8, 29, 59, P.PREMARKET),
+    (8, 30, 0, P.REGULAR), (12, 0, 0, P.REGULAR),
+    (15, 0, 0, P.REGULAR),             # the close instant, as is_session_open has it
+    (15, 0, 1, P.POSTMARKET), (18, 59, 59, P.POSTMARKET),
+    (19, 0, 0, P.CLOSED), (19, 59, 59, P.CLOSED),
+    (20, 0, 0, P.OVERNIGHT), (23, 59, 59, P.OVERNIGHT)])
+def test_an_ordinary_trading_day_runs_through_all_five_phases(hh, mm, ss, want):
+    assert mc.day_phase(_ct(2026, 12, 7, hh, mm).replace(second=ss)) is want
+
+
+@pytest.mark.parametrize("y, m, d, hh, want", [
+    (2026, 12, 6, 12, P.CLOSED),       # Sunday midday
+    (2026, 12, 6, 19, P.CLOSED),
+    (2026, 12, 6, 20, P.OVERNIGHT),    # Sunday evening: Monday trades
+    (2026, 12, 11, 16, P.POSTMARKET),  # Friday
+    (2026, 12, 11, 21, P.CLOSED),      # Friday evening: Saturday does not trade
+    (2026, 12, 12, 1, P.CLOSED),       # Saturday, small hours
+    (2026, 12, 12, 21, P.CLOSED),      # Saturday evening: Sunday does not trade
+    (2026, 12, 24, 21, P.CLOSED),      # the evening before Christmas Day
+    (2026, 12, 25, 10, P.CLOSED),      # the holiday itself
+    (2026, 12, 25, 21, P.CLOSED),      # holiday Friday evening
+    (2026, 11, 26, 21, P.OVERNIGHT)])  # Thanksgiving evening: Friday trades
+def test_overnight_needs_tomorrow_to_trade(y, m, d, hh, want):
+    assert mc.day_phase(_ct(y, m, d, hh, 0)) is want
+
+
+def test_a_half_day_s_post_market_starts_at_its_early_close():
+    assert mc.day_phase(_ct(2026, 12, 24, 12, 0)) is P.REGULAR
+    assert mc.day_phase(_ct(2026, 12, 24, 12, 1)) is P.POSTMARKET
+    assert mc.day_phase(_ct(2026, 12, 24, 18, 59)) is P.POSTMARKET
+
+
+def test_a_naive_time_is_central_and_another_zone_is_converted():
+    assert mc.day_phase(dt.datetime(2026, 12, 7, 4, 0)) is P.PREMARKET
+    assert mc.day_phase(_et(2026, 12, 7, 4, 0)) is P.PREMARKET      # 03:00 CT
+    assert mc.day_phase(_et(2026, 12, 7, 3, 59)) is P.OVERNIGHT     # 02:59 CT
+
+
+def test_the_phase_times_are_read(monkeypatch):
+    _sessions(monkeypatch, {"day_phases": {
+        "from": "2027-01-04", "premarket_start": "06:00",
+        "postmarket_end": "17:00", "overnight_start": "18:00"}})
+    assert mc.day_phases_from() == date(2027, 1, 4)
+    assert mc.day_phase(_ct(2026, 12, 7, 5, 0)) is P.OVERNIGHT
+    assert mc.day_phase(_ct(2026, 12, 7, 6, 0)) is P.PREMARKET
+    assert mc.day_phase(_ct(2026, 12, 7, 17, 0)) is P.CLOSED
+    assert mc.day_phase(_ct(2026, 12, 7, 18, 0)) is P.OVERNIGHT
+
+
+@pytest.mark.parametrize("over", [
+    {"premarket_start": "09:00"},                      # after the open
+    {"postmarket_end": "14:00"},                       # before the close
+    {"overnight_start": "18:00"},                      # before post-market ends
+    {"premarket_start": "three"}, {"postmarket_end": 19}, {"overnight_start": None}])
+def test_phase_times_out_of_order_are_the_defaults_whole(monkeypatch, over):
+    _sessions(monkeypatch, {"day_phases": over})
+    assert mc.day_phase_bounds() == (dt.time(3, 0), dt.time(19, 0), dt.time(20, 0))
+
+
+@pytest.mark.parametrize("raw", ["soon", "", 20261206, None])
+def test_an_unusable_start_date_is_the_default(monkeypatch, raw):
+    _sessions(monkeypatch, {"day_phases": {"from": raw}})
+    assert mc.day_phases_from() == date(2026, 12, 6)
+
+
+def test_a_malformed_day_phases_table_degrades_to_the_defaults(monkeypatch, tmp_path):
+    _write_cfg(monkeypatch, tmp_path, 'day_phases = "oops"')
+    assert mc.day_phases_from() == date(2026, 12, 6)
+    assert mc.day_phase(_ct(2026, 12, 7, 4, 0)) is P.PREMARKET

@@ -53,7 +53,10 @@ in order: *what is the market doing · where is the structure · what should I a
 on · what is being said.*
 
 - **Countdown** — the time to the close, or to the next open, is at the very
-  top right of every page, beside the **Market open / closed** pill.
+  top right of every page, beside the **market pill**. The pill is green for
+  **Market open** (08:30 to 15:00 CT), amber for **Overnight** (20:00 to 03:00),
+  **Pre-market** (03:00 to 08:30) and **Post-market** (15:00 to 19:00), and grey
+  for **Market closed** (19:00 to 20:00, weekends and holidays).
 - **Freshness dot** — beside the **Updated** stamp: green when the dealer data
   is live, amber when it is stale or its age is unknown; hover it for the age.
 - **Top strip** — four **gauges**, each a half dial of five coloured

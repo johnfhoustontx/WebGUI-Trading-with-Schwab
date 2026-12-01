@@ -556,6 +556,95 @@ def test_market_status_parts():
     assert main.market_status_parts(closed_dt) == ("MARKET CLOSED", False)
 
 
+def _pill_ct(y, m, d, hh, mm=0):
+    import main
+    from datetime import datetime
+    return datetime(y, m, d, hh, mm, tzinfo=main.alerts.CT)
+
+
+def test_the_pill_is_unchanged_before_the_phases_begin():
+    """Fri 2026-12-04: open 08:00 to 15:00 as it always was, grey otherwise,
+    and never amber."""
+    import main
+    assert main.market_pill_parts(_pill_ct(2026, 12, 4, 8, 10)) == (
+        "MARKET OPEN", "mkt-open")
+    for hh in (2, 5, 16, 21):
+        assert main.market_pill_parts(_pill_ct(2026, 12, 4, hh)) == (
+            "MARKET CLOSED", "mkt-closed")
+    # Sunday 2026-11-29 20:00 would be Overnight under the phases.
+    assert main.market_pill_parts(_pill_ct(2026, 11, 29, 20)) == (
+        "MARKET CLOSED", "mkt-closed")
+
+
+def test_the_pill_names_the_phase_from_the_start_date():
+    """Sunday evening 2026-12-06 is the first amber pill; Mon 12-07 runs the day."""
+    import main
+    want = [
+        ((2026, 12, 6, 19, 59), ("MARKET CLOSED", "mkt-closed")),
+        ((2026, 12, 6, 20, 0), ("OVERNIGHT", "mkt-extended")),
+        ((2026, 12, 7, 2, 59), ("OVERNIGHT", "mkt-extended")),
+        ((2026, 12, 7, 3, 0), ("PRE-MARKET", "mkt-extended")),
+        ((2026, 12, 7, 8, 10), ("PRE-MARKET", "mkt-extended")),
+        ((2026, 12, 7, 8, 30), ("MARKET OPEN", "mkt-open")),
+        ((2026, 12, 7, 15, 0), ("MARKET OPEN", "mkt-open")),
+        ((2026, 12, 7, 15, 1), ("POST-MARKET", "mkt-extended")),
+        ((2026, 12, 7, 18, 59), ("POST-MARKET", "mkt-extended")),
+        ((2026, 12, 7, 19, 0), ("MARKET CLOSED", "mkt-closed")),
+        ((2026, 12, 7, 20, 0), ("OVERNIGHT", "mkt-extended")),
+        ((2026, 12, 12, 10, 0), ("MARKET CLOSED", "mkt-closed")),   # Saturday
+    ]
+    for when, parts in want:
+        assert main.market_pill_parts(_pill_ct(*when)) == parts, when
+
+
+def test_every_phase_has_a_pill_and_every_pill_class_is_styled():
+    import main
+    from shared import market_calendar as mc
+    assert set(main._PILL_BY_PHASE) == {p.value for p in mc.DayPhase}
+    for _label, cls in main._PILL_BY_PHASE.values():
+        assert f".{cls} .lbl" in main._NAV_CSS and f".{cls} .dot" in main._NAV_CSS
+
+
+def test_the_pill_reads_the_configured_start_date(monkeypatch):
+    import main
+    from datetime import date
+    monkeypatch.setattr(main._market_calendar, "day_phases_from",
+                        lambda: date(2027, 1, 1))
+    assert main.market_pill_parts(_pill_ct(2026, 12, 7, 4)) == (
+        "MARKET CLOSED", "mkt-closed")
+
+
+def test_a_failed_read_leaves_the_pill_closed(monkeypatch):
+    import main
+
+    def _boom(_now):
+        raise RuntimeError("calendar unreadable")
+
+    monkeypatch.setattr(main._market_calendar, "day_phase", _boom)
+    assert main.market_pill_parts(_pill_ct(2026, 12, 7, 4)) == (
+        "MARKET CLOSED", "mkt-closed")
+
+
+def test_an_open_page_s_pill_follows_the_clock(monkeypatch):
+    """The pill is drawn once per page, so without its timer a page opened in
+    pre-market would say so all session."""
+    import main
+    from nicegui import ui
+    now = {"parts": ("PRE-MARKET", "mkt-extended")}
+    monkeypatch.setattr(main, "market_pill_parts", lambda: now["parts"])
+    before = set(ui.context.client.elements)
+    with ui.card():
+        pill, text = main.mount_market_pill()
+    made = [e for k, e in ui.context.client.elements.items() if k not in before]
+    timers = [e for e in made if isinstance(e, ui.timer)]
+    assert len(timers) == 1 and timers[0].interval == main._PILL_REFRESH_SEC
+    assert text.text == "PRE-MARKET" and "mkt-extended" in pill.classes
+    now["parts"] = ("MARKET OPEN", "mkt-open")
+    timers[0].callback()
+    assert text.text == "MARKET OPEN"
+    assert "mkt-open" in pill.classes and "mkt-extended" not in pill.classes
+
+
 def test_the_ticker_resync_is_gone():
     """It existed only to re-assert the toggle's grip on market_svc's Claude
     call, retired 2026-09-10 — a startup hook with nothing left to sync."""

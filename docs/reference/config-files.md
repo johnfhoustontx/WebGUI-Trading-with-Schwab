@@ -341,7 +341,16 @@ holidays: the NYSE's July rule turns on the weekday the 4th falls on. They reach
 through `early_close_on(d)` / `session_close_on(d)`, which only the Market read, Traded
 volume, the Opening Scalp and the site's generated clock use so far; `regular_close_on`,
 `mins_to_close` and `session_at` still read 15:00 on a half day. After changing the list,
-regenerate `deploy/site/assets/market-clock.js` (`python -m tools.generate_market_clock`). Loaded by
+regenerate `deploy/site/assets/market-clock.js` (`python -m tools.generate_market_clock`).
+Since 2026-12-01 it also holds **`[day_phases]`** (`from`, `overnight_start`,
+`premarket_start`, `postmarket_end`): from `from` (2026-12-06, the overnight stock
+session's first evening) the app header's market pill names the phase of the day
+through `market_calendar.day_phase` (Overnight, Pre-market, Market open, Post-market,
+Market closed). Pre-market ends at `[sessions.regular] start` and Post-market starts at
+`session_close_on`, so a half day's post-market starts at its early close. An evening is
+Overnight only when the next day trades. The three times are read together: a set out of
+order around the regular session is the shipped values whole. It names the time and gates
+nothing; `Session` (GTH, Curb) is still what gates collection and alerts. Loaded by
 **`shared/market_calendar.py:load_config()`** (mtime-cached, mirroring
 `flow_alerts.load_thresholds`; a malformed file degrades to built-in defaults for
 bad **values and bad shapes** and never raises). **Edit + restart the affected
