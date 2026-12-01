@@ -616,11 +616,13 @@ def _table_rows(rows):
 # over a bounded scrolling body, and the kit's table carries the dense props.
 
 
-def render_candidate_card(container, card, apply_factory=None):
+def render_candidate_card(container, card, apply_factory=None, footer=None):
     """One ranked candidate, drawn into ``container``. Shared by the private
-    page's two tabs and the public Rescue form (``rescue_live``), so a menu
-    reads the same on both origins. ``apply_factory`` is consulted only for an
-    ``execute`` card; the public form's cards are all advisory."""
+    page's two tabs, the public Rescue form (``rescue_live``) and the Portfolio
+    page's Rescue dialog, so a menu reads the same everywhere.
+    ``apply_factory`` is consulted only for an ``execute`` card; the public
+    form's cards are all advisory. ``footer()`` draws anything a caller adds
+    under the card's own lines (the Portfolio dialog's Copy buttons)."""
     from nicegui import ui
 
     from pages import ui_kit as kit
@@ -674,6 +676,8 @@ def render_candidate_card(container, card, apply_factory=None):
                         ui.badge(str(c)).classes(BADGE_MUTED)
             for w in card["warnings"]:
                 ui.badge(str(w)).classes(BADGE_NEG)
+            if footer is not None:
+                footer()
 
 
 def render(public=False):

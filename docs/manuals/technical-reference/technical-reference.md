@@ -2207,6 +2207,34 @@ order  = Past its stop · At risk · Behind · Target reached · Near target ·
 Sent slots are kept in `portfolio-analyzer/data/progress_digest.json`. Push
 category `portfolio_digest`.
 
+**The Rescue button** (`services/portfolio_svc/rescue_spec.py`,
+`config/portfolio.toml [rescue]`). An option row whose progress is one of
+`verdicts` (shipped: At risk) carries the trade as the rescue engine reads it:
+
+```
+put spread, short the higher strike   → PCS               entry = +credit
+call spread, short the lower strike   → CCS               entry = +credit
+call spread, long the lower strike    → VERT_CALL_DEBIT   entry = −debit
+put spread, long the higher strike    → VERT_PUT_DEBIT    entry = −debit
+one option, held long / short         → LONG_CALL · LONG_PUT · NAKED_CALL · NAKED_PUT
+entry = short leg's average price − long leg's average price, per share
+no button: no expiration or strike, a fractional contract count, no opening price
+```
+
+The page sends it as `rescue_adhoc` with `slot = "portfolio"`; the options
+service answers on `cache:options:rescue:portfolio` with the same menu the
+Rescue page's Ad-hoc tab computes (`compute_rescue_adhoc`, advisory only). The
+ThinkorSwim text is written on the page (`pages/options/tos_rescue.py`):
+
+```
+closing leg = a leg that takes off contracts the trade holds
+              (same right, strike and expiration, the opposite side)
+opening leg = every other leg
+limit       = |Σ signed leg prices| per unit       (a plain close: |gross cash| ÷ (100 × contracts))
+part close  = contracts ÷ 2, rounded down
+no text     = any leg priced 0.00, or a choice with no legs that is not a close
+```
+
 **Coming up** (`services/portfolio_svc/events.py`, `config/portfolio.toml
 [events]`). None of it for an index option.
 

@@ -1,0 +1,116 @@
+"""ThinkorSwim text for a rescue option on a real position (the Portfolio
+page's Rescue dialog)."""
+from pages.options import tos_rescue as tr
+
+# A put credit spread, two contracts, on the monthly expiry (18 Dec 2026 is
+# the third Friday), so its series carries no "(Weeklys)".
+PCS = {"symbol": "NVDA", "strategy": "PCS", "short_strike": 170.0,
+       "long_strike": 165.0, "expiration": "2026-12-18", "quantity": 2,
+       "entry_credit": 1.00}
+LONG_CALL = {"symbol": "NVDA", "strategy": "LONG_CALL", "short_strike": 180.0,
+             "expiration": "2026-12-18", "quantity": 3, "entry_credit": -2.50}
+
+
+def _leg(side, right, strike, expiry, qty, price):
+    return {"side": side, "right": right, "strike": strike, "expiry": expiry,
+            "qty": qty, "price": price}
+
+
+def _texts(spec, cand):
+    return [(o["label"], o["text"]) for o in tr.orders(spec, cand)]
+
+
+def test_a_close_is_the_held_spread_reversed_at_the_cards_cash():
+    cand = {"action": "close", "gross_cash": -470.0, "est_fill_legs": []}
+    assert _texts(PCS, cand) == [(
+        "Copy order",
+        "BUY +2 VERTICAL NVDA 100 18 DEC 26 170/165 PUT @2.35 LMT [TO CLOSE/TO CLOSE]")]
+
+
+def test_a_partial_close_orders_half_the_contracts_rounded_down():
+    six = dict(PCS, quantity=5)
+    cand = {"action": "partial_close", "gross_cash": -470.0, "est_fill_legs": []}
+    assert _texts(six, cand) == [(
+        "Copy order",
+        "BUY +2 VERTICAL NVDA 100 18 DEC 26 170/165 PUT @2.35 LMT [TO CLOSE/TO CLOSE]")]
+
+
+def test_a_roll_is_a_closing_order_and_an_opening_order():
+    cand = {"action": "roll_down_out", "est_fill_legs": [
+        _leg("BUY", "PUT", 170.0, "2026-12-18", 2, 3.00),
+        _leg("SELL", "PUT", 165.0, "2026-12-18", 2, 0.65),
+        _leg("SELL", "PUT", 165.0, "2026-12-24", 2, 2.10),
+        _leg("BUY", "PUT", 160.0, "2026-12-24", 2, 1.00)]}
+    assert _texts(PCS, cand) == [
+        ("Copy close",
+         "BUY +2 VERTICAL NVDA 100 18 DEC 26 170/165 PUT @2.35 LMT [TO CLOSE/TO CLOSE]"),
+        ("Copy open",
+         "SELL -2 VERTICAL NVDA 100 (Weeklys) 24 DEC 26 165/160 PUT @1.10 LMT [TO OPEN/TO OPEN]")]
+
+
+def test_a_narrow_sells_the_old_long_to_close_and_buys_the_new_one_to_open():
+    cand = {"action": "narrow", "est_fill_legs": [
+        _leg("SELL", "PUT", 165.0, "2026-12-18", 2, 0.65),
+        _leg("BUY", "PUT", 167.5, "2026-12-18", 2, 1.20)]}
+    assert _texts(PCS, cand) == [
+        ("Copy close", "SELL -2 NVDA 100 18 DEC 26 165 PUT @0.65 LMT [TO CLOSE]"),
+        ("Copy open", "BUY +2 NVDA 100 18 DEC 26 167.5 PUT @1.20 LMT [TO OPEN]")]
+
+
+def test_a_single_options_actions():
+    close = {"action": "close", "est_fill_legs": [
+        _leg("SELL", "CALL", 180.0, "2026-12-18", 3, 1.40)]}
+    assert _texts(LONG_CALL, close) == [
+        ("Copy order", "SELL -3 NVDA 100 18 DEC 26 180 CALL @1.40 LMT [TO CLOSE]")]
+    # Selling a further call against it opens a leg and closes nothing.
+    spread_it = {"action": "convert_spread", "est_fill_legs": [
+        _leg("SELL", "CALL", 190.0, "2026-12-18", 3, 0.55)]}
+    assert _texts(LONG_CALL, spread_it) == [
+        ("Copy order", "SELL -3 NVDA 100 18 DEC 26 190 CALL @0.55 LMT [TO OPEN]")]
+    # A roll out: the same strike on a later date is a different contract.
+    roll = {"action": "roll_out", "est_fill_legs": [
+        _leg("SELL", "CALL", 180.0, "2026-12-18", 3, 1.40),
+        _leg("BUY", "CALL", 180.0, "2027-01-15", 3, 3.10)]}
+    assert _texts(LONG_CALL, roll) == [
+        ("Copy close", "SELL -3 NVDA 100 18 DEC 26 180 CALL @1.40 LMT [TO CLOSE]"),
+        ("Copy open", "BUY +3 NVDA 100 15 JAN 27 180 CALL @3.10 LMT [TO OPEN]")]
+
+
+def test_an_index_symbol_loses_its_dollar_sign():
+    spx = dict(PCS, symbol="$SPX")
+    cand = {"action": "close", "gross_cash": -470.0, "est_fill_legs": []}
+    assert _texts(spx, cand)[0][1].startswith("BUY +2 VERTICAL SPX 100 ")
+
+
+def test_an_option_that_is_not_an_order_has_no_text():
+    assert tr.orders(PCS, {"action": "futures_hedge", "est_fill_legs": []}) == []
+    assert tr.orders(PCS, None) == []
+    assert tr.orders(None, {"action": "close", "gross_cash": -470.0}) == []
+    assert tr.orders(dict(PCS, strategy="IC"),
+                     {"action": "close", "gross_cash": -470.0}) == []
+    # a close with no cash figure, or a free one
+    assert tr.orders(PCS, {"action": "close", "est_fill_legs": []}) == []
+    assert tr.orders(PCS, {"action": "close", "gross_cash": 0.0}) == []
+    # one contract has no half to close
+    assert tr.orders(dict(PCS, quantity=1),
+                     {"action": "partial_close", "gross_cash": -235.0}) == []
+
+
+def test_a_leg_with_no_usable_price_leaves_the_whole_option_without_text():
+    """The engine writes 0.00 for a leg it could not price; half a roll is not
+    an order, so neither button is offered."""
+    legs = [_leg("BUY", "PUT", 170.0, "2026-12-18", 2, 3.00),
+            _leg("SELL", "PUT", 165.0, "2026-12-18", 2, 0.65),
+            _leg("SELL", "PUT", 165.0, "2026-12-24", 2, 2.10),
+            _leg("BUY", "PUT", 160.0, "2026-12-24", 2, 0.0)]
+    assert tr.orders(PCS, {"action": "roll_down_out", "est_fill_legs": legs}) == []
+    legs[-1] = _leg("BUY", "PUT", 160.0, "2026-12-24", 2, 1.00)      # the partner
+    assert len(tr.orders(PCS, {"action": "roll_down_out", "est_fill_legs": legs})) == 2
+
+
+def test_the_tooltip_says_what_is_copied_and_how_to_paste_it():
+    (order,) = tr.orders(PCS, {"action": "close", "gross_cash": -470.0})
+    assert order["summary"] == (
+        "Copies the ThinkorSwim order to close this vertical at 2.35, for the "
+        "day, with no attached exits. Paste it with Order Entry Tools > Paste "
+        "order from clipboard.")

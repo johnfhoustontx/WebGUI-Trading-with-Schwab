@@ -47,6 +47,11 @@ DEFAULTS = {
         "notify_verdicts": ["Target reached", "Near target", "Behind", "At risk"],
         "notify_hold_sec": 60,
     },
+    "rescue": {
+        "enabled": True,
+        # The Progress words whose Options row gets a Rescue button.
+        "verdicts": ["At risk"],
+    },
     "digest": {
         "enabled": True,
         # Minutes after the session's open, and before its own close.
@@ -203,6 +208,26 @@ def progress() -> dict:
                                   if isinstance(w, str) and w.strip().lower() in by_name]
     else:
         out["notify_verdicts"] = list(base["notify_verdicts"])
+    return out
+
+
+def rescue() -> dict:
+    """The Rescue button on a Holdings option row (``[rescue]``): whether it
+    is shown at all, and for which Progress words. A word that is not one of
+    :data:`NOTIFY_VERDICTS` is dropped; an empty list is a real answer (no
+    button)."""
+    base = DEFAULTS["rescue"]
+    raw = load_raw().get("rescue")
+    raw = raw if isinstance(raw, dict) else {}
+    out = {"enabled": raw["enabled"] if isinstance(raw.get("enabled"), bool)
+           else base["enabled"]}
+    wanted = raw.get("verdicts")
+    if isinstance(wanted, list):
+        by_name = {v.lower(): v for v in NOTIFY_VERDICTS}
+        out["verdicts"] = [by_name[w.strip().lower()] for w in wanted
+                           if isinstance(w, str) and w.strip().lower() in by_name]
+    else:
+        out["verdicts"] = list(base["verdicts"])
     return out
 
 

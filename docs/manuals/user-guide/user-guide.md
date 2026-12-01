@@ -3758,6 +3758,36 @@ far along it is, the stop and where that stop comes from, and the days left. A
 trade sold for 1.00 that costs 0.75 to buy back is "50% of the way to the 0.50
 target".
 
+**Rescue an at-risk trade.** A trade whose progress is *At risk* has a
+**Rescue** button at the far right of its row. Click it and a window opens on
+the Portfolio page, named after the trade, with the rescue choices for it,
+best first: close it, close part of it, roll it down or out, narrow it, and so
+on. They are the same choices the Rescue page's *Ad-hoc Trade* tab gives for
+the same trade, priced from the live option chain when you click.
+
+Each card shows the cash the choice costs or brings in, the commission, the
+risk left afterwards and the legs it trades. These are your real positions, so
+nothing here is applied for you and nothing is sent to Schwab. A choice that is
+an order has a **Copy** button instead:
+
+| Button | What it copies |
+|---|---|
+| **Copy order** | One ThinkorSwim order: a close, a part close, or one leg to add or take off. |
+| **Copy close** and **Copy open** | A roll, a narrow or a convert is two orders. Place the close first, then the open. |
+
+Paste the order in ThinkorSwim with *Order Entry Tools → Paste order from
+clipboard*, check it, and send it there. It is a limit order for the day at the
+price on the card, for the trade's own number of contracts, with no target or
+stop attached. Because a roll is two orders, the market can move between the
+close filling and the open filling.
+
+A choice that is an idea and not an order (a futures hedge, say) has no Copy
+button, and neither has one with a leg the app could not price. A trade the
+rescue engine cannot read has no Rescue button. An iron condor is two rows on
+this page, so each side is rescued from its own row. Which progress words show
+the button, and the on/off switch, are under Settings → Configuration →
+*Portfolio* → *Rescue button*.
+
 **A push when the progress changes.** In the regular session, when a trade's
 progress moves to *Target reached*, *Near target*, *Behind* or *At risk* and
 stays there for a minute, you get one push: the trade, its new progress, what

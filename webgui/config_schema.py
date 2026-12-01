@@ -3860,6 +3860,16 @@ _PORTFOLIO = ConfigFile(
                   "on a line does not send.",
                   kind="int", unit="s", min=0, max=3600, step=5),
         )),
+        Section("Rescue button", "A Rescue button at the far right of an "
+                "option trade's row on the Holdings tab. It opens the rescue "
+                "choices for that trade, each with a ThinkorSwim order to "
+                "copy. Nothing is sent to Schwab.", (
+            Field("rescue.enabled", "Show the Rescue button", "", kind="bool"),
+            Field("rescue.verdicts", "Show it when the progress is",
+                  "Any of: Target reached, Near target, On track, Little "
+                  "change, Behind, At risk, Past its stop.",
+                  kind="phrases", optional=True),
+        )),
         Section("Scheduled summary", "One push listing every open option "
                 "trade and how it is doing, worst first, with its open profit "
                 "or loss. Trading days only, for the accounts the stop notice "

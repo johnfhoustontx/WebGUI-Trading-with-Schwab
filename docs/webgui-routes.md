@@ -1866,8 +1866,20 @@ then Shares / Options / Other tables inside it. The rows are the service's
   tooltip, and adds an amber mark when `coming_tone` is `warn`. A row with no
   reading shows a dash. `account_groups[*].progress_rows` is still published
   (the dividend pull reads its underlyings) but the page draws no table from it.
-  The Shares table ends in an empty `pad` column as wide as Progress, so the
-  two tables' figure columns stay in line.
+  The Shares table ends in an empty `pad` column as wide as Progress and the
+  Rescue column together, so the two tables' figure columns stay in line.
+- **Rescue button (2026-12-01).** The Options table's last column, `rescue`.
+  `progress.rescue_cells` puts `rescue_spec` (the ad-hoc rescue spec, from
+  `portfolio_svc/rescue_spec.py`) and `rescue_title` on a row whose verdict is
+  in `config/portfolio.toml [rescue] verdicts`; the slot draws the button only
+  where `rescue_spec` is set. A click emits the row; the page enqueues
+  `rescue_adhoc` with `slot = "portfolio"` on `cmd:options` and a 1 s poll
+  paints `options:rescue:portfolio` into ONE `kit.info_dialog` built at page
+  level. The poll paints only after the key's version has moved past the one
+  read at the click AND the advisory's symbol and strategy match the spec
+  (`rescue_answers`), so an older trade's menu is never shown. The cards are
+  `rescue.render_candidate_card`; its `footer` draws the Copy buttons from
+  `tos_rescue.orders(spec, candidate)`. No Apply: the positions are real.
 - **Strikes and expiration.** An option row carries `strike_short` and
   `strike_long` (each `""` when it has no such leg) beside the `strikes` text;
   the page draws the short one red and the long one green. `expiry` is the date

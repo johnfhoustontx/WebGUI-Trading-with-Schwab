@@ -3441,18 +3441,28 @@ def run_rescue(bus, position_id, source: str = "paper") -> None:
     bus.publish(EVENT_RESCUE, {"version": version, "position_id": position_id})
 
 
-def run_rescue_adhoc(bus, spec) -> None:
+#: Where an ad-hoc rescue menu is answered: ``adhoc`` is the Rescue page's
+#: Ad-hoc tab, ``portfolio`` the Portfolio page's Rescue dialog. Each has a key
+#: of its own so neither page ever paints the other's menu.
+RESCUE_SLOTS = ("adhoc", "portfolio")
+
+
+def run_rescue_adhoc(bus, spec, slot: str = "adhoc") -> None:
     """Compute the ranked rescue advisory for a user-defined ad-hoc trade + cache it.
 
-    On-demand only (the GUI's "Rescue an ad-hoc trade" card enqueues a
-    ``rescue_adhoc`` command with the form ``spec``). ``compute.compute_rescue_adhoc``
-    is fully defensive — it returns a ``RescueAdvisory``-shaped dict (advisory-only)
-    or ``{"error": ...}`` on any failure, never raising. Cached under the fixed
-    ``cache:options:rescue:adhoc`` key (advisory-only, so no Apply flow)."""
+    On-demand only (the Rescue page's Ad-hoc tab, and the Portfolio page's
+    Rescue button, enqueue a ``rescue_adhoc`` command with the trade's
+    ``spec``). ``compute.compute_rescue_adhoc`` is fully defensive — it returns
+    a ``RescueAdvisory``-shaped dict (advisory-only) or ``{"error": ...}`` on
+    any failure, never raising. Cached under ``cache:options:rescue:<slot>``
+    (advisory-only, so no Apply flow); a ``slot`` that is not one of
+    :data:`RESCUE_SLOTS` is answered on ``adhoc``, never on a key of its own."""
+    if slot not in RESCUE_SLOTS:
+        slot = "adhoc"
     adv = compute.compute_rescue_adhoc(spec)
-    key = f"{CACHE_RESCUE}:adhoc"
+    key = f"{CACHE_RESCUE}:{slot}"
     version = bus.cache_set(key, adv, ttl=RESCUE_BOARD_TTL_SEC)
-    bus.publish(EVENT_RESCUE, {"version": version, "position_id": "adhoc"})
+    bus.publish(EVENT_RESCUE, {"version": version, "position_id": slot})
 
 
 @compute._paper_lock.serialized
@@ -4358,7 +4368,10 @@ def _cmd_rescue(bus, command):
 def _cmd_rescue_adhoc(bus, command):
     # The page sends {"type":"rescue_adhoc","args":{"spec": {...}}}; tolerate
     # the spec being the args dict itself as a fallback.
-    run_rescue_adhoc(bus, command.args.get("spec") or command.args)
+    # ``slot`` says which page asked (``RESCUE_SLOTS``).
+    slot = command.args.get("slot")
+    run_rescue_adhoc(bus, command.args.get("spec") or command.args,
+                     slot if isinstance(slot, str) else "adhoc")
 
 
 @_command("rescue_apply")

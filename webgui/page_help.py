@@ -2058,6 +2058,12 @@ Your **real** Schwab holdings, with context.
   hour after the open and half an hour before the close. **Coming up** lists
   earnings before the trade expires, an ex-dividend date for a short call, and
   a short leg that could be assigned; a warning is amber and pushed once.
+- **Rescue** — a trade whose progress is *At risk* has a **Rescue** button at
+  the far right of its row. It opens the rescue choices for that trade (close,
+  roll, narrow and so on), priced from the live option chain. Each choice that
+  is an order has a **Copy** button with the ThinkorSwim order text; a roll has
+  two, *Copy close* and *Copy open*. Nothing is sent to Schwab from here: you
+  paste and place the order in ThinkorSwim yourself.
 - **Stop notices** — in market hours you get one push when an open option trade
   is close to its stop and one when it reaches it. The stop is your working
   stop order at Schwab, re-read every minute; a trade with no stop order is

@@ -144,6 +144,24 @@ def test_progress_settings_are_read_and_a_bad_value_is_that_keys_default(monkeyp
     assert pc.progress() == pc.DEFAULTS["progress"]
 
 
+# ── [rescue] ─────────────────────────────────────────────────────────────────
+
+def test_the_shipped_rescue_settings():
+    assert pc.rescue() == {"enabled": True, "verdicts": ["At risk"]}
+
+
+def test_rescue_settings_are_read_and_a_bad_value_is_that_keys_default(monkeypatch):
+    _with(monkeypatch, {"rescue": {"enabled": False,
+                                   "verdicts": [" past ITS stop ", "Nonsense", 3, "At risk"]}})
+    assert pc.rescue() == {"enabled": False, "verdicts": ["Past its stop", "At risk"]}
+    _with(monkeypatch, {"rescue": {"verdicts": []}})
+    assert pc.rescue()["verdicts"] == []                   # an empty list is a real answer
+    _with(monkeypatch, {"rescue": {"enabled": 1, "verdicts": "At risk"}})
+    assert pc.rescue() == pc.DEFAULTS["rescue"]
+    _with(monkeypatch, {"rescue": 3})
+    assert pc.rescue() == pc.DEFAULTS["rescue"]
+
+
 # ── [digest] ─────────────────────────────────────────────────────────────────
 
 def test_the_shipped_digest_settings():

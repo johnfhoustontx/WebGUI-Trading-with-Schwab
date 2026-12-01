@@ -7,7 +7,8 @@ from services.portfolio_svc import stop_alerts as sa
 from shared import portfolio_config
 
 _SETTINGS = {"enabled": True, "near_target_pct": 80.0, "flat_pct": 10.0,
-             "at_risk_pct": 50.0, "late_dte": 2}
+             "at_risk_pct": 50.0, "late_dte": 2,
+             "rescue": {"enabled": True, "verdicts": ["At risk"]}}
 _TOS = {"stop_type": "fixed",
         "credit": {"stop_pct": 100.0, "trail_pct": 100.0, "target_pct": 50.0},
         "debit": {"stop_pct": 50.0, "trail_pct": 50.0, "target_pct": 70.0}}
@@ -122,6 +123,7 @@ def config(monkeypatch):
     live = dict(_SETTINGS)
     monkeypatch.setattr(portfolio_config, "progress", lambda: live)
     monkeypatch.setattr(pg.tos_order_config, "settings", lambda: _TOS)
+    monkeypatch.setattr(portfolio_config, "rescue", lambda: live["rescue"])
     return live
 
 
@@ -161,6 +163,34 @@ def test_attach_puts_each_trades_progress_on_its_own_options_row(config):
     assert (spread["verdict"], spread["verdict_tone"]) == ("Behind", "warn")
     assert "Stop 2.00 (computed fixed stop)" in spread["verdict_detail"]
     assert len(payload["account_groups"][0]["progress_rows"]) == 1
+
+
+def _rescue_row(config, cost):
+    model = {"accounts": [{"label": "Trading", "positions": _spread(cost)}]}
+    payload = _payload(model)
+    payload["account_groups"][0]["option_rows"] = [{"row_id": "a0:opt:0"}]
+    pg.attach(payload, model, today=_DAY, monitor=_Monitor(None))
+    return payload["account_groups"][0]["option_rows"][0]
+
+
+def test_an_at_risk_trade_carries_what_its_rescue_button_sends(config):
+    row = _rescue_row(config, 1.60)              # 60% of the way to the 2.00 stop
+    assert row["verdict"] == "At risk"
+    assert row["rescue_spec"] == {
+        "symbol": "SPY", "strategy": "PCS", "short_strike": 600.0,
+        "long_strike": 595.0, "expiration": "2026-12-18", "quantity": 2,
+        "entry_credit": pytest.approx(1.00)}
+    assert row["rescue_title"] == "SPY Put Credit Spread 600.00 / 595.00 · 2026-12-18"
+
+
+def test_only_the_configured_verdicts_get_a_rescue_button(config):
+    behind = _rescue_row(config, 1.30)
+    assert behind["verdict"] == "Behind" and "rescue_spec" not in behind
+    config["rescue"] = {"enabled": True, "verdicts": ["Behind"]}
+    assert "rescue_spec" in _rescue_row(config, 1.30)
+    assert "rescue_spec" not in _rescue_row(config, 1.60)
+    config["rescue"] = {"enabled": False, "verdicts": ["At risk"]}
+    assert "rescue_spec" not in _rescue_row(config, 1.60)
 
 
 def test_the_hover_text_is_where_it_stands_then_what_is_coming_up():

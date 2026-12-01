@@ -39,7 +39,7 @@ import threading
 
 from repo_paths import PORTFOLIO_ANALYZER
 from services import _degrade
-from services.portfolio_svc import events, stop_alerts
+from services.portfolio_svc import events, rescue_spec, stop_alerts
 from shared import market_calendar as _mc
 from shared import portfolio_config, tos_order_config
 
@@ -203,6 +203,19 @@ def option_cells(row) -> dict:
             "coming_tone": row["coming_tone"]}
 
 
+def rescue_cells(group, verdict, settings) -> dict:
+    """What gives an Options row its Rescue button: the trade as the rescue
+    engine reads it (``rescue_spec``) and the dialog's name for it, when
+    ``[rescue]`` is on, ``verdict`` is one of its words and the engine can
+    read the trade. Empty otherwise, and the row then has no button."""
+    if not settings["enabled"] or verdict not in settings["verdicts"]:
+        return {}
+    spec = rescue_spec.spec_for(group)
+    if spec is None:
+        return {}
+    return {"rescue_spec": spec, "rescue_title": rescue_spec.title_for(group)}
+
+
 def attach(payload, model, today=None, monitor=None, prices=None, now=None) -> None:
     """Give each account section of ``payload`` its ``progress_rows``, and each
     of its ``option_rows`` its trade's progress (:func:`option_cells`): the
@@ -225,15 +238,16 @@ def attach(payload, model, today=None, monitor=None, prices=None, now=None) -> N
         monitor = monitor or stop_alerts.MONITOR
         tos = tos_order_config.settings()
         stop_settings = portfolio_config.stop_alerts()
+        rescue = portfolio_config.rescue()
         for n, (acct, group) in enumerate(zip(accounts, groups)):
             # The account's option groups in the order the Options table's
             # rows were built in (``view_model.format_account_groups``): the
             # i-th group is the row ``a<n>:opt:<i>``.
+            option_groups = stop_alerts.grouping.group_positions(
+                acct.get("positions")).get("options") or []
             watched = [
                 (i, trade) for i, trade in enumerate(
-                    stop_alerts._trade(acct.get("label"), g)
-                    for g in stop_alerts.grouping.group_positions(
-                        acct.get("positions")).get("options") or [])
+                    stop_alerts._trade(acct.get("label"), g) for g in option_groups)
                 if trade is not None and trade["expiry"] >= today]
             trades = [trade for _i, trade in watched]
             rows = rows_for(
@@ -246,6 +260,7 @@ def attach(payload, model, today=None, monitor=None, prices=None, now=None) -> N
                 target = on_row.get(f"a{n}:opt:{i}")
                 if target is not None:
                     target.update(option_cells(row))
+                    target.update(rescue_cells(option_groups[i], row["verdict"], rescue))
     except Exception:  # noqa: BLE001 - the page keeps its other tables
         _degrade.degraded("portfolio.progress")
 

@@ -12,6 +12,16 @@ column is each trade's progress), and a vertical spread is ONE options row (the 
 ``portfolio-analyzer/src/grouping.py``). Sectors and Performance stay
 whole-book, keyed by symbol.
 
+**Rescue** (2026-12-01): an Options row the service gave a ``rescue_spec``
+(its Progress is one of ``[rescue] verdicts``, shipped "At risk") has a Rescue
+button in the table's last column. It opens ONE dialog with the ranked rescue
+menu for that trade: the page sends the spec back as ``rescue_adhoc`` with
+``slot = "portfolio"`` on ``cmd:options`` and reads the answer from
+``options:rescue:portfolio``, a key of its own, so the Rescue page's Ad-hoc
+tab never paints it. These are REAL positions: nothing is applied or sent to
+Schwab; each card that is an order has its ThinkorSwim text behind a Copy
+button (``pages/options/tos_rescue.py``).
+
 * **Refresh** → ``{"type":"refresh"}`` on ``cmd:portfolio`` — the service
   rebuilds the model and restarts the stream on the fresh holdings.
 
@@ -27,9 +37,19 @@ from nicegui import ui
 
 from pages import ui_kit as kit
 from pages.ui_guard import guard
+from pages.options import rescue as _rescue
 from pages.options import theme as _t
+from pages.options import tos_rescue as _tos_rescue
 
 VIEW = "portfolio:positions"
+# The Rescue dialog's answer (``options_svc.handlers.RESCUE_SLOTS``).
+RESCUE_SLOT = "portfolio"
+RESCUE_VIEW = f"options:rescue:{RESCUE_SLOT}"
+RESCUE_EVENT = "rescue"
+RESCUE_NOTE = ("A real position. Nothing is sent to Schwab from here: copy an "
+               "order and place it in ThinkorSwim.")
+RESCUE_WAIT_TEXT = "Building the rescue menu…"
+RESCUE_EMPTY_TEXT = "No rescue choices for this trade right now."
 
 # The proxy up/down and stream live/manual indicators are a STATE reading, not
 # P&L — so they take the app's semantic state colours rather than a palette of
@@ -83,29 +103,31 @@ OPTION_COLS = [
     # How the trade is doing (``portfolio_svc/progress.py``): a verdict from a
     # fixed set; where it stands, and what is coming up, is its hover text.
     {"name": "verdict", "label": "Progress", "field": "verdict", "align": "left"},
+    # The Rescue button, only on a row the service gave a ``rescue_spec``.
+    {"name": "rescue", "label": "", "field": "rescue", "align": "left"},
 ]
 
 # Column widths, in percent of the card, so the Shares and Options tables of
 # one account line up: the six figure columns they share sit at the same
 # place in both, Shares sits over Contracts, and the Shares table's empty
-# last column sits under Progress. Each table's widths add to
+# last column sits under Progress and the Rescue button. Each table's widths add to
 # 100 (``test_portfolio`` holds it), and the table is ``table-fixed`` so the
 # browser keeps them whatever the cells hold. Fixed classes, one per width.
 _W = {6: "w-[6%]", 7: "w-[7%]", 8: "w-[8%]", 9: "w-[9%]", 10: "w-[10%]",
-      12: "w-[12%]", 15: "w-[15%]", 29: "w-[29%]"}
-_SHARED_WIDTHS = {"price": 8, "change_pct": 7, "trade_price": 7,
-                  "total_pl": 9, "total_pl_pct": 9, "day_pl": 7}
+      12: "w-[12%]", 13: "w-[13%]", 15: "w-[15%]", 27: "w-[27%]"}
+_SHARED_WIDTHS = {"price": 7, "change_pct": 7, "trade_price": 7,
+                  "total_pl": 8, "total_pl_pct": 8, "day_pl": 7}
 COLUMN_WIDTHS = {
-    "HOLDINGS": {"symbol": 8, "name": 29, "quantity": 6, **_SHARED_WIDTHS,
-                 "pad": 10},
-    "OPTION": {"name": 15, "strikes": 12, "expiry": 10, "contracts": 6,
-               **_SHARED_WIDTHS, "verdict": 10},
+    "HOLDINGS": {"symbol": 8, "name": 27, "quantity": 6, **_SHARED_WIDTHS,
+                 "pad": 15},
+    "OPTION": {"name": 13, "strikes": 12, "expiry": 10, "contracts": 6,
+               **_SHARED_WIDTHS, "verdict": 9, "rescue": 6},
 }
 # On the q-table, for the <table> inside it (Quasar's ``table-class`` prop
 # lands on the scroll wrapper, not the table). The fixed layout squeezes
 # rather than scrolls, so below the minimum the card scrolls sideways
 # instead of wrapping every cell.
-ACCOUNT_TABLE_CLASS = "[&_table]:table-fixed [&_table]:min-w-[1100px]"
+ACCOUNT_TABLE_CLASS = "[&_table]:table-fixed [&_table]:min-w-[1200px]"
 
 
 # Every figure on this page reaches the browser as TEXT the service formatted
@@ -278,6 +300,18 @@ _VERDICT_SLOT = rf'''
     <span v-if="props.row.coming_tone === 'warn'" class="{_t.TXT_WARN}"> &#9888;</span>
   </q-td>
 '''
+# The Rescue button: only on a row the service gave a ``rescue_spec`` (its
+# Progress is one of ``[rescue] verdicts`` and the rescue engine can read the
+# trade). The whole row goes back with the click; the page reads its spec.
+_RESCUE_SLOT = rf'''
+  <q-td :props="props">
+    <q-btn v-if="props.row.rescue_spec" dense no-caps unelevated label="Rescue"
+           class="{kit.button_classes("secondary")} text-xs"
+           @click.stop="() => $parent.$emit('{RESCUE_EVENT}', props.row)">
+      <q-tooltip>See the rescue choices for this trade</q-tooltip>
+    </q-btn>
+  </q-td>
+'''
 # The strikes: the short one red and the long one green, FIXED classes. A
 # row with neither half (an option whose symbol could not be read) shows the
 # service's own text.
@@ -307,6 +341,27 @@ def stamp_rows(rows):
         r["_expiry_class"] = EXPIRY_TODAY_CLASS if r.get("expires_today") else ""
         r["_verdict_class"] = VERDICT_CLASS.get(r.get("verdict_tone"), "")
     return rows or []
+
+
+def rescue_request(row):
+    """The command a Rescue click sends, or None for a row with no spec. PURE."""
+    spec = row.get("rescue_spec") if isinstance(row, dict) else None
+    if not isinstance(spec, dict) or not spec.get("symbol"):
+        return None
+    return {"type": "rescue_adhoc", "args": {"spec": spec, "slot": RESCUE_SLOT}}
+
+
+def rescue_answers(advisory, spec) -> bool:
+    """Whether ``advisory`` is the answer for ``spec`` rather than an older
+    trade's menu still on the key. An error names no trade, so it always
+    answers: the click that is waiting is the one it is about. PURE."""
+    adv = advisory if isinstance(advisory, dict) else {}
+    if not adv:
+        return False
+    if adv.get("error"):
+        return True
+    return all(str(adv.get(key) or "").upper() == str(spec.get(key) or "").upper()
+               for key in ("symbol", "strategy"))
 
 
 def account_totals(group):
@@ -408,6 +463,85 @@ def render():
 
         perf_tbl.on("rowClick", _on_perf_click)
 
+        # ── Rescue: ONE dialog, built here at the page's own level (a dialog
+        # built inside the account cards would die with the next rebuild) and
+        # retitled per trade.
+        rescue_dlg = kit.info_dialog("Rescue", width="w-[860px]")
+        rescue_dlg.content.classes("max-h-[75vh] overflow-y-auto no-wrap")
+        with rescue_dlg.content:
+            ui.label(RESCUE_NOTE).classes(f"text-sm {_t.MUTED}")
+            rescue_head = ui.label("").classes(f"text-sm font-semibold {_t.LABEL}")
+            rescue_menu = kit.region(RESCUE_WAIT_TEXT)
+        # ``spec``: the trade whose menu is wanted. ``ver``: the answer key's
+        # version when it was asked for, so an older menu is never painted.
+        rescue = {"spec": None, "ver": None, "waiting": False}
+
+        @guard
+        def _copied(e):
+            from pages.options import detail as _detail
+            if _detail.tos_copied(getattr(e, "args", None)):
+                kit.toast("ok", _detail.TOS_COPIED_TEXT)
+            else:
+                kit.toast("warn", _detail.TOS_REFUSED_TEXT)
+
+        def _copy_buttons(spec, candidate):
+            from pages.options import detail as _detail
+            found = _tos_rescue.orders(spec, candidate)
+            if not found:
+                return
+            with ui.row().classes("items-center gap-2"):
+                for order in found:
+                    kit.button(order["label"], kind="secondary",
+                               icon="content_copy", tooltip=order["summary"]) \
+                        .on("click", _copied,
+                            js_handler=_detail.tos_copy_js(order["text"]))
+
+        def _paint_rescue(adv):
+            spec = rescue["spec"]
+            rescue_menu.busy.hide()
+            rescue_menu.content.clear()
+            cards = _rescue.candidate_card_rows(adv)
+            if adv.get("error") or not cards:
+                rescue_head.text = ""
+                with rescue_menu.content:
+                    kit.empty(str(adv.get("error") or RESCUE_EMPTY_TEXT))
+                return
+            rescue_head.text = _rescue.summary_line(adv)
+            for card, cand in zip(cards, adv.get("candidates") or []):
+                _rescue.render_candidate_card(
+                    rescue_menu.content, card,
+                    footer=lambda cand=cand: _copy_buttons(spec, cand))
+
+        @guard
+        def _open_rescue(e):
+            row = e.args if isinstance(e.args, dict) else None
+            command = rescue_request(row)
+            if command is None:
+                return
+            rescue.update(spec=command["args"]["spec"], waiting=True,
+                          ver=bus_client.read_version(RESCUE_VIEW))
+            rescue_dlg.title.text = \
+                f"Rescue: {row.get('rescue_title') or row.get('name') or ''}".strip()
+            rescue_head.text = ""
+            rescue_menu.content.clear()
+            rescue_menu.busy.show()
+            bus_client.request("options", command)
+            rescue_dlg.open()
+
+        @guard
+        def _poll_rescue():
+            if not rescue["waiting"]:
+                return
+            v = bus_client.read_version(RESCUE_VIEW)
+            if v == rescue["ver"]:
+                return
+            rescue["ver"] = v
+            adv = bus_client.read(RESCUE_VIEW) or {}
+            if not rescue_answers(adv, rescue["spec"]):
+                return                  # an older trade's menu: keep waiting
+            rescue["waiting"] = False
+            _paint_rescue(adv)
+
         # The account cards' live pieces, rebuilt only when ``account_layout``
         # changes: [(totals label, {payload key: table})] in account order.
         cards = {"layout": None, "parts": []}
@@ -448,6 +582,8 @@ def render():
                                     tbl.add_slot("body-cell-expiry", _EXPIRY_SLOT)
                                     tbl.add_slot("body-cell-strikes", _STRIKES_SLOT)
                                     tbl.add_slot("body-cell-verdict", _VERDICT_SLOT)
+                                    tbl.add_slot("body-cell-rescue", _RESCUE_SLOT)
+                                    tbl.on(RESCUE_EVENT, _open_rescue)
                                 tables[key] = tbl
                             if not tables:
                                 kit.empty("No positions in this account.")
@@ -506,3 +642,4 @@ def render():
         state["payload"] = bus_client.read(VIEW) or None
         _repaint()
         ui.timer(2.0, _poll)
+        ui.timer(1.0, _poll_rescue)

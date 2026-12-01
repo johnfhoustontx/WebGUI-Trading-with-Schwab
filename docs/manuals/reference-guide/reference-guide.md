@@ -4934,6 +4934,13 @@ half an hour after the open and half an hour before the close. Its **Coming up**
 lists earnings before the trade expires, an ex-dividend date for a short call, and a
 short leg that could be assigned; a warning there is also pushed.
 
+**Rescue.** A trade that reads *At risk* has a **Rescue** button at the far right of its
+row. It opens the rescue choices for that trade (close, roll, narrow and so on) in a
+window on this page. Open it when a trade is losing and you want to see what each way
+out would cost before you act. Nothing is sent to Schwab: each choice that is an order
+has a **Copy** button with the ThinkorSwim order text for you to paste and place
+yourself. A roll is two orders, a close and an open.
+
 **Stop notices.** While the market is open the app also watches each open option
 trade on the Holdings cards and pushes one notice when its price is close to its
 stop and one when it reaches it (the *Portfolio stop* row under Settings → General).

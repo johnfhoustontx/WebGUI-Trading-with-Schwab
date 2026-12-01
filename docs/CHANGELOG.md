@@ -4,7 +4,31 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-01 (**Every expiry on the Options pages is the full date with its days to expiry.**)
+**Last updated:** 2026-12-01 (**Portfolio: a Rescue button on an at-risk option trade.**)
+
+- An Options row on the Holdings tab whose Progress is *At risk* has a
+  **Rescue** button in a new last column. It opens a window on the Portfolio
+  page with the ranked rescue menu for that trade, priced from the live chain
+  (the Ad-hoc Trade menu, asked for with the trade's own details).
+- The positions are real, so there is no Apply and nothing is sent to Schwab.
+  Each choice that is an order has its ThinkorSwim text behind a Copy button:
+  one for a close or a part close, two (*Copy close*, *Copy open*) for a roll,
+  a narrow or a convert. A day limit at the card's price, the trade's own
+  contracts, no attached exits (`pages/options/tos_rescue.py`).
+- ⚠ The standalone closing line and the two-order roll have not been pasted
+  into ThinkorSwim yet. A single net roll order is not written until one has
+  been paste-checked. Send Live Order on each card is the next slice.
+- Service: `portfolio_svc/rescue_spec.py` puts `rescue_spec` on the row;
+  `rescue_adhoc` takes a `slot`, and `portfolio` answers on
+  `cache:options:rescue:portfolio`, apart from the Rescue page's Ad-hoc tab.
+- Config: `config/portfolio.toml [rescue]` (`enabled`, `verdicts`), in
+  Settings → Configuration → Portfolio.
+- The Options and Shares tables' figure columns are a little narrower to make
+  room, and the tables' minimum width is 1200 px, was 1100.
+- [Design](plans/2026-12-01-portfolio-rescue-button-design.md) ·
+  [plan](plans/2026-12-01-portfolio-rescue-button-plan.md).
+
+**Prior —** 2026-12-01 (**Every expiry on the Options pages is the full date with its days to expiry.**)
 
 - An expiry now reads `2026-12-11 (10)`: the full date, then the calendar days
   left in brackets. It replaces the short forms (`12/11`, `Dec 11`) and the

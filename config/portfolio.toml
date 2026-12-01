@@ -78,6 +78,15 @@ notify = true
 notify_verdicts = ["Target reached", "Near target", "Behind", "At risk"]
 notify_hold_sec = 60           # the new verdict must hold this long before the push
 
+[rescue]
+# The Rescue button at the far right of an Options row on the Holdings tab. It
+# opens the ranked rescue menu for that trade (close, roll, narrow and so on),
+# priced from the live chain, with each order as ThinkorSwim text to copy.
+# Nothing is sent to Schwab. A trade the rescue engine cannot read (no
+# expiration, no strike, no opening price) gets no button.
+enabled = true
+verdicts = ["At risk"]         # the Progress words that get the button; any of the seven listed under [progress]
+
 [digest]
 # A summary of every open option trade and how it is doing: the Trade progress
 # table in one push, worst first, with each trade's open profit or loss

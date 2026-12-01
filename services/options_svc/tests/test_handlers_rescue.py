@@ -377,11 +377,35 @@ def test_handle_command_dispatches_rescue_adhoc(monkeypatch):
     bus = Bus(fake=True)
     seen = {}
     monkeypatch.setattr(handlers, "run_rescue_adhoc",
-                        lambda b, spec: seen.update(spec=spec))
+                        lambda b, spec, slot: seen.update(spec=spec, slot=slot))
     spec = {"symbol": "SPY", "strategy": "PCS", "short_strike": 500.0,
             "long_strike": 495.0, "expiration": "2099-07-31"}
     handlers.handle_command(bus, Command(type="rescue_adhoc", args={"spec": spec}))
-    assert seen == {"spec": spec}
+    assert seen == {"spec": spec, "slot": "adhoc"}
+    # The Portfolio page's Rescue button names its own slot.
+    handlers.handle_command(bus, Command(
+        type="rescue_adhoc", args={"spec": spec, "slot": "portfolio"}))
+    assert seen == {"spec": spec, "slot": "portfolio"}
+    handlers.handle_command(bus, Command(
+        type="rescue_adhoc", args={"spec": spec, "slot": 7}))
+    assert seen["slot"] == "adhoc"
+
+
+def test_each_rescue_slot_is_answered_on_its_own_key(monkeypatch):
+    """The Portfolio dialog's menu never lands on the Ad-hoc tab's key, and a
+    slot nobody defined is answered on ``adhoc``, never on a key of its own."""
+    bus = Bus(fake=True)
+    monkeypatch.setattr(handlers.compute, "compute_rescue_adhoc",
+                        lambda spec: dict(_SAMPLE_ADVISORY, symbol=spec["symbol"]))
+    assert handlers.RESCUE_SLOTS == ("adhoc", "portfolio")
+    handlers.run_rescue_adhoc(bus, {"symbol": "NVDA"}, "portfolio")
+    assert bus.cache_get(f"{handlers.CACHE_RESCUE}:portfolio").payload["symbol"] == "NVDA"
+    assert bus.cache_get(f"{handlers.CACHE_RESCUE}:adhoc") is None
+    handlers.run_rescue_adhoc(bus, {"symbol": "SPY"}, "cache:options:paper_account")
+    assert bus.cache_get(f"{handlers.CACHE_RESCUE}:adhoc").payload["symbol"] == "SPY"
+    assert bus.cache_get(
+        f"{handlers.CACHE_RESCUE}:cache:options:paper_account") is None
+    assert bus.cache_get(f"{handlers.CACHE_RESCUE}:portfolio").payload["symbol"] == "NVDA"
 
 
 def test_handle_command_rescue_adhoc_spec_as_args_fallback(monkeypatch):
@@ -390,7 +414,7 @@ def test_handle_command_rescue_adhoc_spec_as_args_fallback(monkeypatch):
     bus = Bus(fake=True)
     seen = {}
     monkeypatch.setattr(handlers, "run_rescue_adhoc",
-                        lambda b, spec: seen.update(spec=spec))
+                        lambda b, spec, slot: seen.update(spec=spec))
     args = {"symbol": "SPY", "strategy": "PCS", "short_strike": 500.0,
             "long_strike": 495.0, "expiration": "2099-07-31"}
     handlers.handle_command(bus, Command(type="rescue_adhoc", args=args))

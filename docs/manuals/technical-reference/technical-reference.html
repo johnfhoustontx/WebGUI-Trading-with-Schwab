@@ -71,7 +71,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 <div class="titleblock">
   <div class="lockup"><svg class="mark" viewBox="0 0 64 64" width="34" height="34" aria-hidden="true"><rect x="5" y="30.75" width="54" height="2.5" rx="1.25" fill="#5d5294"/><path d="M20 11 L32 23 L44 11" fill="none" stroke="#5d5294" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 53 L32 41 L44 53" fill="none" stroke="#5d5294" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="word">NeuralStrike</span></div>
   <h1>Technical Reference</h1>
-  <div class="meta">NeuralStrike · Generated 2026-11-30</div>
+  <div class="meta">NeuralStrike · Generated 2026-12-01</div>
 </div>
 <div class="toc"><span class="toctitle">Contents</span><ul>
 <li><a href="#about-this-document">About this document</a><ul>
@@ -4891,6 +4891,28 @@ order  = Past its stop · At risk · Behind · Target reached · Near target ·
 </code></pre>
 <p>Sent slots are kept in <code>portfolio-analyzer/data/progress_digest.json</code>. Push
 category <code>portfolio_digest</code>.</p>
+<p><strong>The Rescue button</strong> (<code>services/portfolio_svc/rescue_spec.py</code>,
+<code>config/portfolio.toml [rescue]</code>). An option row whose progress is one of
+<code>verdicts</code> (shipped: At risk) carries the trade as the rescue engine reads it:</p>
+<pre><code>put spread, short the higher strike   → PCS               entry = +credit
+call spread, short the lower strike   → CCS               entry = +credit
+call spread, long the lower strike    → VERT_CALL_DEBIT   entry = −debit
+put spread, long the higher strike    → VERT_PUT_DEBIT    entry = −debit
+one option, held long / short         → LONG_CALL · LONG_PUT · NAKED_CALL · NAKED_PUT
+entry = short leg's average price − long leg's average price, per share
+no button: no expiration or strike, a fractional contract count, no opening price
+</code></pre>
+<p>The page sends it as <code>rescue_adhoc</code> with <code>slot = "portfolio"</code>; the options
+service answers on <code>cache:options:rescue:portfolio</code> with the same menu the
+Rescue page's Ad-hoc tab computes (<code>compute_rescue_adhoc</code>, advisory only). The
+ThinkorSwim text is written on the page (<code>pages/options/tos_rescue.py</code>):</p>
+<pre><code>closing leg = a leg that takes off contracts the trade holds
+              (same right, strike and expiration, the opposite side)
+opening leg = every other leg
+limit       = |Σ signed leg prices| per unit       (a plain close: |gross cash| ÷ (100 × contracts))
+part close  = contracts ÷ 2, rounded down
+no text     = any leg priced 0.00, or a choice with no legs that is not a close
+</code></pre>
 <p><strong>Coming up</strong> (<code>services/portfolio_svc/events.py</code>, <code>config/portfolio.toml
 [events]</code>). None of it for an index option.</p>
 <pre><code>earnings     today ≤ report ≤ expiration; warning when report − today ≤ earnings_days (3)

@@ -359,8 +359,9 @@ def test_the_option_columns_are_the_services_keys():
     from_service = ["name", "strikes", "expiry", "contracts", "price",
                     "change_pct", "trade_price", "total_pl", "total_pl_pct",
                     "day_pl", "verdict"]
-    assert [c["field"] for c in portfolio.OPTION_COLS] == from_service
-    assert portfolio.OPTION_COLS[-1]["label"] == "Progress"
+    # ... then the page's own last column, the Rescue button
+    assert [c["field"] for c in portfolio.OPTION_COLS] == from_service + ["rescue"]
+    assert portfolio.OPTION_COLS[-2]["label"] == "Progress"
     # Shares ends in an empty column, under the Options table's Progress
     assert [c["field"] for c in portfolio.HOLDINGS_COLS] == [
         "symbol", "name", "quantity", "price", "change_pct", "trade_price",
@@ -441,11 +442,15 @@ def test_the_shares_and_options_columns_line_up():
     assert set(options) == {c["name"] for c in portfolio.OPTION_COLS}
     assert set(shares.values()) | set(options.values()) <= set(portfolio._W)
     # the six shared figure columns end at the same place: their widths match
-    tail = [c["name"] for c in portfolio.OPTION_COLS][-7:-1]
+    tail = [c["name"] for c in portfolio.OPTION_COLS][-8:-2]
     assert tail == [c["name"] for c in portfolio.HOLDINGS_COLS][-7:-1]
     assert [shares[k] for k in tail] == [options[k] for k in tail]
-    # and after them, the empty Shares column is as wide as Progress
-    assert shares["pad"] == options["verdict"]
+    # and after them, the empty Shares column is as wide as Progress and the
+    # Rescue button together
+    assert shares["pad"] == options["verdict"] + options["rescue"]
+    # and they start at the same place
+    assert shares["symbol"] + shares["name"] + shares["quantity"] == (
+        options["name"] + options["strikes"] + options["expiry"] + options["contracts"])
     # and Shares sits over Contracts
     assert shares["quantity"] == options["contracts"]
     cols, _num = portfolio._table_spec("OPTION")
@@ -460,7 +465,8 @@ def test_progress_is_the_options_tables_last_column_not_a_table_of_its_own():
     assert keys == ["shares_rows", "option_rows", "other_rows"]
     assert "Trade progress" not in _src()
     cols, _numeric = portfolio._table_spec("OPTION")
-    assert cols[-1]["name"] == "verdict" and cols[-2]["name"] == "day_pl"
+    # last but for the Rescue button
+    assert cols[-2]["name"] == "verdict" and cols[-3]["name"] == "day_pl"
 
 
 def test_where_a_trade_stands_is_the_verdicts_hover_text():
@@ -511,3 +517,132 @@ def test_every_numeric_column_sorts_on_its_number_not_its_text():
             assert (col.get(":sort") == portfolio.NUMERIC_SORT) == (
                 col["name"] in numeric), col["name"]
     assert ":sort" not in portfolio.HOLDINGS_COLS[0]      # the source is untouched
+
+# ── the Rescue button on an at-risk trade (2026-12-01) ───────────────────────
+
+_SPEC = {"symbol": "NVDA", "strategy": "PCS", "short_strike": 170.0,
+         "long_strike": 165.0, "expiration": "2026-12-18", "quantity": 2,
+         "entry_credit": 1.00}
+
+
+def test_the_rescue_button_is_the_options_tables_last_column():
+    cols, _numeric = portfolio._table_spec("OPTION")
+    assert cols[-1]["name"] == "rescue" and cols[-1]["label"] == ""
+    assert "rescue" not in {c["name"] for c in portfolio.HOLDINGS_COLS}
+
+
+def test_the_button_shows_only_on_a_row_the_service_gave_a_spec():
+    tpl = portfolio._RESCUE_SLOT
+    assert 'v-if="props.row.rescue_spec"' in tpl
+    assert 'label="Rescue"' in tpl and "style" not in tpl
+    assert "$parent.$emit('rescue', props.row)" in tpl
+    assert kit.button_classes("secondary") in tpl
+
+
+def test_a_rescue_click_sends_the_rows_own_spec_to_the_portfolio_slot():
+    assert portfolio.rescue_request({"rescue_spec": _SPEC}) == {
+        "type": "rescue_adhoc", "args": {"spec": _SPEC, "slot": "portfolio"}}
+    assert portfolio.RESCUE_VIEW == "options:rescue:portfolio"
+    for row in (None, {}, {"rescue_spec": None}, {"rescue_spec": {}},
+                {"rescue_spec": "NVDA"}, "NVDA"):
+        assert portfolio.rescue_request(row) is None
+
+
+def test_an_older_trades_menu_is_not_the_answer():
+    assert portfolio.rescue_answers({"symbol": "nvda", "strategy": "PCS"}, _SPEC)
+    assert not portfolio.rescue_answers({"symbol": "SPY", "strategy": "PCS"}, _SPEC)
+    assert not portfolio.rescue_answers({"symbol": "NVDA", "strategy": "CCS"}, _SPEC)
+    assert not portfolio.rescue_answers({}, _SPEC)
+    assert not portfolio.rescue_answers(None, _SPEC)
+    # an error names no trade: it answers the click that is waiting
+    assert portfolio.rescue_answers({"error": "no chain"}, _SPEC)
+
+
+class _Click:
+    def __init__(self, args):
+        self.args = args
+
+
+def _rescue_page(monkeypatch, advisory):
+    """The page with one at-risk option row, its Rescue button clicked, and
+    ``advisory`` published as the answer. Returns (every element built since,
+    the cards drawn after the render included; the commands sent)."""
+    import bus_client
+    before = set(ui.context.client.elements)
+    row = {"row_id": "a0:opt:0", "name": "NVDA Put Credit Spread",
+           "strategy": "Put Credit Spread", "rescue_spec": _SPEC,
+           "rescue_title": "NVDA Put Credit Spread 170.00 / 165.00 · 2026-12-18"}
+    group = dict(_group(options=0), option_rows=[row])
+    views = {portfolio.VIEW: {"account_groups": [group]}}
+    vers = {portfolio.VIEW: 1, portfolio.RESCUE_VIEW: 4}
+    sent, timers = [], []
+    monkeypatch.setattr(bus_client, "read_version", lambda view: vers.get(view))
+    monkeypatch.setattr(bus_client, "read", lambda view: views.get(view))
+    monkeypatch.setattr(bus_client, "request",
+                        lambda domain, command: sent.append((domain, command)))
+    real_timer = ui.timer
+
+    def _timer(sec, fn, **kw):
+        timers.append(fn)
+        return real_timer(sec, fn, **kw)
+
+    monkeypatch.setattr(ui, "timer", _timer)
+    els = _render()
+    table = next(t for t in els if isinstance(t, ui.table) and t.rows == [row])
+    (listener,) = [l for l in table._event_listeners.values()
+                   if l.type == portfolio.RESCUE_EVENT]
+    listener.handler(_Click(row))
+    # the answer lands on the dialog's own key, one version on
+    views[portfolio.RESCUE_VIEW] = advisory
+    vers[portfolio.RESCUE_VIEW] = 5
+    for tick in timers:
+        if not inspect.iscoroutinefunction(tick):       # the header's own poll
+            tick()
+    return [e for i, e in ui.context.client.elements.items() if i not in before], sent
+
+
+def _labels(els):
+    return [e.text for e in els if isinstance(e, ui.label)]
+
+
+_ADVISORY = {
+    "symbol": "NVDA", "strategy": "PCS", "state": "tested", "heat": 72,
+    "candidates": [
+        {"action": "close", "label": "Close now", "apply_kind": "advisory",
+         "gross_cash": -470.0, "commission": 2.6, "net_cash": -472.6,
+         "est_fill_legs": []},
+        {"action": "futures_hedge", "label": "Hedge with futures",
+         "apply_kind": "advisory", "est_fill_legs": []},
+    ]}
+
+
+def test_the_dialog_names_the_trade_and_lists_the_menu_with_copy_buttons(monkeypatch):
+    els, sent = _rescue_page(monkeypatch, _ADVISORY)
+    assert sent == [("options", {"type": "rescue_adhoc",
+                                 "args": {"spec": _SPEC, "slot": "portfolio"}})]
+    texts = _labels(els)
+    assert "Rescue: NVDA Put Credit Spread 170.00 / 165.00 · 2026-12-18" in texts
+    assert portfolio.RESCUE_NOTE in texts
+    assert "Close now" in texts and "Hedge with futures" in texts
+    buttons = [e for e in els if isinstance(e, ui.button)]
+    copies = [b for b in buttons if b.text.startswith("Copy")]
+    # the close is an order; the hedge is an idea and has nothing to copy
+    assert [b.text for b in copies] == ["Copy order"]
+    # nothing here applies anything: these are real positions
+    assert not [b for b in buttons if b.text == "Apply"]
+
+
+def test_an_error_or_an_empty_menu_says_so(monkeypatch):
+    els, _sent = _rescue_page(monkeypatch, {"error": "No chain for NVDA."})
+    assert "No chain for NVDA." in _labels(els)
+    els, _sent = _rescue_page(monkeypatch, {"symbol": "NVDA", "strategy": "PCS",
+                                            "candidates": []})
+    assert portfolio.RESCUE_EMPTY_TEXT in _labels(els)
+
+
+def test_another_trades_menu_on_the_key_is_not_painted(monkeypatch):
+    other = dict(_ADVISORY, symbol="SPY")
+    els, _sent = _rescue_page(monkeypatch, other)
+    assert "Close now" not in _labels(els)
+    els, _sent = _rescue_page(monkeypatch, _ADVISORY)              # the partner
+    assert "Close now" in _labels(els)
