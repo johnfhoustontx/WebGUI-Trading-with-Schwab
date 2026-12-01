@@ -3765,8 +3765,34 @@ best first: close it, close part of it, roll it down or out, narrow it, and so
 on. They are the same choices the Rescue page's *Ad-hoc Trade* tab gives for
 the same trade, priced from the live option chain when you click.
 
-Each card shows the cash the choice costs or brings in, the commission, the
-risk left afterwards and the legs it trades. These are your real positions, so
+**What each choice can still make or lose.** Under the cash line every card
+says where the whole trade can end up if you take that choice:
+
+| On the card | Meaning |
+|---|---|
+| **Worst case** | The most the whole trade can lose by expiry. *Unlimited loss* when there is no floor. |
+| **Best case** | The most it can make. *Unlimited* when there is no cap. |
+| **Chance of profit** | The chance the whole trade ends above zero. |
+| **Chance it beats closing now** | The chance it ends better than taking the close at the top of the menu. |
+| **Locks in** | A close leaves nothing open, so it has one result and no chance. |
+
+"The whole trade" means everything since you opened it: the cash you opened
+with, the cash and commission of the choice, and what is left at expiry. A
+roll that pays 2.55 to move a spread you sold for 1.00 starts 1.55 behind, and
+both its worst and its best case include that. So a best case can be a loss,
+and its chance of profit is then 0%; the chance it beats closing now is the
+number to read for such a choice. The line **If you do nothing**, above the
+cards, gives the same four figures for holding the trade as it is.
+
+The chances assume the price moves the way the option market is pricing it
+today (the at-the-money implied volatility for that expiry). They are an
+estimate, not a forecast, and they ignore a commission to close later. A
+choice the app cannot work out (a hedge with futures, a position left on two
+expiries) shows none of these lines, and with no volatility reading the two
+chances are left out and the dollar figures stay.
+
+Each card also shows the cash the choice costs or brings in, the commission
+and the legs it trades. These are your real positions, so
 nothing here is applied for you and nothing is sent to Schwab. A choice that is
 an order has a **Copy** button instead:
 

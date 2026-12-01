@@ -1880,6 +1880,9 @@ then Shares / Options / Other tables inside it. The rows are the service's
   (`rescue_answers`), so an older trade's menu is never shown. The cards are
   `rescue.render_candidate_card`; its `footer` draws the Copy buttons from
   `tos_rescue.orders(spec, candidate)`. No Apply: the positions are real.
+  Each candidate's `outcome` and the advisory's `hold`
+  (`options_svc/rescue_outcome.py`) are drawn by `rescue.draw_outcome`: on the
+  card under the cash row, and above the cards as "If you do nothing".
 - **Strikes and expiration.** An option row carries `strike_short` and
   `strike_long` (each `""` when it has no such leg) beside the `strikes` text;
   the page draws the short one red and the long one green. `expiry` is the date

@@ -224,6 +224,58 @@ def cash_text(value):
             "color": CASH_GREEN if v > 0 else CASH_RED, "class": cls}
 
 
+# ── the whole trade after a choice (options_svc/rescue_outcome.py) ───────────
+OUTCOME_NOTE = ("The whole trade at expiry on {expiry}: the cash it opened "
+                "with, this choice's cash and commission, and what is left then.")
+HOLD_NOTE = "The whole trade at expiry on {expiry}, held as it is."
+
+
+def _chance_text(value):
+    v = _num(value)
+    return None if v is None else _fmt.pct(v * 100.0)
+
+
+def outcome_cells(outcome):
+    """``[(label, {"text", "class"})]`` for a candidate's ``outcome``: the one
+    locked result of a choice that leaves no position, else the worst case,
+    the best case and the chances. Empty when it was not worked out, so a card
+    never shows a zero for "not known". PURE."""
+    o = outcome if isinstance(outcome, dict) else {}
+    if not o:
+        return []
+    if o.get("locked") is not None:
+        cell = cash_text(o["locked"])
+        return [("Locks in", {"text": cell["text"], "class": cell["class"]})]
+    cells = []
+    for label, key, flag, word, sign in (
+            ("Worst case", "worst", "loss_unlimited", "Unlimited loss", -1),
+            ("Best case", "best", "gain_unlimited", "Unlimited", 1)):
+        if o.get(flag):
+            cells.append((label, {"text": word, "class": cash_class(sign)}))
+        elif o.get(key) is not None:
+            cell = cash_text(o[key])
+            cells.append((label, {"text": cell["text"], "class": cell["class"]}))
+    for label, key in (("Chance of profit", "chance_profit"),
+                       ("Chance it beats closing now", "chance_beats_close")):
+        text = _chance_text(o.get(key))
+        if text is not None:
+            cells.append((label, {"text": text, "class": ""}))
+    return cells
+
+
+def outcome_note(outcome, template=OUTCOME_NOTE):
+    """The sentence under the cells saying what they measure, or ''. PURE."""
+    o = outcome if isinstance(outcome, dict) else {}
+    if not o or o.get("locked") is not None or not o.get("expiry"):
+        return ""
+    return template.format(expiry=o["expiry"])
+
+
+def hold_cells(advisory):
+    """:func:`outcome_cells` for doing nothing (``advisory["hold"]``). PURE."""
+    return outcome_cells((advisory or {}).get("hold"))
+
+
 # Metric label/key/formatter map for a candidate card (only non-None shown).
 def _fmt_cash(v):
     return f"${v:,.2f}"
@@ -288,10 +340,15 @@ def candidate_card_rows(advisory, leg_prices=True):
     cards = []
     for cand in adv.get("candidates") or []:
         action = cand.get("action")
+        outcome = outcome_cells(cand.get("outcome"))
         metrics = []
         for key, label, fmt in _CANDIDATE_METRICS:
             val = cand.get(key)
             if val is None:
+                continue
+            # The worst case above is the whole trade's; the engine's figure
+            # is the remaining position's alone. One risk number per card.
+            if key == "new_max_loss" and outcome:
                 continue
             # A full close leaves no position → "Max loss after: $0" is trivially
             # true and reads as "no loss"; the locked-in P&L is shown instead.
@@ -311,6 +368,8 @@ def candidate_card_rows(advisory, leg_prices=True):
                 -abs(c) if (c := _num(cand.get("commission"))) is not None else None),
             "net_text": cash_text(cand.get("net_cash")),
             "realized_text": cash_text(realized) if realized is not None else None,
+            "outcome": outcome,
+            "outcome_note": outcome_note(cand.get("outcome")),
             "metrics": metrics,
             "legs": [_leg_text(l, leg_prices) for l in cand.get("est_fill_legs") or []],
             "rationale": list(cand.get("rationale") or []),
@@ -616,6 +675,22 @@ def _table_rows(rows):
 # over a bounded scrolling body, and the kit's table carries the dense props.
 
 
+def draw_outcome(cells, note=""):
+    """The worst case, best case and chances as one row, with the sentence
+    saying what they measure. Draws nothing for an outcome not worked out."""
+    from nicegui import ui
+
+    if not cells:
+        return
+    with ui.row().classes("items-center gap-4 flex-wrap"):
+        for label, cell in cells:
+            with ui.row().classes("items-center gap-1"):
+                ui.label(f"{label}:").classes(f"{MUTED} text-sm")
+                ui.label(cell["text"]).classes(f"text-sm font-semibold {cell['class']}")
+    if note:
+        ui.label(note).classes(f"text-xs {MUTED}")
+
+
 def render_candidate_card(container, card, apply_factory=None, footer=None):
     """One ranked candidate, drawn into ``container``. Shared by the private
     page's two tabs, the public Rescue form (``rescue_live``) and the Portfolio
@@ -660,6 +735,7 @@ def render_candidate_card(container, card, apply_factory=None, footer=None):
                     with ui.row().classes("items-center gap-1"):
                         ui.label(f"{lbl}:").classes(f"{MUTED} text-sm")
                         ui.label(cell["text"]).classes(cell["class"])
+            draw_outcome(card.get("outcome"), card.get("outcome_note"))
             if card["metrics"]:
                 with ui.row().classes("gap-4 flex-wrap"):
                     for m in card["metrics"]:

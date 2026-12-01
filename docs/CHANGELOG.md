@@ -4,7 +4,28 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-01 (**Portfolio: a Rescue button on an at-risk option trade.**)
+**Last updated:** 2026-12-01 (**Rescue: every choice says what the whole trade can still make or lose.**)
+
+- Every rescue card now shows the **worst case** and **best case** for the
+  whole trade if that choice is taken, the **chance of profit**, and the
+  **chance it beats closing now**. A close shows the one result it **locks
+  in**. The Portfolio page's Rescue dialog adds an **If you do nothing** line
+  with the same four figures for holding.
+- "The whole trade" is the opening cash, the choice's cash and commission, and
+  the remaining position at expiry, so a roll carries the loss it takes into
+  both numbers (`services/options_svc/rescue_outcome.py`, pure).
+- The chances are lognormal at the remaining expiry's at-the-money implied
+  volatility, over the time left, at the one pricing rate. No volatility: the
+  dollars stay and the chances are left out. Not worked out (a futures hedge,
+  a position left on two expiries, shares): no line, never a zero.
+- A card with an outcome drops "Max loss after" (the remaining position's loss
+  alone), so a card carries one risk number.
+- The same lines appear on the Rescue page's cards (At-Risk Board and Ad-hoc
+  Trade). They are withheld from the public Rescue form: they are worked from
+  the legs' quotes and the chain's volatility.
+- Contracts: `RescueCandidate.outcome`, `RescueAdvisory.hold` (both optional).
+
+**Prior —** 2026-12-01 (**Portfolio: a Rescue button on an at-risk option trade.**)
 
 - An Options row on the Holdings tab whose Progress is *At risk* has a
   **Rescue** button in a new last column. It opens a window on the Portfolio

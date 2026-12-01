@@ -222,9 +222,12 @@ def advisory_only(adv):
     try to wire, so it is enforced again where the result is written."""
     if not isinstance(adv, dict):
         return {"error": "no result"}
-    cands = [{**c, "apply_kind": "advisory"} for c in (adv.get("candidates") or [])
-             if isinstance(c, dict)]
-    out = {k: v for k, v in adv.items() if k != "apply_result"}
+    # ``outcome`` and ``hold`` (the worst case, best case and chance of profit)
+    # are worked from the legs' own quotes and the chain's volatility, so they
+    # are withheld from the public result.
+    cands = [{**c, "apply_kind": "advisory", "outcome": None}
+             for c in (adv.get("candidates") or []) if isinstance(c, dict)]
+    out = {k: v for k, v in adv.items() if k not in ("apply_result", "hold")}
     if "candidates" in adv:
         out["candidates"] = cands
     return out

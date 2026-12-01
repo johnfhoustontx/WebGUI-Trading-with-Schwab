@@ -734,3 +734,57 @@ def test_a_butterflys_one_two_one_is_still_recognised():
 def test_the_backspread_templates_are_not_rescue_structures():
     assert "CALL_BACKSPREAD" not in rescue.RESCUE_ADHOC_SUPPORTED
     assert "PUT_BACKSPREAD" not in rescue.RESCUE_ADHOC_SUPPORTED
+
+
+# ── the whole trade after a choice: worst case, best case, the chances ───────
+
+_OUTCOME = {"expiry": "2026-12-24", "locked": None, "worst": -1055.2, "best": -55.2,
+            "loss_unlimited": False, "gain_unlimited": False,
+            "chance_profit": 0.0, "chance_beats_close": 0.4126}
+
+
+def test_an_outcome_reads_as_worst_case_best_case_and_the_chances():
+    from pages.options import rescue
+    cells = rescue.outcome_cells(_OUTCOME)
+    assert [(label, cell["text"]) for label, cell in cells] == [
+        ("Worst case", "-$1,055.20"), ("Best case", "-$55.20"),
+        ("Chance of profit", "0.00%"), ("Chance it beats closing now", "41.26%")]
+    assert cells[0][1]["class"] == rescue.cash_class(-1)
+    assert rescue.outcome_note(_OUTCOME) == rescue.OUTCOME_NOTE.format(expiry="2026-12-24")
+
+
+def test_an_unlimited_side_is_a_word_and_a_locked_result_is_one_figure():
+    from pages.options import rescue
+    long_call = dict(_OUTCOME, worst=-750.0, best=None, gain_unlimited=True,
+                     chance_profit=None, chance_beats_close=None)
+    assert [(label, cell["text"]) for label, cell in rescue.outcome_cells(long_call)] == [
+        ("Worst case", "-$750.00"), ("Best case", "Unlimited")]
+    naked = dict(long_call, worst=None, best=750.0, gain_unlimited=False,
+                 loss_unlimited=True)
+    assert rescue.outcome_cells(naked)[0] == (
+        "Worst case", {"text": "Unlimited loss", "class": rescue.cash_class(-1)})
+    locked = {"locked": -272.6, "worst": -272.6, "best": -272.6, "expiry": None}
+    assert [(label, cell["text"]) for label, cell in rescue.outcome_cells(locked)] == [
+        ("Locks in", "-$272.60")]
+    assert rescue.outcome_note(locked) == ""
+
+
+def test_an_outcome_not_worked_out_shows_nothing_never_a_zero():
+    from pages.options import rescue
+    assert rescue.outcome_cells(None) == [] and rescue.outcome_cells({}) == []
+    assert rescue.outcome_note(None) == ""
+    assert rescue.hold_cells({}) == [] and rescue.hold_cells(None) == []
+
+
+def test_a_card_with_an_outcome_carries_one_risk_number():
+    """The engine's "Max loss after" is the remaining position's alone; the
+    worst case is the whole trade's. A card shows the second and not both."""
+    from pages.options import rescue
+    cand = {"action": "roll_down_out", "label": "Roll", "new_max_loss": 780.0,
+            "new_short_delta": 0.24}
+    (plain,) = rescue.candidate_card_rows({"candidates": [cand]})
+    assert "Max loss after: $780.00" in plain["metrics"] and plain["outcome"] == []
+    (card,) = rescue.candidate_card_rows({"candidates": [dict(cand, outcome=_OUTCOME)]})
+    assert not [m for m in card["metrics"] if m.startswith("Max loss after")]
+    assert "Short delta: 0.24" in card["metrics"]
+    assert card["outcome"][0][0] == "Worst case" and card["outcome_note"]

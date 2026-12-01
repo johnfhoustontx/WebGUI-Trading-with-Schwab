@@ -4939,7 +4939,10 @@ row. It opens the rescue choices for that trade (close, roll, narrow and so on) 
 window on this page. Open it when a trade is losing and you want to see what each way
 out would cost before you act. Nothing is sent to Schwab: each choice that is an order
 has a **Copy** button with the ThinkorSwim order text for you to paste and place
-yourself. A roll is two orders, a close and an open.
+yourself. A roll is two orders, a close and an open. Every choice gives the whole trade's
+**worst case**, **best case**, **chance of profit** and the chance it ends better than
+closing now, and the line above the cards gives the same for doing nothing, so you can
+weigh each way out against holding.
 
 **Stop notices.** While the market is open the app also watches each open option
 trade on the Holdings cards and pushes one notice when its price is close to its

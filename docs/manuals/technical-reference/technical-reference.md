@@ -2235,6 +2235,29 @@ part close  = contracts ÷ 2, rounded down
 no text     = any leg priced 0.00, or a choice with no legs that is not a close
 ```
 
+**Worst case, best case and the chances** (`services/options_svc/rescue_outcome.py`,
+on every rescue menu the service computes; withheld from the public Rescue form).
+
+```
+remaining  = held legs + the choice's own legs, netted per contract
+             (a close: nothing; a part close: contracts − contracts ÷ 2)
+basis      = entry × 100 × contracts  +  the choice's net cash (after commission)
+result(S)  = basis + Σ contracts × 100 × intrinsic value at price S
+worst/best = lowest / highest result over S ≥ 0; unlimited when the calls' net
+             contracts above the top strike are negative / positive
+chance of profit        = P(result > 0)
+chance it beats closing = P(result > the menu's own close result)
+P          = lognormal: ln S ~ N(ln spot + (r − σ²/2)·T, σ²·T)
+             σ = at-the-money implied volatility of the remaining expiry
+             T = years to that expiry's 16:00 New York close, r = the pricing rate
+not worked out (no line): a choice whose trade is not in its legs, a remaining
+             position on two expiries, a structure holding shares
+no chance (dollars only): no spot, no volatility, or no time left
+```
+
+A card with an outcome drops the engine's "Max loss after", which is the
+remaining position's loss alone.
+
 **Coming up** (`services/portfolio_svc/events.py`, `config/portfolio.toml
 [events]`). None of it for an index option.
 

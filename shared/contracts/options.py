@@ -136,6 +136,9 @@ class RescueCandidate(_Base):
     context: list[str] = []
     warnings: list[str] = []
     score: float = 0.0
+    # The WHOLE trade after this choice (options_svc/rescue_outcome.py): worst,
+    # best, the chance of a profit. None = not worked out, never zero.
+    outcome: dict | None = None
 
 
 class RescueMark(_Base):
@@ -157,6 +160,8 @@ class RescueAdvisory(_Base):
     mark: RescueMark = RescueMark()
     context: list[str] = []
     candidates: list[RescueCandidate] = []
+    # The same outcome for doing nothing (``rescue_outcome.attach``).
+    hold: dict | None = None
     priced_from_version: int | None = None
     ts: str | None = None
     error: str | None = None

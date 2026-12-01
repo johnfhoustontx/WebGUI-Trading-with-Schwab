@@ -9279,6 +9279,7 @@ def compute_expected_move(symbol, expiry, legs, lookback="auto") -> dict:
 # sys.path (module top). It pulls ``fill_model`` transitively but NOT
 # ``scoring``, so binding it at import is safe in this isolated service process.
 from services.options_svc import rescue as _rescue  # noqa: E402
+from services.options_svc import rescue_outcome as _rescue_outcome  # noqa: E402  (worst case, best case, chance of profit)
 _rescue_candidates = _rescue.rescue_candidates
 _assess_position_risk = _rescue.assess_position_risk
 _single_candidates = _rescue.single_candidates
@@ -9361,9 +9362,31 @@ def _make_leg_pricer(symbol, max_age=None):
             return None
         return _leg_mid_from_chain(chain, right, strike)
 
+    def chain_for(expiry):
+        price_leg(symbol, expiry, "PUT", 0.0)        # fetch once, into the cache
+        return cache.get(str(expiry)[:10])
+
+    price_leg.chain_for = chain_for
     # The roll builders snap their target date to a listed expiry (rescue._roll_expiry).
     price_leg.listed_expiries = _listed_once(lambda: option_expirations(symbol), symbol)
     return price_leg
+
+
+def _rescue_outcomes(pos, candidates, spot, price_leg):
+    """``(candidates, hold)`` with each choice's worst case, best case and
+    chance of profit (``rescue_outcome.attach``). A fault leaves the menu as
+    it was and is counted: the menu matters more than its extra lines."""
+    try:
+        now = _rescue_dt.datetime.now(_PROJ_CT_TZ)
+        chain_for = getattr(price_leg, "chain_for", lambda e: None)
+        return _rescue_outcome.attach(
+            pos, candidates, spot=spot,
+            iv_for=lambda e: atm_iv_from_chain(chain_for(e), spot, e),
+            years_to=lambda e: time_to_expiry_years(
+                now, _rescue_dt.date.fromisoformat(e)))
+    except Exception:  # noqa: BLE001
+        _degrade.degraded("options.rescue_outcome")
+        return candidates, None
 
 
 def _load_position(position_id):
@@ -9644,6 +9667,7 @@ def _advisory_from_position(pos, *, source: str, force_advisory: bool,
         if candidates and candidates[0].get("context"):
             context = list(candidates[0]["context"])
 
+        candidates, hold = _rescue_outcomes(pos, candidates, underlying, price_leg)
         # Construct candidates per-item so ONE malformed candidate (e.g. a None
         # leg price slipping past a builder) can't sink the whole advisory.
         valid = []
@@ -9667,6 +9691,7 @@ def _advisory_from_position(pos, *, source: str, force_advisory: bool,
             mark=RescueMark(**mark),
             context=context,
             candidates=valid,
+            hold=hold,
             ts=_rescue_dt.datetime.now(_rescue_dt.timezone.utc).isoformat(),
         )
         return adv.model_dump()
@@ -9743,6 +9768,7 @@ def _assemble_advisory(pos, mark, engine_mark, *, price_leg, gex,
         if cands and cands[0].get("context"):
             context = list(cands[0]["context"])
 
+        cands, hold = _rescue_outcomes(pos, cands, mark.get("underlying"), price_leg)
         valid = []
         for c in cands:
             try:
@@ -9761,6 +9787,7 @@ def _assemble_advisory(pos, mark, engine_mark, *, price_leg, gex,
             mark=RescueMark(**mark),
             context=context,
             candidates=valid,
+            hold=hold,
             ts=_rescue_dt.datetime.now(_rescue_dt.timezone.utc).isoformat(),
         )
         return adv.model_dump()

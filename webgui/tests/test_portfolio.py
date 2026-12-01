@@ -632,6 +632,26 @@ def test_the_dialog_names_the_trade_and_lists_the_menu_with_copy_buttons(monkeyp
     assert not [b for b in buttons if b.text == "Apply"]
 
 
+def test_the_dialog_says_what_doing_nothing_and_each_choice_can_make_or_lose(monkeypatch):
+    hold = {"expiry": "2026-12-18", "locked": None, "worst": -800.0, "best": 200.0,
+            "loss_unlimited": False, "gain_unlimited": False,
+            "chance_profit": 0.4126, "chance_beats_close": 0.61}
+    locked = {"expiry": None, "locked": -272.6, "worst": -272.6, "best": -272.6}
+    adv = dict(_ADVISORY, hold=hold, candidates=[
+        dict(_ADVISORY["candidates"][0], outcome=locked), _ADVISORY["candidates"][1]])
+    els, _sent = _rescue_page(monkeypatch, adv)
+    texts = _labels(els)
+    assert portfolio.RESCUE_HOLD_TITLE in texts
+    at = texts.index(portfolio.RESCUE_HOLD_TITLE)
+    assert texts[at + 1:at + 9] == [
+        "Worst case:", "-$800.00", "Best case:", "+$200.00",
+        "Chance of profit:", "41.26%", "Chance it beats closing now:", "61.00%"]
+    assert "Locks in:" in texts and "-$272.60" in texts
+    # a menu with no hold reading draws no "If you do nothing" line
+    els, _sent = _rescue_page(monkeypatch, _ADVISORY)
+    assert portfolio.RESCUE_HOLD_TITLE not in _labels(els)
+
+
 def test_an_error_or_an_empty_menu_says_so(monkeypatch):
     els, _sent = _rescue_page(monkeypatch, {"error": "No chain for NVDA."})
     assert "No chain for NVDA." in _labels(els)

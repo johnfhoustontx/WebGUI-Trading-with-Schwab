@@ -331,6 +331,38 @@ def test_compute_rescue_adhoc_happy_path(monkeypatch):
     assert all(c.apply_kind == "advisory" for c in adv.candidates)
 
 
+def test_every_choice_says_what_the_whole_trade_can_still_make_or_lose(monkeypatch):
+    """Sold 500/495 twice for 1.00 (+$200): holding can keep the 200 or lose
+    800, and a close locks the opening cash plus the closing cash."""
+    _patch_adhoc_happy(monkeypatch)
+    result = compute.compute_rescue_adhoc(_adhoc_spec())
+    assert (result["hold"]["worst"], result["hold"]["best"]) == (-800.0, 200.0)
+    by_action = {c["action"]: c for c in result["candidates"]}
+    close = by_action["close"]
+    assert close["outcome"]["locked"] == pytest.approx(200.0 + close["net_cash"])
+    # the stub pricer has no chain, so there is no volatility: dollars, no chance
+    assert result["hold"]["chance_profit"] is None
+    assert RescueAdvisory(**result).hold == result["hold"]
+
+
+def test_the_chance_of_profit_reads_the_chains_own_volatility(monkeypatch):
+    chain = {"putExpDateMap": {"2099-07-31:9": {
+        "500.0": [{"bid": 2.4, "ask": 2.6, "volatility": 22.0}],
+        "495.0": [{"bid": 0.9, "ask": 1.1, "volatility": 24.0}]}}}
+    monkeypatch.setattr(compute, "reprice_swing", lambda trade, client, today=None: {
+        "current_value": 2.50, "unrealized_pnl": -300.0, "current_underlying": 501.0,
+        "current_short_delta": 0.35, "error": None})
+    monkeypatch.setattr(compute, "_light_gex_context", lambda symbol: {"spot": 501.0})
+    monkeypatch.setattr(compute, "_rescue_regime", lambda: None)
+    monkeypatch.setattr(compute, "_fetch_chain_for_expiry",
+                        lambda symbol, expiry, **kw: chain)
+    monkeypatch.setattr(compute, "option_expirations", lambda symbol: ["2099-07-31"])
+    result = compute.compute_rescue_adhoc(_adhoc_spec())
+    chance = result["hold"]["chance_profit"]
+    assert chance is not None and 0.0 < chance < 1.0
+    assert result["hold"]["chance_beats_close"] >= chance
+
+
 def test_compute_rescue_adhoc_ic_requires_call_legs(monkeypatch):
     _patch_adhoc_happy(monkeypatch)
     spec = _adhoc_spec(strategy="IC", call_short=None, call_long=None)

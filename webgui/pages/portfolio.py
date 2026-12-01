@@ -50,6 +50,7 @@ RESCUE_NOTE = ("A real position. Nothing is sent to Schwab from here: copy an "
                "order and place it in ThinkorSwim.")
 RESCUE_WAIT_TEXT = "Building the rescue menu…"
 RESCUE_EMPTY_TEXT = "No rescue choices for this trade right now."
+RESCUE_HOLD_TITLE = "If you do nothing"
 
 # The proxy up/down and stream live/manual indicators are a STATE reading, not
 # P&L — so they take the app's semantic state colours rather than a palette of
@@ -471,6 +472,9 @@ def render():
         with rescue_dlg.content:
             ui.label(RESCUE_NOTE).classes(f"text-sm {_t.MUTED}")
             rescue_head = ui.label("").classes(f"text-sm font-semibold {_t.LABEL}")
+            # What doing nothing can still make or lose, to weigh each choice
+            # against. Repainted with the menu.
+            rescue_hold = ui.column().classes("w-full gap-1")
             rescue_menu = kit.region(RESCUE_WAIT_TEXT)
         # ``spec``: the trade whose menu is wanted. ``ver``: the answer key's
         # version when it was asked for, so an older menu is never painted.
@@ -501,6 +505,13 @@ def render():
             rescue_menu.busy.hide()
             rescue_menu.content.clear()
             cards = _rescue.candidate_card_rows(adv)
+            rescue_hold.clear()
+            hold = _rescue.hold_cells(adv)
+            if hold and cards and not adv.get("error"):
+                with rescue_hold:
+                    ui.label(RESCUE_HOLD_TITLE).classes(f"text-sm {_t.MUTED}")
+                    _rescue.draw_outcome(hold, _rescue.outcome_note(
+                        adv.get("hold"), _rescue.HOLD_NOTE))
             if adv.get("error") or not cards:
                 rescue_head.text = ""
                 with rescue_menu.content:
@@ -523,6 +534,7 @@ def render():
             rescue_dlg.title.text = \
                 f"Rescue: {row.get('rescue_title') or row.get('name') or ''}".strip()
             rescue_head.text = ""
+            rescue_hold.clear()
             rescue_menu.content.clear()
             rescue_menu.busy.show()
             bus_client.request("options", command)

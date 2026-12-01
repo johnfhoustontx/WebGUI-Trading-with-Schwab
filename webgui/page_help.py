@@ -2064,6 +2064,9 @@ Your **real** Schwab holdings, with context.
   is an order has a **Copy** button with the ThinkorSwim order text; a roll has
   two, *Copy close* and *Copy open*. Nothing is sent to Schwab from here: you
   paste and place the order in ThinkorSwim yourself.
+  Each choice shows the **worst case** and **best case** for the whole trade
+  if you take it, the **chance of profit**, and the chance it ends better than
+  closing now. The top line gives the same four for doing nothing.
 - **Stop notices** — in market hours you get one push when an open option trade
   is close to its stop and one when it reaches it. The stop is your working
   stop order at Schwab, re-read every minute; a trade with no stop order is

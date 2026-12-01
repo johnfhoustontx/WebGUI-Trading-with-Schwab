@@ -242,6 +242,9 @@ def test_a_compute_publishes_an_advisory_only_menu_under_the_trade_hash(bus, sch
     assert [c["apply_kind"] for c in adv["candidates"]] == ["advisory"]
     assert "apply_result" not in adv
     assert adv["public"] is True and adv["computed_at"]
+    # the worst case, best case and chance of profit are worked from the legs'
+    # quotes and the chain's volatility: not on the public result
+    assert "hold" not in adv and all(c["outcome"] is None for c in adv["candidates"])
     assert _answer(bus, _key()) == "done"
     assert bus.cache_get("cache:options:rescue:adhoc") is None, \
         "a public compute wrote the owner's slot"
