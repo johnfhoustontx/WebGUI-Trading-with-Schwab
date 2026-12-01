@@ -1217,21 +1217,21 @@ def test_the_page_mounts_no_highcharts():
 def test_sentiment_pill_prefers_live_over_the_newest_snapshot():
     """The console's own headline rule. A pill naming a different session than
     the Day meter beside it would be the Desk contradicting itself."""
-    live = {"composite": {"bias": "Cautious", "total_score": 4.45}}
-    snaps = [{"composite": {"bias": "Long", "total_score": 7.1}}]
-    assert d.sentiment_pill_text(live, snaps) == "CAUTIOUS 4.45"
-    assert d.sentiment_pill_text(None, snaps) == "LONG 7.10"
+    live = {"composite": {"bias": "Leans Bearish", "total_score": 4.45}}
+    snaps = [{"composite": {"bias": "Leans Bullish", "total_score": 7.1}}]
+    assert d.sentiment_pill_text(live, snaps) == "LEANS BEARISH 4.45"
+    assert d.sentiment_pill_text(None, snaps) == "LEANS BULLISH 7.10"
 
 
 def test_sentiment_pill_drops_the_number_rather_than_printing_a_zero():
     """/sentiment's own formatter defaults a missing total to 0.0 and prints
-    "CAUTIOUS 0.00" — a maximally bearish score nobody measured. This page never
+    "LEANS BEARISH 0.00" — a maximally bearish score nobody measured. This page never
     prints a reading it did not read."""
-    assert d.sentiment_pill_text({"composite": {"bias": "Cautious"}}, []) == \
-        "CAUTIOUS"
+    assert d.sentiment_pill_text({"composite": {"bias": "Leans Bearish"}}, []) == \
+        "LEANS BEARISH"
     assert d.sentiment_pill_text(
-        {"composite": {"bias": "Cautious", "total_score": float("nan")}}, []
-    ) == "CAUTIOUS"
+        {"composite": {"bias": "Leans Bearish", "total_score": float("nan")}}, []
+    ) == "LEANS BEARISH"
 
 
 def test_sentiment_pill_is_empty_without_a_bias():
@@ -1270,118 +1270,110 @@ def test_trend_pill_hover_is_the_sentiment_pages_own_picture():
         assert d.trend_pill_tooltip(derived) == "", derived
 
 
-# ── BIAS / SIGNAL, the strip tiles that replaced VIX ─────────────────────────
+# ── BIAS / MOMENTUM, the strip tiles that replaced VIX ───────────────────────
+# A second band tile (SIGNAL, then STRENGTH) sat between them until 2026-11-30:
+# the same five bands as Bias in other words. It was dropped, and Bias took
+# five words of its own.
 
 
 def test_signal_band_facts_are_the_consoles_own_two_tiles_in_its_order():
-    """Each tile's title is the console's own word (its BIAS label and its
-    STRENGTH labels), lifted from ``SIGNAL_TILE_DEFS``, so a wording change
-    there reaches this strip instead of leaving two screens describing one
-    number differently."""
+    """Each tile's title is the console's own label, lifted from
+    ``SIGNAL_TILE_DEFS``, so a wording change there reaches this strip instead
+    of leaving two screens describing one number differently."""
     from pages import sentiment as S
-    facts = d.signal_band_facts({"bias": "Long", "signal": "Bullish"})
-    assert [f["key"] for f in facts] == ["bias", "signal", "momentum"]
+    facts = d.signal_band_facts({"bias": "Bullish", "momentum": "Rising"})
+    assert [f["key"] for f in facts] == ["bias", "momentum"]
     defs = {x["key"]: x for x in S.SIGNAL_TILE_DEFS}
     for f in facts:
-        assert f["label"] in (defs[f["key"]]["label"],
-                              defs[f["key"]]["descriptor"])
+        assert f["label"] == defs[f["key"]]["label"]
         assert "descriptor" not in f
-    assert [f["label"] for f in facts] == ["BIAS", "STRENGTH", "MOMENTUM"]
+    assert [f["label"] for f in facts] == ["BIAS", "MOMENTUM"]
 
 
 def test_signal_band_facts_read_the_two_words_off_derived():
-    """``live_composite.signal_band`` writes them there; nothing is recomputed
-    here, which is why this page needs no composite total at all."""
-    facts = d.signal_band_facts({"bias": "Cautious", "signal": "Bearish",
+    """The service writes them there; nothing is recomputed here, which is why
+    this page needs no composite total at all. A payload still carrying the
+    old ``signal`` word does not get a tile for it."""
+    facts = d.signal_band_facts({"bias": "Leans Bearish", "signal": "Bearish",
                                  "momentum": "Rising"})
-    assert [f["value"] for f in facts] == ["Cautious", "Bearish", "Rising"]
+    assert [f["value"] for f in facts] == ["Leans Bearish", "Rising"]
 
 
 def test_the_momentum_tile_is_toned_from_its_own_vocabulary():
-    """A low score that is climbing reads Bearish and Rising: red beside
-    green. The band words' bull / bear substring read knows neither word."""
+    """A low score that is climbing reads Leans Bearish and Rising: red beside
+    green. The band words' bull / bear substring read knows neither momentum
+    word."""
     def tone(word):
-        return d.signal_band_facts({"momentum": word})[2]["cls"]
+        return d.signal_band_facts({"momentum": word})[1]["cls"]
     assert tone("Rising") == d.CON_POS and tone("Rising Fast") == d.CON_POS
     assert tone("Falling") == d.CON_NEG and tone("Falling Fast") == d.CON_NEG
     assert tone("Flat") == d.CON_WARN
     assert tone(None) == d.MUTED and tone("") == d.MUTED
-    facts = d.signal_band_facts({"signal": "Bearish", "momentum": "Rising"})
-    assert (facts[1]["cls"], facts[2]["cls"]) == (d.CON_NEG, d.CON_POS)
+    facts = d.signal_band_facts({"bias": "Leans Bearish", "momentum": "Rising"})
+    assert (facts[0]["cls"], facts[1]["cls"]) == (d.CON_NEG, d.CON_POS)
 
 
-def test_signal_band_facts_colour_each_tile_from_its_OWN_word():
-    """The two carry DIFFERENT vocabularies — positioning (Long/Neutral/
-    Cautious/Short) and strength (Strong Bull…Strong Bear) — so one shared tone
-    would eventually paint a colour that contradicts the word beside it. At
-    total 3.88 the band is ('Cautious', 'Bearish'): amber and red, not one
-    colour twice."""
-    facts = d.signal_band_facts({"bias": "Cautious", "signal": "Bearish"})
-    assert facts[0]["cls"] == d.CON_WARN
-    assert facts[1]["cls"] == d.CON_NEG
-    assert facts[0]["cls"] != facts[1]["cls"]
-
-
-def test_signal_band_facts_tone_every_word_signal_band_can_emit():
+def test_signal_band_facts_tone_every_word_bias_band_can_emit():
     """The producer's five bands, end to end — a word the desk cannot tone
     would render at the cold-cache grey while saying something definite."""
     import sys, pathlib as _pl
     sys.path.insert(0, str(_pl.Path(__file__).resolve().parents[2]
                            / "sentiment-dashboard"))
-    from live_composite import signal_band
-    expected = {"Long": d.CON_POS, "Neutral": d.CON_WARN,
-                "Cautious": d.CON_WARN, "Short": d.CON_NEG,
-                "Strong Bull": d.CON_POS, "Bullish": d.CON_POS,
-                "Bearish": d.CON_NEG, "Strong Bear": d.CON_NEG}
+    from live_composite import bias_band
+    expected = {"Bullish": d.CON_POS, "Leans Bullish": d.CON_POS,
+                "Neutral": d.CON_WARN,
+                "Leans Bearish": d.CON_NEG, "Bearish": d.CON_NEG}
+    seen = set()
     for total in (9.5, 7.0, 5.0, 3.0, 1.0):
-        _size, bias, signal = signal_band(total)
-        facts = d.signal_band_facts({"bias": bias, "signal": signal})
+        _size, bias = bias_band(total)
+        facts = d.signal_band_facts({"bias": bias})
         assert facts[0]["cls"] == expected[bias], bias
-        assert facts[1]["cls"] == expected[signal], signal
+        seen.add(bias)
+    assert seen == set(expected)
 
 
 def test_signal_band_facts_print_a_dash_for_a_cold_cache_never_neutral():
     """'Neutral' is a reading. A composite that has not published is not one,
     and the strip must not turn the absence into the middle band."""
-    for cold in (None, {}, "nonsense", {"bias": None, "signal": ""}):
+    for cold in (None, {}, "nonsense", {"bias": None, "momentum": ""}):
         facts = d.signal_band_facts(cold)
-        assert [f["value"] for f in facts] == [d._DASH, d._DASH, d._DASH]
+        assert [f["value"] for f in facts] == [d._DASH, d._DASH]
         assert all(f["cls"] == d.MUTED for f in facts)
 
 
 def test_signal_band_facts_survive_a_word_the_producer_has_not_shipped_yet():
-    """The vocabulary is service-side and could grow. An unknown word still
-    renders — toned by the same substring read the console falls back to."""
-    facts = d.signal_band_facts({"bias": "Very Long", "signal": "Wat"})
-    assert facts[0]["value"] == "Very Long" and facts[0]["cls"] == d.CON_POS
-    assert facts[1]["value"] == "Wat" and facts[1]["cls"] == d.CON_WARN
+    """The vocabulary is service-side and could grow. An unknown Bias word
+    still renders — toned by the same substring read the console falls back
+    to. An unknown Momentum word renders at the muted tone."""
+    facts = d.signal_band_facts({"bias": "Very Bullish", "momentum": "Wat"})
+    assert facts[0]["value"] == "Very Bullish" and facts[0]["cls"] == d.CON_POS
+    assert facts[1]["value"] == "Wat" and facts[1]["cls"] == d.MUTED
+    assert d.signal_band_facts({"bias": "Wat"})[0]["cls"] == d.CON_WARN
 
 
 def test_signal_band_facts_carry_the_consoles_own_hover():
     """The same sentence the /sentiment tiles carry, keyed by tile AND word —
     the strip must not describe one word two ways."""
     from pages import sentiment as S
-    facts = d.signal_band_facts({"bias": "Cautious", "signal": "Bearish",
-                                 "momentum": "Rising"})
-    assert facts[0]["tip"] == S.band_word_picture("bias", "Cautious")
-    assert facts[1]["tip"] == S.band_word_picture("signal", "Bearish")
-    assert facts[2]["tip"] == S.band_word_picture("momentum", "Rising")
+    facts = d.signal_band_facts({"bias": "Leans Bearish", "momentum": "Rising"})
+    assert facts[0]["tip"] == S.band_word_picture("bias", "Leans Bearish")
+    assert facts[1]["tip"] == S.band_word_picture("momentum", "Rising")
     assert all(f["tip"] for f in facts)
 
 
 def test_a_cold_or_unknown_band_tile_carries_no_hover():
-    for derived in (None, {}, "nonsense", {"bias": None, "signal": ""},
-                    {"bias": "Very Long", "signal": "Wat"}):
-        assert [f["tip"] for f in d.signal_band_facts(derived)] == ["", "", ""]
+    for derived in (None, {}, "nonsense", {"bias": None, "momentum": ""},
+                    {"bias": "Very Bullish", "momentum": "Wat"}):
+        assert [f["tip"] for f in d.signal_band_facts(derived)] == ["", ""]
 
 
 def test_sentiment_pill_hover_is_its_bias_words():
     """The pill's word IS the Bias word — live_composite writes both from one
     signal_band call — so it carries the Bias tile's sentence."""
     from pages import sentiment as S
-    live = {"composite": {"bias": "Cautious", "total_score": 4.45}}
+    live = {"composite": {"bias": "Leans Bearish", "total_score": 4.45}}
     assert d.sentiment_pill_tooltip(live, []) == S.band_word_picture(
-        "bias", "Cautious")
+        "bias", "Leans Bearish")
     for live, snaps in ((None, []), (None, None), ("nonsense", "nonsense"),
                         ({"composite": {"total_score": 5.0}}, [])):
         assert d.sentiment_pill_tooltip(live, snaps) == "", live
@@ -1432,8 +1424,8 @@ def test_render_hangs_each_band_words_hover_on_the_strip(monkeypatch):
     from pages import sentiment as S
     _seed_bus(monkeypatch, _full_payloads())
     texts = [t for t in _rendered_texts() if t]
-    assert S.band_word_picture("bias", "Cautious") in texts
-    assert S.band_word_picture("signal", "Bearish") in texts
+    assert S.band_word_picture("bias", "Leans Bearish") in texts
+    assert S.band_word_picture("momentum", "Rising") in texts
 
 
 def test_render_hangs_the_bias_words_hover_on_the_sentiment_pill(monkeypatch):
@@ -1442,12 +1434,12 @@ def test_render_hangs_the_bias_words_hover_on_the_sentiment_pill(monkeypatch):
     from pages import sentiment as S
     payloads = _full_payloads()
     payloads["sentiment:composite"] = {
-        "live": {"composite": {"bias": "Long", "total_score": 7.45}},
+        "live": {"composite": {"bias": "Leans Bullish", "total_score": 7.45}},
         "derived": {}}
     _seed_bus(monkeypatch, payloads)
     texts = [t for t in _rendered_texts() if t]
-    assert "LONG 7.45" in texts
-    assert S.band_word_picture("bias", "Long") in texts
+    assert "LEANS BULLISH 7.45" in texts
+    assert S.band_word_picture("bias", "Leans Bullish") in texts
 
 
 # ── the Market report ────────────────────────────────────────────────────────
@@ -1528,12 +1520,13 @@ def test_the_desk_reads_the_market_summary_on_its_one_poll():
 
 def test_the_desk_band_words_match_the_console_tiles_for_one_payload():
     """The two screens read the same two fields off the same ``derived``, so
-    for any payload their BIAS and SIGNAL text must be identical."""
+    for any payload their BIAS and MOMENTUM text must be identical."""
     from pages import sentiment as S
-    derived = {"size": "0.85x", "bias": "Cautious", "signal": "Bearish"}
+    derived = {"size": "0.85x", "bias": "Leans Bearish", "momentum": "Rising"}
     rows = S.signal_tile_rows(
         S.tiles({"composite": {"total_score": 3.88}}, None,
-                (derived["size"], derived["bias"], derived["signal"])), None)
+                (derived["size"], derived["bias"]),
+                momentum=derived["momentum"]), None)
     console = {r["key"]: r["value"] for r in rows}
     for f in d.signal_band_facts(derived):
         assert f["value"] == console[f["key"]]
@@ -1562,8 +1555,8 @@ def _desk_src():
 # set plus its direction adornments (Tier-1 may not import that scoring package
 # — see the cross-app collision note — so they are listed, and the LENGTH is
 # all this file needs from them).
-_BAND_WORDS = ("Long", "Neutral", "Cautious", "Short",
-               "Strong Bull", "Bullish", "Bearish", "Strong Bear",
+_BAND_WORDS = ("Bullish", "Leans Bullish", "Neutral", "Leans Bearish",
+               "Bearish",
                # the Momentum tile's (shared.console_read.MOMENTUM_TONE)
                "Rising Fast", "Rising", "Flat", "Falling", "Falling Fast")
 _REGIME_WORDS = ("Balanced", "Whipsaw", "Stressed", "Trending", "Breakout",
@@ -1642,12 +1635,13 @@ def test_the_strip_still_fits_one_row_at_the_pages_documented_minimum():
     strip spends that on the 168px clock, three verdict tiles and five 16px
     gaps; what is left is split between the two score cards, which carry a
     floor of their own. Cross that and the row wraps — at a width the
-    page claims to support. (Four verdict tiles and six gaps since the
-    Momentum tile, 2026-11-30.)"""
+    page claims to support."""
     CONTENT_AT_MIN_PX = 1698        # browser-measured at innerWidth 1877
     CLOCK_PX, GAP_PX = 168, 16
     CARD_FLOOR_PX = _cls_px(d._STRIP_CARD_MIN, "min-w")
-    assert CARD_FLOOR_PX >= 340     # browser-measured: the card overflows at 320
+    # Browser-measured: a card overflows at 320 with an 8-letter Bias word in
+    # its pill, and "LEANS BEARISH" is five letters longer.
+    assert CARD_FLOOR_PX >= 380
     n_tiles = len(d.signal_band_facts(None)) + 1          # + the regime tile
     GAPS = 1 + 2 + n_tiles - 1      # clock, two cards and the tiles, between them
     tiles = n_tiles * _cls_px(d._STRIP_VERDICT_W, "w")
@@ -1657,7 +1651,7 @@ def test_the_strip_still_fits_one_row_at_the_pages_documented_minimum():
 
 
 def test_the_longest_verdict_title_fits_its_tile_on_one_line():
-    """The titles carry what the footers used to: STRENGTH is the
+    """The titles carry what the footers used to: MOMENTUM is the
     longest, and a wrapped title would add a line of height to the strip."""
     import re
     size = _cls_px(d._VERDICT_EYEBROW, "text")
@@ -1681,7 +1675,8 @@ def test_the_verdict_tiles_and_the_clock_have_no_foot_line(monkeypatch):
     texts = [t for t in _rendered_texts() if t]
     assert texts.count("BIAS") == 1 and texts.count("REGIME") == 1
     assert not any(t.startswith("MARKET ") for t in texts)
-    assert texts.count("STRENGTH") == 1
+    assert texts.count("MOMENTUM") == 1
+    assert "STRENGTH" not in texts     # (SIGNAL is the board's own column)
     assert not any(t.startswith(("confidence ", "as of ")) for t in texts)
     assert not hasattr(d, "regime_foot")
 
@@ -1842,8 +1837,8 @@ def _full_payloads():
                              "confidence": 0.71, "direction": 1},
         "sentiment:composite": {
             "live": None,
-            "derived": {"size": "0.85x", "bias": "Cautious",
-                        "signal": "Bearish"},
+            "derived": {"size": "0.85x", "bias": "Leans Bearish",
+                        "momentum": "Rising"},
         },
         "sentiment:history": {"snaps": []},
         "options:gex_status": _status(),
@@ -1897,8 +1892,8 @@ def test_render_paints_all_four_panels_from_a_full_payload_set(monkeypatch):
     assert not any(t.startswith("OPEN ") for t in texts)
     assert "Rallying" in texts                  # the regime word in the strip
     # The two band tiles that replaced VIX, each with the console's descriptor.
-    assert "Cautious" in texts and "Bearish" in texts
-    assert "BIAS" in texts and "STRENGTH" in texts
+    assert "Leans Bearish" in texts and "Rising" in texts
+    assert "BIAS" in texts and "MOMENTUM" in texts
 
 
 def test_render_never_puts_a_buy_or_sell_word_on_the_flow_feed(monkeypatch):
@@ -1919,7 +1914,7 @@ def test_render_mounts_both_score_cards_with_the_consoles_own_anatomy(monkeypatc
     monkeypatch.setattr(console_page, "close_note", lambda now=None, as_of=None: "")
     payloads = _full_payloads()
     payloads["sentiment:composite"] = {
-        "live": {"composite": {"bias": "Cautious", "total_score": 4.45}},
+        "live": {"composite": {"bias": "Leans Bearish", "total_score": 4.45}},
         "derived": {"trend": {"state": "lack_of_bearishness", "score": 39.0,
                               "confidence": 0.8}},
     }
@@ -1928,7 +1923,7 @@ def test_render_mounts_both_score_cards_with_the_consoles_own_anatomy(monkeypatc
     assert "SENTIMENT" in texts and "TREND" in texts
     assert texts.count("SCALE 0—100") == 2
     assert texts.count("DAY READ") == 2
-    assert "CAUTIOUS 4.45" in texts               # the sentiment hero pill
+    assert "LEANS BEARISH 4.45" in texts               # the sentiment hero pill
     assert "GLIDING" in texts                     # the trend hero pill
     from pages import sentiment as S               # ...and its hover
     assert S.trend_picture("lack_of_bearishness") in texts
@@ -4371,7 +4366,7 @@ def test_off_hours_the_desk_trend_card_and_regime_tile_say_when(monkeypatch):
                         "AS OF WED 14:56 CT" if as_of else "AT WED CLOSE")
     payloads = _full_payloads()
     payloads["sentiment:composite"] = {
-        "live": {"composite": {"bias": "Cautious", "total_score": 4.45}},
+        "live": {"composite": {"bias": "Leans Bearish", "total_score": 4.45}},
         "derived": {"trend": {"state": "lack_of_bearishness", "score": 39.0,
                               "confidence": 0.8}},
     }

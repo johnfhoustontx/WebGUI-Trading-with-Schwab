@@ -282,7 +282,7 @@ def cell_tint(hexv):
 # descriptor); the page's Material icons are dropped — the push has no icon font.
 SIGNAL_DEFS = (
     ("bias", "BIAS", "MARKET DIRECTION"),
-    ("signal", "SIGNAL", "STRENGTH & MOMENTUM"),
+    ("momentum", "MOMENTUM", "3-SESSION CHANGE"),
     ("yesterday", "YESTERDAY", "PREVIOUS CLOSE"),
     ("change", "CHANGE", "VS YESTERDAY"),
 )
@@ -294,7 +294,7 @@ band_tone = _cr.band_tone
 change_tone = _cr.change_tone
 
 
-def signal_rows(bias, signal, total, prev_total):
+def signal_rows(bias, momentum, total, prev_total):
     """The 2x2 readout, MIRRORING ``sentiment.tiles`` + ``signal_tile_rows``.
 
     ``total``/``prev_total`` are the 0-10 composite for today and the prior
@@ -306,9 +306,9 @@ def signal_rows(bias, signal, total, prev_total):
     else:
         yest = f"{p:.2f}"
         chg = "—" if t is None else f"{t - p:+.2f}"
-    values = {"bias": str(bias or "—"), "signal": str(signal or "—"),
+    values = {"bias": str(bias or "—"), "momentum": str(momentum or "—"),
               "yesterday": yest, "change": chg}
-    tones = {"bias": word_tone(bias), "signal": word_tone(signal),
+    tones = {"bias": word_tone(bias), "momentum": _cr.momentum_tone(momentum),
              "yesterday": "flat" if p is None else band_tone(p),
              "change": change_tone(chg)}
     return [{"key": k, "label": lab, "descriptor": desc,

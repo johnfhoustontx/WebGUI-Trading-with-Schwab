@@ -59,7 +59,7 @@ from scoring import momentum  # noqa: E402
 from scoring import momentum_regime  # noqa: E402
 import live_composite  # noqa: E402,F401  (eager: pins module; never lazy)
 from live_composite import (  # noqa: E402
-    signal_band, compute_live, build_bridge_payload, composite_reading,
+    bias_band, compute_live, build_bridge_payload, composite_reading,
     _BREADTH, _last, _VIX_SYMS, first_reading, _safe_float)  # noqa: F401
 import technical  # noqa: E402  (shared indicator lib, standalone import)
 
@@ -1688,10 +1688,10 @@ def derive_composite_extras(live, snaps, spy, trend=None, trend_30d=None,
     total = _safe_float(raw_total)
 
     try:
-        size, bias, signal = (signal_band(scored) if scored is not None
-                              else (None, None, None))
+        size, bias = (bias_band(scored) if scored is not None
+                      else (None, None))
     except Exception:  # noqa: BLE001
-        size, bias, signal = None, None, None
+        size, bias = None, None
 
     # Prior composite series: when showing live, today=live and the prior
     # series is the full backfill; when showing backfill, exclude the last
@@ -1754,7 +1754,6 @@ def derive_composite_extras(live, snaps, spy, trend=None, trend_30d=None,
         "weights": dict(WEIGHTS),
         "size": size,
         "bias": bias,
-        "signal": signal,
         "velocity": velocity,
         # Which way the score has moved over three sessions, as a word for the
         # Momentum tile. None with too little like-for-like history.

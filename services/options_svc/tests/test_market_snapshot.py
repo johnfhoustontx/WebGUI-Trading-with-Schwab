@@ -116,7 +116,7 @@ def test_console_context_reads_the_live_payload_shapes():
                          "label": "Neutral", "description": "Balance — sell premium."},
                "trend_7d": {"score": 79.8, "confidence": 0.35},
                "trend_30d_ago": {"score": 88.8, "confidence": 0.35},
-               "size": "1.00x", "bias": "Neutral", "signal": "Neutral",
+               "size": "1.00x", "bias": "Neutral", "momentum": "Rising",
                "velocity": {"values": {"roc_3d": -0.69}},
                "divergence_detail": {"high": {"name": "VIX Complex", "score": 8.0},
                                      "low": {"name": "Market Breadth", "score": 2.0}}}
@@ -136,11 +136,11 @@ def test_console_context_reads_the_live_payload_shapes():
 
 
 def test_console_context_shows_dashes_when_the_band_labels_are_absent():
-    """size/bias/signal arrive together or not at all — a cold cache must show
-    three em-dashes, not a half-populated row."""
+    """A cold cache must show em-dashes, not a half-populated row."""
     rows = {r["key"]: r["value"]
             for r in ms.console_context({}, {}, {}, {}, {}, [])["signal_rows"]}
-    assert rows["bias"] == "—" and rows["signal"] == "—"
+    assert rows["bias"] == "—" and rows["momentum"] == "—"
+    assert "signal" not in rows
 
 
 # --- the full document -------------------------------------------------------

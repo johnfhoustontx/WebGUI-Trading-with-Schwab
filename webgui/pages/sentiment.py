@@ -2,14 +2,14 @@
 
 Tier-3 reader: this page holds **no engine calls, no refresh loop, and no app
 ``scoring``/``live_composite`` imports**. All scoring-derived values (component
-weights, size/bias/signal band, velocity, divergence, trend regime, cap-weighted
+weights, size/bias band, momentum, velocity, divergence, trend regime, cap-weighted
 sector pct/score) are computed in ``services/sentiment_svc`` — the only process
 where ``import scoring`` resolves to sentiment's package rather than the
 options-scanner ``scoring.py`` (the documented cross-app collision). The service
 places them in the cache; this page only **formats** them. Cache views read:
 
 * ``sentiment:composite`` → ``{"live", "composite_at", "proxy_up", "derived"}``
-  where ``derived`` = ``{"weights", "size", "bias", "signal", "velocity",
+  where ``derived`` = ``{"weights", "size", "bias", "momentum", "velocity",
   "divergence", "trend"}`` (see ``compute.derive_composite_extras``).
 * ``sentiment:history``   → ``{"snaps", "spy"}``
 * ``sentiment:sectors``   → ``{"sector", "industries", "sector_at", "summary"}``
@@ -570,16 +570,16 @@ def previous_total(derived, live, snaps):
 
 
 def tiles(latest, prev_total, band=None, momentum=None, roc_3d=None):
-    """Signal tiles. ``band`` = service-computed ``(size, bias, signal)`` from
-    ``derived`` (size_modifier/bias/signal); when absent, those three show '—'.
+    """Signal tiles. ``band`` = service-computed ``(size, bias)`` from
+    ``derived``; when absent, both show '—'.
     ``momentum`` is ``derived.momentum`` (the service's word) and ``roc_3d``
     the three-session change it was read from."""
     comp = latest.get("composite") or {}
     total = _total_or_none(comp)
     if band:
-        size, bias, signal = band
+        size, bias = band[0], band[1]
     else:
-        size, bias, signal = "—", "—", "—"
+        size, bias = "—", "—"
     prev = _reading(prev_total)        # a NaN yesterday printed "nan" / "+nan"
     if prev is None:
         yest, change = "—", "—"
@@ -589,7 +589,7 @@ def tiles(latest, prev_total, band=None, momentum=None, roc_3d=None):
         change = ("—" if total is None
                   else f"{total - prev:+.2f}")
     roc = _reading(roc_3d)
-    return {"modifier": size, "bias": bias, "signal": signal,
+    return {"modifier": size, "bias": bias,
             "momentum": str(momentum).strip() if momentum else "—",
             "total": "—" if total is None else f"{total:.2f}",
             "roc_3d": "—" if roc is None else f"{roc:+.2f}",
@@ -619,19 +619,17 @@ def tiles(latest, prev_total, band=None, momentum=None, roc_3d=None):
 
 
 # Per-tile static chrome: header icon + label, footer circled icon + descriptor.
-# STRENGTH and MOMENTUM were ONE tile until 2026-11-30 ("SIGNAL", captioned
-# "STRENGTH & MOMENTUM") that showed only the score's band: "Bearish" for a
-# 4.66 that had risen 3.66 points in five sessions. Strength is where the score
-# IS (the band word, key ``signal`` as the service publishes it); Momentum is
-# which way it has MOVED over three sessions (``derived.momentum``). BIAS is
-# ``wide``: five tiles in two columns, so it takes the first row to itself.
+# BIAS is where the score IS: one of five words, one per band
+# (``live_composite.bias_band``). MOMENTUM is which way it has MOVED over three
+# sessions (``derived.momentum``). Until 2026-11-30 a second band tile sat
+# beside Bias ("SIGNAL", then "STRENGTH"): the same five bands in other words,
+# so it could never disagree with Bias and was dropped. Both are ``wide``, a
+# row each: "Leans Bearish" and "Falling Fast" do not fit half the card.
 SIGNAL_TILE_DEFS = [
     {"key": "bias", "label": "BIAS", "icon": "explore", "wide": True,
      "foot_icon": "adjust", "descriptor": "MARKET DIRECTION"},
-    {"key": "signal", "label": "STRENGTH", "icon": "bolt",
-     "foot_icon": "radio_button_checked", "descriptor": "SCORE LEVEL"},
     {"key": "momentum", "label": "MOMENTUM", "icon": "trending_up",
-     "foot_icon": "speed", "descriptor": "3-SESSION CHANGE"},
+     "wide": True, "foot_icon": "speed", "descriptor": "3-SESSION CHANGE"},
     {"key": "yesterday", "label": "YESTERDAY", "icon": "history",
      "foot_icon": "schedule", "descriptor": "PREVIOUS CLOSE"},
     {"key": "change", "label": "CHANGE", "icon": "swap_vert",
@@ -652,38 +650,36 @@ def _band_tone(total):
     return _cr.band_tone(total)
 
 
-# The BIAS and SIGNAL tiles carry ``live_composite.signal_band``'s OWN two
-# vocabularies — positioning (Long / Neutral / Cautious / Short) and strength
-# (Strong Bull / Bullish / Neutral / Bearish / Strong Bear). Neither is the
-# composite's ``bias`` field, so ``bias_color``'s bull/bear substring test does
-# not cover them ("Long" would read amber forever). Colour each tile from its
-# OWN word, so the colour can never contradict the text beside it.
+# The BIAS tile carries ``live_composite.bias_band``'s word, and each tile is
+# coloured from its OWN word, so the colour can never contradict the text
+# beside it.
 _WORD_TONE = _cr.WORD_TONE
-_word_tone = _cr.word_tone     # a BIAS/SIGNAL band word -> tone; '—' -> flat
+_word_tone = _cr.word_tone     # a BIAS band word -> tone; '—' -> flat
 
 
-# The hover on a BIAS or SIGNAL word. Both come from ONE number —
-# live_composite.signal_band(total) over the 0-10 composite — and that scale
+# The hover on a BIAS word. It comes from ONE number —
+# live_composite.bias_band(total) over the 0-10 composite — and that scale
 # scores calm, supportive conditions HIGH and stress LOW (a VIX spike and heavy
 # put buying both score low; sentiment-dashboard/tests/test_scale_direction.py).
 # Until 2026-09-11 these hovers called it contrarian ("Bullish means the crowd
 # is fearful"), the opposite of what the scorers measure. Keyed by tile as well
-# as word, because "Neutral" is in both vocabularies. The cut-offs and sizes
-# restate signal_band's, and shared/tests/test_cross_tier_mirrors.py fails if
-# the two part company.
+# as word. The cut-offs and sizes restate bias_band's, and
+# shared/tests/test_cross_tier_mirrors.py fails if the two part company.
 BAND_WORD_PICTURE = {
     "bias": {
-        "long": "Lean long: the sentiment composite is 7 or higher, so market "
-                "conditions are calm and supportive. Position size 1.10x, or "
-                "1.25x at 9 and above.",
+        "bullish": "The sentiment composite is 9 or higher: very calm, "
+                   "supportive conditions, the strongest reading in favor of "
+                   "buyers. Largest position size, 1.25x.",
+        "leans bullish": "The sentiment composite is between 7 and 9: calm, "
+                         "supportive conditions, a lean toward buyers. "
+                         "Position size 1.10x.",
         "neutral": "No lean: the sentiment composite is between 5 and 7, so "
                    "conditions are mixed. Standard position size, 1.00x.",
-        "cautious": "Lean defensive: the sentiment composite is between 3 and "
-                    "5, so conditions are under some stress. Position size "
-                    "trimmed to 0.85x.",
-        "short": "Lean short: the sentiment composite is below 3, so "
-                 "conditions are under heavy stress. Smallest position size, "
-                 "0.70x.",
+        "leans bearish": "The sentiment composite is between 3 and 5: "
+                         "conditions under some stress, a lean toward "
+                         "sellers. Position size trimmed to 0.85x.",
+        "bearish": "The sentiment composite is below 3: heavy stress, the "
+                   "strongest warning. Smallest position size, 0.70x.",
     },
     "momentum": {
         "rising fast": "The sentiment composite is well above its close three "
@@ -701,19 +697,6 @@ BAND_WORD_PICTURE = {
                         "three sessions ago: conditions are worsening quickly. "
                         "This says which way the score is moving, not where "
                         "it is.",
-    },
-    "signal": {
-        "strong bull": "The sentiment composite is 9 or higher: very calm, "
-                       "supportive conditions, the strongest reading in favor "
-                       "of buyers.",
-        "bullish": "The sentiment composite is 7 to 9: calm, supportive "
-                   "conditions, a lean toward buyers.",
-        "neutral": "The sentiment composite is 5 to 7: mixed conditions, no "
-                   "edge either way.",
-        "bearish": "The sentiment composite is 3 to 5: conditions under some "
-                   "stress, a lean toward sellers.",
-        "strong bear": "The sentiment composite is below 3: heavy stress, the "
-                       "strongest warning.",
     },
 }
 
@@ -737,7 +720,6 @@ def signal_tile_rows(t, prev_total):
     session rather than inventing a band for a missing number."""
     tones = {
         "bias": _word_tone(t.get("bias")),
-        "signal": _word_tone(t.get("signal")),
         "momentum": _cr.momentum_tone(t.get("momentum")),
         "yesterday": "flat" if prev_total is None else _band_tone(prev_total),
         "change": _change_tone(t.get("change")),
@@ -750,9 +732,8 @@ def signal_tile_rows(t, prev_total):
     # The position size the band carries was computed and shown nowhere but
     # the Bias word's hover. It is the one number the band turns into an
     # action, so the Bias tile states it.
-    # ... and each of the two reads beside it states the number it came from.
+    # ... and Momentum states the number it came from.
     facts = {"bias": (SIZE_DESCRIPTOR, t.get("modifier"), ""),
-             "signal": ("SCORE", t.get("total"), " OF 10"),
              "momentum": ("3-SESSION CHANGE", t.get("roc_3d"), "")}
     for r in rows:
         head, value, tail = facts.get(r["key"], ("", None, ""))
@@ -1023,8 +1004,7 @@ def render():
         prev_total = previous_total(derived, live, snaps)
         band_labels = None
         if derived.get("size") is not None:
-            band_labels = (derived.get("size", "—"), derived.get("bias", "—"),
-                           derived.get("signal", "—"))
+            band_labels = (derived.get("size", "—"), derived.get("bias", "—"))
         t = tiles(latest, prev_total, band_labels,
                   momentum=derived.get("momentum"),
                   roc_3d=((derived.get("velocity") or {}).get("values")

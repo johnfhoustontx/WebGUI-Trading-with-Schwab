@@ -161,13 +161,11 @@ def console_context(trend, sentiment, regime, regime_hist, derived, snaps, *,
     t = d.get("trend") or (trend if isinstance(trend, dict) else {}) or {}
     s = sentiment if isinstance(sentiment, dict) else {}
     total = _num(s.get("total_score"))
-    # size/bias/signal arrive together or not at all — MIRRORS the page's
-    # ``band_labels`` gate, so a cold cache shows three em-dashes rather than a
+    # size and bias arrive together or not at all — MIRRORS the page's
+    # ``band_labels`` gate, so a cold cache shows em-dashes rather than a
     # half-populated row.
-    if d.get("size") is not None:
-        bias_word, signal_word = d.get("bias") or "—", d.get("signal") or "—"
-    else:
-        bias_word, signal_word = "—", "—"
+    bias_word = (d.get("bias") or "—") if d.get("size") is not None else "—"
+    momentum_word = d.get("momentum") or "—"
     return {
         "sent_arcs": sentiment_arcs(s, snaps),
         "trend_arcs": trend_arcs(d if d else {"trend": t}),
@@ -177,7 +175,7 @@ def console_context(trend, sentiment, regime, regime_hist, derived, snaps, *,
         "trend_short": _TREND_SHORT.get(t.get("state"), ""),
         "trend_verdict": t.get("label"),
         "trend_guidance": t.get("description"),
-        "signal_rows": MC.signal_rows(bias_word, signal_word, total,
+        "signal_rows": MC.signal_rows(bias_word, momentum_word, total,
                                       prev_total(snaps, d)),
         "velocity_values": (d.get("velocity") or {}).get("values"),
         "divergence_detail": d.get("divergence_detail"),

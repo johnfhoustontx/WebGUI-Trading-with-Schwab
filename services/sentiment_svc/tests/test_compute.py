@@ -58,7 +58,8 @@ def test_derive_composite_extras_shape_and_values():
     spy = [100.0 + i * 0.5 for i in range(260)]
     out = compute.derive_composite_extras(live, snaps, spy)
 
-    assert set(out) == {"weights", "size", "bias", "signal", "velocity",
+    # No "signal": the second band word left the payload on 2026-11-30.
+    assert set(out) == {"weights", "size", "bias", "velocity",
                         "divergence", "divergence_detail", "trend", "trend_7d",
                         "trend_30d_ago", "prev_total", "sector_value",
                         "momentum"}     # prev_total: AC-48
@@ -66,8 +67,8 @@ def test_derive_composite_extras_shape_and_values():
     assert abs(sum(out["weights"].values()) - 1.0) < 1e-9
     assert "credit_pulse" not in out["weights"]
     assert out["weights"]["sector_perf"] == 0.25
-    # band labels populated (signal_band over total 8.0).
-    assert out["size"] and out["bias"] and out["signal"]
+    # band labels populated (bias_band over total 8.0).
+    assert (out["size"], out["bias"]) == ("1.10x", "Leans Bullish")
     # velocity text built from the prior series (full backfill since live).
     assert "3d ROC" in out["velocity"]["text"] and "20d Z" in out["velocity"]["text"]
     # ... and the SAME numbers published raw, so a renderer never parses prose.
@@ -109,10 +110,10 @@ def test_derive_composite_extras_defensive_no_spy():
 def test_an_unusable_composite_total_publishes_no_band_at_all():
     """Absence must not render as the BOTTOM band.
 
-    ``signal_band`` is a TOTAL function over the reals — ``>=9 / >=7 / >=5 /
+    ``bias_band`` is a TOTAL function over the reals — ``>=9 / >=7 / >=5 /
     >=3 / else`` — with no absence branch, so a manufactured 0.0
     (``_safe_float``'s default) and a NaN (which fails every ``>=``) BOTH fall
-    out of its last return as ``('0.70x', 'Short', 'Strong Bear')``: the most
+    out of its last return as ``('0.70x', 'Bearish')``: the most
     bearish word in the vocabulary at the smallest position size, and nothing
     downstream can tell it from a measured one.
 
@@ -139,7 +140,7 @@ def test_an_unusable_composite_total_publishes_no_band_at_all():
     ]
     for live, snaps in unusable:
         out = compute.derive_composite_extras(live, snaps, [])
-        assert (out["size"], out["bias"], out["signal"]) == (None, None, None), snaps
+        assert (out["size"], out["bias"]) == (None, None), snaps
 
 
 def test_a_genuinely_bearish_composite_still_bands_strong_bear():
@@ -147,8 +148,7 @@ def test_a_genuinely_bearish_composite_still_bands_strong_bear():
     reading and the bottom band is the correct answer for it — this is what
     stops the fix from being 'publish None whenever the news is bad'."""
     out = compute.derive_composite_extras(None, [_snap("2026-06-01", 1.0)], [])
-    assert (out["size"], out["bias"], out["signal"]) == ("0.70x", "Short",
-                                                        "Strong Bear")
+    assert (out["size"], out["bias"]) == ("0.70x", "Bearish")
 
 
 def test_a_raising_signal_band_publishes_the_same_absence_shape(monkeypatch):
@@ -163,9 +163,9 @@ def test_a_raising_signal_band_publishes_the_same_absence_shape(monkeypatch):
     def _raise(_total):
         raise RuntimeError("band engine drift")
 
-    monkeypatch.setattr(compute, "signal_band", _raise)
+    monkeypatch.setattr(compute, "bias_band", _raise)
     out = compute.derive_composite_extras(None, [_snap("2026-06-01", 8.0)], [])
-    assert (out["size"], out["bias"], out["signal"]) == (None, None, None)
+    assert (out["size"], out["bias"]) == (None, None)
 
 
 def test_divergence_detail_stays_none_when_the_engine_does_not_fire():
@@ -1178,7 +1178,7 @@ def test_a_dead_feed_snapshot_carries_no_total():
 def test_a_dead_feed_publishes_no_band():
     snaps = [_snap(f"2026-05-{d:02d}", 6.0) for d in range(1, 21)]
     out = compute.derive_composite_extras(_dead_live(), snaps, [])
-    assert (out["size"], out["bias"], out["signal"]) == (None, None, None)
+    assert (out["size"], out["bias"]) == (None, None)
 
 
 def test_a_dead_feed_reports_no_velocity_and_no_regime_break():
@@ -1194,7 +1194,7 @@ def test_zero_confidence_alone_is_no_reading():
     live = _snap("2026-06-01", 4.2)
     live["composite"]["aggregate_confidence"] = 0.0
     out = compute.derive_composite_extras(live, [], [])
-    assert (out["size"], out["bias"], out["signal"]) == (None, None, None)
+    assert (out["size"], out["bias"]) == (None, None)
 
 
 # ── The Day gauge reads TODAY's session, and weights the daily frame (AC-41/42) ─

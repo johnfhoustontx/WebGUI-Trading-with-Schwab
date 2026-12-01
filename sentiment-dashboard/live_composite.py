@@ -106,8 +106,35 @@ def composite_reading(composite):
 _NO_VELOCITY = {"roc_3d": None, "roc_5d": None, "z_20d": None, "regime_break": False}
 
 
+def bias_band(total):
+    """(size_modifier, bias) - the Bias word every screen shows, and the
+    position size that goes with it.
+
+    Five words since 2026-11-30 (Bullish / Leans Bullish / Neutral / Leans
+    Bearish / Bearish), one per band. Before that the screens showed
+    ``signal_band``'s two vocabularies side by side, Bias (Long / Neutral /
+    Cautious / Short) and Signal (Strong Bull ... Strong Bear): the same five
+    bands said twice. The cut-offs and sizes are ``signal_band``'s
+    (tests/test_bias_band.py holds the two together), and the hover sentences
+    in webgui/pages/sentiment.py restate them
+    (shared/tests/test_cross_tier_mirrors.py)."""
+    if total >= 9:
+        return "1.25x", "Bullish"
+    if total >= 7:
+        return "1.10x", "Leans Bullish"
+    if total >= 5:
+        return "1.00x", "Neutral"
+    if total >= 3:
+        return "0.85x", "Leans Bearish"
+    return "0.70x", "Bearish"
+
+
 def signal_band(total):
-    """(size_modifier, bias, signal) — mirrors source _update_position_modifier."""
+    """(size_modifier, bias, signal) — mirrors source _update_position_modifier.
+
+    The BRIDGE's vocabulary and nothing else since 2026-11-30:
+    ``regime_filter`` reads the bridge's ``bias`` as a vote ("long" / "short"),
+    and bridge fields are never renamed. The screens show ``bias_band``."""
     if total >= 9:
         return "1.25x", "Long", "Strong Bull"
     if total >= 7:
@@ -438,7 +465,7 @@ def compute_live(schwab, sector_data, prior_vix1d=0.0, prior_sector_trends=None,
     if composite_reading({"total_score": composite, "aggregate_confidence": agg}) is None:
         modifier, bias, total_text = None, None, None
     else:
-        modifier, bias, _sig = signal_band(composite)
+        modifier, bias = bias_band(composite)
         total_text = f"{composite:.2f}"
     return {
         "date": date.today().isoformat(),

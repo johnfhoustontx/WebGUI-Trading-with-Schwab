@@ -98,24 +98,34 @@ def test_bipolar_geometry_is_a_share_of_the_full_track():
 # --- Signals -----------------------------------------------------------------
 
 def test_signal_rows_colour_each_cell_from_its_own_word():
-    """bias/signal carry ``signal_band``'s own vocabularies, not the composite's
-    ``bias`` field — so 'Long' must not read amber forever."""
-    rows = {r["key"]: r for r in mc.signal_rows("Long", "Strong Bear", 7.0, 6.0)}
-    assert rows["bias"]["tone"] == "pos"
-    assert rows["signal"]["tone"] == "neg"
+    """Bias and Momentum are different reads with different vocabularies, so
+    each is toned from its own word: a low score that is climbing is red
+    beside green."""
+    rows = {r["key"]: r
+            for r in mc.signal_rows("Leans Bearish", "Rising", 7.0, 6.0)}
+    assert [r for r in rows] == ["bias", "momentum", "yesterday", "change"]
+    assert rows["bias"]["tone"] == "neg"
+    assert rows["momentum"]["tone"] == "pos"
+    assert rows["momentum"]["label"] == "MOMENTUM"
+    for word, tone in (("Bullish", "pos"), ("Leans Bullish", "pos"),
+                       ("Neutral", "warn"), ("Bearish", "neg")):
+        assert mc.signal_rows(word, None, 7.0, 6.0)[0]["tone"] == tone, word
+    # No momentum word (too little history) is a dash at the flat tone.
+    cold = mc.signal_rows("Neutral", None, 7.0, 6.0)[1]
+    assert (cold["value"], cold["tone"]) == ("—", "flat")
     assert rows["yesterday"]["value"] == "6.00" and rows["yesterday"]["tone"] == "warn"
     assert rows["change"]["value"] == "+1.00" and rows["change"]["tone"] == "pos"
 
 
 def test_signal_rows_without_a_prior_session_are_dashes_not_a_band():
-    rows = {r["key"]: r for r in mc.signal_rows("Neutral", "Neutral", 5.04, None)}
+    rows = {r["key"]: r for r in mc.signal_rows("Neutral", "Flat", 5.04, None)}
     assert rows["yesterday"]["value"] == "—" and rows["yesterday"]["tone"] == "flat"
     assert rows["change"]["value"] == "—" and rows["change"]["tone"] == "flat"
 
 
 def test_signals_card_counts_only_the_cells_that_actually_read():
     html = mc.signals_card_html(
-        mc.signal_rows("Neutral", "Neutral", 5.04, None), {}, None)
+        mc.signal_rows("Neutral", "Flat", 5.04, None), {}, None)
     assert "2 READS" in html
     # No LIVE claim in a still frame — freshness is the header's job.
     assert "READS · LIVE" not in html
@@ -123,7 +133,7 @@ def test_signals_card_counts_only_the_cells_that_actually_read():
 
 def test_signals_card_renders_the_three_signed_meters_and_the_divergence():
     html = mc.signals_card_html(
-        mc.signal_rows("Neutral", "Neutral", 5.04, 5.16),
+        mc.signal_rows("Neutral", "Flat", 5.04, 5.16),
         {"roc_3d": -0.69, "roc_5d": -0.66, "z_20d": -0.2266},
         {"high": {"name": "VIX Complex", "score": 8.0},
          "low": {"name": "Market Breadth", "score": 2.0}})
@@ -392,7 +402,7 @@ def test_console_html_renders_every_section_in_the_pages_order():
         "bias": "Neutral", "total": "5.04", "confidence": 0.9,
         "trend_short": "Neutral", "trend_verdict": "Neutral",
         "trend_guidance": "Balance.",
-        "signal_rows": mc.signal_rows("Neutral", "Neutral", 5.04, 5.16),
+        "signal_rows": mc.signal_rows("Neutral", "Flat", 5.04, 5.16),
         "velocity_values": {"roc_3d": -0.69},
         "divergence_detail": None,
         "regime": {"label": "Trending", "confidence": 0.62},

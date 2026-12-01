@@ -4,7 +4,26 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-11-30 (**The Desk's strip has a Momentum tile.**)
+**Last updated:** 2026-11-30 (**Bias has five words, and the Strength tile is gone.**)
+
+- **Strength is dropped** from the Sentiment page, the Desk strip and the
+  pushed market image. It was the same five score bands as Bias in other
+  words, so the two could never disagree.
+- **Bias is one of five words**, one per band (`live_composite.bias_band`):
+  Bullish (9 or higher, 1.25x), Leans Bullish (7 to 9, 1.10x), Neutral (5 to
+  7, 1.00x), Leans Bearish (3 to 5, 0.85x), Bearish (below 3, 0.70x). It was
+  Long / Long / Neutral / Cautious / Short. The cut-offs and sizes did not
+  change. Leans Bearish is red where Cautious was amber.
+- The same word is on the Sentiment card's pill, the Desk's pill and the
+  pushed image, whose second tile is now Momentum.
+- **The bridge file is unchanged.** `regime_filter` reads its `bias`
+  ("long" / "short") as a vote, so `signal_band` still writes the old words
+  there and nowhere else. `derived.signal` left the composite view.
+- Sentiment page: Bias and Momentum take a row each, then Yesterday and
+  Change. Desk: three verdict tiles again, back at 206px, and the score cards'
+  floor is 400px (415 left the strip 2px of slack at the minimum width).
+
+**Prior —** 2026-11-30 (**The Desk's strip has a Momentum tile.**)
 
 - The strip's verdict tiles are **Bias**, **Strength**, **Momentum** and
   **Regime**. Momentum is the Sentiment page's own word (`derived.momentum`),

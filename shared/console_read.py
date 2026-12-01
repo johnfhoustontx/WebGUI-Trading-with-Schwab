@@ -153,9 +153,12 @@ def split_tag(text):
 # ── the Signals tones ────────────────────────────────────────────────────────
 # BIAS and SIGNAL carry live_composite.signal_band's two vocabularies; each tile
 # is coloured from its OWN word so the colour cannot contradict the text.
-WORD_TONE = {"long": "pos", "bullish": "pos", "strong bull": "pos",
-             "neutral": "warn", "cautious": "warn",
-             "short": "neg", "bearish": "neg", "strong bear": "neg"}
+WORD_TONE = {"bullish": "pos", "leans bullish": "pos",
+             "neutral": "warn",
+             "leans bearish": "neg", "bearish": "neg",
+             # The words before 2026-11-30, for a payload still in the cache.
+             "long": "pos", "strong bull": "pos", "cautious": "warn",
+             "short": "neg", "strong bear": "neg"}
 
 
 def word_tone(word):

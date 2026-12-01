@@ -40,18 +40,18 @@ def test_gauge_figure_is_no_longer_imported():
 def test_signal_tile_defs_carry_the_full_reference_anatomy():
     defs = S.SIGNAL_TILE_DEFS
     assert [d["key"] for d in defs] == [
-        "bias", "signal", "momentum", "yesterday", "change"]
+        "bias", "momentum", "yesterday", "change"]
     assert [d["label"] for d in defs] == [
-        "BIAS", "STRENGTH", "MOMENTUM", "YESTERDAY", "CHANGE"]
+        "BIAS", "MOMENTUM", "YESTERDAY", "CHANGE"]
     assert [d["descriptor"] for d in defs] == [
-        "MARKET DIRECTION", "SCORE LEVEL", "3-SESSION CHANGE", "PREVIOUS CLOSE",
+        "MARKET DIRECTION", "3-SESSION CHANGE", "PREVIOUS CLOSE",
         "VS YESTERDAY"]
     # every tile carries its header + footer icon
     assert all(d["icon"] and d["foot_icon"] for d in defs)
 
 
-def _tile_values(bias="Neutral", signal="Neutral", change="+0.10"):
-    return {"modifier": "1.00x", "bias": bias, "signal": signal,
+def _tile_values(bias="Neutral", momentum="Flat", change="+0.10"):
+    return {"modifier": "1.00x", "bias": bias, "momentum": momentum,
             "yesterday": "6.00", "change": change}
 
 
@@ -59,12 +59,17 @@ def test_word_tone_covers_the_signal_band_vocabularies():
     """BIAS and SIGNAL carry live_composite.signal_band's OWN words — the
     positioning set and the strength set — not the composite's bias field. A
     substring bull/bear test alone would paint 'Long' and 'Cautious' amber."""
-    for word in ("Long", "Bullish", "Strong Bull"):
+    for word in ("Bullish", "Leans Bullish"):
         assert S._word_tone(word) == "pos", word
-    for word in ("Short", "Bearish", "Strong Bear"):
+    for word in ("Bearish", "Leans Bearish"):
         assert S._word_tone(word) == "neg", word
-    for word in ("Neutral", "Cautious"):
-        assert S._word_tone(word) == "warn", word
+    assert S._word_tone("Neutral") == "warn"
+    # ... and the words before 2026-11-30, for a payload still in the cache.
+    for word in ("Long", "Strong Bull"):
+        assert S._word_tone(word) == "pos", word
+    for word in ("Short", "Strong Bear"):
+        assert S._word_tone(word) == "neg", word
+    assert S._word_tone("Cautious") == "warn"
     # cold cache / unknown wording
     assert S._word_tone("—") == "flat" and S._word_tone("") == "flat"
     assert S._word_tone(None) == "flat"
@@ -74,10 +79,11 @@ def test_word_tone_covers_the_signal_band_vocabularies():
 
 def test_signal_tile_rows_negative_and_neutral_tones():
     rows = {r["key"]: r for r in
-            S.signal_tile_rows(_tile_values(bias="Short", signal="Strong Bear",
+            S.signal_tile_rows(_tile_values(bias="Bearish", momentum="Falling",
                                             change="-0.30"), prev_total=5.5)}
     assert rows["bias"]["tone"] == "neg"
-    assert rows["signal"]["tone"] == "neg"
+    assert rows["momentum"]["tone"] == "neg"
+    assert "signal" not in rows
     assert rows["yesterday"]["tone"] == "warn"  # mid band
     assert rows["change"]["tone"] == "neg"
     # an exactly-flat change is 'flat', not a band colour
@@ -90,10 +96,10 @@ def test_signal_tile_rows_cold_cache_is_flat_not_invented():
     # No prior session -> YESTERDAY is flat rather than banded off a missing
     # number; em-dash bias/signal/change are unknown -> flat.
     rows = {r["key"]: r for r in
-            S.signal_tile_rows(_tile_values(bias="—", signal="—", change="—"),
+            S.signal_tile_rows(_tile_values(bias="—", momentum="—", change="—"),
                                prev_total=None)}
     assert rows["bias"]["tone"] == "flat"
-    assert rows["signal"]["tone"] == "flat"
+    assert rows["momentum"]["tone"] == "flat"
     assert rows["yesterday"]["tone"] == "flat"
     assert rows["change"]["tone"] == "flat"
 
@@ -506,44 +512,37 @@ def test_a_trend_with_no_word_carries_no_hover():
     assert not set(tips) & set(_FLIGHT_PICTURES.values())
 
 
-# ── BIAS / SIGNAL hover ──────────────────────────────────────────────────────
-# Both words are bands of ONE number, signal_band(total) over the 0-10
-# composite, so the hover says which band. High means calm, supportive
-# conditions (sentiment-dashboard's test_scale_direction.py pins that); until
-# 2026-09-11 these hovers called the scale contrarian. Keyed by tile as well as
-# word, because "Neutral" is in both vocabularies.
-_BIAS_WORDS = ("Long", "Neutral", "Cautious", "Short")
-_SIGNAL_WORDS = ("Strong Bull", "Bullish", "Neutral", "Bearish", "Strong Bear")
+# ── BIAS hover ───────────────────────────────────────────────────────────────
+# The word is a band of ONE number, bias_band(total) over the 0-10 composite,
+# so the hover says which band. High means calm, supportive conditions
+# (sentiment-dashboard's test_scale_direction.py pins that); until 2026-09-11
+# these hovers called the scale contrarian. The second band tile (SIGNAL, then
+# STRENGTH) said the same five bands in other words and went on 2026-11-30.
+_BIAS_WORDS = ("Bullish", "Leans Bullish", "Neutral", "Leans Bearish", "Bearish")
 
 
-def test_every_bias_and_signal_word_has_a_hover():
+def test_every_bias_word_has_a_hover():
     for word in _BIAS_WORDS:
         assert S.band_word_picture("bias", word).strip(), word
-    for word in _SIGNAL_WORDS:
-        assert S.band_word_picture("signal", word).strip(), word
+    assert len({S.band_word_picture("bias", w) for w in _BIAS_WORDS}) == 5
 
 
-def test_neutral_is_described_for_its_own_tile():
-    """One word, two tiles, two meanings: no lean on BIAS, no edge on SIGNAL."""
-    assert (S.band_word_picture("bias", "Neutral")
-            != S.band_word_picture("signal", "Neutral"))
+def test_the_dropped_strength_tile_has_no_hover_table():
+    assert "signal" not in S.BAND_WORD_PICTURE
+    assert S.band_word_picture("signal", "Bearish") == ""
 
 
 def test_the_hovers_describe_conditions_in_the_scales_real_direction():
     """High = calm and supportive, low = stress. The old hovers read the
     scale as contrarian ('Bullish means the crowd is fearful'), the opposite
     of what every scorer measures."""
-    for key, words in (("bias", _BIAS_WORDS), ("signal", _SIGNAL_WORDS)):
-        for word in words:
-            tip = S.band_word_picture(key, word).lower()
-            for banned in ("contrarian", "fear", "greed", "complacen"):
-                assert banned not in tip, (key, word, banned)
-    for word in ("Strong Bull", "Bullish"):
-        assert "calm" in S.band_word_picture("signal", word), word
-    assert "calm" in S.band_word_picture("bias", "Long")
-    for word in ("Bearish", "Strong Bear"):
-        assert "stress" in S.band_word_picture("signal", word), word
-    for word in ("Cautious", "Short"):
+    for word in _BIAS_WORDS:
+        tip = S.band_word_picture("bias", word).lower()
+        for banned in ("contrarian", "fear", "greed", "complacen"):
+            assert banned not in tip, (word, banned)
+    for word in ("Bullish", "Leans Bullish"):
+        assert "calm" in S.band_word_picture("bias", word), word
+    for word in ("Leans Bearish", "Bearish"):
         assert "stress" in S.band_word_picture("bias", word), word
 
 
@@ -556,22 +555,24 @@ def test_a_dash_or_an_unknown_word_has_no_hover():
 
 def test_signal_tile_rows_carry_each_words_hover():
     rows = {r["key"]: r for r in
-            S.signal_tile_rows(_tile_values(bias="Short", signal="Strong Bear"),
+            S.signal_tile_rows(_tile_values(bias="Bearish", momentum="Falling Fast"),
                                prev_total=5.5)}
-    assert rows["bias"]["tip"] == S.band_word_picture("bias", "Short")
-    assert rows["signal"]["tip"] == S.band_word_picture("signal", "Strong Bear")
+    assert rows["bias"]["tip"] == S.band_word_picture("bias", "Bearish")
+    assert rows["momentum"]["tip"] == S.band_word_picture("momentum",
+                                                          "Falling Fast")
     assert rows["yesterday"]["tip"] == "" and rows["change"]["tip"] == ""
 
 
-def test_hovering_the_bias_and_signal_words_describes_them():
+def test_hovering_the_bias_and_momentum_words_describes_them():
     bus_client.reset()
     bus_client.bus().cache_set("cache:sentiment:composite", {
         "live": _snap("2026-08-14", 7.2),
-        "derived": {"size": "0.85x", "bias": "Cautious", "signal": "Bearish",
+        "derived": {"size": "0.85x", "bias": "Leans Bearish",
+                    "momentum": "Rising",
                     "trend": {"score": 64.0, "state": "bullish"}}})
     tips = _label_tooltips(_render_card())
-    assert ("Cautious", S.band_word_picture("bias", "Cautious")) in tips
-    assert ("Bearish", S.band_word_picture("signal", "Bearish")) in tips
+    assert ("Leans Bearish", S.band_word_picture("bias", "Leans Bearish")) in tips
+    assert ("Rising", S.band_word_picture("momentum", "Rising")) in tips
     # The Sentiment card's pill names the live composite's Bias word too.
     neutral = S.band_word_picture("bias", "Neutral")
     assert any(w.startswith("NEUTRAL") and t == neutral for w, t in tips)

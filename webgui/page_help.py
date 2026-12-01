@@ -57,12 +57,12 @@ on · what is being said.*
   for the age), two cards showing **Day / Week / Month** bars for
   **sentiment** and **trend** (the three lines in each bar mark 25, 50
   and 75 on the 0 to 100 scale), then the three verdict tiles: **Bias**
-  (how to be positioned — Long / Neutral / Cautious / Short),
-  **Strength** (where the sentiment score sits — Strong Bull … Strong Bear),
+  (where the sentiment score sits — Bullish / Leans Bullish / Neutral /
+  Leans Bearish / Bearish),
   **Momentum** (which way that score has moved in three sessions — Rising
   Fast, Rising, Flat, Falling, Falling Fast)
   and the **market regime** word (Rallying / Balanced / Whipsaw / Stressed…).
-  The first three are the Sentiment page's Bias, Strength and Momentum, read off the same
+  The first two are the Sentiment page's Bias and Momentum, read off the same
   composite score; the Desk never computes its own. **Hover any of the three
   words** and a sentence explains what it means and what tends to work in it.
 - **Bull / Bear sectors** — a chip for each of the eleven sectors, and every chip
@@ -141,7 +141,7 @@ on · what is being said.*
   **Since last** says what changed: "was Neutral" when the chip flipped,
   otherwise how far the row's main number moved.
   It is a count of rules, **not a forecast** and not advice, and it is a
-  different thing from Bias and Strength above. **No reading** means that row's
+  different thing from Bias and Momentum above. **No reading** means that row's
   data was missing or out of date, which is not the same as Neutral; Structure
   says *Dealer levels are not current* when the gamma collector has fallen
   behind. If the
@@ -1727,13 +1727,14 @@ pulls it *down*.
   5 minutes during market hours; outside them it holds the last read and says
   when it was taken (**AS OF WED 14:56 CT**). Says
   "Unclear" when the evidence is genuinely weak rather than guessing.
-- **Strength and Momentum** — two separate tiles. **Strength** is where the
-  score sits (Strong Bull, Bullish, Neutral, Bearish, Strong Bear) and prints
-  the score under the word. **Momentum** is which way it has moved against its
-  close three sessions ago (Rising Fast, Rising, Flat, Falling, Falling Fast)
-  and prints that change. They can disagree: a low score that is climbing
-  reads **Bearish** and **Rising**.
-- **After the close** — the score, the Bias, Strength and Momentum tiles and the Market
+- **Bias and Momentum** — two separate reads. **Bias** is where the score
+  sits: **Bullish** (9 or higher), **Leans Bullish** (7 to 9), **Neutral**
+  (5 to 7), **Leans Bearish** (3 to 5) or **Bearish** (below 3). **Momentum**
+  is which way it has moved against its close three sessions ago (Rising Fast,
+  Rising, Flat, Falling, Falling Fast) and prints that change. They can
+  disagree: a low score that is climbing reads **Leans Bearish** and
+  **Rising**.
+- **After the close** — the score, the Bias and Momentum tiles and the Market
   Trend card all stay at the session's last reading, and each card says when
   it was taken (**AS OF MON 14:58 CT**, **AT MON CLOSE**). Nothing is scored on
   after-hours quotes. On a half day the session ends at the early close.
@@ -1742,8 +1743,8 @@ pulls it *down*.
   reading then, so they are left out rather than scored. The Market Trend card
   keeps the last session's close until the open.
 - **Position size** — the line under the Bias word (**POSITION SIZE 0.85x**) is
-  the size that goes with it: 1.25x or 1.10x when Long, 1.00x when Neutral,
-  0.85x when Cautious, 0.70x when Short.
+  the size that goes with it: 1.25x when Bullish, 1.10x when Leans Bullish,
+  1.00x when Neutral, 0.85x when Leans Bearish, 0.70x when Bearish.
 - **Daily Sentiment & Trend** — the two color-coded intraday graphs (last 5 days).
 - **Sector & Industry**, **Sector Rotation** and **RRG** now have their own tabs
   along the top.

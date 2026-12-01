@@ -104,7 +104,7 @@ def test_after_a_half_days_early_close_the_reading_is_that_days_close():
 # --- the position size --------------------------------------------------------
 
 def _rows(**tile):
-    base = {"modifier": "0.85x", "bias": "Cautious", "signal": "Bearish",
+    base = {"modifier": "0.85x", "bias": "Leans Bearish",
             "yesterday": "5.50", "change": "-0.83"}
     base.update(tile)
     return {r["key"]: r for r in S.signal_tile_rows(base, 5.5)}
@@ -113,7 +113,7 @@ def _rows(**tile):
 def test_the_bias_tile_states_the_position_size():
     rows = _rows()
     assert rows["bias"]["descriptor"] == "POSITION SIZE 0.85x"
-    assert rows["signal"]["descriptor"] == "SCORE LEVEL"      # no total given
+    assert rows["momentum"]["descriptor"] == "3-SESSION CHANGE"   # no change given
 
 
 def test_no_band_is_no_size():

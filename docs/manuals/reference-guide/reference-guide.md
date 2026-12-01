@@ -216,16 +216,15 @@ out loud and the arriving row glows for ten seconds (see *Spoken arrivals* below
 ### The panels
 
 **Top strip.** The clock; two dials showing **Day / Week / Month** for market
-**sentiment** and market **trend**; then four verdict tiles — **Bias**, **Strength**, **Momentum**
+**sentiment** and market **trend**; then three verdict tiles — **Bias**, **Momentum**
 and the **market regime** word (Rallying, Balanced, Whipsaw, Stressed…).
 
-**Bias** and **Strength** are two readings of one number, the market sentiment
-composite. Bias says how to be positioned — **Long**, **Neutral**, **Cautious** or
-**Short**. Strength says where the score sits — **Strong Bull**, **Bullish**,
-**Neutral**, **Bearish** or **Strong Bear**. It says nothing about which way the
-score is moving; that is **Momentum** — **Rising Fast**, **Rising**, **Flat**,
-**Falling** or **Falling Fast**, the score against its close three sessions ago.
-The two can disagree: a low score that is climbing reads Bearish and Rising. They are the same two tiles the
+**Bias** says where the market sentiment composite sits — **Bullish**, **Leans
+Bullish**, **Neutral**, **Leans Bearish** or **Bearish**. It says nothing about
+which way the score is moving; that is **Momentum** — **Rising Fast**, **Rising**,
+**Flat**, **Falling** or **Falling Fast**, the score against its close three
+sessions ago. The two can disagree: a low score that is climbing reads Leans
+Bearish and Rising. They are the same two tiles the
 Sentiment page's Signals column carries, and each is coloured from its own word, so
 the colour can never contradict the text beside it. Before either has been
 published they show a dash rather than "Neutral": Neutral is the middle reading,
@@ -234,7 +233,7 @@ and no reading at all is not the same thing.
 **Market Regime** is a separate and independent read — the tape's own committed
 direction, not the composite's — which is why it sits at the far end.
 
-**Hover Bias, Strength, Momentum or the regime word** and a sentence explains what it means —
+**Hover Bias, Momentum or the regime word** and a sentence explains what it means —
 for Bias, the position size that band implies; for the regime word, what tends to
 work while the tape is in it. The regime hover is the same table the Market
 Regime Console's dial uses on `/sentiment`, so the two screens never explain the
@@ -1697,26 +1696,25 @@ the word** and it shows its picture:
 The panel also prints a plain-English gloss — for example *"Lack of Bullishness —
 Buyers exhausted at highs — favor CCS, trim longs."*
 
-**The Signals column** is five tiles: **BIAS** (market direction, with the position
-size that goes with it), **STRENGTH** (where the score sits, with the score),
-**MOMENTUM** (which way the score has moved against its close three sessions ago:
-Rising Fast, Rising, Flat, Falling or Falling Fast, with the change),
-**YESTERDAY** (previous close) and **CHANGE**. Strength and Momentum were one tile
-until 2026-11-30 and can disagree: a low score that is climbing reads Bearish and
-Rising. A move smaller than 0.5 points reads Flat and 1.5 or more reads Fast
-(Settings → Configuration → Sentiment inputs → Momentum). **Hover BIAS, STRENGTH or
-MOMENTUM** and the word explains itself — including the same Bias word on the Sentiment card's
+**The Signals column** is four tiles: **BIAS** (where the score sits, with the
+position size that goes with it), **MOMENTUM** (which way the score has moved
+against its close three sessions ago: Rising Fast, Rising, Flat, Falling or Falling
+Fast, with the change), **YESTERDAY** (previous close) and **CHANGE**. Bias and
+Momentum can disagree: a low score that is climbing reads Leans Bearish and Rising.
+A move smaller than 0.5 points reads Flat and 1.5 or more reads Fast (Settings →
+Configuration → Sentiment inputs → Momentum). **Hover BIAS or MOMENTUM** and the
+word explains itself — including the same Bias word on the Sentiment card's
 pill. Both words are bands of the one sentiment composite, where high means calm,
 supportive conditions: a *Bullish* signal describes a supportive backdrop — not fear,
 and not a promise that price will rise.
 
-| Composite | Bias | Strength | Position size |
-|---|---|---|---|
-| 9 or higher | Long | Strong Bull | 1.25x |
-| 7 to 9 | Long | Bullish | 1.10x |
-| 5 to 7 | Neutral | Neutral | 1.00x |
-| 3 to 5 | Cautious | Bearish | 0.85x |
-| below 3 | Short | Strong Bear | 0.70x | Below them sit
+| Composite | Bias | Position size |
+|---|---|---|
+| 9 or higher | Bullish | 1.25x |
+| 7 to 9 | Leans Bullish | 1.10x |
+| 5 to 7 | Neutral | 1.00x |
+| 3 to 5 | Leans Bearish | 0.85x |
+| below 3 | Bearish | 0.70x | Below them sit
 rate-of-change readings (3-day, 5-day, 20-day z-score) and a **divergence** line that
 names which two components disagree — a divergence is a low-conviction warning, not a
 signal.
