@@ -68,6 +68,7 @@ from pages import console_cards as _CC
 from pages import console_page as _CP
 from pages import console_regime as _CR
 from pages import desk_gauges as _DG
+from pages import session_clock as _clock
 from pages import regime_mix as _RM
 from pages.regime_mix import regime_picture as _regime_picture
 # The map page, for its ONE sentence. ``headline_line`` is the count line
@@ -1015,45 +1016,12 @@ def board_signal_facts(matrix):
 
 
 # ── the session countdown ────────────────────────────────────────────────────
-# What the clock counts to, and what it calls itself. Two states only: the
-# session is open, or it is not — there is no third reading a trader acts on.
-COUNTDOWN_LABELS = {"to_close": "TO CLOSE", "to_open": "TO OPEN"}
-
-
-def countdown_facts(now):
-    """``{"label", "text", "state"}`` — time to the close, or to the next open.
-
-    A wall clock says what a trader already knows. What is worth a tile is how
-    much session is left: inside regular hours this counts down to the cash
-    close, outside them it counts down to the next open.
-
-    **Every session bound comes from ``shared.market_calendar``** — this
-    function contains no time literal and no holiday list, which is the whole
-    point of that module. ``mins_to_close`` is what decides which branch runs
-    (it returns None outside the regular session, so the two states cannot
-    disagree with ``is_regular_hours``), and ``next_regular_open`` rolls weekends
-    and holidays forward through the shared NYSE calendar.
-
-    ``now`` may be naive; it is then read as CT, the app's trading clock and the
-    same rule ``market_calendar`` applies to its own inputs.
-    """
-    mins = _cal.mins_to_close(now)
-    if mins is not None:
-        return {"label": COUNTDOWN_LABELS["to_close"],
-                "text": _hms(mins * 60.0), "state": "to_close"}
-    ct = now.astimezone(_CT) if now.tzinfo else now.replace(tzinfo=_CT)
-    return {"label": COUNTDOWN_LABELS["to_open"],
-            "text": _hms((_cal.next_regular_open(ct) - ct).total_seconds()),
-            "state": "to_open"}
-
-
-def _hms(seconds):
-    """'3:07:12' — hours UNBOUNDED, because a Friday-evening countdown to
-    Monday's open is 65 hours and wrapping it at 24 would be a lie. Never
-    negative: the two callers cannot produce one, and a leading '-' on a
-    countdown would read as a clock fault rather than as an edge case."""
-    total = max(0, int(_finite(seconds) or 0.0))
-    return f"{total // 3600}:{total % 3600 // 60:02d}:{total % 60:02d}"
+# ``pages.session_clock`` since 2026-11-30: the countdown left this page's
+# strip for the app header, beside the MARKET pill. Re-exported because this
+# page still draws it on the public origin, which has no such header.
+COUNTDOWN_LABELS = _clock.COUNTDOWN_LABELS
+countdown_facts = _clock.countdown_facts
+_hms = _clock.hms
 
 
 # ── display vocabulary ───────────────────────────────────────────────────────
@@ -2981,7 +2949,6 @@ _CARD_TITLE = (f"text-[12px] leading-none font-bold "
 # panels' type ladder gives: a strip tile is one reading, so its label has no
 # column of numbers to compete with and does not need the panels' weight.
 _STRIP_EYEBROW = f"text-[10px] leading-none tracking-[.22em] {_DIM}"
-_STRIP_VALUE = f"text-[28px] leading-none tabular-nums {LABEL}"
 # Each strip tile is its own card. The strip used to be ONE card holding
 # everything, which meant a card inside a card once the score cards arrived —
 # and, more practically, its own padding on top of theirs, which is height this
@@ -3006,23 +2973,31 @@ _TILE = (f"bg-[{_P['card_bg']}] border border-[{_P['card_border']}] "
 
 
 # A strip gauge tile (``pages.desk_gauges`` decides what it shows,
-# ``pages.gauge3d`` draws it). Four share the row with the clock, so each takes
-# an equal share; the dial itself is capped, because at the full tile width it
-# would be nearly 200px tall. Measured in the browser 2026-11-30: at 230px wide
-# the dial is 128px tall and its segment labels are about 9.5px.
-_STRIP_GAUGE_MIN = "min-w-[250px]"
-_GAUGE_TILE = f"{_TILE} flex-1 {_STRIP_GAUGE_MIN} cursor-pointer"
-_GAUGE_DIAL = "w-full max-w-[230px] self-center"
+# ``pages.gauge3d`` draws it). The tile is as tight as it goes (by request,
+# 2026-11-30): 2px above and below the dial, and the title is laid OVER the
+# tile's top-left corner, where a half dial leaves the tile empty, instead of
+# taking a row of its own. That room went to the dial: 285px wide and about
+# 158px tall, the same on all four. Four tiles share the row equally.
+#
+# Not ``_TILE``: that token's ``px-[10px] py-[6px]`` would tie with this tile's
+# own padding at equal specificity (see ``_TILE``).
+_STRIP_GAUGE_MIN = "min-w-[300px]"
+_GAUGE_TILE = (f"bg-[{_P['card_bg']}] border border-[{_P['card_border']}] "
+               f"rounded-none px-[4px] py-[2px] gap-0 relative items-center "
+               f"flex-1 {_STRIP_GAUGE_MIN} cursor-pointer")
+_GAUGE_DIAL = "w-full max-w-[285px]"
+_GAUGE_TITLE = f"absolute top-[6px] left-[8px] {_CARD_TITLE}"
+_GAUGE_META = f"absolute top-[6px] right-[8px] {_CC.CLOSE_META}"
+# The dealer-data freshness dot in the page header.
+_FRESH_DOT = "w-[8px] h-[8px] rounded-full shrink-0"
 
 
 def _mount_gauge(key):
     """One gauge tile, with no reading yet. Returns the handles the painter
     updates in place: the dial, its hover, and the note beside the title."""
     with ui.column().classes(_GAUGE_TILE) as tile:
-        with ui.row().classes(
-                "items-baseline justify-between w-full gap-3 flex-nowrap"):
-            ui.label(_DG.TITLES[key]).classes(_CARD_TITLE)
-            meta = ui.label("").classes(_CC.CLOSE_META)
+        ui.label(_DG.TITLES[key]).classes(_GAUGE_TITLE)
+        meta = ui.label("").classes(_GAUGE_META)
         empty = _DG.svg({"key": key, "title": _DG.TITLES[key],
                          "segments": _DG.SEGMENTS[key], "needle": None,
                          "marks": ()})
@@ -3542,7 +3517,20 @@ def render():
         # the freshness view the strip already prints). Its two actions open
         # the Market read and the Market report as dialogs; the Desk still
         # commands nothing — it reads eleven views on one batched poll.
-        popups = build_popups(kit.header("Desk", view=HEADER_VIEW, stale=True).actions)
+        head = kit.header("Desk", view=HEADER_VIEW, stale=True)
+        with head.actions:
+            # Feed freshness sits beside the Updated stamp: both answer "is
+            # what I am looking at current". The dot alone (by request,
+            # 2026-11-30): green and pulsing for live, amber for stale or
+            # unknown, with the words on its hover. It was on the clock tile
+            # until the countdown moved to the app header.
+            fresh_dot = ui.element("div").classes(_FRESH_DOT)
+            with fresh_dot:
+                fresh_lbl = ui.tooltip(_DASH)
+            # The public origin has no app header to carry the countdown.
+            if _shell.is_public():
+                _clock.mount()
+        popups = build_popups(head.actions)
 
         # ── the autoplay unlock ──────────────────────────────────────────────
         # Browsers refuse audio until the document has been interacted with, and
@@ -3592,36 +3580,17 @@ def render():
         # replaced on 2026-08-24 by BIAS and SIGNAL, and with it went the strip's
         # only reader of ``options:header`` — that view left the poll batch in
         # the same change.
-        # FIVE tiles, and the ORDER is the argument the strip makes. The
-        # countdown owns the left edge because it is the temporal anchor —
-        # everything else on the page is a reading taken AT some point in the
-        # session, and how much session is left is what says whether a reading
-        # is still actionable. Then four gauges of one size: SENTIMENT (where
-        # the composite score is), TREND, MOMENTUM (which way the score has
-        # moved, so it reads as Sentiment's qualifier) and REGIME, the
-        # coarsest and most independent read — its own committed direction,
-        # not the composite's — so it terminates the row.
+        # FOUR gauges of one size, and the ORDER is the argument the strip
+        # makes: SENTIMENT (where the composite score is), TREND, MOMENTUM
+        # (which way the score has moved, so it reads as Sentiment's
+        # qualifier) and REGIME, the coarsest and most independent read — its
+        # own committed direction, not the composite's — so it terminates the
+        # row. The session countdown that led this row is in the app header
+        # (``pages.session_clock``).
         #
-        # The strip is a plain row, not a card of its own: five cards inside a
-        # sixth would be a frame around frames.
+        # The strip is a plain row, not a card of its own: four cards inside
+        # a fifth would be a frame around frames.
         with ui.row().classes("w-full items-stretch gap-4 flex-wrap"):
-            with ui.column().classes(f"{_TILE} w-[168px] shrink-0"):
-                # The caption is part of the READING here, not a static label:
-                # "TO CLOSE" and "TO OPEN" count to different things, so it is a
-                # handle the clock tick rewrites rather than a fixed word.
-                # Feed freshness lives with the clock: both answer "is what I am
-                # looking at current". It is the dot alone, at the title's right
-                # (by request, 2026-11-30): green and pulsing for live, amber
-                # for stale or unknown, with the words on its hover.
-                with ui.row().classes(
-                        "items-center justify-between w-full flex-nowrap"):
-                    clock_cap = ui.label(COUNTDOWN_LABELS["to_open"]).classes(
-                        _STRIP_EYEBROW)
-                    fresh_dot = ui.element("div").classes(
-                        "w-[8px] h-[8px] rounded-full shrink-0")
-                    with fresh_dot:
-                        fresh_lbl = ui.tooltip(_DASH)
-                clock_lbl = ui.label(_DASH).classes(_STRIP_VALUE)
             # Four gauges (``pages.desk_gauges``): Sentiment, Trend, Momentum
             # and Regime, all the same size. Built with NO READING, which is
             # what the painter draws for a view that has not published - so a
@@ -4014,16 +3983,8 @@ def render():
 
     @guard
     def _tick_clock():
-        """How much session is left — not what time it is.
-
-        Both the caption and the value move, because outside regular hours this
-        counts to the next OPEN and inside them to the CLOSE, and a value
-        without its caption would be ambiguous by exactly the amount that
-        matters. No reactive colour: the caption already carries the state, and
-        a second signal on a 1 s tick is churn."""
-        facts = countdown_facts(datetime.now(_CT))
-        clock_cap.text = facts["label"]
-        clock_lbl.text = facts["text"]
+        """The one-second tick. It kept the countdown until that moved to the
+        app header; it still re-times the two header buttons."""
         tick_popups(popups, _view(READ_VIEW), _view("market:summary"),
                     state.setdefault("read", {}))
 

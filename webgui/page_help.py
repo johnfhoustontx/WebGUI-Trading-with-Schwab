@@ -52,9 +52,11 @@ The **home page**. One screen answering, top to bottom, the four questions you a
 in order: *what is the market doing · where is the structure · what should I act
 on · what is being said.*
 
-- **Top strip** — the clock, with a **dot** beside its title (green when the
-  dealer data is live, amber when it is stale or its age is unknown; hover it
-  for the age), then four **gauges**, each a half dial of five coloured
+- **Countdown** — the time to the close, or to the next open, is at the very
+  top right of every page, beside the **Market open / closed** pill.
+- **Freshness dot** — beside the **Updated** stamp: green when the dealer data
+  is live, amber when it is stale or its age is unknown; hover it for the age.
+- **Top strip** — four **gauges**, each a half dial of five coloured
   segments with a needle:
   **Sentiment** (where the sentiment score sits — Bearish / Leans Bearish /
   Neutral / Leans Bullish / Bullish),

@@ -215,9 +215,17 @@ out loud and the arriving row glows for ten seconds (see *Spoken arrivals* below
 
 ### The panels
 
-**Top strip.** The clock, then four gauges of the same size: **Sentiment**,
-**Trend**, **Momentum** and **Regime**. Each is a half dial of five coloured
-segments with a needle, and nothing else is printed on the tile.
+**Countdown.** The time left to the close, or to the next open, is at the very
+top right of every page, beside the **Market open / closed** pill. It was the
+first tile of this strip until 2026-11-30.
+
+**Freshness dot.** Beside the page's **Updated** stamp: green when the dealer data
+is live, amber when it is stale or its age is unknown. Hover it for the age.
+
+**Top strip.** Four gauges of the same size: **Sentiment**, **Trend**,
+**Momentum** and **Regime**. Each is a half dial of five coloured segments with a
+needle, filling its tile; the title sits in the tile's top-left corner and nothing
+else is printed on it.
 
 | Gauge | Segments, left to right | Needle |
 |---|---|---|

@@ -37,6 +37,7 @@ import login_push  # noqa: E402
 import page_help  # noqa: E402
 import proxy  # noqa: E402
 from pages.options import theme  # noqa: E402  (config/theme.toml typography + menu)
+from pages import session_clock  # noqa: E402
 from pages.ui_guard import guard_async  # noqa: E402
 from pages.ui_guard import install_deleted_slot_log_filter  # noqa: E402
 from repo_paths import APP_HOST, IS_DEV, NICEGUI_PORT, SERVICE_URLS  # noqa: E402
@@ -2368,10 +2369,13 @@ def _layout(active: str, title: str):
                 _breadcrumb_leaf.update({"caret": _leaf_caret,
                                          "label": _leaf_label,
                                          "parent": _last_crumb})
-        # RIGHT: the market-status pill alone. The design's search pill and
+        # RIGHT: the session countdown, then the market-status pill. The
+        # countdown was the Desk's first strip tile until 2026-11-30 (by
+        # request); here it is on every page. The design's search pill and
         # notification bell are deliberately not ported — see the design doc's
         # "Rejected" section.
-        with ui.row().classes("items-center gap-4 no-wrap"):
+        with ui.row().classes("items-center gap-3 no-wrap"):
+            session_clock.mount()
             _mkt_label, _mkt_open = market_status_parts()
             with ui.row().classes(
                     f"mkt-pill {'mkt-open' if _mkt_open else 'mkt-closed'} no-wrap"):

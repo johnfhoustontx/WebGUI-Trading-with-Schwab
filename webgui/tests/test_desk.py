@@ -1462,16 +1462,31 @@ def test_the_strip_still_fits_one_row_at_the_pages_documented_minimum():
 
     At the documented 1877px minimum the page hands its content 1698px, less
     a 15px scrollbar when the page is taller than the window. The strip spends
-    that on the 168px clock and the four gauge tiles, with a 16px gap between
-    each. Cross it and the row wraps — at a width the page claims to support."""
+    that on the four gauge tiles, with a 16px gap between each (the clock tile
+    left for the app header). Cross it and the row wraps — at a width the page
+    claims to support."""
     from pages import desk_gauges as DG
     CONTENT_AT_MIN_PX = 1698 - 15   # browser-measured at innerWidth 1877
-    CLOCK_PX, GAP_PX = 168, 16
+    GAP_PX = 16
     floor = _cls_px(d._STRIP_GAUGE_MIN, "min-w")
     n = len(DG.ORDER)
-    assert CLOCK_PX + n * floor + n * GAP_PX <= CONTENT_AT_MIN_PX
-    # ... and the dial fits inside the narrowest tile, less its padding.
-    assert _cls_px(d._GAUGE_DIAL, "max-w") <= floor - _TILE_PAD_PX
+    assert n * floor + (n - 1) * GAP_PX <= CONTENT_AT_MIN_PX
+    # ... and the dial fits inside the narrowest tile, less its own padding
+    # (4px each side) and its border.
+    pad = 2 * _cls_px(d._GAUGE_TILE, "px") + 2
+    assert _cls_px(d._GAUGE_DIAL, "max-w") <= floor - pad
+
+
+def test_a_gauge_tile_is_as_tight_as_it_goes_and_its_title_takes_no_row():
+    """By request (2026-11-30): the smallest padding above and below the dial,
+    so the dial is as large as its tile allows. The title is laid over the
+    tile's empty top-left corner rather than taking a row of its own."""
+    assert _cls_px(d._GAUGE_TILE, "py") <= 2
+    assert "relative" in d._GAUGE_TILE.split()
+    assert "absolute" in d._GAUGE_TITLE.split()
+    assert "absolute" in d._GAUGE_META.split()
+    # Not ``_TILE``'s padding as well: two utilities for one property tie.
+    assert d._GAUGE_TILE.count("py-[") == 1 and d._GAUGE_TILE.count("px-[") == 1
 
 
 def test_the_verdict_tiles_and_the_clock_have_no_foot_line(monkeypatch):
@@ -1494,7 +1509,8 @@ def test_the_verdict_tiles_and_the_clock_have_no_foot_line(monkeypatch):
 def test_the_countdown_keeps_its_own_type_because_it_is_a_number():
     """The clock is a running figure, and it keeps ``tabular-nums`` so its
     digits do not jitter."""
-    assert "tabular-nums" in d._STRIP_VALUE
+    from pages import session_clock
+    assert "tabular-nums" in session_clock.VALUE
 
 
 def test_the_strip_repaints_its_band_when_the_composite_moves():
@@ -1551,14 +1567,36 @@ def test_countdown_reads_a_naive_datetime_as_central():
 
 
 def test_countdown_takes_every_session_bound_from_the_shared_calendar():
-    """No time literal and no holiday list on this page: move the configured
-    regular session and the countdown moves with it."""
-    src = (pathlib.Path(__file__).resolve().parents[1] / "pages" / "desk.py"
-           ).read_text(encoding="utf-8")
-    assert "_cal.mins_to_close" in src
-    assert "_cal.next_regular_open" in src
-    for literal in ("08:30", "15:00", "16:00"):
-        assert literal not in src
+    """No time literal and no holiday list where the countdown lives: move the
+    configured regular session and the countdown moves with it."""
+    pages = pathlib.Path(__file__).resolve().parents[1] / "pages"
+    clock = (pages / "session_clock.py").read_text(encoding="utf-8")
+    assert "_cal.mins_to_close" in clock
+    assert "_cal.next_regular_open" in clock
+    for name in ("session_clock.py", "desk.py"):
+        src = (pages / name).read_text(encoding="utf-8")
+        for literal in ("08:30", "15:00", "16:00"):
+            assert literal not in src, (name, literal)
+
+
+def test_the_desk_draws_no_countdown_of_its_own_in_the_app(monkeypatch):
+    """The countdown is in the app header beside the MARKET pill
+    (``pages.session_clock``), so the Desk must not draw a second one."""
+    _seed_bus(monkeypatch, _full_payloads())
+    texts = [t for t in _rendered_texts() if t]
+    assert not ({"TO OPEN", "TO CLOSE"} & set(texts))
+    # It is one function wherever it is drawn.
+    from pages import session_clock
+    assert d.countdown_facts is session_clock.countdown_facts
+
+
+def test_the_public_desk_keeps_its_countdown(monkeypatch):
+    """The public origin has no app header to carry it."""
+    import shell
+    monkeypatch.setattr(shell, "is_public", lambda: True)
+    _seed_bus(monkeypatch, _full_payloads())
+    texts = [t for t in _rendered_texts() if t]
+    assert len({"TO OPEN", "TO CLOSE"} & set(texts)) == 1
 
 
 # ── render() smoke ───────────────────────────────────────────────────────────

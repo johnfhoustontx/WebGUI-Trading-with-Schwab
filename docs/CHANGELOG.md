@@ -4,7 +4,25 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-11-30 (**The Regime gauge runs red to green like the other three.**)
+**Last updated:** 2026-11-30 (**The countdown is in the app header, and the Desk's gauges fill their tiles.**)
+
+- **The session countdown** (time to the close, or to the next open) moved from
+  the Desk's top strip to the app header, immediately left of the MARKET OPEN /
+  CLOSED pill, so it is on every page. `pages/session_clock.py` holds the
+  countdown and its one-second tick; `main.py` mounts it. The public origin has
+  no app header, so the Desk still draws it there, in its own header.
+- **The dealer-data freshness dot** that sat on the clock tile is beside the
+  Desk's Updated stamp.
+- **The gauge tiles are as tight as they go**: 2px above and below the dial,
+  and the title is laid over the tile's top-left corner instead of taking a
+  row. The dials are 285px wide (were 230), the same on all four; the strip is
+  about 165px tall, as before. Measured in the browser at the page's minimum
+  width: four 413px tiles on one row, and no title touches a dial or a marker.
+- Fixed in passing: the Symbol page raised after the gauges landed, because a
+  Desk helper it reads (`regime_tone`) had been removed. Restored.
+- `desk.render` is 564 lines (ceiling lowered from 648 to 570).
+
+**Prior —** 2026-11-30 (**The Regime gauge runs red to green like the other three.**)
 
 - The Regime gauge was drawn calm to stressed, green on the left. It is now
   Stressed, Whipsaw, Breakout, Trending, Balanced, red on the left, and its
