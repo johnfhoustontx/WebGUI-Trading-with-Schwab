@@ -487,7 +487,10 @@ def test_the_two_panels_are_gone_and_the_header_holds_their_buttons():
     """2026-10-06, by request: the Market read card and the MARKET SUMMARY
     frame left the page for two dialogs opened from the header."""
     src = inspect.getsource(d.render)
-    assert "build_popups(kit.header(" in src
+    # The header is held in ``head`` since 2026-11-30, because the freshness
+    # dot is drawn into its actions row before the two buttons.
+    assert "head = kit.header(" in src
+    assert "build_popups(head.actions)" in src
     assert 'ui.label("MARKET SUMMARY")' not in src
     assert 'PANEL_HEADS["read"]' not in src and "read" not in d.PANEL_HEADS
     assert "_paint_summary" not in src
