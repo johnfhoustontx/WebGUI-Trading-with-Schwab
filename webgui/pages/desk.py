@@ -118,6 +118,7 @@ from pages import ui_kit as kit
 from pages.sentiment import SIGNAL_TILE_DEFS as _SIGNAL_TILE_DEFS
 from pages.sentiment import _TREND_SHORT as _TREND_WORDS
 from pages.sentiment import _word_tone as _band_word_tone
+from shared.console_read import momentum_tone as _momentum_tone
 from pages.sentiment import band_word_picture as _band_word_picture
 from pages.sentiment import sentiment_arcs as _sentiment_arcs
 from pages.sentiment import trend_arcs as _trend_arcs
@@ -990,10 +991,20 @@ def trend_pill_tooltip(derived):
 # first), imported rather than restated for the reason at the
 # top of this file: the two screens describe one number, and the words that
 # explain it are as easy to drift as the number would be.
-_BAND_TITLE_FIELD = {"bias": "label", "signal": "label"}
+#
+# MOMENTUM (2026-11-30) is the third: ``derived.momentum``, the service's word
+# for which way the score has moved over three sessions. It is a different
+# read from the band (a low score that is climbing is Bearish and Rising), and
+# it has its own tones (``console_read.momentum_tone``).
+_BAND_TITLE_FIELD = {"bias": "label", "signal": "label", "momentum": "label"}
 _BAND_TILES = tuple((x["key"], x[_BAND_TITLE_FIELD[x["key"]]])
                     for x in _SIGNAL_TILE_DEFS
-                    if x["key"] in ("bias", "signal"))
+                    if x["key"] in _BAND_TITLE_FIELD)
+
+
+def _strip_word_tone(key, word):
+    """A strip tile's tone, from its OWN word and its own vocabulary."""
+    return _momentum_tone(word) if key == "momentum" else _band_word_tone(word)
 
 # ``_word_tone``'s four tone keys -> this page's palette. It is the console's
 # own read, and it colours each tile from its OWN word: the two carry different
@@ -1005,7 +1016,7 @@ _BAND_TONE_CLASS = {"pos": CON_POS, "neg": CON_NEG, "warn": CON_WARN,
 
 
 def signal_band_facts(derived):
-    """The strip's Bias and Strength tiles: ``{"key",
+    """The strip's Bias, Strength and Momentum tiles: ``{"key",
     "label", "value", "cls", "tip"}`` each, in the console's own order.
 
     A cold composite prints the em dash at the muted tone and NEVER a band
@@ -1020,7 +1031,7 @@ def signal_band_facts(derived):
         word = "" if raw is None else str(raw).strip()
         out.append({"key": key, "label": label,
                     "value": word or _DASH,
-                    "cls": _BAND_TONE_CLASS[_band_word_tone(word)],
+                    "cls": _BAND_TONE_CLASS[_strip_word_tone(key, word)],
                     "tip": _band_word_picture(key, word)})
     return out
 
@@ -3079,26 +3090,30 @@ _QUADRANT_LINE = "absolute top-0 bottom-0 w-px bg-white/[0.35]"
 # column of numbers to compete with and does not need the panels' weight.
 _STRIP_EYEBROW = f"text-[10px] leading-none tracking-[.22em] {_DIM}"
 _STRIP_VALUE = f"text-[28px] leading-none tabular-nums {LABEL}"
-# The THREE VERDICT TILES — BIAS, SIGNAL and MARKET REGIME — share ONE type
-# size and ONE width (by request, 2026-08-24). They are peers: a reader should
+# The FOUR VERDICT TILES — BIAS, STRENGTH, MOMENTUM and REGIME — share ONE type
+# size and ONE width (by request, 2026-08-24; three until Momentum joined). They are peers: a reader should
 # not have to work out which of them matters most from how big it is. One
 # constant each, read by all three, because a size change that reaches two of
-# them and misses the third is exactly what a shared vocabulary prevents.
+# them and misses the others is exactly what a shared vocabulary prevents.
 #
-# 24px is the LARGEST size that fits, and every number here was measured in the
-# browser rather than reasoned. JetBrains Mono advances 0.6em, so the widest
-# word either vocabulary can emit — "Strong Bear", 11 characters — measures
-# 159px at 24px (126 at 19, 172 at 26, 185 at 28) and needs a 180px tile once
-# ``_TILE``'s 10px padding is counted both sides. The tile is 206px since
-# 2026-11-30, because its TITLE now binds (see ``_VERDICT_EYEBROW``). Three of
-# those, the 168px clock and five 16px gaps leave the two score cards 416px at
-# the page's documented 1877px MINIMUM — clear of their 415px floor. A wider
-# tile and the strip would WRAP at a width the page claims to support.
+# 24px in a 180px tile since 2026-11-30, when the Momentum tile made four.
+# Measured in the browser that day on the app's proportional face: the widest
+# words, "Strong Bear" and "Falling Fast", are about 131px and 127px at 24px
+# (an advance near 0.5em), inside the tile's 158px less padding. (The tile was
+# 206px while a 19-character title bound; the titles are short again.) Four
+# tiles, the 168px
+# clock and six 16px gaps leave the two score cards 357px each at the page's
+# documented 1877px MINIMUM, which is their floor (``_STRIP_CARD_MIN``). A
+# wider tile and the strip would WRAP at a width the page claims to support.
 # No ``tabular-nums`` on any of them: nothing here is
 # a digit — that belongs to the clock, which keeps its own 28px because a
 # countdown is a number and not a verdict.
 _STRIP_WORD = "text-[24px] leading-none font-semibold whitespace-nowrap"
-_STRIP_VERDICT_W = "w-[206px]"
+_STRIP_VERDICT_W = "w-[180px]"
+# The two score cards' floor. Measured in the browser 2026-11-30: a card's
+# content (hero, pill, delta, three meters) fits down to about 334px and
+# overflows at 320, so 357 keeps some room for a longer pill.
+_STRIP_CARD_MIN = "min-w-[357px]"
 # The regime word's mark shares its line: the arrow before it, "mixed" after
 # it, each smaller than the word so RETREATING with its arrow still fits the
 # tile (pinned by test_desk's width test).
@@ -3123,11 +3138,10 @@ def _paint_regime_mark(arrow, mixed, reg):
     arrow.set_visibility(bool(reg["arrow"]))
     mixed.text = _RM.MIXED if reg["mixed"] else ""
     mixed.set_visibility(reg["mixed"])
-# The three verdict tiles are titled in the score cards' own title style (by
-# request, 2026-11-30), so all five tiles read as one row. "STRENGTH &
-# MOMENTUM" sets the tile width: it measured 182px in the browser (the bold
-# title advances about 0.64em, wider than the 0.6em of the words below it),
-# inside the 206px tile less its padding and border.
+# The verdict tiles are titled in the score cards' own title style (by
+# request, 2026-11-30), so every tile reads as one row. The bold title
+# advances about 0.64em (measured in the browser), wider than the 0.6em of the
+# words below it; the longest, "STRENGTH" / "MOMENTUM", is well inside the tile.
 _VERDICT_EYEBROW = f"{_CARD_TITLE} whitespace-nowrap"
 # Each strip tile is its own card. The strip used to be ONE card holding
 # everything, which meant a card inside a card once the score cards arrived —
@@ -3785,14 +3799,14 @@ def render():
         # session, and how much session is left is what says whether a reading
         # is still actionable. The two score cards take the flexible middle
         # because they are the only tiles whose content scales with width. The
-        # three VERDICT tiles group at the right end, regime outermost: BIAS and
-        # SIGNAL are what the composite score two tiles to their left RESOLVES
-        # TO (positioning, then strength), so they sit beside it and read as its
-        # conclusion; MARKET REGIME is the coarsest and most independent read on
+        # four VERDICT tiles group at the right end, regime outermost: BIAS and
+        # STRENGTH are what the composite score to their left RESOLVES TO
+        # (positioning, then level), and MOMENTUM is which way that score has
+        # moved, so they sit beside it and read as its conclusion; MARKET REGIME is the coarsest and most independent read on
         # the strip — its own committed direction, not the composite's — so it
         # terminates it.
         #
-        # The strip is a plain row now, not a card of its own: five console
+        # The strip is a plain row now, not a card of its own: seven console
         # cards inside a sixth would be a frame around frames, and its padding
         # would be height this strip cannot spare.
         with ui.row().classes("w-full items-stretch gap-4 flex-wrap"):
@@ -3817,8 +3831,8 @@ def render():
             # by cell — the console's own choice, and for the same reason: the
             # card carries no interactive state, and threading a dozen element
             # handles through the painter buys nothing.
-            sent_box = ui.column().classes("flex-1 min-w-[415px] gap-0")
-            trend_box = ui.column().classes("flex-1 min-w-[415px] gap-0")
+            sent_box = ui.column().classes(f"flex-1 {_STRIP_CARD_MIN} gap-0")
+            trend_box = ui.column().classes(f"flex-1 {_STRIP_CARD_MIN} gap-0")
             # Built in their COLD state, which is exactly what the painter
             # produces for a composite that has not published — so the tiles
             # never flash a band word they have not read.

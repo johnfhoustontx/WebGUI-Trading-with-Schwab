@@ -1280,20 +1280,34 @@ def test_signal_band_facts_are_the_consoles_own_two_tiles_in_its_order():
     number differently."""
     from pages import sentiment as S
     facts = d.signal_band_facts({"bias": "Long", "signal": "Bullish"})
-    assert [f["key"] for f in facts] == ["bias", "signal"]
+    assert [f["key"] for f in facts] == ["bias", "signal", "momentum"]
     defs = {x["key"]: x for x in S.SIGNAL_TILE_DEFS}
     for f in facts:
         assert f["label"] in (defs[f["key"]]["label"],
                               defs[f["key"]]["descriptor"])
         assert "descriptor" not in f
-    assert [f["label"] for f in facts] == ["BIAS", "STRENGTH"]
+    assert [f["label"] for f in facts] == ["BIAS", "STRENGTH", "MOMENTUM"]
 
 
 def test_signal_band_facts_read_the_two_words_off_derived():
     """``live_composite.signal_band`` writes them there; nothing is recomputed
     here, which is why this page needs no composite total at all."""
-    facts = d.signal_band_facts({"bias": "Cautious", "signal": "Bearish"})
-    assert [f["value"] for f in facts] == ["Cautious", "Bearish"]
+    facts = d.signal_band_facts({"bias": "Cautious", "signal": "Bearish",
+                                 "momentum": "Rising"})
+    assert [f["value"] for f in facts] == ["Cautious", "Bearish", "Rising"]
+
+
+def test_the_momentum_tile_is_toned_from_its_own_vocabulary():
+    """A low score that is climbing reads Bearish and Rising: red beside
+    green. The band words' bull / bear substring read knows neither word."""
+    def tone(word):
+        return d.signal_band_facts({"momentum": word})[2]["cls"]
+    assert tone("Rising") == d.CON_POS and tone("Rising Fast") == d.CON_POS
+    assert tone("Falling") == d.CON_NEG and tone("Falling Fast") == d.CON_NEG
+    assert tone("Flat") == d.CON_WARN
+    assert tone(None) == d.MUTED and tone("") == d.MUTED
+    facts = d.signal_band_facts({"signal": "Bearish", "momentum": "Rising"})
+    assert (facts[1]["cls"], facts[2]["cls"]) == (d.CON_NEG, d.CON_POS)
 
 
 def test_signal_band_facts_colour_each_tile_from_its_OWN_word():
@@ -1331,7 +1345,7 @@ def test_signal_band_facts_print_a_dash_for_a_cold_cache_never_neutral():
     and the strip must not turn the absence into the middle band."""
     for cold in (None, {}, "nonsense", {"bias": None, "signal": ""}):
         facts = d.signal_band_facts(cold)
-        assert [f["value"] for f in facts] == [d._DASH, d._DASH]
+        assert [f["value"] for f in facts] == [d._DASH, d._DASH, d._DASH]
         assert all(f["cls"] == d.MUTED for f in facts)
 
 
@@ -1347,16 +1361,18 @@ def test_signal_band_facts_carry_the_consoles_own_hover():
     """The same sentence the /sentiment tiles carry, keyed by tile AND word —
     the strip must not describe one word two ways."""
     from pages import sentiment as S
-    facts = d.signal_band_facts({"bias": "Cautious", "signal": "Bearish"})
+    facts = d.signal_band_facts({"bias": "Cautious", "signal": "Bearish",
+                                 "momentum": "Rising"})
     assert facts[0]["tip"] == S.band_word_picture("bias", "Cautious")
     assert facts[1]["tip"] == S.band_word_picture("signal", "Bearish")
+    assert facts[2]["tip"] == S.band_word_picture("momentum", "Rising")
     assert all(f["tip"] for f in facts)
 
 
 def test_a_cold_or_unknown_band_tile_carries_no_hover():
     for derived in (None, {}, "nonsense", {"bias": None, "signal": ""},
                     {"bias": "Very Long", "signal": "Wat"}):
-        assert [f["tip"] for f in d.signal_band_facts(derived)] == ["", ""]
+        assert [f["tip"] for f in d.signal_band_facts(derived)] == ["", "", ""]
 
 
 def test_sentiment_pill_hover_is_its_bias_words():
@@ -1547,21 +1563,19 @@ def _desk_src():
 # — see the cross-app collision note — so they are listed, and the LENGTH is
 # all this file needs from them).
 _BAND_WORDS = ("Long", "Neutral", "Cautious", "Short",
-               "Strong Bull", "Bullish", "Bearish", "Strong Bear")
+               "Strong Bull", "Bullish", "Bearish", "Strong Bear",
+               # the Momentum tile's (shared.console_read.MOMENTUM_TONE)
+               "Rising Fast", "Rising", "Flat", "Falling", "Falling Fast")
 _REGIME_WORDS = ("Balanced", "Whipsaw", "Stressed", "Trending", "Breakout",
                  "Rallying", "Firming", "Retreating", "Softening",
                  "Breakdown", "Unclear")
 
-# ⚠ MEASURED FOR A FACE THIS PAGE NO LONGER LOADS, AND DELIBERATELY UNCHANGED.
-# Until 2026-09-19 the Desk carried its own JetBrains Mono, which advances
-# 0.6em: browser-measured on the running page, "Strong Bear" (11 chars) was
-# 126px at 19px, 159 at 24 and 185 at 28, i.e. 0.6 x size x len to the pixel.
-# The kit migration dropped that page-scoped font, so the page stands on the
-# app's PROPORTIONAL face and this is now an ESTIMATE rather than a
-# measurement. It was kept rather than adjusted: lowering it would weaken the
-# guard on a number nobody has measured, and raising it would fail on one. It
-# wants a browser re-measurement.
-_MONO_ADVANCE = 0.6
+# Re-measured in the browser 2026-11-30 on the app's proportional face (the
+# Desk's own JetBrains Mono, which advanced 0.6em, went on 2026-09-19): at 22px
+# "Strong Bear" (11 chars) is 120px and "Falling Fast" (12) is 116px, an
+# advance of 0.50em and 0.44em. 0.55 keeps a tenth of margin over the widest
+# measured word; the name is kept for the tests that read it.
+_MONO_ADVANCE = 0.55
 _TILE_PAD_PX = 20          # ``_TILE``'s px-[10px], both sides
 
 
@@ -1627,11 +1641,16 @@ def test_the_strip_still_fits_one_row_at_the_pages_documented_minimum():
     At the documented 1877px minimum the page hands its content 1698px. The
     strip spends that on the 168px clock, three verdict tiles and five 16px
     gaps; what is left is split between the two score cards, which carry a
-    415px floor of their own. Cross that and the row wraps — at a width the
-    page claims to support."""
+    floor of their own. Cross that and the row wraps — at a width the
+    page claims to support. (Four verdict tiles and six gaps since the
+    Momentum tile, 2026-11-30.)"""
     CONTENT_AT_MIN_PX = 1698        # browser-measured at innerWidth 1877
-    CLOCK_PX, GAP_PX, GAPS, CARD_FLOOR_PX = 168, 16, 5, 415
-    tiles = 3 * _cls_px(d._STRIP_VERDICT_W, "w")
+    CLOCK_PX, GAP_PX = 168, 16
+    CARD_FLOOR_PX = _cls_px(d._STRIP_CARD_MIN, "min-w")
+    assert CARD_FLOOR_PX >= 340     # browser-measured: the card overflows at 320
+    n_tiles = len(d.signal_band_facts(None)) + 1          # + the regime tile
+    GAPS = 1 + 2 + n_tiles - 1      # clock, two cards and the tiles, between them
+    tiles = n_tiles * _cls_px(d._STRIP_VERDICT_W, "w")
     per_card = (CONTENT_AT_MIN_PX - CLOCK_PX - tiles - GAP_PX * GAPS) / 2
     assert per_card >= CARD_FLOOR_PX, (
         f"score cards get {per_card:.0f}px, under their {CARD_FLOOR_PX}px floor")

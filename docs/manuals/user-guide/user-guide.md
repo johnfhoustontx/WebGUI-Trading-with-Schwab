@@ -584,7 +584,7 @@ structure · what should I act on · what is being said.*
 
 | Panel | What it gives you |
 |-------|-------------------|
-| **Top strip** | Clock, two dials showing **Day / Week / Month** for sentiment and trend, then **Bias** (Long / Neutral / Cautious / Short), **Strength** (Strong Bull … Strong Bear) and the **market regime** word |
+| **Top strip** | Clock, two dials showing **Day / Week / Month** for sentiment and trend, then **Bias** (Long / Neutral / Cautious / Short), **Strength** (Strong Bull … Strong Bear), **Momentum** (Rising Fast … Falling Fast) and the **market regime** word |
 | **Dealer Positioning** | One row each for **$SPX, SPY, QQQ, $NDX** — price, gamma flip and distance to it, call and put walls, net gamma, and a pins-or-runs chip |
 | **Opportunity Board** | The six hottest names, with implied volatility and whether it is rising or falling, and a setup tag |
 | **Live Flow Alerts** | The newest unusual-options events. A row that names one contract can carry a bar under it: the estimated share of its volume that was bought (green), sold (red), or could not be told (grey) |

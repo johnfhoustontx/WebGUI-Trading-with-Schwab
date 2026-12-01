@@ -216,14 +216,16 @@ out loud and the arriving row glows for ten seconds (see *Spoken arrivals* below
 ### The panels
 
 **Top strip.** The clock; two dials showing **Day / Week / Month** for market
-**sentiment** and market **trend**; then three verdict tiles — **Bias**, **Strength**
+**sentiment** and market **trend**; then four verdict tiles — **Bias**, **Strength**, **Momentum**
 and the **market regime** word (Rallying, Balanced, Whipsaw, Stressed…).
 
 **Bias** and **Strength** are two readings of one number, the market sentiment
 composite. Bias says how to be positioned — **Long**, **Neutral**, **Cautious** or
 **Short**. Strength says where the score sits — **Strong Bull**, **Bullish**,
 **Neutral**, **Bearish** or **Strong Bear**. It says nothing about which way the
-score is moving; that is the Sentiment page's Momentum tile. They are the same two tiles the
+score is moving; that is **Momentum** — **Rising Fast**, **Rising**, **Flat**,
+**Falling** or **Falling Fast**, the score against its close three sessions ago.
+The two can disagree: a low score that is climbing reads Bearish and Rising. They are the same two tiles the
 Sentiment page's Signals column carries, and each is coloured from its own word, so
 the colour can never contradict the text beside it. Before either has been
 published they show a dash rather than "Neutral": Neutral is the middle reading,
@@ -232,7 +234,7 @@ and no reading at all is not the same thing.
 **Market Regime** is a separate and independent read — the tape's own committed
 direction, not the composite's — which is why it sits at the far end.
 
-**Hover Bias, Strength or the regime word** and a sentence explains what it means —
+**Hover Bias, Strength, Momentum or the regime word** and a sentence explains what it means —
 for Bias, the position size that band implies; for the regime word, what tends to
 work while the tape is in it. The regime hover is the same table the Market
 Regime Console's dial uses on `/sentiment`, so the two screens never explain the

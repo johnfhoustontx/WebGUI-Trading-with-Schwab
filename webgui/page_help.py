@@ -58,9 +58,11 @@ on · what is being said.*
   **sentiment** and **trend** (the three lines in each bar mark 25, 50
   and 75 on the 0 to 100 scale), then the three verdict tiles: **Bias**
   (how to be positioned — Long / Neutral / Cautious / Short),
-  **Strength** (where the sentiment score sits — Strong Bull … Strong Bear)
+  **Strength** (where the sentiment score sits — Strong Bull … Strong Bear),
+  **Momentum** (which way that score has moved in three sessions — Rising
+  Fast, Rising, Flat, Falling, Falling Fast)
   and the **market regime** word (Rallying / Balanced / Whipsaw / Stressed…).
-  The first two are the Sentiment page's Bias and Strength, read off the same
+  The first three are the Sentiment page's Bias, Strength and Momentum, read off the same
   composite score; the Desk never computes its own. **Hover any of the three
   words** and a sentence explains what it means and what tends to work in it.
 - **Bull / Bear sectors** — a chip for each of the eleven sectors, and every chip
