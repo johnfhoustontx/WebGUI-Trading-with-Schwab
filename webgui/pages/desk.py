@@ -853,6 +853,20 @@ def regime_display(regime_view):
     }
 
 
+def regime_tone(reg):
+    """The regime word's colour: follows the direction the service committed,
+    and ONLY when it committed one — a fixed green would paint "Retreating" as
+    bullish. The Symbol page's regime chip reads it (``pages/symbol.py``); the
+    Desk's own strip no longer prints the word, so nothing here calls it.
+    Removing it on 2026-11-30 broke the Symbol page for one promote."""
+    if reg.get("unclear"):
+        return MUTED
+    direction = reg.get("direction")
+    if direction:
+        return CON_POS if direction > 0 else CON_NEG
+    return LABEL
+
+
 # ── the Market report (cache:market:summary) ─────────────────────────────────
 # market_svc reads the latest published market report off its page and
 # publishes which report it is and where it lives (no Claude call of its own).
