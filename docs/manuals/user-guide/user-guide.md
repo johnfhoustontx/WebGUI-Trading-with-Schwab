@@ -584,7 +584,7 @@ structure · what should I act on · what is being said.*
 
 | Panel | What it gives you |
 |-------|-------------------|
-| **Top strip** | Clock, then four gauges, each a half dial of five coloured segments with a needle: **Sentiment** (Bearish … Bullish), **Trend** (Strong Down … Strong Up), **Momentum** (Falling Fast … Rising Fast) and **Regime** (Balanced … Stressed). The W and M pointers on Sentiment and Trend are the week and month readings; hover a gauge for the reading in words and numbers |
+| **Top strip** | Clock, then four gauges, each a half dial of five coloured segments with a needle: **Sentiment** (Bearish … Bullish), **Trend** (Strong Down … Strong Up), **Momentum** (Falling Fast … Rising Fast) and **Regime** (Stressed … Balanced). The W and M pointers on Sentiment and Trend are the week and month readings; hover a gauge for the reading in words and numbers |
 | **Dealer Positioning** | One row each for **$SPX, SPY, QQQ, $NDX** — price, gamma flip and distance to it, call and put walls, net gamma, and a pins-or-runs chip |
 | **Opportunity Board** | The six hottest names, with implied volatility and whether it is rising or falling, and a setup tag |
 | **Live Flow Alerts** | The newest unusual-options events. A row that names one contract can carry a bar under it: the estimated share of its volume that was bought (green), sold (red), or could not be told (grey) |

@@ -61,8 +61,8 @@ on · what is being said.*
   **Trend** (the trend score — Strong Down / Down / Flat / Up / Strong Up),
   **Momentum** (which way the sentiment score has moved in three sessions —
   Falling Fast / Falling / Flat / Rising / Rising Fast)
-  and **Regime** (Balanced / Trending / Breakout / Whipsaw / Stressed, calm
-  on the left to stressed on the right).
+  and **Regime** (Stressed / Whipsaw / Breakout / Trending / Balanced).
+  On all four the left end is red and the right end is green.
   The **needle** is today's reading. On Sentiment and Trend the small **W**
   and **M** pointers on the rim are the week and month readings. A dimmed
   gauge with no needle has no reading yet. Sentiment and Momentum are the

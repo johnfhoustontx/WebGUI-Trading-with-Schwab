@@ -335,15 +335,6 @@ REGIME_NOTES = {"mean_reversion": "TWO-SIDED FLOW",
                 "crisis": "VOL EXPANSION"}
 
 
-def regime_position(key):
-    """The centre of a regime KEY's segment on the Regime gauge, whose
-    segments are ``REGIME_ORDER`` left to right (calm to stressed). A regime
-    has no position inside itself. None for a key that is not a regime."""
-    if key not in REGIME_ORDER:
-        return None
-    return (REGIME_ORDER.index(key) + 0.5) / len(REGIME_ORDER)
-
-
 ZERO_NOTE = "DORMANT"          # a regime at exactly zero is not doing its thing
 EMERGING_FLOOR = 0.005         # below this a share "was at nothing"
 SESSION_GAP_SEC = 4 * 60 * 60  # a session boundary

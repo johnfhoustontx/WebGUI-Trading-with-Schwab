@@ -83,10 +83,15 @@ def test_the_trend_needle_is_the_score_over_five_equal_bands():
 
 
 def test_a_regime_points_at_the_middle_of_its_own_segment():
-    assert [CR.regime_position(k) for k in CR.REGIME_ORDER] == pytest.approx(
-        [0.1, 0.3, 0.5, 0.7, 0.9])
-    assert CR.regime_position("Whipsaw") is None     # a word is not a key
-    assert CR.regime_position(None) is None
+    """Stressed is the LEFT end, like the bad end of the other three gauges."""
+    assert [DG.regime_needle(k) for k in CR.REGIME_ORDER] == pytest.approx(
+        [0.9, 0.7, 0.5, 0.3, 0.1])       # balanced ... crisis
+    assert DG.regime_needle("Whipsaw") is None     # a word is not a key
+    assert DG.regime_needle(None) is None
+    # The needle lands on the segment that carries the regime's own label.
+    for key in CR.REGIME_ORDER:
+        seg = int(DG.regime_needle(key) * 5)
+        assert DG.REGIME_SEGMENTS[seg][0] == CR.REGIME_LABELS[key]
 
 
 @pytest.mark.parametrize("absent", [None, "", "x", float("nan"), float("inf")])
@@ -111,12 +116,13 @@ def test_the_four_gauges_in_their_order_with_five_segments_each():
         "Falling Fast", "Falling", "Flat", "Rising", "Rising Fast"]
 
 
-def test_regime_runs_calm_to_stressed_green_to_red():
+def test_every_gauge_runs_red_to_green_left_to_right():
+    """The four must read alike. Regime ran green to red for a few hours."""
     assert DG.REGIME_SEGMENTS == (
-        ("Balanced", "green"), ("Trending", "lime"), ("Breakout", "yellow"),
-        ("Whipsaw", "orange"), ("Stressed", "red"))
-    # The other three run the other way: the left end is the bad one.
-    assert DG.SENTIMENT_SEGMENTS[0][1] == "red"
+        ("Stressed", "red"), ("Whipsaw", "orange"), ("Breakout", "yellow"),
+        ("Trending", "lime"), ("Balanced", "green"))
+    for key in DG.ORDER:
+        assert [tone for _l, tone in DG.SEGMENTS[key]] == list(G.BAD_TO_GOOD)
 
 
 def test_sentiment_needle_is_the_day_and_the_markers_are_week_and_month():
@@ -163,7 +169,7 @@ def test_regime_points_at_the_committed_regime_and_names_the_direction():
     reg = {"word": "Rallying", "line": "▲ Rallying", "tip": "Follow it.",
            "committed_label": "trending", "unclear": False}
     f = DG.regime_gauge(reg)
-    assert f["needle"] == pytest.approx(0.3)
+    assert f["needle"] == pytest.approx(0.7)       # Trending, fourth segment
     assert f["tip"] == "▲ Rallying. Follow it."
 
 

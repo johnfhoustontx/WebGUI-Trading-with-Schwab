@@ -4,7 +4,14 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-11-30 (**The Desk's top strip is four gauges.**)
+**Last updated:** 2026-11-30 (**The Regime gauge runs red to green like the other three.**)
+
+- The Regime gauge was drawn calm to stressed, green on the left. It is now
+  Stressed, Whipsaw, Breakout, Trending, Balanced, red on the left, and its
+  needle points at the same regime in its new place
+  (`desk_gauges.regime_needle`).
+
+**Prior —** 2026-11-30 (**The Desk's top strip is four gauges.**)
 
 - By request, from a reference image: the strip is the clock and four half-dial
   gauges of one size, **Sentiment**, **Trend**, **Momentum** and **Regime**.
@@ -18,9 +25,8 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
   numbers, the Trend flight word and the Regime direction are in each gauge's
   hover. A gauge with no reading is dimmed and has no needle.
 - Needle positions: `shared.console_read.band_position` (five equal segments
-  over the unequal score bands), `trend_position`, `regime_position`, and the
-  service's new `derived.momentum_pos`. Regime runs calm to stressed, green to
-  red, the reverse of the other three.
+  over the unequal score bands), `trend_position`, and the service's new
+  `derived.momentum_pos`.
 - New: `webgui/pages/gauge3d.py` (the drawing) and `pages/desk_gauges.py` (the
   four gauges' facts). Removed from `desk.py`: the compact score card, its
   meters, the verdict tiles and their helpers. The strip is about 162px tall

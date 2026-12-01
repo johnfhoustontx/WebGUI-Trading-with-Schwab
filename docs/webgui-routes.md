@@ -1469,7 +1469,8 @@ gauges: Sentiment, Trend, Momentum, Regime. `pages/desk_gauges.py` builds each
 gauge's facts (segments, needle position, W / M rim markers, hover) and
 `pages/gauge3d.py` draws one SVG, mounted with `ui.html` and replaced only
 when it changes. Needle positions are `shared.console_read`'s
-(`band_position`, `trend_position`, `regime_position`); Momentum's is the
+(`band_position`, `trend_position`) and `desk_gauges.regime_needle`; every gauge
+runs red to green, so Regime is drawn stressed to balanced; Momentum's is the
 service's `derived.momentum_pos`, because its bands are Tier-2 config. A gauge
 with no reading is dimmed with no needle. Each tile is `min-w-[250px]` and the
 dial is capped at 230px, about 128px tall; the strip is about 162px.

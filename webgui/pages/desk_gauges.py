@@ -18,16 +18,18 @@ What moved where:
 from pages import gauge3d as G
 from shared import console_read as _cr
 
-# Left to right. Regime runs calm to stressed, green to red: the reverse of the
-# other three, where the left end is the bad one.
-_GOOD_TO_BAD = tuple(reversed(G.BAD_TO_GOOD))
+# Left to right, every gauge runs red to green, so the four read alike: the
+# left end is the bad one. Regime is therefore drawn STRESSED to BALANCED, the
+# reverse of ``console_read.REGIME_ORDER`` (it ran calm to stressed, green to
+# red, for a few hours on 2026-11-30 and looked unlike the other three).
+_REGIME_LEFT_TO_RIGHT = tuple(reversed(_cr.REGIME_ORDER))
 
 SENTIMENT_SEGMENTS = tuple(zip(_cr.BIAS_WORDS, G.BAD_TO_GOOD))
 TREND_SEGMENTS = tuple(zip(_cr.TREND_GAUGE_WORDS, G.BAD_TO_GOOD))
 MOMENTUM_SEGMENTS = tuple(zip(_cr.MOMENTUM_WORDS, G.BAD_TO_GOOD))
 REGIME_SEGMENTS = tuple(
     (_cr.REGIME_LABELS[key], tone)
-    for key, tone in zip(_cr.REGIME_ORDER, _GOOD_TO_BAD))
+    for key, tone in zip(_REGIME_LEFT_TO_RIGHT, G.BAD_TO_GOOD))
 
 SEGMENTS = {"sentiment": SENTIMENT_SEGMENTS, "trend": TREND_SEGMENTS,
             "momentum": MOMENTUM_SEGMENTS, "regime": REGIME_SEGMENTS}
@@ -114,13 +116,20 @@ def momentum_gauge(derived, picture=""):
                   tip=_tip(word, change, picture) if word else "")
 
 
+def regime_needle(key):
+    """The middle of a regime KEY's segment as THIS gauge draws it (stressed
+    on the left), or None for a key that is not a regime."""
+    if key not in _REGIME_LEFT_TO_RIGHT:
+        return None
+    return (_REGIME_LEFT_TO_RIGHT.index(key) + 0.5) / len(_REGIME_LEFT_TO_RIGHT)
+
+
 def regime_gauge(reg):
     """``reg`` is ``desk.regime_display``'s dict. The needle points at the
     COMMITTED regime's segment; the direction word (Rallying, Retreating) is
     in the hover. An unclear read has no needle."""
     r = reg if isinstance(reg, dict) else {}
-    pos = None if r.get("unclear") else _cr.regime_position(
-        r.get("committed_label"))
+    pos = None if r.get("unclear") else regime_needle(r.get("committed_label"))
     line = str(r.get("line") or r.get("word") or "").strip()
     return _facts("regime", REGIME_SEGMENTS, pos,
                   tip=_tip(line, str(r.get("tip") or "")) if line else "")

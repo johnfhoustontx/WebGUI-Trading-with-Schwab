@@ -224,15 +224,14 @@ segments with a needle, and nothing else is printed on the tile.
 | **Sentiment** | Bearish, Leans Bearish, Neutral, Leans Bullish, Bullish | Today's sentiment score |
 | **Trend** | Strong Down, Down, Flat, Up, Strong Up | Today's trend score, in five 20-point bands |
 | **Momentum** | Falling Fast, Falling, Flat, Rising, Rising Fast | The sentiment score against its close three sessions ago |
-| **Regime** | Balanced, Trending, Breakout, Whipsaw, Stressed | The middle of the current regime's segment |
+| **Regime** | Stressed, Whipsaw, Breakout, Trending, Balanced | The middle of the current regime's segment |
 
 On Sentiment and Trend the two small pointers on the rim, **W** and **M**, are the
 week and month readings, so today can be read against its recent normal. The
 segments are drawn the same width although the score bands are not (Sentiment's
 are 0 to 3, 3 to 5, 5 to 7, 7 to 9 and 9 to 10): the needle sits as far through
-its segment as the score is through its band. Regime runs calm (green, left) to
-stressed (red, right), the reverse of the other three, where the left end is the
-weak one.
+its segment as the score is through its band. All four run red on the left to
+green on the right, so Regime is drawn stressed to balanced.
 
 The Sentiment gauge is the Sentiment page's **Bias**: the same score through the
 same five words. It says nothing about which way the score is moving; that is
