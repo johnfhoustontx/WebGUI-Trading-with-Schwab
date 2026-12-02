@@ -24,6 +24,8 @@ DEFAULTS = {
         "last": ["IRA"],
         # Two spreads that are one trade (a butterfly, an iron condor) are one row.
         "combine": True,
+        # Days of fills read to rebuild each option contract's lots.
+        "lots_lookback_days": 90,
     },
     "stop_alerts": {
         "enabled": True,
@@ -163,6 +165,19 @@ def holdings_combine() -> bool:
     section = load_raw().get("holdings")
     value = section.get("combine") if isinstance(section, dict) else None
     return value if isinstance(value, bool) else DEFAULTS["holdings"]["combine"]
+
+
+def holdings_lots_lookback_days() -> int:
+    """How many days of each account's fills are read to rebuild an option
+    contract's lots (``[holdings] lots_lookback_days``, 1..365; anything else
+    is the default). A contract opened before the window has no lots and is
+    split between spreads by contract count."""
+    section = load_raw().get("holdings")
+    v = section.get("lots_lookback_days") if isinstance(section, dict) else None
+    if isinstance(v, bool) or not isinstance(v, (int, float)) \
+            or not math.isfinite(v) or not 1 <= v <= 365:
+        return DEFAULTS["holdings"]["lots_lookback_days"]
+    return int(v)
 
 
 def goes_last(label, words) -> bool:

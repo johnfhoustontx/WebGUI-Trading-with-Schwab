@@ -43,6 +43,7 @@ if str(PORTFOLIO_ANALYZER) not in sys.path:
 from src.benchmark import load_benchmark_weights  # noqa: E402
 from src.data import PortfolioData  # noqa: E402
 from src.day_pl import correct_option_day_pl  # noqa: E402
+from src.lots import open_lots  # noqa: E402
 from src.entries import weighted_avg_entry  # noqa: E402
 from src.evaluation import compute_baseline, evaluate_portfolio  # noqa: E402
 from src.live import (  # noqa: E402, F401  (re-exported for the scheduler's two stream workers)
@@ -139,27 +140,39 @@ def _session_day(now=None) -> str | None:
     return today.isoformat() if market_calendar.is_trading_day(today) else None
 
 
-def fetch_accounts(data, day=_TODAY) -> list:
+def _today_ct(now=None) -> str:
+    return (now or _dt.now(_CT)).date().isoformat()
+
+
+def fetch_accounts(data, day=_TODAY, today=None) -> list:
     """``[{"label", "positions", "cash"}]``, one per linked account; raises on
     a total failure. The account number is turned into its label here and
     dropped. ``cash`` is ``None`` when the proxy sent none. Schwab's order,
     except that an account ``config/portfolio.toml [holdings] last`` names
     (shipped: an IRA) comes after the others.
 
-    On a trading day (``day``, an ISO date; ``None`` turns it off) each
-    option leg's day P/L is rebuilt from the day's fills and yesterday's
-    close (:func:`_rebuild_day_pl`) rather than taken from Schwab."""
+    Each account's fills of the last ``[holdings] lots_lookback_days``
+    (through ``today``, the Central date) are read with its positions. Each
+    option leg then carries its open ``lots`` (``src/lots.py``), so a leg two
+    spreads share is split between them by when each part was opened. On a
+    trading day (``day``, an ISO date; ``None`` turns it off) each option
+    leg's day P/L is also rebuilt from the day's fills and yesterday's close
+    (:func:`_rebuild_day_pl`) rather than taken from Schwab."""
     if day is _TODAY:
         day = _session_day()
-    raw = (data.get_account_positions(fills_on=day) if day
-           else data.get_account_positions())
+    today = today or _today_ct()
+    start = (datetime.date.fromisoformat(today) - datetime.timedelta(
+        days=portfolio_config.holdings_lots_lookback_days())).isoformat()
+    raw = data.get_account_positions(fills_on=today, fills_from=start)
     out = []
     for i, acct in enumerate(raw):
         out.append({"label": account_label(acct.get("account_number"), i),
                     "positions": list(acct.get("positions") or []),
                     "cash": acct.get("cash")})
+    fills = [acct.get("fills") for acct in raw]
     if day:
-        _rebuild_day_pl(data, out, [acct.get("fills") for acct in raw], day)
+        _rebuild_day_pl(data, out, fills, day)
+    _attach_lots(out, fills, today)
     out = portfolio_config.order_accounts(out)
     _fill_names(data, [p for a in out for p in a["positions"]])
     return out
@@ -182,7 +195,30 @@ def _rebuild_day_pl(data, accounts, fills, day) -> None:
         _log.warning("option closes unavailable, day P/L partly Schwab's: %s", exc)
         closes = {}
     for acct, f in zip(accounts, fills):
-        acct["positions"] = correct_option_day_pl(acct["positions"], f, closes, day)
+        acct["positions"] = [
+            {**p, "prev_close": closes[p.get("symbol")]}
+            if p.get("asset_type") == "OPTION" and p.get("symbol") in closes else p
+            for p in correct_option_day_pl(acct["positions"], f, closes, day)]
+
+
+def _attach_lots(accounts, fills, today) -> None:
+    """Each option leg with its open ``lots`` (``src/lots.py``) when the
+    account's fills rebuild its quantity exactly; otherwise none, and a leg
+    two spreads share is split by contract count. ``fills[i]`` is account
+    ``i``'s fills (``None``: unknown)."""
+    for acct, f in zip(accounts, fills):
+        if not f:
+            continue
+        by_symbol: dict = {}
+        for fill in f:
+            if fill.get("asset_type") == "OPTION":
+                by_symbol.setdefault(fill.get("symbol"), []).append(fill)
+        positions = []
+        for p in acct["positions"]:
+            lots = (open_lots(by_symbol.get(p.get("symbol")), p.get("quantity"), today)
+                    if p.get("asset_type") == "OPTION" else None)
+            positions.append({**p, "lots": lots} if lots else p)
+        acct["positions"] = positions
 
 
 # A stock's name does not change: each one is asked for once per process.

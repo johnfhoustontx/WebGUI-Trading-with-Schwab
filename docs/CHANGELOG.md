@@ -4,7 +4,27 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-02 (**Portfolio: an option's Day P/L and Change % are worked out, not Schwab's.**)
+**Last updated:** 2026-12-02 (**Portfolio: a leg two spreads share is split by its lots.**)
+
+- The short SOFI 13.50 put (42) is held in two spreads: 22 sold 12-01 at 0.12
+  with the 14.50 put, 20 sold 12-02 at 0.15 with the 14.00 put. It was split
+  by contract count, so the spread opened that morning showed the leg's
+  blended price (Trade Price 0.27, filled at 0.25) and a share of the older
+  contracts' day.
+- Each account's fills of the last `[holdings] lots_lookback_days` (90) are
+  now read with its positions (the same one `/transactions` call per account
+  as the day's fills, over a wider window), and each option leg carries its
+  open lots, first in first out (`portfolio-analyzer/src/lots.py`), only when
+  they rebuild Schwab's quantity exactly. `grouping.pair_options` gives each
+  pair the lots of both legs opened the SAME day first, then the oldest; a
+  part's entry, unrealized and day P/L are its lots' own, and what the leg's
+  figure holds beyond the fills (the fees) is spread per contract so the parts
+  add up to the leg. A leg with no lots is split by count as before; lots are
+  dropped when two accounts' rows of one contract are folded.
+- The two SOFI rows now read 0.46 / -$22.00 / -1.74% (held from 12-01; 0.46
+  is 0.45 plus the fees) and 0.25 / -$100.00 / -20.00% (opened that day).
+
+**Prior —** 2026-12-02 (**Portfolio: an option's Day P/L and Change % are worked out, not Schwab's.**)
 
 - The SOFI Put Debit Spread 13.50 / 14.50 read **+153.14%** Change % and
   **+$765.29** Day P/L at 11:2x CT, on a day it fell (0.575 at yesterday's close,
@@ -21,9 +41,8 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
   `/quotes` call: one extra request per account and one per rebuild (every
   120 s in the session). Unknown fills, or no close for a leg held overnight,
   keep Schwab's figure. The live mark ticks carry the corrected figure.
-- Known and left: a short leg shared by two spreads is split between them by
-  contract count, so a spread opened today gets a blend of the leg's overnight
-  and today's moves, and its Trade Price is the leg's blended average.
+- A short leg shared by two spreads was still split between them by contract
+  count; fixed the same day (the entry above).
 
 **Prior —** 2026-12-02 (**The Desk's Regime gauge keeps its needle on a weak sample.**)
 

@@ -225,6 +225,15 @@ def test_event_settings_are_read_and_a_bad_value_is_that_keys_default(monkeypatc
     assert pc.events() == pc.DEFAULTS["events"]
 
 
+def test_the_lots_lookback_is_read_and_bounded(monkeypatch):
+    assert pc.holdings_lots_lookback_days() == 90
+    _with(monkeypatch, {"holdings": {"lots_lookback_days": 30}})
+    assert pc.holdings_lots_lookback_days() == 30
+    for bad in (0, 400, True, "30", float("nan")):
+        _with(monkeypatch, {"holdings": {"lots_lookback_days": bad}})
+        assert pc.holdings_lots_lookback_days() == 90
+
+
 def test_two_spreads_that_are_one_trade_are_combined_as_shipped(monkeypatch):
     assert pc.holdings_combine() is True
     _with(monkeypatch, {"holdings": {"combine": False}})

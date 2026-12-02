@@ -41,15 +41,17 @@ class PortfolioData:
         r = _checked(self.session.get(f"{self.base}/positions", timeout=30))
         return r.json().get("positions", [])
 
-    def get_account_positions(self, fills_on: str | None = None) -> list[dict]:
+    def get_account_positions(self, fills_on: str | None = None,
+                              fills_from: str | None = None) -> list[dict]:
         """Each linked account's own positions, in Schwab's account order.
 
         ``[{"account_number": str, "positions": [...], "cash": float | None}]``
         (``cash`` is the account's cash balance, ``None`` when the proxy sent
         none). With ``fills_on`` (an ISO date) each account also carries
-        ``fills``: its trade rows of that day from ``/transactions``, or
-        ``None`` when that read failed (the positions still stand). The
-        option legs' day P/L is rebuilt from them (``src/day_pl.py``). The SAME per-account
+        ``fills``: its trade rows from ``fills_from`` (default: the same day)
+        through ``fills_on``, from ``/transactions``, or ``None`` when that
+        read failed (the positions still stand). The option legs' day P/L
+        (``src/day_pl.py``) and lots (``src/lots.py``) are rebuilt from them. The SAME per-account
         calls the proxy's merged ``/positions`` makes, done here so the account
         each position sits in survives (the Holdings tab shows them by
         account). An account whose fetch fails is skipped; only a total
@@ -71,7 +73,7 @@ class PortfolioData:
                 if fills_on:
                     try:
                         entry["fills"] = self.get_transactions(
-                            acct["hashValue"], fills_on, fills_on)
+                            acct["hashValue"], fills_from or fills_on, fills_on)
                     except Exception:  # noqa: BLE001 - no fills: Schwab's day P/L stands
                         entry["fills"] = None
                 out.append(entry)

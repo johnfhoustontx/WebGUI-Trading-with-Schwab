@@ -5021,6 +5021,13 @@ traded today. On a trading day the app works an option's Day P/L out itself, fro
 the contract's own close and the day's fills, because Schwab's figure can be wrong on
 a leg traded on recent days; when either is missing, Schwab's figure is shown.
 
+When one contract is in two spreads (a short put sold twice, each time with a
+different long put), each spread gets the contracts opened the same day as its
+other leg, at their own price: its Trade Price, Unrealized P/L and Day P/L are its
+own, not the shared leg's average. Commissions are shared out per contract. A
+contract opened more than 90 days ago (Settings → Configuration → Portfolio) is
+shared out by contract count instead.
+
 **Other** — anything that is neither (a future, a bond, a money-market fund), so no
 position is left off the page.
 

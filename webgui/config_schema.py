@@ -3808,6 +3808,12 @@ _PORTFOLIO = ConfigFile(
                   "the stop notices and Rescue then read it as one trade, and "
                   "a stop order on just one of the two spreads no longer "
                   "matches it.", kind="bool"),
+            Field("holdings.lots_lookback_days", "Fills read to split a shared leg",
+                  "A contract held in two spreads is split between them by "
+                  "when each part was opened, at its own price. This many days "
+                  "of the account's fills are read to tell; a contract opened "
+                  "earlier is split by contract count.",
+                  kind="int", unit="days", min=1, max=365, step=1),
         )),
         Section("Stop notices", "A push when an open option trade in a Schwab "
                 "account is close to its stop, and a second when it is through "

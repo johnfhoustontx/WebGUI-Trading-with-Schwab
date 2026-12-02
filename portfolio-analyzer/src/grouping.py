@@ -17,9 +17,18 @@ way a broker's own position view does it: within one account, underlying,
 expiration and right, the long/short pair with the CLOSEST strikes pairs first,
 then the next closest, until one side runs out. Contracts pair one for one; a
 leg with more contracts than its partner pairs the partner's count and the rest
-stays a single option. That remainder's market value and P&L are the leg's
-share by contract count. Two expirations never pair (a calendar stays two
+stays a single option. Two expirations never pair (a calendar stays two
 options).
+
+**A leg split between groups is split by its LOTS** when the position carries
+them (``lots``, rebuilt from the account's fills by ``src/lots.py``): each
+pair takes the lots of both legs opened on the SAME day first, then the oldest.
+A part's entry price, unrealized P/L and day P/L are then its own lots' (the
+fees, and anything else Schwab's figures hold beyond the fills, spread per
+contract so the parts still add up to the leg). A leg with no lots is split by
+contract count. The SOFI 13.50 put of 2026-12-02 (22 sold 12-01 with one
+spread, 20 sold that morning with another) is why: by count, the spread opened
+that morning read the leg's blended price and a share of the older day.
 
 **Two spreads that are one trade become one row** (``combine_spreads``,
 2026-12-01; ``config/portfolio.toml [holdings] combine``). Within one account,
@@ -96,13 +105,17 @@ def _num(value) -> float:
     return 0.0 if out is None else out
 
 
-def _part(position: dict, contracts: float) -> dict:
+def _part(position: dict, contracts: float, taken=None) -> dict:
     """``position`` cut to ``contracts`` of its contracts (sign kept).
 
-    Market value and P&L scale by the share of contracts kept; the average
-    price is per contract and does not.
+    With ``taken`` (the lots this part holds, from :func:`_take`) the part is
+    priced from those lots (:func:`_lot_part`). Otherwise market value and P&L
+    scale by the share of contracts kept, and the average price, per
+    contract, does not.
     """
     qty = _num(position.get("quantity"))
+    if taken is not None and qty and abs(contracts) < abs(qty):
+        return _lot_part(position, contracts, taken)
     if not qty or abs(contracts) >= abs(qty):
         return dict(position)
     frac = abs(contracts) / abs(qty)
@@ -111,6 +124,111 @@ def _part(position: dict, contracts: float) -> dict:
     for key in ("market_value", "day_pl", "total_pl"):
         if position.get(key) is not None:
             out[key] = _num(position.get(key)) * frac
+    return out
+
+
+def _lots_of(position):
+    """The position's lots when they add up to its quantity, else None."""
+    lots = position.get("lots")
+    qty = _num(position.get("quantity"))
+    if not isinstance(lots, list) or not lots or not qty:
+        return None
+    try:
+        if abs(sum(float(lot["qty"]) for lot in lots) - qty) > 1e-9:
+            return None
+    except (KeyError, TypeError, ValueError):
+        return None
+    return lots
+
+
+def _take(avail, n, dates=()) -> list:
+    """``n`` contracts from ``avail`` (``[[left, lot], ...]``, oldest first,
+    consumed in place): lots dated in ``dates`` first, then the oldest.
+    ``[(lot, contracts)]``, contracts as a magnitude."""
+    out = []
+    for want_dated in (True, False):
+        for entry in avail:
+            if n <= 1e-9:
+                return out
+            left, lot = entry
+            if left <= 1e-9 or (want_dated and lot.get("date") not in dates):
+                continue
+            q = min(left, n)
+            entry[0] -= q
+            n -= q
+            out.append((lot, q))
+    return out
+
+
+def _match(avail_s, avail_l, n):
+    """The lots a pair of ``n`` contracts takes from its short and its long
+    leg (``None`` for a leg without lots): those opened on the same day as
+    lots of the other leg first, then the oldest."""
+    if avail_s is None or avail_l is None:
+        return (None if avail_s is None else _take(avail_s, n),
+                None if avail_l is None else _take(avail_l, n))
+    taken_s, taken_l = [], []
+    left = n
+    dates = sorted({e[1].get("date") for e in avail_s if e[0] > 1e-9}
+                   & {e[1].get("date") for e in avail_l if e[0] > 1e-9})
+    for date in dates:
+        q = min(left,
+                sum(e[0] for e in avail_s if e[1].get("date") == date),
+                sum(e[0] for e in avail_l if e[1].get("date") == date))
+        if q > 1e-9:
+            taken_s += _take(avail_s, q, (date,))
+            taken_l += _take(avail_l, q, (date,))
+            left -= q
+    if left > 1e-9:
+        taken_s += _take(avail_s, left)
+        taken_l += _take(avail_l, left)
+    return taken_s, taken_l
+
+
+def _lot_estimates(position, lots_q):
+    """``(total, day)`` the slices ``[(lot, contracts)]`` made, from their
+    own prices; ``day`` is None when a lot held overnight needs a close the
+    position does not carry."""
+    qty = _num(position.get("quantity"))
+    per = _num(position.get("market_value")) / qty      # per signed contract
+    close = _parsed_finite(position.get("prev_close"))
+    total, day = 0.0, 0.0
+    for lot, q in lots_q:
+        signed = q if qty > 0 else -q
+        value = per * signed
+        paid = signed * _num(lot.get("price")) * OPTION_MULTIPLIER
+        total += value - paid
+        if day is None:
+            continue
+        if lot.get("today"):
+            day += value - paid
+        elif close is None:
+            day = None
+        else:
+            day += value - signed * close * OPTION_MULTIPLIER
+    return total, day
+
+
+def _lot_part(position, contracts, taken) -> dict:
+    """``position`` cut to the lots ``taken``: each figure is the lots' own,
+    plus the part's share by contract count of what the whole leg's figure
+    holds beyond its lots (fees, mostly), so the parts add up to the leg."""
+    qty = _num(position.get("quantity"))
+    frac = abs(contracts) / abs(qty)
+    every = [(lot, abs(_num(lot.get("qty")))) for lot in position["lots"]]
+    whole_total, whole_day = _lot_estimates(position, every)
+    part_total, part_day = _lot_estimates(position, taken)
+    out = {k: v for k, v in position.items() if k != "lots"}
+    out["quantity"] = contracts if qty > 0 else -abs(contracts)
+    value = _num(position.get("market_value")) * frac
+    out["market_value"] = value
+    total = part_total + (_num(position.get("total_pl")) - whole_total) * frac
+    out["total_pl"] = total
+    if part_day is None or whole_day is None:
+        out["day_pl"] = _num(position.get("day_pl")) * frac
+    else:
+        out["day_pl"] = part_day + (_num(position.get("day_pl")) - whole_day) * frac
+    out["avg_price"] = abs(value - total) / (abs(contracts) * OPTION_MULTIPLIER)
     return out
 
 
@@ -162,6 +280,11 @@ def _merged_legs(*groups) -> list:
                 out[sym] = dict(leg)
                 continue
             have = out[sym]
+            # two lot-priced parts can differ in price: weight it by contracts
+            a, b = abs(_num(have.get("quantity"))), abs(_num(leg.get("quantity")))
+            if a + b and have.get("avg_price") is not None and leg.get("avg_price") is not None:
+                have["avg_price"] = (_num(have["avg_price"]) * a
+                                     + _num(leg["avg_price"]) * b) / (a + b)
             have["quantity"] = _num(have.get("quantity")) + _num(leg.get("quantity"))
             for key in ("market_value", "day_pl", "total_pl"):
                 if have.get(key) is not None or leg.get(key) is not None:
@@ -255,6 +378,12 @@ def pair_options(options: list, combine: bool = False) -> list:
     for _key, legs in buckets.items():
         # Remaining contracts per leg, by its index in ``legs``.
         left = {i: abs(_num(p.get("quantity"))) for i, (p, _o) in enumerate(legs)}
+        # Each leg's lots not yet given to a group (None: split by count).
+        avail = {}
+        for i, (p, _o) in enumerate(legs):
+            lots = _lots_of(p)
+            avail[i] = (None if lots is None
+                        else [[abs(_num(lot.get("qty"))), lot] for lot in lots])
         shorts = [i for i, (p, _o) in enumerate(legs) if _num(p.get("quantity")) < 0]
         longs = [i for i, (p, _o) in enumerate(legs) if _num(p.get("quantity")) > 0]
         pairs = sorted(
@@ -267,14 +396,16 @@ def pair_options(options: list, combine: bool = False) -> list:
                 continue
             short_pos, occ_s = legs[s]
             long_pos, occ_l = legs[l_]
-            groups.append(_spread(_part(short_pos, -left[s]), _part(long_pos, left[l_]),
+            taken_s, taken_l = _match(avail[s], avail[l_], n)
+            groups.append(_spread(_part(short_pos, -n, taken_s), _part(long_pos, n, taken_l),
                                   n, occ_s, occ_l))
             left[s] -= n
             left[l_] -= n
         for i, (pos, occ) in enumerate(legs):
             if left[i] > 0:
                 sign = 1 if _num(pos.get("quantity")) > 0 else -1
-                groups.append(_single(_part(pos, sign * left[i]), occ))
+                taken = None if avail[i] is None else _take(avail[i], left[i])
+                groups.append(_single(_part(pos, sign * left[i], taken), occ))
 
     if combine:
         groups = combine_spreads(groups)

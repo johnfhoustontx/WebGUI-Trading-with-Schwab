@@ -36,12 +36,12 @@ class _FakeData:
             raise RuntimeError("boom")
         return self._positions
 
-    def get_account_positions(self, fills_on=None):
+    def get_account_positions(self, fills_on=None, fills_from=None):
         """One account holding every position, unless ``by_account`` is set.
         With ``fills_on`` each account carries ``fills`` (``self.fills``)."""
         if self._raise_positions:
             raise RuntimeError("boom")
-        self.fills_on = fills_on
+        self.fills_on, self.fills_from = fills_on, fills_from
         if self.by_account is not None:
             accounts = self.by_account
         else:
@@ -273,7 +273,7 @@ def test_each_accounts_cash_reaches_its_card(monkeypatch):
 
 def test_build_raw_model_falls_back_to_the_merged_book():
     class _NoByAccount(_FakeData):
-        def get_account_positions(self, fills_on=None):
+        def get_account_positions(self, fills_on=None, fills_from=None):
             raise RuntimeError("one route down")
 
     data = _NoByAccount(positions=[_equity_position()])
@@ -452,7 +452,7 @@ def _leg(symbol, qty, avg, mv, day, total):
             "day_pl": day, "total_pl": total}
 
 
-def _sofi_data():
+def _sofi_data(with_history=False):
     data = _FakeData(positions=[
         _leg(_P145, 22.0, 0.576609, 1496.0, -132.0, 227.4602),
         _leg(_P140, 20.0, 0.40, 630.0, -170.0, -170.0),
@@ -462,6 +462,13 @@ def _sofi_data():
          "instruction": "BUY", "trade_date": "2026-12-02"},
         {"symbol": _P135, "asset_type": "OPTION", "quantity": 20.0, "price": 0.15,
          "instruction": "SELL", "trade_date": "2026-12-02"}]
+    if with_history:
+        data.fills = [
+            {"trade_id": "1", "symbol": _P145, "asset_type": "OPTION", "quantity": 22.0,
+             "price": 0.57, "instruction": "BUY", "trade_date": "2026-12-01"},
+            {"trade_id": "2", "symbol": _P135, "asset_type": "OPTION", "quantity": 22.0,
+             "price": 0.12, "instruction": "SELL", "trade_date": "2026-12-01"},
+        ] + data.fills
     data.closes = {_P145: 0.74, _P140: 0.3897, _P135: 0.165}
     return data
 
@@ -469,8 +476,9 @@ def _sofi_data():
 def test_option_legs_day_pl_is_rebuilt_from_the_days_fills(monkeypatch):
     monkeypatch.setattr(compute.live_orders_config, "accounts", lambda: [])
     data = _sofi_data()
-    accounts = compute.fetch_accounts(data, day="2026-12-02")
-    assert data.fills_on == "2026-12-02"
+    accounts = compute.fetch_accounts(data, day="2026-12-02", today="2026-12-02")
+    # the fills of the lots window ([holdings] lots_lookback_days, 90)
+    assert (data.fills_from, data.fills_on) == ("2026-09-03", "2026-12-02")
     assert data.asked_closes == sorted([_P145, _P140, _P135])
     days = {p["symbol"]: p["day_pl"] for p in accounts[0]["positions"]}
     assert days[_P145] == pytest.approx(-132.0)
@@ -478,28 +486,42 @@ def test_option_legs_day_pl_is_rebuilt_from_the_days_fills(monkeypatch):
     assert days[_P135] == pytest.approx(180.0)            # Schwab said +1,671
     # the fills are read here and never reach the model
     assert set(accounts[0]) == {"label", "positions", "cash"}
+    # each leg carries yesterday's close; today's fills alone do not rebuild
+    # the short leg's 42 contracts, so it has no lots (split by count)...
+    short = accounts[0]["positions"][2]
+    assert short["prev_close"] == 0.165 and "lots" not in short
+    # ...and with the 12-01 fills in the window it does
+    short = compute.fetch_accounts(_sofi_data(with_history=True), day="2026-12-02",
+                                   today="2026-12-02")[0]["positions"][2]
+    assert [(lot["qty"], lot["price"], lot["today"]) for lot in short["lots"]] \
+        == [(-22.0, 0.12, False), (-20.0, 0.15, True)]
+    assert short["day_pl"] == pytest.approx(180.0)
 
 
 def test_the_sofi_spread_no_longer_reads_plus_153_percent(monkeypatch):
     monkeypatch.setattr(compute.live_orders_config, "accounts", lambda: [])
     monkeypatch.setattr(compute, "_session_day", lambda now=None: "2026-12-02")
-    model, _ = compute.build_raw_model(_sofi_data(), trades=[], benchmark={},
-                                       classify=_flat_classify)
+    model, _ = compute.build_raw_model(_sofi_data(with_history=True), trades=[],
+                                       benchmark={}, classify=_flat_classify)
     rows = compute.format_payload(model, {}, proxy_up=True, streaming=False,
                                   errors=[])["account_groups"][0]["option_rows"]
     row = next(r for r in rows if r["strikes"] == "13.50 / 14.50")
     # the price was always right: 0.68 - 0.115 at the 11:25 read (0.57 on the
     # screenshot a few minutes earlier, with the 14.50 put at 0.69)
     assert row["price"] == "0.56"
-    assert row["day_pl"] == "-$37.71"                      # was +$765.29
-    assert row["change_pct"] == "-2.94%"                   # was +153.14%
+    # the short leg split by its lots: this spread holds the 22 sold 12-01
+    assert row["day_pl"] == "-$22.00"                      # was +$765.29
+    assert row["change_pct"] == "-1.74%"                   # was +153.14%
+    assert row["trade_price"] == "0.46"                    # 0.45 + fees
+    today = next(r for r in rows if r["strikes"] == "13.50 / 14.00")
+    assert (today["trade_price"], today["day_pl"], today["change_pct"]) == (
+        "0.25", "-$100.00", "-20.00%")                     # was 0.27, +$645.71
 
 
 def test_no_trading_day_and_no_fills_keep_schwabs_figures(monkeypatch):
     monkeypatch.setattr(compute.live_orders_config, "accounts", lambda: [])
     data = _sofi_data()
     accounts = compute.fetch_accounts(data, day=None)       # not a trading day
-    assert data.fills_on is None
     assert accounts[0]["positions"][2]["day_pl"] == 1671.0
     data = _sofi_data()
     data.fills = None                                       # the fills read failed

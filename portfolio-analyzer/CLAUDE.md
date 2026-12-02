@@ -90,6 +90,11 @@ access or a local token file.
   yesterday's close and the day's fills. ⚠ Schwab's `currentDayProfitLoss` is
   NOT trusted on an option leg (it was +$1,671 on a leg that moved +$180,
   2026-12-02); never feed it back in where this module's figure exists.
+- **`lots.py`** — an option contract's open lots, first in first out, from
+  one account's fills; `None` unless they rebuild the position exactly.
+  `grouping.pair_options` splits a leg two groups share by these lots (same
+  day as the partner leg first); without them, by contract count. Lots are
+  one account's: `shared.positions.merge_positions` drops them on a fold.
 - **`view_model.py`** / **`entries.py`** — GUI-facing view model and trade-entry
   shaping.
 

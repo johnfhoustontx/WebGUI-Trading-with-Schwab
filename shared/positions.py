@@ -43,5 +43,8 @@ def merge_positions(positions: list) -> list:
         cost = sum(float(r.get("avg_price", 0)) * abs(float(r.get("quantity", 0)))
                    for r in rows)
         merged["avg_price"] = (cost / abs_qty) if abs_qty else 0.0
+        # Lots belong to ONE account's position (portfolio-analyzer
+        # src/lots.py): the first row's would be wrong for the sum.
+        merged.pop("lots", None)
         out.append(merged)
     return out

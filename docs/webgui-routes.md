@@ -1860,7 +1860,12 @@ then Shares / Options / Other tables inside it. The rows are the service's
   (quantity − today's signed fills) × the contract's quote `closePrice` × 100 −
   today's net cost. Fills are each account's `/transactions` of the day, read
   with its positions; the closes are ONE `/quotes` call. Unknown fills keep
-  every Schwab figure of that account; no close keeps a held leg's. Unrealized % is `pl_fraction`: P/L over
+  every Schwab figure of that account; no close keeps a held leg's.
+  A leg two spreads share is split by its LOTS (`src/lots.py`, first in first
+  out over `[holdings] lots_lookback_days` of fills, used only when they
+  rebuild Schwab's quantity exactly): each pair takes the lots opened the same
+  day as its other leg first, at their own price and day, the fees spread per
+  contract. With no lots the split is by contract count. Unrealized % is `pl_fraction`: P/L over
   `|market_value - total_pl|`, the cost or the credit. The Name is Schwab's
   `instrument.description` off the positions call; a share with none gets one
   from ONE batched `/instruments?projection=symbol-search` call for the symbols

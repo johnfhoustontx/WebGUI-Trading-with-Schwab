@@ -31,6 +31,12 @@ last = ["IRA"]
 # and a working stop order on just one of the two spreads no longer matches
 # it. false shows the two spreads apart again.
 combine = true
+# A contract held in two spreads (one short put sold twice, with two different
+# long puts) is split between them by its LOTS: each spread gets the contracts
+# opened the same day as its other leg, at their own price and day. The lots
+# are rebuilt from this many days of the account's fills; a contract opened
+# before the window is split by contract count instead.
+lots_lookback_days = 90
 
 [stop_alerts]
 # A notice when an open OPTION trade in a Schwab account is close to its stop,
