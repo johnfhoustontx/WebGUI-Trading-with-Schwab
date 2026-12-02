@@ -3887,20 +3887,27 @@ the button, and the on/off switch, are under Settings → Configuration →
 
 **Review: Claude's read of any trade.** Every option trade on the Holdings tab
 has a **Review** button in the last column, whatever its progress (an *At risk*
-trade has **Rescue** under it). It asks Claude which moves would keep more of
+trade also has **Rescue**, in faded red, at the column's far right). It asks Claude which moves would keep more of
 the gain or cut the loss from here. It takes up to two minutes.
 
 The moves are the app's own, priced from the live option chain: the rescue
-menu above, and while the trade is in profit three more kinds:
+menu above, and while the trade is in profit four more kinds:
 
 | Move | When | What it does |
 |---|---|---|
 | **Roll up / down N widths for more credit** | A put or call credit spread in profit | Closes the spread and sells the same width one or two widths nearer the price, same expiry, while the new short stays out of the money. More credit in; a smaller move now reaches the short strike. |
 | **Roll the short put / call N steps for more credit** | A short option in profit | The same for a single short option, a step of 5% of the strike. |
 | **Roll up / down N steps and take cash out** | A long call or put in profit | Sells the option and buys one further out of the money, same expiry: cash comes off the table and a smaller bet stays on. |
+| **Close N of M contracts (take part off)**, **Roll up / down N widths and take cash out** | A call or put debit spread in profit | Sells half the contracts, or sells the whole spread and buys one a width or two further the way it is winning, same expiry: cash comes off the table and a smaller bet stays on. The new strikes are ones the chain lists. |
 
-A winner's close reads **Close now and keep the gain**, and a part close
-**take part off**.
+A winner's close reads **Close now and keep the gain** and says what it locks
+in after the commission to close; a part close reads **take part off**.
+
+Outside the regular session the dialog says so in amber at the top: the prices
+are the last close or thin quotes outside the session, some moves cannot be
+priced until the open (a strike quoted 0.00 bid is no price), and nothing can be
+traded before then. Claude is told the same, and says a move can be made at the
+next open rather than now.
 
 Claude is given the trade, its progress, the open profit or loss, dealer
 positioning (gamma flip and walls), volatility, the next earnings report, the

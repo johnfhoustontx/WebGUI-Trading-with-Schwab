@@ -536,7 +536,11 @@ def test_the_button_shows_only_on_a_row_the_service_gave_a_spec():
     assert 'v-if="props.row.rescue_spec"' in tpl
     assert 'label="Rescue"' in tpl and "style" not in tpl
     assert "$parent.$emit('rescue', props.row)" in tpl
-    assert kit.button_classes("secondary") in tpl
+    # Rescue is the faded red (the kit's ghost danger), Review the plain one
+    rescue_btn = tpl[tpl.index('label="Rescue"'):]
+    assert kit.button_classes("danger") in rescue_btn.split("</q-btn>")[0]
+    review_btn = tpl[tpl.index('label="Review"'):]
+    assert kit.button_classes("secondary") in review_btn.split("</q-btn>")[0]
 
 
 def test_a_rescue_click_sends_the_rows_own_spec_to_the_portfolio_slot():
@@ -703,9 +707,16 @@ def test_review_is_in_the_last_column_on_every_row_with_a_spec():
     tpl = portfolio._RESCUE_SLOT
     assert 'v-if="props.row.review_spec"' in tpl and 'label="Review"' in tpl
     assert "$parent.$emit('review', props.row)" in tpl
-    # Review first, Rescue under it
+    # side by side, Review first and Rescue at the far right of the cell
     assert tpl.index('label="Review"') < tpl.index('label="Rescue"')
+    assert "flex-row" in tpl and "flex-nowrap" in tpl and "justify-between" in tpl
+    assert "flex-col" not in tpl
     assert "style" not in tpl
+
+
+def test_the_last_column_is_wide_enough_for_both_buttons():
+    # two dense buttons side by side: at the 1200 px floor, 11% is 132 px
+    assert portfolio.COLUMN_WIDTHS["OPTION"]["rescue"] >= 11
 
 
 def test_a_review_click_sends_the_spec_and_its_own_request_id():
@@ -752,6 +763,14 @@ def test_the_sections_resolve_picks_to_moves_and_keep_the_rest():
     held = portfolio.review_sections(dict(_ANSWER, ok=False, note="Withheld."))
     assert held["picks"] == [] and held["read"] == "" and held["note"] == "Withheld."
     assert held["others_title"] == "The moves (2)"
+    assert parts["session"] == ""
+
+
+def test_a_closed_market_note_shows_whether_or_not_claude_answered():
+    note = "The market is closed: these prices are the last close."
+    for ok in (True, False):
+        parts = portfolio.review_sections(dict(_ANSWER, ok=ok, session_note=note))
+        assert parts["session"] == note
 
 
 def _review_page(monkeypatch, answer):

@@ -4,7 +4,33 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-02 (**Portfolio: a Review button on every trade.**)
+**Last updated:** 2026-12-02 (**Review: fixes from the first live review.**)
+
+- The first live review (NVDA put debit spread, 07:30 CT) passed the figure
+  check, and showed four faults, all fixed:
+  1. It ran before the open and said "close now" on the previous close's
+     marks. The facts now say when the market is closed
+     (`market_calendar.is_session_open`) and the answer carries a
+     `session_note` the dialog shows in amber.
+  2. A winning debit spread had no gain-side move, and five of the rescue
+     engine's seven debit moves were dropped: the far strikes quoted 0.00 bid
+     before the open, and NVDA's 2026-12-07 chain lists strikes a dollar apart
+     below 150 and 2.50 apart above it. `gain_moves` now takes part of a
+     winning debit spread off and rolls it a width or two the way it is
+     winning for cash out, on LISTED strikes.
+  3. Claude wrote "locking in the 179.35 open profit"; the close locks in
+     176.75. The close's rationale now names its own locked figure, the profit
+     line says "before the commission to close", and the prompt says to use a
+     move's own figure.
+  4. The facts held "Earnings date not known." (Holdings) and "No earnings
+     report is scheduled." (dossier). The Holdings earnings line is dropped
+     when the dossier knows.
+- Holdings: Review and Rescue sit side by side, Rescue at the far right in the
+  kit's faded-red `danger` style; the last column is 11% (Options name /
+  strikes / expiration / Progress narrowed, Holdings name and pad moved to
+  keep the two tables aligned).
+
+**Prior —** 2026-12-02 (**Portfolio: a Review button on every trade.**)
 
 - Asked for: "for each active trade, an option to spawn an agent that will give
   me additional opportunities to maximize gains and minimize losses". The

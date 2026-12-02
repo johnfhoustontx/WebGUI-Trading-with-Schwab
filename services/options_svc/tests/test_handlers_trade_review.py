@@ -3,6 +3,8 @@ dossier and headlines, asks Claude once, and caches the answer with the
 page's request id."""
 from types import SimpleNamespace
 
+import pytest
+
 from shared.bus import Bus
 from services.options_svc import handlers, trade_review
 
@@ -64,6 +66,18 @@ def test_a_review_is_cached_with_the_pages_request_id(monkeypatch):
     assert got["moves"][1]["label"] == "Close now and keep the gain"
     assert got["picks"] == [{"move": "M1", "why": "More credit above the wall."}]
     assert "Dealer positioning: put wall 175.00." in client.prompt
+
+
+@pytest.mark.parametrize("is_open", [True, False])
+def test_the_review_knows_whether_the_market_is_open(monkeypatch, is_open):
+    bus = Bus(fake=True)
+    client = _Client()
+    _wire(monkeypatch, client)
+    monkeypatch.setattr(handlers.mc, "is_session_open", lambda now: is_open)
+    handlers.run_trade_review(bus, SPEC, "r9")
+    got = bus.cache_get(handlers.CACHE_TRADE_REVIEW).payload
+    assert (got["session_note"] is None) is is_open
+    assert (trade_review.FACT_CLOSED in client.prompt) is not is_open
 
 
 def test_review_switched_off_answers_without_asking_anything(monkeypatch):

@@ -132,25 +132,29 @@ OPTION_COLS = [
     # fixed set; where it stands, and what is coming up, is its hover text.
     {"name": "verdict", "label": "Progress", "field": "verdict", "align": "left"},
     # The Review button on every row the service gave a ``review_spec``, and
-    # the Rescue button under it on a row it gave a ``rescue_spec``.
+    # the Rescue button beside it, at the far right, on a row it gave a
+    # ``rescue_spec``.
     {"name": "rescue", "label": "", "field": "rescue", "align": "left"},
 ]
 
 # Column widths, in percent of the card, so the Shares and Options tables of
 # one account line up: the six figure columns they share sit at the same
 # place in both, Shares sits over Contracts, and the Shares table's empty
-# last column sits under Progress and the Rescue button. Each table's widths add to
+# last column sits under Progress and the two buttons. Each table's widths add to
 # 100 (``test_portfolio`` holds it), and the table is ``table-fixed`` so the
 # browser keeps them whatever the cells hold. Fixed classes, one per width.
 _W = {6: "w-[6%]", 7: "w-[7%]", 8: "w-[8%]", 9: "w-[9%]", 10: "w-[10%]",
-      12: "w-[12%]", 13: "w-[13%]", 15: "w-[15%]", 27: "w-[27%]"}
+      11: "w-[11%]", 12: "w-[12%]", 13: "w-[13%]", 15: "w-[15%]", 19: "w-[19%]",
+      23: "w-[23%]", 27: "w-[27%]"}
 _SHARED_WIDTHS = {"price": 7, "change_pct": 7, "trade_price": 7,
                   "total_pl": 8, "total_pl_pct": 8, "day_pl": 7}
 COLUMN_WIDTHS = {
-    "HOLDINGS": {"symbol": 8, "name": 27, "quantity": 6, **_SHARED_WIDTHS,
-                 "pad": 15},
-    "OPTION": {"name": 13, "strikes": 12, "expiry": 10, "contracts": 6,
-               **_SHARED_WIDTHS, "verdict": 9, "rescue": 6},
+    "HOLDINGS": {"symbol": 8, "name": 23, "quantity": 6, **_SHARED_WIDTHS,
+                 "pad": 19},
+    # The last column holds Review and Rescue side by side: 11% is 132 px at
+    # the table's 1200 px floor.
+    "OPTION": {"name": 11, "strikes": 11, "expiry": 9, "contracts": 6,
+               **_SHARED_WIDTHS, "verdict": 8, "rescue": 11},
 }
 # On the q-table, for the <table> inside it (Quasar's ``table-class`` prop
 # lands on the scroll wrapper, not the table). The fixed layout squeezes
@@ -330,19 +334,20 @@ _VERDICT_SLOT = rf'''
   </q-td>
 '''
 # The last column: Review on every row the service gave a ``review_spec``,
-# and Rescue under it only on a row it gave a ``rescue_spec`` (its Progress is
+# and Rescue beside it, at the cell's far right and in the faded red of the
+# kit's ghost danger, only on a row it gave a ``rescue_spec`` (its Progress is
 # one of ``[rescue] verdicts`` and the rescue engine can read the trade). The
 # whole row goes back with the click; the page reads its spec.
 _RESCUE_SLOT = rf'''
   <q-td :props="props">
-    <div class="flex flex-col items-start gap-1">
+    <div class="flex flex-row flex-nowrap items-center justify-between gap-1">
       <q-btn v-if="props.row.review_spec" dense no-caps unelevated label="Review"
              class="{kit.button_classes("secondary")} text-xs"
              @click.stop="() => $parent.$emit('{REVIEW_EVENT}', props.row)">
         <q-tooltip>Ask Claude for ways to keep more of the gain or cut the loss</q-tooltip>
       </q-btn>
       <q-btn v-if="props.row.rescue_spec" dense no-caps unelevated label="Rescue"
-             class="{kit.button_classes("secondary")} text-xs"
+             class="{kit.button_classes("danger")} text-xs"
              @click.stop="() => $parent.$emit('{RESCUE_EVENT}', props.row)">
         <q-tooltip>See the rescue choices for this trade</q-tooltip>
       </q-btn>
@@ -425,10 +430,11 @@ def review_answers(answer, request_id) -> bool:
 def review_sections(answer):
     """What the Review dialog draws, in order, as plain data. PURE.
 
-    ``{"note", "read", "watch", "picks": [(why, move)], "others": [move],
-    "facts": [str], "others_title", "facts_title"}``: the picks resolved to
-    their moves (a pick naming no move is dropped), the rest of the moves in
-    the app's order."""
+    ``{"session", "note", "read", "watch", "picks": [(why, move)],
+    "others": [move], "facts": [str], "others_title", "facts_title"}``: the
+    picks resolved to their moves (a pick naming no move is dropped), the rest
+    of the moves in the app's order. ``session`` is the service's closed-market
+    note, shown whether or not Claude's read was."""
     a = answer if isinstance(answer, dict) else {}
     moves = [m for m in a.get("moves") or [] if isinstance(m, dict)]
     by_id = {m.get("id"): m for m in moves}
@@ -438,7 +444,8 @@ def review_sections(answer):
     picked = {m.get("id") for _why, m in picks}
     others = [m for m in moves if m.get("id") not in picked]
     facts = [str(f) for f in a.get("facts") or []]
-    return {"note": a.get("note") or "", "read": a.get("read") or "" if a.get("ok") else "",
+    return {"session": a.get("session_note") or "", "note": a.get("note") or "",
+            "read": a.get("read") or "" if a.get("ok") else "",
             "watch": a.get("watch") or "" if a.get("ok") else "",
             "picks": picks, "others": others, "facts": facts,
             "others_title": (REVIEW_OTHERS_TITLE if picks else REVIEW_MOVES_TITLE)
@@ -638,8 +645,9 @@ def render():
                         answer.get("hold"), _rescue.HOLD_NOTE))
             box = review_body.content
             with box:
-                if parts["note"]:
-                    ui.label(parts["note"]).classes(f"text-sm {_t.TXT_WARN}")
+                for warn in (parts["session"], parts["note"]):
+                    if warn:
+                        ui.label(warn).classes(f"text-sm {_t.TXT_WARN}")
                 for title, text in ((REVIEW_READ_TITLE, parts["read"]),
                                     (REVIEW_WATCH_TITLE, parts["watch"])):
                     if text:

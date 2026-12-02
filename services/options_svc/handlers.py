@@ -3565,7 +3565,7 @@ def _reviewed(bus, spec, symbol, settings, request_id, now):
         spec, adv, gains, dos, news, _market_state(bus),
         client=_review_client(settings), settings=settings,
         request_id=request_id, today=now.date(), at=now.isoformat(),
-        count=compute._count_anthropic_call)
+        count=compute._count_anthropic_call, market_open=mc.is_session_open(now))
 
 
 @compute._paper_lock.serialized

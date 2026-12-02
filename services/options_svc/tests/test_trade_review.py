@@ -55,8 +55,9 @@ def test_the_facts_are_code_written_sentences_with_each_move_named():
                         "2 contracts, 16 days to expiry.")
     assert "Opened for a credit of 1.00 a share." in lines
     assert "It costs 0.30 a share to close now." in lines
-    assert "Open profit 140.00 dollars." in lines
+    assert "Open profit 140.00 dollars, before the commission to close." in lines
     assert "Progress: On track. Now 0.30. Target 0.50." in lines
+    assert not any("market is closed" in f for f in lines)    # open by default
     assert ("Dealer positioning: gamma flip 180.00, put wall 175.00, call wall 195.00, "
             "net dealer gamma positive.") in lines
     assert ("Volatility: implied volatility 44.3 percent, volatility rank 38 of 100, "
@@ -143,6 +144,45 @@ def test_headlines_are_the_symbols_newest_within_the_window():
     assert tr.headlines_for(feed, "NVDA", 3, 1, now) == ["NVDA newest"]
     assert tr.headlines_for(feed, "NVDA", 3, 0, now) == []
     assert tr.headlines_for(None, "NVDA", 3, 5, now) == []
+
+
+# ── what the first live review (NVDA, 2026-12-02 07:30 CT) showed ────────────
+
+def test_a_closed_market_is_a_fact_and_a_note_on_the_answer():
+    # It ran an hour before the open and said "close now" on yesterday's marks.
+    lines = tr.facts(SPEC, ADV, [], DOSSIER, [], None, TODAY, market_open=False)
+    assert lines[1] == tr.FACT_CLOSED
+    assert "next open" in tr.FACT_CLOSED and "last close" in tr.FACT_CLOSED
+    assert not tr.numbers_in(tr.FACT_CLOSED)             # it adds no figure
+    client = _Client({"read": "Working.", "watch": "The wall.", "picks": []})
+    out = tr.review(SPEC, ADV, GAIN, DOSSIER, [], None, client=client,
+                    settings=SETTINGS, request_id="r1", today=TODAY, at="x",
+                    market_open=False)
+    assert out["ok"] is True and out["session_note"] == tr.NOTE_CLOSED
+    assert tr.FACT_CLOSED in client.sent[0]["messages"][0]["content"]
+    assert _review(_Client({"read": "x", "watch": "y", "picks": []}))["session_note"] is None
+
+
+def test_the_prompt_says_a_close_names_its_own_figure_and_the_market_hours():
+    assert "the move's own figure" in tr.SYSTEM
+    assert "next open" in tr.SYSTEM
+
+
+@pytest.mark.parametrize("status", ["none_scheduled", "upcoming"])
+def test_the_holdings_earnings_line_gives_way_to_the_dossiers(status):
+    # The Holdings line said "Earnings date not known." while the dossier said
+    # none was scheduled: Claude was given both.
+    spec = dict(SPEC, verdict_detail="Now 6.00 to sell.\nEarnings date not known.")
+    dos = dict(DOSSIER, earnings_status=status, earnings_date="2027-02-25")
+    lines = tr.facts(spec, ADV, [], dos, [], None, TODAY)
+    assert "Progress: On track. Now 6.00 to sell." in lines
+    assert not any("not known" in f for f in lines)
+
+
+def test_the_holdings_earnings_line_stays_when_the_dossier_has_none():
+    spec = dict(SPEC, verdict_detail="Now 6.00 to sell.\nEarnings date not known.")
+    lines = tr.facts(spec, ADV, [], {}, [], None, TODAY)
+    assert "Progress: On track. Now 6.00 to sell. Earnings date not known." in lines
 
 
 @pytest.mark.parametrize("entry,expected", [(1.00, "It costs 0.30 a share to close now."),

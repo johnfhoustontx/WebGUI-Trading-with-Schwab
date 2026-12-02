@@ -4926,12 +4926,21 @@ gain moves  = only while unrealized P&amp;L &gt; 0
                    new max loss = width × 100 × qty − (entry × 100 × qty + roll cash)
   NAKED_PUT/CALL   roll in k steps, step = max(1, round(strike × 0.05))
   LONG_CALL/PUT    roll k steps further out, cash out; new max loss = new price × 100 × qty
+  VERT_*_DEBIT     take part off: sell qty // 2 (qty ≥ 2); new max loss = debit × 100 × the rest
+                   roll k widths the way it wins (put down, call up), same expiry, cash out;
+                   each new strike the LISTED strike nearest the arithmetic one (the
+                   pricer's chain_for), the narrower on a tie; new max loss = new debit
   each with rescue_outcome's worst / best / chance, validated as RescueCandidate
 menu        = gain moves, then the rescue menu in its order, numbered M1 … Mn
-facts       = code-written sentences: trade, entry, mark, P&amp;L, progress, rescue
-              state, hold, spot, flip / walls / net gamma sign (dossier), IV, rank,
-              HV, earnings, regime, headlines (cache:news:feed, news_days, news_max),
-              one line per move
+facts       = code-written sentences: trade, market closed (when not
+              market_calendar.is_session_open), entry, mark, P&amp;L before the
+              commission to close, progress (its earnings line dropped when the
+              dossier knows the date), rescue state, hold, spot, flip / walls / net
+              gamma sign (dossier), IV, rank, HV, earnings, regime, headlines
+              (cache:news:feed, news_days, news_max), one line per move; a
+              winner's close says what it LOCKS IN after commission
+session     = session_note on the answer when the market is closed, shown above
+              the read whether or not the read was withheld
 Claude      = one forced submit_review {read, watch, picks[{move, why}]}, [review] model
 check       = picks: a listed id, once, at most max_picks
               figures: every number in read / watch / why must be in the facts

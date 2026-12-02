@@ -2080,9 +2080,11 @@ Your **real** Schwab holdings, with context.
   Claude reads the trade (progress, dealer positioning, volatility, earnings,
   headlines, the market regime) and picks up to three moves, each with why,
   from the moves the app priced: the rescue menu and, for a trade in profit,
-  rolling in for more credit or rolling a winning long option to take cash
-  out. Every figure is the app's; a read that writes one of its own is
-  withheld. Same Copy buttons; nothing is sent to Schwab. Up to two minutes.
+  rolling in for more credit, rolling a winning long option or debit spread
+  to take cash out, or taking part of a debit spread off. Every figure is the
+  app's; a read that writes one of its own is withheld. Outside market hours
+  it says the prices are the last close. Same Copy buttons; nothing is sent to
+  Schwab. Up to two minutes. Rescue, in faded red, sits at the far right.
 - **Stop notices** — in market hours you get one push when an open option trade
   is close to its stop and one when it reaches it. The stop is your working
   stop order at Schwab, re-read every minute; a trade with no stop order is

@@ -1904,7 +1904,7 @@ then Shares / Options / Other tables inside it. The rows are the service's
   (`rescue.raises_risk`, `card["raises_risk"]`). `tos_rescue._split` counts
   what each contract still holds, so a roll one width over (selling the held
   long's strike twice) is one close and one open.
-- **Review button (2026-12-02).** In the same last column, above Rescue:
+- **Review button (2026-12-02).** In the same last column, beside Rescue (one flex row, `justify-between`: Review on the left, Rescue at the far right in the kit's `danger` ghost style; the column is 11%):
   `progress.review_cells` puts `review_spec` on every option row the rescue
   engine can read (`[review] enabled`). A click emits the row; the page sends
   `trade_review` with `uuid4().hex` as `request_id` on `cmd:options`, and a 1 s
@@ -1914,7 +1914,8 @@ then Shares / Options / Other tables inside it. The rows are the service's
   moves, the other moves (folded open when there are no picks) and the facts.
   Each move is drawn by `rescue.render_candidate_card` with its id in the
   title and the same `tos_rescue` Copy buttons. The spinner's backstop is
-  `REVIEW_WAIT_SEC` (240 s).
+  `REVIEW_WAIT_SEC` (240 s). The answer's `session_note` (market closed) is
+  `review_sections`' `session`, drawn in the warning colour above the note.
 - **Strikes and expiration.** An option row carries `strike_short` and
   `strike_long` (each `""` when it has no such leg) beside the `strikes` text;
   the page draws the short one red and the long one green. `expiry` is the date

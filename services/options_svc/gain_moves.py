@@ -14,12 +14,20 @@ rescue card and copies them as ThinkorSwim text with ``tos_rescue``:
   of the strike) at a time.
 * **A winning long option rolled** further out of the money, same expiry:
   takes cash off the table and keeps a smaller bet on the move going on.
+* **A winning debit spread** (2026-12-02): part of it closed (half the
+  contracts, rounded down; the rescue engine's debit menu has no partial
+  close), and the whole spread rolled one or more widths further in the
+  direction it is winning, same expiry, for cash out. The new strikes are the
+  chain's LISTED strikes nearest the arithmetic ones: NVDA's 2026-12-07 chain
+  lists a dollar apart below 150 and 2.50 apart above it, so a 162.50/152.50
+  spread rolled down a width is 152.50/143.00, not the unlisted 142.50.
 
 They are offered only while the trade shows an open profit. Iron condors and
 butterflies get none here: their review is the rescue menu.
 
 :func:`reword_for_gain` gives a winner's Close and partial close words that
-describe taking a gain rather than a stop.
+describe taking a gain rather than a stop, and names what a close LOCKS IN
+after its commission rather than the open profit before it.
 
 PURE: reads nothing but its arguments (the pricer is handed in). Imports
 nothing from ``compute``.
@@ -34,10 +42,37 @@ from shared.numeric import parsed_finite as _num
 _CREDIT_SPREADS = ("PCS", "CCS")
 _SHORT_SINGLES = ("NAKED_PUT", "NAKED_CALL")
 _LONG_SINGLES = ("LONG_CALL", "LONG_PUT")
+_DEBIT_SPREADS = ("VERT_CALL_DEBIT", "VERT_PUT_DEBIT")
 
 
 def _plural(k, word):
     return f"{k} {word}{'' if k == 1 else 's'}"
+
+
+def _listed(price_leg, expiry, right) -> list[float]:
+    """The strikes the chain lists for ``expiry`` and ``right``, from the
+    pricer's ``chain_for`` (``compute._make_leg_pricer`` has one); empty when it
+    has none or the chain cannot be read."""
+    chain_for = getattr(price_leg, "chain_for", None)
+    if not callable(chain_for):
+        return []
+    try:
+        chain = chain_for(expiry) or {}
+        key = "callExpDateMap" if right == "CALL" else "putExpDateMap"
+        found = set()
+        for by_strike in (chain.get(key) or {}).values():
+            found.update(float(k) for k in by_strike or {})
+        return sorted(found)
+    except (TypeError, ValueError, AttributeError):
+        return []
+
+
+def _nearest(strikes, target, toward):
+    """The listed strike nearest ``target``; on a tie the one nearer
+    ``toward``. ``target`` itself when nothing is listed."""
+    if not strikes:
+        return target
+    return min(strikes, key=lambda k: (round(abs(k - target), 6), abs(k - toward)))
 
 
 def _single_step(strike) -> float:
@@ -167,6 +202,85 @@ def _long_take_cash(spec, mark, price_leg, steps):
     return out
 
 
+def _debit_take_part(spec, mark, price_leg):
+    """Half the contracts of a winning debit spread sold to close."""
+    sym, expiry = spec["symbol"], spec["expiration"]
+    qty = int(spec.get("quantity") or 1)
+    long_, short = _num(spec.get("long_strike")), _num(spec.get("short_strike"))
+    entry, pnl = _num(spec.get("entry_credit")), _num(mark.get("unrealized_pnl"))
+    if qty < 2 or None in (long_, short, entry, pnl):
+        return []
+    right = "CALL" if spec["strategy"] == "VERT_CALL_DEBIT" else "PUT"
+    pl, ps = price_leg(sym, expiry, right, long_), price_leg(sym, expiry, right, short)
+    if pl is None or ps is None:
+        return []
+    n = qty // 2
+    legs = [_rescue._leg("SELL", right, long_, expiry, n, pl),
+            _rescue._leg("BUY", right, short, expiry, n, ps)]
+    gross = _rescue._legs_cash(legs)
+    if gross <= 0:
+        return []
+    left = qty - n
+    return [_rescue._single_candidate(
+        "partial_close", f"Close {n} of {qty} contracts (take part off)",
+        gross=gross, commission=commission_for(2, sym, n),
+        new_max_loss=abs(entry) * 100 * left, dte_after=mark.get("dte"),
+        realized_pnl=pnl * n / qty, est_fill_legs=legs,
+        rationale=[f"Banks part of the gain; the other {_plural(left, 'contract')} "
+                   f"keep working."],
+        score=56.0)]
+
+
+def _debit_roll_cash(spec, mark, price_leg, steps):
+    """A winning debit spread rolled ``k`` widths further the way it is
+    winning (a put spread down, a call spread up), same expiry, on listed
+    strikes, for cash out."""
+    sym, expiry = spec["symbol"], spec["expiration"]
+    qty = int(spec.get("quantity") or 1)
+    long_, short = _num(spec.get("long_strike")), _num(spec.get("short_strike"))
+    if None in (long_, short) or long_ == short:
+        return []
+    call = spec["strategy"] == "VERT_CALL_DEBIT"
+    right, rword = ("CALL", "call") if call else ("PUT", "put")
+    sign = 1 if call else -1             # a call spread wins up, a put spread down
+    width = abs(short - long_)
+    held_l, held_s = price_leg(sym, expiry, right, long_), price_leg(sym, expiry, right, short)
+    if held_l is None or held_s is None:
+        return []
+    strikes = _listed(price_leg, expiry, right)
+    out, seen = [], set()
+    for k in range(1, steps + 1):
+        new_l = _nearest(strikes, long_ + sign * k * width, long_)
+        far = [s for s in strikes if sign * (s - new_l) > 1e-9] if strikes else []
+        new_s = _nearest(far, new_l + sign * width, new_l)
+        if sign * (new_l - long_) <= 1e-9 or sign * (new_s - new_l) <= 1e-9 \
+                or (new_l, new_s) in seen or new_s <= 0:
+            continue
+        seen.add((new_l, new_s))
+        pl, ps = price_leg(sym, expiry, right, new_l), price_leg(sym, expiry, right, new_s)
+        if pl is None or ps is None:
+            continue
+        legs = [_rescue._leg("SELL", right, long_, expiry, qty, held_l),
+                _rescue._leg("BUY", right, short, expiry, qty, held_s),
+                _rescue._leg("BUY", right, new_l, expiry, qty, pl),
+                _rescue._leg("SELL", right, new_s, expiry, qty, ps)]
+        gross = _rescue._legs_cash(legs)
+        if gross <= 0:
+            continue
+        way = "up" if call else "down"
+        out.append(_rescue._single_candidate(
+            "take_cash_roll", f"Roll {way} {_plural(k, 'width')} and take cash out",
+            gross=gross, commission=commission_for(4, sym, qty),
+            new_max_loss=max(0.0, (pl - ps) * 100 * qty), new_width=abs(new_s - new_l),
+            dte_after=mark.get("dte"), est_fill_legs=legs,
+            rationale=[f"Sells the {long_:.2f}/{short:.2f} {rword} spread and buys the "
+                       f"{new_l:.2f}/{new_s:.2f}, same expiry: takes {gross:.2f} off the "
+                       f"table and keeps a smaller bet on the move going on."],
+            warnings=["The new spread needs a further move to be worth more."],
+            score=54.0 - k))
+    return out
+
+
 def moves(spec, mark, price_leg, steps=2) -> list[dict]:
     """The gain-side moves for the trade ``spec`` (the rescue spec), or ``[]``
     while the trade shows no open profit or has none of these structures.
@@ -186,6 +300,9 @@ def moves(spec, mark, price_leg, steps=2) -> list[dict]:
             return _short_roll_in(spec, mark, price_leg, steps)
         if strategy in _LONG_SINGLES:
             return _long_take_cash(spec, mark, price_leg, steps)
+        if strategy in _DEBIT_SPREADS:
+            return (_debit_take_part(spec, mark, price_leg)
+                    + _debit_roll_cash(spec, mark, price_leg, steps))
         return []
     except Exception:  # noqa: BLE001 - the review keeps the rescue menu
         _degrade.degraded("options.gain_moves")
@@ -205,8 +322,12 @@ def reword_for_gain(candidates, pnl) -> list[dict]:
         if pnl is not None and pnl > 0:
             if c.get("action") == "close":
                 c["label"] = "Close now and keep the gain"
-                c["rationale"] = [f"Banks the open profit of {pnl:,.2f} and ends "
-                                  f"all further risk."]
+                locked = _num((c.get("outcome") or {}).get("locked"))
+                c["rationale"] = [
+                    f"Locks in {locked:,.2f} after the commission to close, and ends "
+                    f"all further risk." if locked is not None else
+                    f"Banks the open profit of {pnl:,.2f} before the commission to "
+                    f"close, and ends all further risk."]
             elif c.get("action") == "partial_close":
                 c["label"] = str(c.get("label") or "").replace("(scale down)",
                                                                "(take part off)")

@@ -49,7 +49,11 @@ SYSTEM = (
     "counts. Say any other amount in words. A reply with a number the facts do "
     "not hold is discarded.\n"
     "- Do not restate the menu's cash or risk figures unless they are the "
-    "reason for a pick.\n"
+    "reason for a pick. When you say what a move locks in, keeps or costs, use "
+    "the move's own figure from its menu line, never the open profit or loss "
+    "before commission.\n"
+    "- If the facts say the market is closed, the prices are the last close: say "
+    "that a move can only be made at the next open, not now.\n"
     "- read: two to four plain sentences on where the trade stands and what "
     "matters most now. watch: one sentence naming the level or event to watch. "
     "why: one or two sentences for each pick.\n"
@@ -83,6 +87,14 @@ NOTE_FAILED = "Claude did not answer ({reason}). These are the app's moves in it
 NOTE_WITHHELD = ("Claude's read was withheld: it wrote a figure the app did not give "
                  "it ({figures}). These are the app's moves in its own order.")
 NOTE_NO_MOVES = "The app found no move to price for this trade right now."
+# A review run outside the regular session (the first live one ran at 07:30 CT
+# and said "close now" on the previous close's marks). No figure in either.
+FACT_CLOSED = ("The options market is closed now: the option prices here are the "
+               "last close or thin quotes outside the session, and no move can be "
+               "made until the next open.")
+NOTE_CLOSED = ("The market is closed: these prices are the last close or thin quotes "
+               "outside the session, some moves cannot be priced until the open, and "
+               "nothing can be traded before then.")
 
 _REGIME_WORDS = {"bullish": "bullish", "bearish": "bearish",
                  "lack_of_bearishness": "resilient (lack of bearishness)",
@@ -144,9 +156,22 @@ def move_line(move_id, cand) -> str:
     return " ".join(bits)
 
 
-def facts(spec, advisory, moves, dossier, headlines, regime, today) -> list[str]:
+def _progress_detail(spec, dossier) -> str:
+    """The Holdings row's progress text as one line, with its earnings line
+    dropped when the dossier says when (or that no) report is due: the two
+    come from different reads, and on 2026-12-02 one said "Earnings date not
+    known." while the other said none was scheduled."""
+    dos_knows = (dossier or {}).get("earnings_status") in ("upcoming", "none_scheduled")
+    lines = [ln.strip() for ln in str(spec.get("verdict_detail") or "").splitlines()]
+    kept = [ln for ln in lines if ln and not (dos_knows and ln.startswith("Earnings"))]
+    return " ".join(" ".join(kept).split())
+
+
+def facts(spec, advisory, moves, dossier, headlines, regime, today,
+          market_open=True) -> list[str]:
     """The code-written sentences Claude is given, and the only source of the
-    figures it may write. ``moves`` are ``[(id, candidate)]``."""
+    figures it may write. ``moves`` are ``[(id, candidate)]``. ``market_open``
+    False adds :data:`FACT_CLOSED` straight after the trade."""
     spec, adv, dos = spec or {}, advisory or {}, dossier or {}
     mark = adv.get("mark") or {}
     out = []
@@ -155,6 +180,8 @@ def facts(spec, advisory, moves, dossier, headlines, regime, today) -> list[str]
     title = spec.get("title") or f"{spec.get('symbol')} {spec.get('strategy')}"
     line = f"The trade: {title}, {qty} contract{'s' if qty != 1 else ''}"
     out.append(line + (f", {days} days to expiry." if days is not None else "."))
+    if not market_open:
+        out.append(FACT_CLOSED)
     entry = _num(spec.get("entry_credit"))
     if entry is not None:
         out.append(f"Opened for a {'credit' if entry > 0 else 'debit'} of "
@@ -165,9 +192,10 @@ def facts(spec, advisory, moves, dossier, headlines, regime, today) -> list[str]
                    else f"It is worth {cv:.2f} a share now.")
     pnl = _num(mark.get("unrealized_pnl"))
     if pnl is not None:
-        out.append(f"Open {'profit' if pnl >= 0 else 'loss'} {_money(abs(pnl))} dollars.")
+        out.append(f"Open {'profit' if pnl >= 0 else 'loss'} {_money(abs(pnl))} "
+                   f"dollars, before the commission to close.")
     if spec.get("verdict"):
-        detail = " ".join(str(spec.get("verdict_detail") or "").split())
+        detail = _progress_detail(spec, dos)
         out.append(f"Progress: {spec['verdict']}. {detail}".strip())
     if adv.get("state"):
         out.append(f"The rescue engine rates the trade {adv['state']}.")
@@ -325,25 +353,28 @@ def _ask(client, model, fact_lines, count=None):
 
 
 def review(spec, advisory, gains, dossier, headlines, regime, *, client,
-           settings, request_id, today, at, count=None) -> dict:
+           settings, request_id, today, at, count=None, market_open=True) -> dict:
     """The answer the page paints, cached at ``cache:options:trade_review``.
 
     ``ok`` is True only when Claude answered and its text passed :func:`check`;
     otherwise ``note`` says why and ``picks`` is empty, and the page shows the
-    moves in the app's order. Never raises."""
+    moves in the app's order. ``session_note`` is :data:`NOTE_CLOSED` when the
+    market is closed, else None. Never raises."""
     spec = spec or {}
     adv = advisory if isinstance(advisory, dict) else {}
     out = {"request_id": request_id, "symbol": spec.get("symbol"),
            "title": spec.get("title"), "at": at, "ok": False, "note": None,
            "read": "", "watch": "", "picks": [], "moves": [], "facts": [],
            "model": settings.get("model"), "mark": adv.get("mark"),
-           "hold": adv.get("hold"), "verdict": adv.get("verdict")}
+           "hold": adv.get("hold"), "verdict": adv.get("verdict"),
+           "session_note": None if market_open else NOTE_CLOSED}
     if adv.get("error") and not gains:
         out["note"] = str(adv["error"])
         return out
     numbered = menu(adv, gains)
     out["moves"] = [{**c, "id": mid} for mid, c in numbered]
-    out["facts"] = facts(spec, adv, numbered, dossier, headlines, regime, today)
+    out["facts"] = facts(spec, adv, numbered, dossier, headlines, regime, today,
+                         market_open=market_open)
     if not numbered:
         out["note"] = NOTE_NO_MOVES
         return out
