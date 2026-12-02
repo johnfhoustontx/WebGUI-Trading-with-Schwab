@@ -1875,7 +1875,13 @@ then Shares / Options / Other tables inside it. The rows are the service's
   failed lookup is a dash. vs Sector and Since Purchase left the Holdings
   cards (vs Sector is on Performance). Change %, both P/Ls and P/L % are
   coloured by `<field>_tone` (`TONED_FIELDS`). The two tables of one account
-  line up: `COLUMN_WIDTHS` gives each column a percent (each table sums to
+  line up. **Each table keeps its sort (2026-12-02)**: NiceGUI holds a
+  table's sort on the element, so every table built again (a reload, the
+  cards rebuilt when `account_layout` changes) came back in the default
+  order. `keep_sort` builds each table with its last sort from
+  `app_settings["portfolio_sort"]` (keys `OPTION:<account>`,
+  `HOLDINGS:<account>`, `sectors`, `performance`) and saves each sort click;
+  a cleared sort is removed. `COLUMN_WIDTHS` gives each column a percent (each table sums to
   100, the six shared figure columns match, Shares sits over Contracts) and
   the q-table carries `[&_table]:table-fixed` - on the TABLE: Quasar's
   `table-class` prop lands on the scroll wrapper, where it does nothing.

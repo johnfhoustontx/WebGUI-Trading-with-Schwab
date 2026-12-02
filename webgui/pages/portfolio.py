@@ -45,6 +45,7 @@ import logging
 import time
 import uuid
 
+import app_settings
 import bus_client
 import page_help as _page_help
 from nicegui import ui
@@ -303,6 +304,68 @@ def _table_spec(which):
                        OPTION_NUMERIC)}[which]
 
 
+# ── each table's sort, kept across rebuilds ────────────────────────────────
+# NiceGUI keeps a table's sort on the element, so every table built again (a
+# page reload, the cards rebuilt when an account's tables change) came back in
+# the default order: the operator's Day P/L sort was lost on a refresh
+# (2026-12-02). The last sort of each table is kept in app_settings
+# ("portfolio_sort") and put back when the table is built.
+SORT_SETTING = "portfolio_sort"
+
+
+def sort_key(table, account=None) -> str:
+    """The key one table's sort is kept under: ``OPTION:<account>``,
+    ``HOLDINGS:<account>``, ``sectors``, ``performance``. PURE."""
+    return f"{table}:{account}" if account is not None else table
+
+
+def saved_pagination(saved, key):
+    """The pagination a table is built with, from the saved sorts: every row
+    (``rowsPerPage`` 0, as ``kit.table`` builds it) in the saved order, or
+    ``None`` (the default order) when none is saved or it is unreadable.
+    PURE."""
+    entry = saved.get(key) if isinstance(saved, dict) else None
+    if not isinstance(entry, dict):
+        return None
+    by = entry.get("sortBy")
+    if not isinstance(by, str) or not by:
+        return None
+    return {"rowsPerPage": 0, "sortBy": by, "descending": bool(entry.get("descending"))}
+
+
+def remember_sort(saved, key, pagination):
+    """The saved sorts with ``key``'s set to ``pagination``'s (a copy; a
+    cleared sort removes it), or ``None`` when nothing changed and there is
+    nothing to write. PURE."""
+    saved = dict(saved) if isinstance(saved, dict) else {}
+    pagination = pagination if isinstance(pagination, dict) else {}
+    by = pagination.get("sortBy")
+    new = ({"sortBy": by, "descending": bool(pagination.get("descending"))}
+           if isinstance(by, str) and by else None)
+    if saved.get(key) == new:
+        return None
+    if new is None:
+        saved.pop(key, None)
+    else:
+        saved[key] = new
+    return saved
+
+
+def keep_sort(tbl, key) -> None:
+    """Build ``tbl`` in its saved order and save every sort click on it."""
+    start = saved_pagination(app_settings.get(SORT_SETTING), key)
+    if start is not None:
+        tbl.pagination = start
+
+    @guard
+    def _changed(e):
+        out = remember_sort(app_settings.get(SORT_SETTING), key, e.value)
+        if out is not None:
+            app_settings.set(SORT_SETTING, out)
+
+    tbl.on_pagination_change(_changed)
+
+
 def account_layout(groups):
     """What the Holdings tab's cards look like, without their numbers: each
     account's name and which of its tables have rows. The tab rebuilds its cards
@@ -541,10 +604,12 @@ def render():
                     sectors_tbl = kit.table(numeric_sorted(SECTOR_COLS, SECTOR_NUMERIC),
                                             row_key="sector",
                                             numeric=SECTOR_NUMERIC)
+                    keep_sort(sectors_tbl, sort_key("sectors"))
                 with ui.tab_panel("Performance"):
                     perf_tbl = kit.table(numeric_sorted(PERF_COLS, PERF_NUMERIC),
                                          row_key="symbol",
                                          numeric=PERF_NUMERIC)
+                    keep_sort(perf_tbl, sort_key("performance"))
                     ui.label("Select a row to see its suggestions.") \
                         .classes(f"text-xs {_t.MUTED} q-mt-sm")
                     detail = ui.label(suggestion_text({}, None)) \
@@ -809,6 +874,7 @@ def render():
                                                 row_key="row_id",
                                                 numeric=num_)
                                 tbl.classes(ACCOUNT_TABLE_CLASS)
+                                keep_sort(tbl, sort_key(spec, g.get("account") or "Account"))
                                 for field in TONED_FIELDS:
                                     tbl.add_slot(f"body-cell-{field}",
                                                  _PL_SLOT.format(field=field))

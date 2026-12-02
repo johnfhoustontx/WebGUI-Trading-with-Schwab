@@ -4,7 +4,18 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-02 (**Portfolio: a leg two spreads share is split by its lots.**)
+**Last updated:** 2026-12-02 (**Portfolio: each table keeps its sort.**)
+
+- The operator sorted Options by Day P/L; a refresh brought the default order
+  back. NiceGUI keeps a q-table's sort on the element (`update:pagination`),
+  so it survived the live ticks but not a table built again: a page reload, or
+  the account cards rebuilt when `account_layout` changes. Each Portfolio
+  table (Shares and Options per account, Sectors, Performance) is now built
+  with its last sort from `app_settings` (`portfolio_sort`) and saves every
+  sort click (`pages/portfolio.keep_sort`). Checked in the page harness: sort
+  Options by Day P/L descending, reload, still sorted.
+
+**Prior —** 2026-12-02 (**Portfolio: a leg two spreads share is split by its lots.**)
 
 - The short SOFI 13.50 put (42) is held in two spreads: 22 sold 12-01 at 0.12
   with the 14.50 put, 20 sold 12-02 at 0.15 with the 14.00 put. It was split

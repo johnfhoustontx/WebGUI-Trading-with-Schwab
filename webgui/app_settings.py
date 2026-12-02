@@ -54,6 +54,9 @@ DEFAULTS = {
     # set, not the shown one, so a type added later is shown by default.
     "flow_hidden_kinds": [],
     "macro_skin": "A",               # Macro Board skin: A (Instrument) | B (Heat Lattice)
+    # Portfolio: each table's last sort, {"OPTION:<account>": {"sortBy",
+    # "descending"}, ...} (pages/portfolio.py), so a reload keeps it.
+    "portfolio_sort": {},
     # Calculator/Simulator chain grid columns (entry_panel; parsed by
     # chain_grid.parse_columns, which always keeps Bid and Ask).
     "chain_grid_columns": ["delta", "openInterest", "totalVolume", "bid", "ask"],

@@ -3732,7 +3732,9 @@ Your live Schwab portfolio, with sector context and a performance scorecard.
   Change %, Trade Price, Unrealized P/L $ and %, Day P/L. Options: a credit or debit
   **vertical spread is one row** (Name, Strikes, Expiration, Contracts, Current
   price, Change %, Trade Price, Unrealized P/L $ and %, Day P/L); an unpaired leg is its
-  own row. Two spreads that are one trade are also **one row**: a debit and a
+  own row. Click a column heading to sort a table (again to reverse it, a third time
+  for the original order); each table keeps its sort through a refresh and a page
+  reload. Two spreads that are one trade are also **one row**: a debit and a
   credit spread that share their short strike, with equal wings, show as a
   **butterfly** (what a debit spread becomes when you sell a credit spread
   against it), and a put credit spread with a call credit spread as an **iron

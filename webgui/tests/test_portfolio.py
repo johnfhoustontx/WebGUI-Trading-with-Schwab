@@ -887,3 +887,48 @@ def test_a_withheld_review_says_why_and_still_lists_the_moves(monkeypatch):
 def test_an_older_clicks_review_is_not_painted(monkeypatch):
     els, _sent = _review_page(monkeypatch, dict(_ANSWER, request_id="older"))
     assert "Working well." not in _labels(els)
+
+
+# --- a table's sort survives a rebuild (2026-12-02) --------------------------
+# The operator sorted Options by Day P/L; a refresh brought the default order
+# back. NiceGUI keeps a table's sort on the element, so it was lost whenever
+# the table was built again (a page reload, or the cards rebuilt when an
+# account's tables change). It is now kept in app_settings, per table.
+
+def test_each_table_has_its_own_sort_key():
+    assert portfolio.sort_key("OPTION", "Trading account") == "OPTION:Trading account"
+    assert portfolio.sort_key("OPTION", "Roth IRA") != portfolio.sort_key(
+        "HOLDINGS", "Roth IRA")
+    assert portfolio.sort_key("sectors") == "sectors"
+
+
+def test_a_saved_sort_is_the_tables_pagination():
+    saved = {"OPTION:A": {"sortBy": "day_pl", "descending": True}}
+    assert portfolio.saved_pagination(saved, "OPTION:A") == {
+        "rowsPerPage": 0, "sortBy": "day_pl", "descending": True}
+    # nothing saved, or something unreadable: the table's own default
+    assert portfolio.saved_pagination(saved, "OPTION:B") is None
+    assert portfolio.saved_pagination(None, "OPTION:A") is None
+    for bad in ({"sortBy": 3}, {"sortBy": ""}, "day_pl", {"descending": True}):
+        assert portfolio.saved_pagination({"OPTION:A": bad}, "OPTION:A") is None
+
+
+def test_a_sort_click_is_remembered_and_clearing_it_forgets():
+    saved = {"sectors": {"sortBy": "weight", "descending": False}}
+    out = portfolio.remember_sort(saved, "OPTION:A",
+                                  {"sortBy": "day_pl", "descending": True,
+                                   "page": 1, "rowsPerPage": 0})
+    assert out == {"sectors": {"sortBy": "weight", "descending": False},
+                   "OPTION:A": {"sortBy": "day_pl", "descending": True}}
+    assert saved == {"sectors": {"sortBy": "weight", "descending": False}}  # a copy
+    # Quasar's third click clears the sort: the default order comes back
+    assert portfolio.remember_sort(out, "OPTION:A", {"sortBy": None}) == {
+        "sectors": {"sortBy": "weight", "descending": False}}
+    # the same sort again is no change (no write)
+    assert portfolio.remember_sort(out, "OPTION:A",
+                                   {"sortBy": "day_pl", "descending": True}) is None
+
+
+def test_the_sort_store_ships_empty():
+    import app_settings
+    assert app_settings.DEFAULTS["portfolio_sort"] == {}
