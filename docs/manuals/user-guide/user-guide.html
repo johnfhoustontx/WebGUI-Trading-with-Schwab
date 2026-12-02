@@ -71,7 +71,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 <div class="titleblock">
   <div class="lockup"><svg class="mark" viewBox="0 0 64 64" width="34" height="34" aria-hidden="true"><rect x="5" y="30.75" width="54" height="2.5" rx="1.25" fill="#5d5294"/><path d="M20 11 L32 23 L44 11" fill="none" stroke="#5d5294" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 53 L32 41 L44 53" fill="none" stroke="#5d5294" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="word">NeuralStrike</span></div>
   <h1>User Guide</h1>
-  <div class="meta">NeuralStrike · Generated 2026-12-01</div>
+  <div class="meta">NeuralStrike · Generated 2026-12-02</div>
 </div>
 <div class="toc"><span class="toctitle">Contents</span><ul>
 <li><a href="#introduction">Introduction</a></li>
@@ -4572,6 +4572,59 @@ rescue engine cannot read has no Rescue button. A butterfly or an iron condor
 shown as one row is rescued as one trade. Which progress words show
 the button, and the on/off switch, are under Settings → Configuration →
 <em>Portfolio</em> → <em>Rescue button</em>.</p>
+<p><strong>Review: Claude's read of any trade.</strong> Every option trade on the Holdings tab
+has a <strong>Review</strong> button in the last column, whatever its progress (an <em>At risk</em>
+trade has <strong>Rescue</strong> under it). It asks Claude which moves would keep more of
+the gain or cut the loss from here. It takes up to two minutes.</p>
+<p>The moves are the app's own, priced from the live option chain: the rescue
+menu above, and while the trade is in profit three more kinds:</p>
+<table>
+<thead>
+<tr>
+<th>Move</th>
+<th>When</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Roll up / down N widths for more credit</strong></td>
+<td>A put or call credit spread in profit</td>
+<td>Closes the spread and sells the same width one or two widths nearer the price, same expiry, while the new short stays out of the money. More credit in; a smaller move now reaches the short strike.</td>
+</tr>
+<tr>
+<td><strong>Roll the short put / call N steps for more credit</strong></td>
+<td>A short option in profit</td>
+<td>The same for a single short option, a step of 5% of the strike.</td>
+</tr>
+<tr>
+<td><strong>Roll up / down N steps and take cash out</strong></td>
+<td>A long call or put in profit</td>
+<td>Sells the option and buys one further out of the money, same expiry: cash comes off the table and a smaller bet stays on.</td>
+</tr>
+</tbody>
+</table>
+<p>A winner's close reads <strong>Close now and keep the gain</strong>, and a part close
+<strong>take part off</strong>.</p>
+<p>Claude is given the trade, its progress, the open profit or loss, dealer
+positioning (gamma flip and walls), volatility, the next earnings report, the
+market regime, the symbol's headlines from the last three days and every move
+numbered <strong>M1</strong>, <strong>M2</strong> and so on. It answers with:</p>
+<ul>
+<li><strong>Claude's read</strong>: where the trade stands, in a few sentences.</li>
+<li><strong>Watch</strong>: the level or event to keep an eye on.</li>
+<li><strong>Claude's picks</strong>: up to three moves, each with why, and the move's own
+  card with its <strong>Copy</strong> buttons.</li>
+<li><strong>Every other move</strong>, folded, and <strong>What Claude was given</strong>, the facts
+  word for word.</li>
+</ul>
+<p>Every figure in the dialog is the app's. If Claude writes a number the app did
+not give it, its read is withheld, a line says so, and the moves are listed in
+the app's order instead. The same happens when Claude cannot be reached. Nothing
+is sent to Schwab. Each click is one Claude call, on your Claude subscription
+when the options service has the Claude Code command line, otherwise on the API
+key. The switch, the model, the number of picks, the headline window and how far
+a roll looks are under Settings → Configuration → <em>Portfolio</em> → <em>Review button</em>.</p>
 <p><strong>A push when the progress changes.</strong> In the regular session, when a trade's
 progress moves to <em>Target reached</em>, <em>Near target</em>, <em>Behind</em> or <em>At risk</em> and
 stays there for a minute, you get one push: the trade, its new progress, what

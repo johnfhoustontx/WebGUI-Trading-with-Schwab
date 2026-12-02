@@ -2076,6 +2076,13 @@ Your **real** Schwab holdings, with context.
   broken-wing butterfly, leg out (buy back the short) and, for a short put
   held alone, a jade lizard. Every choice keeps the loss capped; one that can
   lose more than holding is tagged **Raises the worst case**.
+- **Review** — every option trade has a **Review** button in the last column.
+  Claude reads the trade (progress, dealer positioning, volatility, earnings,
+  headlines, the market regime) and picks up to three moves, each with why,
+  from the moves the app priced: the rescue menu and, for a trade in profit,
+  rolling in for more credit or rolling a winning long option to take cash
+  out. Every figure is the app's; a read that writes one of its own is
+  withheld. Same Copy buttons; nothing is sent to Schwab. Up to two minutes.
 - **Stop notices** — in market hours you get one push when an open option trade
   is close to its stop and one when it reaches it. The stop is your working
   stop order at Schwab, re-read every minute; a trade with no stop order is

@@ -2235,6 +2235,34 @@ part close  = contracts ÷ 2, rounded down
 no text     = any leg priced 0.00, or a choice with no legs that is not a close
 ```
 
+**The Review button** (`services/options_svc/trade_review.py`,
+`gain_moves.py`, `config/portfolio.toml [review]`). `progress.review_cells`
+puts `review_spec` (the rescue spec plus `title`, `verdict`, `verdict_detail`)
+on EVERY option row the rescue engine can read. The page sends `trade_review`
+with a fresh `request_id`; `handlers.run_trade_review` (slow lane,
+replay-guarded) gathers and answers on `cache:options:trade_review`:
+
+```
+advisory    = compute_rescue_adhoc(spec)                 the rescue menu, mark, hold
+gain moves  = only while unrealized P&L > 0
+  PCS / CCS        roll in k widths, k = 1..roll_steps; same expiry and width;
+                   stop when the new short reaches the price; skip a debit roll
+                   new max loss = width × 100 × qty − (entry × 100 × qty + roll cash)
+  NAKED_PUT/CALL   roll in k steps, step = max(1, round(strike × 0.05))
+  LONG_CALL/PUT    roll k steps further out, cash out; new max loss = new price × 100 × qty
+  each with rescue_outcome's worst / best / chance, validated as RescueCandidate
+menu        = gain moves, then the rescue menu in its order, numbered M1 … Mn
+facts       = code-written sentences: trade, entry, mark, P&L, progress, rescue
+              state, hold, spot, flip / walls / net gamma sign (dossier), IV, rank,
+              HV, earnings, regime, headlines (cache:news:feed, news_days, news_max),
+              one line per move
+Claude      = one forced submit_review {read, watch, picks[{move, why}]}, [review] model
+check       = picks: a listed id, once, at most max_picks
+              figures: every number in read / watch / why must be in the facts
+              (commas and trailing zeros ignored; M3 is an id, not a figure)
+              any other figure → withheld, ok = false, the moves in menu order
+```
+
 **Worst case, best case and the chances** (`services/options_svc/rescue_outcome.py`,
 on every rescue menu the service computes; withheld from the public Rescue form).
 

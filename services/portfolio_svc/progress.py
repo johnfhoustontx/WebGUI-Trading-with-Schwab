@@ -216,6 +216,22 @@ def rescue_cells(group, verdict, settings) -> dict:
     return {"rescue_spec": spec, "rescue_title": rescue_spec.title_for(group)}
 
 
+def review_cells(group, row, settings) -> dict:
+    """What gives an Options row its Review button (``[review]``): the trade as
+    the rescue engine reads it, with the dialog's name for it and the trade's
+    own Progress word and sentence, which the review reads as facts. On every
+    verdict. Empty when ``[review]`` is off or the engine cannot read the
+    trade, and the row then has no button."""
+    if not settings.get("enabled"):
+        return {}
+    spec = rescue_spec.spec_for(group)
+    if spec is None:
+        return {}
+    return {"review_spec": {**spec, "title": rescue_spec.title_for(group),
+                            "verdict": row.get("verdict"),
+                            "verdict_detail": row.get("verdict_detail")}}
+
+
 def attach(payload, model, today=None, monitor=None, prices=None, now=None) -> None:
     """Give each account section of ``payload`` its ``progress_rows``, and each
     of its ``option_rows`` its trade's progress (:func:`option_cells`): the
@@ -239,6 +255,7 @@ def attach(payload, model, today=None, monitor=None, prices=None, now=None) -> N
         tos = tos_order_config.settings()
         stop_settings = portfolio_config.stop_alerts()
         rescue = portfolio_config.rescue()
+        review = portfolio_config.review()
         for n, (acct, group) in enumerate(zip(accounts, groups)):
             # The account's option groups in the order the Options table's
             # rows were built in (``view_model.format_account_groups``): the
@@ -261,6 +278,7 @@ def attach(payload, model, today=None, monitor=None, prices=None, now=None) -> N
                 if target is not None:
                     target.update(option_cells(row))
                     target.update(rescue_cells(option_groups[i], row["verdict"], rescue))
+                    target.update(review_cells(option_groups[i], target, review))
     except Exception:  # noqa: BLE001 - the page keeps its other tables
         _degrade.degraded("portfolio.progress")
 

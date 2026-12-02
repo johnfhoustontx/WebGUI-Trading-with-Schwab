@@ -691,3 +691,130 @@ def test_a_butterfly_or_condor_row_draws_every_strike_in_its_own_colour():
     assert "props.row.strike_short" in tpl and "props.row.strike_long" in tpl
     assert ("!props.row.strike_parts && !props.row.strike_short && "
             "!props.row.strike_long") in tpl
+
+
+# ── the Review button on every trade (2026-12-02) ────────────────────────────
+
+_REVIEW_SPEC = dict(_SPEC, title="NVDA Put Credit Spread 170.00 / 165.00 · 2026-12-18",
+                    verdict="On track", verdict_detail="Now 0.30.")
+
+
+def test_review_is_in_the_last_column_on_every_row_with_a_spec():
+    tpl = portfolio._RESCUE_SLOT
+    assert 'v-if="props.row.review_spec"' in tpl and 'label="Review"' in tpl
+    assert "$parent.$emit('review', props.row)" in tpl
+    # Review first, Rescue under it
+    assert tpl.index('label="Review"') < tpl.index('label="Rescue"')
+    assert "style" not in tpl
+
+
+def test_a_review_click_sends_the_spec_and_its_own_request_id():
+    assert portfolio.review_request({"review_spec": _REVIEW_SPEC}, "r9") == {
+        "type": "trade_review", "args": {"spec": _REVIEW_SPEC, "request_id": "r9"}}
+    for row in (None, {}, {"review_spec": None}, {"review_spec": {}}, "NVDA"):
+        assert portfolio.review_request(row, "r9") is None
+    assert portfolio.REVIEW_VIEW == "options:trade_review"
+
+
+def test_only_the_clicks_own_answer_is_painted():
+    assert portfolio.review_answers({"request_id": "r9"}, "r9")
+    assert not portfolio.review_answers({"request_id": "r8"}, "r9")
+    assert not portfolio.review_answers({"request_id": None}, None)
+    assert not portfolio.review_answers(None, "r9")
+
+
+_MOVES = [
+    {"id": "M1", "action": "roll_in", "label": "Roll up 1 width for more credit",
+     "apply_kind": "advisory", "gross_cash": 80.0, "commission": 2.6, "net_cash": 77.4,
+     "est_fill_legs": [
+         {"side": "BUY", "right": "PUT", "strike": 170.0, "expiry": "2026-12-18", "qty": 2, "price": 0.4},
+         {"side": "SELL", "right": "PUT", "strike": 165.0, "expiry": "2026-12-18", "qty": 2, "price": 0.1},
+         {"side": "SELL", "right": "PUT", "strike": 175.0, "expiry": "2026-12-18", "qty": 2, "price": 1.1},
+         {"side": "BUY", "right": "PUT", "strike": 170.0, "expiry": "2026-12-18", "qty": 2, "price": 0.4}]},
+    {"id": "M2", "action": "close", "label": "Close now and keep the gain",
+     "apply_kind": "advisory", "gross_cash": -60.0, "commission": 2.6,
+     "net_cash": -62.6, "est_fill_legs": []},
+]
+_ANSWER = {"request_id": "rid", "symbol": "NVDA", "ok": True, "note": None,
+           "read": "Working well.", "watch": "The put wall.",
+           "picks": [{"move": "M1", "why": "Collects more above the wall."},
+                     {"move": "M7", "why": "Not on the menu."}],
+           "moves": _MOVES, "facts": ["Open profit 140.00 dollars.", "M1: Roll up."]}
+
+
+def test_the_sections_resolve_picks_to_moves_and_keep_the_rest():
+    parts = portfolio.review_sections(_ANSWER)
+    assert [(why, m["id"]) for why, m in parts["picks"]] == [
+        ("Collects more above the wall.", "M1")]
+    assert [m["id"] for m in parts["others"]] == ["M2"]
+    assert parts["others_title"] == "Every other move (1)"
+    assert parts["facts_title"] == "What Claude was given (2)"
+    held = portfolio.review_sections(dict(_ANSWER, ok=False, note="Withheld."))
+    assert held["picks"] == [] and held["read"] == "" and held["note"] == "Withheld."
+    assert held["others_title"] == "The moves (2)"
+
+
+def _review_page(monkeypatch, answer):
+    import bus_client
+    from types import SimpleNamespace
+    before = set(ui.context.client.elements)
+    row = {"row_id": "a0:opt:0", "name": "NVDA Put Credit Spread",
+           "strategy": "Put Credit Spread", "review_spec": _REVIEW_SPEC}
+    group = dict(_group(options=0), option_rows=[row])
+    views = {portfolio.VIEW: {"account_groups": [group]}}
+    vers = {portfolio.VIEW: 1, portfolio.REVIEW_VIEW: 4}
+    sent, timers = [], []
+    monkeypatch.setattr(portfolio.uuid, "uuid4", lambda: SimpleNamespace(hex="rid"))
+    monkeypatch.setattr(bus_client, "read_version", lambda view: vers.get(view))
+    monkeypatch.setattr(bus_client, "read", lambda view: views.get(view))
+    monkeypatch.setattr(bus_client, "request",
+                        lambda domain, command: sent.append((domain, command)))
+    real_timer = ui.timer
+
+    def _timer(sec, fn, **kw):
+        timers.append(fn)
+        return real_timer(sec, fn, **kw)
+
+    monkeypatch.setattr(ui, "timer", _timer)
+    els = _render()
+    table = next(t for t in els if isinstance(t, ui.table) and t.rows == [row])
+    (listener,) = [l for l in table._event_listeners.values()
+                   if l.type == portfolio.REVIEW_EVENT]
+    listener.handler(_Click(row))
+    views[portfolio.REVIEW_VIEW] = answer
+    vers[portfolio.REVIEW_VIEW] = 5
+    for tick in timers:
+        if not inspect.iscoroutinefunction(tick):
+            tick()
+    return [e for i, e in ui.context.client.elements.items() if i not in before], sent
+
+
+def test_the_review_dialog_shows_the_read_the_picks_and_copy_buttons(monkeypatch):
+    els, sent = _review_page(monkeypatch, _ANSWER)
+    assert sent == [("options", {"type": "trade_review",
+                                 "args": {"spec": _REVIEW_SPEC, "request_id": "rid"}})]
+    texts = _labels(els)
+    assert "Review: NVDA Put Credit Spread 170.00 / 165.00 · 2026-12-18" in texts
+    assert portfolio.REVIEW_NOTE in texts
+    assert "Working well." in texts and "The put wall." in texts
+    assert "M1: Collects more above the wall." in texts
+    assert "M1 · Roll up 1 width for more credit" in texts
+    assert "M2 · Close now and keep the gain" in texts
+    assert "Open profit 140.00 dollars." in texts
+    copies = [e.text for e in els if isinstance(e, ui.button) and e.text.startswith("Copy")]
+    assert copies == ["Copy close", "Copy open", "Copy order"]
+    assert not [e for e in els if isinstance(e, ui.button) and e.text == "Apply"]
+
+
+def test_a_withheld_review_says_why_and_still_lists_the_moves(monkeypatch):
+    els, _sent = _review_page(monkeypatch, dict(_ANSWER, ok=False, picks=[], read="",
+                                                note="Claude's read was withheld."))
+    texts = _labels(els)
+    assert "Claude's read was withheld." in texts
+    assert portfolio.REVIEW_READ_TITLE not in texts
+    assert "M1 · Roll up 1 width for more credit" in texts
+
+
+def test_an_older_clicks_review_is_not_painted(monkeypatch):
+    els, _sent = _review_page(monkeypatch, dict(_ANSWER, request_id="older"))
+    assert "Working well." not in _labels(els)

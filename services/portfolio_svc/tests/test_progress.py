@@ -8,7 +8,8 @@ from shared import portfolio_config
 
 _SETTINGS = {"enabled": True, "near_target_pct": 80.0, "flat_pct": 10.0,
              "at_risk_pct": 50.0, "late_dte": 2,
-             "rescue": {"enabled": True, "verdicts": ["At risk"]}}
+             "rescue": {"enabled": True, "verdicts": ["At risk"]},
+             "review": {"enabled": True}}
 _TOS = {"stop_type": "fixed",
         "credit": {"stop_pct": 100.0, "trail_pct": 100.0, "target_pct": 50.0},
         "debit": {"stop_pct": 50.0, "trail_pct": 50.0, "target_pct": 70.0}}
@@ -124,6 +125,7 @@ def config(monkeypatch):
     monkeypatch.setattr(portfolio_config, "progress", lambda: live)
     monkeypatch.setattr(pg.tos_order_config, "settings", lambda: _TOS)
     monkeypatch.setattr(portfolio_config, "rescue", lambda: live["rescue"])
+    monkeypatch.setattr(portfolio_config, "review", lambda: live["review"])
     return live
 
 
@@ -191,6 +193,26 @@ def test_only_the_configured_verdicts_get_a_rescue_button(config):
     assert "rescue_spec" not in _rescue_row(config, 1.60)
     config["rescue"] = {"enabled": False, "verdicts": ["At risk"]}
     assert "rescue_spec" not in _rescue_row(config, 1.60)
+
+
+def test_every_readable_trade_carries_what_its_review_button_sends(config):
+    """Review is on every verdict, not only the Rescue ones, and carries the
+    trade's own Progress so the review can read it."""
+    behind = _rescue_row(config, 1.30)
+    assert behind["verdict"] == "Behind" and "rescue_spec" not in behind
+    spec = behind["review_spec"]
+    assert spec["strategy"] == "PCS" and spec["quantity"] == 2
+    assert spec["title"] == "SPY Put Credit Spread 600.00 / 595.00 · 2026-12-18"
+    assert spec["verdict"] == "Behind"
+    assert "Stop 2.00" in spec["verdict_detail"]
+    assert "review_spec" in _rescue_row(config, 0.80)          # a winner too
+    config["review"] = {"enabled": False}
+    assert "review_spec" not in _rescue_row(config, 1.30)
+
+
+def test_a_trade_the_engine_cannot_read_gets_no_review():
+    row = {"verdict": "On track", "verdict_detail": "Now 0.80."}
+    assert pg.review_cells({"kind": "single"}, row, {"enabled": True}) == {}
 
 
 def test_the_hover_text_is_where_it_stands_then_what_is_coming_up():

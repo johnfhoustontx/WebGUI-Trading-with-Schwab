@@ -26,6 +26,7 @@ from services.options_svc import compute
 # Symbol Dossier (design 2026-09-17): one ticker's on-demand fetch.
 from services.options_svc import dossier
 from services.options_svc import exit_levels
+from services.options_svc import gain_moves
 from services.options_svc import flow_alerts
 from services.options_svc import flow_sides_tick
 from services.options_svc import gamma_public
@@ -42,6 +43,7 @@ from services.options_svc import scalp_call
 from services.options_svc import scalp_intraday_call
 from services.options_svc import scalp_prob_fit
 from services.options_svc import tracked
+from services.options_svc import trade_review
 # X (design 2026-09-22): the image card posted with each market report.
 from services.options_svc import report_card
 import os
@@ -49,6 +51,7 @@ import json as _json
 from repo_paths import OPTIONS_TOGGLES as _OPTIONS_TOGGLES  # noqa: E402
 from shared import service_limits as _service_limits  # noqa: E402
 from shared import market_calendar as mc
+from shared import portfolio_config
 from shared import public_gamma
 from shared import x_text
 from shared.notify import meta_post, x_post
@@ -56,7 +59,7 @@ from shared.notify.channels import _today_ct
 from shared.symbols import clean_symbol
 from shared.contracts.options import (LedgerCaps, PaperAccountView,
                                       PaperCreateResult, PaperTradesView,
-                                      RescueSummary)
+                                      RescueCandidate, RescueSummary)
 from shared.contracts.options import (IncomeScan, MatrixSnapshot,
                                       NetPremiumSnapshot, ScanFunnel,
                                       ScanResult)
@@ -159,6 +162,7 @@ def _is_stale_open(command) -> bool:
 # (``paper_create`` and ``income_open`` keep their own check, ``_is_stale_open``,
 # because they answer the page with a ``stale`` outcome.)
 _REPLAY_GUARDED = ("rescue_apply", "gamma_analyze", "calc_rate", "dossier",
+                   "trade_review",
                    "x_post", "x_post_report", "scalp_refresh",
                    "scalp_prob_refit",
                    "paper_reset", "paper_close", "paper_delete",
@@ -187,7 +191,8 @@ SAFE_LATE = frozenset({"refresh_paper", "paper_reload", "captured_reload",
 SLOW_LANE = frozenset({"rescan", "swing_scan", "gamma_analyze", "gamma_explain",
                        "gamma_history", "calc_rate", "dossier",
                        "x_post", "x_post_report", "scalp_refresh",
-                       "scalp_prob_refit", "model_health_rebuild"})
+                       "scalp_prob_refit", "model_health_rebuild",
+                       "trade_review"})
 
 
 def _market_state(bus):
@@ -647,6 +652,11 @@ RESCUE_BOARD_TTL_SEC = 6 * 3600
 CACHE_RESCUE_SUMMARY = "cache:options:rescue_summary"
 EVENT_RESCUE = "events:options:rescue"
 EVENT_RESCUE_SUMMARY = "events:options:rescue_summary"
+# The Portfolio page's Review button (``trade_review``): ONE answer at a time,
+# matched by the page on its ``request_id``.
+CACHE_TRADE_REVIEW = "cache:options:trade_review"
+EVENT_TRADE_REVIEW = "events:options:trade_review"
+NEWS_FEED_VIEW = "cache:news:feed"
 
 # Defaults for a key the command omits: the Strategy Finder's UNTOUCHED scan
 # (webgui/pages/options/finder_view.py - DEFAULT_DTE "All", the Balanced risk
@@ -3465,6 +3475,99 @@ def run_rescue_adhoc(bus, spec, slot: str = "adhoc") -> None:
     bus.publish(EVENT_RESCUE, {"version": version, "position_id": slot})
 
 
+def _review_client(settings):
+    """The Claude client a trade review asks: the subscription through the
+    Claude Code CLI (falling back per call to the API key) when ``engine`` is
+    ``claude_code`` and the CLI is installed, else the API key; None when
+    neither is configured (and always in an environment that clears
+    ``allow_claude``)."""
+    if settings.get("engine") == "claude_code":
+        from services.options_svc import claude_cli
+        cli = claude_cli.make_briefing_client(
+            api_factory=compute._make_analyze_client,
+            count_api_call=compute._count_anthropic_call)
+        if cli is not None:
+            return cli
+    return compute._make_analyze_client()
+
+
+def _review_gains(spec, adv, price_leg, steps):
+    """The gain-side moves (``gain_moves``) for a trade in profit, each with
+    the whole trade's outcome after it, validated as rescue candidates."""
+    mark = (adv or {}).get("mark") or {}
+    engine_mark = {"current_underlying": mark.get("underlying"),
+                   "current_value": mark.get("current_value"),
+                   "unrealized_pnl": mark.get("unrealized_pnl"),
+                   "dte": mark.get("dte")}
+    found = gain_moves.moves(spec, engine_mark, price_leg, steps)
+    if not found:
+        return []
+    found, _hold, _verdict = compute._rescue_outcomes(
+        spec, found, mark.get("underlying"), price_leg)
+    out = []
+    for c in found:
+        try:
+            out.append(RescueCandidate(**c).model_dump())
+        except Exception:  # noqa: BLE001 - one bad move must not sink the review
+            continue
+    return out
+
+
+def run_trade_review(bus, spec, request_id) -> None:
+    """One Claude review of one Holdings option trade (the Portfolio page's
+    Review button), cached at :data:`CACHE_TRADE_REVIEW` with the page's
+    ``request_id``.
+
+    Gathers what the app knows (the rescue advisory with its priced menu, the
+    gain-side moves, the symbol's dossier, its headlines, the market regime)
+    and hands it to ``trade_review.review``, which writes the facts, asks
+    Claude once and withholds a reply that writes a figure of its own. Nothing
+    is sent to Schwab. Each section is guarded: a missing dossier or headline
+    list leaves its facts out, never the review."""
+    settings = portfolio_config.review()
+    spec = dict(spec) if isinstance(spec, dict) else {}
+    symbol = clean_symbol(spec.get("symbol"))
+    now = _dt.datetime.now(compute._PROJ_CT_TZ)
+    if not settings["enabled"] or not symbol:
+        answer = {"request_id": request_id, "symbol": spec.get("symbol"), "ok": False,
+                  "note": ("Review is switched off." if symbol
+                           else "That trade has no symbol the app can read."),
+                  "moves": [], "facts": [], "picks": [], "at": now.isoformat()}
+    else:
+        spec["symbol"] = symbol
+        answer = _reviewed(bus, spec, symbol, settings, request_id, now)
+    version = bus.cache_set(CACHE_TRADE_REVIEW, answer, ttl=RESCUE_BOARD_TTL_SEC)
+    bus.publish(EVENT_TRADE_REVIEW, {"version": version, "request_id": request_id})
+
+
+def _reviewed(bus, spec, symbol, settings, request_id, now):
+    """:func:`run_trade_review`'s gathering and the review itself."""
+    adv = compute.compute_rescue_adhoc(spec)
+    gains = []
+    if not adv.get("error"):
+        try:
+            gains = _review_gains(spec, adv, compute._make_leg_pricer(symbol),
+                                  settings["roll_steps"])
+            adv = {**adv, "candidates": gain_moves.reword_for_gain(
+                adv.get("candidates"), (adv.get("mark") or {}).get("unrealized_pnl"))}
+        except Exception:  # noqa: BLE001
+            _degrade.degraded("options.trade_review_gains", detail=symbol)
+    try:
+        dos = dossier.build_dossier(symbol)
+    except Exception:  # noqa: BLE001
+        _degrade.degraded("options.trade_review_dossier", detail=symbol)
+        dos = {}
+    env = bus.cache_get(NEWS_FEED_VIEW)
+    news = trade_review.headlines_for(
+        env.payload if env is not None else None, symbol,
+        settings["news_days"], settings["news_max"], now)
+    return trade_review.review(
+        spec, adv, gains, dos, news, _market_state(bus),
+        client=_review_client(settings), settings=settings,
+        request_id=request_id, today=now.date(), at=now.isoformat(),
+        count=compute._count_anthropic_call)
+
+
 @compute._paper_lock.serialized
 def run_rescue_apply(bus, position_id, candidate) -> None:
     """Execute an approved rescue candidate against a paper position.
@@ -3868,6 +3971,8 @@ _STALE_WHY = {
     "calc_rate": "a replayed rating would re-spend its Schwab calls for a dialog "
                  "nobody has open",
     "dossier": "a replayed lookup must not re-spend its Schwab calls",
+    "trade_review": "a replayed review must not re-bill a Claude call for a "
+                    "dialog nobody has open",
     "scalp_refresh": "a replayed refresh must not re-fetch the scalp's bars and "
                      "chains",
     "scalp_prob_refit": "a replayed refit would fit and store another version "
@@ -4374,6 +4479,13 @@ def _cmd_rescue_adhoc(bus, command):
                      slot if isinstance(slot, str) else "adhoc")
 
 
+@_command("trade_review")
+def _cmd_trade_review(bus, command):
+    # Replay-guarded and on the slow lane: one Claude call and a few Schwab
+    # calls, for the dialog that asked.
+    run_trade_review(bus, command.args.get("spec"), command.args.get("request_id"))
+
+
 @_command("rescue_apply")
 def _cmd_rescue_apply(bus, command):
     # Replay-guarded (see _REPLAY_GUARDED): it MUTATES the paper book.
@@ -4434,7 +4546,11 @@ def handle_command(bus, command) -> None:
     position_id) → compute the ranked rescue advisory for one paper position, cache
     per-id + publish; ``rescue_adhoc`` (args = a user-defined trade spec) → the same
     ranked advisory for a trade the paper book does not hold (advisory-only, cached
-    under the ``:adhoc`` id); ``rescue_apply`` (args position_id, candidate) →
+    under the ``:adhoc`` id); ``trade_review`` (args spec/request_id) → the
+    Portfolio page's Review: the rescue menu plus the gain-side moves, the
+    symbol's dossier and headlines, one Claude call whose figures are checked
+    against the app's facts, cached with the ``request_id`` + publish
+    (replay-guarded, slow lane); ``rescue_apply`` (args position_id, candidate) →
     execute the approved candidate against the paper position (stale-price guarded),
     refresh the paper view + re-cache the advisory; ``sim_replay`` (args symbol/legs)
     → step the position along the underlying's recent path, cache the six-panel

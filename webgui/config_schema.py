@@ -3923,6 +3923,26 @@ _PORTFOLIO = ConfigFile(
                   "not answering) still goes out this late, then is skipped.",
                   kind="int", unit="min", min=1, max=120, step=1),
         )),
+        Section("Review button", "A Review button on every option trade's "
+                "row on the Holdings tab. The app prices the moves for the "
+                "trade and Claude picks from them; every figure is the app's. "
+                "One Claude call per click. Nothing is sent to Schwab.", (
+            Field("review.enabled", "Show the Review button", "", kind="bool"),
+            Field("review.model", "Claude model", "The current Sonnet. A larger "
+                  "model costs more per click.", kind="text"),
+            Field("review.engine", "Run it on", "claude_code: your Claude "
+                  "subscription, falling back to the API key; api: the API key "
+                  "only.", kind="choice", choices=("claude_code", "api")),
+            Field("review.max_picks", "Moves Claude may pick", "",
+                  kind="int", min=1, max=5, step=1),
+            Field("review.news_days", "Headlines from the last", "",
+                  kind="int", unit="days", min=1, max=14, step=1),
+            Field("review.news_max", "At most this many headlines", "",
+                  kind="int", min=0, max=10, step=1),
+            Field("review.roll_steps", "Roll toward the price by up to",
+                  "Spread widths for a spread, steps for a single option.",
+                  kind="int", unit="widths", min=1, max=3, step=1),
+        )),
         Section("Coming up", "What is ahead for each open option trade: an "
                 "earnings report before it expires, an ex-dividend date for a "
                 "trade short a call, a short leg that could be assigned, and "

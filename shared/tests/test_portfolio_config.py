@@ -162,6 +162,28 @@ def test_rescue_settings_are_read_and_a_bad_value_is_that_keys_default(monkeypat
     assert pc.rescue() == pc.DEFAULTS["rescue"]
 
 
+# ── [review] ─────────────────────────────────────────────────────────────────
+
+def test_the_shipped_review_settings():
+    assert pc.review() == {"enabled": True, "model": "claude-sonnet-5",
+                           "engine": "claude_code", "max_picks": 3,
+                           "news_days": 3, "news_max": 5, "roll_steps": 2}
+
+
+def test_review_settings_bad_values_take_defaults(monkeypatch):
+    _with(monkeypatch, {"review": {"enabled": False, "model": " claude-sonnet-x ",
+                                   "engine": "API", "max_picks": 5, "news_max": 0}})
+    got = pc.review()
+    assert (got["enabled"], got["model"], got["engine"]) == (False, "claude-sonnet-x", "api")
+    assert (got["max_picks"], got["news_max"]) == (5, 0)
+    _with(monkeypatch, {"review": {"enabled": 1, "model": "  ", "engine": "cli",
+                                   "max_picks": 9, "news_days": True,
+                                   "roll_steps": 1.5}})
+    assert pc.review() == pc.DEFAULTS["review"]
+    _with(monkeypatch, {"review": "on"})
+    assert pc.review() == pc.DEFAULTS["review"]
+
+
 # ── [digest] ─────────────────────────────────────────────────────────────────
 
 def test_the_shipped_digest_settings():

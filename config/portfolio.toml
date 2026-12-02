@@ -95,6 +95,24 @@ notify_hold_sec = 60           # the new verdict must hold this long before the 
 enabled = true
 verdicts = ["At risk"]         # the Progress words that get the button; any of the seven listed under [progress]
 
+[review]
+# The Review button on EVERY option trade's row on the Holdings tab
+# (services/options_svc/trade_review.py). The app builds and prices the moves
+# for the trade from the live chain: the Rescue menu, and when the trade is in
+# profit, rolling a credit spread or a short option in toward the price for
+# more credit and rolling a winning long option to take cash out. Claude then
+# reads the trade, its dealer positioning, volatility, earnings, the symbol's
+# headlines and the market regime, and picks from those moves. Every figure is
+# the app's: a reply that writes a number the app did not give it is withheld.
+# One Claude call per click, nothing else; nothing is sent to Schwab.
+enabled = true
+model = "claude-sonnet-5"      # the Claude model a review asks
+engine = "claude_code"         # "claude_code" (the subscription, falling back to the API key) or "api"
+max_picks = 3                  # at most this many moves picked (1 to 5)
+news_days = 3                  # the symbol's headlines from this many days back (1 to 14)
+news_max = 5                   # at most this many headlines (0 to 10)
+roll_steps = 2                 # a roll toward the price looks this many widths (or steps) in (1 to 3)
+
 [digest]
 # A summary of every open option trade and how it is doing: the Trade progress
 # table in one push, worst first, with each trade's open profit or loss

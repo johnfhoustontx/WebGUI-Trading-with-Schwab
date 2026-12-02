@@ -54,6 +54,19 @@ DEFAULTS = {
         # The Progress words whose Options row gets a Rescue button.
         "verdicts": ["At risk"],
     },
+    "review": {
+        "enabled": True,
+        # The Claude model one review asks (the current Sonnet; never Opus).
+        "model": "claude-sonnet-5",
+        # "claude_code": the subscription through the Claude Code CLI, falling
+        # back to the API key per call; "api": the API key only.
+        "engine": "claude_code",
+        "max_picks": 3,
+        "news_days": 3,
+        "news_max": 5,
+        # How many spread widths (or steps) a roll toward the price looks.
+        "roll_steps": 2,
+    },
     "digest": {
         "enabled": True,
         # Minutes after the session's open, and before its own close.
@@ -107,6 +120,11 @@ FALLBACKS = ("none",) + COMPUTED_STOPS
 _STOP_RANGES = {"near_pct": (1.0, 90.0), "interval_sec": (2, 300),
                 "confirm_sec": (0, 600), "orders_sec": (15, 900),
                 "orders_lookback_days": (1, 365)}
+
+#: How a review reaches Claude.
+REVIEW_ENGINES = ("claude_code", "api")
+_REVIEW_RANGES = {"max_picks": (1, 5), "news_days": (1, 14), "news_max": (0, 10),
+                  "roll_steps": (1, 3)}
 
 _REFRESH_RANGES = {"positions_sec": (30, 3600), "offhours_sec": (60, 86400)}
 
@@ -238,6 +256,26 @@ def rescue() -> dict:
                            if isinstance(w, str) and w.strip().lower() in by_name]
     else:
         out["verdicts"] = list(base["verdicts"])
+    return out
+
+
+def review() -> dict:
+    """The Review button on every Holdings option row (``[review]``), read by
+    the portfolio service (whether rows carry ``review_spec``) and by the
+    options service (the Claude call and the moves). One key at a time: a bad
+    value is that key's default."""
+    base = DEFAULTS["review"]
+    raw = load_raw().get("review")
+    raw = raw if isinstance(raw, dict) else {}
+    out = {"enabled": raw["enabled"] if isinstance(raw.get("enabled"), bool)
+           else base["enabled"]}
+    model = raw.get("model")
+    out["model"] = model.strip() if isinstance(model, str) and model.strip()         else base["model"]
+    engine = raw.get("engine")
+    out["engine"] = engine.strip().lower() if isinstance(engine, str)         and engine.strip().lower() in REVIEW_ENGINES else base["engine"]
+    for key, (lo, hi) in _REVIEW_RANGES.items():
+        v = raw.get(key)
+        out[key] = v if type(v) is int and lo <= v <= hi else base[key]
     return out
 
 

@@ -23,6 +23,15 @@ tab never paints it. These are REAL positions: nothing is applied or sent to
 Schwab; each card that is an order has its ThinkorSwim text behind a Copy
 button (``pages/options/tos_rescue.py``).
 
+**Review** (2026-12-02): EVERY Options row the service gave a
+``review_spec`` has a Review button in the same column. It opens ONE dialog:
+the page sends ``trade_review`` with the spec and a fresh ``request_id`` on
+``cmd:options`` and paints ``options:trade_review`` only when its
+``request_id`` is that click's. The app prices the moves (the rescue menu,
+plus the gain-side moves for a trade in profit) and Claude picks from them;
+every figure is the app's (``options_svc/trade_review.py``). Nothing is sent
+to Schwab: the same Copy buttons as Rescue.
+
 * **Refresh** → ``{"type":"refresh"}`` on ``cmd:portfolio`` — the service
   rebuilds the model and restarts the stream on the fresh holdings.
 
@@ -32,6 +41,8 @@ persists across navigation (single-user). The pure display builders
 (``proxy_status``/``stream_status``/``suggestion_text``/``status_line``) are
 unit-tested.
 """
+import uuid
+
 import bus_client
 import page_help as _page_help
 from nicegui import ui
@@ -52,6 +63,21 @@ RESCUE_NOTE = ("A real position. Nothing is sent to Schwab from here: copy an "
 RESCUE_WAIT_TEXT = "Building the rescue menu…"
 RESCUE_EMPTY_TEXT = "No rescue choices for this trade right now."
 RESCUE_HOLD_TITLE = "If you do nothing"
+
+# The Review dialog's answer (``options_svc.handlers.CACHE_TRADE_REVIEW``).
+REVIEW_VIEW = "options:trade_review"
+REVIEW_EVENT = "review"
+REVIEW_NOTE = ("Claude picks from the moves the app priced; every figure is the "
+               "app's. A real position: nothing is sent to Schwab from here.")
+REVIEW_WAIT_TEXT = "Claude is reviewing the trade. This can take up to two minutes…"
+# The spinner's backstop: a review is one Claude call after a few chain reads.
+REVIEW_WAIT_SEC = 240
+REVIEW_READ_TITLE = "Claude's read"
+REVIEW_WATCH_TITLE = "Watch"
+REVIEW_PICKS_TITLE = "Claude's picks"
+REVIEW_OTHERS_TITLE = "Every other move ({n})"
+REVIEW_MOVES_TITLE = "The moves ({n})"
+REVIEW_FACTS_TITLE = "What Claude was given ({n})"
 
 # The proxy up/down and stream live/manual indicators are a STATE reading, not
 # P&L — so they take the app's semantic state colours rather than a palette of
@@ -105,7 +131,8 @@ OPTION_COLS = [
     # How the trade is doing (``portfolio_svc/progress.py``): a verdict from a
     # fixed set; where it stands, and what is coming up, is its hover text.
     {"name": "verdict", "label": "Progress", "field": "verdict", "align": "left"},
-    # The Rescue button, only on a row the service gave a ``rescue_spec``.
+    # The Review button on every row the service gave a ``review_spec``, and
+    # the Rescue button under it on a row it gave a ``rescue_spec``.
     {"name": "rescue", "label": "", "field": "rescue", "align": "left"},
 ]
 
@@ -302,16 +329,24 @@ _VERDICT_SLOT = rf'''
     <span v-if="props.row.coming_tone === 'warn'" class="{_t.TXT_WARN}"> &#9888;</span>
   </q-td>
 '''
-# The Rescue button: only on a row the service gave a ``rescue_spec`` (its
-# Progress is one of ``[rescue] verdicts`` and the rescue engine can read the
-# trade). The whole row goes back with the click; the page reads its spec.
+# The last column: Review on every row the service gave a ``review_spec``,
+# and Rescue under it only on a row it gave a ``rescue_spec`` (its Progress is
+# one of ``[rescue] verdicts`` and the rescue engine can read the trade). The
+# whole row goes back with the click; the page reads its spec.
 _RESCUE_SLOT = rf'''
   <q-td :props="props">
-    <q-btn v-if="props.row.rescue_spec" dense no-caps unelevated label="Rescue"
-           class="{kit.button_classes("secondary")} text-xs"
-           @click.stop="() => $parent.$emit('{RESCUE_EVENT}', props.row)">
-      <q-tooltip>See the rescue choices for this trade</q-tooltip>
-    </q-btn>
+    <div class="flex flex-col items-start gap-1">
+      <q-btn v-if="props.row.review_spec" dense no-caps unelevated label="Review"
+             class="{kit.button_classes("secondary")} text-xs"
+             @click.stop="() => $parent.$emit('{REVIEW_EVENT}', props.row)">
+        <q-tooltip>Ask Claude for ways to keep more of the gain or cut the loss</q-tooltip>
+      </q-btn>
+      <q-btn v-if="props.row.rescue_spec" dense no-caps unelevated label="Rescue"
+             class="{kit.button_classes("secondary")} text-xs"
+             @click.stop="() => $parent.$emit('{RESCUE_EVENT}', props.row)">
+        <q-tooltip>See the rescue choices for this trade</q-tooltip>
+      </q-btn>
+    </div>
   </q-td>
 '''
 # The strikes: the short one red and the long one green, FIXED classes. A
@@ -370,6 +405,45 @@ def rescue_answers(advisory, spec) -> bool:
         return True
     return all(str(adv.get(key) or "").upper() == str(spec.get(key) or "").upper()
                for key in ("symbol", "strategy"))
+
+
+def review_request(row, request_id):
+    """The command a Review click sends, or None for a row with no spec. PURE."""
+    spec = row.get("review_spec") if isinstance(row, dict) else None
+    if not isinstance(spec, dict) or not spec.get("symbol"):
+        return None
+    return {"type": "trade_review", "args": {"spec": spec, "request_id": request_id}}
+
+
+def review_answers(answer, request_id) -> bool:
+    """Whether ``answer`` is the reply to the click ``request_id``, not an
+    older review still on the key. PURE."""
+    return isinstance(answer, dict) and bool(request_id) \
+        and answer.get("request_id") == request_id
+
+
+def review_sections(answer):
+    """What the Review dialog draws, in order, as plain data. PURE.
+
+    ``{"note", "read", "watch", "picks": [(why, move)], "others": [move],
+    "facts": [str], "others_title", "facts_title"}``: the picks resolved to
+    their moves (a pick naming no move is dropped), the rest of the moves in
+    the app's order."""
+    a = answer if isinstance(answer, dict) else {}
+    moves = [m for m in a.get("moves") or [] if isinstance(m, dict)]
+    by_id = {m.get("id"): m for m in moves}
+    picks = [(p.get("why") or "", by_id[p.get("move")])
+             for p in (a.get("picks") or []) if isinstance(p, dict)
+             and p.get("move") in by_id] if a.get("ok") else []
+    picked = {m.get("id") for _why, m in picks}
+    others = [m for m in moves if m.get("id") not in picked]
+    facts = [str(f) for f in a.get("facts") or []]
+    return {"note": a.get("note") or "", "read": a.get("read") or "" if a.get("ok") else "",
+            "watch": a.get("watch") or "" if a.get("ok") else "",
+            "picks": picks, "others": others, "facts": facts,
+            "others_title": (REVIEW_OTHERS_TITLE if picks else REVIEW_MOVES_TITLE)
+            .format(n=len(others)),
+            "facts_title": REVIEW_FACTS_TITLE.format(n=len(facts))}
 
 
 def account_totals(group):
@@ -487,6 +561,16 @@ def render():
         # version when it was asked for, so an older menu is never painted.
         rescue = {"spec": None, "ver": None, "waiting": False}
 
+        # ── Review: ONE dialog too, painted only with the answer whose
+        # ``request_id`` is the last click's.
+        review_dlg = kit.info_dialog("Review", width="w-[860px]")
+        review_dlg.content.classes("max-h-[75vh] overflow-y-auto no-wrap")
+        with review_dlg.content:
+            ui.label(REVIEW_NOTE).classes(f"text-sm {_t.MUTED}")
+            review_hold = ui.column().classes("w-full gap-1")
+            review_body = kit.region(REVIEW_WAIT_TEXT, timeout=REVIEW_WAIT_SEC)
+        review = {"spec": None, "request_id": None, "ver": None, "waiting": False}
+
         @guard
         def _copied(e):
             from pages.options import detail as _detail
@@ -531,6 +615,90 @@ def render():
                 _rescue.render_candidate_card(
                     rescue_menu.content, card,
                     footer=lambda cand=cand: _copy_buttons(spec, cand))
+
+        def _review_card(container, move):
+            (card,) = _rescue.candidate_card_rows({"candidates": [move]}) or [None]
+            if card is None:
+                return
+            card["title"] = f"{move.get('id')} · {card['title']}"
+            _rescue.render_candidate_card(
+                container, card,
+                footer=lambda move=move: _copy_buttons(review["spec"], move))
+
+        def _paint_review(answer):
+            review_body.busy.hide()
+            review_body.content.clear()
+            review_hold.clear()
+            parts = review_sections(answer)
+            hold = _rescue.hold_cells(answer)
+            if hold and (answer.get("moves") or []):
+                with review_hold:
+                    ui.label(RESCUE_HOLD_TITLE).classes(f"text-sm {_t.MUTED}")
+                    _rescue.draw_outcome(hold, _rescue.outcome_note(
+                        answer.get("hold"), _rescue.HOLD_NOTE))
+            box = review_body.content
+            with box:
+                if parts["note"]:
+                    ui.label(parts["note"]).classes(f"text-sm {_t.TXT_WARN}")
+                for title, text in ((REVIEW_READ_TITLE, parts["read"]),
+                                    (REVIEW_WATCH_TITLE, parts["watch"])):
+                    if text:
+                        ui.label(title).classes(f"text-sm {_t.MUTED}")
+                        ui.label(text).classes(f"text-sm {_t.LABEL}")
+                if parts["picks"]:
+                    ui.label(REVIEW_PICKS_TITLE).classes(f"text-sm {_t.MUTED}")
+            for why, move in parts["picks"]:
+                with box:
+                    ui.label(f"{move.get('id')}: {why}").classes(
+                        f"text-sm font-semibold {_t.LABEL}")
+                _review_card(box, move)
+            if parts["others"]:
+                with box:
+                    others = ui.expansion(parts["others_title"],
+                                          value=not parts["picks"]).classes("w-full")
+                with others:
+                    others_box = ui.column().classes("w-full gap-2")
+                for move in parts["others"]:
+                    _review_card(others_box, move)
+            if parts["facts"]:
+                with box:
+                    with ui.expansion(parts["facts_title"]).classes("w-full"):
+                        for line in parts["facts"]:
+                            ui.label(line).classes(f"text-sm {_t.MUTED}")
+            if not (parts["note"] or parts["read"] or parts["others"] or parts["picks"]):
+                with box:
+                    kit.empty(RESCUE_EMPTY_TEXT)
+
+        @guard
+        def _open_review(e):
+            row = e.args if isinstance(e.args, dict) else None
+            request_id = uuid.uuid4().hex
+            command = review_request(row, request_id)
+            if command is None:
+                return
+            review.update(spec=command["args"]["spec"], request_id=request_id,
+                          waiting=True, ver=bus_client.read_version(REVIEW_VIEW))
+            title = command["args"]["spec"].get("title") or row.get("name") or ""
+            review_dlg.title.text = f"Review: {title}".strip()
+            review_hold.clear()
+            review_body.content.clear()
+            review_body.busy.show()
+            bus_client.request("options", command)
+            review_dlg.open()
+
+        @guard
+        def _poll_review():
+            if not review["waiting"]:
+                return
+            v = bus_client.read_version(REVIEW_VIEW)
+            if v == review["ver"]:
+                return
+            review["ver"] = v
+            answer = bus_client.read(REVIEW_VIEW) or {}
+            if not review_answers(answer, review["request_id"]):
+                return                  # an older click's review: keep waiting
+            review["waiting"] = False
+            _paint_review(answer)
 
         @guard
         def _open_rescue(e):
@@ -605,6 +773,7 @@ def render():
                                     tbl.add_slot("body-cell-verdict", _VERDICT_SLOT)
                                     tbl.add_slot("body-cell-rescue", _RESCUE_SLOT)
                                     tbl.on(RESCUE_EVENT, _open_rescue)
+                                    tbl.on(REVIEW_EVENT, _open_review)
                                 tables[key] = tbl
                             if not tables:
                                 kit.empty("No positions in this account.")
@@ -664,3 +833,4 @@ def render():
         _repaint()
         ui.timer(2.0, _poll)
         ui.timer(1.0, _poll_rescue)
+        ui.timer(1.0, _poll_review)

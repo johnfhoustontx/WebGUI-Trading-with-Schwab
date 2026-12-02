@@ -4,7 +4,32 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-01 (**Rescue: more ways out, all with a capped loss.**)
+**Last updated:** 2026-12-02 (**Portfolio: a Review button on every trade.**)
+
+- Asked for: "for each active trade, an option to spawn an agent that will give
+  me additional opportunities to maximize gains and minimize losses". The
+  operator chose **code computes, Claude advises** (option 1 of three).
+  Design and plan: [plans/2026-12-02-portfolio-trade-review-design.md](plans/2026-12-02-portfolio-trade-review-design.md),
+  [plans/2026-12-02-portfolio-trade-review-plan.md](plans/2026-12-02-portfolio-trade-review-plan.md).
+- Every Holdings option row the rescue engine can read has **Review** in the
+  last column (Rescue under it when At risk). `trade_review` on `cmd:options`
+  (slow lane, replay-guarded) answers on `cache:options:trade_review`.
+- `options_svc/gain_moves.py`: for a trade in profit, a credit spread or a
+  short option rolled in toward the price for more credit, and a winning long
+  option rolled out to take cash off the table; a winner's close is worded as
+  keeping the gain.
+- `options_svc/trade_review.py`: code-written facts (trade, P&L, progress,
+  dossier positioning and volatility, earnings, regime, headlines, each move as
+  M1 … Mn), one forced Claude answer, and a check that every figure Claude
+  writes is in the facts; otherwise the read is withheld.
+- `config/portfolio.toml [review]` (model `claude-sonnet-5`, engine
+  `claude_code`, picks, headline window, roll steps), in Settings →
+  Configuration.
+- Verified on the local page harness (fake bus, seeded answer). **Owed before
+  relying on it:** one live review on prod, to see how often a real reply is
+  withheld for a figure.
+
+**Prior —** 2026-12-01 (**Rescue: more ways out, all with a capped loss.**)
 
 - Asked for: roll out in time, roll the tested side / adjust strikes, a jade
   lizard or ratio, leg out. The operator chose **defined-risk only**: nothing

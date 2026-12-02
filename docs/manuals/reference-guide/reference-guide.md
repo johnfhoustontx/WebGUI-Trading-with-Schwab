@@ -4951,6 +4951,16 @@ untested side on its own, a broken-wing butterfly, leg out by buying back the sh
 jade lizard for a short put held alone. A choice that can lose more than holding carries
 an orange **Raises the worst case** tag.
 
+**Review.** Every option trade on Holdings also has a **Review** button: Claude
+reads the trade (its progress, dealer positioning, volatility, earnings, the market
+regime and the symbol's recent headlines) and picks up to three moves, each with
+why. The moves are the app's, priced from the live chain: the rescue menu, plus,
+for a trade in profit, rolling a credit spread or short option in toward the price
+for more credit and rolling a winning long option out to take cash off the table.
+Every figure is the app's: a read that writes a number of its own is withheld and
+the moves are listed in the app's order. Open it to ask "what now?" about a trade
+that is working as much as one that is not. Nothing is sent to Schwab.
+
 **Stop notices.** While the market is open the app also watches each open option
 trade on the Holdings cards and pushes one notice when its price is close to its
 stop and one when it reaches it (the *Portfolio stop* row under Settings → General).

@@ -3885,6 +3885,43 @@ shown as one row is rescued as one trade. Which progress words show
 the button, and the on/off switch, are under Settings → Configuration →
 *Portfolio* → *Rescue button*.
 
+**Review: Claude's read of any trade.** Every option trade on the Holdings tab
+has a **Review** button in the last column, whatever its progress (an *At risk*
+trade has **Rescue** under it). It asks Claude which moves would keep more of
+the gain or cut the loss from here. It takes up to two minutes.
+
+The moves are the app's own, priced from the live option chain: the rescue
+menu above, and while the trade is in profit three more kinds:
+
+| Move | When | What it does |
+|---|---|---|
+| **Roll up / down N widths for more credit** | A put or call credit spread in profit | Closes the spread and sells the same width one or two widths nearer the price, same expiry, while the new short stays out of the money. More credit in; a smaller move now reaches the short strike. |
+| **Roll the short put / call N steps for more credit** | A short option in profit | The same for a single short option, a step of 5% of the strike. |
+| **Roll up / down N steps and take cash out** | A long call or put in profit | Sells the option and buys one further out of the money, same expiry: cash comes off the table and a smaller bet stays on. |
+
+A winner's close reads **Close now and keep the gain**, and a part close
+**take part off**.
+
+Claude is given the trade, its progress, the open profit or loss, dealer
+positioning (gamma flip and walls), volatility, the next earnings report, the
+market regime, the symbol's headlines from the last three days and every move
+numbered **M1**, **M2** and so on. It answers with:
+
+- **Claude's read**: where the trade stands, in a few sentences.
+- **Watch**: the level or event to keep an eye on.
+- **Claude's picks**: up to three moves, each with why, and the move's own
+  card with its **Copy** buttons.
+- **Every other move**, folded, and **What Claude was given**, the facts
+  word for word.
+
+Every figure in the dialog is the app's. If Claude writes a number the app did
+not give it, its read is withheld, a line says so, and the moves are listed in
+the app's order instead. The same happens when Claude cannot be reached. Nothing
+is sent to Schwab. Each click is one Claude call, on your Claude subscription
+when the options service has the Claude Code command line, otherwise on the API
+key. The switch, the model, the number of picks, the headline window and how far
+a roll looks are under Settings → Configuration → *Portfolio* → *Review button*.
+
 **A push when the progress changes.** In the regular session, when a trade's
 progress moves to *Target reached*, *Near target*, *Behind* or *At risk* and
 stays there for a minute, you get one push: the trade, its new progress, what
