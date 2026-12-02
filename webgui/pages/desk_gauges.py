@@ -127,9 +127,17 @@ def regime_needle(key):
 def regime_gauge(reg):
     """``reg`` is ``desk.regime_display``'s dict. The needle points at the
     COMMITTED regime's segment; the direction word (Rallying, Retreating) is
-    in the hover. An unclear read has no needle."""
+    in the hover. No commit, no needle.
+
+    ``unclear`` does NOT hide the needle. It means only that this sample's
+    confidence is low, and the commit is held precisely so a weak sample does
+    not blank a regime still in force - the rule ``console_regime.regime_name``
+    states, and the word in this gauge's own hover follows. A real no-reading
+    is the service's unclear shell, which publishes no commit. Until
+    2026-12-02 the gauge hid its needle on every weak bar while its hover
+    still named the regime."""
     r = reg if isinstance(reg, dict) else {}
-    pos = None if r.get("unclear") else regime_needle(r.get("committed_label"))
+    pos = regime_needle(r.get("committed_label"))
     line = str(r.get("line") or r.get("word") or "").strip()
     return _facts("regime", REGIME_SEGMENTS, pos,
                   tip=_tip(line, str(r.get("tip") or "")) if line else "")

@@ -4,7 +4,19 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-02 (**Review: the dialog never stays blank.**)
+**Last updated:** 2026-12-02 (**The Desk's Regime gauge keeps its needle on a weak sample.**)
+
+- The Regime gauge was dimmed with no needle at 09:27 CT while the sentiment
+  service had committed Balanced (`committed_label: mean_reversion`) and the
+  gauge's own hover said "Balanced". That bar's confidence was 0.15, so the
+  payload carried `unclear: True`, and `desk_gauges.regime_gauge` dropped the
+  needle on any `unclear`. `unclear` withholds the confidence only; the commit
+  is held so a weak sample does not blank a regime still in force (the rule in
+  `console_regime.regime_name`). The needle now follows the commit; the
+  service's unclear shell (no commit) still draws none. A test drives
+  `desk.regime_display` with prod's payload.
+
+**Prior —** 2026-12-02 (**Review: the dialog never stays blank.**)
 
 - A Review of TSLA (08:34 and 08:38 CT) showed nothing, twice, while the
   options service answered both clicks within 35 s with the click's own

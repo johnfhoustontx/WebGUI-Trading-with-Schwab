@@ -1476,7 +1476,10 @@ when it changes. Needle positions are `shared.console_read`'s
 (`band_position`, `trend_position`) and `desk_gauges.regime_needle`; every gauge
 runs red to green, so Regime is drawn stressed to balanced; Momentum's is the
 service's `derived.momentum_pos`, because its bands are Tier-2 config. A gauge
-with no reading is dimmed with no needle. Each tile is `min-w-[300px]` with
+with no reading is dimmed with no needle. Regime's needle follows the
+service's COMMITTED regime even when `unclear` is set (a weak sample, as on
+the Market Regime Console); only the unclear shell, which has no commit, has
+no needle. Each tile is `min-w-[300px]` with
 2px of padding above and below, its title laid over the top-left corner, and
 the dial is capped at 285px, about 159px tall; the strip is about 165px.
 

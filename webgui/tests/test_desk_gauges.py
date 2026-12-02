@@ -179,8 +179,9 @@ def test_regime_points_at_the_committed_regime_and_names_the_direction():
     DG.momentum_gauge(None), DG.momentum_gauge({"momentum": None}),
     DG.momentum_gauge({"momentum_pos": 0.5}),            # a position, no word
     DG.regime_gauge(None),
+    # The service's unclear shell: no commit (compute._unclear_shell).
     DG.regime_gauge({"word": "Unclear", "line": "Unclear", "unclear": True,
-                     "committed_label": "trending"}),
+                     "committed_label": ""}),
 ])
 def test_no_reading_draws_no_needle(facts):
     """A needle parked at an end would read as the most extreme value."""
@@ -188,6 +189,23 @@ def test_no_reading_draws_no_needle(facts):
     svg = DG.svg(facts)
     assert "-needle)" not in svg                     # no needle path drawn
     assert 'opacity="0.35"' in svg                   # the dial is dimmed
+
+
+def test_a_weak_sample_keeps_the_committed_regime_needle():
+    """Prod, 2026-12-02 09:26 CT: the service committed Balanced but this
+    bar's confidence was 0.15, so ``unclear`` was True. ``unclear`` withholds
+    the CONFIDENCE, never the committed regime (``console_regime.regime_name``):
+    the hysteresis exists so a weak sample does not blank a regime in force.
+    The gauge hid its needle while its hover said "Balanced"."""
+    from pages import desk
+    reg = desk.regime_display({
+        "unclear": True, "label": "Balanced",
+        "committed_label": "mean_reversion", "confidence": 0.15,
+        "direction": 0})
+    f = DG.regime_gauge(reg)
+    assert f["needle"] == pytest.approx(0.9)       # Balanced, fifth segment
+    assert f["tip"].startswith("Balanced")
+    assert "-needle)" in DG.svg(f)
 
 
 def test_an_unclear_regime_still_says_so_in_its_hover():
