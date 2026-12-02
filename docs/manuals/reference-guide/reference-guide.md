@@ -5016,8 +5016,10 @@ contracts. Its prices are the net of all its legs.
 | **PROGRESS** | How the trade is doing, in a word; hover for where it stands and what is coming up. An amber mark after it means something coming up is a warning. |
 
 Prices and P/Ls stream live from Schwab's own option mark. Change % and Day P/L run
-from yesterday's close for a position held overnight, and from the fill for one opened
-today (Schwab's own day P/L basis).
+from yesterday's close for what was held overnight, and from the fill for what was
+traded today. On a trading day the app works an option's Day P/L out itself, from
+the contract's own close and the day's fills, because Schwab's figure can be wrong on
+a leg traded on recent days; when either is missing, Schwab's figure is shown.
 
 **Other** — anything that is neither (a future, a bond, a money-market fund), so no
 position is left off the page.

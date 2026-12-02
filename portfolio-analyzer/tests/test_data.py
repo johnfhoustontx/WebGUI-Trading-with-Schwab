@@ -163,6 +163,53 @@ def test_get_account_positions_keeps_each_account(monkeypatch):
         {"account_number": "22", "positions": [{"symbol": "H2"}], "cash": None}]
 
 
+def test_get_account_positions_carries_each_accounts_fills_of_the_day(monkeypatch):
+    pd_ = PortfolioData(base_url="http://x")
+    asked = []
+
+    def fake_get(url, params=None, **k):
+        if url.endswith("/accounts"):
+            return _FakeResp([{"accountNumber": "11", "hashValue": "H1"},
+                              {"accountNumber": "22", "hashValue": "H2"}])
+        if "/transactions/" in url:
+            h = url.rsplit("/", 1)[1]
+            asked.append((h, params))
+            if h == "H2":
+                raise ConnectionError("down")
+            return _FakeResp({"transactions": [{"symbol": "X", "trade_date": "2026-12-02"}]})
+        return _FakeResp({"positions": []})
+
+    monkeypatch.setattr(pd_.session, "get", fake_get)
+    out = pd_.get_account_positions(fills_on="2026-12-02")
+    assert asked == [("H1", {"start_date": "2026-12-02", "end_date": "2026-12-02"}),
+                     ("H2", {"start_date": "2026-12-02", "end_date": "2026-12-02"})]
+    assert out[0]["fills"] == [{"symbol": "X", "trade_date": "2026-12-02"}]
+    # a failed fills read is None (unknown), never [] (no trades): the
+    # positions still stand
+    assert out[1]["fills"] is None and out[1]["positions"] == []
+    # and without fills_on nothing extra is asked or carried
+    asked.clear()
+    assert "fills" not in pd_.get_account_positions()[0] and asked == []
+
+
+def test_get_option_closes_reads_each_contracts_close_in_one_call(monkeypatch):
+    pd_ = PortfolioData(base_url="http://x")
+    seen = []
+    a, b, c = ("SOFI  261204P00014500", "SOFI  261204P00013500",
+               "SOFI  261204P00014000")
+
+    def fake_get(url, params=None, **k):
+        seen.append((url, params))
+        return _FakeResp({a: {"quote": {"closePrice": 0.74, "mark": 0.68}},
+                          b: {"quote": {"closePrice": 0.165}},
+                          c: {"quote": {"closePrice": float("nan")}}})
+
+    monkeypatch.setattr(pd_.session, "get", fake_get)
+    assert pd_.get_option_closes([a, b, c, a]) == {a: 0.74, b: 0.165}
+    assert seen == [("http://x/quotes", {"symbols": ",".join(sorted({a, b, c}))})]
+    assert pd_.get_option_closes([]) == {} and len(seen) == 1
+
+
 def test_get_account_positions_skips_one_failed_account_and_raises_on_all(monkeypatch):
     pd_ = PortfolioData(base_url="http://x")
     down = {"H1"}

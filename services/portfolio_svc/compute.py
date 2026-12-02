@@ -23,13 +23,16 @@ Every engine-call function is defensive (degrades to an empty/error result rathe
 than raising), so one bad position or proxy hiccup can never crash the service.
 """
 import datetime
+import logging
 import sys
 from datetime import datetime as _dt, timezone
+from zoneinfo import ZoneInfo
 
 from repo_paths import PORTFOLIO_ANALYZER
 from services import _proxy
 from services._parallel import parallel_map
 from shared import live_orders_config
+from shared import market_calendar
 from shared import portfolio_config
 from shared.positions import merge_positions
 
@@ -39,6 +42,7 @@ if str(PORTFOLIO_ANALYZER) not in sys.path:
 
 from src.benchmark import load_benchmark_weights  # noqa: E402
 from src.data import PortfolioData  # noqa: E402
+from src.day_pl import correct_option_day_pl  # noqa: E402
 from src.entries import weighted_avg_entry  # noqa: E402
 from src.evaluation import compute_baseline, evaluate_portfolio  # noqa: E402
 from src.live import (  # noqa: E402, F401  (re-exported for the scheduler's two stream workers)
@@ -51,6 +55,10 @@ from src.trade_store import ENTRIES_PATH, load_store, save_store  # noqa: E402
 from src.view_model import (  # noqa: E402
     format_account_groups, format_holdings_rows, format_performance_rows,
     format_sector_rows)
+
+_log = logging.getLogger("portfolio_svc.compute")
+_CT = ZoneInfo("America/Chicago")
+_TODAY = object()   # fetch_accounts' default: the Central date, on a trading day
 
 # Settings file for the suggestion thresholds (mirrors the desktop app's path).
 _SETTINGS_PATH = PORTFOLIO_ANALYZER / "data" / "eval_settings.json"
@@ -124,20 +132,57 @@ def account_label(account_number, index) -> str:
     return f"Account {index + 1}"
 
 
-def fetch_accounts(data) -> list:
+def _session_day(now=None) -> str | None:
+    """Today's Central date (ISO) when it is a trading day, else ``None``:
+    the day whose fills the option legs' day P/L is rebuilt from."""
+    today = (now or _dt.now(_CT)).date()
+    return today.isoformat() if market_calendar.is_trading_day(today) else None
+
+
+def fetch_accounts(data, day=_TODAY) -> list:
     """``[{"label", "positions", "cash"}]``, one per linked account; raises on
     a total failure. The account number is turned into its label here and
     dropped. ``cash`` is ``None`` when the proxy sent none. Schwab's order,
     except that an account ``config/portfolio.toml [holdings] last`` names
-    (shipped: an IRA) comes after the others."""
+    (shipped: an IRA) comes after the others.
+
+    On a trading day (``day``, an ISO date; ``None`` turns it off) each
+    option leg's day P/L is rebuilt from the day's fills and yesterday's
+    close (:func:`_rebuild_day_pl`) rather than taken from Schwab."""
+    if day is _TODAY:
+        day = _session_day()
+    raw = (data.get_account_positions(fills_on=day) if day
+           else data.get_account_positions())
     out = []
-    for i, acct in enumerate(data.get_account_positions()):
+    for i, acct in enumerate(raw):
         out.append({"label": account_label(acct.get("account_number"), i),
                     "positions": list(acct.get("positions") or []),
                     "cash": acct.get("cash")})
+    if day:
+        _rebuild_day_pl(data, out, [acct.get("fills") for acct in raw], day)
     out = portfolio_config.order_accounts(out)
     _fill_names(data, [p for a in out for p in a["positions"]])
     return out
+
+
+def _rebuild_day_pl(data, accounts, fills, day) -> None:
+    """Each account's option legs with their day P/L rebuilt
+    (``src/day_pl.py``): Schwab's ``currentDayProfitLoss`` was +$1,671 on a
+    leg that moved +$180 (2026-12-02). ``fills[i]`` is account ``i``'s fills
+    of ``day`` (``None``: unknown, so its figures stay Schwab's). Yesterday's
+    closes come from ONE quotes call; when it fails, a leg held overnight
+    keeps Schwab's figure."""
+    symbols = {p.get("symbol") for acct, f in zip(accounts, fills) if f is not None
+               for p in acct["positions"] if p.get("asset_type") == "OPTION"}
+    if not symbols:
+        return
+    try:
+        closes = data.get_option_closes(symbols)
+    except Exception as exc:  # noqa: BLE001 - no closes: held legs keep Schwab's figure
+        _log.warning("option closes unavailable, day P/L partly Schwab's: %s", exc)
+        closes = {}
+    for acct, f in zip(accounts, fills):
+        acct["positions"] = correct_option_day_pl(acct["positions"], f, closes, day)
 
 
 # A stock's name does not change: each one is asked for once per process.

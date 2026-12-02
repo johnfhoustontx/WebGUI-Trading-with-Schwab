@@ -1854,8 +1854,13 @@ then Shares / Options / Other tables inside it. The rows are the service's
   Name (underlying + strategy), Strikes, Expiration, Contracts, then the same
   six. The service formats them (`view_model.SHARE_COLUMNS` / `OPTION_COLUMNS`).
   Change % is `change_fraction`: the price's move against the value at the
-  day's basis (`market_value - day_pl`), so it is Schwab's day basis too (the
-  fill, for a position opened today). Unrealized % is `pl_fraction`: P/L over
+  day's basis (`market_value - day_pl`). On a trading day an OPTION leg's
+  `day_pl` is not Schwab's `currentDayProfitLoss` but rebuilt by
+  `src/day_pl.py` (`compute._rebuild_day_pl`, 2026-12-02): market value now −
+  (quantity − today's signed fills) × the contract's quote `closePrice` × 100 −
+  today's net cost. Fills are each account's `/transactions` of the day, read
+  with its positions; the closes are ONE `/quotes` call. Unknown fills keep
+  every Schwab figure of that account; no close keeps a held leg's. Unrealized % is `pl_fraction`: P/L over
   `|market_value - total_pl|`, the cost or the credit. The Name is Schwab's
   `instrument.description` off the positions call; a share with none gets one
   from ONE batched `/instruments?projection=symbol-search` call for the symbols

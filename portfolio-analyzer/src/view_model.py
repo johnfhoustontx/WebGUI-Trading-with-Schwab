@@ -275,8 +275,9 @@ def change_fraction(market_value, day_pl):
     A magnitude on each side, so a short position whose price rose reads up
     (its day P/L is the loss). ``None`` when there is no basis.
 
-    Schwab's day P/L is from yesterday's close for a position held overnight,
-    and from the fill for one opened today, so is this.
+    The day P/L is from yesterday's close for what was held overnight and
+    from the fill for what was traded today (an option leg's is rebuilt that
+    way by ``src/day_pl.py``), so is this.
     """
     try:
         mv, day = float(market_value), float(day_pl)

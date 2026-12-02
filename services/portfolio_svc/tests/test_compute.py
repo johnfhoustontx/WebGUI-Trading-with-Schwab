@@ -9,6 +9,7 @@ here: ``data`` is a fake and ``classify`` is injected so no proxy/network/heavy
 classifier is touched.
 """
 import pandas as pd
+import pytest
 
 from services.portfolio_svc import compute
 
@@ -35,13 +36,29 @@ class _FakeData:
             raise RuntimeError("boom")
         return self._positions
 
-    def get_account_positions(self):
-        """One account holding every position, unless ``by_account`` is set."""
+    def get_account_positions(self, fills_on=None):
+        """One account holding every position, unless ``by_account`` is set.
+        With ``fills_on`` each account carries ``fills`` (``self.fills``)."""
         if self._raise_positions:
             raise RuntimeError("boom")
+        self.fills_on = fills_on
         if self.by_account is not None:
-            return self.by_account
-        return [{"account_number": "00001111", "positions": self._positions}]
+            accounts = self.by_account
+        else:
+            accounts = [{"account_number": "00001111", "positions": self._positions}]
+        if fills_on:
+            accounts = [{**a, "fills": self.fills} for a in accounts]
+        return accounts
+
+    fills = None
+    closes = None
+    fills_on = "not asked"
+
+    def get_option_closes(self, symbols):
+        if self.closes is None:
+            raise RuntimeError("quotes down")
+        self.asked_closes = sorted(symbols)
+        return self.closes
 
     def get_daily_history(self, symbol, months=12):
         if self._raise_history:
@@ -256,7 +273,7 @@ def test_each_accounts_cash_reaches_its_card(monkeypatch):
 
 def test_build_raw_model_falls_back_to_the_merged_book():
     class _NoByAccount(_FakeData):
-        def get_account_positions(self):
+        def get_account_positions(self, fills_on=None):
             raise RuntimeError("one route down")
 
     data = _NoByAccount(positions=[_equity_position()])
@@ -419,3 +436,90 @@ def test_a_name_is_asked_for_once_per_process(monkeypatch):
         accounts = compute.fetch_accounts(data)
         assert accounts[0]["positions"][0]["description"] == "Apple Inc"
     assert asked == [["AAPL"]]                  # the second build asked nothing
+
+
+# --- the option legs' day P/L (2026-12-02) -----------------------------------
+# Schwab's currentDayProfitLoss on the short SOFI 13.50 put was +$1,671 when the
+# leg moved about +$180, and the Put Debit Spread beside it read +153%.
+
+_P145, _P140, _P135 = ("SOFI  261204P00014500", "SOFI  261204P00014000",
+                       "SOFI  261204P00013500")
+
+
+def _leg(symbol, qty, avg, mv, day, total):
+    return {"symbol": symbol, "underlying": "SOFI", "asset_type": "OPTION",
+            "quantity": qty, "avg_price": avg, "market_value": mv,
+            "day_pl": day, "total_pl": total}
+
+
+def _sofi_data():
+    data = _FakeData(positions=[
+        _leg(_P145, 22.0, 0.576609, 1496.0, -132.0, 227.4602),
+        _leg(_P140, 20.0, 0.40, 630.0, -170.0, -170.0),
+        _leg(_P135, -42.0, 0.130821238095, -483.0, 1671.0, 66.4492)])
+    data.fills = [
+        {"symbol": _P140, "asset_type": "OPTION", "quantity": 20.0, "price": 0.40,
+         "instruction": "BUY", "trade_date": "2026-12-02"},
+        {"symbol": _P135, "asset_type": "OPTION", "quantity": 20.0, "price": 0.15,
+         "instruction": "SELL", "trade_date": "2026-12-02"}]
+    data.closes = {_P145: 0.74, _P140: 0.3897, _P135: 0.165}
+    return data
+
+
+def test_option_legs_day_pl_is_rebuilt_from_the_days_fills(monkeypatch):
+    monkeypatch.setattr(compute.live_orders_config, "accounts", lambda: [])
+    data = _sofi_data()
+    accounts = compute.fetch_accounts(data, day="2026-12-02")
+    assert data.fills_on == "2026-12-02"
+    assert data.asked_closes == sorted([_P145, _P140, _P135])
+    days = {p["symbol"]: p["day_pl"] for p in accounts[0]["positions"]}
+    assert days[_P145] == pytest.approx(-132.0)
+    assert days[_P140] == pytest.approx(-170.0)
+    assert days[_P135] == pytest.approx(180.0)            # Schwab said +1,671
+    # the fills are read here and never reach the model
+    assert set(accounts[0]) == {"label", "positions", "cash"}
+
+
+def test_the_sofi_spread_no_longer_reads_plus_153_percent(monkeypatch):
+    monkeypatch.setattr(compute.live_orders_config, "accounts", lambda: [])
+    monkeypatch.setattr(compute, "_session_day", lambda now=None: "2026-12-02")
+    model, _ = compute.build_raw_model(_sofi_data(), trades=[], benchmark={},
+                                       classify=_flat_classify)
+    rows = compute.format_payload(model, {}, proxy_up=True, streaming=False,
+                                  errors=[])["account_groups"][0]["option_rows"]
+    row = next(r for r in rows if r["strikes"] == "13.50 / 14.50")
+    # the price was always right: 0.68 - 0.115 at the 11:25 read (0.57 on the
+    # screenshot a few minutes earlier, with the 14.50 put at 0.69)
+    assert row["price"] == "0.56"
+    assert row["day_pl"] == "-$37.71"                      # was +$765.29
+    assert row["change_pct"] == "-2.94%"                   # was +153.14%
+
+
+def test_no_trading_day_and_no_fills_keep_schwabs_figures(monkeypatch):
+    monkeypatch.setattr(compute.live_orders_config, "accounts", lambda: [])
+    data = _sofi_data()
+    accounts = compute.fetch_accounts(data, day=None)       # not a trading day
+    assert data.fills_on is None
+    assert accounts[0]["positions"][2]["day_pl"] == 1671.0
+    data = _sofi_data()
+    data.fills = None                                       # the fills read failed
+    accounts = compute.fetch_accounts(data, day="2026-12-02")
+    assert accounts[0]["positions"][2]["day_pl"] == 1671.0
+
+
+def test_no_closes_keeps_schwabs_figure_on_a_leg_held_overnight(monkeypatch):
+    monkeypatch.setattr(compute.live_orders_config, "accounts", lambda: [])
+    data = _sofi_data()
+    data.closes = None                                      # the quotes call failed
+    days = [p["day_pl"] for p in
+            compute.fetch_accounts(data, day="2026-12-02")[0]["positions"]]
+    # the 14.00 put was all bought today: its fill is its basis, no close needed
+    assert days == pytest.approx([-132.0, -170.0, 1671.0])
+
+
+def test_session_day_is_the_central_date_on_a_trading_day_only():
+    import datetime as _d
+    ct = compute._CT
+    assert compute._session_day(_d.datetime(2026, 12, 2, 10, 0, tzinfo=ct)) == "2026-12-02"
+    assert compute._session_day(_d.datetime(2026, 12, 5, 10, 0, tzinfo=ct)) is None
+    assert compute._session_day(_d.datetime(2026, 12, 25, 10, 0, tzinfo=ct)) is None

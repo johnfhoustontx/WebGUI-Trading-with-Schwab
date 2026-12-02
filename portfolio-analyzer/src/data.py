@@ -9,6 +9,7 @@ from repo_paths import PROXY_URL, SCHWAB_PROXY
 if str(SCHWAB_PROXY) not in sys.path:      # hyphenated folder: import by path
     sys.path.insert(0, str(SCHWAB_PROXY))
 import proxy_client as _proxy_client  # noqa: E402
+from shared.numeric import finite  # noqa: E402
 
 
 def _checked(r):
@@ -40,12 +41,15 @@ class PortfolioData:
         r = _checked(self.session.get(f"{self.base}/positions", timeout=30))
         return r.json().get("positions", [])
 
-    def get_account_positions(self) -> list[dict]:
+    def get_account_positions(self, fills_on: str | None = None) -> list[dict]:
         """Each linked account's own positions, in Schwab's account order.
 
         ``[{"account_number": str, "positions": [...], "cash": float | None}]``
         (``cash`` is the account's cash balance, ``None`` when the proxy sent
-        none). The SAME per-account
+        none). With ``fills_on`` (an ISO date) each account also carries
+        ``fills``: its trade rows of that day from ``/transactions``, or
+        ``None`` when that read failed (the positions still stand). The
+        option legs' day P/L is rebuilt from them (``src/day_pl.py``). The SAME per-account
         calls the proxy's merged ``/positions`` makes, done here so the account
         each position sits in survives (the Holdings tab shows them by
         account). An account whose fetch fails is skipped; only a total
@@ -61,9 +65,16 @@ class PortfolioData:
                 r = _checked(self.session.get(
                     f"{self.base}/positions/{acct['hashValue']}", timeout=30))
                 body = r.json()
-                out.append({"account_number": str(acct.get("accountNumber") or ""),
-                            "positions": body.get("positions", []),
-                            "cash": (body.get("balances") or {}).get("cash")})
+                entry = {"account_number": str(acct.get("accountNumber") or ""),
+                         "positions": body.get("positions", []),
+                         "cash": (body.get("balances") or {}).get("cash")}
+                if fills_on:
+                    try:
+                        entry["fills"] = self.get_transactions(
+                            acct["hashValue"], fills_on, fills_on)
+                    except Exception:  # noqa: BLE001 - no fills: Schwab's day P/L stands
+                        entry["fills"] = None
+                out.append(entry)
             except Exception as exc:  # noqa: BLE001 - one account must not hide the rest
                 failures += 1
                 last_exc = exc
@@ -92,6 +103,26 @@ class PortfolioData:
             sym, name = item.get("symbol"), item.get("description")
             if sym in syms and name:
                 out[sym] = str(name)
+        return out
+
+    def get_option_closes(self, symbols) -> dict:
+        """``{symbol: yesterday's close}`` for option contracts, from ONE
+        ``/quotes`` call (Schwab's quote ``closePrice``). A symbol with no
+        usable close is left out; a failed call raises."""
+        syms = sorted({s for s in symbols or [] if s})
+        if not syms:
+            return {}
+        r = _checked(self.session.get(f"{self.base}/quotes",
+                                      params={"symbols": ",".join(syms)}, timeout=30))
+        body = r.json() or {}
+        out = {}
+        for sym in syms:
+            entry = body.get(sym) if isinstance(body, dict) else None
+            quote = entry.get("quote") if isinstance(entry, dict) else None
+            close = quote.get("closePrice") if isinstance(quote, dict) else None
+            close = finite(close)
+            if close is not None and close >= 0:
+                out[sym] = close
         return out
 
     def get_accounts(self) -> list[dict]:

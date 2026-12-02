@@ -86,6 +86,10 @@ access or a local token file.
   and two spreads that are one trade combined into a butterfly or an iron
   condor (`combine_spreads`; `group_positions` reads the `[holdings] combine`
   switch itself so every caller groups alike).
+- **`day_pl.py`** — an option leg's day P/L rebuilt from its market value,
+  yesterday's close and the day's fills. ⚠ Schwab's `currentDayProfitLoss` is
+  NOT trusted on an option leg (it was +$1,671 on a leg that moved +$180,
+  2026-12-02); never feed it back in where this module's figure exists.
 - **`view_model.py`** / **`entries.py`** — GUI-facing view model and trade-entry
   shaping.
 

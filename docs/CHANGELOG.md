@@ -4,7 +4,28 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-02 (**The Desk's Regime gauge keeps its needle on a weak sample.**)
+**Last updated:** 2026-12-02 (**Portfolio: an option's Day P/L and Change % are worked out, not Schwab's.**)
+
+- The SOFI Put Debit Spread 13.50 / 14.50 read **+153.14%** Change % and
+  **+$765.29** Day P/L at 11:2x CT, on a day it fell (0.575 at yesterday's close,
+  0.565 then). The Current price was right. Schwab's `currentDayProfitLoss` on the
+  short 13.50 put (22 held overnight, 20 more sold at 0.15 that morning) was
+  **+$1,671**; the leg had moved about **+$180**. The two long legs beside it
+  were right. That leg is shared by two spreads, so both rows and the account's
+  Day P/L total were off by about $1,490.
+- Fix: on a trading day each option leg's day P/L is rebuilt
+  (`portfolio-analyzer/src/day_pl.py`, `compute._rebuild_day_pl`): market value
+  now − what was held overnight × the contract's own `closePrice` × 100 − the
+  day's net cost of its fills. Each account's fills of the day are read with
+  its positions (`get_account_positions(fills_on=)`), the closes in ONE
+  `/quotes` call: one extra request per account and one per rebuild (every
+  120 s in the session). Unknown fills, or no close for a leg held overnight,
+  keep Schwab's figure. The live mark ticks carry the corrected figure.
+- Known and left: a short leg shared by two spreads is split between them by
+  contract count, so a spread opened today gets a blend of the leg's overnight
+  and today's moves, and its Trade Price is the leg's blended average.
+
+**Prior —** 2026-12-02 (**The Desk's Regime gauge keeps its needle on a weak sample.**)
 
 - The Regime gauge was dimmed with no needle at 09:27 CT while the sentiment
   service had committed Balanced (`committed_label: mean_reversion`) and the
