@@ -153,3 +153,32 @@ def test_closing_an_iron_condor_buys_all_four_legs_back():
 def test_a_butterfly_spec_with_an_unreadable_leg_has_no_text():
     bad = dict(FLY, legs=[dict(FLY["legs"][0], strike=None)] + FLY["legs"][1:])
     assert tr.orders(bad, {"action": "close", "gross_cash": 600.0}) == []
+
+
+def test_a_roll_one_width_over_closes_the_old_spread_and_opens_the_new_one():
+    # 170/165 down one width to 165/160 sells the 165 put twice: once to close
+    # the long it holds, once to open the new short (2026-12-01: both used to
+    # read as closing, and the text named a three-leg custom order).
+    cand = {"action": "roll_down", "est_fill_legs": [
+        _leg("BUY", "PUT", 170.0, "2026-12-18", 2, 3.00),
+        _leg("SELL", "PUT", 165.0, "2026-12-18", 2, 1.80),
+        _leg("SELL", "PUT", 165.0, "2026-12-18", 2, 1.80),
+        _leg("BUY", "PUT", 160.0, "2026-12-18", 2, 1.00)]}
+    assert [t for _l, t in _texts(PCS, cand)] == [
+        "BUY +2 VERTICAL NVDA 100 18 DEC 26 170/165 PUT @1.20 LMT [TO CLOSE/TO CLOSE]",
+        "SELL -2 VERTICAL NVDA 100 18 DEC 26 165/160 PUT @0.80 LMT [TO OPEN/TO OPEN]"]
+
+
+def test_an_iron_condor_roll_out_is_two_four_leg_orders():
+    ic = {"symbol": "NVDA", "strategy": "IC", "short_strike": 170.0, "long_strike": 165.0,
+          "call_short": 190.0, "call_long": 195.0, "expiration": "2026-12-18",
+          "quantity": 1, "entry_credit": 2.0}
+    legs = []
+    for exp, close in (("2026-12-18", True), ("2027-01-15", False)):
+        for right, s, l in (("PUT", 170.0, 165.0), ("CALL", 190.0, 195.0)):
+            legs += [_leg("BUY" if close else "SELL", right, s, exp, 1, 2.0),
+                     _leg("SELL" if close else "BUY", right, l, exp, 1, 1.0)]
+    texts = [t for _l, t in _texts(ic, {"action": "roll_out", "est_fill_legs": legs})]
+    assert len(texts) == 2
+    assert texts[0].startswith("BUY +1 IRON CONDOR") and "TO CLOSE" in texts[0]
+    assert texts[1].startswith("SELL -1 IRON CONDOR") and "TO OPEN" in texts[1]

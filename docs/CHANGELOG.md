@@ -4,7 +4,63 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-01 (**Portfolio: a butterfly or an iron condor is one row.**)
+**Last updated:** 2026-12-01 (**Rescue: more ways out, all with a capped loss.**)
+
+- Asked for: roll out in time, roll the tested side / adjust strikes, a jade
+  lizard or ratio, leg out. The operator chose **defined-risk only**: nothing
+  that leaves a short option with no cap (no ratio, no selling a long leg).
+  Design: [plans/2026-12-01-rescue-more-choices-design.md](plans/2026-12-01-rescue-more-choices-design.md).
+- **Roll out** to up to three listed dates (`roll_out_days` 30, then
+  `roll_out_more_days` 7 and 21, one card per resolved date).
+- **Strike rolls** by one or two widths (`strike_roll_widths`) on listed
+  strikes: a credit spread away from the price (a call spread now says "up"),
+  an iron condor's tested side away and untested side toward the price (never
+  past it), a debit spread or a butterfly toward the price.
+- **Broken-wing butterfly** with real strikes (it was a note with no legs):
+  the far wing `broken_wing_widths` (2) out; on debit spreads too.
+- **Leg out**: buy back the short leg of a credit or debit spread; close the
+  tested or the untested side of an iron condor.
+- **Jade lizard** for a short put held alone (a put spread below for a short
+  call); never against shares.
+- A **Raises the worst case** tag on any card that can lose more than doing
+  nothing.
+- Fixed: the **iron condor roll out** charged the close of all four legs but
+  its legs moved the put side alone (-$312 of cash against +$34 of legs on one
+  measured case). It now moves all four, and is advisory: the paper Account's
+  `apply_roll` handles a two-leg spread only.
+- Fixed: a roll one width over (selling the held long's strike again) wrote a
+  three-leg custom order in the ThinkorSwim text; it is now a close and an open.
+- ⚠ Measured on model prices (TSLA-like, 45% IV, 10 days): every choice's
+  expected result is within about $10 of the others. None repairs the loss;
+  they trade worst case against chance of profit.
+
+**Prior —** 2026-12-01 (**Rescue: condor or butterfly, which fits better.**)
+
+- When a losing spread can become either, a **Condor or butterfly** box above
+  the rescue cards (Portfolio dialog and the private Rescue page) gives a
+  verdict. The higher **expected result** decides; inside a close-call margin
+  (3% of the sold spread's width) the **market read** does: dealer gamma
+  against the flip, a wall at the butterfly's strike near expiry, the
+  market-wide trend, earnings before expiry. A disagreement is said, and so is
+  closing or holding being expected to end better than either
+  (`services/options_svc/rescue_verdict.py`, pure).
+- Every card gains **Expected result** (`rescue_outcome.expected_result`).
+- A debit spread's menu gains **Convert to call/put condor**; it had only the
+  butterfly.
+- Fixed: the iron condor's sold strike was worked out by arithmetic, so an
+  unlisted strike dropped the choice; it now takes the nearest listed strikes
+  of the same width. And with price past the short strike it landed ON the
+  short strike, which is the butterfly under the condor's name; it is now sold
+  a width past it. Both change the paper Account's *Convert to Iron Condor*.
+- The two conversions are ordered by the verdict: the picked one takes the
+  higher place and score.
+- ⚠ Measured on model prices: at one volatility the two expected results agree
+  to within a dollar, so a gap is the skew between the sold strikes and most
+  cases are a close call the market read decides. The market read is unmeasured.
+- Config: `config/trade_mgmt.toml [rescue]` `condor_gap_widths`,
+  `close_call_frac`, `pin_pct`, `pin_days`, `regime_confidence`.
+
+**Prior —** 2026-12-01 (**Portfolio: a butterfly or an iron condor is one row.**)
 
 - Two spreads that are one trade show as ONE Options row on the Holdings tab:
   a debit and a credit spread of one right sharing their short strike with

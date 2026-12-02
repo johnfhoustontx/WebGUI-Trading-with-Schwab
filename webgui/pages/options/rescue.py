@@ -255,6 +255,9 @@ def outcome_cells(outcome):
         elif o.get(key) is not None:
             cell = cash_text(o[key])
             cells.append((label, {"text": cell["text"], "class": cell["class"]}))
+    if o.get("expected") is not None:
+        cell = cash_text(o["expected"])
+        cells.append(("Expected result", {"text": cell["text"], "class": cell["class"]}))
     for label, key in (("Chance of profit", "chance_profit"),
                        ("Chance it beats closing now", "chance_beats_close")):
         text = _chance_text(o.get(key))
@@ -274,6 +277,23 @@ def outcome_note(outcome, template=OUTCOME_NOTE):
 def hold_cells(advisory):
     """:func:`outcome_cells` for doing nothing (``advisory["hold"]``). PURE."""
     return outcome_cells((advisory or {}).get("hold"))
+
+
+VERDICT_TITLE = "Condor or butterfly"
+VERDICT_NOTE = ("The expected result is the average of every ending the option prices "
+                "allow, at one volatility for every strike, so two fairly priced "
+                "choices often come out close. The market read is a rule of thumb, "
+                "not measured. Neither is a forecast.")
+
+
+def verdict_lines(advisory):
+    """``(headline, [reasons])`` of the condor-against-butterfly verdict, or
+    None when the menu does not offer both. PURE."""
+    adv = advisory if isinstance(advisory, dict) else {}
+    v = adv.get("verdict")
+    if adv.get("error") or not isinstance(v, dict) or not v.get("headline"):
+        return None
+    return str(v["headline"]), [str(r) for r in v.get("reasons") or []]
 
 
 # Metric label/key/formatter map for a candidate card (only non-None shown).
@@ -326,6 +346,25 @@ def _leg_text(leg, with_price=True):
     return text
 
 
+RAISES_RISK = "Raises the worst case"
+
+
+def raises_risk(outcome, hold):
+    """True when a choice can lose more than doing nothing: its worst case is
+    below the held trade's, or its loss is unlimited where the held trade's is
+    not. None when either is not worked out. PURE."""
+    if not isinstance(outcome, dict) or not isinstance(hold, dict):
+        return None
+    if hold.get("loss_unlimited"):
+        return False
+    if outcome.get("loss_unlimited"):
+        return True
+    worst, held = _num(outcome.get("worst")), _num(hold.get("worst"))
+    if worst is None or held is None:
+        return None
+    return worst < held - 0.5
+
+
 def candidate_card_rows(advisory, leg_prices=True):
     """One display dict per ranked candidate in the advisory (already ordered).
 
@@ -376,6 +415,7 @@ def candidate_card_rows(advisory, leg_prices=True):
             "context": list(cand.get("context") or []),
             "warnings": list(cand.get("warnings") or []),
             "score": cand.get("score"),
+            "raises_risk": bool(raises_risk(cand.get("outcome"), adv.get("hold"))),
         })
     return cards
 
@@ -691,6 +731,23 @@ def draw_outcome(cells, note=""):
         ui.label(note).classes(f"text-xs {MUTED}")
 
 
+def draw_verdict(advisory):
+    """The condor-against-butterfly verdict, above the cards. Draws nothing
+    when there is none."""
+    from nicegui import ui
+
+    found = verdict_lines(advisory)
+    if found is None:
+        return
+    headline, reasons = found
+    with ui.column().classes(f"{CARD} w-full gap-1"):
+        ui.label(VERDICT_TITLE).classes(f"text-sm {MUTED}")
+        ui.label(headline).classes("text-sm font-semibold")
+        for reason in reasons:
+            ui.label(f"• {reason}").classes(f"text-sm {MUTED}")
+        ui.label(VERDICT_NOTE).classes(f"text-xs {MUTED}")
+
+
 def render_candidate_card(container, card, apply_factory=None, footer=None):
     """One ranked candidate, drawn into ``container``. Shared by the private
     page's two tabs, the public Rescue form (``rescue_live``) and the Portfolio
@@ -710,6 +767,8 @@ def render_candidate_card(container, card, apply_factory=None, footer=None):
                     ui.badge(f"score {_fmt.plain(card['score'])}"
                              if isinstance(card["score"], (int, float))
                              else f"score {card['score']}").classes(BADGE_ACCENT)
+                if card.get("raises_risk"):
+                    ui.badge(RAISES_RISK).classes(BADGE_WARN)
                 ui.space()
                 if card["apply_kind"] == "execute":
                     kit.button("Apply", kind="primary", icon="play_arrow",
@@ -850,6 +909,8 @@ def render(public=False):
             with container:
                 kit.empty(advisory.get("error") or "No rescue candidates available.")
             return
+        with container:
+            draw_verdict(advisory)
         for i, card in enumerate(cards):
             raw = raw_cands[i] if i < len(raw_cands) else {}
             render_candidate_card(container, {**card, "_raw": raw}, apply_factory)

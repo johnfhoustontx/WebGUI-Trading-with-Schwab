@@ -9280,6 +9280,7 @@ def compute_expected_move(symbol, expiry, legs, lookback="auto") -> dict:
 # ``scoring``, so binding it at import is safe in this isolated service process.
 from services.options_svc import rescue as _rescue  # noqa: E402
 from services.options_svc import rescue_outcome as _rescue_outcome  # noqa: E402  (worst case, best case, chance of profit)
+from services.options_svc import rescue_verdict as _rescue_verdict  # noqa: E402  (condor against butterfly)
 _rescue_candidates = _rescue.rescue_candidates
 _assess_position_risk = _rescue.assess_position_risk
 _single_candidates = _rescue.single_candidates
@@ -9372,21 +9373,30 @@ def _make_leg_pricer(symbol, max_age=None):
     return price_leg
 
 
-def _rescue_outcomes(pos, candidates, spot, price_leg):
-    """``(candidates, hold)`` with each choice's worst case, best case and
-    chance of profit (``rescue_outcome.attach``). A fault leaves the menu as
-    it was and is counted: the menu matters more than its extra lines."""
+def _rescue_outcomes(pos, candidates, spot, price_leg, gex=None, regime=None):
+    """``(candidates, hold, verdict)``: each choice's worst case, best case and
+    chance of profit (``rescue_outcome.attach``), and condor against butterfly
+    (``rescue_verdict.judge``). A fault leaves the menu as it was and is
+    counted: the menu matters more than its extra lines."""
+    hold = None
     try:
         now = _rescue_dt.datetime.now(_PROJ_CT_TZ)
         chain_for = getattr(price_leg, "chain_for", lambda e: None)
-        return _rescue_outcome.attach(
+        candidates, hold = _rescue_outcome.attach(
             pos, candidates, spot=spot,
             iv_for=lambda e: atm_iv_from_chain(chain_for(e), spot, e),
             years_to=lambda e: time_to_expiry_years(
                 now, _rescue_dt.date.fromisoformat(e)))
+        if _rescue_verdict.pair(candidates) is None:
+            return candidates, hold, None
+        verdict = _rescue_verdict.judge(
+            candidates, hold, spot=spot, gex=gex, regime=regime,
+            dte=_rescue_dte(pos.get("expiration")), settings=_rescue._trade_mgmt.rescue_verdict(),
+            earnings_inside=_rescue._earnings_inside(pos, _income_earnings(pos.get("symbol"))[1]))
+        return _rescue_verdict.order(candidates, verdict), hold, verdict
     except Exception:  # noqa: BLE001
         _degrade.degraded("options.rescue_outcome")
-        return candidates, None
+        return candidates, hold, None
 
 
 def _load_position(position_id):
@@ -9507,7 +9517,8 @@ def _gex_from_snapshot(snap):
         put_wall, call_wall = walls[0], walls[1]
     if gex.get("flip") is None and put_wall is None and call_wall is None:
         return None
-    return {"flip": gex.get("flip"), "put_wall": put_wall, "call_wall": call_wall}
+    return {"flip": gex.get("flip"), "put_wall": put_wall, "call_wall": call_wall,
+            "net_total": gex.get("net_total")}
 
 
 def _rescue_dte(expiration):
@@ -9667,7 +9678,8 @@ def _advisory_from_position(pos, *, source: str, force_advisory: bool,
         if candidates and candidates[0].get("context"):
             context = list(candidates[0]["context"])
 
-        candidates, hold = _rescue_outcomes(pos, candidates, underlying, price_leg)
+        candidates, hold, verdict = _rescue_outcomes(
+            pos, candidates, underlying, price_leg, gex, regime)
         # Construct candidates per-item so ONE malformed candidate (e.g. a None
         # leg price slipping past a builder) can't sink the whole advisory.
         valid = []
@@ -9691,7 +9703,7 @@ def _advisory_from_position(pos, *, source: str, force_advisory: bool,
             mark=RescueMark(**mark),
             context=context,
             candidates=valid,
-            hold=hold,
+            hold=hold, verdict=verdict,
             ts=_rescue_dt.datetime.now(_rescue_dt.timezone.utc).isoformat(),
         )
         return adv.model_dump()
@@ -9768,7 +9780,8 @@ def _assemble_advisory(pos, mark, engine_mark, *, price_leg, gex,
         if cands and cands[0].get("context"):
             context = list(cands[0]["context"])
 
-        cands, hold = _rescue_outcomes(pos, cands, mark.get("underlying"), price_leg)
+        cands, hold, verdict = _rescue_outcomes(
+            pos, cands, mark.get("underlying"), price_leg, gex, regime)
         valid = []
         for c in cands:
             try:
@@ -9787,7 +9800,7 @@ def _assemble_advisory(pos, mark, engine_mark, *, price_leg, gex,
             mark=RescueMark(**mark),
             context=context,
             candidates=valid,
-            hold=hold,
+            hold=hold, verdict=verdict,
             ts=_rescue_dt.datetime.now(_rescue_dt.timezone.utc).isoformat(),
         )
         return adv.model_dump()

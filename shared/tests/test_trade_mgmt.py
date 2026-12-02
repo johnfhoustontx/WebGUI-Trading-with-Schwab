@@ -71,6 +71,35 @@ def test_moving_a_stop_moves_the_rescue_board_with_it(monkeypatch):
     assert rt["dte_urgent"] == 42
 
 
+def test_the_condor_or_butterfly_settings_are_read_and_a_bad_one_falls_back(monkeypatch):
+    shipped = trade_mgmt.rescue_verdict()
+    assert shipped == {k: trade_mgmt.DEFAULTS["rescue"][k] for k in shipped}
+    monkeypatch.setattr(trade_mgmt, "_section", lambda name: {
+        "condor_gap_widths": 2, "close_call_frac": 0.10, "pin_days": -1,
+        "pin_pct": "x", "regime_confidence": True})
+    got = trade_mgmt.rescue_verdict()
+    assert (got["condor_gap_widths"], got["close_call_frac"]) == (2, 0.10)
+    for key in ("pin_days", "pin_pct", "regime_confidence"):
+        assert got[key] == shipped[key]
+    # a gap under one width would put the condor on or inside the butterfly
+    monkeypatch.setattr(trade_mgmt, "_section", lambda name: {"condor_gap_widths": 0})
+    assert trade_mgmt.rescue_verdict()["condor_gap_widths"] == 1
+
+
+def test_the_more_choices_settings_are_read_and_a_bad_one_falls_back(monkeypatch):
+    got = trade_mgmt.rescue_choices()
+    assert got["roll_days"][0] == trade_mgmt.rescue_roll_out_days()
+    assert got["strike_widths"] == [1, 2] and got["broken_wing_widths"] == 2
+    monkeypatch.setattr(trade_mgmt, "_section", lambda name: {
+        "roll_out_days": 30, "roll_out_more_days": [7, 30, 7, -1, "x", 2.5, 21],
+        "strike_roll_widths": "1,2", "broken_wing_widths": 1})
+    got = trade_mgmt.rescue_choices()
+    # roll_out_days first, no repeats, only positive whole days
+    assert got["roll_days"] == [30, 7, 21]
+    assert got["strike_widths"] == [1, 2]          # not a list: the default
+    assert got["broken_wing_widths"] == 2          # under 1.5 is no broken wing
+
+
 def test_rescue_only_bands_are_unaffected_by_stops():
     rt = trade_mgmt.rescue_thresholds()
     assert rt["delta_warn"] == 0.30

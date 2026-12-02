@@ -525,6 +525,8 @@ def render():
                     kit.empty(str(adv.get("error") or RESCUE_EMPTY_TEXT))
                 return
             rescue_head.text = _rescue.summary_line(adv)
+            with rescue_menu.content:
+                _rescue.draw_verdict(adv)
             for card, cand in zip(cards, adv.get("candidates") or []):
                 _rescue.render_candidate_card(
                     rescue_menu.content, card,

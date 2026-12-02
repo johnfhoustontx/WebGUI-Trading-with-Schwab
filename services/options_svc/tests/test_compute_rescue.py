@@ -363,6 +363,44 @@ def test_the_chance_of_profit_reads_the_chains_own_volatility(monkeypatch):
     assert result["hold"]["chance_beats_close"] >= chance
 
 
+def test_a_credit_spread_gets_one_condor_or_butterfly_verdict(monkeypatch):
+    """Both conversions are on the menu, so the advisory says which fits, reads
+    the dealer levels only when the chain's net gamma is real, and puts its
+    pick first."""
+    quotes = lambda lo: {  # noqa: E731
+        f"{k:.1f}": [{"bid": p - 0.05, "ask": p + 0.05, "volatility": 22.0}]
+        for k, p in ((490.0, lo), (495.0, 2.0), (500.0, 3.5), (505.0, 2.2), (510.0, 1.1))}
+    chain = {"putExpDateMap": {"2099-07-31:9": quotes(1.0)},
+             "callExpDateMap": {"2099-07-31:9": quotes(9.0)}}
+    monkeypatch.setattr(compute, "reprice_swing", lambda trade, client, today=None: {
+        "current_value": 2.50, "unrealized_pnl": -300.0, "current_underlying": 501.0,
+        "current_short_delta": 0.35, "error": None})
+    snap = {"spot": 501.0, "views": {"GEX": {"flip": 495.0, "walls": [480.0, 520.0],
+                                              "net_total": 4e6}}}
+    monkeypatch.setattr(compute, "_light_gex_context", lambda symbol: snap)
+    monkeypatch.setattr(compute, "_rescue_regime", lambda: None)
+    monkeypatch.setattr(compute, "_income_earnings", lambda symbol: ("none", None))
+    monkeypatch.setattr(compute, "_fetch_chain_for_expiry",
+                        lambda symbol, expiry, **kw: chain)
+    monkeypatch.setattr(compute, "option_expirations", lambda symbol: ["2099-07-31"])
+    result = compute.compute_rescue_adhoc(_adhoc_spec())
+    verdict = result["verdict"]
+    assert verdict["lean"] == "butterfly" and verdict["expected"]["condor"] is not None
+    assert RescueAdvisory(**result).verdict == verdict
+    actions = [c["action"] for c in result["candidates"]]
+    if verdict["pick"]:
+        other = {"convert_ic": "convert_butterfly", "convert_butterfly": "convert_ic"}
+        assert actions.index(verdict["action"]) < actions.index(other[verdict["action"]])
+    snap["views"]["GEX"]["net_total"] = 0.0
+    assert compute.compute_rescue_adhoc(_adhoc_spec())["verdict"]["lean"] is None
+
+
+def test_no_verdict_on_a_menu_without_both(monkeypatch):
+    _patch_adhoc_happy(monkeypatch)
+    monkeypatch.setattr(compute, "_make_leg_pricer", lambda symbol: (lambda *a, **k: None))
+    assert compute.compute_rescue_adhoc(_adhoc_spec())["verdict"] is None
+
+
 def test_compute_rescue_adhoc_ic_requires_call_legs(monkeypatch):
     _patch_adhoc_happy(monkeypatch)
     spec = _adhoc_spec(strategy="IC", call_short=None, call_long=None)

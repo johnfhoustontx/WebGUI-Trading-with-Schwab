@@ -114,10 +114,25 @@ def _traded(candidate, fallback_expiry):
     return out
 
 
-def _closes(leg, held):
-    return any(h["right"] == leg["right"] and h["strike"] == leg["strike"]
-               and h["expiry"] == leg["expiry"] and h["qty"] * leg["qty"] < 0
-               for h in held)
+def _split(legs, held):
+    """``(closing, opening)``. A leg closes only while the position still holds
+    that contract on the other side, so a roll one width over - which sells
+    the 420 put it holds AND sells a new 420 put - closes one and opens the
+    other (before 2026-12-01 both read as closing, and the text was wrong)."""
+    left = {}
+    for h in held:
+        key = (h["right"], h["strike"], h["expiry"])
+        left[key] = left.get(key, 0) + h["qty"]
+    closing, opening = [], []
+    for leg in legs:
+        key = (leg["right"], leg["strike"], leg["expiry"])
+        have = left.get(key, 0)
+        if have * leg["qty"] < 0 and abs(leg["qty"]) <= abs(have):
+            left[key] = have + leg["qty"]
+            closing.append(leg)
+        else:
+            opening.append(leg)
+    return closing, opening
 
 
 def _line(symbol, legs, effect, limit=None):
@@ -177,8 +192,7 @@ def orders(spec, candidate):
         reversed_ = [dict(h, qty=-(h["qty"] // total) * qty) for h in held]
         line = _line(symbol, reversed_, "TO CLOSE", limit=abs(gross) / (100 * qty))
         return [_entry("Copy order", line, "close")] if line else []
-    closing = [l for l in legs if _closes(l, held)]
-    opening = [l for l in legs if not _closes(l, held)]
+    closing, opening = _split(legs, held)
     close_line = _line(symbol, closing, "TO CLOSE") if closing else None
     open_line = _line(symbol, opening, "TO OPEN") if opening else None
     if (closing and close_line is None) or (opening and open_line is None):

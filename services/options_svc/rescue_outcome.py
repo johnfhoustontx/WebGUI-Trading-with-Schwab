@@ -1,6 +1,6 @@
 """What the WHOLE trade can still make or lose after one rescue choice, and
-how likely it is to end at a profit: the three numbers a decision in a bad
-position needs, on every rescue card.
+how likely it is to end at a profit: the numbers a decision in a bad position
+needs, on every rescue card.
 
 For a choice, the trade's final result at expiry is
 
@@ -18,7 +18,13 @@ the underlying's price at expiry, so:
   a lognormal price at the at-the-money implied volatility of the remaining
   position's expiry (the Strategy Finder's convention: over the time left, at
   the one pricing rate);
-* a choice that leaves no position has one result, ``locked``.
+* **expected** is the probability-weighted average of the result under that
+  same price: one number that weighs a narrow zone paying a lot against a wide
+  zone paying a little. Every strike is priced at the one volatility;
+* ``zone`` is the price ranges that end at a profit (``[[low, high]]``, a high
+  of None having no top) and ``expected_move`` the one-sigma move to expiry;
+* a choice that leaves no position has one result, ``locked`` (also its
+  ``expected``).
 
 It is the whole trade, not the remaining position: a roll that takes a loss
 now and sells a new spread shows that loss inside both numbers. A later
@@ -35,6 +41,7 @@ from __future__ import annotations
 
 import math
 
+from shared.expected_move import one_sigma
 from shared.numeric import parsed_finite as _num
 
 MULT = 100
@@ -187,8 +194,7 @@ def winning_ranges(legs, basis, threshold=0.0):
 def chance_above(legs, basis, threshold, *, spot, iv, years):
     """The probability the final result is above ``threshold``, or None with
     no usable price, volatility or time left."""
-    if not all(isinstance(v, (int, float)) and math.isfinite(v) and v > 0
-               for v in (spot, iv, years)):
+    if not _usable(spot, iv, years):
         return None
     from options_calculator import RISK_FREE_RATE, norm_cdf   # lazy, as compute does
     sd = iv * math.sqrt(years)
@@ -203,6 +209,29 @@ def chance_above(legs, basis, threshold, *, spot, iv, years):
 
     total = sum(cdf(hi) - cdf(lo) for lo, hi in winning_ranges(legs, basis, threshold))
     return round(min(1.0, max(0.0, total)), 4)
+
+
+def _usable(*values):
+    return all(isinstance(v, (int, float)) and math.isfinite(v) and v > 0
+               for v in values)
+
+
+def expected_result(legs, basis, *, spot, iv, years):
+    """The average final result under the same lognormal price, or None with
+    no usable price, volatility or time left."""
+    if not _usable(spot, iv, years):
+        return None
+    from options_calculator import RISK_FREE_RATE, norm_cdf   # lazy, as above
+    forward, sd = spot * math.exp(RISK_FREE_RATE * years), iv * math.sqrt(years)
+    total = basis
+    for (right, strike, _exp), qty in legs.items():
+        if strike <= 0:
+            call = forward - strike
+        else:
+            d1 = (math.log(forward / strike) + sd * sd / 2.0) / sd
+            call = forward * norm_cdf(d1) - strike * norm_cdf(d1 - sd)
+        total += qty * MULT * (call if right == "CALL" else call - forward + strike)
+    return round(total, 2)
 
 
 def outcome(pos, candidate, *, spot=None, iv_for=None, years_to=None,
@@ -221,9 +250,11 @@ def outcome(pos, candidate, *, spot=None, iv_for=None, years_to=None,
         basis += cash
     out = {"expiry": None, "locked": None, "worst": None, "best": None,
            "loss_unlimited": False, "gain_unlimited": False,
-           "chance_profit": None, "chance_beats_close": None}
+           "chance_profit": None, "chance_beats_close": None,
+           "expected": None, "zone": [], "expected_move": None}
     if not legs:
-        out.update(locked=round(basis, 2), worst=round(basis, 2), best=round(basis, 2))
+        out.update(locked=round(basis, 2), worst=round(basis, 2), best=round(basis, 2),
+                   expected=round(basis, 2))
         return out
     expiries = {e for (_r, _k, e) in legs}
     if len(expiries) != 1:
@@ -237,6 +268,11 @@ def outcome(pos, candidate, *, spot=None, iv_for=None, years_to=None,
               "iv": iv_for(expiry) if iv_for else None,
               "years": years_to(expiry) if years_to else None}
     out["chance_profit"] = chance_above(legs, basis, 0.0, **market)
+    out["expected"] = expected_result(legs, basis, **market)
+    out["zone"] = [[round(lo, 2), None if hi == math.inf else round(hi, 2)]
+                   for lo, hi in winning_ranges(legs, basis)]
+    if _usable(spot, market["iv"], market["years"]):
+        out["expected_move"] = round(one_sigma(spot, market["iv"], market["years"] * 365.0), 2)
     if close_result is not None:
         out["chance_beats_close"] = chance_above(legs, basis, close_result, **market)
     return out

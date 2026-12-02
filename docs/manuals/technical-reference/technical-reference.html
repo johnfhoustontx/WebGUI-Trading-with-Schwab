@@ -4923,6 +4923,10 @@ worst/best = lowest / highest result over S ≥ 0; unlimited when the calls' net
              contracts above the top strike are negative / positive
 chance of profit        = P(result &gt; 0)
 chance it beats closing = P(result &gt; the menu's own close result)
+expected result         = E[result(S)] under the same P (each leg at the forward,
+             one σ for every strike)
+profit zone             = the ranges of S where result &gt; 0
+expected move           = spot × σ × √T
 P          = lognormal: ln S ~ N(ln spot + (r − σ²/2)·T, σ²·T)
              σ = at-the-money implied volatility of the remaining expiry
              T = years to that expiry's 16:00 New York close, r = the pricing rate
@@ -4932,6 +4936,42 @@ no chance (dollars only): no spot, no volatility, or no time left
 </code></pre>
 <p>A card with an outcome drops the engine's "Max loss after", which is the
 remaining position's loss alone.</p>
+<p><strong>Raises the worst case</strong> (<code>pages/options/rescue.raises_risk</code>): a card's worst
+is below the hold's by more than $0.50, or its loss is unlimited where the
+hold's is not. Not shown when either is not worked out.</p>
+<p><strong>The other families' further choices</strong> (2026-12-01, all advisory, none adds a
+short option with no cap):</p>
+<pre><code>debit spread   convert_to_broken_wing   sell S / buy S + sign·broken_wing_widths·w
+               roll_strikes             the spread ± k·w toward spot, k in strike_roll_widths
+               leg_out                  buy back the short
+butterfly /    roll_strikes             every leg ± k·half-width toward spot
+range
+short put      jade_lizard              sell a call spread above max(spot, strike) by
+  (alone)                               |spot − strike| (at least 1% of spot), width
+                                        ≈ 5% of the strike on the nearest listed strike;
+                                        warns when the two credits &lt; that width
+short call     reverse_jade_lizard      the mirror, a put spread below; never a covered call
+</code></pre>
+<p><strong>Condor or butterfly</strong> (<code>services/options_svc/rescue_verdict.py</code>,
+<code>config/trade_mgmt.toml [rescue]</code>; only when the menu has both and they are
+different trades; withheld from the public Rescue form).</p>
+<pre><code>margin   = close_call_frac (0.03) × sold spread's width × 100 × contracts
+gap      = expected(condor) − expected(butterfly)
+|gap| &gt; margin   the higher expected result is the pick
+otherwise        the market read's lean is the pick; no lean, no pick
+market read (one vote each; the majority leans, an even split does not)
+  spot above / below the gamma flip                 butterfly / condor
+  put or call wall within pin_pct (1%) of the
+    butterfly's strike, DTE ≤ pin_days (10)         butterfly
+  market-wide trend, confidence ≥ 0.6: neutral      butterfly
+                        bullish or bearish          condor
+  earnings before expiry                            condor
+  a net GEX of 0 or missing: no flip and no wall reading
+</code></pre>
+<p>⚠ Measured on model prices at a single volatility the two expected results are
+equal to within a dollar, so a gap is the skew between the sold strikes, not
+the width of the zone. It is not a forecast. The pick and the other conversion
+swap places and scores when the other ranked first.</p>
 <p><strong>Coming up</strong> (<code>services/portfolio_svc/events.py</code>, <code>config/portfolio.toml
 [events]</code>). None of it for an index option.</p>
 <pre><code>earnings     today ≤ report ≤ expiration; warning when report − today ≤ earnings_days (3)
@@ -7358,8 +7398,9 @@ candidate, this annotates the advisory with three reads (notes + boolean flags):
   assignment risk when in-the-money. (<code>commission.is_index_symbol</code> classifies.)</li>
 </ul>
 <h2 id="candidate-builders-and-economics">Candidate builders and economics</h2>
-<p><code>rescue_candidates(...)</code> orchestrates eleven candidate builders, constructing each
-<strong>independently</strong> so one bad candidate can't sink the whole advisory:</p>
+<p><code>rescue_candidates(...)</code> orchestrates fifteen candidate builders, constructing each
+<strong>independently</strong> so one bad candidate can't sink the whole advisory. A builder
+answers one candidate, none, or (those with a choice of date or width) a list:</p>
 <table>
 <thead>
 <tr>
@@ -7387,7 +7428,7 @@ candidate, this annotates the advisory with three reads (notes + boolean flags):
 <tr>
 <td><code>convert_ic</code></td>
 <td>execute</td>
-<td>Add the opposite-side spread → Iron Condor.</td>
+<td>Add the opposite-side spread → Iron Condor, at listed strikes. Price past the short strike: sold <code>condor_gap_widths</code> (1) widths past it.</td>
 </tr>
 <tr>
 <td><code>convert_butterfly</code></td>
@@ -7397,12 +7438,22 @@ candidate, this annotates the advisory with three reads (notes + boolean flags):
 <tr>
 <td><code>roll_down</code></td>
 <td>execute</td>
-<td>Roll the spread down (same expiry).</td>
+<td>A PCS down / a CCS up one width, same expiry, on listed strikes of the same width.</td>
+</tr>
+<tr>
+<td><code>roll_down_more</code></td>
+<td>execute</td>
+<td>The same at each further <code>strike_roll_widths</code> entry (2).</td>
 </tr>
 <tr>
 <td><code>roll_out</code></td>
-<td>execute</td>
-<td>Roll to a later expiry for more time.</td>
+<td>execute (IC: advisory)</td>
+<td>Same strikes, the listed expiry nearest <code>roll_out_days</code> (30) on. An IC closes and reopens all four legs; its cash is its own legs and <code>new_max_loss</code> = wider side × 100 × qty − the new credit.</td>
+</tr>
+<tr>
+<td><code>roll_out_more</code></td>
+<td>as <code>roll_out</code></td>
+<td>The same at each <code>roll_out_more_days</code> target (7, 21); one choice per resolved date.</td>
 </tr>
 <tr>
 <td><code>roll_down_out</code></td>
@@ -7410,9 +7461,19 @@ candidate, this annotates the advisory with three reads (notes + boolean flags):
 <td>Roll both down and out.</td>
 </tr>
 <tr>
+<td><code>ic_side_rolls</code></td>
+<td>advisory</td>
+<td>IC: the tested side (the short nearer spot) <code>strike_roll_widths</code> widths away; the untested side as many toward spot, dropped when its short would reach spot or come no closer.</td>
+</tr>
+<tr>
+<td><code>leg_out</code></td>
+<td>advisory</td>
+<td>PCS/CCS: buy back the short. IC: close the tested side; close the untested side. Never sells a long.</td>
+</tr>
+<tr>
 <td><code>broken_wing</code></td>
 <td>advisory</td>
-<td>Asymmetric-width repair (place manually).</td>
+<td>Sell the opposite spread at the short strike, far wing <code>broken_wing_widths</code> (2) widths out.</td>
 </tr>
 <tr>
 <td><code>inverted</code></td>

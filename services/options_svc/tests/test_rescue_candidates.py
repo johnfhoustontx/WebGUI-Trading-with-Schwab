@@ -286,7 +286,8 @@ def _rolls(pricer):
     m = _mark(current_value=2.50, dte=14)
     return {
         "roll_out": rescue.build_roll_out(_pos(), m, pricer, ctx={}),
-        "roll_out_ic": rescue.build_roll_out(_pos(strategy="IC"), m, pricer, ctx={}),
+        "roll_out_ic": rescue.build_roll_out(_pos(strategy="IC", call_short=110.0,
+                                                call_long=115.0), m, pricer, ctx={}),
         "roll_down_out": rescue.build_roll_down_out(_pos(), m, pricer, ctx={}),
         "single_long": next((c for c in rescue.single_candidates(_single_long(), m, pricer)
                              if c["action"] == "roll_out"), None),
@@ -373,10 +374,13 @@ def test_inverted_advisory_for_ic():
 # --------------------------------------------------------------------------- #
 def test_broken_wing_advisory_for_pcs():
     c = rescue.build_broken_wing(_pos(), _mark(), _flat_pricer, ctx={})
+    # A PCS 100/95 gains the call spread 100/110 (two widths): real legs now.
     assert c["action"] == "broken_wing"
     assert c["apply_kind"] == "advisory"
-    assert c["gross_cash"] == 0.0
-    assert c["est_fill_legs"] == []
+    legs = {(l["side"], l["right"], l["strike"]) for l in c["est_fill_legs"]}
+    short = _pos()["short_strike"]
+    w = _pos()["width"]
+    assert legs == {("SELL", "CALL", short), ("BUY", "CALL", short + 2 * w)}
 
 
 def test_broken_wing_none_for_ic():

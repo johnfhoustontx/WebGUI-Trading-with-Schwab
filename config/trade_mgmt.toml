@@ -305,3 +305,15 @@ proximity_tested_pct = 0.01
 # A roll out aims this many days past the position's expiry and lands on the
 # listed expiry nearest that date (a tie goes to the later one).
 roll_out_days        = 30
+# Converting a losing spread: the condor against the butterfly. The expected
+# result decides; inside the close-call margin the market read does.
+condor_gap_widths    = 1        # condor sold this many spread widths past the short strike
+                                # (a credit spread: only once price is past that strike)
+close_call_frac      = 0.03     # too close to call: within 3% of the sold spread's width, in dollars
+pin_pct              = 0.01     # a gamma wall this near the butterfly's strike leans butterfly...
+pin_days             = 10       # ...this many days to expiry or fewer
+regime_confidence    = 0.6      # the market-wide trend counts at or above this confidence
+# More rescue choices, all defined-risk. A naked leg is never offered.
+roll_out_more_days   = [7, 21]  # extra roll-out targets beside roll_out_days
+strike_roll_widths   = [1, 2]   # strike rolls move the spread by these many widths
+broken_wing_widths   = 2        # a broken-wing butterfly's far wing, in widths

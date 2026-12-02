@@ -433,7 +433,7 @@ def _add_days(expiry, n) -> str:
         return expiry
 
 
-def _roll_expiry(price_leg, symbol, expiry) -> tuple:
+def _roll_expiry(price_leg, symbol, expiry, days=None) -> tuple:
     """``(new_expiry, days_added)`` for a roll out: the LISTED expiry nearest
     ``[rescue] roll_out_days`` past ``expiry``, strictly after it, a tie going
     to the later one (more time is what a roll out buys).
@@ -446,7 +446,8 @@ def _roll_expiry(price_leg, symbol, expiry) -> tuple:
     Friday expiry + 30 is a Sunday: the chain for that date is empty, the new
     legs priced None, and the candidate silently left the menu.
     """
-    days = _trade_mgmt.rescue_roll_out_days()
+    if days is None:
+        days = _trade_mgmt.rescue_roll_out_days()
     target = _add_days(expiry, days)
     listed = getattr(price_leg, "listed_expiries", None)
     try:
@@ -466,6 +467,18 @@ def _roll_expiry(price_leg, symbol, expiry) -> tuple:
         return target, days
     best = min(dates, key=lambda d: (abs((d - goal).days), -d.toordinal()))
     return best.isoformat(), (best - start).days
+
+
+def _roll_expiries(price_leg, symbol, expiry) -> list:
+    """``[(new_expiry, days_added)]`` for every roll-out target
+    (``[rescue] roll_out_days`` first, then ``roll_out_more_days``), each on
+    its nearest listed expiry. Two targets that land on one date are one."""
+    out = []
+    for days in _trade_mgmt.rescue_choices()["roll_days"]:
+        found = _roll_expiry(price_leg, symbol, expiry, days)
+        if found[0] not in [e for e, _ in out]:
+            out.append(found)
+    return out
 
 
 def _leg(side, right, strike, expiry, qty, price):
@@ -642,6 +655,45 @@ def build_narrow(position, mark, price_leg, ctx) -> dict | None:
     }
 
 
+def _sold_spread_strikes(price_leg, expiry, right, target, width, beyond=None,
+                         any_width=False):
+    """``(short, long)`` of a credit spread to SELL: the listed short strike
+    nearest ``target`` that is past ``beyond`` (above it for a call, below for
+    a put; None for no such limit) and has a listed strike ``width`` further
+    out. Without a list - a pricer that has none, or a chain that failed -
+    ``target`` itself.
+
+    The list comes from the pricer's ``chain_for`` (``compute._make_leg_pricer``).
+    A strike worked out by arithmetic is often not listed (a 433 between a 432.5
+    and a 435), and the conversion then silently left the menu.
+
+    ``any_width``: the width is only a guide (a single option's spread, sized
+    off its strike), so the far strike is the listed one nearest it."""
+    sign = 1 if right == "CALL" else -1
+    strikes = set()
+    chain_for = getattr(price_leg, "chain_for", None)
+    try:
+        chain = chain_for(expiry) if callable(chain_for) else None
+        key = "callExpDateMap" if right == "CALL" else "putExpDateMap"
+        for by_strike in ((chain or {}).get(key) or {}).values():
+            strikes.update(float(k) for k in by_strike or {})
+    except Exception:
+        strikes = set()
+    if any_width and strikes:
+        near = [s for s in strikes if beyond is None or sign * (s - beyond) > 1e-9]
+        near = [s for s in near if any(sign * (f - s) > 1e-9 for f in strikes)]
+        if near:
+            short = min(near, key=lambda s: (abs(s - target), -sign * s))
+            far = min((f for f in strikes if sign * (f - short) > 1e-9),
+                      key=lambda f: (abs(f - (short + sign * width)), sign * f))
+            return short, far
+    ok = [s for s in strikes
+          if (beyond is None or sign * (s - beyond) > 1e-9)
+          and round(s + sign * width, 4) in strikes]
+    short = min(ok, key=lambda s: (abs(s - target), -sign * s)) if ok else target
+    return short, short + sign * width
+
+
 def build_convert_ic(position, mark, price_leg, ctx) -> dict | None:
     strategy = position.get("strategy")
     if strategy not in ("PCS", "CCS"):
@@ -653,17 +705,16 @@ def build_convert_ic(position, mark, price_leg, ctx) -> dict | None:
     und = mark.get("current_underlying")
     old_ml = position.get("max_loss_total") or w * 100 * qty
     cur_delta = mark.get("current_short_delta")
-    base = und if und is not None else position["short_strike"]
-    if strategy == "PCS":   # add call spread above
-        dist = max(abs(base - position["short_strike"]), base * 0.01)
-        call_short = round(base + dist)
-        call_long = call_short + w
-        right, s1, l1 = "CALL", call_short, call_long
-    else:  # CCS — add put spread below
-        dist = max(abs(position["short_strike"] - base), base * 0.01)
-        put_short = round(base - dist)
-        put_long = put_short - w
-        right, s1, l1 = "PUT", put_short, put_long
+    short = position["short_strike"]
+    base = und if und is not None else short
+    # PCS: a call spread above. CCS: a put spread below.
+    right, sign = ("CALL", 1) if strategy == "PCS" else ("PUT", -1)
+    target = round(base + sign * max(abs(base - short), base * 0.01))
+    # Price already past the short strike mirrors back ONTO the short strike,
+    # which is the butterfly under the condor's name: keep a gap between them.
+    if sign * (target - short) <= 0:
+        target = short + sign * w * _trade_mgmt.rescue_verdict()["condor_gap_widths"]
+    s1, l1 = _sold_spread_strikes(price_leg, expiry, right, target, w, short)
     ps = price_leg(sym, expiry, right, s1)
     pl = price_leg(sym, expiry, right, l1)
     if ps is None or pl is None:
@@ -739,7 +790,18 @@ def build_convert_butterfly(position, mark, price_leg, ctx) -> dict | None:
     }
 
 
-def build_roll_down(position, mark, price_leg, ctx) -> dict | None:
+def _rolled_away(position, price_leg, expiry, w, widths):
+    """``(right, new_short, new_long)``: a credit spread moved ``widths``
+    widths away from the money (down for puts, up for calls), on listed
+    strikes of the same width when the chain lists them."""
+    right, sign = ("PUT", -1) if position.get("strategy") == "PCS" else ("CALL", 1)
+    short = position["short_strike"]
+    new_short, new_long = _sold_spread_strikes(
+        price_leg, expiry, right, short + sign * widths * w, w, short)
+    return right, new_short, new_long
+
+
+def build_roll_down(position, mark, price_leg, ctx, widths=1) -> dict | None:
     strategy = position.get("strategy")
     if strategy not in ("PCS", "CCS"):
         return None
@@ -750,15 +812,7 @@ def build_roll_down(position, mark, price_leg, ctx) -> dict | None:
     cv = mark.get("current_value")
     if cv is None:
         return None
-    entry_credit_d = (position.get("entry_credit") or 0) * 100 * qty
-    if strategy == "PCS":
-        right = "PUT"
-        new_short = position["short_strike"] - round(w)
-        new_long = new_short - w
-    else:  # CCS
-        right = "CALL"
-        new_short = position["short_strike"] + round(w)
-        new_long = new_short + w
+    right, new_short, new_long = _rolled_away(position, price_leg, expiry, w, widths)
     ns = price_leg(sym, expiry, right, new_short)
     nl = price_leg(sym, expiry, right, new_long)
     if ns is None or nl is None:
@@ -769,9 +823,11 @@ def build_roll_down(position, mark, price_leg, ctx) -> dict | None:
     # The new spread's own risk: its width less the credit IT was sold for.
     # The loss on the spread being closed is realized by the roll itself.
     new_max_loss = _spread_max_loss_dollars(w, qty, credit_new_pc * 100 * qty)
+    way = "down" if right == "PUT" else "up"
     return {
         "action": "roll_down",
-        "label": "Roll down (same expiry)",
+        "label": (f"Roll {way} (same expiry)" if widths == 1
+                  else f"Roll {way} {widths:g} widths (same expiry)"),
         "apply_kind": "execute",
         "gross_cash": gross,
         "commission": commission,
@@ -792,23 +848,24 @@ def build_roll_down(position, mark, price_leg, ctx) -> dict | None:
     }
 
 
-def build_roll_out(position, mark, price_leg, ctx) -> dict | None:
+def build_roll_out(position, mark, price_leg, ctx, target=None) -> dict | None:
+    """Same strikes, a later expiry. ``target`` is ``(new_expiry, days_added)``;
+    None takes ``[rescue] roll_out_days``."""
     strategy = position.get("strategy")
     if strategy not in ("PCS", "CCS", "IC"):
         return None
     qty = position.get("quantity") or 1
     sym = position["symbol"]
     expiry = position["expiration"]
+    new_expiry, added = target or _roll_expiry(price_leg, sym, expiry)
+    if strategy == "IC":
+        return _ic_roll_out(position, mark, price_leg, new_expiry, added)
     w = position.get("width") or abs(position["short_strike"] - position["long_strike"])
     cv = mark.get("current_value")
     if cv is None:
         return None
     cur_delta = mark.get("current_short_delta")
-    # Equivalent to the membership test it replaces - this builder returns early
-    # for anything outside PCS/CCS/IC - but it keeps the side in one place.
     is_put = is_put_side(position)
-    entry_credit_d = (position.get("entry_credit") or 0) * 100 * qty
-    new_expiry, added = _roll_expiry(price_leg, sym, expiry)
     right = "PUT" if is_put else "CALL"
     ns = price_leg(sym, new_expiry, right, position["short_strike"])
     nl = price_leg(sym, new_expiry, right, position["long_strike"])
@@ -838,8 +895,201 @@ def build_roll_out(position, mark, price_leg, ctx) -> dict | None:
         ],
         "rationale": [f"Same strikes, +{added} days for ${gross:.0f} net; gives the trade "
                       f"time to recover."],
-        "warnings": (["IC rolled as a put-side estimate."] if strategy == "IC" else []),
+        "warnings": [],
     }
+
+
+def _ic_legs(position):
+    """``[(right, short, long)]`` for the two sides of an iron condor, or None."""
+    sides = [("PUT", position.get("short_strike"), position.get("long_strike")),
+             ("CALL", position.get("call_short"), position.get("call_long"))]
+    if any(_num(s) is None or _num(l) is None for _r, s, l in sides):
+        return None
+    return [(r, float(s), float(l)) for r, s, l in sides]
+
+
+def _pair(right, short, long, expiry, qty, price_leg, sym, closing):
+    """The two legs that close (or open) one credit spread, priced; None when
+    either leg has no price."""
+    ps, pl = price_leg(sym, expiry, right, short), price_leg(sym, expiry, right, long)
+    if ps is None or pl is None:
+        return None
+    if closing:
+        return [_leg("BUY", right, short, expiry, qty, ps),
+                _leg("SELL", right, long, expiry, qty, pl)]
+    return [_leg("SELL", right, short, expiry, qty, ps),
+            _leg("BUY", right, long, expiry, qty, pl)]
+
+
+def _legs_cash(legs) -> float:
+    """Dollars the legs take in (+) or pay out (-), before commission."""
+    return round(sum((1 if l["side"] == "SELL" else -1) * l["price"] * l["qty"] * 100
+                     for l in legs), 2)
+
+
+def _ic_roll_out(position, mark, price_leg, new_expiry, added):
+    """An iron condor's roll out: all FOUR legs to the later expiry.
+
+    Until 2026-12-01 it rolled the put side alone while charging the close of
+    the whole condor (``cv``), so the card's cash and its own legs disagreed
+    (-$312 against +$34 on one test), and the paper account's ``apply_roll``
+    reads only one pair, so it is advisory: place it yourself."""
+    sides = _ic_legs(position)
+    if sides is None:
+        return None
+    qty = position.get("quantity") or 1
+    sym, expiry = position["symbol"], position["expiration"]
+    legs = []
+    for right, short, long in sides:
+        for when, closing in ((expiry, True), (new_expiry, False)):
+            pair = _pair(right, short, long, when, qty, price_leg, sym, closing)
+            if pair is None:
+                return None
+            legs += pair
+    gross = _legs_cash(legs)
+    commission = commission_for(8, sym, qty)
+    new_credit = _legs_cash([l for l in legs if l["expiry"] == new_expiry])
+    width = max(abs(s - l) for _r, s, l in sides)
+    return {
+        "action": "roll_out",
+        "label": f"Roll out {added} days",
+        "apply_kind": "advisory",
+        "gross_cash": gross,
+        "commission": commission,
+        "net_cash": round(gross - commission, 2),
+        "new_max_loss": _spread_max_loss_dollars(width, qty, new_credit),
+        "new_short_delta": None,
+        "new_width": width,
+        "new_expiry": new_expiry,
+        "dte_after": (mark.get("dte") or 0) + added,
+        "est_fill_legs": legs,
+        "rationale": [f"Both sides, same strikes, +{added} days for ${gross:.0f} "
+                      f"before commission."],
+        "warnings": ["The paper account cannot apply a four-leg roll: place it yourself."],
+    }
+
+
+def build_roll_out_more(position, mark, price_leg, ctx) -> list:
+    """The roll out at each further target (``[rescue] roll_out_more_days``)."""
+    if position.get("strategy") not in ("PCS", "CCS", "IC"):
+        return []
+    dates = _roll_expiries(price_leg, position["symbol"], position["expiration"])
+    return [c for c in (build_roll_out(position, mark, price_leg, ctx, target=t)
+                        for t in dates[1:]) if c]
+
+
+def build_roll_down_more(position, mark, price_leg, ctx) -> list:
+    """The same-expiry roll away at each further width (``strike_roll_widths``)."""
+    widths = [k for k in _trade_mgmt.rescue_choices()["strike_widths"] if k != 1]
+    return [c for c in (build_roll_down(position, mark, price_leg, ctx, widths=k)
+                        for k in widths) if c]
+
+
+def _ic_tested(position, und):
+    """``(tested, untested)`` side tuples of an iron condor by which short the
+    price is nearer, or None without a price."""
+    sides = _ic_legs(position)
+    if sides is None or und is None:
+        return None
+    put, call = sides
+    return (put, call) if und - put[1] <= call[1] - und else (call, put)
+
+
+def _side_roll(position, mark, price_leg, side, new_short, new_long, action, label, why):
+    qty = position.get("quantity") or 1
+    sym, expiry = position["symbol"], position["expiration"]
+    right, short, long = side
+    close = _pair(right, short, long, expiry, qty, price_leg, sym, True)
+    reopen = _pair(right, new_short, new_long, expiry, qty, price_leg, sym, False)
+    if close is None or reopen is None:
+        return None
+    gross = _legs_cash(close + reopen)
+    return _single_candidate(
+        action, label, gross=gross, commission=commission_for(4, sym, qty),
+        new_width=abs(new_short - new_long), dte_after=mark.get("dte"),
+        est_fill_legs=close + reopen, rationale=[why], score=48.0)
+
+
+def build_ic_side_rolls(position, mark, price_leg, ctx) -> list:
+    """An iron condor's two strike rolls, each ``strike_roll_widths`` widths:
+    the TESTED side moved away from the price (more room, usually a debit),
+    and the UNTESTED side moved toward it (more credit, never past the price,
+    so the condor is never inverted). Same expiry; advisory."""
+    if position.get("strategy") != "IC":
+        return []
+    found = _ic_tested(position, _num(mark.get("current_underlying")))
+    if found is None:
+        return []
+    (tr, ts, tl), (ur, us, ul) = found
+    und = _num(mark.get("current_underlying"))
+    expiry = position["expiration"]
+    out = []
+    for k in _trade_mgmt.rescue_choices()["strike_widths"]:
+        w = abs(ts - tl)
+        sign = -1 if tr == "PUT" else 1
+        ns, nl = _sold_spread_strikes(price_leg, expiry, tr, ts + sign * k * w, w, ts)
+        word = "down" if tr == "PUT" else "up"
+        out.append(_side_roll(
+            position, mark, price_leg, (tr, ts, tl), ns, nl, "roll_tested_side",
+            f"Roll the tested {tr.lower()} side {word} {k:g} width{'s' if k != 1 else ''}",
+            f"Moves the {tr.lower()} spread to {ns:.2f}/{nl:.2f}, away from the price."))
+        w = abs(us - ul)
+        sign = -1 if ur == "CALL" else 1           # toward the price
+        ns, nl = _sold_spread_strikes(price_leg, expiry, ur, us + sign * k * w, w,
+                                      None)
+        if not (ns - und) * (1 if ur == "CALL" else -1) > 0 or abs(ns - und) >= abs(us - und):
+            continue                                # past the price, or no closer
+        word = "down" if ur == "CALL" else "up"
+        out.append(_side_roll(
+            position, mark, price_leg, (ur, us, ul), ns, nl, "roll_untested_side",
+            f"Roll the untested {ur.lower()} side {word} {k:g} width{'s' if k != 1 else ''}",
+            f"Sells the {ur.lower()} spread at {ns:.2f}/{nl:.2f}, nearer the price, "
+            f"for more credit; a reversal reaches it sooner."))
+    return [c for c in out if c]
+
+
+def build_leg_out(position, mark, price_leg, ctx) -> list:
+    """Leg out, defined-risk only: buy back a credit spread's short leg (the
+    long one stays, so the most it can lose is what is already paid), or
+    close one side of an iron condor. Selling a long leg would leave a naked
+    short, so it is never offered."""
+    strategy = position.get("strategy")
+    qty = position.get("quantity") or 1
+    sym, expiry = position["symbol"], position["expiration"]
+    if strategy in ("PCS", "CCS"):
+        right = "PUT" if strategy == "PCS" else "CALL"
+        price = price_leg(sym, expiry, right, position["short_strike"])
+        if price is None:
+            return []
+        word = right.lower()
+        return [_single_candidate(
+            "leg_out", f"Leg out: buy back the short {word}",
+            gross=-price * 100 * qty, commission=commission_for(1, sym, qty),
+            dte_after=mark.get("dte"),
+            est_fill_legs=[_leg("BUY", right, position["short_strike"], expiry, qty, price)],
+            rationale=[f"Keeps the long {word}: the risk stays defined, and it gains "
+                       f"if the move against you continues."],
+            warnings=["Costs more now than closing the spread, and needs a large move "
+                      "to earn it back."], score=40.0)]
+    found = _ic_tested(position, _num(mark.get("current_underlying")))
+    if strategy != "IC" or found is None:
+        return []
+    out = []
+    for (right, short, long), which in zip(found, ("tested", "untested")):
+        legs = _pair(right, short, long, expiry, qty, price_leg, sym, True)
+        if legs is None:
+            continue
+        gross = _legs_cash(legs)
+        out.append(_single_candidate(
+            f"close_{which}_side", f"Close the {which} {right.lower()} side",
+            gross=gross, commission=commission_for(2, sym, qty),
+            new_width=abs(short - long), dte_after=mark.get("dte"),
+            est_fill_legs=legs,
+            rationale=["Takes the loss on the side that is in trouble and keeps the "
+                       "other." if which == "tested" else
+                       "Takes what is left of the side that is working; the tested "
+                       "side stays on alone."], score=44.0))
+    return out
 
 
 def build_roll_down_out(position, mark, price_leg, ctx) -> dict | None:
@@ -853,16 +1103,8 @@ def build_roll_down_out(position, mark, price_leg, ctx) -> dict | None:
     cv = mark.get("current_value")
     if cv is None:
         return None
-    entry_credit_d = (position.get("entry_credit") or 0) * 100 * qty
     new_expiry, added = _roll_expiry(price_leg, sym, expiry)
-    if strategy == "PCS":
-        right = "PUT"
-        new_short = position["short_strike"] - round(w)
-        new_long = new_short - w
-    else:  # CCS
-        right = "CALL"
-        new_short = position["short_strike"] + round(w)
-        new_long = new_short + w
+    right, new_short, new_long = _rolled_away(position, price_leg, new_expiry, w, 1)
     ns = price_leg(sym, new_expiry, right, new_short)
     nl = price_leg(sym, new_expiry, right, new_long)
     if ns is None or nl is None:
@@ -875,7 +1117,7 @@ def build_roll_down_out(position, mark, price_leg, ctx) -> dict | None:
     new_max_loss = _spread_max_loss_dollars(w, qty, credit_new_pc * 100 * qty)
     return {
         "action": "roll_down_out",
-        "label": "Roll down & out",
+        "label": "Roll down & out" if right == "PUT" else "Roll up & out",
         "apply_kind": "execute",
         "gross_cash": gross,
         "commission": commission,
@@ -919,26 +1161,33 @@ def build_inverted(position, mark, price_leg, ctx) -> dict | None:
 
 
 def build_broken_wing(position, mark, price_leg, ctx) -> dict | None:
-    if position.get("strategy") not in ("PCS", "CCS"):
+    """Sell the opposite spread AT the short strike with its far wing
+    ``[rescue] broken_wing_widths`` widths out: a broken-wing iron butterfly.
+    More credit than the even butterfly; the far wing's extra width is the
+    risk it adds, still defined. Advisory (until 2026-12-01 it was a note with
+    no strikes)."""
+    strategy = position.get("strategy")
+    if strategy not in ("PCS", "CCS"):
         return None
-    return {
-        "action": "broken_wing",
-        "label": "Broken-wing butterfly (manual)",
-        "apply_kind": "advisory",
-        "gross_cash": 0.0,
-        "commission": 0.0,
-        "net_cash": 0.0,
-        "new_max_loss": None,
-        "new_short_delta": None,
-        "new_width": None,
-        "new_expiry": None,
-        "dte_after": mark.get("dte"),
-        "est_fill_legs": [],
-        "rationale": ["Add an unequal-wing butterfly to vacuum premium and cut "
-                      "downside, often for a credit. Optimal wings are discretionary — "
-                      "shown as guidance; place manually."],
-        "warnings": [],
-    }
+    qty = position.get("quantity") or 1
+    sym, expiry = position["symbol"], position["expiration"]
+    w = position.get("width") or abs(position["short_strike"] - position["long_strike"])
+    short = position["short_strike"]
+    right, sign = ("CALL", 1) if strategy == "PCS" else ("PUT", -1)
+    far = short + sign * _trade_mgmt.rescue_choices()["broken_wing_widths"] * w
+    legs = _pair(right, short, far, expiry, qty, price_leg, sym, False)
+    if legs is None:
+        return None
+    gross = _legs_cash(legs)
+    return _single_candidate(
+        "broken_wing", "Convert to broken-wing iron butterfly",
+        gross=gross, commission=commission_for(2, sym, qty),
+        new_width=abs(far - short), dte_after=mark.get("dte"), est_fill_legs=legs,
+        rationale=[f"Sells the {right.lower()} spread {short:.2f}/{far:.2f}: more credit "
+                   f"than the even butterfly, profit centred on {short:.2f}."],
+        warnings=[f"The far wing is {abs(far - short):.2f} wide: a move through "
+                  f"{short:.2f} the other way can lose more than the spread you hold."],
+        score=46.0)
 
 
 def build_futures_hedge(position, mark, price_leg, ctx) -> dict | None:
@@ -1256,7 +1505,37 @@ def single_candidates(position, mark, price_leg, gex=None, regime=None) -> list[
             rationale=[f"Buy a further-OTM {rword} → converts to a credit spread "
                        f"that DEFINES your max loss."],
             score=52.0))
-    # 4. the wheel — do nothing and let the contract settle into (or out of)
+    # 4. jade lizard — a short put held alone gains a call spread above (and a
+    # short call a put spread below). The added spread is defined risk, and
+    # when the two credits together pass its width there is no risk at all
+    # on that side. Never offered against shares.
+    und = _num(mark.get("current_underlying"))
+    if not covered and und is not None and (
+            _structures.is_short_put(strategy) or strategy == "NAKED_CALL"):
+        other, sign = ("CALL", 1) if right == "PUT" else ("PUT", -1)
+        edge = max(und, strike) if other == "CALL" else min(und, strike)
+        target = edge + sign * max(abs(und - strike), und * 0.01)
+        s1, l1 = _sold_spread_strikes(price_leg, expiry, other, target, w, edge,
+                                      any_width=True)
+        legs = _pair(other, s1, l1, expiry, qty, price_leg, sym, False)
+        if legs is not None:
+            gross = _legs_cash(legs)
+            width = abs(l1 - s1)
+            covered_side = entry_credit + gross / (100 * qty) >= width
+            out.append(_single_candidate(
+                "jade_lizard" if right == "PUT" else "reverse_jade_lizard",
+                (f"Add a call spread (jade lizard)" if right == "PUT"
+                 else "Add a put spread (reverse jade lizard)"),
+                gross=gross, commission=commission_for(2, sym, qty), dte_after=dte,
+                new_width=width, est_fill_legs=legs,
+                rationale=[f"Sells the {other.lower()} spread {s1:.2f}/{l1:.2f} for more "
+                           f"credit; it lowers the break-even of the {rword} you hold."],
+                context=[undef],
+                warnings=([] if covered_side else
+                          [f"The two credits are less than the {width:g} width, so the "
+                           f"{other.lower()} side can still lose a little."]),
+                score=47.0))
+    # 5. the wheel — do nothing and let the contract settle into (or out of)
     # shares. It is B1's documented alternative to rolling a tested income
     # position and the reason those structures carry no delta or time stop, so a
     # menu that cannot express it argues for a repair the plan never asked for.
@@ -1388,6 +1667,77 @@ def debit_candidates(position, mark, price_leg, gex=None, regime=None) -> list[d
             rationale=[f"Sell a further {rword} spread → butterfly; recovers "
                        f"premium and reduces the net debit."],
             score=52.0))
+
+    # 4. convert_to_condor — sell that spread further out instead: less credit,
+    #    a zone of prices between the two short strikes rather than one.
+    sign = 1 if right == "CALL" else -1
+    gap = _trade_mgmt.rescue_verdict()["condor_gap_widths"]
+    c_s, c_l = _sold_spread_strikes(price_leg, expiry, right, S + sign * w * gap, w, S)
+    sp_s = price_leg(sym, expiry, right, c_s)
+    sp_f = price_leg(sym, expiry, right, c_l)
+    if sp_s is not None and sp_f is not None:
+        gross = max(0.0, sp_s - sp_f) * 100 * qty
+        out.append(_single_candidate(
+            "convert_to_condor", f"Convert to {rword} condor",
+            gross=gross, commission=commission_for(2, sym, qty),
+            new_max_loss=round(max(0.0, debit_dollars - round(gross, 2)), 2),
+            new_width=w, dte_after=dte,
+            est_fill_legs=[_leg("SELL", right, c_s, expiry, qty, sp_s),
+                           _leg("BUY", right, c_l, expiry, qty, sp_f)],
+            rationale=[f"Sell a {rword} spread further out → condor; less premium "
+                       f"back, full profit anywhere between "
+                       f"{min(S, c_s):.2f} and {max(S, c_s):.2f}."],
+            score=51.0))
+
+    choices = _trade_mgmt.rescue_choices()
+    # 5. broken-wing butterfly — the butterfly with its far wing further out.
+    far = S + sign * choices["broken_wing_widths"] * w
+    legs = _pair(right, S, far, expiry, qty, price_leg, sym, False)
+    if legs is not None:
+        gross = _legs_cash(legs)
+        out.append(_single_candidate(
+            "convert_to_broken_wing", f"Convert to broken-wing {rword} butterfly",
+            gross=gross, commission=commission_for(2, sym, qty), dte_after=dte,
+            new_width=abs(far - S), est_fill_legs=legs,
+            rationale=[f"Sells the {rword} spread {S:.2f}/{far:.2f}: more back than the "
+                       f"butterfly, profit centred on {S:.2f}."],
+            warnings=[f"A {'rise' if sign > 0 else 'fall'} past {S:.2f} toward "
+                      f"{far:.2f} can lose more than the spread you hold."],
+            score=46.0))
+
+    # 6. strike roll — the same spread moved toward the price, same expiry.
+    und = _num(mark.get("current_underlying"))
+    if und is not None and und != (L + S) / 2:
+        toward = 1 if und > (L + S) / 2 else -1
+        for k in choices["strike_widths"]:
+            nL, nS = L + toward * k * w, S + toward * k * w
+            close = [_leg("SELL", right, L, expiry, qty, price_leg(sym, expiry, right, L)),
+                     _leg("BUY", right, S, expiry, qty, price_leg(sym, expiry, right, S))]
+            pl, ps = price_leg(sym, expiry, right, nL), price_leg(sym, expiry, right, nS)
+            if pl is None or ps is None or None in (price_leg(sym, expiry, right, L),
+                                                    price_leg(sym, expiry, right, S)):
+                continue
+            legs = close + [_leg("BUY", right, nL, expiry, qty, pl),
+                            _leg("SELL", right, nS, expiry, qty, ps)]
+            way = "up" if toward > 0 else "down"
+            out.append(_single_candidate(
+                "roll_strikes", f"Move the spread {way} {k:g} width{'s' if k != 1 else ''}",
+                gross=_legs_cash(legs), commission=commission_for(4, sym, qty),
+                new_width=w, dte_after=dte, est_fill_legs=legs,
+                rationale=[f"Moves the {rword} spread to {nL:.2f}/{nS:.2f}, nearer the "
+                           f"price; costs a debit."], score=44.0))
+
+    # 7. leg out — buy back the short leg; the long stays, so the risk stays defined.
+    ps = price_leg(sym, expiry, right, S)
+    if ps is not None:
+        out.append(_single_candidate(
+            "leg_out", f"Leg out: buy back the short {rword}",
+            gross=-ps * 100 * qty, commission=commission_for(1, sym, qty), dte_after=dte,
+            est_fill_legs=[_leg("BUY", right, S, expiry, qty, ps)],
+            rationale=[f"Leaves the long {rword} on its own: no cap on the gain, and "
+                       f"the most it can lose is what is already paid."],
+            warnings=["Costs more now and needs a large move to earn it back."],
+            score=40.0))
     return out
 
 
@@ -1523,7 +1873,41 @@ def range_candidates(position, mark, price_leg, gex=None, regime=None) -> list[d
             rationale=[f"Roll the {word} out {added} days for more time in the range "
                        f"(costs a debit)."],
             score=45.0))
+
+    # 3. strike roll — the whole structure moved toward the price, same expiry.
+    center, half = _range_center_halfwidth(legs)
+    und = _num(mark.get("current_underlying"))
+    if cv is not None and center is not None and half and und is not None and und != center:
+        toward = 1 if und > center else -1
+        for k in _trade_mgmt.rescue_choices()["strike_widths"]:
+            shift = toward * k * half
+            close, reopen = [], []
+            for l in legs:
+                n = qty * int(l.get("qty") or 1)
+                strike = _num(l.get("strike"))
+                old = price_leg(sym, expiry, l.get("right"), strike)
+                new = price_leg(sym, expiry, l.get("right"), strike + shift)
+                if old is None or new is None:
+                    break
+                close.append(_leg(_side_word(l), l.get("right"), strike, expiry, n, old))
+                reopen.append(_leg("BUY" if l.get("side") == "long" else "SELL",
+                                   l.get("right"), strike + shift, expiry, n, new))
+            else:
+                way = "up" if toward > 0 else "down"
+                out.append(_single_candidate(
+                    "roll_strikes", f"Move the {word} {way} {k:g} "
+                    f"width{'s' if k != 1 else ''}",
+                    gross=_legs_cash(close + reopen),
+                    commission=commission_for(2 * n_legs(legs), sym, qty),
+                    dte_after=dte, est_fill_legs=close + reopen,
+                    rationale=[f"Centres the {word} on {center + shift:.2f}, nearer the "
+                               f"price; costs a debit."], score=44.0))
     return out
+
+
+def n_legs(legs) -> int:
+    """Option legs in a range structure's order (its unit's leg count)."""
+    return len(legs)
 
 
 #############################################
@@ -1532,7 +1916,9 @@ def range_candidates(position, mark, price_leg, gex=None, regime=None) -> list[d
 
 _BUILDERS = [build_close, build_partial_close, build_narrow, build_convert_ic,
              build_convert_butterfly, build_broken_wing, build_roll_down,
-             build_roll_out, build_roll_down_out, build_inverted, build_futures_hedge]
+             build_roll_down_more, build_roll_out, build_roll_out_more,
+             build_roll_down_out, build_ic_side_rolls, build_leg_out,
+             build_inverted, build_futures_hedge]
 
 
 def _annotate(candidate, ctx) -> dict:
@@ -1585,16 +1971,19 @@ def rescue_candidates(position, mark, price_leg, gex=None, regime=None,
         return out
     out = []
     for fn in _BUILDERS:
+        # A builder answers one candidate, None, or (the ones with a choice of
+        # date or width) a list.
         try:
-            c = fn(position, mark, price_leg, ctx)
+            found = fn(position, mark, price_leg, ctx)
         except Exception:
-            c = None
-        if not c:
-            continue
-        _annotate(c, ctx)
-        c["score"] = score_candidate(c, position.get("max_loss_total"),
-                                     mark.get("current_short_delta"), ctx)
-        out.append(c)
+            found = None
+        for c in (found if isinstance(found, list) else [found]):
+            if not c:
+                continue
+            _annotate(c, ctx)
+            c["score"] = score_candidate(c, position.get("max_loss_total"),
+                                         mark.get("current_short_delta"), ctx)
+            out.append(c)
     out.sort(key=lambda x: x["score"], reverse=True)
     return out
 

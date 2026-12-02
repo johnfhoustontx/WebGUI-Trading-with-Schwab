@@ -2952,9 +2952,18 @@ a different way to adjust the position:
 
 - **Close** or **partial-close** the spread.
 - **Narrow** it (roll the long leg in toward the short).
-- **Convert** a one-sided spread to an **Iron Condor** or **Iron Butterfly**.
-- **Roll** the spread **down**, **out** (later expiry), or **down-and-out**.
-- Advisory-only ideas: **broken-wing**, **inverted**, and a **futures hedge**.
+- **Convert** a one-sided spread to an **Iron Condor** or **Iron Butterfly**. When
+  both are offered a **Condor or butterfly** box above the cards says which fits
+  better; see *Condor or butterfly* under the Portfolio page's Rescue.
+- **Roll** the spread **down** (a put spread) or **up** (a call spread) by one or
+  two widths, **out** to each of up to three later expiries, or **down-and-out**.
+- An iron condor: roll **both sides out**, roll the **tested side** (the short
+  nearer the price) away from it, roll the **untested side** toward it (never
+  past the price), or **close one side**.
+- **Leg out** by buying back the short leg alone; the long leg stays, so the
+  most it can lose is still capped.
+- Advisory-only ideas: a **broken-wing iron butterfly** (with its strikes),
+  **inverted**, and a **futures hedge**.
 
 **Reading a candidate card:**
 
@@ -2973,7 +2982,8 @@ a different way to adjust the position:
   carry assignment risk when in-the-money), and any **warnings**.
 
 **Applying an adjustment.** Cards that the engine can execute show an **Apply**
-button (behind a confirmation). Advisory cards (broken-wing, inverted, futures hedge)
+button (behind a confirmation). Advisory cards (broken-wing, an iron condor's
+rolls, leg out, inverted, futures hedge)
 instead say **"manual — place it yourself."** When you Apply, the app re-prices the
 candidate's legs live and **only proceeds if the economics still hold**; if prices
 have moved past tolerance, or the position is no longer open, it aborts without
@@ -3785,6 +3795,7 @@ says where the whole trade can end up if you take that choice:
 |---|---|
 | **Worst case** | The most the whole trade can lose by expiry. *Unlimited loss* when there is no floor. |
 | **Best case** | The most it can make. *Unlimited* when there is no cap. |
+| **Expected result** | The average of every ending the option prices allow, each weighted by its chance. It weighs a narrow zone that pays a lot against a wide zone that pays a little. |
 | **Chance of profit** | The chance the whole trade ends above zero. |
 | **Chance it beats closing now** | The chance it ends better than taking the close at the top of the menu. |
 | **Locks in** | A close leaves nothing open, so it has one result and no chance. |
@@ -3795,14 +3806,61 @@ roll that pays 2.55 to move a spread you sold for 1.00 starts 1.55 behind, and
 both its worst and its best case include that. So a best case can be a loss,
 and its chance of profit is then 0%; the chance it beats closing now is the
 number to read for such a choice. The line **If you do nothing**, above the
-cards, gives the same four figures for holding the trade as it is.
+cards, gives the same figures for holding the trade as it is.
+
+**More choices, all with a capped loss.** Beside closing and converting, the
+menu offers:
+
+| Choice | What it does |
+|---|---|
+| **Roll out** | Same strikes, a later expiry: up to three dates (about 30, 7 and 21 days on), each on a listed expiry. An iron condor rolls all four legs. |
+| **Roll down / up** | A credit spread moved one or two widths away from the price, same expiry. |
+| **Roll the tested / untested side** | An iron condor's side nearer the price moved away, or the other side moved toward the price for more credit. A side is never moved past the price. |
+| **Move the spread / butterfly** | A debit spread or a butterfly moved one or two widths toward the price; costs a debit. |
+| **Broken-wing butterfly** | Sells a spread at your short strike with its far wing two widths out: more credit than the even butterfly, and more to lose if price runs through it the other way. |
+| **Leg out** | Buy back the short leg only, or close one side of an iron condor. Selling the long leg is never offered: it would leave a short option with no cap. |
+| **Jade lizard** | Only for a short put held on its own: sell a call spread above the price for more credit. A short call gets the mirror, a put spread below. Never against shares. |
+
+**Raises the worst case.** A card whose worst case is below doing nothing's,
+or whose loss has no floor where holding's has one, carries this orange tag.
+It is not a warning against the choice: a broken-wing or a roll that pays more
+time often raises the worst case to raise the chance of profit. Read the card's
+figures against *If you do nothing*.
+
+**Condor or butterfly.** A losing spread can be turned into a butterfly (sell a
+second spread at your short strike: more credit, one price to land on) or a
+condor (sell it further out: less credit, a zone to land in). When the menu
+offers both, a box above the cards says which fits better and why:
+
+1. The **expected result** decides. The higher one is the pick, and its card
+   moves ahead of the other.
+2. When the two differ by no more than 3% of the sold spread's width in dollars
+   ($60 on a 10-wide spread, two contracts), it is **too close to call** and the
+   **market read** decides. With no lean, there is no pick.
+
+The market read has four parts, each leaning one way or left out when it is
+not available: price above the gamma flip leans butterfly and below it condor;
+a gamma wall within 1% of the butterfly's strike with 10 days or fewer left
+leans butterfly; a neutral market-wide trend leans butterfly and a bullish or
+bearish one condor; an earnings report before expiry leans condor. When the
+expected result decides and the market read leans the other way, the box says
+so. It also says when **closing now** or **doing nothing** is expected to end
+better than either by more than that margin.
+
+⚠ The expected result prices every strike at one volatility, so two fairly
+priced choices often come out close, and the market read then decides. A clear
+gap mostly means one of the sold options is priced richer than the other. The
+market read is a rule of thumb; the app has not measured it. Every number in
+it is in Settings → Configuration → *Exits & trade management* → *Rescue board
+warnings*.
 
 The chances assume the price moves the way the option market is pricing it
 today (the at-the-money implied volatility for that expiry). They are an
 estimate, not a forecast, and they ignore a commission to close later. A
 choice the app cannot work out (a hedge with futures, a position left on two
-expiries) shows none of these lines, and with no volatility reading the two
-chances are left out and the dollar figures stay.
+expiries) shows none of these lines, and with no volatility reading the
+expected result and the two chances are left out and the worst and best case
+stay.
 
 Each card also shows the cash the choice costs or brings in, the commission
 and the legs it trades. These are your real positions, so

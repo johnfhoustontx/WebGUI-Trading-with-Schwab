@@ -162,6 +162,9 @@ class RescueAdvisory(_Base):
     candidates: list[RescueCandidate] = []
     # The same outcome for doing nothing (``rescue_outcome.attach``).
     hold: dict | None = None
+    # Condor against butterfly (``rescue_verdict.judge``); None when the menu
+    # does not offer both.
+    verdict: dict | None = None
     priced_from_version: int | None = None
     ts: str | None = None
     error: str | None = None

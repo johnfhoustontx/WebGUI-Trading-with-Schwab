@@ -652,6 +652,20 @@ def test_the_dialog_says_what_doing_nothing_and_each_choice_can_make_or_lose(mon
     assert portfolio.RESCUE_HOLD_TITLE not in _labels(els)
 
 
+def test_the_dialog_gives_the_condor_or_butterfly_verdict_above_the_cards(monkeypatch):
+    from pages.options import rescue
+    adv = dict(_ADVISORY, verdict={"headline": "The condor fits better.",
+                                   "reasons": ["The market read agrees."]})
+    els, _sent = _rescue_page(monkeypatch, adv)
+    texts = _labels(els)
+    at = texts.index(rescue.VERDICT_TITLE)
+    assert texts[at + 1:at + 4] == ["The condor fits better.", "• The market read agrees.",
+                                    rescue.VERDICT_NOTE]
+    assert at < texts.index("Close now")
+    els, _sent = _rescue_page(monkeypatch, _ADVISORY)
+    assert rescue.VERDICT_TITLE not in _labels(els)
+
+
 def test_an_error_or_an_empty_menu_says_so(monkeypatch):
     els, _sent = _rescue_page(monkeypatch, {"error": "No chain for NVDA."})
     assert "No chain for NVDA." in _labels(els)

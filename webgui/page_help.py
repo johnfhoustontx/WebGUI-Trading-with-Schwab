@@ -2067,7 +2067,15 @@ Your **real** Schwab holdings, with context.
   paste and place the order in ThinkorSwim yourself.
   Each choice shows the **worst case** and **best case** for the whole trade
   if you take it, the **chance of profit**, and the chance it ends better than
-  closing now. The top line gives the same four for doing nothing.
+  closing now. The top line gives the same for doing nothing.
+  When a spread can become a **condor** or a **butterfly**, a box says which
+  fits better: the higher **expected result**, or the **market read** (dealer
+  gamma, walls, trend, earnings) when the two are too close to call.
+  The menu also rolls out to up to three dates, rolls strikes one or two
+  widths, moves an iron condor's tested or untested side, offers a
+  broken-wing butterfly, leg out (buy back the short) and, for a short put
+  held alone, a jade lizard. Every choice keeps the loss capped; one that can
+  lose more than holding is tagged **Raises the worst case**.
 - **Stop notices** — in market hours you get one push when an open option trade
   is close to its stop and one when it reaches it. The stop is your working
   stop order at Schwab, re-read every minute; a trade with no stop order is

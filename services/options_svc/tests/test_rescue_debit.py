@@ -95,7 +95,8 @@ def test_bull_call_candidates_are_close_rollout_butterfly_all_advisory():
     cands = rescue.debit_candidates(pos, _mark(current_value=2.00), _flat_pricer)
     actions = [c["action"] for c in cands]
     assert actions[0] == "close"
-    assert set(actions) == {"close", "roll_out", "convert_to_butterfly"}
+    assert set(actions) == {"close", "roll_out", "convert_to_butterfly", "convert_to_condor",
+                       "convert_to_broken_wing", "leg_out", "roll_strikes"}
     assert all(c["apply_kind"] == "advisory" for c in cands)
 
 
@@ -139,6 +140,7 @@ def test_debit_skips_priced_repairs_when_leg_unpriceable_keeps_close():
     assert "close" in actions                          # close uses current_value
     assert "roll_out" not in actions
     assert "convert_to_butterfly" not in actions
+    assert "convert_to_condor" not in actions
 
 
 def test_bear_put_candidates_present_and_advisory():
@@ -146,7 +148,8 @@ def test_bear_put_candidates_present_and_advisory():
                entry_credit=-2.00, quantity=1)
     cands = rescue.debit_candidates(pos, _mark(current_value=2.00), _flat_pricer)
     actions = {c["action"] for c in cands}
-    assert actions == {"close", "roll_out", "convert_to_butterfly"}
+    assert actions == {"close", "roll_out", "convert_to_butterfly", "convert_to_condor",
+                       "convert_to_broken_wing", "leg_out", "roll_strikes"}
     assert all(c["apply_kind"] == "advisory" for c in cands)
 
 

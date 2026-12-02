@@ -137,7 +137,9 @@ def _gex(symbol):
     net_gex = _finite_or_none(((views or {}).get("GEX") or {}).get("net_total"))
     if levels is None and net_gex is None:
         return None
-    out = {**dict.fromkeys(_GEX_KEYS), **(levels or {}), "net_gex": net_gex}
+    # Only the dossier's own keys: the levels also carry the context's
+    # ``net_total``, which the rescue verdict reads and this view names net_gex.
+    out = {**{k: (levels or {}).get(k) for k in _GEX_KEYS}, "net_gex": net_gex}
     if not zero_grid_walls_ok(net_gex):
         out["put_wall"] = out["call_wall"] = None
     return out

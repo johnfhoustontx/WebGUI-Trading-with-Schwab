@@ -172,7 +172,8 @@ def test_naked_put_candidates_are_close_roll_protect_assign_all_advisory():
     cands = rescue.single_candidates(pos, _mark(current_value=2.00), _flat_pricer)
     actions = [c["action"] for c in cands]
     assert actions[0] == "close"
-    assert set(actions) == {"close", "roll", "buy_protection", "accept_assignment"}
+    assert set(actions) == {"close", "roll", "buy_protection", "accept_assignment",
+                            "jade_lizard"}
     assert all(c["apply_kind"] == "advisory" for c in cands)
 
 
@@ -208,7 +209,7 @@ def test_naked_call_candidates_present_and_advisory():
     pos = _pos(strategy="NAKED_CALL", short_strike=100.0, entry_credit=1.50)
     cands = rescue.single_candidates(pos, _mark(current_value=2.00), _flat_pricer)
     actions = {c["action"] for c in cands}
-    assert actions == {"close", "roll", "buy_protection"}
+    assert actions == {"close", "roll", "buy_protection", "reverse_jade_lizard"}
     assert all(c["apply_kind"] == "advisory" for c in cands)
 
 

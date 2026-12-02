@@ -473,6 +473,34 @@ _TRADE_MGMT = ConfigFile(
                   "A roll out moves to the listed expiry nearest this many days "
                   "past the position's own.",
                   kind="int", unit="days", min=1, max=365, step=1),
+            Field("rescue.condor_gap_widths", "Condor sold this far out",
+                  "Converting to a condor sells the spread this many spread "
+                  "widths past the short strike. For a credit spread this "
+                  "applies once price is past that strike.",
+                  kind="float", unit="widths", min=1, max=5, step=0.5),
+            _pct("rescue.close_call_frac", "Condor or butterfly: close call within",
+                 "When the two expected results differ by no more than this "
+                 "percent of the sold spread's width in dollars, the market "
+                 "read decides.", hi=50, step=0.5),
+            _pct("rescue.pin_pct", "Pinning wall within",
+                 "A gamma wall this near the butterfly's strike leans to the "
+                 "butterfly close to expiry.", hi=10, step=0.1),
+            Field("rescue.pin_days", "Pinning wall counts at", "Days to expiry "
+                  "or fewer.", kind="int", unit="days", min=0, max=60, step=1),
+            Field("rescue.roll_out_more_days", "Also roll out by",
+                  "More roll-out dates beside the one above, in days; each "
+                  "lands on the nearest listed expiry.", kind="numbers", unit="days",
+                  min=1, max=365),
+            Field("rescue.strike_roll_widths", "Roll strikes by",
+                  "Strike rolls move the spread by these many spread widths.",
+                  kind="numbers", unit="widths", min=1, max=10),
+            Field("rescue.broken_wing_widths", "Broken wing's far wing",
+                  "How far out a broken-wing butterfly buys its far wing, in "
+                  "spread widths.", kind="float", unit="widths", min=1.5, max=5,
+                  step=0.5),
+            _pct("rescue.regime_confidence", "Market trend counts from",
+                 "The market-wide trend is read only at this confidence or "
+                 "above.", hi=100, step=5),
         )),
     ),
 )

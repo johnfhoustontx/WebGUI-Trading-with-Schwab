@@ -4942,7 +4942,14 @@ has a **Copy** button with the ThinkorSwim order text for you to paste and place
 yourself. A roll is two orders, a close and an open. Every choice gives the whole trade's
 **worst case**, **best case**, **chance of profit** and the chance it ends better than
 closing now, and the line above the cards gives the same for doing nothing, so you can
-weigh each way out against holding.
+weigh each way out against holding. When a spread can become either a condor or a
+butterfly, a box above the cards says which fits better: the higher **expected result**
+decides, and when the two are too close the **market read** (dealer gamma, walls, trend,
+earnings) does. The menu also offers every way out that keeps the loss capped: roll out
+to up to three dates, roll the strikes one or two widths, an iron condor's tested or
+untested side on its own, a broken-wing butterfly, leg out by buying back the short, and a
+jade lizard for a short put held alone. A choice that can lose more than holding carries
+an orange **Raises the worst case** tag.
 
 **Stop notices.** While the market is open the app also watches each open option
 trade on the Holdings cards and pushes one notice when its price is close to its

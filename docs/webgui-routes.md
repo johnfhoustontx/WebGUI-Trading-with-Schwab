@@ -1895,7 +1895,15 @@ then Shares / Options / Other tables inside it. The rows are the service's
   `tos_rescue.orders(spec, candidate)`. No Apply: the positions are real.
   Each candidate's `outcome` and the advisory's `hold`
   (`options_svc/rescue_outcome.py`) are drawn by `rescue.draw_outcome`: on the
-  card under the cash row, and above the cards as "If you do nothing".
+  card under the cash row, and above the cards as "If you do nothing". The
+  advisory's `verdict` (`options_svc/rescue_verdict.py`, None unless the menu
+  has both a condor and a butterfly conversion) is drawn above the cards by
+  `rescue.draw_verdict`, here and on the private Rescue page; the public form
+  never carries it. A card whose worst case is below the hold's (or unlimited
+  where the hold's is not) carries the `RAISES_RISK` badge
+  (`rescue.raises_risk`, `card["raises_risk"]`). `tos_rescue._split` counts
+  what each contract still holds, so a roll one width over (selling the held
+  long's strike twice) is one close and one open.
 - **Strikes and expiration.** An option row carries `strike_short` and
   `strike_long` (each `""` when it has no such leg) beside the `strikes` text;
   the page draws the short one red and the long one green. `expiry` is the date

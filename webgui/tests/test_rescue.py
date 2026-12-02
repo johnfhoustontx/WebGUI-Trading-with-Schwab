@@ -788,3 +788,50 @@ def test_a_card_with_an_outcome_carries_one_risk_number():
     assert not [m for m in card["metrics"] if m.startswith("Max loss after")]
     assert "Short delta: 0.24" in card["metrics"]
     assert card["outcome"][0][0] == "Worst case" and card["outcome_note"]
+
+
+# ── condor or butterfly ──────────────────────────────────────────────────────
+
+def test_the_verdict_is_its_headline_and_its_reasons():
+    from pages.options import rescue as page
+    adv = {"verdict": {"headline": "The condor fits better.", "reasons": ["A.", "B."]}}
+    assert page.verdict_lines(adv) == ("The condor fits better.", ["A.", "B."])
+    for none in (None, {}, {"verdict": None}, {"verdict": {}}, dict(adv, error="x")):
+        assert page.verdict_lines(none) is None
+
+
+def test_the_expected_result_is_a_card_figure_and_absent_when_unknown():
+    from pages.options import rescue as page
+    out = {"worst": -800.0, "best": 200.0, "expected": -41.0, "expiry": "2026-12-18"}
+    cells = {label: cell["text"] for label, cell in page.outcome_cells(out)}
+    assert cells["Expected result"] == "-$41.00"
+    assert "Expected result" not in dict(page.outcome_cells(dict(out, expected=None)))
+
+
+# --- "Raises the worst case" (2026-12-01) -----------------------------------
+def test_a_choice_that_can_lose_more_than_holding_is_flagged():
+    hold = {"worst": -1400.0, "loss_unlimited": False}
+    assert rescue.raises_risk({"worst": -2147.0, "loss_unlimited": False}, hold) is True
+    assert rescue.raises_risk({"worst": -881.0, "loss_unlimited": False}, hold) is False
+    assert rescue.raises_risk({"worst": -1400.2, "loss_unlimited": False}, hold) is False
+
+
+def test_an_unlimited_loss_is_flagged_unless_holding_is_unlimited_too():
+    capped = {"worst": -1400.0, "loss_unlimited": False}
+    naked = {"worst": None, "loss_unlimited": True}
+    assert rescue.raises_risk(naked, capped) is True
+    assert rescue.raises_risk(naked, naked) is False
+
+
+def test_no_flag_without_both_outcomes():
+    assert rescue.raises_risk(None, {"worst": -1.0}) is None
+    assert rescue.raises_risk({"worst": -1.0}, None) is None
+
+
+def test_the_card_carries_the_flag():
+    adv = {"hold": {"worst": -1400.0, "loss_unlimited": False},
+           "candidates": [{"action": "broken_wing", "label": "BW",
+                           "outcome": {"worst": -2147.0, "loss_unlimited": False}},
+                          {"action": "convert_ic", "label": "IC",
+                           "outcome": {"worst": -881.0, "loss_unlimited": False}}]}
+    assert [c["raises_risk"] for c in rescue.candidate_card_rows(adv)] == [True, False]

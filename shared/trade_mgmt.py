@@ -34,6 +34,7 @@ Missing file / bad TOML / missing key -> the built-in defaults, never a raise.
 from repo_paths import TRADE_MGMT_TOML
 from shared import structures as _structures
 from shared.config_toml import toml_loader
+from shared.numeric import finite
 
 DEFAULTS = {
     "stops": {
@@ -107,6 +108,20 @@ DEFAULTS = {
         # How far a roll out moves the expiry: the LISTED expiry nearest this
         # many days past the position's own (rescue._roll_expiry).
         "roll_out_days": 30,
+        # Condor against butterfly (options_svc/rescue_verdict.py).
+        "condor_gap_widths": 1,
+        "close_call_frac": 0.03,
+        "pin_pct": 0.01,
+        "pin_days": 10,
+        "regime_confidence": 0.6,
+        # More rescue choices (docs/plans/2026-12-01-rescue-more-choices-design.md).
+        # Extra roll-out targets in days, beside roll_out_days; each lands on
+        # the nearest listed expiry, and a date already offered is not repeated.
+        "roll_out_more_days": [7, 21],
+        # Strike rolls move by these many spread widths.
+        "strike_roll_widths": [1, 2],
+        # A broken-wing butterfly's far wing, in spread widths.
+        "broken_wing_widths": 2,
     },
     "structures": {
         # Per-structure OVERLAYS on [stops]. Each table names only what differs;
@@ -397,6 +412,45 @@ def rescue_thresholds() -> dict:
         "proximity_watch_pct": rs["proximity_watch_pct"],
         "proximity_tested_pct": rs["proximity_tested_pct"],
     }
+
+
+def rescue_verdict() -> dict:
+    """The condor-against-butterfly settings (options_svc/rescue_verdict.py).
+    A value that is not a number at or above zero (above zero for the gap)
+    falls back to the default."""
+    rs, out = _section("rescue"), {}
+    for key in ("condor_gap_widths", "close_call_frac", "pin_pct", "pin_days",
+                "regime_confidence"):
+        default = DEFAULTS["rescue"][key]
+        value = finite(rs.get(key, default))
+        ok = value is not None and value >= 0 and not (key == "condor_gap_widths" and value < 1)
+        out[key] = value if ok else default
+    return out
+
+
+def rescue_choices() -> dict:
+    """``{"roll_days": [...], "strike_widths": [...], "broken_wing_widths": n}``
+    for the rescue's extra choices. ``roll_days`` is ``roll_out_days`` first,
+    then the extra targets, positive whole days, no repeats. A list with no
+    usable entry falls back to the default."""
+    rs = _section("rescue")
+
+    def _whole_list(key):
+        raw = rs.get(key, DEFAULTS["rescue"][key])
+        out = []
+        for v in raw if isinstance(raw, list) else []:
+            f = finite(v)
+            if f is not None and f >= 1 and f == int(f) and int(f) not in out:
+                out.append(int(f))
+        return out or list(DEFAULTS["rescue"][key])
+
+    days = [rescue_roll_out_days()]
+    days += [d for d in _whole_list("roll_out_more_days") if d not in days]
+    wing = finite(rs.get("broken_wing_widths", DEFAULTS["rescue"]["broken_wing_widths"]))
+    if wing is None or wing < 1.5:
+        wing = DEFAULTS["rescue"]["broken_wing_widths"]
+    return {"roll_days": days, "strike_widths": _whole_list("strike_roll_widths"),
+            "broken_wing_widths": wing}
 
 
 def rescue_roll_out_days() -> int:
