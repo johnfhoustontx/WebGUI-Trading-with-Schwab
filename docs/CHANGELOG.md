@@ -4,7 +4,25 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-02 (**Review: fixes from the first live review.**)
+**Last updated:** 2026-12-02 (**Review: the dialog never stays blank.**)
+
+- A Review of TSLA (08:34 and 08:38 CT) showed nothing, twice, while the
+  options service answered both clicks within 35 s with the click's own
+  `request_id`, and no error was logged. The cause was not pinned (no browser
+  could be driven against prod, and the app host keeps no access log). What
+  changed:
+  1. The poll no longer gates on `cache:options:trade_review:ver`. That
+     counter moves before the payload lands; a tick that read the new version
+     beside the older answer remembered the version and never looked again.
+     It now reads the answer (about 10 KB) every second while a click waits.
+  2. After 240 s with no answer the dialog says so (`REVIEW_LATE_TEXT`), and
+     an answer that fails to draw says so (`REVIEW_FAILED_TEXT`), instead of an
+     empty dialog.
+  3. The click, the answer and either failure are logged to
+     `logs/webgui.log` as `webgui.portfolio`, with the request id, so the next
+     failure can be told apart from a tab that has lost its connection.
+
+**Prior —** 2026-12-02 (**Review: fixes from the first live review.**)
 
 - The first live review (NVDA put debit spread, 07:30 CT) passed the figure
   check, and showed four faults, all fixed:

@@ -1913,8 +1913,13 @@ then Shares / Options / Other tables inside it. The rows are the service's
   turns the answer into the read, the watch line, the picks resolved to their
   moves, the other moves (folded open when there are no picks) and the facts.
   Each move is drawn by `rescue.render_candidate_card` with its id in the
-  title and the same `tos_rescue` Copy buttons. The spinner's backstop is
-  `REVIEW_WAIT_SEC` (240 s). The answer's `session_note` (market closed) is
+  title and the same `tos_rescue` Copy buttons. While a click waits the poll
+  reads the whole answer every tick (about 10 KB) and is NOT gated on the
+  `:ver` counter, which `cache_set` moves before the payload lands. After
+  `REVIEW_WAIT_SEC` (240 s) it stops and the dialog says no review came back
+  (`REVIEW_LATE_TEXT`); an answer that fails to draw says so
+  (`REVIEW_FAILED_TEXT`). The click, the answer and either failure are logged
+  to `logs/webgui.log` (`webgui.portfolio`), with the request id. The answer's `session_note` (market closed) is
   `review_sections`' `session`, drawn in the warning colour above the note.
 - **Strikes and expiration.** An option row carries `strike_short` and
   `strike_long` (each `""` when it has no such leg) beside the `strikes` text;

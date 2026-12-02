@@ -3888,7 +3888,9 @@ the button, and the on/off switch, are under Settings → Configuration →
 **Review: Claude's read of any trade.** Every option trade on the Holdings tab
 has a **Review** button in the last column, whatever its progress (an *At risk*
 trade also has **Rescue**, in faded red, at the column's far right). It asks Claude which moves would keep more of
-the gain or cut the loss from here. It takes up to two minutes.
+the gain or cut the loss from here. It takes up to two minutes. If nothing
+has come back after four, the dialog says so: close it and press Review again,
+and reload the page if it happens twice.
 
 The moves are the app's own, priced from the live option chain: the rescue
 menu above, and while the trade is in profit four more kinds:

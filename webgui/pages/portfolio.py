@@ -41,6 +41,8 @@ persists across navigation (single-user). The pure display builders
 (``proxy_status``/``stream_status``/``suggestion_text``/``status_line``) are
 unit-tested.
 """
+import logging
+import time
 import uuid
 
 import bus_client
@@ -48,10 +50,14 @@ import page_help as _page_help
 from nicegui import ui
 
 from pages import ui_kit as kit
-from pages.ui_guard import guard
+from pages.ui_guard import guard, is_deleted_error
 from pages.options import rescue as _rescue
 from pages.options import theme as _t
 from pages.options import tos_rescue as _tos_rescue
+
+log = logging.getLogger("webgui.portfolio")
+# The clock the Review wait is measured on; a test moves it.
+_clock = time.monotonic
 
 VIEW = "portfolio:positions"
 # The Rescue dialog's answer (``options_svc.handlers.RESCUE_SLOTS``).
@@ -71,7 +77,12 @@ REVIEW_NOTE = ("Claude picks from the moves the app priced; every figure is the 
                "app's. A real position: nothing is sent to Schwab from here.")
 REVIEW_WAIT_TEXT = "Claude is reviewing the trade. This can take up to two minutes…"
 # The spinner's backstop: a review is one Claude call after a few chain reads.
+# Past it the page stops waiting and says so, rather than leave an empty dialog.
 REVIEW_WAIT_SEC = 240
+REVIEW_LATE_TEXT = ("No review came back for this trade. Close this and press "
+                    "Review again; if it happens twice, reload the page.")
+REVIEW_FAILED_TEXT = ("The review came back but could not be drawn. Reload the "
+                      "page and press Review again.")
 REVIEW_READ_TITLE = "Claude's read"
 REVIEW_WATCH_TITLE = "Watch"
 REVIEW_PICKS_TITLE = "Claude's picks"
@@ -575,8 +586,10 @@ def render():
         with review_dlg.content:
             ui.label(REVIEW_NOTE).classes(f"text-sm {_t.MUTED}")
             review_hold = ui.column().classes("w-full gap-1")
-            review_body = kit.region(REVIEW_WAIT_TEXT, timeout=REVIEW_WAIT_SEC)
-        review = {"spec": None, "request_id": None, "ver": None, "waiting": False}
+            # The poll gives up at REVIEW_WAIT_SEC and says so; the spinner's
+            # own backstop sits just past it, for a poll that has stopped.
+            review_body = kit.region(REVIEW_WAIT_TEXT, timeout=REVIEW_WAIT_SEC + 10)
+        review = {"spec": None, "request_id": None, "started": None, "waiting": False}
 
         @guard
         def _copied(e):
@@ -685,7 +698,7 @@ def render():
             if command is None:
                 return
             review.update(spec=command["args"]["spec"], request_id=request_id,
-                          waiting=True, ver=bus_client.read_version(REVIEW_VIEW))
+                          waiting=True, started=_clock())
             title = command["args"]["spec"].get("title") or row.get("name") or ""
             review_dlg.title.text = f"Review: {title}".strip()
             review_hold.clear()
@@ -693,20 +706,44 @@ def render():
             review_body.busy.show()
             bus_client.request("options", command)
             review_dlg.open()
+            log.info("review asked: %s (request %s)",
+                     command["args"]["spec"].get("symbol"), request_id)
+
+        def _say(text):
+            review_body.busy.hide()
+            review_body.content.clear()
+            review_hold.clear()
+            with review_body.content:
+                kit.empty(text)
 
         @guard
         def _poll_review():
+            # The answer is read whole on every tick while a click waits (about
+            # 10 KB, for at most REVIEW_WAIT_SEC), never gated on the version
+            # counter: ``cache_set`` moves ``:ver`` before the payload lands, so
+            # a gate that remembered a version it read beside the OLDER payload
+            # would never look again.
             if not review["waiting"]:
                 return
-            v = bus_client.read_version(REVIEW_VIEW)
-            if v == review["ver"]:
-                return
-            review["ver"] = v
             answer = bus_client.read(REVIEW_VIEW) or {}
-            if not review_answers(answer, review["request_id"]):
-                return                  # an older click's review: keep waiting
-            review["waiting"] = False
-            _paint_review(answer)
+            rid = review["request_id"]
+            if review_answers(answer, rid):
+                review["waiting"] = False
+                log.info("review answered: %s (request %s, ok %s)",
+                         (review["spec"] or {}).get("symbol"), rid, answer.get("ok"))
+                try:
+                    _paint_review(answer)
+                except Exception as exc:  # noqa: BLE001 -- say so, never a blank dialog
+                    if is_deleted_error(exc):
+                        return
+                    log.exception("review %s could not be drawn", rid)
+                    _say(REVIEW_FAILED_TEXT)
+                return
+            if _clock() - (review["started"] or 0) >= REVIEW_WAIT_SEC:
+                review["waiting"] = False
+                log.warning("review %s: no answer after %s s (the view holds request %s)",
+                            rid, REVIEW_WAIT_SEC, answer.get("request_id"))
+                _say(REVIEW_LATE_TEXT)
 
         @guard
         def _open_rescue(e):

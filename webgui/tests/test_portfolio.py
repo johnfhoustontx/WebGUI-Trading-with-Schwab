@@ -773,7 +773,10 @@ def test_a_closed_market_note_shows_whether_or_not_claude_answered():
         assert parts["session"] == note
 
 
-def _review_page(monkeypatch, answer):
+def _review_clicked(monkeypatch):
+    """The Portfolio page with one Review click made. Returns ``(views, tick,
+    new_elements, sent)``: set ``views[REVIEW_VIEW]`` and call ``tick()`` to run
+    every page timer once."""
     import bus_client
     from types import SimpleNamespace
     before = set(ui.context.client.elements)
@@ -781,10 +784,9 @@ def _review_page(monkeypatch, answer):
            "strategy": "Put Credit Spread", "review_spec": _REVIEW_SPEC}
     group = dict(_group(options=0), option_rows=[row])
     views = {portfolio.VIEW: {"account_groups": [group]}}
-    vers = {portfolio.VIEW: 1, portfolio.REVIEW_VIEW: 4}
     sent, timers = [], []
     monkeypatch.setattr(portfolio.uuid, "uuid4", lambda: SimpleNamespace(hex="rid"))
-    monkeypatch.setattr(bus_client, "read_version", lambda view: vers.get(view))
+    monkeypatch.setattr(bus_client, "read_version", lambda view: 1)
     monkeypatch.setattr(bus_client, "read", lambda view: views.get(view))
     monkeypatch.setattr(bus_client, "request",
                         lambda domain, command: sent.append((domain, command)))
@@ -800,12 +802,60 @@ def _review_page(monkeypatch, answer):
     (listener,) = [l for l in table._event_listeners.values()
                    if l.type == portfolio.REVIEW_EVENT]
     listener.handler(_Click(row))
+
+    def tick():
+        for fn in timers:
+            if not inspect.iscoroutinefunction(fn):
+                fn()
+
+    def new():
+        return [e for i, e in ui.context.client.elements.items() if i not in before]
+    return views, tick, new, sent
+
+
+def test_an_answer_that_lands_after_the_version_moved_is_still_painted(monkeypatch):
+    # ``cache_set`` moves ``:ver`` before the payload lands: a tick can see the
+    # new version beside the OLDER answer. The next tick must still look.
+    views, tick, new, _sent = _review_clicked(monkeypatch)
+    views[portfolio.REVIEW_VIEW] = dict(_ANSWER, request_id="older")
+    tick()
+    assert "Working well." not in _labels(new())
+    views[portfolio.REVIEW_VIEW] = _ANSWER
+    tick()
+    assert "Working well." in _labels(new())
+
+
+def test_a_review_that_never_answers_says_so_instead_of_an_empty_dialog(monkeypatch):
+    now = [1000.0]
+    monkeypatch.setattr(portfolio, "_clock", lambda: now[0])
+    views, tick, new, _sent = _review_clicked(monkeypatch)
+    views[portfolio.REVIEW_VIEW] = dict(_ANSWER, request_id="older")
+    now[0] += portfolio.REVIEW_WAIT_SEC - 1
+    tick()
+    assert portfolio.REVIEW_LATE_TEXT not in _labels(new())
+    now[0] += 1
+    tick()
+    assert portfolio.REVIEW_LATE_TEXT in _labels(new())
+    views[portfolio.REVIEW_VIEW] = _ANSWER      # too late: the page stopped waiting
+    tick()
+    assert "Working well." not in _labels(new())
+
+
+def test_an_answer_that_cannot_be_drawn_says_so(monkeypatch):
+    def _boom(answer):
+        raise ValueError("bad answer")
+    monkeypatch.setattr(portfolio, "review_sections", _boom)
+    views, tick, new, _sent = _review_clicked(monkeypatch)
+    views[portfolio.REVIEW_VIEW] = _ANSWER
+    tick()
+    assert portfolio.REVIEW_FAILED_TEXT in _labels(new())
+
+
+def _review_page(monkeypatch, answer):
+    views, tick, new, sent = _review_clicked(monkeypatch)
     views[portfolio.REVIEW_VIEW] = answer
-    vers[portfolio.REVIEW_VIEW] = 5
-    for tick in timers:
-        if not inspect.iscoroutinefunction(tick):
-            tick()
-    return [e for i, e in ui.context.client.elements.items() if i not in before], sent
+    tick()
+    return new(), sent
 
 
 def test_the_review_dialog_shows_the_read_the_picks_and_copy_buttons(monkeypatch):
