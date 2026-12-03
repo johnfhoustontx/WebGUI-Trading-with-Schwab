@@ -132,18 +132,9 @@ def gauge_score(total):
 # horizon alone. Covers BOTH the five-state (direction x aggression) vocab the
 # intraday horizons publish AND the old trend-band vocab the 30-day structural
 # read still uses.
-_TREND_SHORT = {
-    # new five-state vocab (intraday horizons) — FLIGHT words. Each names the
-    # direction AND whether there is force behind it (engine on or off), the
-    # two axes the classifier measures. MIRRORED in
-    # services/options_svc/market_snapshot.py for the phone snapshot, and
-    # pinned there by shared/tests/test_cross_tier_mirrors.py.
-    "bullish": "Climbing", "lack_of_bullishness": "Stalling",
-    "neutral": "Circling", "lack_of_bearishness": "Gliding",
-    "bearish": "Diving",
-    # old trend-band vocab (30-day structural read)
-    "bull_trend": "BULL", "pullback_in_bull": "PULLBACK",
-    "range": "RANGE", "bear_rally": "BEAR RALLY", "bear_trend": "BEAR"}
+# The words are ``shared.console_read.TREND_SHORT``'s since 2026-12-03, so the
+# Desk, this page and the market reports' collector name a trend alike.
+_TREND_SHORT = _cr.TREND_SHORT
 
 # The hover on a flight word: the picture behind it, then what that picture
 # means for a trade where it means anything. Five-state only — the 30-day
@@ -228,7 +219,7 @@ def composite_series(snapshots):
 
 # Trading days averaged into the concentric ring's "Week" arc. The backfill
 # history is one snapshot per COMPLETED session, so a week is 5 rows, not 7.
-WEEK_SNAPS = 5
+WEEK_SNAPS = _cr.WEEK_SESSIONS
 
 
 def sentiment_avg_or_none(snaps, n=None):
@@ -244,10 +235,7 @@ def sentiment_avg_or_none(snaps, n=None):
     from a real maximum. These payloads cross Redis as JSON and Python's ``json``
     both emits and accepts ``Infinity``/``NaN``, so a service-side division by
     zero round-trips intact."""
-    scores = [s for s in composite_series(snaps or [])[1] if math.isfinite(s)]
-    if n is not None:
-        scores = scores[-n:]
-    return round(sum(scores) / len(scores), 2) if scores else None
+    return _cr.composite_avg(snaps, n)
 
 
 def _composite_arc_value(snapshot):
@@ -271,10 +259,8 @@ def _composite_arc_value(snapshot):
     of the NaN case above, and the same self-contradiction one input to the left
     ('n/a' gave DAY 0.0 beside WEEK/MONTH None). This keeps Day symmetric with
     ``_trend_arc_value``, which already passes ``None`` as its default."""
-    if snapshot is None:
-        return None
-    v = _safe_float((snapshot.get("composite") or {}).get("total_score"), None)
-    return gauge_score(v) if v is not None and math.isfinite(v) else None
+    v = _cr.composite_total(snapshot)
+    return None if v is None else gauge_score(v)
 
 
 def sentiment_arcs(live, snaps):
@@ -321,11 +307,7 @@ def _trend_arc_value(trend):
     agg 0.65 and passes straight through. Note it is "rounds to zero", not "all
     sub-confidences are exactly zero": a lone 0.001 sub-confidence also lands on
     0.0, which is the right call — a reading that confident is not one to paint."""
-    t = trend or {}
-    if _safe_float(t.get("confidence"), None) == 0.0:
-        return None
-    v = _safe_float(t.get("smoothed_score", t.get("score")), None)
-    return None if v is None or not math.isfinite(v) else _clamp(v, 0.0, 100.0)
+    return _cr.trend_score(trend)
 
 
 def trend_arcs(derived):

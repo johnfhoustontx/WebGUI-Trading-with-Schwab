@@ -58,10 +58,7 @@ def regime_name(regime):
 
     Never raises; a missing / malformed payload reads "Unclear".
     """
-    r = regime if isinstance(regime, dict) else {}
-    return (r.get("label")
-            or RM.REGIME_LABELS.get(r.get("committed_label"))
-            or "Unclear")
+    return _cr.regime_name(regime)
 
 
 def regime_mark(name):

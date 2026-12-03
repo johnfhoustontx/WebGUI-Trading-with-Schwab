@@ -144,16 +144,16 @@ def test_the_mixed_word_is_the_services_bare_trending():
 # so the dict is copied; a rename in one used to leave the phone saying a word
 # the screen had stopped using.
 
-TREND_WORDS_SOURCE = "webgui/pages/sentiment.py"
+TREND_WORDS_SOURCE = "shared/console_read.py"
 TREND_WORDS_MIRROR = "services/options_svc/market_snapshot.py"
 
 
 def test_trend_pill_words_agree_between_the_page_and_the_push():
-    page = _const(TREND_WORDS_SOURCE, "_TREND_SHORT")
+    page = _const(TREND_WORDS_SOURCE, "TREND_SHORT")
     assert page, "the source dict is empty - the pin would be vacuous"
     assert _const(TREND_WORDS_MIRROR, "_TREND_SHORT") == page, (
         f"{TREND_WORDS_MIRROR}:_TREND_SHORT has drifted from "
-        f"{TREND_WORDS_SOURCE}:_TREND_SHORT - the phone snapshot would name the "
+        f"{TREND_WORDS_SOURCE}:TREND_SHORT - the phone snapshot would name the "
         "trend with a word the screen no longer uses.")
 
 

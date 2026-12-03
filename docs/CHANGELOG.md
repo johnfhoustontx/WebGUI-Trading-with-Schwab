@@ -4,7 +4,34 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-03 (**Macro Board: new highs / lows wait for TradingView's delayed bar.**)
+**Last updated:** 2026-12-03 (**The market reports name the Desk's readings.**)
+
+- Asked by the operator: the market report and the Desk must agree on sentiment,
+  trend and the rest. The 11:36 midday report did not: it printed the 0-10
+  composite as "4.27 of 100", labelled the trend score "Sentiment trend score",
+  gave the RAW `trend.score` (60.25) where the Desk's needle reads
+  `smoothed_score` (58.42, the Flat band and "Circling"), and never named
+  Momentum. The report is written by a model from a snapshot its collector
+  takes on the box (`~/neuralstrike-reports`, outside this repo), so it reworded
+  raw fields with nothing holding it to the Desk.
+- New `shared/console_read.desk_strip(composite, history, regime)`: the strip's
+  Sentiment word and 0-10 score with the Week / Month averages, the Trend
+  gauge's band word, 0-100 score and flight word, the Momentum word, and the lit
+  regime panel with the service's regime name. Its primitives
+  (`composite_total`, `composite_avg`, `trend_score`, `regime_name`,
+  `TREND_SHORT`, `WEEK_SESSIONS`) are now the ONE copy: `pages/sentiment.py`
+  and `pages/console_regime.py` call them instead of their own bodies, and the
+  trend-word mirror pin moved its source to `console_read.TREND_SHORT`.
+  `webgui/tests/test_desk_strip_parity.py` runs one battery through the Desk's
+  gauges and `desk_strip` and compares every word and needle.
+- On the box (backups `*.bak-20261203-desk`): `remote_collect.py` writes the
+  snapshot's `desk` from the prod checkout's `desk_strip`; `render.py` has a
+  `desk` block that prints it word for word with each scale; `plain_english.py`
+  lists a report with no `desk` block, a sentiment score "of 100", "sentiment
+  trend score", or the raw trend score where the Desk's differs; and
+  `REPORT_GUIDE.md` gains "Reading the Desk".
+
+**Prior —** 2026-12-03 (**Macro Board: new highs / lows wait for TradingView's delayed bar.**)
 
 - Reported by the operator at 08:45 CT: the board's ALL STOCKS group read
   0 / 0 / 0 for every window. The screener answers a caller with no sign-in

@@ -147,7 +147,10 @@ stays the caller's) ·
 `shared.console_read` (since 2026-11-28; `shared.numeric` only, pinned by
 `webgui/tests/test_console_read_tier1.py`: the market console's decisions -
 bands, tones, the regime ranking and its words - held once for the phone image
-and the console pages; each tier keeps its own palette) ·
+and the console pages; each tier keeps its own palette; and `desk_strip`, the
+Desk strip's readings as words, which the market reports' collector on the box
+quotes, so a report never names a reading of its own:
+`test_desk_strip_parity.py`) ·
 `shared.news_format` (since 2026-11-28; no imports, pinned by
 `webgui/tests/test_news_format_tier1.py`: the news feed's `$136.4M` money
 figure, one formatter for a Form 4 reason and the page's detail line) ·

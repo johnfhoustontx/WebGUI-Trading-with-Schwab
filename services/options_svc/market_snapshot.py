@@ -137,7 +137,7 @@ def prev_total(snaps, derived=None):
     return scored[-1] if scored else None
 
 
-# Short state words, one per trend horizon. MIRRORS sentiment._TREND_SHORT —
+# Short state words, one per trend horizon. MIRRORS shared.console_read.TREND_SHORT —
 # covers BOTH the five-state intraday vocabulary (the flight words) and the
 # older trend-band words the 30-day structural read still publishes. Pinned to
 # the page's copy by shared/tests/test_cross_tier_mirrors.py.

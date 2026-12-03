@@ -467,3 +467,155 @@ def footer_summary(points):
     if dormant:
         parts.append(f"{', '.join(dormant)} dormant")
     return " · ".join(parts)
+
+
+# ── the Desk's strip, read once (2026-12-03) ────────────────────────────────
+# The Desk's top strip (the Sentiment, Trend and Momentum gauges and the lit
+# Regime slab) and the NeuralStrike market reports must name the SAME reading.
+# On 2026-12-03 they did not: the midday report printed the 0-10 composite as
+# "4.27 of 100", gave the trend score with no word and filed it under
+# sentiment, read the raw ``score`` where the Desk's needle reads
+# ``smoothed_score``, and never mentioned Momentum. The report is written by a
+# model from a snapshot its collector takes (outside this repo, on the box), so
+# the collector now calls :func:`desk_strip` and the report quotes its words.
+# The Desk's own helpers (``pages/sentiment.py``, ``pages/console_regime.py``)
+# are thin wrappers over the primitives below, so there is one rule, not two.
+
+# Short state words, one per trend horizon. The five FLIGHT words name the
+# direction AND whether there is force behind it, the two axes the classifier
+# measures; the rest are the 30-day structural read's older vocabulary.
+# MIRRORED in services/options_svc/market_snapshot.py for the phone snapshot,
+# pinned by shared/tests/test_cross_tier_mirrors.py.
+TREND_SHORT = {
+    "bullish": "Climbing", "lack_of_bullishness": "Stalling",
+    "neutral": "Circling", "lack_of_bearishness": "Gliding",
+    "bearish": "Diving",
+    "bull_trend": "BULL", "pullback_in_bull": "PULLBACK",
+    "range": "RANGE", "bear_rally": "BEAR RALLY", "bear_trend": "BEAR"}
+
+# The backfill history is one snapshot per COMPLETED session, so the Week
+# marker averages five rows, not seven.
+WEEK_SESSIONS = 5
+
+
+def composite_total(snapshot):
+    """A composite snapshot's 0-10 total, or None when it is no reading.
+
+    None, not 0.0: a 0.0 is a real, maximally bearish score, and a NaN or an
+    infinity would clamp to a confident full reading."""
+    if not isinstance(snapshot, dict):
+        return None
+    comp = snapshot.get("composite")
+    return reading(comp.get("total_score")) if isinstance(comp, dict) else None
+
+
+def latest_composite(live, snaps):
+    """The snapshot the strip names: the live one, else the newest backfill
+    session. ``/sentiment``'s headline picks the same way."""
+    if isinstance(live, dict) and live:
+        return live
+    snaps = snaps if isinstance(snaps, list) else []
+    last = snaps[-1] if snaps else None
+    return last if isinstance(last, dict) else None
+
+
+def composite_avg(snaps, n=None):
+    """Mean 0-10 total over the last ``n`` scored sessions (all of them when
+    ``n`` is None), rounded to two places; None with no scored session.
+
+    A session scores only with a finite total above zero: the history writes 0
+    for a session it could not score."""
+    snaps = snaps if isinstance(snaps, list) else []
+    scores = [v for v in (composite_total(s) for s in snaps)
+              if v is not None and v > 0]
+    if n is not None:
+        scores = scores[-n:]
+    return round(sum(scores) / len(scores), 2) if scores else None
+
+
+def trend_score(trend):
+    """A trend horizon's 0-100 score, or None when it carries none.
+
+    ``smoothed_score`` when the key is present, else ``score``, as the needle
+    reads it. ZERO CONFIDENCE is no reading: the service's failure path
+    publishes a fully shaped 50.0 at confidence 0.0, and a confident-looking
+    neutral must not stand in for a missing read."""
+    t = trend if isinstance(trend, dict) else {}
+    if reading(t.get("confidence")) == 0.0:
+        return None
+    v = reading(t.get("smoothed_score", t.get("score")))
+    return None if v is None else clamp(v, 0.0, 100.0)
+
+
+def segment_word(position, words):
+    """The word of the segment a 0..1 needle position falls in, or None."""
+    p = reading(position)
+    if p is None or not words:
+        return None
+    return words[min(len(words) - 1, max(0, int(p * len(words))))]
+
+
+def regime_name(regime):
+    """The displayed regime word for a ``cache:sentiment:regime`` payload.
+
+    The service's rendered ``label`` wins (it carries the direction word,
+    Rallying / Firming / ..., which nothing here could rebuild); then the
+    committed KEY's display word; then "Unclear". ``unclear`` does not take
+    part: it withholds a weak sample's confidence, never a regime in force."""
+    r = regime if isinstance(regime, dict) else {}
+    return (r.get("label") or REGIME_LABELS.get(r.get("committed_label"))
+            or "Unclear")
+
+
+def _rounded(v, places=2):
+    return None if v is None else round(v, places)
+
+
+def desk_strip(composite, history, regime):
+    """What the Desk's strip shows, as words and numbers, for a report to quote.
+
+    ``composite``, ``history`` and ``regime`` are the payloads of
+    ``cache:sentiment:composite``, ``cache:sentiment:history`` and
+    ``cache:sentiment:regime`` (a missing or malformed one is no reading).
+    Every number keeps the scale the Desk draws it on, stated beside it. A
+    field with no reading is None; nothing here invents a neutral."""
+    c = composite if isinstance(composite, dict) else {}
+    h = history if isinstance(history, dict) else {}
+    snaps = h.get("snaps") if isinstance(h.get("snaps"), list) else []
+    derived = c.get("derived") if isinstance(c.get("derived"), dict) else {}
+    latest = latest_composite(c.get("live"), snaps)
+    comp = (latest or {}).get("composite")
+    comp = comp if isinstance(comp, dict) else {}
+
+    total = composite_total(latest)
+    if total is not None:
+        total = clamp(total, 0.0, 10.0)
+    bias = str(comp.get("bias") or "").strip() or None
+    sentiment = {
+        "word": bias, "score": _rounded(total), "scale": "0-10",
+        "band": segment_word(band_position(total), BIAS_WORDS),
+        "week": composite_avg(snaps, WEEK_SESSIONS),
+        "month": composite_avg(snaps)}
+
+    day = derived.get("trend") if isinstance(derived.get("trend"), dict) else {}
+    t_day = trend_score(day)
+    trend = {
+        "word": segment_word(trend_position(t_day), TREND_GAUGE_WORDS),
+        "state_word": TREND_SHORT.get(day.get("state")),
+        "score": _rounded(t_day), "scale": "0-100",
+        "week": _rounded(trend_score(derived.get("trend_7d"))),
+        "month": _rounded(trend_score(derived.get("trend_30d_ago")))}
+
+    vel = derived.get("velocity") if isinstance(derived.get("velocity"), dict) else {}
+    vals = vel.get("values") if isinstance(vel.get("values"), dict) else {}
+    momentum = {"word": str(derived.get("momentum") or "").strip() or None,
+                "change_3_sessions": _rounded(reading(vals.get("roc_3d")))}
+
+    r = regime if isinstance(regime, dict) else {}
+    key = r.get("committed_label")
+    lit = key if key in REGIME_LABELS else None
+    regime_out = {"lit": REGIME_LABELS.get(lit), "lit_key": lit,
+                  "name": regime_name(r) if r else None}
+
+    return {"sentiment": sentiment, "trend": trend, "momentum": momentum,
+            "regime": regime_out}
