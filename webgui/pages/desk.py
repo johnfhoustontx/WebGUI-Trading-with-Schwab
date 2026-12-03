@@ -68,6 +68,7 @@ from pages import console_cards as _CC
 from pages import console_page as _CP
 from pages import console_regime as _CR
 from pages import desk_gauges as _DG
+from pages import regime_strip as _RS
 from pages import session_clock as _clock
 from pages import regime_mix as _RM
 from pages.regime_mix import regime_picture as _regime_picture
@@ -2990,6 +2991,13 @@ _GAUGE_TITLE = f"absolute top-[6px] left-[8px] {_CARD_TITLE}"
 _GAUGE_META = f"absolute top-[6px] right-[8px] {_CC.CLOSE_META}"
 # The dealer-data freshness dot in the page header.
 _FRESH_DOT = "w-[8px] h-[8px] rounded-full shrink-0"
+# The Regime tile (``pages.regime_strip``): five lit panels in a row, so it
+# takes twice a gauge's share of the strip and a floor wide enough for five
+# names side by side.
+_REGIME_STRIP_MIN = "min-w-[540px]"
+_REGIME_TILE = (f"bg-[{_P['card_bg']}] border border-[{_P['card_border']}] "
+                f"rounded-none px-[4px] py-[2px] gap-0 relative "
+                f"flex-[2] {_REGIME_STRIP_MIN} cursor-pointer")
 
 
 def _mount_gauge(key):
@@ -3591,11 +3599,15 @@ def render():
         # The strip is a plain row, not a card of its own: four cards inside
         # a fifth would be a frame around frames.
         with ui.row().classes("w-full items-stretch gap-4 flex-wrap"):
-            # Four gauges (``pages.desk_gauges``): Sentiment, Trend, Momentum
-            # and Regime, all the same size. Built with NO READING, which is
-            # what the painter draws for a view that has not published - so a
+            # Three gauges (``pages.desk_gauges``): Sentiment, Trend and
+            # Momentum, all the same size, then the Regime panels
+            # (``pages.regime_strip``). Built with NO READING, which is what
+            # the painter draws for a view that has not published - so a
             # gauge never shows a needle it has not been given.
             gauges = {key: _mount_gauge(key) for key in _DG.ORDER}
+            regime_tile = _RS.mount(
+                _REGIME_TILE, _GAUGE_TITLE, "REGIME", _CC.PILL_TIP_PROPS,
+                lambda _e: _shell.navigate_to(SENTIMENT_ROUTE))
 
         # ── the Bull / Bear sector strip ─────────────────────────────────────
         # It sits between the TOP STRIP and the panels, and that position is
@@ -3709,8 +3721,8 @@ def render():
         return v if isinstance(v, dict) else {}
 
     def _paint_strip():
-        _paint_gauge(gauges["regime"],
-                     _DG.regime_gauge(regime_display(_view("sentiment:regime"))))
+        _RS.paint(regime_tile,
+                  _RS.regime_strip(regime_display(_view("sentiment:regime"))))
 
         fresh = freshness_facts(_view("options:gex_status"))
         fresh_lbl.text = fresh["label"]

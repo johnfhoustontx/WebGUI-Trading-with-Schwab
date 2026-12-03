@@ -62,7 +62,7 @@ def test_biggest_move_takes_the_largest_absolute_change_either_way():
 def test_notes_gloss_each_regime_and_dormant_overrides():
     rows = {r["key"]: r for r in RM.rank_rows(_session())}
     assert RM.regime_note(rows["choppy"]) == "CHOP · NO EDGE"
-    assert RM.regime_note(rows["crisis"]) == "VOL EXPANSION"
+    assert RM.regime_note(rows["crisis"]) == "FORCED SELLING"
     # Breakout holds nothing all session -> its usual gloss would describe
     # something absent.
     assert RM.regime_note(rows["breakout"]) == RM.ZERO_NOTE

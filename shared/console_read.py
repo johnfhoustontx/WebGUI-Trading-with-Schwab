@@ -332,7 +332,7 @@ REGIME_NOTES = {"mean_reversion": "TWO-SIDED FLOW",
                 "trending": "DIRECTIONAL PERSIST",
                 "breakout": "RANGE EXPANSION",
                 "choppy": "CHOP · NO EDGE",
-                "crisis": "VOL EXPANSION"}
+                "crisis": "FORCED SELLING"}
 
 
 ZERO_NOTE = "DORMANT"          # a regime at exactly zero is not doing its thing

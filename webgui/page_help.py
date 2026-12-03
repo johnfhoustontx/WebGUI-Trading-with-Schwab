@@ -59,15 +59,19 @@ on · what is being said.*
   for **Market closed** (19:00 to 20:00, weekends and holidays).
 - **Freshness dot** — beside the **Updated** stamp: green when the dealer data
   is live, amber when it is stale or its age is unknown; hover it for the age.
-- **Top strip** — four **gauges**, each a half dial of five coloured
+- **Top strip** — three **gauges**, each a half dial of five coloured
   segments with a needle:
   **Sentiment** (where the sentiment score sits — Bearish / Leans Bearish /
   Neutral / Leans Bullish / Bullish),
-  **Trend** (the trend score — Strong Down / Down / Flat / Up / Strong Up),
-  **Momentum** (which way the sentiment score has moved in three sessions —
-  Falling Fast / Falling / Flat / Rising / Rising Fast)
-  and **Regime** (Stressed / Whipsaw / Breakout / Trending / Balanced).
-  On all four the left end is red and the right end is green.
+  **Trend** (the trend score — Strong Down / Down / Flat / Up / Strong Up)
+  and **Momentum** (which way the sentiment score has moved in three sessions —
+  Falling Fast / Falling / Flat / Rising / Rising Fast).
+  On all three the left end is red and the right end is green.
+  Then **Regime**: five panels — Balanced (two-sided flow), Whipsaw (chop, no
+  edge), Trending (directional persist), Breakout (range expansion), Stressed
+  (forced selling). The current regime's panel is lit; the light sweeps across
+  all five when the page opens and when the regime changes, then settles. All
+  five dim means no regime is committed yet.
   The **needle** is today's reading. On Sentiment and Trend the small **W**
   and **M** pointers on the rim are the week and month readings. A dimmed
   gauge with no needle has no reading yet. Sentiment and Momentum are the

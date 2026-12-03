@@ -1,4 +1,4 @@
-"""The four gauges on the Desk's top strip: Sentiment, Trend, Momentum, Regime.
+"""The three gauges on the Desk's top strip: Sentiment, Trend, Momentum.
 
 Each ``*_gauge`` function turns readings the Desk already holds into one
 gauge's FACTS: its segments, where the needle points, its rim markers and its
@@ -14,30 +14,25 @@ What moved where:
 * the Day / Week / Month meters became a needle (Day) and two rim markers;
 * the numbers, the flight word (Climbing ... Diving) and the regime's
   direction word left the tiles and are in each gauge's hover.
+
+A fourth, Regime, was a gauge here until 2026-12-02, when it became five lit
+panels in a row (``pages.regime_strip``), by request.
 """
 from pages import gauge3d as G
 from shared import console_read as _cr
 
-# Left to right, every gauge runs red to green, so the four read alike: the
-# left end is the bad one. Regime is therefore drawn STRESSED to BALANCED, the
-# reverse of ``console_read.REGIME_ORDER`` (it ran calm to stressed, green to
-# red, for a few hours on 2026-11-30 and looked unlike the other three).
-_REGIME_LEFT_TO_RIGHT = tuple(reversed(_cr.REGIME_ORDER))
-
+# Left to right, every gauge runs red to green, so the three read alike: the
+# left end is the bad one.
 SENTIMENT_SEGMENTS = tuple(zip(_cr.BIAS_WORDS, G.BAD_TO_GOOD))
 TREND_SEGMENTS = tuple(zip(_cr.TREND_GAUGE_WORDS, G.BAD_TO_GOOD))
 MOMENTUM_SEGMENTS = tuple(zip(_cr.MOMENTUM_WORDS, G.BAD_TO_GOOD))
-REGIME_SEGMENTS = tuple(
-    (_cr.REGIME_LABELS[key], tone)
-    for key, tone in zip(_REGIME_LEFT_TO_RIGHT, G.BAD_TO_GOOD))
 
 SEGMENTS = {"sentiment": SENTIMENT_SEGMENTS, "trend": TREND_SEGMENTS,
-            "momentum": MOMENTUM_SEGMENTS, "regime": REGIME_SEGMENTS}
+            "momentum": MOMENTUM_SEGMENTS}
 
 # The strip's order, and each gauge's title.
-ORDER = ("sentiment", "trend", "momentum", "regime")
-TITLES = {"sentiment": "SENTIMENT", "trend": "TREND", "momentum": "MOMENTUM",
-          "regime": "REGIME"}
+ORDER = ("sentiment", "trend", "momentum")
+TITLES = {"sentiment": "SENTIMENT", "trend": "TREND", "momentum": "MOMENTUM"}
 
 NO_READING = "No reading yet."
 
@@ -114,33 +109,6 @@ def momentum_gauge(derived, picture=""):
     change = "" if roc is None else f"3-session change {roc:+.2f}"
     return _facts("momentum", MOMENTUM_SEGMENTS, pos if word else None,
                   tip=_tip(word, change, picture) if word else "")
-
-
-def regime_needle(key):
-    """The middle of a regime KEY's segment as THIS gauge draws it (stressed
-    on the left), or None for a key that is not a regime."""
-    if key not in _REGIME_LEFT_TO_RIGHT:
-        return None
-    return (_REGIME_LEFT_TO_RIGHT.index(key) + 0.5) / len(_REGIME_LEFT_TO_RIGHT)
-
-
-def regime_gauge(reg):
-    """``reg`` is ``desk.regime_display``'s dict. The needle points at the
-    COMMITTED regime's segment; the direction word (Rallying, Retreating) is
-    in the hover. No commit, no needle.
-
-    ``unclear`` does NOT hide the needle. It means only that this sample's
-    confidence is low, and the commit is held precisely so a weak sample does
-    not blank a regime still in force - the rule ``console_regime.regime_name``
-    states, and the word in this gauge's own hover follows. A real no-reading
-    is the service's unclear shell, which publishes no commit. Until
-    2026-12-02 the gauge hid its needle on every weak bar while its hover
-    still named the regime."""
-    r = reg if isinstance(reg, dict) else {}
-    pos = regime_needle(r.get("committed_label"))
-    line = str(r.get("line") or r.get("word") or "").strip()
-    return _facts("regime", REGIME_SEGMENTS, pos,
-                  tip=_tip(line, str(r.get("tip") or "")) if line else "")
 
 
 def svg(facts, uid_prefix="dg"):

@@ -222,17 +222,25 @@ first tile of this strip until 2026-11-30.
 **Freshness dot.** Beside the page's **Updated** stamp: green when the dealer data
 is live, amber when it is stale or its age is unknown. Hover it for the age.
 
-**Top strip.** Four gauges of the same size: **Sentiment**, **Trend**,
-**Momentum** and **Regime**. Each is a half dial of five coloured segments with a
-needle, filling its tile; the title sits in the tile's top-left corner and nothing
-else is printed on it.
+**Top strip.** Three gauges of the same size, **Sentiment**, **Trend** and
+**Momentum**, then the wider **Regime** tile. Each gauge is a half dial of five
+coloured segments with a needle, filling its tile; the title sits in the tile's
+top-left corner and nothing else is printed on it.
+
+The **Regime** tile is five panels in a row, each with its picture, its name and
+what the market does in it: **Balanced** (two-sided flow), **Whipsaw** (chop, no
+edge), **Trending** (directional persist), **Breakout** (range expansion) and
+**Stressed** (forced selling). The current regime's panel is lit in its own
+colour and the other four are dim. When the page opens, and whenever the regime
+changes, the light runs across all five once and then stays on the current one.
+With no regime committed, all five stay dim. Hover the tile for the regime in
+words, with its direction (Rallying, Retreating).
 
 | Gauge | Segments, left to right | Needle |
 |---|---|---|
 | **Sentiment** | Bearish, Leans Bearish, Neutral, Leans Bullish, Bullish | Today's sentiment score |
 | **Trend** | Strong Down, Down, Flat, Up, Strong Up | Today's trend score, in five 20-point bands |
 | **Momentum** | Falling Fast, Falling, Flat, Rising, Rising Fast | The sentiment score against its close three sessions ago |
-| **Regime** | Stressed, Whipsaw, Breakout, Trending, Balanced | The middle of the current regime's segment |
 
 On Sentiment and Trend the two small pointers on the rim, **W** and **M**, are the
 week and month readings, so today can be read against its recent normal. The

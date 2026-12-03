@@ -4,7 +4,31 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-02 (**Portfolio: each table keeps its sort.**)
+**Last updated:** 2026-12-02 (**Desk: the Regime tile is five lit panels.**)
+
+- By request, from a reference animation: the Desk's Regime needle gauge is
+  replaced by five panels in a row, Balanced, Whipsaw, Trending, Breakout and
+  Stressed, each with an icon, its name and what the tape does in it
+  (`webgui/pages/regime_strip.py`). The committed regime is lit in its own
+  colour. The operator chose "sweep, then settle": the light runs across all
+  five on the first paint and whenever the commit changes, then stays on the
+  committed regime; no commit lights none. The tile takes twice a gauge's
+  share of the strip (`flex-[2] min-w-[540px]`).
+- Drawn in 3D like the reference, by request: bevelled glass slabs with a dark
+  lip, chamfered outer ends, a glow round the lit slab and its colour on the
+  floor. Then, by request, the icon moved above the words and the words grew
+  (name 13 to 17px, gloss 8 to 10.5px), which the reference's side-by-side
+  layout had kept small.
+- Stressed's gloss is FORCED SELLING (`console_read.REGIME_NOTES`), chosen by
+  the operator. It was VOL EXPANSION, beside Breakout's RANGE EXPANSION; the
+  reference showed DORMANT, the console's word for any regime at nothing. The
+  gloss also reaches the Market Regime Console's share table and the pushed
+  console image. The regime NAME is unchanged.
+- Checked in the page harness at 1900px: the strip holds one row (tile
+  703 x 165, the strip's height unchanged), no slab's words overflow, and the
+  sweep steps through the slabs and settles on the seeded regime.
+
+**Prior —** 2026-12-02 (**Portfolio: each table keeps its sort.**)
 
 - The operator sorted Options by Day P/L; a refresh brought the default order
   back. NiceGUI keeps a q-table's sort on the element (`update:pagination`),

@@ -1,8 +1,9 @@
-"""The Desk strip's four gauges: where each needle points, what each hover
+"""The Desk strip's three gauges: where each needle points, what each hover
 says, and that the drawing survives the sanitizer ``ui.html`` runs it through.
 
 They replaced the two score cards and the Bias / Momentum / Regime word tiles
-on 2026-11-30, by request, from a reference image.
+on 2026-11-30, by request, from a reference image. The fourth, Regime, became
+five lit panels on 2026-12-02: ``test_regime_strip.py``.
 """
 import re
 
@@ -82,18 +83,6 @@ def test_the_trend_needle_is_the_score_over_five_equal_bands():
     assert CR.trend_position(0) == 0.0 and CR.trend_position(100) == 1.0
 
 
-def test_a_regime_points_at_the_middle_of_its_own_segment():
-    """Stressed is the LEFT end, like the bad end of the other three gauges."""
-    assert [DG.regime_needle(k) for k in CR.REGIME_ORDER] == pytest.approx(
-        [0.9, 0.7, 0.5, 0.3, 0.1])       # balanced ... crisis
-    assert DG.regime_needle("Whipsaw") is None     # a word is not a key
-    assert DG.regime_needle(None) is None
-    # The needle lands on the segment that carries the regime's own label.
-    for key in CR.REGIME_ORDER:
-        seg = int(DG.regime_needle(key) * 5)
-        assert DG.REGIME_SEGMENTS[seg][0] == CR.REGIME_LABELS[key]
-
-
 @pytest.mark.parametrize("absent", [None, "", "x", float("nan"), float("inf")])
 def test_no_reading_is_no_position_never_an_end_of_the_dial(absent):
     assert CR.band_position(absent) is None
@@ -101,10 +90,10 @@ def test_no_reading_is_no_position_never_an_end_of_the_dial(absent):
     assert CR.momentum_position(absent, 0.5, 1.5) is None
 
 
-# --- the four gauges' facts ----------------------------------------------------
+# --- the three gauges' facts ----------------------------------------------------
 
-def test_the_four_gauges_in_their_order_with_five_segments_each():
-    assert DG.ORDER == ("sentiment", "trend", "momentum", "regime")
+def test_the_three_gauges_in_their_order_with_five_segments_each():
+    assert DG.ORDER == ("sentiment", "trend", "momentum")
     for key in DG.ORDER:
         assert len(DG.SEGMENTS[key]) == 5
         assert all(tone in G.TONES for _label, tone in DG.SEGMENTS[key])
@@ -117,10 +106,7 @@ def test_the_four_gauges_in_their_order_with_five_segments_each():
 
 
 def test_every_gauge_runs_red_to_green_left_to_right():
-    """The four must read alike. Regime ran green to red for a few hours."""
-    assert DG.REGIME_SEGMENTS == (
-        ("Stressed", "red"), ("Whipsaw", "orange"), ("Breakout", "yellow"),
-        ("Trending", "lime"), ("Balanced", "green"))
+    """The three must read alike."""
     for key in DG.ORDER:
         assert [tone for _l, tone in DG.SEGMENTS[key]] == list(G.BAD_TO_GOOD)
 
@@ -165,23 +151,11 @@ def test_momentum_uses_the_services_position_and_falls_back_to_the_word():
     assert old["needle"] == pytest.approx(0.7)
 
 
-def test_regime_points_at_the_committed_regime_and_names_the_direction():
-    reg = {"word": "Rallying", "line": "▲ Rallying", "tip": "Follow it.",
-           "committed_label": "trending", "unclear": False}
-    f = DG.regime_gauge(reg)
-    assert f["needle"] == pytest.approx(0.7)       # Trending, fourth segment
-    assert f["tip"] == "▲ Rallying. Follow it."
-
-
 @pytest.mark.parametrize("facts", [
     DG.sentiment_gauge(None), DG.sentiment_gauge(_arcs(None)),
     DG.trend_gauge([]), DG.trend_gauge(_arcs(float("nan"))),
     DG.momentum_gauge(None), DG.momentum_gauge({"momentum": None}),
     DG.momentum_gauge({"momentum_pos": 0.5}),            # a position, no word
-    DG.regime_gauge(None),
-    # The service's unclear shell: no commit (compute._unclear_shell).
-    DG.regime_gauge({"word": "Unclear", "line": "Unclear", "unclear": True,
-                     "committed_label": ""}),
 ])
 def test_no_reading_draws_no_needle(facts):
     """A needle parked at an end would read as the most extreme value."""
@@ -191,39 +165,13 @@ def test_no_reading_draws_no_needle(facts):
     assert 'opacity="0.35"' in svg                   # the dial is dimmed
 
 
-def test_a_weak_sample_keeps_the_committed_regime_needle():
-    """Prod, 2026-12-02 09:26 CT: the service committed Balanced but this
-    bar's confidence was 0.15, so ``unclear`` was True. ``unclear`` withholds
-    the CONFIDENCE, never the committed regime (``console_regime.regime_name``):
-    the hysteresis exists so a weak sample does not blank a regime in force.
-    The gauge hid its needle while its hover said "Balanced"."""
-    from pages import desk
-    reg = desk.regime_display({
-        "unclear": True, "label": "Balanced",
-        "committed_label": "mean_reversion", "confidence": 0.15,
-        "direction": 0})
-    f = DG.regime_gauge(reg)
-    assert f["needle"] == pytest.approx(0.9)       # Balanced, fifth segment
-    assert f["tip"].startswith("Balanced")
-    assert "-needle)" in DG.svg(f)
-
-
-def test_an_unclear_regime_still_says_so_in_its_hover():
-    f = DG.regime_gauge({"word": "Unclear", "line": "Unclear", "unclear": True,
-                         "tip": "Wait for one to form."})
-    assert f["tip"] == "Unclear. Wait for one to form."
-    assert DG.sentiment_gauge(None)["tip"] == DG.NO_READING
-
-
 # --- the drawing ----------------------------------------------------------------
 
 def _all():
     return [DG.svg(DG.sentiment_gauge(_arcs(47.5, 52, 46), "LEANS BEARISH 4.75")),
             DG.svg(DG.trend_gauge(_arcs(58, 52, 43), "STALLING")),
             DG.svg(DG.momentum_gauge({"momentum": "Rising", "momentum_pos": 0.7})),
-            DG.svg(DG.regime_gauge({"line": "Whipsaw",
-                                    "committed_label": "choppy"})),
-            DG.svg(DG.regime_gauge(None))]
+            DG.svg(DG.momentum_gauge(None))]
 
 
 def test_every_tag_and_attribute_survives_the_sanitizer():
@@ -247,9 +195,9 @@ def test_all_four_gauges_are_the_same_size():
 
 
 def test_each_gauge_has_its_own_gradient_ids():
-    """Four gauges share one page; a shared id would paint every dial from the
+    """Three gauges share one page; a shared id would paint every dial from the
     first one's gradients."""
-    ids = [set(re.findall(r'id="([^"]+)"', svg)) for svg in _all()[:4]]
+    ids = [set(re.findall(r'id="([^"]+)"', svg)) for svg in _all()[:3]]
     for i, a in enumerate(ids):
         for b in ids[i + 1:]:
             assert not (a & b)

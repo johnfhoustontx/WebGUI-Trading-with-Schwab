@@ -1462,15 +1462,16 @@ def test_the_strip_still_fits_one_row_at_the_pages_documented_minimum():
 
     At the documented 1877px minimum the page hands its content 1698px, less
     a 15px scrollbar when the page is taller than the window. The strip spends
-    that on the four gauge tiles, with a 16px gap between each (the clock tile
-    left for the app header). Cross it and the row wraps — at a width the page
-    claims to support."""
+    that on the three gauge tiles and the Regime panels, with a 16px gap
+    between each (the clock tile left for the app header). Cross it and the
+    row wraps — at a width the page claims to support."""
     from pages import desk_gauges as DG
     CONTENT_AT_MIN_PX = 1698 - 15   # browser-measured at innerWidth 1877
     GAP_PX = 16
     floor = _cls_px(d._STRIP_GAUGE_MIN, "min-w")
+    regime = _cls_px(d._REGIME_STRIP_MIN, "min-w")
     n = len(DG.ORDER)
-    assert n * floor + (n - 1) * GAP_PX <= CONTENT_AT_MIN_PX
+    assert n * floor + regime + n * GAP_PX <= CONTENT_AT_MIN_PX
     # ... and the dial fits inside the narrowest tile, less its own padding
     # (4px each side) and its border.
     pad = 2 * _cls_px(d._GAUGE_TILE, "px") + 2
