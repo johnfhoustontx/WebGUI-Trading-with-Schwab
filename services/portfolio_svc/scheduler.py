@@ -22,7 +22,7 @@ import threading
 import time
 from zoneinfo import ZoneInfo
 
-from services import _heartbeat
+from services import _degrade, _heartbeat
 from services.portfolio_svc import compute, digest, events, handlers, progress, stop_alerts
 from services.portfolio_svc.state import STATE
 from shared import market_calendar as mc
@@ -232,6 +232,6 @@ async def loop(bus) -> None:
             except asyncio.CancelledError:
                 raise
             except Exception:  # noqa: BLE001 — never let the scheduler die.
-                pass
+                _degrade.degraded("portfolio.scheduler")
     finally:
         stop.set()
