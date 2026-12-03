@@ -154,6 +154,9 @@ class MarketNewHighs(_Base):
     public: bool = True
     # Seconds the counts may age in the session before the board greys them.
     stale_after_sec: NonNegativeInt = 0
+    # Minutes TradingView's figures run behind the market (config/new_highs.toml
+    # data_delay_min), for the board's hover; 0 for a view from before it.
+    delay_min: NonNegativeInt = 0
     counts: dict = {}
 
     @model_validator(mode="before")

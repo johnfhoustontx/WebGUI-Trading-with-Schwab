@@ -30,8 +30,14 @@ DEFAULTS = {
     "min_price": 5.0,
     # Seconds between refreshes in the regular session.
     "rth_refresh_sec": 60,
-    # Minutes after the close for the one refresh that settles the day.
-    "after_close_min": 10,
+    # Minutes TradingView's figures run behind the market for a caller with no
+    # sign-in (its own ``update_mode`` says ``delayed_streaming_900``). The
+    # refreshes start this long after the open and run this long past the
+    # close: before it, the screener has no bar for today and every count is 0.
+    "data_delay_min": 15,
+    # Minutes after the delayed figures reach the close (close + data_delay_min)
+    # for the one refresh that settles the day.
+    "after_close_min": 3,
     # Seconds one request may wait for each read.
     "timeout_sec": 10,
     # Seconds before a failed refresh is tried again.
@@ -93,6 +99,8 @@ def load() -> dict:
         "min_price": _price(raw.get("min_price"), DEFAULTS["min_price"], 0, 1000),
         "rth_refresh_sec": _whole(raw.get("rth_refresh_sec"),
                                   DEFAULTS["rth_refresh_sec"], 15, 3600),
+        "data_delay_min": _whole(raw.get("data_delay_min"),
+                                 DEFAULTS["data_delay_min"], 0, 60),
         "after_close_min": _whole(raw.get("after_close_min"),
                                   DEFAULTS["after_close_min"], 0, 120),
         "timeout_sec": _whole(raw.get("timeout_sec"), DEFAULTS["timeout_sec"], 2, 60),

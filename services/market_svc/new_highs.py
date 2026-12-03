@@ -48,11 +48,22 @@ an industry the map lacks is ``NO_SECTOR``.
 This module imports nothing from ``compute``: it calls neither the proxy nor
 Schwab.
 
-Cadence (``due``): every ``rth_refresh_sec`` from the regular open to the close
-(the EARLY close on a half day, through ``session_close_on``: ``is_regular_hours``
-still says 15:00 then), one settling refresh ``after_close_min`` after the close,
-and nothing before the open or on a closed day. The requests go one after another,
-never in parallel: an unofficial address must not see bursts.
+Cadence (``due``): every ``rth_refresh_sec`` while the screener's figures are
+in the regular session, one settling refresh ``after_close_min`` after they
+reach the close (the EARLY close on a half day, through ``session_close_on``:
+``is_regular_hours`` still says 15:00 then), and nothing before that window or on
+a closed day. The requests go one after another, never in parallel: an
+unofficial address must not see bursts.
+
+⚠ **The figures are ``data_delay_min`` (15) minutes behind.** A caller with no
+TradingView sign-in gets ``update_mode: delayed_streaming_900``, so until 08:45
+CT the screener has no bar for today: the made-today filter then matches no
+stock and every count comes back a real-looking 0 (the board read 0 / 0 / 0 from
+08:30 to 08:45 on 2026-12-03, and Breadth took it as a reading). So the window
+is shifted by the delay: from ``open + delay`` to ``close + delay``, and the
+settling refresh ``after_close_min`` after that. Before the first refresh the
+view still holds the last session's counts, which every reader takes as no
+reading for today.
 """
 import datetime as _dt
 import threading
@@ -157,6 +168,7 @@ def build(counts, cfg, session) -> dict | None:
                  for key, *_ in WINDOWS}
     return {"enabled": True, "source": SOURCE, "universe": counts[UNIVERSE],
             "session": session, "min_price": cfg["min_price"],
+            "delay_min": cfg["data_delay_min"],
             "exchanges": list(cfg["exchanges"]), "public": cfg["public_show"],
             "stale_after_sec": stale_after_sec(cfg), "counts": by_window}
 
@@ -324,6 +336,14 @@ def fetch_count(body, cfg) -> int | None:
 
 
 # ── when ─────────────────────────────────────────────────────────────────────
+def window(day, cfg) -> tuple[_dt.datetime, _dt.datetime]:
+    """PURE: when the screener's figures for trading date ``day`` are in the
+    regular session - the open and the close (a half day's early close), each
+    ``data_delay_min`` later."""
+    delay = _dt.timedelta(minutes=cfg["data_delay_min"])
+    return mc.regular_open_on(day) + delay, mc.session_close_on(day) + delay
+
+
 def due(now, state, cfg) -> bool:
     """PURE: whether a refresh is due at ``now`` (Central).
 
@@ -335,10 +355,10 @@ def due(now, state, cfg) -> bool:
         return False
     if now.timestamp() < state.get("next_at", 0):
         return False
-    close = mc.session_close_on(d)
-    if mc.regular_open_on(d) <= now < close:
+    start, end = window(d, cfg)
+    if start <= now < end:
         return True
-    settle = close + _dt.timedelta(minutes=cfg["after_close_min"])
+    settle = end + _dt.timedelta(minutes=cfg["after_close_min"])
     return now >= settle and state.get("after_close_done") != d.isoformat()
 
 
@@ -389,7 +409,9 @@ def refresh(bus, state, now=None) -> bool:
         _publish(bus, state, view)
         state["last_view"] = view
         state["next_at"] = now.timestamp() + cfg["rth_refresh_sec"]
-        if now >= mc.session_close_on(now.date()):
+        # Only past the delayed close: a refresh from 15:00 to 15:15 still reads
+        # the session's last minutes and must not stand in for the settling one.
+        if now >= window(now.date(), cfg)[1]:
             state["after_close_done"] = now.date().isoformat()
         return True
     except Exception:

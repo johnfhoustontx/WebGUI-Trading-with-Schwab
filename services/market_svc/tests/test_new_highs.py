@@ -25,7 +25,8 @@ _GICS = {"Engineering & Construction": "Industrials",
 def _cfg(**over):
     cfg = {"enabled": True, "url": "https://scanner.tradingview.com/america/scan",
            "exchanges": ["NYSE", "NASDAQ", "AMEX"], "min_price": 5.0,
-           "rth_refresh_sec": 60, "after_close_min": 10, "timeout_sec": 10,
+           "rth_refresh_sec": 60, "data_delay_min": 0, "after_close_min": 10,
+           "timeout_sec": 10,
            "retry_sec": 120, "public_show": True, "list_max": 5000,
            "gics": dict(_GICS)}
     cfg.update(over)
@@ -138,6 +139,7 @@ def test_build_full():
     assert view["min_price"] == 5.0
     assert view["exchanges"] == ["NYSE", "NASDAQ", "AMEX"]
     assert view["public"] is True
+    assert view["delay_min"] == 0
     # skip_unchanged view: no timestamp of its own anywhere in it.
     assert _no_ts(view)
 
@@ -322,6 +324,38 @@ def test_due_half_day():
     assert N.due(_at(2026, 11, 27, 12, 10), {}, cfg) is True    # settled at 12:10
 
 
+def test_due_waits_for_the_delayed_bar():
+    # 2026-12-03: TradingView's screener is 15 minutes late, so before 08:45 it
+    # has no bar for today and every count is 0. Nothing is fetched until then,
+    # the session runs on to 15:15, and the day settles after_close_min later.
+    cfg = _cfg(data_delay_min=15, after_close_min=3)
+    tue = (2026, 11, 24)
+    assert N.due(_at(*tue, 8, 30), {}, cfg) is False
+    assert N.due(_at(*tue, 8, 44, 59), {}, cfg) is False
+    assert N.due(_at(*tue, 8, 45), {}, cfg) is True
+    assert N.due(_at(*tue, 15, 10), {}, cfg) is True            # still the session's figures
+    assert N.due(_at(*tue, 15, 15), {}, cfg) is False           # delayed close, not settled
+    assert N.due(_at(*tue, 15, 17, 59), {}, cfg) is False
+    assert N.due(_at(*tue, 15, 18), {}, cfg) is True            # the settling refresh
+    done = {"after_close_done": "2026-11-24"}
+    assert N.due(_at(*tue, 15, 18), done, cfg) is False
+
+
+def test_due_delayed_half_day():
+    cfg = _cfg(data_delay_min=15, after_close_min=3)
+    assert N.due(_at(2026, 11, 27, 12, 10), {}, cfg) is True    # closed 12:00, figures at 11:55
+    assert N.due(_at(2026, 11, 27, 12, 16), {}, cfg) is False
+    assert N.due(_at(2026, 11, 27, 12, 18), {}, cfg) is True
+
+
+def test_window_is_the_session_shifted_by_the_delay():
+    start, end = N.window(dt.date(2026, 11, 24), _cfg(data_delay_min=15))
+    assert (start.hour, start.minute) == (8, 45)
+    assert (end.hour, end.minute) == (15, 15)
+    start, end = N.window(dt.date(2026, 11, 24), _cfg())
+    assert (start.hour, start.minute, end.hour, end.minute) == (8, 30, 15, 0)
+
+
 def test_due_after_close_waits_for_a_retry():
     # A failed settling refresh is tried again after retry_sec, not every call.
     cfg = _cfg()
@@ -408,6 +442,31 @@ def test_refresh_settling_marks_the_day(monkeypatch, degrades):
     state = {}
     assert N.refresh(Bus(), state, now=_at(2026, 11, 24, 15, 10)) is True
     assert state["after_close_done"] == "2026-11-24"
+
+
+def test_refresh_in_the_delayed_tail_does_not_settle_the_day(monkeypatch, degrades):
+    # A 15:10 refresh with a 15-minute delay reads the session's last minutes:
+    # it must not mark the day settled, or the settling refresh never runs.
+    from shared.bus import Bus
+    cfg = _cfg(data_delay_min=15, after_close_min=3)
+    _use(monkeypatch, cfg)
+    monkeypatch.setattr(N, "_post", _screener([]))
+    state = {}
+    assert N.refresh(Bus(), state, now=_at(2026, 11, 24, 15, 10)) is True
+    assert "after_close_done" not in state
+    assert N.build(dict(_COUNTS), cfg, "2026-11-24")["delay_min"] == 15
+    state["next_at"] = 0
+    assert N.refresh(Bus(), state, now=_at(2026, 11, 24, 15, 18)) is True
+    assert state["after_close_done"] == "2026-11-24"
+
+
+def test_refresh_before_the_delayed_open_fetches_nothing(monkeypatch, degrades):
+    from shared.bus import Bus
+    _use(monkeypatch, _cfg(data_delay_min=15))
+    calls = []
+    monkeypatch.setattr(N, "_post", _screener(calls))
+    assert N.refresh(Bus(), {}, now=_at(2026, 11, 24, 8, 40)) is False
+    assert calls == []
 
 
 def test_refresh_disabled_then_enabled(monkeypatch, degrades):

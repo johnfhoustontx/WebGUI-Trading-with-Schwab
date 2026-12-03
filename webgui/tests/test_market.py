@@ -615,6 +615,15 @@ def test_new_highs_cells_full():
     assert "not traded today" in cells["hover"]
 
 
+def test_new_highs_cells_hover_names_the_delay():
+    # The view carries TradingView's delay (config/new_highs.toml data_delay_min).
+    hover = market.new_highs_cells(_nh_view(delay_min=15), "2026-11-27")["hover"]
+    assert "15 minutes behind" in hover
+    assert "15 minutes after the open" in hover
+    for none in ({}, {"delay_min": 0}, {"delay_min": True}, {"delay_min": "15"}):
+        assert "behind" not in market.new_highs_cells(_nh_view(**none), "2026-11-27")["hover"]
+
+
 def test_new_highs_cells_missing_count_is_dash():
     v = _nh_view()
     del v["counts"]["4w"]["lows"]

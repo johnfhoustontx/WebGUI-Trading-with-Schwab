@@ -54,6 +54,11 @@ def test_new_highs_round_trip():
     assert d["universe"] == 3426 and d["session"] == "2026-11-27"
     assert "rows" not in d
     assert MarketNewHighs(enabled=False).counts == {}
+    assert d["delay_min"] == 0                       # a view from before the delay
+    assert MarketNewHighs(**_new_highs_payload(delay_min=15)).delay_min == 15
+    from pydantic import ValidationError
+    with pytest.raises(ValidationError):
+        MarketNewHighs(**_new_highs_payload(delay_min=-1))
 
 
 @pytest.mark.parametrize("bad", [-1, 1.5, "3", True, None])

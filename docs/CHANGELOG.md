@@ -4,7 +4,30 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-02 (**Portfolio: an option leg's Day P/L holds after the close.**)
+**Last updated:** 2026-12-03 (**Macro Board: new highs / lows wait for TradingView's delayed bar.**)
+
+- Reported by the operator at 08:45 CT: the board's ALL STOCKS group read
+  0 / 0 / 0 for every window. The screener answers a caller with no sign-in
+  15 minutes late (`update_mode: delayed_streaming_900`), so from 08:30 to
+  08:45 it has no daily bar for today, the made-today filter (`time` on or
+  after today) matches no stock, and every count comes back a real-looking 0.
+  `market_svc` published them as counts, and the sentiment service's Breadth
+  read them as a present reading. At 08:45:37 prod's view held real counts
+  (52 wk 22 / 29, 13 wk 32 / 157, 4 wk 61 / 276), and the same requests sent by
+  hand matched.
+- New `config/new_highs.toml data_delay_min` (15, Settings → Configuration):
+  `new_highs.window` shifts the refreshes to open + delay .. close + delay, and
+  the settling refresh is `after_close_min` after that (shipped 10 → 3, so it
+  lands at 15:18, before `breadth.toml settle_min` records the day at 15:20).
+  The settled marker is set only past the delayed close, so a 15:00-15:15
+  refresh cannot stand in for it. Until the first refresh the view keeps the
+  last session's counts, which the board greys AS OF THE CLOSE and Breadth
+  treats as no reading.
+- The view carries `delay_min` (`MarketNewHighs`), and the board's hover says
+  the figures run that many minutes behind. `page_help.py` and
+  `docs/webgui-routes.md` updated.
+
+**Prior —** 2026-12-02 (**Portfolio: an option leg's Day P/L holds after the close.**)
 
 - Checked on prod at 21:39 CT: both SOFI rows read Day P/L $0.00 and Change %
   +0.00%. Schwab had moved every option quote's `closePrice` to TODAY's close

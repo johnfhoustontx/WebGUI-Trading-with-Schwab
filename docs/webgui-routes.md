@@ -2003,7 +2003,11 @@ up): a NEW HIGHS line over a NEW LOWS line, one count per 52 / 13 / 4-week windo
 highs green and lows red, each the stocks that MADE that high or low today (since
 2026-11-27; until then two rows, all stocks and `$5 and up`, of stocks AT a high), from
 `cache:market:new_highs` (published by
-`market_svc/new_highs.py` from TradingView's screener). The page probes the view's own
+`market_svc/new_highs.py` from TradingView's screener). TradingView's figures are
+15 minutes behind (`config/new_highs.toml data_delay_min`), so the refreshes run from
+8:45 AM CT to 15 minutes past the close, and until 8:45 the view still holds the last
+session's counts (since 2026-12-03: before then the board read 0 / 0 / 0 from the open
+to 8:45). The view's `delay_min` adds a sentence to the hover. The page probes the view's own
 version in its 2 s poll and repaints the labels in place. Hidden when the view is
 missing or `enabled: false`; on the public `/macro` while the view's `public` is true.
 Greyed and labelled *as of the close* when the view's `session` is not today, and

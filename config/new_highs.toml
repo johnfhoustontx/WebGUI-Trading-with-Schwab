@@ -32,9 +32,17 @@ exchanges = ["NYSE", "NASDAQ", "AMEX"]
 min_price = 5.0
 # Seconds between refreshes while the market is open. Each is 7 small requests.
 rth_refresh_sec = 60
-# Minutes after the close (the early close on a half day) for the one refresh
-# that settles the day's counts.
-after_close_min = 10
+# Minutes TradingView's figures run behind the market. Without a TradingView
+# sign-in its screener is 15 minutes delayed, so until 15 minutes after the open
+# it has no bar for today and every count reads 0. The refreshes start this long
+# after the open and run this long past the close; until the first one the board
+# keeps the last session's counts, marked AS OF THE CLOSE. 0 starts at the open.
+data_delay_min = 15
+# Minutes after the delayed figures reach the close (the close, or a half day's
+# early close, plus data_delay_min) for the one refresh that settles the day.
+# Keep it short: config/breadth.toml settle_min (20 after the close) records the
+# day's counts, and should find this refresh already done.
+after_close_min = 3
 # Seconds one request may wait for each read, and before a failed refresh is
 # tried again.
 timeout_sec = 10

@@ -2129,9 +2129,11 @@ A live grid of macro tickers, grouped into framed panels by category.
   stock that only matched its old high, or has not traded today, is not
   counted. It reads the whole market, not the board's tiles: more highs than
   lows is a broad uptrend. Stocks under $5 are left out, because most new lows
-  are penny stocks. The counts come from TradingView's screener, every minute while
-  the market is open and once just after the close; 13 weeks is its 3-month
-  window and 4 weeks its 1-month. Greyed and marked **as of the close** when they
+  are penny stocks. The counts come from TradingView's screener, which runs
+  **15 minutes behind** the market: every minute from 8:45 AM CT (15 minutes
+  after the open) until 15 minutes after the close, and once more just after
+  that; 13 weeks is its 3-month window and 4 weeks its 1-month. Until 8:45 the
+  board still shows the last session's counts, greyed. Greyed and marked **as of the close** when they
   are from an earlier session, and **as of** a time (*as of 10:00 AM CT*) when the
   refreshes have stopped during the session. **Hover a count** for its
   sectors (the 11 GICS sectors), the most stocks first; **click a sector** for

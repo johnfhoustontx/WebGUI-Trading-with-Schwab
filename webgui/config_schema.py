@@ -4019,8 +4019,16 @@ _NEW_HIGHS = ConfigFile(
             Field("rth_refresh_sec", "Refresh during the session every",
                   "Each refresh is 7 small requests to TradingView.",
                   kind="int", unit="sec", min=15, max=3600, step=15),
-            Field("after_close_min", "Settle the day this long after the close",
-                  "One last refresh, then the counts hold until the next open.",
+            Field("data_delay_min", "TradingView's figures run behind by",
+                  "Without a TradingView sign-in its screener is 15 minutes late: "
+                  "until then it has no bar for today and every count reads 0. "
+                  "The refreshes start this long after the open and run this long "
+                  "past the close. 0 starts at the open.",
+                  kind="int", unit="min", min=0, max=60, step=1),
+            Field("after_close_min", "Settle the day this long after the delayed close",
+                  "One last refresh once the delayed figures reach the close, then "
+                  "the counts hold until the next open. Keep it under Breadth's "
+                  "settle time, which records the day's counts.",
                   kind="int", unit="min", min=0, max=120, step=1),
             Field("timeout_sec", "Wait for each answer up to", "",
                   kind="int", unit="sec", min=2, max=60, step=1),

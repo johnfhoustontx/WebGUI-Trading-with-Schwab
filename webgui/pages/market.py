@@ -472,6 +472,10 @@ def new_highs_cells(view, today, ts=None, now=None) -> dict:
              f"{_nh_price(view.get('min_price'))}, from TradingView's screener; a "
              "stock that has not traded today is not counted. 13 wk is 3 months "
              "and 4 wk is 1 month.")
+    delay = view.get("delay_min")
+    if isinstance(delay, int) and not isinstance(delay, bool) and delay > 0:
+        hover += (f" TradingView's figures run {delay} minutes behind the market, so "
+                  f"today's counts start {delay} minutes after the open.")
     if view.get("session") != today:
         stale_label = "AS OF THE CLOSE"
     else:
