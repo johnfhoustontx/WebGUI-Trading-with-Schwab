@@ -4,7 +4,24 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-02 (**Desk: the Regime tile is five lit panels.**)
+**Last updated:** 2026-12-02 (**Portfolio: an option leg's Day P/L holds after the close.**)
+
+- Checked on prod at 21:39 CT: both SOFI rows read Day P/L $0.00 and Change %
+  +0.00%. Schwab had moved every option quote's `closePrice` to TODAY's close
+  (equal to the mark), and the rebuilt day P/L (`src/day_pl.py`) reads it as
+  the prior close, so every leg held overnight read flat for the evening
+  (Schwab's own figure for the 14.50 put still said +$44). New
+  `services/portfolio_svc/prior_closes.py`: from the open to
+  `session_close_on` the quote's closes are used and remembered for the day
+  (`portfolio-analyzer/data/prior_closes.json`, gitignored, so the evening
+  promote's restart keeps them); after the close only those are used, and a
+  leg with none keeps Schwab's figure; before the open the quote's close is
+  still the prior one. `fetch_accounts` takes `now` (seam `_now_ct`).
+  Also: the portfolio scheduler's whole-cycle guard now calls
+  `_degrade.degraded("portfolio.scheduler")`; `test_no_silent_degrades` had
+  failed on it.
+
+**Prior —** 2026-12-02 (**Desk: the Regime tile is five lit panels.**)
 
 - By request, from a reference animation: the Desk's Regime needle gauge is
   replaced by five panels in a row, Balanced, Whipsaw, Trending, Breakout and

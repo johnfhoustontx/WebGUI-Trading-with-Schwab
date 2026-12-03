@@ -446,6 +446,14 @@ _P145, _P140, _P135 = ("SOFI  261204P00014500", "SOFI  261204P00014000",
                        "SOFI  261204P00013500")
 
 
+def _ct(hour, minute=0, day=2):
+    import datetime as _d
+    return _d.datetime(2026, 12, day, hour, minute, tzinfo=compute._CT)
+
+
+_IN_SESSION = _ct(11, 25)
+
+
 def _leg(symbol, qty, avg, mv, day, total):
     return {"symbol": symbol, "underlying": "SOFI", "asset_type": "OPTION",
             "quantity": qty, "avg_price": avg, "market_value": mv,
@@ -476,7 +484,8 @@ def _sofi_data(with_history=False):
 def test_option_legs_day_pl_is_rebuilt_from_the_days_fills(monkeypatch):
     monkeypatch.setattr(compute.live_orders_config, "accounts", lambda: [])
     data = _sofi_data()
-    accounts = compute.fetch_accounts(data, day="2026-12-02", today="2026-12-02")
+    accounts = compute.fetch_accounts(data, day="2026-12-02", today="2026-12-02",
+                                      now=_IN_SESSION)
     # the fills of the lots window ([holdings] lots_lookback_days, 90)
     assert (data.fills_from, data.fills_on) == ("2026-09-03", "2026-12-02")
     assert data.asked_closes == sorted([_P145, _P140, _P135])
@@ -492,7 +501,7 @@ def test_option_legs_day_pl_is_rebuilt_from_the_days_fills(monkeypatch):
     assert short["prev_close"] == 0.165 and "lots" not in short
     # ...and with the 12-01 fills in the window it does
     short = compute.fetch_accounts(_sofi_data(with_history=True), day="2026-12-02",
-                                   today="2026-12-02")[0]["positions"][2]
+                                   today="2026-12-02", now=_IN_SESSION)[0]["positions"][2]
     assert [(lot["qty"], lot["price"], lot["today"]) for lot in short["lots"]] \
         == [(-22.0, 0.12, False), (-20.0, 0.15, True)]
     assert short["day_pl"] == pytest.approx(180.0)
@@ -500,7 +509,7 @@ def test_option_legs_day_pl_is_rebuilt_from_the_days_fills(monkeypatch):
 
 def test_the_sofi_spread_no_longer_reads_plus_153_percent(monkeypatch):
     monkeypatch.setattr(compute.live_orders_config, "accounts", lambda: [])
-    monkeypatch.setattr(compute, "_session_day", lambda now=None: "2026-12-02")
+    monkeypatch.setattr(compute, "_now_ct", lambda: _IN_SESSION)
     model, _ = compute.build_raw_model(_sofi_data(with_history=True), trades=[],
                                        benchmark={}, classify=_flat_classify)
     rows = compute.format_payload(model, {}, proxy_up=True, streaming=False,
@@ -525,7 +534,7 @@ def test_no_trading_day_and_no_fills_keep_schwabs_figures(monkeypatch):
     assert accounts[0]["positions"][2]["day_pl"] == 1671.0
     data = _sofi_data()
     data.fills = None                                       # the fills read failed
-    accounts = compute.fetch_accounts(data, day="2026-12-02")
+    accounts = compute.fetch_accounts(data, day="2026-12-02", now=_IN_SESSION)
     assert accounts[0]["positions"][2]["day_pl"] == 1671.0
 
 
@@ -534,9 +543,54 @@ def test_no_closes_keeps_schwabs_figure_on_a_leg_held_overnight(monkeypatch):
     data = _sofi_data()
     data.closes = None                                      # the quotes call failed
     days = [p["day_pl"] for p in
-            compute.fetch_accounts(data, day="2026-12-02")[0]["positions"]]
+            compute.fetch_accounts(data, day="2026-12-02", now=_IN_SESSION)[0]["positions"]]
     # the 14.00 put was all bought today: its fill is its basis, no close needed
     assert days == pytest.approx([-132.0, -170.0, 1671.0])
+
+
+# --- after the close Schwab's closePrice is today's close (2026-12-02) ---------
+# At 21:39 CT every SOFI leg's closePrice equalled its mark, so each leg held
+# overnight read a day P/L of 0. The closes read during the session are kept.
+
+def _rolled(data):
+    """The quotes after Schwab's evening roll: closePrice is today's close."""
+    data.closes = {_P145: 0.68, _P140: 0.315, _P135: 0.115}
+    return data
+
+
+def _days(accounts):
+    return [p["day_pl"] for p in accounts[0]["positions"]]
+
+
+def test_after_the_close_the_closes_read_in_the_session_are_used(monkeypatch):
+    monkeypatch.setattr(compute.live_orders_config, "accounts", lambda: [])
+    session = _days(compute.fetch_accounts(_sofi_data(), day="2026-12-02",
+                                           now=_IN_SESSION))
+    # a restart after the close reads them back from the file
+    evening = compute.fetch_accounts(_rolled(_sofi_data()), day="2026-12-02",
+                                     now=_ct(21, 39))
+    assert session == pytest.approx([-132.0, -170.0, 180.0])
+    assert _days(evening) == pytest.approx(session)
+    assert evening[0]["positions"][0]["prev_close"] == 0.74      # not 0.68
+
+
+def test_after_the_close_with_nothing_remembered_schwabs_figure_stands(monkeypatch):
+    monkeypatch.setattr(compute.live_orders_config, "accounts", lambda: [])
+    evening = compute.fetch_accounts(_rolled(_sofi_data()), day="2026-12-02",
+                                     now=_ct(21, 39))
+    # never 0 off the rolled close: the legs held overnight keep Schwab's
+    # figure, and the 14.00 put, all bought today, needs no close
+    assert _days(evening) == pytest.approx([-132.0, -170.0, 1671.0])
+    assert "prev_close" not in evening[0]["positions"][0]
+
+
+def test_before_the_open_the_quotes_close_is_used_and_not_remembered(
+        monkeypatch, prior_closes_file):
+    monkeypatch.setattr(compute.live_orders_config, "accounts", lambda: [])
+    days = _days(compute.fetch_accounts(_sofi_data(), day="2026-12-02",
+                                        now=_ct(7, 0)))
+    assert days == pytest.approx([-132.0, -170.0, 180.0])
+    assert not prior_closes_file.exists()
 
 
 def test_session_day_is_the_central_date_on_a_trading_day_only():

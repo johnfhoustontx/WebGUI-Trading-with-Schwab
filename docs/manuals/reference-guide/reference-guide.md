@@ -5028,6 +5028,8 @@ from yesterday's close for what was held overnight, and from the fill for what w
 traded today. On a trading day the app works an option's Day P/L out itself, from
 the contract's own close and the day's fills, because Schwab's figure can be wrong on
 a leg traded on recent days; when either is missing, Schwab's figure is shown.
+Some time after the close Schwab changes a contract's close to today's, so for the
+rest of the evening the app keeps using the close it read during the session.
 
 When one contract is in two spreads (a short put sold twice, each time with a
 different long put), each spread gets the contracts opened the same day as its

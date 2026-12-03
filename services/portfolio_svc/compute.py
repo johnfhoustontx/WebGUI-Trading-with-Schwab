@@ -31,6 +31,7 @@ from zoneinfo import ZoneInfo
 from repo_paths import PORTFOLIO_ANALYZER
 from services import _proxy
 from services._parallel import parallel_map
+from services.portfolio_svc import prior_closes
 from shared import live_orders_config
 from shared import market_calendar
 from shared import portfolio_config
@@ -133,18 +134,23 @@ def account_label(account_number, index) -> str:
     return f"Account {index + 1}"
 
 
+def _now_ct():
+    """Now, Central and aware (one seam for the tests)."""
+    return _dt.now(_CT)
+
+
 def _session_day(now=None) -> str | None:
     """Today's Central date (ISO) when it is a trading day, else ``None``:
     the day whose fills the option legs' day P/L is rebuilt from."""
-    today = (now or _dt.now(_CT)).date()
+    today = (now or _now_ct()).date()
     return today.isoformat() if market_calendar.is_trading_day(today) else None
 
 
 def _today_ct(now=None) -> str:
-    return (now or _dt.now(_CT)).date().isoformat()
+    return (now or _now_ct()).date().isoformat()
 
 
-def fetch_accounts(data, day=_TODAY, today=None) -> list:
+def fetch_accounts(data, day=_TODAY, today=None, now=None) -> list:
     """``[{"label", "positions", "cash"}]``, one per linked account; raises on
     a total failure. The account number is turned into its label here and
     dropped. ``cash`` is ``None`` when the proxy sent none. Schwab's order,
@@ -157,10 +163,13 @@ def fetch_accounts(data, day=_TODAY, today=None) -> list:
     spreads share is split between them by when each part was opened. On a
     trading day (``day``, an ISO date; ``None`` turns it off) each option
     leg's day P/L is also rebuilt from the day's fills and yesterday's close
-    (:func:`_rebuild_day_pl`) rather than taken from Schwab."""
+    (:func:`_rebuild_day_pl`) rather than taken from Schwab; ``now`` (CT-aware,
+    default the clock) says which prior closes it may use
+    (``prior_closes.resolve``)."""
+    now = now or _now_ct()
     if day is _TODAY:
-        day = _session_day()
-    today = today or _today_ct()
+        day = _session_day(now)
+    today = today or _today_ct(now)
     start = (datetime.date.fromisoformat(today) - datetime.timedelta(
         days=portfolio_config.holdings_lots_lookback_days())).isoformat()
     raw = data.get_account_positions(fills_on=today, fills_from=start)
@@ -171,20 +180,22 @@ def fetch_accounts(data, day=_TODAY, today=None) -> list:
                     "cash": acct.get("cash")})
     fills = [acct.get("fills") for acct in raw]
     if day:
-        _rebuild_day_pl(data, out, fills, day)
+        _rebuild_day_pl(data, out, fills, day, now)
     _attach_lots(out, fills, today)
     out = portfolio_config.order_accounts(out)
     _fill_names(data, [p for a in out for p in a["positions"]])
     return out
 
 
-def _rebuild_day_pl(data, accounts, fills, day) -> None:
+def _rebuild_day_pl(data, accounts, fills, day, now) -> None:
     """Each account's option legs with their day P/L rebuilt
     (``src/day_pl.py``): Schwab's ``currentDayProfitLoss`` was +$1,671 on a
     leg that moved +$180 (2026-12-02). ``fills[i]`` is account ``i``'s fills
     of ``day`` (``None``: unknown, so its figures stay Schwab's). Yesterday's
-    closes come from ONE quotes call; when it fails, a leg held overnight
-    keeps Schwab's figure."""
+    closes come from ONE quotes call, through ``prior_closes.resolve``: after
+    the close Schwab's ``closePrice`` becomes today's close, so the closes
+    remembered during the session are used then. A leg held overnight with no
+    usable close keeps Schwab's figure."""
     symbols = {p.get("symbol") for acct, f in zip(accounts, fills) if f is not None
                for p in acct["positions"] if p.get("asset_type") == "OPTION"}
     if not symbols:
@@ -194,6 +205,7 @@ def _rebuild_day_pl(data, accounts, fills, day) -> None:
     except Exception as exc:  # noqa: BLE001 - no closes: held legs keep Schwab's figure
         _log.warning("option closes unavailable, day P/L partly Schwab's: %s", exc)
         closes = {}
+    closes = prior_closes.resolve(closes, day, now)
     for acct, f in zip(accounts, fills):
         acct["positions"] = [
             {**p, "prev_close": closes[p.get("symbol")]}

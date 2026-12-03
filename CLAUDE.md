@@ -605,6 +605,9 @@ is in git; `--install` also arms the timers). Start order: Redis (a system unit)
   `change_pct`, `high`, `low`, `volume`), not Schwab's envelope: reading
   `q["quote"][…]` yields `None` for every symbol with no error. A `0.00%` cell is
   not proof of a flat tape; only an omitted symbol is a real absence.
+- ⚠ An option quote's `closePrice` is the PRIOR close only until some time after
+  the close, then today's: after the close use a close read during the session
+  (`services/portfolio_svc/prior_closes.py`).
 - ⚠ Schwab price history with no `endDate` ENDS AT THE PREVIOUS BUSINESS DAY'S
   CLOSE. The proxy's `/pricehistory` adds `endDate` = now to a MINUTE series once
   today's session has opened (`_minute_end_ms`); before the open, on a closed

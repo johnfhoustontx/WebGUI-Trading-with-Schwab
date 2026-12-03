@@ -1875,7 +1875,13 @@ then Shares / Options / Other tables inside it. The rows are the service's
   (quantity − today's signed fills) × the contract's quote `closePrice` × 100 −
   today's net cost. Fills are each account's `/transactions` of the day, read
   with its positions; the closes are ONE `/quotes` call. Unknown fills keep
-  every Schwab figure of that account; no close keeps a held leg's.
+  every Schwab figure of that account; no close keeps a held leg's. ⚠ Some
+  time after the close Schwab's `closePrice` becomes TODAY's close (equal to
+  the mark at 21:39 CT on 2026-12-02, so every held leg read Day P/L 0):
+  `services/portfolio_svc/prior_closes.resolve` keeps the closes read from the
+  open to `session_close_on` (in `portfolio-analyzer/data/prior_closes.json`,
+  so a restart keeps them) and after the close uses only those; before the
+  open the quote's close is still the prior one.
   A leg two spreads share is split by its LOTS (`src/lots.py`, first in first
   out over `[holdings] lots_lookback_days` of fills, used only when they
   rebuild Schwab's quantity exactly): each pair takes the lots opened the same
