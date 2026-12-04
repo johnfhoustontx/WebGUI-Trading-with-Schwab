@@ -1,0 +1,63 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# config/market_charts.toml — THE CHART IN A MACRO BOARD TILE'S HOVER
+#
+#   Hover a tile on the Macro Board (/market, and the public /macro) and a small
+#   TradingView chart opens beside it. This file says whether it does, how it
+#   looks, and which TradingView symbol each tile draws. Read on every poll: no
+#   restart.
+#
+#   ⚠ THE FREE WIDGET IS DELAYED. TradingView's free embed runs behind the market
+#     for futures and for CBOE indices (VIX and its family), so a chart there can
+#     trail the tile's own number by about 10 to 15 minutes. It is a picture of the
+#     shape of the day, not a quote.
+#
+#   [symbols]: the key is the tile's name on the board, except futures, which are
+#   keyed by root (/ES). A plain stock or ETF ticker needs no row: its chart
+#   uses the ticker. "" means the tile has no chart (a computed or app-made
+#   figure TradingView does not carry). A row whose name TradingView would not
+#   resolve is left "" with a note beside it.
+# ─────────────────────────────────────────────────────────────────────────────
+
+enabled = true
+# Minutes per bar: 1, 5, 15, 30 or 60.
+interval = "5"
+# "dark" or "light".
+theme = "dark"
+# Milliseconds the pointer rests on a tile before the chart opens (0 to 5000).
+hover_delay_ms = 500
+# The chart's clock.
+timezone = "America/Chicago"
+
+[symbols]
+# Volatility
+"VIX" = "CBOE:VIX"
+"VIX1D" = "CBOE:VIX1D"
+"VIX3M" = "CBOE:VIX3M"
+"SKEW" = "CBOE:SKEW"
+# Not confirmed on TradingView (its symbol search returned nothing for the Cboe
+# Dispersion Index on 2026-12-04), so no chart.
+"DSPX" = ""
+# Made by the app, not a market symbol.
+"Put/Call" = ""
+"Net Prem" = ""
+# The Cboe Magnificent Ten INDEX is not on TradingView; the only MGTN symbol it
+# finds is the futures contract, which is a different price.
+"MGTN" = ""
+# Market internals. NYSE advancing issues; the decliners' symbol was not
+# confirmed on 2026-12-04, so it and the spread have no chart.
+"$ADVN" = "USI:ADVN.NY"
+"$DECN" = ""
+"$ADVN-$DECN" = ""
+"$TICK" = "USI:TICK.NY"
+# The dollar index itself (the tile quotes UUP as its proxy).
+"$DXY" = "TVC:DXY"
+# Cash indices
+"SPX" = "TVC:SPX"
+"NDX" = "NASDAQ:NDX"
+# Index futures: the continuous front month, keyed by root.
+"/ES" = "CME_MINI:ES1!"
+"/NQ" = "CME_MINI:NQ1!"
+"/YM" = "CBOT_MINI:YM1!"
+"/RTY" = "CME_MINI:RTY1!"
+# The top-10 composite is the app's own.
+"BIG10" = ""

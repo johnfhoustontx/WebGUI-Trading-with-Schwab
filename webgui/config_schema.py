@@ -4052,6 +4052,34 @@ _NEW_HIGHS = ConfigFile(
     ),
 )
 
+_MARKET_CHARTS = ConfigFile(
+    name="market_charts.toml", title="Tile charts", icon="candlestick_chart",
+    summary="The TradingView chart that opens when you hover a Macro Board tile: "
+            "whether it shows, how it looks, and which symbol each tile draws.",
+    # The page reads this file on every poll.
+    restart=(),
+    caution="TradingView's free widget runs about 10 to 15 minutes behind for "
+            "futures and CBOE indices.",
+    sections=(
+        Section("Chart", "", (
+            Field("enabled", "Chart on hover", "Off turns the hover chart off.",
+                  kind="bool"),
+            Field("interval", "Minutes per bar", "",
+                  kind="choice", choices=("1", "5", "15", "30", "60")),
+            Field("theme", "Theme", "", kind="choice", choices=("dark", "light")),
+            Field("hover_delay_ms", "Open after the pointer rests for",
+                  "0 opens at once.", kind="int", unit="ms", min=0, max=5000, step=50),
+            Field("timezone", "Clock", "A time zone name, such as America/Chicago.",
+                  kind="text"),
+        )),
+        Section("Symbols", "Per tile: the TradingView name its chart draws. The "
+                "key is the tile's name, or the root for a future (/ES). A "
+                "stock or ETF needs no row. Blank means no chart.", (
+            Field("symbols.*", "", "", kind="text", blank_ok=True),
+        )),
+    ),
+)
+
 # ─────────────────────────────────────────────────────────────────────────────
 # The daily breadth history — config/breadth.toml
 # ─────────────────────────────────────────────────────────────────────────────
@@ -4193,7 +4221,7 @@ _XFEED = ConfigFile(
 
 FILES = (_COMMANDS, _SCANNER, _PAPER, _TRADE_MGMT, _FLOW, _NOTIFY, _LOGIN_PUSH, _TOS_ORDER, _LIVE_ORDERS, _SESSIONS, _SYMBOLS, _NEWS, _BLOG, _XFEED, _SECTORS, _MOMENTUM, _SENTIMENT,
          _FINDER_PUBLIC, _RESCUE_PUBLIC, _TOOLS_PUBLIC, _GAMMA_PUBLIC, _GAMMA_HEAT, _GEX_ARCHIVE, _MODEL_HEALTH, _BACKUP, _STANDBY, _SOCIAL_CARDS, _META_POST, _FEED, _SCALP, _EDGE, _SWING_MODEL, _LISTED_STOCKS, _COMMISSIONS, _MARKETDATA,
-         _MARKET_READ, _ETF_HOLDINGS, _NEW_HIGHS, _PORTFOLIO, _BREADTH, _PORTS, _ENVS)
+         _MARKET_READ, _ETF_HOLDINGS, _NEW_HIGHS, _MARKET_CHARTS, _PORTFOLIO, _BREADTH, _PORTS, _ENVS)
 EDITABLE = tuple(f for f in FILES if f.editable)
 BY_NAME = {f.name: f for f in FILES}
 
