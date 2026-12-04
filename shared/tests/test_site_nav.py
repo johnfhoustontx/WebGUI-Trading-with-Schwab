@@ -104,6 +104,41 @@ def test_a_plain_menu_in_a_scratch_page_is_accepted(tmp_path):
     assert site_nav.site_nav_html("The Desk", page=page)
 
 
+def test_site_links_follow_the_menu_in_order():
+    """The site's links as data, for the app frame the live screens wear: the
+    same menu the site's pages carry, so the two cannot drift apart."""
+    links = site_nav.site_links()
+    assert [label for label, _url in links] == [
+        "Home", "Market report", "Trade ideas", "Blog", "Glossary",
+        "Community", "Live Desk"]
+    site = f"https://{_HOST}/"
+    for _label, url in links:
+        assert url.startswith(site), url
+    assert dict(links)["Home"] == site
+    assert dict(links)["Community"] == f"{site}#community"
+    assert dict(links)["Live Desk"] == f"{site}live.html"
+
+
+def test_site_links_are_empty_when_the_menu_cannot_be_read(tmp_path):
+    assert site_nav.site_links(page=tmp_path / "missing.html") == []
+
+
+def test_site_links_refuse_a_menu_with_a_foreign_address(tmp_path):
+    page = _page_with(tmp_path, _NAV.replace("{first}", "https://evil.example/x"))
+    assert site_nav.site_links(page=page) == []
+
+
+def test_site_links_accept_a_plain_scratch_menu(tmp_path):
+    """The partner of the refusal above."""
+    page = _page_with(tmp_path, _NAV.replace("{first}", "index.html"))
+    assert site_nav.site_links(page=page) == [
+        ("Home", f"https://{_HOST}/"), ("Live Desk", f"https://{_HOST}/live.html")]
+
+
+def test_site_links_refuse_a_bad_host():
+    assert site_nav.site_links(site_host="not a host") == []
+
+
 def test_two_menus_or_none_draws_no_menu(tmp_path):
     one = _NAV.replace("{first}", "index.html")
     assert site_nav.site_nav_html("x", page=_page_with(tmp_path, one + one)) == ""

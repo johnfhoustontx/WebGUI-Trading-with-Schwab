@@ -130,6 +130,51 @@ def _absolute(href, base):
     return f"{base}{path}" + (f"#{fragment}" if fragment else "")
 
 
+def _site_menu(site_host, page):
+    """``(the site's one menu, "https://host/")``, or ``None`` when it must not
+    be used: a bad host, an unreadable page, not exactly one menu, or any
+    address in it that is not a plain page of the site."""
+    host = str(repo_paths.SITE_HOST if site_host is None else site_host).strip().lower()
+    if not _HOST_RE.fullmatch(host):
+        return None
+    try:
+        raw = pathlib.Path(page or MENU_PAGE).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return None
+    navs = _NAV_RE.findall(raw)
+    if len(navs) != 1 or '<span class="ns-spacer"></span>' not in navs[0]:
+        return None
+    hrefs = _HREF_RE.findall(navs[0])
+    if not hrefs or not all(_PLAIN_HREF_RE.fullmatch(h) for h in hrefs):
+        return None
+    return navs[0], f"https://{host}/"
+
+
+_ANCHOR_RE = re.compile(r'<a class="([^"]*)" href="([^"]*)"[^>]*>(.*?)</a>', re.S)
+_TAG_RE = re.compile(r"<[^>]*>")
+
+
+def site_links(*, site_host=None, page=None) -> list[tuple[str, str]]:
+    """The site's menu as ``[(label, absolute address), ...]``, in its order.
+
+    For the app frame the live screens wear, which draws these as rows rather
+    than as the site's own bar. The logo is ``"Home"``. Answers ``[]`` whenever
+    ``site_nav_html`` would answer ``""``, and never raises."""
+    found = _site_menu(site_host, page)
+    if found is None:
+        return []
+    nav, base = found
+    links = []
+    for cls, href, inner in _ANCHOR_RE.findall(nav):
+        if "ns-lockup" in cls.split():
+            label = "Home"
+        else:
+            label = " ".join(html.unescape(_TAG_RE.sub(" ", inner)).split())
+        if label:
+            links.append((label, _absolute(href, base)))
+    return links
+
+
 def site_nav_html(screen_title="", *, site_host=None, page=None,
                   current=LIVE_DESK, mark_new=False) -> str:
     """The site's menu with absolute addresses, or ``""`` when it cannot be built.
@@ -145,21 +190,10 @@ def site_nav_html(screen_title="", *, site_host=None, page=None,
 
     Never raises: a missing file, a second menu, an odd address or a bad host
     all answer ``""``."""
-    host = str(repo_paths.SITE_HOST if site_host is None else site_host).strip().lower()
-    if not _HOST_RE.fullmatch(host):
+    found = _site_menu(site_host, page)
+    if found is None:
         return ""
-    try:
-        raw = pathlib.Path(page or MENU_PAGE).read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError):
-        return ""
-    navs = _NAV_RE.findall(raw)
-    if len(navs) != 1 or '<span class="ns-spacer"></span>' not in navs[0]:
-        return ""
-    nav = navs[0]
-    hrefs = _HREF_RE.findall(nav)
-    if not hrefs or not all(_PLAIN_HREF_RE.fullmatch(h) for h in hrefs):
-        return ""
-    base = f"https://{host}/"
+    nav, base = found
     nav = nav.replace(" ns-nav-sticky", "").replace(' aria-current="page"', "")
     nav = _HREF_RE.sub(lambda m: f'href="{_absolute(m.group(1), base)}"', nav)
     nav = nav.replace(f'href="{base}{current}"',
