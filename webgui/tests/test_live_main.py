@@ -353,8 +353,8 @@ def test_a_frozen_store_refuses_a_write():
     still runs the REAL page module, and a page that writes a setting would
     otherwise persist a public visitor's choice into the owner's settings.json."""
     import live_main       # noqa: F401
-    app_settings.set("macro_skin", "A")
-    assert app_settings.get("macro_skin") == "B", \
+    app_settings.set("macro_skin", "B")
+    assert app_settings.get("macro_skin") == "A", \
         "app_settings.set() wrote through the freeze"
 
 

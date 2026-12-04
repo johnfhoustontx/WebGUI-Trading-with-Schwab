@@ -109,6 +109,15 @@ def test_the_net_prem_pin_matches_the_requested_screen():
     assert np.settings["gamma_netprem_mode"] == "dollars"
 
 
+def test_the_public_macro_board_opens_on_the_instrument_skin():
+    """The owner's choice (2026-12-04): /macro opens on Instrument (skin A),
+    not the Heat Lattice. A visitor can still switch; the frozen store keeps
+    the switch from being saved."""
+    import live_screens
+    macro = next(s for s in live_screens.SCREENS if s.slug == "macro")
+    assert macro.settings == {"macro_skin": "A"}
+
+
 def test_no_two_screens_pin_the_same_key_to_different_values():
     """SETTINGS_PINS is process-wide -- app_settings is a module singleton, not
     per-request state. Two screens disagreeing about a key would silently

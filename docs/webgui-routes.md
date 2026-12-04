@@ -2201,7 +2201,7 @@ in [`plans/2026-09-07-public-live-screens-design.md`](plans/2026-09-07-public-li
 | `/desk` | `desk.render()` (`/desk`) | — (its headlines strip reads `cache:news:feed_public`, via `desk.bus_key`) |
 | `/opportunity` | `options.matrix.render()` (`/options/matrix`) | — |
 | `/flow` | `options.flow.render()` (`/options/flow`) | — (alerts stamped `public: False`, today the hedging-flow kinds, are hidden by `flow._shown`; the Desk's flow panel the same) |
-| `/macro` | `market.render()` (`/market`) | `macro_skin="B"` (Heat Lattice) — an `app_settings` pin, not a render kwarg, because the page reads it from settings |
+| `/macro` | `market.render()` (`/market`) | `macro_skin="A"` (Instrument; the Heat Lattice until 2026-12-04) — an `app_settings` pin, not a render kwarg, because the page reads it from settings |
 | `/sentiment` | `sentiment.render()` (`/sentiment`) | — |
 | `/bullbear` | `sentiment_bullbear.render()` (`/sentiment/bullbear`) | — |
 | `/sectors` | `sentiment_sectors.render()` (`/sentiment/sectors`) | collapsed — already the page's own build state |

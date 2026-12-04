@@ -26,6 +26,14 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
   stocks and ETFs included; the tile's price is Schwab's live one.
 - Documented in the page hover guide, the User Guide, the Reference Guide, the Technical
   Reference and the routes file. Design: [tile charts](plans/2026-12-04-macro-tile-charts-design.md).
+- Later the same day, at the owner's ask: the public `/macro` opens on **Instrument**
+  (skin A) instead of the Heat Lattice (`live_screens.py`'s `macro_skin` pin). Two limits
+  of the free widget were measured on prod and left as they are: a TradingView plan does
+  not reach an embedded widget (its data stays delayed whoever is signed in; only
+  **Expand**, on tradingview.com, uses the account), and `$ADVN`'s chart prints three
+  decimals (`1,537.000`) because that is TradingView's own price scale for
+  `USI:ADVN.NY`; neither embed honours a precision override (`mainSeriesProperties.minTick`
+  was tried on both, and `USI:ADV` prints the same).
 
 ---
 

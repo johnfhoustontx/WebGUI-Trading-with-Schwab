@@ -53,10 +53,11 @@ SCREENS = (
     Screen("opportunity", "/opportunity", "Opportunity Board", "options.matrix",
            "/options/matrix"),
     Screen("flow", "/flow", "Flow Alerts", "options.flow", "/options/flow"),
-    # Skin B is the Heat Lattice. The page reads it from app_settings, so this
-    # is a settings pin rather than a render kwarg.
+    # Skin A is Instrument (the owner's choice for /macro, 2026-12-04; it was
+    # the Heat Lattice, B). The page reads it from app_settings, so this is a
+    # settings pin rather than a render kwarg.
     Screen("macro", "/macro", "Macro Board", "market", "/market",
-           settings={"macro_skin": "B"}),
+           settings={"macro_skin": "A"}),
     Screen("sentiment", "/sentiment", "Sentiment", "sentiment", "/sentiment"),
     Screen("bullbear", "/bullbear", "Bull / Bear Map", "sentiment_bullbear",
            "/sentiment/bullbear"),
