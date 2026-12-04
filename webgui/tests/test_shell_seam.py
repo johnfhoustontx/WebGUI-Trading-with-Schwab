@@ -460,12 +460,14 @@ def test_both_content_columns_carry_the_app_scope():
     assert 'classes("ns-app w-full p-4 gap-3 pb-10")' in \
         (webgui / "main.py").read_text(encoding="utf-8")
     # pb-10 on both: each origin mounts the fixed market-summary marquee, and
-    # the padding is what keeps it off the last content row. The public column
-    # is p-8 / pb-14 because live_main also takes NiceGUI's own 16px page
-    # padding away (so the site menu runs edge to edge): 16 + p-4 = p-8, and
-    # 16 + pb-10 = pb-14, the same clearance in the same place.
-    assert '_CONTENT = "ns-app w-full p-8 gap-3 pb-14"' in \
-        (webgui / "live_main.py").read_text(encoding="utf-8")
+    # the padding is what keeps it off the last content row. Since 2026-12-04
+    # the public column is the app's own, character for character: both wear
+    # the one frame, and neither takes NiceGUI's page padding away any more
+    # (the public origin once did, so its site menu could run edge to edge,
+    # and padded its column p-8 / pb-14 to make up the difference).
+    live = (webgui / "live_main.py").read_text(encoding="utf-8")
+    assert '_CONTENT = "ns-app w-full p-4 gap-3 pb-10"' in live
+    assert "nicegui-content" not in live
 
 
 # --- the frame: the second seam (docs/plans/2026-12-04-one-site-plan.md) ----
