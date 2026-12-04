@@ -8,6 +8,8 @@ frame's public mode.
 import ast
 import pathlib
 
+import pytest
+
 _WEBGUI = pathlib.Path(__file__).resolve().parents[1]
 
 
@@ -52,3 +54,227 @@ def test_the_market_hours_window_has_one_home():
                 for n in ast.walk(tree) if isinstance(n, (ast.Import, ast.ImportFrom))
                 for a in (n.names if isinstance(n, ast.Import) else [n])}
     assert imported <= {"datetime", "zoneinfo", "shared"}, imported
+
+
+# --- the public mode (Task 3) -----------------------------------------------
+
+
+_SITE = "https://neuralstrike.co/"
+_LINKS = [("Home", _SITE), ("Market report", _SITE + "report.html")]
+
+
+@pytest.fixture(autouse=True)
+def _restore_shell_handoff():
+    """A build rewrites ``shell``'s per-build handoff (the subtab slot, the
+    breadcrumb leaf). Left pointing at an element built here, a LATER test's
+    page would mount its view tabs into this test's slot -- measured: five
+    gamma, simulator and scanner tab tests failed after this file ran."""
+    import shell
+    slot, leaf = dict(shell._SUBTAB_SLOT), dict(shell._breadcrumb_leaf)
+    yield
+    shell._SUBTAB_SLOT.clear()
+    shell._SUBTAB_SLOT.update(slot)
+    shell._breadcrumb_leaf.clear()
+    shell._breadcrumb_leaf.update(leaf)
+
+
+@pytest.fixture
+def published():
+    import live_screens
+    import shell
+    shell.publish(live_screens.PUBLIC_ROUTES)
+    yield live_screens.PUBLIC_ROUTES
+    shell.unpublish()
+
+
+def _built(active, *, owner=None, site_links=()):
+    """Every element ``frame.build`` makes, under the REAL ``ui``: what a
+    visitor is served, not a record of calls (``test_live_main._rendered``)."""
+    import frame
+    from nicegui import ui
+    before = set(ui.context.client.elements)
+    frame.build(active, owner=owner, site_links=site_links)
+    return [e for k, e in ui.context.client.elements.items() if k not in before]
+
+
+def _texts(elements):
+    out = []
+    for e in elements:
+        v = getattr(e, "text", None)
+        if isinstance(v, str) and v:
+            out.append(v)
+        label = getattr(e, "_props", {}).get("label")
+        if isinstance(label, str) and label:
+            out.append(label)
+    return out
+
+
+def _targets(elements):
+    """Every address the frame points a visitor at: link hrefs and the
+    ``href=`` inside ``ui.html`` markup."""
+    import re
+    out = []
+    for e in elements:
+        props = getattr(e, "_props", {})
+        for key in ("href", "to"):
+            if isinstance(props.get(key), str):
+                out.append(props[key])
+        out += re.findall(r'href="([^"]*)"', str(props.get("innerHTML", "")))
+    return out
+
+
+def _site_url():
+    import repo_paths
+    return f"https://{repo_paths.SITE_HOST}/"
+
+
+def test_public_frame_links_only_to_published_routes_or_the_site(published):
+    """Review Focus 1: the public rail must never advertise a private page."""
+    targets = _targets(_built("/options/gamma", site_links=_LINKS))
+    assert targets, "no links at all would make this vacuous"
+    allowed = set(published.values())
+    bad = [t for t in targets
+           if t not in allowed and not t.startswith(_site_url())]
+    assert bad == []
+
+
+def test_public_frame_builds_no_account_or_system_rows(published):
+    texts = set(_texts(_built("/options/gamma", site_links=_LINKS)))
+    for hidden in ("Portfolio", "More", "System Status", "Settings",
+                   "Stop All Services", "Sign out", "ACCOUNT"):
+        assert hidden not in texts, hidden
+    assert not any(t.startswith("Data feed") for t in texts)
+
+
+def test_public_frame_hides_unpublished_pages(published):
+    texts = set(_texts(_built("/options/gamma")))
+    for gone in ("Symbol", "Opening Scalp", "Trade Analyzer"):
+        assert gone not in texts, gone
+    for kept in ("Dealer Positioning", "Flow Alerts", "Strategy Finder"):
+        assert kept in texts, kept
+
+
+def test_a_public_caption_counts_only_the_rows_it_keeps(published):
+    import frame
+    texts = _texts(_built("/options/gamma"))
+    # STRATEGY keeps Strategy Tools, Options and Strategy Finder.
+    i = texts.index("STRATEGY")
+    assert texts[i + 1] == "03"
+    assert frame.PUBLIC_HIDDEN_SECTIONS == ("ACCOUNT",)
+
+
+def test_a_partly_published_group_lands_on_its_first_published_child():
+    """Review Focus 2: a group whose first child is unpublished must not link
+    to it; it lands on the first child this origin serves."""
+    import shell
+    from nicegui import ui
+    shell.publish({"/sentiment/rrg": "/rrg", "/desk": "/desk"})
+    try:
+        made = _built("/sentiment/rrg")
+    finally:
+        shell.unpublish()
+    links = [e for e in made if isinstance(e, ui.link)]
+    assert "/rrg" in [e._props.get("href") for e in links]
+    assert "/market" not in _targets(made)
+    tabs = [e for e in made if isinstance(e, ui.tab)]
+    assert [t._props.get("name") for t in tabs] == ["/sentiment/rrg"]
+
+
+def test_public_frame_builds_no_dots_or_badges(published):
+    from nicegui import ui
+    made = _built("/options/scanner")
+    assert not [e for e in made if isinstance(e, ui.badge)]
+    for e in made:
+        assert "nav-alert-rail" not in e.classes
+        assert "nav-alert-open" not in e.classes
+
+
+def test_building_twice_leaves_no_module_state(published):
+    """Review Focus 3: the public process serves every visitor from one module;
+    a build must not leave anything behind in it.
+
+    The two exceptions are ``shell``'s per-build handoff (``_SUBTAB_SLOT``,
+    ``_breadcrumb_leaf``), which every build REWRITES so the page it is building
+    finds its own slot -- in both processes, since before this frame. What is
+    pinned for them is that a build replaces their contents and never grows
+    them."""
+    import copy
+
+    import frame
+    import shell
+
+    handoff = {"_SUBTAB_SLOT": shell._SUBTAB_SLOT,
+               "_breadcrumb_leaf": shell._breadcrumb_leaf}
+
+    def snapshot():
+        return {k: copy.copy(v) for k, v in vars(frame).items()
+                if isinstance(v, (dict, list, set)) and not k.startswith("__")
+                and k not in handoff}
+
+    before = snapshot()
+    _built("/options/gamma", site_links=_LINKS)
+    keys_once = {k: set(v) for k, v in handoff.items()}
+    _built("/desk", site_links=_LINKS)
+    after = snapshot()
+    assert before.keys() == after.keys()
+    for k in before:
+        assert before[k] == after[k], k
+    assert {k: set(v) for k, v in handoff.items()} == keys_once
+
+
+def test_the_logo_goes_home_on_the_public_origin(published):
+    import frame
+    from nicegui import ui
+    made = _built("/desk")
+    home = [e for e in made if isinstance(e, ui.link)
+            and e._props.get("href") == _site_url()]
+    assert home, "the logo must link to the site's Home"
+    assert any('class="brand-mark"' in str(c._props.get("innerHTML", ""))
+               for h in home for c in h.descendants())
+    assert not [e for e in made if isinstance(e, ui.button)]
+    assert frame.nav_pin_tooltip() not in _texts(made)
+
+
+def test_site_links_section_lists_each_link(published):
+    import repo_paths
+    from nicegui import ui
+    made = _built("/desk", site_links=_LINKS)
+    assert repo_paths.SITE_HOST.upper() in _texts(made)
+    hrefs = [e._props.get("href") for e in made if isinstance(e, ui.link)]
+    for _label, url in _LINKS:
+        assert url in hrefs
+    assert {"Home", "Market report"} <= set(_texts(made))
+
+
+def test_no_site_links_no_section(published):
+    import repo_paths
+    made = _built("/desk", site_links=())
+    assert repo_paths.SITE_HOST.upper() not in _texts(made)
+
+
+def _stub_owner(calls):
+    import frame
+    return frame.OwnerHooks(
+        badge_count=lambda _p: 0,
+        on_row_dots=lambda *_a: None,
+        on_group_dots=lambda *_a: None,
+        on_tab_badge=lambda *_a: None,
+        status_card=lambda: calls.append("status_card"),
+        pinned=lambda: False,
+        on_pin=lambda _d: None,
+    )
+
+
+def test_the_owner_frame_is_unchanged_by_public_mode():
+    """The private app still gets everything: the ACCOUNT caption, every
+    System row, the status card once, and no site-links section."""
+    import frame
+    import repo_paths
+    calls = []
+    made = _built("/desk", owner=_stub_owner(calls), site_links=_LINKS)
+    texts = set(_texts(made))
+    assert "ACCOUNT" in texts
+    for _path, label, _icon in frame.SYSTEM_RAIL:
+        assert label in texts, label
+    assert calls == ["status_card"]
+    assert repo_paths.SITE_HOST.upper() not in texts

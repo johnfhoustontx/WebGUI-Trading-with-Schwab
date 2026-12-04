@@ -21,15 +21,27 @@ import page_help
 from pages import session_clock
 from pages.options import theme
 from pages.ui_guard import guard
-from repo_paths import IS_DEV
+from repo_paths import IS_DEV, SITE_HOST
 from shared import market_calendar as _market_calendar
 from shell import (_CRUMB_CONTEXT, _CRUMB_LEAF, _SUBTAB_SLOT, _breadcrumb_leaf,
-                   brand_lockup_html, brand_mark_src)
+                   brand_lockup_html, brand_mark_src, navigate_to, route_for)
 
 # The logout route. A literal rather than ``login_page.LOGOUT_ROUTE``: that
 # module imports the credential store, which this seam may never load.
 # ``tests/test_frame.py`` pins the two equal.
 LOGOUT_ROUTE = "/logout"
+
+# Sections the PUBLIC frame never builds, whatever this origin publishes: the
+# owner's account pages are absent for a visitor by rule, not because no
+# route in them happens to be published today. ``SYSTEM_RAIL`` (System
+# Status, Settings, Stop All Services, Sign out) and the data-feed card are
+# the rail's foot, built only from ``OwnerHooks``.
+PUBLIC_HIDDEN_SECTIONS = ("ACCOUNT",)
+
+
+def _site_url() -> str:
+    """The public site's Home, where the website's logo goes."""
+    return f"https://{SITE_HOST}/"
 
 
 @dataclass(frozen=True)
@@ -748,7 +760,7 @@ def _set_alert(dots, n: int) -> None:
             dot.classes(remove="nav-alert-on")
 
 
-def _nav_icon(icon: str, count: int):
+def _nav_icon(icon: str, count: int, dot: bool = True):
     """The rail's icon plus its COLLAPSED-state notification dot.
 
     The icon is the ONLY thing visible when the rail is collapsed, so it carries
@@ -768,8 +780,8 @@ def _nav_icon(icon: str, count: int):
     with ui.element("div").classes(
             "relative flex items-center justify-center flex-none w-6 h-6"):
         ui.icon(icon).classes("nav-icon text-[20px]")
-        dot = _alert_dot(count, rail=True)
-    return dot
+        made = _alert_dot(count, rail=True) if dot else None
+    return made
 
 
 def _nav_link(path: str, label: str, icon: str, active: str,
@@ -788,15 +800,16 @@ def _nav_link(path: str, label: str, icon: str, active: str,
     # bundled JIT does not emit var(...) arbitraries.)
     state = " nav-active" if path == active else ""
     n = owner.badge_count(path) if owner is not None else 0
-    with ui.link(target=path).classes(base + state):
+    with ui.link(target=route_for(path)).classes(base + state):
         _help_tooltip(path)   # rest the mouse 2 s for this page's guide
         with ui.row().classes("items-center gap-3 w-full no-wrap"):
-            rail_dot = _nav_icon(icon, n)
+            rail_dot = _nav_icon(icon, n, dot=owner is not None)
             ui.label(label).classes("nav-label")
-            # ml-auto pushes the open-state dot to the row's right edge, clear of
-            # the label — mt-[1px] centres it optically against the cap height.
-            open_dot = _alert_dot(n, rail=False).classes("ml-auto mt-[1px]")
             if owner is not None:
+                # ml-auto pushes the open-state dot to the row's right edge, clear
+                # of the label — mt-[1px] centres it optically against the cap
+                # height.
+                open_dot = _alert_dot(n, rail=False).classes("ml-auto mt-[1px]")
                 owner.on_row_dots(path, (rail_dot, open_dot))
 
 
@@ -812,15 +825,15 @@ def _nav_group_link(label: str, icon: str, children, active: str,
             "transition-colors hover:bg-white/[0.06]")
     is_active = active in paths
     state = " nav-active" if is_active else ""
-    with ui.link(target=paths[0]).classes(base + state):
+    with ui.link(target=route_for(paths[0])).classes(base + state):
         _help_tooltip(paths[0])   # the group's landing page's guide (2 s rest)
         with ui.row().classes("items-center gap-3 w-full no-wrap"):
             n = (sum(owner.badge_count(p) for p in paths)
                  if owner is not None else 0)
-            rail_dot = _nav_icon(icon, n)
+            rail_dot = _nav_icon(icon, n, dot=owner is not None)
             ui.label(label).classes("nav-label")
-            open_dot = _alert_dot(n, rail=False).classes("ml-auto mt-[1px]")
             if owner is not None:
+                open_dot = _alert_dot(n, rail=False).classes("ml-auto mt-[1px]")
                 owner.on_group_dots(label, (rail_dot, open_dot), paths)
 
 
@@ -897,14 +910,48 @@ def _nav_section_header(caption: str, count: int, first: bool = False) -> None:
                 "font-mono text-[10px] text-[#3f4a66] leading-none")
 
 
+def _published(entries) -> list:
+    """``entries`` as this origin serves them: a page only if its route is
+    published, a group only with its published children (so it lands on the
+    first of them). In the private app every route resolves, so nothing goes."""
+    kept = []
+    for entry in entries:
+        if entry[0] == "group":
+            kind, label, icon, children = entry
+            served = [c for c in children if route_for(c[0]) is not None]
+            if served:
+                kept.append((kind, label, icon, served))
+        elif route_for(entry[1]) is not None:
+            kept.append(entry)
+    return kept
+
+
+def _site_link(label: str, url: str) -> None:
+    """One row of the public site's menu: an external link laid out on the
+    same two columns as every rail row (the 24px icon box, then the label)."""
+    with ui.link(target=url).classes(
+            "w-full no-underline items-center rounded-[10px] px-3 py-1 "
+            "transition-colors hover:bg-white/[0.06]"):
+        with ui.row().classes("items-center gap-3 w-full no-wrap"):
+            with ui.element("div").classes(
+                    "relative flex items-center justify-center flex-none w-6 h-6"):
+                ui.icon("open_in_new").classes("nav-icon text-[20px]")
+            ui.label(label).classes("nav-label")
+
+
 def build(active: str, *, owner: OwnerHooks | None,
           site_links: Sequence[tuple[str, str]] = ()) -> None:
     """The rail, the header and the group tab strip for the page at ``active``.
 
     Injects no CSS: each caller injects ``_NAV_CSS`` in its own order among its
     other blocks, because that order decides which equal-specificity rule wins.
-    ``site_links`` is the public site's menu (``shared.site_nav.site_links``),
-    for the public origin's rail."""
+
+    ``owner`` is the private app's hooks. ``None`` is the PUBLIC frame: only the
+    pages this origin publishes (``shell.route_for``), never the
+    ``PUBLIC_HIDDEN_SECTIONS`` or the System rows, no dots or badges, the logo
+    a link to the site's Home, and at the rail's foot ``site_links`` -- the
+    public site's menu (``shared.site_nav.site_links``) -- where the owner's
+    status card and System rows sit in the app."""
     # Icon rail: laid out at the rail width (or the open width when pinned); the
     # _NAV_CSS :hover rule expands only the ASIDE over the content (see the rail
     # comment there). behavior=desktop keeps Quasar from flipping it to a mobile
@@ -929,6 +976,12 @@ def build(active: str, *, owner: OwnerHooks | None,
             # There is no lockup at the top: the brand lives once, in the header,
             # so the rail opens straight onto its first section caption.
             for _i, (caption, entries) in enumerate(NAV_SECTIONS):
+                if owner is None:
+                    if caption in PUBLIC_HIDDEN_SECTIONS:
+                        continue
+                    entries = _published(entries)
+                    if not entries:
+                        continue
                 # A None caption renders NO header — the pinned landing block.
                 # Note `first` is now never True: index 0 is that block, so the
                 # first VISIBLE caption (MARKETS) keeps its mt-4 gap, which is
@@ -956,15 +1009,24 @@ def build(active: str, *, owner: OwnerHooks | None,
             # other row and carry the footer's corner dots outside the 68px rail
             # entirely — the rows are laid out against the drawer's own padding,
             # and an extra flex parent breaks that shared column.
-            ui.element("div").classes(
-                "mt-auto mb-2 w-full h-px bg-white/[0.07] shrink-0")
             if owner is not None:
+                ui.element("div").classes(
+                    "mt-auto mb-2 w-full h-px bg-white/[0.07] shrink-0")
                 owner.status_card()
-            for path, label, icon in SYSTEM_RAIL:
-                if path == SYSTEM_DANGER_ROUTE:
-                    _nav_danger_link(path, label, icon)
-                else:
-                    _nav_link(path, label, icon, active, owner)
+                for path, label, icon in SYSTEM_RAIL:
+                    if path == SYSTEM_DANGER_ROUTE:
+                        _nav_danger_link(path, label, icon)
+                    else:
+                        _nav_link(path, label, icon, active, owner)
+            elif site_links:
+                # The public site's own menu, where the owner's foot sits: the
+                # same pushed-down hairline, then a caption naming the site
+                # (from SITE_HOST, never a literal), then one row per page.
+                ui.element("div").classes(
+                    "mt-auto mb-2 w-full h-px bg-white/[0.07] shrink-0")
+                _nav_section_header(SITE_HOST.upper(), len(site_links), first=True)
+                for label, url in site_links:
+                    _site_link(label, url)
 
     def _toggle_pin():
         if owner is not None:
@@ -980,7 +1042,15 @@ def build(active: str, *, owner: OwnerHooks | None,
             # It is a real button, not a clickable div, so it keeps keyboard focus
             # and activation for free; the wordmark beside it stays inert.
             _mark = brand_mark_src()
-            if _mark:
+            if owner is None:
+                # The website's logo goes to the site's Home: a visitor has no
+                # pin to set, and the rail stays the unpinned icon rail.
+                if _mark:
+                    with ui.link(target=_site_url()).classes(
+                            "brand-mark-btn no-underline"):
+                        ui.html(f'<img src="{html.escape(_mark)}" '
+                                f'class="brand-mark" alt="">')
+            elif _mark:
                 with ui.button(on_click=_toggle_pin).props(
                         "flat dense").classes("brand-mark-btn"):
                     ui.html(f'<img src="{html.escape(_mark)}" '
@@ -1035,6 +1105,8 @@ def build(active: str, *, owner: OwnerHooks | None,
     # ``shell.subtab_slot()`` so they read as a second tab level, not page chrome.
     _SUBTAB_SLOT["el"] = None
     children = _group_children(active)
+    if owner is None:
+        children = [c for c in children or () if route_for(c[0]) is not None]
     if children:
         with ui.element("div").classes("w-full px-2 pt-1"):
             strip = ui.tabs(value=active).classes("compact-tabs w-full").props(
@@ -1043,11 +1115,12 @@ def build(active: str, *, owner: OwnerHooks | None,
                 for path, label, _icon in children:
                     with ui.tab(path, label=label):
                         _help_tooltip(path)   # rest the mouse 2 s for the guide
-                        badge = _count_badge(
-                            owner.badge_count(path) if owner is not None else 0)
                         if owner is not None:
-                            owner.on_tab_badge(path, badge)
-            strip.on_value_change(lambda e: ui.navigate.to(e.value)
+                            owner.on_tab_badge(
+                                path, _count_badge(owner.badge_count(path)))
+            # Tabs are named by PRIVATE route; navigate_to resolves the address
+            # this origin serves it at (the identity in the app).
+            strip.on_value_change(lambda e: navigate_to(e.value)
                                   if e.value != active else None)
             _SUBTAB_SLOT["el"] = ui.element("div").classes("w-full pl-3")
     else:
