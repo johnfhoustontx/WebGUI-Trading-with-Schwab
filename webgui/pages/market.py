@@ -872,10 +872,23 @@ def render():
         def box_enter(_e=None):
             state["popup_state"].set_inside(key, True)
 
-        @guard
-        def box_leave(_e=None):
-            state["popup_state"].set_inside(key, False)
-            _tile_close(key)
+        @guard_async
+        async def box_leave(_e=None):
+            # Mirrors the tile's leave: moving from the popup back onto its own
+            # tile must not close it (the tile's enter marks the pointer on it).
+            ps = state["popup_state"]
+            ps.set_inside(key, False)
+            await asyncio.sleep(_NH_LEAVE_SEC)
+            if ps is state["popup_state"] and ps.should_close(key):
+                _tile_close(key)
+
+        @guard_async
+        async def click(_e=None):
+            # A tap on a tile whose popup is open dismisses it.
+            if state["popup_state"].open_key == key:
+                _tile_close(key)
+                return
+            await enter()
 
         @guard
         def shown(e):
@@ -884,13 +897,13 @@ def render():
             if not e.value and state["popups"].get(key) is p:
                 _tile_close(key)
 
-        tile_el.on("mouseenter", enter)
-        tile_el.on("click", enter)
-        tile_el.on("mouseleave", leave)
+        tile_el.on("mouseenter", enter, args=[])
+        tile_el.on("click", click, args=[])
+        tile_el.on("mouseleave", leave, args=[])
         # On the menu itself: its own padding is part of the popup, so a
         # pointer crossing it is not "outside".
-        p["menu"].on("mouseenter", box_enter)
-        p["menu"].on("mouseleave", box_leave)
+        p["menu"].on("mouseenter", box_enter, args=[])
+        p["menu"].on("mouseleave", box_leave, args=[])
         p["menu"].on_value_change(shown)
 
     def _tile_open(key, prev):

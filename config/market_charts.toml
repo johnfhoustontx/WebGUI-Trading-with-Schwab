@@ -6,10 +6,11 @@
 #   looks, and which TradingView symbol each tile draws. Read on every poll: no
 #   restart.
 #
-#   ⚠ THE FREE WIDGET IS DELAYED. TradingView's free embed runs behind the market
-#     for futures and for CBOE indices (VIX and its family), so a chart there can
-#     trail the tile's own number by about 10 to 15 minutes. It is a picture of the
-#     shape of the day, not a quote.
+#   ⚠ THE FREE WIDGET IS DELAYED. TradingView's free embed runs about 15 minutes
+#     behind the market, stocks and funds included, so a chart can trail the
+#     tile's own number. Futures and CBOE indices are link_only: they never
+#     embed and show text and Expand only. It is a picture of the shape of the
+#     day, not a quote.
 #
 #   [symbols]: the key is the tile's name on the board, except futures, which are
 #   keyed by root (/ES). A plain stock or ETF ticker needs no row: its chart

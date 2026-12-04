@@ -2159,7 +2159,7 @@ A live grid of macro tickers, grouped into framed panels by category.
   tile is Schwab's live one. TradingView's free chart refuses the CME futures and
   the CBOE, S&P and Nasdaq indices, so **VIX, VIX1D, VIX3M, SKEW, SPX, NDX,
   $DXY, /ES, /NQ, /YM and /RTY** show their text and **Expand** only. The app's
-  own Put/Call, Net Prem, BIG10 and $ADVN-$DECN, plus DSPX and MGTN, have no
+  own Put/Call, Net Prem, BIG10 and $ADVN-$DECN, plus DSPX, MGTN and $DECN, have no
   TradingView equivalent and show text only. Settings → Configuration → Tile
   charts turns it off or changes the bar size, theme and delay.
 - **Skin toggle** (top right) switches between the two board looks; your choice

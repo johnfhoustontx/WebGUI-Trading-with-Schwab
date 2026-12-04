@@ -1567,7 +1567,9 @@ ten mega-caps, sectors, thematic ETFs, credit, crypto, metals and countries.
   **BIG10** and **$ADVN-$DECN**, and **DSPX**, **MGTN** and **$DECN** (no confirmed
   TradingView symbol), show their text only. To switch the chart off, or change the bar
   size, the theme, the delay or which symbol a tile draws, open **Settings →
-  Configuration → Tile charts**; it takes effect on the next refresh, with no restart.
+  Configuration → Tile charts**. Switching the charts on or off applies on the next
+  refresh; a change to the symbol map or the Expand-only list reaches a page that is
+  already open when you reload it. No restart.
 
 Updates about every 3 seconds during market hours, 15 seconds outside them, and 60
 seconds at weekends.

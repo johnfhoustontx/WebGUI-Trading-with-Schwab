@@ -324,10 +324,10 @@ def build_dashboard(raw, *, sector_pcr, proxy_up, net_prem=None, symbol_prem=Non
     tiles_by_cat = {c: [] for c in symbols.CATEGORY_ORDER}
     for e in entries:
         t = _tile_base(e)
+        tile_key = e.get("future_root") or e["display"]
         t["chart_symbol"] = chart_symbol(e, charts_cfg)
         t["chart_embed"] = (t["chart_symbol"] is not None and
-                            (e.get("future_root") or e["display"])
-                            not in (charts_cfg.get("link_only") or ()))
+                            tile_key not in (charts_cfg.get("link_only") or ()))
         if e["kind"] == "quote":
             n = _leg(raw, e["quote_symbol"])
             if n is None:
@@ -401,7 +401,7 @@ def build_dashboard(raw, *, sector_pcr, proxy_up, net_prem=None, symbol_prem=Non
             tiles_by_cat[c] = rank_tiles(tiles_by_cat[c])
     categories = [{"category": c, "tiles": tiles_by_cat[c]}
                   for c in symbols.CATEGORY_ORDER if tiles_by_cat[c]]
-    chart = {k: charts_cfg[k] for k in
+    chart = {k: charts_cfg.get(k, market_charts_config.DEFAULTS[k]) for k in
              ("enabled", "interval", "theme", "hover_delay_ms", "timezone")}
     return {"categories": categories, "proxy_up": proxy_up, "errors": [],
             "chart": chart}

@@ -941,3 +941,15 @@ def test_popup_listeners_sit_on_the_menu_and_close_precedes_iframe():
     # The displaced popup is closed before the new frame is created.
     opener = src[src.index("def _tile_open"):src.index("def _tile_close")]
     assert opener.index("_tile_close(prev)") < opener.index('ui.element("iframe")')
+
+
+def test_menu_leave_waits_and_rechecks_and_a_second_tap_dismisses():
+    """The menu's leave mirrors the tile's (grace, then should_close), so the
+    pointer moving popup -> own tile closes nothing; a tap on an open tile closes."""
+    import inspect
+    src = inspect.getsource(market)
+    wire = src[src.index("def _tile_wire"):src.index("def _tile_open")]
+    leave = wire[wire.index("async def box_leave"):wire.index("async def click")]
+    assert "asyncio.sleep(_NH_LEAVE_SEC)" in leave and "should_close(key)" in leave
+    click = wire[wire.index("async def click"):wire.index("def shown")]
+    assert "open_key == key" in click and "_tile_close(key)" in click

@@ -146,3 +146,13 @@ def test_stale_token_keeps_the_open_key():
     s.leave("QQQ")
     assert s.due("QQQ", t) is None
     assert s.open_key == "SPY"
+
+
+def test_popup_leave_onto_its_own_tile_does_not_close():
+    s = mc.PopupState()
+    _open(s, "SPY")
+    s.leave("SPY")
+    s.set_inside("SPY", True)       # pointer reaches the popup
+    s.enter("SPY")                  # then moves back onto the tile ...
+    s.set_inside("SPY", False)      # ... leaving the popup
+    assert s.should_close("SPY") is False

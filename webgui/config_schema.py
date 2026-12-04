@@ -4056,10 +4056,11 @@ _MARKET_CHARTS = ConfigFile(
     name="market_charts.toml", title="Tile charts", icon="candlestick_chart",
     summary="The TradingView chart that opens when you hover a Macro Board tile: "
             "whether it shows, how it looks, and which symbol each tile draws.",
-    # The page reads this file on every poll.
+    # market_svc reads this file on every poll.
     restart=(),
-    caution="TradingView's free widget runs about 10 to 15 minutes behind for "
-            "futures and CBOE indices.",
+    caution="TradingView's free widget runs about 15 minutes behind, stocks and "
+            "funds included. Futures and CBOE indices never embed: they show "
+            "text and Expand only.",
     sections=(
         Section("Chart", "", (
             Field("enabled", "Chart on hover", "Off turns the hover chart off.",
