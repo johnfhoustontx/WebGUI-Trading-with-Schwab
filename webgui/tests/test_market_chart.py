@@ -1,0 +1,100 @@
+"""Pure rules behind the Macro Board tile popup (pages/market_chart.py)."""
+from pages import market_chart as mc
+
+
+def _open(s, key):
+    t = s.enter(key)
+    assert s.due(key, t) is not None
+    return t
+
+
+def test_leave_before_delay_opens_nothing():
+    s = mc.PopupState()
+    t = s.enter("SPY")
+    s.leave("SPY")
+    assert s.due("SPY", t) is None
+    assert s.open_key is None
+
+
+def test_stale_token_opens_nothing():
+    s = mc.PopupState()
+    t1 = s.enter("SPY")
+    s.leave("SPY")
+    t2 = s.enter("SPY")
+    assert s.due("SPY", t1) is None
+    assert s.due("SPY", t2) == ""
+    assert s.open_key == "SPY"
+
+
+def test_opening_a_second_popup_closes_the_first():
+    s = mc.PopupState()
+    _open(s, "SPY")
+    t = s.enter("QQQ")
+    assert s.due("QQQ", t) == "SPY"
+    assert s.open_key == "QQQ"
+
+
+def test_pointer_inside_popup_keeps_it_open():
+    s = mc.PopupState()
+    _open(s, "SPY")
+    s.leave("SPY")
+    s.set_inside("SPY", True)
+    assert s.should_close("SPY") is False
+    s.set_inside("SPY", False)
+    assert s.should_close("SPY") is True
+
+
+def test_should_close_false_while_on_tile_or_not_open():
+    s = mc.PopupState()
+    assert s.should_close("SPY") is False
+    t = s.enter("SPY")
+    s.due("SPY", t)
+    assert s.should_close("SPY") is False  # still on the tile
+    s.closed("SPY")
+    assert s.open_key is None
+    s.closed("QQQ")  # not the open key: no effect
+
+
+def test_chart_settings_absent_means_off():
+    for p in (None, {}, {"chart": "x"}):
+        c = mc.chart_settings(p)
+        assert c["enabled"] is False
+        assert c["hover_delay_ms"] == 500
+        assert c["interval"] == "5"
+
+
+def test_chart_settings_cleans_junk_per_key():
+    c = mc.chart_settings({"chart": {
+        "enabled": True, "interval": "7", "theme": "pink",
+        "hover_delay_ms": True, "timezone": ""}})
+    assert c == {"enabled": True, "interval": "5", "theme": "dark",
+                 "hover_delay_ms": 500, "timezone": "America/Chicago"}
+    c = mc.chart_settings({"chart": {
+        "enabled": True, "interval": "15", "theme": "light",
+        "hover_delay_ms": 250, "timezone": "Etc/UTC"}})
+    assert c == {"enabled": True, "interval": "15", "theme": "light",
+                 "hover_delay_ms": 250, "timezone": "Etc/UTC"}
+    assert mc.chart_settings({"chart": {"hover_delay_ms": 9000}})["hover_delay_ms"] == 500
+
+
+def test_chart_url_encodes_symbol():
+    u = mc.chart_url("CME_MINI:ES1!", mc.chart_settings({"chart": {"enabled": True}}))
+    assert u.startswith("https://s.tradingview.com/widgetembed/?")
+    assert "CME_MINI%3AES1%21" in u
+    assert "interval=5" in u and "theme=dark" in u
+    assert "timezone=America%2FChicago" in u
+    for frag in ("style=1", "hidesidetoolbar=1", "hidetoptoolbar=1",
+                 "saveimage=0", "locale=en"):
+        assert frag in u
+
+
+def test_expand_url():
+    assert mc.expand_url("CBOE:VIX") == "https://www.tradingview.com/chart/?symbol=CBOE%3AVIX"
+
+
+def test_popup_has_chart():
+    on = {"enabled": True}
+    assert mc.popup_has_chart({"chart_symbol": "AMEX:SPY"}, on) is True
+    assert mc.popup_has_chart({"chart_symbol": None}, on) is False
+    assert mc.popup_has_chart({"chart_symbol": ""}, on) is False
+    assert mc.popup_has_chart({"chart_symbol": "AMEX:SPY"}, {"enabled": False}) is False
