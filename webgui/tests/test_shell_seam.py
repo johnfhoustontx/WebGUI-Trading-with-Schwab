@@ -478,7 +478,7 @@ def test_both_content_columns_carry_the_app_scope():
 # ``proxy`` or a page module appearing here would mean the public process had
 # started loading the owner's code.
 _FRAME_IMPORTS = {
-    "nicegui.ui", "shell", "page_help", "market_hours", "repo_paths",
+    "nicegui.ui", "shell", "page_help", "market_hours", "frame_geometry", "repo_paths",
     "pages.session_clock", "pages.options.theme", "pages.ui_guard",
     "shared.market_calendar",
 }

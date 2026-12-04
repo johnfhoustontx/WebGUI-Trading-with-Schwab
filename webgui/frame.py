@@ -18,6 +18,8 @@ from nicegui import ui
 
 import market_hours
 import page_help
+from frame_geometry import (HEADER_PX, NAV_WIDTH_OPEN,  # noqa: F401 - main, the harness
+                            NAV_WIDTH_RAIL)
 from pages import session_clock
 from pages.options import theme
 from pages.ui_guard import guard, guard_async
@@ -464,15 +466,10 @@ def mount_market_pill():
     return pill, text
 
 
-# ── Nav rail geometry (2026-07-15) ──────────────────────────────────────────
-# The drawer is an ICON RAIL that expands on hover. NAV_WIDTH_RAIL is the width
-# Quasar lays out with (so the page's left offset is always the rail width);
-# NAV_WIDTH_OPEN is what the ``_NAV_CSS`` hover rule widens the ASIDE to, and
-# what ``_layout`` lays the drawer out at when PINNED. The open width is
-# interpolated into that CSS rule from this constant — a test pins the two
-# together, so changing it here is enough.
-NAV_WIDTH_RAIL = 68
-NAV_WIDTH_OPEN = 264
+# ── Nav rail geometry ───────────────────────────────────────────────────────
+# NAV_WIDTH_RAIL, NAV_WIDTH_OPEN and HEADER_PX live in ``frame_geometry.py``
+# (imported above), a module that imports nothing, so the Live Desk capture can
+# read them without loading NiceGUI. Their meaning is documented there.
 
 
 def drawer_width(pinned: bool) -> int:
@@ -700,6 +697,13 @@ _NAV_CSS += f"""
 .q-drawer:has(> .nav-drawer:not(.nav-pinned)):hover,
 .q-drawer:has(> .nav-drawer:not(.nav-pinned)):focus-within {{
     width: {NAV_WIDTH_OPEN}px !important; box-shadow: 0 12px 40px rgba(0,0,0,.5); }}
+"""
+
+# The header's height, FIXED at HEADER_PX (it measured 60px before it was fixed:
+# 8px padding + the 44px logo + 8px), so the Live Desk capture crops exactly the
+# header off the top of every tile (tools/capture_live_shots.py).
+_NAV_CSS += f"""
+.q-header {{ height: {HEADER_PX}px; }}
 """
 
 # THE PHONE LAYOUT, both origins ([frame] phone_width, theme.FRAME_PHONE_PX).

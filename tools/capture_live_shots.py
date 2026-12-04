@@ -103,6 +103,26 @@ def _live_screens():
     return mod
 
 
+def _frame_geometry():
+    """``webgui/frame_geometry.py``, by path, for the same reason as
+    ``_live_screens``: the frame's rail width and header height, from the
+    module that imports nothing (``frame.py`` itself pulls in NiceGUI)."""
+    path = pathlib.Path(repo_paths.WEBGUI) / "frame_geometry.py"
+    spec = importlib.util.spec_from_file_location("_frame_geometry", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+# THE APP'S FRAME, which every published screen wears since 2026-12-04: a rail
+# down the left and a header across the top. A tile is a picture of the PAGE, so
+# the browser is opened this much larger and the frame is cut off before the
+# encode -- the page keeps the VIEWPORT it was always shot at, the tile its ratio.
+_GEOMETRY = _frame_geometry()
+NAV_WIDTH_RAIL = _GEOMETRY.NAV_WIDTH_RAIL
+HEADER_PX = _GEOMETRY.HEADER_PX
+
+
 def targets():
     """``[(url, output path), ...]`` for every published screen. PURE.
 
@@ -151,7 +171,10 @@ def _chrome_argv(chrome, url, png, profile):
         "--disable-gpu",
         # Otherwise the shot carries a scrollbar down its right edge.
         "--hide-scrollbars",
-        f"--window-size={VIEWPORT_WIDTH},{VIEWPORT_HEIGHT}",
+        # The page's viewport PLUS the frame around it, which capture_one
+        # crops off again.
+        f"--window-size={VIEWPORT_WIDTH + NAV_WIDTH_RAIL},"
+        f"{VIEWPORT_HEIGHT + HEADER_PX}",
         "--force-device-scale-factor=1",
         # A FRESH profile per run: a --user-data-dir that was not shut down
         # cleanly makes Chrome open a restore-pages bubble, and here that bubble
@@ -196,7 +219,12 @@ def capture_one(chrome, url, out):
         part = out.with_name(out.name + ".part")
         try:
             with Image.open(png) as im:
-                im.convert("RGB").save(part, "WEBP", quality=WEBP_QUALITY, method=6)
+                # The frame off: the rail's width from the left, the header's
+                # height from the top, leaving exactly the page's viewport.
+                page = im.crop((NAV_WIDTH_RAIL, HEADER_PX,
+                                NAV_WIDTH_RAIL + VIEWPORT_WIDTH,
+                                HEADER_PX + VIEWPORT_HEIGHT))
+                page.convert("RGB").save(part, "WEBP", quality=WEBP_QUALITY, method=6)
             os.replace(part, out)
         finally:
             part.unlink(missing_ok=True)

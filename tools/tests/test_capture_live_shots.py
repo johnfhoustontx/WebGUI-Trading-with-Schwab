@@ -234,3 +234,68 @@ def test_the_shot_geometry_matches_the_aspect_the_grid_reserves():
     them the moment it arrived."""
     assert c.VIEWPORT_WIDTH / c.VIEWPORT_HEIGHT == pytest.approx(
         c.TILE_WIDTH / c.TILE_HEIGHT)
+
+
+
+# --- the frame is cropped off ----------------------------------------------------
+# Since 2026-12-04 every published screen wears the app's frame (a rail down the
+# left, a header across the top), and a tile is a picture of the PAGE: the
+# browser is opened that much larger and the frame is cut off before the encode,
+# so the page keeps the 1600 x 1000 it was always shot at and the tile its ratio.
+
+def _frame_geometry():
+    """``webgui/frame_geometry.py``, by path, as the script reads it."""
+    path = pathlib.Path(repo_paths.WEBGUI) / "frame_geometry.py"
+    spec = importlib.util.spec_from_file_location("_frame_geometry_under_test", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_the_frame_geometry_is_the_apps_own():
+    """Read from the frame's own module, never a second copy of 68 and 60."""
+    g = _frame_geometry()
+    assert (c.NAV_WIDTH_RAIL, c.HEADER_PX) == (g.NAV_WIDTH_RAIL, g.HEADER_PX) == (68, 60)
+
+
+def test_the_capture_window_adds_the_frame():
+    argv = c._chrome_argv("/usr/bin/google-chrome", "http://127.0.0.1:8501/desk",
+                          pathlib.Path("/tmp/x.png"), pathlib.Path("/tmp/profile"))
+    assert "--window-size=1668,1060" in argv
+    assert not [a for a in argv if a.startswith("--window-size=")
+                and a != "--window-size=1668,1060"]
+
+
+def test_the_crop_removes_the_rail_and_header(tmp_path, monkeypatch):
+    """A shot with a RED rail and header comes out the page's own 1600 x 1000
+    with no red left in it."""
+    from PIL import Image, ImageDraw
+
+    src = tmp_path / "shot.png"
+    im = Image.new("RGB", (1668, 1060), (12, 24, 48))
+    draw = ImageDraw.Draw(im)
+    draw.rectangle((0, 0, 67, 1059), fill=(255, 0, 0))      # the rail
+    draw.rectangle((0, 0, 1667, 59), fill=(255, 0, 0))      # the header
+    im.save(src)
+
+    monkeypatch.setattr(c, "_render_png",
+                        lambda chrome, url, png, **kw: png.write_bytes(src.read_bytes()))
+    out = tmp_path / "desk.webp"
+    c.capture_one("/usr/bin/google-chrome", "http://127.0.0.1:8501/desk", out)
+
+    with Image.open(out) as shot:
+        assert shot.size == (c.VIEWPORT_WIDTH, c.VIEWPORT_HEIGHT) == (1600, 1000)
+        rgb = shot.convert("RGB")
+        colours = rgb.getcolors(maxcolors=rgb.width * rgb.height)
+        reds = [px for _n, px in colours if px[0] > 150 and px[1] < 100 and px[2] < 100]
+    assert reds == [], f"{len(reds)} red pixels of the frame survived the crop"
+
+
+def test_the_frame_geometry_module_imports_nothing():
+    """The capture is a cron-shaped process: what it loads from webgui/ must not
+    pull in NiceGUI (``frame.py`` does), so the numbers live in a module that
+    imports nothing at all."""
+    import ast
+    path = pathlib.Path(repo_paths.WEBGUI) / "frame_geometry.py"
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    assert not [n for n in ast.walk(tree) if isinstance(n, (ast.Import, ast.ImportFrom))]

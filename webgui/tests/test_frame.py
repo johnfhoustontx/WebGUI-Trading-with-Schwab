@@ -421,3 +421,26 @@ def test_a_tool_this_origin_does_not_serve_has_no_tab():
     finally:
         shell.unpublish()
     assert names == ["/options/calculator", "/options/expected-move"]
+
+
+# --- the frame's fixed sizes (frame_geometry.py) -----------------------------
+# The Live Desk capture opens the browser the frame's size larger than the page
+# and crops the frame off, so the rail width and the header height must be
+# numbers the frame actually draws at, held where the capture can read them.
+
+def test_the_frame_takes_its_sizes_from_frame_geometry():
+    import frame
+    import frame_geometry as g
+    assert (frame.NAV_WIDTH_RAIL, frame.NAV_WIDTH_OPEN, frame.HEADER_PX) == (
+        g.NAV_WIDTH_RAIL, g.NAV_WIDTH_OPEN, g.HEADER_PX)
+
+
+def test_the_header_height_is_fixed_at_header_px():
+    """A header that sized itself to its content could grow by a pixel and the
+    capture would leave a sliver of it on every tile."""
+    import re
+
+    import frame
+    rules = re.findall(r"\.q-header\s*\{([^}]*)\}", frame._NAV_CSS)
+    heights = [m for r in rules for m in re.findall(r"(?<![-\w])height:\s*(\d+)px", r)]
+    assert heights == [str(frame.HEADER_PX)]
