@@ -9,16 +9,16 @@
 
 ## The public live screens — a SECOND Tier-1 process
 
-`webgui/live_main.py` serves **eighteen screens, unauthenticated, to
+`webgui/live_main.py` serves **twenty screens, unauthenticated, to
 anyone** on `nicegui_live` (prod :8501, dev :9501) behind `LIVE_HOST`
 (`live.neuralstrike.co`). It renders the **real page modules the app renders**, so a
 published screen cannot drift from the private one. The published set and every pin
 are pure data in **`webgui/live_screens.py`** (`SCREENS` · `SETTINGS_PINS` ·
 `PUBLIC_PINS`), read by the route registration, `tools/capture_live_shots.py` and the
 static grid on `neuralstrike.co/live.html` alike — so **adding a `Screen` publishes a
-route**. `Screen.tile = False` (Option Signals, the four interactive tools, Market News and X Feed) publishes the route but
+route**. `Screen.tile = False` (Option Signals, the five interactive tools, Market News and X Feed) publishes the route but
 draws no grid tile and takes no capture; a tool card on the Live Desk reaches each one. `Screen.parent`
-(the four extra $SPX Gamma views) draws a small link under that parent's tile instead. Per-screen detail: [docs/webgui-routes.md](../webgui-routes.md); design +
+draws a small link under that parent's tile instead (no screen uses it since the pinned Gamma views retired on 2026-09-22). Per-screen detail: [docs/webgui-routes.md](../webgui-routes.md); how each screen differs from the app's: [website-vs-app-screens.md](website-vs-app-screens.md); design +
 plan: [`docs/plans/2026-09-07-public-live-screens-{design,plan}.md`](../plans/2026-09-07-public-live-screens-design.md).
 
 ⚠ **NO page may `import main`, and neither may `live_main`.** `main.py`'s module body
@@ -273,7 +273,7 @@ that shows flow-alert rows or COUNTS must go through it**. Tier 1 decides from t
 `[hiro]` config, and a missing flag means shown/spoken. As with the news feed, the ACL
 is no layer here: the `live` user can read the whole `cache:options:flow_alerts`.
 
-⚠ **The published route set is the eighteen screens, the eight 308 redirects in
+⚠ **The published route set is the twenty screens, the eight 308 redirects in
 `live_screens.RETIRED_ROUTES` (the pinned Gamma screens retired 2026-09-22, each
 now a redirect to `/gamma`), PLUS exactly one non-page route: `/static`
 (2026-09-09).** Every screen carries the public SITE's own menu (since
