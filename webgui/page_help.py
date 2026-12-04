@@ -2148,6 +2148,20 @@ A live grid of macro tickers, grouped into framed panels by category.
   hasn't traded for four days reads **last** and its trade date instead of a move.
   The lists are kept by hand (Settings → Configuration → Fund holdings), and the
   card says when they were checked.
+- **Hover a tile for its chart** — rest the pointer on a tile for half a second
+  and the card opens with its description (or a fund's top holdings) and, under
+  it, a **TradingView chart** of the tile: 5-minute bars of the latest session.
+  A quick pass over the board opens nothing. Move the pointer into the card to
+  keep it open; it closes when the pointer leaves both the tile and the card, and
+  only one chart is open at a time. **Expand** opens TradingView's own full chart
+  for that symbol in a new tab, with every timeframe and tool. The free chart
+  runs about **15 minutes behind**, even for stocks and funds; the price on the
+  tile is Schwab's live one. TradingView's free chart refuses the CME futures and
+  the CBOE, S&P and Nasdaq indices, so **VIX, VIX1D, VIX3M, SKEW, SPX, NDX,
+  $DXY, /ES, /NQ, /YM and /RTY** show their text and **Expand** only. The app's
+  own Put/Call, Net Prem, BIG10 and $ADVN-$DECN, plus DSPX and MGTN, have no
+  TradingView equivalent and show text only. Settings → Configuration → Tile
+  charts turns it off or changes the bar size, theme and delay.
 - **Skin toggle** (top right) switches between the two board looks; your choice
   is remembered.
 - **Futures tiles** — **/ES**, **/NQ**, **/YM** and **/RTY** name their contract in brackets

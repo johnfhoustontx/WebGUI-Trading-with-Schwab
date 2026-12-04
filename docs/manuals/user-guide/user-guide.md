@@ -1552,6 +1552,22 @@ ten mega-caps, sectors, thematic ETFs, credit, crypto, metals and countries.
   for four days reads **last** and the date it traded, not a move. The lists are kept
   by hand: edit them, and the date they were checked, in Settings → Configuration →
   *Fund holdings*. The prices refresh every 15 seconds in the session.
+- **Hover a tile for its chart.** Rest the pointer on any tile for half a second and
+  its card opens with the description (or the fund's top holdings, as above) and,
+  below it, a **TradingView chart** of that tile: 5-minute bars for the latest session.
+  A quick pass over the board opens nothing. Move the pointer into the card to keep it
+  open; it closes when the pointer leaves both the tile and the card, and only one
+  chart is open at a time. **Expand** opens TradingView's own full chart for the symbol
+  in a new tab (dark by default), at the same bar size, with every timeframe and
+  drawing tool. The free chart runs about **15 minutes behind**, even for stocks and
+  funds; the price on the tile is Schwab's live one. TradingView's free chart refuses
+  the CME futures and the CBOE, S&P and Nasdaq indices, so **VIX, VIX1D, VIX3M, SKEW,
+  SPX, NDX, $DXY, /ES, /NQ, /YM** and **/RTY** show their text and **Expand** only (the
+  futures open as the continuous front month). The app's own **Put/Call**, **Net Prem**,
+  **BIG10** and **$ADVN-$DECN**, and **DSPX**, **MGTN** and **$DECN** (no confirmed
+  TradingView symbol), show their text only. To switch the chart off, or change the bar
+  size, the theme, the delay or which symbol a tile draws, open **Settings →
+  Configuration → Tile charts**; it takes effect on the next refresh, with no restart.
 
 Updates about every 3 seconds during market hours, 15 seconds outside them, and 60
 seconds at weekends.

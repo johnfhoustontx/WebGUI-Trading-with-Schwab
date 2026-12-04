@@ -71,7 +71,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 <div class="titleblock">
   <div class="lockup"><svg class="mark" viewBox="0 0 64 64" width="34" height="34" aria-hidden="true"><rect x="5" y="30.75" width="54" height="2.5" rx="1.25" fill="#5d5294"/><path d="M20 11 L32 23 L44 11" fill="none" stroke="#5d5294" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 53 L32 41 L44 53" fill="none" stroke="#5d5294" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="word">NeuralStrike</span></div>
   <h1>User Guide</h1>
-  <div class="meta">NeuralStrike · Generated 2026-12-02</div>
+  <div class="meta">NeuralStrike · Generated 2026-12-04</div>
 </div>
 <div class="toc"><span class="toctitle">Contents</span><ul>
 <li><a href="#introduction">Introduction</a></li>
@@ -1964,6 +1964,22 @@ ten mega-caps, sectors, thematic ETFs, credit, crypto, metals and countries.</p>
   for four days reads <strong>last</strong> and the date it traded, not a move. The lists are kept
   by hand: edit them, and the date they were checked, in Settings → Configuration →
   <em>Fund holdings</em>. The prices refresh every 15 seconds in the session.</li>
+<li><strong>Hover a tile for its chart.</strong> Rest the pointer on any tile for half a second and
+  its card opens with the description (or the fund's top holdings, as above) and,
+  below it, a <strong>TradingView chart</strong> of that tile: 5-minute bars for the latest session.
+  A quick pass over the board opens nothing. Move the pointer into the card to keep it
+  open; it closes when the pointer leaves both the tile and the card, and only one
+  chart is open at a time. <strong>Expand</strong> opens TradingView's own full chart for the symbol
+  in a new tab (dark by default), at the same bar size, with every timeframe and
+  drawing tool. The free chart runs about <strong>15 minutes behind</strong>, even for stocks and
+  funds; the price on the tile is Schwab's live one. TradingView's free chart refuses
+  the CME futures and the CBOE, S&amp;P and Nasdaq indices, so <strong>VIX, VIX1D, VIX3M, SKEW,
+  SPX, NDX, $DXY, /ES, /NQ, /YM</strong> and <strong>/RTY</strong> show their text and <strong>Expand</strong> only (the
+  futures open as the continuous front month). The app's own <strong>Put/Call</strong>, <strong>Net Prem</strong>,
+  <strong>BIG10</strong> and <strong>$ADVN-$DECN</strong>, and <strong>DSPX</strong>, <strong>MGTN</strong> and <strong>$DECN</strong> (no confirmed
+  TradingView symbol), show their text only. To switch the chart off, or change the bar
+  size, the theme, the delay or which symbol a tile draws, open <strong>Settings →
+  Configuration → Tile charts</strong>; it takes effect on the next refresh, with no restart.</li>
 </ul>
 <p>Updates about every 3 seconds during market hours, 15 seconds outside them, and 60
 seconds at weekends.</p>

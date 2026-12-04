@@ -295,7 +295,7 @@ Redis backbone. No two Tier-2 services talk to each other directly.
 | options_svc | 8211 | Scans, paper trading, gamma collection, flow alerts, calculator, simulator, expected move, rescue. |
 | portfolio_svc | 8212 | Holdings, sectors, performance, live P&L stream. |
 | trade_svc | 8213 | On-demand single-symbol analysis + deep dive; the daily watchlist dividend pull. |
-| market_svc | 8215 | Live macro-ticker Market Dashboard (~3 s RTH poll), and its fund tiles' top holdings for the hover card (`cache:market:holdings`, one quote request every 15 s in the session, 300 s outside it). Its /ES, /NQ, /YM and /RTY tiles quote the front-month contract: quarterly (H, M, U, Z), expiring the third Friday of the month or the session before when that Friday is a closure, and switched `[futures] roll_days_before_expiry` days (8) before expiry — `shared/futures.py`. |
+| market_svc | 8215 | Live macro-ticker Market Dashboard (~3 s RTH poll), and its fund tiles' top holdings for the hover card (`cache:market:holdings`, one quote request every 15 s in the session, 300 s outside it). Its /ES, /NQ, /YM and /RTY tiles quote the front-month contract: quarterly (H, M, U, Z), expiring the third Friday of the month or the session before when that Friday is a closure, and switched `[futures] roll_days_before_expiry` days (8) before expiry — `shared/futures.py`. Each published tile also carries `chart_symbol` and `chart_embed` for the hover chart (see *Tile charts (Macro Board)*). |
 | news_svc | 8216 | Market News: polls free public RSS / Google News / Yahoo / SEC EDGAR feeds and the economic calendar (Fed, BLS, BEA, FRED, Nasdaq) into `news.db`. No Schwab, no Claude, no proxy. |
 | blog_svc | 8217 | The site Blog: cleans an uploaded HTML document, keeps drafts and entries in `blog.db` and the files beside it, and writes published entries into the served site. No Schwab, no Claude, no proxy; the one outside request is the typeface copy from Google Fonts at upload. |
 | xfeed_svc | 8219 | The X Feed: polls the FxEmbed API for the watched X accounts into `xfeed.db` (the standalone Node feed's schema), publishes the newest posts and the accounts, and answers the page's per-request queries. No Schwab, no Claude, no proxy; the one outside host is `api.fxtwitter.com`. |
@@ -3119,6 +3119,32 @@ copies the view into each slot's snapshot, and `render.py`'s `volume` block prin
 `statements` from that snapshot, so the model never handles them. The block says the figures
 are not available when the view is missing, and not current when it is from another day or
 a `session` view over 15 minutes old.
+
+## Tile charts (Macro Board)
+
+**Files:** `config/market_charts.toml` and its loader `shared/market_charts_config.py`,
+`services/market_svc/compute.py` (`chart_symbol`, `build_dashboard`), and
+`webgui/pages/market_chart.py` and `webgui/pages/market.py` (the hover card).
+
+The chart is not drawn by the app. It is TradingView's free embeddable widget, loaded by the
+browser when the pointer has rested on a tile for `hover_delay_ms` (500). The widget is
+**delayed about 15 minutes** even for stocks and ETFs; the tile's own price is Schwab's quote.
+`market_svc` stamps each tile in `cache:market:dashboard` with `chart_symbol` (TradingView's
+name for it, or none) and `chart_embed` (false for a tile on the `link_only` list), so the
+page decides from the payload and never maps a symbol itself. A plain stock or ETF ticker
+needs no row in `[symbols]`; an empty string means no chart; a future is keyed by its root
+(`/ES`) and opens as the continuous front month (`ES1!`).
+
+TradingView's free widget refuses the CME futures and the CBOE, S&P and Nasdaq index symbols
+(exchange licensing), though tradingview.com itself charts them. Those tiles (VIX, VIX1D,
+VIX3M, SKEW, SPX, NDX, $DXY, /ES, /NQ, /YM, /RTY) therefore carry `chart_embed` false: the
+card shows its text and **Expand**, which opens TradingView's full chart in a new tab at the
+same bar size. The app's own Put/Call, Net Prem, BIG10 and $ADVN-$DECN, and DSPX, MGTN and
+$DECN (no confirmed TradingView symbol), have no chart symbol at all.
+
+The file is read on every poll, so a change needs no restart: `enabled`, `interval` (minutes
+per bar), `theme`, `hover_delay_ms`, `timezone`, `[symbols]` and `link_only`. Edit it in
+**Settings → Configuration → Tile charts**.
 
 ## New highs / new lows (Macro Board)
 

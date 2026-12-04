@@ -4,7 +4,32 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-03 (**The market reports name the Desk's readings.**)
+**Last updated:** 2026-12-04 (**A TradingView chart in the Macro Board's tile hover.**)
+
+- Hover a tile on the Market Dashboard (`/market`, and the public `/macro`), rest the
+  pointer for half a second (`hover_delay_ms`), and the card that already carried the
+  description or a fund's holdings gains a TradingView chart of the tile: 5-minute bars,
+  the latest session. A quick pass opens nothing; the card stays while the pointer is on it
+  and closes when the pointer leaves tile and card; one is open at a time. **Expand** opens
+  TradingView's own full chart for the symbol in a new tab, dark, at the same interval.
+- The pieces: `config/market_charts.toml` with `shared/market_charts_config.py` (switch,
+  interval, theme, hover delay, time zone, the `[symbols]` map and the `link_only` list;
+  read on every poll, no restart; Settings → Configuration → Tile charts);
+  `services/market_svc/compute.py` stamps each tile with `chart_symbol` and `chart_embed`;
+  `webgui/pages/market_chart.py` and `webgui/pages/market.py` draw the card.
+- Why futures and indices are Expand-only: TradingView's free embeddable widget refuses
+  the CME futures and the CBOE, S&P and Nasdaq index symbols ("only available on
+  TradingView", exchange licensing), though tradingview.com charts them. VIX, VIX1D, VIX3M,
+  SKEW, SPX, NDX, $DXY, /ES, /NQ, /YM and /RTY are `link_only`; futures open as the
+  continuous front month. Put/Call, Net Prem, BIG10, $ADVN-$DECN, DSPX, MGTN and $DECN have
+  no TradingView symbol and show text only. The free widget runs about 15 minutes behind,
+  stocks and ETFs included; the tile's price is Schwab's live one.
+- Documented in the page hover guide, the User Guide, the Reference Guide, the Technical
+  Reference and the routes file. Design: [tile charts](plans/2026-12-04-macro-tile-charts-design.md).
+
+---
+
+**Prior —** 2026-12-03 (**The market reports name the Desk's readings.**)
 
 - Asked by the operator: the market report and the Desk must agree on sentiment,
   trend and the rest. The 11:36 midday report did not: it printed the 0-10

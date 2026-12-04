@@ -2039,6 +2039,18 @@ changes (`card_shape`) or the view is switched off it rebuilds the board. A `sta
 row prints `last <Mon DD>` (or `no trades`) in the move column. Industries swapped XSD
 for CIBR and PAVE the same day.
 
+**Tile chart (2026-12-04).** Resting the pointer on any tile for `hover_delay_ms` (500; a
+quick pass opens nothing) opens the tile's card with, under the description or holdings, a
+TradingView widget of 5-minute bars (`pages/market_chart.py`; one popup at a time; it stays
+open while the pointer is over the card and closes when it leaves tile and card). **Expand**
+opens tradingview.com's full chart for the symbol in a new tab, dark, at the same interval.
+The widget is delayed about 15 minutes. A tile carries `chart_symbol` / `chart_embed` from
+`market_svc`; the `link_only` tiles (VIX, VIX1D, VIX3M, SKEW, SPX, NDX, $DXY, /ES, /NQ, /YM,
+/RTY: the free widget refuses CME and index symbols) show text and Expand only, and Put/Call,
+Net Prem, BIG10, $ADVN-$DECN, DSPX, MGTN and $DECN show text only. Public `/macro` has it
+too. Config: `config/market_charts.toml` (Settings → Configuration → Tile charts), read per
+poll. Design: [tile charts](plans/2026-12-04-macro-tile-charts-design.md).
+
 ## `/social` · `/social/card/{key}/{fmt}`
 
 Social Cards (2026-11-08; `webgui/pages/social_cards.py`, absorbing Post to X) — a tab in the **More** group, between Blog and User Manuals. One row per card, newest first, blog entries and trade ideas together: the card image, a *Blog* or *Trade idea* chip, the publish time (Central) and the title, with **Download** (the JPEG), **Copy caption** and **Post to X**. **Post to X fills the composer below with the card's image, caption and link and scrolls to it; nothing is sent** until the composer's own Post and confirm. **Reads two views** through `watch_view`: `blog:social_cards` (written by `blog_svc`) and `options:social_cards` (written by `options_svc` from the site manifest, with `site_enabled`; with trade ideas not published to the site that view is empty, and the page shows a site-switch sentence whenever the switch is off, even while blog cards are listed). Both are merged by `shared.social_cards.merged`, which keeps only rows with `listed` true: a card whose post predates `[cards] listed_from` is drawn for the site and never offered here. Image bytes come from `GET /social/card/{key}/{fmt}` (`fmt` is `png` or `jpg`), a **private** route in `main.py` that calls `social_cards.serve`: it accepts only a key the card list names and reads only the file that row names under the site folder (`shared.social_cards.read_card`), so a stranger-chosen key cannot read another path. The Copy caption button writes through the browser clipboard and says so when the browser refuses. The composer and **Recent posts** table are Post to X's (`x_post.build` / `Composer`), unchanged: one `x_post` command on `cmd:options` behind a confirm dialog, reading `options:x_log`; the count and preview are `shared.x_text`, with the same `max_tags` = 4 and page-literal link/tag defaults caveats (the page reads neither `x.link` nor `x.hashtags.marketing`). **Private only**: neither the page nor the card route is registered in `live_main`.

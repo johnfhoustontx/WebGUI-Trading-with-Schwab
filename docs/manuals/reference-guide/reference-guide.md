@@ -1591,6 +1591,20 @@ instead of a move, because its "move" would be against a close weeks old; one wi
 trade on record shows **no trades**. USO holds oil futures, not stocks, and its card
 says so. The lists are in **Settings → Configuration → Fund holdings**.
 
+**Hover a tile for its chart.** Rest the pointer on a tile for half a second and its
+card opens, with the description or the fund's holdings and, below it, a TradingView
+chart of the tile: 5-minute bars of the latest session. Passing quickly over the board
+opens nothing; move the pointer into the card to keep it open; one chart is open at a
+time. **Expand** opens TradingView's full chart for that symbol in a new tab, with
+every timeframe and tool. The free chart runs about 15 minutes behind, even for stocks
+and ETFs, so read it for the shape of the day, not the price (the tile's own number is
+Schwab's live one). TradingView's free chart refuses the CME futures and the CBOE, S&P
+and Nasdaq indices, so those tiles (VIX, VIX1D, VIX3M, SKEW, SPX, NDX, $DXY, /ES, /NQ,
+/YM, /RTY) offer their text and **Expand** only. Tiles with no TradingView equivalent
+(the app's own Put/Call, Net Prem, BIG10 and $ADVN-$DECN, and DSPX, MGTN and $DECN)
+show text only. The switch, bar size, theme, delay and symbol map are in **Settings →
+Configuration → Tile charts**.
+
 **Premium sublines.** Index, broad-ETF and mega-cap tiles carry a small "Call 37%" /
 "Put 11%" line — that name's dollar-weighted call-versus-put premium. A dash means the
 symbol is not in the collected universe.
