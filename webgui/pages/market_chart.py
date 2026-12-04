@@ -81,9 +81,15 @@ class PopupState:
         return self._counter
 
     def due(self, key: str, token: int) -> str | None:
+        """None: do not open (stale token, pointer gone, or ``key`` already open).
+        "": opened, nothing to close. Else: opened; caller closes the returned key."""
         if key not in self._on_tile or self._tokens.get(key) != token:
             return None
-        previous = self._open if self._open not in (None, key) else ""
+        if self._open == key:
+            return None  # already showing: nothing to open
+        previous = self._open or ""
+        if previous:
+            self._inside.discard(previous)
         self._open = key
         return previous
 

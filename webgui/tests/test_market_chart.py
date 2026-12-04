@@ -52,7 +52,9 @@ def test_should_close_false_while_on_tile_or_not_open():
     assert s.should_close("SPY") is False  # still on the tile
     s.closed("SPY")
     assert s.open_key is None
+    _open(s, "SPY")
     s.closed("QQQ")  # not the open key: no effect
+    assert s.open_key == "SPY"
 
 
 def test_chart_settings_absent_means_off():
@@ -98,3 +100,31 @@ def test_popup_has_chart():
     assert mc.popup_has_chart({"chart_symbol": None}, on) is False
     assert mc.popup_has_chart({"chart_symbol": ""}, on) is False
     assert mc.popup_has_chart({"chart_symbol": "AMEX:SPY"}, {"enabled": False}) is False
+
+
+def test_rehover_on_open_tile_opens_nothing():
+    s = mc.PopupState()
+    _open(s, "SPY")
+    t2 = s.enter("SPY")
+    assert s.due("SPY", t2) is None
+    assert s.open_key == "SPY"
+
+
+def test_displacing_a_popup_clears_its_inside_flag():
+    s = mc.PopupState()
+    _open(s, "SPY")
+    s.set_inside("SPY", True)
+    t = s.enter("QQQ")
+    assert s.due("QQQ", t) == "SPY"
+    _open(s, "SPY")
+    s.leave("SPY")
+    assert s.should_close("SPY") is True
+
+
+def test_stale_token_keeps_the_open_key():
+    s = mc.PopupState()
+    _open(s, "SPY")
+    t = s.enter("QQQ")
+    s.leave("QQQ")
+    assert s.due("QQQ", t) is None
+    assert s.open_key == "SPY"
