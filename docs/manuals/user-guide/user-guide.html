@@ -432,6 +432,12 @@ Industry, Sector Rotation, RRG, Momentum, Net Prem, <strong>Gamma</strong>, the 
 (published as <strong>Option Signals</strong>), the <strong>Strategy Finder</strong>, the Rescue ad-hoc
 form (published as <strong>Rescue my Sh*tty trade</strong>), the <strong>Calculator</strong>, the
 <strong>Simulator</strong>, the <strong>Expected Move</strong>, <strong>Market News</strong> and the <strong>X Feed</strong>.</p>
+<p>They wear the <strong>same menu and header as the app</strong>: the rail on the left, the
+breadcrumb, the session countdown and the market status at the top, and the tab
+strip under it. A visitor sees only the published pages in it. Your Account pages,
+the data-feed card, System Status, Settings, Stop All Services and Sign out are not
+there at all. The logo goes to the site's Home page, and the site's own pages
+(Market report, Trade ideas, Blog and the rest) are listed at the foot of the rail.</p>
 <p>The public <strong>X Feed</strong> (<code>/x-feed</code>, beside Market News on a Headlines | X Feed strip) is
 your X Feed to read only: the newest posts, a click opens one, and the accounts panel
 lists who is shown. A visitor gets no filters, no <strong>Load older posts</strong> and no account
@@ -735,7 +741,13 @@ and the destructive one sits above it.</p>
   legs <em>you</em> bring, whereas the Options tabs work on signals the app <em>finds</em>. They
   work on one shared position, so they belong side by side.</li>
 </ul>
-<p>The <strong>hamburger</strong> at the top left pins the rail open so it stops collapsing.</p>
+<p>The <strong>logo</strong> at the top left pins the rail open so it stops collapsing (a
+hamburger takes its place if no logo is configured).</p>
+<p><strong>On a phone</strong> (a window narrower than 960 pixels; <code>phone_width</code> under <code>[frame]</code> in
+<code>config/theme.toml</code>, then a restart) the rail is hidden. Tap the logo to slide it
+out, and tap outside it to close it. On the public screens a menu button beside
+the logo does this, since the logo there goes to the site's Home. The header keeps the page's name and the market status, and drops the
+brand, the breadcrumb's parents and the countdown, which do not fit.</p>
 <h2 id="alert-badges-and-chimes">Alert badges and chimes</h2>
 <p>A small background watcher runs on <strong>every</strong> page. When new qualifying scanner
 signals appear it can:</p>

@@ -1,7 +1,8 @@
 # Website vs App: the screens compared
 
-> Written 2026-12-04 from the code on `main` (7e217e2). A living reference:
-> correct it in place when a screen changes, as `CLAUDE.md` asks.
+> Written 2026-12-04 from the code on `main` (7e217e2), and corrected the same
+> day for the one frame both origins now wear (`webgui/frame.py`). A living
+> reference: correct it in place when a screen changes, as `CLAUDE.md` asks.
 
 **The App** is the private NiceGUI app behind the login (`app.neuralstrike.co`,
 `webgui/main.py`). **The Website** is the public, unauthenticated screens
@@ -59,15 +60,17 @@ redirect to `/gamma`, which opens on $SPX GEX.
 ## What differs on every screen
 
 These come from the two shells (`main._layout` against `live_main._render`),
-not from any one page.
+not from any one page. Since 2026-12-04 both build the ONE frame
+(`webgui/frame.py`), so the first four rows below describe one frame in its two
+modes.
 
 | | App | Website |
 |---|---|---|
-| Top of the page | Logo (pins the menu), brand, breadcrumb, session countdown, market-status pill | The public site's own menu bar with the screen's name; every link goes to a page on `neuralstrike.co` |
-| Left menu | The full rail: Desk, Symbol, Markets, Strategy, Account, System Status, Settings, Stop All Services, Sign out | None. Those routes do not exist in the Website process |
-| Group tab strips | Trend & Sentiment, Options, Strategy Tools, Market News, Trade Analyzer, More | None from the shell. Only two drawn by pages: Calculator / Simulator / Expected Move, and Headlines / X Feed |
-| Page title in the body | Drawn | Not drawn (the menu bar carries it) |
-| Hover help guides (`page_help.py`) | On the tab strip | None, since there is no tab strip (inferred from the imports) |
+| Top of the page | Logo (pins the menu; on a phone opens it), brand, breadcrumb, session countdown, market-status pill | The same header; the logo is a link to the site's Home, and on a phone a menu button opens the rail |
+| Left menu | The full rail: Desk, Symbol, Markets, Strategy, Account, System Status, Settings, Stop All Services, Sign out | The same rail with only the published pages; no Account section, data-feed card or System rows (those routes do not exist in the Website process); the public site's menu at its foot |
+| Group tab strips | Trend & Sentiment, Options, Strategy Tools, Market News, Trade Analyzer, More | The same strips, with only the published tabs |
+| Page title in the body | Drawn | Not drawn (the header's breadcrumb carries it) |
+| Hover help guides (`page_help.py`) | On the rail and the tab strip | The same, on the rows and tabs the Website shows |
 | New-signal, flow and service-health toasts, chimes and desktop notifications | Every 2 seconds on every page | None |
 | Menu badges and alert dots | Yes | None |
 | Status card in the menu foot | Yes | None |
@@ -399,8 +402,8 @@ links to another page, so the differences are the common ones plus these.
 | RRG | Website: no Refresh. |
 | Momentum | Website: no Refresh; always opens on Industry and ignores `?level=` (the App honours it). The Level picker and the click-a-name-to-drill work on both. |
 
-On the App these six share a tab strip with Market Dashboard; on the Website
-each stands alone.
+These six share the Trend & Sentiment tab strip with Market Dashboard on both,
+since 2026-12-04 (the Website's strip holds the published tabs).
 
 ---
 
@@ -422,8 +425,8 @@ App `/news` · Website `/news` (`pages/news_live.py`).
   shared ticker allow-list). App: `/news` takes no parameters.
 - **App only:** each update records a "news last seen" time in the owner's
   settings.
-- **Tab strip.** Website: Headlines | X Feed drawn by the page. App: by the
-  shell.
+- **Tab strip.** Headlines | X Feed, the frame's Market News strip, on both
+  (since 2026-12-04; the Website's pages drew their own before).
 - **The same on both:** search, the band picker, source chips, trending
   chips, both Show more buttons, SEC kind chips.
 

@@ -234,6 +234,13 @@ Industry, Sector Rotation, RRG, Momentum, Net Prem, **Gamma**, the Market Scanne
 form (published as **Rescue my Sh\*tty trade**), the **Calculator**, the
 **Simulator**, the **Expected Move**, **Market News** and the **X Feed**.
 
+They wear the **same menu and header as the app**: the rail on the left, the
+breadcrumb, the session countdown and the market status at the top, and the tab
+strip under it. A visitor sees only the published pages in it. Your Account pages,
+the data-feed card, System Status, Settings, Stop All Services and Sign out are not
+there at all. The logo goes to the site's Home page, and the site's own pages
+(Market report, Trade ideas, Blog and the rest) are listed at the foot of the rail.
+
 The public **X Feed** (`/x-feed`, beside Market News on a Headlines | X Feed strip) is
 your X Feed to read only: the newest posts, a click opens one, and the accounts panel
 lists who is shown. A visitor gets no filters, no **Load older posts** and no account
@@ -515,7 +522,14 @@ Two groupings are worth explaining because they are deliberate:
   legs *you* bring, whereas the Options tabs work on signals the app *finds*. They
   work on one shared position, so they belong side by side.
 
-The **hamburger** at the top left pins the rail open so it stops collapsing.
+The **logo** at the top left pins the rail open so it stops collapsing (a
+hamburger takes its place if no logo is configured).
+
+**On a phone** (a window narrower than 960 pixels; `phone_width` under `[frame]` in
+`config/theme.toml`, then a restart) the rail is hidden. Tap the logo to slide it
+out, and tap outside it to close it. On the public screens a menu button beside
+the logo does this, since the logo there goes to the site's Home. The header keeps the page's name and the market status, and drops the
+brand, the breadcrumb's parents and the countdown, which do not fit.
 
 ## Alert badges and chimes
 

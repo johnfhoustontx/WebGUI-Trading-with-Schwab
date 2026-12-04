@@ -290,11 +290,15 @@ until phase 3.
   separate screen (Net Prem has no symbol) is handled in the app by hiding
   the symbol controls on that subtab, and the public page can do the same.
 - **The Live Desk pictures are taken of the page area only**:
-  `tools/capture_live_shots.py` screenshots the page's content container, not
-  the window, so tiles keep showing the data rather than the menu. Reason: no
-  capture-only mode a stranger could switch on is needed.
-- **The rail's pinned or collapsed state on the website is per browser**
-  (browser storage), never `app_settings`, which is frozen there.
+  `tools/capture_live_shots.py` opens the browser the frame's size larger than
+  the page and crops the rail and header off before the encode
+  (`webgui/frame_geometry.py`, the header fixed at 60px), so tiles keep showing
+  the data rather than the menu. Reason: no capture-only mode a stranger could
+  switch on is needed.
+- **The rail's pinned state is not kept on the website.** There the logo is a
+  link to the site's Home, so there is no pin control, and the rail always
+  opens unpinned (hover widens it, as in the app). Nothing is stored, in the
+  browser or in `app_settings`, which is frozen there.
 
 ## Left to the builder
 

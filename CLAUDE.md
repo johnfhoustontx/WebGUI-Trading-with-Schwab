@@ -189,7 +189,7 @@ view names, the frame's `sandbox` and policy strings, and the two file readers
 behind the preview routes - stdlib + `repo_paths` + `shared.config_toml` only,
 pinned by `shared/tests/test_blog_inbox.py`) ·
 `shared.site_nav` (since 2026-10-29; the public site's menu for the live
-screens' header and the framed documents - stdlib + `repo_paths` only, pinned by
+screens' rail foot and the framed documents - stdlib + `repo_paths` only, pinned by
 `shared/tests/test_site_nav.py`) ·
 `shared.live_order` + `shared.live_orders_config` + `shared.tos_order_config`
 (since 2026-11-05; the live-order ticket's stream, view keys, sizing and exit
@@ -289,11 +289,12 @@ open migration item. Full design:
 
 ## The web tier (`webgui/`)
 
-Detail: [the shell](docs/reference/webgui-shell.md) · [development notes and NiceGUI gotchas](docs/reference/webgui-dev-notes.md) · [the public live screens](docs/reference/public-live-screens.md) · per-page behaviour in [docs/webgui-routes.md](docs/webgui-routes.md).
+Detail: [the shell](docs/reference/webgui-shell.md) · [development notes and NiceGUI gotchas](docs/reference/webgui-dev-notes.md) · [the public live screens](docs/reference/public-live-screens.md) · [website vs app, screen by screen](docs/reference/website-vs-app-screens.md) · per-page behaviour in [docs/webgui-routes.md](docs/webgui-routes.md).
 
-**The shell.** `webgui/main.py` is the server and nav shell; pages live in
-`webgui/pages/`, each exposing `render()`. The left rail's ORDER is data
-(`NAV_SECTIONS`), entries name their group or page so a typo raises at import, and
+**The shell.** `webgui/main.py` is the server; the frame it wraps every page in
+(rail, header, tab strip) is `webgui/frame.py`, which the public process builds
+too. Pages live in `webgui/pages/`, each exposing `render()`. The left rail's
+ORDER is data (`frame.NAV_SECTIONS`), entries name their group or page so a typo raises at import, and
 `SYSTEM_RAIL` (System Status, Settings, Stop All Services, Sign out) sits at the
 foot. A group's child pages are a tab strip under the header. A colour set on a
 rail element needs three classes and `!important`, or it is decorative.
@@ -365,8 +366,19 @@ cache view through `Bus()`.
 **The public live screens are a SECOND Tier-1 process** (`webgui/live_main.py`,
 unauthenticated, `live.neuralstrike.co`). It renders the real page modules; the set
 is data in `webgui/live_screens.py`.
-- ⚠ **No page may `import main`, and neither may `live_main`**: importing `main`
-  registers every private route. The seam a page needs is `webgui/shell.py`.
+- ⚠ **No page may `import main`, and neither may `live_main` or `frame`**:
+  importing `main` registers every private route. The seams are
+  `webgui/shell.py` (what a page needs) and `webgui/frame.py` (the rail, the
+  header and the tab strip, which BOTH origins build; its import list is closed).
+- **One frame, two modes.** `frame.build(active, owner=...)`: the app passes its
+  `OwnerHooks` (dots, badges, the status card, the System rows, the pin);
+  the website passes `owner=None` and gets only the routes it publishes
+  (`shell.route_for`), never the ACCOUNT section or the System rows, the logo
+  a link to the site's Home, and the site's menu at the rail's foot. A row or
+  control that belongs to the owner is built only from `OwnerHooks`. Below
+  `config/theme.toml [frame] phone_width` the rail is a slide-out on both
+  origins. `frame_geometry.py` holds the rail width and header height, and
+  imports nothing: the Live Desk capture crops the frame off by them.
 - Read-only is four layers: the Redis ACL user (`REDIS_LIVE_URL`; prod refuses to
   serve without it and proves at start that a `SET` and an `XADD` are refused),
   `bus_client.set_read_only(True)`, `app_settings.freeze(pins)`, and no private
@@ -480,7 +492,7 @@ maps, and anything whose change needs code to follow it.
 - The files: `ports`, `environments`, `sessions` (windows, `[slots]`, activation),
   `scanner` (selection floors and, since 2026-10-04, `[selection]` strike rules),
   `trade_mgmt`, `paper`, `symbols`, `sectors`, `marketdata`, `services`,
-  `flow_alerts`, `notify`, `commissions`, `theme`, `news`, `edge`, `market_read`, `breadth`,
+  `flow_alerts`, `notify`, `commissions`, `theme` (`[frame] phone_width` too), `news`, `edge`, `market_read`, `breadth`,
   `blog`, `social_cards`, `meta_post`, `gamma_heat`, `gex_archive`, `listed_stocks`, `login_push`, `scalp`, `model_health`, `tos_order`, `live_orders`, `portfolio`,
   `sentiment` (when the live composite refuses a pre-open input), and
   the public tools' files.

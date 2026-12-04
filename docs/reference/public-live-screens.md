@@ -54,7 +54,7 @@ write chokepoint**, so one refusal covers every command on every page, and on th
 pages that reaches `gamma_analyze` / `gamma_explain` (**paid Claude calls**) and
 `gamma_refresh` / sentiment `refresh` (Schwab fetches against a budget already at
 about 84k/day, measured 2026-10-02); (3) **`app_settings.freeze(pins)`** — `set()` becomes a no-op and
-`load()` never touches disk; (4) structurally, no rail, Settings, Terminate or
+`load()` never touches disk; (4) structurally, no Settings, Terminate or
 Sign-out, because those routes **do not exist in the process**. The pinned gamma
 screens refuse at the page as well: `gamma.may_enqueue(symbol, view)` gates every
 enqueue site (a *total* proof, pinned by an AST walk over the source) **and** no
@@ -177,8 +177,8 @@ which `xfeed_svc` writes (`handlers.publish_public`) with only the accounts
 `config/xfeed.toml [public]` names (`groups = ["*"]` is every account) and with no
 account error text. ⚠ As with the news feed, the `live` user's `~cache:*` read covers
 the private pair too, so the code is the only guard (`test_xfeed_live.py`). The two
-public news pages carry one tab strip, Headlines | X Feed (`pages/news_strip.py`),
-as the Strategy Tools do.
+public news pages share the frame's Market News strip, Headlines | X Feed, as
+the Strategy Tools share its Strategy Tools strip.
 
 **Option Signals (`/signals`, 2026-10-07) is the Market Scanner, and it writes
 nothing.** It is `scanner.render()` itself, gated on the PROCESS's origin
@@ -276,15 +276,20 @@ is no layer here: the `live` user can read the whole `cache:options:flow_alerts`
 ⚠ **The published route set is the twenty screens, the eight 308 redirects in
 `live_screens.RETIRED_ROUTES` (the pinned Gamma screens retired 2026-09-22, each
 now a redirect to `/gamma`), PLUS exactly one non-page route: `/static`
-(2026-09-09).** Every screen carries the public SITE's own menu (since
-2026-10-29, `shared/site_nav.py`): copied from `deploy/site/blog.html` as the
-blog entries copy it, every address made absolute on `SITE_HOST`, the logo a
-link to the site's home page, and the screen's name as the site's breadcrumb.
-⚠ **Every link is a page on the public site**, never this origin's or the app's;
-`site_nav` refuses a menu holding anything else. When the menu cannot be read
-the header falls back to the app's brand lockup and the screen name, with no
-links — and that lockup's `[brand].mark` is a file under `/static`, which this
-process serves from its OWN ASGI app: measured before the mount,
+(2026-09-09).** Since 2026-12-04 every screen wears the **app's own frame**
+(`webgui/frame.py`, `frame.build(screen.private_route, owner=None, ...)`): the
+rail, the header with the breadcrumb, the session countdown and the market pill,
+and the group tab strip, filtered to the routes this origin publishes. The
+ACCOUNT section, the data-feed card and the System rows (System Status,
+Settings, Stop All Services, Sign out) are **never built** here: they come only
+from the owner's hooks, which this process does not have. The logo is a link to
+the site's Home, and the public site's own menu (`shared.site_nav.site_links`,
+every address absolute on `SITE_HOST`) sits at the rail's foot where the owner's
+System rows sit in the app. Below `[frame] phone_width` the rail is a slide-out,
+opened by a menu button. The pages' own tab strips (`strategy_strip`,
+`news_strip`) and the Desk's own countdown went with this: the frame draws them.
+The logo's `[brand].mark` is a file under `/static`, which this process serves
+from its OWN ASGI app: measured before the mount,
 `:8500/static/img/neuralstrike-mark.svg` was 200 and `:8501` was 404, so the
 header would have drawn a broken image while the markup read as correct. ⚠ **Mounting a directory publishes every file in it,
 now and later** — that tree is three alert WAVs and four brand images, and

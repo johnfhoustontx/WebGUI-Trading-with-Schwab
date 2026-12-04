@@ -4,7 +4,32 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-04 (**A TradingView chart in the Macro Board's tile hover.**)
+**Last updated:** 2026-12-04 (**One site: the website wears the app's frame.**)
+
+- The public screens (`live.neuralstrike.co`) now carry the app's own menu and header:
+  the rail, the breadcrumb, the session countdown, the market-status pill and the group
+  tab strip, built by the same code as the app's. A visitor sees only the pages that
+  origin publishes; the Account section, the data-feed card, System Status, Settings,
+  Stop All Services and Sign out are never built there. The logo goes to the site's
+  Home, and the site's own pages (Home, Market report, Trade ideas, Blog, Glossary,
+  Community, Live Desk) sit at the rail's foot where the System rows sit in the app.
+  The website stays read-only: nothing in the frame sends a command.
+- Both origins have a phone layout: below `config/theme.toml [frame] phone_width` (960)
+  the rail is a slide-out, opened by the logo in the app and by a menu button on the
+  website, and the header keeps the page's name and the market status.
+- The pieces: `webgui/frame.py` (the rail, header and tab strip, moved out of `main.py`;
+  `frame.build(active, owner=...)`, the app passing its `OwnerHooks`, the website
+  `None`), `webgui/frame_geometry.py` (the rail width and the header height, fixed at
+  60px), `webgui/market_hours.py`, `shared.site_nav.site_links`, `live_main._render`
+  building the frame. The pages' own strips (`strategy_strip`, `news_strip`) and the
+  Desk's public countdown went: the frame draws them. The Live Desk pictures
+  (`tools/capture_live_shots.py`) are shot with the frame and cropped back to the page.
+  `tools/ui_harness.py --frame ROUTE [--public]` renders a page inside either frame.
+- Design: [one site](plans/2026-12-04-one-site-design.md); plan:
+  [phase 1](plans/2026-12-04-one-site-plan.md); the two origins compared screen by
+  screen: [website vs app](reference/website-vs-app-screens.md).
+
+**Prior —** 2026-12-04 (**A TradingView chart in the Macro Board's tile hover.**)
 
 - Hover a tile on the Market Dashboard (`/market`, and the public `/macro`), rest the
   pointer for half a second (`hover_delay_ms`), and the card that already carried the
