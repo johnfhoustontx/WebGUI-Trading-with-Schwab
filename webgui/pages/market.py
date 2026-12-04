@@ -44,6 +44,7 @@ import bus_client
 import shell as _shell  # the seam: is_public(), never ``import main``
 from nicegui import run, ui
 from pages import fmt
+from pages import market_chart
 from pages import ui_kit as kit
 from pages.options import theme
 from pages.options.theme import (
@@ -569,7 +570,11 @@ def render():
     skin = "B" if str(app_settings.get("macro_skin") or "A").upper() == "B" else "A"
     state = {"version": None, "built": False, "tiles": {}, "skin": skin,
              "payload": None, "holdings": None, "h_version": None,
-             "cards": {}, "card_shape": {}, "new_highs": None, "nh_version": None, "nh_ts": None}
+             "cards": {}, "card_shape": {}, "new_highs": None, "nh_version": None, "nh_ts": None,
+             # The tile popups (_build_popup): their handles, the open/close
+             # rules, and the payload's chart settings read at hover time.
+             "popups": {}, "popup_state": market_chart.PopupState(),
+             "chart": market_chart.chart_settings(None)}
 
     # ── frame ────────────────────────────────────────────────────────────────
     # ⚠ ``macro-board`` and the skin class ride the KIT's page column. They are
@@ -710,7 +715,12 @@ def render():
         board.clear()
         state["tiles"] = {}
         state["cards"] = {}
+        # An open popup goes with the board it belonged to: no on-tile or
+        # inside flag from the old tiles may survive into the new ones.
+        state["popups"] = {}
+        state["popup_state"] = market_chart.PopupState()
         state["payload"] = payload
+        state["chart"] = market_chart.chart_settings(payload)
         state["card_shape"] = card_shape(state["holdings"])
         with board:
             for cat in payload.get("categories", []):
@@ -784,11 +794,7 @@ def render():
             ex_lbl = ui.label(descriptor_line(t)).classes(
                 f"mb-desc {_FAINT_TXT} text-[10px] leading-[13px] "
                 "tracking-[.05em] mt-[2px] truncate max-w-[116px]")
-            card = fund_card(state["holdings"], t.get("display"))
-            if card is None:
-                ui.tooltip(t.get("description", ""))
-            else:
-                _build_card(t, card)
+            _build_popup(t, container)
         state["tiles"][t.get("display")] = {
             "el": container, "px": px_lbl, "ch": ch_lbl, "ex": ex_lbl,
             "rc": rc, "order": oc, "sig": tile_signature(t)}
@@ -799,33 +805,146 @@ def render():
     _CARD_NAME = f"{_SYM_TXT} text-[11px] w-[150px] truncate"
     _CARD_NUM = "text-[11px] tabular-nums text-right"
 
+    def _build_popup(t, container):
+        """The tile's popup, opened by the page after the hover delay
+        (no-parent-event): the description, or the holdings card built now so
+        _paint_cards can reprice it; then, when the tile has a chart, an empty
+        slot the chart is put in when it opens, and Expand."""
+        key = t.get("display")
+        card = fund_card(state["holdings"], key)
+        desc = t.get("description", "")
+        has_chart = market_chart.popup_has_chart(t, state["chart"])
+        if card is None and not desc and not has_chart:
+            return                                   # nothing to show
+        slot = None
+        menu = ui.menu().props(
+            'no-parent-event anchor="bottom left" self="top left"').classes(
+            f"ns-app {theme.CARD}")
+        with menu:
+            box = ui.column().classes("gap-2 p-3")
+            with box:
+                if card is not None:
+                    _build_card(t, card)
+                elif desc:
+                    ui.label(desc).classes(
+                        f"{_PRICE_TXT} text-[12px] font-medium max-w-[400px]")
+                if has_chart:
+                    slot = ui.column().classes("gap-0")
+                    # A real link (Quasar renders an href'd button as an
+                    # anchor): the browser opens the tab on the click itself,
+                    # with no round trip a pop-up blocker could refuse, and
+                    # no ui.navigate.to, which the published-screens guard
+                    # (test_live_navigation.py) keeps for internal routes.
+                    url = market_chart.expand_url(t["chart_symbol"])
+                    with ui.row().classes("w-full justify-end"):
+                        kit.button("Expand", icon="open_in_new").props(
+                            f'href="{url}" target="_blank"')
+        p = {"menu": menu, "slot": slot,
+             "symbol": t["chart_symbol"] if has_chart else None}
+        state["popups"][key] = p
+        _tile_wire(container, box, key, p)
+
+    def _tile_wire(tile_el, box, key, p):
+        """Hover (or tap) a tile: its popup after the hover delay. It closes
+        when the pointer leaves it, or leaves the tile without reaching it.
+        ``enter`` and ``leave`` keep the PopupState they started with: a
+        rebuild during their sleep replaces it, and they then do nothing."""
+
+        @guard_async
+        async def enter(_e=None):
+            ps = state["popup_state"]
+            token = ps.enter(key)
+            await asyncio.sleep(state["chart"]["hover_delay_ms"] / 1000)
+            if ps is state["popup_state"]:
+                _tile_open(key, ps.due(key, token))
+
+        @guard_async
+        async def leave(_e=None):
+            ps = state["popup_state"]
+            ps.leave(key)
+            await asyncio.sleep(_NH_LEAVE_SEC)
+            if ps is state["popup_state"] and ps.should_close(key):
+                _tile_close(key)
+
+        @guard
+        def box_enter(_e=None):
+            state["popup_state"].set_inside(key, True)
+
+        @guard
+        def box_leave(_e=None):
+            state["popup_state"].set_inside(key, False)
+            _tile_close(key)
+
+        @guard
+        def shown(e):
+            # Quasar closes a menu by itself too (Escape, a click outside it):
+            # that is a close like any other, or the rules would think it open.
+            if not e.value and state["popups"].get(key) is p:
+                _tile_close(key)
+
+        tile_el.on("mouseenter", enter)
+        tile_el.on("click", enter)
+        tile_el.on("mouseleave", leave)
+        box.on("mouseenter", box_enter)
+        box.on("mouseleave", box_leave)
+        p["menu"].on_value_change(shown)
+
+    def _tile_open(key, prev):
+        """Open ``key``'s popup; ``prev`` is PopupState.due's answer: None does
+        nothing at all, a key is the popup this one displaces."""
+        if prev is None:
+            return
+        if prev:
+            _tile_close(prev)
+        p = state["popups"].get(key)
+        if p is None:
+            state["popup_state"].closed(key)
+            return
+        settings = state["chart"]
+        if p["slot"] is not None and market_chart.popup_has_chart(
+                {"chart_symbol": p["symbol"]}, settings):
+            url = market_chart.chart_url(p["symbol"], settings)
+            p["slot"].clear()
+            with p["slot"]:
+                ui.element("iframe").props(
+                    f'src="{url}" frameborder="0"').classes(
+                    "w-[400px] h-[220px] border-0")
+        p["menu"].open()
+
+    def _tile_close(key):
+        """Close ``key``'s popup and drop its chart. Safe to call twice: the
+        grace timer and a displacing open can both close the same key."""
+        p = state["popups"].get(key)
+        if p is not None:
+            p["menu"].close()
+            if p["slot"] is not None:
+                p["slot"].clear()
+        state["popup_state"].closed(key)
+
     def _build_card(t, card):
         """The holdings card: the fund's name, its top holdings with price and
         move from the previous close, and the date the lists were checked."""
         rows = []
         n = len(card.get("rows") or [])
-        with ui.tooltip().props("delay=250").classes(
-                f"{_FRAME_BG} border {_FRAME_EDGE} rounded-[10px] "
-                "px-3 py-[10px] max-w-[410px] shadow-lg"):
-            with ui.column().classes("gap-[5px]"):
-                ui.label(t.get("description", "")).classes(
-                    f"{_PRICE_TXT} text-[12px] font-medium")
-                ui.label(f"TOP {n} HOLDINGS" if n else "HOLDINGS").classes(
-                    f"{_FAINT_TXT} text-[9.5px] tracking-[.18em]")
-                if card.get("note"):
-                    ui.label(card["note"]).classes(f"{_SYM_TXT} text-[11px]")
-                for r in card.get("rows") or []:
-                    tx, d = holding_text(r), holding_direction(r)
-                    with ui.row().classes("items-center gap-3 no-wrap"):
-                        ui.label(tx["symbol"]).classes(_CARD_SYM)
-                        ui.label(tx["name"]).classes(_CARD_NAME)
-                        px = ui.label(tx["last"]).classes(
-                            f"{_CARD_NUM} {_PRICE_TXT} w-[64px]")
-                        ch = ui.label(tx["change"]).classes(
-                            f"{_CARD_NUM} {change_text_class(d)} w-[72px]")
-                    rows.append({"px": px, "ch": ch, "dir": d})
-                foot = ui.label(card_footer(state["holdings"])).classes(
-                    f"{_FAINT_TXT} text-[10px] mt-[3px]")
+        with ui.column().classes("gap-[5px] max-w-[410px]"):
+            ui.label(t.get("description", "")).classes(
+                f"{_PRICE_TXT} text-[12px] font-medium")
+            ui.label(f"TOP {n} HOLDINGS" if n else "HOLDINGS").classes(
+                f"{_FAINT_TXT} text-[9.5px] tracking-[.18em]")
+            if card.get("note"):
+                ui.label(card["note"]).classes(f"{_SYM_TXT} text-[11px]")
+            for r in card.get("rows") or []:
+                tx, d = holding_text(r), holding_direction(r)
+                with ui.row().classes("items-center gap-3 no-wrap"):
+                    ui.label(tx["symbol"]).classes(_CARD_SYM)
+                    ui.label(tx["name"]).classes(_CARD_NAME)
+                    px = ui.label(tx["last"]).classes(
+                        f"{_CARD_NUM} {_PRICE_TXT} w-[64px]")
+                    ch = ui.label(tx["change"]).classes(
+                        f"{_CARD_NUM} {change_text_class(d)} w-[72px]")
+                rows.append({"px": px, "ch": ch, "dir": d})
+            foot = ui.label(card_footer(state["holdings"])).classes(
+                f"{_FAINT_TXT} text-[10px] mt-[3px]")
         state["cards"][t.get("display")] = {"rows": rows, "foot": foot}
 
     def _paint_cards():
@@ -1010,7 +1129,11 @@ def render():
                        add="opacity-[.62]" if cells["stale"] else "opacity-100")
 
     def _paint(payload):
-        if state["built"]:
+        # Which popups have a chart is decided when the board is built, so a
+        # flip of the chart switch rebuilds it; anything else is read at hover.
+        chart = market_chart.chart_settings(payload)
+        if state["built"] and chart["enabled"] == state["chart"]["enabled"]:
+            state["chart"] = chart
             _update(payload)
         else:
             _build(payload)

@@ -829,3 +829,89 @@ def test_each_count_opens_its_sectors_on_hover():
     assert 'on("mouseenter"' in src
     assert "NEW_HIGHS_DETAIL_VIEW" in src
     assert market.NEW_HIGHS_DETAIL_VIEW == "market:new_highs_detail"
+
+
+# ── hover a tile: its popup and TradingView chart (2026-12-04) ───────────────
+def _market_tree():
+    import ast
+    import inspect
+    return ast.parse(inspect.getsource(market))
+
+
+def test_tiles_no_longer_use_tooltips():
+    import inspect
+    src = inspect.getsource(market)
+    assert 'ui.tooltip(t.get("description"' not in src
+    assert "delay=250" not in src
+
+
+def test_chart_frame_is_built_only_on_open():
+    import ast
+    import inspect
+    src = inspect.getsource(market)
+    assert src.count('ui.element("iframe")') == 1
+    tree = _market_tree()
+    owners = []
+    for fn in ast.walk(tree):
+        if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        # The innermost function whose own body (not a nested def) holds it.
+        for node in ast.walk(fn):
+            if (isinstance(node, ast.Constant) and node.value == "iframe"
+                    and fn.lineno <= node.lineno <= fn.end_lineno):
+                inner = [f for f in ast.walk(fn)
+                         if f is not fn
+                         and isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef))
+                         and f.lineno <= node.lineno <= f.end_lineno]
+                if not inner:
+                    owners.append(fn.name)
+    assert owners == ["_tile_open"]
+
+
+def test_repaint_never_touches_popups():
+    import ast
+    tree = _market_tree()
+    found = {}
+    for fn in ast.walk(tree):
+        if isinstance(fn, ast.FunctionDef) and fn.name in ("_update", "_paint_cards"):
+            names = {n.id for n in ast.walk(fn) if isinstance(n, ast.Name)}
+            consts = {n.value for n in ast.walk(fn)
+                      if isinstance(n, ast.Constant) and isinstance(n.value, str)}
+            found[fn.name] = "popups" in names or "popups" in consts \
+                or "popup_state" in consts
+    assert found == {"_update": False, "_paint_cards": False}
+
+
+def test_each_tile_with_a_chart_gets_a_popup_menu_and_expand(monkeypatch):
+    """Built: one hover menu per tile, an Expand button only where the tile
+    has a chart symbol and the payload's chart is on, and no chart frame
+    until a popup opens."""
+    from nicegui import ui
+    payload = _board_payload()
+    payload["chart"] = {"enabled": True, "interval": "5", "theme": "dark",
+                        "hover_delay_ms": 500, "timezone": "America/Chicago"}
+    payload["categories"][1]["tiles"][0]["chart_symbol"] = "AMEX:SPY"
+    payload["categories"][1]["tiles"][1]["chart_symbol"] = "NASDAQ:QQQ"
+    els = _render_market(monkeypatch, payload)
+    menus = [e for e in els if isinstance(e, ui.menu)
+             and "no-parent-event" in e.props]
+    # three tiles, plus the six new highs / lows count menus
+    assert len(menus) == 3 + 6
+    expand = [e for e in els if isinstance(e, ui.button)
+              and getattr(e, "text", "") == "Expand"]
+    assert len(expand) == 2
+    # A real link to the full chart, opened by the browser in a new tab.
+    assert {e.props.get("href") for e in expand} == {
+        "https://www.tradingview.com/chart/?symbol=AMEX%3ASPY",
+        "https://www.tradingview.com/chart/?symbol=NASDAQ%3AQQQ"}
+    assert {e.props.get("target") for e in expand} == {"_blank"}
+    assert not [e for e in els if getattr(e, "tag", "") == "iframe"]
+
+
+def test_no_chart_block_means_no_expand(monkeypatch):
+    from nicegui import ui
+    payload = _board_payload()
+    payload["categories"][1]["tiles"][0]["chart_symbol"] = "AMEX:SPY"
+    els = _render_market(monkeypatch, payload)
+    assert not [e for e in els if isinstance(e, ui.button)
+                and getattr(e, "text", "") == "Expand"]
