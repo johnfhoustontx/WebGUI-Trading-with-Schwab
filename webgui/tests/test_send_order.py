@@ -111,6 +111,7 @@ def test_no_public_module_reaches_live_orders():
     detail panel's LAZY import of ``live_order_link`` (next test)."""
     allowed = {"send_order.py", "idea_banner.py", "live_unlock.py", "live_orders.py"}
     for path in [ROOT / "live_main.py", ROOT / "live_screens.py", ROOT / "shell.py",
+                 ROOT / "frame.py", ROOT / "market_hours.py",
                  *(ROOT / "pages").rglob("*.py")]:
         if path.name in allowed or "tests" in path.parts:
             continue

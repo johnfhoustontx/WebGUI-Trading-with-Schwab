@@ -2,8 +2,14 @@
 
 These import the module (which runs the @ui.page decorators) and inspect the
 NiceGUI page registry; they do NOT start the server.
+
+The rail, header and tab strip moved to ``frame.py`` on 2026-12-04 (the one
+site design). Tests that read that code's SOURCE read ``frame.build``; tests
+that patch a name the frame reads patch it on ``frame``.
 """
 from nicegui import Client
+
+import frame
 
 
 def test_shell_registers_all_pages():
@@ -608,7 +614,7 @@ def test_every_phase_has_a_pill_and_every_pill_class_is_styled():
 def test_the_pill_reads_the_configured_start_date(monkeypatch):
     import main
     from datetime import date
-    monkeypatch.setattr(main._market_calendar, "day_phases_from",
+    monkeypatch.setattr(frame._market_calendar, "day_phases_from",
                         lambda: date(2027, 1, 1))
     assert main.market_pill_parts(_pill_ct(2026, 12, 7, 4)) == (
         "MARKET CLOSED", "mkt-closed")
@@ -620,7 +626,7 @@ def test_a_failed_read_leaves_the_pill_closed(monkeypatch):
     def _boom(_now):
         raise RuntimeError("calendar unreadable")
 
-    monkeypatch.setattr(main._market_calendar, "day_phase", _boom)
+    monkeypatch.setattr(frame._market_calendar, "day_phase", _boom)
     assert main.market_pill_parts(_pill_ct(2026, 12, 7, 4)) == (
         "MARKET CLOSED", "mkt-closed")
 
@@ -631,7 +637,7 @@ def test_an_open_page_s_pill_follows_the_clock(monkeypatch):
     import main
     from nicegui import ui
     now = {"parts": ("PRE-MARKET", "mkt-extended")}
-    monkeypatch.setattr(main, "market_pill_parts", lambda: now["parts"])
+    monkeypatch.setattr(frame, "market_pill_parts", lambda: now["parts"])
     before = set(ui.context.client.elements)
     with ui.card():
         pill, text = main.mount_market_pill()
@@ -784,9 +790,10 @@ def test_hamburger_pins_instead_of_toggling_the_drawer():
     to pin/unpin — and the pin must PERSIST (it's a preference, not per-page)."""
     import inspect
     import main
-    src = inspect.getsource(main._layout)
+    src = inspect.getsource(frame.build)
     assert "drawer.toggle" not in src, "hamburger now pins, it does not hide the rail"
-    assert "_toggle_pin" in src
+    assert "owner.on_pin(drawer)" in src
+    assert "on_pin=_toggle_pin" in inspect.getsource(main._owner_hooks)
     assert "drawer_width(" in src, "the drawer's width comes from the pin state"
     assert 'app_settings.set("nav_pinned"' in inspect.getsource(main._toggle_pin)
 
@@ -831,6 +838,7 @@ def test_the_retired_dot_is_gone_for_good():
     import inspect
     import main
     assert "nav-dot" not in inspect.getsource(main)
+    assert "nav-dot" not in inspect.getsource(frame)
 
 
 def _nav_wrapper_of(badge):
@@ -1083,9 +1091,9 @@ def test_the_logo_is_the_menu_control_and_the_hamburger_is_gone():
     div, so keyboard focus and activation come for free."""
     import inspect
     import main
-    src = inspect.getsource(main._layout)
+    src = inspect.getsource(frame.build)
     assert "brand-mark-btn" in src
-    assert "_toggle_pin(drawer)" in src
+    assert "on_click=_toggle_pin" in src
     assert 'brand_lockup_html(mark=False)' in src
     # The hamburger survives ONLY as the no-logo fallback, so the icon may appear
     # at most once and must sit in the else branch.
@@ -1101,9 +1109,9 @@ def test_a_missing_logo_still_leaves_a_way_to_pin_the_menu(monkeypatch):
     control for the nav rail."""
     import inspect
     import main
-    src = inspect.getsource(main._layout)
+    src = inspect.getsource(frame.build)
     # Both branches wire the same handler.
-    assert src.count("_toggle_pin(drawer)") >= 2
+    assert src.count("on_click=_toggle_pin") >= 2
 
 
 def test_header_padding_and_logo_size_keep_the_bar_at_its_measured_height():
@@ -1403,8 +1411,8 @@ def test_app_name_comes_from_brand_config():
 
     assert theme.BRAND_NAME == "NeuralStrike"
     assert main.breadcrumb_trail("/no/such/route") == ["NeuralStrike"]
-    src = inspect.getsource(main)
-    assert "Schwab Trading" not in src, "stale app name left in main.py"
+    src = inspect.getsource(main) + inspect.getsource(frame)
+    assert "Schwab Trading" not in src, "stale app name left in main.py or frame.py"
 
 
 def test_dev_lockup_carries_a_dev_chip(monkeypatch, tmp_path):
@@ -1441,7 +1449,7 @@ def test_window_title_is_prefixed_in_dev(monkeypatch):
     import main
     from pages.options import theme
 
-    monkeypatch.setattr(main, "IS_DEV", True)
+    monkeypatch.setattr(frame, "IS_DEV", True)
     assert main.window_title() == f"DEV · {theme.BRAND_NAME}"
 
 
@@ -1450,7 +1458,7 @@ def test_window_title_is_unchanged_in_prod(monkeypatch):
     import main
     from pages.options import theme
 
-    monkeypatch.setattr(main, "IS_DEV", False)
+    monkeypatch.setattr(frame, "IS_DEV", False)
     assert main.window_title() == theme.BRAND_NAME
 
 
@@ -1601,7 +1609,7 @@ def test_nav_section_captions_and_their_derived_counts():
         None, "MARKETS", "STRATEGY", "ACCOUNT"]
     assert [len(e) for _c, e in main.NAV_SECTIONS] == [2, 5, 5, 2]
     # The renderer takes the count as an argument; the drawer passes len(entries).
-    src = inspect.getsource(main._layout)
+    src = inspect.getsource(frame.build)
     assert "_nav_section_header(caption, len(entries), first=(_i == 0))" in src
 
 
@@ -1620,7 +1628,7 @@ def test_the_landing_block_is_pinned_above_every_caption():
     caption, entries = main.NAV_SECTIONS[0]
     assert caption is None, "the landing block must carry NO caption"
     assert entries == [main._sec_page("/desk"), main._sec_page("/symbol")]
-    src = inspect.getsource(main._layout)
+    src = inspect.getsource(frame.build)
     assert "if caption is not None:" in src, (
         "the drawer must SKIP the header for a caption-less block")
 
@@ -1688,7 +1696,7 @@ def test_stop_all_services_is_a_danger_button_and_never_sits_last():
     # not land on "stop the whole stack".
     assert [p for p, _l, _i in main.SYSTEM_RAIL] == [
         "/status", "/settings", "/terminate", "/logout"]
-    src = inspect.getsource(main._layout)
+    src = inspect.getsource(frame.build)
     assert "_nav_danger_link(" in src, "the danger route gets its own renderer"
     # It claims no active state (a navy active wash under a rose outline reads as
     # a rendering bug) and carries no dot.
@@ -1705,7 +1713,7 @@ def test_the_rail_order_comment_states_the_reasoning_that_now_applies():
     """
     import pathlib
     src = (pathlib.Path(__file__).resolve().parents[1]
-           / "main.py").read_text(encoding="utf-8")
+           / "frame.py").read_text(encoding="utf-8")
     assert "never sits mid-list where Settings is aimed for" not in src, (
         "the old last-slot rationale survived the reorder")
     # Scoped to the block that actually argues the position: a match anywhere in
@@ -1992,7 +2000,7 @@ def test_the_nav_column_never_wraps():
     Nothing about the row itself was wrong, which is what made it hard to find."""
     import inspect
     import main
-    src = inspect.getsource(main._layout)
+    src = inspect.getsource(frame.build)
     assert "flex-nowrap" in src, \
         "the nav column must not wrap, or a tall menu breaks into two columns"
 
@@ -2008,9 +2016,9 @@ def test_window_title_tags_the_PAGE_title_not_just_the_default(monkeypatch):
     """
     import main
 
-    monkeypatch.setattr(main, "IS_DEV", True)
+    monkeypatch.setattr(frame, "IS_DEV", True)
     assert main.window_title("Market Scanner") == "DEV · Market Scanner"
-    monkeypatch.setattr(main, "IS_DEV", False)
+    monkeypatch.setattr(frame, "IS_DEV", False)
     assert main.window_title("Market Scanner") == "Market Scanner"
 
 

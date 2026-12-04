@@ -56,8 +56,8 @@ def test_a_failed_first_read_leaves_a_dash_and_never_breaks_the_header(
 
 
 def test_the_app_header_mounts_it_beside_the_market_pill():
-    import main
-    src = inspect.getsource(main)
+    import frame   # the app's header moved to frame.py (2026-12-04)
+    src = inspect.getsource(frame)
     mount = src.index("session_clock.mount()")
     pill = src.index("            mount_market_pill()")
     assert 0 < pill - mount < 200, "the countdown is not next to the pill"

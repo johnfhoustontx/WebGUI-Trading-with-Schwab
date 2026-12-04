@@ -61,5 +61,5 @@ def test_dismissed_ids_are_bounded():
 
 def test_the_banner_lives_in_the_private_layout_only():
     assert "idea_banner" in (ROOT / "main.py").read_text(encoding="utf-8")
-    for name in ("live_main.py", "shell.py", "live_screens.py"):
+    for name in ("live_main.py", "shell.py", "frame.py", "live_screens.py"):
         assert "idea_banner" not in (ROOT / name).read_text(encoding="utf-8"), name

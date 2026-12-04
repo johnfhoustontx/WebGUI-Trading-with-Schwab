@@ -3,15 +3,13 @@
 The wiring (timer, audio element, badge UI) lives in main.py's _layout; this
 module holds only the decision logic so it can be tested without NiceGUI.
 """
-import datetime as dt
-from zoneinfo import ZoneInfo
 
 from pages.options.scanner import _sig_key
 from shared.market_calendar import is_holiday as _cal_is_holiday
-from shared.market_calendar import is_trading_day as _cal_is_trading_day
 
-CT = ZoneInfo("America/Chicago")
-_OPEN, _CLOSE = dt.time(8, 0), dt.time(15, 0)   # CT trading window
+# The trading window lives in ``market_hours`` so the frame can read it
+# without importing this module (which imports the scanner page).
+from market_hours import _CLOSE, _OPEN, CT, in_market_hours  # noqa: F401 -- alerts.CT / alerts.in_market_hours are read by desk.py, main.py and tests
 
 # NYSE full-closure holidays come from shared/market_calendar.py — the one
 # calendar the whole stack now reads, derived algorithmically so there is no
@@ -72,17 +70,6 @@ def qualifying_new(scan, alerted, min_score):
 def new_signal_text(n):
     """In-app toast text for ``n`` new qualifying scanner signals (singular/plural)."""
     return f"{n} new scanner signal" + ("" if n == 1 else "s")
-
-
-def in_market_hours(now):
-    """True on a trading day within 08:00–15:00 CT (now is a tz-aware datetime).
-
-    A trading day is a weekday that is NOT an NYSE full-closure holiday, so
-    market-hours-gated alerts (scanner chimes + health/staleness alerts) stay
-    silent on weekends AND holidays.
-    """
-    ct = now.astimezone(CT)
-    return _cal_is_trading_day(ct.date()) and _OPEN <= ct.time() <= _CLOSE
 
 
 def should_alert(settings, qualifying, now):

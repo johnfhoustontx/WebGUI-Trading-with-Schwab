@@ -236,7 +236,7 @@ def test_no_screenshot_cookie_is_honoured():
     """The ``ns_capture`` cookie suppressed the reconnect banner. Nothing sets
     it now, and a leftover reader would let anyone who sets it by hand hide the
     one warning that says the trading UI stopped updating."""
-    for name in ("shell.py", "main.py", "live_main.py"):
+    for name in ("shell.py", "frame.py", "main.py", "live_main.py"):
         src = (pathlib.Path(__file__).resolve().parents[1] / name).read_text(encoding="utf-8")
         # Whole words: main.py's ``options_captured_page`` contains the letters.
         assert not re.search(r"\b(ns_capture|CAPTURE_COOKIE)\b", src), name
@@ -466,3 +466,69 @@ def test_both_content_columns_carry_the_app_scope():
     # 16 + pb-10 = pb-14, the same clearance in the same place.
     assert '_CONTENT = "ns-app w-full p-8 gap-3 pb-14"' in \
         (webgui / "live_main.py").read_text(encoding="utf-8")
+
+
+# --- the frame: the second seam (docs/plans/2026-12-04-one-site-plan.md) ----
+
+# What ``frame.py`` may import beyond the stdlib, as full module names. CLOSED,
+# like the shell's list above: an addition is a decision, and ``main``,
+# ``bus_client``, ``app_settings``, ``auth*``, ``login_page``, ``alerts``,
+# ``proxy`` or a page module appearing here would mean the public process had
+# started loading the owner's code.
+_FRAME_IMPORTS = {
+    "nicegui.ui", "shell", "page_help", "market_hours", "repo_paths",
+    "pages.session_clock", "pages.options.theme", "pages.ui_guard",
+    "shared.market_calendar",
+}
+
+
+def _frame_imports() -> set[str]:
+    import importlib.util
+    import sys
+    src = pathlib.Path(__file__).resolve().parents[1] / "frame.py"
+    names = set()
+    for node in ast.walk(ast.parse(src.read_text(encoding="utf-8"))):
+        if isinstance(node, ast.Import):
+            names |= {a.name for a in node.names}
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            for a in node.names:
+                full = f"{node.module}.{a.name}"
+                try:
+                    is_mod = importlib.util.find_spec(full) is not None
+                except ModuleNotFoundError:
+                    is_mod = False
+                names.add(full if is_mod else node.module)
+    return {n for n in names if n.split(".")[0] not in sys.stdlib_module_names}
+
+
+def test_frame_imports_only_its_closed_list():
+    assert _frame_imports() == _FRAME_IMPORTS
+
+
+_FRAME_PROBE = r"""
+import sys
+sys.path.insert(0, r"%s")
+sys.path.insert(0, r"%s")
+import frame
+print("LOADED:" + ",".join(sorted(sys.modules)))
+"""
+
+
+def test_frame_never_imports_main_transitively():
+    """A fresh interpreter, so a module an earlier test loaded cannot hide a
+    transitive import: what ``import frame`` loads is what the public process
+    pays, and none of the owner's modules may be in it."""
+    import subprocess
+    import sys
+    webgui = pathlib.Path(__file__).resolve().parents[1]
+    probe = _FRAME_PROBE % (webgui.parent, webgui)
+    r = subprocess.run([sys.executable, "-c", probe], cwd=webgui,
+                       capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    line = r.stdout.strip().splitlines()[-1]
+    assert line.startswith("LOADED:"), r.stdout
+    loaded = set(line[len("LOADED:"):].split(","))
+    forbidden = {"main", "bus_client", "app_settings", "auth", "auth_store",
+                 "auth_middleware", "login_page", "alerts", "proxy"}
+    assert not (loaded & forbidden), sorted(loaded & forbidden)
+    assert not any(m.startswith("pages.options.scanner") for m in loaded)
