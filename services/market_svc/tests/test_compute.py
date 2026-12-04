@@ -511,3 +511,61 @@ def test_fetch_daily_returns_none_on_an_error_status(monkeypatch):
         def json(self): return {}
     monkeypatch.setattr(compute._SESSION, "get", lambda *a, **k: _Resp())
     assert compute.fetch_daily("$ADVN") is None
+
+
+# ---- TradingView chart symbol on each tile --------------------------------
+
+_CHART_CFG = {"enabled": True, "interval": "5", "theme": "dark",
+              "hover_delay_ms": 500, "timezone": "America/Chicago", "symbols": {}}
+
+
+def _entry(display=None, kind=None, root=None, entries=None):
+    for e in entries if entries is not None else symbols.symbol_map():
+        if display is not None and e["display"] == display:
+            return e
+        if kind is not None and e["kind"] == kind:
+            return e
+        if root is not None and e.get("future_root") == root:
+            return e
+    raise AssertionError("no such entry")
+
+
+def test_plain_ticker_passes_through():
+    assert compute.chart_symbol(_entry("SPY"), _CHART_CFG) == "SPY"
+    assert compute.chart_symbol(_entry("XLE"), _CHART_CFG) == "XLE"
+
+
+def test_mapped_index():
+    cfg = dict(_CHART_CFG, symbols={"VIX": "CBOE:VIX"})
+    assert compute.chart_symbol(_entry("VIX"), cfg) == "CBOE:VIX"
+
+
+def test_futures_map_by_root_across_a_roll():
+    cfg = dict(_CHART_CFG, symbols={"/ES": "CME_MINI:ES1!"})
+    for day in (date(2026, 12, 20), date(2027, 3, 1)):
+        e = _entry(root="/ES", entries=symbols.symbol_map(day))
+        assert compute.chart_symbol(e, cfg) == "CME_MINI:ES1!"
+
+
+def test_blank_mapping_and_unmapped_dollar_symbol_mean_no_chart():
+    cfg = dict(_CHART_CFG, symbols={"Put/Call": ""})
+    assert compute.chart_symbol(_entry("Put/Call"), cfg) is None
+    foo = {"display": "FOO", "kind": "quote", "quote_symbol": "$FOO"}
+    assert compute.chart_symbol(foo, _CHART_CFG) is None
+    assert compute.chart_symbol(_entry(kind="spread"), _CHART_CFG) is None
+    assert compute.chart_symbol(_entry(kind="basket"), _CHART_CFG) is None
+
+
+def test_disabled_means_no_symbols():
+    cfg = dict(_CHART_CFG, enabled=False)
+    d = compute.build_dashboard(_raw(), sector_pcr=0.99, proxy_up=True, charts_cfg=cfg)
+    tiles = [t for c in d["categories"] for t in c["tiles"]]
+    assert tiles and all(t["chart_symbol"] is None for t in tiles)
+
+
+def test_payload_carries_chart_settings():
+    from shared.contracts.market import MarketDashboard
+    d = compute.build_dashboard(_raw(), sector_pcr=0.99, proxy_up=True)
+    assert d["chart"] == {"enabled": True, "interval": "5", "theme": "dark",
+                          "hover_delay_ms": 500, "timezone": "America/Chicago"}
+    assert MarketDashboard.model_validate(d).chart == d["chart"]

@@ -5,6 +5,7 @@ I/O seams (``fetch_raw_quotes`` / ``read_sector_pcr``) are thin + defensive;
 the coverage. All defensive — a fetch/parse failure degrades to no-data tiles.
 """
 import logging
+import re
 import time
 
 import requests
@@ -12,6 +13,7 @@ import requests
 from repo_paths import PROXY_URL
 from services import _proxy  # noqa: F401 — also puts schwab-proxy on sys.path
 from services.market_svc import classify, symbols
+from shared import market_charts_config
 
 import proxy_client  # noqa: E402 — importable once services._proxy has loaded
 
@@ -238,6 +240,28 @@ def _tile_base(entry):
     return t
 
 
+_PLAIN_TICKER = re.compile(r"^[A-Z][A-Z.]{0,5}$")
+
+
+def chart_symbol(entry, cfg):
+    """The TradingView name a tile's hover chart shows, or None for no chart.
+
+    A tile is keyed by its futures root (stable across a roll) or its display.
+    The operator's ``[symbols]`` map wins (``""`` = no chart); otherwise only a
+    plain quoted ticker passes through, so a ``$``-index or a derived tile
+    never charts a wrong instrument."""
+    if not cfg.get("enabled"):
+        return None
+    key = entry.get("future_root") or entry["display"]
+    mapped = (cfg.get("symbols") or {}).get(key)
+    if mapped is not None:
+        return mapped or None
+    sym = entry.get("quote_symbol")
+    if entry.get("kind") == "quote" and isinstance(sym, str) and _PLAIN_TICKER.match(sym):
+        return sym
+    return None
+
+
 def _attach_prem(t, e, symbol_prem):
     """Attach a per-symbol call/put premium skew (``prem_skew_pct``) to a tile
     flagged ``prem`` in the symbol map. A quote tile looks itself up by
@@ -283,7 +307,7 @@ def rank_tiles(tiles):
 
 
 def build_dashboard(raw, *, sector_pcr, proxy_up, net_prem=None, symbol_prem=None,
-                    entries=None):
+                    entries=None, charts_cfg=None):
     """Assemble the ordered categories→tiles payload (pure).
 
     ``net_prem`` = the dollar-weighted call/put premium skew aggregate
@@ -295,9 +319,12 @@ def build_dashboard(raw, *, sector_pcr, proxy_up, net_prem=None, symbol_prem=Non
     that was actually quoted."""
     if entries is None:
         entries = symbols.symbol_map()
+    if charts_cfg is None:
+        charts_cfg = market_charts_config.load()
     tiles_by_cat = {c: [] for c in symbols.CATEGORY_ORDER}
     for e in entries:
         t = _tile_base(e)
+        t["chart_symbol"] = chart_symbol(e, charts_cfg)
         if e["kind"] == "quote":
             n = _leg(raw, e["quote_symbol"])
             if n is None:
@@ -371,7 +398,10 @@ def build_dashboard(raw, *, sector_pcr, proxy_up, net_prem=None, symbol_prem=Non
             tiles_by_cat[c] = rank_tiles(tiles_by_cat[c])
     categories = [{"category": c, "tiles": tiles_by_cat[c]}
                   for c in symbols.CATEGORY_ORDER if tiles_by_cat[c]]
-    return {"categories": categories, "proxy_up": proxy_up, "errors": []}
+    chart = {k: charts_cfg[k] for k in
+             ("enabled", "interval", "theme", "hover_delay_ms", "timezone")}
+    return {"categories": categories, "proxy_up": proxy_up, "errors": [],
+            "chart": chart}
 
 
 def collect(bus):

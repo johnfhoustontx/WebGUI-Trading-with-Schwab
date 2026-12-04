@@ -21,6 +21,8 @@ class MarketDashboard(_Base):
     categories: list[dict] = []
     proxy_up: bool = False
     errors: list = []
+    # Hover-chart settings (enabled, interval, theme, hover_delay_ms, timezone).
+    chart: dict = {}
 
 
 class MarketSummary(_Base):
