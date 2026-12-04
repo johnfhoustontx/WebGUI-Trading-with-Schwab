@@ -4,12 +4,16 @@ For checking a page in a real browser without the login or a dev stack (there
 is no dev environment - CLAUDE.md "Environments"). A fake Bus stands in for
 Redis; ``--seed file.json`` fills it with ``{view: payload}`` first. The page
 is drawn in the same ``ns-app`` content column, with the same CSS, that both
-entrypoints give it - but with no nav rail or header.
+entrypoints give it - with no nav rail or header unless ``--frame ROUTE`` asks
+for the app's frame (``webgui/frame.py``) around it, built as if ROUTE were the
+page open: the website's frame with ``--public``, else the app's, with zero
+badges, an empty status card and a pin that is not saved.
 
     python tools/ui_harness.py settings --port 9591
     python tools/ui_harness.py options.paper --seed seed.json
     python tools/ui_harness.py symbol --seed seed.json --kwargs '{"symbol": "SPY"}'
     python tools/ui_harness.py options.scanner --seed seed.json --public
+    python tools/ui_harness.py desk --frame /desk --public
 
 Not a test and never for prod: with a fake Bus no command is executed.
 
@@ -103,7 +107,13 @@ def parse_args(argv=None):
                          "with the published route map and a bus that refuses "
                          "commands, set before the page is imported (as "
                          "live_main does). For a page live_screens publishes.")
+    ap.add_argument("--frame", default=None, metavar="ROUTE",
+                    help="Draw the app's frame (rail, header, tab strip) around "
+                         "the page, as if ROUTE (e.g. /desk) were open. With "
+                         "--public it is the website's frame.")
     args = ap.parse_args(argv)
+    if args.frame is not None and not args.frame.startswith("/"):
+        ap.error("--frame takes a route, e.g. /desk")
     args.render_kwargs = {}
     if args.kwargs:
         try:
@@ -116,6 +126,32 @@ def parse_args(argv=None):
             ap.error("--kwargs must be a JSON object, e.g. '{\"symbol\": \"SPY\"}'")
         args.render_kwargs = parsed
     return args
+
+
+def harness_owner():
+    """The private frame's hooks for a harness: nothing is counted, the status
+    card is empty, and the pin flips the drawer in place without writing the
+    ``nav_pinned`` setting (a harness must not change the owner's settings)."""
+    import frame
+    state = {"pinned": False}
+
+    def _pin(drawer):
+        state["pinned"] = not state["pinned"]
+        drawer.props(f"width={frame.drawer_width(state['pinned'])}")
+        if state["pinned"]:
+            drawer.classes(add="nav-pinned")
+        else:
+            drawer.classes(remove="nav-pinned")
+
+    return frame.OwnerHooks(
+        badge_count=lambda _route: 0,
+        on_row_dots=lambda *_a: None,
+        on_group_dots=lambda *_a: None,
+        on_tab_badge=lambda *_a: None,
+        status_card=lambda: None,
+        pinned=lambda: state["pinned"],
+        on_pin=_pin,
+    )
 
 
 def main(argv=None):
@@ -148,10 +184,19 @@ def main(argv=None):
         bus_client.set_read_only(True)
         shell.publish(live_screens.PUBLIC_ROUTES)
 
+    if args.frame:
+        # The frame's logo is a /static file, served as both entrypoints serve it.
+        from nicegui import app
+        app.add_static_files("/static", str(shell._STATIC_DIR))
+
     @ui.page("/")
     def _index():
         # The page-level CSS both entrypoints inject, in their order: the app
         # surface and fields BEFORE the subtab row, whose own rules must win.
+        # With --frame, the frame's CSS first, as main._layout injects it.
+        if args.frame:
+            import frame
+            ui.add_css(frame._NAV_CSS)
         for css in (shell.TABLE_CSS, theme.SURFACE_CSS, theme.APP_FIELD_CSS,
                     shell.SUBTAB_CSS, shell.PANEL_SCROLL_CSS, theme.TYPOGRAPHY_CSS):
             if css:
@@ -159,6 +204,16 @@ def main(argv=None):
         if theme.FONT_HEAD_HTML:
             ui.add_head_html(theme.FONT_HEAD_HTML)
         ui.colors(**theme.QUASAR_COLORS)
+        if args.frame:
+            from shared import site_nav
+            for css in (theme.NAV_THEME_CSS, theme.BRAND_CSS):
+                if css:
+                    ui.add_css(css)
+            if theme.BRAND_FONT_HEAD_HTML:
+                ui.add_head_html(theme.BRAND_FONT_HEAD_HTML)
+            frame.build(args.frame,
+                        owner=None if args.public else harness_owner(),
+                        site_links=site_nav.site_links() if args.public else ())
         with ui.column().classes("ns-app w-full p-4 gap-3 pb-10"):
             importlib.import_module(f"pages.{args.page}").render(**args.render_kwargs)
 

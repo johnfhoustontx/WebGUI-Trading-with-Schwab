@@ -231,7 +231,10 @@ def test_the_logo_goes_home_on_the_public_origin(published):
     assert home, "the logo must link to the site's Home"
     assert any('class="brand-mark"' in str(c._props.get("innerHTML", ""))
                for h in home for c in h.descendants())
-    assert not [e for e in made if isinstance(e, ui.button)]
+    # The one button is the phone-only menu button (Task 4): no pin control.
+    buttons = [e for e in made if isinstance(e, ui.button)]
+    assert [b._props.get("icon") for b in buttons] == ["menu"]
+    assert "ns-phone-only" in buttons[0].classes
     assert frame.nav_pin_tooltip() not in _texts(made)
 
 
@@ -278,3 +281,110 @@ def test_the_owner_frame_is_unchanged_by_public_mode():
         assert label in texts, label
     assert calls == ["status_card"]
     assert repo_paths.SITE_HOST.upper() not in texts
+
+
+# --- the phone layout (Task 4) ----------------------------------------------
+
+def _drawer(made):
+    from nicegui import ui
+    found = [e for e in made if isinstance(e, ui.left_drawer)]
+    assert len(found) == 1
+    return found[0]
+
+
+def test_the_drawer_switches_to_an_overlay_below_the_phone_width(published):
+    from pages.options import theme
+    props = _drawer(_built("/desk"))._props
+    assert props.get("behavior") == "default"
+    assert str(props.get("breakpoint")) == str(theme.FRAME_PHONE_PX)
+    assert props.get("show-if-above") is True
+
+
+def test_the_drawer_is_not_forced_open_on_a_phone(published):
+    """Measured at 390px: ``value=True`` left the rail open over the page, since
+    NiceGUI pins a True drawer open at every width. ``None`` lets the
+    breakpoint decide."""
+    assert _drawer(_built("/desk")).value is None
+
+
+def test_the_owner_drawer_is_the_same_overlay():
+    from pages.options import theme
+    props = _drawer(_built("/desk", owner=_stub_owner([])))._props
+    assert props.get("behavior") == "default"
+    assert str(props.get("breakpoint")) == str(theme.FRAME_PHONE_PX)
+
+
+def test_the_frame_css_carries_the_phone_block():
+    import frame
+    from pages.options import theme
+    assert f"@media (max-width: {theme.FRAME_PHONE_PX - 1}px)" in frame._NAV_CSS
+    assert "@media (max-width: 959px)" in frame._NAV_CSS
+    phone = frame._NAV_CSS.split("@media (max-width: 959px)", 1)[1]
+    for rule in (".nav-drawer .nav-label", ".nav-drawer .nav-sep",
+                 ".ns-phone-hide"):
+        assert rule in phone, rule
+
+
+class _FakeDrawer:
+    def __init__(self):
+        self.toggled = 0
+        self.width = None
+
+    def toggle(self):
+        self.toggled += 1
+
+    def props(self, s):
+        self.width = s
+        return self
+
+
+def _click_logo(monkeypatch, width, owner):
+    import asyncio
+
+    import frame
+
+    async def _js(_code, *a, **k):
+        if isinstance(width, Exception):
+            raise width
+        return width
+
+    monkeypatch.setattr(frame.ui, "run_javascript", _js)
+    drawer = _FakeDrawer()
+    asyncio.run(frame._logo_clicked(drawer, owner))
+    return drawer
+
+
+def test_the_logo_opens_the_drawer_on_a_phone(monkeypatch):
+    """Review Focus 4: on a phone the logo must open the menu -- the pin has
+    nothing to pin there -- and on a desktop it must still pin."""
+    import frame
+    pins = []
+    owner = frame.OwnerHooks(
+        badge_count=lambda _p: 0, on_row_dots=lambda *_a: None,
+        on_group_dots=lambda *_a: None, on_tab_badge=lambda *_a: None,
+        status_card=lambda: None, pinned=lambda: False, on_pin=pins.append)
+    phone = _click_logo(monkeypatch, 390, owner)
+    assert phone.toggled == 1 and pins == []
+    assert phone.width == f"width={frame.NAV_WIDTH_OPEN}", \
+        "the slide-out shows the OPEN menu, labels and all"
+    desk = _click_logo(monkeypatch, 1600, owner)
+    assert desk.toggled == 0 and pins == [desk]
+
+
+def test_a_failed_width_read_keeps_the_desktop_pin(monkeypatch):
+    import frame
+    pins = []
+    owner = frame.OwnerHooks(
+        badge_count=lambda _p: 0, on_row_dots=lambda *_a: None,
+        on_group_dots=lambda *_a: None, on_tab_badge=lambda *_a: None,
+        status_card=lambda: None, pinned=lambda: False, on_pin=pins.append)
+    d = _click_logo(monkeypatch, TimeoutError("no answer"), owner)
+    assert d.toggled == 0 and pins == [d]
+
+
+def test_the_public_frame_has_a_phone_menu_button(published):
+    from nicegui import ui
+    buttons = [e for e in _built("/desk") if isinstance(e, ui.button)]
+    assert len(buttons) == 1
+    assert buttons[0]._props.get("icon") == "menu"
+    assert "ns-phone-only" in buttons[0].classes

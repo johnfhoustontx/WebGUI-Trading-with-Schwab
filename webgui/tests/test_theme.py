@@ -669,3 +669,28 @@ def test_no_page_still_names_the_retired_aliases():
     hits = sorted(f.relative_to(pages).as_posix() for f in pages.rglob("*.py")
                   if "BTN_3D" in f.read_text(encoding="utf-8"))
     assert not hits, f"these still name the retired alias: {hits}"
+
+
+# --- [frame] phone_width: where the rail becomes a slide-out menu ----------
+
+def test_frame_phone_width_defaults_and_refuses_junk():
+    """A width the drawer's breakpoint and the phone CSS both read: junk must
+    fall back to 960, never raise, never reach the CSS as text."""
+    for junk in (None, {}, {"phone_width": "wide"}, {"phone_width": 0},
+                 {"phone_width": 100000}, {"phone_width": True},
+                 {"phone_width": 7.5}, "not a table"):
+        assert theme.frame_phone_px(junk) == 960, junk
+    assert theme.frame_phone_px({"phone_width": 720}) == 720
+    assert theme.frame_phone_px({"phone_width": 320}) == 320
+    assert theme.frame_phone_px({"phone_width": 2000}) == 2000
+
+
+def test_frame_phone_width_is_read_from_the_file(tmp_path):
+    cfg = tmp_path / "theme.toml"
+    cfg.write_text("[frame]\nphone_width = 720\n", encoding="utf-8")
+    assert theme.load_frame_phone_px(cfg) == 720
+    assert theme.load_frame_phone_px(tmp_path / "missing.toml") == 960
+
+
+def test_the_shipped_phone_width_is_960():
+    assert theme.FRAME_PHONE_PX == 960

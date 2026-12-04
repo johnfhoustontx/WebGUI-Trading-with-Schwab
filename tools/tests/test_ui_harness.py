@@ -149,3 +149,47 @@ def test_main_installs_the_deleted_slot_filter_before_serving(monkeypatch):
         assert served["host"] == "127.0.0.1"
     finally:
         log.filters[:] = saved
+
+
+# --- --frame: the page inside the app's frame (one-site plan, Task 4) -------
+
+def test_no_frame_unless_asked_for():
+    assert _harness().parse_args(["desk"]).frame is None
+
+
+def test_frame_names_the_active_route():
+    assert _harness().parse_args(["desk", "--frame", "/desk"]).frame == "/desk"
+
+
+def test_a_frame_route_must_be_a_path():
+    with pytest.raises(SystemExit):
+        _harness().parse_args(["desk", "--frame", "desk"])
+
+
+def test_the_harness_owner_counts_nothing_and_persists_nothing():
+    """The private frame in the harness: zero badges, an empty status card, and
+    a pin that flips the drawer in place without writing a setting."""
+    import frame
+    hooks = _harness().harness_owner()
+    assert isinstance(hooks, frame.OwnerHooks)
+    assert hooks.badge_count("/options/scanner") == 0
+    assert hooks.pinned() is False
+    hooks.status_card()                     # draws nothing, raises nothing
+
+    class _Drawer:
+        def __init__(self):
+            self.p, self.cls = [], []
+
+        def props(self, s):
+            self.p.append(s)
+            return self
+
+        def classes(self, add=None, remove=None):
+            self.cls.append((add, remove))
+            return self
+
+    d = _Drawer()
+    hooks.on_pin(d)
+    assert d.p == [f"width={frame.NAV_WIDTH_OPEN}"]
+    hooks.on_pin(d)
+    assert d.p[-1] == f"width={frame.NAV_WIDTH_RAIL}"

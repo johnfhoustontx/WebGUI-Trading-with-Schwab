@@ -286,3 +286,10 @@ pos        = "#2dd4a7"         # profit / credit
 neg        = "#fb5f7c"         # loss / debit
 accent     = "#22d3ee"         # the primary signal — a reading with no polarity
 warn       = "#f5b841"         # caution — near a breakeven, a stale quote
+
+[frame]                        # ── the app's frame: rail + header (both origins) ─
+# Below this window width (px) the left rail becomes a slide-out menu, opened
+# by the logo in the app and by the menu button on the website, and the header
+# drops the wordmark, the context crumbs and the session clock. 320..2000; any
+# other value is read as 960. Read at start: restart the web app after a change.
+phone_width = 960

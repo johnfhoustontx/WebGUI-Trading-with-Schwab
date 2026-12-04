@@ -787,12 +787,22 @@ def test_drawer_width_pinned_vs_rail():
 
 def test_hamburger_pins_instead_of_toggling_the_drawer():
     """The rail is always visible, so the hamburger's job changed from show/hide
-    to pin/unpin — and the pin must PERSIST (it's a preference, not per-page)."""
+    to pin/unpin — and the pin must PERSIST (it's a preference, not per-page).
+
+    Since 2026-12-04 the PHONE is the exception: below the phone width the rail
+    is a closed slide-out, and the logo opens it (``_open_phone_menu``, the one
+    place that toggles). On a wider window the logo still only pins."""
     import inspect
     import main
     src = inspect.getsource(frame.build)
     assert "drawer.toggle" not in src, "hamburger now pins, it does not hide the rail"
-    assert "owner.on_pin(drawer)" in src
+    assert "_logo_clicked(drawer, owner)" in src
+    clicked = inspect.getsource(frame._logo_clicked)
+    assert "owner.on_pin(drawer)" in clicked
+    assert "drawer.toggle" not in clicked, "only _open_phone_menu toggles"
+    phone, _sep, desktop = clicked.partition("elif owner is not None:")
+    assert "theme.FRAME_PHONE_PX" in phone and "_open_phone_menu(drawer)" in phone
+    assert "owner.on_pin(drawer)" in desktop
     assert "on_pin=_toggle_pin" in inspect.getsource(main._owner_hooks)
     assert "drawer_width(" in src, "the drawer's width comes from the pin state"
     assert 'app_settings.set("nav_pinned"' in inspect.getsource(main._toggle_pin)
@@ -1095,11 +1105,14 @@ def test_the_logo_is_the_menu_control_and_the_hamburger_is_gone():
     assert "brand-mark-btn" in src
     assert "on_click=_toggle_pin" in src
     assert 'brand_lockup_html(mark=False)' in src
-    # The hamburger survives ONLY as the no-logo fallback, so the icon may appear
-    # at most once and must sit in the else branch.
-    assert src.count('icon="menu"') == 1
-    before, after = src.split('icon="menu"', 1)
-    assert "else:" in before.rsplit("if _mark:", 1)[-1], \
+    # In the APP the hamburger survives ONLY as the no-logo fallback, so the icon
+    # may appear at most once in the owner's branch and must sit in its else.
+    # (The website's branch, before ``elif _mark:``, has a phone-only menu
+    # button of its own, since its logo is a link home.)
+    owner_branch = src.split("elif _mark:", 1)[1]
+    assert owner_branch.count('icon="menu"') == 1
+    before, after = owner_branch.split('icon="menu"', 1)
+    assert "else:" in before, \
         "the hamburger must be the fallback, not the primary control"
 
 

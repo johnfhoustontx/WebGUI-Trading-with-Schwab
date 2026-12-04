@@ -1216,6 +1216,40 @@ TYPOGRAPHY_CSS = build_typography_css(THEME)   # injected app-wide by main._layo
 FONT_HEAD_HTML = build_font_head_html(THEME)   # "" when no [typography].font_url
 NAV_THEME_CSS = build_nav_css(THEME)           # "" when [menu] is all-default
 
+
+# ── The frame's phone width ([frame] phone_width) ───────────────────────────
+# A NUMBER, so it is read apart from load_theme, which takes string knobs only.
+_FRAME_PHONE_DEFAULT = 960
+_FRAME_PHONE_RANGE = (320, 2000)
+
+
+def frame_phone_px(section) -> int:
+    """``[frame].phone_width`` as a pixel width: an int in 320..2000, else 960.
+
+    Never raises. A bool is refused (it is an int to Python), and so is a float:
+    the value lands in a CSS media query and a Quasar breakpoint."""
+    v = section.get("phone_width") if isinstance(section, dict) else None
+    lo, hi = _FRAME_PHONE_RANGE
+    if isinstance(v, int) and not isinstance(v, bool) and lo <= v <= hi:
+        return v
+    return _FRAME_PHONE_DEFAULT
+
+
+def load_frame_phone_px(path=None) -> int:
+    """The configured phone width, from ``config/theme.toml`` and its local
+    override; 960 for a missing or unreadable file. Never raises."""
+    try:
+        if path is None:
+            from repo_paths import THEME_TOML
+            path = THEME_TOML
+        from shared import config_toml
+        return frame_phone_px(config_toml.read_layered(path).get("frame"))
+    except Exception:  # noqa: BLE001 - styling must never break app startup.
+        return _FRAME_PHONE_DEFAULT
+
+
+FRAME_PHONE_PX = load_frame_phone_px()   # the drawer breakpoint + phone CSS
+
 # ── Brand identity (header lockup) ──────────────────────────────────────────
 BRAND_NAME_A = THEME["brand"]["name_a"]        # "Neural" — the gold half
 BRAND_NAME_B = THEME["brand"]["name_b"]        # "Strike" — the blue half

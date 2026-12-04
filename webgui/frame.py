@@ -20,7 +20,7 @@ import market_hours
 import page_help
 from pages import session_clock
 from pages.options import theme
-from pages.ui_guard import guard
+from pages.ui_guard import guard, guard_async
 from repo_paths import IS_DEV, SITE_HOST
 from shared import market_calendar as _market_calendar
 from shell import (_CRUMB_CONTEXT, _CRUMB_LEAF, _SUBTAB_SLOT, _breadcrumb_leaf,
@@ -702,6 +702,31 @@ _NAV_CSS += f"""
     width: {NAV_WIDTH_OPEN}px !important; box-shadow: 0 12px 40px rgba(0,0,0,.5); }}
 """
 
+# THE PHONE LAYOUT, both origins ([frame] phone_width, theme.FRAME_PHONE_PX).
+# Below the width Quasar makes the drawer an overlay (``behavior=default`` with
+# that ``breakpoint``), closed until the logo (app) or the menu button (website)
+# opens it at the OPEN width (``_open_phone_menu``). Opened, it is the open menu:
+# the same "drawer is open" rules the pinned rail uses, keyed off the width
+# instead of .nav-pinned. These rules come LAST so each wins over its equally
+# specific rail rule above. The header drops what does not fit a phone's width
+# (.ns-phone-hide: the wordmark, the context crumbs, the session clock) and
+# keeps the leaf crumb and the market pill; .ns-phone-only is the website's
+# menu button, absent on a wide window.
+_NAV_CSS += f"""
+@media (min-width: {theme.FRAME_PHONE_PX}px) {{
+    .ns-phone-only {{ display: none !important; }}
+}}
+@media (max-width: {theme.FRAME_PHONE_PX - 1}px) {{
+    .nav-drawer .nav-title, .nav-drawer .nav-label {{ opacity: 1; }}
+    .nav-drawer .nav-sep {{ opacity: 0; }}
+    .nav-drawer .nav-alert-rail.nav-alert-on {{ display: none; }}
+    .nav-drawer .nav-alert-open.nav-alert-on {{ display: block; }}
+    .nav-drawer .nav-status-text {{ display: flex; }}
+    .nav-drawer .nav-status-count.nav-status-count-on {{ display: block; }}
+    .ns-phone-hide {{ display: none !important; }}
+}}
+"""
+
 
 def _help_tooltip(path: str) -> None:
     """Page-help tooltip mounted inside the CURRENT element (a nav tab / drawer
@@ -939,6 +964,31 @@ def _site_link(label: str, url: str) -> None:
             ui.label(label).classes("nav-label")
 
 
+def _open_phone_menu(drawer) -> None:
+    """Slide the menu out on a phone, at the OPEN width.
+
+    The width goes on the drawer's PROP, not in CSS: Quasar hides a closed
+    overlay by translating it left by that prop, so a CSS-only width would leave
+    the difference showing while the menu is closed."""
+    drawer.props(f"width={NAV_WIDTH_OPEN}")
+    drawer.toggle()
+
+
+async def _logo_clicked(drawer, owner: "OwnerHooks | None") -> None:
+    """The app's logo: on a phone it opens the menu, on a wider window it pins
+    the rail, as it always has. The width is the BROWSER's, asked at the click;
+    an unanswered ask keeps the desktop behaviour."""
+    try:
+        width = await ui.run_javascript("window.innerWidth")
+    except Exception:  # noqa: BLE001 - a lost answer is the desktop case.
+        width = None
+    if (isinstance(width, (int, float)) and not isinstance(width, bool)
+            and width < theme.FRAME_PHONE_PX):
+        _open_phone_menu(drawer)
+    elif owner is not None:
+        owner.on_pin(drawer)
+
+
 def build(active: str, *, owner: OwnerHooks | None,
           site_links: Sequence[tuple[str, str]] = ()) -> None:
     """The rail, the header and the group tab strip for the page at ``active``.
@@ -954,12 +1004,17 @@ def build(active: str, *, owner: OwnerHooks | None,
     status card and System rows sit in the app."""
     # Icon rail: laid out at the rail width (or the open width when pinned); the
     # _NAV_CSS :hover rule expands only the ASIDE over the content (see the rail
-    # comment there). behavior=desktop keeps Quasar from flipping it to a mobile
-    # overlay at narrow viewports.
+    # comment there). At or above the phone width (show-if-above) it is laid
+    # out as it always was; below it Quasar makes it a closed overlay, the
+    # slide-out menu (see the phone block in _NAV_CSS).
     _pinned = bool(owner.pinned()) if owner is not None else False
-    drawer = (ui.left_drawer(value=True, bordered=True)
+    # value=None, not True: NiceGUI pins a True drawer open at EVERY width, so a
+    # phone opened on a rail laid over the page. None is its "open above the
+    # breakpoint" mode (it sets show-if-above and asks the browser on connect).
+    drawer = (ui.left_drawer(value=None, bordered=True)
               .classes("nav-drawer" + (" nav-pinned" if _pinned else ""))
-              .props(f"behavior=desktop width={drawer_width(_pinned)}"))
+              .props(f"behavior=default breakpoint={theme.FRAME_PHONE_PX} "
+                     f"show-if-above width={drawer_width(_pinned)}"))
     with drawer:
         # flex-nowrap is load-bearing, and its absence was a LATENT bug this
         # redesign's section gaps finally tripped. NiceGUI's column wraps, and
@@ -1028,9 +1083,11 @@ def build(active: str, *, owner: OwnerHooks | None,
                 for label, url in site_links:
                     _site_link(label, url)
 
-    def _toggle_pin():
-        if owner is not None:
-            owner.on_pin(drawer)
+    @guard_async
+    async def _toggle_pin():
+        # Pins the rail on a wide window (owner.on_pin(drawer)); opens the
+        # slide-out menu on a phone. See _logo_clicked.
+        await _logo_clicked(drawer, owner)
 
     with ui.header().classes("items-center justify-between px-4"):
         # LEFT: hamburger · brand lockup · hairline · breadcrumb. The breadcrumb
@@ -1044,7 +1101,12 @@ def build(active: str, *, owner: OwnerHooks | None,
             _mark = brand_mark_src()
             if owner is None:
                 # The website's logo goes to the site's Home: a visitor has no
-                # pin to set, and the rail stays the unpinned icon rail.
+                # pin to set, and the rail stays the unpinned icon rail. On a
+                # phone the logo cannot also open the menu, so a menu button,
+                # drawn only below the phone width, does.
+                ui.button(icon="menu",
+                          on_click=lambda: _open_phone_menu(drawer)).props(
+                    "flat round dense color=white size=sm").classes("ns-phone-only")
                 if _mark:
                     with ui.link(target=_site_url()).classes(
                             "brand-mark-btn no-underline"):
@@ -1062,19 +1124,23 @@ def build(active: str, *, owner: OwnerHooks | None,
                 # asset, so this is a real path, not a defensive flourish.
                 ui.button(icon="menu", on_click=_toggle_pin).props(
                     "flat round dense color=white size=sm").tooltip(nav_pin_tooltip())
-            ui.html(brand_lockup_html(mark=False))
-            ui.element("div").classes("w-px h-[22px] bg-white/[0.09] mx-1 flex-none")
+            ui.html(brand_lockup_html(mark=False)).classes("ns-phone-hide")
+            ui.element("div").classes(
+                "ns-phone-hide w-px h-[22px] bg-white/[0.09] mx-1 flex-none")
             with ui.row().classes("items-center gap-2 no-wrap"):
                 _trail = breadcrumb_trail(active)
                 _last_crumb = None
                 for _i, _crumb in enumerate(_trail):
+                    _leaf = _i == len(_trail) - 1
                     if _i:
+                        # A phone keeps the leaf alone, so the caret before
+                        # the leaf goes with the context crumbs before it.
                         ui.icon("chevron_right").classes(
-                            "text-[14px] text-[#3f4a66]")
+                            "ns-phone-hide text-[14px] text-[#3f4a66]")
                     # Only the last crumb is the thing you are looking at; the
                     # ancestors stay muted so the trail reads as context.
                     _last_crumb = ui.label(_crumb).classes(
-                        _CRUMB_LEAF if _i == len(_trail) - 1 else _CRUMB_CONTEXT)
+                        _CRUMB_LEAF if _leaf else f"ns-phone-hide {_CRUMB_CONTEXT}")
                 # A hidden slot for the page's own active view, filled by
                 # bind_breadcrumb_leaf when the page has subtabs (see the
                 # function). Built here, always, so a page never has to reach
@@ -1094,7 +1160,8 @@ def build(active: str, *, owner: OwnerHooks | None,
         # notification bell are deliberately not ported — see the design doc's
         # "Rejected" section.
         with ui.row().classes("items-center gap-3 no-wrap"):
-            session_clock.mount()
+            with ui.element("div").classes("ns-phone-hide"):
+                session_clock.mount()
             mount_market_pill()
 
     # Sub-menu TAB STRIP (2026-07-11): the active group's child pages as
