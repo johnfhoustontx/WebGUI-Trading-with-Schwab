@@ -282,6 +282,7 @@ bus_client.set_url(_ACL_URL)
 bus_client.set_read_only(True)
 app_settings.freeze(live_screens.SETTINGS_PINS)
 
+import frame                                          # noqa: E402 - the seam: never main
 import shell                                          # noqa: E402
 from nicegui import app as nicegui_app                # noqa: E402
 from nicegui import ui                                # noqa: E402
@@ -356,102 +357,29 @@ from shared import public_tools  # noqa: E402 - stdlib, config and validators on
 
 nicegui_app.storage.max_tab_storage_age = public_tools.handoff_keep_min() * 60
 
-# The private app's content container, ``pb-10`` included: that padding clears
-# the fixed market-summary marquee, which this process mounts too (2026-09-21).
+# The page's content column: ``main._layout``'s own, so a published page sits
+# exactly where the private one does inside the one frame both origins build.
+# ``pb-10`` clears the fixed market-summary marquee, which this process mounts
+# too (2026-09-21).
 #
 # ⚠ Deliberately NOT ``theme.PAGE``. That token is a rounded, bordered, padded
-# radial-gradient panel, and ``_layout`` does not apply it — the non-Gamma
-# published pages supply their own top-level wrap and background, which since
-# the 2026-09-19 consistency standard is ``kit.page()`` on every one of them
-# (the ten Dealer Positioning pins are the same module and draw none). Wrapping
-# them again would draw a second frame around each. A neutral container is what
-# "cannot drift from the private page" actually means here.
-#
-# p-8 / pb-14 rather than the app's p-4 / pb-10: `_render` takes NiceGUI's own
-# 16px page padding away so the site menu can run edge to edge, and this puts
-# it back around the screen, which therefore sits exactly where it did.
-_CONTENT = "ns-app w-full p-8 gap-3 pb-14"
-
-# ── the public header ────────────────────────────────────────────────────────
-# The brand reached these screens through the browser TAB TITLE alone, which is
-# not what a stranger reads — so someone opening a published screen saw a dense
-# trading board with nothing saying whose it is.
-#
-# Since 2026-10-29 it is the PUBLIC SITE'S OWN MENU (`site_nav`), the one
-# every page on neuralstrike.co carries: the same 26px mark and
-# wordmark, the logo a link to the site's home page, the same links, and the
-# screen's name as the site's breadcrumb. Before that it was the app's lockup
-# (a 32px image and the Montserrat wordmark) with no links, so the logo changed
-# size and face between the site and a screen and went nowhere.
-#
-# ⚠ EVERY LINK IS ON THE PUBLIC SITE, never on this origin or the app's.
-# Settings, Terminate, Sign out and the whole rail DO NOT EXIST in this
-# process, and that origin separation IS the security control: a link to a
-# route this origin does not serve reads as broken, and one pointing at the
-# private host would advertise it. `site_nav` refuses a menu holding anything
-# but plain site pages, and `tests/test_live_main.py` checks every address.
-#
-# The fallback, when the site's menu cannot be read: the app's lockup, as
-# before, with the screen's name after a hairline.
-_HEADER = ("live-header w-full items-center gap-3 no-wrap px-8 pt-4 pb-2 "
-           "border-b border-white/[0.06]")
-_SITE_BAR = "ns-site-bar w-full"
-
-# The app's own "the thing you are looking at" crumb style, taken from the seam
-# rather than restated, so the public screen name and the private breadcrumb
-# leaf cannot drift apart.
-_SCREEN_NAME = shell._CRUMB_LEAF
-
-# The ONE `ui.add_css` this entrypoint owns, and it is the documented escape
-# hatch: `.brand-mark` lives inside a raw HTML string (`brand_lockup_html`), so
-# no `.classes()` can reach it.
-#
-# The app sizes that mark 44px, which is right for a header bar that also holds
-# a breadcrumb and a market pill. These screens are dense by design and this
-# header is pure identity, so it must not cost a row of data: 32px keeps the SVG
-# legible across a room while holding the whole band to ~40px — about 4% of a
-# 1080p screen, and it is the page's first element rather than a fixed bar, so
-# nothing is pushed off the bottom that was not already there.
-# (Measured in a real browser at this size: band 41px, mark 32x32.)
-#
-# ⚠ The app's `.brand-mark` hairline (`_NAV_CSS`, "so the logo doesn't float on
-# the bar") is deliberately NOT copied. It belongs to a header BAR with its own
-# ground; here the mark sits on whatever the page paints, and a 1px rounded box
-# around a transparent chevron would read as a plate that is not there.
-LIVE_HEADER_CSS = """
-.live-header .brand-mark { width: 32px; height: 32px; border-radius: 9px; }
-"""
-
-
-def _header(screen) -> None:
-    """The site's menu with the screen's name, or the plain lockup without it.
-
-    ``mark_new``: the menu's "new" tag is decided as the page is built, from the
-    site's own list (``site_nav``), as the site's pages decide it in the
-    browser. A screen left open past the window keeps it until reloaded."""
-    nav = site_nav.site_nav_html(screen.title, mark_new=True)
-    if nav:
-        ui.html(nav).classes(_SITE_BAR)
-        return
-    with ui.row().classes(_HEADER):
-        # mark=True — unlike `main._layout`, which passes mark=False because
-        # there the logo is a real button (the menu's pin control) built beside
-        # the wordmark. This origin has no menu, so the mark rides in the string.
-        ui.html(shell.brand_lockup_html())
-        ui.element("div").classes(
-            "w-px h-[22px] bg-white/[0.09] mx-1 flex-none")
-        ui.label(screen.title).classes(_SCREEN_NAME)
+# radial-gradient panel, and ``_layout`` does not apply it — the published pages
+# supply their own top-level wrap and background (``kit.page()``), so wrapping
+# them again would draw a second frame around each.
+_CONTENT = "ns-app w-full p-4 gap-3 pb-10"
 
 
 def _render(screen) -> None:
-    """Import and render one screen inside the minimal public shell."""
-    # The PAGE-level CSS ``_layout`` injects, in ``_layout``'s own order. Not nav
-    # chrome -- all three style widgets the page itself mounts, so without them
-    # the published /opportunity and /flow tables lose their sticky Deep Slate
+    """Import and render one screen inside the app's frame, in its public mode."""
+    # The frame's own stylesheet FIRST, as ``main._layout`` injects it: the rail,
+    # the tab strip, the market pill and the phone block. Then the PAGE-level CSS
+    # ``_layout`` injects, in ``_layout``'s own order -- all three style widgets
+    # the page itself mounts, so without them the published /opportunity and /flow tables lose their sticky Deep Slate
     # headers, /net-premium's group picker draws as stock Quasar tabs, and the
     # published /desk's panels clip their rows and then scroll the whole document
     # sideways. They live in ``shell`` precisely because this process cannot
     # import ``main``.
+    ui.add_css(frame._NAV_CSS)
     ui.add_css(shell.TABLE_CSS)
     # The app surface and the boxed fields, as in ``_layout``. BEFORE
     # SUBTAB_CSS: APP_FIELD_CSS also carries generic .q-tab rules at the same
@@ -470,32 +398,30 @@ def _render(screen) -> None:
         ui.add_head_html(theme.FONT_HEAD_HTML)
     if theme.TYPOGRAPHY_CSS:
         ui.add_css(theme.TYPOGRAPHY_CSS)
+    if theme.NAV_THEME_CSS:
+        ui.add_css(theme.NAV_THEME_CSS)   # config/theme.toml [menu], as in _layout
     # Quasar's colour variables (accent primary, palette dark / dark_page), as in ``_layout``.
     ui.colors(**theme.QUASAR_COLORS)
-    # The brand identity, in ``main._layout``'s own order. The wordmark is two
-    # gradients clipped to text, which the bundled Tailwind JIT will not emit —
-    # so without BRAND_CSS the lockup paints two TRANSPARENT words, i.e. nothing
+    # The brand identity, in ``main._layout``'s own order. The header's wordmark
+    # is two gradients clipped to text, which the bundled Tailwind JIT will not
+    # emit — so without BRAND_CSS it paints two TRANSPARENT words, i.e. nothing
     # at all. The brand font is loaded SEPARATELY from the body font above
     # ([brand].font_url against [typography].font_url): it styles the wordmark
     # only, never the data tables.
     if theme.BRAND_FONT_HEAD_HTML:
         ui.add_head_html(theme.BRAND_FONT_HEAD_HTML)
     ui.add_css(theme.BRAND_CSS)
-    ui.add_css(LIVE_HEADER_CSS)
-    # The site's menu: its stylesheet (scoped to `.ns-site-bar`) and its face.
-    ui.add_head_html(site_nav.FONT_HEAD_HTML)
-    ui.add_css(site_nav.SITE_NAV_CSS)
-    # The menu runs edge to edge as it does on the site, so NiceGUI's own page
-    # padding goes and `_CONTENT` carries it instead (p-8 = 16px + p-4).
-    ui.query(".nicegui-content").classes("p-0")
     module = importlib.import_module(f"pages.{screen.module}")
-    # The header is a SIBLING of the page's own container, not a Quasar
-    # ``ui.header``: a fixed bar would need the layout padding `main._NAV_CSS`
-    # supplies and would float over the very charts these screens exist to show.
-    with ui.column().classes("w-full gap-0"):
-        _header(screen)
-        with ui.column().classes(_CONTENT):
-            module.render(**screen.kwargs)
+    # THE APP'S FRAME, in its public mode (docs/plans/2026-12-04-one-site-
+    # design.md): the rail of only this origin's pages, the header with the
+    # breadcrumb, the session clock and the market pill, the group tab strip,
+    # and the public site's own menu at the rail's foot. No owner hooks, so no
+    # account or System rows, no dots, no badges, no status card -- and the
+    # logo is a link to the site's Home.
+    frame.build(screen.private_route, owner=None,
+                site_links=site_nav.site_links())
+    with ui.column().classes(_CONTENT):
+        module.render(**screen.kwargs)
     # The market-summary marquee, as ``main._layout`` mounts it on every page.
     # A pure READER — the one view it polls (``ticker.VIEW``, the published
     # market report's summary) is never the owner's book, and it enqueues

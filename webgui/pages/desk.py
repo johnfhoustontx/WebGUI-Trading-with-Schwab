@@ -3535,9 +3535,6 @@ def render():
             fresh_dot = ui.element("div").classes(_FRESH_DOT)
             with fresh_dot:
                 fresh_lbl = ui.tooltip(_DASH)
-            # The public origin has no app header to carry the countdown.
-            if _shell.is_public():
-                _clock.mount()
         popups = build_popups(head.actions)
 
         # ── the autoplay unlock ──────────────────────────────────────────────

@@ -16,7 +16,7 @@ from nicegui.events import GenericEventArguments
 import bus_client
 import live_screens
 import shell
-from pages.options import calc_live, em_live, expected_move, strategy_strip
+from pages.options import calc_live, em_live, expected_move
 from shared import public_tools as pt
 from test_calc_live import (FAR, LISTED, MID, NEAR, STRIKES, _answer, _chain,
                             _joined, _publish_chain, _result, _run, _tools, _walk)
@@ -284,43 +284,17 @@ def test_the_expected_move_screen_is_published_untiled():
                              "/options/expected-move", {"public": True}, False)
 
 
-# ── the Strategy Tools strip ────────────────────────────────────────────────
+# ── the Strategy Tools strip is the frame's ────────────────────────────────
+# Since 2026-12-04 the public origin wears the app's frame, whose group strip
+# carries the three tools (test_frame.py pins its tab set). A page drawing its
+# own as well would show the visitor two strips.
 
-def test_the_strips_tools_are_the_private_groups():
-    import main
-    assert [(r, label) for r, label, _i in main.STRATEGY_TOOLS_CHILDREN] == list(
-        strategy_strip.TOOLS)
-
-
-def test_the_strip_is_drawn_only_on_the_public_origin():
-    with ui.card():
-        assert strategy_strip.render("/options/expected-move") is None
+def test_no_public_strategy_tool_draws_a_strip_of_its_own():
+    from pages.options import sim_live
     shell.publish(live_screens.PUBLIC_ROUTES)
     try:
-        with ui.card():
-            strip = strategy_strip.render("/options/expected-move")
-        assert strip is not None and strip.value == "/options/expected-move"
-        tabs = [el for el in _walk(strip) if isinstance(el, ui.tab)]
-        assert [t._props["name"] for t in tabs] == [r for r, _l in strategy_strip.TOOLS]
+        for mod in (calc_live, sim_live, em_live):
+            src = pathlib.Path(mod.__file__).read_text(encoding="utf-8")
+            assert "ui.tabs(" not in src and "_strip" not in src, mod.__name__
     finally:
         shell.unpublish()
-
-
-def test_the_strip_leaves_out_a_tool_this_origin_does_not_serve():
-    shell.publish({"/options/calculator": "/calculator",
-                   "/options/expected-move": "/expected-move"})
-    try:
-        assert [r for r, _l in strategy_strip.tabs()] == [
-            "/options/calculator", "/options/expected-move"]
-    finally:
-        shell.unpublish()
-
-
-def test_every_public_strategy_tool_draws_the_strip():
-    from pages.options import sim_live
-    for mod, route in ((calc_live, "/options/calculator"),
-                       (sim_live, "/options/simulator"),
-                       (em_live, "/options/expected-move")):
-        src = pathlib.Path(mod.__file__).read_text(encoding="utf-8")
-        assert "strategy_strip.render(" in src, mod.__name__
-        assert route in src, mod.__name__

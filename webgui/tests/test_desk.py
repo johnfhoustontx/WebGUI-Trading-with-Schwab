@@ -1591,13 +1591,15 @@ def test_the_desk_draws_no_countdown_of_its_own_in_the_app(monkeypatch):
     assert d.countdown_facts is session_clock.countdown_facts
 
 
-def test_the_public_desk_keeps_its_countdown(monkeypatch):
-    """The public origin has no app header to carry it."""
+def test_the_public_desk_draws_no_countdown_of_its_own(monkeypatch):
+    """Since 2026-12-04 the public origin wears the app's frame, whose header
+    carries the countdown as it does in the app, so the published Desk draws
+    none either (``test_live_main`` pins that the served page shows ONE)."""
     import shell
     monkeypatch.setattr(shell, "is_public", lambda: True)
     _seed_bus(monkeypatch, _full_payloads())
     texts = [t for t in _rendered_texts() if t]
-    assert len({"TO OPEN", "TO CLOSE"} & set(texts)) == 1
+    assert not ({"TO OPEN", "TO CLOSE"} & set(texts))
 
 
 # ── render() smoke ───────────────────────────────────────────────────────────

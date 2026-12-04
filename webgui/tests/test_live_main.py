@@ -492,159 +492,137 @@ def test_the_public_render_injects_the_page_level_css(monkeypatch):
     assert theme.APP_FIELD_CSS in seen, "the published fields render as stock Quasar"
 
 
-# --- the public header: whose screen a stranger is looking at ----------------
-# The brand was in the browser TAB TITLE and nowhere on the page -- and a tab
-# title is not what a stranger reads, so the published screens read as a dense
-# trading board belonging to nobody. These pin the header that fixes that, and
-# the three things it must never become.
+# --- the public frame: whose screen a stranger is looking at ----------------
+# Since 2026-12-04 (docs/plans/2026-12-04-one-site-design.md) a published screen
+# wears the APP'S OWN FRAME -- the rail, the header and the tab strip, from
+# ``frame.py`` -- in its public mode: only this origin's pages, no account or
+# System rows, the logo a link to the site's Home, and the site's own menu at
+# the rail's foot. These pin that frame and the things it must never become.
 
-def test_every_published_screen_carries_the_site_menu(monkeypatch):
-    """The SITE's menu, the one neuralstrike.co's pages carry -- so the logo is
-    the same size and face on a screen as on the site. Asserted against the
-    builder's own output, never a literal, so a lost mark or wordmark fails."""
+@pytest.fixture
+def _published():
+    """The origin as this process declares it at import. Set here rather than
+    trusted from the import, because another file's test may have unpublished
+    the shell since, and the frame reads the route map at every build."""
     import live_screens
-    from shared import site_nav
+    import shell
+    before = dict(shell._ORIGIN)
+    shell.publish(live_screens.PUBLIC_ROUTES)
+    yield
+    shell._ORIGIN.clear()
+    shell._ORIGIN.update(before)
+
+
+def _crumb_leaves(elements):
+    """The breadcrumb's leaf labels (the app's leaf style, with text)."""
+    from nicegui import ui
+
+    import shell
+    want = set(shell._CRUMB_LEAF.split())
+    return [e.text for e in elements
+            if isinstance(e, ui.label) and e.text and want <= set(e.classes)]
+
+
+def test_every_published_screen_carries_the_frame(monkeypatch, _published):
+    """The app's frame, on every screen: a rail (``q-drawer``) and a header bar
+    (``q-header``), built by ``frame.build`` -- one frame for both origins."""
+    import live_screens
+    from nicegui import ui
 
     for screen in live_screens.SCREENS:
-        nav = site_nav.site_nav_html(screen.title)
-        assert 'class="ns-lockup"' in nav, "the builder returned nothing to look for"
-        assert nav in _markup(_rendered(screen, monkeypatch)), \
-            f"{screen.route} renders no site menu"
+        made = _rendered(screen, monkeypatch)
+        assert [e for e in made if isinstance(e, ui.left_drawer)], \
+            f"{screen.route} renders no rail"
+        assert [e for e in made if isinstance(e, ui.header)], \
+            f"{screen.route} renders no header"
 
 
-def _blog_list(tmp_path, new_until):
-    import json
-    path = tmp_path / "blog.json"
-    path.write_text(json.dumps({"entries": [], "new_until": new_until}), encoding="utf-8")
-    return path
+def test_the_header_names_the_screen_it_is(monkeypatch, _published):
+    """WHICH screen, as the app's breadcrumb leaf for the page it publishes.
 
-
-def test_the_menu_shows_new_on_blog_inside_the_window(monkeypatch, tmp_path):
-    """The site's pages put "new" on Blog in the browser; a live screen puts it
-    there when the page is built, from the same ``blog.json``."""
-    import live_screens
-    from shared import site_nav
-
-    monkeypatch.setattr(site_nav, "BLOG_LIST", _blog_list(tmp_path, "2999-01-01T00:00:00+00:00"))
-    markup = "".join(_markup(_rendered(live_screens.SCREENS[0], monkeypatch)))
-    assert markup.count(site_nav.NEW_BADGE_HTML) == 1, "no new tag on Blog"
-
-
-def test_the_menu_shows_no_new_tag_once_the_window_has_passed(monkeypatch, tmp_path):
-    import live_screens
-    from shared import site_nav
-
-    monkeypatch.setattr(site_nav, "BLOG_LIST", _blog_list(tmp_path, "2000-01-01T00:00:00+00:00"))
-    markup = "".join(_markup(_rendered(live_screens.SCREENS[0], monkeypatch)))
-    assert 'class="ns-navlink' in markup, "no menu was built -- this would be vacuous"
-    assert site_nav.NEW_BADGE_HTML not in markup
-
-
-def test_the_header_names_the_screen_it_is(monkeypatch):
-    """The other half of "whose screen is this": WHICH screen, as the site's
-    breadcrumb after the logo.
-
-    Checked both ways -- the screen's own title is present AND no other
-    screen's is -- because the loop-variable trap this file already pins would
-    show up here as fourteen headers all reading "Premium Divergence · QQQ",
-    which is a header worse than none."""
-    import html
-
+    Checked both ways -- its own leaf is present AND no other screen's is --
+    because the loop-variable trap this file already pins would show up here as
+    every header reading the same page, which is a header worse than none."""
+    import frame
     import live_screens
 
-    def crumb(title):
-        return f'<span class="ns-crumb">{html.escape(title)}</span>'
-
-    titles = [s.title for s in live_screens.SCREENS]
-    assert len(set(titles)) == len(titles), "two screens share a title"
+    leaf = {s.route: frame.breadcrumb_trail(s.private_route)[-1]
+            for s in live_screens.SCREENS}
     for screen in live_screens.SCREENS:
-        markup = "".join(_markup(_rendered(screen, monkeypatch)))
-        assert crumb(screen.title) in markup, f"{screen.route} does not name itself"
-        wrong = [t for t in titles if t != screen.title and crumb(t) in markup]
+        shown = _crumb_leaves(_rendered(screen, monkeypatch))
+        assert shown == [leaf[screen.route]], f"{screen.route} reads {shown}"
+        wrong = {v for v in leaf.values() if v != leaf[screen.route]} & set(shown)
         assert not wrong, f"{screen.route} names {wrong}"
 
 
-def test_the_public_header_links_only_to_the_public_site(monkeypatch):
-    """⚠ Settings, Terminate, Sign out and the rail DO NOT EXIST in this
-    process, and that origin separation IS the security control. A link to a
-    route this origin does not serve reads as broken; one pointing at the
-    private host would advertise it. So every address the header carries is a
-    page on the public SITE -- and the logo is its home page."""
+def test_the_public_frame_links_only_to_this_origin_or_the_site(monkeypatch, _published):
+    """⚠ Settings, Terminate, Sign out DO NOT EXIST in this process, and that
+    origin separation IS the security control. So every address the frame
+    carries, on EVERY screen, is a page this origin publishes or a page on the
+    public site -- never a private route, never the app's host."""
     import re
 
     import live_screens
 
-    elements = _rendered(live_screens.SCREENS[0], monkeypatch)
-    assert elements, "nothing was built -- this test would be vacuous"
-    for element in elements:
-        props = getattr(element, "_props", {})
-        for key in ("href", "to"):
-            assert key not in props, \
-                f"{type(element).__name__} carries {key}={props.get(key)!r}"
-    markup = "".join(_markup(elements))
-    hrefs = re.findall(r'href="([^"]*)"', markup)
-    assert hrefs, "the menu carries no links -- this test would be vacuous"
     site = f"https://{repo_paths.SITE_HOST}/"
-    for href in hrefs:
-        assert href.startswith(site), href
-    assert f'<a class="ns-lockup" href="{site}"' in markup, "the logo does not go home"
+    served = set(live_screens.PUBLIC_ROUTES.values())
+    for screen in live_screens.SCREENS:
+        elements = _rendered(screen, monkeypatch)
+        targets = []
+        for element in elements:
+            props = getattr(element, "_props", {})
+            for key in ("href", "to"):
+                if isinstance(props.get(key), str):
+                    targets.append(props[key])
+        targets += re.findall(r'href="([^"]*)"', "".join(_markup(elements)))
+        assert targets, f"{screen.route}: no links -- this would be vacuous"
+        bad = [t for t in targets if t not in served and not t.startswith(site)]
+        assert bad == [], f"{screen.route} links to {bad}"
+        assert site in targets, f"{screen.route}: the logo does not go home"
 
 
-def test_the_header_falls_back_to_the_lockup_without_the_site_menu(monkeypatch):
-    """A checkout with no readable site menu still says whose screen this is:
-    the app's lockup and the screen's name, and no links at all."""
+def test_the_public_frame_carries_one_countdown(monkeypatch, _published):
+    """The session countdown is the frame header's on both origins, exactly
+    one. The Desk once drew its own here, where there was no header; that it
+    no longer does is ``test_desk.test_the_public_desk_draws_no_countdown_of_its_own``
+    (this render stubs the page, so it can only speak for the frame)."""
+    import live_screens
+
+    (desk,) = [s for s in live_screens.SCREENS if s.route == "/desk"]
+    texts = [str(getattr(e, "text", "")) for e in _rendered(desk, monkeypatch)]
+    assert len([t for t in texts if t in ("TO OPEN", "TO CLOSE")]) == 1, texts
+
+
+def test_the_public_frame_builds_no_owner_rows(monkeypatch, _published):
+    import live_screens
+
+    for screen in live_screens.SCREENS:
+        texts = {str(getattr(e, "text", "")) for e in _rendered(screen, monkeypatch)}
+        for hidden in ("Portfolio", "More", "System Status", "Settings",
+                       "Stop All Services", "Sign out", "ACCOUNT"):
+            assert hidden not in texts, f"{screen.route} shows {hidden}"
+
+
+def test_the_public_render_injects_the_frame_and_brand_css(monkeypatch, _published):
+    """The frame's own stylesheet (the rail, the tab strip, the pill, the phone
+    block) goes in FIRST, as ``main._layout`` injects it, and the wordmark's
+    gradients with it -- without ``theme.BRAND_CSS`` the wordmark paints two
+    TRANSPARENT words."""
+    import frame
     import live_screens
     import shell
-    from shared import site_nav
-
-    monkeypatch.setattr(site_nav, "MENU_PAGE", repo_paths.REPO_ROOT / "no-such-page.html")
-    elements = _rendered(live_screens.SCREENS[0], monkeypatch)
-    markup = "".join(_markup(elements))
-    assert shell.brand_lockup_html() in markup
-    assert "href=" not in markup, markup
-    texts = {str(getattr(e, "text", "")) for e in elements}
-    assert live_screens.SCREENS[0].title in texts
-
-
-def test_the_fallback_survives_a_missing_brand_mark(monkeypatch):
-    """``brand_mark_src`` returns "" for an asset that is not on disk, and the
-    fallback lockup then renders the WORDMARK ALONE. A fresh clone, or a
-    ``[brand].mark`` naming a file nobody committed, must not put a
-    broken-image icon on a page served to the internet."""
-    import live_screens
-    import shell
-    from shared import site_nav
-    from pages.options import theme
-
-    monkeypatch.setattr(site_nav, "MENU_PAGE", repo_paths.REPO_ROOT / "no-such-page.html")
-    monkeypatch.setattr(theme, "BRAND_MARK", "/static/img/no-such-mark.svg")
-    assert shell.brand_mark_src() == "", "the guard itself stopped working"
-
-    markup = "".join(_markup(_rendered(live_screens.SCREENS[0], monkeypatch)))
-    assert "brand-word" in markup, "the wordmark went with the mark"
-    assert "<img" not in markup, "a missing asset rendered a broken-image icon"
-
-
-def test_the_public_render_injects_the_menu_and_brand_css(monkeypatch):
-    """The site menu is a raw HTML string, so its stylesheet and its face go in
-    with ``add_css`` / ``add_head_html`` or it renders as bare links. The
-    fallback lockup's wordmark is two gradients clipped to text, which the
-    bundled Tailwind JIT will not emit -- without ``theme.BRAND_CSS`` it paints
-    two TRANSPARENT words."""
-    import live_screens
-    import shell
-    from shared import site_nav
     from pages.options import theme
 
     css, head = _drive_render(live_screens.SCREENS[0], monkeypatch)
-    assert site_nav.SITE_NAV_CSS in css, "the published menu renders unstyled"
-    assert site_nav.FONT_HEAD_HTML in head, "the published menu renders in the body font"
+    assert css and css[0] == frame._NAV_CSS, "the frame's CSS must go in first"
     assert theme.BRAND_CSS, "the theme built no brand CSS -- this would be vacuous"
-    assert theme.BRAND_CSS in css, "the fallback wordmark renders transparent"
+    assert theme.BRAND_CSS in css, "the wordmark renders transparent"
     if theme.BRAND_FONT_HEAD_HTML:
         assert theme.BRAND_FONT_HEAD_HTML in head, \
-            "the fallback wordmark renders in the body font"
-    # And the menu did not displace what was already going in.
+            "the wordmark renders in the body font"
+    if theme.NAV_THEME_CSS:
+        assert theme.NAV_THEME_CSS in css, "the configured [menu] look is lost"
+    # And the frame did not displace what was already going in.
     assert shell.TABLE_CSS in css
 
 

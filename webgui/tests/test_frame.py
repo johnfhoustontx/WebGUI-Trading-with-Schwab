@@ -63,19 +63,8 @@ _SITE = "https://neuralstrike.co/"
 _LINKS = [("Home", _SITE), ("Market report", _SITE + "report.html")]
 
 
-@pytest.fixture(autouse=True)
-def _restore_shell_handoff():
-    """A build rewrites ``shell``'s per-build handoff (the subtab slot, the
-    breadcrumb leaf). Left pointing at an element built here, a LATER test's
-    page would mount its view tabs into this test's slot -- measured: five
-    gamma, simulator and scanner tab tests failed after this file ran."""
-    import shell
-    slot, leaf = dict(shell._SUBTAB_SLOT), dict(shell._breadcrumb_leaf)
-    yield
-    shell._SUBTAB_SLOT.clear()
-    shell._SUBTAB_SLOT.update(slot)
-    shell._breadcrumb_leaf.clear()
-    shell._breadcrumb_leaf.update(leaf)
+# The shell's per-build handoff is put back after every test by the autouse
+# ``_restore_shell_handoff`` in ``webgui/conftest.py``.
 
 
 @pytest.fixture
@@ -388,3 +377,47 @@ def test_the_public_frame_has_a_phone_menu_button(published):
     assert len(buttons) == 1
     assert buttons[0]._props.get("icon") == "menu"
     assert "ns-phone-only" in buttons[0].classes
+
+
+# --- the group strips a published page used to draw itself ---------------------
+# Until 2026-12-04 the public Strategy Tools and the two news pages each drew a
+# tab strip of their own (pages/options/strategy_strip.py, pages/news_strip.py),
+# because the public origin had no frame. The frame's strip replaces both, so
+# the same tab sets are pinned here, on the frame.
+
+def _strip(made):
+    from nicegui import ui
+    strips = [e for e in made if isinstance(e, ui.tabs)]
+    assert len(strips) == 1, f"{len(strips)} tab strips"
+    return strips[0], [t._props["name"] for t in made if isinstance(t, ui.tab)]
+
+
+@pytest.mark.parametrize("active", ["/options/calculator", "/options/simulator",
+                                    "/options/expected-move"])
+def test_the_public_strategy_tools_strip_is_the_three_tools(published, active):
+    import frame
+    strip, names = _strip(_built(active))
+    assert strip.value == active
+    want = [r for r, _l, _i in frame.STRATEGY_TOOLS_CHILDREN if r in published]
+    assert names == want == ["/options/calculator", "/options/simulator",
+                             "/options/expected-move"]
+
+
+@pytest.mark.parametrize("active", ["/news", "/news/x"])
+def test_the_public_market_news_strip_is_headlines_and_x_feed(published, active):
+    strip, names = _strip(_built(active))
+    assert strip.value == active
+    assert names == ["/news", "/news/x"]
+
+
+def test_a_tool_this_origin_does_not_serve_has_no_tab():
+    """The strip keeps only what is published: an unpublished tool is no tab
+    (it would navigate a visitor to a page this origin cannot serve)."""
+    import shell
+    shell.publish({"/options/calculator": "/calculator",
+                   "/options/expected-move": "/expected-move"})
+    try:
+        _strip_el, names = _strip(_built("/options/calculator"))
+    finally:
+        shell.unpublish()
+    assert names == ["/options/calculator", "/options/expected-move"]

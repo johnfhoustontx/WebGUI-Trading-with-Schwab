@@ -51,7 +51,6 @@ from . import after_hours as _after_hours
 from . import calc_live as _calc_live
 from . import expected_move as _em
 from . import public_handoff
-from . import strategy_strip
 from . import theme as _t
 from .pub_chain_view import ladder_strikes, listed_expirations, loaded_expirations
 
@@ -119,7 +118,6 @@ def render():
     }
 
     with kit.page():
-        strategy_strip.render(ROUTE)
         kit.header(TITLE)
         ui.label(intro_text(window)).classes(f"text-sm {_t.MUTED}")
         _after_hours.mount(WINDOW, window)

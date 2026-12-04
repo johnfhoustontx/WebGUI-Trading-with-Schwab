@@ -96,12 +96,6 @@ def test_x_feed_is_a_published_tools_screen_with_no_pin():
     assert live_screens.PUBLIC_ROUTES["/news/x"] == "/x-feed"
 
 
-def test_the_strip_labels_are_the_private_groups():
-    import main
-    from pages import news_strip
-    assert list(news_strip.PAGES) == [(r, label) for r, label, _i in main.MARKET_NEWS_CHILDREN]
-
-
 # ── rendered on the public origin ───────────────────────────────────────────
 
 def test_the_public_page_reads_only_the_public_pair(monkeypatch, public):
@@ -150,13 +144,12 @@ def test_an_opened_posts_cashtag_is_plain_text_with_no_menu(monkeypatch, public)
     assert xp._CASHTAG_PLAIN.split()[0] in tags[0]._classes
 
 
-def test_the_public_page_carries_the_news_strip(monkeypatch, public):
+def test_the_public_page_draws_no_strip_of_its_own(monkeypatch, public):
+    """Headlines | X Feed is the FRAME's Market News strip since 2026-12-04
+    (test_frame.py pins its tabs); the page drawing one too would show two."""
     from nicegui import ui
     _page, new, *_ = _render(monkeypatch, _views())
-    tabs = [e for e in new if isinstance(e, ui.tab)]
-    assert [t._props["name"] for t in tabs] == ["/news", "/news/x"]
-    strips = [e for e in new if isinstance(e, ui.tabs)]
-    assert strips and strips[0].value == "/news/x"
+    assert not [e for e in new if isinstance(e, ui.tabs)]
 
 
 def test_no_published_accounts_says_so(monkeypatch, public):

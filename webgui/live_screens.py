@@ -137,9 +137,9 @@ SCREENS = (
     # bus_client.request_public_tool, so no new write selector was needed.
     # ``public=True`` hands off to pages/options/em_live.py before the private
     # page builds anything (the owner's em_chain / expected_move commands and
-    # shared_position never exist here). The three tools carry one tab strip
-    # (pages/options/strategy_strip.py), and the Live Desk shows the three as ONE
-    # card, Strategy Tools, opening the Calculator.
+    # shared_position never exist here). The three tools share the frame's
+    # Strategy Tools tab strip, and the Live Desk shows the three as ONE card,
+    # Strategy Tools, opening the Calculator.
     Screen("expected-move", "/expected-move", "Expected Move",
            "options.expected_move", "/options/expected-move",
            kwargs={"public": True}, tile=False),
@@ -160,7 +160,7 @@ SCREENS = (
     # pages/xfeed_live.py on the PROCESS's origin (``shell.is_public``). As with
     # Market News, the ``~cache:*`` read grant also covers the private pair, so
     # what keeps it off this origin is code, pinned by tests/test_xfeed_live.py.
-    # It and Market News carry one tab strip (pages/news_strip.py).
+    # It and Market News share the frame's Market News tab strip.
     # ⚠ Its route is /x-feed, NOT the private /news/x: a public route equal to a
     # private one shadows it in the shared app's auth sweep, a set
     # tests/test_auth_covers_every_route.py holds closed.

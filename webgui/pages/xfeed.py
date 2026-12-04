@@ -150,11 +150,6 @@ class XFeedPage:
     # ── build ────────────────────────────────────────────────────────────
     def _build(self):
         with kit.page():
-            if self.public:
-                # Headlines | X Feed: the public origin has no shell to draw the
-                # group's strip, so the page draws it (pages/news_strip.py).
-                from pages import news_strip
-                news_strip.render(news_strip.X_FEED)
             head = kit.header("X Feed", view=self.v_latest)
             with head.actions, ui.row().classes("items-center gap-1.5 flex-nowrap"):
                 self.status_dot = ui.element("span").classes(xp.STATUS_DOT_BASE)
