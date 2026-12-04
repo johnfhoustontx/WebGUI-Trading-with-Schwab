@@ -44,20 +44,31 @@ def chart_url(symbol: str, settings: dict) -> str:
         ("theme", settings["theme"]),
         ("timezone", settings["timezone"]),
         ("style", "1"),
-        ("hidesidetoolbar", "1"),
-        ("hidetoptoolbar", "1"),
+        ("hide_top_toolbar", "1"),
+        ("hide_side_toolbar", "1"),
         ("saveimage", "0"),
         ("locale", "en"),
+        ("range", "1D"),
     ]
     return "https://s.tradingview.com/widgetembed/?" + urlencode(params, quote_via=quote)
 
 
-def expand_url(symbol: str) -> str:
-    return "https://www.tradingview.com/chart/?symbol=" + quote(symbol, safe="")
+def expand_url(symbol: str, settings: dict) -> str:
+    """The full chart on tradingview.com, in the board's interval and theme
+    (the site honours ``theme=`` from the link over a saved preference)."""
+    params = [("symbol", symbol), ("interval", settings["interval"]),
+              ("theme", settings["theme"])]
+    return "https://www.tradingview.com/chart/?" + urlencode(params, quote_via=quote)
 
 
 def popup_has_chart(tile: dict, settings: dict) -> bool:
     return bool(settings.get("enabled")) and bool(tile.get("chart_symbol"))
+
+
+def popup_embeds_chart(tile: dict, settings: dict) -> bool:
+    """The free widget draws it. False for a symbol it refuses (``chart_embed``
+    False): that popup is its text plus Expand. An older payload embeds."""
+    return popup_has_chart(tile, settings) and bool(tile.get("chart_embed", True))
 
 
 class PopupState:

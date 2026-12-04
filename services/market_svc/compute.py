@@ -325,6 +325,9 @@ def build_dashboard(raw, *, sector_pcr, proxy_up, net_prem=None, symbol_prem=Non
     for e in entries:
         t = _tile_base(e)
         t["chart_symbol"] = chart_symbol(e, charts_cfg)
+        t["chart_embed"] = (t["chart_symbol"] is not None and
+                            (e.get("future_root") or e["display"])
+                            not in (charts_cfg.get("link_only") or ()))
         if e["kind"] == "quote":
             n = _leg(raw, e["quote_symbol"])
             if n is None:

@@ -28,6 +28,11 @@ hover_delay_ms = 500
 # The chart's clock.
 timezone = "America/Chicago"
 
+# Tiles whose chart is opened by Expand only (same keys as [symbols]). TradingView's
+# free embeddable widget refuses these symbols ("only available on TradingView":
+# exchange licensing), though tradingview.com itself charts them all.
+link_only = ["VIX", "VIX1D", "VIX3M", "SKEW", "SPX", "NDX", "$DXY", "/ES", "/NQ", "/YM", "/RTY"]
+
 [symbols]
 # Volatility
 "VIX" = "CBOE:VIX"

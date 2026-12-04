@@ -569,3 +569,17 @@ def test_payload_carries_chart_settings():
     assert d["chart"] == {"enabled": True, "interval": "5", "theme": "dark",
                           "hover_delay_ms": 500, "timezone": "America/Chicago"}
     assert MarketDashboard.model_validate(d).chart == d["chart"]
+
+
+def test_chart_embed_false_for_link_only_and_unchartable():
+    cfg = dict(_CHART_CFG, symbols={"VIX": "CBOE:VIX", "/ES": "CME_MINI:ES1!",
+                                    "Put/Call": ""},
+               link_only=["VIX", "/ES"])
+    d = compute.build_dashboard(_raw(), sector_pcr=0.99, proxy_up=True, charts_cfg=cfg)
+    tiles = {t["display"]: t for c in d["categories"] for t in c["tiles"]}
+    assert tiles["VIX"]["chart_symbol"] == "CBOE:VIX"
+    assert tiles["VIX"]["chart_embed"] is False
+    assert tiles["SPY"]["chart_embed"] is True
+    assert tiles["Put/Call"]["chart_embed"] is False
+    es = [t for t in tiles.values() if t["display"].startswith("/ES")]
+    assert es and es[0]["chart_symbol"] == "CME_MINI:ES1!" and es[0]["chart_embed"] is False

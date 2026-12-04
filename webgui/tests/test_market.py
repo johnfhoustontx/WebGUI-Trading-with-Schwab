@@ -902,8 +902,8 @@ def test_each_tile_with_a_chart_gets_a_popup_menu_and_expand(monkeypatch):
     assert len(expand) == 2
     # A real link to the full chart, opened by the browser in a new tab.
     assert {e.props.get("href") for e in expand} == {
-        "https://www.tradingview.com/chart/?symbol=AMEX%3ASPY",
-        "https://www.tradingview.com/chart/?symbol=NASDAQ%3AQQQ"}
+        "https://www.tradingview.com/chart/?symbol=AMEX%3ASPY&interval=5&theme=dark",
+        "https://www.tradingview.com/chart/?symbol=NASDAQ%3AQQQ&interval=5&theme=dark"}
     assert {e.props.get("target") for e in expand} == {"_blank"}
     assert not [e for e in els if getattr(e, "tag", "") == "iframe"]
 
@@ -915,3 +915,29 @@ def test_no_chart_block_means_no_expand(monkeypatch):
     els = _render_market(monkeypatch, payload)
     assert not [e for e in els if isinstance(e, ui.button)
                 and getattr(e, "text", "") == "Expand"]
+
+
+def test_link_only_tile_has_expand_but_no_chart_slot(monkeypatch):
+    """A tile the free widget refuses (chart_embed False) gets Expand only."""
+    from nicegui import ui
+    payload = _board_payload()
+    payload["chart"] = {"enabled": True, "interval": "5", "theme": "dark",
+                        "hover_delay_ms": 500, "timezone": "America/Chicago"}
+    tile = payload["categories"][1]["tiles"][0]
+    tile["chart_symbol"] = "CBOE:VIX"
+    tile["chart_embed"] = False
+    els = _render_market(monkeypatch, payload)
+    expand = [e for e in els if isinstance(e, ui.button)
+              and getattr(e, "text", "") == "Expand"]
+    assert len(expand) == 1
+
+
+def test_popup_listeners_sit_on_the_menu_and_close_precedes_iframe():
+    import inspect
+    src = inspect.getsource(market)
+    assert "p[\"menu\"].on(\"mouseenter\"" in src
+    assert "p[\"menu\"].on(\"mouseleave\"" in src
+    assert "box.on(" not in src
+    # The displaced popup is closed before the new frame is created.
+    opener = src[src.index("def _tile_open"):src.index("def _tile_close")]
+    assert opener.index("_tile_close(prev)") < opener.index('ui.element("iframe")')

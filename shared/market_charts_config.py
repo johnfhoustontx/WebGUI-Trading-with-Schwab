@@ -23,6 +23,8 @@ DEFAULTS = {
     "timezone": "America/Chicago",
     # Tile key -> TradingView name; "" means the tile has no chart.
     "symbols": {},
+    # Tile keys whose chart is opened by Expand only.
+    "link_only": [],
 }
 
 load_raw, reset_cache = toml_loader(MARKET_CHARTS_TOML, DEFAULTS,
@@ -50,6 +52,11 @@ def _symbols(value) -> dict[str, str]:
     return out
 
 
+def _names(value) -> list[str]:
+    return [v.strip() for v in value
+            if isinstance(v, str) and v.strip()] if isinstance(value, list) else []
+
+
 def load() -> dict:
     """The cleaned settings, as a fresh mapping the caller may keep."""
     raw = load_raw()
@@ -60,4 +67,5 @@ def load() -> dict:
         "hover_delay_ms": _delay(raw.get("hover_delay_ms"), DEFAULTS["hover_delay_ms"]),
         "timezone": _text(raw.get("timezone"), DEFAULTS["timezone"]),
         "symbols": _symbols(raw.get("symbols")),
+        "link_only": _names(raw.get("link_only")),
     }

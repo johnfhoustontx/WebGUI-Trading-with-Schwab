@@ -4072,6 +4072,13 @@ _MARKET_CHARTS = ConfigFile(
             Field("timezone", "Clock", "A time zone name, such as America/Chicago.",
                   kind="text"),
         )),
+        Section("Link only", "Tiles whose chart opens only through Expand: "
+                "TradingView's free widget refuses these symbols (exchange "
+                "licensing), though tradingview.com charts them. Same keys as "
+                "Symbols.", (
+            Field("link_only", "Expand only", "One tile key per line.",
+                  kind="phrases"),
+        )),
         Section("Symbols", "Per tile: the TradingView name its chart draws. The "
                 "key is the tile's name, or the root for a future (/ES). A "
                 "stock or ETF needs no row. Blank means no chart.", (

@@ -71,3 +71,14 @@ def test_shipped_file_maps_the_index_and_futures_tiles():
     for key in ("$ADVN-$DECN", "Put/Call", "Net Prem", "BIG10"):
         assert syms.get(key) == "", key
     assert syms["$DXY"] == "TVC:DXY"
+
+
+def test_link_only_keeps_only_nonempty_strings(monkeypatch):
+    _with(monkeypatch, {"link_only": ["VIX", " /ES ", "", 3, None]})
+    assert mc.load()["link_only"] == ["VIX", "/ES"]
+
+
+@pytest.mark.parametrize("raw", [{}, {"link_only": "VIX"}, {"link_only": {"a": 1}}])
+def test_link_only_defaults_empty(monkeypatch, raw):
+    _with(monkeypatch, raw)
+    assert mc.load()["link_only"] == []

@@ -85,13 +85,18 @@ def test_chart_url_encodes_symbol():
     assert "CME_MINI%3AES1%21" in u
     assert "interval=5" in u and "theme=dark" in u
     assert "timezone=America%2FChicago" in u
-    for frag in ("style=1", "hidesidetoolbar=1", "hidetoptoolbar=1",
-                 "saveimage=0", "locale=en"):
+    for frag in ("style=1", "hide_side_toolbar=1", "hide_top_toolbar=1",
+                 "saveimage=0", "locale=en", "range=1D"):
         assert frag in u
+    assert "hidetoptoolbar" not in u and "hidesidetoolbar" not in u
 
 
 def test_expand_url():
-    assert mc.expand_url("CBOE:VIX") == "https://www.tradingview.com/chart/?symbol=CBOE%3AVIX"
+    defaults = mc.chart_settings({"chart": {"enabled": True}})
+    assert mc.expand_url("CBOE:VIX", defaults) == (
+        "https://www.tradingview.com/chart/?symbol=CBOE%3AVIX&interval=5&theme=dark")
+    light = mc.chart_settings({"chart": {"theme": "light", "interval": "15"}})
+    assert mc.expand_url("AMEX:SPY", light).endswith("&interval=15&theme=light")
 
 
 def test_popup_has_chart():
@@ -100,6 +105,19 @@ def test_popup_has_chart():
     assert mc.popup_has_chart({"chart_symbol": None}, on) is False
     assert mc.popup_has_chart({"chart_symbol": ""}, on) is False
     assert mc.popup_has_chart({"chart_symbol": "AMEX:SPY"}, {"enabled": False}) is False
+
+
+def test_popup_embeds_chart():
+    on = {"enabled": True}
+    spy = {"chart_symbol": "AMEX:SPY", "chart_embed": True}
+    vix = {"chart_symbol": "CBOE:VIX", "chart_embed": False}
+    assert mc.popup_embeds_chart(spy, on) is True
+    assert mc.popup_embeds_chart(vix, on) is False
+    assert mc.popup_has_chart(vix, on) is True          # Expand still offered
+    # An older payload without the field embeds, as before.
+    assert mc.popup_embeds_chart({"chart_symbol": "AMEX:SPY"}, on) is True
+    assert mc.popup_embeds_chart({"chart_symbol": None, "chart_embed": True}, on) is False
+    assert mc.popup_embeds_chart(spy, {"enabled": False}) is False
 
 
 def test_rehover_on_open_tile_opens_nothing():

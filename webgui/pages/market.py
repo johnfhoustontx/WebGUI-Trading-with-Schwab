@@ -814,6 +814,7 @@ def render():
         card = fund_card(state["holdings"], key)
         desc = t.get("description", "")
         has_chart = market_chart.popup_has_chart(t, state["chart"])
+        embeds = market_chart.popup_embeds_chart(t, state["chart"])
         if card is None and not desc and not has_chart:
             return                                   # nothing to show
         slot = None
@@ -821,30 +822,31 @@ def render():
             'no-parent-event anchor="bottom left" self="top left"').classes(
             f"ns-app {theme.CARD}")
         with menu:
-            box = ui.column().classes("gap-2 p-3")
+            box = ui.column().classes("gap-2")
             with box:
                 if card is not None:
                     _build_card(t, card)
                 elif desc:
                     ui.label(desc).classes(
                         f"{_PRICE_TXT} text-[12px] font-medium max-w-[400px]")
-                if has_chart:
+                if embeds:
                     slot = ui.column().classes("gap-0")
+                if has_chart:
                     # A real link (Quasar renders an href'd button as an
                     # anchor): the browser opens the tab on the click itself,
                     # with no round trip a pop-up blocker could refuse, and
                     # no ui.navigate.to, which the published-screens guard
                     # (test_live_navigation.py) keeps for internal routes.
-                    url = market_chart.expand_url(t["chart_symbol"])
+                    url = market_chart.expand_url(t["chart_symbol"], state["chart"])
                     with ui.row().classes("w-full justify-end"):
                         kit.button("Expand", icon="open_in_new").props(
                             f'href="{url}" target="_blank"')
         p = {"menu": menu, "slot": slot,
-             "symbol": t["chart_symbol"] if has_chart else None}
+             "symbol": t["chart_symbol"] if embeds else None}
         state["popups"][key] = p
-        _tile_wire(container, box, key, p)
+        _tile_wire(container, key, p)
 
-    def _tile_wire(tile_el, box, key, p):
+    def _tile_wire(tile_el, key, p):
         """Hover (or tap) a tile: its popup after the hover delay. It closes
         when the pointer leaves it, or leaves the tile without reaching it.
         ``enter`` and ``leave`` keep the PopupState they started with: a
@@ -885,8 +887,10 @@ def render():
         tile_el.on("mouseenter", enter)
         tile_el.on("click", enter)
         tile_el.on("mouseleave", leave)
-        box.on("mouseenter", box_enter)
-        box.on("mouseleave", box_leave)
+        # On the menu itself: its own padding is part of the popup, so a
+        # pointer crossing it is not "outside".
+        p["menu"].on("mouseenter", box_enter)
+        p["menu"].on("mouseleave", box_leave)
         p["menu"].on_value_change(shown)
 
     def _tile_open(key, prev):
@@ -901,7 +905,7 @@ def render():
             state["popup_state"].closed(key)
             return
         settings = state["chart"]
-        if p["slot"] is not None and market_chart.popup_has_chart(
+        if p["slot"] is not None and market_chart.popup_embeds_chart(
                 {"chart_symbol": p["symbol"]}, settings):
             url = market_chart.chart_url(p["symbol"], settings)
             p["slot"].clear()
