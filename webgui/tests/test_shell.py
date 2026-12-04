@@ -789,19 +789,20 @@ def test_hamburger_pins_instead_of_toggling_the_drawer():
     """The rail is always visible, so the hamburger's job changed from show/hide
     to pin/unpin — and the pin must PERSIST (it's a preference, not per-page).
 
-    Since 2026-12-04 the PHONE is the exception: below the phone width the rail
-    is a closed slide-out, and the logo opens it (``_open_phone_menu``, the one
-    place that toggles). On a wider window the logo still only pins."""
+    Since 2026-12-04 the PHONE is the exception: while Quasar has the drawer in
+    mobile mode the rail is a closed slide-out, and the logo opens it
+    (``_open_phone_menu``, the one place that toggles). The browser says which
+    with the click. On a wider window the logo still only pins."""
     import inspect
     import main
     src = inspect.getsource(frame.build)
     assert "drawer.toggle" not in src, "hamburger now pins, it does not hide the rail"
-    assert "_logo_clicked(drawer, owner)" in src
+    assert "_logo_clicked(drawer, owner, " in src
     clicked = inspect.getsource(frame._logo_clicked)
     assert "owner.on_pin(drawer)" in clicked
     assert "drawer.toggle" not in clicked, "only _open_phone_menu toggles"
     phone, _sep, desktop = clicked.partition("elif owner is not None:")
-    assert "theme.FRAME_PHONE_PX" in phone and "_open_phone_menu(drawer)" in phone
+    assert "mobile is True" in phone and "_open_phone_menu(drawer)" in phone
     assert "owner.on_pin(drawer)" in desktop
     assert "on_pin=_toggle_pin" in inspect.getsource(main._owner_hooks)
     assert "drawer_width(" in src, "the drawer's width comes from the pin state"
@@ -1103,7 +1104,7 @@ def test_the_logo_is_the_menu_control_and_the_hamburger_is_gone():
     import main
     src = inspect.getsource(frame.build)
     assert "brand-mark-btn" in src
-    assert "on_click=_toggle_pin" in src
+    assert '"click", _toggle_pin' in src
     assert 'brand_lockup_html(mark=False)' in src
     # In the APP the hamburger survives ONLY as the no-logo fallback, so the icon
     # may appear at most once in the owner's branch and must sit in its else.
@@ -1123,8 +1124,8 @@ def test_a_missing_logo_still_leaves_a_way_to_pin_the_menu(monkeypatch):
     import inspect
     import main
     src = inspect.getsource(frame.build)
-    # Both branches wire the same handler.
-    assert src.count("on_click=_toggle_pin") >= 2
+    # Both branches wire the same handler, carrying the same browser answer.
+    assert src.count('"click", _toggle_pin, js_handler=_MOBILE_JS') >= 2
 
 
 def test_header_padding_and_logo_size_keep_the_bar_at_its_measured_height():

@@ -22,7 +22,7 @@ from frame_geometry import (HEADER_PX, NAV_WIDTH_OPEN,  # noqa: F401 - main, the
                             NAV_WIDTH_RAIL)
 from pages import session_clock
 from pages.options import theme
-from pages.ui_guard import guard, guard_async
+from pages.ui_guard import guard
 from repo_paths import IS_DEV, SITE_HOST
 from shared import market_calendar as _market_calendar
 from shell import (_CRUMB_CONTEXT, _CRUMB_LEAF, _SUBTAB_SLOT, _breadcrumb_leaf,
@@ -709,27 +709,47 @@ _NAV_CSS += f"""
 # THE PHONE LAYOUT, both origins ([frame] phone_width, theme.FRAME_PHONE_PX).
 # Below the width Quasar makes the drawer an overlay (``behavior=default`` with
 # that ``breakpoint``), closed until the logo (app) or the menu button (website)
-# opens it at the OPEN width (``_open_phone_menu``). Opened, it is the open menu:
-# the same "drawer is open" rules the pinned rail uses, keyed off the width
-# instead of .nav-pinned. These rules come LAST so each wins over its equally
-# specific rail rule above. The header drops what does not fit a phone's width
+# opens it. ONE source decides "phone": Quasar's own mobile mode, the
+# ``q-drawer--mobile`` class it sets when the layout is at or under the
+# breakpoint. A width media query beside it disagreed at the edge (Quasar's
+# test is inclusive and counts the scrollbar), and at exactly 960px the drawer
+# was a closed overlay while the CSS hid the menu button: no menu on either
+# origin. So every rule here keys on that class, and so does the logo
+# (``_MOBILE_JS``).
+#
+# The slide-out is the OPEN menu, 264px with its labels: the same "drawer is
+# open" rules the pinned rail uses. Its width is set HERE rather than on the
+# drawer's width prop, and so is its closed position, because Quasar hides a
+# closed overlay by translating it left by the prop's width (68): a prop
+# changed to 264 for the phone would outlive the phone, and a tablet turned to
+# landscape got a 264px rail with faded labels. ``q-layout--prevent-focus`` is
+# Quasar's own "closed" class. These rules come LAST so each wins over its
+# equally specific rail rule above. The header drops what does not fit
 # (.ns-phone-hide: the wordmark, the context crumbs, the session clock) and
 # keeps the leaf crumb and the market pill; .ns-phone-only is the website's
-# menu button, absent on a wide window.
+# menu button, drawn only while the drawer is in mobile mode.
 _NAV_CSS += f"""
-@media (min-width: {theme.FRAME_PHONE_PX}px) {{
-    .ns-phone-only {{ display: none !important; }}
-}}
-@media (max-width: {theme.FRAME_PHONE_PX - 1}px) {{
-    .nav-drawer .nav-title, .nav-drawer .nav-label {{ opacity: 1; }}
-    .nav-drawer .nav-sep {{ opacity: 0; }}
-    .nav-drawer .nav-alert-rail.nav-alert-on {{ display: none; }}
-    .nav-drawer .nav-alert-open.nav-alert-on {{ display: block; }}
-    .nav-drawer .nav-status-text {{ display: flex; }}
-    .nav-drawer .nav-status-count.nav-status-count-on {{ display: block; }}
-    .ns-phone-hide {{ display: none !important; }}
-}}
+.ns-phone-only {{ display: none !important; }}
+body:has(.q-drawer--mobile) .ns-phone-only {{ display: inline-flex !important; }}
+body:has(.q-drawer--mobile) .ns-phone-hide {{ display: none !important; }}
+.q-drawer.q-drawer--mobile {{ width: {NAV_WIDTH_OPEN}px !important; }}
+.q-drawer.q-drawer--mobile.q-layout--prevent-focus {{
+    transform: translateX(-{NAV_WIDTH_OPEN}px) !important; }}
+.q-drawer--mobile > .nav-drawer .nav-title,
+.q-drawer--mobile > .nav-drawer .nav-label {{ opacity: 1; }}
+.q-drawer--mobile > .nav-drawer .nav-sep {{ opacity: 0; }}
+.q-drawer--mobile > .nav-drawer .nav-alert-rail.nav-alert-on {{ display: none; }}
+.q-drawer--mobile > .nav-drawer .nav-alert-open.nav-alert-on {{ display: block; }}
+.q-drawer--mobile > .nav-drawer .nav-status-text {{ display: flex; }}
+.q-drawer--mobile > .nav-drawer .nav-status-count.nav-status-count-on {{ display: block; }}
 """
+
+# The logo's click carries the browser's answer to "is the drawer in Quasar's
+# mobile mode?", so the server decides with no round trip. (It once asked
+# ``ui.run_javascript`` after the tap, which times out after a second: on a
+# slow phone the tap fell through to the PIN and saved the flipped pin to the
+# owner's settings, opening nothing.)
+_MOBILE_JS = "() => emit(!!document.querySelector('.q-drawer--mobile'))"
 
 
 def _help_tooltip(path: str) -> None:
@@ -969,25 +989,17 @@ def _site_link(label: str, url: str) -> None:
 
 
 def _open_phone_menu(drawer) -> None:
-    """Slide the menu out on a phone, at the OPEN width.
-
-    The width goes on the drawer's PROP, not in CSS: Quasar hides a closed
-    overlay by translating it left by that prop, so a CSS-only width would leave
-    the difference showing while the menu is closed."""
-    drawer.props(f"width={NAV_WIDTH_OPEN}")
+    """Slide the menu out on a phone. Its 264px width is the phone CSS's, never
+    the drawer's width prop (see the phone block in ``_NAV_CSS``)."""
     drawer.toggle()
 
 
-async def _logo_clicked(drawer, owner: "OwnerHooks | None") -> None:
-    """The app's logo: on a phone it opens the menu, on a wider window it pins
-    the rail, as it always has. The width is the BROWSER's, asked at the click;
-    an unanswered ask keeps the desktop behaviour."""
-    try:
-        width = await ui.run_javascript("window.innerWidth")
-    except Exception:  # noqa: BLE001 - a lost answer is the desktop case.
-        width = None
-    if (isinstance(width, (int, float)) and not isinstance(width, bool)
-            and width < theme.FRAME_PHONE_PX):
+def _logo_clicked(drawer, owner: "OwnerHooks | None", mobile) -> None:
+    """The app's logo: while Quasar has the drawer in mobile mode it opens the
+    menu, otherwise it pins the rail, as it always has. ``mobile`` is the
+    browser's answer, sent with the click (``_MOBILE_JS``); anything but a
+    plain ``True`` is the desktop case."""
+    if mobile is True:
         _open_phone_menu(drawer)
     elif owner is not None:
         owner.on_pin(drawer)
@@ -1087,11 +1099,11 @@ def build(active: str, *, owner: OwnerHooks | None,
                 for label, url in site_links:
                     _site_link(label, url)
 
-    @guard_async
-    async def _toggle_pin():
+    @guard
+    def _toggle_pin(e):
         # Pins the rail on a wide window (owner.on_pin(drawer)); opens the
         # slide-out menu on a phone. See _logo_clicked.
-        await _logo_clicked(drawer, owner)
+        _logo_clicked(drawer, owner, getattr(e, "args", None))
 
     with ui.header().classes("items-center justify-between px-4"):
         # LEFT: hamburger · brand lockup · hairline · breadcrumb. The breadcrumb
@@ -1107,7 +1119,7 @@ def build(active: str, *, owner: OwnerHooks | None,
                 # The website's logo goes to the site's Home: a visitor has no
                 # pin to set, and the rail stays the unpinned icon rail. On a
                 # phone the logo cannot also open the menu, so a menu button,
-                # drawn only below the phone width, does.
+                # drawn only while the drawer is in mobile mode, does.
                 ui.button(icon="menu",
                           on_click=lambda: _open_phone_menu(drawer)).props(
                     "flat round dense color=white size=sm").classes("ns-phone-only")
@@ -1117,7 +1129,7 @@ def build(active: str, *, owner: OwnerHooks | None,
                         ui.html(f'<img src="{html.escape(_mark)}" '
                                 f'class="brand-mark" alt="">')
             elif _mark:
-                with ui.button(on_click=_toggle_pin).props(
+                with ui.button().on("click", _toggle_pin, js_handler=_MOBILE_JS).props(
                         "flat dense").classes("brand-mark-btn"):
                     ui.html(f'<img src="{html.escape(_mark)}" '
                             f'class="brand-mark" alt="">')
@@ -1126,7 +1138,7 @@ def build(active: str, *, owner: OwnerHooks | None,
                 # No logo file → fall back to the hamburger rather than losing the
                 # ONLY way to pin the menu. brand_mark_src returns "" for a missing
                 # asset, so this is a real path, not a defensive flourish.
-                ui.button(icon="menu", on_click=_toggle_pin).props(
+                ui.button(icon="menu").on("click", _toggle_pin, js_handler=_MOBILE_JS).props(
                     "flat round dense color=white size=sm").tooltip(nav_pin_tooltip())
             ui.html(brand_lockup_html(mark=False)).classes("ns-phone-hide")
             ui.element("div").classes(

@@ -303,15 +303,36 @@ def test_the_owner_drawer_is_the_same_overlay():
     assert str(props.get("breakpoint")) == str(theme.FRAME_PHONE_PX)
 
 
-def test_the_frame_css_carries_the_phone_block():
+def test_the_phone_rules_follow_quasars_mobile_drawer():
+    """ONE source decides "phone": Quasar's own mobile mode (``q-drawer--mobile``,
+    set when the layout width is at or under ``breakpoint``). A width media query
+    beside it disagreed at the edge (Quasar's test is inclusive and counts the
+    scrollbar): at exactly 960 the drawer was a closed overlay while the CSS hid
+    the website's menu button, so neither origin could open the menu."""
     import frame
-    from pages.options import theme
-    assert f"@media (max-width: {theme.FRAME_PHONE_PX - 1}px)" in frame._NAV_CSS
-    assert "@media (max-width: 959px)" in frame._NAV_CSS
-    phone = frame._NAV_CSS.split("@media (max-width: 959px)", 1)[1]
-    for rule in (".nav-drawer .nav-label", ".nav-drawer .nav-sep",
-                 ".ns-phone-hide"):
-        assert rule in phone, rule
+    css = frame._NAV_CSS
+    assert "@media" not in css, "a width query is a second source for 'phone'"
+    for rule in (".q-drawer--mobile > .nav-drawer .nav-label",
+                 ".q-drawer--mobile > .nav-drawer .nav-sep",
+                 "body:has(.q-drawer--mobile) .ns-phone-hide",
+                 "body:has(.q-drawer--mobile) .ns-phone-only"):
+        assert rule in css, rule
+
+
+def test_the_phone_menu_is_the_open_width_without_touching_the_prop():
+    """The slide-out is the OPEN menu (264px), set in CSS on the mobile drawer
+    and on its closed position. The width PROP is never changed, so a tablet
+    turned from portrait to landscape gets its 68px rail back, not a 264px
+    rail with faded labels and the page pushed 264px right."""
+    import frame
+    css = frame._NAV_CSS
+    assert f"width: {frame.NAV_WIDTH_OPEN}px !important" in \
+        css.split(".q-drawer.q-drawer--mobile {", 1)[1].split("}", 1)[0]
+    closed = css.split(".q-drawer.q-drawer--mobile.q-layout--prevent-focus {", 1)[1]
+    assert f"translateX(-{frame.NAV_WIDTH_OPEN}px) !important" in closed.split("}", 1)[0]
+    d = _FakeDrawer()
+    frame._open_phone_menu(d)
+    assert d.toggled == 1 and d.width is None, "the width prop must not move"
 
 
 class _FakeDrawer:
@@ -327,48 +348,53 @@ class _FakeDrawer:
         return self
 
 
-def _click_logo(monkeypatch, width, owner):
-    import asyncio
-
+def _owner(pins):
     import frame
-
-    async def _js(_code, *a, **k):
-        if isinstance(width, Exception):
-            raise width
-        return width
-
-    monkeypatch.setattr(frame.ui, "run_javascript", _js)
-    drawer = _FakeDrawer()
-    asyncio.run(frame._logo_clicked(drawer, owner))
-    return drawer
-
-
-def test_the_logo_opens_the_drawer_on_a_phone(monkeypatch):
-    """Review Focus 4: on a phone the logo must open the menu -- the pin has
-    nothing to pin there -- and on a desktop it must still pin."""
-    import frame
-    pins = []
-    owner = frame.OwnerHooks(
+    return frame.OwnerHooks(
         badge_count=lambda _p: 0, on_row_dots=lambda *_a: None,
         on_group_dots=lambda *_a: None, on_tab_badge=lambda *_a: None,
         status_card=lambda: None, pinned=lambda: False, on_pin=pins.append)
-    phone = _click_logo(monkeypatch, 390, owner)
+
+
+def test_the_logo_opens_the_drawer_on_a_phone():
+    """Review Focus 4: on a phone the logo must open the menu -- the pin has
+    nothing to pin there -- and on a desktop it must still pin. The browser
+    says which with the click (is Quasar's drawer in mobile mode?)."""
+    import frame
+    pins = []
+    phone = _FakeDrawer()
+    frame._logo_clicked(phone, _owner(pins), True)
     assert phone.toggled == 1 and pins == []
-    assert phone.width == f"width={frame.NAV_WIDTH_OPEN}", \
-        "the slide-out shows the OPEN menu, labels and all"
-    desk = _click_logo(monkeypatch, 1600, owner)
+    desk = _FakeDrawer()
+    frame._logo_clicked(desk, _owner(pins), False)
     assert desk.toggled == 0 and pins == [desk]
 
 
-def test_a_failed_width_read_keeps_the_desktop_pin(monkeypatch):
+def test_an_unreadable_answer_keeps_the_desktop_pin():
     import frame
-    pins = []
-    owner = frame.OwnerHooks(
-        badge_count=lambda _p: 0, on_row_dots=lambda *_a: None,
-        on_group_dots=lambda *_a: None, on_tab_badge=lambda *_a: None,
-        status_card=lambda: None, pinned=lambda: False, on_pin=pins.append)
-    d = _click_logo(monkeypatch, TimeoutError("no answer"), owner)
-    assert d.toggled == 0 and pins == [d]
+    for odd in (None, "true", 1, [], {"mobile": True}):
+        pins = []
+        d = _FakeDrawer()
+        frame._logo_clicked(d, _owner(pins), odd)
+        assert d.toggled == 0 and pins == [d], odd
+
+
+def test_the_logo_sends_the_browsers_answer_with_the_click():
+    """No round trip after the tap: ``ui.run_javascript`` times out after a
+    second, and a slow phone then fell through to the PIN, saving the flipped
+    pin to the owner's settings and opening nothing. The click carries the
+    answer instead."""
+    import frame
+    from nicegui import ui
+    made = _built("/desk", owner=_owner([]))
+    logos = [e for e in made if isinstance(e, ui.button)
+             and "brand-mark-btn" in e.classes]
+    assert len(logos) == 1
+    handlers = [listener.js_handler for listener in logos[0]._event_listeners.values()
+                if listener.type == "click"]
+    assert handlers and all(h and "q-drawer--mobile" in h for h in handlers), handlers
+    import inspect
+    assert "run_javascript(" not in inspect.getsource(frame), "no round trip after the tap"
 
 
 def test_the_public_frame_has_a_phone_menu_button(published):
@@ -444,3 +470,34 @@ def test_the_header_height_is_fixed_at_header_px():
     rules = re.findall(r"\.q-header\s*\{([^}]*)\}", frame._NAV_CSS)
     heights = [m for r in rules for m in re.findall(r"(?<![-\w])height:\s*(\d+)px", r)]
     assert heights == [str(frame.HEADER_PX)]
+
+
+def test_account_is_hidden_by_rule_even_when_its_pages_are_published():
+    """The design's rule, not an accident of today's route map: were a page in
+    ACCOUNT (or a System route) ever published, the public frame still builds
+    no ACCOUNT section. The real map publishes none of them, so a test on it
+    passed with the rule deleted."""
+    import shell
+
+    import frame
+    shell.publish({"/desk": "/desk", "/portfolio": "/p", "/eod": "/eod",
+                   "/manuals": "/manuals", "/status": "/status",
+                   "/settings": "/settings"})
+    try:
+        made = _built("/desk")
+    finally:
+        shell.unpublish()
+    texts = set(_texts(made))
+    assert "Desk" in texts, "the stub map built nothing -- this would be vacuous"
+    for hidden in ("ACCOUNT", "Portfolio", "More", "System Status", "Settings",
+                   "Sign out", "Stop All Services"):
+        assert hidden not in texts, hidden
+    assert not [t for t in _targets(made) if t in ("/p", "/eod", "/manuals",
+                                                    "/status", "/settings")]
+
+
+def test_the_hidden_sections_name_real_captions():
+    """A renamed caption would switch the rule off without a sound."""
+    import frame
+    captions = {caption for caption, _entries in frame.NAV_SECTIONS}
+    assert set(frame.PUBLIC_HIDDEN_SECTIONS) <= captions
