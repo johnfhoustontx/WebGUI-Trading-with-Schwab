@@ -341,10 +341,13 @@ def coverage_chip(symbol, coverage, dossier, *, pending=False, raw="",
         return {"label": f"SCANNED {when}" if when else "SCANNED",
                 "tone": tone["pos"], "message": ""}
     if public and coverage != sf.COLLECTED:
+        if feed_cold:
+            # No matrix or funnel: coverage is unknown, not absent.
+            return {"label": "NO DATA", "tone": tone["muted"],
+                    "message": _copy.WAITING_OPTIONS}
         return {"label": "NOT COVERED", "tone": tone["muted"],
-                "message": (_copy.WAITING_OPTIONS if feed_cold else
-                            f"{symbol} isn't one of the symbols this site "
-                            "follows.")}
+                "message": f"{symbol} isn't one of the symbols this site "
+                           "follows."}
     d = dossier if isinstance(dossier, dict) else None
     error = d.get("error") if d else None
     if pending:

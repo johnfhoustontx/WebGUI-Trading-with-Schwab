@@ -1415,12 +1415,14 @@ def test_the_dossier_sits_in_the_caption_less_leading_block():
     assert entries == [main._sec_page("/desk"), main._sec_page("/symbol")]
 
 
-def test_the_dossier_is_not_a_published_live_screen():
-    # It enqueues commands, which bus_client.set_read_only(True) refuses. A
-    # published dossier would render permanently empty for every visitor.
+def test_the_dossier_is_published_read_only_at_ticker():
+    # Unpublished until 2026-12-04, because the dossier enqueued a look-up the
+    # public process refuses. The website's build looks nothing up and reads
+    # only what the app publishes for everyone (the tests above), so it is
+    # published at /ticker, never at the private /symbol.
     import live_screens
-    assert all(s.route != "/symbol" and s.private_route != "/symbol"
-               for s in live_screens.SCREENS)
+    (s,) = [s for s in live_screens.SCREENS if s.private_route == "/symbol"]
+    assert s.route == "/ticker" and s.module == "symbol" and s.symbol_param
 
 
 def test_the_page_parameter_goes_through_the_shared_allow_list():
@@ -1896,6 +1898,15 @@ def test_an_uncovered_symbol_on_the_website_says_so_and_offers_no_refresh():
     # A covered symbol reads as it does in the app.
     assert sp.coverage_chip("MU", sf.SCANNED, None, public=True) == \
         sp.coverage_chip("MU", sf.SCANNED, None)
+
+
+def test_a_cold_feed_on_the_website_claims_no_coverage_either_way():
+    """With no matrix and no funnel nothing is known about coverage, so the
+    chip must not say NOT COVERED: it says what the app says, NO DATA, with
+    the shared cold-feed sentence."""
+    chip = sp.coverage_chip("MU", sf.UNKNOWN, None, public=True, feed_cold=True)
+    assert chip["label"] == "NO DATA"
+    assert chip["message"] == _copy.WAITING_OPTIONS
 
 
 def test_the_uncovered_line_reaches_the_public_page(world, published):

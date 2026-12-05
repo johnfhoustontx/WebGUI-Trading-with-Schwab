@@ -1923,11 +1923,23 @@ def _details(view, now=None, opened=(), on_toggle=None):
             status = intraday_status(section, now)
             with _fold(status["title"], "timeline", opened, on_toggle):
                 _timeline_panel(section, status, chance)
-        with _fold("Context: headlines, flow alerts and the report",
-                   "context", opened, on_toggle):
+        with _fold(context_title(), "context", opened, on_toggle):
             _context_panel(view.get("context"))
         with _fold("Scorecard", "scorecard", opened, on_toggle):
             _scorecard_panel(view.get("scorecard"))
+
+
+def _website() -> bool:
+    """True on the public origin. Imported lazily, as ``render`` does."""
+    import shell as _shell
+    return _shell.is_public()
+
+
+def context_title() -> str:
+    """The context fold's name: on the website it holds the report link only
+    (see ``_context_panel``)."""
+    return ("Context: the report" if _website()
+            else "Context: headlines, flow alerts and the report")
 
 
 def _context_panel(context):
@@ -1941,8 +1953,13 @@ def _context_panel(context):
         href = report_href(context)
         if href:
             ui.link("Open today's report", href, new_tab=True).classes("text-sm")
-        news = news_rows(context)
-        flow = flow_rows(context)
+        # ⚠ NOT on the website: options_svc builds these from the PRIVATE news
+        # feed (not its public pair), and its flow copy drops the ``public`` flag
+        # that keeps a HIRO alert off that origin (flow._shown). Market News
+        # and Flow Alerts publish the public versions of both.
+        website = _website()
+        news = [] if website else news_rows(context)
+        flow = [] if website else flow_rows(context)
         if news:
             ui.label("Headlines").classes(_t.EYEBROW)
             for n in news:

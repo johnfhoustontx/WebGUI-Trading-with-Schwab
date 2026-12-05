@@ -1894,3 +1894,44 @@ def test_an_input_verdict_carries_its_own_icon():
     assert by_id["fut_gap"]["_tone_icon"] == "check_circle"
     assert by_id["fut_asia"]["_tone_icon"] == "cancel"
     assert by_id["vol_change"]["_tone_icon"] == "remove"
+
+
+# ── the website (published 2026-12-04, read-only) ──────────────────────────
+# The view's context is built by options_svc from the PRIVATE news feed, and
+# its flow copy drops the ``public`` flag that keeps a HIRO alert off the
+# website. So the published page shows the report link and neither list.
+
+_CTX = {"news": [{"title": "Stocks open higher", "url": None, "source": "wire"}],
+        "flow": [{"ts": 1792420800, "symbol": "SPY", "type": "unusual_volume",
+                  "side": "calls", "text": "SPY 500C"}]}
+
+
+@pytest.fixture
+def published():
+    import live_screens
+    import shell
+    shell.publish(live_screens.PUBLIC_ROUTES)
+    yield
+    shell.unpublish()
+
+
+def test_the_private_context_shows_headlines_and_flow(drawn):
+    scalp._context_panel(_CTX)
+    texts = _texts(drawn)
+    assert "Stocks open higher" in texts
+    assert "Flow alerts on these symbols today" in texts
+
+
+def test_the_website_context_shows_neither_list(drawn, published):
+    scalp._context_panel(_CTX)
+    texts = _texts(drawn)
+    assert "Stocks open higher" not in texts and "Headlines" not in texts
+    assert "Flow alerts on these symbols today" not in texts
+    assert not any(kind == "table" for kind, _ in drawn)
+
+
+def test_the_website_names_its_context_fold_for_what_it_holds(drawn, published):
+    scalp._details({}, _at(2026, 10, 19, 9, 10))
+    folds = _folds(drawn)
+    assert "Context: the report" in folds
+    assert not any("headlines" in f for f in folds)
