@@ -2494,8 +2494,11 @@ def show_no_greeks(entry, chart_el, msg, symbol, set_summary) -> bool:
 # docs/plans/2026-09-21-public-gamma-any-symbol-roadmap.md, Phase 2.
 
 # No Open Interest (decision D6: its wider chain costs Schwab calls a hot
-# symbol must not), and no Net Prem (decision D3: it stays a screen of its own).
-PUBLIC_VIEW_ORDER = ["GEX", "Charm", "DEX", "Vanna", "Flow"]
+# symbol must not). Net Prem joined on 2026-12-04, reversing D3: with the app's
+# own frame on the website the separate /net-premium screen had no menu entry,
+# and the view reads the published net-premium payload, so it costs nothing. Its
+# tick-boxes are per tab: the frozen settings store ignores the save.
+PUBLIC_VIEW_ORDER = ["GEX", "Charm", "DEX", "Vanna", "Flow", "Net Prem"]
 
 PUBLIC_SENDING = "Asking for live updates…"
 PUBLIC_NOT_ANSWERING = ("Live updates are not answering right now. Showing the "

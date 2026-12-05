@@ -71,10 +71,15 @@ def _seed_list(symbols=("$SPX", "SPY", "QQQ", "NVDA", "AAPL")):
 
 # ── what it builds ──────────────────────────────────────────────────────────
 
-def test_it_offers_the_apps_views_but_term_and_net_prem():
+def test_it_offers_the_apps_views_but_open_interest():
+    """Net Prem joined on 2026-12-04: it reads the published net-premium view,
+    which costs no Schwab call. Open Interest stays off (decision D6: its wider
+    chain costs calls on every refresh of every live symbol)."""
     kids = _rendered(public=True)
     assert _tab_names(kids) == set(gamma.PUBLIC_VIEW_ORDER)
-    assert gamma.PUBLIC_VIEW_ORDER == ["GEX", "Charm", "DEX", "Vanna", "Flow"]
+    assert gamma.PUBLIC_VIEW_ORDER == ["GEX", "Charm", "DEX", "Vanna", "Flow",
+                                       "Net Prem"]
+    assert "Open Interest" not in gamma.PUBLIC_VIEW_ORDER
 
 
 def test_it_builds_no_command_control_and_schedules_no_enqueue():
