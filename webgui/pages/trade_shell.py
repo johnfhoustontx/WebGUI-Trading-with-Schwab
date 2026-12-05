@@ -22,6 +22,7 @@ context. The four screen NAMES differ, and each passes its own to ``page``.
 from nicegui import ui
 
 import bus_client
+import shell as _shell
 from pages import terminal_theme as T
 from pages import trade_help as th
 from pages import trade_terminal as tt
@@ -137,6 +138,10 @@ def read_analysis():
 
 
 def request(symbol):
+    # Declines on the public origin: an analyze spends Schwab calls (see
+    # shell.may_enqueue). The website draws no Symbol box to reach it either.
+    if not _shell.may_enqueue():
+        return None
     sym = (symbol or "").strip().upper()
     if sym:
         bus_client.request("trade", {"type": "analyze", "args": {"symbol": sym}})
@@ -177,7 +182,13 @@ def page(build, title, view=VIEW):
         # answers this reader's question — whether what is on screen is the
         # answer to the last symbol they committed.
         head = kit.header(title, view=view, stale=False)
-        _command_bar(state, painters, head)
+        # The command bar is the symbol analysis: the Symbol box (Enter is an
+        # analyze), the model stamp and the two report buttons (Deep Dive and
+        # AI Query, a PAID Claude call each). The website publishes only the
+        # Rank Board, which needs none of it, and may send no command, so the
+        # bar is not built there (see shell.may_enqueue).
+        if _shell.may_enqueue():
+            _command_bar(state, painters, head)
         # The wait covers the RESULTS only. ``build_busy(shell, …)`` scrimmed
         # the whole page column, so committing a symbol greyed out the Symbol
         # box the reader had just typed into — a full-screen overlay on a page
@@ -201,7 +212,8 @@ def page(build, title, view=VIEW):
 
     _repaint()
     watch_view(VIEW, _on_change, interval=POLL_SEC)
-    ui.timer(POLL_SEC, _watch_reports(state))
+    if _shell.may_enqueue():
+        ui.timer(POLL_SEC, _watch_reports(state))
 
 
 def _command_bar(state, painters, head):
@@ -318,6 +330,8 @@ def _report(state, cmd, view):
     second PAID Claude call."""
     @guard
     def _go():
+        if not _shell.may_enqueue():
+            return
         sym = state.get("draft")
         if not sym:
             return

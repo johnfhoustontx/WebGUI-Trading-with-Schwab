@@ -29,6 +29,7 @@ to know: the top of the ordering is the high-beta end of the universe.
 from nicegui import ui
 
 import bus_client
+import shell as _shell
 from pages import fmt
 from pages import terminal_theme as T
 from pages import trade_help as th
@@ -316,17 +317,22 @@ def _build(state, refs):
     state["board"] = bus_client.read(VIEW) or {}
     state["book"] = bus_client.read(BOOK_VIEW) or {}
     state["hide_gated"] = False
+    # On the public origin there is no Rebuild (a history fetch for every name
+    # in the universe), and the handler declines too: see shell.may_enqueue.
+    _may_enqueue = _shell.may_enqueue()
+    rebuild_btn = None
 
     # Rebuild is a PAGE action and lives in the header's actions row, beside
     # the two report buttons. It is not merely tidier: ``kit.set_busy`` mounts
     # the button's backstop timer with ``with btn.parent_slot:``, and the
     # ``filters`` row it used to sit in is cleared on every ``_paint`` — so the
     # button and its timer were deleted by the very repaint the rebuild causes.
-    with refs["head"].actions:
-        rebuild_btn = kit.button("Rebuild", kind="primary", icon="refresh",
-                                 on_click=lambda: _rebuild())
-        with rebuild_btn:
-            sh.tip(th.help_for("rebuild"))
+    if _may_enqueue:
+        with refs["head"].actions:
+            rebuild_btn = kit.button("Rebuild", kind="primary", icon="refresh",
+                                     on_click=lambda: _rebuild())
+            with rebuild_btn:
+                sh.tip(th.help_for("rebuild"))
 
     with ui.row().classes("w-full items-center gap-3 flex-wrap"):
         # (The screen's own "Rank board" headline went on 2026-09-20: the
@@ -402,6 +408,8 @@ def _build(state, refs):
 
     @guard
     def _rebuild():
+        if not _may_enqueue:
+            return
         # The button holds its OWN spinner until the board moves. A rebuild
         # fetches history for every name in the universe — its tooltip says a
         # minute or two — so without a held button the click reads as nothing
@@ -418,7 +426,8 @@ def _build(state, refs):
     def _on_board():
         state["board"] = bus_client.read(VIEW) or {}
         state["book"] = bus_client.read(BOOK_VIEW) or {}
-        kit.set_busy(rebuild_btn, False)
+        if rebuild_btn is not None:
+            kit.set_busy(rebuild_btn, False)
         _paint()
 
     refs["paint"].append(_paint)

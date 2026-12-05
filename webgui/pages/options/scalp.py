@@ -2039,8 +2039,14 @@ def render():
         notice = ui.label("").classes(f"text-sm {_t.LABEL}")
         body = ui.column().classes("w-full gap-4")
 
+    # On the public origin there is no Refresh (it rebuilds the call, which
+    # spends Schwab calls), and the handler declines too: see shell.may_enqueue.
+    _may_enqueue = _shell.may_enqueue()
+
     @guard
     def _on_refresh():
+        if not _may_enqueue:
+            return
         try:
             bus_client.request("options", {"type": "scalp_refresh"})
         except Exception:  # noqa: BLE001 - say so; the page keeps the last call
@@ -2050,7 +2056,7 @@ def render():
         kit.set_busy(state["refresh"])
         kit.toast("info", "Refresh requested. A new call appears here when it is built.")
 
-    if _shell.may_enqueue():
+    if _may_enqueue:
         with head.actions:
             state["refresh"] = kit.button(
                 "Refresh", icon="refresh", on_click=_on_refresh,
