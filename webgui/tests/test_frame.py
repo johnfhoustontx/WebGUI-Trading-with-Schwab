@@ -136,19 +136,27 @@ def test_public_frame_builds_no_account_or_system_rows(published):
 
 
 def test_public_frame_hides_unpublished_pages(published):
-    texts = set(_texts(_built("/options/gamma")))
-    for gone in ("Symbol", "Opening Scalp", "Trade Analyzer"):
-        assert gone not in texts, gone
-    for kept in ("Dealer Positioning", "Flow Alerts", "Strategy Finder"):
+    """Since 2026-12-04 every rail row of MARKETS and STRATEGY is published;
+    what stays hidden is three of Trade Analyzer's four screens (the owner's
+    last analysis), so the group lands on the Rank Board and links no other."""
+    made = _built("/options/gamma")
+    texts = set(_texts(made))
+    for kept in ("Symbol", "Opening Scalp", "Trade Analyzer",
+                 "Dealer Positioning", "Flow Alerts", "Strategy Finder"):
         assert kept in texts, kept
+    targets = _targets(made)
+    assert "/rank-board" in targets
+    for gone in ("/trade", "/trade/evidence", "/trade/plan"):
+        assert gone not in targets, gone
 
 
 def test_a_public_caption_counts_only_the_rows_it_keeps(published):
     import frame
     texts = _texts(_built("/options/gamma"))
-    # STRATEGY keeps Strategy Tools, Options and Strategy Finder.
+    # STRATEGY keeps all five since 2026-12-04 (Trade Analyzer by its Rank
+    # Board alone).
     i = texts.index("STRATEGY")
-    assert texts[i + 1] == "03"
+    assert texts[i + 1] == "05"
     assert frame.PUBLIC_HIDDEN_SECTIONS == ("ACCOUNT",)
 
 

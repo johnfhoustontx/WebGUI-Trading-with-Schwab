@@ -372,7 +372,7 @@ def test_each_route_renders_its_OWN_screen(monkeypatch):
     import live_screens
 
     seen = []
-    monkeypatch.setattr(live_main, "_render", lambda s: seen.append(s))
+    monkeypatch.setattr(live_main, "_render", lambda s, **_k: seen.append(s))
     builders = _live_builders()
     for route in sorted(builders):
         builders[route]()
@@ -394,10 +394,17 @@ def test_no_published_route_takes_a_request_parameter():
 
     The binding is done by ``_register``'s own parameter instead, which leaves
     the signature empty and nothing to inject."""
+    import live_screens
+    takes = {s.route for s in live_screens.SCREENS if s.symbol_param}
     for route, fn in sorted(_live_builders().items()):
-        params = inspect.signature(fn).parameters
+        params = list(inspect.signature(fn).parameters)
+        if route in takes:
+            # The ONE deliberate parameter: a dossier's ticker, allow-listed by
+            # pages.symbol.render through shared.symbols.clean_symbol.
+            assert params == ["symbol"], (route, params)
+            continue
         assert not params, (
-            f"{route} takes {list(params)} — a public query parameter. Bind the "
+            f"{route} takes {params} — a public query parameter. Bind the "
             "screen through _register's argument, not the page signature.")
 
 
@@ -1152,3 +1159,14 @@ def test_the_write_check_also_runs_before_the_server_starts():
              and isinstance(n.func, (ast.Name, ast.Attribute))]
     assert "require_read_only" in calls
     assert calls.index("require_read_only") < calls.index("run")
+
+
+
+def test_the_dossier_route_hands_its_ticker_to_the_page(monkeypatch):
+    import live_main
+    seen = []
+    monkeypatch.setattr(live_main, "_render",
+                        lambda s, **k: seen.append((s.slug, k)))
+    _live_builders()["/ticker"](symbol="mu")
+    _live_builders()["/opening-scalp"]()
+    assert seen == [("symbol", {"symbol": "mu"}), ("opening-scalp", {})]

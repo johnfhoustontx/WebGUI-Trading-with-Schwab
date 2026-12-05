@@ -14,7 +14,7 @@ FORBIDDEN = {"/terminate", "/settings", "/status", "/driver", "/manuals",
 _LIVE_SCREENS = pathlib.Path(__file__).resolve().parents[1] / "live_screens.py"
 
 
-def test_there_are_exactly_twenty_screens():
+def test_there_are_exactly_twenty_three_screens():
     # 22 -> 24 on 2026-09-21: the public Calculator and Simulator, published
     # deliberately (each is a write surface, gated in test_live_commands.py).
     # 24 -> 16 on 2026-09-22: nine pinned Gamma screens became ONE public Gamma
@@ -28,7 +28,9 @@ def test_there_are_exactly_twenty_screens():
     import live_screens
     # 19 -> 20 on 2026-11-24: the public X Feed (/news/x), a pure reader of
     # cache:xfeed:latest_public and accounts_public (tests/test_xfeed_live.py).
-    assert len(live_screens.SCREENS) == 20
+    # 20 -> 23 on 2026-12-04: Symbol, Opening Scalp and Trade Analyzer's Rank
+    # Board, read-only (test_symbol_page.py, test_live_commands.py).
+    assert len(live_screens.SCREENS) == 23
 
 
 def test_option_signals_is_the_scanner_with_no_tile_and_no_pin():
@@ -340,3 +342,25 @@ def test_no_gamma_screen_reads_the_private_snapshot_slot():
             f"{s.slug} pins no symbol, so it would read "
             f"{gamma.snapshot_view(None)!r} — the private page's slot. Pin a "
             "symbol options_svc publishes (see PUBLISHED_GAMMA_HISTORY_VIEWS).")
+
+
+# --- Symbol, Opening Scalp and the Rank Board (2026-12-04, read-only) --------
+
+def test_the_three_read_only_screens_are_published_where_the_app_serves_them():
+    import live_screens
+    by_module = {s.module: s for s in live_screens.SCREENS}
+    want = {"symbol": ("/ticker", "/symbol"),
+            "options.scalp": ("/opening-scalp", "/options/scalp"),
+            "trade_board": ("/rank-board", "/trade/board")}
+    for module, (route, private) in want.items():
+        s = by_module[module]
+        assert (s.route, s.private_route) == (route, private), module
+        # Reached from the rail, not drawn as a Live Desk picture.
+        assert s.tile is False and s.kwargs == {} and s.settings == {}
+
+
+def test_only_symbol_takes_a_symbol_from_the_address():
+    """A dossier must be linkable (the Desk, the flow tape and the X Feed link
+    to one), so ONE screen takes ``?symbol=``; every other route takes none."""
+    import live_screens
+    assert [s.slug for s in live_screens.SCREENS if s.symbol_param] == ["symbol"]

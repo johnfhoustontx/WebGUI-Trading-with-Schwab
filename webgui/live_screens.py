@@ -1,4 +1,4 @@
-"""The twenty screens published on the public live origin.
+"""The twenty-three screens published on the public live origin.
 
 PURE DATA -- no NiceGUI import -- so the route registration, the thumbnail
 capture script and the static grid on neuralstrike.co all read one source and
@@ -42,6 +42,11 @@ class Screen:
     # text link under that tile's caption (implies ``tile=False``). The four
     # extra $SPX Dealer Positioning views hang off the $SPX Gamma tile.
     parent: str = ""
+    # The ONE screen whose route takes ``?symbol=`` (the dossier: the board,
+    # the Desk and the flow tape link to a ticker's). ``live_main`` gives that
+    # page function its one parameter; ``pages.symbol.render`` allow-lists it
+    # through ``shared.symbols.clean_symbol``. Every other route takes none.
+    symbol_param: bool = False
 
 
 _NETPREM = {"gamma_netprem_group": "indices",
@@ -165,6 +170,30 @@ SCREENS = (
     # private one shadows it in the shared app's auth sweep, a set
     # tests/test_auth_covers_every_route.py holds closed.
     Screen("x-feed", "/x-feed", "X Feed", "xfeed", "/news/x", tile=False),
+    # THREE READ-ONLY SCREENS (2026-12-04), each a READER that writes nothing
+    # on this origin. Reached from the rail, so no Live Desk picture (tile).
+    # ⚠ Their routes differ from the private ones on purpose: a public route
+    # equal to a private one shadows it in the shared app's auth sweep, a set
+    # tests/test_auth_covers_every_route.py holds closed.
+    #
+    # The SYMBOL DOSSIER: only what the app publishes for everyone. It looks
+    # nothing up (no Schwab fetch) and reads no dossier (each is a ticker the
+    # OWNER looked up), no paper book and only the news feed's public pair; a
+    # symbol the app neither scans nor collects reads NOT COVERED. No Refresh,
+    # no Find trades, no Expected Move (both hand-offs share one stash across
+    # visitors), no Your position band. Gated on the process in pages/symbol.py.
+    Screen("symbol", "/ticker", "Symbol", "symbol", "/symbol", tile=False,
+           symbol_param=True),
+    # OPENING SCALP: the 08:36 call off cache:options:scalp, with no Refresh.
+    Screen("opening-scalp", "/opening-scalp", "Opening Scalp", "options.scalp",
+           "/options/scalp", tile=False),
+    # TRADE ANALYZER's RANK BOARD, the one symbol-independent screen of the four
+    # (the other three show the owner's last analysis). No Rebuild, and the
+    # trade shell builds no command bar here: no Symbol box (Enter is an
+    # analyze) and no Deep Dive / AI Query (a paid Claude call each). The model
+    # paper book it shows is the model's, not the owner's.
+    Screen("rank-board", "/rank-board", "Rank Board", "trade_board",
+           "/trade/board", tile=False),
 )
 
 

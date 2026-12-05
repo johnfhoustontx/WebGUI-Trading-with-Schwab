@@ -369,7 +369,7 @@ nicegui_app.storage.max_tab_storage_age = public_tools.handoff_keep_min() * 60
 _CONTENT = "ns-app w-full p-4 gap-3 pb-10"
 
 
-def _render(screen) -> None:
+def _render(screen, **query) -> None:
     """Import and render one screen inside the app's frame, in its public mode."""
     # The frame's own stylesheet FIRST, as ``main._layout`` injects it: the rail,
     # the tab strip, the market pill and the phone block. Then the PAGE-level CSS
@@ -421,7 +421,9 @@ def _render(screen) -> None:
     frame.build(screen.private_route, owner=None,
                 site_links=site_nav.site_links())
     with ui.column().classes(_CONTENT):
-        module.render(**screen.kwargs)
+        # ``query`` is the dossier's ``?symbol=`` (see ``_register``) and is
+        # empty for every other screen.
+        module.render(**screen.kwargs, **query)
     # The market-summary marquee, as ``main._layout`` mounts it on every page.
     # A pure READER — the one view it polls (``ticker.VIEW``, the published
     # market report's summary) is never the owner's book, and it enqueues
@@ -455,7 +457,18 @@ def _register(screen):
     # object means one more path per screen that the private app's auth sweep would
     # then be enumerating on this process's behalf. ``ui.run(favicon=…)`` below
     # is the fallback ``get_favicon_url`` reads when a page declares none.
-    @ui.page(screen.route, title=f"{screen.title} · {theme.BRAND_NAME}")
+    title = f"{screen.title} · {theme.BRAND_NAME}"
+    if screen.symbol_param:
+        # The ONE deliberate query parameter (``Screen.symbol_param``): a
+        # dossier must be linkable. A string anyone can type, so it reaches
+        # nothing until ``pages.symbol.render`` has allow-listed it through
+        # ``shared.symbols.clean_symbol``, as the private ``/symbol`` does.
+        @ui.page(screen.route, title=title)
+        def _dossier(symbol: str | None = None) -> None:
+            _render(screen, symbol=symbol)
+        return _dossier
+
+    @ui.page(screen.route, title=title)
     def _page() -> None:
         _render(screen)
     return _page

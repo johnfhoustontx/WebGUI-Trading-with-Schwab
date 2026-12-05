@@ -413,16 +413,37 @@ def test_the_flow_tape_hands_off_to_the_published_gamma_screen(monkeypatch,
     assert went == ["/gamma"]
 
 
-# --- the Opportunity Board opens a Symbol Dossier (private app only) --------
-# ``/symbol`` is deliberately NOT published: the dossier enqueues a fetch, and
-# the public process refuses every enqueue. The board IS published (as
-# ``/opportunity``), so the same module renders in both processes and the link
-# has to be absent — not merely inert — on the public one.
+# --- the Opportunity Board opens a Symbol Dossier ---------------------------
+# ``/symbol`` was unpublished until 2026-12-04, when the dossier went on the
+# website READ-ONLY at ``/ticker`` (it looks nothing up there). The board's link
+# is drawn wherever ``shell.can_navigate`` says a dossier is served, so it is
+# now drawn on both origins, and on the website it lands on ``/ticker``.
 
-def test_the_dossier_is_not_a_published_route():
-    """The premise of the two tests below. If ``/symbol`` is ever published this
-    fails first, and the board's link can then be drawn on both origins."""
-    assert "/symbol" not in live_screens.PUBLIC_ROUTES
+def test_the_dossier_is_published_at_ticker():
+    """The premise of the tests below."""
+    assert live_screens.PUBLIC_ROUTES["/symbol"] == "/ticker"
+
+
+def test_a_query_string_survives_the_seam(published, monkeypatch):
+    """The dossier's ticker rides in the address. The PATH is resolved and the
+    query kept; a path this origin does not serve still goes nowhere."""
+    import shell
+    went = []
+    monkeypatch.setattr(shell.ui.navigate, "to",
+                        lambda *a, **k: went.append(a[0]))
+    shell.navigate_to("/symbol?symbol=MU")
+    shell.navigate_to("/options/analyze?v=3")
+    assert went == ["/ticker?symbol=MU"]
+
+
+def test_the_private_app_keeps_its_query_strings(monkeypatch):
+    import shell
+    went = []
+    monkeypatch.setattr(shell.ui.navigate, "to",
+                        lambda *a, **k: went.append(a[0]))
+    shell.navigate_to("/symbol?symbol=MU")
+    shell.navigate_to("/options/analyze?v=3")
+    assert went == ["/symbol?symbol=MU", "/options/analyze?v=3"]
 
 
 def _matrix_table(monkeypatch, rows):
@@ -503,24 +524,19 @@ def test_the_private_board_refuses_a_symbol_the_allow_list_refuses(monkeypatch):
     assert went == []
 
 
-def test_the_published_board_draws_no_dossier_link(monkeypatch, published):
-    """No affordance, no handler — the plain cell, exactly as before."""
+def test_the_published_board_opens_the_published_dossier(monkeypatch, published):
+    """The website serves the dossier at ``/ticker``, so the board's symbol
+    cell is a link there too, and it lands on this origin's address."""
     from nicegui import ui
     from pages.options import matrix
 
     table = _matrix_table(monkeypatch, [{"symbol": "MU"}])
-    assert table.slots["body-cell-symbol"].template == matrix._SYMBOL_SLOT
-    assert _dossier_listeners(table) == []
-
-    # ...and the copy does not promise one.
-    assert not table.says_dossier
-
-    # And the backstop: the route resolves nowhere on this origin.
+    assert table.slots["body-cell-symbol"].template         == matrix.symbol_slot(linked=True)
     went = []
     monkeypatch.setattr(ui.navigate, "to", lambda *a, **k: went.append(a[0]))
-    shell = __import__("shell")
-    shell.navigate_to(matrix.dossier_route("MU"))
-    assert went == []
+    (listener,) = _dossier_listeners(table)
+    listener.handler(_Evt("MU"))
+    assert went == ["/ticker?symbol=MU"]
 
 
 # --- Flow Alerts opens a symbol's Dealer Positioning ------------------------

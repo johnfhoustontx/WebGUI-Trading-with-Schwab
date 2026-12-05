@@ -359,7 +359,10 @@ def _watch_reports(state):
                 btn = state.get(f"{cmd}_btn")
                 if btn is not None:
                     kit.set_busy(btn, False)
-                ui.navigate.to(f"{route}?v={v}", new_tab=True)
+                # Through the seam, like every internal navigation (the
+                # report routes exist only in the app; this timer is never
+                # mounted on the website).
+                _shell.navigate_to(f"{route}?v={v}", new_tab=True)
     return _tick
 
 

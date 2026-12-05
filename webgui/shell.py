@@ -123,13 +123,16 @@ def navigate_to(route: str, new_tab: bool = False) -> None:
     ⚠ EVERY internal navigation in a page goes through here, not only the ones
     a published screen draws today — ``tests/test_live_navigation.py``
     enumerates it. In the private app this is exactly ``ui.navigate.to``, so
-    the uniformity is free; a route carrying a query string (``/options/
-    analyze?v=3``) is not in any map and so resolves to itself privately and to
-    nothing publicly, which is the right answer for both."""
-    target = route_for(route)
+    the uniformity is free. A route carrying a query string has its PATH
+    resolved and the query kept: ``/symbol?symbol=MU`` is ``/ticker?symbol=MU``
+    on the website (the dossier takes its ticker from the address), and
+    ``/options/analyze?v=3`` still goes nowhere there, since that path is not
+    served."""
+    path, sep, query = route.partition("?")
+    target = route_for(path)
     if target is None:
         return
-    ui.navigate.to(target, new_tab=new_tab)
+    ui.navigate.to(f"{target}{sep}{query}", new_tab=new_tab)
 
 
 # ── Page-level CSS both entrypoints inject ───────────────────────────────────
