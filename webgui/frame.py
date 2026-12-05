@@ -852,7 +852,7 @@ def _nav_link(path: str, label: str, icon: str, active: str,
     with ui.link(target=route_for(path)).classes(base + state):
         _help_tooltip(path)   # rest the mouse 2 s for this page's guide
         with ui.row().classes("items-center gap-3 w-full no-wrap"):
-            rail_dot = _nav_icon(icon, n, dot=owner is not None)
+            rail_dot = _nav_icon(nav_art(path, icon), n, dot=owner is not None)
             ui.label(label).classes("nav-label")
             if owner is not None:
                 # ml-auto pushes the open-state dot to the row's right edge, clear
@@ -879,7 +879,7 @@ def _nav_group_link(label: str, icon: str, children, active: str,
         with ui.row().classes("items-center gap-3 w-full no-wrap"):
             n = (sum(owner.badge_count(p) for p in paths)
                  if owner is not None else 0)
-            rail_dot = _nav_icon(icon, n, dot=owner is not None)
+            rail_dot = _nav_icon(nav_art(label, icon), n, dot=owner is not None)
             ui.label(label).classes("nav-label")
             if owner is not None:
                 open_dot = _alert_dot(n, rail=False).classes("ml-auto mt-[1px]")
@@ -920,7 +920,7 @@ def _nav_danger_link(path: str, label: str, icon: str) -> None:
                 # text-[20px] like every other rail icon: the box is already on the
                 # shared column, but a smaller glyph centres inside it 1px off, and
                 # at this size that reads as a misalignment rather than a weight.
-                ui.icon(icon).classes("nav-icon text-[20px]")
+                ui.icon(nav_art(path, icon)).classes("nav-icon text-[20px]")
             ui.label(label).classes("nav-label font-semibold")
 
 
@@ -975,17 +975,53 @@ def _published(entries) -> list:
     return kept
 
 
+# The menu's pictures: the operator's 3D navigation set (2026-12-05), one
+# 96 x 96 PNG per destination under webgui/static/img/nav/, drawn through
+# Quasar's ``img:`` icon so it sits in the same 20px box a Material glyph did.
+# They were cut from the set's one design sheet and lifted off its navy card
+# colour, so they are made for a DARK rail. A rail row is keyed by its route,
+# a group by its label (a group has no route of its own); a row the set does not
+# cover (Portfolio, More) keeps the Material icon its table names. The
+# Material names stay in the tables as that fallback, and the active state shows
+# as the row's wash, since a picture takes no accent colour.
+_ART_URL = "img:/static/img/nav/{}.png"
+NAV_ART = {
+    "/desk": "desk",
+    "/symbol": "symbol",
+    "/options/gamma": "dealer-positioning",
+    "/options/matrix": "opportunity-board",
+    "/options/flow": "flow-alerts",
+    "Market News": "market-news",
+    "Trend & Sentiment": "trend-sentiment",
+    "Strategy Tools": "strategy-tools",
+    "Options": "options",
+    "/options/scalp": "opening-scalp",
+    "/options/swing": "strategy-finder",
+    "Trade Analyzer": "trade-analyzer",
+    "/status": "system-status",
+    "/settings": "settings",
+    "/terminate": "stop-all",
+    LOGOUT_ROUTE: "sign-out",
+}
+
+
+def nav_art(key: str, fallback: str) -> str:
+    """The icon a rail row draws: its picture from the set, else ``fallback``."""
+    stem = NAV_ART.get(key)
+    return _ART_URL.format(stem) if stem else fallback
+
+
 # The public site's pages, keyed by where each row goes (the path after the
-# host, or the home page's fragment), and the icon that says what the page is.
-# Keyed on the address rather than the label, so a reworded menu keeps its
-# icons; a page not listed keeps the generic "open in new".
-_SITE_ICONS = {
+# host, or the home page's fragment), and the picture that says what the page
+# is. Keyed on the address rather than the label, so a reworded menu keeps its
+# pictures; a page not listed keeps the generic "open in new".
+_SITE_ART = {
     "": "home",
-    "report.html": "article",
-    "ideas.html": "lightbulb",
-    "blog.html": "edit_note",
-    "glossary.html": "menu_book",
-    "#community": "forum",
+    "report.html": "market-report",
+    "ideas.html": "trade-ideas",
+    "blog.html": "blog",
+    "glossary.html": "glossary",
+    "#community": "community",
 }
 _SITE_ICON_FALLBACK = "open_in_new"
 
@@ -1001,7 +1037,8 @@ def site_link_icon(url: str) -> str:
         key = f"#{fragment}" if fragment else ""
     else:
         key = page
-    return _SITE_ICONS.get(key, _SITE_ICON_FALLBACK)
+    stem = _SITE_ART.get(key)
+    return _ART_URL.format(stem) if stem else _SITE_ICON_FALLBACK
 
 
 def _site_link(label: str, url: str) -> None:

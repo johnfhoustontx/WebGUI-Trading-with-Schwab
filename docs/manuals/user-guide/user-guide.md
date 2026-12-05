@@ -498,7 +498,9 @@ unchanged by this: green still means what it meant, and a hot tile is still hot.
 
 ## Navigation groups
 
-The left edge is a narrow **icon rail** that widens when you hover it. Clicking a
+The left edge is a narrow **icon rail** that widens when you hover it. Each
+destination has its own coloured picture, so you can find it by colour before
+reading the label. Clicking a
 **group** opens its first page and shows that group's pages as a **tab strip**
 across the top; the other rail entries are **standalone pages** with no tab strip.
 

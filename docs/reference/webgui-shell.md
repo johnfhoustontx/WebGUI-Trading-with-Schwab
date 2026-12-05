@@ -92,6 +92,18 @@ computation behind the System Status badge, so the two cannot drift. No probe da
 `_guarded_compute` rather than stranding the last good reading. The card is
 **display:none** in the rail (not faded — it must surrender its height too).
 
+**The rail's pictures (2026-12-05).** Each destination in the operator's 3D
+navigation set draws a 96 x 96 PNG from `webgui/static/img/nav/` through Quasar's
+`img:` icon (`frame.nav_art`, keyed by route, or by label for a group;
+`frame._SITE_ART` for the site rows), at the same 20px as a Material glyph. The
+Material names stay in the nav tables as the fallback for a row the set does not
+cover (Portfolio, More). The PNGs were cut from the set's one design sheet and
+lifted off its navy card colour, so they are made for a DARK rail: a light
+`[menu] drawer_bg` would show their dark parts washed out. A picture takes no
+accent colour, so the active state is the row's wash alone. The data-feed card
+keeps its health dot: the set's green beacon would read healthy whatever the
+feed's state.
+
 **The drawer is a 68px ICON RAIL that expands to 264px on hover and OVERLAYS
 the page.** It is LAID OUT at `NAV_WIDTH_RAIL=68` via Quasar's `width` prop
 (`drawer_width(pinned)` → 68, or `NAV_WIDTH_OPEN=264` when pinned — `ui.left_drawer`

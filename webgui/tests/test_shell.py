@@ -963,7 +963,10 @@ def test_nav_group_link_dot_lights_when_any_child_has_alerts():
     wrapper = _nav_wrapper_of(rail_dot)
     assert "relative" in wrapper.classes
     icons = [c for c in wrapper.default_slot.children if isinstance(c, ui.icon)]
-    assert [i._props["name"] for i in icons] == ["insights"]
+    # "Options" is in the 3D navigation set, so its picture replaces the
+    # Material name passed in (frame.NAV_ART).
+    assert [i._props["name"] for i in icons] == \
+        ["img:/static/img/nav/options.png"]
 
 
 def test_nav_rail_css_widens_the_aside_not_the_content_div():

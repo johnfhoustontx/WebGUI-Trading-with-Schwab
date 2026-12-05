@@ -4,7 +4,19 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-05 (**Go to App: the Live Desk retired, a Trade idea button, the website ticker off.**)
+**Last updated:** 2026-12-05 (**The menu wears the 3D navigation icons.**)
+
+- The operator's 3D navigation set replaces the Material glyphs on the rail of
+  both the app and the website: Desk, Symbol, the five Markets and five Strategy
+  rows, System Status, Settings, Stop All Services and Sign out, and the six
+  site rows at the website's rail foot. The set came as one design sheet; each
+  icon was cut out, lifted off the sheet's card colour and saved as a 96 x 96 PNG
+  under `webgui/static/img/nav/` (22 files, about 200 KB).
+- `frame.nav_art` picks a row's picture by route (a group by label); Portfolio and
+  More are not in the set and keep their Material icons. The data-feed card keeps
+  its health dot.
+
+**Prior —** 2026-12-05 (**Go to App: the Live Desk retired, a Trade idea button, the website ticker off.**)
 
 - Every page on `neuralstrike.co` swaps its **Live Desk** menu button for **Go to
   App**, which opens `live.neuralstrike.co/desk`; the homepage's calls to action

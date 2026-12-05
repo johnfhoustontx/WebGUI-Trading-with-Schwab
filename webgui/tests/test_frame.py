@@ -247,15 +247,17 @@ def test_site_links_section_lists_each_link(published):
     assert {"Home", "Market report"} <= set(_texts(made))
 
 
-# The public site's menu as ``site_nav.site_links`` gives it, and the icon each
-# row should wear: what the page IS, never one "open in new" on every row.
+# The public site's menu as ``site_nav.site_links`` gives it, and the picture
+# each row should wear (the operator's 3D set, 2026-12-05): what the page IS,
+# never one "open in new" on every row.
+_ART = "img:/static/img/nav/{}.png"
 _SITE_ROWS = [
-    (("Home", _SITE), "home"),
-    (("Market report", _SITE + "report.html"), "article"),
-    (("Trade ideas", _SITE + "ideas.html"), "lightbulb"),
-    (("Blog", _SITE + "blog.html"), "edit_note"),
-    (("Glossary", _SITE + "glossary.html"), "menu_book"),
-    (("Community", _SITE + "#community"), "forum"),
+    (("Home", _SITE), _ART.format("home")),
+    (("Market report", _SITE + "report.html"), _ART.format("market-report")),
+    (("Trade ideas", _SITE + "ideas.html"), _ART.format("trade-ideas")),
+    (("Blog", _SITE + "blog.html"), _ART.format("blog")),
+    (("Glossary", _SITE + "glossary.html"), _ART.format("glossary")),
+    (("Community", _SITE + "#community"), _ART.format("community")),
 ]
 
 
@@ -278,6 +280,68 @@ def test_the_rail_foot_draws_each_site_rows_icon(published):
     for _link, icon in _SITE_ROWS:
         assert icon in names, icon
     assert "open_in_new" not in names
+
+
+# The rail's own rows that the 3D set draws: a page by its route, a group by
+# its label (a group has no route of its own). Portfolio and More are not in
+# the set and keep their Material icons.
+_RAIL_ART = {
+    "/desk": "desk", "/symbol": "symbol",
+    "/options/gamma": "dealer-positioning", "/options/matrix": "opportunity-board",
+    "/options/flow": "flow-alerts", "Market News": "market-news",
+    "Trend & Sentiment": "trend-sentiment",
+    "Strategy Tools": "strategy-tools", "Options": "options",
+    "/options/scalp": "opening-scalp", "/options/swing": "strategy-finder",
+    "Trade Analyzer": "trade-analyzer",
+    "/status": "system-status", "/settings": "settings",
+    "/terminate": "stop-all", "/logout": "sign-out",
+}
+
+
+def test_each_rail_row_in_the_set_wears_its_picture():
+    import frame
+    for key, stem in _RAIL_ART.items():
+        assert frame.nav_art(key, "x") == _ART.format(stem), key
+
+
+def test_a_row_outside_the_set_keeps_its_material_icon():
+    import frame
+    assert frame.nav_art("/portfolio", "account_balance") == "account_balance"
+    assert frame.nav_art("More", "more_horiz") == "more_horiz"
+
+
+def test_every_key_in_the_set_is_a_row_the_rail_draws():
+    """A renamed group or a moved route would silently drop its picture."""
+    import frame
+    keys = {path for path, _l, _i in frame.SYSTEM_RAIL}
+    # ("group", label, icon, children) | ("page", route, label, icon): the
+    # second field is the key either way.
+    keys |= {entry[1] for _caption, entries in frame.NAV_SECTIONS
+             for entry in entries}
+    assert set(frame.NAV_ART) <= keys, set(frame.NAV_ART) - keys
+
+
+def test_every_picture_is_a_96px_png_on_disk():
+    import frame
+    import shell
+    from PIL import Image
+    stems = set(frame.NAV_ART.values()) | set(frame._SITE_ART.values())
+    assert len(stems) == 22
+    for stem in stems:
+        path = shell._STATIC_DIR / "img" / "nav" / f"{stem}.png"
+        assert path.is_file(), path
+        with Image.open(path) as im:
+            assert (im.format, im.size, im.mode) == ("PNG", (96, 96), "RGBA"), stem
+
+
+def test_the_rail_draws_the_desk_picture_on_both_origins(published):
+    from nicegui import ui
+    for owner in (None, _stub_owner([])):
+        made = _built("/desk", owner=owner)
+        names = [e._props.get("name") for e in made if isinstance(e, ui.icon)]
+        assert _ART.format("desk") in names
+        assert _ART.format("dealer-positioning") in names
+        assert "space_dashboard" not in names
 
 
 def test_no_site_links_no_section(published):
