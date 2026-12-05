@@ -263,12 +263,6 @@ _DEFAULTS = {
         "collection": {"start": "08:00", "eth_start": "06:30", "stop": "15:20"},
         "session_flip": {"at": "08:00"},
         "market_snapshot": {"start": "08:30", "end": "15:00"},
-        # The thumbnail captures behind the public live grid. Held separate from
-        # ``collection`` even though the bounds match here: they happen to share
-        # bounds, and widening collection must never silently extend a public
-        # surface. (The shipped ``config/sessions.toml`` moves this window
-        # post-close; these defaults are only what a missing file falls back to.)
-        "live_capture": {"start": "08:00", "end": "15:20"},
         # The public Strategy Finder's on-demand scans. Opens after the first
         # minutes of the session (pre-open marks fail the quality cut, measured
         # 2026-09-21) and closes at the regular close.
@@ -276,8 +270,8 @@ _DEFAULTS = {
         # The public Gamma page's hot symbols: when a visitor's pick is kept
         # live. The bounds are [windows.collection]'s, because a hot symbol is
         # only ever published by the collection tick, but held SEPARATE for the
-        # reason ``live_capture`` is: widening collection must not silently
-        # extend a public surface.
+        # reason a public surface always is: widening collection must not
+        # silently extend one.
         "gamma_public": {"start": "08:00", "end": "15:20"},
         # The public Rescue form. Held separate from ``finder_public`` so one
         # public surface cannot move because the other was retimed. Opens after
@@ -326,8 +320,8 @@ _DEFAULTS = {
         # The delta-notional flow-alert instrumentation -- the ONLY measurement
         # of the [big_delta]/UOA thresholds, and a day it misses cannot be
         # recovered (the closing chain is gone, the alert channel resets
-        # overnight). 16:00 sits after live_capture's 15:25-15:50 window and
-        # before the 16:20/16:30 cascades -- see [slots.flow_delta].
+        # overnight). 16:00 sits after the close's settling and before the
+        # 16:20/16:30 cascades -- see [slots.flow_delta].
         "flow_delta": {"at": "16:00"},
         # The daily HIRO-model validation report (tools/hiro_report.py). Reads
         # gex_history.db only, so it can run beside flow_delta's fan-out.

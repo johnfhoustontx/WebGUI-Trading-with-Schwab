@@ -119,7 +119,7 @@ def _live_screens():
     imported by a test that runs alongside ``tests``, ``deploy`` and the rest of
     ``tools/tests`` in one pytest session. One file loaded by its path reaches
     nothing else, and it is still a real import, so a broken table fails loudly.
-    (The pattern is ``tools/capture_live_shots.py``'s, for the same reason.)
+    (The retired Live Desk capture did the same, for the same reason.)
     """
     path = pathlib.Path(repo_paths.WEBGUI) / "live_screens.py"
     spec = importlib.util.spec_from_file_location("_live_screens_for_widths", path)

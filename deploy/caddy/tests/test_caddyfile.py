@@ -341,8 +341,8 @@ def test_the_live_origin_answers_robots_and_refuses_indexing(cfg):
     ``Disallow: /`` is the decided answer: publishing a live trading book is
     reversible, permanently archiving it in a search cache, the Wayback Machine
     and Common Crawl is not, and that step was never decided. Discoverability is
-    unaffected -- ``SITE_HOST`` stays crawlable and its live.html links every
-    screen. See ``_live_block``'s docstring."""
+    unaffected -- ``SITE_HOST`` stays crawlable and its menu links the Desk.
+    See ``_live_block``'s docstring."""
     block = _block(cfg, repo_paths.LIVE_HOST)
     assert "handle /robots.txt" in block
     assert "User-agent: *" in block
@@ -424,19 +424,11 @@ def test_html_css_and_js_revalidate(cfg):
         assert ext in block, f"{ext} is not matched by the revalidate rule"
 
 
-def test_the_live_captures_go_stale_on_their_own(cfg):
-    """The thumbnails are REWRITTEN under the same filenames every 15 minutes,
-    so they cannot be cached long -- but a page view pulls fourteen of them, and
-    revalidating every one on every view is fourteen round trips for images that
-    change four times an hour. A short lifetime under the capture interval is
-    the trade."""
+def test_the_retired_captures_have_no_rule(cfg):
+    """The Live Desk's thumbnails under /live/ were retired 2026-12-05 with the
+    timer that rewrote them; a cache rule for them would be a rule for nothing."""
     block = _block(cfg, repo_paths.SITE_HOST)
-    assert "@captures" in block
-    m = re.search(r'header\s+@captures\s+Cache-Control\s+"max-age=(\d+)', block)
-    assert m, "no Cache-Control on the captures"
-    assert int(m.group(1)) < 900, (
-        "a capture may not outlive the 15-minute capture interval, or the grid "
-        "shows a thumbnail older than the one on disk")
+    assert "@captures" not in block and "/live/*" not in block
 
 
 def test_the_trade_ideas_manifest_revalidates(cfg):

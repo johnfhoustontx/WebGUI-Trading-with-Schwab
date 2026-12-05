@@ -364,7 +364,13 @@ the popup is opened. Before any report has been published there is no button.
 Until 6 October 2026 this was a **Market Summary** frame across the bottom of the
 page (five highlights from the report over six chips that repeated the top
 strip). The same buttons and popups are on the **public live Desk**
-(`live.neuralstrike.co`).
+(`live.neuralstrike.co/desk`).
+
+To the right of Market report sits **Trade idea**: it opens the website's
+**Trade ideas** page (`neuralstrike.co/ideas.html`) in a new tab, and glows for
+ten minutes after a new idea is posted there (Settings → Configuration → Push
+notifications → Public site → *Trade idea button glows for*; 0 turns the glow
+off).
 
 ### Spoken arrivals
 
@@ -3176,8 +3182,8 @@ Throughout the session.
 
 ### On the public site
 
-`live.neuralstrike.co/signals` is this page, published as **Option Signals** and
-the first tool card on the site's Live Desk. It shows the same three tabs, both
+`live.neuralstrike.co/signals` is this page, published as **Option Signals**
+under Strategy in the website's menu. It shows the same three tabs, both
 tables under 0-DTE and Swing, the Checks column, **Only clear**, **Why no
 trade?** and the Trade detail panel. What it leaves out is everything that is
 yours:

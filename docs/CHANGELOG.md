@@ -4,7 +4,35 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-04 (**Fix: the website's Net Prem tab drew nothing.**)
+**Last updated:** 2026-12-05 (**Go to App: the Live Desk retired, a Trade idea button, the website ticker off.**)
+
+- Every page on `neuralstrike.co` swaps its **Live Desk** menu button for **Go to
+  App**, which opens `live.neuralstrike.co/desk`; the homepage's calls to action
+  follow. The menu on the live screens lists the site's pages with their own icons
+  (Home, Report, Ideas, Blog, Glossary, Community) instead of one generic icon.
+- **The Live Desk is retired**, since every public screen is in the menu: the
+  wall (`live.html`'s picture tiles and `assets/live.js`), its CSS, the
+  `Screen.tile` / `Screen.parent` fields, the capture tool
+  (`tools/capture_live_shots.py`), its `live_capture` window and timer, and
+  Caddy's capture rule are gone. `live.html` is now a forwarding page to the
+  Desk. `generate_units.py --install` gains `retire()`, which disables and
+  deletes the capture units at the next promote (a unit it cannot stop stays,
+  and the install exits non-zero).
+- **Trade idea button on the Desk**, right of Market report: it opens the site's
+  Trade ideas page in a new tab and glows for ten minutes after an idea is
+  posted. `site_ideas.publish` stamps `ideas.json`'s `new_until` from
+  `[site] new_glow_min` (`config/notify.toml`, 10; 0 turns it off);
+  `site_nav.ideas_are_new()` reads it through an mtime cache.
+- **The website's ticker is off by default**: a new `config/live_site.toml`
+  (`[ticker] show = false`, Settings → Configuration → Website defaults) is
+  frozen into the public process's settings at start. The app's own ticker
+  switch is untouched.
+- Design: [`plans/2026-12-05-go-to-app-design.md`](plans/2026-12-05-go-to-app-design.md).
+- Operator follow-ups: old captures under `deploy/site/live/` on the box can be
+  deleted; the live Caddyfile keeps the dead `/live/*` rule until it is next
+  regenerated.
+
+**Prior —** 2026-12-04 (**Fix: the website's Net Prem tab drew nothing.**)
 
 - Checked live after the promote of `da3e2a0`, the new Net Prem tab on
   `live.neuralstrike.co/gamma` read "Nothing to plot yet" while `/net-premium`

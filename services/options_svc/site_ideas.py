@@ -793,20 +793,25 @@ def card_rows(manifest) -> list:
     return out
 
 
-def publish(idea, png, caption_text, now, *, root=None, keep_days=6, approx=False) -> bool:
+def publish(idea, png, caption_text, now, *, root=None, keep_days=6, approx=False,
+            glow_min=0) -> bool:
     """Write the card, its web copy and the manifest into the site tree.
 
     The manifest row also carries the idea's entry facts (``entry_facts``) so its
-    result can be refreshed. Never raises; False when nothing usable was written."""
+    result can be refreshed. ``glow_min`` above 0 stamps the manifest's
+    ``new_until``: ``now`` plus that many minutes, while which the Desk's Trade
+    idea button glows (``[site] new_glow_min``). Never raises; False when nothing
+    usable was written."""
     try:
         with _LOCK:
-            return _publish(idea, png, caption_text, now, root, keep_days, approx)
+            return _publish(idea, png, caption_text, now, root, keep_days, approx,
+                            glow_min)
     except Exception:  # noqa: BLE001 -- a site write must never cost a post
         log.warning("trade idea: site publish failed", exc_info=True)
         return False
 
 
-def _publish(idea, png, caption_text, now, root, keep_days, approx):
+def _publish(idea, png, caption_text, now, root, keep_days, approx, glow_min=0):
     root = pathlib.Path(root) if root is not None else SITE_ROOT
     row = entry(idea.get("symbol"), idea.get("label"), idea.get("grade"),
                 caption_text, now)
@@ -824,6 +829,9 @@ def _publish(idea, png, caption_text, now, root, keep_days, approx):
     path = root / MANIFEST
     manifest = merge_manifest(_read_manifest(path), f"{now:%Y-%m-%d}", row,
                               keep_days, now.isoformat(timespec="seconds"))
+    if glow_min and glow_min > 0:
+        manifest["new_until"] = (now + _dt.timedelta(minutes=glow_min)).isoformat(
+            timespec="seconds")
     _write_atomic(path, json.dumps(manifest, indent=1).encode("utf-8"))
     _prune(root / IDEAS_DIR, {d["date"] for d in manifest["days"]})
     return True

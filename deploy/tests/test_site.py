@@ -33,23 +33,25 @@ SITE = pathlib.Path(repo_paths.SITE_ROOT)
 # ⚠ EVERY page belongs here. A page left out is not partially checked, it is
 # UNCHECKED -- no link resolution, no app-host guard, no origin guard. The
 # glossary shipped with none of them until it was added.
-PAGES = ("index.html", "live.html", "glossary.html", "report.html",
-         "ideas.html", "blog.html")
+# live.html is not one: it is a forward to the app since 2026-12-05, checked
+# on its own in section C4.
+PAGES = ("index.html", "glossary.html", "report.html", "ideas.html",
+         "blog.html")
 
 # The site calls nobody. Empty on purpose, and widening it is a decision:
 # every entry is a third party learning the IP of everyone who loads the page.
 ALLOWED_ORIGINS: tuple[str, ...] = ()
 
 # Where a visitor may be CHOOSING to go. Five are the community block on the
-# landing page; the sixth is the public live origin, which every tile on
-# live.html links to.
+# landing page; the sixth is the public live origin, which the menu's Go to App
+# button opens.
 #
 # ⚠ This is not the same permission as ALLOWED_ORIGINS above. A link is followed
 # only when someone clicks it; an origin in that list is fetched on their behalf
 # the moment the page loads. Adding to this list costs a visitor nothing until
 # they act, which is why it may hold six entries while the other holds none.
-# The live origin is here for exactly that reason: the grid LINKS to it and
-# loads nothing from it -- the tiles are local captures, not embeds.
+# The live origin is here for exactly that reason: the menu LINKS to it and
+# no page loads anything from it.
 ALLOWED_OUTBOUND = (
     "https://discord.gg/",
     "https://t.me/",
@@ -62,15 +64,8 @@ ALLOWED_OUTBOUND = (
 # References that are RUNTIME STATE rather than files in this repo, and so
 # cannot be resolved on disk here.
 #
-# ⚠ An exemption, never a deletion of the check. `live/<slug>.webp` is written
-# by tools/capture_live_shots.py every 15 minutes on the box that serves the
-# site, and gitignored -- committed, the captures would dirty prod's tree the
-# moment the timer first fires, and tools/promote.sh refuses a dirty tree. The
-# guarantee that these paths are RIGHT comes from
-# test_the_live_grid_offers_every_published_screen instead: the slugs are
-# checked against webgui/live_screens.py, which is also what the capture script
-# names its files from.
-# `reports/` is the same shape: the market reports are uploaded into the served
+# ⚠ An exemption, never a deletion of the check.
+# `reports/`: the market reports are uploaded into the served
 # root after each scheduled run and gitignored for the same promote reason. What
 # pins those paths instead is test_the_report_page_frames_the_latest_report.
 # `ideas/` too: the trade idea cards are written by services/options_svc/site_ideas.py
@@ -80,7 +75,7 @@ ALLOWED_OUTBOUND = (
 # publishes, and only blog.js (never the markup) names an entry. What pins those
 # paths instead is test_the_blog_script_links_an_entry_where_the_service_writes_it
 # and test_the_blog_script_and_the_service_agree_on_what_a_slug_is.
-GENERATED_REF_PREFIXES = ("live/", "reports/", "ideas/", "blog/")
+GENERATED_REF_PREFIXES = ("reports/", "ideas/", "blog/")
 
 
 # Attributes that make the browser fetch something or follow somewhere.
@@ -207,11 +202,12 @@ def test_every_anchor_target_exists(pages):
 # --- C. the Gallery, retired 2026-10-24 --------------------------------------
 
 def test_the_gallery_is_retired_and_nothing_links_to_it(pages):
-    """The Live Desk shows every published screen live, so the Gallery's
+    """The Live Desk showed every published screen live, so the Gallery's
     pictures of the private app went, with the daily recapture behind them.
     Its address answers with a redirect to live.html (deploy/caddy, pinned in
-    test_a_retired_page_redirects_to_its_replacement), so no page may link to
-    it: a link would be a redirect on every click, and a sign the page is back."""
+    test_a_retired_page_redirects_to_its_replacement), which forwards to the
+    app, so no page may link to it: a link would be a redirect on every click,
+    and a sign the page is back."""
     assert not (SITE / "gallery.html").exists()
     assert not (SITE / "assets/gallery.js").exists()
     for name, text in pages.items():
@@ -229,13 +225,13 @@ def test_the_gallery_is_retired_and_nothing_links_to_it(pages):
 MARK_LARGE = ("M20 11 L32 23 L44 11", "M20 53 L32 41 L44 53")
 MARK_SMALL = ("M22 12 L32 23.5 L42 12", "M22 52 L32 41 L42 52")
 
-MARK_LARGE_FILES = ("index.html", "live.html", "report.html", "ideas.html",
-                    "blog.html", "assets/mark.svg")
+MARK_LARGE_FILES = ("index.html", "report.html", "ideas.html", "blog.html",
+                    "assets/mark.svg")
 MARK_SMALL_FILES = ("assets/favicon.svg",)
 
 
 def test_every_copy_of_the_mark_is_the_same_drawing():
-    """THE MARK LIVES IN SEVEN FILES AND NOTHING MAKES THEM AGREE.
+    """THE MARK LIVES IN SIX FILES AND NOTHING MAKES THEM AGREE.
 
     It cannot be one shared file: an <img> gets no stylesheet, so the favicon,
     the social card and the app header need literal colours, while the site's
@@ -498,313 +494,53 @@ def test_the_glossary_is_listed_as_a_manual_too():
     assert built.is_file(), "the glossary manual has not been built"
 
 
-# --- C4. the live grid, whose tiles come from the app's published table ------
+# --- C4. the Live Desk, retired 2026-12-05 ------------------------------------
 
-def _live_screens():
-    """``webgui/live_screens.py``, loaded BY PATH rather than by import.
+# Where the menu's one button goes: the website's Desk, which wears the app's
+# own menu, so every screen the old grid tiled is one click from it.
+APP_URL = f"https://{repo_paths.LIVE_HOST}/desk"
 
-    ``webgui/`` holds top-level modules named ``main``, ``proxy`` and ``auth``.
-    Putting that directory on ``sys.path`` -- what the obvious
-    ``sys.path.insert`` would do -- does it for the whole pytest session, since
-    ``tests deploy tools/tests`` run in one command, and any of those names can
-    then shadow a same-named module another suite imports. Loading one file by
-    its path reaches nothing else.
-
-    A REAL import, not an AST parse: ``live_screens`` imports ``dataclasses``
-    and nothing more, so there is no import to be afraid of here.
-    ``shared/tests/test_cross_tier_mirrors.py`` parses instead because ITS
-    subjects sit in packages that trigger the documented cross-app ``scoring``
-    collision -- a reason that does not apply to a table of fourteen strings.
-    """
-    import importlib.util
-
-    path = pathlib.Path(repo_paths.WEBGUI) / "live_screens.py"
-    spec = importlib.util.spec_from_file_location("_live_screens_site_test", path)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
+# The grid's classes. Gone from the stylesheet with the page, or a later
+# reader takes them for something a page still draws.
+RETIRED_CLASSES = (".ns-desk-", ".ns-wall", ".ns-live-tile", ".ns-live-cap",
+                   ".ns-live-group", ".ns-live-sub", ".ns-ico")
 
 
-# One picture tile on live.html: (its href, the capture's slug).
-TILE_RE = (r'<a class="ns-live-tile ns-desk-spot" href="([^"]+)"[^>]*>\s*'
-           r'<span class="ns-desk-thumb"><img src="live/([^"]+)\.webp"')
-
-
-def _tiled():
-    """The published screens drawn as tiles. The interactive tools are
-    published but untiled (``Screen.tile``) -- a tool card reaches each one."""
-    return [s for s in _live_screens().SCREENS if s.tile]
-
-
-def test_the_interactive_tools_are_not_tiled():
-    """Removed from the grid 2026-09-21: an empty form makes a blank tile."""
-    screens = _live_screens().SCREENS
-    for s in screens:
-        if not s.tile:
-            assert f"live/{s.slug}.webp" not in _markup("live.html"), s.slug
-
-
-def test_a_sub_view_is_a_link_under_its_parent_tile_and_nowhere_else():
-    """Screen.parent draws a small link inside the parent tile's group, so a
-    sub-view is one click from the picture it belongs to."""
-    import html as _html
-
+def test_the_live_desk_page_forwards_to_the_app():
+    """live.html was the Live Desk: a grid of pictures of the public screens.
+    The website now carries the app's menu, which reaches every one of them,
+    so the page is a forward to the Desk. It stays a FILE because posts,
+    bookmarks and search results link it, and a forward written here needs no
+    change at the edge. Nothing on it runs, loads or is indexed."""
     markup = _markup("live.html")
-    screens = _live_screens().SCREENS
-    by_slug = {s.slug: s for s in screens}
-    groups = re.findall(r'<div class="ns-live-group">(.*?)</div>', markup, re.S)
-    parents = {s.parent for s in screens if s.parent}
-    assert len(groups) == len(parents), f"{len(groups)} groups for {parents}"
-    for group in groups:
-        head = re.search(TILE_RE, group)
-        assert head, "a group with no tile"
-        parent = head.group(2)
-        assert by_slug[parent].tile, parent
-        sub = re.search(r'<nav class="ns-live-sub"[^>]*>(.*?)</nav>', group, re.S)
-        links = [(h, _html.unescape(t)) for h, t in
-                 re.findall(r'<a href="([^"]+)">([^<]+)</a>', sub.group(1))]
-        want = [(f"https://{repo_paths.LIVE_HOST}{s.route}", s.title)
-                for s in screens if s.parent == parent]
-        assert links == want, (parent, links)
-        assert not any(s.tile for s in screens if s.parent == parent)
+    assert f'<meta http-equiv="refresh" content="0; url={APP_URL}">' in markup
+    assert f'<link rel="canonical" href="{APP_URL}">' in markup
+    assert f'<a href="{APP_URL}">' in markup, "no link for a browser that ignores the refresh"
+    assert '<meta name="robots" content="noindex">' in markup
+    for tag in ("<script", "<img", "<iframe", "<form"):
+        assert tag not in markup, f"the forwarding page carries {tag}"
+    assert repo_paths.APP_HOST not in _text("live.html")
 
 
-def test_the_live_grid_offers_every_published_screen():
-    """The grid and the live app read ONE source, so a screen cannot be
-    published without a tile or tiled without being published.
-
-    The captures themselves are not on disk here (see
-    ``GENERATED_REF_PREFIXES``), so this is what makes the fourteen ``<img>``
-    paths right: the slug in the ``src`` is the slug the capture script names
-    its output from.
-
-    ⚠ Captions are compared UNESCAPED, the way ``_glossary_terms_on_page`` does
-    and for the same reason: the page correctly ships "Sector &amp; Industry",
-    so a raw comparison would report a drift that is only the escaping.
-    """
-    import html as _html
-
-    text = _text("live.html")
-    captions = {_html.unescape(c) for c in
-                re.findall(r'<span class="ns-live-cap">([^<]+)</span>',
-                           _markup("live.html"))}
-    for s in _tiled():
-        assert f"{s.slug}.webp" in text, f"no tile for {s.slug}"
-        assert s.title in captions, f"no caption for {s.title}"
-    for s in _live_screens().SCREENS:
-        if s.parent:            # a sub-view: a link, not a tile
-            assert f'<a href="https://{repo_paths.LIVE_HOST}{s.route}">' in text, s.slug
+def test_the_live_desk_grid_is_gone_and_nothing_links_the_forward():
+    """The grid's script and its styles went with it, and no page links the
+    forward: a link would be a second hop on every click."""
+    assert not (SITE / "assets/live.js").exists()
+    for name, text in ((n, _markup(n)) for n in PAGES):
+        assert "live.html" not in text, f"{name} still links live.html"
+    assert "live.html" not in _text("sitemap.txt")
+    css = _css("assets/site.css")
+    for cls in RETIRED_CLASSES:
+        assert cls not in css, f"site.css still styles {cls}"
 
 
-def test_the_grid_tiles_nothing_the_app_does_not_publish():
-    """The other direction, which a link-checker never covers: a tile left
-    behind after a screen was unpublished points at a route that 404s, and the
-    picture beside it keeps the old capture until someone deletes the file."""
-    slugs = {s.slug for s in _tiled()}
-    tiled = set(re.findall(r'src="live/([^"]+)\.webp"', _markup("live.html")))
-    assert tiled == slugs, (
-        f"tiled but not published: {sorted(tiled - slugs)}; "
-        f"published but not tiled: {sorted(slugs - tiled)}")
-
-
-def test_every_tile_links_to_its_own_route_on_the_live_origin():
-    """A tile that shows one screen and opens another is worse than a missing
-    tile, and looks like nothing at all until someone clicks."""
-    markup = _markup("live.html")
-    tiles = re.findall(TILE_RE, markup)
-    by_slug = {s.slug: s.route for s in _tiled()}
-    assert len(tiles) == len(by_slug), f"{len(tiles)} tiles parsed"
-    for href, slug in tiles:
-        assert href == f"https://{repo_paths.LIVE_HOST}{by_slug[slug]}", (href, slug)
-
-
-# The Live Desk's groups (2026-10-24), in page order: the section id, the jump
-# pill's label, and the tiles inside. The arrangement is the page's own -- it
-# exists nowhere in live_screens.py -- so this is where it is written down.
-DESK_GROUPS = (
-    ("regime", "Market regime", ("desk", "macro", "sentiment", "bullbear")),
-    ("dealer", "Dealer positioning", ("gamma", "net-premium", "flow", "opportunity")),
-    ("rotation", "Sector rotation", ("sectors", "rotation", "rrg", "momentum")),
-)
-
-
-def _desk_sections():
-    """{section id: its markup} for every group section on live.html."""
-    return dict(re.findall(
-        r'<section class="ns-desk-group" id="([^"]+)">(.*?)</section>',
-        _markup("live.html"), re.S))
-
-
-def test_every_tile_sits_in_exactly_one_group():
-    """A screen added to the table needs a group as well as a tile. Without
-    this a new tile could land outside every section -- or a slug could be
-    pasted into two -- and the grid test above would still pass."""
-    sections = _desk_sections()
-    assert list(sections) == [gid for gid, _, _ in DESK_GROUPS]
-    placed = []
-    for gid, _, slugs in DESK_GROUPS:
-        got = tuple(slug for _, slug in re.findall(TILE_RE, sections[gid]))
-        assert got == slugs, (gid, got)
-        placed += got
-    assert sorted(placed) == sorted(s.slug for s in _tiled()), (
-        "the groups and the published tiles disagree")
-
-
-def _desk_tools():
-    return [s for s in _live_screens().SCREENS if not s.tile and not s.parent]
-
-
-# The three screens that share ONE card (2026-10-24, the owner's ask): they
-# carry one tab strip (webgui/pages/options/strategy_strip.py), so the card
-# opens the first and the strip reaches the other two.
-STRATEGY_TOOLS = ("calculator", "simulator", "expected-move")
-STRATEGY_TOOLS_CARD = "Strategy Tools"
-
-
-def _desk_cards():
-    """``[(route, title, [slugs it names])]`` -- one per card, in table order:
-    each untiled screen its own card, but the Strategy Tools as one."""
-    cards = []
-    for s in _desk_tools():
-        if s.slug in STRATEGY_TOOLS[1:]:
-            continue
-        if s.slug == STRATEGY_TOOLS[0]:
-            cards.append((s.route, STRATEGY_TOOLS_CARD, list(STRATEGY_TOOLS)))
-        else:
-            cards.append((s.route, s.title, [s.slug]))
-    return cards
-
-
-def _tools_section():
-    m = re.search(r'<section class="ns-desk-tools-section" id="tools">(.*?)</section>',
-                  _markup("live.html"), re.S)
-    assert m, "live.html has no tools section"
-    return m.group(1)
-
-
-def test_every_tool_has_a_card_in_table_order():
-    """The tool links are the published, untiled screens in table order, one
-    each -- except the three Strategy Tools, which share one link that opens
-    the Calculator. (Numbered cards until the wall, 2026-10-29; a row of pills
-    since, so the order on the page is the only order left to pin.)"""
-    assert [s.slug for s in _desk_tools() if s.slug in STRATEGY_TOOLS] == list(STRATEGY_TOOLS), (
-        "the Strategy Tools are no longer adjacent, first-to-last, in the table")
-    cards = re.findall(
-        r'<a class="ns-desk-tool" href="([^"]+)"[^>]*>.*?'
-        r'<span class="ns-desk-tool-name">([^<]+)</span>', _tools_section(), re.S)
-    want = [(f"https://{repo_paths.LIVE_HOST}{route}", title)
-            for route, title, _slugs in _desk_cards()]
-    assert cards == want, cards
-
-
-def test_the_strategy_tools_card_names_all_three():
-    """A visitor who wants the Simulator or the Expected Move must be able to
-    see that this card is where they are."""
-    titles = {s.slug: s.title for s in _desk_tools()}
-    card = re.search(r'<span class="ns-desk-tool-name">Strategy Tools</span>.*?</a>',
-                     _tools_section(), re.S)
-    assert card, "no Strategy Tools card"
-    tags = re.findall(r"<span>([^<]+)</span>",
-                      re.search(r'<span class="ns-desk-tool-tags">(.*?)</span></a>',
-                                card.group(0), re.S).group(1))
-    assert tags == [titles[slug] for slug in STRATEGY_TOOLS], tags
-    for slug in STRATEGY_TOOLS[1:]:
-        assert f"{repo_paths.LIVE_HOST}/{slug}" not in _tools_section(), (
-            f"{slug} has a card of its own again")
-
-
-def test_the_jump_pills_reach_each_section_and_count_it():
-    """A count on a pill is a fact that goes stale in silence, like the lede's.
-    One pill per group, in page order; on the wall live.js turns the ring to
-    the group instead of jumping. (A Tools pill led them until 2026-10-29: the
-    tools now sit one row under the wall, where no jump is needed.)"""
-    pills = re.findall(
-        r'<a class="ns-desk-pill" href="#([^"]+)">.*?</svg>([^<]+)<span>(\d+)</span></a>',
-        _markup("live.html"))
-    want = [(gid, label, str(len(slugs))) for gid, label, slugs in DESK_GROUPS]
-    assert pills == want, pills
-
-
-def test_the_eyebrow_counts_what_is_open():
-    eyebrow = re.search(r'<p class="ns-desk-eyebrow">(.*?)</p>', _markup("live.html"), re.S)
-    assert eyebrow, "live.html has no eyebrow"
-    total = len(_tiled()) + len(_desk_tools())
-    assert f"{total} open, nothing to sign into" in eyebrow.group(1)
-
-
-def test_the_menu_button_is_named_live_desk():
-    """Renamed from "Live screens" on 2026-10-24, on every page at once."""
+def test_the_menu_button_goes_to_the_app():
+    """"Live Desk" became "Go to App" on 2026-12-05, on every page at once:
+    the one primary button in the menu, and it opens the website's Desk."""
     for name in PAGES:
-        button = re.search(r'<a class="btn btn-primary" href="live\.html"[^>]*>([^<]+)</a>',
-                           _nav(name))
-        assert button and button.group(1) == "Live Desk", f"{name}: {button and button.group(1)}"
-    assert "<title>NeuralStrike — Live Desk</title>" in _markup("live.html")
-
-
-def test_the_grid_links_to_the_live_origin_and_not_the_app():
-    text = _text("live.html")
-    assert repo_paths.LIVE_HOST in text
-    assert repo_paths.APP_HOST not in text     # re-asserted; also pinned below
-
-
-def test_the_placeholder_copy_is_gone():
-    """live.html shipped saying "Not published yet" and "Nothing mounted"."""
-    text = _text("live.html")
-    for gone in ("Not published yet", "Nothing mounted", "Live view slot"):
-        assert gone not in text
-
-
-def test_the_live_page_is_indexable_now_that_it_has_content():
-    """`noindex` was there because a placeholder in search results is worse
-    than no result. It is not a placeholder any more, and a stale meta tag is
-    invisible: nothing renders differently, the page simply never appears."""
-    assert "noindex" not in _text("live.html")
-
-
-def test_the_grid_carries_no_timestamp():
-    """Baking a capture time into committed HTML would make a source file a
-    build artifact -- and it would go stale in the one way a visitor cannot
-    check, since the file is served long after the capture it claims. The grid
-    is navigation; the live pages carry their own freshness."""
-    markup = _markup("live.html")
-    assert not re.search(r"\b(?:updated|captured|as of)\b\s*[:,]?\s*\d",
-                         markup, re.I)
-    assert not re.search(r"\b\d{4}-\d{2}-\d{2}\b", markup)
-
-
-_WORDS = {8: "eight", 12: "twelve", 20: "twenty"}
-
-
-def test_the_live_page_states_the_published_counts_in_words():
-    """A COUNT IN COPY IS A FACT THAT GOES STALE IN SILENCE.
-    live.html said "Twenty-four screens ...
-    twenty read-only ... four tools" from 2026-09-21 until 2026-09-26, while the
-    table published seventeen (twelve tiles and five tools), because the tiles
-    are pinned against ``live_screens.SCREENS`` and the prose never was. (It is
-    eighteen and six since Option Signals joined the tools on 2026-10-07.)
-
-    Derived from the same table the route registration reads, so the words
-    cannot be right by luck. ``_WORDS`` is deliberately narrow: a count it does
-    not name fails here, which is the moment to add the word AND reread the
-    lede. Since the Live Desk (2026-10-24) the lede describes the tools and the
-    cards name them -- ``test_every_tool_has_a_card_in_table_order``.
-    """
-    screens = _live_screens().SCREENS
-    tiles = sum(1 for s in screens if s.tile)
-    tools = sum(1 for s in screens if not s.tile and not s.parent)
-    total = tiles + tools
-    lede = re.search(r'<p class="ns-live-lede">(.*?)</p>', _markup("live.html"), re.S)
-    assert lede, "live.html has no lede"
-    prose = " ".join(lede.group(1).split())
-    for n in (total, tiles, tools):
-        assert n in _WORDS, f"no word for {n}; add it and reread the lede"
-    assert prose.startswith(f"{_WORDS[total].capitalize()} screens"), prose[:60]
-    assert f"{_WORDS[tiles].capitalize()} are the readings" in prose, prose
-    assert f"{_WORDS[tools].capitalize()} are tools" in prose, prose
-    meta = re.search(r'<meta name="description" content="([^"]+)"', _text("live.html"))
-    assert meta and meta.group(1).startswith(f"{_WORDS[total].capitalize()} NeuralStrike screens"), (
-        "the meta description states a different count from the table")
-    assert f"plus {_WORDS[tools]} tools" in meta.group(1)
+        buttons = re.findall(
+            r'<a class="btn btn-primary" href="([^"]+)"[^>]*>([^<]+)</a>', _nav(name))
+        assert buttons == [(APP_URL, "Go to App")], f"{name}: {buttons}"
 
 
 DISCLAIMER = ("NeuralStrike — dealer flow, measured. Educational and simulation "
@@ -816,63 +552,25 @@ def test_every_footer_carries_the_one_disclaimer_verbatim():
     to one sentence, reused byte-for-byte -- the same rule the app keeps in
     ``webgui/pages/copy.py``: two surfaces wording one condition differently
     read as a defect, not a style. report.html frames a document that carries
-    its own footer, and the glossary is a reference page; the three pages that
-    make the claim make it identically."""
-    for name in ("index.html", "live.html", "ideas.html", "blog.html"):
+    its own footer, and the glossary is a reference page; the pages that make
+    the claim make it identically."""
+    for name in ("index.html", "ideas.html", "blog.html"):
         markup = " ".join(_markup(name).split())
         assert DISCLAIMER in markup, f"{name} does not carry the disclaimer verbatim"
 
 
-def test_live_screens_is_the_primary_call_to_action():
-    """The nav's own comment records that Live Screens was the design's primary
-    button and lost the slot only because the page was an empty placeholder.
-    It is not a placeholder any more, so this pins the swap back -- structurally,
-    on the class, rather than on copy a later edit would break.
+def test_the_app_is_the_primary_call_to_action():
+    """One primary button in the home page's menu, and it is the way into the
+    app -- structurally, on the class, rather than on copy a later edit would
+    break.
 
-    ⚠ Reads ``_markup``, not ``_text``. The nav comment names BOTH hrefs while
-    explaining the history, so a raw-text search matches inside the comment and
-    passes for the wrong reason -- exactly what ``_markup`` exists to prevent.
-    """
-    nav = re.search(r"<nav\b.*?</nav>", _markup("index.html"), re.S)
-    assert nav, "index.html has no <nav>"
-    live = re.search(r'<a[^>]*href="live\.html"[^>]*>', nav.group(0))
-    assert live, "no live.html link in the index nav"
-    assert "btn-primary" in live.group(0), "Live Desk is not the primary button"
-    assert nav.group(0).count("btn-primary") == 1, "more than one primary button"
-
-
-def test_the_grid_embeds_nothing_and_runs_nothing():
-    """The tiles are PICTURES. An <iframe> onto the live origin would put a
-    NiceGUI session behind every tile -- fourteen per visitor -- and hand the
-    static site a runtime dependency on the app being up.
-
-    Scripting is checked too, against an exact list: the market glow every page
-    carries for its own nav button, and since the Live Desk (2026-10-24)
-    ``assets/live.js`` -- the cursor spotlight on a card until 2026-10-29, the
-    3D wall since. Anything else here could only be something that crept in."""
-    markup = _markup("live.html")
-    assert "<iframe" not in markup
-    assert _scripts_besides_the_glow(markup) == ['<script src="assets/live.js" defer>']
-
-
-def test_the_wall_is_built_from_the_grid_and_ships_as_the_grid():
-    """The wall (2026-10-29) is the grid turned by ``assets/live.js``, which
-    adds ``.is-on``. Two ways to break that without a visible error:
-
-    * ship ``is-on`` in the markup, and a visitor with no script -- or a
-      script that fails -- gets twelve tiles stacked on one spot;
-    * write the screen list into the script, and the wall can drift from the
-      tiles this file pins against ``live_screens.py``. The script reads the
-      tiles; it names no screen."""
-    markup = _markup("live.html")
-    assert re.search(r'<div class="ns-wall">', markup), "live.html has no wall"
-    assert "is-on" not in markup, "the wall is switched on in the markup"
-    script = _text("assets/live.js")
-    assert 'classList.add("is-on")' in script
-    for s in _live_screens().SCREENS:
-        assert f'"{s.slug}"' not in script and f"'{s.slug}'" not in script, (
-            f"live.js names {s.slug}; it must read the tiles")
-        assert s.title not in script, f"live.js names {s.title}; it must read the tiles"
+    ⚠ Reads ``_markup``, not ``_text``: a comment that names an href while
+    explaining the history would otherwise pass for the wrong reason."""
+    nav = _nav("index.html")
+    app = re.search(rf'<a[^>]*href="{re.escape(APP_URL)}"[^>]*>', nav)
+    assert app, "no link to the app in the index nav"
+    assert "btn-primary" in app.group(0), "Go to App is not the primary button"
+    assert nav.count("btn-primary") == 1, "more than one primary button"
 
 
 # --- D. the site never points at the app ------------------------------------
@@ -988,7 +686,7 @@ def _scripts_besides_the_glow(markup):
     """Every <script> opening tag on a page except the menu's own three.
 
     The pages that pin "runs nothing" still pin it for everything else: the
-    market glow (two files, for the Live Desk button) and the "new" tag on Blog
+    market glow (two files, for the Go to App button) and the "new" tag on Blog
     (one) are the scripts each page carries on purpose, because the menu is on
     every page, and the exception names the three files exactly rather than
     excusing anything under ``assets/``."""
@@ -1044,7 +742,7 @@ def test_the_glow_script_does_not_reach_off_origin():
     inside a script, which is the one place an off-origin fetch would now be
     easiest to add and hardest to notice.
     """
-    for name in ("assets/market-glow.js", "assets/live.js", "assets/blog-new.js"):
+    for name in ("assets/market-glow.js", "assets/blog-new.js"):
         js = _text(name)
         assert "http://" not in js and "https://" not in js, name
 
@@ -1059,9 +757,10 @@ def test_the_clock_data_loads_before_the_glow_logic():
     never break the page), which is exactly why nothing would report the swap:
     the button would simply never light up again.
 
-    EVERY page, not only the home page: each carries the same Live Desk
-    button, and until 2026-10-20 only index.html loaded the scripts, so the
-    button went dark the moment a visitor clicked anywhere else in the menu.
+    EVERY page, not only the home page: each carries the same menu button
+    (Live Desk until 2026-12-05, Go to App since), and until 2026-10-20 only
+    index.html loaded the scripts, so the button went dark the moment a
+    visitor clicked anywhere else in the menu.
     """
     for name in PAGES:
         markup = _markup(name)
@@ -1077,13 +776,14 @@ def test_the_clock_data_loads_before_the_glow_logic():
 
 
 def test_every_page_has_the_link_the_glow_selects():
-    """The script finds its button with ``nav a[href="live.html"]`` and says
-    nothing when there is none. A page whose menu spelled the address any other
-    way would load both scripts and still never light."""
+    """The script finds its button with ``nav a.btn-primary`` and says nothing
+    when there is none. A class, not the address: the button goes to the live
+    origin, and a script naming an address is what the off-origin check above
+    refuses."""
+    assert "'nav a.btn-primary'" in _text("assets/market-glow.js")
     for name in PAGES:
-        navs = re.findall(r"<nav\b.*?</nav>", _markup(name), re.S)
-        assert any('href="live.html"' in nav for nav in navs), (
-            f"{name}: no nav link to live.html for the glow to light")
+        assert _nav(name).count('class="btn btn-primary"') == 1, (
+            f"{name}: not exactly one primary menu button for the glow to light")
 
 
 # --- C6. the "new" tag on the menu's Blog link --------------------------------
@@ -1155,7 +855,7 @@ def test_the_report_page_frames_the_latest_report():
 
 def test_the_report_page_runs_nothing():
     """The frame scrolls on its own. A script here could only be something that
-    crept in -- the same rule as the live grid, and the same one exception."""
+    crept in -- the same rule as every page's menu, and the same exception."""
     assert _scripts_besides_the_glow(_markup("report.html")) == []
 
 
@@ -1163,11 +863,11 @@ def test_the_market_report_is_in_every_destination_nav():
     """The menu item IS the feature: a report page reachable only by typing its
     URL is not published. Scoped to the <nav>: a link buried in a paragraph is
     not navigation, and a whole-document search passes on body prose."""
-    for name in ("index.html", "live.html", "glossary.html"):
+    for name in ("index.html", "glossary.html"):
         assert 'href="report.html"' in _nav(name), f"{name}'s nav has no Market report link"
     for page in ("report.html", "ideas.html"):
         nav = _nav(page)
-        for dest in ("glossary.html", "live.html", "index.html"):
+        for dest in ("glossary.html", "index.html"):
             assert f'href="{dest}"' in nav, f"{page}'s nav has no way to {dest}"
     assert 'href="report.html"' in _nav("ideas.html")
 
@@ -1190,13 +890,14 @@ def test_the_report_is_in_the_sitemap():
 
 # --- F. the Tools menu, retired 2026-10-24 ----------------------------------
 def test_no_page_carries_a_tools_menu():
-    """The Tools dropdown listed the interactive public screens; the Live Desk
-    now shows all of them as cards (test_every_tool_has_a_card_in_table_order),
-    so the menu went. A second list would be a second thing to keep in step."""
+    """The Tools dropdown listed the interactive public screens. The website's
+    own menu lists them all now, so a second list here would be a second thing
+    to keep in step: the menu reaches the live origin by its one button only."""
     for name in PAGES:
         nav = _nav(name)
         assert "ns-menu" not in nav and "<details" not in nav, f"{name} has a Tools menu"
-        assert "live.neuralstrike.co" not in nav, f"{name}'s menu links a live screen"
+        live = re.findall(rf'href="(https://{re.escape(repo_paths.LIVE_HOST)}[^"]*)"', nav)
+        assert live == [APP_URL], f"{name}'s menu links {live}"
     assert ".ns-menu" not in _css("assets/site.css")
 
 
@@ -1829,7 +1530,7 @@ def test_the_weather_card_opens_with_its_readings_shown():
 
 
 def test_the_weather_card_s_right_edge_is_the_menu_bar_s():
-    """The card's right edge lines up with the Live Desk button's. The menu bar
+    """The card's right edge lines up with the Go to App button's. The menu bar
     runs the full width with its own side padding while the hero is a capped,
     centred .ns-wrap, so the hero drops the cap while the card shows and takes
     the menu bar's right padding from ONE variable both rules read."""

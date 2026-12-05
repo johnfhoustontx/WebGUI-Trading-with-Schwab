@@ -125,6 +125,7 @@ from pages.sentiment import trend_picture as _trend_picture
 from pages.ui_guard import guard, guard_async
 from shared import market_calendar as _cal
 from shared import news_config as _news_config
+from shared import site_nav
 
 # The four symbols the Desk watches. Deliberately short: the Desk is a glance,
 # and the Opportunity Board already exists for the full watchlist.
@@ -879,6 +880,9 @@ def regime_tone(reg):
 REPORT_TITLE = "Market report"
 REPORT_OPEN = "Open in a new tab"
 REPORT_FRAME_TITLE = "The latest NeuralStrike market report"
+# Right of Market report (2026-12-05): opens the site's Trade ideas page in a
+# new tab, and glows while the newest idea is new (``site_nav.ideas_are_new``).
+IDEA_TITLE = "Trade idea"
 
 
 def report_provenance(summ):
@@ -1648,8 +1652,9 @@ def _set_glow(btn, on):
 
 def build_popups(actions):
     """The Desk's two popups: a button for each in the header's action row,
-    its one-line status INSIDE it as a caption, and the dialog each opens. Module-level, like the row
-    builders, because ``render`` is at its size ceiling.
+    its one-line status INSIDE it as a caption, and the dialog each opens; then
+    the Trade idea button, a link to the site's Trade ideas page. Module-level,
+    like the row builders, because ``render`` is at its size ceiling.
 
     Returns the handles ``paint_read`` and ``paint_report`` draw into. A
     dialog's content is not in the browser's document while it is closed, so
@@ -1664,6 +1669,9 @@ def build_popups(actions):
             read_btn = kit.button(READ_TITLE, icon="fact_check", caption="")
         with ui.row().classes(group) as report_group:
             report_btn = kit.button(REPORT_TITLE, icon="article", caption="")
+        with ui.row().classes(group) as idea_group:
+            idea_btn = kit.button(IDEA_TITLE, icon="lightbulb", caption="").props(
+                f'href="{site_nav.IDEAS_URL}" target="_blank"')
     read_status_lbl, report_status = read_btn.caption_label, report_btn.caption_label
     read_dlg = kit.info_dialog(READ_TITLE, width="w-[1040px]")
     with read_dlg.content:
@@ -1687,6 +1695,7 @@ def build_popups(actions):
     report_btn.on_click(guard(report_dlg.open))
     return SimpleNamespace(
         read_btn=read_btn, report_btn=report_btn, glow_min=GLOW_FRESH_MIN,
+        idea_group=idea_group, idea_btn=idea_btn,
         read_group=read_group, read_status=read_status_lbl, read_dialog=read_dlg,
         read_head=read_head, read_body=read_body,
         report_group=report_group, report_status=report_status,
@@ -1783,11 +1792,13 @@ def _glow_report(popup, view):
 
 
 def tick_popups(popup, read_view, summary_view, memo):
-    """The one-second clock's share of the two buttons: the read's caption
+    """The one-second clock's share of the header buttons: the read's caption
     greys when it stops updating, and each glow goes out when its window
-    ends. Neither waits for a new view to arrive."""
+    ends. None waits for a new view to arrive. The Trade idea button's window
+    is ``ideas.json``'s own, read through an mtime cache."""
     paint_read(popup, read_view, memo, force=False)
     _glow_report(popup, summary_view)
+    _set_glow(popup.idea_btn, site_nav.ideas_are_new())
 
 
 # ── the page ─────────────────────────────────────────────────────────────────

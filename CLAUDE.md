@@ -378,7 +378,7 @@ is data in `webgui/live_screens.py`.
   control that belongs to the owner is built only from `OwnerHooks`. Below
   `config/theme.toml [frame] phone_width` the rail is a slide-out on both
   origins. `frame_geometry.py` holds the rail width and header height, and
-  imports nothing: the Live Desk capture crops the frame off by them.
+  imports nothing, so a reader can take them without loading NiceGUI.
 - Read-only is four layers: the Redis ACL user (`REDIS_LIVE_URL`; prod refuses to
   serve without it and proves at start that a `SET` and an `XADD` are refused),
   `bus_client.set_read_only(True)`, `app_settings.freeze(pins)`, and no private
@@ -494,7 +494,8 @@ maps, and anything whose change needs code to follow it.
   `trade_mgmt`, `paper`, `symbols`, `sectors`, `marketdata`, `services`,
   `flow_alerts`, `notify`, `commissions`, `theme` (`[frame] phone_width` too), `news`, `edge`, `market_read`, `breadth`,
   `blog`, `social_cards`, `meta_post`, `gamma_heat`, `gex_archive`, `listed_stocks`, `login_push`, `scalp`, `model_health`, `tos_order`, `live_orders`, `portfolio`,
-  `sentiment` (when the live composite refuses a pre-open input), and
+  `sentiment` (when the live composite refuses a pre-open input),
+  `live_site` (the website's own defaults: the ticker ships off), and
   the public tools' files.
 - `shared/market_calendar.py` is the single source for the NYSE calendar and the
   session/window predicates. Add no holiday literal or window constant elsewhere.

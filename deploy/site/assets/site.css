@@ -88,7 +88,7 @@ a:hover { color: var(--color-accent-300); text-decoration: underline; }
 
 /* ─── 3. Navigation ──────────────────────────────────────────────────── */
 /* The menu bar's side padding, read by the hero too: the weather card's right
- * edge lines up with the Live Desk button's (.ns-hero--weather below). */
+ * edge lines up with the Go to App button's (.ns-hero--weather below). */
 :root { --ns-nav-pad: clamp(16px, 3vw, 40px); }
 .ns-nav {
   display: flex;
@@ -716,24 +716,15 @@ a.ns-brand:hover { color: var(--color-accent); text-decoration: none; }
 }
 .ns-social .btn:hover { border-color: var(--color-accent); color: var(--color-accent); }
 
-/* ─── 10. Live page (the Live Desk) ──────────────────────────────────────
+/* ─── 10. The page frame ─────────────────────────────────────────────────
  *
- * The picture tiles on a turning wall, then the tool links; each tile a still
- * capture of one published live screen (see the header comment in live.html for why a
- * picture and not an iframe). blog.html, ideas.html and report.html borrow the
- * page frame below (.ns-live-page / -main / -head / -title / -lede / -note).
- *
- * ⚠ THE TILE'S BOX MUST EXIST BEFORE ITS PICTURE DOES. The captures are
- * generated on the serving box and gitignored, so on a fresh deploy — and any
- * time the capture timer is down — the images 404. Every <img> therefore
- * declares width/height AND gets `aspect-ratio` here, so the grid is a page of
- * labelled boxes rather than a collapsed pile of captions. `object-fit: cover`
- * is the other half: a capture whose aspect ever drifts crops instead of
- * letterboxing into a box the rest of the row does not share.
+ * blog.html, ideas.html and report.html share this frame (.ns-live-page /
+ * -main / -head / -title / -lede / -note / -foot). The names are the Live
+ * Desk's, which first drew it; that page was retired 2026-12-05 and its
+ * grid's rules went with it.
  */
 /* The column that lets .ns-live-main take the slack, so the footer sits at the
- * bottom of a short viewport instead of under the last row of tiles. It was an
- * inline style on this page's wrapper while the page was a placeholder. */
+ * bottom of a short viewport instead of under the last of the content. */
 .ns-live-page { display: flex; flex-direction: column; }
 .ns-live-main {
   flex: 1;
@@ -758,364 +749,6 @@ a.ns-brand:hover { color: var(--color-accent); text-decoration: none; }
   color: color-mix(in srgb, var(--color-text) 80%, transparent);
 }
 
-/* The Live Desk layout (2026-10-29, "the wall"): a hero with three group
- * chips, the twelve tiles on a turning 3D ring with the front screen's caption
- * under it, then a row of tool links.
- *
- * TWO LAYOUTS FROM ONE MARKUP. live.html ships the tiles as a plain grid, three
- * group sections each with its heading; that is what a visitor gets with no
- * script. assets/live.js adds .is-on to .ns-wall, and every rule scoped under
- * .ns-wall.is-on below turns the grid into the ring: the sections and their
- * grids become display: contents, so each tile is laid out as a direct child
- * of the ring, which is what preserve-3d needs. The script writes each tile's
- * own rotateY/translateZ and the ring's turn; everything else is here.
- *
- * Design tokens are Nocturne's (assets/nocturne.css): the accent appears as a
- * line or a glow, never as a fill. */
-/* The ring is wider than the column it sits in; on a phone its side tiles run
- * off both edges. `clip`, not `hidden`: hidden would make this a scroll
- * container, and the sticky menu inside it would stop sticking. */
-.ns-desk-page { overflow-x: clip; }
-.ns-desk-main { display: flex; flex-direction: column; gap: 22px; max-width: 1280px; margin: 0 auto; width: 100%; }
-/* The footer keeps to the same centred column as the page above it. */
-.ns-desk-page .ns-live-foot { max-width: 1280px; margin: 0 auto; width: 100%; }
-
-.ns-desk-hero { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 24px; }
-/* The copy gives way to the chips before the chips wrap under it. */
-.ns-desk-hero-copy { flex: 1 1 520px; display: flex; flex-direction: column; gap: 14px; max-width: 680px; }
-.ns-desk-hero .ns-live-title { font-size: clamp(34px, 4.6vw, 52px); line-height: 1.04; letter-spacing: -0.03em; margin: 0; text-wrap: balance; }
-.ns-desk-hero .ns-live-lede { font-size: 15.5px; line-height: 1.6; max-width: 64ch; color: var(--color-neutral-400); text-wrap: pretty; }
-.ns-desk-eyebrow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  margin: 0;
-  font-size: 12px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--color-accent-300);
-}
-.ns-desk-sep { color: var(--color-neutral-600); }
-/* On a phone the count wraps to its own line, where a leading dot dangles. */
-@media (max-width: 480px) { .ns-desk-sep { display: none; } }
-.ns-desk-muted { color: var(--color-neutral-400); }
-.ns-desk-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--color-accent); box-shadow: 0 0 12px var(--color-accent); flex: none; }
-/* Pulses only while the market glow has lit the menu button: the script puts
- * .ns-market-open on that link, so this needs no script of its own. */
-body:has(.ns-market-open) .ns-desk-dot { animation: ns-desk-pulse 2s infinite; }
-@keyframes ns-desk-pulse {
-  0%   { box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-accent) 55%, transparent); }
-  70%  { box-shadow: 0 0 0 8px transparent; }
-  100% { box-shadow: 0 0 0 0 transparent; }
-}
-
-/* Group chips. aria-current marks the group of the screen in front (live.js). */
-.ns-desk-jump { display: flex; flex-wrap: wrap; gap: 8px; }
-.ns-desk-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 14px;
-  border-radius: 999px;
-  font-size: 13px;
-  color: var(--color-neutral-400);
-  text-decoration: none;
-  transition: color 0.25s ease, background 0.25s ease, box-shadow 0.25s ease;
-}
-.ns-desk-pill .ns-ico { color: var(--color-accent); }
-.ns-desk-pill span { color: var(--color-neutral-600); font-variant-numeric: tabular-nums; }
-.ns-desk-pill:hover,
-.ns-desk-pill:focus-visible { color: var(--color-text); background: var(--color-neutral-900); text-decoration: none; }
-.ns-desk-pill[aria-current="true"] {
-  color: var(--color-accent-200);
-  background: var(--color-accent-900);
-  box-shadow: inset 0 0 0 1px var(--color-accent-700), 0 0 18px -6px var(--color-accent);
-}
-.ns-desk-pill[aria-current="true"] span { color: var(--color-accent-300); }
-
-/* Icons: the inline sprite at the top of live.html. Stroke settings inherit
- * into each <use>, so one rule draws them all in the text colour. */
-.ns-sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
-.ns-ico {
-  width: 1.15em;
-  height: 1.15em;
-  flex: none;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.ns-desk-main section { scroll-margin-top: 80px; }
-.ns-desk-main h2 { font-family: var(--font-heading); font-weight: 500; font-size: 22px; letter-spacing: -0.02em; line-height: 1.2; margin: 0; }
-
-/* ── The tiles: the plain grid (no script) ── */
-.ns-wall-ring { display: flex; flex-direction: column; gap: clamp(40px, 6vw, 60px); margin-top: 18px; }
-.ns-desk-group { display: flex; flex-wrap: wrap; gap: 24px 40px; }
-.ns-desk-group-head { flex: 1 1 220px; max-width: 280px; display: flex; flex-direction: column; gap: 10px; }
-.ns-desk-group-head p { margin: 0; font-size: 14px; line-height: 1.6; color: var(--color-neutral-400); text-wrap: pretty; }
-.ns-desk-group-head .ns-desk-kicker {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 12px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--color-neutral-500);
-}
-.ns-desk-kicker .ns-ico { font-size: 20px; color: var(--color-accent); }
-.ns-desk-screens {
-  flex: 999 1 560px;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
-  gap: 14px;
-  /* start, not stretch: a tile whose description wraps to more lines is
-   * taller, and a stretched neighbour would grow an empty band. */
-  align-items: start;
-}
-
-/* One tile: a card with the capture on top and its name under it. */
-.ns-desk-spot {
-  position: relative;
-  overflow: hidden;
-  background: var(--color-surface);
-  color: var(--color-text);
-  border-radius: var(--radius-lg);
-  box-shadow: 0 0 0 1px var(--color-neutral-800);
-  text-decoration: none;
-  transition: box-shadow 0.5s ease;
-}
-.ns-desk-spot:hover,
-.ns-desk-spot:focus-visible { color: var(--color-text); text-decoration: none; box-shadow: 0 0 0 1px var(--color-accent-600); }
-.ns-live-tile { display: flex; flex-direction: column; }
-.ns-desk-thumb { position: relative; display: block; aspect-ratio: 8 / 5; overflow: hidden; background: var(--color-bg); }
-.ns-live-tile img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  aspect-ratio: 8 / 5;          /* the capture viewport, 1600x1000 */
-  object-fit: cover;
-  object-position: top left;
-  background: var(--color-bg);
-  pointer-events: none;
-  /* ⚠ THE EMPTY STATE IS A REAL STATE, not a transient one. The captures are
-     gitignored and written on the serving box, so this page ships referencing
-     files that do not exist yet -- and if the capture timer ever stops, it
-     goes back to that state on a PUBLIC page.
-
-     Without this, a missing capture renders its alt text spilling across the
-     top-left of the tile beside a broken-image icon, which reads as a broken
-     site rather than as a screen not captured yet. Transparent text drops the
-     spill; `aspect-ratio` above holds the box open at full size either way, so
-     what remains is an empty panel over its caption.
-
-     The alt attribute STAYS -- it is still read aloud, and .ns-live-cap
-     repeats the same name visually, so nothing is lost to a sighted reader. */
-  color: transparent;
-}
-.ns-desk-screen-text { display: flex; flex-direction: column; gap: 3px; padding: 10px 14px 14px; }
-.ns-desk-screen-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.ns-live-cap { font-size: 14.5px; font-weight: 500; letter-spacing: -0.01em; }
-/* The group's name on the tile is for the wall, where no heading says it. */
-.ns-desk-tile-kick { display: none; font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--color-accent-300); white-space: nowrap; }
-.ns-desk-screen-desc { font-size: 13px; line-height: 1.45; color: var(--color-neutral-400); }
-
-/* ── The tiles: the wall (live.js has added .is-on) ── */
-.ns-wall { position: relative; display: flex; flex-direction: column; gap: 18px; }
-.ns-wall-floor, .ns-wall-caption { display: none; }
-.ns-wall.is-on .ns-wall-stage {
-  position: relative;
-  height: 400px;
-  perspective: 1500px;
-  perspective-origin: 50% 30%;
-  cursor: grab;
-  touch-action: pan-y;          /* a vertical swipe still scrolls the page */
-  user-select: none;
-  -webkit-user-select: none;
-}
-.ns-wall.is-on .ns-wall-stage:active { cursor: grabbing; }
-.ns-wall.is-on .ns-wall-stage:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; border-radius: var(--radius-lg); }
-/* The pool of light the ring stands in. */
-.ns-wall.is-on::before {
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: 0;
-  width: min(1000px, 140vw);
-  height: 520px;
-  transform: translateX(-50%);
-  pointer-events: none;
-  background: radial-gradient(closest-side, var(--color-accent-900), transparent);
-}
-.ns-wall.is-on .ns-wall-floor {
-  display: block;
-  position: absolute;
-  left: 12%;
-  right: 12%;
-  bottom: 10px;
-  height: 120px;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--color-accent) 30%, transparent), transparent);
-  filter: blur(12px);
-  pointer-events: none;
-}
-.ns-wall.is-on .ns-wall-ring {
-  display: block;
-  position: absolute;
-  inset: 0;
-  margin: 0;
-  transform-style: preserve-3d;
-  will-change: transform;
-}
-.ns-wall.is-on .ns-desk-group,
-.ns-wall.is-on .ns-desk-screens { display: contents; }
-.ns-wall.is-on .ns-desk-group-head,
-.ns-wall.is-on .ns-desk-screen-desc { display: none; }
-.ns-wall.is-on .ns-desk-tile-kick { display: inline; }
-.ns-wall.is-on .ns-live-tile {
-  position: absolute;
-  left: 50%;
-  /* The ring's tilt carries the front tile about 70px down from here, and
-   * the tiles behind it rise into the space above. */
-  top: 10px;
-  width: var(--ns-card-w, 300px);
-  margin-left: calc(var(--ns-card-w, 300px) / -2);
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
-}
-.ns-wall.is-on .ns-live-tile.is-front { box-shadow: 0 0 0 1px var(--color-accent), 0 0 50px -10px var(--color-accent); }
-
-/* The caption: the front screen's group and place, name and description. */
-.ns-wall.is-on .ns-wall-caption { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 24px; }
-.ns-wall-cap-left { display: flex; align-items: center; gap: 18px; }
-.ns-wall-cap-text { display: flex; flex-direction: column; gap: 3px; min-width: min(320px, 55vw); }
-.ns-wall-cap-kick { font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--color-neutral-500); font-variant-numeric: tabular-nums; }
-.ns-wall-cap-name { font-family: var(--font-heading); font-size: 24px; font-weight: 500; letter-spacing: -0.02em; }
-.ns-wall-cap-desc { font-size: 14px; line-height: 1.5; color: var(--color-neutral-400); }
-.ns-wall-round {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  font-size: 17px;
-  cursor: pointer;
-  color: var(--color-text);
-  background: var(--color-surface);
-  box-shadow: inset 0 0 0 1px var(--color-neutral-700);
-  transition: box-shadow 0.2s ease, background 0.2s ease;
-}
-.ns-wall-round:hover { box-shadow: inset 0 0 0 1px var(--color-accent), 0 0 20px -4px var(--color-accent); }
-.ns-wall-round:active { background: var(--color-accent-900); }
-.ns-wall-open {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 18px;
-  border-radius: var(--radius-md);
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--color-accent-200);
-  box-shadow: inset 0 0 0 1px var(--color-accent);
-  text-decoration: none;
-  transition: color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
-}
-.ns-wall-open:hover,
-.ns-wall-open:focus-visible {
-  color: var(--color-text);
-  background: var(--color-accent-900);
-  text-decoration: none;
-  box-shadow: inset 0 0 0 1px var(--color-accent-300), 0 0 22px -6px var(--color-accent);
-}
-
-@media (max-width: 720px) {
-  .ns-wall.is-on .ns-wall-stage { height: 280px; }
-  .ns-wall.is-on .ns-live-tile { top: 0; }
-  .ns-wall-cap-left { gap: 12px; }
-  .ns-wall-cap-name { font-size: 20px; }
-}
-
-/* ── Tools: one row of links under the wall ── */
-.ns-desk-tools-section {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 16px;
-  margin-top: 8px;
-  padding-top: 18px;
-  border-top: 1px solid var(--color-neutral-900);
-}
-.ns-desk-main .ns-desk-tools-label {
-  font-family: var(--font-body, inherit);
-  font-size: 12px;
-  font-weight: 400;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--color-neutral-500);
-}
-.ns-desk-tools { display: flex; flex-wrap: wrap; gap: 8px; }
-.ns-desk-tool {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 12px;
-  border-radius: 999px;
-  font-size: 13px;
-  color: var(--color-neutral-300);
-  box-shadow: inset 0 0 0 1px var(--color-neutral-800);
-  text-decoration: none;
-  transition: color 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease;
-}
-.ns-desk-tool .ns-ico { color: var(--color-accent); }
-.ns-desk-tool:hover,
-.ns-desk-tool:focus-visible {
-  color: var(--color-text);
-  text-decoration: none;
-  box-shadow: inset 0 0 0 1px var(--color-accent), 0 0 16px -4px var(--color-accent);
-  transform: translateY(-1px);
-}
-/* The Strategy Tools link names the three screens it opens. Text, not links:
- * the whole pill is already one. */
-.ns-desk-tool-tags { display: inline-flex; flex-wrap: wrap; gap: 0 6px; font-size: 12px; color: var(--color-neutral-500); }
-.ns-desk-tool-tags span + span::before { content: "·"; margin-right: 6px; color: var(--color-neutral-600); }
-
-/* A tile plus the views that live under it (Screen.parent). No screen has a
- * parent today; kept so one added to the table has somewhere to go. */
-.ns-live-group { display: flex; flex-direction: column; gap: 8px; }
-.ns-live-sub { display: flex; flex-wrap: wrap; gap: 6px; }
-.ns-live-sub a {
-  padding: 5px 11px;
-  border: 1px solid var(--color-neutral-800);
-  border-radius: 999px;
-  background: var(--color-neutral-900);
-  font-size: 12.5px;
-  line-height: 1.3;
-  color: color-mix(in srgb, var(--color-text) 82%, transparent);
-  text-decoration: none;
-  transition: border-color 0.15s ease, color 0.15s ease;
-}
-.ns-live-sub a:hover,
-.ns-live-sub a:focus-visible {
-  border-color: var(--color-accent);
-  color: var(--color-text);
-  text-decoration: none;
-}
-
-.ns-desk-note p { margin: 0 0 8px; }
-.ns-desk-note .ns-desk-quiet { display: flex; align-items: center; gap: 8px; color: var(--color-neutral-400); }
-.ns-desk-quiet .ns-ico { color: var(--color-accent); }
-
-@media (prefers-reduced-motion: reduce) {
-  .ns-desk-main *, .ns-desk-main *::before, .ns-desk-main *::after { transition: none !important; animation: none !important; }
-  .ns-desk-dot { animation: none !important; }
-}
-.ns-desk-main .ns-live-note { margin-top: 0; }
-
 .ns-live-note {
   margin: clamp(28px, 4vw, 44px) 0 0;
   max-width: 68ch;
@@ -1135,7 +768,7 @@ body:has(.ns-market-open) .ns-desk-dot { animation: ns-desk-pulse 2s infinite; }
  */
 .ns-report-main { padding-top: clamp(22px, 3.5vw, 44px); }
 .ns-report-head { margin-bottom: clamp(18px, 3vw, 28px); }
-/* Shorter than the live grid's title: here the page's content is the frame
+/* Shorter than the frame's own title: here the page's content is the frame
  * below it, and a hero-sized heading pushes the report under the fold. */
 .ns-report-head .ns-live-title { font-size: clamp(26px, 3vw, 38px); margin-bottom: 12px; }
 .ns-report-head .ns-live-lede { font-size: 15px; }
@@ -1169,7 +802,7 @@ body:has(.ns-market-open) .ns-desk-dot { animation: ns-desk-pulse 2s infinite; }
  *
  * The home page's strip and ideas.html, both drawn by assets/ideas.js from the
  * generated ideas.json. A card is the posted 1200x675 image under one line of
- * text, in the live grid's tile language.
+ * text.
  *
  * ⚠ [hidden] must win. The strip ships hidden until the script has a card, and
  * a class that sets `display` would otherwise put an empty section on the
@@ -1226,7 +859,7 @@ body:has(.ns-market-open) .ns-desk-dot { animation: ns-desk-pulse 2s infinite; }
   object-fit: cover;
   background: var(--color-bg);
   border-bottom: 1px solid var(--color-neutral-800);
-  color: transparent;            /* no alt-text spill if a card 404s; see .ns-live-tile img */
+  color: transparent;            /* no alt-text spill if a card 404s */
 }
 .ns-idea-card img.ns-card-wide { aspect-ratio: 40 / 21; }   /* 1200x630 */
 
@@ -1413,8 +1046,8 @@ body:has(.ns-market-open) .ns-desk-dot { animation: ns-desk-pulse 2s infinite; }
  * the one class an ENTRY PAGE needs that report.html does not already define.
  *
  * A card is text only (a title, the day it was published, a summary, a few
- * tags) in the live grid's tile language: the same border, ground, radius and
- * hover as .ns-live-tile and .ns-idea-card, so the three lists read as one site.
+ * tags) in the trade idea cards' language: the same border, ground, radius and
+ * hover as .ns-idea-card, so the two lists read as one site.
  *
  * ⚠ The classes below are written by two files that never import this one:
  * blog.js (every .ns-blog-card*) and services/blog_svc/sitewriter.py
@@ -1549,7 +1182,7 @@ body:has(.ns-market-open) .ns-desk-dot { animation: ns-desk-pulse 2s infinite; }
 .ns-hero.ns-hero--weather { padding-top: 20px; align-items: flex-start; }
 .ns-hero.ns-hero--weather > :first-child { padding-top: clamp(28px, 5vw, 84px); }
 /* With the menu on one row (above 960px, see the nav's media rules), the card's
- * right edge is the Live Desk button's. The menu bar runs the full width with
+ * right edge is the Go to App button's. The menu bar runs the full width with
  * --ns-nav-pad at its sides, while .ns-wrap is capped at 1200px and centred, so
  * the hero drops the cap: its left padding keeps the headline exactly where
  * .ns-wrap put it (a percentage padding is of the page's width), its right

@@ -97,31 +97,6 @@ at = "08:00"
 start = "08:30"
 end   = "15:00"
 
-[windows.live_capture]
-# Thumbnail captures for the public grid on neuralstrike.co/live.html.
-# Held SEPARATE from [windows.collection], like session_flip is: widening
-# collection must not silently extend a public surface.
-#
-# POST-CLOSE ONLY, and that is the whole point (2026-09-08). Each run drives a
-# headless Chrome over all fourteen screens: ~1.7 CPU-minutes in ~90s of wall
-# clock, i.e. ~1.05 of this box's 4 cores. Run inside the session it took the
-# proxy's /health from 0.8s to 18.2s (load 2.1 -> 11.8) -- which the webgui's
-# 3s timeout renders as a PROXY-DOWN BANNER while the proxy is serving 200s
-# throughout -- and it cost a GEX collection minute on every quarter hour:
-# 08:00, 08:15, 08:30, 08:45 and 09:00 each dropped the minute after.
-#
-# Starting after the close is load-bearing, not tidiness: the capture is the
-# heaviest CPU consumer on this box while it runs, so it must not compete with
-# the collection tick. Ending before the 16:20 momentum cascade keeps it clear
-# of the nightly recompute for the same reason.
-#
-# Two fires (15:30 and 15:45), not one: the second is the retry if the first
-# times out, and after the close the screens no longer change, so the pair
-# costs nothing. Accepted trade: the public grid shows the COMPLETED session
-# all night and all of the next morning.
-start = "15:25"
-end   = "15:50"
-
 [windows.gamma_public]
 # When the public Gamma page (live.neuralstrike.co/gamma) keeps a visitor's
 # symbol live. The bounds are [windows.collection]'s, because a hot symbol is
@@ -265,9 +240,8 @@ refit = "08:00"       # 09:00 ET
 #
 # 16:00 CT is chosen against the other post-close work, not for tidiness:
 #   15:20  collection stops        -- chains settle
-#   15:25-15:50  live_capture      -- headless Chrome; a 15:30 run would put 91
-#                                     chain fetches under it, and that combination
-#                                     is exactly what read as a proxy outage on 09-08
+#   15:25-15:50  (the live capture until 2026-12-05: headless Chrome, which with 91
+#                 chain fetches under it read as a proxy outage on 09-08)
 #   16:00  THIS                    -- ~5 min measured, 91 symbols through the proxy
 #   16:20  momentum cascade
 #   16:30  calibration rebuild
@@ -386,7 +360,6 @@ at = "08:45"          # 09:45 ET
 #   15:10  the EOD push (options_svc eod_summary_due)
 #   15:15  THIS, and [slots.analyze] close, and the last [windows.scan] slot
 #   15:20  collection stops
-#   15:25  live_capture
 # Sharing the minute with the autoscan's last slot is free: this run makes NO
 # Schwab call and NO Claude call -- it reads the already-published options:*
 # caches and writes two local HTML files, in under a second.

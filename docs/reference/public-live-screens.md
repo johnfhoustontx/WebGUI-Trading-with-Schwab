@@ -14,11 +14,12 @@ anyone** on `nicegui_live` (prod :8501, dev :9501) behind `LIVE_HOST`
 (`live.neuralstrike.co`). It renders the **real page modules the app renders**, so a
 published screen cannot drift from the private one. The published set and every pin
 are pure data in **`webgui/live_screens.py`** (`SCREENS` · `SETTINGS_PINS` ·
-`PUBLIC_PINS`), read by the route registration, `tools/capture_live_shots.py` and the
-static grid on `neuralstrike.co/live.html` alike — so **adding a `Screen` publishes a
-route**. `Screen.tile = False` (Option Signals, the five interactive tools, Market News, X Feed, Symbol, Opening Scalp, the Rank Board, Income, Captured Signals, the Paper Ledger and Shares) publishes the route but
-draws no grid tile and takes no capture; a tool card on the Live Desk reaches each one. `Screen.parent`
-draws a small link under that parent's tile instead (no screen uses it since the pinned Gamma views retired on 2026-09-22). Per-screen detail: [docs/webgui-routes.md](../webgui-routes.md); how each screen differs from the app's: [website-vs-app-screens.md](website-vs-app-screens.md); design +
+`PUBLIC_PINS`), read by the route registration and the website's menu (`frame`,
+through `shell.route_for`) — so **adding a `Screen` publishes a route** and puts it in
+the menu. The site's Live Desk wall (`neuralstrike.co/live.html`, its picture tiles and
+the capture timer that drew them) was retired on 2026-12-05: every screen is in the
+menu, `live.html` is a forwarding page to `/desk`, and `generate_units.retire()` stops
+and removes the capture units at the next promote. Per-screen detail: [docs/webgui-routes.md](../webgui-routes.md); how each screen differs from the app's: [website-vs-app-screens.md](website-vs-app-screens.md); design +
 plan: [`docs/plans/2026-09-07-public-live-screens-{design,plan}.md`](../plans/2026-09-07-public-live-screens-design.md).
 
 ⚠ **NO page may `import main`, and neither may `live_main`.** `main.py`'s module body

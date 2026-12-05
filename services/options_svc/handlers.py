@@ -3165,7 +3165,8 @@ def _publish_trade_idea_site(idea, png, now):
         if not cfg["trade_ideas"]:
             return False, None
         if not site_ideas.publish(idea, png, trade_idea.caption(idea), now,
-                                  keep_days=cfg["keep_days"]):
+                                  keep_days=cfg["keep_days"],
+                                  glow_min=cfg.get("new_glow_min", 0)):
             return False, None
         row = site_ideas.entry(idea.get("symbol"), None, None, None, now)
         return True, site_ideas.page_address(row)

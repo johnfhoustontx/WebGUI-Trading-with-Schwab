@@ -392,7 +392,7 @@
       button.addEventListener("click", onToggle);
       foot.appendChild(button);
     }
-    var desk = el("a", "ns-wx-desk", "Live Desk →");
+    var desk = el("a", "ns-wx-desk", "Go to App →");
     desk.href = DESK;
     foot.appendChild(desk);
     card.appendChild(foot);

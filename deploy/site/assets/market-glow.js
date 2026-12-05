@@ -1,4 +1,4 @@
-/* NeuralStrike market glow -- the Live Desk button lights up while the US
+/* NeuralStrike market glow -- the menu's Go to App button lights up while the US
  * stock market is open. Hand-written; the DATA it reads is generated.
  *
  * Two files on purpose. `market-clock.js` is written by
@@ -118,9 +118,10 @@
     var clock = window.NS_MARKET_CLOCK;
     if (!clock) { return; }                      /* no data, no glow, no noise */
 
-    /* Selected on the href rather than a class: the treatment on this button
-       has already changed once, and where it points has not. */
-    var link = document.querySelector('nav a[href="live.html"]');
+    /* Selected on the class: the menu's one primary button, Go to App since
+       2026-12-05 (Live Desk before it). Its address is on another origin, and
+       this site's scripts name none. */
+    var link = document.querySelector('nav a.btn-primary');
     if (!link) { return; }
 
     apply(link, clock);

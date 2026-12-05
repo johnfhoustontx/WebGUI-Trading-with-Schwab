@@ -336,7 +336,7 @@ def test_default_widths_are_the_six_the_plan_names():
 
 def test_the_screen_list_is_live_screens_not_a_second_copy():
     """A typed list of URLs goes stale the moment a screen is published. The
-    same reasoning ``tools/capture_live_shots.py`` records for its own targets."""
+    same reasoning the retired Live Desk capture recorded for its own targets."""
     import importlib.util
     import pathlib
 

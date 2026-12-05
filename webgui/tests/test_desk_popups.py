@@ -263,3 +263,34 @@ def test_the_glow_is_a_real_rule_in_the_pages_stylesheet():
     css = d.DESK_NEON_CSS
     assert f".q-btn.{d.FRESH_CLASS}" in css and "@keyframes deskFresh" in css
     assert "prefers-reduced-motion" in css
+
+
+# --- the Trade idea button (2026-12-05) ------------------------------------------
+
+def test_the_trade_idea_button_sits_right_of_the_report(monkeypatch):
+    popup, _new = _render(monkeypatch, **{"market:summary": _summary()})
+    row = popup.report_group.parent_slot.parent
+    groups = list(row.default_slot.children)
+    assert groups.index(popup.idea_group) == groups.index(popup.report_group) + 1
+    (btn,) = [e for e in popup.idea_group.descendants() if e.tag == "q-btn"]
+    assert btn is popup.idea_btn
+    assert btn.title_label.text == d.IDEA_TITLE == "Trade idea"
+
+
+def test_the_trade_idea_button_opens_the_ideas_page_in_a_new_tab(monkeypatch):
+    """A link, not a dialog: the site's Trade ideas page, the page the glow
+    reads its window from."""
+    from shared import site_nav
+    popup, _new = _render(monkeypatch, **{"market:summary": _summary()})
+    assert popup.idea_btn._props.get("href") == site_nav.IDEAS_URL
+    assert popup.idea_btn._props.get("target") == "_blank"
+
+
+def test_the_trade_idea_button_glows_while_the_newest_idea_is_new(monkeypatch):
+    popup, _new = _render(monkeypatch, **{"market:summary": _summary()})
+    monkeypatch.setattr(d.site_nav, "ideas_are_new", lambda *a, **k: True)
+    d.tick_popups(popup, None, _summary(), {})
+    assert d.FRESH_CLASS in popup.idea_btn._classes
+    monkeypatch.setattr(d.site_nav, "ideas_are_new", lambda *a, **k: False)
+    d.tick_popups(popup, None, _summary(), {})
+    assert d.FRESH_CLASS not in popup.idea_btn._classes

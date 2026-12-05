@@ -35,24 +35,14 @@ def test_there_are_exactly_twenty_seven_screens():
     assert len(live_screens.SCREENS) == 27
 
 
-def test_option_signals_is_the_scanner_with_no_tile_and_no_pin():
+def test_option_signals_is_the_scanner_with_no_pin():
     """The page decides what to leave out from the PROCESS's origin
     (``shell.is_public``), so the entry carries no ``public=True`` to forget."""
     import live_screens
     s = next(x for x in live_screens.SCREENS if x.slug == "signals")
     assert (s.route, s.title, s.module, s.private_route) == (
         "/signals", "Option Signals", "options.scanner", "/options/scanner")
-    assert s.tile is False and s.parent == ""
     assert s.kwargs == {} and s.settings == {}
-
-
-def test_option_signals_leads_the_tools():
-    """The Live Desk's tool cards list it first (the owner's instruction,
-    from when it led the site's Tools menu); the cards follow this table's
-    order, so the table keeps it first."""
-    import live_screens
-    tools = [s.slug for s in live_screens.SCREENS if not s.tile and not s.parent]
-    assert tools[0] == "signals"
 
 
 def test_the_retired_routes_redirect_to_a_published_screen_and_are_not_one():
@@ -357,8 +347,8 @@ def test_the_three_read_only_screens_are_published_where_the_app_serves_them():
     for module, (route, private) in want.items():
         s = by_module[module]
         assert (s.route, s.private_route) == (route, private), module
-        # Reached from the rail, not drawn as a Live Desk picture.
-        assert s.tile is False and s.kwargs == {} and s.settings == {}
+        # Reached from the rail.
+        assert s.kwargs == {} and s.settings == {}
 
 
 def test_only_symbol_takes_a_symbol_from_the_address():
@@ -382,5 +372,5 @@ def test_the_options_books_are_published_where_the_app_serves_them():
     for module, (route, private) in want.items():
         s = by_module[module]
         assert (s.route, s.private_route) == (route, private), module
-        assert s.tile is False and s.kwargs == {} and s.settings == {}
+        assert s.kwargs == {} and s.settings == {}
     assert "options.account" not in by_module

@@ -104,13 +104,6 @@ RATE_LIMIT_EXEMPT = ("/_nicegui/*", "/_nicegui_ws/*", "/static/*", "/favicon.ico
 # is precisely why its block has to send its own rather than lean on this one.
 HSTS = "max-age=31536000"
 
-# Thumbnail freshness, in seconds. Must stay WELL BELOW the 15-minute
-# [windows.live_capture] interval in config/sessions.toml: at or above it, a
-# visitor can be served a tile older than the one on disk. Derived from nothing
-# on purpose -- the capture interval lives in a config this module may not read,
-# so the relationship is stated here and pinned by a test instead.
-CAPTURE_MAX_AGE = 300
-
 # The two self-hosted woff2 faces. Long, because they are byte-stable for the
 # life of the brand and are the largest repeated download on the site.
 FONT_MAX_AGE = 2592000          # 30 days
@@ -363,7 +356,8 @@ def _public_block():
     **Two redirects, both to one tracked page.** ``/blog`` and ``/blog/`` go to
     ``/blog.html`` (``BLOG_BARE_PATHS``): exact paths, so no entry, document or
     typeface under ``/blog/`` is ever redirected. And each retired page goes to
-    its replacement (``RETIRED_PAGES``): ``/gallery.html`` to ``/live.html``.
+    its replacement (``RETIRED_PAGES``): ``/gallery.html`` to ``/live.html``,
+    itself a forward to the app since the Live Desk was retired (2026-12-05).
     """
     bare_blog = "\n".join(f"    redir {path} {BLOG_LIST_PAGE} 308" for path in BLOG_BARE_PATHS)
     retired = "\n".join(f"    redir {path} {to} 308" for path, to in RETIRED_PAGES.items())
@@ -414,15 +408,6 @@ def _public_block():
     # slash, so it names that one folder level and nothing under it.
     @revalidate path / *.html *.css *.js *.json {BLOG_PAGE_PATH} {TRADE_PAGE_PATH} {REPORT_PAGE_PATH}
     header @revalidate Cache-Control "no-cache"
-
-    # The thumbnails are rewritten under the SAME filenames every 15 minutes.
-    # They cannot be cached long -- but a page view pulls fourteen, and
-    # revalidating each one every view is fourteen round trips for images that
-    # change four times an hour. Well under the capture interval is the trade;
-    # a lifetime at or above it could show a thumbnail older than the one on
-    # disk.
-    @captures path /live/*
-    header @captures Cache-Control "max-age={CAPTURE_MAX_AGE}, must-revalidate"
 
     # The trade idea cards (ideas.json, their manifest, is *.json above). A card
     # never changes under its name, but a pruned day must not linger, hence
@@ -501,7 +486,7 @@ def _live_block():
       permanently held in a search cache, the Wayback Machine and Common Crawl
       is a further and irreversible step, and it was never decided anywhere.
     * **Discoverability is not lost.** ``SITE_HOST`` stays fully crawlable and
-      its ``live.html`` grid links every screen, so the project is findable;
+      its menu's Go to App button links the Desk, so the project is findable;
       what is not indexed is the live book itself.
     * **A crawler is the most likely realistic load.** This origin has no rate
       limit (Caddy's needs an ``xcaddy`` build), and one anonymous GET retains
@@ -522,7 +507,7 @@ def _live_block():
     never fetched at all; noindex would have every crawler pulling all fourteen
     screens on a schedule, which is the load problem above. The residue is that
     a disallowed URL can still be listed URL-only when something links to it,
-    and ``live.html`` links all fourteen -- a listing with no content, which is
+    and the site's pages link the Desk -- a listing with no content, which is
     the trade taken knowingly.
 
     ⚠ **Not a guarantee, and the honest limit is worth stating**: robots.txt is

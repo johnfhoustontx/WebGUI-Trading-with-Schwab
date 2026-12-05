@@ -1,0 +1,8 @@
+# The website's own defaults (live.neuralstrike.co, webgui/live_main.py).
+# Read when the website starts: a change needs a restart of webgui_live
+# (System Status). The app's own settings are unchanged by anything here.
+
+[ticker]
+# The market-summary ticker along the bottom of every website screen.
+# Off since 2026-12-05.
+show = false

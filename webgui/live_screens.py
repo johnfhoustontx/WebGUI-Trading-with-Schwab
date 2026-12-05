@@ -1,7 +1,7 @@
 """The twenty-seven screens published on the public live origin.
 
-PURE DATA -- no NiceGUI import -- so the route registration, the thumbnail
-capture script and the static grid on neuralstrike.co all read one source and
+PURE DATA -- no NiceGUI import -- so the route registration and the
+website's menu (``frame``, through ``shell.route_for``) read one source and
 cannot disagree about what is published.
 
 ⚠ Every route here is served UNAUTHENTICATED. Adding one is publishing it.
@@ -25,23 +25,13 @@ class Screen:
     literals below unreadable.
     """
 
-    slug: str            # URL segment AND capture filename stem
+    slug: str            # the screen's short name
     route: str           # the public route
-    title: str           # the tile caption and the browser title
+    title: str           # the browser title
     module: str          # dotted path under `pages`
     private_route: str   # where the PRIVATE app serves this same page
     kwargs: dict = field(default_factory=dict)   # pins passed to render()
     settings: dict = field(default_factory=dict)  # app_settings pins for this screen
-    # Drawn as a picture tile on neuralstrike.co/live.html (and so captured by
-    # tools/capture_live_shots.py). False for the interactive tools: a capture
-    # of an empty form sells nothing, so they are reached from the site's
-    # Tools cards only (removed from the grid 2026-09-21 at the owner's ask;
-    # the site's Tools menu that also listed them went 2026-10-24).
-    tile: bool = True
-    # The slug of the tile this screen is linked from instead, as a small
-    # text link under that tile's caption (implies ``tile=False``). The four
-    # extra $SPX Dealer Positioning views hang off the $SPX Gamma tile.
-    parent: str = ""
     # The ONE screen whose route takes ``?symbol=`` (the dossier: the board,
     # the Desk and the flow tape link to a ticker's). ``live_main`` gives that
     # page function its one parameter; ``pages.symbol.render`` allow-lists it
@@ -105,14 +95,14 @@ SCREENS = (
     # ONE build of the rows (``scanner_shared``).
     # Design: docs/plans/2026-10-07-public-option-signals-design.md.
     Screen("signals", "/signals", "Option Signals", "options.scanner",
-           "/options/scanner", tile=False),
+           "/options/scanner"),
     # ⚠ THE ONE SCREEN THAT WRITES. A visitor's Scan puts one validated symbol
     # on cmd:finder_public (bus_client.request_public_scan; the live ACL user's
     # only write selector) and options_svc answers it. ``public=True`` hands off
     # to pages/options/finder_live.py before the private Finder builds anything.
     # Roadmap: docs/plans/2026-09-21-public-strategy-finder-roadmap.md.
     Screen("finder", "/finder", "Strategy Finder", "options.swing",
-           "/options/swing", kwargs={"public": True}, tile=False),
+           "/options/swing", kwargs={"public": True}),
     # The SECOND screen that writes: a visitor's strikes loads and rescue
     # requests go on cmd:rescue_public (bus_client.request_public_ladder /
     # request_public_rescue; the live ACL user's second write selector).
@@ -120,7 +110,7 @@ SCREENS = (
     # private page builds its at-risk board, which reads the owner's paper book.
     # Blueprint: docs/plans/2026-09-21-public-rescue-adhoc-roadmap.md.
     Screen("rescue", "/rescue", "Rescue my Sh*tty trade", "options.rescue",
-           "/options/rescue", kwargs={"public": True}, tile=False),
+           "/options/rescue", kwargs={"public": True}),
     # The THIRD and FOURTH screens that write, and the two share their streams:
     # a visitor's chain and expiration loads go on cmd:tools_public, and the
     # pricing (the Calculator's P&L and implied IV, the Simulator's sweep) on
@@ -133,9 +123,9 @@ SCREENS = (
     # visitor per browser tab.
     # Blueprint: docs/plans/2026-09-21-public-calculator-simulator-design.md.
     Screen("calculator", "/calculator", "Calculator", "options.calculator",
-           "/options/calculator", kwargs={"public": True}, tile=False),
+           "/options/calculator", kwargs={"public": True}),
     Screen("simulator", "/simulator", "Simulator", "options.simulator",
-           "/options/simulator", kwargs={"public": True}, tile=False),
+           "/options/simulator", kwargs={"public": True}),
     # The third Strategy Tool (2026-10-24), and the FIFTH screen that writes - on
     # the Calculator's own stream: a visitor's chain and expiration loads, and
     # the cone itself (``em``), go on cmd:tools_public through
@@ -143,11 +133,10 @@ SCREENS = (
     # ``public=True`` hands off to pages/options/em_live.py before the private
     # page builds anything (the owner's em_chain / expected_move commands and
     # shared_position never exist here). The three tools share the frame's
-    # Strategy Tools tab strip, and the Live Desk shows the three as ONE card,
-    # Strategy Tools, opening the Calculator.
+    # Strategy Tools tab strip.
     Screen("expected-move", "/expected-move", "Expected Move",
            "options.expected_move", "/options/expected-move",
-           kwargs={"public": True}, tile=False),
+           kwargs={"public": True}),
     # A pure READER - the one Tools screen that writes nothing. Reads
     # cache:news:feed_public (items from feeds flagged public in
     # config/news.toml, re-checked at every publish). ``public=True`` hands off to
@@ -157,7 +146,7 @@ SCREENS = (
     # private feed off this origin is code, pinned by tests/test_news_live.py.
     # Design: docs/plans/2026-09-25-news-feed-design.md.
     Screen("news", "/news", "Market News", "news", "/news",
-           kwargs={"public": True}, tile=False),
+           kwargs={"public": True}),
     # X FEED (2026-11-24): the watched X accounts' posts, a pure READER. It reads
     # cache:xfeed:latest_public and cache:xfeed:accounts_public, which xfeed_svc
     # writes with only the accounts config/xfeed.toml [public] names and no
@@ -169,9 +158,9 @@ SCREENS = (
     # ⚠ Its route is /x-feed, NOT the private /news/x: a public route equal to a
     # private one shadows it in the shared app's auth sweep, a set
     # tests/test_auth_covers_every_route.py holds closed.
-    Screen("x-feed", "/x-feed", "X Feed", "xfeed", "/news/x", tile=False),
+    Screen("x-feed", "/x-feed", "X Feed", "xfeed", "/news/x"),
     # THREE READ-ONLY SCREENS (2026-12-04), each a READER that writes nothing
-    # on this origin. Reached from the rail, so no Live Desk picture (tile).
+    # on this origin. Reached from the rail.
     # ⚠ Their routes differ from the private ones on purpose: a public route
     # equal to a private one shadows it in the shared app's auth sweep, a set
     # tests/test_auth_covers_every_route.py holds closed.
@@ -182,38 +171,36 @@ SCREENS = (
     # symbol the app neither scans nor collects reads NOT COVERED. No Refresh,
     # no Find trades, no Expected Move (both hand-offs share one stash across
     # visitors), no Your position band. Gated on the process in pages/symbol.py.
-    Screen("symbol", "/ticker", "Symbol", "symbol", "/symbol", tile=False,
+    Screen("symbol", "/ticker", "Symbol", "symbol", "/symbol",
            symbol_param=True),
     # OPENING SCALP: the 08:36 call off cache:options:scalp, with no Refresh.
     Screen("opening-scalp", "/opening-scalp", "Opening Scalp", "options.scalp",
-           "/options/scalp", tile=False),
+           "/options/scalp"),
     # TRADE ANALYZER's RANK BOARD, the one symbol-independent screen of the four
     # (the other three show the owner's last analysis). No Rebuild, and the
     # trade shell builds no command bar here: no Symbol box (Enter is an
     # analyze) and no Deep Dive / AI Query (a paid Claude call each). The model
     # paper book it shows is the model's, not the owner's.
     Screen("rank-board", "/rank-board", "Rank Board", "trade_board",
-           "/trade/board", tile=False),
+           "/trade/board"),
     # THE OPTIONS GROUP'S BOOKS (2026-12-04, the owner's decision): Income,
     # Captured Signals, Paper Ledger and Shares, READ-ONLY. Paper money only;
     # Paper Account was not asked for and stays private. Each page draws none
     # of its commands (Refresh, Reprice, Close, Delete, Analyze, the Income
     # board's open-in-account button) and no Expected Move hand-off (a stash
     # every visitor would share): test_live_commands.py.
-    Screen("income", "/income", "Income", "options.income", "/options/income",
-           tile=False),
+    Screen("income", "/income", "Income", "options.income", "/options/income"),
     Screen("captured-signals", "/captured-signals", "Captured Signals",
-           "options.captured", "/options/captured", tile=False),
+           "options.captured", "/options/captured"),
     Screen("paper-ledger", "/paper-ledger", "Paper Ledger", "options.paper",
-           "/options/paper", tile=False),
-    Screen("shares", "/shares", "Shares", "options.shares", "/options/shares",
-           tile=False),
+           "/options/paper"),
+    Screen("shares", "/shares", "Shares", "options.shares", "/options/shares"),
 )
 
 
 # Routes an earlier screen table published, and where each now REDIRECTS (a 308,
-# registered by ``live_main``). Links to them were shared -- the tiles, anyone's
-# bookmarks -- so they must not 404. No state
+# registered by ``live_main``). Links to them were shared -- the retired Live Desk's
+# tiles, anyone's bookmarks -- so they must not 404. No state
 # rides the redirect: carrying the old route's symbol or view would be a deep
 # link, which the public Gamma page does not take (decision D4), so each opens
 # on $SPX GEX. Pure data, like the table above; ``tests/test_live_main.py``

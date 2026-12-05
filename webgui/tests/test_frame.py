@@ -247,6 +247,39 @@ def test_site_links_section_lists_each_link(published):
     assert {"Home", "Market report"} <= set(_texts(made))
 
 
+# The public site's menu as ``site_nav.site_links`` gives it, and the icon each
+# row should wear: what the page IS, never one "open in new" on every row.
+_SITE_ROWS = [
+    (("Home", _SITE), "home"),
+    (("Market report", _SITE + "report.html"), "article"),
+    (("Trade ideas", _SITE + "ideas.html"), "lightbulb"),
+    (("Blog", _SITE + "blog.html"), "edit_note"),
+    (("Glossary", _SITE + "glossary.html"), "menu_book"),
+    (("Community", _SITE + "#community"), "forum"),
+]
+
+
+def test_each_site_row_wears_an_icon_for_what_it_opens():
+    import frame
+    for (_label, url), icon in _SITE_ROWS:
+        assert frame.site_link_icon(url) == icon, url
+
+
+def test_a_site_page_with_no_icon_of_its_own_keeps_the_generic_one():
+    import frame
+    assert frame.site_link_icon(_SITE + "newpage.html") == "open_in_new"
+    assert frame.site_link_icon("not a url") == "open_in_new"
+
+
+def test_the_rail_foot_draws_each_site_rows_icon(published):
+    from nicegui import ui
+    made = _built("/desk", site_links=[link for link, _icon in _SITE_ROWS])
+    names = [e._props.get("name") for e in made if isinstance(e, ui.icon)]
+    for _link, icon in _SITE_ROWS:
+        assert icon in names, icon
+    assert "open_in_new" not in names
+
+
 def test_no_site_links_no_section(published):
     import repo_paths
     made = _built("/desk", site_links=())
@@ -483,9 +516,8 @@ def test_the_app_keeps_every_trade_analyzer_tab():
 
 
 # --- the frame's fixed sizes (frame_geometry.py) -----------------------------
-# The Live Desk capture opens the browser the frame's size larger than the page
-# and crops the frame off, so the rail width and the header height must be
-# numbers the frame actually draws at, held where the capture can read them.
+# The rail width and the header height must be numbers the frame actually
+# draws at, held in the one module that imports nothing.
 
 def test_the_frame_takes_its_sizes_from_frame_geometry():
     import frame
@@ -495,8 +527,8 @@ def test_the_frame_takes_its_sizes_from_frame_geometry():
 
 
 def test_the_header_height_is_fixed_at_header_px():
-    """A header that sized itself to its content could grow by a pixel and the
-    capture would leave a sliver of it on every tile."""
+    """A header that sized itself to its content could grow by a pixel and
+    move every page below it."""
     import re
 
     import frame

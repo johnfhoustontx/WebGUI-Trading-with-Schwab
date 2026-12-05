@@ -32,8 +32,8 @@ def _tree():
 def test_news_is_a_published_tools_screen():
     import live_screens
     s = {x.slug: x for x in live_screens.SCREENS}["news"]
-    assert (s.route, s.module, s.private_route, s.tile, s.kwargs) == \
-        ("/news", "news", "/news", False, {"public": True})
+    assert (s.route, s.module, s.private_route, s.kwargs) == \
+        ("/news", "news", "/news", {"public": True})
 
 
 def test_the_public_page_reads_only_the_public_view_and_never_writes():

@@ -8,8 +8,9 @@ Allow: /
 # (deploy/caddy/generate_caddyfile.py:_live_block). That one disallows
 # everything, and the reasoning lives there rather than duplicated here.
 #
-# live.html on this origin stays crawlable and is the findable way in: it
-# describes the screens, where the screens themselves are a live trading book.
+# This origin's pages are the findable way in: the home page describes the
+# screens, where the screens themselves are a live trading book. (live.html
+# described them until 2026-12-05; it is now a forward to the app, unindexed.)
 
 Sitemap: https://neuralstrike.co/sitemap.txt
 # The Blog's entries are published from the private app, so their addresses are

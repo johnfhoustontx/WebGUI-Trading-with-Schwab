@@ -824,6 +824,18 @@ def test_a_posted_idea_is_published_to_the_site(idea_ready, site, monkeypatch):
     assert first["alt"] == T.caption(res["idea"])
 
 
+def test_a_posted_idea_is_new_for_the_configured_window(idea_ready, site, monkeypatch):
+    """``[site] new_glow_min`` reaches the manifest, where the Desk reads it."""
+    import datetime as _dt
+    from shared.notify import switches
+    monkeypatch.setattr(switches, "site_settings",
+                        lambda: {"trade_ideas": True, "keep_days": 6, "new_glow_min": 10})
+    monkeypatch.setattr(push_notify, "send_trade_idea", lambda idea, **kw: True)
+    handlers.run_trade_idea(idea_ready, "h1035", now=NOW)
+    until = _dt.datetime.fromisoformat(_manifest(site)["new_until"])
+    assert until == NOW + _dt.timedelta(minutes=10)
+
+
 def test_the_site_switch_off_publishes_nothing(idea_ready, site, monkeypatch):
     from shared.notify import switches
     monkeypatch.setattr(switches, "site_settings",

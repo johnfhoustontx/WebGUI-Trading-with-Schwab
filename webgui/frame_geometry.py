@@ -1,10 +1,9 @@
 """The app frame's fixed sizes, in a module that imports NOTHING.
 
-``frame.py`` builds the rail and the header and pulls in NiceGUI to do it. The
-Live Desk's capture (``tools/capture_live_shots.py``) needs only these numbers,
-to open the browser the frame's size larger than the page and crop the frame
-off again, and loads this one file by path, so it must never grow an import
-(``tools/tests/test_capture_live_shots.py`` pins that).
+``frame.py`` builds the rail and the header and pulls in NiceGUI to do it.
+These numbers stand apart so a reader that needs only the sizes can load this
+one file without NiceGUI. (Its first such reader, the Live Desk's capture, was
+retired 2026-12-05.)
 """
 
 # ── Nav rail geometry (2026-07-15) ──────────────────────────────────────────

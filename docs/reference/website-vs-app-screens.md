@@ -9,8 +9,8 @@
 
 **The App** is the private NiceGUI app behind the login (`app.neuralstrike.co`,
 `webgui/main.py`). **The Website** is the public, unauthenticated screens
-(`live.neuralstrike.co`, `webgui/live_main.py`), reached from the site's Live
-Desk at `neuralstrike.co/live.html`. The published set is
+(`live.neuralstrike.co`, `webgui/live_main.py`), reached from the site's
+**Go to App** button (`live.neuralstrike.co/desk`). The published set is
 `webgui/live_screens.py`: **twenty-seven screens**, every one of which renders
 the App's own page module. Twenty-two render that module as-is, and the page itself
 hides what a visitor must not see. Five (Strategy Finder, Rescue, Calculator,
@@ -555,8 +555,7 @@ cost a stranger must not drive.
 ## Website pages with no App screen
 
 The static site at `neuralstrike.co` (`deploy/site/`) has pages the App never
-renders: the home page, the Live Desk grid (`live.html`, picture tiles of the
-screens above), trade ideas (`ideas.html` and a page per posted idea under
+renders: the home page, trade ideas (`ideas.html` and a page per posted idea under
 `/t/`), the market report (`report.html` and a page per posted report under
 `/r/`), the Blog reader, and the glossary. The App's Blog page writes the
 Blog; the site reads it.

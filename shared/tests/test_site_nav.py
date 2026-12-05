@@ -3,8 +3,9 @@ on the live screens, and inside the documents the site frames.
 
 Three promises: the menu IS the site's menu (taken from blog.html, styled by
 the site's own declarations); every address in it is a page on the public site
--- never the live origin's, never the app's; and a framed document shows ONE
-logo whether it is framed or opened on its own.
+-- save its one Go to App button, which is exactly the website's Desk, and
+never the private app's; and a framed document shows ONE logo whether it is
+framed or opened on its own.
 """
 import datetime as dt
 import html
@@ -23,8 +24,16 @@ _SITE = pathlib.Path(repo_paths.SITE_ROOT)
 _HOST = repo_paths.SITE_HOST
 
 
+_APP = f"https://{repo_paths.LIVE_HOST}/desk"
+
+
 def _hrefs(markup):
     return re.findall(r'href="([^"]*)"', markup)
+
+
+def _site_hrefs(markup):
+    """Every address but the Go to App button's."""
+    return [h for h in _hrefs(markup) if h != _APP]
 
 
 def test_the_menu_is_built_from_the_sites_own_page():
@@ -35,12 +44,23 @@ def test_the_menu_is_built_from_the_sites_own_page():
 
 
 def test_every_address_is_a_page_on_the_public_site():
-    hrefs = _hrefs(site_nav.site_nav_html("The Desk"))
+    hrefs = _site_hrefs(site_nav.site_nav_html("The Desk"))
     assert len(hrefs) >= 5, hrefs
     for href in hrefs:
         assert href.startswith(f"https://{_HOST}/"), href
         assert repo_paths.LIVE_HOST not in href, href
         assert not href.startswith(f"https://app."), href
+
+
+def test_the_menu_button_goes_to_the_app():
+    """The Live Desk button became Go to App (2026-12-05): the website's Desk,
+    whose own menu reaches every screen the Live Desk grid did."""
+    assert site_nav.APP_URL == _APP
+    nav = site_nav.site_nav_html("The Desk")
+    button = re.search(r'<a class="btn btn-primary" href="([^"]*)"[^>]*>([^<]+)</a>', nav)
+    assert button and button.groups() == (_APP, "Go to App")
+    assert _hrefs(nav).count(_APP) == 1
+    assert "live.html" not in nav
 
 
 def test_the_logo_goes_to_the_home_page():
@@ -50,15 +70,15 @@ def test_the_logo_goes_to_the_home_page():
 
 
 def test_every_address_resolves_to_a_page_the_site_ships():
-    for href in _hrefs(site_nav.site_nav_html("The Desk")):
+    for href in _site_hrefs(site_nav.site_nav_html("The Desk")):
         page = href[len(f"https://{_HOST}/"):].partition("#")[0] or "index.html"
         assert (_SITE / page).is_file(), href
 
 
-def test_the_live_desk_is_the_page_you_are_on_and_nothing_else_is():
-    nav = site_nav.site_nav_html("The Desk")
-    assert nav.count('aria-current="page"') == 1
-    assert f'href="https://{_HOST}/live.html" aria-current="page"' in nav
+def test_no_item_is_marked_unless_one_is_asked_for():
+    """The Live Desk was the item a live screen marked; it is gone, and a live
+    screen is in the app, which is no item of the site's menu."""
+    assert 'aria-current' not in site_nav.site_nav_html("The Desk")
 
 
 def test_the_menu_is_not_pinned_over_the_screen():
@@ -86,12 +106,14 @@ def _page_with(tmp_path, nav):
 _NAV = ('<nav class="ns-nav" aria-label="Site">'
         '<a class="ns-lockup" href="{first}">x</a>'
         '<span class="ns-spacer"></span>'
-        '<a class="btn" href="live.html">Live Desk</a></nav>')
+        f'<a class="btn" href="{_APP}">Go to App</a></nav>')
 
 
 @pytest.mark.parametrize("href", [
     "https://app.neuralstrike.co/settings", "//evil.com/x.html", "../index.html",
-    "javascript:alert(1)", "/index.html", "#top", "blog/x/index.html"])
+    "javascript:alert(1)", "/index.html", "#top", "blog/x/index.html",
+    f"https://{repo_paths.LIVE_HOST}/settings", f"https://{repo_paths.LIVE_HOST}/",
+    f"http://{repo_paths.LIVE_HOST}/desk", f"{_APP}?x=1"])
 def test_a_menu_holding_anything_but_a_plain_site_page_is_refused(tmp_path, href):
     page = _page_with(tmp_path, _NAV.replace("{first}", href))
     assert site_nav.site_nav_html("The Desk", page=page) == ""
@@ -109,14 +131,17 @@ def test_site_links_follow_the_menu_in_order():
     same menu the site's pages carry, so the two cannot drift apart."""
     links = site_nav.site_links()
     assert [label for label, _url in links] == [
-        "Home", "Market report", "Trade ideas", "Blog", "Glossary",
-        "Community", "Live Desk"]
+        "Home", "Market report", "Trade ideas", "Blog", "Glossary", "Community"]
     site = f"https://{_HOST}/"
     for _label, url in links:
         assert url.startswith(site), url
     assert dict(links)["Home"] == site
     assert dict(links)["Community"] == f"{site}#community"
-    assert dict(links)["Live Desk"] == f"{site}live.html"
+
+
+def test_site_links_leave_out_go_to_app():
+    """The rows sit in the website's own menu: its reader is in the app."""
+    assert all(url != _APP for _label, url in site_nav.site_links())
 
 
 def test_site_links_are_empty_when_the_menu_cannot_be_read(tmp_path):
@@ -131,8 +156,7 @@ def test_site_links_refuse_a_menu_with_a_foreign_address(tmp_path):
 def test_site_links_accept_a_plain_scratch_menu(tmp_path):
     """The partner of the refusal above."""
     page = _page_with(tmp_path, _NAV.replace("{first}", "index.html"))
-    assert site_nav.site_links(page=page) == [
-        ("Home", f"https://{_HOST}/"), ("Live Desk", f"https://{_HOST}/live.html")]
+    assert site_nav.site_links(page=page) == [("Home", f"https://{_HOST}/")]
 
 
 def test_site_links_refuse_a_bad_host():
@@ -413,3 +437,50 @@ def test_the_tag_slopes_down_to_the_right_and_glows():
     assert "ns-new-glow" in rule["animation"]
     assert "@keyframes ns-new-glow" in site_nav.SITE_NAV_CSS
     assert "prefers-reduced-motion" in site_nav.SITE_NAV_CSS
+
+
+# ── the Desk's Trade idea button: is the newest idea still new? ─────────────
+# The window is ideas.json's ``new_until``, stamped by
+# services/options_svc/site_ideas.publish from ``[site] new_glow_min``.
+
+def _ideas(tmp_path, body):
+    path = tmp_path / "ideas.json"
+    path.write_text(json.dumps(body), encoding="utf-8")
+    return path
+
+
+_T = dt.datetime(2026, 12, 7, 15, 0, tzinfo=dt.timezone.utc)
+
+
+def test_an_idea_is_new_until_its_window_ends(tmp_path):
+    path = _ideas(tmp_path, {"days": [], "new_until": "2026-12-07T15:10:00+00:00"})
+    assert site_nav.ideas_are_new(_T, path=path)
+    assert not site_nav.ideas_are_new(_T + dt.timedelta(minutes=10), path=path)
+
+
+def test_no_window_is_never_new(tmp_path):
+    """No file, no stamp, a stamp with no offset or a file that does not parse
+    is the quiet answer: no glow."""
+    assert not site_nav.ideas_are_new(_T, path=tmp_path / "missing.json")
+    assert not site_nav.ideas_are_new(_T, path=_ideas(tmp_path, {"days": []}))
+    assert not site_nav.ideas_are_new(
+        _T, path=_ideas(tmp_path, {"new_until": "2026-12-07T15:10:00"}))
+    bad = tmp_path / "bad.json"
+    bad.write_text("{not json", encoding="utf-8")
+    assert not site_nav.ideas_are_new(_T, path=bad)
+
+
+def test_a_new_post_is_seen_without_a_restart(tmp_path):
+    """The Desk asks every second, so the file is read again only when it
+    changes, and a change is read."""
+    import os
+    path = _ideas(tmp_path, {"new_until": "2026-12-07T14:00:00+00:00"})
+    assert not site_nav.ideas_are_new(_T, path=path)
+    path.write_text(json.dumps({"new_until": "2026-12-07T15:10:00+00:00"}), encoding="utf-8")
+    later = path.stat().st_mtime + 5
+    os.utime(path, (later, later))
+    assert site_nav.ideas_are_new(_T, path=path)
+
+
+def test_the_ideas_page_address_is_on_the_site():
+    assert site_nav.IDEAS_URL == f"https://{repo_paths.SITE_HOST}/ideas.html"

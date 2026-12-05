@@ -38,7 +38,6 @@ from nicegui import run
 
 from pages.ui_guard import guard_async
 
-from . import strategy_table as _st
 from .theme import TXT_NEG, TXT_NEUTRAL, TXT_POS
 
 # The lots ride the EXISTING paper-account view. See the module docstring.

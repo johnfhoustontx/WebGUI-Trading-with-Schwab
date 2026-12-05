@@ -91,7 +91,6 @@ def test_x_feed_is_a_published_tools_screen_with_no_pin():
     import live_screens
     s = {x.slug: x for x in live_screens.SCREENS}["x-feed"]
     assert (s.route, s.title, s.module, s.private_route) == ("/x-feed", "X Feed", "xfeed", "/news/x")
-    assert s.tile is False and s.parent == ""
     assert s.kwargs == {} and s.settings == {}
     assert live_screens.PUBLIC_ROUTES["/news/x"] == "/x-feed"
 

@@ -112,3 +112,5 @@ live_sec = 30                  # how often an open idea's Paper Ledger P&L is re
                                # the site in the regular session, and how often the page
                                # re-reads it: the Ledger's live marks, no Schwab call.
                                # The service checks every 30 s, so less acts as 30. 0 = off
+new_glow_min = 10              # how long the Desk's Trade idea button glows after a new
+                               # idea reaches the site (ideas.json new_until). 0 = never

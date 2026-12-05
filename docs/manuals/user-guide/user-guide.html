@@ -71,7 +71,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 <div class="titleblock">
   <div class="lockup"><svg class="mark" viewBox="0 0 64 64" width="34" height="34" aria-hidden="true"><rect x="5" y="30.75" width="54" height="2.5" rx="1.25" fill="#5d5294"/><path d="M20 11 L32 23 L44 11" fill="none" stroke="#5d5294" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 53 L32 41 L44 53" fill="none" stroke="#5d5294" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="word">NeuralStrike</span></div>
   <h1>User Guide</h1>
-  <div class="meta">NeuralStrike · Generated 2026-12-04</div>
+  <div class="meta">NeuralStrike · Generated 2026-12-05</div>
 </div>
 <div class="toc"><span class="toctitle">Contents</span><ul>
 <li><a href="#introduction">Introduction</a></li>
@@ -469,7 +469,7 @@ controls, and never sees an account's error. It shows only the groups you name i
 <strong>Settings → Configuration → X feed → Public site</strong> (every account as shipped; turn
 <strong>Publish posts</strong> off to show none). A change applies on the service's next poll, with
 no restart.</p>
-<p><strong>Option Signals</strong> (<code>/signals</code>, the first tool card on the site's Live Desk) is your Market
+<p><strong>Option Signals</strong> (<code>/signals</code>, under Strategy in the website's menu) is your Market
 Scanner with nothing of yours on it. A visitor sees the 0-DTE, Swing and
 Directional tabs, the family tick boxes on 0-DTE and Swing, the Checks
 column, <strong>Only clear</strong>, <strong>Why no trade?</strong> and the Trade detail panel. They do
@@ -559,13 +559,18 @@ Schwab call, runs at any time and allows 600 an hour. Their limits are in
 <strong>Settings → Configuration → Public Calculator and Simulator</strong>; the daily
 budget is under <strong>Public Rescue form → Budget</strong>, because it is one allowance
 behind all three.</p>
-<p><code>https://neuralstrike.co/live.html</code> is the <strong>Live Desk</strong>: the twelve screens'
-thumbnails on a slowly turning wall. Drag it, or use the arrow buttons or keys.
-Click a side screen to bring it to the front and the front one to open it. The
-group chips turn it to Market regime, Dealer positioning or Sector rotation. A
-row under the wall links Option Signals, the Strategy Finder, Rescue, <strong>Strategy
-Tools</strong> (it opens the Calculator) and Market News. With JavaScript off the same
-page is a plain grid of the thumbnails.</p>
+<p>The <strong>Go to App</strong> button in the menu of every page on <code>neuralstrike.co</code> opens
+<code>https://live.neuralstrike.co/desk</code>, the public Desk; every published screen is
+in that page's left menu, each with its own icon, and the site's own pages
+(Home, Report, Ideas, Blog, Glossary, Community) are listed at the menu's foot.
+The old Live Desk wall (<code>neuralstrike.co/live.html</code>) was retired on 5 December
+2026: that address now forwards to the Desk. The public Desk has a <strong>Trade
+idea</strong> button to the right of Market report; it opens the site's Trade ideas
+page and glows for ten minutes after a new idea is posted.</p>
+<p>The scrolling ticker along the bottom of the public screens is <strong>off</strong> by
+default. Turn it on in <strong>Settings → Configuration → Website defaults → Show the
+ticker</strong> (<code>config/live_site.toml</code>); the public process reads it at start, so
+restart <code>webgui_live</code> after changing it.</p>
 <p>The public <strong>Market News</strong> page is your Market News page — headlines, the SEC
 filings and the calendar, laid out the same way — with every control that belongs to you taken out: no
 Refresh, no Watchlist only, and a ticker is a filter chip rather than a link to a
@@ -1060,7 +1065,7 @@ well: with that off, the public Desk shows the row as <em>Not shown on this scre
 <h4 id="market-weather-card">The market weather card on the homepage</h4>
 <p>The public homepage (neuralstrike.co) shows the latest Market read as a weather
 report. The card sits at the top right, under the menu bar, its right edge in line
-with the Live Desk button; on a phone, or a window narrow enough that the menu takes two
+with the Go to App button; on a phone, or a window narrow enough that the menu takes two
 rows, it sits below the headline. It is a picture of the same seven rows, not a new reading, and it
 changes when the Market read does: every 15 minutes from 08:45 to 15:00 CT.</p>
 <ul>

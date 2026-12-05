@@ -298,6 +298,13 @@ The public live Desk renders them too.
   is fetched only on open, and afresh each time.
   ⚠ The frame's height is `calc(100vh - 200px)`: with a `vh` height the dialog
   grew a second scrollbar around the frame on a short window.
+- **Trade idea (2026-12-05)** sits right of Market report (`build_popups`'
+  `idea_btn`): a link to `site_nav.IDEAS_URL` in a new tab, not a dialog.
+  It glows while `site_nav.ideas_are_new()`: `options_svc`'s `site_ideas`
+  stamps `ideas.json`'s `new_until` (`[site] new_glow_min` in
+  `config/notify.toml`, 10; 0 stamps nothing) when an idea is posted, and the
+  page compares it with the clock on each `tick_popups`, reading the file
+  through an mtime cache, so a new post is seen without a restart.
 - **What left the page on 2026-10-06, by request:** the five highlight points
   and the six chips under them (`summary_facts`, `SENTIMENT_TIP`,
   `bullbear_distribution`). The chips repeated the strip. The ticker still
@@ -2191,8 +2198,7 @@ an optional keyword on the real `render()` — the precedent is
 and every pin defaults to today's behaviour, so the app's own routes are unchanged
 and a published screen cannot drift from the private one it mirrors. The table
 below is not a second source: it is `webgui/live_screens.py:SCREENS`, which the route
-registration, `tools/capture_live_shots.py` and the static grid on
-`neuralstrike.co/live.html` all read. The invariants — the `import main` trap, the
+registration and the website's menu read. The invariants — the `import main` trap, the
 four read-only layers, the Redis ACL — are in [CLAUDE.md](../CLAUDE.md); design + plan
 in [`plans/2026-09-07-public-live-screens-design.md`](plans/2026-09-07-public-live-screens-design.md).
 
@@ -2210,20 +2216,20 @@ in [`plans/2026-09-07-public-live-screens-design.md`](plans/2026-09-07-public-li
 | `/momentum` | `sentiment_momentum.render(level="industry")` (`/sentiment/momentum`) | Sub-industries |
 | `/gamma` | `options.gamma.render(public=True)` (`/options/gamma`) | ⚠ **writes**: the dropdown (the published list, `cache:options:gamma_pub_symbols`) and the GEX · Charm · DEX · Vanna · Flow · Net Prem subtabs (Net Prem since 2026-12-04, over the published net-premium view with the `/net-premium` pins), over `options:gamma_pub:<SYM>` for the symbol on screen. A pick puts that symbol on `cmd:gamma_public` (no Schwab call: options_svc keeps it live on the minute tick while leased). No Open Interest (its wider chain costs Schwab calls) |
 | `/net-premium` | `options.gamma.render(view="Net Prem")` (`/options/gamma`) | group `indices`, symbols `SPY QQQ BIG10`, mode `dollars` (settings pins) |
-| `/signals` | `options.scanner.render()` (`/options/scanner`) | **writes nothing**. Titled "Option Signals"; no grid tile, the first tool card on the Live Desk. The page reads `shell.is_public()` itself (no `public=True` to forget) and builds no Run scan, no Paper trade / Calculator / Expected Move footer, no paper-result watcher and no "new" badge; every row's Paper gate is closed, so the checklist has no Paper book line, and `checks_feed.read_context` never reads `options:ledger_caps` there. No Max contracts row and no dollar figure for the per-trade cap in "Why no trade?". While `public_scan.show_leg_quotes` is off: no Greeks section, the cost-to-trade line is not measured, and a single-option row (a long call, a naked put) carries no Debit/Credit, Max P, Max L, R:R or BE (`strategy_table.public_signal`). Theta and vega are never printed. Every visitor draws from one build (`scanner_shared`) |
+| `/signals` | `options.scanner.render()` (`/options/scanner`) | **writes nothing**. Titled "Option Signals", under Strategy in the menu. The page reads `shell.is_public()` itself (no `public=True` to forget) and builds no Run scan, no Paper trade / Calculator / Expected Move footer, no paper-result watcher and no "new" badge; every row's Paper gate is closed, so the checklist has no Paper book line, and `checks_feed.read_context` never reads `options:ledger_caps` there. No Max contracts row and no dollar figure for the per-trade cap in "Why no trade?". While `public_scan.show_leg_quotes` is off: no Greeks section, the cost-to-trade line is not measured, and a single-option row (a long call, a naked put) carries no Debit/Credit, Max P, Max L, R:R or BE (`strategy_table.public_signal`). Theta and vega are never printed. Every visitor draws from one build (`scanner_shared`) |
 | `/finder` | `options.swing.render(public=True)` → `options.finder_live` (`/options/swing`) | ⚠ **writes**: a visitor's Scan puts one symbol on `cmd:finder_public`; filters pinned in `config/finder_public.toml` |
 | `/rescue` | `options.rescue.render(public=True)` → `options.rescue_live` (`/options/rescue`) | ⚠ **writes**: Load and Compute put a validated strikes request or trade on `cmd:rescue_public`. The ad-hoc form only - never the owner's at-risk board. Titled "Rescue my Sh*tty trade" |
 | `/calculator` | `options.calculator.render(public=True)` → `options.calc_live` (`/options/calculator`) | ⚠ **writes**: Load, an extra expiration and Rate my trade go on `cmd:tools_public`; every price edit and the implied-volatility estimate on `cmd:tools_public_math`. While the quotes switch is off: no chain grid, no price source, no delta, and the checklist's cost-to-trade line greys out. Open in Simulator hands the position over through tab storage. Draws the Strategy Tools tab strip (`strategy_strip`) |
 | `/simulator` | `options.simulator.render(public=True)` → `options.sim_live` (`/options/simulator`) | ⚠ **writes**: a snapshot load goes on `cmd:tools_public`; each what-if sweep on `cmd:tools_public_math`. Price & Time only, without the Delta and Theta tiles; seeds from the Calculator's hand-off. Snapshots live in their own store, never the owner's. Draws the Strategy Tools tab strip |
 | `/expected-move` | `options.expected_move.render(public=True)` → `options.em_live` (`/options/expected-move`) | ⚠ **writes**, all on `cmd:tools_public` (the Calculator's stream, no new ACL selector): the chain (`chain`), one more expiration (`expiry`), and the cone (`em`: symbol, expiration, look-back - no legs, so the strike line is drawn page-side and costs nothing). The worker (`tools_public._tools_em`) sizes the cone off the HELD public chain cut to that one expiration (so `atm_iv_from_chain` cannot fall back to another expiry's vol) and spends ONE Schwab call, the price history; no forming bar, the cone anchors at today midnight CT once the session is open (`em_anchor_ms`). `load_first` (a restart forgot the held chain) is answered by one automatic chain reload, then the cone is asked again. Shares the Calculator's hourly `TOOLS` counter; reads the Calculator's tab hand-off, writes none. Draws the Strategy Tools tab strip |
-| `/ticker` | `symbol.render(symbol=…)` (`/symbol`) | **writes nothing**; the one published route with a query parameter (`?symbol=`, through `clean_symbol`). No look-up, no dossier read, no paper book; news at `news:feed_public` / `news:sec_public` (`symbol.bus_key`). No Refresh, Find trades, Expected Move link or Your position band. A ticker neither scanned nor collected reads NOT COVERED (NO DATA on a cold feed). No grid tile |
-| `/opening-scalp` | `options.scalp.render()` (`/options/scalp`) | **writes nothing**: no Refresh. The Context fold is "Context: the report", with no headlines or flow rows. No grid tile |
-| `/rank-board` | `trade_board.render()` (`/trade/board`) | **writes nothing**: no Rebuild, no command bar (Symbol box, Deep Dive, AI Query). Symbols are plain text, as in the app. The group's one published page, so no tab strip. No grid tile |
-| `/income` | `options.income.render()` (`/options/income`) | **writes nothing**: no Actions column or open-in-account button (`income_columns(actions=False)`); `options:income_open` is never read. No grid tile |
-| `/captured-signals` | `options.captured.render()` (`/options/captured`) | **writes nothing**: no Refresh, Reprice now, Close signal or Expected Move, no close dialog, no stop / target toasts. No grid tile |
-| `/paper-ledger` | `options.paper.render()` (`/options/paper`) | **writes nothing**: no Refresh, Delete all closed, Delete, Expected Move, Analyze or Close trade, and no dialogs; a row click opens the detail panel and asks for no live analysis (`options:paper_analyze` never read). No grid tile |
-| `/shares` | `options.shares.render()` (`/options/shares`) | **writes nothing**; the page has no controls. No grid tile. (The Paper Account, `/options/portfolio`, stays private) |
-| `/news` | `news.render(public=True)` → `news_live` (`/news`) | **writes nothing** — no Refresh, no Watchlist only, no "seen" stamp; reads `cache:news:feed_public` and no other news key. Ticker chips filter instead of linking (no dossier here); `?symbol=` seeds the filter through `clean_symbol`. No grid tile (`tile=False`); a tool card on the Live Desk reaches it |
+| `/ticker` | `symbol.render(symbol=…)` (`/symbol`) | **writes nothing**; the one published route with a query parameter (`?symbol=`, through `clean_symbol`). No look-up, no dossier read, no paper book; news at `news:feed_public` / `news:sec_public` (`symbol.bus_key`). No Refresh, Find trades, Expected Move link or Your position band. A ticker neither scanned nor collected reads NOT COVERED (NO DATA on a cold feed). |
+| `/opening-scalp` | `options.scalp.render()` (`/options/scalp`) | **writes nothing**: no Refresh. The Context fold is "Context: the report", with no headlines or flow rows. |
+| `/rank-board` | `trade_board.render()` (`/trade/board`) | **writes nothing**: no Rebuild, no command bar (Symbol box, Deep Dive, AI Query). Symbols are plain text, as in the app. The group's one published page, so no tab strip. |
+| `/income` | `options.income.render()` (`/options/income`) | **writes nothing**: no Actions column or open-in-account button (`income_columns(actions=False)`); `options:income_open` is never read. |
+| `/captured-signals` | `options.captured.render()` (`/options/captured`) | **writes nothing**: no Refresh, Reprice now, Close signal or Expected Move, no close dialog, no stop / target toasts. |
+| `/paper-ledger` | `options.paper.render()` (`/options/paper`) | **writes nothing**: no Refresh, Delete all closed, Delete, Expected Move, Analyze or Close trade, and no dialogs; a row click opens the detail panel and asks for no live analysis (`options:paper_analyze` never read). |
+| `/shares` | `options.shares.render()` (`/options/shares`) | **writes nothing**; the page has no controls. (The Paper Account, `/options/portfolio`, stays private) |
+| `/news` | `news.render(public=True)` → `news_live` (`/news`) | **writes nothing** — no Refresh, no Watchlist only, no "seen" stamp; reads `cache:news:feed_public` and no other news key. Ticker chips filter instead of linking (no dossier here); `?symbol=` seeds the filter through `clean_symbol`. |
 
 `BIG10` is a symbol inside the `indices` group in `config/symbols.toml`, not a group
 of its own.
@@ -2268,8 +2274,8 @@ Montserrat wordmark, a different size and face from neuralstrike.co's, and not a
 link. `live_main._header(screen)` now draws `site_nav.site_nav_html(screen.title)`:
 the `<nav>` of `deploy/site/blog.html` (the menu the blog entries carry, found by
 the same pattern as `sitewriter.NAV_RE`), with every address made absolute on
-`repo_paths.SITE_HOST` — the logo goes to `https://<site_host>/` — the Live Desk
-marked as the page you are on, the sticky class dropped (a screen pins its own table
+`repo_paths.SITE_HOST` — the logo goes to `https://<site_host>/` — the Go to App
+button left as `https://<live_host>/desk`, the sticky class dropped (a screen pins its own table
 headers), and `screen.title` as the site's `.ns-crumb` after the wordmark. Its
 styling is `site_nav.SITE_NAV_CSS`, the site's own declarations scoped under
 `.ns-site-bar` (`shared/tests/test_site_nav.py` compares each with `site.css` and

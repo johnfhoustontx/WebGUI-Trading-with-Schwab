@@ -20,7 +20,7 @@
 # daily -- every weekday from 2026-08-11 to 2026-08-28 has a report, each stamped
 # 15:30 CT. The header was never corrected and the Linux conversion copied the
 # wrong word across. The timer now runs at 16:00 rather than 15:30, to clear the
-# 15:25-15:50 live_capture window; see [slots.flow_delta] for why that matters.
+# 15:25-15:50 live capture window (retired 2026-12-05); see [slots.flow_delta].
 #
 # No holiday filter is needed anywhere: flow_delta_instrumentation.py gates on
 # shared/market_calendar.is_trading_day and exits 0 on a holiday, so a timer that

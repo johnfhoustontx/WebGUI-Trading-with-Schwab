@@ -756,9 +756,6 @@ _SESSIONS = ConfigFile(
         ), restart=(OPTIONS, WEBGUI)),
         _window("market_snapshot", "Market snapshot pushes", "",
                 (OPTIONS, SENTIMENT)),
-        _window("live_capture", "Public screenshot captures",
-                "Keep this after the close: the capture is CPU-heavy and must "
-                "not compete with the collection tick.", ()),
         _window("gamma_public", "Public Gamma live symbols",
                 "When the public Gamma page keeps a visitor's symbol live. "
                 "Keep it inside the GEX collection window: only collection "
@@ -1866,6 +1863,29 @@ _TOOLS_PUBLIC = ConfigFile(
 )
 
 # ─────────────────────────────────────────────────────────────────────────────
+# The website's own defaults — config/live_site.toml
+# ─────────────────────────────────────────────────────────────────────────────
+# Read once when the website (webgui_live) starts and frozen with the rest of its
+# settings, so a change needs that restart; no unit constant names it.
+_LIVE_SITE = ConfigFile(
+    name="live_site.toml", title="Website defaults", icon="public",
+    summary="What the public website (live.neuralstrike.co) shows that a "
+            "visitor cannot change. The app's own settings are separate.",
+    restart=(),
+    sections=(
+        Section("Ticker", "The market-summary ticker along the bottom of every "
+                "website screen. Read when the website starts, so a change "
+                "needs a restart of the website (webgui_live on the System "
+                "Status page).", (
+            Field("ticker.show", "Show the ticker on the website",
+                  "Off as shipped. The app's own ticker switch is under "
+                  "Settings and is not changed by this.",
+                  kind="bool"),
+        )),
+    ),
+)
+
+# ─────────────────────────────────────────────────────────────────────────────
 # Public Rescue form — config/rescue_public.toml
 # ─────────────────────────────────────────────────────────────────────────────
 # Read per request by options_svc and the public site, through the mtime-cached
@@ -2744,6 +2764,11 @@ _NOTIFY = ConfigFile(
                   "an open page re-reads it. No Schwab call. The service checks "
                   "every 30 seconds, so less acts as 30. 0 turns it off.",
                   kind="int", unit="s", min=0, max=300, step=30),
+            Field("site.new_glow_min", "Trade idea button glows for",
+                  "How long the Desk's Trade idea button glows after a new idea "
+                  "reaches the site. Applies from the next idea. 0 turns the "
+                  "glow off.",
+                  kind="int", unit="min", min=0, max=1440, step=5),
         )),
         Section("Server alerts", "Sent when a part of the system has stopped "
                 "and stayed down, when the nightly backup fails, and when the "
@@ -4241,7 +4266,7 @@ _XFEED = ConfigFile(
 )
 
 FILES = (_COMMANDS, _SCANNER, _PAPER, _TRADE_MGMT, _FLOW, _NOTIFY, _LOGIN_PUSH, _TOS_ORDER, _LIVE_ORDERS, _SESSIONS, _SYMBOLS, _NEWS, _BLOG, _XFEED, _SECTORS, _MOMENTUM, _SENTIMENT,
-         _FINDER_PUBLIC, _RESCUE_PUBLIC, _TOOLS_PUBLIC, _GAMMA_PUBLIC, _GAMMA_HEAT, _GEX_ARCHIVE, _MODEL_HEALTH, _BACKUP, _STANDBY, _SOCIAL_CARDS, _META_POST, _FEED, _SCALP, _EDGE, _SWING_MODEL, _LISTED_STOCKS, _COMMISSIONS, _MARKETDATA,
+         _FINDER_PUBLIC, _LIVE_SITE, _RESCUE_PUBLIC, _TOOLS_PUBLIC, _GAMMA_PUBLIC, _GAMMA_HEAT, _GEX_ARCHIVE, _MODEL_HEALTH, _BACKUP, _STANDBY, _SOCIAL_CARDS, _META_POST, _FEED, _SCALP, _EDGE, _SWING_MODEL, _LISTED_STOCKS, _COMMISSIONS, _MARKETDATA,
          _MARKET_READ, _ETF_HOLDINGS, _NEW_HIGHS, _MARKET_CHARTS, _PORTFOLIO, _BREADTH, _PORTS, _ENVS)
 EDITABLE = tuple(f for f in FILES if f.editable)
 BY_NAME = {f.name: f for f in FILES}
@@ -4562,7 +4587,7 @@ def cross_check(name, values):
     errs = []
     if name == "sessions.toml":
         pairs = [(("windows", w, "start"), ("windows", w, "end"))
-                 for w in ("scan", "market_snapshot", "live_capture")]
+                 for w in ("scan", "market_snapshot")]
         pairs += [(("sessions", s, "start"), ("sessions", s, "end"))
                   for s in ("gth", "regular", "curb")]
         pairs.append((("windows", "collection", "start"),

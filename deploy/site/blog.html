@@ -40,7 +40,7 @@
   "#fragment". deploy/tests/test_site.py pins both.
 
   -- NO TIMESTAMP HERE, DELIBERATELY ------------------------------------------
-  Same reason as live.html: this file is served long after anything it could
+  A static file is served long after anything it could
   say. Each entry carries its own date.
 -->
 </head>
@@ -67,7 +67,7 @@
     <a class="ns-navlink" href="blog.html" aria-current="page">Blog</a>
     <a class="ns-navlink" href="glossary.html">Glossary</a>
     <a class="ns-navlink" href="index.html#community">Community</a>
-    <a class="btn btn-primary" href="live.html" style="white-space: nowrap;">Live Desk</a>
+    <a class="btn btn-primary" href="https://live.neuralstrike.co/desk" style="white-space: nowrap;">Go to App</a>
   </nav>
 
   <main class="ns-live-main" data-blog-page>
@@ -75,7 +75,7 @@
       <p class="ns-eyebrow">Blog</p>
       <h1 class="ns-live-title">Longer reads on markets and options.</h1>
       <p class="ns-live-lede">
-        The Live Desk shows what the market is doing now. These pieces take more room: how a
+        The app shows what the market is doing now. These pieces take more room: how a
         setup works, what the numbers say about it, and where the read could be wrong. Each one is
         written with Claude and published here after review.
       </p>
@@ -91,7 +91,7 @@
 
 </div>
 <script src="assets/blog.js" defer></script>
-<!-- THE MARKET GLOW: the Live Desk button lights green while the US session is open.
+<!-- THE MARKET GLOW: the Go to App button lights green while the US session is open.
      Clock data FIRST, then the logic that reads it; index.html explains why. -->
 <script src="assets/market-clock.js" defer></script>
 <script src="assets/market-glow.js" defer></script>

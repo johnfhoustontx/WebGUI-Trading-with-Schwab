@@ -636,84 +636,80 @@ def test_the_public_env_file_must_exist_for_the_unit_to_start():
     assert f"EnvironmentFile=-{POSIX_ROOT / '.env.live'}" not in text
 
 
-# --- the thumbnail capture, a oneshot the TIMER owns -------------------------
-def test_the_live_capture_units_are_generated():
-    """The public grid is fourteen <img> tags. Without this timer they are
-    fourteen 404s on the first day and fourteen stale pictures after that --
-    and nothing about the site or the live process looks broken while it
-    happens."""
+# --- retired units: the Live Desk's thumbnails (2026-12-05), the Gallery's ---
+_CAPTURE = (f"trading-{ENV_NAME}-live-capture.timer",
+            f"trading-{ENV_NAME}-live-capture.service")
+
+
+def test_the_live_capture_units_are_no_longer_generated():
+    """The Live Desk's picture grid was retired 2026-12-05, and the timer that
+    photographed the public screens every quarter hour went with it. Nothing
+    may still run the deleted script."""
     all_units = units.render_all()
-    assert f"trading-{ENV_NAME}-live-capture.service" in all_units
-    assert f"trading-{ENV_NAME}-live-capture.timer" in all_units
+    for name in _CAPTURE:
+        assert name not in all_units, name
+    assert not any("capture_live_shots" in text for text in all_units.values())
 
 
-def test_the_capture_runs_every_fifteen_minutes_without_catching_up(rendered):
-    """A missed capture is worthless later -- it would put the market as it was
-    during the downtime onto a page whose whole job is to be current -- so this
-    is the deliberate opposite of the backup timer's Persistent=true."""
-    tmr = rendered[f"trading-{ENV_NAME}-live-capture.timer"]
-    assert tmr["Timer"]["OnCalendar"] == "*:0/15"
-    assert tmr["Timer"].get("Persistent", "false").lower() != "true"
-    assert tmr["Install"]["WantedBy"] == "timers.target"
+def test_the_capture_and_gallery_units_are_retired_and_none_is_generated():
+    """A retired unit is one ``install`` removes from a box that still has it;
+    one that is also generated would be written and removed in one run."""
+    for name in _CAPTURE + (f"trading-{ENV_NAME}-gallery-capture.timer",
+                            f"trading-{ENV_NAME}-gallery-capture.service"):
+        assert name in units.RETIRED_UNITS, name
+    assert not set(units.RETIRED_UNITS) & set(units.render_all())
 
 
-def test_the_capture_timer_does_not_filter_the_days_the_script_gates_on():
-    """The division of labour every timer here uses: systemd has no market
-    calendar, so the gate that CAN see a holiday is the one that decides.
-    A Mon..Fri here would be a second, driftable copy of half of it."""
-    text = units.render_all()[f"trading-{ENV_NAME}-live-capture.timer"]
-    schedule = [line.split("=", 1)[1] for line in text.splitlines()
-                if line.startswith("OnCalendar=")]
-    assert schedule, "the capture timer has no OnCalendar at all"
-    for line in schedule:
-        assert "Mon" not in line and "Sat" not in line, line
+def test_retire_stops_each_unit_then_deletes_its_file(tmp_path):
+    """``install`` never deleted a unit it stopped generating: a retired timer
+    would keep firing a script that is gone, and every firing would fail. The
+    timer is disabled and stopped before its service, so it cannot start the
+    service again between the two."""
+    for name in _CAPTURE:
+        (tmp_path / name).write_text("[Unit]\n", encoding="utf-8")
+    run = _fake_systemctl()
+    got = dict(units.retire(tmp_path, runner=run))
+    assert run.calls == [["disable", "--now", _CAPTURE[0]], ["stop", _CAPTURE[1]]]
+    for name in _CAPTURE:
+        assert not (tmp_path / name).exists(), name
+        assert got[name] == "RETIRED", (name, got[name])
 
 
-def test_the_capture_is_a_oneshot_that_does_not_retry(rendered):
-    """A oneshot that fails should be VISIBLE and then wait for the next
-    quarter hour. The two failures worth telling apart are a host with no
-    browser, which retrying cannot fix, and a live process that is down, which
-    the next firing picks up on its own. The script already declines to fail for
-    the ordinary reasons -- outside the window it exits 0, and one unreachable
-    screen is logged rather than raised."""
-    svc = rendered[f"trading-{ENV_NAME}-live-capture.service"]
-    assert svc["Service"]["Type"] == "oneshot"
-    assert "Restart" not in svc["Service"]
-    # The storm cap still belongs in [Unit]; systemd silently ignores it in
-    # [Service], which is how a cap can look configured and not exist.
-    assert int(svc["Unit"]["StartLimitBurst"]) > 0
-    assert "StartLimitBurst" not in svc["Service"]
+def test_retire_keeps_a_unit_it_could_not_stop(tmp_path):
+    """A unit file deleted while its timer still runs leaves a loaded timer
+    with no file behind it. Keep the file and say so; the next run retries."""
+    (tmp_path / _CAPTURE[0]).write_text("[Unit]\n", encoding="utf-8")
+    run = _fake_systemctl(fail_on=(_CAPTURE[0],))
+    got = dict(units.retire(tmp_path, runner=run))
+    assert (tmp_path / _CAPTURE[0]).exists()
+    assert got[_CAPTURE[0]].startswith("FAILED")
 
 
-def test_the_capture_is_not_a_member_of_the_fleet(rendered):
-    """PartOf/WantedBy would make `systemctl start target` fire a capture at
-    whatever hour someone promotes, and a stack stop try to stop a job that
-    runs for a minute every quarter hour."""
-    svc = rendered[f"trading-{ENV_NAME}-live-capture.service"]
-    assert "PartOf" not in svc["Unit"]
-    assert "Install" not in svc
-    assert f"trading-{ENV_NAME}-live-capture.service" not in stack_services()
+def test_retire_without_systemctl_only_deletes(tmp_path):
+    """A ``--dest`` dry run, ``--no-activate`` and dev ask nothing of the
+    running manager, so they only remove the files."""
+    (tmp_path / _CAPTURE[1]).write_text("[Unit]\n", encoding="utf-8")
+    run = _fake_systemctl()
+    got = dict(units.retire(tmp_path, runner=run, use_systemctl=False))
+    assert run.calls == []
+    assert not (tmp_path / _CAPTURE[1]).exists()
+    assert got[_CAPTURE[1]] == "RETIRED"
 
 
-def test_the_capture_has_a_timeout_derived_from_its_own_budget(rendered):
-    """A oneshot inherits DefaultTimeoutStartSec (90s on this host) and the run
-    photographs fourteen screens, so without this systemd would kill it partway:
-    some tiles fresh, the rest stale, and nothing on the page to say which.
-
-    Derived from the script's per-screen ceiling times the number of published
-    screens, so adding a screen cannot silently reintroduce the truncation.
-    """
-    from tools import capture_live_shots as capture
-
-    svc = rendered[f"trading-{ENV_NAME}-live-capture.service"]
-    timeout = int(svc["Service"]["TimeoutStartSec"])
-    assert timeout >= capture.SCREEN_TIMEOUT_SEC * len(capture.targets())
+def test_retire_with_nothing_to_retire_does_nothing(tmp_path):
+    run = _fake_systemctl()
+    assert units.retire(tmp_path, runner=run) == []
+    assert run.calls == []
 
 
-def test_the_capture_runs_the_script_and_not_a_shell_wrapper(rendered):
-    svc = rendered[f"trading-{ENV_NAME}-live-capture.service"]
-    assert svc["Service"]["ExecStart"].endswith("tools/capture_live_shots.py")
-    assert str(POSIX_ROOT) in svc["Service"]["ExecStart"]
+def test_a_dest_install_retires_without_touching_systemctl(tmp_path, monkeypatch):
+    (tmp_path / _CAPTURE[0]).write_text("[Unit]\n", encoding="utf-8")
+    seen = []
+    monkeypatch.setattr(units, "_run_systemctl",
+                        lambda args, runner=None: seen.append(args) or (True, ""))
+    assert units.main(["--install", "--dest", str(tmp_path)]) == 0
+    assert not (tmp_path / _CAPTURE[0]).exists()
+    assert seen == []
 
 
 # --- the gallery recapture, RETIRED 2026-10-24 ----------------------------------
@@ -721,8 +717,8 @@ def test_no_gallery_capture_unit_is_generated():
     """The site's Gallery was retired for the Live Desk, and its daily 09:07
     recapture of the private app went with it. A unit left in the generator
     would fire a script that no longer exists, at a slot that no longer exists.
-    (A box that already has the unit keeps it until it is removed by hand:
-    generate_units never deletes a unit file.)"""
+    (Its unit names are in ``RETIRED_UNITS`` since 2026-12-05, so ``install``
+    removes them from a box that still has them.)"""
     assert not [u for u in units.render_all() if "gallery" in u]
 
 
@@ -794,8 +790,8 @@ def test_the_eod_report_does_not_catch_up_after_downtime(rendered):
 
 def test_the_eod_timer_does_not_filter_the_days_the_script_gates_on():
     """Mon..Fri excludes weekends; holidays are the script's job, because only
-    the market calendar can see Thanksgiving. The same division of labour the
-    live-capture timer uses."""
+    the market calendar can see Thanksgiving. The same division of labour every
+    timer here uses."""
     text = units.render_all()[f"trading-{ENV_NAME}-eod-report.timer"]
     schedule = _directives(text, "OnCalendar")
     assert schedule, "the eod-report timer has no OnCalendar at all"
@@ -1175,7 +1171,7 @@ def test_an_already_armed_timer_is_reported_as_such_not_as_newly_enabled():
 def test_dev_never_arms_a_schedule(monkeypatch):
     """Dev generates the same timers and must not run them: its stores are a
     disposable copy of prod's (so trading-dev-backup.timer is deliberately
-    disabled), and live-capture drives a PUBLIC surface a second checkout
+    disabled), and the reports publish to PUBLIC surfaces a second checkout
     must never publish to. IS_DEV is a by-value import, so it is patched on the
     module that consumed it."""
     monkeypatch.setattr(units, "IS_DEV", True)

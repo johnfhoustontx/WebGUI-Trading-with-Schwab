@@ -277,11 +277,11 @@ def test_render_hands_off_to_the_public_page_before_building_anything():
                                     "    return em_live.render()")
 
 
-def test_the_expected_move_screen_is_published_untiled():
+def test_the_expected_move_screen_is_published():
     (screen,) = [s for s in live_screens.SCREENS if s.slug == "expected-move"]
-    assert (screen.route, screen.module, screen.private_route, screen.kwargs,
-            screen.tile) == ("/expected-move", "options.expected_move",
-                             "/options/expected-move", {"public": True}, False)
+    assert (screen.route, screen.module, screen.private_route, screen.kwargs) == (
+        "/expected-move", "options.expected_move", "/options/expected-move",
+        {"public": True})
 
 
 # ── the Strategy Tools strip is the frame's ────────────────────────────────

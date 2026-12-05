@@ -348,6 +348,14 @@ def test_the_frozen_settings_carry_every_screen_pin():
         assert app_settings.get(key) == value
 
 
+def test_the_website_freezes_the_ticker_off():
+    """``config/live_site.toml`` ships the website's ticker off (2026-12-05);
+    driven by importing the entrypoint, so the frozen store is what the
+    website really serves, not a hand-set value."""
+    import live_main       # noqa: F401
+    assert app_settings.get("ticker_enabled") is False
+
+
 def test_a_frozen_store_refuses_a_write():
     """The pins have to be pins, not merely initial values: every published page
     still runs the REAL page module, and a page that writes a setting would

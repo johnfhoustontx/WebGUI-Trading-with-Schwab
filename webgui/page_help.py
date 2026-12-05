@@ -173,6 +173,10 @@ on · what is being said.*
   report, so you can see at a glance that something has just changed (the
   time is *Glow the Desk's buttons for* under Settings → Configuration →
   Market read).
+- **Trade idea** (button, right of Market report) — opens the website's
+  **Trade ideas** page in a new tab. It glows for ten minutes after a new idea
+  reaches that page (*Trade idea button glows for* under Settings →
+  Configuration → Push notifications → Public site).
 
 **Click a dealer, board or flow row** to open the page it came from, already set
 to that symbol. Nothing on this page places or changes a trade.

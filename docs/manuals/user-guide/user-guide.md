@@ -273,7 +273,7 @@ controls, and never sees an account's error. It shows only the groups you name i
 **Publish posts** off to show none). A change applies on the service's next poll, with
 no restart.
 
-**Option Signals** (`/signals`, the first tool card on the site's Live Desk) is your Market
+**Option Signals** (`/signals`, under Strategy in the website's menu) is your Market
 Scanner with nothing of yours on it. A visitor sees the 0-DTE, Swing and
 Directional tabs, the family tick boxes on 0-DTE and Swing, the Checks
 column, **Only clear**, **Why no trade?** and the Trade detail panel. They do
@@ -371,13 +371,19 @@ Schwab call, runs at any time and allows 600 an hour. Their limits are in
 budget is under **Public Rescue form → Budget**, because it is one allowance
 behind all three.
 
-`https://neuralstrike.co/live.html` is the **Live Desk**: the twelve screens'
-thumbnails on a slowly turning wall. Drag it, or use the arrow buttons or keys.
-Click a side screen to bring it to the front and the front one to open it. The
-group chips turn it to Market regime, Dealer positioning or Sector rotation. A
-row under the wall links Option Signals, the Strategy Finder, Rescue, **Strategy
-Tools** (it opens the Calculator) and Market News. With JavaScript off the same
-page is a plain grid of the thumbnails.
+The **Go to App** button in the menu of every page on `neuralstrike.co` opens
+`https://live.neuralstrike.co/desk`, the public Desk; every published screen is
+in that page's left menu, each with its own icon, and the site's own pages
+(Home, Report, Ideas, Blog, Glossary, Community) are listed at the menu's foot.
+The old Live Desk wall (`neuralstrike.co/live.html`) was retired on 5 December
+2026: that address now forwards to the Desk. The public Desk has a **Trade
+idea** button to the right of Market report; it opens the site's Trade ideas
+page and glows for ten minutes after a new idea is posted.
+
+The scrolling ticker along the bottom of the public screens is **off** by
+default. Turn it on in **Settings → Configuration → Website defaults → Show the
+ticker** (`config/live_site.toml`); the public process reads it at start, so
+restart `webgui_live` after changing it.
 
 The public **Market News** page is your Market News page — headlines, the SEC
 filings and the calendar, laid out the same way — with every control that belongs to you taken out: no
@@ -796,7 +802,7 @@ well: with that off, the public Desk shows the row as *Not shown on this screen*
 
 The public homepage (neuralstrike.co) shows the latest Market read as a weather
 report. The card sits at the top right, under the menu bar, its right edge in line
-with the Live Desk button; on a phone, or a window narrow enough that the menu takes two
+with the Go to App button; on a phone, or a window narrow enough that the menu takes two
 rows, it sits below the headline. It is a picture of the same seven rows, not a new reading, and it
 changes when the Market read does: every 15 minutes from 08:45 to 15:00 CT.
 

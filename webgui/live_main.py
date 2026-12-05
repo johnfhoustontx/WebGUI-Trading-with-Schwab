@@ -62,6 +62,7 @@ for _p in (str(_HERE.parent), str(_HERE)):
 import app_settings                                   # noqa: E402
 import bus_client                                     # noqa: E402
 import live_screens                                   # noqa: E402
+import live_site_config                               # noqa: E402
 from shared import site_nav                            # noqa: E402
 
 from repo_paths import (ENV_NAME, LIVE_HOST,          # noqa: E402
@@ -280,7 +281,9 @@ def require_read_only(probe, env_name=ENV_NAME):
 _ACL_URL = resolve_acl_url()
 bus_client.set_url(_ACL_URL)
 bus_client.set_read_only(True)
-app_settings.freeze(live_screens.SETTINGS_PINS)
+# The screens' pins, then the website's own defaults (config/live_site.toml:
+# the ticker, off since 2026-12-05).
+app_settings.freeze({**live_screens.SETTINGS_PINS, **live_site_config.pins()})
 
 import frame                                          # noqa: E402 - the seam: never main
 import shell                                          # noqa: E402
@@ -429,8 +432,9 @@ def _render(screen, **query) -> None:
     # market report's summary) is never the owner's book, and it enqueues
     # nothing — so it is
     # the same component on both origins rather than a public copy. It honours
-    # ``ticker_enabled`` / ``ticker_speed``, which the frozen store answers from
-    # DEFAULTS (on, 60 s). ``ui.footer`` is fixed-position, so its DOM order
+    # ``ticker_enabled`` / ``ticker_speed``, which the frozen store answers:
+    # ``ticker_enabled`` from config/live_site.toml (off as shipped),
+    # ``ticker_speed`` from DEFAULTS (60 s). ``ui.footer`` is fixed-position, so its DOM order
     # does not matter; ``_CONTENT``'s ``pb-10`` keeps it off the last row.
     ticker.render_ticker(screen.route)
 

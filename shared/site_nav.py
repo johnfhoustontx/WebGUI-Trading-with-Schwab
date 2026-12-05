@@ -13,7 +13,7 @@ framed document shows one logo, the page's, and the same document opened on
 its own page shows the site's bar like every other page.
 
 neuralstrike.co's six pages carry ONE menu, byte for byte (the mark, the
-wordmark, the links, the Live Desk button), and the blog writer copies it into
+wordmark, the links, the Go to App button), and the blog writer copies it into
 every entry page. The live screens on ``live.neuralstrike.co`` drew a header of
 their own instead -- the app's 32px image mark beside a Montserrat wordmark, a
 different size and face from the site's, and not a link -- so a visitor moving
@@ -69,9 +69,15 @@ _SITE_CSS = 'href="assets/site.css"'
 _PLAIN_HREF_RE = re.compile(r"[a-z0-9-]+\.html(#[a-z0-9-]+)?")
 _HOST_RE = re.compile(r"[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+")
 
-# Every live screen belongs to the Live Desk, so that is the item marked as the
-# page you are on, as live.html marks it. A document names its own section.
-LIVE_DESK, BLOG, REPORT = "live.html", "blog.html", "report.html"
+# A document names its own section (``current``) to have it marked as the page
+# you are on. A live screen names none: the Live Desk it belonged to is retired.
+BLOG, REPORT = "blog.html", "report.html"
+
+# The menu's one button, "Go to App" (2026-12-05): the website's Desk. The ONE
+# address in the menu that is not a plain page of the site; ``_site_menu``
+# accepts exactly it, and ``site_links`` leaves it out, because the rail foot
+# that draws those rows is already in the app.
+APP_URL = f"https://{repo_paths.LIVE_HOST}/desk"
 
 # ── the "new" tag on Blog ────────────────────────────────────────────────────
 # For ``[site] new_badge_hours`` (config/blog.toml) after an entry is first
@@ -104,6 +110,51 @@ def blog_is_new(now=None, *, path=None) -> bool:
         return False
 
 
+# ── the Desk's Trade idea button ─────────────────────────────────────────────
+# It opens the site's Trade ideas page and glows while the newest idea is new:
+# until ``ideas.json``'s ``new_until``, which the idea writer stamps from
+# ``[site] new_glow_min`` (config/notify.toml) when a post reaches the site
+# (``services/options_svc/site_ideas.publish``). The manifest the page draws is
+# the one read here, so the button never glows for an idea the page lacks.
+IDEAS_LIST = pathlib.Path(repo_paths.SITE_ROOT) / "ideas.json"
+IDEAS_URL = f"https://{repo_paths.SITE_HOST}/ideas.html"
+# {path: (mtime_ns, new_until or None)}: the Desk asks every second, so the
+# file is read again only when it changes.
+_UNTIL_CACHE: dict = {}
+
+
+def _new_until(path):
+    """``path``'s ``new_until`` as an aware datetime, or None. Never raises."""
+    key = str(path)
+    try:
+        mtime = pathlib.Path(path).stat().st_mtime_ns
+    except OSError:
+        return None
+    hit = _UNTIL_CACHE.get(key)
+    if hit is not None and hit[0] == mtime:
+        return hit[1]
+    try:
+        raw = json.loads(pathlib.Path(path).read_text(encoding="utf-8"))
+        until = dt.datetime.fromisoformat(raw["new_until"])
+        if until.utcoffset() is None:
+            until = None
+    except (OSError, UnicodeDecodeError, ValueError, TypeError, KeyError, AttributeError):
+        until = None
+    _UNTIL_CACHE[key] = (mtime, until)
+    return until
+
+
+def ideas_are_new(now=None, *, path=None) -> bool:
+    """Whether the clock is before ``ideas.json``'s ``new_until``. ``now`` is an
+    aware datetime (``None``: the current time). A missing or unreadable
+    window answers ``False``: no glow is the quiet failure."""
+    until = _new_until(path or IDEAS_LIST)
+    if until is None:
+        return False
+    moment = dt.datetime.now(dt.timezone.utc) if now is None else now
+    return moment < until
+
+
 def _mark_new(nav, base) -> str:
     """``nav`` with the "new" tag on its Blog link; unchanged unless there is
     exactly one such link."""
@@ -124,7 +175,10 @@ FONT_HEAD_HTML = ('<link rel="stylesheet" href="https://fonts.googleapis.com/'
 
 
 def _absolute(href, base):
-    """``report.html`` -> ``https://host/report.html``; ``index.html`` -> home."""
+    """``report.html`` -> ``https://host/report.html``; ``index.html`` -> home.
+    ``APP_URL`` is absolute already and is returned as it is."""
+    if href == APP_URL:
+        return href
     page, _, fragment = href.partition("#")
     path = "" if page == "index.html" else page
     return f"{base}{path}" + (f"#{fragment}" if fragment else "")
@@ -133,7 +187,7 @@ def _absolute(href, base):
 def _site_menu(site_host, page):
     """``(the site's one menu, "https://host/")``, or ``None`` when it must not
     be used: a bad host, an unreadable page, not exactly one menu, or any
-    address in it that is not a plain page of the site."""
+    address in it that is not a plain page of the site or ``APP_URL``."""
     host = str(repo_paths.SITE_HOST if site_host is None else site_host).strip().lower()
     if not _HOST_RE.fullmatch(host):
         return None
@@ -145,7 +199,7 @@ def _site_menu(site_host, page):
     if len(navs) != 1 or '<span class="ns-spacer"></span>' not in navs[0]:
         return None
     hrefs = _HREF_RE.findall(navs[0])
-    if not hrefs or not all(_PLAIN_HREF_RE.fullmatch(h) for h in hrefs):
+    if not hrefs or not all(h == APP_URL or _PLAIN_HREF_RE.fullmatch(h) for h in hrefs):
         return None
     return navs[0], f"https://{host}/"
 
@@ -158,14 +212,17 @@ def site_links(*, site_host=None, page=None) -> list[tuple[str, str]]:
     """The site's menu as ``[(label, absolute address), ...]``, in its order.
 
     For the app frame the live screens wear, which draws these as rows rather
-    than as the site's own bar. The logo is ``"Home"``. Answers ``[]`` whenever
-    ``site_nav_html`` would answer ``""``, and never raises."""
+    than as the site's own bar. The logo is ``"Home"``; the Go to App button is
+    left out (the frame is the app). Answers ``[]`` whenever ``site_nav_html``
+    would answer ``""``, and never raises."""
     found = _site_menu(site_host, page)
     if found is None:
         return []
     nav, base = found
     links = []
     for cls, href, inner in _ANCHOR_RE.findall(nav):
+        if href == APP_URL:
+            continue
         if "ns-lockup" in cls.split():
             label = "Home"
         else:
@@ -176,12 +233,12 @@ def site_links(*, site_host=None, page=None) -> list[tuple[str, str]]:
 
 
 def site_nav_html(screen_title="", *, site_host=None, page=None,
-                  current=LIVE_DESK, mark_new=False) -> str:
+                  current=None, mark_new=False) -> str:
     """The site's menu with absolute addresses, or ``""`` when it cannot be built.
 
     ``screen_title`` is set after the wordmark as the site's own breadcrumb
     (``.ns-crumb``), so a visitor still reads which screen this is. ``current``
-    is the menu item marked as the page you are on. The sticky class is
+    is the menu item marked as the page you are on (``None``: none is). The sticky class is
     dropped: a live screen pins its own table headers to the top of the window,
     and a pinned menu would sit over them. ``mark_new`` asks ``blog_is_new``
     now and, inside the window, puts the "new" tag on Blog. Only a page built
@@ -196,8 +253,9 @@ def site_nav_html(screen_title="", *, site_host=None, page=None,
     nav, base = found
     nav = nav.replace(" ns-nav-sticky", "").replace(' aria-current="page"', "")
     nav = _HREF_RE.sub(lambda m: f'href="{_absolute(m.group(1), base)}"', nav)
-    nav = nav.replace(f'href="{base}{current}"',
-                      f'href="{base}{current}" aria-current="page"', 1)
+    if current:
+        nav = nav.replace(f'href="{base}{current}"',
+                          f'href="{base}{current}" aria-current="page"', 1)
     if mark_new and blog_is_new():
         nav = _mark_new(nav, base)
     if screen_title:

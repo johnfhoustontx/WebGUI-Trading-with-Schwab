@@ -104,6 +104,33 @@ def test_publish_writes_the_card_a_web_copy_and_the_manifest(tmp_path):
     assert m["updated"].startswith("2026-09-29T14:36")
 
 
+def test_publish_stamps_how_long_the_idea_is_new(tmp_path):
+    """The Desk's Trade idea button glows until ``new_until``: decided once,
+    here, and read by the page off the same manifest the Trade ideas page draws."""
+    assert S.publish(_idea(), _png(), "cap", NOW, root=tmp_path, glow_min=10)
+    got = json.loads((tmp_path / "ideas.json").read_text(encoding="utf-8"))
+    until = dt.datetime.fromisoformat(got["new_until"])
+    assert until.utcoffset() is not None
+    assert until == NOW + dt.timedelta(minutes=10)
+
+
+def test_publish_with_no_glow_stamps_nothing(tmp_path):
+    assert S.publish(_idea(), _png(), "cap", NOW, root=tmp_path)
+    got = json.loads((tmp_path / "ideas.json").read_text(encoding="utf-8"))
+    assert "new_until" not in got
+
+
+def test_a_refresh_keeps_the_new_window(tmp_path):
+    """The Ledger pass rewrites the manifest every half minute; the window the
+    post stamped must survive it."""
+    assert S.publish(_idea(), _png(), "cap", NOW, root=tmp_path, glow_min=10)
+    before = json.loads((tmp_path / "ideas.json").read_text(encoding="utf-8"))["new_until"]
+    S.refresh_ledger(lambda: {("MU", "x"): {}}, root=tmp_path, live_sec=30)
+    got = json.loads((tmp_path / "ideas.json").read_text(encoding="utf-8"))
+    assert got["live_sec"] == 30, "the refresh did not rewrite the manifest"
+    assert got["new_until"] == before
+
+
 def test_a_card_that_cannot_be_converted_still_publishes_as_the_png(tmp_path):
     assert S.publish(_idea(), b"\x89PNG not really", "cap", NOW, root=tmp_path) is True
     m = json.loads((tmp_path / "ideas.json").read_text(encoding="utf-8"))

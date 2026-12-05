@@ -468,8 +468,8 @@ def mount_market_pill():
 
 # ── Nav rail geometry ───────────────────────────────────────────────────────
 # NAV_WIDTH_RAIL, NAV_WIDTH_OPEN and HEADER_PX live in ``frame_geometry.py``
-# (imported above), a module that imports nothing, so the Live Desk capture can
-# read them without loading NiceGUI. Their meaning is documented there.
+# (imported above), a module that imports nothing, so a reader can take them
+# without loading NiceGUI. Their meaning is documented there.
 
 
 def drawer_width(pinned: bool) -> int:
@@ -700,8 +700,8 @@ _NAV_CSS += f"""
 """
 
 # The header's height, FIXED at HEADER_PX (it measured 60px before it was fixed:
-# 8px padding + the 44px logo + 8px), so the Live Desk capture crops exactly the
-# header off the top of every tile (tools/capture_live_shots.py).
+# 8px padding + the 44px logo + 8px), so the page below it starts at a known
+# offset on both origins.
 _NAV_CSS += f"""
 .q-header {{ height: {HEADER_PX}px; }}
 """
@@ -975,6 +975,35 @@ def _published(entries) -> list:
     return kept
 
 
+# The public site's pages, keyed by where each row goes (the path after the
+# host, or the home page's fragment), and the icon that says what the page is.
+# Keyed on the address rather than the label, so a reworded menu keeps its
+# icons; a page not listed keeps the generic "open in new".
+_SITE_ICONS = {
+    "": "home",
+    "report.html": "article",
+    "ideas.html": "lightbulb",
+    "blog.html": "edit_note",
+    "glossary.html": "menu_book",
+    "#community": "forum",
+}
+_SITE_ICON_FALLBACK = "open_in_new"
+
+
+def site_link_icon(url: str) -> str:
+    """The icon for one row of the site's menu, from the address it opens."""
+    scheme_sep = "://"
+    if scheme_sep not in str(url):
+        return _SITE_ICON_FALLBACK
+    rest = str(url).partition(scheme_sep)[2].partition("/")[2]
+    page, _, fragment = rest.partition("#")
+    if page in ("", "index.html"):
+        key = f"#{fragment}" if fragment else ""
+    else:
+        key = page
+    return _SITE_ICONS.get(key, _SITE_ICON_FALLBACK)
+
+
 def _site_link(label: str, url: str) -> None:
     """One row of the public site's menu: an external link laid out on the
     same two columns as every rail row (the 24px icon box, then the label)."""
@@ -984,7 +1013,7 @@ def _site_link(label: str, url: str) -> None:
         with ui.row().classes("items-center gap-3 w-full no-wrap"):
             with ui.element("div").classes(
                     "relative flex items-center justify-center flex-none w-6 h-6"):
-                ui.icon("open_in_new").classes("nav-icon text-[20px]")
+                ui.icon(site_link_icon(url)).classes("nav-icon text-[20px]")
             ui.label(label).classes("nav-label")
 
 

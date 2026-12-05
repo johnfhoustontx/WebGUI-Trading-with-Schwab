@@ -207,13 +207,19 @@ LIVE_MEMORY_MAX = "1G"
 APP_MEMORY_HIGH = "1536M"
 APP_MEMORY_MAX = "2G"
 
-# How often the public grid's thumbnails are refreshed. Every 15 minutes inside
-# [windows.live_capture]; the script's own gate decides the days and hours, so
-# this only has to be the cadence.
-LIVE_CAPTURE_INTERVAL_MIN = 15
-# Slack on top of the derived per-screen budget, for interpreter start and the
-# WebP encodes.
-LIVE_CAPTURE_TIMEOUT_SLACK_SEC = 60
+# Units this generator used to write and no longer does. ``install`` writes
+# only what ``render_all`` returns, so a unit dropped from it stayed on the box:
+# a retired timer kept firing a script that is gone, and every firing failed.
+# ``retire`` stops each one and then deletes its file. Kept listed after the
+# retirement, so a box restored from an old backup loses them too.
+RETIRED_UNITS = (
+    # The Live Desk's thumbnails (tools/capture_live_shots.py), 2026-12-05.
+    f"trading-{ENV_NAME}-live-capture.timer",
+    f"trading-{ENV_NAME}-live-capture.service",
+    # The Gallery's daily recapture, 2026-10-24 (removed by hand then, if at all).
+    f"trading-{ENV_NAME}-gallery-capture.timer",
+    f"trading-{ENV_NAME}-gallery-capture.service",
+)
 
 
 def target_name():
@@ -426,93 +432,6 @@ WantedBy=timers.target
             f"trading-{ENV_NAME}-backup.timer": tmr}
 
 
-def _live_capture_timeout_seconds():
-    """The unit's ``TimeoutStartSec``, DERIVED from the script's own budget.
-
-    ``tools/capture_live_shots.py`` gives each screen a wall-clock ceiling and
-    photographs every screen ``webgui/live_screens.py`` publishes, so the run's
-    worst case is those two multiplied. Typed as a literal it would be wrong the
-    first time a screen is added -- and wrong in the way the backup unit was
-    before it had a timeout at all: systemd SIGTERMs the job partway, so some
-    tiles refresh and the rest silently do not.
-    """
-    from tools import capture_live_shots as capture
-
-    return (capture.SCREEN_TIMEOUT_SEC * len(capture.targets())
-            + LIVE_CAPTURE_TIMEOUT_SLACK_SEC)
-
-
-def _live_capture_units():
-    """The thumbnail capture: a oneshot the timer owns, plus its timer.
-
-    **No ``Restart=``, deliberately.** A oneshot that fails should be visible in
-    ``systemctl --user --failed`` and then wait for the next quarter hour, not
-    retry: the two failures worth distinguishing are "no browser on this host",
-    which no amount of retrying fixes, and "the live process is down", which the
-    next firing picks up on its own. The script itself already declines to fail
-    for the ordinary reasons -- outside the window it stands down with exit 0,
-    and one unreachable screen is logged rather than raised.
-
-    **Not ``PartOf`` the target and not ``WantedBy`` it.** Like the backup, this
-    is not a member of the fleet; the timer decides when it runs, so the
-    ``[Install]`` section belongs there.
-
-    **No ``After=`` on the live web GUI either**, though it is the thing being
-    photographed. Ordering matters only at boot, and a capture that lands before
-    the live process is up costs one logged failure and fifteen minutes. Against
-    that, ``tests/test_systemd_units.py`` pins that NOTHING in this file names
-    the public unit as a dependency -- the whole point of running the public
-    origin as a separate process -- and an ordering edge here would be the first
-    exception someone has to reason about later.
-    """
-    timeout = _live_capture_timeout_seconds()
-
-    svc = f"""[Unit]
-Description=NeuralStrike {ENV_NAME} - live screen thumbnails
-# No PartOf and no [Install]: the timer owns this, and a stop of the stack has
-# nothing to stop -- it is a oneshot that runs for a minute every quarter hour.
-# A crash-looping unit is retried this many times in this window, then left
-# down and logged.
-# NOTE: these belong in [Unit]; systemd moved them there in v229
-# and silently ignores them in [Service].
-StartLimitIntervalSec={START_LIMIT_INTERVAL_SEC}
-StartLimitBurst={START_LIMIT_BURST}
-
-[Service]
-Type=oneshot
-WorkingDirectory={_workdir()}
-Environment=PYTHONUNBUFFERED=1
-Environment=TZ=America/Chicago
-EnvironmentFile={_env_file()}
-# Fourteen screens with a per-screen ceiling. WITHOUT THIS the oneshot inherits
-# DefaultTimeoutStartSec (90s here) and would be killed partway through, leaving
-# some tiles fresh and the rest stale with nothing to say which.
-TimeoutStartSec={timeout}
-ExecStart={_python()} tools/capture_live_shots.py
-"""
-
-    tmr = f"""[Unit]
-Description=NeuralStrike {ENV_NAME} - live screen thumbnail timer
-
-[Timer]
-# Every {LIVE_CAPTURE_INTERVAL_MIN} minutes, all day. The DAYS and HOURS are not
-# filtered here on purpose: the script gates on [windows.live_capture] via the
-# market calendar, which is the only thing that can see a holiday. systemd has
-# none, so the gate that CAN see one is the gate that decides. A stand-down is a
-# sub-second interpreter start.
-OnCalendar=*:0/{LIVE_CAPTURE_INTERVAL_MIN}
-# Deliberately NOT Persistent=true. A missed capture is worthless later: the
-# next one is at most {LIVE_CAPTURE_INTERVAL_MIN} minutes away and shows the
-# market as it is now, not as it was during the downtime.
-Persistent=false
-
-[Install]
-WantedBy=timers.target
-"""
-    return {f"trading-{ENV_NAME}-live-capture.service": svc,
-            f"trading-{ENV_NAME}-live-capture.timer": tmr}
-
-
 def _eod_report_units():
     """The end-of-day report archive: a oneshot plus its timer.
 
@@ -531,8 +450,9 @@ def _eod_report_units():
     looks like a schedule right up until the day nobody is looking, which is
     every day this exists for.
 
-    **No CPUQuota, no TimeoutStartSec.** Unlike the two capture units either
-    side of it, this one drives no browser and fetches no chain: it reads Redis
+    **No CPUQuota, no TimeoutStartSec.** Unlike the capture units it was
+    written beside (both since retired), this one drives no browser and fetches
+    no chain: it reads Redis
     and writes two local HTML files in well under a second. The inherited
     ``DefaultTimeoutStartSec`` is already three orders of magnitude of headroom,
     and a quota here would be a knob with nothing to contain. That is also why
@@ -554,8 +474,8 @@ def _eod_report_units():
     minutes later will not fix, and the button is always there.
 
     NOTE ``Mon..Fri`` filters weekends and NOT holidays -- the script's own
-    ``is_trading_day`` gate does that, the division of labour the live-capture
-    timer uses.
+    ``is_trading_day`` gate does that, the division of labour every timer here
+    uses.
 
     **Two firings, one report.** The timer fires at ``at`` (15:15) and at
     ``half_day_at`` (12:15) every weekday, and the service runs the tool with
@@ -711,10 +631,10 @@ def _flow_delta_units():
 
     **16:00 CT, from [slots.flow_delta]** -- a named clock mark firing once per
     trading day, which is what that table models. The time is chosen against the
-    other post-close work: after live_capture's 15:25-15:50 window, because that
-    unit drives a headless Chrome over fourteen screens and this one fans 91
-    chain fetches through the proxy -- the 09-08 incident is precisely what those
-    two together look like. Before the 16:20 momentum cascade and the 16:30
+    other post-close work: after the 15:25-15:50 window the live capture held
+    until it was retired (2026-12-05), because it drove a headless Chrome over
+    fourteen screens while this one fans 91 chain fetches through the proxy --
+    the 09-08 incident is precisely what those two together looked like. Before the 16:20 momentum cascade and the 16:30
     calibration rebuild. Moving it needs `generate_units --install` plus a
     `daemon-reload`, not a service restart.
 
@@ -776,7 +696,7 @@ Description=NeuralStrike {ENV_NAME} - flow-delta instrumentation timer
 OnCalendar=Mon..Fri *-*-* {at.hour:02d}:{at.minute:02d}:00
 # Persistent=true: a missed day CANNOT be recovered later -- the closing chain is
 # gone and the alert channel resets overnight -- so a catch-up run at boot is the
-# difference between a partial reading and none. Unlike the live capture there
+# difference between a partial reading and none. Unlike the reports there
 # is no public surface to publish a bad render to; the worst a late run does is
 # read a thinner chain, which the report timestamps.
 Persistent=true
@@ -1309,7 +1229,6 @@ def render_all():
     out = {unit_name(c): _service_text(c, p, s) for c, p, s in components()}
     out[target_name()] = _target_text()
     out.update(_backup_units())
-    out.update(_live_capture_units())
     out.update(_eod_report_units())
     out.update(_idea_review_units())
     out.update(_flow_delta_units())
@@ -1336,6 +1255,38 @@ def install(dest=None):
         p.write_text(text, encoding="utf-8")
         written.append(p)
     return written
+
+
+def retire(dest=None, runner=None, use_systemctl=True):
+    """Remove every ``RETIRED_UNITS`` file still in ``dest``. Returns
+    ``[(unit, status)]`` for those it found; never raises.
+
+    A timer is disabled and stopped (``disable --now``) and a service stopped
+    BEFORE its file goes: a file deleted under a running timer leaves the timer
+    loaded with nothing behind it. A unit that will not stop keeps its file and
+    reports FAILED, and the next run tries again. Timers are listed before
+    their services, so a timer cannot start its service between the two.
+    ``use_systemctl=False`` (a ``--dest`` run, ``--no-activate``, dev) only
+    deletes the files."""
+    dest = pathlib.Path(dest or (pathlib.Path.home() / ".config" / "systemd" / "user"))
+    results = []
+    for name in RETIRED_UNITS:
+        path = dest / name
+        if not path.exists():
+            continue
+        if use_systemctl:
+            verb = ["disable", "--now"] if name.endswith(".timer") else ["stop"]
+            ok, out = _run_systemctl(verb + [name], runner)
+            if not ok:
+                results.append((name, "FAILED: " + (out or "unknown error")))
+                continue
+        try:
+            path.unlink()
+        except OSError as e:
+            results.append((name, f"FAILED: {type(e).__name__}: {e}"))
+            continue
+        results.append((name, "RETIRED"))
+    return results
 
 
 def timer_units():
@@ -1390,13 +1341,12 @@ def activate(runner=None):
     **`--now` cannot mis-fire a catch-up.** Starting an already-active timer is a
     no-op, so a normal promote re-evaluates nothing. On a fresh box or after
     downtime the only timers that catch up are those that asked to
-    (`Persistent=true`: backup, flow-delta), which is what that setting is for.
-    The live-capture timer sets it false precisely so it cannot,
+    (`Persistent=true`: backup, flow-delta), which is what that setting is for,
     and this does not override them.
 
     **PROD ONLY.** Dev generates the same timers and must not arm them: its
     stores are a disposable copy of prod's, so `trading-dev-backup.timer` is
-    deliberately left disabled, and the live-capture timer drives a PUBLIC
+    deliberately left disabled, and the report timers publish to PUBLIC
     surfaces that a second checkout must never publish to. Dev still gets
     the files, so arming one by hand stays a one-liner.
 
@@ -1441,6 +1391,11 @@ def main(argv=None):
     if args.install or args.dest:
         for p in install(args.dest):
             print(f"wrote {p}")
+        dry = bool(args.dest or args.no_activate or IS_DEV)
+        retired = retire(args.dest, use_systemctl=not dry)
+        for unit, status in retired:
+            print(f"{status:>16}  {unit}")
+        retire_failed = any(st.startswith("FAILED") for _u, st in retired)
 
         # --dest is a dry run into another directory; arming would enable units
         # systemd is not loading from there.
@@ -1449,10 +1404,10 @@ def main(argv=None):
                   "are FILES, not schedules, until something enables them.")
             print(f"\nNow:  systemctl --user daemon-reload"
                   f"\n      systemctl --user enable --now {target_name()}")
-            return 0
+            return 1 if retire_failed else 0
 
         print()
-        failed = False
+        failed = retire_failed
         for unit, status in activate():
             print(f"{status:>16}  {unit}")
             failed |= status.startswith("FAILED") or status.startswith("not attempted")
