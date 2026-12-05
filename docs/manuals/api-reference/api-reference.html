@@ -165,7 +165,12 @@ keys that feed it. Menu order matches the rail.</p>
 <tr>
 <td><strong>Dealer Positioning</strong></td>
 <td><code>options_svc</code> :8211</td>
-<td><code>cache:options:gamma</code>, <code>:gamma_hist_*</code>, <code>:gamma_symbols</code>, <code>:net_premium</code>, <code>:gamma_analyze*</code>, <code>:gamma_briefings</code></td>
+<td><code>cache:options:gamma</code>, <code>:gamma_hist_*</code>, <code>:gamma_symbols</code>, <code>:gamma_analyze*</code>, <code>:gamma_briefings</code></td>
+</tr>
+<tr>
+<td><strong>Net Premium &amp; Flow</strong></td>
+<td><code>options_svc</code></td>
+<td><code>cache:options:net_premium</code> (Net Prem), <code>cache:options:gamma</code> and <code>:gamma_hist_*</code> (Flow, and the Open Interest map, which reads the snapshot's per-expiry <code>term</code> grid), <code>:gamma_symbols</code>; the website reads <code>:gamma_pub:&lt;SYMBOL&gt;</code> in place of <code>:gamma</code></td>
 </tr>
 <tr>
 <td><strong>Opportunity Board</strong></td>

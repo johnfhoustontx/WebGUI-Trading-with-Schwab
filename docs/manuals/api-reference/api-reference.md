@@ -20,7 +20,8 @@ keys that feed it. Menu order matches the rail.
 | Menu page | Service | Primary cache key(s) |
 |---|---|---|
 | **Symbol** | `options_svc` (+ `sentiment_svc` for context) | `cache:options:matrix`, `:scan_funnel`, `:scan_day`, `:gex_status`, `:flow_alerts`, the four paper books, `cache:sentiment:regime`, `:bullbear`, `cache:news:feed`, `:sec`; `cache:options:dossier:<SYMBOL>` via the `dossier` command |
-| **Dealer Positioning** | `options_svc` :8211 | `cache:options:gamma`, `:gamma_hist_*`, `:gamma_symbols`, `:net_premium`, `:gamma_analyze*`, `:gamma_briefings` |
+| **Dealer Positioning** | `options_svc` :8211 | `cache:options:gamma`, `:gamma_hist_*`, `:gamma_symbols`, `:gamma_analyze*`, `:gamma_briefings` |
+| **Net Premium & Flow** | `options_svc` | `cache:options:net_premium` (Net Prem), `cache:options:gamma` and `:gamma_hist_*` (Flow, and the Open Interest map, which reads the snapshot's per-expiry `term` grid), `:gamma_symbols`; the website reads `:gamma_pub:<SYMBOL>` in place of `:gamma` |
 | **Opportunity Board** | `options_svc` | `cache:options:matrix` |
 | **Flow Alerts** | `options_svc` | `cache:options:flow_alerts`, `:flow_sides`, `:flow_followup` |
 | **Market News** | `news_svc` :8216 | `cache:news:feed`, `:sec`, `:calendar`, `:status` (the public copy reads `:feed_public`, `:sec_public`, `:calendar_public`); also the Desk's Headlines panel (`:feed`) and the Symbol page's news band (`:feed` + `:sec`) |

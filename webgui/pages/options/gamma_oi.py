@@ -1,4 +1,4 @@
-"""The Open Interest tab on Dealer Positioning: open interest by strike and
+"""The Open Interest tab on Net Premium & Flow: open interest by strike and
 expiry, with a put and call ladder for one expiry.
 
 It replaced the Term tab (net gamma by strike and expiry) on 2026-11-14 and

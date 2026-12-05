@@ -721,7 +721,7 @@ Read it for what it is. **A change here is repricing, not trading.** The same
 positions become more or less sensitive as price moves toward or away from a strike,
 as time runs out, and as volatility shifts. A row lighting up says dealers' hedging
 need at that strike has grown. It does not say anyone opened a position there. For
-that, use the Flow view.
+that, use the Flow tab of [Net Premium & Flow](#net-premium-flow).
 
 Use **Change over 30 min** for what is happening now and **Change since open** for
 the session's net effect. In Locked scale a Change is measured against the same lock
