@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import datetime as _dt
 import json
-import os
 import tomllib
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -155,14 +154,3 @@ def recent_changes(limit=25):
             break
     return out
 
-
-def overridden_count(name):
-    """How many values in ``config/<name>`` are currently overridden."""
-    shipped, over = load(name)
-    base = flatten(shipped)
-    return sum(1 for p, v in flatten(over).items() if base.get(p) != v)
-
-
-def overrides_active():
-    return config_toml.overrides_enabled() and os.path.isdir(
-        CONFIG_DIR / config_toml.LOCAL_DIRNAME)

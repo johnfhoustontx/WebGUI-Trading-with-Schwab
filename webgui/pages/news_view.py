@@ -215,10 +215,6 @@ def trending(payload, *, now, window_h) -> list:
     return sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
 
 
-def sources_present(rows_) -> list:
-    return sorted({s for r in rows_ for s in (r.get("sources") or []) if isinstance(s, str) and s})
-
-
 def _row_symbols(r):
     raw = r.get("tickers") if isinstance(r, dict) else None
     return set(_tickers(raw))

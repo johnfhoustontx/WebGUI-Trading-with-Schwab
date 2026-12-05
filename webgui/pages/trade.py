@@ -1,12 +1,13 @@
 """The Signal Desk's PURE display builders — a library, not a page.
 
-Everything a ``TradeAnalysis`` payload has to become before a screen can draw
-it: verdict and bias colouring, the momentum / breakdown / alignment / dealer /
-plan / clearance rows, the swing-model sentences and the model-staleness read.
-No widget, no bus read, no CSS — the four screens (``trade_overview``,
-``trade_evidence``, ``trade_board``, ``trade_plan_screen``) and their shared
-``trade_shell`` / ``trade_terminal`` import sixteen of these names between
-them, and that is the whole of this module's job.
+What a ``TradeAnalysis`` payload has to become before a screen can draw it:
+the factor labels, the dealer, gate and plan rows, the swing-model sentences and
+the model-staleness read. No widget, no bus read, no CSS — the Signal Desk
+screens (``trade_overview``, ``trade_evidence``, ``trade_plan_screen``) and their
+shared ``trade_shell`` / ``trade_terminal`` import fifteen of these names between
+them, and that is the whole of this module's job. A builder no screen imports
+is removed, not kept alive by its own test (``test_trade.py`` checks it; the
+sixteen that were went on 2026-12-05).
 
 ⚠ It was the Trade PAGE until 2026-09-20 and its ``render`` was never routed —
 see the note at the foot of the file. The orchestration was never here either:
@@ -35,43 +36,6 @@ Do not read a low Investor score as a verdict on the company without checking wh
 components could contribute.
 """
 from pages import fmt
-
-# Tailwind text-[...] classes for the verdict/bias palette (LOCAL — these hexes
-# are DARKER than theme's TXT_* semantic colors, so they are not reused). The
-# verdict cards refill in place, so reactive labels swap via .classes(remove=
-# VERDICT_TEXT_CLASSES, add=…) to avoid stacking conflicting text-[…] classes.
-_BUY_TEXT = "text-[#2e7d32]"
-_HOLD_TEXT = "text-[#f9a825]"
-_SELL_TEXT = "text-[#c62828]"
-VERDICT_TEXT_CLASSES = f"{_BUY_TEXT} {_HOLD_TEXT} {_SELL_TEXT}"
-
-
-def verdict_text_class(verdict):
-    """Tailwind text-[…] class for a BUY/HOLD/SELL verdict (amber HOLD default)."""
-    v = (verdict or "").upper()
-    if v == "BUY":
-        return _BUY_TEXT
-    if v == "SELL":
-        return _SELL_TEXT
-    return _HOLD_TEXT
-
-
-def bias_text_class(bias):
-    """Tailwind text-[…] class for a BULLISH/BEARISH/NEUTRAL bias (amber default)."""
-    b = (bias or "").upper()
-    if b == "BULLISH":
-        return _BUY_TEXT
-    if b == "BEARISH":
-        return _SELL_TEXT
-    return _HOLD_TEXT
-
-
-def _fmt(v, nd=1):
-    return "—" if v is None else f"{v:.{nd}f}"
-
-
-def _pct(v):
-    return "—" if v is None else f"{v * 100:.2f}%"
 
 
 def _days(n):
@@ -130,115 +94,11 @@ def humanize_factor(key):
     return (s[:1].upper() + s[1:]) if s else str(key)
 
 
-def humanize_reason(reason):
-    """Humanize the leading factor key in an engine reason string.
-
-    The verdict engines format reasons as ``"<factor_key> (+score)"``; this swaps the
-    key for its readable label and keeps the score annotation. A reason that is not in
-    that shape (e.g. "Insufficient fundamental data") is returned unchanged."""
-    if not reason:
-        return reason
-    text = str(reason)
-    if " (" in text and text.endswith(")"):
-        key, _sep, rest = text.partition(" (")
-        return f"{humanize_factor(key)} ({rest}"
-    return text
-
-
-def fundamentals_rows(f):
-    """(label, value) pairs for the fundamentals card; '—' for missing values.
-
-    Growth/ROE are stored as fractions and shown as percents; margin trend and
-    days-to-earnings render only when present.
-    """
-    if not f:
-        return []
-    rows = [
-        ("P/E", _fmt(f.get("pe_ratio"), 2)),
-        ("PEG", _fmt(f.get("peg_ratio"), 2)),
-        ("Revenue growth", _pct(f.get("rev_growth_ttm"))),
-        ("EPS growth", _pct(f.get("eps_growth_ttm"))),
-        ("ROE", _pct(f.get("roe"))),
-    ]
-    me = f.get("margin_expanding")
-    rows.append(("Margins", "expanding" if me else "contracting" if me is False else "—"))
-    dte = f.get("days_to_earnings")
-    if dte is not None:
-        rows.append(("Earnings in", _days(dte)))
-    return rows
-
-
-def momentum_rows(m):
-    """(label, value) pairs for the momentum strip; '—' for missing values."""
-    if not m:
-        return []
-    return [
-        ("RSI", _fmt(m.get("rsi"))),
-        ("ADX", _fmt(m.get("adx"))),
-        ("MACD histogram", _fmt(m.get("macd_hist"), 3)),
-        ("VWAP", _fmt(m.get("vwap"), 2)),
-        ("Relative Volume", _fmt(m.get("relative_volume"), 2)),
-    ]
-
-
-def breakdown_rows(verdict):
-    """Factor-breakdown rows for a verdict's contribution table."""
-    rows = []
-    for b in (verdict or {}).get("breakdown", []):
-        rows.append({
-            "factor": humanize_factor(b.get("factor", "")),
-            "weight": b.get("weight", 0),
-            "raw_score": b.get("raw_score", 0),
-            "contribution": round(float(b.get("contribution", 0.0)), 1),
-        })
-    return rows
-
-
-def alignment_rows(ema):
-    """(timeframe, status) rows for the multi-timeframe EMA-alignment table."""
-    rows = []
-    for tf in (ema or {}).get("timeframes", []):
-        rows.append({"timeframe": tf.get("timeframe", ""),
-                     "status": tf.get("status", "")})
-    return rows
-
-
-def seed_symbol(result):
-    """The symbol to pre-fill the input on (re)build: the last analyzed symbol from
-    the persisted cache result, else the AAPL default (so revisiting the page shows
-    the symbol that matches the displayed analysis)."""
-    sym = (result or {}).get("symbol")
-    return sym if sym else "AAPL"
-
-
-def should_request(symbol, last_requested, since_seconds):
-    """True when an analyze request should fire for ``symbol``.
-
-    Non-empty, AND (the symbol changed since the last request OR enough time has
-    passed). The time guard collapses the blur-then-click double fire — clicking
-    Analyze blurs the field first, so blur + click would otherwise enqueue twice —
-    while still allowing a deliberate same-symbol refresh seconds later."""
-    s = (symbol or "").strip().upper()
-    if not s:
-        return False
-    return s != (last_requested or "") or since_seconds >= 1.0
-
-
 def should_open_tab(pending, version, baseline):
     """Open the report/query tab only when a click is pending AND the cache version
     advanced past the baseline captured at click time (so a page-load with a stale
     cached result never auto-opens a tab)."""
     return bool(pending) and version is not None and version != baseline
-
-
-# Tone → text class for the validated swing TILT (reuses the verdict palette, but the
-# card renders it small/plain rather than a bold BUY — see swing_tilt on why).
-_TONE_TEXT = {"pos": _BUY_TEXT, "neg": _SELL_TEXT, "neutral": _HOLD_TEXT}
-
-
-def tilt_text_class(tone):
-    """Tailwind text-[…] class for a swing tilt tone (amber neutral default)."""
-    return _TONE_TEXT.get(tone, _HOLD_TEXT)
 
 
 def swing_tilt(sm):
@@ -278,26 +138,6 @@ def swing_headline(sm):
     if hit is not None:
         parts.append(f"{hit:.2%} beat-SPY")
     return {"tilt": tilt, "tone": tone, "line": " · ".join(parts)}
-
-
-def swing_contrib_rows(sm):
-    """Factor-evidence rows (factor / z / weight / contribution / IC) for the expander.
-
-    Already sorted by |contribution| desc upstream; z/weight/contribution are signed,
-    and a None IC renders as an em dash."""
-    if not sm:
-        return []
-    rows = []
-    for c in sm.get("contributions", []):
-        ic = c.get("ic")
-        rows.append({
-            "factor": humanize_factor(c.get("factor", "")),
-            "z": f"{c.get('z', 0):+.2f}",
-            "weight": f"{c.get('weight', 0):+.3f}",
-            "contribution": f"{c.get('contribution', 0):+.3f}",
-            "ic": f"{ic:+.3f}" if isinstance(ic, (int, float)) else "—",
-        })
-    return rows
 
 
 def swing_model_meta(sm):
@@ -442,48 +282,8 @@ def model_staleness(version, today=None, threshold_days=60):
 
 
 # ── two-sided reads (Phase 2) ───────────────────────────────────────────────
-# Pure builders for the three additive blocks `trade_svc` now publishes. Each
-# no-ops on an absent block, so a payload cached before they existed renders
-# exactly as it did.
-
-# Data-driven colour maps to a FIXED finite set of static Tailwind classes —
-# never a runtime-built arbitrary value (the Tailwind-first house rule).
-CLEARANCE_TEXT_CLASSES = (_BUY_TEXT, _HOLD_TEXT, _SELL_TEXT)
-_CLEARANCE_TEXT = {"cleared": _BUY_TEXT,
-                   "relative_only": _HOLD_TEXT,
-                   "blocked": _SELL_TEXT}
-
-
-def clearance_text_class(state):
-    """Tailwind text-[…] class for a clearance state.
-
-    An unknown state falls back to the amber HOLD colour rather than a green
-    that would read as permission."""
-    return _CLEARANCE_TEXT.get(state, _HOLD_TEXT)
-
-
-def clearance_rows(clearance):
-    """One row per SIDE — always both, each with its reasons.
-
-    Rendering only the permitted side would make the reader infer the absence;
-    a blocked side WITH its reasons is a research finding."""
-    if not clearance:
-        return []
-    rows = []
-    for key, label in (("long", "Long"), ("short", "Short")):
-        side = (clearance or {}).get(key)
-        if not side:
-            continue
-        state = side.get("state") or ""
-        rows.append({
-            "side": label,
-            "state": state.replace("_", " "),
-            "state_key": state,
-            "text_class": clearance_text_class(state),
-            "reasons": list(side.get("reasons") or []),
-        })
-    return rows
-
+# Pure builders for the additive blocks `trade_svc` publishes. Each no-ops on an
+# absent block, so a payload cached before they existed renders exactly as it did.
 
 def _wall_value(level, pct):
     if level is None:
@@ -519,46 +319,6 @@ def dealer_rows(context):
             iv += " (%s)" % state
         rows.append({"label": "ATM IV", "value": iv})
     return rows
-
-
-def _ordinal(n):
-    if n is None:
-        return ""
-    if 10 <= (n % 100) <= 20:
-        suffix = "th"
-    else:
-        suffix = {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
-    return f"{n}{suffix}"
-
-
-def peer_line(peers, symbol):
-    """"3rd of 5 in Technology" — where this name sits among its peers.
-
-    This answers the question single-stock research should end on: is this the
-    best vehicle for the thesis? Empty when there is no peer set."""
-    if not peers or not peers.get("ranked"):
-        return ""
-    rank, n, sector = peers.get("rank"), peers.get("n"), peers.get("sector")
-    if not rank or not n or not sector:
-        return ""
-    return f"{_ordinal(rank)} of {n} in {sector}"
-
-
-def peer_chips(peers, symbol):
-    """The named peers — strongest, immediate neighbours, weakest — as chips."""
-    if not peers or not peers.get("ranked"):
-        return []
-    sym = (symbol or "").strip().upper()
-    out, seen = [], set()
-    for key, role in (("strongest", "strongest"), ("above", "just above"),
-                      ("below", "just below"), ("weakest", "weakest")):
-        p = peers.get(key)
-        if not p or p.get("symbol") in seen or p.get("symbol") == sym:
-            continue
-        seen.add(p["symbol"])
-        out.append({"symbol": p["symbol"], "role": role,
-                    "score": p.get("score")})
-    return out
 
 
 def plan_headline(plan):
@@ -615,34 +375,6 @@ def plan_rows(plan):
     return rows
 
 
-_PLAN_TEXT = {"debit": _BUY_TEXT, "credit": _BUY_TEXT,
-              "relative": _HOLD_TEXT, "none": _HOLD_TEXT}
-
-
-def plan_text_class(kind):
-    """Tailwind class for a plan kind (amber default — never green by
-    accident)."""
-    return _PLAN_TEXT.get(kind, _HOLD_TEXT)
-
-
-def earnings_note(coverage, days):
-    """One line about the next earnings report — including when we don't know.
-
-    The vendor's coverage is measurably patchy (MSFT/AMZN/META absent while
-    AAPL and GOOGL are listed on the same reporting cycle), so an unlisted
-    symbol must SAY the date is unknown. Letting the gate's silence read as an
-    all-clear is the fail-open case: a hold walks into a report under the
-    appearance of protection."""
-    if coverage == "upcoming" and days is not None:
-        return f"Next earnings in {days} days"
-    if coverage == "none_scheduled":
-        return "Next earnings: none scheduled in the calendar"
-    if coverage == "not_listed":
-        return ("Next earnings: unknown — this symbol is not in the earnings "
-                "calendar, so the earnings gate cannot speak for it")
-    return ""
-
-
 def gate_rows(verdict):
     """Long-side gates — "why isn't this a BUY?"."""
     return list((verdict or {}).get("gates_triggered") or [])
@@ -667,5 +399,5 @@ def short_gate_rows(verdict):
 # ``ns-app``. ``TYPICAL_ANALYZE_SEC`` / ``ANALYZE_TIMEOUT_SEC`` /
 # ``analyzing_label`` had already moved to ``pages/trade_shell.py``.
 #
-# What the module is FOR is everything above: pure transforms, sixteen of them
-# imported by five siblings and the rest pinned by this file's tests.)
+# What the module is FOR is everything above: pure transforms, fifteen of them
+# imported by five siblings, and ``swing_tilt`` called by ``swing_headline``.)

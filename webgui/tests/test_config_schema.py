@@ -208,7 +208,6 @@ def test_save_writes_the_override_and_logs_the_change(tmp_path, monkeypatch):
     shipped, over = store.load("paper.toml")
     assert shipped == {"risk": {"cap": 3000.0}}
     assert over == {"risk": {"cap": 2000.0}}
-    assert store.overridden_count("paper.toml") == 1
     log = store.recent_changes()
     assert log[0]["key"] == "risk › cap" and log[0]["to"] == 2000.0
 

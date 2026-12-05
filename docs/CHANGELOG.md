@@ -4,7 +4,29 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-05 (**Net Premium & Flow gets its own menu row.**)
+**Last updated:** 2026-12-05 (**Unused code and the Live Desk's pictures cleaned up.**)
+
+- An audit of both Tier-1 processes found no unreached screen or menu section:
+  every page module is imported, every app route is on the rail or opened from a
+  page, all 27 website screens are on its rail, and the route-keyed tables (help,
+  tab colours, labels, menu art) name no missing page.
+- `pages/trade.py` loses sixteen builders no screen imported, kept alive only by
+  their own tests (the momentum, fundamentals, alignment, breakdown, clearance,
+  peer, earnings-note and swing-contribution rows, the verdict / bias / tilt /
+  plan colour classes, `humanize_reason`, `should_request`, `seed_symbol`) and the
+  helpers and colour constants only they used. A new test fails when a public
+  builder there is imported by no screen.
+- Also gone: the Market Scanner's old row-button slot (`handoff.add_row_actions`,
+  `_ACTIONS_SLOT`; the Scanner moved its buttons into the detail panel on
+  2026-09-19), `news_view.sources_present`, and `config_store.overridden_count` /
+  `overrides_active`. Their tests went with them; the slot tests now pin the
+  Strategy Finder's live slot.
+- On the box: the 21 Live Desk thumbnails in `deploy/site/live/` were deleted and
+  the folder removed, so `.gitignore` drops its rule. Caddy's `@captures path
+  /live/*` matcher stays in `/etc/caddy/Caddyfile` until the next
+  `generate_caddyfile.py --install` (sudo).
+
+**Prior —** 2026-12-05 (**Net Premium & Flow gets its own menu row.**)
 
 - **App:** a new MARKETS rail row, **Net Premium & Flow** (`/options/net-premium-flow`),
   sits directly under Dealer Positioning with the operator's `ic-netprem` 3D icon

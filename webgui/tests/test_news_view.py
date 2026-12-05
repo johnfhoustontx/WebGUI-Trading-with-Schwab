@@ -36,11 +36,6 @@ def test_filters_by_source_and_symbol():
     assert [r["id"] for r in nv.filter_rows(rows, sources=None, symbol=None, watchlist={"AAPL"})] == ["i3"]
 
 
-def test_source_chips_come_from_the_rows_not_the_config():
-    rows = nv.rows({"items": [_it(1), _it(2, source="CNBC")]}, now=NOW)
-    assert nv.sources_present(rows) == ["CNBC", "MarketWatch"]
-
-
 def test_unseen_count_and_cold_feed():
     assert nv.unseen({"items": [_it(1), _it(2, hours_ago=3)]}, since=(NOW - dt.timedelta(hours=1)).isoformat()) == 1
     assert nv.rows(None, now=NOW) == []

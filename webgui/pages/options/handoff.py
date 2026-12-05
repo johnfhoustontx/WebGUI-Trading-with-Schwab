@@ -649,45 +649,17 @@ def add_income_row_actions(table, get_row):
     table.on("to_account", lambda e: open_in_paper_account(get_row(e.args)))
 
 
-# Three tiny per-row action buttons (Send to Calculator / Paper trade / Expected
-# Move) for a signal table's "actions" column. Emits to_calc / to_paper / to_em
-# (Calculator / Paper trade / Expected Move) with the row dict.
-_ACTIONS_SLOT = """
-<q-td :props="props" auto-width>
-  <q-btn dense flat round size="sm" icon="calculate" color="primary"
-         @click.stop="() => $parent.$emit('to_calc', props.row)">
-    <q-tooltip>Send to Calculator</q-tooltip>
-  </q-btn>
-  <q-btn v-if="props.row._allow_paper" dense flat round size="sm" icon="request_quote" color="secondary"
-         @click.stop="() => $parent.$emit('to_paper', props.row)">
-    <q-tooltip>Send to Paper trade</q-tooltip>
-  </q-btn>
-  <q-btn dense flat round size="sm" icon="show_chart" color="accent"
-         @click.stop="() => $parent.$emit('to_em', props.row)">
-    <q-tooltip>Expected Move</q-tooltip>
-  </q-btn>
-</q-td>
-"""
-
-
-def add_row_actions(table, get_signal):
-    """Add per-row Calculator / Paper-trade / Expected Move buttons to a signal table.
-
-    ``get_signal(row)`` maps a clicked display row to its raw engine signal.
-    """
-    table.add_slot("body-cell-actions", _ACTIONS_SLOT)
-    table.on("to_calc", lambda e: send_to_calculator(get_signal(e.args)))
-    table.on("to_paper", lambda e: send_to_paper(get_signal(e.args)))
-    table.on("to_em", lambda e: send_to_expected_move(signal_to_em_payload(get_signal(e.args))))
-
-
+# The Market Scanner's per-row slot (``_ACTIONS_SLOT`` / ``add_row_actions``)
+# lived here too, until 2026-12-05: the Scanner's buttons moved into its detail
+# panel in the 2026-09-19 page-kit migration and nothing mounted it after.
+#
 # The single per-row Expected Move action (``_EM_ACTION_SLOT`` /
 # ``add_expected_move_action``) lived here for the two tables that wanted that
 # button alone - Paper Trades and Captured Signals. Both moved Expected Move
 # into the detail panel's footer on 2026-09-19 (the row-actions column went with
 # it), leaving the helper with no callers, so it was deleted rather than left as
-# a slot nothing mounts. The multi-button slots below are still live: the Market
-# Scanner and the Strategy Finder mount them.
+# a slot nothing mounts. The multi-button slot below is still live: the Strategy
+# Finder mounts it.
 
 # Per-row actions for the multi-strategy swing table: Calculator + Expected Move
 # for ALL rows; Paper trade ONLY when the row is a credit-creditable structure

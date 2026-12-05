@@ -119,11 +119,6 @@ services/options_svc/data/
 services/news_svc/data/
 services/xfeed_svc/data/
 services/feed_svc/data/
-# Thumbnail captures for the Live Desk's grid, RETIRED 2026-12-05 with the
-# timer that wrote them. Still ignored: the box that served them may hold the
-# last set, and an untracked file there would dirty prod's tree, which
-# tools/promote.sh refuses. Delete deploy/site/live/ on the box at leisure.
-deploy/site/live/*.webp
 
 # The published market reports behind report.html. Written on the operator's
 # workstation (outside this repo) and uploaded into the served root on the box

@@ -225,8 +225,8 @@ def test_send_to_expected_move_navigates(monkeypatch):
 
 
 def test_actions_slot_has_expected_move_button():
-    assert "to_em" in handoff._ACTIONS_SLOT
-    assert "show_chart" in handoff._ACTIONS_SLOT
+    assert "to_em" in handoff._STRATEGY_ACTIONS_SLOT
+    assert "show_chart" in handoff._STRATEGY_ACTIONS_SLOT
 
 
 def test_send_to_expected_move_no_symbol_does_not_navigate(monkeypatch):

@@ -270,7 +270,7 @@ plus `chain_grid_rows`/`cell_text`/`parse_columns`), **`entry.py`** (PURE —
 and **`handoff.py`** (cross-page
 signal hand-off — Scanner/Swing "Send to Calculator" via a module-level `_pending`
 stash + "Send to Paper trade" which enqueues a `paper_create` command on
-`cmd:options`, plus the shared `add_row_actions` per-row action-button slot, **and the
+`cmd:options`, plus the Strategy Finder's `add_strategy_row_actions` per-row action-button slot, **and the
 Calculator legs stash** (`send_to_calculator_legs`/`take_pending_calculator_legs`, used
 by multi-leg Send to Calculator — the Simulator↔Calculator copy stashes were removed
 2026-09-12 when the two pages began sharing ONE position via

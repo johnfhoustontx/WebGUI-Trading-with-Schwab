@@ -13,106 +13,12 @@ import pytest
 from pages import trade
 
 
-def test_verdict_text_class_maps_states():
-    assert trade.verdict_text_class("BUY") == "text-[#2e7d32]"
-    assert trade.verdict_text_class("buy") == "text-[#2e7d32]"
-    assert trade.verdict_text_class("SELL") == "text-[#c62828]"
-    assert trade.verdict_text_class("HOLD") == "text-[#f9a825]"
-    assert trade.verdict_text_class(None) == "text-[#f9a825]"  # default amber
-
-
-def test_bias_text_class_maps_states():
-    assert trade.bias_text_class("BULLISH") == "text-[#2e7d32]"
-    assert trade.bias_text_class("BEARISH") == "text-[#c62828]"
-    assert trade.bias_text_class("NEUTRAL") == "text-[#f9a825]"
-    assert trade.bias_text_class("") == "text-[#f9a825]"
-
-
-def test_momentum_rows_formats_and_handles_missing():
-    rows = trade.momentum_rows({"rsi": 55.0, "adx": 22.4, "macd_hist": 0.4321,
-                                "vwap": 211.0, "relative_volume": 1.34})
-    d = dict(rows)
-    assert d["RSI"] == "55.0"
-    assert d["MACD histogram"] == "0.432"  # 3 decimals
-    assert d["VWAP"] == "211.00"
-    assert d["Relative Volume"] == "1.34"
-
-
-def test_momentum_rows_missing_value_is_dash():
-    rows = dict(trade.momentum_rows({"rsi": None, "adx": 10.0, "macd_hist": 0.0,
-                                     "vwap": None, "relative_volume": 1.0}))
-    assert rows["RSI"] == "—"
-    assert rows["VWAP"] == "—"
-
-
-def test_momentum_rows_empty():
-    assert trade.momentum_rows({}) == []
-    assert trade.momentum_rows(None) == []
-
-
-def test_breakdown_rows():
-    v = {"breakdown": [
-        {"factor": "ema_alignment", "weight": 20, "raw_score": 60, "contribution": 12.0},
-        {"factor": "adx", "weight": 10, "raw_score": 5, "contribution": 0.49},
-    ]}
-    rows = trade.breakdown_rows(v)
-    assert rows[0] == {"factor": "EMA alignment", "weight": 20,
-                       "raw_score": 60, "contribution": 12.0}
-    assert rows[1]["factor"] == "ADX"  # snake_case key humanized
-    assert rows[1]["contribution"] == 0.5  # rounded to 1 dp
-
-
-def test_breakdown_rows_empty():
-    assert trade.breakdown_rows({}) == []
-    assert trade.breakdown_rows(None) == []
-
-
-def test_alignment_rows():
-    ema = {"timeframes": [
-        {"timeframe": "daily", "status": "BULLISH", "ema12": 1},
-        {"timeframe": "5min", "status": "MIXED"},
-    ]}
-    assert trade.alignment_rows(ema) == [
-        {"timeframe": "daily", "status": "BULLISH"},
-        {"timeframe": "5min", "status": "MIXED"},
-    ]
-
-
-def test_fundamentals_rows_formats_percents_and_margin():
-    rows = dict(trade.fundamentals_rows({
-        "pe_ratio": 28.0, "peg_ratio": 0.8, "rev_growth_ttm": 0.20,
-        "eps_growth_ttm": 0.25, "roe": 1.41, "margin_expanding": True,
-        "days_to_earnings": None,
-    }))
-    assert rows["P/E"] == "28.00"
-    assert rows["PEG"] == "0.80"
-    assert rows["Revenue growth"] == "20.00%"
-    assert rows["ROE"] == "141.00%"
-    assert rows["Margins"] == "expanding"
-    assert "Earnings in" not in rows  # None days-to-earnings omitted
-
-
-def test_fundamentals_rows_missing_and_contracting():
-    rows = dict(trade.fundamentals_rows({
-        "pe_ratio": None, "margin_expanding": False, "days_to_earnings": 12,
-    }))
-    assert rows["P/E"] == "—"
-    assert rows["Revenue growth"] == "—"
-    assert rows["Margins"] == "contracting"
-    assert rows["Earnings in"] == "12 days"
-
-
-def test_fundamentals_rows_empty():
-    assert trade.fundamentals_rows({}) == []
-    assert trade.fundamentals_rows(None) == []
-
-
 class TestTheModuleIsPureNow:
     """``render`` is DELETED (2026-09-20). Nothing routed it: ``main.py`` sends
     ``/trade`` to ``trade_overview``, and the only reference to ``trade.render``
     anywhere in the repo was the ``assert callable(trade.render)`` that used to
     stand here. What the module is FOR is its pure helpers, and those are live —
-    sixteen names across five siblings, every one used at least twice."""
+    fifteen names across five siblings, and nothing else public."""
 
     IMPORTED_BY_SIBLINGS = (
         # trade_shell
@@ -121,7 +27,6 @@ class TestTheModuleIsPureNow:
         "humanize_factor",
         # trade_overview
         "dealer_rows", "gate_rows", "short_gate_rows", "swing_headline",
-        "verdict_text_class",
         # trade_evidence
         "live_ic_decay_note", "live_ic_line", "live_ic_split_line",
         "model_staleness", "swing_exposure_note", "swing_model_meta",
@@ -151,6 +56,31 @@ class TestTheModuleIsPureNow:
     def test_every_name_a_sibling_imports_survives(self, name):
         assert callable(getattr(trade, name))
 
+    def test_every_public_builder_is_imported_by_a_screen(self):
+        """A builder no screen imports is dead code with a test suite (2026-12-05:
+        sixteen of them were, kept alive only by their own tests). Read the
+        siblings' ``from pages.trade import`` lines, not this list, so the check
+        cannot agree with itself."""
+        import ast
+        import pathlib
+        pages_dir = pathlib.Path(trade.__file__).resolve().parent
+        imported = set()
+        for path in pages_dir.glob("*.py"):
+            if path.name == "trade.py":
+                continue
+            for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+                if isinstance(node, ast.ImportFrom) and node.module == "pages.trade":
+                    imported.update(a.name for a in node.names)
+        tree = ast.parse(inspect.getsource(trade))
+        public = {n.name for n in tree.body
+                  if isinstance(n, ast.FunctionDef) and not n.name.startswith("_")}
+        # A builder another builder calls (``swing_tilt`` for ``swing_headline``)
+        # is used even though no screen names it.
+        called = {n.func.id for n in ast.walk(tree)
+                  if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)}
+        assert public - imported - called == set(), "no screen imports these"
+        assert imported == set(self.IMPORTED_BY_SIBLINGS)
+
     def test_the_module_builds_nothing(self):
         """No widget, no bus, no CSS: the render-only imports go with it, and
         that is what makes this a pure module rather than a page with its
@@ -174,22 +104,6 @@ class TestTheModuleIsPureNow:
         for gone in ("ui", "bus_client", "_busy", "time",
                      "select_all_on_focus", "QUASAR_INTERNAL_CSS", "guard"):
             assert gone not in used, f"trade.py still uses {gone!r}"
-
-
-def test_seed_symbol():
-    assert trade.seed_symbol({"symbol": "TSLA"}) == "TSLA"
-    assert trade.seed_symbol(None) == "AAPL"
-    assert trade.seed_symbol({}) == "AAPL"
-
-
-def test_should_request():
-    # changed symbol fires immediately; an identical repeat within the window is
-    # deduped (collapses the blur-then-click double fire); a repeat after the
-    # window is a deliberate refresh; empty never fires.
-    assert trade.should_request("TSLA", "AAPL", 0.1) is True
-    assert trade.should_request("tsla", "TSLA", 0.1) is False
-    assert trade.should_request("TSLA", "TSLA", 2.0) is True
-    assert trade.should_request("   ", "AAPL", 9.0) is False
 
 
 def test_should_open_tab():
@@ -235,14 +149,6 @@ def test_swing_tilt_unranked_without_percentile():
     assert trade.swing_tilt(None) == ("unranked · no clear edge", "neutral")
 
 
-def test_tilt_text_class_maps_tones():
-    assert trade.tilt_text_class("pos") == "text-[#2e7d32]"
-    assert trade.tilt_text_class("neg") == "text-[#c62828]"
-    assert trade.tilt_text_class("neutral") == "text-[#f9a825]"
-    assert trade.tilt_text_class("nonsense") == "text-[#f9a825]"  # default amber
-    assert trade.tilt_text_class(None) == "text-[#f9a825]"
-
-
 def test_swing_headline_tilt_and_line():
     head = trade.swing_headline(_SM)
     # the percentile lives in `tilt` (the ranked read), NOT in `line`
@@ -265,21 +171,6 @@ def test_swing_headline_none_tolerant():
     # None/empty both degrade to None (the page renders legacy-only in that case).
     assert trade.swing_headline(None) is None
     assert trade.swing_headline({}) is None
-
-
-def test_swing_contrib_rows_formats_signed_and_ic():
-    rows = trade.swing_contrib_rows(_SM)
-    assert rows[0] == {"factor": "12-1 momentum", "z": "+1.63", "weight": "+0.211",
-                       "contribution": "+0.343", "ic": "+0.041"}
-    assert rows[1]["z"] == "-0.88" and rows[1]["weight"] == "-0.150"
-    assert rows[1]["ic"] == "-0.066"
-    assert rows[2]["ic"] == "—"  # None IC renders as a dash
-
-
-def test_swing_contrib_rows_empty():
-    assert trade.swing_contrib_rows(None) == []
-    assert trade.swing_contrib_rows({}) == []
-    assert trade.swing_contrib_rows({"contributions": []}) == []
 
 
 def test_swing_model_meta():
@@ -329,44 +220,7 @@ def test_humanize_factor_known_and_fallback():
     assert trade.humanize_factor(None) == ""
 
 
-def test_humanize_reason_swaps_leading_key():
-    assert trade.humanize_reason("growth_quality (+16)") == "Growth quality (+16)"
-    assert trade.humanize_reason("rs_vs_sector (-10)") == "Relative strength vs sector (-10)"
-    # a reason that is not "<key> (+score)" is returned unchanged
-    assert trade.humanize_reason("Insufficient fundamental data") == "Insufficient fundamental data"
-    assert trade.humanize_reason("") == ""
-    assert trade.humanize_reason(None) is None
-
-
-
-
 # ── two-sided reads (Phase 2, task 2.5) ──────────────────────────────────────
-
-class TestClearanceRows:
-    def test_both_sides_render_even_when_one_is_blocked(self):
-        """A blocked side WITH its reasons is a research finding. Rendering
-        only the permitted side would make the reader infer the absence."""
-        dc = {"market": {"summary": "SPY above a rising 200-DMA"},
-              "long": {"state": "cleared", "reasons": ["SPY above a rising 200-DMA"]},
-              "short": {"state": "relative_only",
-                        "reasons": ["SPY above a rising 200-DMA",
-                                    "committed direction is Softening"]}}
-        rows = trade.clearance_rows(dc)
-        assert [r["side"] for r in rows] == ["Long", "Short"]
-        assert rows[1]["state"] == "relative only"
-        assert len(rows[1]["reasons"]) == 2
-
-    def test_absent_clearance_renders_nothing_rather_than_a_placeholder(self):
-        assert trade.clearance_rows(None) == []
-        assert trade.clearance_rows({}) == []
-
-    def test_each_state_maps_to_a_finite_palette_class(self):
-        """Data-driven colours map to a FIXED set of static Tailwind classes,
-        never a runtime-built arbitrary value (the house rule)."""
-        seen = {trade.clearance_text_class(s)
-                for s in ("cleared", "relative_only", "blocked", "nonsense", None)}
-        assert seen <= set(trade.CLEARANCE_TEXT_CLASSES)
-
 
 class TestDealerRows:
     def test_a_collected_fresh_row_yields_readable_fields(self):
@@ -399,29 +253,6 @@ class TestDealerRows:
         assert "Call wall" not in labels and "Put wall" not in labels
 
 
-class TestPeerRow:
-    PEERS = {"sector": "Technology", "rank": 3, "n": 5,
-             "strongest": {"symbol": "NVDA", "score": 91},
-             "weakest": {"symbol": "INTC", "score": 12},
-             "above": {"symbol": "AVGO", "score": 74},
-             "below": {"symbol": "MSFT", "score": 66},
-             "ranked": [{"symbol": "NVDA", "score": 91}]}
-
-    def test_names_the_placement_in_words(self):
-        line = trade.peer_line(self.PEERS, "AAPL")
-        assert "3rd of 5" in line and "Technology" in line
-
-    def test_absent_peers_render_nothing(self):
-        assert trade.peer_line(None, "AAPL") == ""
-        assert trade.peer_line({"ranked": []}, "AAPL") == ""
-
-    def test_peer_chips_carry_every_named_peer(self):
-        chips = trade.peer_chips(self.PEERS, "AAPL")
-        syms = {c["symbol"] for c in chips}
-        assert {"NVDA", "AVGO", "MSFT", "INTC"} <= syms
-        assert all(c["role"] for c in chips)
-
-
 class TestShortGateRows:
     def test_short_gates_render_separately_from_long_ones(self):
         v = {"gates_triggered": ["Below 200EMA: cannot be BUY"],
@@ -433,27 +264,6 @@ class TestShortGateRows:
     def test_a_verdict_without_short_gates_is_fine(self):
         assert trade.short_gate_rows({"gates_triggered": []}) == []
         assert trade.short_gate_rows(None) == []
-
-
-class TestEarningsCoverageNote:
-    def test_an_unlisted_symbol_says_the_date_is_UNKNOWN(self):
-        """The gate's silence must not read as an all-clear. Alpha Vantage's
-        coverage is measurably patchy (MSFT/AMZN/META absent while AAPL and
-        GOOGL are listed on the same cycle), so an unlisted symbol has to say
-        so rather than let the reader infer 'no earnings'."""
-        note = trade.earnings_note("not_listed", None)
-        assert "unknown" in note.lower()
-        assert "no earnings" not in note.lower()
-
-    def test_a_covered_symbol_with_nothing_scheduled_can_say_so_plainly(self):
-        note = trade.earnings_note("none_scheduled", None)
-        assert "none scheduled" in note.lower()
-
-    def test_a_known_date_is_reported_with_its_distance(self):
-        assert "12 days" in trade.earnings_note("upcoming", 12)
-
-    def test_no_coverage_information_renders_nothing(self):
-        assert trade.earnings_note(None, None) == ""
 
 
 class TestTradePlanRows:
