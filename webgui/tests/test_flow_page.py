@@ -425,20 +425,32 @@ def test_the_public_status_line_counts_only_what_it_shows(monkeypatch):
     assert flow.status_text(view) == "2 alerts today · 2026-10-01"
 
 
-def test_kind_options_drop_hidden_hiro_kinds_only_while_hiding():
-    rows = flow.alert_rows({"alerts": [_XO]})
-    full = flow.kind_options(rows, hiding=False)
-    assert full == flow._KIND_LABEL
-    hidden = flow.kind_options(rows, hiding=True)
-    assert "hiro_surge" not in hidden and "hiro_flip" not in hidden
-    assert set(hidden) == set(flow._KIND_LABEL) - {"hiro_surge", "hiro_flip"}
+def test_kind_options_drop_a_hiro_kind_only_when_the_service_held_it_back():
+    """The website leaves out a HIRO kind only when today's alerts carry one of
+    that kind stamped ``public: False`` (the flag, never ``[hiro]`` config). A
+    kind with no alerts today is offered as the app offers it, with its 0."""
+    held = {"alerts": [_XO, {**_HS, "id": "h", "public": False}]}
+    rows = flow.alert_rows({"alerts": [_XO]})      # what the website renders
+    assert flow.kind_options(rows, hiding=False) == flow._KIND_LABEL
+    opts = flow.kind_options(rows, hiding=True, held=flow.held_kinds(held))
+    assert set(opts) == set(flow._KIND_LABEL) - {"hiro_surge"}
 
 
-def test_kind_options_keep_a_hiro_kind_that_is_visible():
-    """Once [hiro].public is on, a visible HIRO row brings its kind back."""
-    rows = flow.alert_rows({"alerts": [{**_HS, "public": True}]})
-    opts = flow.kind_options(rows, hiding=True)
-    assert "hiro_surge" in opts and "hiro_flip" not in opts
+def test_a_quiet_day_still_offers_every_hiro_kind_on_the_website():
+    """2026-12-04: no Hedging reversal fired, and the website dropped the chip
+    the app showed as "Hedging reversal 0"."""
+    view = {"alerts": [_XO, {**_HS, "public": True}]}
+    rows = flow.alert_rows(view)
+    opts = flow.kind_options(rows, hiding=True, held=flow.held_kinds(view))
+    assert opts == flow._KIND_LABEL
+
+
+def test_held_kinds_reads_only_hiro_alerts_stamped_not_public():
+    view = {"alerts": [{**_HS, "public": False}, {**_XO, "public": False},
+                       {**_HS, "type": "hiro_flip", "public": True}]}
+    assert flow.held_kinds(view) == frozenset({"hiro_surge"})
+    assert flow.held_kinds(None) == frozenset()
+    assert flow.held_kinds({"alerts": "junk"}) == frozenset()
 
 
 def test_the_gamma_sides_moved_with_their_kind():

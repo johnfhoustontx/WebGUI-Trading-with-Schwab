@@ -728,16 +728,30 @@ def followup_title(view):
 _NON_PUBLIC_KINDS = ("hiro_surge", "hiro_flip")
 
 
-def kind_options(rows, hiding):
+def held_kinds(view):
+    """The HIRO kinds the service held back today: an alert of that kind is
+    stamped ``public: False``. Read from the flag on the alert, never from
+    ``[hiro]`` config. PURE."""
+    alerts = view.get("alerts") if isinstance(view, dict) else None
+    if not isinstance(alerts, list):
+        return frozenset()
+    return frozenset(a.get("type") for a in alerts
+                     if isinstance(a, dict) and a.get("public") is False
+                     and a.get("type") in _NON_PUBLIC_KINDS)
+
+
+def kind_options(rows, hiding, held=frozenset()):
     """The "Alert type" picker's options. While hiding non-public alerts, a
-    HIRO kind with no VISIBLE row is left out, so the public picker never
-    offers a type it will never show; once ``[hiro].public`` puts one on screen
-    its kind comes back. Otherwise every kind. PURE."""
+    HIRO kind the service HELD BACK today (:func:`held_kinds`) and with no
+    visible row is left out, so the public picker never offers a type it is
+    hiding. A kind with no alerts at all is offered, with its 0, as the app
+    offers it: on 2026-12-04 a quiet day dropped "Hedging reversal" from the
+    website alone. Otherwise every kind. PURE."""
     if not hiding:
         return dict(_KIND_LABEL)
     seen = {r.get("_kind_key") for r in rows or () if isinstance(r, dict)}
     return {k: v for k, v in _KIND_LABEL.items()
-            if k not in _NON_PUBLIC_KINDS or k in seen}
+            if k not in held or k in seen}
 
 
 # ── the "Alert type" chips, and remembering them ────────────────────────────
@@ -946,7 +960,9 @@ def render():
     def _paint_chips():
         """Rebuild the chip row — only when a count or a state moved, since
         the 2 s age tick reaches here too."""
-        chips = kind_chips(state["rows"], kind_options(state["rows"], hiding),
+        chips = kind_chips(state["rows"],
+                           kind_options(state["rows"], hiding,
+                                        held_kinds(state.get("payload"))),
                            state["hidden"], state["symbol"])
         if chips == state["chips"]:
             return
