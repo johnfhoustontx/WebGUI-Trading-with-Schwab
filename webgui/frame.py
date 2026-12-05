@@ -1190,6 +1190,11 @@ def build(active: str, *, owner: OwnerHooks | None,
     children = _group_children(active)
     if owner is None:
         children = [c for c in children or () if route_for(c[0]) is not None]
+        # A group the website publishes ONE page of (Trade Analyzer: only the
+        # Rank Board) gets no strip: a single tab leads nowhere. The page keeps
+        # the flat pages' subtab slot below instead.
+        if len(children) < 2:
+            children = []
     if children:
         with ui.element("div").classes("w-full px-2 pt-1"):
             strip = ui.tabs(value=active).classes("compact-tabs w-full").props(

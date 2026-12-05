@@ -165,8 +165,9 @@ def test_a_partly_published_group_lands_on_its_first_published_child():
     links = [e for e in made if isinstance(e, ui.link)]
     assert "/rrg" in [e._props.get("href") for e in links]
     assert "/market" not in _targets(made)
-    tabs = [e for e in made if isinstance(e, ui.tab)]
-    assert [t._props.get("name") for t in tabs] == ["/sentiment/rrg"]
+    # One published child: no strip at all (a single tab leads nowhere), and
+    # never a tab for the unpublished pages.
+    assert not [e for e in made if isinstance(e, ui.tab)]
 
 
 def test_public_frame_builds_no_dots_or_badges(published):
@@ -447,6 +448,30 @@ def test_a_tool_this_origin_does_not_serve_has_no_tab():
     finally:
         shell.unpublish()
     assert names == ["/options/calculator", "/options/expected-move"]
+
+
+def test_a_group_with_one_published_page_draws_no_strip():
+    """The website publishes ONE of Trade Analyzer's four screens (the Rank
+    Board). A strip of one tab is a control that goes nowhere; the page keeps
+    the flat pages' subtab slot instead."""
+    import shell
+    from nicegui import ui
+
+    import frame
+    shell.publish({"/trade/board": "/rank-board", "/desk": "/desk"})
+    try:
+        made = _built("/trade/board")
+        slot = frame._SUBTAB_SLOT["el"]
+    finally:
+        shell.unpublish()
+    assert not [e for e in made if isinstance(e, ui.tabs)]
+    assert slot is not None, "the page lost its subtab slot"
+
+
+def test_the_app_keeps_every_trade_analyzer_tab():
+    import frame
+    _strip_el, names = _strip(_built("/trade/board", owner=_owner([])))
+    assert names == [r for r, _l, _i in frame.TRADE_CHILDREN]
 
 
 # --- the frame's fixed sizes (frame_geometry.py) -----------------------------
