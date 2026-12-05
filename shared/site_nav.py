@@ -155,6 +155,37 @@ def ideas_are_new(now=None, *, path=None) -> bool:
     return moment < until
 
 
+# {path: (mtime_ns, (date, time) or None)}: the button's second line, read
+# again only when the file changes, like the window above.
+_LATEST_CACHE: dict = {}
+_DAY_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_HHMM_RE = re.compile(r"^\d{2}:\d{2}$")
+
+
+def latest_idea(*, path=None):
+    """``("2026-12-04", "14:40")``: the day and Central time the newest idea on
+    the site posted, or None. ``ideas.json`` runs newest first (the first day,
+    and that day's first idea). Never raises."""
+    path = path or IDEAS_LIST
+    key = str(path)
+    try:
+        mtime = pathlib.Path(path).stat().st_mtime_ns
+    except OSError:
+        return None
+    hit = _LATEST_CACHE.get(key)
+    if hit is not None and hit[0] == mtime:
+        return hit[1]
+    try:
+        day = json.loads(pathlib.Path(path).read_text(encoding="utf-8"))["days"][0]
+        date, time = str(day["date"]), str(day["ideas"][0]["time"])
+        latest = (date, time) if _DAY_RE.match(date) and _HHMM_RE.match(time) else None
+    except (OSError, UnicodeDecodeError, ValueError, TypeError, KeyError,
+            IndexError, AttributeError):
+        latest = None
+    _LATEST_CACHE[key] = (mtime, latest)
+    return latest
+
+
 def _mark_new(nav, base) -> str:
     """``nav`` with the "new" tag on its Blog link; unchanged unless there is
     exactly one such link."""

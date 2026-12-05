@@ -644,6 +644,7 @@ structure · what should I act on · what is being said.*
 | **Headlines** | The nine newest stories from Market News, one line each — time (Central), feed, and the headline, which opens the article in a new tab. **All headlines →** opens Market News. It sits beside Live Flow Alerts. How many it shows is a setting: **Settings → Configuration → Market news → Headlines on the Desk** |
 | **Market read** (button, top right) | Opens a popup of seven readings, each marked Tailwind, Headwind or Neutral for stocks, retaken every 15 minutes in the session. The time and the count are the button's second line, and the button glows for five minutes after a new reading. See [The Market read](#the-market-read) |
 | **Market report** (button, top right) | Opens the latest published market report, in full, in a popup. Which report it is is the button's second line, and the button glows for five minutes after a new report |
+| **Trade idea** (button, top right) | Opens the website's Trade ideas page in a new tab. When the newest idea posted is the button's second line, for example "Last idea · 4 Dec · 14:40 CT", and the button glows for ten minutes after a new idea |
 
 **The Desk does not show your positions.** It did until 11 October 2026, in the
 panel Headlines now occupies. Open paper trades are on **Paper Account**, captured

@@ -294,3 +294,33 @@ def test_the_trade_idea_button_glows_while_the_newest_idea_is_new(monkeypatch):
     monkeypatch.setattr(d.site_nav, "ideas_are_new", lambda *a, **k: False)
     d.tick_popups(popup, None, _summary(), {})
     assert d.FRESH_CLASS not in popup.idea_btn._classes
+
+
+# --- its second line: when the last idea posted (2026-12-05) ---------------------
+# Like the Market read and the Market report, the Trade idea button carries a
+# caption under its title, so the three buttons stand the same height.
+
+def test_the_idea_caption_reads_the_last_ideas_day_and_time():
+    assert d.idea_caption(("2026-12-04", "14:40")) == "Last idea · 4 Dec · 14:40 CT"
+
+
+def test_no_idea_still_fills_the_second_line():
+    assert d.idea_caption(None) == d.IDEA_NONE
+    assert d.IDEA_NONE.strip()
+
+
+def test_the_trade_idea_button_carries_the_last_idea_on_line_two(monkeypatch):
+    monkeypatch.setattr(d.site_nav, "latest_idea", lambda *a, **k: ("2026-12-04", "14:40"))
+    popup, _new = _render(monkeypatch, **{"market:summary": _summary()})
+    assert popup.idea_status is popup.idea_btn.caption_label
+    assert popup.idea_status.text == "Last idea · 4 Dec · 14:40 CT"
+    monkeypatch.setattr(d.site_nav, "latest_idea", lambda *a, **k: ("2026-12-05", "08:40"))
+    d.tick_popups(popup, None, _summary(), {})
+    assert popup.idea_status.text == "Last idea · 5 Dec · 08:40 CT"
+
+
+def test_all_three_header_buttons_draw_a_caption_line():
+    """The same kit button, with a caption, for all three: the height follows."""
+    src = inspect.getsource(d.build_popups)
+    for title in ("READ_TITLE", "REPORT_TITLE", "IDEA_TITLE"):
+        assert f'kit.button({title}, icon=' in src and 'caption=' in src

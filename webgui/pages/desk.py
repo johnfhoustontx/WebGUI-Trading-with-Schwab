@@ -883,6 +883,20 @@ REPORT_FRAME_TITLE = "The latest NeuralStrike market report"
 # Right of Market report (2026-12-05): opens the site's Trade ideas page in a
 # new tab, and glows while the newest idea is new (``site_nav.ideas_are_new``).
 IDEA_TITLE = "Trade idea"
+# Its second line, like the other two buttons': when the newest idea on the site
+# posted (``site_nav.latest_idea``), so the three stand the same height.
+IDEA_NONE = "No idea posted yet"
+
+
+def idea_caption(latest):
+    """"Last idea · 4 Dec · 14:40 CT" from ``("2026-12-04", "14:40")``; the
+    no-idea words otherwise, so the line is never empty."""
+    try:
+        date, time_ = latest
+        day = datetime.strptime(date, "%Y-%m-%d")
+    except (TypeError, ValueError):
+        return IDEA_NONE
+    return f"Last idea · {day.day} {day:%b} · {time_} CT"
 
 
 def report_provenance(summ):
@@ -1670,7 +1684,8 @@ def build_popups(actions):
         with ui.row().classes(group) as report_group:
             report_btn = kit.button(REPORT_TITLE, icon="article", caption="")
         with ui.row().classes(group) as idea_group:
-            idea_btn = kit.button(IDEA_TITLE, icon="lightbulb", caption="").props(
+            idea_btn = kit.button(IDEA_TITLE, icon="lightbulb",
+                                  caption=idea_caption(site_nav.latest_idea())).props(
                 f'href="{site_nav.IDEAS_URL}" target="_blank"')
     read_status_lbl, report_status = read_btn.caption_label, report_btn.caption_label
     read_dlg = kit.info_dialog(READ_TITLE, width="w-[1040px]")
@@ -1695,7 +1710,7 @@ def build_popups(actions):
     report_btn.on_click(guard(report_dlg.open))
     return SimpleNamespace(
         read_btn=read_btn, report_btn=report_btn, glow_min=GLOW_FRESH_MIN,
-        idea_group=idea_group, idea_btn=idea_btn,
+        idea_group=idea_group, idea_btn=idea_btn, idea_status=idea_btn.caption_label,
         read_group=read_group, read_status=read_status_lbl, read_dialog=read_dlg,
         read_head=read_head, read_body=read_body,
         report_group=report_group, report_status=report_status,
@@ -1795,10 +1810,14 @@ def tick_popups(popup, read_view, summary_view, memo):
     """The one-second clock's share of the header buttons: the read's caption
     greys when it stops updating, and each glow goes out when its window
     ends. None waits for a new view to arrive. The Trade idea button's window
-    is ``ideas.json``'s own, read through an mtime cache."""
+    is ``ideas.json``'s own, read through an mtime cache, and so is its second
+    line, rewritten only when it changes."""
     paint_read(popup, read_view, memo, force=False)
     _glow_report(popup, summary_view)
     _set_glow(popup.idea_btn, site_nav.ideas_are_new())
+    caption = idea_caption(site_nav.latest_idea())
+    if popup.idea_status.text != caption:
+        popup.idea_status.text = caption
 
 
 # ── the page ─────────────────────────────────────────────────────────────────

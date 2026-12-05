@@ -367,8 +367,10 @@ strip). The same buttons and popups are on the **public live Desk**
 (`live.neuralstrike.co/desk`).
 
 To the right of Market report sits **Trade idea**: it opens the website's
-**Trade ideas** page (`neuralstrike.co/ideas.html`) in a new tab, and glows for
-ten minutes after a new idea is posted there (Settings → Configuration → Push
+**Trade ideas** page (`neuralstrike.co/ideas.html`) in a new tab. Its second
+line, like the other two buttons', says when the newest idea posted, for example
+"Last idea · 4 Dec · 14:40 CT" ("No idea posted yet" before the first), and it
+glows for ten minutes after a new idea is posted there (Settings → Configuration → Push
 notifications → Public site → *Trade idea button glows for*; 0 turns the glow
 off).
 

@@ -174,7 +174,8 @@ on · what is being said.*
   time is *Glow the Desk's buttons for* under Settings → Configuration →
   Market read).
 - **Trade idea** (button, right of Market report) — opens the website's
-  **Trade ideas** page in a new tab. It glows for ten minutes after a new idea
+  **Trade ideas** page in a new tab. Under its name it shows when the newest idea
+  posted ("Last idea · 4 Dec · 14:40 CT"). It glows for ten minutes after a new idea
   reaches that page (*Trade idea button glows for* under Settings →
   Configuration → Push notifications → Public site).
 

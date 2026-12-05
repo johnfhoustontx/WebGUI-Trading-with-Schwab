@@ -4,7 +4,17 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-05 (**Market Dashboard gets its own menu row; the active tab glows.**)
+**Last updated:** 2026-12-05 (**The Desk's Trade idea button gets a second line.**)
+
+- The Desk's **Trade idea** button stood shorter than Market read and Market
+  report: it was built with an empty caption. Its second line now says when the
+  newest idea on the site posted ("Last idea · 4 Dec · 14:40 CT", or "No idea
+  posted yet"), read from `ideas.json` (newest day first, newest idea first) by
+  `site_nav.latest_idea` through an mtime cache, and rewritten by the Desk's
+  one-second clock only when it changes. All three buttons measured 41 px in
+  the page harness. User Guide, Reference Guide and `page_help.py` updated.
+
+**Prior —** 2026-12-05 (**Market Dashboard gets its own menu row; the active tab glows.**)
 
 - **Market Dashboard** (`/market`) leaves the Trend & Sentiment tab strip for a
   rail row of its own in the caption-less landing block, between Desk and

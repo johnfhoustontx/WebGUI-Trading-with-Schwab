@@ -484,3 +484,36 @@ def test_a_new_post_is_seen_without_a_restart(tmp_path):
 
 def test_the_ideas_page_address_is_on_the_site():
     assert site_nav.IDEAS_URL == f"https://{repo_paths.SITE_HOST}/ideas.html"
+
+
+# ── the Trade idea button's second line: when the newest idea posted ────────
+# ideas.json runs newest first: the first day, and that day's first idea.
+
+def test_the_latest_idea_is_the_first_day_and_its_first_idea(tmp_path):
+    path = _ideas(tmp_path, {"days": [
+        {"date": "2026-12-04", "ideas": [{"time": "14:40"}, {"time": "13:40"}]},
+        {"date": "2026-12-03", "ideas": [{"time": "14:40"}]}]})
+    assert site_nav.latest_idea(path=path) == ("2026-12-04", "14:40")
+
+
+def test_no_readable_idea_is_none(tmp_path):
+    assert site_nav.latest_idea(path=tmp_path / "missing.json") is None
+    assert site_nav.latest_idea(path=_ideas(tmp_path, {"days": []})) is None
+    assert site_nav.latest_idea(
+        path=_ideas(tmp_path, {"days": [{"date": "2026-12-04", "ideas": []}]})) is None
+    assert site_nav.latest_idea(
+        path=_ideas(tmp_path, {"days": [{"date": "x", "ideas": [{"time": "14:40"}]}]})) is None
+    bad = tmp_path / "bad.json"
+    bad.write_text("{not json", encoding="utf-8")
+    assert site_nav.latest_idea(path=bad) is None
+
+
+def test_a_new_idea_is_read_without_a_restart(tmp_path):
+    import os
+    path = _ideas(tmp_path, {"days": [{"date": "2026-12-04", "ideas": [{"time": "13:40"}]}]})
+    assert site_nav.latest_idea(path=path) == ("2026-12-04", "13:40")
+    path.write_text(json.dumps({"days": [{"date": "2026-12-04",
+                                          "ideas": [{"time": "14:40"}]}]}), encoding="utf-8")
+    later = path.stat().st_mtime + 5
+    os.utime(path, (later, later))
+    assert site_nav.latest_idea(path=path) == ("2026-12-04", "14:40")
