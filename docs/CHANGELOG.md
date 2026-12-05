@@ -4,7 +4,17 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-04 (**The Options books, Net Prem and the hedging chips on the website.**)
+**Last updated:** 2026-12-04 (**Fix: the website's Net Prem tab drew nothing.**)
+
+- Checked live after the promote of `da3e2a0`, the new Net Prem tab on
+  `live.neuralstrike.co/gamma` read "Nothing to plot yet" while `/net-premium`
+  drew the chart: the public build of the page never read
+  `options:net_premium`. Its first load now reads it (off the loop, shared by every
+  tab at one version) and its 2-second poll probes it (`polled_views(public=True)`).
+- Tests now drive the public page's own load and poll into the Net Prem panel
+  (`test_gamma_public_page.py`); the earlier test checked only that the tab existed.
+
+**Prior —** 2026-12-04 (**The Options books, Net Prem and the hedging chips on the website.**)
 
 - `live.neuralstrike.co` publishes four more Options pages, read-only, at the
   owner's request: **Income** at `/income`, **Captured Signals** at

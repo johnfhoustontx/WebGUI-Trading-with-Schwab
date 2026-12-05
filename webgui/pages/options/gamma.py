@@ -2212,10 +2212,13 @@ def polled_views(symbol, view, public=False) -> list[str]:
     gamma snapshot (see :func:`reads_snapshot`).
 
     The PUBLIC page (``public=True``, ``symbol`` = the one on screen) probes
-    the collector status, the hot-set status and that symbol's published
-    snapshot, and nothing else: it has no Net Prem view and no reports."""
+    the collector status, the hot-set status, that symbol's published snapshot
+    and the net-premium view its Net Prem tab draws (since 2026-12-04, the
+    same view the /net-premium screen has always read), and nothing else: no
+    reports."""
     if public:
-        return ["options:gex_status", _pg.STATUS_VIEW, snapshot_view(symbol)]
+        return ["options:gex_status", _pg.STATUS_VIEW, snapshot_view(symbol),
+                "options:net_premium"]
     out = list(_POLL_ALWAYS)
     if reads_snapshot(view):
         out.append(snapshot_view(symbol))
@@ -4181,6 +4184,7 @@ def render(symbol: str | None = None, view: str | None = None,
             probe = polled_views(_current_symbol(), None, public=True)
             v = bus_client.read_versions(probe)
             await _maybe_repaint(v[_sv()])
+            await _maybe_repaint_netprem(v["options:net_premium"])
             _maybe_repaint_status(v["options:gex_status"])
             if v[_pg.STATUS_VIEW] != seen.get("pub_status"):
                 seen["pub_status"] = v[_pg.STATUS_VIEW]
@@ -4497,6 +4501,10 @@ def render(symbol: str | None = None, view: str | None = None,
         _set_symbol(sym)
         symbol_in.on_value_change(_on_public_pick)
         await _public_switch(sym)
+        # The Net Prem tab's payload, read off the loop now (shared by every tab
+        # at one version) so switching to it paints at once, as the private
+        # page's _initial_load does. It repaints only if that tab is on screen.
+        await _maybe_repaint_netprem(bus_client.read_version("options:net_premium"))
 
     @guard_async
     async def _initial_load():

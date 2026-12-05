@@ -114,9 +114,11 @@ def test_the_build_never_reads_a_private_key():
         _rendered(public=True)
     finally:
         bus_client.read, bus_client.read_version = orig
+    # ``options:net_premium`` is not on this list: the public Net Prem tab draws
+    # it (as the /net-premium screen always has), read off the loop by the
+    # timers below, never by the build.
     for private in ("options:gamma", "options:gamma_symbols", "options:gamma_explain",
-                    "options:gamma_analyze", "options:gamma_briefings",
-                    "options:net_premium"):
+                    "options:gamma_analyze", "options:gamma_briefings"):
         assert private not in seen, private
     assert pg.SYMBOLS_VIEW in seen and pg.STATUS_VIEW in seen
 
@@ -131,7 +133,75 @@ def test_the_poll_follows_the_symbol_on_screen():
     finally:
         bus_client.read_versions = orig
     assert asked == [gamma.polled_views("$SPX", None, public=True)]
-    assert asked[0] == ["options:gex_status", pg.STATUS_VIEW, "options:gamma_pub:$SPX"]
+    assert asked[0] == ["options:gex_status", pg.STATUS_VIEW, "options:gamma_pub:$SPX",
+                        "options:net_premium"]
+
+
+def _seed_net_premium(series=None):
+    t = int(T0.timestamp())               # the view stamps seconds
+    if series is None:
+        series = {"SPY": [[t, 2_000_000.0, 1_000_000.0],
+                          [t + 60, 3_000_000.0, 1_000_000.0]]}
+    bus_client.bus().cache_set("cache:options:net_premium", {"series": series})
+
+
+def _panel_html(kids):
+    return " ".join(str(getattr(e, "content", "")) for e in kids
+                    if type(e).__name__ == "Html")
+
+
+def _rendered_in_card():
+    """Like ``_rendered``, but keeps what the test seeded (no bus reset)."""
+    from nicegui import ui
+    with ui.card() as card:
+        gamma.render(public=True)
+    return card, list(card.descendants())
+
+
+def _run_in(card, callback):
+    """Run a timer's coroutine inside the page's slot, as a live client's task
+    does: the Net Prem paint builds a timer of its own."""
+    async def _go():
+        with card:
+            await callback()
+    asyncio.run(_go())
+
+
+def _show_net_prem(kids):
+    """Put the strip on Net Prem. Its own handler is async and needs the
+    event loop; the load and the poll below repaint the view on screen, which
+    is the path that was missing."""
+    tabs = [e for e in kids if type(e).__name__ == "Tabs"
+            and "Net Prem" in {c.props.get("name") for c in e.descendants()}]
+    assert len(tabs) == 1
+    tabs[0].set_value("Net Prem")
+
+
+def test_the_net_prem_tab_draws_the_published_net_premium_after_the_first_load(writes):
+    """The tab joined on 2026-12-04 and drew "Nothing to plot yet" on the live
+    site: the public build never read the view. The first load reads it."""
+    bus_client.reset()
+    _seed_list()
+    _seed_net_premium()
+    card, kids = _rendered_in_card()
+    _show_net_prem(kids)
+    _run_in(card, _timer(kids, "_initial_load_public"))
+    html = _panel_html(kids)
+    assert "SPY" in html
+    assert "Nothing to plot yet" not in html
+
+
+def test_the_net_prem_tab_repaints_when_the_poll_sees_a_new_version(writes):
+    bus_client.reset()
+    _seed_list()
+    _seed_net_premium(series={})
+    card, kids = _rendered_in_card()
+    _show_net_prem(kids)
+    _run_in(card, _timer(kids, "_initial_load_public"))
+    assert "Nothing to plot yet" in _panel_html(kids)
+    _seed_net_premium()
+    _run_in(card, _timer(kids, "_poll"))
+    assert "Nothing to plot yet" not in _panel_html(kids)
 
 
 # ── what it sends ───────────────────────────────────────────────────────────
