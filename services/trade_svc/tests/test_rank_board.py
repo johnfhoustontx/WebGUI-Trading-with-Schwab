@@ -432,3 +432,16 @@ class TestTheMatrixSentinelDoesNotLeak:
         board = _build(matrix={"S00": {"atm_iv": 0.0}})
         row = next(r for r in board["rows"] if r["symbol"] == "S00")
         assert row["atm_iv"] == 0.0
+
+
+def test_the_handler_returns_the_board_it_published(monkeypatch):
+    """The scheduler decides from it whether the rebuild produced a real board."""
+    from shared.bus import Bus
+    from services.trade_svc import handlers as H
+    from services.trade_svc import compute as C
+
+    monkeypatch.setattr(C, "build_rank_board", lambda: _build())
+    bus = Bus(fake=True)
+    got = H.rank_board(bus)
+    assert got == bus.cache_get(H.CACHE_RANK_BOARD).payload
+    assert got["status"] == "ok"

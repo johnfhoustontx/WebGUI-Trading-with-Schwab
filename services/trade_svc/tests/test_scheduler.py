@@ -86,6 +86,7 @@ class _Harness:
                             lambda: (self.now - start).total_seconds())
         monkeypatch.setattr(scheduler, "dividends_config", lambda: dict(C))
         monkeypatch.setattr(scheduler, "earnings_config", lambda: {"enabled": False})
+        monkeypatch.setattr(scheduler, "board_config", lambda: {"enabled": False})
         monkeypatch.setattr(scheduler, "_read_last_run", lambda: self.last_run)
         monkeypatch.setattr(scheduler, "_refresh", self.refresh)
         monkeypatch.setattr(scheduler._heartbeat, "tick", self.tick)
@@ -400,3 +401,148 @@ def test_the_day_the_calendar_was_pulled_is_a_central_day(monkeypatch, tmp_path)
                  "'2026-12-01T03:00:00+00:00')")
     conn.commit(), conn.close()
     assert scheduler._earnings_ran() == "2026-11-30"
+
+
+# ── the daily Rank Board rebuild ─────────────────────────────────────────────
+# The board was rebuilt only by the page's Rebuild button, so with nobody
+# pressing it it showed October's scores into December, publicly.
+
+_B = {"enabled": True, "rebuild_at": "07:10", "retry_min": 30}
+
+
+class _Board:
+    def __init__(self, monkeypatch, *, now, status="ok", ran=None, cfg=_B):
+        self.now, self.status, self.ran, self.cfg = now, status, ran, cfg
+        self.calls, self.memo, self.mono, self.bus = 0, {}, 0.0, object()
+        monkeypatch.setattr(scheduler, "_utcnow", lambda: self.now)
+        monkeypatch.setattr(scheduler, "_monotonic", lambda: self.mono)
+        monkeypatch.setattr(scheduler, "board_config", lambda: dict(self.cfg))
+        monkeypatch.setattr(scheduler, "_board_ran", self.board_ran)
+        monkeypatch.setattr(scheduler, "_rebuild_board", self.rebuild)
+
+    def board_ran(self, bus):
+        assert bus is self.bus
+        return self.ran
+
+    def rebuild(self, bus):
+        assert bus is self.bus
+        self.calls += 1
+        if isinstance(self.status, Exception):
+            raise self.status
+        return {"status": self.status}
+
+    def step(self):
+        async def go():
+            await scheduler.board_step(asyncio.get_running_loop(), self.bus, self.memo)
+        asyncio.run(go())
+
+
+def test_the_board_is_rebuilt_once_a_trading_day_at_rebuild_at(monkeypatch):
+    b = _Board(monkeypatch, now=ct("2026-12-07 07:09"))
+    b.step()
+    assert b.calls == 0
+    b.now = ct("2026-12-07 07:10")
+    b.step(), b.step()
+    assert b.calls == 1 and b.memo["ran"] == "2026-12-07"
+    b.now = ct("2026-12-08 07:30")
+    b.step()
+    assert b.calls == 2
+    b.now = ct("2026-12-12 09:00")                          # Saturday
+    b.step()
+    assert b.calls == 2
+
+
+def test_a_board_already_built_today_is_not_rebuilt(monkeypatch):
+    """A restart, or the operator's own Rebuild earlier that morning."""
+    b = _Board(monkeypatch, now=ct("2026-12-07 09:00"), ran="2026-12-07")
+    b.step()
+    assert b.calls == 0 and b.memo["ran"] == "2026-12-07"
+
+
+@pytest.mark.parametrize("bad", ["no_snapshot", "legacy_snapshot", RuntimeError("down")])
+def test_a_board_that_is_not_ok_waits_for_the_retry(monkeypatch, bad):
+    b = _Board(monkeypatch, now=ct("2026-12-07 07:10"), status=bad)
+    b.step()
+    b.mono = 29 * 60
+    b.step()
+    assert b.calls == 1 and "ran" not in b.memo
+    b.mono, b.status = 30 * 60, "ok"
+    b.step()
+    assert b.calls == 2 and b.memo["ran"] == "2026-12-07"
+
+
+def test_the_rebuild_can_be_switched_off(monkeypatch):
+    b = _Board(monkeypatch, now=ct("2026-12-07 09:00"), cfg={**_B, "enabled": False})
+    b.step()
+    assert b.calls == 0
+
+
+def test_the_loop_runs_the_board_step(monkeypatch):
+    seen = []
+
+    async def step(ev, bus, memo):
+        seen.append(bus)
+
+    h = _Harness(monkeypatch, start=ct("2026-12-07 05:00"), passes=2, refresh=_ok)
+    monkeypatch.setattr(scheduler, "board_step", step)
+    h.run()
+    assert len(seen) == 2
+
+
+# ── its config: [board] in config/swing_model.toml ──
+
+def _board_cfg(monkeypatch, table):
+    monkeypatch.setattr(scheduler, "_load_board", lambda: {"board": table})
+    return scheduler.board_config()
+
+
+def test_board_config_reads_the_file(monkeypatch):
+    assert _board_cfg(monkeypatch, {"enabled": True, "rebuild_at": "7:25",
+                                    "retry_min": 45}) == {
+        "enabled": True, "rebuild_at": "07:25", "retry_min": 45}
+
+
+@pytest.mark.parametrize("raw", ["yes", 1, None])
+def test_an_enabled_that_is_not_a_bool_is_off(monkeypatch, raw):
+    assert _board_cfg(monkeypatch, {**_B, "enabled": raw})["enabled"] is False
+
+
+@pytest.mark.parametrize("key,bad", [("rebuild_at", "25:00"), ("rebuild_at", 710),
+                                     ("retry_min", 0), ("retry_min", 2000),
+                                     ("retry_min", True)])
+def test_a_bad_value_is_the_shipped_default(monkeypatch, key, bad):
+    got = _board_cfg(monkeypatch, {**_B, key: bad})
+    assert got[key] == scheduler.BOARD_DEFAULTS["board"][key]
+
+
+def test_the_shipped_file_matches_the_defaults():
+    """The tracked file states what the code ships, so Settings shows it."""
+    import tomllib
+    from repo_paths import SWING_MODEL_TOML
+    with open(SWING_MODEL_TOML, "rb") as f:
+        assert tomllib.load(f)["board"] == scheduler.BOARD_DEFAULTS["board"]
+
+
+# ── what a rebuild does ──
+
+def test_board_ran_is_todays_as_of_only_for_an_ok_board(monkeypatch):
+    from shared.bus import Bus
+    from services.trade_svc import handlers as H
+    bus = Bus(fake=True)
+    assert scheduler._board_ran(bus) is None
+    bus.cache_set(H.CACHE_RANK_BOARD, {"status": "ok", "as_of": "2026-12-07"})
+    assert scheduler._board_ran(bus) == "2026-12-07"
+    bus.cache_set(H.CACHE_RANK_BOARD, {"status": "no_snapshot", "as_of": "2026-12-08"})
+    assert scheduler._board_ran(bus) is None
+
+
+@pytest.mark.parametrize("status,ticks", [("ok", 1), ("no_snapshot", 0)])
+def test_a_rebuild_ticks_the_model_book_only_after_an_ok_board(monkeypatch, status, ticks):
+    """As the page's Rebuild does: the book follows the board."""
+    from services.trade_svc import handlers as H
+    booked = []
+    monkeypatch.setattr(H, "rank_board", lambda bus, args=None: {"status": status})
+    monkeypatch.setattr(H, "model_book", lambda bus, args=None: booked.append(bus))
+    bus = object()
+    assert scheduler._rebuild_board(bus) == {"status": status}
+    assert booked == [bus] * ticks

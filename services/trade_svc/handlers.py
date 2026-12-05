@@ -104,8 +104,9 @@ def analyze(bus, args) -> None:
     bus.publish(EVENT_ANALYSIS, {"version": version})
 
 
-def rank_board(bus, args=None) -> None:
-    """Rebuild and publish the ranked cross-section.
+def rank_board(bus, args=None) -> dict:
+    """Rebuild and publish the ranked cross-section; return the published board
+    (the scheduler reads its ``status``).
 
     ``skip_unchanged`` because the board only moves when the daily universe
     snapshot does: a page polling its version must not repaint on every rebuild
@@ -114,8 +115,10 @@ def rank_board(bus, args=None) -> None:
     a separate ``bus.publish`` call would defeat."""
     board = compute.build_rank_board()
     rb = RankBoard(**{k: board.get(k, d) for k, d in _BOARD_FIELDS.items()})
-    bus.cache_set(CACHE_RANK_BOARD, rb.model_dump(),
+    payload = rb.model_dump()
+    bus.cache_set(CACHE_RANK_BOARD, payload,
                   event=EVENT_RANK_BOARD, skip_unchanged=True)
+    return payload
 
 
 _BOARD_FIELDS = {

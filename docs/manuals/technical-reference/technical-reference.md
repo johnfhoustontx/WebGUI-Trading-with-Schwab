@@ -2370,7 +2370,12 @@ once per session. Push category `portfolio_event`; memory in
 earnings at 06:25 CT, one Alpha Vantage request for the market
 (`config/news.toml [calendar.earnings]`); dividends at 06:40 CT, one quote
 request per symbol, for the watchlist and the stocks under the open option
-trades (`[calendar.dividends]`).
+trades (`[calendar.dividends]`). The same loop rebuilds the **Rank Board** at
+07:10 CT (`config/swing_model.toml [board] rebuild_at`): `handlers.rank_board`,
+then `handlers.model_book` only if the board came back `ok`, skipped when the
+published board is already an `ok` board for today (a Rebuild counts), and
+retried after `retry_min` (30) when it is not. Before the open on purpose: the
+universe snapshot's daily bars end at the previous session's close.
 
 **Stop notices** (`services/portfolio_svc/stop_alerts.py`,
 `config/portfolio.toml [stop_alerts]`). Every `interval_sec` (5) while

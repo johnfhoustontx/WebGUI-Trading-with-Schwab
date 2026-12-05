@@ -4812,7 +4812,7 @@ the shortlist you start from rather than the verdict you end on.
 | | |
 |---|---|
 | Service | `trade_svc` (:8213), `cache:trade:rank_board` |
-| Trigger | Rebuilt from the daily universe snapshot; **Rebuild** forces it |
+| Trigger | Rebuilt by `trade_svc` once a trading day before the open (`config/swing_model.toml [board] rebuild_at`, 07:10 CT), from the daily universe snapshot; **Rebuild** forces it |
 | Scoring | The *same* scorer the Analyze card uses — one code path, so the two can never disagree about a symbol |
 
 ### Reading the screen
@@ -4858,7 +4858,7 @@ stop, and splits its reporting by side.
 | | |
 |---|---|
 | Service | `trade_svc`, `cache:trade:model_book`, store `model_book.db` |
-| Trigger | The board's **Rebuild** advances it; otherwise it follows the board |
+| Trigger | Advanced after each rebuild of the board, the daily one or **Rebuild** |
 | Scope | **Paper only**, and isolated from the other paper books |
 
 ⚠ Two things about what it measures. It trades the **underlying**, not the

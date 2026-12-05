@@ -1,4 +1,6 @@
-# The swing factor model's monthly refit - read by trade-analyzer/fit_swing_model.py.
+# The swing factor model's monthly refit ([refit], read by
+# trade-analyzer/fit_swing_model.py) and the Rank Board's daily rebuild ([board],
+# read by services/trade_svc/scheduler.py).
 #
 # The refit (trading-<env>-swing-refit.timer, [slots.swing_refit] in sessions.toml)
 # replaces the LIVE model only if the new fit passes BOTH checks below. trade_svc
@@ -18,3 +20,16 @@ min_coverage = 0.90
 # must be ABOVE this. 0.0 means "any out-of-sample edge at all"; the model live on
 # 2026-09-27 scored +0.021.
 min_oos_ic = 0.0
+
+[board]
+# The Rank Board's daily rebuild by trade_svc: the board, then the model paper
+# book, as the page's Rebuild button does. Trading days only, at or after
+# rebuild_at (CT). Before the open on purpose: the board's daily bars end at the
+# previous session's close, so a pre-open build carries the close just made.
+# Skipped when the board already says today (a Rebuild pressed earlier counts).
+# Read every minute by the scheduler: a change needs no restart.
+enabled = true
+rebuild_at = "07:10"
+# A rebuild that does not produce a real board (no universe snapshot, a failed
+# build) is tried again after this many minutes (1-1440).
+retry_min = 30

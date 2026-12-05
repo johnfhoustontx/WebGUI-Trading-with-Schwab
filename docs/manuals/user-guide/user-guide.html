@@ -4306,8 +4306,10 @@ model's weight sits on volatility, and that is currently about half — meaning 
 of this board is the highest-beta end of the universe</strong>. That ordering has historically
 worked while the market rose and inverted when it fell. Use the board to pick what to
 research, not as a ranked buy list.</p>
-<p><strong>Rebuild</strong> forces a fresh scoring run; otherwise the board follows the daily
-universe snapshot.</p>
+<p>The board rebuilds itself once a trading day before the open (07:10 CT as shipped;
+Settings → Configuration → Swing model refit → <em>Rank Board daily rebuild</em>), and
+the model paper book follows it. <strong>Rebuild</strong> forces a fresh scoring run at any
+time; one pressed earlier that day means the morning rebuild is skipped.</p>
 <h3 id="the-model-paper-book">The model paper book</h3>
 <p>Below the board sits an isolated <strong>paper book</strong> that follows the board's own
 pools, so the model builds a track record without you placing anything. It opens

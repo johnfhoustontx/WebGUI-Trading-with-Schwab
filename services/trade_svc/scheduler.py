@@ -1,5 +1,6 @@
-"""trade_svc's scheduler: the daily watchlist dividend pull and the daily
-earnings-calendar pull (:func:`earnings_step`).
+"""trade_svc's scheduler: the daily watchlist dividend pull, the daily
+earnings-calendar pull (:func:`earnings_step`) and the daily Rank Board rebuild
+(:func:`board_step`).
 
 trade_svc was on-demand only until news v2 (design, "trade_svc gains a
 scheduler"). The pull (``services/trade_svc/dividends.refresh``) runs once a
@@ -27,8 +28,10 @@ import logging
 import time
 from zoneinfo import ZoneInfo
 
+from repo_paths import SWING_MODEL_TOML
 from services import _heartbeat
 from shared import market_calendar as mc
+from shared.config_toml import toml_loader
 
 _log = logging.getLogger("trade_svc.scheduler")
 _CT = ZoneInfo("America/Chicago")
@@ -196,6 +199,103 @@ async def earnings_step(ev, memo) -> None:
         _log.exception("earnings calendar pull failed")
 
 
+# ── the daily Rank Board rebuild ─────────────────────────────────────────────
+# Until 2026-12-04 the board was rebuilt only by the page's Rebuild button, so
+# with nobody pressing it the board (public at /rank-board since that day)
+# showed October's scores in December. Before the open, not after the close:
+# the snapshot's daily bars come from /pricehistory with no endDate, which ends
+# at the PREVIOUS business day's close, so a pre-open build is the one that
+# carries the close just made (CLAUDE.md, "Schwab price history").
+
+BOARD_DEFAULTS = {"board": {"enabled": True, "rebuild_at": "07:10",
+                            "retry_min": 30}}
+_load_board, reset_board_config = toml_loader(
+    SWING_MODEL_TOML, BOARD_DEFAULTS, label="swing_model.toml")
+
+
+def board_config() -> dict:
+    """``[board]`` of ``config/swing_model.toml``, validated: ``enabled`` not a
+    real bool is off (fail closed); ``rebuild_at`` not ``"HH:MM"`` and
+    ``retry_min`` not an int in 1..1440 are the shipped defaults, one WARNING
+    per distinct bad value. Read every tick (mtime-cached): no restart."""
+    default = BOARD_DEFAULTS["board"]
+    raw = (_load_board() or {}).get("board")
+    raw = raw if isinstance(raw, dict) else {}
+    out = {"enabled": raw.get("enabled", default["enabled"]) is True}
+    at = raw.get("rebuild_at", default["rebuild_at"])
+    try:
+        out["rebuild_at"] = _parse_hhmm(at).strftime("%H:%M")
+    except (TypeError, ValueError):
+        _warn_once(("board.rebuild_at", repr(at)),
+                   "swing_model.toml: [board] rebuild_at = %r is not HH:MM - "
+                   "using %s", at, default["rebuild_at"])
+        out["rebuild_at"] = default["rebuild_at"]
+    mins = raw.get("retry_min", default["retry_min"])
+    if isinstance(mins, bool) or not isinstance(mins, int) or not 1 <= mins <= 1440:
+        _warn_once(("board.retry_min", repr(mins)),
+                   "swing_model.toml: [board] retry_min = %r is not 1-1440 - "
+                   "using %s", mins, default["retry_min"])
+        mins = default["retry_min"]
+    out["retry_min"] = mins
+    return out
+
+
+def _board_ran(bus):
+    """The CT day of the published board when it is a real one (``ok``), else
+    None. A rebuild by the page's button counts, so a morning Rebuild is not
+    repeated."""
+    from services.trade_svc import handlers
+    env = bus.cache_get(handlers.CACHE_RANK_BOARD)
+    board = env.payload if env is not None else None
+    if isinstance(board, dict) and board.get("status") == "ok":
+        return board.get("as_of")
+    return None
+
+
+def _rebuild_board(bus):
+    """What the page's Rebuild sends, in order: the board, then the model book
+    (which follows the board), the book only after a real board."""
+    from services.trade_svc import handlers
+    board = handlers.rank_board(bus)
+    if (board or {}).get("status") == "ok":
+        handlers.model_book(bus)
+    return board
+
+
+async def board_step(ev, bus, memo) -> None:
+    """One pass of the rebuild. ``memo`` is the loop's own dict (``ran`` the CT
+    day done, ``failed_at``). Never raises: a board that is not ``ok`` (no
+    snapshot, a failed build) is retried after ``retry_min``."""
+    try:
+        cfg = board_config()
+        now = _utcnow()
+        if not dividends_due(now, memo.get("ran"),
+                             {"enabled": cfg["enabled"],
+                              "refresh_at": cfg["rebuild_at"]}):
+            return
+        failed_at = memo.get("failed_at")
+        if failed_at is not None and _monotonic() - failed_at < cfg["retry_min"] * 60:
+            return
+        today = _local(now).date().isoformat()
+        if await ev.run_in_executor(None, _board_ran, bus) == today:
+            memo["ran"] = today
+            return
+        board = await ev.run_in_executor(None, _rebuild_board, bus)
+        status = (board or {}).get("status")
+        if status == "ok":
+            memo.update(ran=today, failed_at=None)
+            _log.info("rank board: rebuilt, %s names", (board or {}).get("n"))
+        else:
+            memo["failed_at"] = _monotonic()
+            _log.warning("rank board: status %r - retrying in %s min",
+                         status, cfg["retry_min"])
+    except asyncio.CancelledError:
+        raise
+    except Exception:  # never let a bad rebuild kill the scheduler
+        memo["failed_at"] = _monotonic()
+        _log.exception("rank board rebuild failed")
+
+
 async def loop(bus) -> None:
     ev = asyncio.get_running_loop()
     failed_at = None
@@ -203,9 +303,11 @@ async def loop(bus) -> None:
     ran_day = None   # the CT day a pull last succeeded (or the store said ran)
     retry_s = retry_after_fail_s(None)
     earnings_memo = {}
+    board_memo = {}
     while True:
         _heartbeat.tick()
         await earnings_step(ev, earnings_memo)
+        await board_step(ev, bus, board_memo)
         try:
             cfg = dividends_config()
             retry_s = retry_after_fail_s(cfg)

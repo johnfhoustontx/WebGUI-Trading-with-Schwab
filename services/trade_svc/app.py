@@ -5,7 +5,8 @@ scheduler. Trade analysis is **on-demand only**: the GUI Trade page enqueues an
 ``analyze`` command with a symbol and the consumer runs
 ``handlers.handle_command`` → ``analyze`` → compute → cache + publish. The
 scheduler makes two daily pulls, the watchlist dividends and the earnings
-calendar (``scheduler.py``), gated like every loop by the environment's ``schedulers`` flag.
+calendar, and rebuilds the Rank Board once a trading day before the open
+(``scheduler.py``), gated like every loop by the environment's ``schedulers`` flag.
 
 Importable without side effects; only starts uvicorn under ``__main__`` on the
 ``trade`` service port (8213) from ``repo_paths.SERVICE_PORTS``.

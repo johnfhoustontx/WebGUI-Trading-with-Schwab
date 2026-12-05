@@ -3706,8 +3706,10 @@ of this board is the highest-beta end of the universe**. That ordering has histo
 worked while the market rose and inverted when it fell. Use the board to pick what to
 research, not as a ranked buy list.
 
-**Rebuild** forces a fresh scoring run; otherwise the board follows the daily
-universe snapshot.
+The board rebuilds itself once a trading day before the open (07:10 CT as shipped;
+Settings → Configuration → Swing model refit → *Rank Board daily rebuild*), and
+the model paper book follows it. **Rebuild** forces a fresh scoring run at any
+time; one pressed earlier that day means the morning rebuild is skipped.
 
 ### The model paper book
 

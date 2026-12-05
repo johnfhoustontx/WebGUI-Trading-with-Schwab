@@ -306,10 +306,10 @@ def render():
     # ``trade:analysis``. Three of the four Signal Desk screens show the symbol
     # analysis; this one shows a universe-wide board published under its own
     # key, so timing the analysis would time the command bar rather than the
-    # thing on screen. ``stale=False`` for the same reason the shell gives:
-    # ``services/trade_svc/app.py`` is "on-demand only — there is no
-    # scheduler", so every trade view is request/response and an age says
-    # nothing about whether the board is behind.
+    # thing on screen. ``stale=False``: the board is rebuilt once a trading
+    # day before the open (``services/trade_svc/scheduler.board_step``) and
+    # otherwise only by Rebuild, so its age overnight and at the weekend says
+    # nothing about whether it is behind; its ``as of`` date does.
     sh.page(_build, "Rank Board", view=VIEW)
 
 

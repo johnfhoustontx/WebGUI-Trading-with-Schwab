@@ -2011,6 +2011,9 @@ This is the one Signal Desk screen that is **not** about the symbol in the box.
   is not the same as predicted to fall. The short table says so above itself.
 - **Model paper book** below the tables follows the board's own picks, so the
   ranking has a record rather than only an opinion.
+- **The board rebuilds itself** once a trading day, before the open (07:10 CT as
+  shipped), with the model paper book after it. The *as of* date in the line under
+  the header says which day it was scored for.
 - **Rebuild** re-fetches history for every name in the universe and re-ranks. It
   takes a minute or two and the button spins until it lands; nothing else on the
   page is blocked meanwhile.

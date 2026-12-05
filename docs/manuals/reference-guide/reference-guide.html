@@ -6493,7 +6493,7 @@ the shortlist you start from rather than the verdict you end on.</p>
 </tr>
 <tr>
 <td>Trigger</td>
-<td>Rebuilt from the daily universe snapshot; <strong>Rebuild</strong> forces it</td>
+<td>Rebuilt by <code>trade_svc</code> once a trading day before the open (<code>config/swing_model.toml [board] rebuild_at</code>, 07:10 CT), from the daily universe snapshot; <strong>Rebuild</strong> forces it</td>
 </tr>
 <tr>
 <td>Scoring</td>
@@ -6548,7 +6548,7 @@ stop, and splits its reporting by side.</p>
 </tr>
 <tr>
 <td>Trigger</td>
-<td>The board's <strong>Rebuild</strong> advances it; otherwise it follows the board</td>
+<td>Advanced after each rebuild of the board, the daily one or <strong>Rebuild</strong></td>
 </tr>
 <tr>
 <td>Scope</td>

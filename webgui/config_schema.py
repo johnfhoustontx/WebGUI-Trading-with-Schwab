@@ -1693,9 +1693,22 @@ _EDGE = ConfigFile(
 # Read by trade-analyzer/fit_swing_model.py at fit time: nothing to restart.
 _SWING_MODEL = ConfigFile(
     name="swing_model.toml", title="Swing model refit", icon="model_training",
-    summary="When a monthly refit of the Short Term model may replace the live one.",
+    summary="When a monthly refit of the Short Term model may replace the live "
+            "one, and when the Rank Board is rebuilt each day.",
     restart=(),
     sections=(
+        Section("Rank Board daily rebuild", "The trade service rebuilds the Rank "
+                "Board, then the model paper book, once a trading day, as the "
+                "page's Rebuild button does. A Rebuild pressed earlier that day "
+                "counts. Read every minute: no restart.", (
+            Field("board.enabled", "Rebuild daily", "", kind="bool"),
+            Field("board.rebuild_at", "Rebuild at",
+                  "Central time, trading days. Before the open, so the board "
+                  "scores on the close just made.", kind="time"),
+            Field("board.retry_min", "Retry a failed rebuild after",
+                  "When no board could be built (for example no universe "
+                  "snapshot).", kind="int", unit="min", min=1, max=1440, step=1),
+        )),
         Section("Replace the live model only if", "A fit that fails either check "
                 "is kept beside the live model as a rejected copy, and the live "
                 "model stays as it was.", (

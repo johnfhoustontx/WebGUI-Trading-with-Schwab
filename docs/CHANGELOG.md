@@ -4,7 +4,22 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-04 (**Symbol, Opening Scalp and the Rank Board on the website, read-only.**)
+**Last updated:** 2026-12-04 (**The Rank Board rebuilds itself every trading day.**)
+
+- The board had been rebuilt only by its Rebuild button, last on 2026-10-13, so it
+  showed the October model's scores while the December refit sat unused (and, from
+  today, on the public site). `trade_svc`'s scheduler now rebuilds it once a trading
+  day at 07:10 CT, then ticks the model paper book, as Rebuild does. Skipped when the
+  published board is already today's (a Rebuild counts); a board that comes back not
+  `ok` is retried after 30 minutes.
+- Before the open, not after the close: the snapshot's daily bars come from
+  `/pricehistory` with no `endDate`, which ends at the previous session's close.
+- The pieces: `scheduler.board_step` / `board_config` / `_board_ran` /
+  `_rebuild_board`; `handlers.rank_board` returns what it published;
+  `config/swing_model.toml [board]` (`enabled`, `rebuild_at`, `retry_min`), in
+  Settings → Configuration → Swing model refit.
+
+**Prior —** 2026-12-04 (**Symbol, Opening Scalp and the Rank Board on the website, read-only.**)
 
 - `live.neuralstrike.co` publishes three more of the app's pages, each read-only:
   **Symbol** at `/ticker?symbol=` (the tickers the app already scans or collects;
