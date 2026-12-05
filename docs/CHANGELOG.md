@@ -4,7 +4,29 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-05 (**Unused code and the Live Desk's pictures cleaned up.**)
+**Last updated:** 2026-12-05 (**Market Dashboard gets its own menu row; the active tab glows.**)
+
+- **Market Dashboard** (`/market`) leaves the Trend & Sentiment tab strip for a
+  rail row of its own in the caption-less landing block, between Desk and
+  Symbol, in the app and on the website (one frame builds both). It wears the
+  operator's new `ic-dashboard` 3D icon (monitor with donut and bars), cut from
+  the updated HTML icon set to `webgui/static/img/nav/market-dashboard.png`. The
+  page is unchanged; its browser tab now reads "Market Dashboard". Trend &
+  Sentiment keeps its other six tabs in order, and its rail row now lands on
+  Sentiment.
+- **The active tab glows** on every strip of two or more tabs, the group strip
+  under the header (`.compact-tabs`) and a page's own view tabs
+  (`.compact-subtabs`) alike: a ring and a soft halo in the menu accent
+  (`theme.tab_glow_css`). The glow is mostly inset because Quasar's tab row is
+  `overflow:hidden` and a tab tall. `[menu] tab_glow` (12 px shipped, 0 off) is a
+  new Settings → Appearance field. A test fails if a page builds a tab strip
+  without one of the two classes.
+- New `webgui/tests/test_market_dashboard_row.py` and
+  `test_active_tab_glow.py`; the shell, frame and Bull / Bear tests follow the new
+  menu. The User Guide, Reference Guide, the shell and route references and the
+  website comparison follow.
+
+**Prior —** 2026-12-05 (**Unused code and the Live Desk's pictures cleaned up.**)
 
 - An audit of both Tier-1 processes found no unreached screen or menu section:
   every page module is imported, every app route is on the rail or opened from a

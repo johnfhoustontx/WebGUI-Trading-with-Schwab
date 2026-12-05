@@ -104,7 +104,8 @@ def test_group_children_maps_routes_to_their_group():
     opts = main._group_children("/options/rescue")
     assert ("/options/scanner", "Market Scanner", "radar") in opts  # Options group
     assert main._group_children("/sentiment/rotation") == main.SENTIMENT_CHILDREN
-    assert main._group_children("/market") == main.SENTIMENT_CHILDREN  # folded in
+    # Market Dashboard left the group on 2026-12-05 for a rail row of its own.
+    assert main._group_children("/market") is None
     more = main._group_children("/manuals")                        # Settings child
     assert ("/eod", "EOD Report", "summarize") in more             # merged into More
     assert [r for r, _l, _i in main.MORE_CHILDREN] == ["/eod", "/blog", "/social", "/model-health"]
@@ -515,8 +516,6 @@ def test_breadcrumb_trail_starts_at_a_section_for_every_page():
     assert main.breadcrumb_trail("/options/scanner") == ["Strategy", "Options", "Market Scanner"]
     assert main.breadcrumb_trail("/sentiment/rotation") == [
         "Markets", "Trend & Sentiment", "Sector Rotation"]
-    assert main.breadcrumb_trail("/market") == [
-        "Markets", "Trend & Sentiment", "Market Dashboard"]
     assert main.breadcrumb_trail("/eod") == ["Account", "More", "EOD Report"]
     assert main.breadcrumb_trail("/news/x") == ["Markets", "Market News", "X Feed"]
     assert main.breadcrumb_trail("/options/calculator") == [
@@ -546,7 +545,7 @@ def test_breadcrumb_trail_starts_at_a_section_for_every_page():
     # `_LANDING_ROUTES` is the explicit, enumerated exemption — a set rather than a
     # blanket "or len(trail) == 1", so a page that loses its section by accident
     # still fails here instead of being waved through as a second landing page.
-    _LANDING_ROUTES = {"/desk", "/symbol"}
+    _LANDING_ROUTES = {"/desk", "/market", "/symbol"}
     sections = {c.title() for c, _e in main.NAV_SECTIONS if c} | {main.SYSTEM_SECTION}
     for route in main._NAV_LABEL:
         trail = main.breadcrumb_trail(route)
@@ -754,17 +753,17 @@ def test_drawer_icons_are_present_and_distinct():
     """The drawer is a 68px icon rail (hover-to-expand) whose collapsed state shows
     ONLY icons (_NAV_CSS fades the labels to opacity:0) — so each drawer item needs
     a non-empty, distinct icon. ``_nav_link``/``_nav_group_link`` render the
-    ``icon`` arg; the dot is retired. Scope is the 19 drawer items (the 15
-    NAV_SECTIONS entries — the pinned landing block's Desk and Symbol, plus the
-    13 workflow ones, Net Premium & Flow the newest — + the 4 SYSTEM_RAIL rows
-    at the foot); child-page icons
+    ``icon`` arg; the dot is retired. Scope is the 20 drawer items (the 16
+    NAV_SECTIONS entries — the pinned landing block's Desk, Market Dashboard and
+    Symbol, plus the 13 workflow ones — + the 4 SYSTEM_RAIL rows at the foot);
+    child-page icons
     are not rail affordances (the tab strip renders labels only)."""
     from collections import Counter
 
     items = _drawer_items()
     # Pinned count: all()/set-length are vacuously true on an empty list, so this
     # is the non-vacuity guard. A legitimate new drawer item should bump it.
-    assert len(items) == 19, f"expected 19 drawer items, got {len(items)}: {items}"
+    assert len(items) == 20, f"expected 20 drawer items, got {len(items)}: {items}"
     assert not [l for l, i in items if not i], \
         f"drawer items with no icon: {[l for l, i in items if not i]}"
     dupes = {i: [l for l, x in items if x == i]
@@ -1630,7 +1629,7 @@ def test_nav_section_captions_and_their_derived_counts():
     import main
     assert [c for c, _e in main.NAV_SECTIONS] == [
         None, "MARKETS", "STRATEGY", "ACCOUNT"]
-    assert [len(e) for _c, e in main.NAV_SECTIONS] == [2, 6, 5, 2]
+    assert [len(e) for _c, e in main.NAV_SECTIONS] == [3, 6, 5, 2]
     # The renderer takes the count as an argument; the drawer passes len(entries).
     src = inspect.getsource(frame.build)
     assert "_nav_section_header(caption, len(entries), first=(_i == 0))" in src
@@ -1650,7 +1649,8 @@ def test_the_landing_block_is_pinned_above_every_caption():
     import main
     caption, entries = main.NAV_SECTIONS[0]
     assert caption is None, "the landing block must carry NO caption"
-    assert entries == [main._sec_page("/desk"), main._sec_page("/symbol")]
+    assert entries == [main._sec_page("/desk"), main._sec_page("/market"),
+                       main._sec_page("/symbol")]
     src = inspect.getsource(frame.build)
     assert "if caption is not None:" in src, (
         "the drawer must SKIP the header for a caption-less block")

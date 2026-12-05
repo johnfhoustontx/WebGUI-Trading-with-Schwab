@@ -1412,7 +1412,8 @@ def test_the_dossier_sits_in_the_caption_less_leading_block():
     import main
     caption, entries = main.NAV_SECTIONS[0]
     assert caption is None
-    assert entries == [main._sec_page("/desk"), main._sec_page("/symbol")]
+    assert entries == [main._sec_page("/desk"), main._sec_page("/market"),
+                       main._sec_page("/symbol")]
 
 
 def test_the_dossier_is_published_read_only_at_ticker():

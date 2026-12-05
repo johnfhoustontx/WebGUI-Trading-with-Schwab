@@ -31,10 +31,15 @@ a step in any analysis workflow). They render like `OPTIONS_RAIL` (standalone
 which eats the leftover column height so the block sits on the bottom edge —
 note `mt-auto` + `my-*` on one element fight over `margin-top`, so the separator
 uses `mb-2`. **Settings therefore no longer owns User Manuals** as a sub-page;
-`SETTINGS_CHILDREN` survives as a More tab, a peer of EOD Report. **Market Dashboard is the FIRST tab of the Trend &
-Sentiment group** (it was a flat item until 2026-07-27), and since
-`_nav_group_link` navigates to `children[0]`, that group's rail item lands on
-`/market`.
+`SETTINGS_CHILDREN` survives as a More tab, a peer of EOD Report. **Market Dashboard is a rail page in the caption-less landing
+block, between Desk and Symbol** (since 2026-12-05; it was the first Trend &
+Sentiment tab from 2026-07-27), so that group's rail item, which navigates to
+`children[0]`, now lands on `/sentiment`. **The active tab glows** on every strip
+of two or more tabs (`.compact-tabs` and `.compact-subtabs`):
+`theme.tab_glow_css`, injected with each strip's own CSS and re-emitted by
+`build_nav_css` in `[menu] accent` at `[menu] tab_glow` pixels. The glow is mostly
+INSET, because `.q-tabs__content` is `overflow:hidden` and exactly a tab tall
+(it scrolls a long strip sideways), so an outer halo is cut off above and below.
 
 **The rail's ORDER is data, not the sequence of render calls (2026-08-16).**
 `NAV_SECTIONS` is a list of `(caption, entries)` — a **caption-less leading block**

@@ -162,6 +162,9 @@ _DEFAULTS = {
         "text": "",       # menu item text + icons
         "hover_bg": "",   # menu item hover wash
         "title": "",      # the drawer caption ("WORKSPACE")
+        # The active tab's glow in pixels: "" = the stock TAB_GLOW_PX, "0" = no
+        # glow. Coloured by ``accent``; see tab_glow_css.
+        "tab_glow": "",
     },
     # ── The Market Regime Console DATA colours (/sentiment, /desk, /symbol) ──
     # ⚠ DATA ONLY since 2026-09-19. This was a whole page language — near-black
@@ -1028,6 +1031,46 @@ def build_macro_css(theme):
 """
 
 
+# The active tab's glow (2026-12-05): on a strip of two or more tabs the selected
+# one wears a ring and a soft halo in the menu accent, so it is found at a glance.
+# ``:not(:only-child)`` keeps a strip of ONE tab plain - there is nothing to pick
+# it out from. Both tab families take it: the group strip (.compact-tabs) and a
+# page's own view tabs (.compact-subtabs). The stock rule is injected with each
+# strip's own CSS (frame._NAV_CSS, shell.SUBTAB_CSS); build_nav_css re-emits it
+# when [menu] accent or tab_glow is set.
+TAB_GLOW_ACCENT = "#6b86ff"
+TAB_GLOW_PX = 12
+TAB_STRIPS = (".compact-tabs", ".compact-subtabs")
+
+
+def tab_glow_px(value):
+    """``[menu] tab_glow`` as whole pixels. "" is the stock size, and so is
+    anything that is not a number (the Appearance page refuses it first)."""
+    s = str(value or "").strip().lower().removesuffix("px").strip()
+    try:
+        px = float(s)
+    except ValueError:
+        return TAB_GLOW_PX
+    return max(0, int(round(px)))
+
+
+def tab_glow_css(strip, accent=TAB_GLOW_ACCENT, px=TAB_GLOW_PX):
+    """The active-tab glow rule for one strip class; ``px`` 0 is no glow.
+
+    ⚠ Drawn mostly INSIDE the tab. Quasar's ``.q-tabs__content`` is
+    ``overflow:hidden`` and exactly a tab tall (it has to be: it is what
+    scrolls a long strip sideways), so an outer halo is cut off above and below
+    and shows only between tabs. The ring and the main glow are inset; the
+    outer halo is the part that reaches into the gaps."""
+    sel = f"{strip} .q-tab--active:not(:only-child)"
+    if not px:
+        return f"{sel}{{box-shadow:none;}}\n"
+    mix = "color-mix(in srgb,{} {}%,transparent)".format
+    return (f"{sel}{{box-shadow:inset 0 0 0 1px {mix(accent, 75)},"
+            f"inset 0 0 {px}px {mix(accent, 45)},"
+            f"0 0 {px}px {mix(accent, 40)};}}\n")
+
+
 def build_nav_css(theme):
     """Application-menu override CSS from ``[menu]`` (drawer bg / text / hover /
     caption). Emits a rule ONLY for a non-empty knob, so all-default config
@@ -1068,6 +1111,13 @@ def build_nav_css(theme):
             f".nav-drawer .nav-active .nav-icon{{color:{a}!important;}}",
             f".compact-tabs .q-tab--active{{background:color-mix(in srgb,{a} 16%,transparent);}}",
         ]
+    glow = str(m.get("tab_glow") or "").strip()
+    if a or glow:
+        # The active-tab glow, re-emitted in the accent and at the operator's
+        # size; the stock rule it overrides is injected earlier at equal
+        # specificity (frame._NAV_CSS, shell.SUBTAB_CSS), so order decides.
+        rules += [tab_glow_css(strip, a or TAB_GLOW_ACCENT, tab_glow_px(glow)).strip()
+                  for strip in TAB_STRIPS]
     return "\n".join(rules)
 
 # ── Sector & Industry heat grid (/sentiment/sectors) helpers ─────────────────

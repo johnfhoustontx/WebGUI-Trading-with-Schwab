@@ -106,6 +106,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 </li>
 </ul>
 </li>
+<li><a href="#market-dashboard">Market Dashboard</a></li>
 <li><a href="#symbol">Symbol</a></li>
 </ul>
 </li>
@@ -121,7 +122,6 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 </li>
 <li><a href="#market-news">Market News</a></li>
 <li><a href="#x-feed">X Feed</a></li>
-<li><a href="#market-dashboard">Market Dashboard</a></li>
 <li><a href="#sentiment">Sentiment</a></li>
 <li><a href="#bull-bear-map">Bull / Bear Map</a></li>
 <li><a href="#sector-industry">Sector &amp; Industry</a></li>
@@ -675,11 +675,15 @@ unchanged by this: green still means what it meant, and a hot tile is still hot.
 destination has its own coloured picture, so you can find it by colour before
 reading the label. Clicking a
 <strong>group</strong> opens its first page and shows that group's pages as a <strong>tab strip</strong>
-across the top; the other rail entries are <strong>standalone pages</strong> with no tab strip.</p>
+across the top; the other rail entries are <strong>standalone pages</strong> with no tab strip.
+In every tab strip, the group's and a page's own view tabs alike, the tab you are
+on <strong>glows</strong> in the menu accent, so you can find it at a glance. A strip of one
+tab does not glow.</p>
 <p>The rail is organised into <strong>three captioned sections</strong>, each answering one
 question, plus a block of machine controls pinned to the bottom. Above the
-captions sit the two entry points: <strong>Desk</strong> (the home page — what is happening)
-and <strong>Symbol</strong> (one screen about one ticker).</p>
+captions sit the three entry points: <strong>Desk</strong> (the home page — what is
+happening), <strong>Market Dashboard</strong> (the macro tape at a glance) and <strong>Symbol</strong> (one
+screen about one ticker).</p>
 <p><strong>MARKETS — what is the market doing?</strong></p>
 <table>
 <thead>
@@ -711,7 +715,7 @@ and <strong>Symbol</strong> (one screen about one ticker).</p>
 </tr>
 <tr>
 <td><strong>Trend &amp; Sentiment</strong> (group)</td>
-<td>Market Dashboard · Sentiment · Sector &amp; Industry · Sector Rotation · RRG · Momentum</td>
+<td>Sentiment · Bull / Bear Map · Sector &amp; Industry · Sector Rotation · RRG · Momentum</td>
 </tr>
 </tbody>
 </table>
@@ -1120,6 +1124,77 @@ it (every five minutes by default). With Flow Alerts' public
 switch off, the flow row counts as no reading on the card too.</p>
 <p><strong>To change it:</strong> Settings → Configuration → <strong>Market read → Homepage weather card</strong>:
 the switch, the three sky thresholds, and how often an open homepage re-reads it.</p>
+<h2 id="market-dashboard">Market Dashboard</h2>
+<p><strong>Route:</strong> <code>/market</code>. It has its own rail row, directly under <strong>Desk</strong> (until 5
+December 2026 it was the first Trend &amp; Sentiment tab). (The app's landing page is the <strong>Desk</strong> — opening
+<code>http://127.0.0.1:8500</code> redirects there.)</p>
+<p>A live wall of about 77 macro instruments in framed panels — volatility, options
+sentiment, breadth internals, currency, cash indices, futures, broad ETFs, the top
+ten mega-caps, sectors, thematic ETFs, credit, crypto, metals and countries.</p>
+<ul>
+<li><strong>Tile colour means risk-on (green) / risk-off (red) / no data (grey)</strong>, not
+  simply up and down. Fear gauges are flipped: VIX, SKEW, put/call, TLT and UUP
+  shade <strong>red when they rise</strong>.</li>
+<li>Five frames — <strong>Sectors</strong>, <strong>Broad Market</strong>, <strong>Top 10</strong>, <strong>Industries</strong> and
+  <strong>Countries</strong> — re-order themselves by the day's move. Every other frame keeps its
+  curated order on purpose.</li>
+<li>The <strong>top rail</strong> carries an advancing/declining breadth meter (two lines), the
+  <strong>new highs / lows</strong> counts, and an <strong>A/B skin toggle</strong> that is remembered. The meter
+  counts the four <strong>stock</strong> frames only (sectors, broad market, top ten, industries), so
+  a rising VIX or a bid Treasury is not counted as a decline.</li>
+<li><strong>New highs / lows</strong> (titled <strong>All Stocks</strong>) reads the whole market: of the ~3,400
+  stocks priced $5 and up on the NYSE, NASDAQ and NYSE American, how many made a new
+  52-week, 13-week and 4-week high today (the top line, green) and a new low today
+  (the second line, red). A new high means today's high went above the stock's
+  highest high of the window before today; a stock that only matched it, or has not
+  traded today, is not counted. The counts refresh every minute while the market is open, from TradingView's
+  screener, and are greyed (<em>as of the close</em>) when they are from an earlier session,
+  or marked with the time of the last good count (<em>as of 10:00 AM CT</em>) when the
+  refreshes have stopped during the session.
+  <strong>Hover a count</strong> to see which sectors it comes from, the most stocks first: the 11
+  standard (GICS) sectors, the same ones as the Sector SPDR tiles. <strong>Click a sector</strong>
+  for a window listing its stocks: symbol, company, industry, price, the day's change
+  and the day's high (or, for a new low, the day's low), the biggest gain (or fall)
+  first. On a phone, tap the count instead.
+  To change the price floor, the exchanges or the cadence, or to take the counts off
+  the public board, open <strong>Settings → Configuration → New highs / lows</strong>. Its
+  <strong>Industry → sector</strong> section says which sector each industry is counted in; change
+  a row to move an industry.</li>
+<li>The two <strong>futures tiles</strong> name their contract in brackets: <code>/ES[Z26]</code> is the
+  December 2026 E-mini S&amp;P 500. They move to the next quarterly contract by
+  themselves, 8 days before the old one expires. To change the 8 days, open
+  Settings → Configuration → Symbols &amp; watchlists → <em>Index futures</em>; it takes
+  effect on the next refresh, with no restart.</li>
+<li>Tiles <strong>flash</strong> when their value changes.</li>
+<li>A <strong>sector tile</strong> is headed by the sector's name (Energy, Technology) and shows
+  the fund's symbol (XLE, XLK) under the price.</li>
+<li><strong>Hover a fund tile</strong> (Sectors, Broad Market, Industries or Countries) to
+  see its top five holdings, each with its price and its move since the previous
+  close. A foreign company is shown by its US line. A thin line that has not traded
+  for four days reads <strong>last</strong> and the date it traded, not a move. The lists are kept
+  by hand: edit them, and the date they were checked, in Settings → Configuration →
+  <em>Fund holdings</em>. The prices refresh every 15 seconds in the session.</li>
+<li><strong>Hover a tile for its chart.</strong> Rest the pointer on any tile for half a second and
+  its card opens with the description (or the fund's top holdings, as above) and,
+  below it, a <strong>TradingView chart</strong> of that tile: 5-minute bars for the latest session.
+  A quick pass over the board opens nothing. Move the pointer into the card to keep it
+  open; it closes when the pointer leaves both the tile and the card, and only one
+  chart is open at a time. <strong>Expand</strong> opens TradingView's own full chart for the symbol
+  in a new tab (dark by default), at the same bar size, with every timeframe and
+  drawing tool. The free chart runs about <strong>15 minutes behind</strong>, even for stocks and
+  funds; the price on the tile is Schwab's live one. TradingView's free chart refuses
+  the CME futures and the CBOE, S&amp;P and Nasdaq indices, so <strong>VIX, VIX1D, VIX3M, SKEW,
+  SPX, NDX, $DXY, /ES, /NQ, /YM</strong> and <strong>/RTY</strong> show their text and <strong>Expand</strong> only (the
+  futures open as the continuous front month). The app's own <strong>Put/Call</strong>, <strong>Net Prem</strong>,
+  <strong>BIG10</strong> and <strong>$ADVN-$DECN</strong>, and <strong>DSPX</strong>, <strong>MGTN</strong> and <strong>$DECN</strong> (no confirmed
+  TradingView symbol), show their text only. To switch the chart off, or change the bar
+  size, the theme, the delay or which symbol a tile draws, open <strong>Settings →
+  Configuration → Tile charts</strong>. Switching the charts on or off applies on the next
+  refresh; a change to the symbol map or the Expand-only list reaches a page that is
+  already open when you reload it. No restart.</li>
+</ul>
+<p>Updates about every 3 seconds during market hours, 15 seconds outside them, and 60
+seconds at weekends.</p>
 <h2 id="symbol">Symbol</h2>
 <p><strong>Route:</strong> <code>/symbol</code> — or <code>/symbol?symbol=MU</code> to open one name directly, which
 makes a dossier linkable and bookmarkable. In the rail it sits under the Desk,
@@ -1986,77 +2061,6 @@ feed posts → Discord</strong> stops it too.</p>
 <p>A post is its author's words, not a verified fact, and nothing here is a trade
 recommendation.</p>
 </blockquote>
-<h2 id="market-dashboard">Market Dashboard</h2>
-<p><strong>Route:</strong> <code>/market</code>. It is the <strong>Trend &amp; Sentiment</strong> group's first tab, so clicking
-that rail item lands here. (The app's landing page is the <strong>Desk</strong> — opening
-<code>http://127.0.0.1:8500</code> redirects there.)</p>
-<p>A live wall of about 77 macro instruments in framed panels — volatility, options
-sentiment, breadth internals, currency, cash indices, futures, broad ETFs, the top
-ten mega-caps, sectors, thematic ETFs, credit, crypto, metals and countries.</p>
-<ul>
-<li><strong>Tile colour means risk-on (green) / risk-off (red) / no data (grey)</strong>, not
-  simply up and down. Fear gauges are flipped: VIX, SKEW, put/call, TLT and UUP
-  shade <strong>red when they rise</strong>.</li>
-<li>Five frames — <strong>Sectors</strong>, <strong>Broad Market</strong>, <strong>Top 10</strong>, <strong>Industries</strong> and
-  <strong>Countries</strong> — re-order themselves by the day's move. Every other frame keeps its
-  curated order on purpose.</li>
-<li>The <strong>top rail</strong> carries an advancing/declining breadth meter (two lines), the
-  <strong>new highs / lows</strong> counts, and an <strong>A/B skin toggle</strong> that is remembered. The meter
-  counts the four <strong>stock</strong> frames only (sectors, broad market, top ten, industries), so
-  a rising VIX or a bid Treasury is not counted as a decline.</li>
-<li><strong>New highs / lows</strong> (titled <strong>All Stocks</strong>) reads the whole market: of the ~3,400
-  stocks priced $5 and up on the NYSE, NASDAQ and NYSE American, how many made a new
-  52-week, 13-week and 4-week high today (the top line, green) and a new low today
-  (the second line, red). A new high means today's high went above the stock's
-  highest high of the window before today; a stock that only matched it, or has not
-  traded today, is not counted. The counts refresh every minute while the market is open, from TradingView's
-  screener, and are greyed (<em>as of the close</em>) when they are from an earlier session,
-  or marked with the time of the last good count (<em>as of 10:00 AM CT</em>) when the
-  refreshes have stopped during the session.
-  <strong>Hover a count</strong> to see which sectors it comes from, the most stocks first: the 11
-  standard (GICS) sectors, the same ones as the Sector SPDR tiles. <strong>Click a sector</strong>
-  for a window listing its stocks: symbol, company, industry, price, the day's change
-  and the day's high (or, for a new low, the day's low), the biggest gain (or fall)
-  first. On a phone, tap the count instead.
-  To change the price floor, the exchanges or the cadence, or to take the counts off
-  the public board, open <strong>Settings → Configuration → New highs / lows</strong>. Its
-  <strong>Industry → sector</strong> section says which sector each industry is counted in; change
-  a row to move an industry.</li>
-<li>The two <strong>futures tiles</strong> name their contract in brackets: <code>/ES[Z26]</code> is the
-  December 2026 E-mini S&amp;P 500. They move to the next quarterly contract by
-  themselves, 8 days before the old one expires. To change the 8 days, open
-  Settings → Configuration → Symbols &amp; watchlists → <em>Index futures</em>; it takes
-  effect on the next refresh, with no restart.</li>
-<li>Tiles <strong>flash</strong> when their value changes.</li>
-<li>A <strong>sector tile</strong> is headed by the sector's name (Energy, Technology) and shows
-  the fund's symbol (XLE, XLK) under the price.</li>
-<li><strong>Hover a fund tile</strong> (Sectors, Broad Market, Industries or Countries) to
-  see its top five holdings, each with its price and its move since the previous
-  close. A foreign company is shown by its US line. A thin line that has not traded
-  for four days reads <strong>last</strong> and the date it traded, not a move. The lists are kept
-  by hand: edit them, and the date they were checked, in Settings → Configuration →
-  <em>Fund holdings</em>. The prices refresh every 15 seconds in the session.</li>
-<li><strong>Hover a tile for its chart.</strong> Rest the pointer on any tile for half a second and
-  its card opens with the description (or the fund's top holdings, as above) and,
-  below it, a <strong>TradingView chart</strong> of that tile: 5-minute bars for the latest session.
-  A quick pass over the board opens nothing. Move the pointer into the card to keep it
-  open; it closes when the pointer leaves both the tile and the card, and only one
-  chart is open at a time. <strong>Expand</strong> opens TradingView's own full chart for the symbol
-  in a new tab (dark by default), at the same bar size, with every timeframe and
-  drawing tool. The free chart runs about <strong>15 minutes behind</strong>, even for stocks and
-  funds; the price on the tile is Schwab's live one. TradingView's free chart refuses
-  the CME futures and the CBOE, S&amp;P and Nasdaq indices, so <strong>VIX, VIX1D, VIX3M, SKEW,
-  SPX, NDX, $DXY, /ES, /NQ, /YM</strong> and <strong>/RTY</strong> show their text and <strong>Expand</strong> only (the
-  futures open as the continuous front month). The app's own <strong>Put/Call</strong>, <strong>Net Prem</strong>,
-  <strong>BIG10</strong> and <strong>$ADVN-$DECN</strong>, and <strong>DSPX</strong>, <strong>MGTN</strong> and <strong>$DECN</strong> (no confirmed
-  TradingView symbol), show their text only. To switch the chart off, or change the bar
-  size, the theme, the delay or which symbol a tile draws, open <strong>Settings →
-  Configuration → Tile charts</strong>. Switching the charts on or off applies on the next
-  refresh; a change to the symbol map or the Expand-only list reaches a page that is
-  already open when you reload it. No restart.</li>
-</ul>
-<p>Updates about every 3 seconds during market hours, 15 seconds outside them, and 60
-seconds at weekends.</p>
 <h2 id="sentiment">Sentiment</h2>
 <p><strong>Route:</strong> <code>/sentiment</code>.</p>
 <p>The <strong>Market Regime Console</strong> — market mood and market character on one screen. It
@@ -5468,7 +5472,9 @@ have been read.</p>
 <li><strong>Appearance</strong> is its own tab now (<strong>Settings → Appearance</strong>): every colour and
   font, grouped as surfaces, text, fields, buttons, status colours, charts, type
   and menu, with a live preview. <strong>Save changes</strong>, then <strong>Restart now</strong>, applies
-  it to every screen; <strong>Reset to shipped values</strong> (confirm-gated) goes back.</li>
+  it to every screen; <strong>Reset to shipped values</strong> (confirm-gated) goes back.
+  The menu's <strong>Tab glow</strong> sets how far the active tab's glow spreads, in pixels
+  (12 as shipped; 0 turns it off). It takes the menu <strong>Accent</strong> colour.</li>
 <li><strong>To choose the Dealer Positioning colours</strong>, open <strong>Settings → Appearance</strong> and
   find the <strong>Dealer Positioning</strong> group. The top row is the put side and the
   bottom row the call side, and both rows run the same way. <strong>Put</strong> and

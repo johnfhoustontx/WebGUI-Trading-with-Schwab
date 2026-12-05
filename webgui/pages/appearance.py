@@ -41,7 +41,8 @@ GROUPS = [
     ("Type", "text", [("typography", k) for k in (
         "family", "font_url", "numeric", "titles", "subtitles", "sections", "body", "small")]),
     ("Menu", "menu", [("menu", k) for k in (
-        "accent", "header_bg", "drawer_bg", "text", "hover_bg", "title")]),
+        "accent", "header_bg", "drawer_bg", "text", "hover_bg", "title",
+        "tab_glow")]),
 ]
 EDITABLE_SECTIONS = ("palette", "semantic", "charts", "gamma", "typography", "menu")
 
@@ -138,9 +139,28 @@ def url_text_error(value):
     return _text_error(value, _URL_BANNED, "the page's font link tag", spaces=True)
 
 
+# The active tab's glow ([menu] tab_glow), in pixels. Past this it smears into
+# the neighbouring tabs; 0 is a real choice (no glow), and "" keeps the stock size.
+MAX_GLOW = 32
+_GLOW_RE = re.compile(r"^(\d+)(px)?$")
+
+
+def glow_error(value):
+    """The message for a glow size, else ``None``. PURE."""
+    s = str(value or "").strip()
+    if not s:
+        return None
+    m = _GLOW_RE.match(s)
+    if not m or int(m.group(1)) > MAX_GLOW:
+        return f"Whole pixels from 0 to {MAX_GLOW}, like 12"
+    return None
+
+
 def field_error(section, key, value):
     """The message for one edited field, else ``None``. PURE - the one place
     that says which check a key gets, so the editor and its tests agree."""
+    if (section, key) == ("menu", "tab_glow"):
+        return glow_error(value)
     if section == "typography" and key in _SIZE_KEYS:
         return size_error(value)
     if (section, key) == ("typography", "font_url"):

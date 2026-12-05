@@ -492,8 +492,9 @@ links to another page, so the differences are the common ones plus these.
 | RRG | Website: no Refresh. |
 | Momentum | Website: no Refresh; always opens on Industry and ignores `?level=` (the App honours it). The Level picker and the click-a-name-to-drill work on both. |
 
-These six share the Trend & Sentiment tab strip with Market Dashboard on both,
-since 2026-12-04 (the Website's strip holds the published tabs).
+These six share the Trend & Sentiment tab strip on both, since 2026-12-04 (the
+Website's strip holds the published tabs). Market Dashboard left that strip on
+2026-12-05 for a rail row of its own under Desk, on both.
 
 ---
 

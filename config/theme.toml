@@ -154,6 +154,7 @@ drawer_bg = "#0a0e1c"          # left nav rail background
 text      = "#98a1c0"          # menu item text + icons (inactive tone; active → light)
 hover_bg  = "rgba(107,134,255,0.08)"  # menu item hover wash
 title     = "#565f7d"          # the "WORKSPACE" drawer caption
+tab_glow  = "12"               # active tab glow, pixels (0 = none); coloured by accent
 
 [console]                      # ── Market Regime Console DATA colours ──
 # The colours that encode a READING on /sentiment, /desk and /symbol: the dial

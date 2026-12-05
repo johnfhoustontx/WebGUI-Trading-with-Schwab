@@ -187,7 +187,7 @@ SUBTAB_CSS = f"""
 .compact-subtabs .q-tab--active {{ background: rgba(255,255,255,.08); color: {_P['title']}; }}
 .compact-subtabs .q-tab__indicator {{ display: none; }}
 .compact-subtabs .q-tab__label {{ font-size: 12px; }}
-"""
+""" + theme.tab_glow_css(".compact-subtabs")   # the active view tab glows
 
 
 # The pin backdrop's two grounds; see decision 4 in the block below.

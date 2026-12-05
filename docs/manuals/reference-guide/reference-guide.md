@@ -68,8 +68,7 @@ right now?*) and **Symbol** (*tell me everything about this one ticker*).
 | **Opportunity Board** | You want the whole watchlist ranked on one screen. |
 | **Flow Alerts** | You want to see the unusual option activity the app flagged today. |
 | **Market News** | You want today's headlines, SEC filings and insider buys, tagged by ticker. |
-| **Trend & Sentiment** ▸ Market Dashboard | You want the macro tape — volatility, breadth, sectors, futures — at a glance. |
-| ▸ Sentiment | You want one number for market mood, plus what *character* the tape has. |
+| **Trend & Sentiment** ▸ Sentiment | You want one number for market mood, plus what *character* the tape has. |
 | ▸ Sector & Industry | You want to know which sectors and industries are working. |
 | ▸ Sector Rotation | You want to know whether money is moving to offense or defense. |
 | ▸ RRG | You want the same rotation picture as a map with trails. |
@@ -444,6 +443,181 @@ chime — there is deliberately no second switch to fall out of step with the fi
   top of the Desk; one click unlocks sound for the session, and it speaks a line back
   to confirm.
 - **Nothing on this page can place, change, or close a trade.** It reads and links.
+
+---
+
+## Market Dashboard
+
+*Menu: Market Dashboard, directly under Desk at the top of the rail · Route
+`/market` — a page of its own since 5 December 2026 (it was the first Trend &
+Sentiment tab)*
+
+### What it is
+
+A live wall of roughly 48 macro instruments, grouped into framed panels. It is the
+app's widest lens — the tape everything else happens inside.
+
+### Where the data comes from
+
+| | |
+|---|---|
+| Service | `market_svc` (:8215), `cache:market:dashboard` |
+| Refresh | **~3 seconds** during regular hours, **15 seconds** off-hours, **60 seconds** at weekends (futures are closed) |
+| Source | The proxy's raw quotes endpoint, normalized across indices, equities and futures |
+
+### Reading the screen
+
+**Tile colour is semantic, not directional.** Green means **risk-on**, red means
+**risk-off**, grey means no data. For most instruments that matches up/down — but fear
+gauges are **polarity-flipped**: VIX, SKEW, put/call, TLT, UUP and the yen (FXY) shade
+**red when they rise**, because a rising VIX is risk-off even though the number went up. Colour
+intensity scales with the size of the move.
+
+**The frames, in reading order:**
+
+| Frame | Contents | What it tells you |
+|---|---|---|
+| **Sectors** | The eleven S&P sectors | Ranked by the day's move. Each tile is headed by the sector's name (Energy, Technology) with the fund's symbol (XLE, XLK) under the price. |
+| **Broad Market** | SPY, DIA, QQQ, IWM, RSP, QQEW | Ranked by the day's move. RSP and QQEW are *equal-weighted* — compare where they land against SPY and QQQ to see if the move is broad or driven by a few giants. |
+| **Top 10** | A **BIG10** composite plus its ten mega-cap members | BIG10 shows the equal-weighted average move and a breadth subline ("5/10 up"). |
+| **Industries** | Semis, software, quantum, biotech, retail, metals & mining, oil, transports (IYT), cybersecurity (CIBR), infrastructure (PAVE) | Ranked. |
+| **Countries** | Twelve single-country funds | Ranked. |
+| **Index Futures** | /ES, /NQ, /YM, /RTY | The overnight tape (S&P 500, Nasdaq 100, Dow, Russell 2000), when cash is closed. Each tile names its contract in brackets (`/ES[Z26]` is December 2026) and moves to the next one by itself. |
+| **Cash Index ETF** | SPX, NDX | The indices themselves, each with a call/put premium subline. |
+| **Commodities** | GLD, SLV, COPX, UNG | Gold, silver, copper miners and natural gas. |
+| **Market Internals / Breadth** | $ADVN, $DECN, the net spread, $TICK | How *broad* a move is. A rally on negative breadth is narrow and fragile. |
+| **Volatility** | VIX, VIX1D, VIX3M, SKEW, DSPX | The market's expected volatility. VIX1D above VIX means near-term stress. DSPX is the Cboe S&P 500 Dispersion Index: how far the options market expects single stocks to move apart from each other. |
+| **Options Sentiment** | Put/Call, Net Prem, MGTN | The app's own cap-weighted put/call and dollar-weighted premium skew. |
+| **Currency** | $DXY (via UUP), yen (FXY), euro (FXE), pound (FXB) | Dollar strength — generally a headwind for equities and commodities. A sharp yen rally is the classic sign of the carry trade unwinding, so it shades red; the euro and pound shade green when they rise, as the mirror of a weaker dollar. |
+| **Fixed Income / Credit** | TLT, HYG, LQD | HYG weak while equities rally is a classic warning. |
+| **Crypto / Alternatives** | GDLC, VCX | A crypto basket and a private-venture fund. |
+
+**Five frames re-rank themselves** by the day's move — Sectors, Broad Market,
+Top 10, Industries, and Countries — so leaders and laggards are always at the ends.
+**Every other frame keeps its curated order on purpose**: VIX before its tenors, the
+cash indices paired with their futures. That layout is itself information.
+
+**The top rail** carries the advancing/declining **breadth meter** (two lines,
+Advancing and Declining), the **new highs / lows** counts beside it, and an
+**A/B skin toggle** (Instrument or Heat Lattice). The header's *Updated … CT*
+stamp says how fresh the board is. Tiles **flash** when their value changes.
+
+**New highs / lows** answers a different question from the meter: not how the
+board's few dozen tiles moved, but how the whole market is trending. Titled **All
+Stocks**, it is two lines over the ~3,400 stocks priced **$5 and up** on the NYSE,
+NASDAQ and NYSE American: the top line counts those that **made** a new **52-week**,
+**13-week** and **4-week** high today (green), the second those that made a new low
+today (red). Made today means today's high went above the stock's highest high of
+the window before today (today's low below its lowest low); a stock that only
+matched its old high, or has not traded today, does not count. More highs than lows,
+especially over 52 weeks, is a broad uptrend; lows outnumbering highs is a broad
+decline under whatever the indexes say. Stocks under $5 are left out because nearly
+all new lows are penny stocks (on 2026-11-27, 85 stocks at a 52-week low across all
+prices, 12 at $5 and up). The counts come from
+TradingView's screener every minute while the market is open and once just after
+the close; 13 weeks is its 3-month window and 4 weeks its 1-month window. From an
+earlier session they are greyed and marked *as of the close*; when the refreshes stop
+during the session (TradingView not answering) they are greyed and marked with the
+time of the last good count, *as of 10:00 AM CT*.
+
+**Behind each count.** Hover a count to see the sectors its stocks belong to, the most
+first. They are the 11 standard (GICS) sectors, the same ones as the board's Sector
+SPDR tiles, so a count can be read against XLF or XLK beside it. Click a sector for the
+stocks themselves, the biggest move first, with each one's industry and the day's
+high or low it reached. It answers *where* the breadth is: of the 266 new 4-week highs
+on 2026-11-27, 55 were Financials, 52 Health Care and 39 Industrials, a broad advance
+rather than one group's.
+
+The sector is not TradingView's own. TradingView's screener files each stock under one
+of its 127 industries and 21 groups of its own (Finance, Technology Services and so
+on), which are not the GICS sectors. The app maps each industry to a GICS sector
+(Settings → Configuration → New highs / lows → Industry → sector). A few industries
+straddle two sectors and go to the one most of their stocks are in: TradingView's
+*Miscellaneous Commercial Services* holds both Cintas and PayPal and counts as
+Industrials; its *Internet Software/Services* holds both Alphabet and VeriSign and counts
+as Communication Services. The Industry column in the stock list shows where each
+stock came from.
+
+**What the breadth meter counts.** The four *stock* frames only — Sectors,
+Broad Market, Top 10 and Industries — so a bid VIX, a stronger dollar or a
+rallying Treasury does not register as a decline, and the meter reads the equity tape
+rather than the whole risk complex. The BIG10 composite is skipped, since it is the
+average of the ten mega-caps already counted beside it.
+
+**Hover a fund for its top holdings.** On a Sectors, Broad Market, Industries
+or Countries tile the hover card lists the fund's five largest holdings, each with its
+price and its move from the previous close, so you can see whether a sector's move is
+one giant or the whole basket. The lists are kept by hand (Schwab does not publish what
+a fund holds), and the card's last line says when they were checked and when the
+prices were taken. A foreign company is shown by its US line (an ADR, or an
+over-the-counter line where there is none), so its price is that line's, in dollars. A
+thin line that has not traded for four days shows **last** and the date it traded
+instead of a move, because its "move" would be against a close weeks old; one with no
+trade on record shows **no trades**. USO holds oil futures, not stocks, and its card
+says so. The lists are in **Settings → Configuration → Fund holdings**.
+
+**Hover a tile for its chart.** Rest the pointer on a tile for half a second and its
+card opens, with the description or the fund's holdings and, below it, a TradingView
+chart of the tile: 5-minute bars of the latest session. Passing quickly over the board
+opens nothing; move the pointer into the card to keep it open; one chart is open at a
+time. **Expand** opens TradingView's full chart for that symbol in a new tab, with
+every timeframe and tool. The free chart runs about 15 minutes behind, even for stocks
+and ETFs, so read it for the shape of the day, not the price (the tile's own number is
+Schwab's live one). TradingView's free chart refuses the CME futures and the CBOE, S&P
+and Nasdaq indices, so those tiles (VIX, VIX1D, VIX3M, SKEW, SPX, NDX, $DXY, /ES, /NQ,
+/YM, /RTY) offer their text and **Expand** only. Tiles with no TradingView equivalent
+(the app's own Put/Call, Net Prem, BIG10 and $ADVN-$DECN, and DSPX, MGTN and $DECN)
+show text only. The switch, bar size, theme, delay and symbol map are in **Settings →
+Configuration → Tile charts**.
+
+**Premium sublines.** Index, broad-ETF and mega-cap tiles carry a small "Call 37%" /
+"Put 11%" line — that name's dollar-weighted call-versus-put premium. A dash means the
+symbol is not in the collected universe.
+
+### Why it matters
+
+Context changes the correct trade. Selling premium into a VIX of 14 with positive
+breadth is a different proposition from selling into a VIX of 30 with the term structure
+inverted, even if the scanner scores both candidates identically. This board is how you
+notice the difference in five seconds.
+
+The equal-weight comparisons (RSP vs SPY, QQEW vs QQQ) and the breadth internals are
+the two most under-used things here. Both answer "is this move real or is it five
+stocks?" — which is the question that most often explains why a sensible-looking trade
+went wrong.
+
+> **On VIX.** It is not "the fear index" in any literal sense — it is the market's
+> expected 30-day volatility of the S&P 500, derived from a strip of SPX option prices.
+> Cboe publish the full method:
+> [VIX methodology](https://cdn.cboe.com/api/global/us_indices/governance/Volatility_Index_Methodology_Cboe_Volatility_Index.pdf)
+> and the [VIX product page](https://www.cboe.com/tradable-products/vix/).
+
+### When to use it
+
+First thing in the morning and any time you feel the market "changed" but cannot say
+how. It is also the fastest way to confirm the data pipeline is alive — if these tiles
+are ticking, the gateway and `market_svc` are both healthy.
+
+### Caveats and gotchas
+
+- **Breadth internals read 0 outside regular hours.** `$ADVN`/`$DECN`/`$TICK` are
+  exchange-computed and only publish during the cash session.
+- `$DXY` is quoted **via UUP** because Schwab cannot quote the index directly, so its
+  absolute level is not the dollar index value — only its direction is meaningful.
+- Futures tiles keep moving when cash is closed. That is correct, not a bug.
+- **The futures tiles change contract four times a year.** Index futures expire
+  on the third Friday of March, June, September and December. The tiles switch
+  to the next contract 8 days before that, the Thursday of the week before
+  expiry, which is when trading volume moves. The label changes with it
+  (`/ES[Z26]` becomes `/ES[H27]`), and the price steps by the difference between
+  the two contracts, so a jump on a roll day is the roll and not the market. The
+  8 days is a setting: Settings → Configuration → Symbols & watchlists → *Index
+  futures*.
+
+### Related pages
+
+[Sentiment](#sentiment) (turns much of this into one score) ·
+[Sector & Industry](#sector-industry) · [Settings](#settings) (the bottom ticker).
 
 ---
 
@@ -1520,180 +1694,6 @@ account, an analyst — rather than the ranked news on Headlines.
 ### Related pages
 
 [Headlines](#headlines) · [Symbol](#symbol) · [Settings](#settings).
-
----
-
-## Market Dashboard
-
-*Menu: MARKETS → Trend & Sentiment → Market Dashboard · Route `/market` — the
-group's first tab, so clicking Trend & Sentiment in the rail lands here*
-
-### What it is
-
-A live wall of roughly 48 macro instruments, grouped into framed panels. It is the
-app's widest lens — the tape everything else happens inside.
-
-### Where the data comes from
-
-| | |
-|---|---|
-| Service | `market_svc` (:8215), `cache:market:dashboard` |
-| Refresh | **~3 seconds** during regular hours, **15 seconds** off-hours, **60 seconds** at weekends (futures are closed) |
-| Source | The proxy's raw quotes endpoint, normalized across indices, equities and futures |
-
-### Reading the screen
-
-**Tile colour is semantic, not directional.** Green means **risk-on**, red means
-**risk-off**, grey means no data. For most instruments that matches up/down — but fear
-gauges are **polarity-flipped**: VIX, SKEW, put/call, TLT, UUP and the yen (FXY) shade
-**red when they rise**, because a rising VIX is risk-off even though the number went up. Colour
-intensity scales with the size of the move.
-
-**The frames, in reading order:**
-
-| Frame | Contents | What it tells you |
-|---|---|---|
-| **Sectors** | The eleven S&P sectors | Ranked by the day's move. Each tile is headed by the sector's name (Energy, Technology) with the fund's symbol (XLE, XLK) under the price. |
-| **Broad Market** | SPY, DIA, QQQ, IWM, RSP, QQEW | Ranked by the day's move. RSP and QQEW are *equal-weighted* — compare where they land against SPY and QQQ to see if the move is broad or driven by a few giants. |
-| **Top 10** | A **BIG10** composite plus its ten mega-cap members | BIG10 shows the equal-weighted average move and a breadth subline ("5/10 up"). |
-| **Industries** | Semis, software, quantum, biotech, retail, metals & mining, oil, transports (IYT), cybersecurity (CIBR), infrastructure (PAVE) | Ranked. |
-| **Countries** | Twelve single-country funds | Ranked. |
-| **Index Futures** | /ES, /NQ, /YM, /RTY | The overnight tape (S&P 500, Nasdaq 100, Dow, Russell 2000), when cash is closed. Each tile names its contract in brackets (`/ES[Z26]` is December 2026) and moves to the next one by itself. |
-| **Cash Index ETF** | SPX, NDX | The indices themselves, each with a call/put premium subline. |
-| **Commodities** | GLD, SLV, COPX, UNG | Gold, silver, copper miners and natural gas. |
-| **Market Internals / Breadth** | $ADVN, $DECN, the net spread, $TICK | How *broad* a move is. A rally on negative breadth is narrow and fragile. |
-| **Volatility** | VIX, VIX1D, VIX3M, SKEW, DSPX | The market's expected volatility. VIX1D above VIX means near-term stress. DSPX is the Cboe S&P 500 Dispersion Index: how far the options market expects single stocks to move apart from each other. |
-| **Options Sentiment** | Put/Call, Net Prem, MGTN | The app's own cap-weighted put/call and dollar-weighted premium skew. |
-| **Currency** | $DXY (via UUP), yen (FXY), euro (FXE), pound (FXB) | Dollar strength — generally a headwind for equities and commodities. A sharp yen rally is the classic sign of the carry trade unwinding, so it shades red; the euro and pound shade green when they rise, as the mirror of a weaker dollar. |
-| **Fixed Income / Credit** | TLT, HYG, LQD | HYG weak while equities rally is a classic warning. |
-| **Crypto / Alternatives** | GDLC, VCX | A crypto basket and a private-venture fund. |
-
-**Five frames re-rank themselves** by the day's move — Sectors, Broad Market,
-Top 10, Industries, and Countries — so leaders and laggards are always at the ends.
-**Every other frame keeps its curated order on purpose**: VIX before its tenors, the
-cash indices paired with their futures. That layout is itself information.
-
-**The top rail** carries the advancing/declining **breadth meter** (two lines,
-Advancing and Declining), the **new highs / lows** counts beside it, and an
-**A/B skin toggle** (Instrument or Heat Lattice). The header's *Updated … CT*
-stamp says how fresh the board is. Tiles **flash** when their value changes.
-
-**New highs / lows** answers a different question from the meter: not how the
-board's few dozen tiles moved, but how the whole market is trending. Titled **All
-Stocks**, it is two lines over the ~3,400 stocks priced **$5 and up** on the NYSE,
-NASDAQ and NYSE American: the top line counts those that **made** a new **52-week**,
-**13-week** and **4-week** high today (green), the second those that made a new low
-today (red). Made today means today's high went above the stock's highest high of
-the window before today (today's low below its lowest low); a stock that only
-matched its old high, or has not traded today, does not count. More highs than lows,
-especially over 52 weeks, is a broad uptrend; lows outnumbering highs is a broad
-decline under whatever the indexes say. Stocks under $5 are left out because nearly
-all new lows are penny stocks (on 2026-11-27, 85 stocks at a 52-week low across all
-prices, 12 at $5 and up). The counts come from
-TradingView's screener every minute while the market is open and once just after
-the close; 13 weeks is its 3-month window and 4 weeks its 1-month window. From an
-earlier session they are greyed and marked *as of the close*; when the refreshes stop
-during the session (TradingView not answering) they are greyed and marked with the
-time of the last good count, *as of 10:00 AM CT*.
-
-**Behind each count.** Hover a count to see the sectors its stocks belong to, the most
-first. They are the 11 standard (GICS) sectors, the same ones as the board's Sector
-SPDR tiles, so a count can be read against XLF or XLK beside it. Click a sector for the
-stocks themselves, the biggest move first, with each one's industry and the day's
-high or low it reached. It answers *where* the breadth is: of the 266 new 4-week highs
-on 2026-11-27, 55 were Financials, 52 Health Care and 39 Industrials, a broad advance
-rather than one group's.
-
-The sector is not TradingView's own. TradingView's screener files each stock under one
-of its 127 industries and 21 groups of its own (Finance, Technology Services and so
-on), which are not the GICS sectors. The app maps each industry to a GICS sector
-(Settings → Configuration → New highs / lows → Industry → sector). A few industries
-straddle two sectors and go to the one most of their stocks are in: TradingView's
-*Miscellaneous Commercial Services* holds both Cintas and PayPal and counts as
-Industrials; its *Internet Software/Services* holds both Alphabet and VeriSign and counts
-as Communication Services. The Industry column in the stock list shows where each
-stock came from.
-
-**What the breadth meter counts.** The four *stock* frames only — Sectors,
-Broad Market, Top 10 and Industries — so a bid VIX, a stronger dollar or a
-rallying Treasury does not register as a decline, and the meter reads the equity tape
-rather than the whole risk complex. The BIG10 composite is skipped, since it is the
-average of the ten mega-caps already counted beside it.
-
-**Hover a fund for its top holdings.** On a Sectors, Broad Market, Industries
-or Countries tile the hover card lists the fund's five largest holdings, each with its
-price and its move from the previous close, so you can see whether a sector's move is
-one giant or the whole basket. The lists are kept by hand (Schwab does not publish what
-a fund holds), and the card's last line says when they were checked and when the
-prices were taken. A foreign company is shown by its US line (an ADR, or an
-over-the-counter line where there is none), so its price is that line's, in dollars. A
-thin line that has not traded for four days shows **last** and the date it traded
-instead of a move, because its "move" would be against a close weeks old; one with no
-trade on record shows **no trades**. USO holds oil futures, not stocks, and its card
-says so. The lists are in **Settings → Configuration → Fund holdings**.
-
-**Hover a tile for its chart.** Rest the pointer on a tile for half a second and its
-card opens, with the description or the fund's holdings and, below it, a TradingView
-chart of the tile: 5-minute bars of the latest session. Passing quickly over the board
-opens nothing; move the pointer into the card to keep it open; one chart is open at a
-time. **Expand** opens TradingView's full chart for that symbol in a new tab, with
-every timeframe and tool. The free chart runs about 15 minutes behind, even for stocks
-and ETFs, so read it for the shape of the day, not the price (the tile's own number is
-Schwab's live one). TradingView's free chart refuses the CME futures and the CBOE, S&P
-and Nasdaq indices, so those tiles (VIX, VIX1D, VIX3M, SKEW, SPX, NDX, $DXY, /ES, /NQ,
-/YM, /RTY) offer their text and **Expand** only. Tiles with no TradingView equivalent
-(the app's own Put/Call, Net Prem, BIG10 and $ADVN-$DECN, and DSPX, MGTN and $DECN)
-show text only. The switch, bar size, theme, delay and symbol map are in **Settings →
-Configuration → Tile charts**.
-
-**Premium sublines.** Index, broad-ETF and mega-cap tiles carry a small "Call 37%" /
-"Put 11%" line — that name's dollar-weighted call-versus-put premium. A dash means the
-symbol is not in the collected universe.
-
-### Why it matters
-
-Context changes the correct trade. Selling premium into a VIX of 14 with positive
-breadth is a different proposition from selling into a VIX of 30 with the term structure
-inverted, even if the scanner scores both candidates identically. This board is how you
-notice the difference in five seconds.
-
-The equal-weight comparisons (RSP vs SPY, QQEW vs QQQ) and the breadth internals are
-the two most under-used things here. Both answer "is this move real or is it five
-stocks?" — which is the question that most often explains why a sensible-looking trade
-went wrong.
-
-> **On VIX.** It is not "the fear index" in any literal sense — it is the market's
-> expected 30-day volatility of the S&P 500, derived from a strip of SPX option prices.
-> Cboe publish the full method:
-> [VIX methodology](https://cdn.cboe.com/api/global/us_indices/governance/Volatility_Index_Methodology_Cboe_Volatility_Index.pdf)
-> and the [VIX product page](https://www.cboe.com/tradable-products/vix/).
-
-### When to use it
-
-First thing in the morning and any time you feel the market "changed" but cannot say
-how. It is also the fastest way to confirm the data pipeline is alive — if these tiles
-are ticking, the gateway and `market_svc` are both healthy.
-
-### Caveats and gotchas
-
-- **Breadth internals read 0 outside regular hours.** `$ADVN`/`$DECN`/`$TICK` are
-  exchange-computed and only publish during the cash session.
-- `$DXY` is quoted **via UUP** because Schwab cannot quote the index directly, so its
-  absolute level is not the dollar index value — only its direction is meaningful.
-- Futures tiles keep moving when cash is closed. That is correct, not a bug.
-- **The futures tiles change contract four times a year.** Index futures expire
-  on the third Friday of March, June, September and December. The tiles switch
-  to the next contract 8 days before that, the Thursday of the week before
-  expiry, which is when trading volume moves. The label changes with it
-  (`/ES[Z26]` becomes `/ES[H27]`), and the price steps by the difference between
-  the two contracts, so a jump on a roll day is the roll and not the market. The
-  8 days is a setting: Settings → Configuration → Symbols & watchlists → *Index
-  futures*.
-
-### Related pages
-
-[Sentiment](#sentiment) (turns much of this into one score) ·
-[Sector & Industry](#sector-industry) · [Settings](#settings) (the bottom ticker).
 
 ---
 

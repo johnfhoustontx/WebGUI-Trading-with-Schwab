@@ -93,11 +93,11 @@ OPTIONS_CHILDREN = [
     ("/options/rescue", "Rescue", "healing"),
 ]
 
-# Market context is a menu GROUP: the macro tile board first (the broadest lens),
-# then the sentiment reads. NOTE ``_nav_group_link`` navigates to children[0], so
-# this group's RAIL item lands on /market. (route, label, icon)
+# Market context is a menu GROUP of the sentiment reads. NOTE ``_nav_group_link``
+# navigates to children[0], so this group's RAIL item lands on /sentiment. The
+# Market Dashboard (/market) was its first tab until 2026-12-05, when it became a
+# rail row of its own under the Desk (FLAT_NAV). (route, label, icon)
 SENTIMENT_CHILDREN = [
-    ("/market", "Market Dashboard", "dashboard"),
     ("/sentiment", "Sentiment", "insights"),
     ("/sentiment/bullbear", "Bull / Bear Map", "account_tree"),
     ("/sentiment/sectors", "Sector & Industry", "table_chart"),
@@ -165,6 +165,9 @@ TRADE_CHILDREN = [
 # Flat top-level items (single-page apps). (route, label, icon)
 FLAT_NAV = [
     ("/desk", "Desk", "space_dashboard"),
+    # The macro tile board, out of Trend & Sentiment on 2026-12-05 (the owner's
+    # ask) into the landing block, directly under the Desk.
+    ("/market", "Market Dashboard", "dashboard"),
     # The Symbol Dossier: one screen per ticker. It joins the Desk in the
     # caption-less leading block (NAV_SECTIONS) — Desk answers "what is
     # happening", Symbol answers "tell me about X", and those are the two entry
@@ -280,13 +283,14 @@ def _sec_page(route: str):
 # time — never written down, so it cannot go stale when a page is added.
 #
 # A caption of None means "render NO header at all" — not an empty one. The Desk
-# (the landing page) and the Symbol Dossier are pinned above every caption: the
-# rail's mirror of the bottom-pinned SYSTEM_RAIL block, marking the two ENTRY
-# POINTS — "what is happening" and "tell me about X" — rather than filing either
-# under one of the three workflow sections. Their breadcrumbs are likewise a
-# bare ["Desk"] / ["Symbol"], since there is no section to name above them.
+# (the landing page), the Market Dashboard and the Symbol Dossier are pinned
+# above every caption: the rail's mirror of the bottom-pinned SYSTEM_RAIL block,
+# marking the ENTRY POINTS — "what is happening", "what is the market doing" and
+# "tell me about X" — rather than filing any of them under one of the three
+# workflow sections. Their breadcrumbs are likewise a bare ["Desk"] /
+# ["Market Dashboard"] / ["Symbol"], since there is no section to name above them.
 NAV_SECTIONS = [
-    (None, [_sec_page("/desk"), _sec_page("/symbol")]),
+    (None, [_sec_page("/desk"), _sec_page("/market"), _sec_page("/symbol")]),
     ("MARKETS", [
         _sec_page("/options/gamma"),      # Dealer Positioning
         _sec_page("/options/net-premium-flow"),   # Net Prem | Flow | Open Interest
@@ -710,6 +714,10 @@ _NAV_CSS += f"""
 .q-header {{ height: {HEADER_PX}px; }}
 """
 
+# The active group tab glows (theme.tab_glow_css). [menu] re-colours and resizes
+# it through theme.build_nav_css, injected after this block.
+_NAV_CSS += theme.tab_glow_css(".compact-tabs")
+
 # THE PHONE LAYOUT, both origins ([frame] phone_width, theme.FRAME_PHONE_PX).
 # Below the width Quasar makes the drawer an overlay (``behavior=default`` with
 # that ``breakpoint``), closed until the logo (app) or the menu button (website)
@@ -991,6 +999,7 @@ def _published(entries) -> list:
 _ART_URL = "img:/static/img/nav/{}.png"
 NAV_ART = {
     "/desk": "desk",
+    "/market": "market-dashboard",   # ic-dashboard, added to the set 2026-12-05
     "/symbol": "symbol",
     "/options/gamma": "dealer-positioning",
     "/options/net-premium-flow": "net-premium-flow",

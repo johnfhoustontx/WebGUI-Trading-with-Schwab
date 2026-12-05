@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NeuralStrike — Trade ideas</title>
-<meta name="description" content="One options trade an hour through the regular session, picked from the NeuralStrike live Market Scanner: the legs, the grade, the risk, the profit and the probability of profit.">
+<meta name="description" content="Ten options trades a day from the NeuralStrike live Market Scanner, every 30 minutes through the morning and hourly after: the legs, the grade, the max risk and reward, and the probability of profit.">
 <meta name="theme-color" content="#161826">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
@@ -60,20 +60,15 @@
     <div class="ns-live-head">
       <p class="ns-eyebrow">Trade ideas</p>
       <h1 class="ns-live-title">Ten trades a day, from the live scanner.</h1>
-      <p class="ns-live-lede">
-        Every half hour from 8:40 to 11:40 Central, then hourly to 2:40, NeuralStrike picks one
-        graded trade from the live Market Scanner and posts it here, on X, on Discord and on Telegram. Each
-        card shows the legs, the grade, the most it can lose, the most it can make and the
-        probability of profit. Pick a day to see what was proposed; open a card to see it full size.
-      </p>
-      <p class="ns-live-lede">
-        Each idea is booked in NeuralStrike's Paper Ledger and followed there under the app's own
-        exit rules: it is valued every five minutes, closes the first time it reaches its profit
-        target or its stop, and otherwise settles at expiry. The result on each card is the
-        Ledger's, per contract. A single-option idea shows whether it is open or closed but no
-        dollar result. An idea the Ledger does not hold is modelled from the stock's price, and
-        its line says so.
-      </p>
+      <ul class="ns-live-lede ns-live-points">
+        <li><strong>Schedule:</strong> Every 30 mins (8:40–11:40 CT), then hourly through
+          2:40 CT—posted here, on Discord, and on Telegram.</li>
+        <li><strong>Cards:</strong> Show legs, grade, max risk/reward, and PoP. Select a day to
+          browse history or click any card to expand.</li>
+        <li><strong>Paper Ledger:</strong> Tracked per contract every 5 minutes until target,
+          stop, or expiry. Single-option ideas show open/closed status only; unheld ideas are
+          labelled as price-modelled.</li>
+      </ul>
     </div>
 
     <div class="ns-day-picker" role="group" aria-label="Days" data-ideas-days hidden></div>

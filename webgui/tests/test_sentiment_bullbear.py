@@ -97,12 +97,14 @@ def _open(elements, label):
 
 
 # ── nav touchpoints ──────────────────────────────────────────────────────────
-def test_bullbear_is_the_third_trend_and_sentiment_tab():
-    """Third: the "where" that follows the what. Index, not membership — the tab
-    strip renders in list order, so a correct-but-appended tab is still wrong."""
+def test_bullbear_is_the_second_trend_and_sentiment_tab():
+    """Right after Sentiment: the "where" that follows the what. Index, not
+    membership — the tab strip renders in list order, so a correct-but-appended
+    tab is still wrong. (It was third until Market Dashboard, the first tab,
+    left the group for a rail row of its own on 2026-12-05.)"""
     import main
     routes = [r for r, _label, _icon in main.SENTIMENT_CHILDREN]
-    assert routes.index(ROUTE) == 2
+    assert routes.index(ROUTE) == 1
 
 
 def test_bullbear_has_a_favicon_colour_no_other_page_uses():

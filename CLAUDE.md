@@ -304,6 +304,8 @@ rail element needs three classes and `!important`, or it is decorative.
 Build it from the page kit (`pages/ui_kit.py`): `kit.page`, `kit.header`,
 `kit.button`, `kit.table`, `kit.confirm`, `kit.toast`. `tests/test_ui_kit_guard.py`
 fails on a raw `ui.button` / `ui.dialog` / `ui.notify` / `ui.table`.
+A tab strip wears `compact-tabs` or `compact-subtabs`, the classes the active-tab
+glow keys on (`theme.tab_glow_css`; `test_active_tab_glow.py`).
 
 **Styling is Tailwind-first (mandatory).** All component styling is utility
 classes through `.classes()`. Banned: `.style(...)`, inline `style=`,

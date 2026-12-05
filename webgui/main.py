@@ -1971,7 +1971,7 @@ def blog_page() -> None:
 
 @_page("/market")
 def market_page() -> None:
-    with _layout("/market", "Market Trend & Sentiment · Market Dashboard"):
+    with _layout("/market", "Market Dashboard"):
         from pages import market
         market.render()
 
