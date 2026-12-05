@@ -188,7 +188,8 @@ site opens with `if not _may_enqueue: return` and its control is never built.
   Evidence and Trade Plan show the owner's last analysis and stay unpublished,
   so the Trade Analyzer group has one published page and draws no tab strip.
 - `shell.navigate_to` keeps a query string across the seam, so the Opportunity
-  Board's and the Rank Board's symbol links reach `/ticker?symbol=…`.
+  Board's symbol links reach `/ticker?symbol=…`. The Rank Board's symbols are
+  plain text on both origins.
 
 **X Feed (`/x-feed`, 2026-11-24) writes nothing either.** `xfeed.render()` hands off to
 `pages/xfeed_live.py` on the PROCESS's origin (`shell.is_public()`), which builds the

@@ -51,9 +51,10 @@ the operator left out.
   Trade Plan show the operator's last analysis. The model's paper book on the
   Rank Board is the model's, so it stays.
 - **A group with one published page draws no tab strip** (`frame.build`).
-- **`shell.navigate_to` keeps a query string**, so the Opportunity Board's and
-  Rank Board's symbol links reach `/ticker?symbol=…` on the website. Market News
-  and X Feed keep their dossier links off, as before.
+- **`shell.navigate_to` keeps a query string**, so the Opportunity Board's
+  symbol links reach `/ticker?symbol=…` on the website (the Rank Board's symbols
+  are plain text in the app too). Market News and X Feed keep their dossier
+  links off, as before.
 
 ## Verification
 
