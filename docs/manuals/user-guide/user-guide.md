@@ -718,7 +718,7 @@ as the scanner chime.
 latest published **NeuralStrike market report** — the report the website publishes
 five times a trading day — in a popup, in full, so you can read it without leaving
 the Desk. The button's second line names the report, for example "Market close
-report · 14 Sep · 16:20 CT", and **Open in a new tab** inside the popup opens the
+· 14 Sep · 16:20 CT", and **Open in a new tab** inside the popup opens the
 same report on the website. Three things are easy to misread:
 
 - **It changes when a new report is published, not on a schedule.** Check the
@@ -782,7 +782,7 @@ Anything in between is **Neutral**.
   is the 12:00 reading, and no reading is taken after it. Before the first
   reading of a day you see the previous session's, greyed.
 - **Grey rows and "not updating"** mean readings have stopped arriving. What you
-  see is the last one. The line beside the button greys at the same moment.
+  see is the last one. The button's second line says *not updating*.
 
 **What it is not**
 

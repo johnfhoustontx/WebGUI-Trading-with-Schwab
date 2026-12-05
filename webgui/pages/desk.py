@@ -899,16 +899,17 @@ def idea_caption(latest):
     return f"Last idea · {day.day} {day:%b} · {time_} CT"
 
 
-def report_provenance(summ):
+def report_provenance(summ, word=" report"):
     """"Market close report · 14 Sep · 16:20 CT" — which report it is, in the
-    report's own words. Blank pieces are left out."""
+    report's own words. Blank pieces are left out. The button passes
+    ``word=""``: under "Market report" the word would say it twice."""
     label = str(summ.get("slot_label") or "").strip()
     try:
         written = datetime.strptime(str(summ.get("report_date")), "%Y-%m-%d")
         day = f"{written.day} {written:%b}"
     except (TypeError, ValueError):
         day = ""
-    parts = [f"{label} report" if label else "", day,
+    parts = [f"{label}{word}" if label else "", day,
              str(summ.get("as_of") or "").strip()]
     return " · ".join(p for p in parts if p)
 
@@ -1743,9 +1744,11 @@ def paint_read(popup, view, memo, force=True):
     memo["key"] = key
     stale = header["state"] == "stale"
     popup.read_group.set_visibility(not hidden)
+    # The button's line keeps the common colour of the three header buttons
+    # (the operator, 2026-12-05): an old reading says so in its words, and the
+    # dialog's rows below still grey.
     popup.read_status.text = read_status(header)
     popup.read_status.set_visibility(bool(popup.read_status.text))
-    popup.read_status.classes(remove="opacity-50", add="opacity-50" if stale else "")
     popup.read_head.clear()
     popup.read_body.clear()
     if hidden:
@@ -1785,7 +1788,7 @@ def paint_report(popup, view):
     f = report_facts(view)
     popup.report_group.set_visibility(bool(f["frame_url"]))
     _glow_report(popup, view)
-    popup.report_status.text = f["source"]
+    popup.report_status.text = report_provenance(view, word="") if f["source"] else ""
     popup.report_status.set_visibility(bool(f["source"]))
     popup.report_source.text = f["source"]
     for el, prop, value in ((popup.report_link, "href", f["url"] or "#"),

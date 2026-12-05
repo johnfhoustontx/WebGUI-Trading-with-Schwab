@@ -352,7 +352,7 @@ anything.
 published **NeuralStrike market report** — the same report the website publishes
 five times a trading day (pre-market, the open, the first hour, midday and the
 close) — in a popup, in full. The button's second line names the report, for
-example **"Market close report · 14 Sep · 16:20 CT"**, and **Open in a new tab**
+example **"Market close · 14 Sep · 16:20 CT"**, and **Open in a new tab**
 inside the popup opens it on the website. The button glows for five minutes after
 a new report is published.
 

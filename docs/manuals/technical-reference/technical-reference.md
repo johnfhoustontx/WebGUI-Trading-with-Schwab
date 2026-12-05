@@ -3340,7 +3340,8 @@ change in the row's main number (SPX percent, advancing count, VIX level, call l
 else "unchanged". The head is `live`, `close`, `stale` or `waiting`: `stale` is a
 reading from another day, or one older than two of its own intervals while the session
 is open. The one-second clock re-checks that, so a reading that stops arriving greys
-without a new one.
+the dialog's rows without a new one; the button's second line keeps its colour and says
+so in words.
 
 **Hidden is not "no reading yet".** A retraction hides the button and its status on
 every origin, and closes the dialog if it is open. On the public origin a reading

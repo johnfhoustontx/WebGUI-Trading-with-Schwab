@@ -78,7 +78,7 @@ def test_each_status_is_a_caption_inside_its_button(monkeypatch):
     assert popup.report_status is popup.report_btn.caption_label
     assert popup.read_status is popup.read_btn.caption_label
     assert popup.report_status in list(popup.report_btn.descendants())
-    assert popup.report_btn.caption_label.text == "Market close report · 14 Sep · 16:20 CT"
+    assert popup.report_btn.caption_label.text == "Market close · 14 Sep · 16:20 CT"
 
 
 def test_each_button_opens_its_own_dialog(monkeypatch):
@@ -97,9 +97,11 @@ def test_each_button_opens_its_own_dialog(monkeypatch):
 # --- the Market report ---------------------------------------------------------
 
 def test_the_report_button_names_the_report(monkeypatch):
+    """Under "Market report" the word "report" would say it twice (the
+    operator, 2026-12-05): the button's line is the report's name, day and time."""
     popup, _new = _render(monkeypatch, **{"market:summary": _summary()})
     assert popup.report_group.visible is True
-    assert popup.report_status.text == "Market close report · 14 Sep · 16:20 CT"
+    assert popup.report_status.text == "Market close · 14 Sep · 16:20 CT"
 
 
 def test_the_report_dialog_frames_the_report_and_links_to_it(monkeypatch):
@@ -142,8 +144,9 @@ def test_a_new_report_changes_the_frames_address(monkeypatch):
                      frame_url=FRAME_URL.replace("2026-09-14-close", "2026-09-15-premarket"))
     d.paint_report(popup, later)
     assert popup.report_frame._props["src"].endswith("?v=2026-09-15-premarket")
-    assert popup.report_status.text == "Premarket report · 15 Sep · 07:45 CT"
-    assert popup.report_source.text == popup.report_status.text
+    assert popup.report_status.text == "Premarket · 15 Sep · 07:45 CT"
+    # The dialog's line stands alone, so it keeps the word.
+    assert popup.report_source.text == "Premarket report · 15 Sep · 07:45 CT"
 
 
 def test_an_unchanged_report_does_not_touch_the_frame(monkeypatch):

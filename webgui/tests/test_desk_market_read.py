@@ -448,7 +448,10 @@ def test_the_public_dialog_draws_the_flow_row_as_not_shown(monkeypatch):
     assert "tailwind" not in status
 
 
-def test_a_stale_reading_greys_its_status(monkeypatch):
+def test_a_stale_reading_keeps_the_buttons_line_in_the_common_colour(monkeypatch):
+    """The three header buttons' second lines read in one colour (the operator,
+    2026-12-05): a reading from an earlier day says so in its words ("Fri 2
+    Oct"), and the dialog's rows still grey."""
     import test_desk as td
     td._seed_bus(monkeypatch, {**td._full_payloads(), d.READ_VIEW: _view(
         date="2026-10-02", slot="15:00", ts=_ts(15, 0, "2026-10-02"),
@@ -456,7 +459,8 @@ def test_a_stale_reading_greys_its_status(monkeypatch):
     made, real = [], d.build_popups
     monkeypatch.setattr(d, "build_popups", lambda actions: made.append(real(actions)) or made[0])
     d.render()
-    assert "opacity-50" in made[0].read_status._classes
+    assert "opacity-50" not in made[0].read_status._classes
+    assert made[0].read_status._classes == made[0].idea_status._classes
     assert made[0].read_status.text == "Fri 2 Oct · 15:00 CT"
 
 

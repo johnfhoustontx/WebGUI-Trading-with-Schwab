@@ -4,7 +4,18 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-05 (**The Desk's Trade idea button gets a second line.**)
+**Last updated:** 2026-12-05 (**The Desk's three button lines read alike.**)
+
+- The Market read button's second line no longer dims for a reading from an
+  earlier day (every weekend and every morning before the first reading): the
+  three header buttons' lines share one colour, and the words already say how
+  old it is ("Fri 4 Dec", "not updating"). The dialog's rows still grey.
+- The Market report button's line drops the word "report", which the button's
+  title already says: "Weekly review · 5 Dec · 08:00 CT". The dialog's own line,
+  which stands alone, keeps it (`report_provenance(word="")` for the button).
+  User Guide, Reference Guide, Technical Reference and `page_help.py` updated.
+
+**Prior —** 2026-12-05 (**The Desk's Trade idea button gets a second line.**)
 
 - The Desk's **Trade idea** button stood shorter than Market read and Market
   report: it was built with an empty caption. Its second line now says when the

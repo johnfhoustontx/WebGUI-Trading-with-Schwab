@@ -163,7 +163,7 @@ on · what is being said.*
   arriving and you are looking at the last one.
 - **Market report** (button, top right) — opens the **latest market report**
   in a popup, in full. The smaller text under its name, inside the button, says
-  which report it is (for example *Market close report · 14 Sep · 16:20 CT*); it changes when a
+  which report it is (for example *Market close · 14 Sep · 16:20 CT*); it changes when a
   new report is published (five a trading day), not on a clock. Each report has a
   **Volume** section with the same figures, written by the market service and
   printed word for word. **Open in a new
