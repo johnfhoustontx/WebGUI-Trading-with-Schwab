@@ -14,7 +14,7 @@ FORBIDDEN = {"/terminate", "/settings", "/status", "/driver", "/manuals",
 _LIVE_SCREENS = pathlib.Path(__file__).resolve().parents[1] / "live_screens.py"
 
 
-def test_there_are_exactly_twenty_three_screens():
+def test_there_are_exactly_twenty_seven_screens():
     # 22 -> 24 on 2026-09-21: the public Calculator and Simulator, published
     # deliberately (each is a write surface, gated in test_live_commands.py).
     # 24 -> 16 on 2026-09-22: nine pinned Gamma screens became ONE public Gamma
@@ -30,7 +30,9 @@ def test_there_are_exactly_twenty_three_screens():
     # cache:xfeed:latest_public and accounts_public (tests/test_xfeed_live.py).
     # 20 -> 23 on 2026-12-04: Symbol, Opening Scalp and Trade Analyzer's Rank
     # Board, read-only (test_symbol_page.py, test_live_commands.py).
-    assert len(live_screens.SCREENS) == 23
+    # 23 -> 27 the same day: the Options group's Income, Captured Signals,
+    # Paper Ledger and Shares, read-only (test_live_commands.py).
+    assert len(live_screens.SCREENS) == 27
 
 
 def test_option_signals_is_the_scanner_with_no_tile_and_no_pin():
@@ -364,3 +366,21 @@ def test_only_symbol_takes_a_symbol_from_the_address():
     to one), so ONE screen takes ``?symbol=``; every other route takes none."""
     import live_screens
     assert [s.slug for s in live_screens.SCREENS if s.symbol_param] == ["symbol"]
+
+
+# --- the Options group's books (2026-12-04, read-only, the owner's decision) --
+
+def test_the_options_books_are_published_where_the_app_serves_them():
+    """The owner chose to publish the paper books read-only. Paper Account
+    was not asked for and stays private."""
+    import live_screens
+    by_module = {s.module: s for s in live_screens.SCREENS}
+    want = {"options.income": ("/income", "/options/income"),
+            "options.captured": ("/captured-signals", "/options/captured"),
+            "options.paper": ("/paper-ledger", "/options/paper"),
+            "options.shares": ("/shares", "/options/shares")}
+    for module, (route, private) in want.items():
+        s = by_module[module]
+        assert (s.route, s.private_route) == (route, private), module
+        assert s.tile is False and s.kwargs == {} and s.settings == {}
+    assert "options.account" not in by_module

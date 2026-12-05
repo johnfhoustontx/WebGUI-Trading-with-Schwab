@@ -2,15 +2,17 @@
 
 > Written 2026-12-04 from the code on `main` (7e217e2), and corrected the same
 > day for the one frame both origins now wear (`webgui/frame.py`) and for the
-> three read-only screens published after it (Symbol, Opening Scalp, Rank Board). A living
+> read-only screens published after it (Symbol, Opening Scalp, Rank Board, then
+> Income, Captured Signals, Paper Ledger and Shares, with Net Prem joining the
+> Dealer Positioning subtabs). A living
 > reference: correct it in place when a screen changes, as `CLAUDE.md` asks.
 
 **The App** is the private NiceGUI app behind the login (`app.neuralstrike.co`,
 `webgui/main.py`). **The Website** is the public, unauthenticated screens
 (`live.neuralstrike.co`, `webgui/live_main.py`), reached from the site's Live
 Desk at `neuralstrike.co/live.html`. The published set is
-`webgui/live_screens.py`: **twenty-three screens**, every one of which renders
-the App's own page module. Eighteen render that module as-is, and the page itself
+`webgui/live_screens.py`: **twenty-seven screens**, every one of which renders
+the App's own page module. Twenty-two render that module as-is, and the page itself
 hides what a visitor must not see. Five (Strategy Finder, Rescue, Calculator,
 Simulator, Expected Move) are told `public=True` and hand off to a separate
 public page before the App page builds anything, so those five are really two
@@ -36,7 +38,7 @@ is read-only, the four layers, the write paths).
 | Symbol | `/symbol` | `/ticker` | same page | Covered symbols only; no look-up, Refresh, Find trades, Expected Move or Your position |
 | Opportunity Board | `/options/matrix` | `/opportunity` | same page | Symbols open the Website's Symbol page |
 | Flow Alerts | `/options/flow` | `/flow` | same page | Type-chip choices not saved; non-public alerts dropped |
-| Dealer Positioning | `/options/gamma` | `/gamma` | same page, `public=True` | 5 subtabs not 7; no Refresh / Explain / Analyze / Briefings / History; per-symbol public data |
+| Dealer Positioning | `/options/gamma` | `/gamma` | same page, `public=True` | 6 subtabs not 7 (no Open Interest); no Refresh / Explain / Analyze / Briefings / History; per-symbol public data |
 | Net Prem | Net Prem subtab of `/options/gamma` | `/net-premium` | same page, view pinned | A screen of its own; selection pinned, not saved |
 | Option Signals | `/options/scanner` | `/signals` | same page | No Run scan, Paper, Calculator, live order; single-option prices and Greeks withheld |
 | Strategy Finder | `/options/swing` | `/finder` | separate public page | One fixed filter set; top 5 per type; 10 scans an hour |
@@ -46,6 +48,10 @@ is read-only, the four layers, the write paths).
 | Expected Move | `/options/expected-move` | `/expected-move` | separate public page | Strike left blank; reads the Calculator's position only |
 | Opening Scalp | `/options/scalp` | `/opening-scalp` | same page | No Refresh; context shows the report link only |
 | Rank Board | `/trade/board` | `/rank-board` | same page | No Rebuild, Symbol box, Deep Dive or AI Query; the other three Trade Analyzer screens are not published |
+| Income | `/options/income` | `/income` | same page | No open-in-account button |
+| Captured Signals | `/options/captured` | `/captured-signals` | same page | No Refresh, Reprice now, Close signal or Expected Move; no stop / target toasts |
+| Paper Ledger | `/options/paper` | `/paper-ledger` | same page | No Refresh, Delete, Delete all closed, Close trade, Analyze or Expected Move; a row click asks for no live analysis |
+| Shares | `/options/shares` | `/shares` | same page | None: the page has no controls |
 | Sentiment | `/sentiment` | `/sentiment` | same page | No Refresh |
 | Bull / Bear Map | `/sentiment/bullbear` | `/bullbear` | same page | No Refresh |
 | Sector & Industry | `/sentiment/sectors` | `/sectors` | same page | No Refresh |
@@ -84,7 +90,7 @@ modes.
 | Saved preferences (`settings.json`) | Read and written | Not read; every page uses the defaults plus the Website's pins, and a change made by a visitor lasts only until reload |
 | Commands | Every button that asks a service to do something works | Refused, except the five public request paths (Finder, Rescue, the three tools, the Gamma symbol pick) |
 | Browser tab icon | A colour per page | One icon for every screen |
-| Links to unpublished pages (Paper Ledger, Settings…) | Work | Not drawn, or drawn as plain text |
+| Links to unpublished pages (Paper Account, Settings…) | Work | Not drawn, or drawn as plain text |
 
 ---
 
@@ -171,9 +177,11 @@ App `/options/matrix` · Website `/opportunity` · same page (`pages/options/mat
 App `/options/flow` · Website `/flow` · same page (`pages/options/flow.py`).
 
 - **HIRO alerts.** Website: alerts marked non-public are dropped and left out
-  of the "N alerts today" count, and a HIRO type chip with no visible alert is
-  not offered. Ships public, so they show today. App: always shown, all six
-  type chips always offered.
+  of the "N alerts today" count, and a HIRO type chip (Hedging reversal, Big
+  delta) is withheld only when the service actually held that type's alerts
+  back today (`flow.held_kinds`). On a quiet day every chip is offered, as in
+  the App, reading 0. Ships public, so they show today. App: always shown, all
+  six type chips always offered.
 - **Alert-type chips.** App: the owner's choice of hidden types is saved
   (`flow_hidden_kinds`) and survives a reload. Website: every visit starts with
   all types shown; clicking filters that tab only.
@@ -191,8 +199,11 @@ App `/options/gamma` · Website `/gamma` · same page (`pages/options/gamma.py`)
 `render(public=True)` on the Website.
 
 - **Subtabs.** App: GEX, Charm, DEX, Vanna, Flow, Net Prem, Open Interest.
-  Website: GEX, Charm, DEX, Vanna, Flow. Open Interest is left out because its
-  wider chain costs Schwab calls; Net Prem is its own screen.
+  Website: GEX, Charm, DEX, Vanna, Flow, Net Prem. Open Interest is left out
+  because its wider chain costs Schwab calls (the owner's call, 2026-12-04).
+  Net Prem reads the published net-premium view, so it costs nothing; its
+  selection is pinned for the whole process (`gamma_netprem_*`), as on the
+  `/net-premium` screen, which still serves.
 - **Address bar.** App: `?tab=` opens a subtab and the address follows your
   clicks. Website: takes no parameters.
 - **Where the data comes from.** App: the one shared slot `cache:options:gamma`
@@ -439,6 +450,28 @@ other three show the owner's last analysis.
 - **The same on both:** the long and short candidate tables, Hide gated, the
   exposure notice and the model paper book (the model's, not the owner's).
 
+### Income, Captured Signals, Paper Ledger and Shares (Options)
+
+Website `/income`, `/captured-signals`, `/paper-ledger`, `/shares` · the App's
+`/options/income`, `/options/captured`, `/options/paper`, `/options/shares` ·
+same page modules. Published read-only on 2026-12-04 at the owner's request;
+the Paper Account stays private. They join Market Scanner and Rescue in the
+Website's Options tab strip. No grid tile.
+
+- **Income.** Website: no Actions column and no open-in-account button, and the
+  answer to the owner's clicks (`options:income_open`) is never read.
+- **Captured Signals.** Website: no Refresh or Reprice now, and the detail
+  panel has no Close signal or Expected Move. The stop / target toasts
+  ("consider closing") are the owner's advice and are not shown.
+- **Paper Ledger.** Website: no Refresh or Delete all closed, and the detail
+  panel has no Delete, Expected Move, Analyze or Close trade. A row click opens
+  the detail panel and asks the service for nothing (in the App it asks for a
+  live analysis). P&L by account shows the book labels (My trades, Trade idea,
+  SPY condor, Shadow idea), never a brokerage account.
+- **Shares.** The same on both: the page has no controls.
+- **The same on all four:** the tables, the summary lines, the detail panels,
+  the tracked structures, sorting and the Updated stamp.
+
 ---
 
 ## Trend & Sentiment
@@ -512,7 +545,7 @@ cost a stranger must not drive.
 
 | Area | App screens |
 |---|---|
-| Options | Income, Captured Signals, Paper Ledger, Paper Account, Shares |
+| Options | Paper Account |
 | Trade Analyzer | Overview, Evidence, Trade Plan (each shows the owner's last analysis) |
 | Account | Portfolio (`/portfolio`) |
 | More | EOD Report (and its detail and weekly pages), Blog (authoring), Social Cards, Model Health, User Manuals |

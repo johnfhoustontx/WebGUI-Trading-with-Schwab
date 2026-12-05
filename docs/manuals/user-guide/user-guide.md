@@ -226,14 +226,17 @@ sign-in; there is no exception for the machine's own browser.
 
 ## The public live screens
 
-Twenty-three of the app's screens are also published **without any sign-in** on
+Twenty-seven of the app's screens are also published **without any sign-in** on
 a second address, `https://live.neuralstrike.co` — the Desk, **Symbol**,
 Opportunity Board, Flow Alerts, Macro Board, Sentiment, Bull / Bear Map, Sector &
 Industry, Sector Rotation, RRG, Momentum, Net Prem, **Gamma**, the Market Scanner
 (published as **Option Signals**), the **Strategy Finder**, the Rescue ad-hoc
 form (published as **Rescue my Sh\*tty trade**), the **Calculator**, the
 **Simulator**, the **Expected Move**, the **Opening Scalp**, Trade Analyzer's
-**Rank Board**, **Market News** and the **X Feed**.
+**Rank Board**, the Options **Income**, **Captured Signals**, **Paper Ledger** and
+**Shares** pages, **Market News** and the **X Feed**. Gamma shows six of the
+app's seven views there: Net Prem is one of them, and Open Interest is left out
+because its wider chain costs Schwab calls.
 
 They wear the **same menu and header as the app**: the rail on the left, the
 breadcrumb, the session countdown and the market status at the top, and the tab
@@ -242,7 +245,7 @@ the data-feed card, System Status, Settings, Stop All Services and Sign out are 
 there at all. The logo goes to the site's Home page, and the site's own pages
 (Market report, Trade ideas, Blog and the rest) are listed at the foot of the rail.
 
-Three of them are your pages to read only:
+Seven of them are your pages to read only:
 
 - **Symbol** (`/ticker?symbol=MU`) shows what the app already has for a ticker
   it scans or collects; any other ticker reads **NOT COVERED**. A visitor's
@@ -254,6 +257,13 @@ Three of them are your pages to read only:
 - **Rank Board** (`/rank-board`) has no Rebuild, no Symbol box and no Deep Dive
   or AI Query. Trade Analyzer's Overview, Evidence and Trade Plan show your last
   analysis, so they are not published, and the Rank Board has no tab strip there.
+- **Income** (`/income`), **Captured Signals** (`/captured-signals`), **Paper
+  Ledger** (`/paper-ledger`) and **Shares** (`/shares`) show your books as they
+  stand, under an Options tab strip with Market Scanner and Rescue. Nothing on
+  them changes anything: no Refresh, Reprice now, Close, Delete, Delete all
+  closed, Analyze, Expected Move or open-in-account button, and no stop or
+  target toasts. Clicking a Paper Ledger row opens its detail and asks for no
+  live analysis. Your **Paper Account** is not published.
 
 The public **X Feed** (`/x-feed`, beside Market News on a Headlines | X Feed strip) is
 your X Feed to read only: the newest posts, a click opens one, and the accounts panel

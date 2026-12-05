@@ -2938,8 +2938,12 @@ def test_a_tab_value_is_matched_loosely_and_refused_totally():
     assert gamma.view_for_tab("Net Prem") == "Net Prem"
     for junk in (None, "", "nonsense", "net_prem", 7, "<script>"):
         assert gamma.view_for_tab(junk) is None
-    # The public strip has no Net Prem, so its tab cannot name one.
-    assert gamma.view_for_tab("net-prem", public=True) is None
+    # The public strip has no Open Interest (its wider chain costs Schwab
+    # calls), so its tab cannot name one. Net Prem joined that strip on
+    # 2026-12-04, so it is named there as in the app.
+    assert gamma.view_for_tab("open-interest") == "Open Interest"
+    assert gamma.view_for_tab("open-interest", public=True) is None
+    assert gamma.view_for_tab("net-prem", public=True) == "Net Prem"
 
 
 def test_the_route_opens_the_page_on_the_tab_it_names(monkeypatch):

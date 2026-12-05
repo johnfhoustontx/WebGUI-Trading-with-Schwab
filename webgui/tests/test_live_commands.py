@@ -310,9 +310,133 @@ def test_the_trade_shell_sends_nothing_on_the_public_origin(published, monkeypat
     assert sent == []
 
 
-@pytest.mark.parametrize("dotted,fn_name", [("options.scalp", "_on_refresh"),
-                                            ("trade_board", "_rebuild")])
+@pytest.mark.parametrize("dotted,fn_name", [
+    ("options.scalp", "_on_refresh"), ("trade_board", "_rebuild"),
+    ("options.captured", "_reload"), ("options.captured", "_reprice"),
+    ("options.captured", "_confirm_close"),
+    ("options.paper", "_request_analyze"), ("options.paper", "_reload"),
+    ("options.paper", "_confirm_close"), ("options.paper", "_confirm_delete"),
+    ("options.paper", "_confirm_delete_closed"), ("options.paper", "_analyze")])
 def test_the_command_sites_open_with_the_gate(dotted, fn_name):
     path = _module_path(dotted)
     fns = _enclosing_functions(ast.parse(path.read_text(encoding="utf-8")))
     assert fn_name in fns and _guarded(fns[fn_name])
+
+
+# --- the Options group's books (2026-12-04, read-only) ----------------------
+
+_CAPTURED_COMMANDS = ("Refresh", "Reprice now", "Close signal", "Expected Move")
+_PAPER_COMMANDS = ("Delete all closed", "Refresh", "Delete", "Expected Move",
+                   "Analyze", "Close trade")
+
+
+def test_the_private_captured_signals_keeps_its_controls():
+    _made, texts = _module_buttons("options.captured")
+    for label in _CAPTURED_COMMANDS:
+        assert label in texts, label
+
+
+def test_the_published_captured_signals_draws_no_command(published):
+    """Refresh, Reprice and Close are commands; Expected Move hands off
+    through a stash every visitor of the process would share."""
+    _made, texts = _module_buttons("options.captured")
+    for label in _CAPTURED_COMMANDS:
+        assert label not in texts, label
+
+
+def test_the_private_paper_ledger_keeps_its_controls():
+    _made, texts = _module_buttons("options.paper")
+    for label in _PAPER_COMMANDS:
+        assert label in texts, label
+
+
+def test_the_published_paper_ledger_draws_no_command(published):
+    _made, texts = _module_buttons("options.paper")
+    for label in _PAPER_COMMANDS:
+        assert label not in texts, label
+
+
+def _captured_flag_toasts(monkeypatch):
+    """Render Captured Signals, land one stop flag after the build (the page
+    seeds the flags version it opened on), run its poll once, and return the
+    toasts it raised."""
+    import bus_client
+    from pages import ui_kit
+    toasts = []
+    monkeypatch.setattr(ui_kit, "toast", lambda *a, **k: toasts.append(a))
+    made, _texts = _module_buttons("options.captured")
+    bus_client.bus().cache_set("cache:options:captured_flags", {"flags": [
+        {"symbol": "SPY", "code": "STOP"}]})
+    timer = next(e for e in made if type(e).__name__ == "Timer"
+                 and getattr(e.callback, "__name__", "") == "_maybe_repaint")
+    timer.callback()
+    return toasts
+
+
+def test_the_private_captured_page_toasts_a_stop_flag(monkeypatch):
+    assert any("consider closing" in str(t) for t in
+               _captured_flag_toasts(monkeypatch))
+
+
+def test_the_published_captured_page_raises_no_stop_toast(published, monkeypatch):
+    """"Consider closing" is advice to the owner; the website shows the rows."""
+    assert _captured_flag_toasts(monkeypatch) == []
+
+
+def test_a_row_click_on_the_published_ledger_sends_nothing(published, monkeypatch):
+    """A row click asks for a live analysis on the app; on the website it only
+    shows the stored detail."""
+    import bus_client
+    sent = []
+    monkeypatch.setattr(bus_client, "request", lambda *a, **k: sent.append(a))
+    bus_client.bus().cache_set("cache:options:paper_trades", {"trades": [
+        {"trade_id": "t1", "symbol": "SPY", "strategy": "Bull Put",
+         "status": "OPEN"}]})
+    made, _texts = _module_buttons("options.paper")
+    table = next(e for e in made if type(e).__name__ == "Table" and e.rows)
+    for listener in table._event_listeners.values():
+        if listener.type == "rowClick":
+            listener.handler(type("E", (), {"args": [{}, table.rows[0]]})())
+    assert sent == []
+
+
+def _income_table(made):
+    return next(e for e in made if type(e).__name__ == "Table")
+
+
+def test_the_private_income_board_keeps_its_open_button():
+    made, _texts = _module_buttons("options.income")
+    table = _income_table(made)
+    assert "body-cell-actions" in table.slots
+    assert any(c["name"] == "actions" for c in table.columns)
+
+
+def test_the_published_income_board_has_no_open_button(published):
+    """The one action opens a trade into the paper account: no slot, no
+    column and no handler on the website."""
+    made, _texts = _module_buttons("options.income")
+    table = _income_table(made)
+    assert "body-cell-actions" not in table.slots
+    assert not any(c["name"] == "actions" for c in table.columns)
+    assert not [l for l in table._event_listeners.values()
+                if l.type == "to_account"]
+
+
+def test_the_published_income_board_reads_no_open_result(published, monkeypatch):
+    """``options:income_open`` answers the owner's clicks, dollar amounts and
+    all: the website never reads it."""
+    import bus_client
+    read = []
+    real = bus_client.read
+    monkeypatch.setattr(bus_client, "read",
+                        lambda view, *a, **k: read.append(view) or real(view, *a, **k))
+    real_ver = bus_client.read_version
+    monkeypatch.setattr(bus_client, "read_version",
+                        lambda view, *a, **k: read.append(view) or real_ver(view, *a, **k))
+    _module_buttons("options.income")
+    assert "options:income_open" not in read
+
+
+def test_shares_draws_no_button_on_either_origin():
+    _made, texts = _module_buttons("options.shares")
+    assert texts == []

@@ -1,4 +1,4 @@
-"""The twenty-three screens published on the public live origin.
+"""The twenty-seven screens published on the public live origin.
 
 PURE DATA -- no NiceGUI import -- so the route registration, the thumbnail
 capture script and the static grid on neuralstrike.co all read one source and
@@ -194,6 +194,20 @@ SCREENS = (
     # paper book it shows is the model's, not the owner's.
     Screen("rank-board", "/rank-board", "Rank Board", "trade_board",
            "/trade/board", tile=False),
+    # THE OPTIONS GROUP'S BOOKS (2026-12-04, the owner's decision): Income,
+    # Captured Signals, Paper Ledger and Shares, READ-ONLY. Paper money only;
+    # Paper Account was not asked for and stays private. Each page draws none
+    # of its commands (Refresh, Reprice, Close, Delete, Analyze, the Income
+    # board's open-in-account button) and no Expected Move hand-off (a stash
+    # every visitor would share): test_live_commands.py.
+    Screen("income", "/income", "Income", "options.income", "/options/income",
+           tile=False),
+    Screen("captured-signals", "/captured-signals", "Captured Signals",
+           "options.captured", "/options/captured", tile=False),
+    Screen("paper-ledger", "/paper-ledger", "Paper Ledger", "options.paper",
+           "/options/paper", tile=False),
+    Screen("shares", "/shares", "Shares", "options.shares", "/options/shares",
+           tile=False),
 )
 
 

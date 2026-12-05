@@ -12,8 +12,8 @@ Two sub-problems, two answers:
   The map is DERIVED from ``live_screens.SCREENS`` — each Screen names both the
   route the private app serves it at and the route this origin publishes it at,
   so the two cannot disagree and there is no second table to maintain.
-* a route that is deliberately NOT published — ``/options/paper``,
-  ``/options/captured`` — has nowhere to go, so the control is not drawn as
+* a route that is deliberately NOT published — ``/options/portfolio`` (the
+  Paper Account), ``/portfolio`` — has nowhere to go, so the control is not drawn as
   clickable and the handler refuses. No public stand-in is invented for it, and
   nothing links to ``app.neuralstrike.co``: the site must never advertise the
   private app.
@@ -131,10 +131,11 @@ def test_the_published_process_remaps_what_it_serves(published):
 
 
 def test_the_published_process_refuses_a_route_it_does_not_serve(published):
-    """Deliberately unpublished — a paper ledger and the captured-signal tape
-    are the owner's positions."""
+    """Deliberately unpublished — the Paper Account and the brokerage
+    Portfolio are the owner's. (The Paper Ledger and Captured Signals were
+    examples here until the owner published them read-only, 2026-12-04.)"""
     import shell
-    for route in ("/options/paper", "/options/captured",
+    for route in ("/options/portfolio", "/portfolio",
                   "/settings", "/terminate"):
         assert shell.route_for(route) is None
         assert shell.can_navigate(route) is False
@@ -145,7 +146,7 @@ def test_navigate_to_an_unserved_route_is_a_no_op(published, monkeypatch):
     went = []
     monkeypatch.setattr(shell.ui.navigate, "to",
                         lambda *a, **k: went.append(a))
-    shell.navigate_to("/options/paper")
+    shell.navigate_to("/options/portfolio")
     assert went == []
     shell.navigate_to("/options/matrix")
     assert went == [("/opportunity",)]

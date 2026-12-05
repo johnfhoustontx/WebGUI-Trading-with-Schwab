@@ -425,21 +425,24 @@ priority) are under Settings → Configuration → <em>Sign-in from the phone</e
 <p><strong>Sitting at the machine itself?</strong> <code>http://127.0.0.1:8500</code> asks for the same
 sign-in; there is no exception for the machine's own browser.</p>
 <h2 id="the-public-live-screens">The public live screens</h2>
-<p>Twenty-three of the app's screens are also published <strong>without any sign-in</strong> on
+<p>Twenty-seven of the app's screens are also published <strong>without any sign-in</strong> on
 a second address, <code>https://live.neuralstrike.co</code> — the Desk, <strong>Symbol</strong>,
 Opportunity Board, Flow Alerts, Macro Board, Sentiment, Bull / Bear Map, Sector &amp;
 Industry, Sector Rotation, RRG, Momentum, Net Prem, <strong>Gamma</strong>, the Market Scanner
 (published as <strong>Option Signals</strong>), the <strong>Strategy Finder</strong>, the Rescue ad-hoc
 form (published as <strong>Rescue my Sh*tty trade</strong>), the <strong>Calculator</strong>, the
 <strong>Simulator</strong>, the <strong>Expected Move</strong>, the <strong>Opening Scalp</strong>, Trade Analyzer's
-<strong>Rank Board</strong>, <strong>Market News</strong> and the <strong>X Feed</strong>.</p>
+<strong>Rank Board</strong>, the Options <strong>Income</strong>, <strong>Captured Signals</strong>, <strong>Paper Ledger</strong> and
+<strong>Shares</strong> pages, <strong>Market News</strong> and the <strong>X Feed</strong>. Gamma shows six of the
+app's seven views there: Net Prem is one of them, and Open Interest is left out
+because its wider chain costs Schwab calls.</p>
 <p>They wear the <strong>same menu and header as the app</strong>: the rail on the left, the
 breadcrumb, the session countdown and the market status at the top, and the tab
 strip under it. A visitor sees only the published pages in it. Your Account pages,
 the data-feed card, System Status, Settings, Stop All Services and Sign out are not
 there at all. The logo goes to the site's Home page, and the site's own pages
 (Market report, Trade ideas, Blog and the rest) are listed at the foot of the rail.</p>
-<p>Three of them are your pages to read only:</p>
+<p>Seven of them are your pages to read only:</p>
 <ul>
 <li><strong>Symbol</strong> (<code>/ticker?symbol=MU</code>) shows what the app already has for a ticker
   it scans or collects; any other ticker reads <strong>NOT COVERED</strong>. A visitor's
@@ -451,6 +454,13 @@ there at all. The logo goes to the site's Home page, and the site's own pages
 <li><strong>Rank Board</strong> (<code>/rank-board</code>) has no Rebuild, no Symbol box and no Deep Dive
   or AI Query. Trade Analyzer's Overview, Evidence and Trade Plan show your last
   analysis, so they are not published, and the Rank Board has no tab strip there.</li>
+<li><strong>Income</strong> (<code>/income</code>), <strong>Captured Signals</strong> (<code>/captured-signals</code>), <strong>Paper
+  Ledger</strong> (<code>/paper-ledger</code>) and <strong>Shares</strong> (<code>/shares</code>) show your books as they
+  stand, under an Options tab strip with Market Scanner and Rescue. Nothing on
+  them changes anything: no Refresh, Reprice now, Close, Delete, Delete all
+  closed, Analyze, Expected Move or open-in-account button, and no stop or
+  target toasts. Clicking a Paper Ledger row opens its detail and asks for no
+  live analysis. Your <strong>Paper Account</strong> is not published.</li>
 </ul>
 <p>The public <strong>X Feed</strong> (<code>/x-feed</code>, beside Market News on a Headlines | X Feed strip) is
 your X Feed to read only: the newest posts, a click opens one, and the accounts panel

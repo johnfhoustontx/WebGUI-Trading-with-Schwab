@@ -645,6 +645,11 @@ The first four share one layout and are described together below. **Flow**, **Ne
 Prem** and **Open Interest** are different screens with their own controls, and each has its
 own subsection further down.
 
+**On the public site** (`live.neuralstrike.co/gamma`) the same page offers six of the
+seven: GEX, Charm, DEX, Vanna, Flow and Net Prem. Open Interest is left out because its
+wider chain costs Schwab calls. The public Net Prem shows SPY, QQQ and BIG10 in Dollars
+to start, and a visitor's changes last only for that visit.
+
 **Bars (top chart).** Net exposure at each strike, ±20 strikes around the current
 price. The window is fixed so bar width stays constant all day. Call-heavy bars
 are drawn in the Call colour and put-heavy ones in the Put colour (purple
@@ -1134,8 +1139,8 @@ and IWM in regular hours, and label each option trade bought or sold from where 
 printed against the quote — Schwab publishes no tape, so that label is inferred, and
 the rows say so with **≈** and **model**. They never chime or toast, whatever the
 settings. Until a daily report shows they lead price, they also do not push to your
-phone, are not spoken on the Desk, are hidden on the public screens, and do not count
-toward the Opportunity Board. The
+phone, are not spoken on the Desk, and do not count toward the Opportunity Board. They
+are shown on the public screens while their public switch is on, as it ships. The
 **User Guide** says how to turn the push and the public
 display on; the Technical Reference has the formula.
 
@@ -1173,7 +1178,10 @@ current without the table churning.
 today's count; a click switches that type off or back on, and **All** shows every
 type. Filters run instantly, on rows already loaded. The types you switch off are
 remembered across reloads, and the status line adds "· N shown" whenever the
-filters hide rows.
+filters hide rows. On the public site every visit starts with all types on, and a
+hedging-flow chip (**Hedging reversal**, **Big delta**) is offered there too, reading 0
+on a quiet day; it is left out only when today's alerts of that type are held off the
+public screens.
 
 **Click a symbol** (the dotted underline) to open [Dealer Positioning](#dealer-positioning) for it.
 
@@ -3307,6 +3315,9 @@ express. Take a candidate to [Calculator](#calculator) to price it as it stands 
 
 ---
 
+**On the public site** (`live.neuralstrike.co/income`) this board is shown to read
+only: no Actions column and no open-in-account button.
+
 ## Captured Signals
 
 *Menu: STRATEGY → Options → Captured Signals · Route `/options/captured`*
@@ -3468,6 +3479,10 @@ Capture liberally during the session; review weekly.
 [Rescue](#rescue) (which reads these positions) · [Settings](#settings).
 
 ---
+
+**On the public site** (`live.neuralstrike.co/captured-signals`) this page is shown
+to read only: no **Refresh** or **Reprice now**, no **Close signal** or **Expected Move**
+in the detail panel, and no stop or target toasts.
 
 ## Paper Ledger
 
@@ -3751,6 +3766,12 @@ Whenever you would have taken a trade but did not.
 
 ---
 
+**On the public site** (`live.neuralstrike.co/paper-ledger`) the Ledger is shown to
+read only: no **Refresh**, **Delete all closed**, **Delete**, **Expected Move**,
+**Analyze** or **Close trade**. A row click opens its detail and asks for no live
+analysis. The **P&L by account** table names the books (My trades, Trade idea, SPY
+condor, Shadow idea), never a brokerage account. The Paper Account is not published.
+
 ## Paper Account
 
 *Menu: STRATEGY → Options → Paper Account · Route `/options/portfolio`*
@@ -3939,6 +3960,9 @@ their cost basis.
 [Paper Account](#paper-account) · [Income](#income) · [Paper Ledger](#paper-ledger).
 
 ---
+
+**On the public site** (`live.neuralstrike.co/shares`) this page is shown as it is
+here: it has no controls to leave out.
 
 ## Rescue
 

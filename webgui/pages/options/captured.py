@@ -27,6 +27,7 @@ the selected signal's buttons live in the detail panel's footer.
 from datetime import datetime
 
 import bus_client
+import shell as _shell
 # Stored values arrive as text often enough, so text is read; NaN, the
 # infinities and a bool are not (a NaN mark printed "$nan" and counted as
 # priced - tests/test_bad_numbers_money_pages.py).
@@ -371,15 +372,21 @@ def render():
     # clicked row IS the selection - it drives the detail panel and the actions
     # in its footer. close_fields: the open Close dialog's inputs.
     state = {"sel_id": None, "close_fields": None}
+    # The WEBSITE's build (live.neuralstrike.co) is read-only: none of this
+    # page's commands, and no Expected Move hand-off (a stash every visitor
+    # of the process would share). Gated on the PROCESS.
+    _may_enqueue = _shell.may_enqueue()
+    refresh_btn = reprice_btn = close_dlg = None
 
     with kit.page():
         head = kit.header("Captured Signals", view="options:captured")
-        with head.actions:
-            refresh_btn = kit.button("Refresh", kind="secondary", icon="refresh",
-                                     on_click=lambda: _reload())
-            reprice_btn = kit.button("Reprice now", kind="primary",
-                                     icon="published_with_changes",
-                                     on_click=lambda: _reprice())
+        if _may_enqueue:
+            with head.actions:
+                refresh_btn = kit.button("Refresh", kind="secondary",
+                                         icon="refresh", on_click=lambda: _reload())
+                reprice_btn = kit.button("Reprice now", kind="primary",
+                                         icon="published_with_changes",
+                                         on_click=lambda: _reprice())
         status = kit.status_line()
         with ui.row().classes("w-full no-wrap gap-4 items-start"):
             box = kit.region("Refreshing the signals…", classes="flex-grow min-w-0")
@@ -479,16 +486,17 @@ def render():
 
     # The selected signal's actions, built ONCE: the footer shows only while a
     # signal is shown, so nothing here can be pressed without one.
-    with detail_panel.actions:
-        kit.button("Expected Move", kind="secondary", icon="show_chart",
-                   on_click=lambda: _send_em())
-        kit.button("Close signal", kind="primary", icon="check_circle",
-                   on_click=lambda: _close())
+    if _may_enqueue:
+        with detail_panel.actions:
+            kit.button("Expected Move", kind="secondary", icon="show_chart",
+                       on_click=lambda: _send_em())
+            kit.button("Close signal", kind="primary", icon="check_circle",
+                       on_click=lambda: _close())
 
-    # Built once at the page's own level and retitled per use: a dialog built
-    # inside a repainted container dies with its slot.
-    close_dlg = kit.confirm("Close signal", confirm_text="Close signal",
-                            on_confirm=lambda: _confirm_close())
+        # Built once at the page's own level and retitled per use: a dialog
+        # built inside a repainted container dies with its slot.
+        close_dlg = kit.confirm("Close signal", confirm_text="Close signal",
+                                on_confirm=lambda: _confirm_close())
 
     # Last-seen bus cache versions for the fetch-free repaint/notify timers.
     seen = {"captured": None, "flags": None, "tracked": None}
@@ -523,8 +531,9 @@ def render():
     def _populate(cap):
         """Paint the signals table + day footer from the cached captured view."""
         box.busy.hide()
-        kit.set_busy(refresh_btn, False)
-        kit.set_busy(reprice_btn, False)
+        if refresh_btn is not None:
+            kit.set_busy(refresh_btn, False)
+            kit.set_busy(reprice_btn, False)
         cap = cap or {}
         sigs = cap.get("signals") or []
         raw_by_id.clear()
@@ -587,12 +596,16 @@ def render():
 
     @guard
     def _reload():
+        if not _may_enqueue:
+            return
         bus_client.request("options", {"type": "captured_reload"})
         box.busy.show("Refreshing the signals…")
         kit.set_busy(refresh_btn)
 
     @guard
     def _reprice():
+        if not _may_enqueue:
+            return
         bus_client.request("options", {"type": "captured_reprice"})
         box.busy.show("Repricing…")
         kit.set_busy(reprice_btn)
@@ -619,6 +632,8 @@ def render():
         close_dlg.open()
 
     def _confirm_close():
+        if not _may_enqueue:
+            return
         signal_id, symbol, exit_val, reason = \
             state["close_fields"] or (None, "", None, None)
         if not signal_id or not exit_val.validate():
@@ -653,8 +668,10 @@ def render():
             seen["tracked"] = tv
             _populate_tracked(bus_client.read("options:tracked") or {})
 
+        # The stop/target toasts address the owner ("consider closing"): the
+        # website shows the rows and leaves the advice out.
         fv = bus_client.read_version("options:captured_flags")
-        if fv != seen["flags"]:
+        if _may_enqueue and fv != seen["flags"]:
             seen["flags"] = fv
             flags = (bus_client.read("options:captured_flags") or {}).get("flags") or []
             for f in flags:

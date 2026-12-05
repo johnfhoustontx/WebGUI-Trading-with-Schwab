@@ -4,7 +4,29 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-04 (**The Rank Board rebuilds itself every trading day.**)
+**Last updated:** 2026-12-04 (**The Options books, Net Prem and the hedging chips on the website.**)
+
+- `live.neuralstrike.co` publishes four more Options pages, read-only, at the
+  owner's request: **Income** at `/income`, **Captured Signals** at
+  `/captured-signals`, the **Paper Ledger** at `/paper-ledger` and **Shares** at
+  `/shares`. They join Market Scanner and Rescue in the website's Options tab strip;
+  no grid tile. The **Paper Account stays private.** Twenty-seven public screens now.
+- Nothing on them writes: no Refresh, Reprice now, Close, Delete, Delete all closed,
+  Analyze, Expected Move or open-in-account control, and no confirm dialog. Income
+  drops its Actions column and never reads `options:income_open`; Captured Signals
+  shows no stop / target toasts; a Ledger row click asks for no live analysis.
+- **Dealer Positioning on the website gains Net Prem** (six of the app's seven
+  views). Open Interest stays off: its wider chain costs Schwab calls (the owner's
+  call).
+- **Flow Alerts on the website offers every hedging chip**, as the app does. A
+  quiet day used to hide **Hedging reversal** (no alert to show); now a hedging type's
+  chip is withheld only when today's view held one of its alerts back
+  (`flow.held_kinds`).
+- The pieces: four `Screen`s; `_may_enqueue` gates in `income.py`, `captured.py`,
+  `paper.py`; `income_columns(actions=)`; `gamma.PUBLIC_VIEW_ORDER`;
+  `flow.held_kinds` / `kind_options(held=)`.
+
+**Prior —** 2026-12-04 (**The Rank Board rebuilds itself every trading day.**)
 
 - The board had been rebuilt only by its Rebuild button, last on 2026-10-13, so it
   showed the October model's scores while the December refit sat unused (and, from

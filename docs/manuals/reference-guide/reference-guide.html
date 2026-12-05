@@ -1308,6 +1308,10 @@ will not match another service's, and the <em>shape</em> is what you should read
 <p>The first four share one layout and are described together below. <strong>Flow</strong>, <strong>Net
 Prem</strong> and <strong>Open Interest</strong> are different screens with their own controls, and each has its
 own subsection further down.</p>
+<p><strong>On the public site</strong> (<code>live.neuralstrike.co/gamma</code>) the same page offers six of the
+seven: GEX, Charm, DEX, Vanna, Flow and Net Prem. Open Interest is left out because its
+wider chain costs Schwab calls. The public Net Prem shows SPY, QQQ and BIG10 in Dollars
+to start, and a visitor's changes last only for that visit.</p>
 <p><strong>Bars (top chart).</strong> Net exposure at each strike, ±20 strikes around the current
 price. The window is fixed so bar width stays constant all day. Call-heavy bars
 are drawn in the Call colour and put-heavy ones in the Put colour (purple
@@ -1884,8 +1888,8 @@ and IWM in regular hours, and label each option trade bought or sold from where 
 printed against the quote — Schwab publishes no tape, so that label is inferred, and
 the rows say so with <strong>≈</strong> and <strong>model</strong>. They never chime or toast, whatever the
 settings. Until a daily report shows they lead price, they also do not push to your
-phone, are not spoken on the Desk, are hidden on the public screens, and do not count
-toward the Opportunity Board. The
+phone, are not spoken on the Desk, and do not count toward the Opportunity Board. They
+are shown on the public screens while their public switch is on, as it ships. The
 <strong>User Guide</strong> says how to turn the push and the public
 display on; the Technical Reference has the formula.</p>
 <p><strong>Columns.</strong> Time (CT) · <strong>Age</strong> · Symbol · Alert type · <strong>Side</strong> (call or put, or for
@@ -1918,7 +1922,10 @@ current without the table churning.</p>
 today's count; a click switches that type off or back on, and <strong>All</strong> shows every
 type. Filters run instantly, on rows already loaded. The types you switch off are
 remembered across reloads, and the status line adds "· N shown" whenever the
-filters hide rows.</p>
+filters hide rows. On the public site every visit starts with all types on, and a
+hedging-flow chip (<strong>Hedging reversal</strong>, <strong>Big delta</strong>) is offered there too, reading 0
+on a quiet day; it is left out only when today's alerts of that type are held off the
+public screens.</p>
 <p><strong>Click a symbol</strong> (the dotted underline) to open <a href="#dealer-positioning">Dealer Positioning</a> for it.</p>
 <h3 id="why-it-matters_2">Why it matters</h3>
 <p>Unusual-activity detection is the closest thing retail has to seeing institutional
@@ -4675,6 +4682,8 @@ express. Take a candidate to <a href="#calculator">Calculator</a> to price it as
 <p><a href="#strategy-finder">Strategy Finder</a> · <a href="#calculator">Calculator</a> ·
 <a href="#paper-ledger">Paper Ledger</a>.</p>
 <hr />
+<p><strong>On the public site</strong> (<code>live.neuralstrike.co/income</code>) this board is shown to read
+only: no Actions column and no open-in-account button.</p>
 <h2 id="captured-signals">Captured Signals</h2>
 <p><em>Menu: STRATEGY → Options → Captured Signals · Route <code>/options/captured</code></em></p>
 <h3 id="what-it-is_19">What it is</h3>
@@ -4862,6 +4871,9 @@ commission. Real fills are worse. The P&amp;L column is an upper bound.</p>
 <p><a href="#market-scanner">Market Scanner</a> · <a href="#paper-ledger">Paper Ledger</a> ·
 <a href="#rescue">Rescue</a> (which reads these positions) · <a href="#settings">Settings</a>.</p>
 <hr />
+<p><strong>On the public site</strong> (<code>live.neuralstrike.co/captured-signals</code>) this page is shown
+to read only: no <strong>Refresh</strong> or <strong>Reprice now</strong>, no <strong>Close signal</strong> or <strong>Expected Move</strong>
+in the detail panel, and no stop or target toasts.</p>
 <h2 id="paper-ledger">Paper Ledger</h2>
 <p><em>Menu: STRATEGY → Options → Paper Ledger · Route <code>/options/paper</code></em></p>
 <h3 id="what-it-is_20">What it is</h3>
@@ -5271,6 +5283,11 @@ hand closes that gap at no cost.</p>
 <p><a href="#paper-account">Paper Account</a> · <a href="#captured-signals">Captured Signals</a> ·
 <a href="#rescue">Rescue</a> · <a href="#eod-report">EOD Report</a>.</p>
 <hr />
+<p><strong>On the public site</strong> (<code>live.neuralstrike.co/paper-ledger</code>) the Ledger is shown to
+read only: no <strong>Refresh</strong>, <strong>Delete all closed</strong>, <strong>Delete</strong>, <strong>Expected Move</strong>,
+<strong>Analyze</strong> or <strong>Close trade</strong>. A row click opens its detail and asks for no live
+analysis. The <strong>P&amp;L by account</strong> table names the books (My trades, Trade idea, SPY
+condor, Shadow idea), never a brokerage account. The Paper Account is not published.</p>
 <h2 id="paper-account">Paper Account</h2>
 <p><em>Menu: STRATEGY → Options → Paper Account · Route <code>/options/portfolio</code></em></p>
 <h3 id="what-it-is_21">What it is</h3>
@@ -5510,6 +5527,8 @@ their cost basis.</p>
 <h3 id="related-pages_21">Related pages</h3>
 <p><a href="#paper-account">Paper Account</a> · <a href="#income">Income</a> · <a href="#paper-ledger">Paper Ledger</a>.</p>
 <hr />
+<p><strong>On the public site</strong> (<code>live.neuralstrike.co/shares</code>) this page is shown as it is
+here: it has no controls to leave out.</p>
 <h2 id="rescue">Rescue</h2>
 <p><em>Menu: STRATEGY → Options → Rescue · Route <code>/options/rescue</code></em></p>
 <h3 id="what-it-is_23">What it is</h3>

@@ -34,6 +34,7 @@ line carries counts only, and one region covers the table a publish replaces.
 from __future__ import annotations
 
 import bus_client
+import shell as _shell
 from pages import copy as _copy  # the ONE copy (pages/copy.py)
 from pages import fmt as _fmt    # the ONE numeric vocabulary (pages/fmt.py)
 from pages import ui_kit as kit
@@ -220,7 +221,7 @@ def candidate_rows(candidates):
     return rows
 
 
-def income_columns():
+def income_columns(actions=True):
     """``ui.table`` column defs. Each label names the READING, not the field.
 
     "Capital" is the cash actually committed — for a defined-risk spread that is
@@ -252,8 +253,10 @@ def income_columns():
     # The action column. Unlabelled, centred and NOT sortable — the cell holds a
     # button, not a reading — spelled exactly as every other signal table in
     # this app spells it (captured / paper / scanner / strategy_table).
-    cols.append({"name": "actions", "label": "", "field": "actions",
-                 "align": "center"})
+    # ``actions=False`` (the website) leaves it out with the button it holds.
+    if actions:
+        cols.append({"name": "actions", "label": "", "field": "actions",
+                     "align": "center"})
     return cols
 
 
@@ -372,6 +375,9 @@ def render():
     # is once a morning, and what the wallet button does — lives in the page
     # help (``page_help.HELP_MD["/options/income"]``), where it can be read at
     # length instead of skimmed once.
+    # The WEBSITE's build is read-only: no open-in-account button, and the
+    # answer to the owner's clicks (options:income_open) is never read there.
+    _may_enqueue = _shell.may_enqueue()
     with kit.page():
         kit.header("Income Window", view=VIEW)
         status = kit.status_line(_copy.WAITING_OPTIONS)
@@ -379,7 +385,7 @@ def render():
         # "nothing qualified today" — which is a real and common outcome here.
         board = kit.region("Loading the board…")
         with board.content:
-            table = kit.table(income_columns(), numeric=(
+            table = kit.table(income_columns(actions=_may_enqueue), numeric=(
                 "dte", "credit", "capital", "roc", "yield_on_cost",
                 "total_return_if_called", "pop", "breakeven", "score"))
         table.add_slot("body-cell-earnings", _EARNINGS_SLOT)
@@ -389,7 +395,9 @@ def render():
     # Rebuilt on every paint so a click can never send a candidate the board no
     # longer shows.
     raw_by_id: dict = {}
-    _handoff.add_income_row_actions(table, lambda r: raw_by_id.get((r or {}).get("id")))
+    if _may_enqueue:
+        _handoff.add_income_row_actions(
+            table, lambda r: raw_by_id.get((r or {}).get("id")))
 
     def _paint(payload):
         candidates = (payload or {}).get("candidates") or []
@@ -430,4 +438,5 @@ def render():
     # result view outlives the click that wrote it, so without the seed every
     # navigation back to this page would re-toast the last outcome as if it had
     # just happened.
-    watch_view(OPEN_RESULT_VIEW, _open_result)
+    if _may_enqueue:
+        watch_view(OPEN_RESULT_VIEW, _open_result)

@@ -9,14 +9,14 @@
 
 ## The public live screens — a SECOND Tier-1 process
 
-`webgui/live_main.py` serves **twenty-three screens, unauthenticated, to
+`webgui/live_main.py` serves **twenty-seven screens, unauthenticated, to
 anyone** on `nicegui_live` (prod :8501, dev :9501) behind `LIVE_HOST`
 (`live.neuralstrike.co`). It renders the **real page modules the app renders**, so a
 published screen cannot drift from the private one. The published set and every pin
 are pure data in **`webgui/live_screens.py`** (`SCREENS` · `SETTINGS_PINS` ·
 `PUBLIC_PINS`), read by the route registration, `tools/capture_live_shots.py` and the
 static grid on `neuralstrike.co/live.html` alike — so **adding a `Screen` publishes a
-route**. `Screen.tile = False` (Option Signals, the five interactive tools, Market News, X Feed, Symbol, Opening Scalp and the Rank Board) publishes the route but
+route**. `Screen.tile = False` (Option Signals, the five interactive tools, Market News, X Feed, Symbol, Opening Scalp, the Rank Board, Income, Captured Signals, the Paper Ledger and Shares) publishes the route but
 draws no grid tile and takes no capture; a tool card on the Live Desk reaches each one. `Screen.parent`
 draws a small link under that parent's tile instead (no screen uses it since the pinned Gamma views retired on 2026-09-22). Per-screen detail: [docs/webgui-routes.md](../webgui-routes.md); how each screen differs from the app's: [website-vs-app-screens.md](website-vs-app-screens.md); design +
 plan: [`docs/plans/2026-09-07-public-live-screens-{design,plan}.md`](../plans/2026-09-07-public-live-screens-design.md).
@@ -191,6 +191,17 @@ site opens with `if not _may_enqueue: return` and its control is never built.
   Board's symbol links reach `/ticker?symbol=…`. The Rank Board's symbols are
   plain text on both origins.
 
+**Income, Captured Signals, the Paper Ledger and Shares (2026-12-04) are the
+owner's books, published read-only at the owner's request** at `/income`,
+`/captured-signals`, `/paper-ledger` and `/shares`; the Paper Account stays
+private. Each page builds no command control and no confirm dialog on the
+public process, and every command function opens with `if not _may_enqueue:
+return` (`test_live_commands.py` names them). Income drops its Actions column
+(`income_columns(actions=False)`) and never reads `options:income_open`;
+Captured Signals shows no stop / target toasts; a Paper Ledger row click asks
+for no live analysis, and `options:paper_analyze` is never read. Expected Move
+is not drawn on any of them, for the hand-off stash reason above.
+
 **X Feed (`/x-feed`, 2026-11-24) writes nothing either.** `xfeed.render()` hands off to
 `pages/xfeed_live.py` on the PROCESS's origin (`shell.is_public()`), which builds the
 private page's own `XFeedPage` with `_may_enqueue` False and `public=True`: no
@@ -296,7 +307,7 @@ that shows flow-alert rows or COUNTS must go through it**. Tier 1 decides from t
 `[hiro]` config, and a missing flag means shown/spoken. As with the news feed, the ACL
 is no layer here: the `live` user can read the whole `cache:options:flow_alerts`.
 
-⚠ **The published route set is the twenty-three screens, the eight 308 redirects in
+⚠ **The published route set is the twenty-seven screens, the eight 308 redirects in
 `live_screens.RETIRED_ROUTES` (the pinned Gamma screens retired 2026-09-22, each
 now a redirect to `/gamma`), PLUS exactly one non-page route: `/static`
 (2026-09-09).** Since 2026-12-04 every screen wears the **app's own frame**

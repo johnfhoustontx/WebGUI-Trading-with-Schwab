@@ -19,6 +19,7 @@ selected trade's buttons live in the detail panel's footer, and every delete
 asks first. Dialogs stay client-side (input collection only).
 """
 import bus_client
+import shell as _shell
 # Values stored as text are read; NaN, the infinities and a bool are not (a
 # NaN max loss reached the detail panel - tests/test_bad_numbers_money_pages.py).
 from shared.numeric import parsed_finite as _num
@@ -617,14 +618,22 @@ def render():
     # marks: the live P&L per open trade (``live_marks``), overlaid on ``trades``.
     state = {"sel_id": None, "live": {}, "analyze_popup_for": None,
              "close_field": None, "trades": [], "marks": {}}
+    # The WEBSITE's build (live.neuralstrike.co) is read-only: none of this
+    # page's commands (Refresh, Close, Delete, Analyze, and the
+    # live analysis a row click asks for), and no Expected Move hand-off (a stash every visitor
+    # of the process would share). Gated on the PROCESS.
+    _may_enqueue = _shell.may_enqueue()
+    refresh_btn = analyze_btn = None
 
     with kit.page():
         head = kit.header("Paper Ledger", view="options:paper_trades")
-        with head.actions:
-            kit.button("Delete all closed", kind="danger", icon="delete_sweep",
-                       on_click=lambda: delete_closed_dlg.open())
-            refresh_btn = kit.button("Refresh", kind="secondary", icon="refresh",
-                                     on_click=lambda: _reload())
+        if _may_enqueue:
+            with head.actions:
+                kit.button("Delete all closed", kind="danger",
+                           icon="delete_sweep",
+                           on_click=lambda: delete_closed_dlg.open())
+                refresh_btn = kit.button("Refresh", kind="secondary",
+                                         icon="refresh", on_click=lambda: _reload())
         status = kit.status_line()
         with ui.row().classes("w-full no-wrap gap-4 items-start"):
             ledger = kit.region("Refreshing the ledger…", classes="flex-grow min-w-0")
@@ -670,30 +679,35 @@ def render():
     # The selected trade's actions: danger leftmost, primary rightmost. Built
     # ONCE - the footer shows only while a row is shown, so nothing here can be
     # pressed with no selection and no button prints "click a row first".
-    with detail_panel.actions:
-        kit.button("Delete", kind="danger", icon="delete",
-                   on_click=lambda: _delete()).classes("mr-auto")
-        kit.button("Expected Move", kind="secondary", icon="show_chart",
-                   on_click=lambda: _send_em())
-        analyze_btn = kit.button("Analyze", kind="secondary", icon="biotech",
-                                 on_click=lambda: _analyze())
-        # "Close trade", not "Close": a dialog's own Close dismisses the dialog.
-        kit.button("Close trade", kind="primary", icon="check_circle",
-                   on_click=lambda: _close())
+    if _may_enqueue:
+        with detail_panel.actions:
+            kit.button("Delete", kind="danger", icon="delete",
+                       on_click=lambda: _delete()).classes("mr-auto")
+            kit.button("Expected Move", kind="secondary", icon="show_chart",
+                       on_click=lambda: _send_em())
+            analyze_btn = kit.button("Analyze", kind="secondary", icon="biotech",
+                                     on_click=lambda: _analyze())
+            # "Close trade", not "Close": a dialog's own Close dismisses it.
+            kit.button("Close trade", kind="primary", icon="check_circle",
+                       on_click=lambda: _close())
 
     # Built once at the page's own level and retitled per use: a dialog built
-    # inside a repainted container dies with its slot.
-    close_dlg = kit.confirm("Close trade", confirm_text="Close trade",
-                            on_confirm=lambda: _confirm_close())
-    delete_dlg = kit.confirm("Delete this trade?", DELETE_BODY,
-                             confirm_text="Delete", danger=True,
-                             on_confirm=lambda: _confirm_delete())
-    delete_closed_dlg = kit.confirm(
-        "Delete every closed trade?",
-        DELETE_CLOSED_BODY,
-        confirm_text="Delete all closed", danger=True,
-        on_confirm=lambda: _confirm_delete_closed())
-    analyze_dlg = kit.info_dialog("Trade analysis", width="min-w-[360px] max-w-[460px]")
+    # inside a repainted container dies with its slot. The website builds none:
+    # nothing there can open one.
+    close_dlg = delete_dlg = delete_closed_dlg = analyze_dlg = None
+    if _may_enqueue:
+        close_dlg = kit.confirm("Close trade", confirm_text="Close trade",
+                                on_confirm=lambda: _confirm_close())
+        delete_dlg = kit.confirm("Delete this trade?", DELETE_BODY,
+                                 confirm_text="Delete", danger=True,
+                                 on_confirm=lambda: _confirm_delete())
+        delete_closed_dlg = kit.confirm(
+            "Delete every closed trade?",
+            DELETE_CLOSED_BODY,
+            confirm_text="Delete all closed", danger=True,
+            on_confirm=lambda: _confirm_delete_closed())
+        analyze_dlg = kit.info_dialog("Trade analysis",
+                                      width="min-w-[360px] max-w-[460px]")
 
     # Last-seen bus cache versions for the fetch-free repaint/notify timers.
     seen = {"trades": None, "analyze": None, "live": None}
@@ -710,6 +724,8 @@ def render():
 
     @guard
     def _request_analyze(trade_id, symbol=""):
+        if not _may_enqueue:
+            return
         # No status line: the panel repaints when the result lands.
         bus_client.request("options",
                            {"type": "paper_analyze", "args": {"trade_id": trade_id}})
@@ -717,7 +733,8 @@ def render():
     def _populate(pt):
         """Paint the ledger table from the cached paper-trades view."""
         ledger.busy.hide()
-        kit.set_busy(refresh_btn, False)
+        if refresh_btn is not None:
+            kit.set_busy(refresh_btn, False)
         pt = pt or {}
         state["trades"] = on_ledger(pt.get("trades"))
         _paint()
@@ -781,6 +798,8 @@ def render():
 
     @guard
     def _reload():
+        if not _may_enqueue:
+            return
         bus_client.request("options", {"type": "paper_reload"})
         ledger.busy.show("Refreshing the ledger…")
         kit.set_busy(refresh_btn)
@@ -798,6 +817,8 @@ def render():
         close_dlg.open()
 
     def _confirm_close():
+        if not _may_enqueue:
+            return
         t, field = _selected_trade(), state["close_field"]
         if not t or field is None or not field.validate():
             return False
@@ -818,6 +839,8 @@ def render():
         delete_dlg.open()
 
     def _confirm_delete():
+        if not _may_enqueue:
+            return
         t = _selected_trade()
         if not t:
             return
@@ -827,6 +850,8 @@ def render():
                           "the engine confirms.")
 
     def _confirm_delete_closed():
+        if not _may_enqueue:
+            return
         bus_client.request("options", {"type": "paper_delete_closed"})
         kit.toast("info", "Deleting every closed trade — the ledger updates when "
                           "the engine confirms.")
@@ -858,6 +883,8 @@ def render():
 
     @guard
     def _analyze():
+        if not _may_enqueue:
+            return
         t = _selected_trade()
         if not t:
             return
@@ -893,8 +920,11 @@ def render():
         elif live_moved:
             _paint(live_only=True)
 
-        av = bus_client.read_version("options:paper_analyze")
-        if av != seen["analyze"]:
+        # The live analysis answers the owner's own clicks: never read on the
+        # website, which asks for none.
+        av = (bus_client.read_version("options:paper_analyze")
+              if _may_enqueue else None)
+        if _may_enqueue and av != seen["analyze"]:
             seen["analyze"] = av
             res = bus_client.read("options:paper_analyze") or {}
             tid, det = res.get("trade_id"), res.get("detail")
