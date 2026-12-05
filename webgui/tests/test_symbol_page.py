@@ -1799,3 +1799,105 @@ def test_the_field_is_labelled_ticker_because_the_page_is_already_called_symbol(
     src = inspect.getsource(sp.render)
     assert 'kit.symbol_field(' in src
     assert 'label="Ticker"' in src, "the field must not repeat the page title"
+
+
+# ── the public origin (published 2026-12-04, read-only) ─────────────────────
+# The website shows only what the app publishes for everyone: no look-up (a
+# Schwab fetch), no Refresh, no Find trades / Expected Move hand-off (both go
+# through a stash every visitor shares), no "Your position" band, and never a
+# private view: the owner's books, the private news feed, or a dossier (each
+# one is a ticker the OWNER looked up).
+
+_PRIVATE_KEYS = ("options:paper_account", "options:paper_trades",
+                 "options:captured", "news:feed", "news:sec")
+
+
+@pytest.fixture
+def published():
+    import live_screens
+    import shell
+    shell.publish({**live_screens.PUBLIC_ROUTES, "/symbol": "/ticker"})
+    yield
+    shell.unpublish()
+
+
+@pytest.fixture
+def read_keys(world, monkeypatch):
+    import bus_client
+    data, _sent = world
+    keys = []
+
+    def _full(v):
+        keys.append(v)
+        return data.get(v), (1 if v in data else None)
+
+    def _gated(v, memo):
+        keys.append(v)
+        memo["state"] = (1, data.get(v)) if v in data else None
+        return data.get(v), True
+
+    def _versions(vs):
+        keys.extend(vs)
+        return {v: (1 if v in data else None) for v in vs}
+
+    monkeypatch.setattr(bus_client, "read_full", _full)
+    monkeypatch.setattr(bus_client, "read_gated", _gated)
+    monkeypatch.setattr(bus_client, "read_versions", _versions)
+    return keys
+
+
+def test_the_public_dossier_reads_no_private_view(world, read_keys, published):
+    import asyncio
+    elements = _built("MU")
+    asyncio.run(_poll_callback(elements)())
+    assert read_keys, "nothing was read -- this would be vacuous"
+    for key in read_keys:
+        assert key not in _PRIVATE_KEYS, key
+        assert not key.startswith("options:dossier:"), key
+    assert "news:feed_public" in read_keys and "news:sec_public" in read_keys
+
+
+def test_the_private_dossier_still_reads_the_books_and_its_dossier(world, read_keys):
+    _built("MU")
+    for key in ("options:paper_account", "news:feed", "options:dossier:MU"):
+        assert key in read_keys, key
+
+
+@pytest.mark.parametrize("symbol", ["MU", "XYZQ"])
+def test_the_public_dossier_sends_no_look_up(world, published, symbol):
+    _data, sent = world
+    _built(symbol)
+    assert sent == []
+
+
+# A band's link is drawn as "→ <label>".
+_PUBLIC_ABSENT = ("Refresh", "Find trades", "→ Expected Move", "→ Paper Ledger",
+                  "→ Rescue")
+
+
+def test_the_public_dossier_draws_no_command_hand_off_or_position(world, published):
+    texts = _render_texts("MU")
+    for absent in _PUBLIC_ABSENT:
+        assert absent not in texts, absent
+    assert "your position" not in {t.lower() for t in texts}
+
+
+def test_the_private_dossier_keeps_them(world):
+    texts = _render_texts("MU")
+    for present in ("Refresh", "Find trades", "→ Expected Move"):
+        assert present in texts, present
+    assert "your position" in {t.lower() for t in texts}
+
+
+def test_an_uncovered_symbol_on_the_website_says_so_and_offers_no_refresh():
+    chip = sp.coverage_chip("XYZQ", sf.UNKNOWN, None, public=True)
+    assert chip["label"] == "NOT COVERED"
+    assert "Refresh" not in chip["message"] and "XYZQ" in chip["message"]
+    # A covered symbol reads as it does in the app.
+    assert sp.coverage_chip("MU", sf.SCANNED, None, public=True) == \
+        sp.coverage_chip("MU", sf.SCANNED, None)
+
+
+def test_the_uncovered_line_reaches_the_public_page(world, published):
+    texts = _render_texts("XYZQ")
+    assert any("isn't one of the symbols this site follows" in t for t in texts)

@@ -243,10 +243,30 @@ POLL_SEC = 2.0
 SEED_DELAY_SEC = 0.01
 
 
-def poll_views(symbol):
-    """The shared ``VIEWS`` plus this symbol's dossier view (none if rejected)."""
+def poll_views(symbol, *, public=False):
+    """The shared ``VIEWS`` plus this symbol's dossier view (none if rejected).
+
+    ``public``: the website's set. No books (they are the OWNER's positions)
+    and no dossier: a dossier exists only for a ticker the owner looked up, so
+    reading one would publish what the owner is looking at. The news views stay
+    under their app names here; :func:`bus_key` swaps the keys they are read at."""
+    if public:
+        return tuple(v for v in VIEWS if v not in _BOOK_VIEWS)
     view = dossier_view(symbol)
     return VIEWS if view is None else VIEWS + (view,)
+
+
+# The website reads the news feed's PUBLIC views (feeds flagged public in
+# config/news.toml): the private pair is readable by that process too, so
+# what keeps it off the website is this map (CLAUDE.md, the public screens).
+_PUBLIC_NEWS = {_news.VIEW: _news.VIEW_PUBLIC,
+                _news.VIEW_SEC: _news.VIEW_SEC_PUBLIC}
+
+
+def bus_key(view, *, public=False):
+    """The Redis view ``view`` is read at: on the website, the news feed's
+    public pair; everything else is its own name."""
+    return _PUBLIC_NEWS.get(view, view) if public else view
 
 
 def regions_for(changed, symbol):
@@ -288,7 +308,7 @@ def _hhmm(stamp):
 
 def coverage_chip(symbol, coverage, dossier, *, pending=False, raw="",
                   feed_cold=False, scanned_at=None, queued=False,
-                  current=False):
+                  current=False, public=False):
     """``{"label", "tone", "message"}`` for the header.
 
     The three absences the design separates never share a sentence: a symbol
@@ -304,6 +324,9 @@ def coverage_chip(symbol, coverage, dossier, *, pending=False, raw="",
     ``scanned_at`` is the scan funnel's own ``timestamp``: a SCANNED chip names
     the scan's time, so after the close Vol Rank and IV/HV do not read as
     current.
+
+    ``public``: the website looks nothing up, so a symbol the app neither scans
+    nor collects is simply not covered there, and no line offers a Refresh.
     """
     tone = CHIP_TONES
     if symbol is None:
@@ -317,6 +340,11 @@ def coverage_chip(symbol, coverage, dossier, *, pending=False, raw="",
         when = _hhmm(scanned_at) if scanned_at else None
         return {"label": f"SCANNED {when}" if when else "SCANNED",
                 "tone": tone["pos"], "message": ""}
+    if public and coverage != sf.COLLECTED:
+        return {"label": "NOT COVERED", "tone": tone["muted"],
+                "message": (_copy.WAITING_OPTIONS if feed_cold else
+                            f"{symbol} isn't one of the symbols this site "
+                            "follows.")}
     d = dossier if isinstance(dossier, dict) else None
     error = d.get("error") if d else None
     if pending:
@@ -860,8 +888,17 @@ def render(symbol=None):
     """
     raw = "" if symbol is None else str(symbol)
     sym = clean_symbol(raw)
-    views = poll_views(sym)
-    own_view = dossier_view(sym)
+    # The WEBSITE's build (live.neuralstrike.co): read-only, and only what the
+    # app publishes for everyone. No look-up (a Schwab fetch) and no Refresh;
+    # no Find trades or Expected Move, whose hand-offs go through a stash every
+    # visitor would share; no "Your position" band; no dossier, no books and no
+    # private news (see poll_views / bus_key). Gated on the PROCESS.
+    _public = _shell.is_public()
+    _may_enqueue = _shell.may_enqueue()
+    views = poll_views(sym, public=_public)
+    keys = {v: bus_key(v, public=_public) for v in views}
+    own_view = None if _public else dossier_view(sym)
+    refresh_btn = finder_btn = pos_body = None
     state = {"versions": {}, "data": {}, "pending": False,
              "refreshing": False, "fetch_seq": 0, "timeout_timer": None,
              "seeded": False, "seeding": False, "cold_painted": False,
@@ -911,12 +948,13 @@ def render(symbol=None):
                 # state; Find trades is the page's one main action — the only
                 # control that takes the reader somewhere to act — so it is the
                 # primary and sits rightmost.
-                with ui.row().classes("items-center gap-1 no-wrap"):
-                    refresh_btn = kit.button("Refresh", kind="secondary",
-                                             icon="refresh")
-                    finder_btn = kit.button(FIND_TRADES_LABEL, kind="primary",
-                                            icon="search")
-                    finder_btn.set_visibility(False)  # until a quote is known
+                if not _public:
+                    with ui.row().classes("items-center gap-1 no-wrap"):
+                        refresh_btn = kit.button("Refresh", kind="secondary",
+                                                 icon="refresh")
+                        finder_btn = kit.button(FIND_TRADES_LABEL,
+                                                kind="primary", icon="search")
+                        finder_btn.set_visibility(False)  # until a quote is known
             # The one status line: what the coverage chip means in a sentence.
             msg_lbl = kit.status_line()
 
@@ -929,7 +967,7 @@ def render(symbol=None):
             # dead link is never on screen, not even for the first paint.
             with struct_body.parent_slot.parent:
                 gamma_slot = ui.row().classes("gap-4 flex-wrap pt-1")
-            vol_body = _band("Volatility", (
+            vol_body = _band("Volatility", () if _public else (
                 # The stash carries the symbol, as send_to_gamma does above; a
                 # bare navigate opened Expected Move on whatever it last showed.
                 ("Expected Move",
@@ -947,9 +985,10 @@ def render(symbol=None):
                 ("Flow Alerts", _go_route("/options/flow"), "/options/flow"),))
         news_body = _band("In the news", (
             ("Market News", _go_route("/news"), "/news"),))
-        pos_body = _band("Your position", (
-            ("Paper Ledger", _go_route("/options/paper"), "/options/paper"),
-            ("Rescue", _go_route("/options/rescue"), "/options/rescue")))
+        if not _public:
+            pos_body = _band("Your position", (
+                ("Paper Ledger", _go_route("/options/paper"), "/options/paper"),
+                ("Rescue", _go_route("/options/rescue"), "/options/rescue")))
 
     # ── state readers ────────────────────────────────────────────────────────
     def _d(view):
@@ -980,7 +1019,7 @@ def render(symbol=None):
                              scanned_at=(funnel.get("timestamp")
                                          if isinstance(funnel, dict) else None),
                              queued=state["queued"],
-                             current=state["current"])
+                             current=state["current"], public=_public)
 
     # ── painters ─────────────────────────────────────────────────────────────
     def _paint_header():
@@ -997,7 +1036,8 @@ def render(symbol=None):
         chip_lbl.set_visibility(bool(chip["label"]))
         msg_lbl.text = chip["message"]
         msg_lbl.set_visibility(bool(chip["message"]))
-        finder_btn.set_visibility(_finder_ok())
+        if finder_btn is not None:
+            finder_btn.set_visibility(_finder_ok())
 
     def _absent(body, empty_line):
         with body:
@@ -1005,7 +1045,7 @@ def render(symbol=None):
                                       empty_line))
 
     def _finder_ok():
-        return (finder_allowed(sym, _coverage(),
+        return (finder_btn is not None and finder_allowed(sym, _coverage(),
                                _d(own_view) if own_view else None)
                 and _shell.can_navigate(FINDER_ROUTE))
 
@@ -1015,7 +1055,8 @@ def render(symbol=None):
         if _finder_ok():
             _handoff.send_to_swing(sym)
 
-    finder_btn.on_click(_to_finder)
+    if finder_btn is not None:
+        finder_btn.on_click(_to_finder)
 
     @guard
     def _to_gamma(*_):
@@ -1208,6 +1249,8 @@ def render(symbol=None):
                         ui.label(title).classes(f"{_LINE} min-w-0 truncate")
 
     def _paint_positions():
+        if pos_body is None:
+            return                      # the website builds no position band
         pos_body.clear()
         if sym is None:
             _absent(pos_body, "")
@@ -1244,6 +1287,8 @@ def render(symbol=None):
         ``finally`` covers only the case where nothing was sent.
         ``kit.set_busy(btn, False)`` ENABLES, so the page's own "nothing to
         refresh without a symbol" rule is re-applied after it."""
+        if refresh_btn is None:
+            return
         kit.set_busy(refresh_btn, False)
         refresh_btn.set_enabled(sym is not None)
 
@@ -1268,7 +1313,7 @@ def render(symbol=None):
                                                       state["scan_day_memo"])
             memo = state["scan_day_memo"].get("state")
             return payload, (memo[0] if memo else None)
-        return bus_client.read_full(view)
+        return bus_client.read_full(keys.get(view, view))
 
     def _read_all():
         return {v: _read_one(v) for v in views}
@@ -1286,8 +1331,10 @@ def render(symbol=None):
 
         The only request site on the page. Its callers pass the trigger
         literally, and the poll is not one of them."""
+        if not _may_enqueue:
+            return False
         cmd = fetch_command(sym)
-        if cmd is None or not _shell.may_enqueue() or state["pending"]:
+        if cmd is None or state["pending"]:
             return False
         have = reusable_dossier(_d(own_view))
         if not should_enqueue(_coverage(), trigger, have_dossier=have,
@@ -1374,11 +1421,13 @@ def render(symbol=None):
                     DOSSIER_DEDUP_SEC, lambda: _mark_current(False), once=True)
         _paint_header()
 
-    refresh_btn.on_click(_on_refresh)
-    refresh_btn.set_enabled(sym is not None)
-    # The coroutine itself, for tests: on_click wraps it in NiceGUI's event
-    # dispatch, which a test cannot await (the inputs._symbol_load_last shape).
-    refresh_btn._symbol_refresh = _on_refresh
+    if refresh_btn is not None:
+        refresh_btn.on_click(_on_refresh)
+        refresh_btn.set_enabled(sym is not None)
+        # The coroutine itself, for tests: on_click wraps it in NiceGUI's event
+        # dispatch, which a test cannot await (the inputs._symbol_load_last
+        # shape).
+        refresh_btn._symbol_refresh = _on_refresh
 
     @guard_async
     async def _poll():
@@ -1396,7 +1445,9 @@ def render(symbol=None):
                 log.debug("symbol page: first read still failing",
                           exc_info=True)
             return
-        vers = await run.io_bound(bus_client.read_versions, list(views))
+        vers = await run.io_bound(bus_client.read_versions,
+                                  [keys[v] for v in views])
+        vers = {v: vers.get(keys[v]) for v in views}
         changed = [v for v in views
                    if vers.get(v) is not None
                    and vers.get(v) != state["versions"].get(v)]
