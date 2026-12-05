@@ -1,15 +1,16 @@
 # Website vs App: the screens compared
 
 > Written 2026-12-04 from the code on `main` (7e217e2), and corrected the same
-> day for the one frame both origins now wear (`webgui/frame.py`). A living
+> day for the one frame both origins now wear (`webgui/frame.py`) and for the
+> three read-only screens published after it (Symbol, Opening Scalp, Rank Board). A living
 > reference: correct it in place when a screen changes, as `CLAUDE.md` asks.
 
 **The App** is the private NiceGUI app behind the login (`app.neuralstrike.co`,
 `webgui/main.py`). **The Website** is the public, unauthenticated screens
 (`live.neuralstrike.co`, `webgui/live_main.py`), reached from the site's Live
 Desk at `neuralstrike.co/live.html`. The published set is
-`webgui/live_screens.py`: **twenty screens**, every one of which renders the
-App's own page module. Fifteen render that module as-is, and the page itself
+`webgui/live_screens.py`: **twenty-three screens**, every one of which renders
+the App's own page module. Eighteen render that module as-is, and the page itself
 hides what a visitor must not see. Five (Strategy Finder, Rescue, Calculator,
 Simulator, Expected Move) are told `public=True` and hand off to a separate
 public page before the App page builds anything, so those five are really two
@@ -32,7 +33,8 @@ is read-only, the four layers, the write paths).
 |---|---|---|---|---|
 | The Desk | `/desk` | `/desk` | same page | No spoken alerts; links go to Website screens |
 | Macro Board | `/market` | `/macro` | same page, skin pinned | Always opens on Instrument; skin choice not saved |
-| Opportunity Board | `/options/matrix` | `/opportunity` | same page | Symbols are not links |
+| Symbol | `/symbol` | `/ticker` | same page | Covered symbols only; no look-up, Refresh, Find trades, Expected Move or Your position |
+| Opportunity Board | `/options/matrix` | `/opportunity` | same page | Symbols open the Website's Symbol page |
 | Flow Alerts | `/options/flow` | `/flow` | same page | Type-chip choices not saved; non-public alerts dropped |
 | Dealer Positioning | `/options/gamma` | `/gamma` | same page, `public=True` | 5 subtabs not 7; no Refresh / Explain / Analyze / Briefings / History; per-symbol public data |
 | Net Prem | Net Prem subtab of `/options/gamma` | `/net-premium` | same page, view pinned | A screen of its own; selection pinned, not saved |
@@ -42,6 +44,8 @@ is read-only, the four layers, the write paths).
 | Calculator | `/options/calculator` | `/calculator` | separate public page | No priced chain grid; visitor types each leg price |
 | Simulator | `/options/simulator` | `/simulator` | separate public page | Price & Time tab only; no Delta / Theta tiles |
 | Expected Move | `/options/expected-move` | `/expected-move` | separate public page | Strike left blank; reads the Calculator's position only |
+| Opening Scalp | `/options/scalp` | `/opening-scalp` | same page | No Refresh; context shows the report link only |
+| Rank Board | `/trade/board` | `/rank-board` | same page | No Rebuild, Symbol box, Deep Dive or AI Query; the other three Trade Analyzer screens are not published |
 | Sentiment | `/sentiment` | `/sentiment` | same page | No Refresh |
 | Bull / Bear Map | `/sentiment/bullbear` | `/bullbear` | same page | No Refresh |
 | Sector & Industry | `/sentiment/sectors` | `/sectors` | same page | No Refresh |
@@ -68,7 +72,7 @@ modes.
 |---|---|---|
 | Top of the page | Logo (pins the menu; on a phone opens it), brand, breadcrumb, session countdown, market-status pill | The same header; the logo is a link to the site's Home, and on a phone a menu button opens the rail |
 | Left menu | The full rail: Desk, Symbol, Markets, Strategy, Account, System Status, Settings, Stop All Services, Sign out | The same rail with only the published pages; no Account section, data-feed card or System rows (those routes do not exist in the Website process); the public site's menu at its foot |
-| Group tab strips | Trend & Sentiment, Options, Strategy Tools, Market News, Trade Analyzer, More | The same strips, with only the published tabs |
+| Group tab strips | Trend & Sentiment, Options, Strategy Tools, Market News, Trade Analyzer, More | The same strips, with only the published tabs; a group with one published page (Trade Analyzer: the Rank Board) has no strip |
 | Page title in the body | Drawn | Not drawn (the header's breadcrumb carries it) |
 | Hover help guides (`page_help.py`) | On the rail and the tab strip | The same, on the rows and tabs the Website shows |
 | New-signal, flow and service-health toasts, chimes and desktop notifications | Every 2 seconds on every page | None |
@@ -80,7 +84,7 @@ modes.
 | Saved preferences (`settings.json`) | Read and written | Not read; every page uses the defaults plus the Website's pins, and a change made by a visitor lasts only until reload |
 | Commands | Every button that asks a service to do something works | Refused, except the five public request paths (Finder, Rescue, the three tools, the Gamma symbol pick) |
 | Browser tab icon | A colour per page | One icon for every screen |
-| Links to unpublished pages (Symbol, Paper Ledger, Settings…) | Work | Not drawn, or drawn as plain text |
+| Links to unpublished pages (Paper Ledger, Settings…) | Work | Not drawn, or drawn as plain text |
 
 ---
 
@@ -95,8 +99,8 @@ App `/desk` · Website `/desk` · same page module (`pages/desk.py`).
   never prepares voice clips, and never shows the "audio blocked, click to
   enable" notice. The owner's voice, volume and per-section switches are not
   read there. App: as the owner set them.
-- **Session countdown.** Website: drawn in the Desk's own top row (the Website
-  has no app header to hold it). App: in the app header on every page.
+- **Session countdown.** In the frame's header on both, on every page (the
+  Desk drew its own on the Website until the one frame, 2026-12-04).
 - **Headlines panel.** Website: reads `cache:news:feed_public` (public feeds
   only) instead of `cache:news:feed`. In the shipped `config/news.toml` every
   feed is public, so the stories match today.
@@ -132,12 +136,33 @@ App `/market` (Market Dashboard) · Website `/macro` · same page (`pages/market
   description and holdings cards, the TradingView chart pop-up and its Expand
   link, and the cache views read.
 
+### Symbol
+
+App `/symbol` · Website `/ticker` · same page module (`pages/symbol.py`). The
+ticker rides in the address (`?symbol=MU`) on both.
+
+- **Look-ups.** App: opening or refreshing a ticker the app does not already
+  cover asks `options_svc` for a dossier (Schwab calls). Website: nothing is
+  looked up. A ticker the app scans or collects shows what the app already
+  publishes; any other reads **NOT COVERED** ("isn't one of the symbols this
+  site follows"), and **NO DATA** while the options feed is cold.
+- **What it reads.** Website: no dossier (each one is a ticker the owner looked
+  up), no paper book and the news feed's public pair (`news:feed_public`,
+  `news:sec_public`). App: all of them.
+- **Controls.** Website: no Refresh, no Find trades and no Expected Move link
+  (both hand-offs go through a stash every visitor would share), and no **Your
+  position** band. The Dealer Positioning link stays (its hand-off is per
+  browser tab).
+- **The same on both:** the Ticker box, the Structure, Volatility, Context,
+  Today's signals, Flow alerts and In the news bands, and their links to pages
+  this origin serves.
+
 ### Opportunity Board
 
 App `/options/matrix` · Website `/opportunity` · same page (`pages/options/matrix.py`).
 
-- **Symbols.** App: each is a dotted-underline link to its Symbol page.
-  Website: plain text, because the Symbol page is not published.
+- **Symbols.** Both: a dotted-underline link to that symbol's Symbol page,
+  `/symbol?symbol=MU` in the App and `/ticker?symbol=MU` on the Website.
 - **The same on both:** the data, every column, the Buy / Neutral / Sell
   counts, the ETH badge, sorting and the Updated stamp.
 
@@ -388,6 +413,34 @@ App `/options/expected-move` · Website `/expected-move` (`pages/options/em_live
 
 ---
 
+## Strategy
+
+### Opening Scalp
+
+App `/options/scalp` · Website `/opening-scalp` · same page module
+(`pages/options/scalp.py`).
+
+- **Refresh.** Website: not drawn. App: rebuilds the call.
+- **Context fold.** Website: "Context: the report", the report link only. The
+  App's headlines come from the private news feed and its flow alerts lose the
+  flag that keeps a HIRO alert off the Website, so neither list is shown there.
+- **The same on both:** the call, its countdown, the per-symbol detail, the
+  15-minute calls and the Scorecard.
+
+### Rank Board (Trade Analyzer)
+
+App `/trade/board` · Website `/rank-board` · same page module
+(`pages/trade_board.py`). The only Trade Analyzer screen on the Website; the
+other three show the owner's last analysis.
+
+- **Controls.** Website: no Rebuild, and no command bar: no Symbol box (Enter is
+  an analyze), no model stamp, no Deep Dive or AI Query (a paid Claude call
+  each). No tab strip, since it is the group's one published page.
+- **The same on both:** the long and short candidate tables, Hide gated, the
+  exposure notice and the model paper book (the model's, not the owner's).
+
+---
+
 ## Trend & Sentiment
 
 All six render the App page as-is. None reads the owner's settings and none
@@ -459,10 +512,8 @@ cost a stranger must not drive.
 
 | Area | App screens |
 |---|---|
-| Entry points | Symbol (`/symbol`) |
 | Options | Income, Captured Signals, Paper Ledger, Paper Account, Shares |
-| Strategy | Opening Scalp (`/options/scalp`) |
-| Trade Analyzer | Overview, Evidence, Rank Board, Trade Plan |
+| Trade Analyzer | Overview, Evidence, Trade Plan (each shows the owner's last analysis) |
 | Account | Portfolio (`/portfolio`) |
 | More | EOD Report (and its detail and weekly pages), Blog (authoring), Social Cards, Model Health, User Manuals |
 | Orders | Send Order ticket (`/send-order`), Live Orders (`/live-orders`) |

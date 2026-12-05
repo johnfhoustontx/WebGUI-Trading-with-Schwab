@@ -4,7 +4,25 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-04 (**One site: the website wears the app's frame.**)
+**Last updated:** 2026-12-04 (**Symbol, Opening Scalp and the Rank Board on the website, read-only.**)
+
+- `live.neuralstrike.co` publishes three more of the app's pages, each read-only:
+  **Symbol** at `/ticker?symbol=` (the tickers the app already scans or collects;
+  any other reads NOT COVERED, and nothing is looked up), **Opening Scalp** at
+  `/opening-scalp` (no Refresh; the Context fold shows the report link only) and
+  Trade Analyzer's **Rank Board** at `/rank-board` (no Rebuild, Symbol box, Deep Dive
+  or AI Query). Twenty-three public screens now.
+- The website's Symbol page reads no dossier, no paper book and only the public news
+  views, and draws no Find trades, Expected Move link or *Your position* band. The
+  Opportunity Board's symbols now link to it on the website.
+- The pieces: `Screen.symbol_param` and `live_main._render(screen, **query)`;
+  `symbol.poll_views(public=)` / `bus_key` / `coverage_chip(public=)`;
+  `scalp.context_title`; `trade_shell.request` refusing on the public process;
+  `shell.navigate_to` keeping a query string; `frame.build` drawing no tab strip for a
+  group with one published page.
+- Design: [publish read-only](plans/2026-12-04-publish-symbol-scalp-rank-board-design.md).
+
+**Prior —** 2026-12-04 (**One site: the website wears the app's frame.**)
 
 - The public screens (`live.neuralstrike.co`) now carry the app's own menu and header:
   the rail, the breadcrumb, the session countdown, the market-status pill and the group

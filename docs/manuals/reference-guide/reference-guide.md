@@ -563,8 +563,9 @@ Opportunity Board refreshes every minute, a look-up is a snapshot.
   collects.** Dealer Positioning keeps refreshing whatever symbol it is showing every
   minute; for a name outside the collection each refresh would be a fresh Schwab
   chain fetch, all session, so the dossier does not offer to start that.
-- **This page is not on the public live site.** It looks names up on demand, which
-  the public screens are not allowed to do.
+- **The public live site has a read-only copy** at `/ticker`. It looks nothing up,
+  so a ticker the app neither scans nor collects reads *NOT COVERED* there, and it
+  has no Refresh, Find trades, Expected Move link or *Your position* band.
 - **Nothing on this page can place, change, or close a trade.**
 
 ### Related pages
@@ -1056,8 +1057,8 @@ this board and open the two that stand out.
 The three tiles at the top count how many symbols are currently Buy, Neutral and Sell.
 
 **Click a symbol** — it carries a dotted underline — to open its [Symbol](#symbol)
-dossier. The public copy of this board (`/opportunity` on live.neuralstrike.co) does not
-link it: the dossier is not published there, so the symbol is plain text.
+dossier. The public copy of this board (`/opportunity` on live.neuralstrike.co) opens
+the public Symbol page, `/ticker?symbol=<ticker>`.
 
 ### Why it matters
 

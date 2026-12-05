@@ -222,14 +222,15 @@ version:
 
 | Entry | Likely visitor version |
 |---|---|
-| Opening Scalp | Read-only: the published calls and their record. Reader only. |
+| Opening Scalp | Read-only: the published calls and their record. Reader only. **Published 2026-12-04** at `/opening-scalp`. |
 | Income (Options group) | Read-only board, as Option Signals is. |
-| Symbol | Needs a lookup; a capped public path like the Finder's. Own design. |
-| Trade Analyzer | Needs lookups and Claude; capped public path or read-only last results. Own design. |
+| Symbol | **Published read-only 2026-12-04** at `/ticker`: covered tickers only, no lookup. A capped lookup path is still open. |
+| Trade Analyzer | **Rank Board published read-only 2026-12-04** at `/rank-board`; Overview, Evidence and Trade Plan stay hidden (the owner's last analysis). |
 | Captured Signals, Paper Ledger, Paper Account, Shares | Never: the owner's book. Hidden for good. |
 
 Each is published by adding a `Screen` to `live_screens.py`, which is what
 makes its menu entry appear.
+The three published on 2026-12-04: [their design](2026-12-04-publish-symbol-scalp-rank-board-design.md).
 
 ### Phasing (smallest usable slice first)
 

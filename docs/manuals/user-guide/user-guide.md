@@ -226,13 +226,14 @@ sign-in; there is no exception for the machine's own browser.
 
 ## The public live screens
 
-Twenty of the app's screens are also published **without any sign-in** on
-a second address, `https://live.neuralstrike.co` — the Desk,
+Twenty-three of the app's screens are also published **without any sign-in** on
+a second address, `https://live.neuralstrike.co` — the Desk, **Symbol**,
 Opportunity Board, Flow Alerts, Macro Board, Sentiment, Bull / Bear Map, Sector &
 Industry, Sector Rotation, RRG, Momentum, Net Prem, **Gamma**, the Market Scanner
 (published as **Option Signals**), the **Strategy Finder**, the Rescue ad-hoc
 form (published as **Rescue my Sh\*tty trade**), the **Calculator**, the
-**Simulator**, the **Expected Move**, **Market News** and the **X Feed**.
+**Simulator**, the **Expected Move**, the **Opening Scalp**, Trade Analyzer's
+**Rank Board**, **Market News** and the **X Feed**.
 
 They wear the **same menu and header as the app**: the rail on the left, the
 breadcrumb, the session countdown and the market status at the top, and the tab
@@ -240,6 +241,19 @@ strip under it. A visitor sees only the published pages in it. Your Account page
 the data-feed card, System Status, Settings, Stop All Services and Sign out are not
 there at all. The logo goes to the site's Home page, and the site's own pages
 (Market report, Trade ideas, Blog and the rest) are listed at the foot of the rail.
+
+Three of them are your pages to read only:
+
+- **Symbol** (`/ticker?symbol=MU`) shows what the app already has for a ticker
+  it scans or collects; any other ticker reads **NOT COVERED**. A visitor's
+  ticker is never looked up, and the page shows no Refresh, no Find trades, no
+  Expected Move link and no *Your position* band. A dossier you fetched is never
+  shown there.
+- **Opening Scalp** (`/opening-scalp`) has no Refresh, and its Context fold
+  shows only the report link, not your headlines or flow alerts.
+- **Rank Board** (`/rank-board`) has no Rebuild, no Symbol box and no Deep Dive
+  or AI Query. Trade Analyzer's Overview, Evidence and Trade Plan show your last
+  analysis, so they are not published, and the Rank Board has no tab strip there.
 
 The public **X Feed** (`/x-feed`, beside Market News on a Headlines | X Feed strip) is
 your X Feed to read only: the newest posts, a click opens one, and the accounts panel
@@ -358,7 +372,7 @@ page is a plain grid of the thumbnails.
 The public **Market News** page is your Market News page — headlines, the SEC
 filings and the calendar, laid out the same way — with every control that belongs to you taken out: no
 Refresh, no Watchlist only, and a ticker is a filter chip rather than a link to a
-Symbol page (the public site has none). It shows only the feeds marked **public**
+Symbol page (the public site's Symbol page is not linked from here). It shows only the feeds marked **public**
 (Settings → Configuration → Market news → Feed switches; every shipped feed is
 public), and switching one off removes its stories from the public page at the next
 poll. Its impact letters are worked out again from what the public page shows, and
@@ -1203,8 +1217,8 @@ today, not counting the hedging-flow alerts, which are an unvalidated model)
 top count how many symbols are currently Buy, Neutral and Sell.
 
 **Click a symbol** (it carries a dotted underline) to open its [Symbol](#symbol)
-dossier at `/symbol?symbol=<ticker>`. The public copy of this board on
-live.neuralstrike.co has no dossier, so there the symbol is plain text.
+dossier at `/symbol?symbol=<ticker>`. On live.neuralstrike.co it opens the
+public Symbol page, `/ticker?symbol=<ticker>`.
 
 > **Hotness measures activity, not quality.** Use it to decide *where to look*,
 > then open Dealer Positioning or Strategy Finder for that symbol. It is not a

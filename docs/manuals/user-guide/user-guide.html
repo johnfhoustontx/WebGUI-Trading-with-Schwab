@@ -425,19 +425,33 @@ priority) are under Settings → Configuration → <em>Sign-in from the phone</e
 <p><strong>Sitting at the machine itself?</strong> <code>http://127.0.0.1:8500</code> asks for the same
 sign-in; there is no exception for the machine's own browser.</p>
 <h2 id="the-public-live-screens">The public live screens</h2>
-<p>Twenty of the app's screens are also published <strong>without any sign-in</strong> on
-a second address, <code>https://live.neuralstrike.co</code> — the Desk,
+<p>Twenty-three of the app's screens are also published <strong>without any sign-in</strong> on
+a second address, <code>https://live.neuralstrike.co</code> — the Desk, <strong>Symbol</strong>,
 Opportunity Board, Flow Alerts, Macro Board, Sentiment, Bull / Bear Map, Sector &amp;
 Industry, Sector Rotation, RRG, Momentum, Net Prem, <strong>Gamma</strong>, the Market Scanner
 (published as <strong>Option Signals</strong>), the <strong>Strategy Finder</strong>, the Rescue ad-hoc
 form (published as <strong>Rescue my Sh*tty trade</strong>), the <strong>Calculator</strong>, the
-<strong>Simulator</strong>, the <strong>Expected Move</strong>, <strong>Market News</strong> and the <strong>X Feed</strong>.</p>
+<strong>Simulator</strong>, the <strong>Expected Move</strong>, the <strong>Opening Scalp</strong>, Trade Analyzer's
+<strong>Rank Board</strong>, <strong>Market News</strong> and the <strong>X Feed</strong>.</p>
 <p>They wear the <strong>same menu and header as the app</strong>: the rail on the left, the
 breadcrumb, the session countdown and the market status at the top, and the tab
 strip under it. A visitor sees only the published pages in it. Your Account pages,
 the data-feed card, System Status, Settings, Stop All Services and Sign out are not
 there at all. The logo goes to the site's Home page, and the site's own pages
 (Market report, Trade ideas, Blog and the rest) are listed at the foot of the rail.</p>
+<p>Three of them are your pages to read only:</p>
+<ul>
+<li><strong>Symbol</strong> (<code>/ticker?symbol=MU</code>) shows what the app already has for a ticker
+  it scans or collects; any other ticker reads <strong>NOT COVERED</strong>. A visitor's
+  ticker is never looked up, and the page shows no Refresh, no Find trades, no
+  Expected Move link and no <em>Your position</em> band. A dossier you fetched is never
+  shown there.</li>
+<li><strong>Opening Scalp</strong> (<code>/opening-scalp</code>) has no Refresh, and its Context fold
+  shows only the report link, not your headlines or flow alerts.</li>
+<li><strong>Rank Board</strong> (<code>/rank-board</code>) has no Rebuild, no Symbol box and no Deep Dive
+  or AI Query. Trade Analyzer's Overview, Evidence and Trade Plan show your last
+  analysis, so they are not published, and the Rank Board has no tab strip there.</li>
+</ul>
 <p>The public <strong>X Feed</strong> (<code>/x-feed</code>, beside Market News on a Headlines | X Feed strip) is
 your X Feed to read only: the newest posts, a click opens one, and the accounts panel
 lists who is shown. A visitor gets no filters, no <strong>Load older posts</strong> and no account
@@ -545,7 +559,7 @@ page is a plain grid of the thumbnails.</p>
 <p>The public <strong>Market News</strong> page is your Market News page — headlines, the SEC
 filings and the calendar, laid out the same way — with every control that belongs to you taken out: no
 Refresh, no Watchlist only, and a ticker is a filter chip rather than a link to a
-Symbol page (the public site has none). It shows only the feeds marked <strong>public</strong>
+Symbol page (the public site's Symbol page is not linked from here). It shows only the feeds marked <strong>public</strong>
 (Settings → Configuration → Market news → Feed switches; every shipped feed is
 public), and switching one off removes its stories from the public page at the next
 poll. Its impact letters are worked out again from what the public page shows, and
@@ -1582,8 +1596,8 @@ today, not counting the hedging-flow alerts, which are an unvalidated model)
 <p><strong>Hot</strong> is the default sort. Click any column header to re-sort. Three tiles at the
 top count how many symbols are currently Buy, Neutral and Sell.</p>
 <p><strong>Click a symbol</strong> (it carries a dotted underline) to open its <a href="#symbol">Symbol</a>
-dossier at <code>/symbol?symbol=&lt;ticker&gt;</code>. The public copy of this board on
-live.neuralstrike.co has no dossier, so there the symbol is plain text.</p>
+dossier at <code>/symbol?symbol=&lt;ticker&gt;</code>. On live.neuralstrike.co it opens the
+public Symbol page, <code>/ticker?symbol=&lt;ticker&gt;</code>.</p>
 <blockquote>
 <p><strong>Hotness measures activity, not quality.</strong> Use it to decide <em>where to look</em>,
 then open Dealer Positioning or Strategy Finder for that symbol. It is not a

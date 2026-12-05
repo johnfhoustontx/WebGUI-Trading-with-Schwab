@@ -9,14 +9,14 @@
 
 ## The public live screens — a SECOND Tier-1 process
 
-`webgui/live_main.py` serves **twenty screens, unauthenticated, to
+`webgui/live_main.py` serves **twenty-three screens, unauthenticated, to
 anyone** on `nicegui_live` (prod :8501, dev :9501) behind `LIVE_HOST`
 (`live.neuralstrike.co`). It renders the **real page modules the app renders**, so a
 published screen cannot drift from the private one. The published set and every pin
 are pure data in **`webgui/live_screens.py`** (`SCREENS` · `SETTINGS_PINS` ·
 `PUBLIC_PINS`), read by the route registration, `tools/capture_live_shots.py` and the
 static grid on `neuralstrike.co/live.html` alike — so **adding a `Screen` publishes a
-route**. `Screen.tile = False` (Option Signals, the five interactive tools, Market News and X Feed) publishes the route but
+route**. `Screen.tile = False` (Option Signals, the five interactive tools, Market News, X Feed, Symbol, Opening Scalp and the Rank Board) publishes the route but
 draws no grid tile and takes no capture; a tool card on the Live Desk reaches each one. `Screen.parent`
 draws a small link under that parent's tile instead (no screen uses it since the pinned Gamma views retired on 2026-09-22). Per-screen detail: [docs/webgui-routes.md](../webgui-routes.md); how each screen differs from the app's: [website-vs-app-screens.md](website-vs-app-screens.md); design +
 plan: [`docs/plans/2026-09-07-public-live-screens-{design,plan}.md`](../plans/2026-09-07-public-live-screens-design.md).
@@ -168,6 +168,28 @@ the **Desk** as well, a published screen: its Headlines panel reads through
 `desk.bus_key(view)`, which swaps `news:feed` for `news:feed_public` when
 `shell.is_public()`. Any new public reader of the news feed needs the same swap.
 
+**Symbol, Opening Scalp and the Rank Board (2026-12-04) are read-only renders of
+the app's own modules** at `/ticker`, `/opening-scalp` and `/rank-board` (none
+equal to its private route, so none shadows one in the auth sweep). Each command
+site opens with `if not _may_enqueue: return` and its control is never built.
+- **Symbol** is the ONE published page that takes a query parameter
+  (`Screen.symbol_param`: `?symbol=`, allow-listed by `clean_symbol`). It looks
+  nothing up and reads no dossier (a dossier exists only for a ticker the owner
+  looked up) and no paper book; the news feed is read at its public pair
+  (`symbol.bus_key`), flow through `flow._shown`. A ticker the app neither scans
+  nor collects reads NOT COVERED. Find trades and Expected Move are not drawn:
+  their hand-offs go through `pages/options/handoff.py`'s module-level stash,
+  which every visitor of the process would share.
+- **Opening Scalp** draws no Refresh, and its context fold lists neither
+  headlines (the private feed) nor flow alerts (the context's rows carry no
+  HIRO flag); the report link stays.
+- **The Rank Board** draws no Rebuild and no command bar (Symbol box, Deep Dive,
+  AI Query); `trade_shell.request` refuses on the public process. Overview,
+  Evidence and Trade Plan show the owner's last analysis and stay unpublished,
+  so the Trade Analyzer group has one published page and draws no tab strip.
+- `shell.navigate_to` keeps a query string across the seam, so the Opportunity
+  Board's and the Rank Board's symbol links reach `/ticker?symbol=…`.
+
 **X Feed (`/x-feed`, 2026-11-24) writes nothing either.** `xfeed.render()` hands off to
 `pages/xfeed_live.py` on the PROCESS's origin (`shell.is_public()`), which builds the
 private page's own `XFeedPage` with `_may_enqueue` False and `public=True`: no
@@ -273,7 +295,7 @@ that shows flow-alert rows or COUNTS must go through it**. Tier 1 decides from t
 `[hiro]` config, and a missing flag means shown/spoken. As with the news feed, the ACL
 is no layer here: the `live` user can read the whole `cache:options:flow_alerts`.
 
-⚠ **The published route set is the twenty screens, the eight 308 redirects in
+⚠ **The published route set is the twenty-three screens, the eight 308 redirects in
 `live_screens.RETIRED_ROUTES` (the pinned Gamma screens retired 2026-09-22, each
 now a redirect to `/gamma`), PLUS exactly one non-page route: `/static`
 (2026-09-09).** Since 2026-12-04 every screen wears the **app's own frame**
