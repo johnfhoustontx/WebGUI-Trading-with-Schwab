@@ -111,6 +111,9 @@ SENTIMENT_CHILDREN = [
 # (route, label, icon)
 OPTIONS_RAIL = [
     ("/options/gamma", "Dealer Positioning", "stacked_line_chart"),
+    # Net Premium & Flow (2026-12-05): Dealer Positioning's options-flow views
+    # and Open Interest, on a page of their own directly under it.
+    ("/options/net-premium-flow", "Net Premium & Flow", "waterfall_chart"),
     ("/options/matrix", "Opportunity Board", "grid_on"),
     ("/options/flow", "Flow Alerts", "bolt"),
     # Opening Scalp: the 08:36 CT call on $SPX / SPY / QQQ, with the measured
@@ -286,6 +289,7 @@ NAV_SECTIONS = [
     (None, [_sec_page("/desk"), _sec_page("/symbol")]),
     ("MARKETS", [
         _sec_page("/options/gamma"),      # Dealer Positioning
+        _sec_page("/options/net-premium-flow"),   # Net Prem | Flow | Open Interest
         _sec_page("/options/matrix"),     # Opportunity Board
         _sec_page("/options/flow"),       # Flow Alerts
         _sec_group("Market News"),        # Headlines | X Feed
@@ -989,6 +993,7 @@ NAV_ART = {
     "/desk": "desk",
     "/symbol": "symbol",
     "/options/gamma": "dealer-positioning",
+    "/options/net-premium-flow": "net-premium-flow",
     "/options/matrix": "opportunity-board",
     "/options/flow": "flow-alerts",
     "Market News": "market-news",

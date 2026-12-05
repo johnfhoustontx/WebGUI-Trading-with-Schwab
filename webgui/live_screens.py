@@ -64,13 +64,9 @@ SCREENS = (
     Screen("rrg", "/rrg", "RRG", "sentiment_rrg", "/sentiment/rrg"),
     Screen("momentum", "/momentum", "Momentum", "sentiment_momentum",
            "/sentiment/momentum", kwargs={"level": "industry"}),
-    # ⚠ THE TWO GAMMA SCREENS BOTH NAME /options/gamma, AND THIS ONE IS FIRST.
-    # ``PUBLIC_ROUTES`` keeps the first, so a Dealer Positioning click-through
-    # (the Flow Alerts tape) lands here rather than on Net Prem -- see the note
-    # on ``_public_routes`` below.
-    #
     # The PUBLIC GAMMA PAGE (2026-09-22): the app's dropdown over every symbol
-    # options_svc collects, and its subtabs less Term and Net Prem. It replaced
+    # options_svc collects, and since 2026-12-05 Dealer Positioning's four
+    # Greek tabs (Flow and Net Prem moved to Net Premium & Flow). It replaced
     # nine pinned screens ($SPX GEX, SPY and QQQ GEX, $SPX Charm, DEX, Vanna and
     # Term, Premium Divergence on SPY and QQQ); their routes REDIRECT here
     # (``RETIRED_ROUTES``). It WRITES: a pick asks options_svc to keep the
@@ -79,10 +75,14 @@ SCREENS = (
     # docs/plans/2026-09-21-public-gamma-any-symbol-roadmap.md.
     Screen("gamma", "/gamma", "Gamma", "options.gamma", "/options/gamma",
            kwargs={"public": True}),
-    # Net Prem stays a screen of its own (decision D3): symbol-INDEPENDENT, so
-    # the dropdown would mean nothing on it.
-    Screen("net-premium", "/net-premium", "Net Prem", "options.gamma",
-           "/options/gamma", kwargs={"view": "Net Prem"}, settings=_NETPREM),
+    # NET PREMIUM & FLOW (2026-12-05): the app's page of the same name, with
+    # Net Prem and Flow (Open Interest stays private: its wider chain costs
+    # Schwab calls). The same public render as /gamma, over the other family of
+    # views, so it reads only published keys and its one write is the same
+    # hot-set ask. It replaced the pinned /net-premium screen (RETIRED_ROUTES).
+    Screen("net-premium-flow", "/net-premium-flow", "Net Premium & Flow",
+           "options.gamma", "/options/net-premium-flow",
+           kwargs={"public": True, "family": "flow"}, settings=_NETPREM),
     # OPTION SIGNALS (2026-10-07): the Market Scanner, first in the site's Tools
     # menu. A pure READER - the day's signals off cache:options:scan_day, which
     # options_svc publishes whoever is looking - and it writes nothing.
@@ -214,6 +214,8 @@ RETIRED_ROUTES = {
     "/term": "/gamma",
     "/premium-divergence/spy": "/gamma",
     "/premium-divergence/qqq": "/gamma",
+    # Net Prem moved to the Net Premium & Flow page on 2026-12-05.
+    "/net-premium": "/net-premium-flow",
 }
 
 def _public_routes() -> dict:
@@ -231,10 +233,10 @@ def _public_routes() -> dict:
     pointing at one must not be drawn as a link rather than be given a
     stand-in. Nothing here ever resolves to the private app's own host.
 
-    ⚠ FIRST WINS, and that is the one place this table's ORDER matters: ten
-    screens render ``options.gamma`` under different pins, and a click asking
-    for Dealer Positioning means the plain Gamma board, not Net Prem. Asserted
-    in the tests rather than left to be discovered."""
+    ⚠ FIRST WINS, and that is the one place this table's ORDER matters if two
+    screens ever name one private route again. None does since 2026-12-05,
+    when /net-premium (also ``/options/gamma``) became /net-premium-flow, a
+    private route of its own. Asserted in the tests."""
     out: dict = {}
     for s in SCREENS:
         out.setdefault(s.private_route, s.route)

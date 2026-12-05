@@ -97,7 +97,9 @@ def test_the_net_prem_pin_matches_the_requested_screen():
     """SPY, QQQ and BIG10 in Dollars. BIG10 is a SYMBOL inside the `indices`
     group in config/symbols.toml, not a group of its own."""
     import live_screens
-    np = next(s for s in live_screens.SCREENS if s.slug == "net-premium")
+    # The pins rode the /net-premium screen until 2026-12-05; they ride Net
+    # Premium & Flow now, whose Net Prem tab they seed.
+    np = next(s for s in live_screens.SCREENS if s.slug == "net-premium-flow")
     assert np.settings["gamma_netprem_group"] == "indices"
     assert np.settings["gamma_netprem_symbols"] == ["SPY", "QQQ", "BIG10"]
     assert np.settings["gamma_netprem_mode"] == "dollars"
@@ -319,13 +321,14 @@ def test_no_gamma_screen_reads_the_private_snapshot_slot():
 
     publics = [s for s in live_screens.SCREENS
                if s.module == "options.gamma" and s.kwargs.get("public")]
-    assert [s.route for s in publics] == ["/gamma"]
+    assert [s.route for s in publics] == ["/gamma", "/net-premium-flow"]
     # The public Gamma page pins no symbol either, but reads the PUBLISHED key
     # of whichever symbol is on screen -- never the private slot.
     # tests/test_gamma_public_page.py drives that through the real render.
     for sym in ("$SPX", "NVDA"):
-        assert gamma.snapshot_view(None) not in gamma.polled_views(
-            sym, None, public=True)
+        for family in ("dealer", "flow"):
+            assert gamma.snapshot_view(None) not in gamma.polled_views(
+                sym, None, public=True, family=family)
     for s in live_screens.SCREENS:
         if (s.module != "options.gamma" or s.kwargs.get("symbol")
                 or s.kwargs.get("public")):

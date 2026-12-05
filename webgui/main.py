@@ -840,6 +840,7 @@ _TAB_COLOR = {
     # strip's hue circle (Market Scanner's 207 and Captured Signals' 291).
     "/options/shares": "#7c6ff0",         # Shares — periwinkle
     "/options/gamma": "#7e57c2",          # Dealer Positioning — deep purple
+    "/options/net-premium-flow": "#14b8a6",  # Net Premium & Flow — the icon's teal
     "/options/simulator": "#29b6f6",      # Simulator — light blue
     "/options/expected-move": "#ffca28",  # Expected Move — yellow
     "/options/rescue": "#ef5350",         # Rescue — red
@@ -1734,9 +1735,29 @@ def options_gamma_page(view: str | None = None, tab: str | None = None) -> None:
     # is _resolve_view. A pin is deliberately NOT offered for ``symbol`` -- that
     # one is interpolated into a Redis key name (gamma.snapshot_view) with no
     # allow-list behind it, and nothing asks for it.
+    #
+    # Flow, Net Prem and Open Interest moved to Net Premium & Flow (2026-12-05):
+    # an old address naming one of them follows it there with a 308, carrying
+    # only the tab's own slug (never the stranger's string).
+    from pages.options import gamma
+    moved = gamma.view_for_tab(tab) if view is None else None
+    if gamma.family_of(moved) == "flow":
+        return RedirectResponse(
+            f"{gamma.FAMILY_ROUTE['flow']}?tab={gamma.tab_slug(moved)}",
+            status_code=308)
     with _layout("/options/gamma", "Dealer Positioning"):
-        from pages.options import gamma
         gamma.render(view=view, tab=tab)
+
+
+@_page("/options/net-premium-flow")
+def options_net_premium_flow_page(tab: str | None = None) -> None:
+    # Net Premium & Flow: Dealer Positioning's options-flow views and Open
+    # Interest, drawn by the same render (gamma.render(family="flow")). ``tab``
+    # only picks which subtab opens (gamma.view_for_tab, total); there is no
+    # ``view`` pin here, since no public screen needs one.
+    with _layout("/options/net-premium-flow", "Net Premium & Flow"):
+        from pages.options import gamma
+        gamma.render(family="flow", tab=tab)
 
 
 @_page("/options/simulator")

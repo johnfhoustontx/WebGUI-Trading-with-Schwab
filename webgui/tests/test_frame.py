@@ -287,7 +287,9 @@ def test_the_rail_foot_draws_each_site_rows_icon(published):
 # the set and keep their Material icons.
 _RAIL_ART = {
     "/desk": "desk", "/symbol": "symbol",
-    "/options/gamma": "dealer-positioning", "/options/matrix": "opportunity-board",
+    "/options/gamma": "dealer-positioning",
+    "/options/net-premium-flow": "net-premium-flow",
+    "/options/matrix": "opportunity-board",
     "/options/flow": "flow-alerts", "Market News": "market-news",
     "Trend & Sentiment": "trend-sentiment",
     "Strategy Tools": "strategy-tools", "Options": "options",
@@ -326,7 +328,7 @@ def test_every_picture_is_a_96px_png_on_disk():
     import shell
     from PIL import Image
     stems = set(frame.NAV_ART.values()) | set(frame._SITE_ART.values())
-    assert len(stems) == 22
+    assert len(stems) == 23     # Net Premium & Flow's joined on 2026-12-05
     for stem in stems:
         path = shell._STATIC_DIR / "img" / "nav" / f"{stem}.png"
         assert path.is_file(), path

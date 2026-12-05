@@ -229,14 +229,14 @@ sign-in; there is no exception for the machine's own browser.
 Twenty-seven of the app's screens are also published **without any sign-in** on
 a second address, `https://live.neuralstrike.co` — the Desk, **Symbol**,
 Opportunity Board, Flow Alerts, Macro Board, Sentiment, Bull / Bear Map, Sector &
-Industry, Sector Rotation, RRG, Momentum, Net Prem, **Gamma**, the Market Scanner
+Industry, Sector Rotation, RRG, Momentum, **Net Premium & Flow**, **Gamma**, the Market Scanner
 (published as **Option Signals**), the **Strategy Finder**, the Rescue ad-hoc
 form (published as **Rescue my Sh\*tty trade**), the **Calculator**, the
 **Simulator**, the **Expected Move**, the **Opening Scalp**, Trade Analyzer's
 **Rank Board**, the Options **Income**, **Captured Signals**, **Paper Ledger** and
-**Shares** pages, **Market News** and the **X Feed**. Gamma shows six of the
-app's seven views there: Net Prem is one of them, and Open Interest is left out
-because its wider chain costs Schwab calls.
+**Shares** pages, **Market News** and the **X Feed**. Gamma shows Dealer
+Positioning's four views there, and Net Premium & Flow shows Net Prem and Flow:
+Open Interest is left out because its wider chain costs Schwab calls.
 
 They wear the **same menu and header as the app**: the rail on the left, the
 breadcrumb, the session countdown and the market status at the top, and the tab
@@ -290,8 +290,9 @@ call: it shows the scans your stack already runs every 15 minutes.
 
 The public **Gamma** page is Dealer Positioning with its symbol dropdown: a
 visitor picks any symbol your collector gathers (the `symbols.toml` lists plus
-your Top 20 list) and switches between Gamma, Charm, Delta, Vanna and Flow.
-There is no Open Interest tab and no Net Prem tab (Net Prem is its own screen). $SPX, SPY
+your Top 20 list) and switches between Gamma, Charm, Delta and Vanna. Net Prem
+and Flow are on the public **Net Premium & Flow** screen (`/net-premium-flow`; the
+old `/net-premium` address forwards there), which has no Open Interest tab. $SPX, SPY
 and QQQ are always live; any other symbol goes live when a visitor picks it and
 stays live while someone watches it, up to 8 at once (Settings → Configuration
 → Public Gamma page). Picking a symbol costs no Schwab call: it reuses the chain
@@ -514,6 +515,7 @@ and **Symbol** (one screen about one ticker).
 | Rail item | Pages |
 |-----------|-------|
 | **Dealer Positioning** (standalone) | — |
+| **Net Premium & Flow** (standalone) | — |
 | **Opportunity Board** (standalone) | — |
 | **Flow Alerts** (standalone) | — |
 | **Market News** (standalone) | — |
@@ -525,6 +527,7 @@ and **Symbol** (one screen about one ticker).
 |-----------|-------|
 | **Strategy Tools** (group) | Calculator · Simulator · Expected Move |
 | **Options** (group) | Market Scanner · Income · Captured Signals · Paper Ledger · Paper Account · Shares · Rescue |
+| **Opening Scalp** (standalone) | — |
 | **Strategy Finder** (standalone) | — |
 | **Trade Analyzer** (group) | Analyze · Rank Board |
 
@@ -546,8 +549,8 @@ and the destructive one sits above it.
 
 Two groupings are worth explaining because they are deliberate:
 
-- **Dealer Positioning, Opportunity Board, Flow Alerts and Market News sit under
-  MARKETS, not under Options.** They are market-*wide* reads. The Options group is the
+- **Dealer Positioning, Net Premium & Flow, Opportunity Board, Flow Alerts and
+  Market News sit under MARKETS, not under Options.** They are market-*wide* reads. The Options group is the
   per-signal workflow — find a trade, analyze it, track it, repair it — and its
   tabs run in that order.
 - **Calculator, Simulator and Expected Move are their own group.** They model
@@ -599,7 +602,7 @@ Three built-in help features are always within reach:
   page is for and how changing its settings changes the result.
 - **Sub-tab hover tooltips** — several pages have a second row of small **view
   tabs** beneath the main strip (for example Dealer Positioning's **GEX / Charm /
-  DEX / Vanna / Flow / Net Prem / Open Interest**, the Simulator's **Price & Time / Volatility /
+  DEX / Vanna**, Net Premium & Flow's **Net Prem / Flow / Open Interest**, the Simulator's **Price & Time / Volatility /
   History**, and the Scanner's **0-DTE / Swing / Directional**). Hover an individual
   sub-tab and a one-line tip explains what that specific view shows — so you can
   learn what "Charm" or "Vanna" means without leaving the page.
@@ -931,7 +934,7 @@ links.
 
 # MARKETS — what is the market doing?
 
-The five rail entries in this section establish the conditions a trade would be
+The six rail entries in this section establish the conditions a trade would be
 taken in. Nothing here proposes a trade.
 
 ## Dealer Positioning
@@ -949,10 +952,9 @@ related measures.
   strip under the charts. Explain, Analyze and Briefings' items each open their
   result in a new browser tab; while one is building, its button spins and stays
   disabled, so a second click cannot start the work twice.
-- A **view toggle** — seven sub-tabs, described below.
+- A **view toggle** — four sub-tabs, described below.
 
-**The seven views.** The first four share the same bars-plus-heat-map layout; the
-last three are different screens with their own controls.
+**The four views** share the same bars-plus-heat-map layout.
 
 | View | What it shows | When to use it |
 |------|---------------|----------------|
@@ -960,15 +962,31 @@ last three are different screens with their own controls.
 | **Charm** | How dealer hedges decay as **time** passes, price unchanged. | Fridays and expiration days. |
 | **Delta** | The dealers' **directional** exposure in dollars. | Judging which way the aggregate hedge leans. |
 | **Vanna** | How hedges change when **volatility** changes. | CPI, Fed and earnings days. |
-| **Flow** | Today's call premium vs put premium for this symbol, as a ribbon. | Confirming a directional bias intraday. |
-| **Net Prem** | Net premium (call dollars − put dollars) for **many symbols at once**. | Comparing where money is going across names. |
-| **Open Interest** | Where the open contracts sit, by strike, across **every expiration** the symbol has ($SPX: its nearest twelve), with put and call bars for one expiry on the same strike rows and a rail placing the price among the walls and max pain. | Finding the strikes and the expiry that hold the positions. |
 
 **Each view has its own address.** The address bar follows the sub-tab you are on —
-`/options/gamma?tab=flow`, `?tab=net-prem`, `?tab=term` and so on (`gamma`,
-`charm`, `delta`, `vanna`, `flow`, `net-prem`, `term`) — so a bookmark or a copied
-link reopens the page on that view. Opening the bare `/options/gamma` starts on
-**Gamma**, as it always has, and an address naming no known view does the same.
+`/options/gamma?tab=charm`, `?tab=delta` and so on (`gamma`, `charm`, `delta`,
+`vanna`) — so a bookmark or a copied link reopens the page on that view. Opening
+the bare `/options/gamma` starts on **Gamma**, and an address naming no known view
+does the same. Flow, Net Prem and Open Interest moved to their own rail entry,
+**Net Premium & Flow** (next section); an old bookmark such as
+`/options/gamma?tab=flow` opens that page on the same tab.
+
+## Net Premium & Flow
+
+**Route:** `/options/net-premium-flow`, directly under Dealer Positioning in the rail.
+
+Where the option money is going, and where the open contracts sit. It uses the same
+data as Dealer Positioning and adds no Schwab calls. The Symbol dropdown, the header
+buttons and the refresh countdown work as they do there.
+
+| View | What it shows | When to use it |
+|------|---------------|----------------|
+| **Net Prem** | Net premium (call dollars − put dollars) for **many symbols at once**. The default. | Comparing where money is going across names. |
+| **Flow** | Today's call premium vs put premium for this symbol, as a ribbon. | Confirming a directional bias intraday. |
+| **Open Interest** | Where the open contracts sit, by strike, across **every expiration** the symbol has ($SPX: its nearest twelve), with put and call bars for one expiry on the same strike rows and a rail placing the price among the walls and max pain. | Finding the strikes and the expiry that hold the positions. |
+
+Each view has its own address: `/options/net-premium-flow?tab=net-prem`,
+`?tab=flow` and `?tab=open-interest`. The bare address starts on **Net Prem**.
 
 **Flow** — the **crossover** is the read: the moment call dollars overtake put
 dollars, or the reverse. That is the same event the **Flow Alerts** page logs, shown

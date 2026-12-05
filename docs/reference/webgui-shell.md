@@ -61,7 +61,7 @@ caption-less routes, `/desk` and `/symbol`. (`EXTERNAL_RAIL_ROUTES` and `_nav_li
 the Live Mirror and went with it on 2026-09-02 — a rail row that opens elsewhere
 must not claim the active wash, so anything reviving that shape needs both.) ⚠ The
 Options group sits under STRATEGY while Dealer Positioning
-/ Opportunity Board / Flow Alerts / Market News sit under MARKETS — deliberate: those four are
+/ Net Premium & Flow / Opportunity Board / Flow Alerts / Market News sit under MARKETS — deliberate: those five are
 market-WIDE reads, the Options group is the per-signal find → analyze → track →
 repair workflow. `test_nav_sections_partition_the_rail_with_nothing_lost_or_doubled`
 is the guard that matters: a regrouping that drops or doubles an item is invisible
@@ -193,7 +193,8 @@ Routes:
 | `/options/swing` | Strategy Finder — single-symbol scan over seven build groups (directional · spreads · iron condors · straddles & strangles · butterflies & condors · calendars & diagonals · stock + options) ranked on one 0–100 Fit+Quality score, built on **every listed expiry** in the range — the whole chain by default (*All*, `dte_max: null`). ⚠ A range holding **more than 30 expirations asks first**: the service fetches no chain and answers with four `expiry_choice`s — Next 30 days · Next 90 days · Monthlies only (Schwab type `S`) · Everything — remembered per symbol while the page is open; a choice builds only its expirations, but the IV / expected move stay the whole chain's. The Income Window never asks. Sub-50 and Weak candidates are cut service-side, then only the **best 25 of each strategy type** are kept (the rest counted as `not_shown`) and the list pages 50 rows at a time server-side. A trade open through an earnings report is **flagged, not dropped**. ⚠ Paper only for the credit spreads, iron condors and `shared.structures.LEDGER_DEBIT`; straddles/strangles stay analysis only (D1). [Detail](../webgui-routes.md) | built |
 | `/options/income` | Income Window — the 30–45 DTE premium board (put + call credit spreads, cash-secured puts, covered calls against held lots), jointly ranked across the whole watchlist. Tier-1 reader of `cache:options:income`, published **once daily** from `[slots.income]`. ⚠ Rows are **heterogeneous** (an adapted spread carries both the flat and the normalized shape, a `SHORT_PUT` only the normalized) — read a field both carry, and read the per-CONTRACT `net_credit`, never the per-share `credit`. [Detail](../webgui-routes.md) | built |
 | `/options/shares` | Shares — the paper account's equity lots (put assignment converts a cash-secured put into stock at the strike). A second **reader** of `cache:options:paper_account`, not a second book. ⚠ No live equity mark exists anywhere in this app, so Mark/Unrealized are an em-dash on every row; a covering call is matched per **symbol**, not per lot. [Detail](../webgui-routes.md) | built |
-| `/options/gamma` | Dealer Positioning — GEX/Charm/DEX/Vanna bars + intraday heatmap, flip/walls, the Flow and Net Prem console panels, Term structure, and the Claude briefing (Analyze). [Detail](../webgui-routes.md) | built |
+| `/options/gamma` | Dealer Positioning — GEX/Charm/DEX/Vanna bars + intraday heatmap, flip/walls, and the Claude briefing (Analyze). [Detail](../webgui-routes.md) | built |
+| `/options/net-premium-flow` | Net Premium & Flow (2026-12-05) — the Net Prem, Flow and Open Interest views moved out of Dealer Positioning: the same module, `gamma.render(family="flow")`; the old `/options/gamma?tab=` addresses for them answer 308 here. [Detail](../webgui-routes.md) | built |
 | `/options/simulator` | Simulator — **Price & Time · Volatility · History** tabs (that order, since 2026-09-12) under the same entry panel, over ONE position shared with the Calculator (`shared_position`; no copy buttons). Its grid reads **`cache:options:sim_chain`**, published by `sim_fetch` from the SAME `/chains` call as the snapshot and written before `sim_meta`; leg strikes still come from `sim_meta`, since the engine prices only contracts in its snapshot. Persists UI state across navigation. A public copy runs at `/simulator` (`sim_live`; Price & Time only). [Detail](../webgui-routes.md) | built |
 | `/options/expected-move` | Expected Move — 6-month candles + a forward ATM-IV expected-move cone to expiry, with leg strike lines. ⚠ its IV and move deliberately do **not** match ThinkorSwim. [Detail](../webgui-routes.md) | built |
 | `/options/rescue` | Rescue — at-risk credit spreads → a ranked, commission-aware adjustment menu; execute cards apply behind a stale-price guard. Its ad-hoc form alone is also the public `/rescue` screen (see "The public live screens"). | built |
@@ -215,7 +216,7 @@ Routes:
 
 The `pages/options/` subpackage shares `detail.py` (collapsible Trade detail panel, reused by all signal
 tables), **`flow_panels.py`** (PURE builders for the two Options Flow console
-panels on the Gamma page's **Flow** + **Net Prem** subtabs — see the dedicated
+panels on Net Premium & Flow's **Flow** + **Net Prem** subtabs — see the dedicated
 section below), `svg.py` (gradient-bar / range-marker SVG — the composite-score
 bar the Trade detail panel draws), `inputs.py`
 (`select_all_on_focus` + `should_load` symbol-input helpers — `should_load` dedups

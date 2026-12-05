@@ -174,7 +174,7 @@ TABLE_CSS = f"""
 #
 # A page mounts this row ITSELF (into `subtab_slot()` when the shell offers one,
 # inline when it does not — see gamma.py), so it follows the page, not the shell:
-# the public /net-premium screen builds its group picker with this class and had
+# the public Net Prem tab (/net-premium-flow) builds its group picker with this class and had
 # been drawing it as stock Quasar tabs.
 SUBTAB_CSS = f"""
 .compact-subtabs {{

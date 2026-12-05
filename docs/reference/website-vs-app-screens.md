@@ -3,8 +3,9 @@
 > Written 2026-12-04 from the code on `main` (7e217e2), and corrected the same
 > day for the one frame both origins now wear (`webgui/frame.py`) and for the
 > read-only screens published after it (Symbol, Opening Scalp, Rank Board, then
-> Income, Captured Signals, Paper Ledger and Shares, with Net Prem joining the
-> Dealer Positioning subtabs). A living
+> Income, Captured Signals, Paper Ledger and Shares), and on 2026-12-05 for Net
+> Premium & Flow, which took Flow, Net Prem and Open Interest out of Dealer
+> Positioning on both origins. A living
 > reference: correct it in place when a screen changes, as `CLAUDE.md` asks.
 
 **The App** is the private NiceGUI app behind the login (`app.neuralstrike.co`,
@@ -38,8 +39,8 @@ is read-only, the four layers, the write paths).
 | Symbol | `/symbol` | `/ticker` | same page | Covered symbols only; no look-up, Refresh, Find trades, Expected Move or Your position |
 | Opportunity Board | `/options/matrix` | `/opportunity` | same page | Symbols open the Website's Symbol page |
 | Flow Alerts | `/options/flow` | `/flow` | same page | Type-chip choices not saved; non-public alerts dropped |
-| Dealer Positioning | `/options/gamma` | `/gamma` | same page, `public=True` | 6 subtabs not 7 (no Open Interest); no Refresh / Explain / Analyze / Briefings / History; per-symbol public data |
-| Net Prem | Net Prem subtab of `/options/gamma` | `/net-premium` | same page, view pinned | A screen of its own; selection pinned, not saved |
+| Dealer Positioning | `/options/gamma` | `/gamma` | same page, `public=True` | The same 4 subtabs; no Refresh / Explain / Analyze / Briefings / History; per-symbol public data |
+| Net Premium & Flow | `/options/net-premium-flow` | `/net-premium-flow` | same page, `public=True, family="flow"` | 2 subtabs not 3 (no Open Interest); Net Prem selection pinned, not saved |
 | Option Signals | `/options/scanner` | `/signals` | same page | No Run scan, Paper, Calculator, live order; single-option prices and Greeks withheld |
 | Strategy Finder | `/options/swing` | `/finder` | separate public page | One fixed filter set; top 5 per type; 10 scans an hour |
 | Rescue | `/options/rescue` | `/rescue` | separate public page | No At-Risk Board; ad-hoc form only, advice only |
@@ -198,12 +199,8 @@ App `/options/flow` · Website `/flow` · same page (`pages/options/flow.py`).
 App `/options/gamma` · Website `/gamma` · same page (`pages/options/gamma.py`),
 `render(public=True)` on the Website.
 
-- **Subtabs.** App: GEX, Charm, DEX, Vanna, Flow, Net Prem, Open Interest.
-  Website: GEX, Charm, DEX, Vanna, Flow, Net Prem. Open Interest is left out
-  because its wider chain costs Schwab calls (the owner's call, 2026-12-04).
-  Net Prem reads the published net-premium view, so it costs nothing; its
-  selection is pinned for the whole process (`gamma_netprem_*`), as on the
-  `/net-premium` screen, which still serves.
+- **Subtabs.** GEX, Charm, DEX and Vanna on both. Flow, Net Prem and Open
+  Interest moved to Net Premium & Flow (below) on 2026-12-05.
 - **Address bar.** App: `?tab=` opens a subtab and the address follows your
   clicks. Website: takes no parameters.
 - **Where the data comes from.** App: the one shared slot `cache:options:gamma`
@@ -237,23 +234,30 @@ App `/options/gamma` · Website `/gamma` · same page (`pages/options/gamma.py`)
   pickers, gravity well, ridge plot), the 0-DTE close projection panel, the
   collector status strip, the subtab help tooltips, the colours.
 
-### Net Prem
+### Net Premium & Flow
 
-App: the Net Prem subtab of `/options/gamma` · Website `/net-premium` · same
-page with the view pinned.
+App `/options/net-premium-flow` · Website `/net-premium-flow` · the same page
+module as Dealer Positioning (`pages/options/gamma.py`), `render(family="flow")`,
+with `public=True` on the Website. The Website's old `/net-premium` screen
+answers 308 here.
 
-- **Navigation.** Website: no subtab strip, so it cannot reach GEX or the other
-  views. App: one subtab among seven.
-- **Starting selection.** Website: pinned to group "indices", SPY, QQQ and
-  BIG10, in Dollars. App: the owner's saved group, symbols and mode (defaults
-  indices, $SPX / SPY / QQQ, Dollars).
+- **Subtabs.** App: Net Prem, Flow, Open Interest. Website: Net Prem and Flow.
+  Open Interest is left out because its wider chain costs Schwab calls (the
+  owner's call, 2026-12-04). Both open on Net Prem.
+- **Flow** follows the Dealer Positioning notes above: the symbol dropdown,
+  the per-symbol public data, the 8-symbol live cap and the 30-changes-an-hour
+  limit, and the controls missing on the Website.
+- **Net Prem starting selection.** Website: pinned to group "indices", SPY, QQQ
+  and BIG10, in Dollars, for the whole process (`gamma_netprem_*`). App: the
+  owner's saved group, symbols and mode (defaults indices, $SPX / SPY / QQQ,
+  Dollars). It reads the published net-premium view, so it costs nothing.
 - **Changing the selection.** The group tabs, checkboxes, Select all / Only
   this group / Clear all and the Dollars / Skew % toggle work on both. Website:
   forgotten on reload. App: saved.
 - **Updated stamp.** Website: the age of the net-premium view itself. App: the
   age of the Gamma snapshot, even on this subtab (a documented quirk).
 - **Website: no refresh countdown and no History row**; the App shows both on
-  this subtab although they do nothing useful there.
+  the Net Prem subtab although they do nothing useful there.
 
 ### Option Signals (Market Scanner)
 

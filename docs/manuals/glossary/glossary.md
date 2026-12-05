@@ -304,7 +304,7 @@ These describe what market makers are forced to do to stay hedged, and why that 
 
 **Max pain** — The strike where the largest dollar amount of options would expire worthless. Some traders treat it as a magnet into expiration; the evidence is mixed.
 
-**Put/call ratio** — Put volume or open interest divided by call. A crude sentiment gauge; high readings suggest fear. The Open Interest tab on Dealer Positioning shows the open-interest ratio for the expiry you pick and for the whole chain, beside the calls / puts split.
+**Put/call ratio** — Put volume or open interest divided by call. A crude sentiment gauge; high readings suggest fear. The Open Interest tab on Net Premium & Flow shows the open-interest ratio for the expiry you pick and for the whole chain, beside the calls / puts split.
 
 **Sweep** — An aggressive order split across multiple exchanges to fill immediately. Often read as urgent, informed buying.
 

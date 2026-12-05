@@ -487,7 +487,7 @@ def _markup(elements):
 def test_the_public_render_injects_the_page_level_css(monkeypatch):
     """A published screen renders the REAL page module, so it needs the CSS that
     module's own widgets depend on -- sticky Deep Slate table headers
-    (/opportunity, /flow) and the ``.compact-subtabs`` pill row (/net-premium's
+    (/opportunity, /flow) and the ``.compact-subtabs`` pill row (/net-premium-flow's
     group picker). Both used to be injected only by ``main._layout``, which this
     process may never import.
 

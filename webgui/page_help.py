@@ -798,10 +798,11 @@ accelerate price.
 
 - **Symbol dropdown** — pick the index or stock. The page **remembers** your last
   symbol when you come back, and switching symbols refreshes automatically.
-- **Gamma / Charm / Delta / Vanna / Flow / Net Prem / Open Interest** — the small tabs at
-  the very top (under the page tabs): different lenses on dealer positioning; the
-  **walls** mark likely support/resistance. The header names the one you're on,
-  e.g. "Markets › Dealer Positioning › Gamma".
+- **Gamma / Charm / Delta / Vanna** — the small tabs at the very top (under the
+  page tabs): different lenses on dealer positioning; the **walls** mark likely
+  support/resistance. The header names the one you're on, e.g. "Markets ›
+  Dealer Positioning › Gamma". Flow, Net Prem and Open Interest moved to their
+  own page, **Net Premium & Flow**, the row under this one.
 - **Bars + heat map** — show ±20 strikes around spot, so the size stays steady as
   the day moves. **Press and hold** the left mouse button on the heat map to read a
   strike's value (it follows the cursor while held); plain hovering shows nothing.
@@ -888,6 +889,25 @@ accelerate price.
   moves get **amplified**. Auto-refreshes every 2 minutes.
 - After the close the **last session's** chart stays on screen until midnight
   (Friday's holds through the weekend), then clears for the next trading day.
+- **Analyze** asks Claude to read the live $SPX / SPY / QQQ dealer positioning and
+  opens an **infographic** in a new tab — a regime + bias gauge, a price-level
+  ladder + key levels per index, a per-symbol **what-if** (rally / sell-off / chop),
+  and a **why is this happening** at the bottom. It also runs on its own at
+  **premarket, ~18 min after the open, midday, and the close** — the
+  **Briefings** dropdown (top right, next to Explain and Analyze) opens each.
+  **Explain** opens a one-symbol infographic.
+""" + PROJECTION_HELP_MD,
+    "/options/net-premium-flow": """
+**Net Premium & Flow — the simple version**
+
+Where the options **money** is going today, and where the open contracts sit.
+These three views moved here from Dealer Positioning on 5 December 2026.
+
+- **Net Prem / Flow / Open Interest** — the small tabs at the very top (under the
+  page tabs). The page opens on Net Prem; the address names the tab you are on, so
+  a bookmark reopens it.
+- **Symbol dropdown** — Flow and Open Interest are one symbol at a time; Net Prem
+  plots many at once and hides the dropdown.
 - **Net Prem** — the one tab that shows **many symbols at once**: the day's net
   options premium (call dollars **minus** put dollars) as one line per name,
   from a menu of 28. The group tabs (**Indices & Broad**, **SPDR Sectors**,
@@ -906,14 +926,17 @@ accelerate price.
   **money-weighted put/call picture, NOT net buying**. Group, ticks and
   scale are remembered. Sector history starts the day this shipped, so those
   lines fill in from here on.
-- **Analyze** asks Claude to read the live $SPX / SPY / QQQ dealer positioning and
-  opens an **infographic** in a new tab — a regime + bias gauge, a price-level
-  ladder + key levels per index, a per-symbol **what-if** (rally / sell-off / chop),
-  and a **why is this happening** at the bottom. It also runs on its own at
-  **premarket, ~18 min after the open, midday, and the close** — the
-  **Briefings** dropdown (top right, next to Explain and Analyze) opens each.
-  **Explain** opens a one-symbol infographic.
-""" + PROJECTION_HELP_MD,
+- **Flow** — one symbol's session: price, plus call and put premium (today's
+  volume at the current option prices) and the net, call minus put. The same
+  caution applies: it falls when option prices fall, so it is **not** net buying.
+- **Open Interest** — where the open contracts sit, by strike and expiry, across
+  every expiration the symbol has ($SPX shows its nearest twelve; scroll sideways
+  for the rest). The cells and the put and call bars share one strike axis, and a
+  rail on top places the price among the walls and max pain for the expiry you
+  click. Open interest updates once a day.
+- **On the website** this page has Net Prem and Flow; Open Interest is the app's
+  alone, because its wider chain costs data calls.
+""",
     "/options/simulator": """
 **Simulator — the simple version**
 
@@ -2611,6 +2634,8 @@ SUBTAB_HELP: dict[str, dict[str, str]] = {
                "Its zero-crossing is the gamma 'flip'.",
         "Vanna": "Vanna — how dealer delta shifts when volatility (IV) changes. "
                  "Matters most on big IV moves.",
+    },
+    "/options/net-premium-flow": {  # Net Premium & Flow (moved 2026-12-05)
         "Flow": "Intraday options flow for this symbol — price plus call vs put "
                 "premium (today's volume at current option prices), and the net "
                 "(call minus put).",

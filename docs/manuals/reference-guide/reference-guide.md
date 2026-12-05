@@ -29,7 +29,7 @@ predictable, and visible in the options chain if you measure it.
 Almost every screen in this app is a different lens on that idea:
 
 - **Dealer Positioning** measures the hedging pressure directly.
-- **Flow Alerts** and **Net Prem** watch where the option money is actually going.
+- **Flow Alerts** and **Net Premium & Flow** watch where the option money is actually going.
 - **Sentiment** and **Market Regime** describe the environment that pressure acts in.
 - **Market Scanner**, **Strategy Finder** and **Rescue** turn it into specific trades.
 
@@ -64,6 +64,7 @@ right now?*) and **Symbol** (*tell me everything about this one ticker*).
 | Page | Reach for it when… |
 |---|---|
 | **Dealer Positioning** | You want to know where price is likely to stick or accelerate today. |
+| **Net Premium & Flow** | You want to see where today's option money is going, or where the open contracts sit. |
 | **Opportunity Board** | You want the whole watchlist ranked on one screen. |
 | **Flow Alerts** | You want to see the unusual option activity the app flagged today. |
 | **Market News** | You want today's headlines, SEC filings and insider buys, tagged by ticker. |
@@ -635,7 +636,7 @@ level on this page. Above it, expect mean-reversion; below it, expect momentum.
 
 ### Reading the screen
 
-**Subtabs (the small row under the page tabs).** Seven lenses, all on the same data:
+**Subtabs (the small row under the page tabs).** Four lenses, all on the same data:
 
 | Subtab | What it measures | When it matters |
 |---|---|---|
@@ -643,18 +644,14 @@ level on this page. Above it, expect mean-reversion; below it, expect momentum.
 | **Charm** | How dealer hedges decay as **time** passes, with price unchanged. | Fridays and expiration days, when decay is fastest. |
 | **Delta** | The dealers' *directional* exposure in dollars. | Judging which way the aggregate hedge leans. |
 | **Vanna** | How hedges change when **volatility** changes. | Volatility-event days — CPI, Fed, earnings. |
-| **Flow** | Call versus put premium through the day, as a ribbon. The **crossover** is the read. | Confirming a directional bias intraday. |
-| **Net Prem** | Net premium (call dollars − put dollars) for up to 28 symbols at once. | Comparing where money is going across names. |
-| **Open Interest** | Where the open contracts sit, by strike, across **every expiration** the symbol has ($SPX: its nearest twelve), with put and call bars for one expiry on the same strike rows and a rail placing the price among the walls and max pain. | Finding the strikes and the expiry that hold the positions. |
 
-The first four share one layout and are described together below. **Flow**, **Net
-Prem** and **Open Interest** are different screens with their own controls, and each has its
-own subsection further down.
+They share one layout and are described together below. **Flow**, **Net Prem** and
+**Open Interest** were subtabs here until 2026-12-05; they are now their own page,
+[Net Premium & Flow](#net-premium-flow), directly under this one in the rail, and an
+old `/options/gamma?tab=flow` address opens that page on the same tab.
 
-**On the public site** (`live.neuralstrike.co/gamma`) the same page offers six of the
-seven: GEX, Charm, DEX, Vanna, Flow and Net Prem. Open Interest is left out because its
-wider chain costs Schwab calls. The public Net Prem shows SPY, QQQ and BIG10 in Dollars
-to start, and a visitor's changes last only for that visit.
+**On the public site** (`live.neuralstrike.co/gamma`) the same page offers the same
+four views.
 
 **Bars (top chart).** Net exposure at each strike, ±20 strikes around the current
 price. The window is fixed so bar width stays constant all day. Call-heavy bars
@@ -842,45 +839,87 @@ and lows.
 - **Briefings** opens the four automatic runs — premarket, ~18 minutes after the open,
   midday, and the close — plus a **History** picker for previous days.
 
-Everything above describes the four **exposure** views — Gamma, Charm, Delta and
-Vanna — which share the same bars-plus-heat-map layout. The remaining three subtabs
-are different screens with their own controls, and are covered next.
+### Why it matters
 
-### The Flow subtab — premium divergence
+This is the app's edge, such as it is. Support and resistance drawn from chart patterns
+are subjective; gamma walls are computed from open interest that anyone can verify, and
+they exert real mechanical force because dealers are contractually obliged to hedge.
 
-Where the exposure views ask *where are dealers positioned*, Flow asks *where is
-today's money actually going*, for the one symbol you are viewing.
+Four concrete uses, one per family of view:
 
-**What it draws.** Call premium and put premium through the session as a two-tone
-ribbon, with the spot price as a white line on its own scale. **The crossover is the
-read** — the moment call dollars overtake put dollars, or the reverse. That is the
-same event the [Flow Alerts](#flow-alerts) page logs as a *Crossover*, shown here in
-context so you can see whether it was a decisive break or a wobble around the line.
+1. **Strike selection** (exposure views). Selling a put credit spread below the put
+   wall is materially safer than selling one above it, because dealer buying supports
+   that level.
+2. **Expectation setting** (exposure views). Above the flip, an intraday breakout is
+   more likely to fail than follow through. Below it, the opposite. This alone should
+   change position size.
+3. **Confirming a bias** (**Flow**, on [Net Premium & Flow](#net-premium-flow)). Positioning tells you where dealers *are*; the
+   premium ribbon tells you which way today's money is leaning, and its crossover
+   dates that change to a minute.
+4. **Choosing an expiry, and choosing a name** (**Open Interest**, **Net Prem**,
+   also on Net Premium & Flow). Open
+   Interest shows which expiration and which strikes hold the open contracts, so a DTE
+   choice stops being arbitrary.
+   Net Prem is the only view that compares symbols, which is how you notice that the
+   flow you are looking at is ordinary for that name — or is not.
 
-**The other elements:** status chips summarising the current state, a **strike
-ladder** showing where in the chain the premium is concentrated, and a readout rail
-with the numbers.
+**Where it is weak.** Open interest is a snapshot, not a live tape — it updates once a
+day. The dealer-is-short-gamma assumption is a convention, not a fact; it is usually
+right for index options and less reliable for single stocks. And the exposure numbers
+scale arbitrarily between providers, so only the *shape and levels* are meaningful.
 
-> **Premium here is mid-based, unsigned and forward-only.** *Unsigned* matters:
-> Schwab publishes no time-and-sales tape for options, so this is
-> **dollars through calls versus puts** — a money-weighted put/call read, and
-> **not** net buying. A large call figure is equally consistent with someone buying
-> calls and someone selling covered calls. *Forward-only* means the series begins
-> when collection starts each morning; there is no overnight carry.
->
-> **It is also re-priced every minute, and that matters as much.** Each figure is
-> today's volume so far valued at the *current* option prices, not a running total
-> of what traded. Measured on five stored sessions, each line fell in roughly four
-> minutes out of ten on the indexes, and `$SPX`'s call line on one day peaked at
-> $2.5 billion and closed at $1.5 billion. Calls gain and puts lose value as a stock
-> rises, so the net of the two follows the stock's own price: on the indexes it
-> stepped the same way as price in about nine minutes out of ten. A crossover can
-> therefore come from a price move with no new trading. About one crossover alert
-> in four on those sessions needed one side's figure to *fall*, which trading cannot
-> do. Treat the ribbon as a picture of where today's volume is worth the most right
-> now, and confirm a crossover against price before reading it as money moving.
+### When to use it
 
-### The Net Prem subtab — many symbols at once
+Premarket, to set the day's levels. Again in the last hour, for the 0-DTE hedge
+pressure panel. And any time you are choosing strikes.
+
+### Caveats and gotchas
+
+- **Index open interest reads zero after hours.** `$SPX` and `$NDX` report zero open
+  interest overnight, which produces all-zero grids and meaningless wall levels. Read
+  index gamma during the session only.
+- **`$NDX` quotes mixed strike spacing** (5-wide near the money among 10-wide). The app
+  resamples onto an even ladder to stop the heat map from banding; real strikes pass
+  through untouched.
+- Off-hours the page shows the **last session**, not live data. The status line says so.
+- **Flow, Net Prem and Open Interest each carry their own caveats** — see
+  [Net Premium & Flow](#net-premium-flow). The two that catch people out: Net Prem's group tabs filter the *tick-boxes*
+  and not the chart, and Open Interest's columns are expirations, not time, so nothing
+  on it moves during the session except the price line.
+
+### Related pages
+
+[Flow Alerts](#flow-alerts) (row click jumps here for that symbol) ·
+[Opportunity Board](#opportunity-board) (the GEX regime column is this page's flip,
+per symbol) · [Expected Move](#expected-move) (whether your strike is reachable at all).
+
+---
+
+## Net Premium & Flow
+
+*Menu: MARKETS → Net Premium & Flow · Route `/options/net-premium-flow`*
+
+### What it is
+
+Where the option money is going, and where the open contracts sit: three views that
+were Dealer Positioning subtabs until 2026-12-05. It sits directly under Dealer
+Positioning in the MARKETS rail. Its subtabs are **Net Prem**
+(the default), **Flow** and **Open Interest**, and each has its own address
+(`?tab=net-prem`, `?tab=flow`, `?tab=open-interest`).
+
+### Where the data comes from
+
+The same as Dealer Positioning: `options_svc` (:8211), `cache:options:gamma` for Flow,
+`cache:options:net_premium` for Net Prem, and the Open Interest chain read on demand.
+The page adds no Schwab calls of its own. The Symbol dropdown, the header buttons and
+the refresh countdown work as they do on Dealer Positioning.
+
+**On the public site** (`live.neuralstrike.co/net-premium-flow`; the old `/net-premium`
+address forwards there) the page offers Net Prem and Flow. Open Interest is left out
+because its wider chain costs Schwab calls. The public Net Prem shows SPY, QQQ and
+BIG10 in Dollars to start, and a visitor's changes last only for that visit.
+
+### Net Prem — many symbols at once
 
 The only view on this page that shows **more than one symbol**. It plots **net
 premium** — call dollars minus put dollars — as one line per name, from a menu of
@@ -916,7 +955,41 @@ Group, ticks and scale are all remembered. **Explain** works per selected symbol
 > The status line distinguishes **"not collected yet"** from **"the publisher is
 > failing"** — an empty chart otherwise looks identical in both cases.
 
-### The Open Interest subtab — open contracts by strike and expiry
+### Flow — premium divergence
+
+Where Dealer Positioning's exposure views ask *where are dealers positioned*, Flow asks *where is
+today's money actually going*, for the one symbol you are viewing.
+
+**What it draws.** Call premium and put premium through the session as a two-tone
+ribbon, with the spot price as a white line on its own scale. **The crossover is the
+read** — the moment call dollars overtake put dollars, or the reverse. That is the
+same event the [Flow Alerts](#flow-alerts) page logs as a *Crossover*, shown here in
+context so you can see whether it was a decisive break or a wobble around the line.
+
+**The other elements:** status chips summarising the current state, a **strike
+ladder** showing where in the chain the premium is concentrated, and a readout rail
+with the numbers.
+
+> **Premium here is mid-based, unsigned and forward-only.** *Unsigned* matters:
+> Schwab publishes no time-and-sales tape for options, so this is
+> **dollars through calls versus puts** — a money-weighted put/call read, and
+> **not** net buying. A large call figure is equally consistent with someone buying
+> calls and someone selling covered calls. *Forward-only* means the series begins
+> when collection starts each morning; there is no overnight carry.
+>
+> **It is also re-priced every minute, and that matters as much.** Each figure is
+> today's volume so far valued at the *current* option prices, not a running total
+> of what traded. Measured on five stored sessions, each line fell in roughly four
+> minutes out of ten on the indexes, and `$SPX`'s call line on one day peaked at
+> $2.5 billion and closed at $1.5 billion. Calls gain and puts lose value as a stock
+> rises, so the net of the two follows the stock's own price: on the indexes it
+> stepped the same way as price in about nine minutes out of ten. A crossover can
+> therefore come from a price move with no new trading. About one crossover alert
+> in four on those sessions needed one side's figure to *fall*, which trading cannot
+> do. Treat the ribbon as a picture of where today's volume is worth the most right
+> now, and confirm a crossover against price before reading it as money moving.
+
+### Open Interest — open contracts by strike and expiry
 
 A map of where the open contracts sit: strikes down the side, the **next
 expirations** across the top, and a brighter cell where more contracts are open. Every
@@ -926,7 +999,7 @@ so it shows its nearest twelve (Settings → Configuration → Open Interest tab
 not shown whole** and **Expirations for those symbols**). The expirations take 60% of
 the map's width and the put and call bars 40%. Calls and puts wear the colours chosen
 for Dealer Positioning (Settings → Appearance): the bars take each side's main colour,
-with the same lit edge and glow as the bars on the other tabs, and the labels its
+with the same lit edge and glow as the bars on Dealer Positioning, and the labels its
 paler one. It
 answers *which strikes, in which expiry, hold the positions*. It replaced the Term
 subtab (net gamma by expiry) in November 2026.
@@ -974,58 +1047,11 @@ row the sum of the strikes it holds; the note under the map says when. Both numb
 and the rank at which the colour scale tops out, are in **Settings → Configuration →
 Dealer Positioning heatmap → Open Interest tab**.
 
-### Why it matters
-
-This is the app's edge, such as it is. Support and resistance drawn from chart patterns
-are subjective; gamma walls are computed from open interest that anyone can verify, and
-they exert real mechanical force because dealers are contractually obliged to hedge.
-
-Four concrete uses, one per family of view:
-
-1. **Strike selection** (exposure views). Selling a put credit spread below the put
-   wall is materially safer than selling one above it, because dealer buying supports
-   that level.
-2. **Expectation setting** (exposure views). Above the flip, an intraday breakout is
-   more likely to fail than follow through. Below it, the opposite. This alone should
-   change position size.
-3. **Confirming a bias** (**Flow**). Positioning tells you where dealers *are*; the
-   premium ribbon tells you which way today's money is leaning, and its crossover
-   dates that change to a minute.
-4. **Choosing an expiry, and choosing a name** (**Open Interest**, **Net Prem**). Open
-   Interest shows which expiration and which strikes hold the open contracts, so a DTE
-   choice stops being arbitrary.
-   Net Prem is the only view that compares symbols, which is how you notice that the
-   flow you are looking at is ordinary for that name — or is not.
-
-**Where it is weak.** Open interest is a snapshot, not a live tape — it updates once a
-day. The dealer-is-short-gamma assumption is a convention, not a fact; it is usually
-right for index options and less reliable for single stocks. And the exposure numbers
-scale arbitrarily between providers, so only the *shape and levels* are meaningful.
-
-### When to use it
-
-Premarket, to set the day's levels. Again in the last hour, for the 0-DTE hedge
-pressure panel. And any time you are choosing strikes.
-
-### Caveats and gotchas
-
-- **Index open interest reads zero after hours.** `$SPX` and `$NDX` report zero open
-  interest overnight, which produces all-zero grids and meaningless wall levels. Read
-  index gamma during the session only.
-- **`$NDX` quotes mixed strike spacing** (5-wide near the money among 10-wide). The app
-  resamples onto an even ladder to stop the heat map from banding; real strikes pass
-  through untouched.
-- Off-hours the page shows the **last session**, not live data. The status line says so.
-- **Flow, Net Prem and Open Interest each carry their own caveats** — see their subsections
-  above. The two that catch people out: Net Prem's group tabs filter the *tick-boxes*
-  and not the chart, and Open Interest's columns are expirations, not time, so nothing
-  on it moves during the session except the price line.
-
 ### Related pages
 
-[Flow Alerts](#flow-alerts) (row click jumps here for that symbol) ·
-[Opportunity Board](#opportunity-board) (the GEX regime column is this page's flip,
-per symbol) · [Expected Move](#expected-move) (whether your strike is reachable at all).
+[Dealer Positioning](#dealer-positioning) (the positioning these flows are read
+against) · [Flow Alerts](#flow-alerts) (the crossovers and sweeps, logged as they
+happen).
 
 ---
 
@@ -5813,7 +5839,8 @@ Pages carrying their own subtab row, and what each subtab does.
 | Page | Subtabs |
 |---|---|
 | **Market Scanner** | **0-DTE** (expiring today) · **Swing** (multi-day credit spreads) · **Directional** (single-leg longs and shorts, scored on a *different*, non-comparable scale) |
-| **Dealer Positioning** | **Gamma** (hedging intensity) · **Charm** (time decay of hedges) · **Delta** (directional exposure) · **Vanna** (volatility sensitivity) · **Flow** (call vs put premium ribbon) · **Net Prem** (net premium, up to 28 symbols) · **Open Interest** (open contracts by strike and expiration) |
+| **Dealer Positioning** | **Gamma** (hedging intensity) · **Charm** (time decay of hedges) · **Delta** (directional exposure) · **Vanna** (volatility sensitivity) |
+| **Net Premium & Flow** | **Net Prem** (net premium, up to 28 symbols) · **Flow** (call vs put premium ribbon) · **Open Interest** (open contracts by strike and expiration) |
 | **Simulator** | **Price & Time** (price and time sliders) · **Volatility** (volatility multiplier) · **History** (real historical path) |
 | **Portfolio** | **Holdings** · **Sectors** (weights vs S&P) · **Performance** (graded positions) |
 | **Rescue** | **At-Risk Board** · **Ad-hoc Trade** |

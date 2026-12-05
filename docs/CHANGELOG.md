@@ -4,7 +4,26 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-05 (**The menu wears the 3D navigation icons.**)
+**Last updated:** 2026-12-05 (**Net Premium & Flow gets its own menu row.**)
+
+- **App:** a new MARKETS rail row, **Net Premium & Flow** (`/options/net-premium-flow`),
+  sits directly under Dealer Positioning with the operator's `ic-netprem` 3D icon
+  (cut from the HTML icon set to `webgui/static/img/nav/net-premium-flow.png`). Its
+  tabs are **Net Prem** (the default), **Flow** and **Open Interest**; Dealer
+  Positioning keeps GEX, Charm, DEX and Vanna. The old
+  `/options/gamma?tab=flow|net-prem|open-interest` addresses answer 308 to the new
+  page on the same tab.
+- **Website:** a new screen, `/net-premium-flow`, with Net Prem and Flow (no Open
+  Interest: its wider chain costs Schwab calls). `/gamma` keeps the four Greeks, and
+  the old `/net-premium` screen answers 308 to the new one. Still 27 screens.
+- One page module serves both pages: `gamma.FAMILIES` splits the seven views into
+  `dealer` and `flow`, `gamma.render(family=...)` draws one family, and
+  `FAMILY_ROUTE` keys each family's sub-tab help. The same data, no new Schwab
+  call. New `webgui/tests/test_net_premium_flow.py`; the rail, shell, help, live
+  screen and gamma tests now pin the split. The manuals, `page_help` and the
+  route and website references follow.
+
+**Prior —** 2026-12-05 (**The menu wears the 3D navigation icons.**)
 
 - The operator's 3D navigation set replaces the Material glyphs on the rail of
   both the app and the website: Desk, Symbol, the five Markets and five Strategy

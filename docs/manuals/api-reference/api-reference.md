@@ -1524,7 +1524,7 @@ cache:options:flow_sides       events:options:flow_sides    (bought/sold estimat
 cache:options:flow_followup    events:options:flow_followup (previous session's flagged contracts + next-day open interest)
 cache:options:hiro             events:options:hiro          (HIRO-model hedging flow, per-symbol summary; no reader yet)
 cache:options:flow_skew        events:options:flow_skew
-cache:options:net_premium      events:options:net_premium   (Net Prem subtab, 28 symbols)
+cache:options:net_premium      events:options:net_premium   (Net Premium & Flow's Net Prem tab, 28 symbols)
 cache:options:header           events:options:header
 cache:options:swing            events:options:swing
 cache:options:paper_account    events:options:paper_account

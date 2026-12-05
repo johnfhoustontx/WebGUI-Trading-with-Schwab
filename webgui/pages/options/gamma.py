@@ -1990,11 +1990,24 @@ def dex_hedge_suffix(hedge):
 # view name -> (tuple index from calc_all_from_chain, engine view string)
 _VIEWS = {"GEX": (0, "gex"), "Charm": (1, "charm"), "DEX": (2, "dex"), "Vanna": (3, "vanna")}
 
-# Subtab order. Net Prem sits beside Flow — they are the two options-FLOW views
-# (Flow is one symbol's call/put premium over the session; Net Prem is the net of
-# that across many symbols at once), so a reader comparing them doesn't cross
-# Open Interest (which replaced Term, net gamma by expiry, on 2026-11-14).
-_VIEW_ORDER = list(_VIEWS) + ["Flow", "Net Prem", _oi.VIEW]
+# The TWO PAGES these views are split between (2026-12-05, the owner's ask):
+# Dealer Positioning keeps the four Greeks, and Net Premium & Flow takes the
+# options-flow views and Open Interest. Net Prem sits beside Flow -- the two
+# options-FLOW views (Flow is one symbol's call/put premium over the session;
+# Net Prem is the net of that across many symbols at once). One render draws both
+# pages (``render(family=...)``), so neither can drift from the other.
+FAMILIES = {"dealer": list(_VIEWS), "flow": ["Net Prem", "Flow", _oi.VIEW]}
+FAMILY_ROUTE = {"dealer": "/options/gamma", "flow": "/options/net-premium-flow"}
+# Each family's page header: the page the rail row opened, not the page the
+# views came from.
+FAMILY_TITLE = {"dealer": "Dealer Positioning", "flow": "Net Premium & Flow"}
+# Every view this module draws, whichever page shows it.
+_VIEW_ORDER = FAMILIES["dealer"] + FAMILIES["flow"]
+
+
+def family_of(view) -> str:
+    """The page a view belongs to: ``"flow"`` or ``"dealer"`` (anything else)."""
+    return "flow" if view in FAMILIES["flow"] else "dealer"
 
 
 def _resolve_view(view):
@@ -2018,8 +2031,11 @@ def tab_slug(view) -> str:
     return _view_label(view).lower().replace(" ", "-")
 
 
-def view_for_tab(tab, public=False):
+def view_for_tab(tab, public=False, family=None):
     """The view a ``?tab=`` value names, or ``None`` for an absent or unknown one.
+
+    ``family`` limits the search to one page's views; ``None`` searches every
+    view, which is how an old Dealer Positioning address finds where its tab went.
 
     Total, like ``_resolve_view``: the value is a stranger's string, and it
     reaches nothing but this lookup. The slug and the engine key both match,
@@ -2027,7 +2043,7 @@ def view_for_tab(tab, public=False):
     if not isinstance(tab, str):
         return None
     want = tab.strip().lower()
-    for v in view_order(public):
+    for v in view_order(public, family):
         if want in (tab_slug(v), v.lower()):
             return v
     return None
@@ -2044,13 +2060,13 @@ def tab_url_js(view) -> str:
             "window.history.replaceState(window.history.state, '', u); })()")
 
 
-def first_view(view, tab, public=False) -> str:
+def first_view(view, tab, public=False, family="dealer") -> str:
     """The subtab a render opens on: the pin if there is one, else what
-    ``?tab=`` names, else the default. ``tab`` is NOT a pin -- a pinned render
-    has no picker, so it ignores ``tab``."""
+    ``?tab=`` names among this page's views, else the page's first view. ``tab``
+    is NOT a pin -- a pinned render has no picker, so it ignores ``tab``."""
     if not shows_view_picker(view):
         return _resolve_view(view)
-    return view_for_tab(tab, public) or _resolve_view(None)
+    return view_for_tab(tab, public, family) or view_order(public, family)[0]
 
 
 def wire_view_tabs(tabs, on_change, view, public=False) -> None:
@@ -2202,7 +2218,7 @@ _POLL_REPORTS = ("options:gamma_explain", "options:gamma_analyze",
                  "options:gamma_briefings", "options:gamma_history")
 
 
-def polled_views(symbol, view, public=False) -> list[str]:
+def polled_views(symbol, view, public=False, family="dealer") -> list[str]:
     """Every cache view this render's 2 s version-poll probes.
 
     Pure, and the single source for the poll — so what a PUBLIC screen reaches
@@ -2213,12 +2229,13 @@ def polled_views(symbol, view, public=False) -> list[str]:
 
     The PUBLIC page (``public=True``, ``symbol`` = the one on screen) probes
     the collector status, the hot-set status, that symbol's published snapshot
-    and the net-premium view its Net Prem tab draws (since 2026-12-04, the
-    same view the /net-premium screen has always read), and nothing else: no
-    reports."""
+    and, on the page with a Net Prem tab (Net Premium & Flow), the net-premium
+    view that tab draws, and nothing else: no reports."""
     if public:
-        return ["options:gex_status", _pg.STATUS_VIEW, snapshot_view(symbol),
-                "options:net_premium"]
+        out = ["options:gex_status", _pg.STATUS_VIEW, snapshot_view(symbol)]
+        if "Net Prem" in view_order(True, family):
+            out.append("options:net_premium")
+        return out
     out = list(_POLL_ALWAYS)
     if reads_snapshot(view):
         out.append(snapshot_view(symbol))
@@ -2500,7 +2517,8 @@ def show_no_greeks(entry, chart_el, msg, symbol, set_summary) -> bool:
 # symbol must not). Net Prem joined on 2026-12-04, reversing D3: with the app's
 # own frame on the website the separate /net-premium screen had no menu entry,
 # and the view reads the published net-premium payload, so it costs nothing. Its
-# tick-boxes are per tab: the frozen settings store ignores the save.
+# tick-boxes are per tab: the frozen settings store ignores the save. Every view
+# the WEBSITE may show; since 2026-12-05 each page shows its own share of them.
 PUBLIC_VIEW_ORDER = ["GEX", "Charm", "DEX", "Vanna", "Flow", "Net Prem"]
 
 PUBLIC_SENDING = "Asking for live updates…"
@@ -2519,9 +2537,13 @@ LIMITER = visitor_limit.Limiter(_pg.picks_per_hour)
 log = logging.getLogger(__name__)
 
 
-def view_order(public=False) -> list[str]:
-    """The subtabs this render offers."""
-    return list(PUBLIC_VIEW_ORDER if public else _VIEW_ORDER)
+def view_order(public=False, family="dealer") -> list[str]:
+    """The subtabs a page offers: Dealer Positioning's (``family="dealer"``), Net
+    Premium & Flow's (``"flow"``), or every view (``None``); on the website,
+    only the ones ``PUBLIC_VIEW_ORDER`` allows. An unknown family is Dealer
+    Positioning's."""
+    views = _VIEW_ORDER if family is None else FAMILIES.get(family, FAMILIES["dealer"])
+    return [v for v in views if not public or v in PUBLIC_VIEW_ORDER]
 
 
 def _parse_iso(iso):
@@ -3142,8 +3164,8 @@ class UnderCharts:
 
 
 def render(symbol: str | None = None, view: str | None = None,
-           public: bool = False, tab: str | None = None):
-    """The Dealer Positioning page.
+           public: bool = False, tab: str | None = None, family: str = "dealer"):
+    """The Dealer Positioning page, or with ``family="flow"`` Net Premium & Flow.
 
     ``symbol`` and ``view`` are PINS used by the public live screens (Gamma is
     $SPX/GEX, Net Prem is symbol-independent, Premium Divergence is Flow on SPY
@@ -3190,7 +3212,7 @@ def render(symbol: str | None = None, view: str | None = None,
     # Same value/on_value_change API as the old toggle, so the wiring is unchanged.
     import shell as _shell
 
-    _pinned_view = first_view(view, tab, public)   # ?tab= opens a subtab
+    _pinned_view = first_view(view, tab, public, family)   # ?tab= opens a subtab
     # WHERE this page reads from. Bare = the private page's shared slot, exactly
     # as before; pinned = that symbol's own published key, because the shared slot
     # holds whatever the app last looked at (see snapshot_view). One renderer, two
@@ -3220,9 +3242,9 @@ def render(symbol: str | None = None, view: str | None = None,
         tabs = ui.tabs(value=_pinned_view).classes("compact-subtabs").props(
             "dense no-caps inline-label align=left")
         with tabs:
-            for v in view_order(_public):
+            for v in view_order(_public, family):
                 tab = ui.tab(v, label=_view_label(v))
-                _h = _page_help.subtab_help("/options/gamma", v)
+                _h = _page_help.subtab_help(FAMILY_ROUTE[family], v)
                 if _h:
                     with tab:
                         ui.tooltip(_h).props("delay=350 max-width=340px")
@@ -3268,7 +3290,7 @@ def render(symbol: str | None = None, view: str | None = None,
         # The public page's stamp follows the symbol on screen, so it is driven
         # by _public_stamp below; a fixed view here would stamp $SPX's key (or,
         # with no symbol at all, the private page's shared slot).
-        head = kit.header("Dealer Positioning",
+        head = kit.header(FAMILY_TITLE[family],
                           view=None if _public else _stamp_view, stale=False)
         with head.actions:
             # Explain and Analyze both ENQUEUE, and both cost the owner money —
@@ -3410,7 +3432,7 @@ def render(symbol: str | None = None, view: str | None = None,
                 with np_group_tabs:
                     for _g in NET_PREM_GROUPS:
                         _gtab = ui.tab(_g["key"], label=_g["label"])
-                        _gh = _page_help.subtab_help("/options/gamma", _g["key"])
+                        _gh = _page_help.subtab_help(FAMILY_ROUTE[family], _g["key"])
                         if _gh:
                             with _gtab:
                                 ui.tooltip(_gh).props("delay=350 max-width=340px")
@@ -4181,10 +4203,10 @@ def render(symbol: str | None = None, view: str | None = None,
         # this indexes and that list omits is a KeyError, not a silent read.
         if _public:
             # The probe list follows the symbol on screen.
-            probe = polled_views(_current_symbol(), None, public=True)
+            probe = polled_views(_current_symbol(), None, public=True, family=family)
             v = bus_client.read_versions(probe)
             await _maybe_repaint(v[_sv()])
-            await _maybe_repaint_netprem(v["options:net_premium"])
+            await _maybe_repaint_netprem(v.get("options:net_premium"))
             _maybe_repaint_status(v["options:gex_status"])
             if v[_pg.STATUS_VIEW] != seen.get("pub_status"):
                 seen["pub_status"] = v[_pg.STATUS_VIEW]

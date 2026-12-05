@@ -247,7 +247,7 @@ startup by `webgui/pages/options/theme.py:load_theme()` — edit + restart the w
 restyle without code changes; missing keys fall back to the built-in dark-navy defaults.
 See the "App theme — dark-navy 'dashboard'" section. **ONE section is still a page-scoped language, NOT the app-wide palette and NOT
 surfaced in Settings → Appearance:** `[flow]` — the Options Flow console panels, the
-`/options/gamma` Flow + Net Prem subtabs only (builder `flow_colors` +
+`/options/net-premium-flow` Flow + Net Prem subtabs only (builder `flow_colors` +
 `FLOW_KEYFRAMES_CSS`, injected via that page's ONE `ui.add_css` escape-hatch block).
 ⚠ **It survives for a reason the others did not have:** both panels are built as ONE
 raw `ui.html` SVG fragment each, the documented out-of-scope case for the

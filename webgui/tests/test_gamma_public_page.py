@@ -74,9 +74,11 @@ def _seed_list(symbols=("$SPX", "SPY", "QQQ", "NVDA", "AAPL")):
 def test_it_offers_the_apps_views_but_open_interest():
     """Net Prem joined on 2026-12-04: it reads the published net-premium view,
     which costs no Schwab call. Open Interest stays off (decision D6: its wider
-    chain costs calls on every refresh of every live symbol)."""
-    kids = _rendered(public=True)
-    assert _tab_names(kids) == set(gamma.PUBLIC_VIEW_ORDER)
+    chain costs calls on every refresh of every live symbol). Since 2026-12-05
+    the views are split as in the app: /gamma has the four Greeks and
+    /net-premium-flow has Flow and Net Prem."""
+    assert _tab_names(_rendered(public=True)) == {"GEX", "Charm", "DEX", "Vanna"}
+    assert _tab_names(_rendered(public=True, family="flow")) == {"Net Prem", "Flow"}
     assert gamma.PUBLIC_VIEW_ORDER == ["GEX", "Charm", "DEX", "Vanna", "Flow",
                                        "Net Prem"]
     assert "Open Interest" not in gamma.PUBLIC_VIEW_ORDER
@@ -133,8 +135,22 @@ def test_the_poll_follows_the_symbol_on_screen():
     finally:
         bus_client.read_versions = orig
     assert asked == [gamma.polled_views("$SPX", None, public=True)]
-    assert asked[0] == ["options:gex_status", pg.STATUS_VIEW, "options:gamma_pub:$SPX",
-                        "options:net_premium"]
+    assert asked[0] == ["options:gex_status", pg.STATUS_VIEW, "options:gamma_pub:$SPX"]
+
+
+def test_the_net_premium_flow_page_also_polls_net_premium():
+    """Its Net Prem tab draws ``options:net_premium``; the Gamma page has no
+    such tab since 2026-12-05 and does not probe it."""
+    kids = _rendered(public=True, family="flow")
+    asked = []
+    orig = bus_client.read_versions
+    bus_client.read_versions = lambda vs: (asked.append(list(vs)), orig(vs))[1]
+    try:
+        asyncio.run(_timer(kids, "_poll")())
+    finally:
+        bus_client.read_versions = orig
+    assert asked == [["options:gex_status", pg.STATUS_VIEW, "options:gamma_pub:$SPX",
+                      "options:net_premium"]]
 
 
 def _seed_net_premium(series=None):
@@ -151,10 +167,11 @@ def _panel_html(kids):
 
 
 def _rendered_in_card():
-    """Like ``_rendered``, but keeps what the test seeded (no bus reset)."""
+    """Like ``_rendered``, but keeps what the test seeded (no bus reset). The
+    Net Prem tab's page: Net Premium & Flow since 2026-12-05."""
     from nicegui import ui
     with ui.card() as card:
-        gamma.render(public=True)
+        gamma.render(public=True, family="flow")
     return card, list(card.descendants())
 
 

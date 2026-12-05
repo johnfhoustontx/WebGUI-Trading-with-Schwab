@@ -111,6 +111,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 </li>
 <li><a href="#markets-what-is-the-market-doing">MARKETS — what is the market doing?</a><ul>
 <li><a href="#dealer-positioning">Dealer Positioning</a></li>
+<li><a href="#net-premium-flow">Net Premium &amp; Flow</a></li>
 <li><a href="#opportunity-board">Opportunity Board</a></li>
 <li><a href="#flow-alerts">Flow Alerts</a><ul>
 <li><a href="#bought-sold-estimate">Bought / sold (estimate)</a></li>
@@ -428,14 +429,14 @@ sign-in; there is no exception for the machine's own browser.</p>
 <p>Twenty-seven of the app's screens are also published <strong>without any sign-in</strong> on
 a second address, <code>https://live.neuralstrike.co</code> — the Desk, <strong>Symbol</strong>,
 Opportunity Board, Flow Alerts, Macro Board, Sentiment, Bull / Bear Map, Sector &amp;
-Industry, Sector Rotation, RRG, Momentum, Net Prem, <strong>Gamma</strong>, the Market Scanner
+Industry, Sector Rotation, RRG, Momentum, <strong>Net Premium &amp; Flow</strong>, <strong>Gamma</strong>, the Market Scanner
 (published as <strong>Option Signals</strong>), the <strong>Strategy Finder</strong>, the Rescue ad-hoc
 form (published as <strong>Rescue my Sh*tty trade</strong>), the <strong>Calculator</strong>, the
 <strong>Simulator</strong>, the <strong>Expected Move</strong>, the <strong>Opening Scalp</strong>, Trade Analyzer's
 <strong>Rank Board</strong>, the Options <strong>Income</strong>, <strong>Captured Signals</strong>, <strong>Paper Ledger</strong> and
-<strong>Shares</strong> pages, <strong>Market News</strong> and the <strong>X Feed</strong>. Gamma shows six of the
-app's seven views there: Net Prem is one of them, and Open Interest is left out
-because its wider chain costs Schwab calls.</p>
+<strong>Shares</strong> pages, <strong>Market News</strong> and the <strong>X Feed</strong>. Gamma shows Dealer
+Positioning's four views there, and Net Premium &amp; Flow shows Net Prem and Flow:
+Open Interest is left out because its wider chain costs Schwab calls.</p>
 <p>They wear the <strong>same menu and header as the app</strong>: the rail on the left, the
 breadcrumb, the session countdown and the market status at the top, and the tab
 strip under it. A visitor sees only the published pages in it. Your Account pages,
@@ -485,8 +486,9 @@ probability and score still show. The page spends no Schwab
 call: it shows the scans your stack already runs every 15 minutes.</p>
 <p>The public <strong>Gamma</strong> page is Dealer Positioning with its symbol dropdown: a
 visitor picks any symbol your collector gathers (the <code>symbols.toml</code> lists plus
-your Top 20 list) and switches between Gamma, Charm, Delta, Vanna and Flow.
-There is no Open Interest tab and no Net Prem tab (Net Prem is its own screen). $SPX, SPY
+your Top 20 list) and switches between Gamma, Charm, Delta and Vanna. Net Prem
+and Flow are on the public <strong>Net Premium &amp; Flow</strong> screen (<code>/net-premium-flow</code>; the
+old <code>/net-premium</code> address forwards there), which has no Open Interest tab. $SPX, SPY
 and QQQ are always live; any other symbol goes live when a visitor picks it and
 stays live while someone watches it, up to 8 at once (Settings → Configuration
 → Public Gamma page). Picking a symbol costs no Schwab call: it reuses the chain
@@ -692,6 +694,10 @@ and <strong>Symbol</strong> (one screen about one ticker).</p>
 <td>—</td>
 </tr>
 <tr>
+<td><strong>Net Premium &amp; Flow</strong> (standalone)</td>
+<td>—</td>
+</tr>
+<tr>
 <td><strong>Opportunity Board</strong> (standalone)</td>
 <td>—</td>
 </tr>
@@ -725,6 +731,10 @@ and <strong>Symbol</strong> (one screen about one ticker).</p>
 <tr>
 <td><strong>Options</strong> (group)</td>
 <td>Market Scanner · Income · Captured Signals · Paper Ledger · Paper Account · Shares · Rescue</td>
+</tr>
+<tr>
+<td><strong>Opening Scalp</strong> (standalone)</td>
+<td>—</td>
 </tr>
 <tr>
 <td><strong>Strategy Finder</strong> (standalone)</td>
@@ -764,8 +774,8 @@ hit, so the slot goes to the control that costs nothing if you hit it by mistake
 and the destructive one sits above it.</p>
 <p>Two groupings are worth explaining because they are deliberate:</p>
 <ul>
-<li><strong>Dealer Positioning, Opportunity Board, Flow Alerts and Market News sit under
-  MARKETS, not under Options.</strong> They are market-<em>wide</em> reads. The Options group is the
+<li><strong>Dealer Positioning, Net Premium &amp; Flow, Opportunity Board, Flow Alerts and
+  Market News sit under MARKETS, not under Options.</strong> They are market-<em>wide</em> reads. The Options group is the
   per-signal workflow — find a trade, analyze it, track it, repair it — and its
   tabs run in that order.</li>
 <li><strong>Calculator, Simulator and Expected Move are their own group.</strong> They model
@@ -811,7 +821,7 @@ session.</p>
   page is for and how changing its settings changes the result.</li>
 <li><strong>Sub-tab hover tooltips</strong> — several pages have a second row of small <strong>view
   tabs</strong> beneath the main strip (for example Dealer Positioning's <strong>GEX / Charm /
-  DEX / Vanna / Flow / Net Prem / Open Interest</strong>, the Simulator's <strong>Price &amp; Time / Volatility /
+  DEX / Vanna</strong>, Net Premium &amp; Flow's <strong>Net Prem / Flow / Open Interest</strong>, the Simulator's <strong>Price &amp; Time / Volatility /
   History</strong>, and the Scanner's <strong>0-DTE / Swing / Directional</strong>). Hover an individual
   sub-tab and a one-line tip explains what that specific view shows — so you can
   learn what "Charm" or "Vanna" means without leaving the page.</li>
@@ -1213,7 +1223,7 @@ the second means the name is covered and nothing is on the calendar.</p>
 links.</p>
 <hr />
 <h1 id="markets-what-is-the-market-doing">MARKETS — what is the market doing?</h1>
-<p>The five rail entries in this section establish the conditions a trade would be
+<p>The six rail entries in this section establish the conditions a trade would be
 taken in. Nothing here proposes a trade.</p>
 <h2 id="dealer-positioning">Dealer Positioning</h2>
 <p><strong>Route:</strong> <code>/options/gamma</code>.</p>
@@ -1227,10 +1237,9 @@ related measures.</p>
   strip under the charts. Explain, Analyze and Briefings' items each open their
   result in a new browser tab; while one is building, its button spins and stays
   disabled, so a second click cannot start the work twice.</li>
-<li>A <strong>view toggle</strong> — seven sub-tabs, described below.</li>
+<li>A <strong>view toggle</strong> — four sub-tabs, described below.</li>
 </ul>
-<p><strong>The seven views.</strong> The first four share the same bars-plus-heat-map layout; the
-last three are different screens with their own controls.</p>
+<p><strong>The four views</strong> share the same bars-plus-heat-map layout.</p>
 <table>
 <thead>
 <tr>
@@ -1260,15 +1269,38 @@ last three are different screens with their own controls.</p>
 <td>How hedges change when <strong>volatility</strong> changes.</td>
 <td>CPI, Fed and earnings days.</td>
 </tr>
+</tbody>
+</table>
+<p><strong>Each view has its own address.</strong> The address bar follows the sub-tab you are on —
+<code>/options/gamma?tab=charm</code>, <code>?tab=delta</code> and so on (<code>gamma</code>, <code>charm</code>, <code>delta</code>,
+<code>vanna</code>) — so a bookmark or a copied link reopens the page on that view. Opening
+the bare <code>/options/gamma</code> starts on <strong>Gamma</strong>, and an address naming no known view
+does the same. Flow, Net Prem and Open Interest moved to their own rail entry,
+<strong>Net Premium &amp; Flow</strong> (next section); an old bookmark such as
+<code>/options/gamma?tab=flow</code> opens that page on the same tab.</p>
+<h2 id="net-premium-flow">Net Premium &amp; Flow</h2>
+<p><strong>Route:</strong> <code>/options/net-premium-flow</code>, directly under Dealer Positioning in the rail.</p>
+<p>Where the option money is going, and where the open contracts sit. It uses the same
+data as Dealer Positioning and adds no Schwab calls. The Symbol dropdown, the header
+buttons and the refresh countdown work as they do there.</p>
+<table>
+<thead>
+<tr>
+<th>View</th>
+<th>What it shows</th>
+<th>When to use it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Net Prem</strong></td>
+<td>Net premium (call dollars − put dollars) for <strong>many symbols at once</strong>. The default.</td>
+<td>Comparing where money is going across names.</td>
+</tr>
 <tr>
 <td><strong>Flow</strong></td>
 <td>Today's call premium vs put premium for this symbol, as a ribbon.</td>
 <td>Confirming a directional bias intraday.</td>
-</tr>
-<tr>
-<td><strong>Net Prem</strong></td>
-<td>Net premium (call dollars − put dollars) for <strong>many symbols at once</strong>.</td>
-<td>Comparing where money is going across names.</td>
 </tr>
 <tr>
 <td><strong>Open Interest</strong></td>
@@ -1277,11 +1309,8 @@ last three are different screens with their own controls.</p>
 </tr>
 </tbody>
 </table>
-<p><strong>Each view has its own address.</strong> The address bar follows the sub-tab you are on —
-<code>/options/gamma?tab=flow</code>, <code>?tab=net-prem</code>, <code>?tab=term</code> and so on (<code>gamma</code>,
-<code>charm</code>, <code>delta</code>, <code>vanna</code>, <code>flow</code>, <code>net-prem</code>, <code>term</code>) — so a bookmark or a copied
-link reopens the page on that view. Opening the bare <code>/options/gamma</code> starts on
-<strong>Gamma</strong>, as it always has, and an address naming no known view does the same.</p>
+<p>Each view has its own address: <code>/options/net-premium-flow?tab=net-prem</code>,
+<code>?tab=flow</code> and <code>?tab=open-interest</code>. The bare address starts on <strong>Net Prem</strong>.</p>
 <p><strong>Flow</strong> — the <strong>crossover</strong> is the read: the moment call dollars overtake put
 dollars, or the reverse. That is the same event the <strong>Flow Alerts</strong> page logs, shown
 here in context so you can tell a decisive break from a wobble. A strike ladder shows

@@ -308,9 +308,10 @@ that shows flow-alert rows or COUNTS must go through it**. Tier 1 decides from t
 `[hiro]` config, and a missing flag means shown/spoken. As with the news feed, the ACL
 is no layer here: the `live` user can read the whole `cache:options:flow_alerts`.
 
-⚠ **The published route set is the twenty-seven screens, the eight 308 redirects in
-`live_screens.RETIRED_ROUTES` (the pinned Gamma screens retired 2026-09-22, each
-now a redirect to `/gamma`), PLUS exactly one non-page route: `/static`
+⚠ **The published route set is the twenty-seven screens, the nine 308 redirects in
+`live_screens.RETIRED_ROUTES` (the eight pinned Gamma screens retired 2026-09-22,
+each now a redirect to `/gamma`, and `/net-premium`, retired 2026-12-05 into
+`/net-premium-flow`), PLUS exactly one non-page route: `/static`
 (2026-09-09).** Since 2026-12-04 every screen wears the **app's own frame**
 (`webgui/frame.py`, `frame.build(screen.private_route, owner=None, ...)`): the
 rail, the header with the breadcrumb, the session countdown and the market pill,

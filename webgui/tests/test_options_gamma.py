@@ -1722,10 +1722,13 @@ def test_net_prem_status_text_tolerates_a_naive_now_and_a_non_dict_payload():
 
 # --- view identity for the single full-width chart element -------------------
 
-def test_view_order_puts_net_prem_between_flow_and_open_interest():
-    """Flow and Net Prem are the two options-FLOW views, so they sit together."""
+def test_view_order_puts_net_prem_beside_flow_on_their_own_page():
+    """Flow and Net Prem are the two options-FLOW views, so they sit together,
+    on Net Premium & Flow since 2026-12-05 (Net Prem first, as the page's name
+    reads), with Open Interest after them."""
     order = gamma._VIEW_ORDER
-    assert order[-3:] == ["Flow", "Net Prem", "Open Interest"]
+    assert gamma.FAMILIES["flow"] == ["Net Prem", "Flow", "Open Interest"]
+    assert order[-3:] == ["Net Prem", "Flow", "Open Interest"]
     for v in gamma._VIEWS:
         assert v in order
 
@@ -2189,7 +2192,7 @@ def test_both_pins_are_actually_consumed_by_render():
     src = inspect.getsource(gamma.render)
     # Through first_view since 2026-10-15 (it also reads ``?tab=``); a pin
     # still resolves through _resolve_view there, ahead of any tab.
-    assert "_pinned_view = first_view(view, tab, public)" in src, (
+    assert "_pinned_view = first_view(view, tab, public, family)" in src, (
         "the view pin never reaches the subtabs")
     assert "return _resolve_view(view)" in inspect.getsource(gamma.first_view)
     assert gamma.first_view("Flow", "open-interest") == "Flow"
@@ -2290,8 +2293,11 @@ def _timer_callbacks(kids):
 
 
 def test_the_bare_page_still_builds_its_view_picker():
-    """The private page is untouched: all seven views, still clickable."""
-    assert _view_tab_names(_rendered()) == set(gamma._VIEW_ORDER)
+    """The private page keeps its picker, now Dealer Positioning's four views
+    (Flow, Net Prem and Open Interest moved to Net Premium & Flow on
+    2026-12-05; ``test_net_premium_flow.py`` builds that page)."""
+    assert _view_tab_names(_rendered()) == set(gamma.view_order())
+    assert gamma.view_order() == ["GEX", "Charm", "DEX", "Vanna"]
 
 
 def test_a_pinned_view_builds_no_view_picker():
@@ -2869,8 +2875,9 @@ def test_the_bare_route_hands_the_render_no_pin_at_all(monkeypatch):
 
 
 def test_the_bare_route_still_builds_the_whole_view_picker(monkeypatch):
-    """End to end, with the real render: no query string ⇒ today's page."""
-    assert _view_tab_names(_route_rendered(monkeypatch)) == set(gamma._VIEW_ORDER)
+    """End to end, with the real render: no query string ⇒ the whole of
+    Dealer Positioning's picker."""
+    assert _view_tab_names(_route_rendered(monkeypatch)) == set(gamma.view_order())
 
 
 def test_a_pinned_route_renders_that_one_view(monkeypatch):
@@ -2924,7 +2931,7 @@ def _picker(kids):
 
 def test_every_subtab_has_its_own_slug_and_the_slug_opens_it():
     slugs = [gamma.tab_slug(v) for v in gamma._VIEW_ORDER]
-    assert slugs == ["gamma", "charm", "delta", "vanna", "flow", "net-prem",
+    assert slugs == ["gamma", "charm", "delta", "vanna", "net-prem", "flow",
                      "open-interest"]
     for v in gamma._VIEW_ORDER:
         assert gamma.view_for_tab(gamma.tab_slug(v)) == v
@@ -2948,11 +2955,12 @@ def test_a_tab_value_is_matched_loosely_and_refused_totally():
 
 def test_the_route_opens_the_page_on_the_tab_it_names(monkeypatch):
     """End to end through ``main.options_gamma_page``: the picker is still
-    whole (it is not a pin), and it opens on the named subtab."""
-    kids = _route_rendered(monkeypatch, tab="flow")
-    assert _view_tab_names(kids) == set(gamma._VIEW_ORDER)
-    assert _picker(kids).value == "Flow"
-    assert _picker(_route_rendered(monkeypatch, tab="net-prem")).value == "Net Prem"
+    whole (it is not a pin), and it opens on the named subtab. (A tab that moved
+    to Net Premium & Flow redirects there: ``test_net_premium_flow.py``.)"""
+    kids = _route_rendered(monkeypatch, tab="charm")
+    assert _view_tab_names(kids) == set(gamma.view_order())
+    assert _picker(kids).value == "Charm"
+    assert _picker(_route_rendered(monkeypatch, tab="delta")).value == "DEX"
 
 
 def test_an_unknown_or_absent_tab_opens_the_default(monkeypatch):
@@ -2963,7 +2971,8 @@ def test_an_unknown_or_absent_tab_opens_the_default(monkeypatch):
 def test_a_pin_outranks_a_tab():
     """``?view=`` is a public screen of one view; a ``tab`` cannot move it."""
     assert gamma.first_view("Flow", "open-interest") == "Flow"
-    assert gamma.first_view(None, "open-interest") == "Open Interest"
+    assert gamma.first_view(None, "charm") == "Charm"
+    assert gamma.first_view(None, "open-interest", family="flow") == "Open Interest"
     assert gamma.first_view(None, None) == "GEX"
 
 
@@ -3015,10 +3024,14 @@ def test_the_gamma_frame_is_the_kit_and_names_the_page():
     ⚠ ``stale=False`` is the decision. ``refresh_gamma_current`` genuinely stops
     after the close, so ``alerts.stale_after`` would paint the stamp amber 45
     minutes after 15:20 CT every evening and all weekend — a true reading of the
-    key's age and a false one about the page."""
+    key's age and a false one about the page.
+
+    Since 2026-12-05 the title is the family's (Net Premium & Flow draws the
+    same render); ``test_net_premium_flow.py`` reads both rendered titles."""
     src = inspect.getsource(gamma.render)
     assert "kit.page()" in src
-    assert 'kit.header("Dealer Positioning"' in src
+    assert "kit.header(FAMILY_TITLE[family]" in src
+    assert gamma.FAMILY_TITLE["dealer"] == "Dealer Positioning"
     assert "stale=False" in src
 
 

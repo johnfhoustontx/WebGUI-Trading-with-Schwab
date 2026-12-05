@@ -23,6 +23,7 @@ def test_shell_registers_all_pages():
         "/options/calculator", "/options/swing", "/options/income", "/options/gamma",
         "/options/simulator", "/options/expected-move", "/options/rescue",
         "/options/matrix", "/options/flow", "/options/scalp",
+        "/options/net-premium-flow",
         "/sentiment", "/sentiment/bullbear", "/sentiment/sectors", "/sentiment/rotation", "/sentiment/rrg",
         "/sentiment/momentum",
         "/trade", "/trade/evidence", "/trade/board", "/trade/plan",
@@ -522,6 +523,8 @@ def test_breadcrumb_trail_starts_at_a_section_for_every_page():
         "Strategy", "Strategy Tools", "Calculator"]
     # A standalone rail page → two crumbs, NOT a bare page name.
     assert main.breadcrumb_trail("/options/gamma") == ["Markets", "Dealer Positioning"]
+    assert main.breadcrumb_trail("/options/net-premium-flow") == [
+        "Markets", "Net Premium & Flow"]
     assert main.breadcrumb_trail("/options/matrix") == ["Markets", "Opportunity Board"]
     assert main.breadcrumb_trail("/options/flow") == ["Markets", "Flow Alerts"]
     assert main.breadcrumb_trail("/options/scalp") == ["Strategy", "Opening Scalp"]
@@ -751,16 +754,17 @@ def test_drawer_icons_are_present_and_distinct():
     """The drawer is a 68px icon rail (hover-to-expand) whose collapsed state shows
     ONLY icons (_NAV_CSS fades the labels to opacity:0) — so each drawer item needs
     a non-empty, distinct icon. ``_nav_link``/``_nav_group_link`` render the
-    ``icon`` arg; the dot is retired. Scope is the 18 drawer items (the 14
+    ``icon`` arg; the dot is retired. Scope is the 19 drawer items (the 15
     NAV_SECTIONS entries — the pinned landing block's Desk and Symbol, plus the
-    12 workflow ones — + the 4 SYSTEM_RAIL rows at the foot); child-page icons
+    13 workflow ones, Net Premium & Flow the newest — + the 4 SYSTEM_RAIL rows
+    at the foot); child-page icons
     are not rail affordances (the tab strip renders labels only)."""
     from collections import Counter
 
     items = _drawer_items()
     # Pinned count: all()/set-length are vacuously true on an empty list, so this
     # is the non-vacuity guard. A legitimate new drawer item should bump it.
-    assert len(items) == 18, f"expected 18 drawer items, got {len(items)}: {items}"
+    assert len(items) == 19, f"expected 19 drawer items, got {len(items)}: {items}"
     assert not [l for l, i in items if not i], \
         f"drawer items with no icon: {[l for l, i in items if not i]}"
     dupes = {i: [l for l, x in items if x == i]
@@ -1545,8 +1549,10 @@ def test_strategy_tools_moved_out_of_their_old_homes():
     # The rail keeps the standalone market-wide pages (Flow Alerts joined
     # 2026-08-09, Opening Scalp 2026-10-18). Market News joined on 2026-09-26
     # and left on 2026-11-13, when it became a tab group (Headlines | X Feed).
+    # Net Premium & Flow joined on 2026-12-05, under Dealer Positioning.
     assert [r for r, _l, _i in main.OPTIONS_RAIL] == [
-        "/options/gamma", "/options/matrix", "/options/flow", "/options/scalp"]
+        "/options/gamma", "/options/net-premium-flow", "/options/matrix",
+        "/options/flow", "/options/scalp"]
 
 
 def test_strategy_tools_group_is_reachable_from_the_drawer():
@@ -1624,7 +1630,7 @@ def test_nav_section_captions_and_their_derived_counts():
     import main
     assert [c for c, _e in main.NAV_SECTIONS] == [
         None, "MARKETS", "STRATEGY", "ACCOUNT"]
-    assert [len(e) for _c, e in main.NAV_SECTIONS] == [2, 5, 5, 2]
+    assert [len(e) for _c, e in main.NAV_SECTIONS] == [2, 6, 5, 2]
     # The renderer takes the count as an argument; the drawer passes len(entries).
     src = inspect.getsource(frame.build)
     assert "_nav_section_header(caption, len(entries), first=(_i == 0))" in src

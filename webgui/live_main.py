@@ -378,7 +378,7 @@ def _render(screen, **query) -> None:
     # the tab strip, the market pill and the phone block. Then the PAGE-level CSS
     # ``_layout`` injects, in ``_layout``'s own order -- all three style widgets
     # the page itself mounts, so without them the published /opportunity and /flow tables lose their sticky Deep Slate
-    # headers, /net-premium's group picker draws as stock Quasar tabs, and the
+    # headers, /net-premium-flow's group picker draws as stock Quasar tabs, and the
     # published /desk's panels clip their rows and then scroll the whole document
     # sideways. They live in ``shell`` precisely because this process cannot
     # import ``main``.
