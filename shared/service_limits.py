@@ -59,8 +59,9 @@ DEFAULTS = {
     "stream_keep": {"default": 1000, "cmd:blog": 50},
     # options_svc keeps each symbol's decoded session history in memory for
     # the gamma snapshot. A symbol not snapshotted for ``idle_min`` minutes is
-    # dropped (0 = keep every symbol all day).
-    "gamma_history": {"idle_min": 20},
+    # dropped (0 = keep every symbol all day). ``pack`` keeps each grid packed
+    # (about 32 bytes a strike instead of 300; audit EF-01).
+    "gamma_history": {"idle_min": 20, "pack": True},
 }
 MAX_SEC = 7 * 24 * 3600        # past a week a "limit" is a typo
 # What a stream cap may be.
@@ -188,6 +189,16 @@ def gamma_history_idle_min() -> int:
     raw = sec.get("idle_min") if isinstance(sec, dict) else None
     if isinstance(raw, bool) or not isinstance(raw, int) or not 0 <= raw <= 1440:
         return DEFAULTS["gamma_history"]["idle_min"]
+    return raw
+
+
+def gamma_history_pack() -> bool:
+    """Whether options_svc keeps its session history grids packed, else the
+    shipped value (on)."""
+    sec = load().get("gamma_history")
+    raw = sec.get("pack") if isinstance(sec, dict) else None
+    if not isinstance(raw, bool):
+        return DEFAULTS["gamma_history"]["pack"]
     return raw
 
 

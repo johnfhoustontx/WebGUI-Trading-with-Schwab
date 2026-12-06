@@ -3086,6 +3086,10 @@ _COMMANDS = ConfigFile(
                   "asked for again. $SPX, SPY and QQQ are rebuilt every minute "
                   "in the session. 0 keeps every symbol until the next session.",
                   kind="int", unit="min", min=0, max=1440, step=5),
+            Field("gamma_history.pack", "Keep the grids packed",
+                  "Hold each kept minute as four numbers a strike rather than a "
+                  "dictionary, about a tenth of the memory. The Gamma page is the "
+                  "same either way.", kind="bool"),
         )),
     ),
 )

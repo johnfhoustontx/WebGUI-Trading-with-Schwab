@@ -44,7 +44,9 @@ itself, builds the payload itself, and places only what Schwab previewed.
 **What reaches Tier 1.** The views carry the account's ALIAS only: never its
 number or hash, and Schwab's answers are scrubbed (``live_order.scrub``) before
 they are stored or published. The authenticator code is Tier 1's (``auth``):
-the page asks for it before it enqueues a ``place``.
+the page asks for it before it enqueues a ``place``, and signs the ticket at
+that Send (``shared/live_unlock_proof.py``); a ``place`` without a fresh,
+matching signature is refused here (audit SE-201).
 
 Imports nothing from ``compute`` (which has a line ceiling).
 """
@@ -63,7 +65,7 @@ import requests
 from repo_paths import PROXY_URL
 from services import _degrade
 from services.options_svc import live_order_store as store
-from shared import live_order, live_orders_config, market_calendar, tos_order_config
+from shared import live_order, live_orders_config, live_unlock_proof, market_calendar, tos_order_config
 
 log = logging.getLogger(__name__)
 
@@ -547,8 +549,12 @@ def _place(bus, args) -> None:
         return
     now = _now()
     reason = None
+    proof_error = live_unlock_proof.verify(ticket_id, args.get("proof"),
+                                           live_orders_config.max_command_age_sec(), now)
     if not live_orders_config.place_allowed():
         reason = "live orders are not on (Settings, Configuration, Live orders)"
+    elif proof_error is not None:       # the page's authenticator step-up (SE-201)
+        reason = proof_error
     elif not _in_session(now):
         reason = "outside the regular session (08:30 to 15:00 Central)"
     elif t["status"] != "previewed":

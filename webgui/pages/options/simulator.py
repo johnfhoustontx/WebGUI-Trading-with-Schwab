@@ -58,6 +58,7 @@ from .inputs import should_load
 # under ``ns-app`` by both entrypoints (2026-09-20).
 from .theme import (CARD, EYEBROW, BTN, LABEL, MUTED, TXT_POS, TXT_NEG, TXT_WARN)
 from .theme import NEG_HEX, POS_HEX
+from .theme import THEME as _THEME
 from . import page_state as _ps
 # The ONE position shared with the Calculator (replaces the copy buttons).
 from . import shared_position as _shared
@@ -85,7 +86,9 @@ TARGET_COLOR = "#42a5f5"
 # Position tiles (2026-09-11). Tone maps the finite {pos, neg, neutral} set onto
 # fixed classes (the Tailwind-first rule: never a runtime-built colour); repaints
 # swap them with ``.classes(remove=_TONE_REMOVE, add=…)`` so they never stack.
-_TILE = "border border-[#213152] rounded-md bg-[#0c1426] px-3 py-2 min-w-0"
+_THEME_P = _THEME["palette"]
+_TILE = (f"border border-[{_THEME_P['card_border']}] rounded-[8px] "
+         f"bg-[{_THEME_P['input_bg']}] px-3 py-2 min-w-0")   # UI-04: from the theme
 _TILE_VALUE = "text-lg font-semibold tabular-nums leading-tight"
 _TONE_CLASS = {"pos": TXT_POS, "neg": TXT_NEG, "neutral": "text-[#eaf0fb]"}
 _TONE_REMOVE = " ".join(_TONE_CLASS.values())

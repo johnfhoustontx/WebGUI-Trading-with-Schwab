@@ -4,7 +4,35 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-06 (**Tenth batch of audit fixes: one profit and loss green and red, UI-02.**)
+**Last updated:** 2026-12-06 (**Eleventh batch of audit fixes: UI-04, DC-701, the rest of EF-01 and SE-201.**)
+
+- **UI-04, the entry panel and leg editor follow the theme.** The Calculator,
+  Simulator and Expected Move (all three public) drew the pre-Deep-Slate navy,
+  2-3 px corners and 8-9 px caps from literals, and ignored Settings →
+  Appearance. Their token dicts are now built from the theme
+  (`entry_panel._panel_tokens`, `leg_editor._leg_tokens`, the Simulator's tile
+  from the palette); bid and ask take the profit / loss pair. Both files left
+  the UI-02 colour ceiling (`webgui/tests/test_entry_panel_theme.py`).
+- **DC-701, seven study scripts removed** from `trade-analyzer/` (835 lines,
+  named nowhere): the swing model's Phase 4 studies. Recover them from
+  `e69aa18` if a study is ever rerun.
+- **EF-01, the gamma memo is packed.** The idle eviction (third batch) left
+  the three permanent symbols' memo growing all day. Each kept grid is now four
+  doubles a strike instead of a dict of dicts (`services/options_svc/packed_grid.py`,
+  a read-only mapping, so every reader is unchanged): measured on the
+  2026-12-04 session from the prod backup, **701 MB → 75 MB** for $SPX, SPY and
+  QQQ's five views at the close, with the cropped history identical on all 15.
+  `config/services.toml [gamma_history] pack` (on) turns it off.
+- **SE-201, the service checks the authenticator.** The page asked for the code
+  before a Send, but `options_svc` placed any `place` for a previewed ticket.
+  The Send now carries a signature over the ticket id and its time, made only
+  once this sign-in has passed the code (`live_unlock.proof`; in `every_send`
+  one code signs one Send), and `live_order_handlers._place` refuses a missing,
+  foreign or stale one (`shared/live_unlock_proof.py`; stale is older than
+  `max_command_age_sec`). The key is derived from `PROXY_SHARED_SECRET`, which
+  both units already load, so nothing new is set up.
+
+**Prior —** 2026-12-06 (**Tenth batch of audit fixes: one profit and loss green and red, UI-02.**)
 
 - **One green and one red for profit and loss**, the theme's `[semantic]`
   pair, so Settings → Appearance now moves every one of them. Before, the

@@ -29,32 +29,43 @@ from pages import fmt as _fmt
 from pages import ui_kit as kit
 
 from . import chain_grid as cg
+from . import theme as _t
 from . import strategy_menu
 from .inputs import select_all_on_focus
 
-#: The app-wide dark navy. Every key is a class string the panel renders.
-DEFAULT_PANEL_TOKENS = {
-    "frame": "border border-[#213152] rounded-[3px] bg-[#101a30]",
-    "eyebrow": "text-[9px] tracking-[.14em] text-[#7f8db0] whitespace-nowrap",
-    "text": "text-[11px] text-[#cdd8ee]",
-    "muted": "text-[11px] text-[#7f8db0]",
-    "spot": "text-[15px] font-semibold text-[#eaf0fb]",
-    "ticker": "w-[110px]",
-    # ⚠ ``bid`` / ``ask`` / ``strike_atm`` / ``itm`` / ``pill_on`` / ``pill_off``
-    # are READINGS — bid-green, ask-red, the at-the-money amber, the in-the-money
-    # wash and the picker's selected state. The ``btn`` skin that used to sit here
-    # went on 2026-09-20 with the two buttons it painted; the kit paints those.
-    "pill_on": "text-[#eaf0fb] border-[#3b82f6] bg-[#1b2950]",
-    "pill_off": "text-[#8794b4] border-[#243353] bg-transparent",
-    "strike": "text-[11px] font-semibold text-[#cdd8ee] bg-[#0c1426]",
-    "strike_atm": "text-[11px] font-bold text-[#fbbf24] bg-[#1b2950]",
-    "itm": "bg-[rgba(59,130,246,.10)]",
-    "cell": "text-[11px] text-[#cdd8ee] tabular-nums",
-    "pick": "cursor-pointer rounded-[2px] hover:bg-[rgba(59,130,246,.25)]",
-    "bid": "text-[#34d399]",
-    "ask": "text-[#f87171]",
-    "rule": "border-b border-b-[#1d2942]",
-}
+def _panel_tokens(theme):
+    """The panel's classes, built from the theme (audit UI-04): it used to
+    hard-code the pre-Deep-Slate navy, so Settings -> Appearance never reached
+    the three public tools that draw it."""
+    p, s = theme["palette"], theme["semantic"]
+    fr, fg, fb = _t.hex_rgb(p["focus"])
+    small = _t.normalize_size(theme["typography"]["small"])
+    return {
+        "frame": f"border border-[{p['card_border']}] rounded-[8px] bg-[{p['card_bg']}]",
+        "eyebrow": f"text-[{small}] tracking-[.08em] text-[{p['muted']}] whitespace-nowrap",
+        "text": f"text-[11px] text-[{p['text']}]",
+        "muted": f"text-[11px] text-[{p['muted']}]",
+        "spot": f"text-[15px] font-semibold text-[{p['title']}]",
+        "ticker": "w-[110px]",
+        # ⚠ ``bid`` / ``ask`` / ``strike_atm`` / ``itm`` / ``pill_on`` / ``pill_off``
+        # are READINGS: bid-green and ask-red (the theme's one pair), the
+        # at-the-money amber (its warning colour), the in-the-money wash and the
+        # picker's selected state.
+        "pill_on": f"text-[{p['title']}] border-[{p['focus']}] bg-[{p['btn_hover']}]",
+        "pill_off": f"text-[{p['icon']}] border-[{p['input_border']}] bg-transparent",
+        "strike": f"text-[11px] font-semibold text-[{p['text']}] bg-[{p['input_bg']}]",
+        "strike_atm": f"text-[11px] font-bold text-[{s['warning']}] bg-[{p['btn_hover']}]",
+        "itm": f"bg-[rgba({fr},{fg},{fb},.10)]",
+        "cell": f"text-[11px] text-[{p['text']}] tabular-nums",
+        "pick": f"cursor-pointer rounded-[4px] hover:bg-[rgba({fr},{fg},{fb},.25)]",
+        "bid": f"text-[{s['positive']}]",
+        "ask": f"text-[{s['negative']}]",
+        "rule": f"border-b border-b-[{p['page_border']}]",
+    }
+
+
+#: Every key is a class string the panel renders.
+DEFAULT_PANEL_TOKENS = _panel_tokens(_t.THEME)
 
 #: The pill's two states, as ONE swap set so repaints never stack them.
 _PILL_KEYS = ("pill_on", "pill_off")

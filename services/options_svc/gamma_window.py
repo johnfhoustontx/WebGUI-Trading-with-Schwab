@@ -9,6 +9,8 @@ behaviour.
 
 Design: docs/plans/2026-10-09-gamma-heatmap-value-scale-frame-design.md
 """
+from collections.abc import Mapping
+
 from shared.numeric import finite
 
 
@@ -130,7 +132,7 @@ def scale_lock(rows, *, n_side, minutes, quantile, headroom):
         if row[0] >= end:
             break
         spot, grid = finite(row[1]), row[6]
-        if spot is None or not isinstance(grid, dict):
+        if spot is None or not isinstance(grid, Mapping):   # a dict or a packed memo grid
             continue
         by_strike = _float_keys(grid)
         for strike in window_around(by_strike, spot, n_side):

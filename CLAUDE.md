@@ -191,6 +191,10 @@ pinned by `shared/tests/test_blog_inbox.py`) ·
 `shared.site_nav` (since 2026-10-29; the public site's menu for the live
 screens' rail foot and the framed documents - stdlib + `repo_paths` only, pinned by
 `shared/tests/test_site_nav.py`) ·
+`shared.live_unlock_proof` (since 2026-12-06; `hashlib`/`hmac`/`os`/`pathlib`/`time`
++ `repo_paths`, pinned by `shared/tests/test_live_unlock_proof.py`: the Send's
+signed proof that the authenticator code was passed, which `options_svc` checks
+before it places) ·
 `shared.live_order` + `shared.live_orders_config` + `shared.tos_order_config`
 (since 2026-11-05; the live-order ticket's stream, view keys, sizing and exit
 arithmetic, the switch and the ThinkorSwim percentages - `math` / `re` /
@@ -603,7 +607,8 @@ is in git; `--install` also arms the timers). Start order: Redis (a system unit)
   itself on every request. Orders are placed from ONE place: the private
   ticket page (`/send-order`) → `cmd:live_order` → `options_svc`'s
   `live_order_handlers.place`, which sends only a stored, previewed, unexpired
-  ticket, once, in the regular session; a cancel reaches only an order a ticket
+  ticket, once, in the regular session, carrying the Send's signed unlock proof
+(`live_unlock.proof`); a cancel reaches only an order a ticket
   of its own sent, after Schwab's own order says it can be cancelled. It ships
   `mode = "off"`, and until the
   operator turns `live` on the app is paper-only: nothing else may place,

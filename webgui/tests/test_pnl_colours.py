@@ -40,9 +40,6 @@ CEILING = {
     # and the Calculator matrix's light profit text.
     "pages/structure.py": 2,
     "pages/options/calculator.py": 1,
-    # UI-04: the entry panel and the leg editor still carry the old navy kit.
-    "pages/options/entry_panel.py": 2,
-    "pages/options/leg_editor.py": 2,
     # Rescue's heat scale runs green, amber, ORANGE, red: the orange step sits
     # between the theme's warning and negative and has no token of its own.
     "pages/options/rescue.py": 1,

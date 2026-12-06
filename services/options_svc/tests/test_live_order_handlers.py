@@ -15,7 +15,7 @@ import requests
 
 from services.options_svc import live_order_handlers as h
 from services.options_svc import live_order_store as store
-from shared import live_order, live_orders_config
+from shared import live_order, live_orders_config, live_unlock_proof
 
 CT = ZoneInfo("America/Chicago")
 NOW = _dt.datetime(2026, 11, 6, 10, 0, tzinfo=CT).timestamp()      # a Friday, in session
@@ -129,6 +129,7 @@ def env(monkeypatch, tmp_path):
         "debit": {"target_pct": 100.0, "stop_pct": 50.0},
         "credit": {"target_pct": 50.0, "stop_pct": 100.0}})
     monkeypatch.setattr(store.repo_paths, "LIVE_ORDERS_DB", tmp_path / "live_orders.db")
+    monkeypatch.setenv("PROXY_SHARED_SECRET", "test-secret")   # the unlock proof's key (SE-201)
     return types.SimpleNamespace(proxy=proxy, rows=rows, clock=clock, cfg=cfg, bus=FakeBus())
 
 
@@ -145,8 +146,11 @@ def _preview(env, **kw):
     return env.bus.views.get(live_order.ticket_key(args["ticket_id"]))
 
 
-def _place(env, ticket_id=TID):
-    h.handle(env.bus, _cmd("place", {"ticket_id": ticket_id}, base=env.clock["now"]))
+def _place(env, ticket_id=TID, proof="signed"):
+    if proof == "signed":
+        proof = live_unlock_proof.sign(ticket_id, now=env.clock["now"])
+    h.handle(env.bus, _cmd("place", {"ticket_id": ticket_id, "proof": proof},
+                           base=env.clock["now"]))
     return env.bus.views.get(live_order.ticket_key(ticket_id))
 
 
@@ -280,7 +284,8 @@ def test_place_sends_the_stored_order_once(env):
 def test_place_never_takes_the_order_from_the_command(env):
     _preview(env)
     h.handle(env.bus, _cmd("place", {"ticket_id": TID, "order": {"price": "0.05"},
-                                     "account_hash": "HASH-2878"}))
+                                     "account_hash": "HASH-2878",
+                                     "proof": live_unlock_proof.sign(TID, now=NOW)}))
     (sent,) = env.proxy.posts("/orders/place")
     assert sent[2]["account_hash"] == "HASH-1191"
     assert sent[2]["order"]["price"] == "1.50"
@@ -297,6 +302,25 @@ def test_place_refusals_send_nothing(env, setup, said):
     _preview(env)
     setup(env)
     v = _place(env)
+    assert said in v["error"]
+    assert env.proxy.posts("/orders/place") == []
+    assert store.get(TID)["status"] == "previewed"
+
+
+@pytest.mark.parametrize("proof, said", [
+    (None, "no proof"),
+    ("forged", "does not match"),
+    ("other ticket", "does not match"),
+    ("stale", "too old"),
+])
+def test_place_without_the_authenticator_proof_sends_nothing(env, proof, said):
+    """Audit SE-201: the code was asked by the page only; a ``place`` from
+    anywhere else was sent."""
+    _preview(env)
+    proof = {"forged": f"{int(NOW)}." + "0" * 64,
+             "other ticket": live_unlock_proof.sign("u" * len(TID), now=NOW),
+             "stale": live_unlock_proof.sign(TID, now=NOW - 31)}.get(proof, proof)
+    v = _place(env, proof=proof)
     assert said in v["error"]
     assert env.proxy.posts("/orders/place") == []
     assert store.get(TID)["status"] == "previewed"

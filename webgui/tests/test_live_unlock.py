@@ -122,3 +122,48 @@ def test_an_older_credentials_file_reads_with_no_unlock(tmp_path, monkeypatch):
                                 "last_totp_counter": 5}), encoding="utf-8")
     monkeypatch.setattr(auth_store, "DEFAULT_PATH", path)
     assert auth_store.load().live_unlock_date == ""
+
+
+# ── the proof the service checks (audit SE-201) ─────────────────────────────
+
+@pytest.fixture
+def secret(monkeypatch):
+    monkeypatch.setenv("PROXY_SHARED_SECRET", "test-secret")
+    live_unlock.reset_recent()
+    yield
+    live_unlock.reset_recent()
+
+
+def _verifies(proof, ticket="t1", at=T0):
+    from shared import live_unlock_proof
+    return live_unlock_proof.verify(ticket, proof, max_age_sec=30, now=at) is None
+
+
+def test_no_proof_before_the_code_is_accepted(creds, secret):
+    assert live_unlock.proof("t1", SESSION, T0) is None
+    assert not live_unlock.unlock("000000", CLIENT, T0, session=SESSION)
+    assert live_unlock.proof("t1", SESSION, T0) is None
+
+
+def test_a_daily_unlock_signs_that_sign_ins_sends_all_day(creds, secret):
+    assert live_unlock.unlock(_code(T0), CLIENT, T0, session=SESSION)
+    assert _verifies(live_unlock.proof("t1", SESSION, T0 + 3), at=T0 + 3)
+    assert _verifies(live_unlock.proof("t1", SESSION, T0 + 3600), at=T0 + 3600)
+    assert live_unlock.proof("t1", "signed.session.cookie.B", T0 + 3) is None
+    assert live_unlock.proof("t1", None, T0 + 3) is None
+
+
+def test_every_send_signs_once_per_code(creds, secret, monkeypatch):
+    monkeypatch.setattr(live_orders_config, "load",
+                        lambda: {**live_orders_config.DEFAULTS, "totp": "every_send"})
+    assert live_unlock.unlock(_code(T0), CLIENT, T0, session=SESSION)
+    assert _verifies(live_unlock.proof("t1", SESSION, T0 + 10), at=T0 + 10)
+    assert live_unlock.proof("t1", SESSION, T0 + 11) is None      # the code is spent
+
+
+def test_every_send_does_not_sign_a_code_left_too_long(creds, secret, monkeypatch):
+    monkeypatch.setattr(live_orders_config, "load",
+                        lambda: {**live_orders_config.DEFAULTS, "totp": "every_send"})
+    assert live_unlock.unlock(_code(T0), CLIENT, T0, session=SESSION)
+    late = T0 + live_orders_config.ticket_ttl_sec() + 1
+    assert live_unlock.proof("t1", SESSION, late) is None

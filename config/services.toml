@@ -108,3 +108,7 @@ restart_reset_sec = 3600
 # back in full if it is asked for again. $SPX, SPY and QQQ are rebuilt every
 # minute in the session and kept. 0 keeps every symbol all day. Read on each rebuild.
 idle_min = 20
+# Keep each kept grid packed: four numbers a strike (about 32 bytes) instead of a
+# dictionary (about 300), which took the three permanent symbols to about 564 MB
+# by the close. The Gamma page is the same either way. Read on each rebuild.
+pack = true

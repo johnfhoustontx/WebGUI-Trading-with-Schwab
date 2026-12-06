@@ -2299,8 +2299,8 @@ no time or is older than <code>max_command_age_sec</code> (30).</p>
 </tr>
 <tr>
 <td><code>place</code></td>
-<td><code>ticket_id</code></td>
-<td>Sends a <code>previewed</code> ticket once: mode <code>live</code>, the regular session, not expired, the order unchanged (a digest), the size inside the ceilings. Claimed with one conditional UPDATE, then ONE POST to <code>/orders/place</code>. Ends <code>sent</code>, <code>rejected</code> or <code>unknown</code> (settled by listing the account's orders: exactly one match on legs and price)</td>
+<td><code>ticket_id</code>, <code>proof</code></td>
+<td>Sends a <code>previewed</code> ticket once: mode <code>live</code>, a signed <code>proof</code> that the Send passed the authenticator code (<code>shared/live_unlock_proof.py</code>; refused when missing, for another ticket, or older than <code>max_command_age_sec</code>), the regular session, not expired, the order unchanged (a digest), the size inside the ceilings. Claimed with one conditional UPDATE, then ONE POST to <code>/orders/place</code>. Ends <code>sent</code>, <code>rejected</code> or <code>unknown</code> (settled by listing the account's orders: exactly one match on legs and price)</td>
 </tr>
 <tr>
 <td><code>status</code></td>

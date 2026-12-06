@@ -56,6 +56,7 @@ from pages import fmt as _fmt
 from pages import ui_kit as kit
 
 from . import entry as _entry
+from . import theme as _t
 from . import strategies as S
 
 _KEYS = ("option_type", "side", "strike", "expiry", "qty", "premium")
@@ -217,19 +218,29 @@ def coerce_choice(value, options):
 # button skins that used to sit here (``remove`` / ``remove_off`` / ``add`` /
 # ``reset``) went on 2026-09-20 with the buttons they painted: the kit paints
 # those now, and a token nothing reads is worse than no token.
-DEFAULT_LEG_TOKENS = {
-    "frame": "border border-[#213152] rounded-[2px] bg-[rgba(9,14,20,.55)]",
-    "eyebrow": "text-[8px] tracking-[.14em] text-[#7f8db0] whitespace-nowrap truncate",
-    "num": "text-[10px] text-[#7189a0]",
-    "delta": "text-[11px] text-[#cdd8ee] whitespace-nowrap",
-    # The one-click toggles (SIDE, TYPE, the strike steppers) and the
-    # typed-price reset.
-    "toggle": "text-[10px] tracking-[.12em] border rounded-[2px]",
-    "side_long": "text-[#22d3ee] border-[#22d3ee]",
-    "side_short": "text-[#2dd4a7] border-[#2dd4a7]",
-    "step": "text-[12px] text-[#9db0c2]",
-    "manual": "text-[11px] text-[#fbbf24]",
-}
+def _leg_tokens(theme):
+    """The leg strip's classes, built from the theme (audit UI-04). The side
+    colours are the Calculator family's long / short readings (``[calc]``
+    accent and pos) and the typed-price amber is the theme's warning colour."""
+    p, s, c = theme["palette"], theme["semantic"], theme["calc"]
+    small = _t.normalize_size(theme["typography"]["small"])
+    return {
+        "frame": f"border border-[{p['card_border']}] rounded-[8px] bg-[{p['input_bg']}]",
+        "eyebrow": (f"text-[{small}] tracking-[.08em] text-[{p['muted']}] "
+                    "whitespace-nowrap truncate"),
+        "num": f"text-[11px] text-[{p['icon']}]",
+        "delta": f"text-[11px] text-[{p['text']}] whitespace-nowrap",
+        # The one-click toggles (SIDE, TYPE, the strike steppers) and the
+        # typed-price reset.
+        "toggle": "text-[11px] tracking-[.08em] border rounded-[6px]",
+        "side_long": f"text-[{c['accent']}] border-[{c['accent']}]",
+        "side_short": f"text-[{c['pos']}] border-[{c['pos']}]",
+        "step": f"text-[12px] text-[{p['muted']}]",
+        "manual": f"text-[11px] text-[{s['warning']}]",
+    }
+
+
+DEFAULT_LEG_TOKENS = _leg_tokens(_t.THEME)
 
 
 _LAYOUTS = ("row", "table")

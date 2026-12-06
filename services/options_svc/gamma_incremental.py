@@ -28,6 +28,7 @@ import logging
 import math
 import threading
 import time
+from collections.abc import Mapping
 
 from services.options_svc import gamma_window as _gw
 from shared import service_limits
@@ -180,7 +181,7 @@ def _ladder_cells(grid):
     so a filled row would be indistinguishable from a genuine one.
     """
     out = {}
-    if not isinstance(grid, dict):
+    if not isinstance(grid, Mapping):   # a dict or a packed memo grid (EF-01)
         return out
     for raw_strike, cell in grid.items():
         try:

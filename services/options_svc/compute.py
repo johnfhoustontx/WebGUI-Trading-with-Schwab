@@ -59,6 +59,7 @@ from services.options_svc import commission  # noqa: E402  (round-trip $ for the
 from services.options_svc import forward_grid as _forward  # noqa: E402  (the heatmaps' projected afternoon)
 from services.options_svc import gamma_window as _gw  # noqa: E402  (the gamma display window + scale lock)
 from services.options_svc import gamma_incremental as _gi  # noqa: E402  (per-row gamma work, audit EF-02)
+from services.options_svc import packed_grid as _pg  # noqa: E402  (the gamma memo's packed grids, audit EF-01)
 from services.options_svc import greeks_census as _census  # noqa: E402  (a chain with no Greeks at all)
 from services.options_svc import idea_ledger as _ideas  # noqa: E402  (posted-idea rows stay out of the user's book)
 from services.options_svc import ledger_exits as _ledger_exits  # noqa: E402  (the Ledger's exit decision, hourly and live)
@@ -4004,14 +4005,7 @@ _level_track = _gi.level_track
 _window_around = _gw.window_around
 
 
-def _crop_grid(grid, keep):
-    """Return ``grid`` restricted to keys in ``keep`` (a set of float strikes).
-
-    ``grid`` maps strike(float) -> cell. Non-dict / empty grids pass through
-    unchanged. ``keep=None`` means no crop."""
-    if keep is None or not isinstance(grid, dict) or not grid:
-        return grid
-    return {k: v for k, v in grid.items() if k in keep}
+_crop_grid = _pg.crop   # a packed memo grid comes back plain (audit EF-01)
 
 
 def _crop_gamma_views(views, spot, n_side=None):
@@ -4038,20 +4032,19 @@ def _crop_gamma_views(views, spot, n_side=None):
         # All strikes present anywhere (current grid + every history-row grid).
         all_strikes = set(grid.keys())
         for r in rows:
-            if len(r) > 6 and isinstance(r[6], dict):
+            if len(r) > 6 and isinstance(r[6], _pg.GRID_TYPES):
                 all_strikes.update(r[6].keys())
         path_spots = [r[1] for r in rows
                       if len(r) > 1 and isinstance(r[1], (int, float))]
         keep = _gw.crop_keep(all_strikes, spot, path_spots, n_side, edge)
-        if keep is None:
-            continue  # no usable spot → leave grids untouched (can't window safely)
-        # Crop the current per-strike grid used for the bars.
+        # Crop the current grid used for the bars. keep=None (no usable spot) crops
+        # nothing, but a packed memo grid still comes back as a plain dict.
         if grid:
             data["gex"] = _crop_grid(grid, keep)
         # Crop each history row's grid (index 6). Rows are tuples → rebuild.
         cropped_rows = []
         for r in rows:
-            if len(r) > 6 and isinstance(r[6], dict) and r[6]:
+            if len(r) > 6 and isinstance(r[6], _pg.GRID_TYPES) and r[6]:
                 r = tuple(r[:6]) + (_crop_grid(r[6], keep),) + tuple(r[7:])
             cropped_rows.append(r)
         entry["history"] = cropped_rows
@@ -4313,7 +4306,7 @@ def _history_rows_incremental(gh, conn, symbol, vstr, session_date):
             # ignore this duplicate full load (identical data).
             pass
         elif new_rows:
-            ent["rows"].extend(new_rows)
+            ent["rows"].extend(_pg.pack_rows(new_rows))   # audit EF-01
             ent["last_ts"] = new_rows[-1][0]
         elif since is None:
             ent["rows"] = []

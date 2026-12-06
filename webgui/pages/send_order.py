@@ -536,7 +536,14 @@ def _ticket_page(view_id: str, source: dict, client: str) -> None:
         if not send_ready(t, st["quote"], time.time())[0]:
             kit.toast("warn", "The preview is no longer valid; preview again")
             return
-        if _request("place", {"ticket_id": t["ticket_id"]}):
+        signed = live_unlock.proof(t["ticket_id"],
+                                   live_unlock.session_of(ui.context.client.request))
+        if signed is None:              # the code was not passed for this Send
+            code_in.value = ""
+            code_error.text = ""
+            code_dlg.open()
+            return
+        if _request("place", {"ticket_id": t["ticket_id"], "proof": signed}):
             st["ticket"] = {**t, "status": "sending"}
             _paint_ticket()
 

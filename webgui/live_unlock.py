@@ -20,6 +20,11 @@ It is the sign-in's own second factor, held to the sign-in's own rules:
   (``login_page.lockout_state``), and a locked-out address cannot try at all,
   so the code box cannot be guessed at.
 
+The service checks it too (audit SE-201): ``proof`` signs the ticket at a
+Send this sign-in has unlocked (``shared/live_unlock_proof.py``), and the
+service refuses a ``place`` without that signature. In ``every_send`` mode an
+accepted code signs ONE Send, within ``ticket_ttl_sec`` of the code.
+
 Lives beside ``auth.py`` and ``login_page.py``: the credential primitives stay
 in these files and nowhere else.
 """
@@ -36,7 +41,7 @@ import auth
 import auth_middleware
 import auth_store
 import login_page
-from shared import live_orders_config
+from shared import live_orders_config, live_unlock_proof
 
 log = logging.getLogger(__name__)
 
@@ -45,6 +50,16 @@ _CT = ZoneInfo("America/Chicago")
 #: What the page shows on a refusal: one sentence for every reason, as the
 #: sign-in does, so the box tells a guesser nothing.
 REFUSED = "That code was not accepted."
+
+
+# Codes accepted in this process, by session digest, for ``every_send``: each
+# signs one Send. Process memory on purpose: a restart asks again.
+_RECENT: dict = {}
+
+
+def reset_recent():
+    """Forget accepted codes (test helper)."""
+    _RECENT.clear()
 
 
 def _today(now: float) -> str:
@@ -113,5 +128,23 @@ def unlock(code: str | None, client: str, now: float | None = None,
         log.warning("Could not record the live-order unlock: %s", exc)
         return False
     lockout.record_success(client)
+    if session_tag(session):
+        _RECENT[session_tag(session)] = at
     log.info("Live orders unlocked for %s until the end of the Central day", client)
     return True
+
+
+def proof(ticket_id: str, session: str | None, now: float | None = None) -> str | None:
+    """The signature the service needs to place ``ticket_id``, or None when this
+    sign-in has not passed the code for this Send (ask for it again)."""
+    at = time.time() if now is None else now
+    tag = session_tag(session)
+    if not tag:
+        return None
+    if live_orders_config.totp_mode() == "every_send":
+        accepted = _RECENT.pop(tag, None)
+        if accepted is None or not 0 <= at - accepted <= live_orders_config.ticket_ttl_sec():
+            return None
+    elif needed(at, session):
+        return None
+    return live_unlock_proof.sign(ticket_id, now=at)
