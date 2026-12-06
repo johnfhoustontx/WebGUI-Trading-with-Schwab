@@ -514,7 +514,7 @@ before reloading: a bad Caddyfile takes **both** existing sites down.
 Then finish:
 
 - [ ] `https://live.neuralstrike.co/desk` loads over TLS (Caddy will request the
-      certificate on reload; DNS already resolves to 63.141.255.25)
+      certificate on reload; DNS already resolves to <vps2 public IP>)
 - [ ] `https://live.neuralstrike.co/robots.txt` returns `Disallow: /`
 - [ ] `https://neuralstrike.co/live.html` shows the grid — **it will show empty
       tiles until the first in-window capture**, since prod's

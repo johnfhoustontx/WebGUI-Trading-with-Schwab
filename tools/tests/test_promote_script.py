@@ -40,6 +40,7 @@ case "$*" in
     echo "NICEGUI_LIVE_PORT='8501'"
     echo "SERVICE_PORTS='8210 8211 8212 8213 8215 8216'"
     echo "SERVICE_NAMES='sentiment options portfolio trade market news'"
+    echo "LIVE_SYSTEM_UNIT='${FAKE_LIVE_UNIT:-/nonexistent/live.service}'"
     ;;
   "-m pip install --dry-run"*) [ -z "${FAIL_DRYRUN:-}" ] || exit 1 ;;
   "-m pip install"*)
@@ -66,6 +67,11 @@ esac
 '''
 
 FAKE_SS = "#!/usr/bin/env bash\nexit 0\n"       # nothing listening
+
+FAKE_SUDO = r'''#!/usr/bin/env bash
+echo "sudo $*" >> "$CALLS"
+[ -z "${FAIL_SUDO:-}" ]
+'''
 
 
 _PLAIN = ("-c", "core.autocrlf=false", "-c", "core.fileMode=false")
@@ -111,6 +117,7 @@ class Sandbox:
         _write_exec(self.prod / ".venv" / "bin" / "python", FAKE_PYTHON)
         _write_exec(self.stubs / "systemctl", FAKE_SYSTEMCTL)
         _write_exec(self.stubs / "ss", FAKE_SS)
+        _write_exec(self.stubs / "sudo", FAKE_SUDO)
         self.first = _git(self.prod, "rev-parse", "HEAD")
 
     def publish(self, *, lock=None, text="two\n"):
@@ -217,6 +224,39 @@ def test_a_promote_moves_the_code_restarts_and_probes_every_process(box):
         assert name in probed, name
     for port in (8210, 8211, 8212, 8213, 8215, 8216):
         assert f"http://127.0.0.1:{port}/health" in probed
+
+
+def test_no_system_unit_means_no_sudo(box):
+    """Until the owner installs the public website's system unit, a promote is
+    exactly what it was: no sudo call at all."""
+    box.publish()
+    r = box.run()
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert not [c for c in box.log() if c.startswith("sudo")]
+
+
+def test_an_installed_system_unit_is_restarted_after_the_stack(box, tmp_path):
+    unit = tmp_path / "trading-prod-webgui_live.service"
+    unit.write_text("[Unit]\n")
+    box.publish()
+    r = box.run(FAKE_LIVE_UNIT=unit.as_posix())
+    assert r.returncode == 0, r.stdout + r.stderr
+    log = box.log()
+    sudo = [i for i, c in enumerate(log) if c.startswith("sudo")]
+    assert [log[i] for i in sudo] == [
+        "sudo -n /usr/bin/systemctl restart trading-prod-webgui_live.service"]
+    start = next(i for i, c in enumerate(log) if c.startswith("systemctl") and " start " in c)
+    assert sudo[0] > start, "restarted on the new code, after the stack is up"
+
+
+def test_a_failed_website_restart_warns_and_the_promote_stands(box, tmp_path):
+    unit = tmp_path / "live.service"
+    unit.write_text("[Unit]\n")
+    new = box.publish()
+    r = box.run(FAKE_LIVE_UNIT=unit.as_posix(), FAIL_SUDO=1)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert box.head() == new and "ROLLED BACK" not in r.stdout
+    assert "could not restart trading-prod-webgui_live.service" in r.stdout
 
 
 def test_the_fetch_comes_before_the_stop_and_nothing_fetches_after_it(box):

@@ -335,15 +335,36 @@ def test_restart_command_uses_the_spec_name_verbatim():
     assert cmd[-1] == f"trading-{status.ENV_NAME}-options_svc"
 
 
-def test_restart_command_is_user_scoped_never_system():
-    """`--user` is what keeps this working with NO polkit rule and NO sudoers
-    entry. Dropping it would need root for a network-facing app."""
+def test_restart_command_is_user_scoped_never_system(monkeypatch):
+    """`--user` is what keeps this working with NO polkit rule. Dropping it
+    would need root for a network-facing app. (The public website's system
+    unit, once installed, is the one exception, pinned below.)"""
+    import repo_paths
+    monkeypatch.setattr(repo_paths, "live_is_system_unit", lambda: False)
     for tgt in status.component_targets():
         spec = status.restart_spec(tgt)
         if spec is None:
             continue
         cmd = status.restart_command(spec)
         assert cmd[:3] == ["systemctl", "--user", "restart"], cmd
+
+
+def test_the_system_unit_website_restarts_through_its_one_sudoers_grant(monkeypatch):
+    """Audit SE-09. The argv must be EXACTLY what the sudoers rule names
+    (deploy/systemd/generate_units.sudoers_text): sudo matches it word for word.
+    Every other unit stays a user restart."""
+    import repo_paths
+    monkeypatch.setattr(repo_paths, "live_is_system_unit", lambda: True)
+    live = status.restart_command(status.restart_spec(_target("peer", "peer")))
+    unit = f"trading-{status.ENV_NAME}-webgui_live.service"
+    assert live == ["sudo", "-n", "/usr/bin/systemctl", "restart", unit]
+    import sys
+    import pathlib
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]))
+    from deploy.systemd import generate_units
+    assert " ".join(live[2:]) in generate_units.sudoers_text("x")
+    other = status.restart_command(status.restart_spec(_target("proxy", "proxy")))
+    assert other[:3] == ["systemctl", "--user", "restart"]
 
 
 def test_restart_command_carries_no_windows_machinery():

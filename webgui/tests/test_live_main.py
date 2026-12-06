@@ -1204,3 +1204,18 @@ def test_the_dossier_route_hands_its_ticker_to_the_page(monkeypatch):
     _live_builders()["/ticker"](symbol="mu")
     _live_builders()["/opening-scalp"]()
     assert seen == [("symbol", {"symbol": "mu"}), ("opening-scalp", {})]
+
+
+# --- audit SE-09: the stack's secrets are not this process's to read ----------
+
+def test_a_readable_stack_env_is_warned_about(tmp_path):
+    import live_main
+    env = tmp_path / ".env"
+    env.write_text("PROXY_SHARED_SECRET=x\n")
+    said = live_main.isolation_warning(env)
+    assert said and "SE-09" in said and str(env) in said
+
+
+def test_an_unreadable_or_absent_env_says_nothing(tmp_path):
+    import live_main
+    assert live_main.isolation_warning(tmp_path / "missing.env") is None

@@ -4,7 +4,37 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-06 (**Nineteenth batch of audit fixes, the last: one disclaimer, one footer, one head block (UI-17/22).**)
+**Last updated:** 2026-12-06 (**The audit's three owner decisions: the public site's own user (SE-09), the box addresses out of the repo (SE-202), a memory cap on `options_svc` (EF-01).**)
+
+- **The public website can run under its own user (SE-09).** A `--user` unit
+  cannot hide files from its own process here, so `webgui_live` could read the
+  stack's `.env`, the Schwab tokens and every store. The generator now also
+  renders it as a system unit: `DynamicUser`, an empty `/home` with only the
+  checkout's code, `config/`, `deploy/site/` and `.venv` bound read-only, no
+  capabilities, NiceGUI storage under `/var/lib/trading-prod-webgui_live`, and
+  the standby `ExecCondition` kept. `systemd-analyze security` rates it 3.0
+  (OK) on prod. Installing it is the owner's: `generate_units.py --install`
+  stages the unit and a one-line sudoers grant in `~/.config/neuralstrike/system/`
+  and prints the six commands (runbook section 8). From then on the user unit
+  is retired, and promote, Status → Restart, Settings → Configuration's restart,
+  the standby takeover, stand-down and become-standby reach the unit through
+  `sudo -n /usr/bin/systemctl restart|start|stop` of it alone. Until it is
+  installed, `live_main` logs at start that it can still read `.env`.
+- **No box address in the repo (SE-202).** `config/standby.toml` and
+  `shared/standby_config.DEFAULTS` are blank; each box keeps its own addresses
+  in `config/local/standby.toml`, which the nightly sync never restores. The
+  watch alerts every morning while any address is missing
+  (`standby_config.missing_addresses`). The fence still fails open on an
+  unknown address, so a missing file does not hold the stack. The addresses and
+  the tailnet name were scrubbed from five docs and a test; git history keeps
+  them.
+- **`options_svc` has a memory cap (EF-01).** `MemoryHigh=1536M`,
+  `MemoryMax=2048M`: throttled first, killed only past 2 G, so a runaway is the
+  one service restarted rather than the OOM killer's pick. The three capped
+  units' pairs moved into `config/services.toml [memory]` (Settings →
+  Configuration, read-only there) through `shared/service_limits.memory_caps`.
+
+**Prior —** 2026-12-06 (**Nineteenth batch of audit fixes, the last: one disclaimer, one footer, one head block (UI-17/22).**)
 
 - **One disclaimer, the owner's wording.** "Educational and simulation
   software, not investment advice. This site places no orders." The old

@@ -40,16 +40,16 @@ DEFAULTS = {
     "watch": {
         "status_max_age_h": 26,
     },
+    # The two boxes. Their addresses (ssh targets, public IP, the proxy's
+    # tailnet health URL) are NOT here or in the tracked file: the repo is
+    # public (audit SE-202). Each box keeps them in its own
+    # config/local/standby.toml, which the nightly sync never overwrites
+    # (tools/standby_sync.SKIP_RESTORE). Blank means unknown: the start fence
+    # then allows the start ("not evidence") and prod's morning watch alerts.
     "boxes": {
-        "vps2": {
-            "ssh": ["trading-prod-2", "63.141.255.25"],
-            "public_ip": "63.141.255.25",
-            "proxy_health": "https://trading-prod-2.tail3050ed.ts.net:8100/health",
-        },
+        "vps2": {"ssh": [], "public_ip": "", "proxy_health": ""},
         "vps3": {
-            "ssh": ["trading-standby", "192.227.249.22"],
-            "public_ip": "192.227.249.22",
-            "proxy_health": "https://trading-standby.tail3050ed.ts.net:8100/health",
+            "ssh": [], "public_ip": "", "proxy_health": "",
             "mail_hosts": ["mail.neuralstrike.co", "autodiscover.neuralstrike.co",
                            "autoconfig.neuralstrike.co"],
             "mail_http_port": 8080,
@@ -153,6 +153,17 @@ def boxes() -> dict:
             "proxy_health": str(entry.get("proxy_health", "")),
         }
     return out or {k: dict(v) for k, v in DEFAULTS["boxes"].items()}
+
+
+# The address fields every box needs; blank in the tracked file (audit SE-202).
+ADDRESS_FIELDS = ("ssh", "public_ip", "proxy_health")
+
+
+def missing_addresses() -> list:
+    """``["vps3 public_ip", ...]``: each box's address field that is blank,
+    in the file's order. Empty when config/local/standby.toml supplies them."""
+    return [f"{name} {field}" for name, entry in boxes().items()
+            for field in ADDRESS_FIELDS if not entry.get(field)]
 
 
 # A box may run a mail server of its own (Mailcow in Docker, on vps3) whose web

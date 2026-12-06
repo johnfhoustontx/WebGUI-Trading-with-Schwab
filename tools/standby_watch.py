@@ -158,6 +158,18 @@ def main() -> int:
     except Exception as exc:  # noqa: BLE001 - the standby check below still runs
         print(f"standby_watch: takeover check failed ({type(exc).__name__}: {exc})")
     try:
+        missing = standby_config.missing_addresses()
+    except Exception as exc:  # noqa: BLE001 - the standby check below still runs
+        missing = [f"(could not read: {type(exc).__name__})"]
+    if missing:
+        # Without them the start fence cannot tell which box is prod and allows
+        # the start: no outage, but no split-brain guard (audit SE-202).
+        print(f"standby_watch: box addresses missing: {', '.join(missing)}")
+        _alert(["The box addresses are missing: " + ", ".join(missing) + ".",
+                "Put them in config/local/standby.toml on each box; until then the "
+                "start fence cannot tell which box is prod."],
+               title="The box addresses are missing")
+    try:
         _name, entry = standby_config.peer(identity)
         targets = [t for t in entry.get("ssh") or [] if isinstance(t, str) and t]
         if not targets:
@@ -165,7 +177,7 @@ def main() -> int:
     except ValueError as exc:
         print(f"standby_watch: standby config unusable ({exc})")
         _alert(["The standby's configuration is unusable, so prod cannot check it.",
-                f"Reason: {exc}", "Fix config/standby.toml."],
+                f"Reason: {exc}", "Fix config/local/standby.toml."],
                title="The standby check is unusable")
         return 0
     settings = standby_config.sync_settings()

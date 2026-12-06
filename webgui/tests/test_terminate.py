@@ -597,3 +597,48 @@ def test_the_page_builds_no_control_of_its_own():
     src = inspect.getsource(terminate)
     for banned in ("ui.button(", "ui.dialog(", "ui.notify("):
         assert banned not in src, banned
+
+
+# --- audit SE-09: the website's system unit is outside the target -------------
+
+def test_without_a_system_unit_the_stop_is_the_target_alone(monkeypatch):
+    import repo_paths
+    monkeypatch.setattr(repo_paths, "live_is_system_unit", lambda: False)
+    assert terminate.live_stop_command() is None
+    calls = []
+    monkeypatch.setattr(terminate.subprocess, "run", lambda *a, **k: calls.append(a[0]))
+    monkeypatch.setattr(terminate.subprocess, "Popen", lambda *a, **k: calls.append(a[0]))
+    terminate._spawn_stop()
+    assert calls == [terminate.stop_command()]
+
+
+def test_a_system_unit_website_is_stopped_first_through_its_sudoers_grant(monkeypatch):
+    # Stopping the user target leaves a system unit serving; the website goes
+    # first and synchronously, before the target stop takes this process down.
+    import repo_paths
+    from repo_paths import ENV_NAME
+    monkeypatch.setattr(repo_paths, "live_is_system_unit", lambda: True)
+    live = ["sudo", "-n", "/usr/bin/systemctl", "stop",
+            f"trading-{ENV_NAME}-webgui_live.service"]
+    assert terminate.live_stop_command() == live
+    calls = []
+    monkeypatch.setattr(terminate.subprocess, "run",
+                        lambda argv, **k: calls.append(("run", argv, k.get("timeout"))))
+    monkeypatch.setattr(terminate.subprocess, "Popen",
+                        lambda argv, **k: calls.append(("popen", argv, None)))
+    terminate._spawn_stop()
+    assert calls[0][:2] == ("run", live) and calls[0][2]
+    assert calls[1][:2] == ("popen", terminate.stop_command())
+
+
+def test_a_failed_website_stop_still_stops_the_stack(monkeypatch):
+    import repo_paths
+    monkeypatch.setattr(repo_paths, "live_is_system_unit", lambda: True)
+    popened = []
+
+    def boom(*a, **k):
+        raise OSError("sudo missing")
+    monkeypatch.setattr(terminate.subprocess, "run", boom)
+    monkeypatch.setattr(terminate.subprocess, "Popen", lambda argv, **k: popened.append(argv))
+    terminate._spawn_stop()
+    assert popened == [terminate.stop_command()]

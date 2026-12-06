@@ -7,9 +7,9 @@
 
 On 2026-08-30 the original VPS was suspended by its provider and the whole stack
 went dark until a replacement was built and restored by hand from a backup. The
-replacement, vps2 (63.141.255.25, tailnet `trading-prod-2`), is on the same
+replacement, vps2 (<vps2 public IP>, tailnet `trading-prod-2`), is on the same
 Kansas City network (Nocix). On 2026-11-22 the operator bought a second box on a
-different provider, **vps3** (RackNerd, 192.227.249.22, tailnet `trading-standby`,
+different provider, **vps3** (RackNerd, <vps3 public IP>, tailnet `trading-standby`,
 ssh alias `vps3`), and hardened it the same day.
 
 The operator's goal, in their words: "in the event of VPS2 failing I need VPS3 to
@@ -88,7 +88,7 @@ Target: the stack serving again about 15 minutes after the decision, plus DNS.
   One generation is about 4.2 GB as a plain folder in `~/backups/` on vps2.
 - **The repo is public on GitHub**, so vps3 can fetch code without a credential.
 - **DNS is at Wix** (`ns10/ns11.wixdns.net`). Every name (`@`, `www` by CNAME,
-  `app`, `live`, `cos`) is an A record to 63.141.255.25. Only the operator can
+  `app`, `live`, `cos`) is an A record to <vps2 public IP>. Only the operator can
   change them.
 - **Configurable by default** (CLAUDE.md): times, paths and limits go in a config
   file with a `config_schema.py` entry.
@@ -267,7 +267,7 @@ standby is the thing being used.
 
 1. **Refuses while vps2 still answers** (*builder-check finding; my call*). It
    probes three ways and refuses if ANY answers: the proxy's health through
-   `tailscale serve` (`https://trading-prod-2.tail3050ed.ts.net:8100/health`, the
+   `tailscale serve` (`https://trading-prod-2.<tailnet>.ts.net:8100/health`, the
    proxy itself listens on loopback only), the app's login page at the PEER's
    public IP (`app.` host sent to that address, never looked up by name, so the
    probe hits the peer whichever way DNS points), and the peer's public ssh port.
@@ -286,7 +286,7 @@ standby is the thing being used.
      peer's probes and the tailnet Authorize link reach this box's proxy
    - `sudo` the Caddyfile generator's `--install`, then validate and reload
      Caddy (already running on vps3 for the mail host)
-   - at Wix: change the A records for `@`, `app`, `live`, `cos` to 192.227.249.22
+   - at Wix: change the A records for `@`, `app`, `live`, `cos` to <vps3 public IP>
    - sign in to Schwab again from Status → Authorize if the restored sign-in is
      past its 7 days
    - re-point the workstation tasks (backup pull, social cards pull) from `vps2`
@@ -372,14 +372,14 @@ keep = 3                # generations kept on the standby
 generations = "~/standby/generations"
 
 [boxes.vps2]
-ssh = ["trading-prod-2", "63.141.255.25"]   # tried in order
-public_ip = "63.141.255.25"
-proxy_health = "https://trading-prod-2.tail3050ed.ts.net:8100/health"
+ssh = ["trading-prod-2", "<vps2 public IP>"]   # tried in order
+public_ip = "<vps2 public IP>"
+proxy_health = "https://trading-prod-2.<tailnet>.ts.net:8100/health"
 
 [boxes.vps3]
-ssh = ["trading-standby", "192.227.249.22"]
-public_ip = "192.227.249.22"
-proxy_health = "https://trading-standby.tail3050ed.ts.net:8100/health"
+ssh = ["trading-standby", "<vps3 public IP>"]
+public_ip = "<vps3 public IP>"
+proxy_health = "https://trading-standby.<tailnet>.ts.net:8100/health"
 ```
 
 Every probe of "the peer" is built from its `[boxes.<peer>]` entry.

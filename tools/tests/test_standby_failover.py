@@ -850,3 +850,72 @@ def test_become_standby_failed_instance_stop_keeps_role(tmp_path):
                            identity_path=ipath, out=lines.append)
     assert rc == 1 and sc.read_identity(ipath) == PROD
     assert (d / "trading-prod.target").exists()
+
+
+# --- audit SE-09: the website's system unit ----------------------------------
+
+_LIVE_START = ["sudo", "-n", "/usr/bin/systemctl", "start"]
+
+
+def test_takeover_starts_the_website_system_unit_when_installed(tmp_path, monkeypatch):
+    # Its ExecCondition kept it down while the box was a standby; nothing else
+    # starts it once the identity says prod.
+    monkeypatch.setattr(gu, "live_is_system_unit", lambda: True)
+    rc, run, lines, *_ = _go(tmp_path)
+    assert rc == 0, lines
+    starts = [c for c in run.calls if c[:4] == _LIVE_START]
+    assert starts == [_LIVE_START + [gu.unit_name("webgui_live")]]
+
+
+def test_takeover_leaves_the_website_to_the_target_without_a_system_unit(tmp_path, monkeypatch):
+    monkeypatch.setattr(gu, "live_is_system_unit", lambda: False)
+    rc, run, *_ = _go(tmp_path)
+    assert rc == 0
+    assert not [c for c in run.calls if c[:1] == ["sudo"]]
+
+
+def test_takeover_fails_loudly_when_the_website_will_not_start(tmp_path, monkeypatch):
+    monkeypatch.setattr(gu, "live_is_system_unit", lambda: True)
+    rc, _run, lines, *_ = _go(tmp_path, run=Fake(
+        fail=lambda argv: _curl_down(argv) or argv[:1] == ["sudo"]))
+    assert rc == 1
+    assert any("sudoers" in x for x in lines)
+
+
+_LIVE_STOP = ["sudo", "-n", "/usr/bin/systemctl", "stop"]
+
+
+def test_stand_down_stops_the_website_system_unit(tmp_path, monkeypatch):
+    # It is outside the user target: stopping the target leaves it serving.
+    monkeypatch.setattr(gu, "live_is_system_unit", lambda: True)
+    rc, run, lines, *_ = _stand_down(tmp_path)
+    assert rc == 0, lines
+    assert [c for c in run.calls if c[:4] == _LIVE_STOP] == [
+        _LIVE_STOP + [gu.unit_name("webgui_live")]]
+
+
+def test_stand_down_reports_a_website_that_will_not_stop(tmp_path, monkeypatch):
+    monkeypatch.setattr(gu, "live_is_system_unit", lambda: True)
+    rc, _run, lines, *_ = _stand_down(tmp_path, run=Fake(fail=lambda a: a[:1] == ["sudo"]))
+    assert rc == 1
+    assert any(gu.unit_name("webgui_live") in x for x in lines)
+
+
+def test_become_standby_stops_the_website_system_unit(tmp_path, monkeypatch):
+    monkeypatch.setattr(gu, "live_is_system_unit", lambda: True)
+    rc, run, lines, _h, ipath = _demote(tmp_path)
+    assert rc == 0, lines
+    assert [c for c in run.calls if c[:4] == _LIVE_STOP] == [
+        _LIVE_STOP + [gu.unit_name("webgui_live")]]
+
+
+def test_become_standby_keeps_the_role_when_the_website_will_not_stop(tmp_path, monkeypatch):
+    monkeypatch.setattr(gu, "live_is_system_unit", lambda: True)
+    rc, _run, _lines, _h, ipath = _demote(tmp_path, run=Fake(fail=lambda a: a[:1] == ["sudo"]))
+    assert rc == 1 and sc.read_identity(ipath) == PROD
+
+
+def test_neither_step_down_touches_sudo_without_a_system_unit(tmp_path, monkeypatch):
+    monkeypatch.setattr(gu, "live_is_system_unit", lambda: False)
+    _rc, run, *_ = _stand_down(tmp_path)
+    assert not [c for c in run.calls if c[:1] == ["sudo"]]

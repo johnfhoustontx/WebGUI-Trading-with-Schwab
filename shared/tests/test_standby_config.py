@@ -5,6 +5,7 @@ Design: docs/plans/2026-11-22-warm-standby-design.md
 import ast
 import os
 import pathlib
+import re
 import sys
 
 import pytest
@@ -35,7 +36,6 @@ def test_defaults_when_file_missing(monkeypatch, tmp_path):
 
 def test_shipped_file_holds_two_boxes_and_two_neighbours():
     assert set(sc.boxes()) == {"vps2", "vps3"}
-    assert sc.boxes()["vps3"]["ssh"] == ["trading-standby", "192.227.249.22"]
     names = [n["name"] for n in sc.neighbours()]
     assert names == ["cos-hub", "neuralstrike-reports"]
     assert sc.neighbours()[1]["files"] == [".config/neuralstrike/claude.env"]
@@ -97,10 +97,11 @@ def test_identity_unreadable_is_none(tmp_path):
     assert sc.read_identity(p) is None
 
 
-def test_peer_is_the_other_box():
+def test_peer_is_the_other_box(monkeypatch, tmp_path):
+    _from(monkeypatch, tmp_path, _LOCAL)
     name, entry = sc.peer(Identity("vps2", "prod", False))
     assert name == "vps3"
-    assert entry["public_ip"] == "192.227.249.22"
+    assert entry["public_ip"] == "10.0.0.3"
     assert sc.peer(Identity("vps3", "standby", False))[0] == "vps2"
 
 
@@ -182,3 +183,56 @@ def test_the_mail_port_is_none_of_this_stacks_own():
     ours = {v for k, v in vars(repo_paths).items()
             if k.endswith("_PORT") and isinstance(v, int)}
     assert sc.MAIL_HTTP_PORT not in ours
+
+
+# ── the box addresses live in config/local, never in the public repo (SE-202) ──
+_LOCAL = """
+[boxes.vps2]
+ssh = ["prod-alias", "10.0.0.2"]
+public_ip = "10.0.0.2"
+proxy_health = "https://prod-alias.example.ts.net:8100/health"
+[boxes.vps3]
+ssh = ["standby-alias", "10.0.0.3"]
+public_ip = "10.0.0.3"
+proxy_health = "https://standby-alias.example.ts.net:8100/health"
+"""
+_ADDRESS = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b|tail[0-9a-f]{6}|\.ts\.net")
+
+
+def test_the_shipped_file_and_defaults_name_no_box_address():
+    """Audit SE-202: the repo is public. The two boxes' addresses, tailnet
+    names and the proxy's tailnet address are each box's own
+    config/local/standby.toml, which the nightly sync never overwrites."""
+    import repo_paths
+    for path in (repo_paths.STANDBY_TOML, pathlib.Path(sc.__file__)):
+        text = path.read_text(encoding="utf-8")
+        assert not _ADDRESS.findall(text), (path.name, _ADDRESS.findall(text))
+    for entry in sc.DEFAULTS["boxes"].values():
+        assert entry["ssh"] == [] and entry["public_ip"] == "" and entry["proxy_health"] == ""
+
+
+def test_the_shipped_file_misses_every_address():
+    assert sc.missing_addresses() == [
+        "vps2 ssh", "vps2 public_ip", "vps2 proxy_health",
+        "vps3 ssh", "vps3 public_ip", "vps3 proxy_health"]
+
+
+def test_a_local_file_supplies_the_addresses(monkeypatch, tmp_path):
+    _from(monkeypatch, tmp_path, _LOCAL)
+    assert sc.missing_addresses() == []
+    assert sc.boxes()["vps3"]["ssh"] == ["standby-alias", "10.0.0.3"]
+
+
+def test_one_blank_address_is_named(monkeypatch, tmp_path):
+    _from(monkeypatch, tmp_path, _LOCAL.replace('public_ip = "10.0.0.3"', 'public_ip = ""'))
+    assert sc.missing_addresses() == ["vps3 public_ip"]
+
+
+def test_the_sync_keeps_each_box_its_own_local_file():
+    """The backup restore on the standby must never carry prod's addresses
+    over the standby's own (they are the same today, but each box owns its file)."""
+    import sys
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]))
+    from tools import standby_sync
+    assert "config/local/standby.toml" in standby_sync.SKIP_RESTORE
+

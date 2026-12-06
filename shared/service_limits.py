@@ -65,7 +65,23 @@ DEFAULTS = {
     # dropped (0 = keep every symbol all day). ``pack`` keeps each grid packed
     # (about 32 bytes a strike instead of 300; audit EF-01).
     "gamma_history": {"idle_min": 20, "pack": True},
+    # Memory caps, in MB, on the only units allowed one: the two web apps a
+    # stranger can reach, and options_svc (the owner's decision, 2026-12-06,
+    # after its gamma memo reached 922 MB). ``high`` throttles, ``max`` kills
+    # and systemd restarts the unit. Read by deploy/systemd/generate_units.py,
+    # so a change takes effect at the next promote (the units are rewritten).
+    "memory": {
+        "options_svc_high_mb": 1536, "options_svc_max_mb": 2048,
+        "webgui_high_mb": 1536, "webgui_max_mb": 2048,
+        "webgui_live_high_mb": 768, "webgui_live_max_mb": 1024,
+    },
 }
+# The units a memory cap may be put on, and the bounds of one (MB). A wrong cap
+# on a trading service kills it, so only these three, and never inside a
+# working set or past half of the smallest host.
+MEMORY_CAPPED = ("options_svc", "webgui", "webgui_live")
+MEMORY_MB_MIN, MEMORY_MB_MAX = 256, 4096
+MEMORY_MIN_GAP_MB = 128
 MAX_SEC = 7 * 24 * 3600        # past a week a "limit" is a typo
 # What a stream cap may be.
 #
@@ -183,6 +199,28 @@ def pool_workers() -> int:
     if isinstance(raw, bool) or not isinstance(raw, int) or not 2 <= raw <= 256:
         return DEFAULTS["pool"]["workers"]
     return raw
+
+
+def memory_caps(component) -> tuple[str, str] | None:
+    """``(MemoryHigh, MemoryMax)`` for ``component``'s unit, as systemd values
+    (``"1536M"``), or None for a unit that takes no cap. A pair that is not two
+    whole numbers inside the bounds, with the throttle at least
+    ``MEMORY_MIN_GAP_MB`` under the kill, reads as the shipped pair: an equal or
+    inverted pair would kill with no throttle first."""
+    if component not in MEMORY_CAPPED:
+        return None
+    sec = load().get("memory")
+    table = sec if isinstance(sec, dict) else {}
+    keys = (f"{component}_high_mb", f"{component}_max_mb")
+
+    def usable(raw):
+        return (not isinstance(raw, bool) and isinstance(raw, int)
+                and MEMORY_MB_MIN <= raw <= MEMORY_MB_MAX)
+
+    high, cap = (table.get(k) for k in keys)
+    if not (usable(high) and usable(cap) and cap - high >= MEMORY_MIN_GAP_MB):
+        high, cap = (DEFAULTS["memory"][k] for k in keys)
+    return f"{high}M", f"{cap}M"
 
 
 def gamma_history_idle_min() -> int:

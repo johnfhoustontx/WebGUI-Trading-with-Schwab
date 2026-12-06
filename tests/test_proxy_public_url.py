@@ -25,7 +25,7 @@ def test_absent_falls_back_to_the_server_url():
 
 
 def test_a_tailnet_url_is_used_verbatim():
-    url = "https://trading-prod-2.tail3050ed.ts.net:8100"
+    url = "https://box-a.example.ts.net:8100"
     assert _public_proxy_url({"proxy_public_url": url}, LOOP) == url
 
 

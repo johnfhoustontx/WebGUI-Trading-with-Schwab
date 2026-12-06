@@ -268,3 +268,46 @@ def test_the_cap_is_read_through_the_real_loader_from_a_file(tmp_path, monkeypat
     monkeypatch.setattr(cl, "load", load_bad)
     assert cl.stream_keep("cmd:blog") == 50
     assert cl.stream_keep("cmd:options") == 700
+
+
+# ── memory caps (audit EF-01 / the owner's MemoryMax decision, 2026-12-06) ──
+
+def test_the_three_capped_units_and_their_shipped_caps():
+    assert cl.memory_caps("options_svc") == ("1536M", "2048M")
+    assert cl.memory_caps("webgui") == ("1536M", "2048M")
+    assert cl.memory_caps("webgui_live") == ("768M", "1024M")
+
+
+def test_no_other_unit_can_be_given_a_cap_from_config(monkeypatch):
+    """A cap on the proxy or another service is a code decision, not a typo away."""
+    monkeypatch.setattr(cl, "load", lambda: {"memory": {"proxy_high_mb": 512,
+                                                        "proxy_max_mb": 1024}})
+    assert cl.memory_caps("proxy") is None
+    assert cl.memory_caps("market_svc") is None
+
+
+def test_a_usable_cap_is_used(monkeypatch):
+    monkeypatch.setattr(cl, "load", lambda: {"memory": {"options_svc_high_mb": 1024,
+                                                        "options_svc_max_mb": 1536}})
+    assert cl.memory_caps("options_svc") == ("1024M", "1536M")
+
+
+@pytest.mark.parametrize("high,cap", [
+    (2048, 2048),        # equal: kill with no throttle first
+    (2048, 1536),        # inverted
+    (1500, 1536),        # gap under 128 MB: oscillates on the edge
+    (100, 1024),         # below the floor
+    (1536, 9000),        # past the ceiling
+    (True, 2048), ("1536", 2048), (1536.0, 2048), (None, 2048),
+])
+def test_an_unusable_pair_reads_as_the_shipped_pair(monkeypatch, high, cap):
+    monkeypatch.setattr(cl, "load", lambda: {"memory": {"options_svc_high_mb": high,
+                                                        "options_svc_max_mb": cap}})
+    assert cl.memory_caps("options_svc") == ("1536M", "2048M")
+
+
+def test_the_shipped_memory_table_says_what_the_defaults_say():
+    import tomllib
+    from repo_paths import SERVICES_TOML
+    shipped = tomllib.loads(SERVICES_TOML.read_text(encoding="utf-8"))
+    assert shipped["memory"] == cl.DEFAULTS["memory"]

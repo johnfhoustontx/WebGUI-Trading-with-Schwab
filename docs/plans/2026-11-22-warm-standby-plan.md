@@ -64,14 +64,14 @@ generations = "~/standby/generations"
 shrink_stores = ["options-scanner/data/paper_account.db", "options-scanner/data/signals.db", "options-scanner/gex_history.db"]
 
 [boxes.vps2]
-ssh = ["trading-prod-2", "63.141.255.25"]
-public_ip = "63.141.255.25"
-proxy_health = "https://trading-prod-2.tail3050ed.ts.net:8100/health"
+ssh = ["trading-prod-2", "<vps2 public IP>"]
+public_ip = "<vps2 public IP>"
+proxy_health = "https://trading-prod-2.<tailnet>.ts.net:8100/health"
 
 [boxes.vps3]
-ssh = ["trading-standby", "192.227.249.22"]
-public_ip = "192.227.249.22"
-proxy_health = "https://trading-standby.tail3050ed.ts.net:8100/health"
+ssh = ["trading-standby", "<vps3 public IP>"]
+public_ip = "<vps3 public IP>"
+proxy_health = "https://trading-standby.<tailnet>.ts.net:8100/health"
 
 [[neighbours]]
 name = "cos-hub"
@@ -236,7 +236,7 @@ Order inside `run` is the design's section 3 order. Exits:
 - Consumes: Tasks 1, 4, 7 (`standby_units.uninstall`), `generate_units.install`/`activate`.
 - Produces:
   - `probe_peer(peer: dict, app_host: str, run=subprocess.run, connect=socket.create_connection) -> list[str]` — names of the probes that answered: `"tailnet proxy"` (`curl -fsS --max-time 8 <proxy_health>`), `"public app"` (`curl -sS -o /dev/null --max-time 8 --resolve <app_host>:443:<public_ip> https://<app_host>/login`, answered = any HTTP status), `"public ssh"` (TCP connect to `<public_ip>:22`, 5 s).
-  - `takeover(identity, *, peer_is_down: bool, ...) -> int`: refuses (exit 1, naming the probes) when `probe_peer` is non-empty and not `peer_is_down`; else `standby_units.uninstall()`, `write_identity(role="prod", taking_over=True)`, rewrite `proxy_public_url` in `config/env.local.toml` to `https://<self tailnet name>.tail3050ed.ts.net:8100` (derive from `boxes()[self]["proxy_health"]`), install the neighbours' units from `~/standby/units/<name>/` plus a fence drop-in `<unit>.d/fence.conf` (`Requires=` + `After=trading-prod-fence.service`), `generate_units.install()` + `activate()`, `systemctl --user start trading-prod.target cos-hub.service`, enable the report timers, probe every component's `/health` as `promote.sh` does, then print the operator steps (the design's list, with this box's IP and the four Wix records, `sudo tailscale serve`, Claude Code sign-in, the two workstation tasks).
+  - `takeover(identity, *, peer_is_down: bool, ...) -> int`: refuses (exit 1, naming the probes) when `probe_peer` is non-empty and not `peer_is_down`; else `standby_units.uninstall()`, `write_identity(role="prod", taking_over=True)`, rewrite `proxy_public_url` in `config/env.local.toml` to `https://<self tailnet name>.<tailnet>.ts.net:8100` (derive from `boxes()[self]["proxy_health"]`), install the neighbours' units from `~/standby/units/<name>/` plus a fence drop-in `<unit>.d/fence.conf` (`Requires=` + `After=trading-prod-fence.service`), `generate_units.install()` + `activate()`, `systemctl --user start trading-prod.target cos-hub.service`, enable the report timers, probe every component's `/health` as `promote.sh` does, then print the operator steps (the design's list, with this box's IP and the four Wix records, `sudo tailscale serve`, Claude Code sign-in, the two workstation tasks).
   - `drill() -> int`: refuses unless `identity.role == "standby"`; backs up `config/env.local.toml`, writes `name = "dev"`, `generate_units.install()` with `activate` skipped, starts `trading-dev.target`, probes each component at its +1000 port, stops it, deletes the `trading-dev-*` files it wrote, restores `env.local.toml` (in a `finally`), prints a pass/fail line per component.
   - `become_standby(...) -> int`: refuses when `resolve(APP_HOST)` contains this box's IP; runs `tools/backup_local.py --no-offsite --dest ~/backups/predemote` (the folder name keeps it out of the nightly prune); stops and disables `trading-prod.target`, the neighbours and every `trading-prod-*` timer; deletes the generated `trading-prod-*` unit files; writes `role = "standby"`; runs `standby_units --install`; prints the keys to exchange with the new prod.
   - `fence_neighbours(specs, home) -> list[Path]`: writes the fence drop-in for every neighbour unit file present in `~/.config/systemd/user`, then `daemon-reload`. Used by `takeover`, and run once on today's prod (Task 9 step 4), because cos-hub and the report timers are not in `trading-prod.target` and would otherwise start on a returning old prod.

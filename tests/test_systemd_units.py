@@ -601,14 +601,16 @@ def test_the_cap_is_generous_enough_for_normal_use_and_tight_enough_to_matter():
     assert 512 * 1024 ** 2 <= cap <= 2 * 1024 ** 3, units.LIVE_MEMORY_MAX
 
 
-def test_only_the_two_internet_facing_units_carry_a_memory_cap():
+def test_only_the_three_chosen_units_carry_a_memory_cap():
     """⚠ NOT a drive-by. The services, the proxy and the timers are not
     internet-facing, and a wrong value on one of them kills the trading stack --
     the failure this cap exists to prevent, moved onto the processes that matter
     most. The two web apps are the ones a stranger can send requests to: the
     public screens, and (since 2026-10-04, audit SE-03) the private app, whose
-    sign-in form is open to anyone."""
-    capped = {units.unit_name("webgui_live"), units.unit_name("webgui")}
+    sign-in form is open to anyone. options_svc is the third, by the owner's
+    decision (2026-12-06), after its gamma memo reached 922 MB."""
+    capped = {units.unit_name("webgui_live"), units.unit_name("webgui"),
+              units.unit_name("options_svc")}
     for name, text in units.render_all().items():
         if name in capped:
             continue
@@ -623,6 +625,17 @@ def test_the_private_web_app_is_capped_too(rendered):
     assert _bytes(units.APP_MEMORY_HIGH) < _bytes(units.APP_MEMORY_MAX)
     # Far above the 90 MB measured on the box, and at most a quarter of an 8 GB host.
     assert 1024 ** 3 <= _bytes(units.APP_MEMORY_MAX) <= 2 * 1024 ** 3
+
+
+def test_the_options_service_is_capped(rendered):
+    """The owner's cap: throttle 1.5 GB, kill 2 GB, in [Service]."""
+    svc = rendered[units.unit_name("options_svc")]["Service"]
+    assert (svc["MemoryHigh"], svc["MemoryMax"]) == ("1536M", "2048M")
+    assert svc["MemoryHigh"] == units.OPTIONS_MEMORY_HIGH
+    assert _bytes(units.OPTIONS_MEMORY_MAX) - _bytes(units.OPTIONS_MEMORY_HIGH) >= 128 * 1024 ** 2
+    text = units.render_all()[units.unit_name("options_svc")]
+    assert "MemoryMax=" not in text.split("[Service]", 1)[0]
+    assert "Restart=on-failure" in text
 
 
 def test_the_public_env_file_must_exist_for_the_unit_to_start():

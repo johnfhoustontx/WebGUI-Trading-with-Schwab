@@ -5613,7 +5613,9 @@ merely running but actually *publishing*.
 | webgui_live (public live screens) | 1 | 8501 |
 
 Each card shows online/offline, a health message, and a **Restart** button
-(`systemctl --user restart`) that stops the component and starts it again. **Every
+(`systemctl --user restart`; for the public website once it runs as a system unit,
+`sudo -n systemctl restart` through its one sudoers grant) that stops the component
+and starts it again. **Every
 Restart is confirm-gated**, and the dialog's wording depends on which one: restarting
 **the web app itself** disconnects the page you clicked from, and restarting the
 **Schwab gateway during market hours** takes market data away from the whole stack for

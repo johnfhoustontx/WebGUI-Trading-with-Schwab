@@ -44,6 +44,8 @@ from repo_paths import (ENV_NAME, IS_DEV, NICEGUI_LIVE_PORT,  # noqa: E402
                         NICEGUI_PORT, OWNS_PROXY, PROXY_PORT, REPO_ROOT,
                         SERVICE_PORTS)
 from shared.market_calendar import slot_times  # noqa: E402
+import repo_paths  # noqa: E402
+from shared import service_limits  # noqa: E402 - the memory caps, config/services.toml [memory]
 
 
 
@@ -194,8 +196,8 @@ STOCK_RANK_TIMEOUT_SEC = 1800
 # are the only two. (MemoryAccounting is implied by both directives, so it is
 # not restated. On a cgroup v1 host they would be silently ignored, the same
 # family of trap as StartLimit* in the wrong section; this host is v2 unified.)
-LIVE_MEMORY_HIGH = "768M"
-LIVE_MEMORY_MAX = "1G"
+# The numbers are config/services.toml [memory] (shared.service_limits.memory_caps).
+LIVE_MEMORY_HIGH, LIVE_MEMORY_MAX = service_limits.memory_caps("webgui_live")
 
 # The PRIVATE web app is internet-facing too: its sign-in form is reachable by
 # anyone, and until 2026-10-04 it had no ceiling at all (audit SE-03). Measured
@@ -204,8 +206,16 @@ LIVE_MEMORY_MAX = "1G"
 # it bounds is a request flood or a leak, which now takes this one process back
 # through Restart=on-failure rather than letting the kernel choose among the
 # services, the proxy and Redis.
-APP_MEMORY_HIGH = "1536M"
-APP_MEMORY_MAX = "2G"
+APP_MEMORY_HIGH, APP_MEMORY_MAX = service_limits.memory_caps("webgui")
+
+# options_svc, the owner's decision (2026-12-06, audit EF-01). Its gamma memo
+# reached 922 MB on a Saturday before the grids were packed (75 MB for the three
+# permanent symbols after). The box has 8 GB and no swap, so an unbounded leak
+# here would leave the kernel choosing among the services, the proxy and Redis.
+# At the cap the service is killed and Restart=on-failure brings it back: a
+# paper write in flight rolls back, and a live order in flight comes back as
+# "unknown" and is reconciled by reading the account's orders, never re-sent.
+OPTIONS_MEMORY_HIGH, OPTIONS_MEMORY_MAX = service_limits.memory_caps("options_svc")
 
 # Units this generator used to write and no longer does. ``install`` writes
 # only what ``render_all`` returns, so a unit dropped from it stayed on the box:
@@ -351,6 +361,13 @@ def _service_text(component, port, script):
             f"MemoryMax={APP_MEMORY_MAX}",
         ]
 
+    if component == "options_svc":
+        service += [
+            "# The owner's cap (2026-12-06). See OPTIONS_MEMORY_HIGH.",
+            f"MemoryHigh={OPTIONS_MEMORY_HIGH}",
+            f"MemoryMax={OPTIONS_MEMORY_MAX}",
+        ]
+
     service += [f"ExecStart={_python()} {script}",
                 "Restart=on-failure",
                 f"RestartSec={RESTART_SEC}"]
@@ -361,7 +378,8 @@ def _service_text(component, port, script):
 
 
 def _target_text():
-    wants = " ".join(unit_name(c) for c, _, _ in components())
+    wants = " ".join(unit_name(c) for c, _, _ in components()
+                     if not (c == "webgui_live" and live_is_system_unit()))
     return ("[Unit]\n"
             f"Description=NeuralStrike {ENV_NAME} stack\n"
             f"Wants={wants}\n"
@@ -1224,9 +1242,192 @@ def _with_fence(name, text):
             + f"Requires={fence_name()}\nAfter={fence_name()}\n" + text[len(head):])
 
 
+# ── the public website as a system unit under its own user (audit SE-09) ─────
+# docs/plans/2026-12-06-public-site-own-user-design.md. A user unit cannot hide
+# a path on this host, and runs as the account that owns every secret, so the
+# public process moves to ONE system unit with a throwaway user that sees only
+# what it reads. Rendered here like every other unit, staged for the owner to
+# install with sudo, and switched on by its presence in /etc.
+SUDOERS_NAME = f"trading-{ENV_NAME}-webgui-live"     # no dot: sudo skips such a file
+SYSTEMCTL = "/usr/bin/systemctl"                      # the path the sudoers rule names
+# What the public process reads, relative to the checkout. Nothing else of the
+# checkout exists inside its namespace.
+LIVE_READS = ("repo_paths.py", "webgui", "shared", "config", "deploy/site", ".venv")
+# Inside the folders above, what it never reads and must not see.
+LIVE_HIDDEN = ("shared/data", "webgui/data/eod", "webgui/data/idea_review",
+               "webgui/data/voice")
+# The redis server's unit: ordered after, never required (a missing name is
+# harmless to After=).
+REDIS_UNIT = "redis-server.service"
+
+
+def live_is_system_unit():
+    """True when the owner has installed the system unit (``repo_paths``)."""
+    return repo_paths.live_is_system_unit()
+
+
+def _interpreter_root():
+    """The folder holding the interpreter the venv points at, when it lives
+    under /home (a uv-managed Python): the sandbox must see it too. None for a
+    system Python or a checkout with no venv (a test host)."""
+    cfg = pathlib.Path(REPO_ROOT) / ".venv" / "pyvenv.cfg"
+    try:
+        for line in cfg.read_text(encoding="utf-8").splitlines():
+            key, _, value = line.partition("=")
+            if key.strip() == "home":
+                home = pathlib.PurePosixPath(value.strip())
+                if str(home).startswith("/home/") and len(home.parts) > 3:
+                    return home.parent.parent       # .../uv/python
+    except OSError:
+        return None
+    return None
+
+
+def live_system_unit_text():
+    """The public website's system unit (``/etc/systemd/system``)."""
+    root = _workdir()
+    state = f"trading-{ENV_NAME}-webgui_live"
+    reads = [str(root / p) for p in LIVE_READS]
+    interp = _interpreter_root()
+    if interp is not None:
+        reads.append(str(interp))
+    hidden = " ".join(f"-{root / p}" for p in LIVE_HIDDEN)
+    if any(" " in path for path in reads + [hidden.replace(" -", "")]) or " " in str(root):
+        raise ValueError(f"a path with a space cannot be bound: {root}")
+    identity = pathlib.PurePosixPath(repo_paths.BOX_IDENTITY.as_posix())
+    return f"""[Unit]
+Description=NeuralStrike {ENV_NAME} - webgui_live (:{NICEGUI_LIVE_PORT}), the public website under its own user
+# Written by deploy/systemd/generate_units.py (audit SE-09); install with sudo,
+# never edit in place. Not part of {target_name()}: a promote restarts it.
+After=network-online.target {REDIS_UNIT}
+Wants=network-online.target
+StartLimitIntervalSec={START_LIMIT_INTERVAL_SEC}
+StartLimitBurst={START_LIMIT_BURST}
+
+[Service]
+Type=simple
+# A user created for each start: no files, no other processes, no secrets.
+DynamicUser=yes
+StateDirectory={state}
+WorkingDirectory={root}
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=TZ=America/Chicago
+Environment=HOME=/var/lib/{state}
+Environment=NICEGUI_STORAGE_PATH=/var/lib/{state}
+# Read by PID 1 before the drop, so the file stays mode 600.
+EnvironmentFile={_live_env_file()}
+# Everything under /home is gone except what the process reads.
+ProtectHome=tmpfs
+BindReadOnlyPaths={" ".join(reads)}
+InaccessiblePaths={hidden}
+ProtectSystem=strict
+# Other processes' /proc entries (their environments hold the stack's secrets)
+# are not visible, and what the process writes is its own.
+ProtectProc=invisible
+UMask=0077
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+MemoryHigh={LIVE_MEMORY_HIGH}
+MemoryMax={LIVE_MEMORY_MAX}
+# The fence: a box whose role is standby SKIPS this unit. The one command run as
+# root (+) is this fixed grep; no repo code ever runs privileged.
+ExecCondition=+/bin/sh -c "! grep -Eqs '^role *= *.standby' {identity}"
+ExecStart={_python()} webgui/live_main.py
+Restart=on-failure
+RestartSec={RESTART_SEC}
+
+[Install]
+WantedBy=multi-user.target
+"""
+
+
+def sudoers_text(user=None):
+    """The one sudoers grant: restart, start and stop of this one unit."""
+    if user is None:
+        import getpass
+        user = getpass.getuser()
+    unit = unit_name("webgui_live")
+    commands = ", ".join(f"{SYSTEMCTL} {verb} {unit}" for verb in ("restart", "start", "stop"))
+    return (f"# Written by deploy/systemd/generate_units.py (audit SE-09). Lets {user}\n"
+            f"# restart the public website's system unit, and nothing else.\n"
+            f"{user} ALL=(root) NOPASSWD: {commands}\n")
+
+
+def system_files():
+    """``{filename: text}`` for the two root-owned files."""
+    return {unit_name("webgui_live"): live_system_unit_text(), SUDOERS_NAME: sudoers_text()}
+
+
+def _staging(dest=None):
+    return pathlib.Path(dest or (pathlib.Path.home() / ".config" / "neuralstrike" / "system"))
+
+
+def stage_system_files(dest=None):
+    """Write both files where the owner installs them from. Returns the paths."""
+    dest = _staging(dest)
+    dest.mkdir(parents=True, exist_ok=True)
+    written = []
+    for name, text in system_files().items():
+        p = dest / name
+        p.write_text(text, encoding="utf-8")
+        written.append(p)
+    return written
+
+
+def system_install_commands(dest=None):
+    """The commands the owner runs (with sudo) to install or update both files."""
+    src = _staging(dest)
+    unit = unit_name("webgui_live")
+    return [
+        f"sudo visudo -cf {src / SUDOERS_NAME}",
+        f"sudo install -m 0440 -o root -g root {src / SUDOERS_NAME} /etc/sudoers.d/{SUDOERS_NAME}",
+        f"sudo install -m 0644 -o root -g root {src / unit} {repo_paths.LIVE_SYSTEM_UNIT.as_posix()}",
+        "sudo systemctl daemon-reload",
+        f"systemctl --user disable --now {unit}",
+        f"sudo systemctl enable --now {unit}",
+    ]
+
+
+def system_unit_status():
+    """``"installed"``, ``"missing"`` or ``"differs"``: the unit in /etc against
+    what this checkout renders."""
+    if not live_is_system_unit():
+        return "missing"
+    try:
+        now = repo_paths.LIVE_SYSTEM_UNIT.read_text(encoding="utf-8")
+    except OSError:
+        return "differs"
+    return "installed" if now == live_system_unit_text() else "differs"
+
+
+def retired_units():
+    """``RETIRED_UNITS``, plus the user unit of the public website once its
+    system unit is installed."""
+    out = list(RETIRED_UNITS)
+    if live_is_system_unit():
+        out.append(unit_name("webgui_live"))
+    return out
+
+
 def render_all():
     """``{unit filename: text}`` for this environment."""
-    out = {unit_name(c): _service_text(c, p, s) for c, p, s in components()}
+    out = {unit_name(c): _service_text(c, p, s) for c, p, s in components()
+           if not (c == "webgui_live" and live_is_system_unit())}
     out[target_name()] = _target_text()
     out.update(_backup_units())
     out.update(_eod_report_units())
@@ -1270,7 +1471,7 @@ def retire(dest=None, runner=None, use_systemctl=True):
     deletes the files."""
     dest = pathlib.Path(dest or (pathlib.Path.home() / ".config" / "systemd" / "user"))
     results = []
-    for name in RETIRED_UNITS:
+    for name in retired_units():
         path = dest / name
         if not path.exists():
             continue
@@ -1378,6 +1579,27 @@ def activate(runner=None):
     return results
 
 
+def _report_system_files(dest=None):
+    """Stage the public website's system unit and sudoers grant, and say when
+    the copy in /etc is missing or out of date (audit SE-09). Never raises: the
+    rest of the stack does not wait on it."""
+    try:
+        staged = stage_system_files(None if dest is None else pathlib.Path(dest) / "system")
+        for p in staged:
+            print(f"staged {p}")
+        status = system_unit_status()
+        if status != "installed":
+            why = ("is not installed: the public website still runs as a user unit"
+                   if status == "missing" else "differs from what this checkout renders")
+            print()
+            print(f"!! The public website's system unit {why}. Install it with:")
+            for cmd in system_install_commands(None if dest is None
+                                               else pathlib.Path(dest) / "system"):
+                print(f"   {cmd}")
+    except Exception as exc:  # noqa: BLE001 - reported, never fatal
+        print(f"!! could not stage the public website's system unit: {exc}")
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--install", action="store_true",
@@ -1391,6 +1613,7 @@ def main(argv=None):
     if args.install or args.dest:
         for p in install(args.dest):
             print(f"wrote {p}")
+        _report_system_files(args.dest)
         dry = bool(args.dest or args.no_activate or IS_DEV)
         retired = retire(args.dest, use_systemctl=not dry)
         for unit, status in retired:

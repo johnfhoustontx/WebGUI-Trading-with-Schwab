@@ -419,7 +419,11 @@ Three things to know:
   is down and your own screens are unaffected.
 - **To stop publishing**, use **Stop All Services** — it stops both web apps —
   or, if you want to keep working, `systemctl --user stop trading-prod-webgui_live`
-  on the machine, which leaves the rest of the stack alone.
+  on the machine, which leaves the rest of the stack alone. Once the website runs
+  under its own user (a system unit; see the runbook's "The public site's own
+  user"), that command is `sudo systemctl stop trading-prod-webgui_live`, and
+  after **Stop All Services** it comes back with
+  `sudo systemctl start trading-prod-webgui_live`.
 
 The thumbnails on the menu page are refreshed on a **15-minute timer**, on trading
 days between 15:25 and 15:50 Central, so each tile shows the end of the session
@@ -4580,7 +4584,7 @@ notifications (Discord and Telegram, both ticked as shipped):
 | **A scheduled job failed** | The nightly backup, the end-of-day report or another timed job exited with an error. |
 | **The Schwab sign-in is about to run out** | Checked every day at 07:30 CT, weekends included. Sent when 48 hours or fewer are left, when it has already expired or been rejected, and when the check cannot read the answer. |
 | **The standby box could not copy last night's backup** | Sent by the standby itself when its nightly sync (22:15 CT) fails or is refused, or when the newest backup it can see on the main box is older than 80 hours. It arrives with the title of the failed unit. |
-| **The standby is not in step with prod** | Checked every day at 07:40 CT, weekends included, from the main box. The first line says why: *standby did not answer* (it is switched off, suspended or unreachable), *standby status unreadable*, *the standby has not run since <time>* (its status file is more than 26 hours old: the nightly sync itself has stopped), *last good sync N h ago* (more than 80 hours), or *last run failed* / *last run refused* with the reason. A second title, *The standby check is unusable*, means the standby's addresses in `config/standby.toml` are wrong. |
+| **The standby is not in step with prod** | Checked every day at 07:40 CT, weekends included, from the main box. The first line says why: *standby did not answer* (it is switched off, suspended or unreachable), *standby status unreadable*, *the standby has not run since <time>* (its status file is more than 26 hours old: the nightly sync itself has stopped), *last good sync N h ago* (more than 80 hours), or *last run failed* / *last run refused* with the reason. A second title, *The standby check is unusable*, means the standby's addresses are wrong; a third, *The box addresses are missing*, names the ones absent. Each box keeps its addresses in its own `config/local/standby.toml`, which is not in the repository. |
 | **This box is still marked as taking over** | Checked every day at 07:40 CT on a box that took over as prod: the public name does not point at it yet (or could not be looked up). Point the Wix A records at it; the mark clears itself the first morning they do, and the alert stops. |
 
 The Schwab sign-in lasts 7 days and only you can renew it (**Re-authorize** on

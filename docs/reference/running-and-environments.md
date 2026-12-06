@@ -74,9 +74,12 @@ wrong section, so the storm cap would look configured and not exist. The
 resource control lives — and carrying both traps in one file is why each is
 pinned by its own test.
 
-⚠ **Two units carry a memory cap**: `webgui_live` (`LIVE_MEMORY_HIGH` 768M /
-`LIVE_MEMORY_MAX` 1G) and the private web app (`APP_MEMORY_HIGH` 1536M /
-`APP_MEMORY_MAX` 2G; it parses the one unauthenticated body, `POST /login`, which
+⚠ **Three units carry a memory cap**, sized in `config/services.toml [memory]`
+(read through `shared/service_limits.memory_caps`): `webgui_live` (768M / 1G),
+`options_svc` (1536M / 2G since 2026-12-06, audit EF-01: the largest service,
+which peaked near 1.2G; the throttle comes first and the kill only past it, so a
+runaway scan dies alone rather than taking Redis with it) and the private web app
+(1536M / 2G; it parses the one unauthenticated body, `POST /login`, which
 is also limited to 16 KB at the edge and in the handler). `webgui_live` is the one
 internet-facing, unauthenticated, **unthrottled** process — no Caddy `rate_limit` (it needs an `xcaddy` build), and
 a measured ~619 KB of retained NiceGUI `Client` per anonymous GET pruned only
@@ -86,8 +89,15 @@ choosing among the services, the trading UI and Redis. ⚠ **Never add one to th
 services or the proxy as a drive-by** — they are not internet-facing and a wrong
 value kills the stack. The public unit also sets `NoNewPrivileges`; ⚠ path
 isolation (`InaccessiblePaths`, `ProtectHome`) is **silently not applied** in a
-`--user` unit on this host, so a test refuses those directives rather than let
-them read as protection. The request rate is bounded only when `config/edge.toml`
+`--user` unit on this host, so a test refuses those directives in a user unit
+rather than let them read as protection. Since 2026-12-06 (audit SE-09) the
+generator also renders `webgui_live` as a **system unit**
+(`live_system_unit_text`): `DynamicUser`, `ProtectHome=tmpfs` with only the
+checkout's code, config, site and venv bound read-only, the data folders and the
+stack's `.env` absent, an empty capability set. Once the owner installs it (the
+commands `generate_units.py --install` prints) the user unit is retired and the
+process can no longer read the proxy secret. `live_main` logs a warning at start
+while it still can. The request rate is bounded only when `config/edge.toml`
 turns Caddy's page-load limit on — off by default, because it needs a custom
 Caddy build with no apt security updates (runbook "Edge rate limit").
 

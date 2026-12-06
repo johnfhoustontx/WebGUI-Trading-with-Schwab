@@ -42,6 +42,8 @@ import logging
 import subprocess
 import time as _time
 
+import repo_paths
+
 from nicegui import ui
 
 import auth
@@ -173,7 +175,28 @@ def verify_stop_code(code, *, now=None):
     return True, ""
 
 
+def live_stop_command():
+    """argv that stops the public website's SYSTEM unit, or ``None``.
+
+    Once the owner installs it (audit SE-09) the website is outside the user
+    target, so stopping the target leaves it serving. Its one sudoers grant
+    names this exact argv, so it carries no ``--no-block``."""
+    if not repo_paths.live_is_system_unit():
+        return None
+    return ["sudo", "-n", "/usr/bin/systemctl", "stop", repo_paths.LIVE_SYSTEM_UNIT.name]
+
+
 def _spawn_stop():
+    live = live_stop_command()
+    if live:
+        # Synchronously, first: the target stop below takes this process (and any
+        # child still in its cgroup) down. A failure here must not keep the
+        # rest of the stack running.
+        try:
+            subprocess.run(live, cwd=str(REPO_ROOT), timeout=30, check=False)
+        except (OSError, subprocess.SubprocessError) as exc:
+            log.warning("Stop All Services: could not stop the website's system "
+                        "unit (%s); stopping the rest.", exc)
     subprocess.Popen(stop_command(), cwd=str(REPO_ROOT))
 
 
@@ -206,6 +229,12 @@ def render():
                 "after you confirm. That's expected. Re-launch with "
                 f"`systemctl --user start {STOP_TARGET}`."
             ).classes(f"text-sm {theme.TXT_WARN}")
+            if live_stop_command():
+                ui.label(
+                    "The public website runs as a system unit, outside that target: "
+                    "this stops it too, and it comes back with `sudo systemctl start "
+                    f"{repo_paths.LIVE_SYSTEM_UNIT.name}` (or at the next boot)."
+                ).classes(f"text-sm {theme.MUTED}")
             kit.button("Stop all services", kind="danger",
                        icon="power_settings_new",
                        on_click=lambda: _open()).classes("self-start mt-1")

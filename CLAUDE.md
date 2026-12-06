@@ -623,9 +623,16 @@ is in git; `--install` also arms the timers). Start order: Redis (a system unit)
   Schwab's answers are scrubbed
   ([design](docs/plans/2026-11-05-live-order-to-thinkorswim-design.md)).
 - A unit that ends FAILED sends a push; `/health` reports `up: false` with a
-  reason when a scheduler has stopped or gone silent. Two units carry a memory
-  cap (`webgui_live`, `webgui`); never add one to a service or the proxy as a
-  drive-by. Path isolation is silently not applied in a `--user` unit here.
+  reason when a scheduler has stopped or gone silent. Three units carry a memory
+  cap (`webgui_live`, `webgui`, `options_svc`), sized in `config/services.toml
+  [memory]`; never add one to another service or the proxy as a drive-by. Path
+  isolation is silently not applied in a `--user` unit here, so `webgui_live`
+  runs as a SYSTEM unit under its own `DynamicUser` once the owner installs it
+  (`live_system_unit_text`; [design](docs/plans/2026-12-06-public-site-own-user-design.md)):
+  it then leaves the user target, and promote, Restart, the takeover and the
+  stand-downs reach it only through the one sudoers grant (`sudo -n
+  /usr/bin/systemctl restart|start|stop` of that unit). Each box's addresses
+  live in its own `config/local/standby.toml`; the tracked file holds none.
 - The nightly backup's file list is derived from `.gitignore` by a test; restore
   with `tools/restore_backup.py`. It does not restore Redis.
 - Never name a service module after a stdlib module (`secrets`, `token`, `types`,

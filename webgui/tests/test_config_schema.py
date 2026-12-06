@@ -285,8 +285,10 @@ def test_no_other_file_has_a_read_only_field():
         if cfg is NEWS:
             continue
         # live_orders.toml: the switch, the code rule and the two hard
-        # ceilings are hand-edit only (audit SE-201).
+        # ceilings are hand-edit only (audit SE-201). services.toml [memory]:
+        # written into the units, so it changes only at a promote.
         allowed = {"scalp.toml": ("regime",),
+                   "services.toml": ("memory",),
                    "standby.toml": ("boxes", "neighbours"),
                    "live_orders.toml": ("mode", "totp", "max_contracts",
                                         "max_risk_usd")}.get(cfg.name, ())

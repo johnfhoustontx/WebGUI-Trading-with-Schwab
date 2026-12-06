@@ -125,3 +125,17 @@ idle_min = 20
 # dictionary (about 300), which took the three permanent symbols to about 564 MB
 # by the close. The Gamma page is the same either way. Read on each rebuild.
 pack = true
+
+[memory]
+# Memory caps, in MB, on the only three units allowed one. At the first number
+# the kernel slows the process down; at the second it is killed and systemd
+# starts it again. A cap on any other unit is ignored. The throttle must sit at
+# least 128 MB under the kill, and both between 256 and 4096; anything else
+# reads as the shipped pair. Takes effect at the next promote, which rewrites
+# the units.
+options_svc_high_mb = 1536    # the options service; 922 MB seen before its gamma memory was packed
+options_svc_max_mb = 2048
+webgui_high_mb = 1536         # the private app; about 90 MB in use
+webgui_max_mb = 2048
+webgui_live_high_mb = 768     # the public website; see generate_units.py
+webgui_live_max_mb = 1024

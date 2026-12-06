@@ -3123,6 +3123,28 @@ _COMMANDS = ConfigFile(
                   "dictionary, about a tenth of the memory. The Gamma page is the "
                   "same either way.", kind="bool"),
         )),
+        # Shown, not edited: the caps are written into the systemd units, so a
+        # change takes effect only when a promote rewrites them, never on the
+        # restart this page offers. Bounds mirror shared.service_limits
+        # (MEMORY_MB_MIN / _MAX).
+        Section("Memory caps",
+                "The most memory three processes may use. At the first number "
+                "the process is slowed down; at the second it is stopped and "
+                "started again. Change these in config/local/services.toml; "
+                "they take effect at the next promote.", (
+            Field("memory.options_svc_high_mb", "Options service: slow down at", "",
+                  kind="int", unit="MB", min=256, max=4096, step=128),
+            Field("memory.options_svc_max_mb", "Options service: restart at", "",
+                  kind="int", unit="MB", min=256, max=4096, step=128),
+            Field("memory.webgui_high_mb", "This app: slow down at", "",
+                  kind="int", unit="MB", min=256, max=4096, step=128),
+            Field("memory.webgui_max_mb", "This app: restart at", "",
+                  kind="int", unit="MB", min=256, max=4096, step=128),
+            Field("memory.webgui_live_high_mb", "The public website: slow down at", "",
+                  kind="int", unit="MB", min=256, max=4096, step=128),
+            Field("memory.webgui_live_max_mb", "The public website: restart at", "",
+                  kind="int", unit="MB", min=256, max=4096, step=128),
+        ), readonly=True),
     ),
 )
 
@@ -3690,11 +3712,15 @@ _STANDBY = ConfigFile(
                   "this: its sync has not run at all.", kind="int", unit="hours",
                   min=1, max=1440, step=1),
         )),
-        Section("Servers", "Read-only here: changing an address is done in "
-                "config/standby.toml.", (
-            Field("boxes.*.ssh", "SSH names", "", kind="phrases"),
-            Field("boxes.*.public_ip", "Public address", "", kind="text"),
-            Field("boxes.*.proxy_health", "Proxy health URL", "", kind="text"),
+        Section("Servers", "Read-only here: each server's addresses are "
+                "written by hand in its own config/local/standby.toml, which is "
+                "not in the repository (blank means not set; the morning check "
+                "alerts until they are).", (
+            Field("boxes.*.ssh", "SSH names", "", kind="phrases", optional=True),
+            Field("boxes.*.public_ip", "Public address", "", kind="text",
+                  blank_ok=True),
+            Field("boxes.*.proxy_health", "Proxy health URL", "", kind="text",
+                  blank_ok=True),
             Field("boxes.*.mail_hosts", "Mail host names",
                   "Only on a server that also runs a mail server: the names its "
                   "web side answers to, served by this stack's Caddy.",

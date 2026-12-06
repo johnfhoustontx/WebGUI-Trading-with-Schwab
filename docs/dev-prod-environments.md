@@ -886,6 +886,62 @@ this app's `xfeed_svc` now (the X News page), and the route was removed on
 `shared/feed_basic_auth.txt` is read by nothing; it stays gitignored because it
 holds a password hash.
 
+### The public site's own user (webgui_live as a system unit)
+
+A `--user` unit on this box cannot hide files from its own process, so the
+public website could read everything the account can: the stack's `.env` with
+`PROXY_SHARED_SECRET`, the Schwab tokens and every store (audit SE-09). The
+generator therefore also renders `webgui_live` as a **system unit** that runs
+under a user of its own (`DynamicUser=yes`). Inside it `/home` is empty except
+the checkout's code, `config/`, `deploy/site/` and `.venv`, bound read-only;
+`shared/data` and the report folders are hidden, the stack's `.env` is never
+bound (it reads only `.env.live`), and it holds no capabilities. Its NiceGUI
+storage moves to `/var/lib/trading-prod-webgui_live`. It still refuses to start
+on a box whose identity says `standby`, through an `ExecCondition` run as root.
+
+**Installing it (the owner, once per box; the steps need sudo).** After a promote,
+`generate_units.py --install` (which promote runs) writes the two files to
+`~/.config/neuralstrike/system/` and prints the commands, in this order:
+
+```bash
+sudo visudo -cf ~/.config/neuralstrike/system/trading-prod-webgui-live
+sudo install -m 0440 -o root -g root ~/.config/neuralstrike/system/trading-prod-webgui-live /etc/sudoers.d/trading-prod-webgui-live
+sudo install -m 0644 -o root -g root ~/.config/neuralstrike/system/trading-prod-webgui_live.service /etc/systemd/system/trading-prod-webgui_live.service
+sudo systemctl daemon-reload
+systemctl --user disable --now trading-prod-webgui_live.service
+sudo systemctl enable --now trading-prod-webgui_live.service
+```
+
+Copy them from the printed output rather than from here: the printed paths are
+that box's. The sudoers file grants the account exactly `restart`, `start` and
+`stop` of that one unit, which is how promote, Status → Restart, Settings →
+Configuration's restart, the takeover and the stand-downs reach it. The next
+`--install` sees the system unit and retires the user unit file. When the system
+unit differs from what the checkout would render, every `--install` prints the
+commands again; re-run the `install` of the unit and `daemon-reload`.
+
+**Checking it.** `systemctl status trading-prod-webgui_live` (no `--user`);
+`journalctl -u trading-prod-webgui_live`; the warning "the public process can
+read …/.env" must be absent from that log. `systemd-analyze security
+trading-prod-webgui_live` scores it near 3 (OK).
+
+**Rolling back.**
+
+```bash
+sudo systemctl disable --now trading-prod-webgui_live.service
+sudo rm /etc/systemd/system/trading-prod-webgui_live.service /etc/sudoers.d/trading-prod-webgui-live
+sudo systemctl daemon-reload
+```
+
+then run `deploy/systemd/generate_units.py --install` and `systemctl --user
+start trading-prod.target`: with the system unit gone it writes the user unit
+again.
+
+**On the standby** install the same two files the same way. The unit stays
+down there (its `ExecCondition` reads the identity); `takeover` starts it through
+the sudoers grant, and `stand-down` and `become-standby` stop it. Without the
+grant the takeover stops with the sudoers file named.
+
 ## 9. Gotchas
 
 - **Dev's Terminate stops only dev**, structurally rather than by a filter:
@@ -1289,8 +1345,28 @@ Failover is manual on purpose: a box that wrongly decides the other is dead
 starts a second proxy and breaks the Schwab sign-in.
 
 **The roles are symmetric.** Neither box is "prod for good". `config/standby.toml`
-holds both boxes' ssh targets, public IP and proxy health URL, plus the nightly
-sync's settings. Which box THIS is lives in the **identity file**
+holds the nightly sync's settings and the two box names. The boxes' **addresses**
+(ssh targets, public IP, proxy health URL) are blank there, because this repo is
+public (audit SE-202): each box holds them in its own `config/local/standby.toml`.
+Write that file on BOTH boxes (the sync never copies it) before promoting a
+checkout whose tracked file is blank:
+
+```toml
+[boxes.vps2]
+ssh = ["<vps2 tailnet name>", "<vps2 public IP>"]   # tried in order
+public_ip = "<vps2 public IP>"
+proxy_health = "https://<vps2 full tailnet name>:8100/health"
+
+[boxes.vps3]
+ssh = ["<vps3 tailnet name>", "<vps3 public IP>"]
+public_ip = "<vps3 public IP>"
+proxy_health = "https://<vps3 full tailnet name>:8100/health"
+```
+
+Missing addresses never hold the stack: the start fence reads an unknown address
+as "not evidence" and allows the start, so what is lost is the split-brain guard.
+Prod's morning watch says *The box addresses are missing* every day until the
+file is filled in. Which box THIS is lives in the **identity file**
 `~/.config/neuralstrike/box.toml` (`self`, `role`, `taking_over`), outside the
 checkout and outside every backup, so a git checkout or a restore can never carry
 it from one box to the other. Never put it under `config/local/`: that folder is
@@ -1418,7 +1494,7 @@ the standby's `status.json` through a read-only ssh key and sends a Server alert
 **refused** (with the reason), **the standby has not run since <time>** (its
 `status.json` is older than `[watch] status_max_age_h`, 26 h: the sync itself has
 stopped), or **last good sync N h ago**. If the standby's
-addresses in `config/standby.toml` are unusable, a second alert, *The standby
+addresses in `config/local/standby.toml` are unusable, a second alert, *The standby
 check is unusable*, says so. On a box still marked `taking_over` it first looks
 the public name up: when it points here it clears the marker (*"takeover marker
 cleared"* in its journal), and when it does not it sends *This box is still marked
@@ -1475,13 +1551,13 @@ Everything root-owned is the operator's; nothing here needs passwordless sudo.
      `~/backups` and nothing else:
      `restrict,command="/usr/bin/rrsync -ro /home/administrator/backups" ssh-ed25519 ... standby-pull@vps3`;
    - **on prod**, the standby's host keys for the morning watch (its two
-     targets, `trading-standby` and `192.227.249.22` today). Compare the printed
+     targets, `trading-standby` and `<vps3 public IP>` today). Compare the printed
      fingerprints with the standby's own `ssh-keygen -lf
      /etc/ssh/ssh_host_ed25519_key.pub` before the last two lines:
 
      ```bash
      touch ~/.ssh/known_hosts
-     ssh-keyscan -T 10 -t ed25519 trading-standby 192.227.249.22 2>/dev/null > ~/standby-hostkeys.txt
+     ssh-keyscan -T 10 -t ed25519 trading-standby <vps3 public IP> 2>/dev/null > ~/standby-hostkeys.txt
      ssh-keygen -lf ~/standby-hostkeys.txt
      [ -s ~/.ssh/known_hosts ] && [ -n "$(tail -c1 ~/.ssh/known_hosts)" ] && echo >> ~/.ssh/known_hosts
      grep -vxFf ~/.ssh/known_hosts ~/standby-hostkeys.txt >> ~/.ssh/known_hosts; rm ~/standby-hostkeys.txt
@@ -1636,7 +1712,7 @@ After `become-standby` the boxes have swapped roles, so the keys go the other wa
 round: the new standby pulls from the new prod, and the new prod reads the new
 standby's status. `<new-prod>` / `<new-standby>` below are the box names in
 `config/standby.toml`; `<standby targets>` are the new standby's `ssh` entries
-there (for vps2 today: `trading-prod-2 63.141.255.25`).
+there (for vps2 today: `trading-prod-2 <vps2 public IP>`).
 
 1. **On the new prod**, the watch key (skip if `~/.ssh/standby_watch` exists):
 

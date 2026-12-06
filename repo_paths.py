@@ -448,6 +448,21 @@ def _resolve_env(root, under_pytest=None):
 # site invites `if ENV == "dev"` (silently always False) or `if ENV:` (always True).
 ENV_NAME, ENV_FLAGS, PEER_ROOT = _resolve_env(REPO_ROOT)
 IS_DEV = ENV_NAME == "dev"
+
+# The public website runs as a SYSTEM unit under a user of its own once the
+# owner has installed it (audit SE-09, docs/plans/2026-12-06-public-site-own-
+# user-design.md). Its presence in /etc is the switch: the unit generator, the
+# promote, and the restart buttons ask ``live_is_system_unit``.
+SYSTEMD_SYSTEM_DIR = Path("/etc/systemd/system")
+LIVE_SYSTEM_UNIT = SYSTEMD_SYSTEM_DIR / f"trading-{ENV_NAME}-webgui_live.service"
+
+
+def live_is_system_unit() -> bool:
+    """True when the public website's system unit is installed on this box."""
+    try:
+        return LIVE_SYSTEM_UNIT.is_file()
+    except OSError:
+        return False
 OWNS_PROXY = bool(ENV_FLAGS.get("owns_proxy", True))
 
 _ports = tomllib.loads(

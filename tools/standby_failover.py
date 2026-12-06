@@ -74,6 +74,19 @@ def _ctl(run, *args):
     return _runner(run)(["systemctl", "--user", *args])
 
 
+def _stop_live_system_unit(run):
+    """Stop the website's system unit (audit SE-09) when it is installed.
+
+    It is outside the user target, so stopping the target leaves it serving.
+    ``None`` when it stopped or is not installed, else the problem."""
+    if not gu.live_is_system_unit():
+        return None
+    live = gu.unit_name("webgui_live")
+    ok, text = _runner(run)(["sudo", "-n", gu.SYSTEMCTL, "stop", live])
+    return None if ok else (f"{live} (system unit, through /etc/sudoers.d/"
+                            f"{gu.SUDOERS_NAME}): {text[:120]}")
+
+
 # --- the peer's probes ----------------------------------------------------------
 
 def probe_peer_detail(peer: dict, app_host: str, run=subprocess.run,
@@ -400,6 +413,15 @@ def takeover(identity, *, peer_is_down=False, home=None, repo=None, run=subproce
                 if not ok:
                     return fail(f"enabling {unit}: {text[:200]}", later)
                 done.append(f"enabled {unit}")
+        if gu.live_is_system_unit():
+            # The website's system unit (audit SE-09) is outside the user target, and
+            # its ExecCondition kept it down while this box was a standby.
+            live = gu.unit_name("webgui_live")
+            ok, text = _runner(run)(["sudo", "-n", gu.SYSTEMCTL, "start", live])
+            if not ok:
+                return fail(f"starting {live} ({text[:200]}): is /etc/sudoers.d/"
+                            f"{gu.SUDOERS_NAME} installed on this box?", later)
+            done.append(f"started {live} (system unit)")
     except Exception as exc:  # noqa: BLE001 - reported, with what is and is not done
         return fail(f"{type(exc).__name__}: {exc}", later)
 
@@ -639,6 +661,9 @@ def become_standby(identity, *, home=None, repo=None, run=subprocess.run,
         ok, text = _ctl(run, "stop", unit)
         if not ok:
             problems.append(f"{unit}: {text[:120]}")
+    live_problem = _stop_live_system_unit(run)
+    if live_problem:
+        problems.append(live_problem)
     if problems:
         out("FAILED: could not stop everything; nothing was deleted and the role is unchanged:")
         for p in problems:
@@ -710,6 +735,9 @@ def stand_down(identity, *, home=None, run=subprocess.run, specs=None, out=print
         ok, text = _ctl(run, *step)
         if not ok:
             problems.append(f"{' '.join(step)}: {text[:120]}")
+    live_problem = _stop_live_system_unit(run)
+    if live_problem:
+        problems.append(live_problem)
     if problems:
         out("FAILED: these did not stop or disable; the role is unchanged (prod):")
         for p in problems:

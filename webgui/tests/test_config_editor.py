@@ -393,6 +393,24 @@ def test_the_web_restart_restarts_the_live_screens_and_the_app(monkeypatch):
     assert spawned == [cmd]
 
 
+def test_a_system_unit_website_restarts_first_through_sudo_then_the_app(monkeypatch):
+    """Audit SE-09: once the public website is a system unit it cannot join
+    the user-level call. Its sudo restart runs first and is waited for (the
+    app's own restart ends every child), then the app restarts alone."""
+    import repo_paths
+
+    from pages import status
+    monkeypatch.setattr(repo_paths, "live_is_system_unit", lambda: True)
+    ran, spawned = [], []
+    monkeypatch.setattr(ce.subprocess, "run", lambda argv, **kw: ran.append(argv))
+    monkeypatch.setattr(ce.subprocess, "Popen", lambda argv, **kw: spawned.append(argv))
+    ce._restart_webgui()
+    assert ran == [["sudo", "-n", "/usr/bin/systemctl", "restart",
+                    f"{status.UNIT_PREFIX}webgui_live.service"]]
+    assert spawned == [["systemctl", "--user", "--no-block", "restart",
+                        f"{status.UNIT_PREFIX}webgui"]]
+
+
 # ── Phase 6, Task 10: the change-log clock ──────────────────────────────────
 def test_a_stamped_change_names_its_zone():
     """An aware row is rendered in Central and SAYS so. The project convention is

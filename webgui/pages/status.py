@@ -49,6 +49,7 @@ from pages import ui_kit as kit
 from pages.options import theme
 from pages.ui_guard import guard, guard_async
 from shared.config_toml import toml_loader
+import repo_paths  # live_is_system_unit, read per call (audit SE-09)
 from repo_paths import (
     ENV_NAME,
     IS_DEV,  # noqa: F401 - not read here; test_status patches it by name
@@ -584,12 +585,20 @@ def restart_command(spec):
     """argv to restart a component's systemd **user** unit (``None`` -> ``None``).
 
     ``--user`` is load-bearing: it is what lets this app restart its own siblings
-    with no polkit rule and no sudoers entry. A system-unit equivalent would
-    require handing root to a network-facing process.
+    with no polkit rule. The one exception is the public website once it runs
+    as a system unit (audit SE-09): a sudoers file grants exactly its restart,
+    start and stop, and nothing else of root.
     """
     if not spec:
         return None
-    return ["systemctl", "--user", "restart", f"{UNIT_PREFIX}{spec['name']}"]
+    unit = f"{UNIT_PREFIX}{spec['name']}"
+    if spec["name"] == "webgui_live" and repo_paths.live_is_system_unit():
+        # The one exception (audit SE-09): once installed, the public website is
+        # a SYSTEM unit under its own user. It is restarted through its sudoers
+        # grant, which names exactly this argv and nothing else, so the words
+        # must not change (sudo matches them as written).
+        return ["sudo", "-n", "/usr/bin/systemctl", "restart", f"{unit}.service"]
+    return ["systemctl", "--user", "restart", unit]
 
 
 def _do_restart(target):

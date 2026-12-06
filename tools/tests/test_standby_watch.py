@@ -106,8 +106,13 @@ PROD = Identity("vps2", "prod", False)
 SETTINGS = {"max_age_h": 80, "connect_timeout_sec": 15}
 
 
-def _wire(monkeypatch, identity, entry=None, fetched=None, sent=None, peer_error=False):
+def _wire(monkeypatch, identity, entry=None, fetched=None, sent=None, peer_error=False,
+          missing=()):
     monkeypatch.setattr(sw.standby_config, "read_identity", lambda *a, **k: identity)
+    # The shipped file names no address (audit SE-202) and pytest never reads
+    # config/local, so the box addresses are wired here as present unless a
+    # test says otherwise.
+    monkeypatch.setattr(sw.standby_config, "missing_addresses", lambda: list(missing))
     monkeypatch.setattr(sw.standby_config, "sync_settings", lambda: SETTINGS)
 
     def peer(_identity):
@@ -163,6 +168,20 @@ def test_watch_alerts_when_the_peer_has_no_ssh_target(monkeypatch):
     calls, sent = _wire(monkeypatch, PROD, entry={"ssh": []})
     assert sw.main() == 0
     assert calls == [] and len(sent) == 1 and "unusable" in sent[0][0].lower()
+
+
+def test_watch_alerts_when_box_addresses_are_missing(monkeypatch):
+    """Without them the start fence cannot tell which box is prod and allows
+    the start on both: no outage, but no split-brain guard either. Said every
+    morning until config/local/standby.toml is filled in."""
+    calls, sent = _wire(monkeypatch, PROD, fetched=_text(),
+                        missing=["vps3 public_ip", "vps3 proxy_health"])
+    assert sw.main() == 0
+    assert len(sent) == 1
+    title, lines = sent[0]
+    assert "address" in title.lower()
+    assert "vps3 public_ip" in " ".join(lines) and "config/local/standby.toml" in " ".join(lines)
+    assert calls, "the standby is still checked"
 
 
 # --- the status file's own age ----------------------------------------------

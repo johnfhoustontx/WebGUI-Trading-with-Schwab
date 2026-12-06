@@ -11,7 +11,7 @@ One Python start instead of one per value, and one place a test can call::
     SERVICE_NAMES=sentiment options portfolio trade market news
 
 ``promote.sh`` reads them with ``eval``, so every value is restricted to
-letters, digits, spaces, dots, dashes and underscores; anything else is an
+letters, digits, spaces, dots, slashes, dashes and underscores; anything else is an
 error rather than something to quote around.
 """
 from __future__ import annotations
@@ -21,7 +21,7 @@ import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-_SAFE = re.compile(r"^[A-Za-z0-9 ._-]*$")
+_SAFE = re.compile(r"^[A-Za-z0-9 ._/-]*$")
 
 
 def facts() -> dict:
@@ -38,6 +38,9 @@ def facts() -> dict:
         "NICEGUI_LIVE_PORT": repo_paths.NICEGUI_LIVE_PORT,
         "SERVICE_PORTS": " ".join(str(repo_paths.SERVICE_PORTS[n]) for n in names),
         "SERVICE_NAMES": " ".join(names),
+        # Where the public website's system unit is installed (audit SE-09);
+        # the script restarts it only when that file exists.
+        "LIVE_SYSTEM_UNIT": repo_paths.LIVE_SYSTEM_UNIT.as_posix(),
     }
 
 

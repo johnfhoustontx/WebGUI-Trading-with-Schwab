@@ -155,6 +155,18 @@ stop_stack() {
 # printed success and left prod with no UI at all. EVERY process is probed: the
 # old check looked at the proxy and the web GUI only, so a service that died on
 # the new code was found by whoever next opened its page.
+restart_live_system_unit() {
+  # The public website runs as a SYSTEM unit under its own user once it is
+  # installed (audit SE-09). It is not part of $TARGET, so it is restarted here,
+  # through its one sudoers grant, after the code has moved. It may fail alone.
+  local unit="trading-$ENV_NAME-webgui_live.service"
+  if [ -n "${LIVE_SYSTEM_UNIT:-}" ] && [ -f "$LIVE_SYSTEM_UNIT" ]; then
+    echo "[promote] restarting $unit (a system unit)"
+    sudo -n /usr/bin/systemctl restart "$unit" \
+      || echo "[promote] WARNING: could not restart $unit; is /etc/sudoers.d/trading-$ENV_NAME-webgui-live installed?"
+  fi
+}
+
 probe_stack() {
   "$PY" tools/wait_http.py --port "$PROXY_PORT" --timeout 90 --label "the proxy" || return 1
   local i=1 name port
@@ -192,6 +204,7 @@ rollback() {
     "$PY" -m deploy.systemd.generate_units --install
     systemctl --user daemon-reload
     systemctl --user start "$TARGET"
+    restart_live_system_unit
     if probe_stack; then
       echo "[promote] ROLLED BACK: prod is running on ${PREV:0:9} again. Nothing was promoted."
     else
@@ -257,6 +270,7 @@ systemctl --user start "$TARGET"
 
 probe_stack
 DONE=1
+restart_live_system_unit
 
 # The public screens are allowed to fail alone, so this one only warns.
 "$PY" tools/wait_http.py --port "$NICEGUI_LIVE_PORT" --timeout 30 --label "the public screens" \

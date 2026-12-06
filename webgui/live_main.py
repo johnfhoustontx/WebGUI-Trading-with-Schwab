@@ -66,7 +66,7 @@ import live_site_config                               # noqa: E402
 from shared import site_nav                            # noqa: E402
 
 from repo_paths import (ENV_NAME, LIVE_HOST,          # noqa: E402
-                        NICEGUI_LIVE_PORT, REDIS_DB)
+                        NICEGUI_LIVE_PORT, REDIS_DB, REPO_ROOT)
 
 log = logging.getLogger("webgui.live")
 
@@ -505,6 +505,25 @@ for _old, _new in live_screens.RETIRED_ROUTES.items():
     _register_retired(_old, _new)
 
 
+def isolation_warning(env_file=None):
+    """A sentence when this process can read the stack's ``.env``, else None.
+
+    Audit SE-09: the stack's ``.env`` holds ``PROXY_SHARED_SECRET``, all the
+    proxy's order route asks for. Under the system unit with its own user it
+    cannot be read; still on the user unit, it can, and the journal says so at
+    every start. A warning, never a refusal: the public screens must not go dark
+    on a box that has not had the system unit installed yet."""
+    path = pathlib.Path(env_file) if env_file is not None else REPO_ROOT / ".env"
+    try:
+        readable = path.is_file() and os.access(path, os.R_OK)
+    except OSError:
+        readable = False
+    if not readable:
+        return None
+    return (f"the public process can read {path}, the stack's secrets (audit "
+            "SE-09): install the system unit that runs it under its own user")
+
+
 if __name__ in {"__main__", "__mp_main__"}:
     # ⚠ BEFORE ui.run, and this ordering is the point: a check that runs after
     # the server is listening has already served the first anonymous request
@@ -513,6 +532,9 @@ if __name__ in {"__main__", "__mp_main__"}:
     # And ask Redis itself: a URL that names a user says nothing about what the
     # user may do. Prod serves only when a write is refused.
     require_read_only(lambda: write_probe(bus_client.bus()._r))
+    _isolation = isolation_warning()
+    if _isolation:
+        log.warning(_isolation)
     # 127.0.0.1 only. Caddy terminates TLS for LIVE_HOST and is the only thing
     # that should ever talk to this port — the same rule the app follows, and
     # for the same reason. ⚠ Never widen this to 0.0.0.0.

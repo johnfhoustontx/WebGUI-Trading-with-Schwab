@@ -275,8 +275,21 @@ def web_restart_command():
 
 
 def _restart_webgui():
-    from repo_paths import REPO_ROOT
-    subprocess.Popen(web_restart_command(), cwd=str(REPO_ROOT))
+    import repo_paths
+    from pages import status
+    if repo_paths.live_is_system_unit():
+        # The public website is a system unit (audit SE-09) and cannot join the
+        # one user-level call. It goes first and is waited for: this app's own
+        # restart ends every child of this process, a sudo still running included.
+        try:
+            subprocess.run(status.restart_command({"name": "webgui_live"}),
+                           cwd=str(repo_paths.REPO_ROOT), capture_output=True, timeout=60)
+        except Exception:  # noqa: BLE001 - this app restarts regardless
+            pass
+        subprocess.Popen(["systemctl", "--user", "--no-block", "restart",
+                          f"{status.UNIT_PREFIX}{cs.WEBGUI}"], cwd=str(repo_paths.REPO_ROOT))
+        return
+    subprocess.Popen(web_restart_command(), cwd=str(repo_paths.REPO_ROOT))
 
 
 # ── page ─────────────────────────────────────────────────────────────────────

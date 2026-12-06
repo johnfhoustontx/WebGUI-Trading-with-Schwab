@@ -2533,6 +2533,8 @@ A big red stop button for the whole local stack.
   screens — the page then goes unresponsive (that's expected), and the public
   site goes dark until you start the stack again.
 - Re-launch with `systemctl --user start trading-<env>.target`. Redis keeps running.
+  If the public site runs as a system unit (its own user), it also needs
+  `sudo systemctl start trading-<env>-webgui_live`, or comes back at the next boot.
 - Confirming also asks for the 6-digit code from your authenticator app. A wrong,
   missing or already-used code refuses the stop; nothing is stopped.
 """,
