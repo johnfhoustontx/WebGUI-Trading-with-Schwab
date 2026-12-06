@@ -154,6 +154,11 @@ BLOG_LIST_PAGE = "/blog.html"
 # like the Blog's.
 RETIRED_PAGES = {"/gallery.html": "/live.html"}
 
+# Where the live host's bare address (``/``) forwards. Code, not config: it
+# must be a route the public process registers, and a test checks it against
+# ``webgui/live_screens.py``.
+LIVE_LANDING = "/desk"
+
 # The visitor log: one file per PUBLIC host, under [access_log] dir. The app
 # host is deliberately absent - it is the operator's own traffic, and its
 # sign-ins have no business in a file every local user can read.
@@ -361,7 +366,7 @@ def _public_block():
     """
     bare_blog = "\n".join(f"    redir {path} {BLOG_LIST_PAGE} 308" for path in BLOG_BARE_PATHS)
     retired = "\n".join(f"    redir {path} {to} 308" for path, to in RETIRED_PAGES.items())
-    return f"""{SITE_HOST}, www.{SITE_HOST} {{
+    return f"""{SITE_HOST} {{
     encode zstd gzip
 {_access_log_lines("site")}
     # STATIC ONLY. This tree is world-readable by definition; see the docstring.
@@ -447,6 +452,17 @@ def _public_block():
     # skip revalidation.
     @fonts path *.woff2
     header @fonts Cache-Control "max-age={FONT_MAX_AGE}"
+}}"""
+
+
+def _www_block():
+    """``www.`` forwards to the bare domain, path and query kept (audit,
+    2026-12-05). It used to serve the site itself, so every page had two
+    addresses: duplicate content to a search engine, and two origins for one
+    site. A redirect and nothing else: no root, no file server, so this block
+    can never publish a file. 308 is permanent and keeps the method."""
+    return f"""www.{SITE_HOST} {{
+    redir https://{SITE_HOST}{{uri}} 308
 }}"""
 
 
@@ -552,6 +568,12 @@ def _live_block():
 Disallow: /
 " 200
     }}
+
+    # The bare address answered the public process's 404 page (audit,
+    # 2026-12-05). It forwards to the Desk, the screen the site's own links
+    # open. Exact path only: nothing under it is redirected. 302, not 308: the
+    # landing screen is a choice that may change, and a browser keeps a 308.
+    redir / {LIVE_LANDING} 302
 
     # NO login, by design -- these fourteen screens are public. See the
     # docstring before adding any auth directive here.
@@ -729,7 +751,7 @@ def render():
     # it puts the one block that may never carry an upstream at the top. The
     # Chief of Staff host, which is not this stack's, comes after them, and the
     # mail host (only on the box that runs mail) last.
-    text = (f"{banner}\n{_public_block()}\n\n{_live_block()}\n\n"
+    text = (f"{banner}\n{_public_block()}\n\n{_www_block()}\n\n{_live_block()}\n\n"
             f"{_app_block()}\n\n{_cos_block()}\n")
     if site is not None:
         text += f"\n{_mail_blocks(site)}\n"

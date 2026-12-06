@@ -208,8 +208,9 @@ def test_the_port_comes_from_repo_paths_not_a_literal(cfg, monkeypatch):
 
 
 def test_every_hostname_is_served(cfg):
-    assert _block(cfg, repo_paths.SITE_HOST).startswith(
-        f"{repo_paths.SITE_HOST}, www.{repo_paths.SITE_HOST} {{")
+    assert _block(cfg, repo_paths.SITE_HOST).startswith(f"{repo_paths.SITE_HOST} {{")
+    assert _block(cfg, f"www.{repo_paths.SITE_HOST}").startswith(
+        f"www.{repo_paths.SITE_HOST} {{")
     assert _block(cfg, repo_paths.APP_HOST).startswith(f"{repo_paths.APP_HOST} {{")
     assert _block(cfg, repo_paths.LIVE_HOST).startswith(f"{repo_paths.LIVE_HOST} {{")
 
@@ -740,10 +741,41 @@ def test_the_blog_redirects_cannot_reach_an_entry_a_typeface_or_the_page_itself(
 
 
 def test_the_blog_redirects_are_the_public_sites_only(cfg):
-    assert len(re.findall(r"^[ \t]*redir\b", cfg, re.M)) == 2 + len(caddy.RETIRED_PAGES)
-    for host in (repo_paths.APP_HOST, repo_paths.LIVE_HOST, repo_paths.COS_HOST):
+    # The Blog's two, the retired pages, www's forward and the live host's
+    # landing (both 2026-12-05) - and none on the app or the CoS host.
+    assert len(re.findall(r"^[ \t]*redir\b", cfg, re.M)) == 2 + len(caddy.RETIRED_PAGES) + 2
+    for host in (repo_paths.APP_HOST, repo_paths.COS_HOST):
         assert not re.search(r"^[ \t]*redir\b", _block(cfg, host), re.M), host
+    live = re.findall(r"^[ \t]*redir\b.*$", _block(cfg, repo_paths.LIVE_HOST), re.M)
+    assert [line.strip() for line in live] == [f"redir / {caddy.LIVE_LANDING} 302"]
     assert cfg.isascii()
+
+
+def test_www_only_forwards_to_the_bare_domain(cfg):
+    """www. served the site itself: every page had two addresses. Its block is
+    one redirect, path and query kept, and can never publish a file."""
+    block = _block(cfg, f"www.{repo_paths.SITE_HOST}")
+    body = [line.strip() for line in block.splitlines()[1:-1] if line.strip()]
+    assert body == [f"redir https://{repo_paths.SITE_HOST}{{uri}} 308"]
+
+
+def test_the_live_landing_is_a_screen_the_public_process_serves():
+    """The bare live address forwards to LIVE_LANDING; a landing the public
+    process does not register would trade one 404 for another."""
+    import sys
+    sys.path.insert(0, str(pathlib.Path(repo_paths.REPO_ROOT) / "webgui"))
+    import live_screens
+    paths = {s.route for s in live_screens.SCREENS}
+    assert caddy.LIVE_LANDING in paths
+
+
+def test_the_live_landing_redirect_is_the_bare_address_only(cfg):
+    """``redir /`` is an exact match in Caddy: no screen under it moves."""
+    (matcher,) = re.findall(r"^[ \t]*redir (\S+) " + re.escape(caddy.LIVE_LANDING),
+                            _block(cfg, repo_paths.LIVE_HOST), re.M)
+    assert matcher == "/"
+    for path in ("/desk", "/flow", "/gamma", "/robots.txt", "/_nicegui/x"):
+        assert not _caddy_path_matches(matcher, path), path
 
 
 def test_every_matcher_any_header_names_is_declared(cfg):
