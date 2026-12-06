@@ -818,6 +818,85 @@ def window(title, *, width="w-[760px]"):
                            open=dlg.open, close=dlg.close)
 
 
-def section_title(text):
-    """A heading inside a page ("Open positions", "Analytics")."""
-    return ui.label(text).classes(f"text-subtitle2 font-semibold {_t.LABEL}")
+SECTION_TITLE = f"text-subtitle2 font-semibold {_t.LABEL}"
+# One heading per depth (audit UI-10): a block inside a page (level 1, the
+# theme's ``titles`` size), a section (2, ``subtitles``, the default) and a
+# sub-section (3, the eyebrow).
+HEADING = {
+    1: f"text-[{_t.TITLE_PX}px] font-semibold {_t.LABEL}",
+    2: SECTION_TITLE,
+    3: f"{_t.EYEBROW} font-semibold uppercase",
+}
+
+
+def section_title(text, level=2):
+    """A heading inside a page ("Open positions", "Analytics"); ``level`` 1 is a
+    block's heading, 3 a sub-section's."""
+    return ui.label(text).classes(HEADING[level])
+
+
+# ── tooltips, switches, expansions, links, cards (audit UI-11/12, UI-18/20) ──
+# One treatment each, so a page cannot drift into a seventh tooltip or a ninth
+# expansion. ``tests/test_kit_ratchet.py`` holds every raw call left at a
+# shrink-only count per file.
+TIP = "max-w-[420px] text-[12px] leading-snug"
+
+
+def tip(text=""):
+    """A hover tooltip on the element it is built inside."""
+    return ui.tooltip(text).classes(TIP)
+
+
+def switch(label="", *, value=False, on_change=None):
+    """An on/off switch that applies instantly."""
+    sw = ui.switch(label, value=value).props("dense")
+    if on_change is not None:
+        sw.on_value_change(guard(on_change))
+    return sw
+
+
+EXPANSION = "w-full"
+EXPANSION_HEADER = f"text-[13px] font-semibold {_t.LABEL}"
+
+
+def expansion(title, *, icon=None, value=False):
+    """A collapsible section, closed unless ``value``."""
+    exp = ui.expansion(title, icon=icon, value=value).classes(EXPANSION).props(
+        f'dense header-class="{EXPANSION_HEADER}"')
+    return exp
+
+
+LINK = f"{_t.LINK} cursor-pointer"
+
+
+def link(text, href, *, new_tab=False):
+    """A text link in the app's one link colour."""
+    return ui.link(text, href, new_tab=new_tab).classes(LINK)
+
+
+def card(*, classes=""):
+    """A panel: the theme's card surface, a column."""
+    return ui.column().classes(f"{_t.CARD} gap-2 {classes}".strip())
+
+
+# The Quasar markup a table slot string needs, built here so a slot carries the
+# kit's look (a slot string is HTML, out of reach of the guards above).
+def slot_button(icon, emit, tooltip, *, gate=None, color="secondary"):
+    """A round icon button in a ``body-cell`` slot that emits ``emit`` with the
+    row; ``gate`` is a ``props.row`` field that must be truthy to show it."""
+    cond = f' v-if="props.row.{gate}"' if gate else ""
+    return (f'<q-btn{cond} dense flat round size="sm" icon="{icon}" color="{color}"\n'
+            f'       @click.stop="() => $parent.$emit(\'{emit}\', props.row)">\n'
+            f'    {slot_tooltip(tooltip)}\n'
+            f'  </q-btn>')
+
+
+def slot_tooltip(text):
+    """A tooltip inside a slot string, in the kit's one treatment."""
+    return f'<q-tooltip class="{TIP}">{text}</q-tooltip>'
+
+
+def slot_badge(field, *, color="primary"):
+    """A badge showing ``props.row.<field>`` in a slot string."""
+    return (f'<q-badge v-if="props.row.{field}" color="{color}" '
+            f'text-color="dark" :label="props.row.{field}" />')

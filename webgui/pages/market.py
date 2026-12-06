@@ -595,7 +595,7 @@ def render():
     #
     # ``tabular-nums`` is what aligns the digits, and it is a numeric variant of
     # whatever face is in use — so the counts stay aligned on the app font.
-    _LBL = (f"{_FAINT_TXT} text-[9.5px] tracking-[.18em] leading-none "
+    _LBL = (f"{_FAINT_TXT} text-[10px] tracking-[.18em] leading-none "
             "whitespace-nowrap")
     _VAL = "text-[15px] leading-none tabular-nums"
 
@@ -734,7 +734,7 @@ def render():
                         "gap-[9px]"):
                     with ui.row().classes("items-center gap-[9px] w-full pl-[9px]"):
                         ui.label(name.upper()).classes(
-                            f"{_SYM_TXT} text-[9.5px] tracking-[.24em]")
+                            f"{_SYM_TXT} text-[10px] tracking-[.24em]")
                         # The category's own hue, off the finite _ACCENT map.
                         # It used to paint a clip-path-era bar down the frame's
                         # left edge; that chrome went with the notches, and the
@@ -788,7 +788,7 @@ def render():
                 f"mb-px {_PRICE_TXT} text-[17px] font-medium "
                 "tabular-nums mt-[3px] leading-tight")
             ch_lbl = ui.label(tx["change"]).classes(
-                f"{rc['chtext']} text-[10.5px] leading-[14px] tabular-nums mt-[2px]")
+                f"{rc['chtext']} text-[11px] leading-[14px] tabular-nums mt-[2px]")
             # `mb-desc` is the hook the Skin-B text ramp needs (see
             # `build_macro_css`): on the lattice this line carries the option
             # skew over a bright heat fill, where the faint step measured 1.08:1.
@@ -948,7 +948,7 @@ def render():
             ui.label(t.get("description", "")).classes(
                 f"{_PRICE_TXT} text-[12px] font-medium")
             ui.label(f"TOP {n} HOLDINGS" if n else "HOLDINGS").classes(
-                f"{_FAINT_TXT} text-[9.5px] tracking-[.18em]")
+                f"{_FAINT_TXT} text-[10px] tracking-[.18em]")
             if card.get("note"):
                 ui.label(card["note"]).classes(f"{_SYM_TXT} text-[11px]")
             for r in card.get("rows") or []:

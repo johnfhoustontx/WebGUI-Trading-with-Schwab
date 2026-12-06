@@ -92,7 +92,7 @@ _TONE_BG = {"up": _T["SC_UP_BG"], "down": _T["SC_DN_BG"],
             "warn": _T["SC_WARN_BG"], "muted": f"bg-[{_P['muted']}]"}
 _PCR_TXT = {"warn": _T["SC_WARN"], "plain": theme.MUTED, "muted": _FAINT}
 
-_LABEL = (f"{_FAINT} text-[9.5px] tracking-[.2em] uppercase leading-none "
+_LABEL = (f"{_FAINT} text-[10px] tracking-[.2em] uppercase leading-none "
           "whitespace-nowrap")
 # ``tabular-nums`` is what aligns the digits down a column; it is a numeric
 # variant of whatever face is in use, so the band stays aligned on the app font
@@ -153,10 +153,10 @@ def render():
             regime_dot = ui.element("div").classes(
                 f"w-[7px] h-[7px] rounded-full shrink-0 {_TONE_BG['muted']}")
             regime_lbl = ui.label("").classes(
-                f"{_TONE_TXT['muted']} text-[13.5px] font-semibold "
+                f"{_TONE_TXT['muted']} text-[14px] font-semibold "
                 "leading-none whitespace-nowrap")
             regime_detail = ui.label("").classes(
-                f"{_FAINT} text-[11.5px] leading-none tabular-nums "
+                f"{_FAINT} text-[12px] leading-none tabular-nums "
                 "whitespace-nowrap")
             ui.space()
             # Breadth + the cap-weighted move: the grid is UNWEIGHTED, so
@@ -193,7 +193,7 @@ def render():
             for field in COLS:
                 active = state["sort"] == field
                 mark = (" ↓" if state["desc"] else " ↑") if active else ""
-                cls = ("text-[9.5px] tracking-[.2em] uppercase "
+                cls = ("text-[10px] tracking-[.2em] uppercase "
                        "leading-none whitespace-nowrap flex items-center "
                        "justify-center cursor-pointer select-none "
                        + (theme.LABEL if active else _FAINT))
@@ -250,9 +250,9 @@ def render():
                     ui.icon("expand_more" if expanded else "chevron_right") \
                         .classes(f"{_FAINT} text-[17px] -ml-[22px]")
                     ui.label(str(name or "")).classes(
-                        f"{theme.LABEL} text-[14.5px] font-semibold leading-tight")
+                        f"{theme.LABEL} text-[14px] font-semibold leading-tight")
                 ui.label(H.rank_line(index, total, state["sort"])).classes(
-                    f"{_FAINT} text-[8.5px] tracking-[.14em] leading-none")
+                    f"{_FAINT} text-[10px] tracking-[.14em] leading-none")
             ui.label(str(r["etf"] or "")).classes(
                 f"{theme.MUTED} text-[11px] tracking-[.06em] flex items-center")
             ui.label(str(r["desc"] or "")).classes(
@@ -276,7 +276,7 @@ def render():
                 ui.element("div").classes(
                     f"w-px h-[22px] {_INDENT_RULE} mr-3.5 shrink-0")
                 ui.label(str(ir["label"] or "")).classes(
-                    f"{theme.MUTED} text-[12.5px] leading-none truncate")
+                    f"{theme.MUTED} text-[13px] leading-none truncate")
             ui.label(str(ir["etf"] or "")).classes(
                 f"{_FAINT} text-[10px] tracking-[.06em] flex items-center")
             ui.label(str(ir["desc"] or "")).classes(
@@ -288,7 +288,7 @@ def render():
                 bg, txt = H.heat_classes(ir[field], scales[field],
                                          H.FLAT_BAND[field])
                 ui.label(H.fmt_pct(ir[field])).classes(
-                    f"{_TILE} {bg} {txt} text-[11.5px]")
+                    f"{_TILE} {bg} {txt} text-[12px]")
 
     # ── interaction ─────────────────────────────────────────────────────────
     @guard

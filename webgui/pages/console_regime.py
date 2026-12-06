@@ -162,7 +162,7 @@ def render_dial_card(regime, points, close=""):
 def _stat(label, value, note):
     from nicegui import ui
     with ui.column().classes(f"gap-1 px-3 py-[10px] {K.CELL}"):
-        ui.label(label).classes(f"text-[9.5px] tracking-[.2em] {K.DIM}")
+        ui.label(label).classes(f"text-[10px] tracking-[.2em] {K.DIM}")
         ui.label(value).classes(f"text-[17px] {K.TXT}")
         ui.label(note).classes(f"text-[10px] {K.MUTED}")
 
@@ -182,7 +182,7 @@ def render_tags_card(evidence_detail):
             ui.label(f"{len(tags)} ACTIVE").classes(
                 f"text-[10px] text-[{_C['accent']}]")
         if not tags:
-            ui.label("No active tags").classes(f"text-[11.5px] {K.MUTED}")
+            ui.label("No active tags").classes(f"text-[12px] {K.MUTED}")
             return
         with ui.row().classes("flex-wrap gap-2 w-full"):
             for tag in tags:
@@ -214,7 +214,7 @@ def render_share_table(points):
                         f"text-[10px] tracking-[.2em] {K.DIM} {extra}")
         if not rows:
             ui.label("Waiting for regime…").classes(
-                f"text-[11.5px] {K.MUTED} py-4")
+                f"text-[12px] {K.MUTED} py-4")
             return
         lead = rows[0]["now"]
         for row in rows:
@@ -236,7 +236,7 @@ def _share_row(row, lead):
                     f"text-[19px] font-semibold "
                     f"tracking-[.1em] {K.TXT}")
                 ui.label(RM.regime_note(row)).classes(
-                    f"text-[9.5px] tracking-[.16em] {K.DIM}")
+                    f"text-[10px] tracking-[.16em] {K.DIM}")
         with ui.row().classes("items-center gap-3 w-full"):
             ui.label(f"{row['now'] * 100:.2f}%").classes(
                 f"w-[74px] shrink-0 text-[20px] font-medium text-[{hexv}]")
@@ -269,7 +269,7 @@ def render_callouts(points):
         for kicker, row, note in items:
             with ui.column().classes(f"gap-1 px-[18px] py-4 {K.CELL}"):
                 ui.label(kicker).classes(
-                    f"text-[9.5px] tracking-[.22em] {K.DIM}")
+                    f"text-[10px] tracking-[.22em] {K.DIM}")
                 ui.label((row["label"] if row else "—").upper()).classes(
                     f"text-[22px] font-bold tracking-[.12em] "
                     + (f"text-[{regime_hex(row['key'], row['now'])}]"

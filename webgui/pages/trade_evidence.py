@@ -63,7 +63,7 @@ def _build(state, refs):
                             help=th.help_for("symbol_history"))
             with hist:
                 hist_note = ui.label("").classes(
-                    f"text-[11.5px] {theme.MUTED}")
+                    f"text-[12px] {theme.MUTED}")
                 hist_rows = ui.column().classes("w-full gap-0")
 
     def _paint(a):
@@ -74,7 +74,7 @@ def _build(state, refs):
         with table:
             with ui.element("div").classes(
                     f"{_GRID} px-1 pb-[9px] {sh.RULE} "
-                    f"text-[9.5px] font-bold tracking-[0.14em] {_FAINT}"):
+                    f"text-[10px] font-bold tracking-[0.14em] {_FAINT}"):
                 with ui.label("FACTOR"):
                     sh.tip(th.column_help("FACTOR"))
                 for h in ("Z", "WEIGHT", "CONTRIBUTION", "IC"):
@@ -93,25 +93,25 @@ def _build(state, refs):
                         sh.tip(th.factor_help(r["key"]))
                     ui.label(r["z"]).classes(f"{sh.VALUE} text-right")
                     ui.label(r["weight"]).classes(
-                        f"text-[12.5px] text-right {r['weight_class']}")
+                        f"text-[13px] text-right {r['weight_class']}")
                     with ui.row().classes("items-center gap-[9px] min-w-0 w-full"):
                         sh.centred_bar(r["left_pct"], r["width_pct"],
                                        r["bar_class"], height="h-[9px]")
                         ui.label(r["contribution"]).classes(
-                            f"text-[12.5px] whitespace-nowrap "
+                            f"text-[13px] whitespace-nowrap "
                             # The finite palette, not a restatement of its
                             # hexes: this is the same reading ``sign_text``
                             # gives, on the bar beside it.
                             + (T.POS if r["bar_class"] == T.BAR_POS
                                else T.NEG))
                     ui.label(r["ic"]).classes(
-                        f"text-[12.5px] text-right {r['ic_class']}")
+                        f"text-[13px] text-right {r['ic_class']}")
             comp = tt.evidence_composite(sm)
             if comp is not None:
                 with ui.row().classes("w-full items-baseline justify-between "
                                       "gap-[14px] px-1 pt-[15px]"):
                     with ui.label("weighted composite").classes(
-                            f"text-[12.5px] {theme.MUTED}"):
+                            f"text-[13px] {theme.MUTED}"):
                         sh.tip(th.help_for("composite"))
                     ui.label(f"{comp:+.3f}").classes(
                         f"text-[21px] font-bold "
@@ -138,7 +138,7 @@ def _build(state, refs):
             for label, value in entries:
                 with ui.row().classes("w-full items-baseline justify-between "
                                       "gap-[14px]"):
-                    ui.label(label).classes(f"text-[12.5px] {theme.MUTED}")
+                    ui.label(label).classes(f"text-[13px] {theme.MUTED}")
                     ui.label(str(value)).classes(
                         f"text-[13px] {theme.LABEL} text-right")
 
@@ -167,13 +167,13 @@ def _build(state, refs):
                         f"w-full grid items-baseline gap-[14px] py-[9px] "
                         f"{sh.HAIRLINE} [grid-template-columns:1fr_auto_auto]"):
                     ui.label(h.get("date") or "—").classes(
-                        f"text-[12.5px] {theme.MUTED}")
+                        f"text-[13px] {theme.MUTED}")
                     pct = fmt.num(h.get("percentile"))
                     ui.label(f"{int(pct)}th" if pct is not None else "—").classes(
-                        f"text-[12.5px] {theme.LABEL}")
+                        f"text-[13px] {theme.LABEL}")
                     res = fmt.num(h.get("result"))
                     ui.label("pending" if h.get("pending") else f"{res:+.2%}").classes(
-                        f"text-[12.5px] min-w-[72px] text-right "
+                        f"text-[13px] min-w-[72px] text-right "
                         + (T.OFF if h.get("pending") else T.sign_text(res)))
 
     refs["paint"].append(_paint)

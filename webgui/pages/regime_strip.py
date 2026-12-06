@@ -135,7 +135,7 @@ _WORDS = ("relative h-full items-center justify-center gap-[4px] "
 _ICON = "text-[24px] leading-none transition-colors duration-500"
 _NAME = ("text-[17px] leading-none font-bold tracking-[0.03em] uppercase "
          "text-center transition-colors duration-500")
-_NOTE = ("text-[10.5px] leading-[1.15] font-semibold tracking-[0.03em] "
+_NOTE = ("text-[11px] leading-[1.15] font-semibold tracking-[0.03em] "
          "uppercase text-center transition-colors duration-500")
 
 # One step of the sweep, in seconds. Five steps then the settle: about 1.8 s.

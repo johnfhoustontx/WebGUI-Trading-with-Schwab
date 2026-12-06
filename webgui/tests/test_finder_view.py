@@ -404,7 +404,7 @@ def test_carry_chips_survives_a_repaint_and_resets_on_a_new_symbol():
 def test_finder_columns_fit_without_the_old_extras():
     names = [c["name"] for c in fv.finder_columns()]
     assert names == ["strategy", "composite_score", "strikes", "expiry", "cost",
-                     "max_profit", "max_loss", "pop", "checks", "grade", "actions"]
+                     "max_profit", "max_loss", "pop", "checks", "grade"]
 
 
 def test_the_strikes_column_sits_beside_expiry_and_shows_its_text():
@@ -449,7 +449,7 @@ def test_finder_columns_sort_numbers_by_number():
     assert cols["max_profit"]["field"] == "_max_profit_n"
     assert cols["max_loss"]["field"] == "_max_loss_n"
     assert cols["pop"]["field"] == "_pop_n"
-    assert not cols["cost"].get("sortable") and not cols["actions"].get("sortable")
+    assert not cols["cost"].get("sortable") 
 
 
 _FLY = {"id": "x", "type": "BUTTERFLY_CALL", "group": "BUTTERFLY",

@@ -56,7 +56,7 @@ _CROSSHAIR = f"bg-[{_P['btn_border']}]"
 
 _AXIS_TITLE = (f"{theme.MUTED} text-[10px] tracking-[.18em] uppercase "
                "whitespace-nowrap")
-_TICK = f"{theme.MUTED} text-[10.5px] whitespace-nowrap absolute"
+_TICK = f"{theme.MUTED} text-[11px] whitespace-nowrap absolute"
 _CORNER = "absolute text-[11px] tracking-[.2em] uppercase"
 
 
@@ -92,7 +92,7 @@ def render():
             strip_word = ui.label("").classes(
                 "text-[12px] tracking-[.16em] uppercase leading-none")
             strip_sentence = ui.label("").classes(
-                f"text-[14.5px] {theme.LABEL}")
+                f"text-[14px] {theme.LABEL}")
             strip_stats = ui.label("").classes(
                 f"{theme.MUTED} text-[12px] leading-none")
 
@@ -126,7 +126,7 @@ def render():
                 ui.label(
                     "Marker area = share of the S&P 500. Trails show the last "
                     "five readings, oldest faintest.").classes(
-                    f"{theme.MUTED} text-[9.5px] tracking-[.1em] uppercase "
+                    f"{theme.MUTED} text-[10px] tracking-[.1em] uppercase "
                     "leading-[1.7] flex-[1_1_100%] pt-3.5")
 
         msg_lbl = ui.label("").classes(f"text-[13px] {TONE['down']['txt']}")
@@ -198,7 +198,7 @@ def render():
                     # this change exists to remove.
                     ui.label(str(p["label"])).classes(
                         f"{cls['label']} absolute whitespace-nowrap "
-                        "text-[11.5px] font-medium tracking-[-0.005em] "
+                        "text-[12px] font-medium tracking-[-0.005em] "
                         + ("-translate-y-1/2" if p["anchor"] == "left"
                            else "-translate-x-full -translate-y-1/2")
                         + f" left-[{p['dx']:.1f}px] top-[{p['dy']:.1f}px]")

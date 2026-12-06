@@ -43,7 +43,7 @@ CEILING = {
     "pages/terminal_theme.py": 16,
     "pages/trade_overview.py": 2,
     "pages/xfeed.py": 1,
-    "pages/xfeed_parts.py": 14,
+    "pages/xfeed_parts.py": 13,
     "shell.py": 2,
 }
 

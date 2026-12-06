@@ -175,6 +175,6 @@ def _footer(points):
             f"items-center justify-between w-full border-t {K.RULE_STRONG} "
             f"pt-[14px] gap-4"):
         ui.label(footer_summary(points)).classes(
-            f"text-[10.5px] tracking-[.2em] {K.MUTED}")
+            f"text-[11px] tracking-[.2em] {K.MUTED}")
         ui.label("FOR INFORMATIONAL PURPOSES ONLY · NOT FINANCIAL ADVICE").classes(
-            f"text-[10.5px] tracking-[.2em] {K.DIM}")
+            f"text-[11px] tracking-[.2em] {K.DIM}")

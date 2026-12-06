@@ -464,7 +464,7 @@ def mount_market_pill():
     with ui.row().classes(f"mkt-pill {cls} no-wrap") as pill:
         ui.element("div").classes("dot")
         text = ui.label(label).classes(
-            "lbl text-[11.5px] font-medium tracking-[.03em]")
+            "lbl text-[12px] font-medium tracking-[.03em]")
     shown = {"label": label, "cls": cls}
 
     @guard
@@ -651,7 +651,7 @@ _NAV_CSS = """
   background: rgba(107,134,255,0.16); color: #dbe2ff;
 }
 .compact-tabs .q-tab__indicator { display: none; }
-.compact-tabs .q-tab__label { font-size: 12.5px; font-weight: 500; }
+.compact-tabs .q-tab__label { font-size: 13px; font-weight: 500; }
 /* The subtab-row rules (.compact-subtabs) moved to shell.SUBTAB_CSS on
    2026-09-07: a page mounts that row itself, so the PUBLIC entrypoint needs the
    rules too and cannot import this module. Still injected here by _layout. */

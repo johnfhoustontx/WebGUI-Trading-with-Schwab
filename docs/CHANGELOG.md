@@ -4,7 +4,34 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-06 (**Seventeenth batch of audit fixes: one clock, one money format, one word per idea (UI-06, UI-08, UI-14/15).**)
+**Last updated:** 2026-12-06 (**Eighteenth batch of audit fixes: a text scale, and the kit's headings, controls, links and panels (UI-09, UI-10, UI-11/12, UI-18/20/21).**)
+
+- **UI-09, a five-step text scale.** Small text is 10, 11, 12, 13 or 14 px
+  (`theme.TEXT_STEPS`); a heading takes the theme's title size and 17 px and up
+  is a display numeral. The 144 half-pixel and 9 px sizes in 30 files moved to
+  the nearest step, rounding up (9.5 → 10, 10.5 → 11, 12.5 → 13), so nothing
+  is drawn below 10 px. The eleven 15 px sizes left are held at a shrink-only
+  count.
+- **UI-10, one heading per depth.** `kit.section_title(text, level=)`: 1 a
+  block (the theme's 16 px title), 2 a section (the default), 3 a sub-section
+  (the eyebrow). Model Health's three block headings use it.
+- **UI-11/12, one tooltip, switch and expansion.** `kit.tip`, `kit.switch` and
+  `kit.expansion`, and `kit.slot_button` / `slot_tooltip` / `slot_badge` for a
+  table slot string, which the guards cannot see into. The two "Only clear"
+  switches, their tips, the detail panel's four expansions and the Income
+  board's row button use them.
+- **UI-18/20/21, one link colour, one panel, and the last row icon column.**
+  `theme.LINK` (the focus blue, 5.4 to 5.8:1) behind `kit.link`, which the X
+  Feed's links take; `kit.card` for a panel. The Strategy Finder's per-row
+  Calculator / Paper / Expected Move icons moved into its detail panel's
+  footer, as every other table did on 2026-09-19 (Paper still hides on a row
+  that may not be booked).
+- **The ratchet.** `test_kit_ratchet.py` holds every raw tooltip, switch,
+  expansion, field, link, card, slot tag, block heading and off-scale size
+  left, at a count per file that may only fall, and the twelve corner radii in
+  use at twelve.
+
+**Prior —** 2026-12-06 (**Seventeenth batch of audit fixes: one clock, one money format, one word per idea (UI-06, UI-08, UI-14/15).**)
 
 - **UI-06, one 24-hour clock and one day order.** The owner chose 24-hour.
   `fmt.clock` (`09:05`, `09:05:07`, `09:05 CT`) and `fmt.day` (`Dec 7`,

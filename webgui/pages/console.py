@@ -179,11 +179,11 @@ def chip_classes(severity):
         hexv = _C["negative"]
         return (f"border border-[{hexv}]/[0.34] bg-[{theme._alpha_hex(hexv, 0.12)}] "
                 f"text-[{_mix(hexv, '#ffffff', 0.72)}] px-[11px] py-[7px] "
-                f"text-[11.5px] tracking-[.08em]")
+                f"text-[12px] tracking-[.08em]")
     hexv = _C["accent"]
     return (f"border border-[{hexv}]/[0.3] bg-[{theme._alpha_hex(hexv, 0.12)}] "
             f"text-[{_mix(hexv, '#ffffff', 0.72)}] px-[11px] py-[7px] "
-            f"text-[11.5px] tracking-[.08em]")
+            f"text-[12px] tracking-[.08em]")
 
 
 def chip_value_class(severity):
@@ -211,7 +211,7 @@ def mount_timeframe_meter(row):
                 ui.element("div").classes(f"absolute inset-0 {NO_READ_HATCH}")
                 ui.label("NO READ").classes(
                     "absolute inset-0 flex items-center justify-center "
-                    f"text-[9.5px] tracking-[.22em] {DIM}")
+                    f"text-[10px] tracking-[.22em] {DIM}")
             else:
                 ui.element("div").classes(
                     f"absolute left-0 top-0 bottom-0 {width_class(row['pct'])} "
@@ -234,7 +234,7 @@ def mount_ruler():
         with ui.row().classes(
                 f"flex-1 justify-between border-t {RULE} pt-[5px]"):
             for mark in RULER_MARKS:
-                ui.label(str(mark)).classes(f"text-[9.5px] {MUTED}")
+                ui.label(str(mark)).classes(f"text-[10px] {MUTED}")
         ui.element("div").classes("w-[34px] shrink-0")
 
 

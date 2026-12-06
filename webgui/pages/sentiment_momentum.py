@@ -339,7 +339,7 @@ def render(level="industry"):
                     levels_box = ui.column().classes("w-full gap-4")
                     ui.label("Bright segment = names in the top quartile of their "
                              "level · track width scales with universe size (√)") \
-                        .classes(f"{_FAINT} text-[9.5px] "
+                        .classes(f"{_FAINT} text-[10px] "
                                  "tracking-[.12em] uppercase leading-[1.7] pt-0.5")
                 with ui.column().classes(
                         f"flex-[1_1_300px] min-w-[280px] p-6 gap-3.5 "
@@ -359,12 +359,12 @@ def render(level="industry"):
                             .classes(f"text-[13px] leading-[1.35] {_ALIGN_BODY}")
                     ui.label("The highest-conviction rows on the page — these are "
                              "the ones to take to Trade Analyzer.").classes(
-                        f"text-[13.5px] leading-[1.5] {_ALIGN_BODY}")
+                        f"text-[14px] leading-[1.5] {_ALIGN_BODY}")
                     # The names themselves, not just the count. Clicking one sends
                     # it to section 4 — and to the stock level, since that is the
                     # only level these rows exist on.
                     ui.label("By rank · click to decompose").classes(
-                        f"{_FAINT} text-[9.5px] tracking-[.14em] uppercase")
+                        f"{_FAINT} text-[10px] tracking-[.14em] uppercase")
                     aligned_box = ui.row().classes("flex-wrap gap-[5px] w-full")
 
             # ── 3 · quadrants ────────────────────────────────────────────────
@@ -384,7 +384,7 @@ def render(level="industry"):
                         f"gap-3.5 {V.LEVEL_GROOVE} border {_FRAME_EDGE}"):
                     comp_box = ui.column().classes("w-full gap-3.5")
                     ui.label("Z-scores · centre line is the universe average") \
-                        .classes(f"{_FAINT} text-[9.5px] "
+                        .classes(f"{_FAINT} text-[10px] "
                                  "tracking-[.12em] uppercase leading-[1.7]")
 
             # ── 5 · rank over recent sessions ────────────────────────────────
@@ -430,12 +430,12 @@ def render(level="industry"):
                             f"px-5 pt-[18px] pb-5 gap-2 {_LIMIT_BG} "
                             f"border {_FRAME_EDGE}"):
                         ui.label(tag).classes(
-                            f"{_LIMIT_TAG} text-[9.5px] tracking-[.16em] "
+                            f"{_LIMIT_TAG} text-[10px] tracking-[.16em] "
                             "uppercase leading-none")
                         ui.label(text).classes(
                             f"text-[13px] leading-[1.45] {theme.MUTED}")
             foot_lbl = ui.label("").classes(
-                f"{_FAINT} text-[9.5px] tracking-[.1em] uppercase "
+                f"{_FAINT} text-[10px] tracking-[.1em] uppercase "
                 "leading-[1.8] pt-5 w-full")
 
     # ── painters ────────────────────────────────────────────────────────────
@@ -466,7 +466,7 @@ def render(level="industry"):
                         f"text-[13px] leading-[1.45] {theme.MUTED}")
                     ui.label(card["action"]).classes(
                         "tracking-[.1em] uppercase leading-none "
-                        + (f"text-[10.5px] {cls['action']}" if on
+                        + (f"text-[11px] {cls['action']}" if on
                            else f"text-[10px] {_FAINT}"))
 
     def _paint_dispersion(regime):
@@ -496,13 +496,13 @@ def render(level="industry"):
                         f"left-[{d['pct']:.1f}%]")
                 with ui.row().classes(
                         "justify-between w-full no-wrap "
-                        f"{_FAINT} text-[9.5px] tracking-[.12em] "
+                        f"{_FAINT} text-[10px] tracking-[.12em] "
                         "uppercase"):
                     ui.label("0 · everything moves together")
                     ui.label("100 · wide spread")
             if d["sentence"]:
                 ui.label(d["sentence"]).classes(
-                    f"flex-[1_1_260px] text-[13.5px] leading-[1.45] "
+                    f"flex-[1_1_260px] text-[14px] leading-[1.45] "
                     f"{theme.LABEL}")
 
     def _paint_aligned(levels):
@@ -513,7 +513,7 @@ def render(level="industry"):
             if not a["members"]:
                 ui.label("No stock has both its sub-industry and its sector "
                          "behind it today.").classes(
-                    f"text-[12.5px] leading-[1.4] {theme.MUTED}")
+                    f"text-[13px] leading-[1.4] {theme.MUTED}")
                 return
             for m in a["members"]:
                 _name_chip(m, V.ALIGN_CLASSES, pick=_select_aligned)
@@ -560,7 +560,7 @@ def render(level="industry"):
         btn = ui.button(member["label"], color=None,
                         on_click=lambda _e=None, sym=member["symbol"]: act(sym)) \
             .props("flat no-caps dense") \
-            .classes(f"{cls['chip_txt']} {cls['chip']} text-[10.5px] "
+            .classes(f"{cls['chip_txt']} {cls['chip']} text-[11px] "
                      "tracking-[.06em] px-2.5 py-[5px] max-w-full normal-case "
                      "leading-none min-h-0"
                      + (f" ring-1 {_SEL_RING}" if sel else ""))
@@ -601,9 +601,9 @@ def render(level="industry"):
                             f"absolute left-0 top-0 h-1 {cls['bar']} "
                             f"w-[{q['bar_pct']:.1f}%]")
                     ui.label(q["blurb"]).classes(
-                        f"text-[12.5px] leading-[1.4] mb-3.5 {theme.MUTED}")
+                        f"text-[13px] leading-[1.4] mb-3.5 {theme.MUTED}")
                     ui.label("Strongest by score").classes(
-                        f"{_FAINT} text-[9.5px] tracking-[.14em] "
+                        f"{_FAINT} text-[10px] tracking-[.14em] "
                         "uppercase mb-2.5")
                     with ui.row().classes("flex-wrap gap-[5px] w-full"):
                         for m in q["names"]:
@@ -653,7 +653,7 @@ def render(level="industry"):
                                         else None)):
                     with ui.column().classes("gap-[3px]"):
                         ui.label(cap).classes(
-                            f"{_FAINT} text-[9.5px] "
+                            f"{_FAINT} text-[10px] "
                             "tracking-[.14em] uppercase leading-none")
                         ui.label(val).classes(
                             "tabular-nums text-[24px] font-medium leading-none"
@@ -672,18 +672,18 @@ def render(level="industry"):
                                 + (V.ALIGN_ON if on else
                                    f"{V.ALIGN_OFF} border {_BTN_EDGE}"))
                     ui.label(ex["align_text"]).classes(
-                        f"{_FAINT} text-[9.5px] tracking-[.1em] uppercase")
+                        f"{_FAINT} text-[10px] tracking-[.1em] uppercase")
         with comp_box:
             for c in V.component_bars(ex["components"]):
                 with ui.element("div").classes(
                         "grid grid-cols-[74px_minmax(0,1fr)_46px] "
                         "items-center gap-4 w-full"):
                     ui.label(c["label"]).classes(
-                        f"{theme.LABEL} text-[10.5px] "
+                        f"{theme.LABEL} text-[11px] "
                         "tracking-[.12em] uppercase")
                     with ui.column().classes("gap-[5px] min-w-0 w-full"):
                         ui.label(c["meaning"]).classes(
-                            f"text-[12.5px] leading-[1.3] {theme.MUTED}")
+                            f"text-[13px] leading-[1.3] {theme.MUTED}")
                         with ui.element("div").classes(
                                 f"relative block h-[7px] w-full {_TRACK}"):
                             ui.element("div").classes(
@@ -697,7 +697,7 @@ def render(level="industry"):
                                     + f" left-[{c['left_pct']:.1f}%] "
                                     f"w-[{c['width_pct']:.1f}%]")
                     ui.label(c["text"]).classes(
-                        "text-[12.5px] text-right tabular-nums "
+                        "text-[13px] text-right tabular-nums "
                         + (V.POS_TXT if c["positive"] else V.NEG_TXT))
 
     def _paint_ranks(history):
@@ -719,7 +719,7 @@ def render(level="industry"):
             for s in ch["series"]:
                 ui.label(s["symbol"]).classes(
                     "absolute left-full whitespace-nowrap "
-                    "translate-x-2 -translate-y-1/2 text-[10.5px] "
+                    "translate-x-2 -translate-y-1/2 text-[11px] "
                     "tracking-[.06em] "
                     + (V.HILITE_TXT if s["highlight"] else theme.MUTED)
                     + f" top-[{s['points'][-1][1]:.2f}%]")
@@ -730,7 +730,7 @@ def render(level="industry"):
                                       if len(dates) > 2 else []) + [dates[-1]]
                 for d in marks:
                     ui.label(d).classes(
-                        f"{_FAINT} text-[9.5px] tracking-[.1em]")
+                        f"{_FAINT} text-[10px] tracking-[.1em]")
 
     def _paint_board(rows, level, muted):
         board_box.clear()

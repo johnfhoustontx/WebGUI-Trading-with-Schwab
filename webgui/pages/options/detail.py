@@ -855,7 +855,7 @@ def _build_cards(s):
     # Expected Move (best-effort)
     em = s.get("expected_moves")
     if isinstance(em, dict):
-        with ui.expansion("Expected Move").classes("w-full"):
+        with kit.expansion("Expected Move"):
             for key, label in (("daily", "1-day"), ("weekly", "1-week"), ("monthly", "30-day")):
                 blk = em.get(key) or {}
                 d = blk.get("move_dollars")
@@ -865,7 +865,7 @@ def _build_cards(s):
                     _kv(label, f"±${d:,.2f}{pct}")
 
     if not withheld:                     # four dashes would say nothing
-        with ui.expansion("Greeks").classes("w-full"):
+        with kit.expansion("Greeks"):
             with ui.grid(columns=4).classes("gap-2 w-full"):
                 _greek("Δ", s.get("short_delta"), fmt="{:+.4f}")
                 theta = s.get("net_theta")
@@ -875,7 +875,7 @@ def _build_cards(s):
 
     # Implied volatility (best-effort from available keys)
     if any(s.get(k) is not None for k in ("current_iv", "iv_rank", "iv_percentile", "short_iv")):
-        with ui.expansion("Implied volatility").classes("w-full"):
+        with kit.expansion("Implied volatility"):
             _kv("ATM IV", _pct(s.get("current_iv") if s.get("current_iv") is not None else s.get("short_iv")))
             marker = iv_marker_value(s)
             if (marker is not None
@@ -890,7 +890,7 @@ def _build_cards(s):
                     ui.html(svg.gradient_bar_svg(s["iv_rank"]))
                     ui.label(_fmt.plain(s['iv_rank'])).classes("text-xs w-8 text-right")
 
-    with ui.expansion("Score factors").classes("w-full"):
+    with kit.expansion("Score factors"):
         if s.get("rr_pct") is not None:
             _kv("Risk / reward", _pct(s.get("rr_pct")))
         # Sized from the OWNER's per-trade risk limit, so it says nothing to a

@@ -875,7 +875,7 @@ _EARNINGS_SLOT = (r'''
   <q-td :props="props">
     {{ props.value }}
     <q-badge v-if="props.row._earnings" :label="props.row._earnings"
-             class="q-ml-xs text-[9px] px-1 py-0 ''' + BADGE_WARN + r'''"/>
+             class="q-ml-xs text-[10px] px-1 py-0 ''' + BADGE_WARN + r'''"/>
   </q-td>
 ''')
 
@@ -893,7 +893,7 @@ _SYMBOL_SLOT = r'''
   <q-td :props="props">
     {{ props.value }}
     <q-badge v-if="props.row._new" label="new"
-             class="q-ml-xs text-[9px] px-1 py-0 bg-[#1565c0] text-white"/>
+             class="q-ml-xs text-[10px] px-1 py-0 bg-[#1565c0] text-white"/>
   </q-td>
 '''
 
@@ -1110,12 +1110,12 @@ def render():
         with ui.row().classes("w-full items-center gap-3"):
             status = kit.status_line()
             ui.space()
-            clear_toggle = ui.switch("Only clear", value=False)
+            clear_toggle = kit.switch("Only clear")
             with clear_toggle:
                 # The private tip names the paper book fit, which the public
                 # page never checks.
-                ui.tooltip(_ONLY_CLEAR_TIP_PUBLIC if _public else _ONLY_CLEAR_TIP
-                           ).props("delay=350")
+                kit.tip(_ONLY_CLEAR_TIP_PUBLIC if _public else _ONLY_CLEAR_TIP
+                        ).props("delay=350")
         # Only when something is off: the day-union note (stale date / day cap).
         # Named for the BOX, not ``day_note`` - that is the module's function.
         day_note_box = ui.row().classes("w-full")
@@ -1236,7 +1236,7 @@ def render():
           <q-td :props="props">
             {{ props.value }}
             <q-badge v-if="props.row._undefined_risk" label="undefined risk"
-                     class="q-ml-xs text-[9px] px-1 py-0 __FILL_NEG__"/>
+                     class="q-ml-xs text-[10px] px-1 py-0 __FILL_NEG__"/>
           </q-td>
         '''.replace("__FILL_NEG__", FILL_NEG))
         _n.add_slot('body-cell-grade', r'''

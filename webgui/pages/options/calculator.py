@@ -862,7 +862,7 @@ def _render_metrics(box, summary, legs, spot, max_dte):
                 ui.label(card["value"]).classes(
                     f"text-[17px] font-bold truncate {_TONE_TEXT[accent]}")
                 ui.label(card["sub"]).classes(
-                    f"{_t.MUTED} text-[9px] leading-snug break-words")
+                    f"{_t.MUTED} text-[10px] leading-snug break-words")
 
 
 def matrix_html(eval_labels, pnl_data, spot, summary, legs=None):
@@ -894,7 +894,7 @@ def matrix_html(eval_labels, pnl_data, spot, summary, legs=None):
     spot_idx = (None if sp is None or sp <= 0 else
                 min(range(len(rows)), key=lambda i: abs((rows[i]["price"] or 0) - sp)))
 
-    head_style = "text-align:right;padding:6px 10px;font-size:9px;letter-spacing:.18em;"
+    head_style = "text-align:right;padding:6px 10px;font-size:10px;letter-spacing:.18em;"
     ths = [f'<th style="position:sticky;left:0;top:0;z-index:3;'
            f'background:{MATRIX_HEAD_BG};border-bottom:1px solid {MATRIX_HEAD_RULE};'
            f'color:{MATRIX_LABEL_FG};{head_style}">PRICE</th>']
@@ -1107,20 +1107,20 @@ def render(public=False):
         leg_box = panel.legs_box
         with panel.bar_extra:
             hint_lbl = ui.label("").classes(
-                f"{_t.MUTED} text-[9px] tracking-[.16em] whitespace-nowrap pb-1")
+                f"{_t.MUTED} text-[10px] tracking-[.16em] whitespace-nowrap pb-1")
             tags_box = ui.row().classes("flex-wrap gap-2 pb-1")
         # The footer keeps the three READINGS and the one-line action note; the
         # two ACTIONS that sat beside them are header actions now.
         with panel.legs_footer:
             with ui.row().classes("items-center gap-2 min-w-0 w-full no-wrap"):
                 legcount_lbl = ui.label("").classes(
-                    f"{_t.MUTED} text-[9px] tracking-[.14em] whitespace-nowrap")
+                    f"{_t.MUTED} text-[10px] tracking-[.14em] whitespace-nowrap")
                 net_lbl = ui.label("").classes(
-                    f"{_t.MUTED} text-[9px] tracking-[.14em] whitespace-nowrap")
+                    f"{_t.MUTED} text-[10px] tracking-[.14em] whitespace-nowrap")
                 maxloss_lbl = ui.label("").classes(
-                    f"{CALC_WARN} text-[9px] tracking-[.14em] truncate min-w-0")
+                    f"{CALC_WARN} text-[10px] tracking-[.14em] truncate min-w-0")
             action_lbl = ui.label("").classes(
-                f"w-full {_t.MUTED} text-[9px] tracking-[.14em]")
+                f"w-full {_t.MUTED} text-[10px] tracking-[.14em]")
 
         blurb_lbl = ui.label("").classes(
             f"{_t.MUTED} text-[11px] leading-relaxed w-full")
@@ -1341,7 +1341,7 @@ def render(public=False):
         with tags_box:
             for i, tag in enumerate(S.strategy_tags(code)):
                 ui.label(tag).classes(
-                    f"px-2 py-0.5 rounded-[2px] border border-current text-[9px] "
+                    f"px-2 py-0.5 rounded-[2px] border border-current text-[10px] "
                     f"tracking-[.14em] whitespace-nowrap "
                     f"{_TONE_TEXT[tag_tone(tag, first=i == 0)]}")
         blurb_lbl.text = S.strategy_blurb(code)

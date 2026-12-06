@@ -52,11 +52,11 @@ _P = _t.THEME["palette"]
 # app's card) onto the icon tone, which reads 4.1:1.
 _FAINT = f"text-[{_P['icon']}]"
 
-EYEBROW = (f"text-[9.5px] font-bold tracking-[0.14em] {_FAINT} "
+EYEBROW = (f"text-[10px] font-bold tracking-[0.14em] {_FAINT} "
            "whitespace-nowrap")
 SUBTLE = f"text-[11px] {_FAINT}"
-NOTE = f"text-[11.5px] leading-[1.55] {_t.MUTED}"
-VALUE = f"text-[12.5px] {_t.LABEL} whitespace-nowrap"
+NOTE = f"text-[12px] leading-[1.55] {_t.MUTED}"
+VALUE = f"text-[13px] {_t.LABEL} whitespace-nowrap"
 
 # Two weights, and they stay two. ``HAIRLINE`` divides body ROWS and takes the
 # app's own row divider — the faint white wash ``shell.TABLE_CSS`` paints under
@@ -70,7 +70,7 @@ RULE = f"border-b border-[{_P['card_border']}]"
 # load-bearing: the texts are written as short paragraphs separated by blank
 # lines, and without it they collapse into one wall of prose. The only one of
 # these seven that carried no colour at all, so it MOVED rather than changed.
-TOOLTIP = ("max-w-[340px] whitespace-pre-line text-[11.5px] leading-[1.6] "
+TOOLTIP = ("max-w-[340px] whitespace-pre-line text-[12px] leading-[1.6] "
            "text-left")
 
 # The app's SELECTION accent, and the one colour it has for "this is the one

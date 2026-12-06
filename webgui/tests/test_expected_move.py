@@ -225,9 +225,13 @@ def test_send_to_expected_move_navigates(monkeypatch):
     assert handoff.take_pending_expected_move()["symbol"] == "SPY"  # stashed
 
 
-def test_actions_slot_has_expected_move_button():
-    assert "to_em" in handoff._STRATEGY_ACTIONS_SLOT
-    assert "show_chart" in handoff._STRATEGY_ACTIONS_SLOT
+def test_the_finder_panel_has_an_expected_move_button():
+    """The Finder's actions moved from a per-row icon column into its detail
+    panel's footer (audit UI-18/20/21)."""
+    import inspect
+    from pages.options import swing
+    src = inspect.getsource(swing.render)
+    assert 'kit.button("Expected Move"' in src and "send_to_expected_move" in src
 
 
 def test_send_to_expected_move_no_symbol_does_not_navigate(monkeypatch):

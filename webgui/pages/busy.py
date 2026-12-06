@@ -68,7 +68,7 @@ def build_busy(target, text="Loading…", timeout=BUSY_TIMEOUT_SEC,
         with scrim:
             ui.spinner(size="lg", color="primary")
             label = ui.label(text).classes(
-                "text-[12.5px] font-medium text-[#cdd7ec] tracking-[.02em]")
+                "text-[13px] font-medium text-[#cdd7ec] tracking-[.02em]")
     scrim.set_visibility(False)
 
     state = {"deadline": None, "started": None}

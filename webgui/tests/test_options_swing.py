@@ -179,6 +179,14 @@ def _buttons(card):
     return {getattr(b, "text", ""): b for b in _widgets(card, ui.button)}
 
 
+def _panel_actions(card):
+    """Every button in the detail panel's footer (its Calculator is not a card's):
+    the row the panel's own "Paper trade" sits in."""
+    from nicegui import ui
+    (paper,) = [w for w in _widgets(card, ui.button) if getattr(w, "text", "") == "Paper trade"]
+    return list(paper.parent_slot.parent.descendants())
+
+
 def _scan_bar(card):
     """The row the scan controls sit in, named through the Symbol field rather
     than by class: the field's column, then its parent. So every assertion below
@@ -2060,13 +2068,19 @@ def test_a_card_action_is_a_kit_button_that_does_not_also_select_the_card():
     the handler is attached to the returned element instead of passed in."""
     from pages.options import theme
     card = _render_page(_PAYLOAD)
+    from nicegui import ui
     for text, icon in (("Calculator", "calculate"), ("Paper", "request_quote")):
-        b = _buttons(card)[text]
-        assert set(theme.BTN.split()) <= set(b._classes), text
-        assert "unelevated" in b.props and "no-caps" in b.props, text
-        assert b.props.get("icon") == icon
-        (listener,) = list(b._event_listeners.values())
-        assert listener.type == "click.stop", text
+        # The detail panel's footer holds a Calculator too (audit UI-18/20/21);
+        # the card's is the one with a ``click.stop`` listener.
+        on_cards = [w for w in _widgets(card, ui.button) if getattr(w, "text", "") == text
+                    and w not in list(_panel_actions(card))]
+        assert on_cards, text
+        for b in on_cards:
+            assert set(theme.BTN.split()) <= set(b._classes), text
+            assert "unelevated" in b.props and "no-caps" in b.props, text
+            assert b.props.get("icon") == icon
+            (listener,) = list(b._event_listeners.values())
+            assert listener.type == "click.stop", text
 
 
 def test_the_chooser_picks_are_kit_buttons_and_an_empty_choice_is_disabled():

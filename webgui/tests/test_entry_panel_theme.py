@@ -47,7 +47,7 @@ def test_no_two_pixel_radius_or_eight_pixel_caps_left():
     for tokens in (EP.DEFAULT_PANEL_TOKENS, LE.DEFAULT_LEG_TOKENS):
         joined = " ".join(tokens.values())
         assert "rounded-[2px]" not in joined and "rounded-[3px]" not in joined
-        assert "text-[8px]" not in joined and "text-[9px]" not in joined
+        assert "text-[8px]" not in joined and "text-[10px]" not in joined
 
 
 def test_the_simulator_tile_follows_the_theme():

@@ -48,7 +48,7 @@ def _build(state, refs):
     with ui.row().classes(f"{theme.CARD} w-full items-center gap-3 flex-wrap"):
         with ui.label("MARKET STATE").classes(sh.EYEBROW):
             sh.tip(th.help_for("market_state"))
-        market = ui.label("").classes(f"text-[12.5px] {theme.LABEL} min-w-0")
+        market = ui.label("").classes(f"text-[13px] {theme.LABEL} min-w-0")
         ui.element("div").classes("flex-1 min-w-[8px]")
         chips = ui.row().classes("gap-[7px] flex-wrap")
 
@@ -77,7 +77,7 @@ def _build(state, refs):
                     with rec_action:
                         sh.tip(th.help_for("recommendation"))
                     rec_conf = ui.label("").classes(
-                        f"{T.CHIP_BASE} text-[10.5px] tracking-[0.11em] "
+                        f"{T.CHIP_BASE} text-[11px] tracking-[0.11em] "
                         "px-[11px] py-[3px]")
                     with rec_conf:
                         sh.tip(th.help_for("confidence"))
@@ -136,7 +136,7 @@ def _build(state, refs):
                     with verdict:
                         sh.tip(th.help_for("investor_verdict"))
                     inv_conf = ui.label("").classes(
-                        f"{T.CHIP_BASE} text-[10.5px] tracking-[0.11em] "
+                        f"{T.CHIP_BASE} text-[11px] tracking-[0.11em] "
                         "px-[11px] py-[3px]")
                     with inv_conf:
                         sh.tip(th.help_for("investor_confidence"))
@@ -179,7 +179,7 @@ def _build(state, refs):
             for c in tt.gate_chips(clearance):
                 with ui.row().classes(
                         f"{T.CHIP_BASE} {c['chip_class']} "
-                        "px-[10px] py-[3px] gap-[6px] text-[10.5px]"):
+                        "px-[10px] py-[3px] gap-[6px] text-[11px]"):
                     ui.label(c["icon"]).classes("text-[11px]")
                     ui.label(c["label"])
                     # "LONG CLEARED" / "SHORT RELATIVE ONLY" are the two labels
@@ -254,7 +254,7 @@ def _build(state, refs):
                         sh.centred_bar(b["left_pct"], b["width_pct"],
                                        b["bar_class"])
                     ui.label(b["value"]).classes(
-                        f"text-[12.5px] text-right {b['value_class']}")
+                        f"text-[13px] text-right {b['value_class']}")
         inv_foot.text = (
             "Earnings trajectory scores from Alpha Vantage's quarterly "
             "surprise history — Schwab publishes none, so this component "
@@ -394,4 +394,4 @@ def _leader_card(card):
             ui.label(card["market_cap"]).classes(
                 f"text-[12px] {theme.MUTED} whitespace-nowrap")
         ui.label(card["name"]).classes(
-            f"text-[11.5px] leading-[1.35] {theme.MUTED}")
+            f"text-[12px] leading-[1.35] {theme.MUTED}")

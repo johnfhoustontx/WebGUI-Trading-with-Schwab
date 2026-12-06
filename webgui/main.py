@@ -1420,7 +1420,7 @@ def _status_card() -> None:
                 f"nav-status-{facts['tone']}")
         with ui.column().classes("nav-status-text gap-[2px] min-w-0"):
             _status_refs["title"] = ui.label(facts["title"]).classes(
-                "text-[11.5px] font-semibold text-[#cdd7ec] whitespace-nowrap")
+                "text-[12px] font-semibold text-[#cdd7ec] whitespace-nowrap")
             _status_refs["detail"] = ui.label(facts["detail"]).classes(
                 "font-mono text-[10px] text-[#6b7898] whitespace-nowrap")
         count = ui.label(str(facts["count"]) if facts["count"] else "").classes(

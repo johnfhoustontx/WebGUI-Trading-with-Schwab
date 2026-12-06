@@ -17,19 +17,23 @@ def test_take_pending_calculator_empty():
     assert handoff.take_pending_calculator() is None
 
 
-def _paper_button(slot):
-    """The ``<q-btn …>`` block for the Send-to-Paper action in a row-actions slot."""
-    return next(b for b in slot.split("<q-btn") if "to_paper" in b)
+def test_the_finder_has_no_per_row_action_column():
+    """Audit UI-18/20/21: the Finder's Calculator / Paper / Expected Move moved
+    into the detail panel's footer, the standard every other table follows."""
+    from pages.options import finder_view, swing
+    assert "actions" not in [c["name"] for c in finder_view.finder_columns()]
+    assert not hasattr(handoff, "_STRATEGY_ACTIONS_SLOT")
+    assert "with detail_panel.actions:" in inspect.getsource(swing.render)
 
 
-def test_strategy_actions_slot_gates_the_paper_button_on_allow_paper():
-    assert "_allow_paper" in _paper_button(handoff._STRATEGY_ACTIONS_SLOT)
-
-
-def test_only_the_paper_button_is_gated():
+def test_only_the_paper_action_is_gated():
     """Calculator + Expected Move stay available on a stale row — reviewing a
-    dropped signal is the point of the day union; only BOOKING it is the hazard."""
-    assert handoff._STRATEGY_ACTIONS_SLOT.count("_allow_paper") == 1
+    dropped signal is the point of the day union; only BOOKING it is the hazard.
+    The Paper button hides, and its send checks again, on the row's own
+    ``_allow_paper``."""
+    from pages.options import swing
+    src = inspect.getsource(swing.render)
+    assert src.count("_selected_allows_paper()") == 3
 
 
 def test_handoff_is_engine_free():

@@ -971,3 +971,36 @@ def test_page_of_refuses_a_page_size_that_would_send_every_row():
     for bad in (0, None, -5):
         with _pytest.raises(ValueError):
             kit.page_of([{"id": 1}], _PAGE_COLS, None, page_size=bad)
+
+
+# ── headings, tooltips, switches, expansions, links, cards (audit UI-10/11/12/18) ──
+def test_section_title_has_one_style_per_level():
+    with ui.card():
+        one, two, three = (kit.section_title("T", level=n) for n in (1, 2, 3))
+    assert f"text-[{theme.TITLE_PX}px]" in one.classes
+    assert set(kit.SECTION_TITLE.split()) <= set(two.classes)
+    assert theme.EYEBROW.split()[0] in three.classes
+
+
+def test_the_kit_controls_carry_their_one_treatment():
+    seen = []
+    with ui.card():
+        t = kit.tip("hint")
+        sw = kit.switch("Only clear", value=True, on_change=lambda e: seen.append(e.value))
+        ex = kit.expansion("Greeks")
+        ln = kit.link("Open", "/x", new_tab=True)
+        cd = kit.card(classes="w-full")
+    assert set(kit.TIP.split()) <= set(t.classes)
+    assert sw.value is True and "dense" in sw.props
+    sw.value = False
+    assert seen == [False]
+    assert ex.value is False and "w-full" in ex.classes
+    assert set(kit.LINK.split()) <= set(ln.classes)
+    assert set(theme.CARD.split()) <= set(cd.classes) and "w-full" in cd.classes
+
+
+def test_a_slot_button_is_gated_and_emits_the_row():
+    html = kit.slot_button("calculate", "to_calc", "Send to Calculator", gate="_ok")
+    assert 'v-if="props.row._ok"' in html and "$emit('to_calc', props.row)" in html
+    assert kit.TIP in html and "Send to Calculator" in html
+    assert "v-if" not in kit.slot_button("show_chart", "to_em", "Expected Move")

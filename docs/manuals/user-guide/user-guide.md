@@ -3511,8 +3511,9 @@ Every idea the chips show, best score first:
 | **Checks** | the go / no-go checklist's verdict for that idea, in one chip — *Clear · 7 of 9*, *2 cautions*, *Blocked*, *Partly checked*, or a dash until the checks have run. Hover for the whole sentence — or, on a caution chip, for the cautions themselves; click the row to read all nine lines in the detail panel. This column does not sort, and neither does the Option Signals screen's |
 | **Grade** | quality grade; hover it for the reason |
 
-The last column holds the three action buttons (hover for their names): **Send to
-Calculator**, **Send to Paper trade** (only where allowed) and **Expected Move**.
+Click a row to open it in the detail panel; the panel's footer holds the three
+actions, **Expected Move**, **Calculator** and **Paper trade** (only where allowed),
+as on Option Signals.
 Click the Score, Expiry, Max profit, Max loss or Probability of profit header to
 sort by it. The list shows **50 rows a page**, with page controls underneath; a sort
 covers the whole list, not just the page you are on, so page 2 carries on where

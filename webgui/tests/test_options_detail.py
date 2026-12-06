@@ -390,7 +390,7 @@ def test_the_four_explore_expansions_are_in_the_agreed_order():
     import inspect
     import re
     src = inspect.getsource(detail)
-    found = re.findall(r'ui\.expansion\("([^"]+)"\)', src)
+    found = re.findall(r'kit\.expansion\("([^"]+)"\)', src)
     assert found == ["Expected Move", "Greeks", "Implied volatility",
                      "Score factors"]
 

@@ -627,15 +627,10 @@ def open_in_paper_account(row):
 # One per-row action for the Income board: open into the paper account. Gated on
 # ``props.row._allow_open`` — every caller MUST stamp it (an absent field reads
 # as falsy → no button, which fails safe, exactly as ``_allow_paper`` does).
-_INCOME_ACTION_SLOT = """
-<q-td :props="props" auto-width>
-  <q-btn v-if="props.row._allow_open" dense flat round size="sm" icon="account_balance_wallet"
-         color="secondary"
-         @click.stop="() => $parent.$emit('to_account', props.row)">
-    <q-tooltip>Open in the paper account</q-tooltip>
-  </q-btn>
-</q-td>
-"""
+_INCOME_ACTION_SLOT = ('<q-td :props="props" auto-width>\n  '
+                       + kit.slot_button("account_balance_wallet", "to_account",
+                                         "Open in the paper account", gate="_allow_open")
+                       + "\n</q-td>\n")
 
 
 def add_income_row_actions(table, get_row):
@@ -649,44 +644,8 @@ def add_income_row_actions(table, get_row):
     table.on("to_account", lambda e: open_in_paper_account(get_row(e.args)))
 
 
-# The Market Scanner's per-row slot (``_ACTIONS_SLOT`` / ``add_row_actions``)
-# lived here too, until 2026-12-05: the Scanner's buttons moved into its detail
-# panel in the 2026-09-19 page-kit migration and nothing mounted it after.
-#
-# The single per-row Expected Move action (``_EM_ACTION_SLOT`` /
-# ``add_expected_move_action``) lived here for the two tables that wanted that
-# button alone - Paper Trades and Captured Signals. Both moved Expected Move
-# into the detail panel's footer on 2026-09-19 (the row-actions column went with
-# it), leaving the helper with no callers, so it was deleted rather than left as
-# a slot nothing mounts. The multi-button slot below is still live: the Strategy
-# Finder mounts it.
-
-# Per-row actions for the multi-strategy swing table: Calculator + Expected Move
-# for ALL rows; Paper trade ONLY when the row is a credit-creditable structure
-# (``props.row._allow_paper``). Sends multi-leg signals via the legs-aware paths.
-_STRATEGY_ACTIONS_SLOT = """
-<q-td :props="props" auto-width>
-  <q-btn dense flat round size="sm" icon="calculate" color="primary"
-         @click.stop="() => $parent.$emit('to_calc', props.row)">
-    <q-tooltip>Send to Calculator</q-tooltip>
-  </q-btn>
-  <q-btn v-if="props.row._allow_paper" dense flat round size="sm" icon="request_quote" color="secondary"
-         @click.stop="() => $parent.$emit('to_paper', props.row)">
-    <q-tooltip>Send to Paper trade</q-tooltip>
-  </q-btn>
-  <q-btn dense flat round size="sm" icon="show_chart" color="accent"
-         @click.stop="() => $parent.$emit('to_em', props.row)">
-    <q-tooltip>Expected Move</q-tooltip>
-  </q-btn>
-</q-td>
-"""
-
-
-def add_strategy_row_actions(table, get_signal):
-    """Per-row Calculator / Paper (gated) / Expected-Move actions for the
-    multi-strategy swing table. ``get_signal(row)`` maps a clicked display row to
-    its raw normalized signal (carrying ``legs``)."""
-    table.add_slot("body-cell-actions", _STRATEGY_ACTIONS_SLOT)
-    table.on("to_calc", lambda e: send_signal_to_calculator(get_signal(e.args)))
-    table.on("to_paper", lambda e: send_to_paper(get_signal(e.args)))
-    table.on("to_em", lambda e: send_to_expected_move(signal_to_em_payload(get_signal(e.args))))
+# The per-row slots that lived here are gone: the Market Scanner's
+# (``_ACTIONS_SLOT``, retired 2026-12-05), the single Expected Move action
+# (2026-09-19), and the Strategy Finder's Calculator / Paper / Expected Move
+# column (``_STRATEGY_ACTIONS_SLOT``, 2026-12-06, audit UI-18/20/21). Every
+# table's row actions are its detail panel's footer now.

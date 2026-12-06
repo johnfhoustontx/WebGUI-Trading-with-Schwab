@@ -177,7 +177,7 @@ def test_build_populate_stamps_stale_then_checks_off_the_loop():
 # ── render wiring (source level) ─────────────────────────────────────────────
 def test_render_wires_the_switch_the_refresh_timer_the_probe_and_the_slots():
     src = inspect.getsource(scanner.render)
-    assert 'ui.switch("Only clear"' in src
+    assert 'kit.switch("Only clear"' in src
     assert "_ONLY_CLEAR_TIP" in src
     assert "only_clear(painted[key])" in src
     assert "ui.timer(checks_feed.TABLE_REFRESH_SEC, _force_repaint)" in src

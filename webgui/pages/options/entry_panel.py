@@ -228,7 +228,7 @@ def build_entry_panel(*, tokens=None, strategy_value="PCS", strategy_exclude=Non
                     grid_head = ui.element("div").classes(
                         "w-full overflow-y-hidden [scrollbar-gutter:stable]")
                     grid_hint = ui.label("CALLS · click Bid to sell, Ask to buy · PUTS") \
-                        .classes(f"{tk['muted']} text-[9px] text-center w-full")
+                        .classes(f"{tk['muted']} text-[10px] text-center w-full")
                     grid_empty = ui.label("Load a symbol to see its chain.") \
                         .classes(f"entry-empty {tk['muted']} py-4")
                     grid_body = ui.html("").classes(

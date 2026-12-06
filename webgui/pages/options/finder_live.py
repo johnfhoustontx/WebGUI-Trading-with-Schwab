@@ -155,8 +155,9 @@ def waiting_text(symbol, state, seconds) -> str:
 
 
 def public_columns():
-    """The private list's columns, minus the owner's Checks and actions."""
-    return [c for c in fv.finder_columns() if c["name"] not in ("checks", "actions")]
+    """The private list's columns, minus the owner's Checks (the actions
+    column is gone from both: the detail panel holds them, audit UI-18/20/21)."""
+    return [c for c in fv.finder_columns() if c["name"] != "checks"]
 
 
 # ── the page ─────────────────────────────────────────────────────────────────

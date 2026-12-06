@@ -207,7 +207,7 @@ def render_trend_card(arcs, short_state, verdict, guidance, picture="",
                         # Body copy you are meant to READ, so the app's bright
                         # step — ``symbol.py``'s ``_LINE`` precedent.
                         ui.label(guidance).classes(
-                            f"text-[11.5px] leading-[1.55] {K.TXT}")
+                            f"text-[12px] leading-[1.55] {K.TXT}")
             _link("TREND DETAIL →")
 
 
@@ -244,12 +244,12 @@ def render_signals_card(rows, velocity_values, divergence_detail, close=""):
                         f"bg-[{cell_tint(hexv)}]"
                         + (" col-span-2" if r.get("wide") else "")):
                     ui.label(str(r.get("label", ""))).classes(
-                        f"text-[9.5px] tracking-[.24em] {K.DIM}")
+                        f"text-[10px] tracking-[.24em] {K.DIM}")
                     pill_tooltip(ui.label(str(r.get("value", "—"))).classes(
                         f"text-[32px] font-bold "
                         f"tracking-[.06em] text-[{hexv}]"), r.get("tip"))
                     ui.label(str(r.get("descriptor", ""))).classes(
-                        f"text-[9.5px] tracking-[.16em] {K.MUTED}")
+                        f"text-[10px] tracking-[.16em] {K.MUTED}")
         vals = velocity_values if isinstance(velocity_values, dict) else {}
         with ui.column().classes("gap-3 w-full"):
             ui.label("RATE OF CHANGE · Z-SCORE").classes(
@@ -266,9 +266,9 @@ def render_signals_card(rows, velocity_values, divergence_detail, close=""):
                     f"bg-[{theme._alpha_hex(neg, 0.10)}]"):
                 with ui.column().classes("gap-1 flex-1"):
                     ui.label("DIVERGENCE · LOW CONVICTION").classes(
-                        f"text-[9.5px] tracking-[.24em] text-[{neg}]")
+                        f"text-[10px] tracking-[.24em] text-[{neg}]")
                     ui.label(divergence_text(divergence_detail)).classes(
-                        f"text-[11.5px] text-[{K._mix(neg, '#ffffff', 0.6)}]")
+                        f"text-[12px] text-[{K._mix(neg, '#ffffff', 0.6)}]")
                 with ui.row().classes("items-end gap-1 h-[30px]"):
                     for _name, _score, h, opacity in bars:
                         ui.element("div").classes(

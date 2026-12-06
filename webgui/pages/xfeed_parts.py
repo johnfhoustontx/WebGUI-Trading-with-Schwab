@@ -37,7 +37,7 @@ _CT = ZoneInfo("America/Chicago")
 # ⚠ ``max-sm:hidden``, never ``hidden sm:flex`` (Quasar's ``.hidden`` is
 # ``!important`` - see pages/news.py).
 _SM_ONLY = "max-sm:hidden"
-_CAPS = f"text-[10.5px] font-semibold uppercase tracking-[.14em] text-[{_P['icon']}] whitespace-nowrap"
+_CAPS = f"text-[11px] font-semibold uppercase tracking-[.14em] text-[{_P['icon']}] whitespace-nowrap"
 
 # ── the post list ────────────────────────────────────────────────────────────
 LIST_CARD = (f"w-full gap-0 flex-nowrap rounded-[12px] border border-[{_P['card_border']}] "
@@ -51,7 +51,7 @@ _ROW = ("w-full items-center gap-2 sm:gap-3 flex-nowrap overflow-hidden pl-3 sm:
 NEW_ACCENT = "border-l-emerald-400 bg-emerald-400/[0.07]"
 OLD_ACCENT = "border-l-transparent"
 _STAMP = f"w-10 sm:w-11 shrink-0 text-[13px] tabular-nums text-[{_P['muted']}] whitespace-nowrap"
-_WORD = "w-9 sm:w-11 shrink-0 text-[10.5px] font-bold tracking-[.08em] whitespace-nowrap"
+_WORD = "w-9 sm:w-11 shrink-0 text-[11px] font-bold tracking-[.08em] whitespace-nowrap"
 WORD_TEXT = {"NEW": "text-emerald-300", "POST": f"text-[{_P['icon']}]", "RT": "text-sky-300",
              "REPLY": "text-violet-300"}
 # A repost's "↻ @author:" may shrink (it never pushes the handle off the row) and
@@ -61,25 +61,25 @@ _REPOST_PREFIX = f"{_PREFIX} {_SM_ONLY}"
 _HEADLINE = f"text-[14px] font-medium text-[{_P['title']}] truncate min-w-0 flex-1"
 _MARKS = f"shrink-0 flex items-center gap-1.5 flex-nowrap text-[{_P['muted']}] {_SM_ONLY}"
 _MARK_ICON = "text-[15px]"
-_MARK_N = "text-[11.5px] tabular-nums"
+_MARK_N = "text-[12px] tabular-nums"
 _TICKERS = f"shrink-0 flex items-center gap-1.5 flex-nowrap {_SM_ONLY}"
 _TCHIP = (f"text-[11px] font-semibold px-1.5 py-px rounded-[4px] border border-[{_P['btn_border']}] "
           f"bg-[{_P['input_bg']}] text-[#a9b6ff] shrink-0 whitespace-nowrap")
 _MORE_TICKERS = ("text-[11px] font-semibold px-1.5 py-px rounded-[4px] border "
                  f"border-[{_P['btn_border']}] text-[{_P['text']}] shrink-0 whitespace-nowrap cursor-default")
-_HANDLE = ("w-28 max-sm:w-[4.5rem] shrink-0 text-right text-[12.5px] max-sm:text-[11.5px] "
+_HANDLE = ("w-28 max-sm:w-[4.5rem] shrink-0 text-right text-[13px] max-sm:text-[12px] "
            "text-[#7d93ff] truncate")
 DAY = (f"{_CAPS} w-full px-3.5 pt-3 pb-1.5 border-b border-b-[{_P['card_border']}] "
         "bg-[#0c1124]")
 _GAP = (f"w-full items-center gap-2 flex-nowrap px-3.5 py-2 border-b border-b-[{_P['card_border']}] "
         f"bg-amber-400/[0.06] {_t.TXT_WARN}")
-_GAP_TEXT = "text-[12.5px] min-w-0"
+_GAP_TEXT = "text-[13px] min-w-0"
 DETAIL = (f"w-full gap-3 flex-nowrap px-4 py-3.5 border-l-2 border-l-[{_P['focus']}] "
            f"border-b border-b-[{_P['card_border']}] bg-[#121937]")
 _WHO = f"items-baseline gap-1.5 flex-wrap text-[13px] text-[{_P['muted']}]"
 _WHO_NAME = f"font-semibold text-[{_P['title']}]"
 _FULL = "w-full whitespace-pre-wrap break-words text-[14px] leading-relaxed text-[#dfe4f2]"
-_LINK = "inline text-[#7d93ff] no-underline hover:underline break-all"
+_LINK = f"inline break-all {_t.LINK}"          # the one link colour (audit UI-18/20/21)
 _CASHTAG = "inline font-semibold text-[#a9b6ff] cursor-pointer hover:underline"
 _CASHTAG_PLAIN = "inline font-semibold text-[#a9b6ff]"
 _MEDIA = "w-full items-start gap-2 flex-wrap"
@@ -87,14 +87,14 @@ _PHOTO = f"w-44 h-32 rounded-[8px] border border-[{_P['input_border']}]"
 _QUOTE = (f"w-full gap-1 flex-nowrap rounded-[10px] border border-[{_P['btn_border']}] bg-[{_P['card_bg']}] "
           "px-3 py-2.5 no-underline")
 _QUOTE_TEXT = f"w-full whitespace-pre-wrap break-words text-[13px] text-[{_P['text']}]"
-_STATS = f"w-full items-center gap-x-4 gap-y-1 flex-wrap text-[12.5px] text-[{_P['muted']}]"
+_STATS = f"w-full items-center gap-x-4 gap-y-1 flex-wrap text-[13px] text-[{_P['muted']}]"
 _STAT = "items-center gap-1 flex-nowrap"
-_OPEN_X = "ml-auto text-[12.5px] font-semibold text-[#7d93ff] no-underline hover:underline"
+_OPEN_X = "ml-auto text-[13px] font-semibold text-[#7d93ff] no-underline hover:underline"
 
 # ── the cards, the filters and MOST MENTIONED ────────────────────────────────
 CAPS = _CAPS
 _CARD_HEAD = "w-full items-center gap-2 flex-nowrap min-h-[28px]"
-_CARD_NOTE = f"text-[11.5px] text-[{_P['icon']}] whitespace-nowrap"
+_CARD_NOTE = f"text-[12px] text-[{_P['icon']}] whitespace-nowrap"
 SEG = (f"items-center gap-1 flex-wrap rounded-[10px] border border-[{_P['input_border']}] "
        f"bg-[{_P['input_bg']}] p-1")
 _SEG_OPT = ("items-center gap-1.5 flex-nowrap rounded-[7px] px-3 py-1 text-[13px] "
@@ -116,7 +116,7 @@ _TREND_SYM = f"text-[12px] font-bold text-[{_P['title']}]"
 # ── the accounts panel ───────────────────────────────────────────────────────
 _GROUP_HEAD = ("w-full items-center gap-1.5 flex-nowrap pt-2.5 pb-1 cursor-pointer "
                f"select-none border-b border-b-[{_P['card_border']}]")
-_GROUP_NAME = f"text-[11.5px] font-semibold uppercase tracking-[.1em] text-[{_P['text']}] truncate"
+_GROUP_NAME = f"text-[12px] font-semibold uppercase tracking-[.1em] text-[{_P['text']}] truncate"
 _ERR_DOT = "w-1.5 h-1.5 rounded-full bg-rose-400 shrink-0"
 _ACCT = (f"w-full items-center gap-2.5 flex-nowrap py-2 border-b border-b-[{_P['card_border']}] "
          "last:border-b-0")

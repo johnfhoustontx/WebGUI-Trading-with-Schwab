@@ -99,7 +99,7 @@ def _build(state, refs):
                     f"text-[17px] font-bold tracking-[-0.01em] {theme.LABEL}")
                 if plan.get("action"):
                     ui.label(str(plan["action"]).upper()).classes(
-                        f"{T.CHIP_BASE} {T.CHIP_POS} text-[10.5px] "
+                        f"{T.CHIP_BASE} {T.CHIP_POS} text-[11px] "
                         "tracking-[0.13em] px-[11px] py-[3px]")
             # Not "percentile": the number is a calibration band, not a rank
             # among today's names. The rail on Overview carries the full
@@ -108,7 +108,7 @@ def _build(state, refs):
             pct = fmt.num(sm.get("percentile"))
             with ui.label(f"{rail['percentile']} band" if pct is not None
                           else "").classes(
-                    f"text-[12.5px] {theme.MUTED}"):
+                    f"text-[13px] {theme.MUTED}"):
                 sh.tip(rail["tip"])
 
         plan_body.clear()
@@ -131,7 +131,7 @@ def _build(state, refs):
                         f"py-[11px] {sh.HAIRLINE} {cls} "
                         "[grid-template-columns:108px_minmax(0,1fr)]"):
                     with ui.label(label.upper()).classes(
-                            "text-[9.5px] font-bold tracking-[0.14em] "
+                            "text-[10px] font-bold tracking-[0.14em] "
                             + (sh.SELECTED_TEXT if key else _FAINT)):
                         sh.tip(th.row_help(label))
                     with ui.column().classes("gap-[5px] min-w-0"):
@@ -182,7 +182,7 @@ def _build(state, refs):
                     f"text-[17px] font-bold tracking-[-0.01em] {theme.LABEL}"):
                 sh.tip(th.help_for("no_trade"))
             with ui.label(_badge(clearance, blocked_side)).classes(
-                    f"{T.CHIP_BASE} {T.CHIP_WARN} text-[10.5px] "
+                    f"{T.CHIP_BASE} {T.CHIP_WARN} text-[11px] "
                     "tracking-[0.13em] px-[11px] py-[3px]"):
                 sh.tip(th.clearance_help(
                     blocked_side,
@@ -206,7 +206,7 @@ def _build(state, refs):
                         f"flex items-center justify-center w-[22px] h-[22px] "
                         f"rounded-md border text-[13px] {T.CHIP_WARN}")
                     ui.label(c).classes(
-                        f"text-[13.5px] font-semibold {theme.LABEL}")
+                        f"text-[14px] font-semibold {theme.LABEL}")
 
         nt_alt.clear()
         with nt_alt:

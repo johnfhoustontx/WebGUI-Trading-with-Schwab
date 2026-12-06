@@ -4557,8 +4557,8 @@ mistaken for a contract's worth.
 | **Checks** | the [Go / No-Go checklist's](#the-go-no-go-checklist) verdict in one chip — on hover, the full sentence, or the cautions themselves on a caution chip; every line in the detail panel. **Not sortable**, as on the Option Signals screen |
 | **Grade** | quality grade, with its reason on hover |
 
-The last column holds **Send to Calculator**, **Send to Paper trade** (where allowed) and
-**Expected Move**. The number columns sort on their values. The list is paged, **50 rows a
+The row's actions are in the detail panel's footer, as on every other table:
+**Expected Move**, **Calculator** and **Paper trade** (where allowed). The number columns sort on their values. The list is paged, **50 rows a
 page** — a sort orders the whole list before it is paged, so page 2 continues page 1 — and
 a new scan or chip click starts back on page 1 in the sort last chosen. The list grows
 with the page rather than scrolling in a short box. Breakevens and bias are not columns — they are in the

@@ -58,7 +58,7 @@ CHIP_WARN = "border-[#4a3c17] bg-[rgba(251,191,36,0.08)] text-[#fbbf24]"
 CHIP_NEG = f"border-[{_t.NEG_HEX}]/40 bg-[{_t.NEG_HEX}]/[0.08] text-[{_t.NEG_HEX}]"
 CHIP_OFF = "border-[#263353] bg-[rgba(15,23,40,0.6)] text-[#8b9bb4]"
 CHIP_BASE = ("inline-flex items-center gap-2 rounded-lg border px-[14px] py-2 "
-             "text-[11.5px] font-bold tracking-[0.09em] whitespace-nowrap")
+             "text-[12px] font-bold tracking-[0.09em] whitespace-nowrap")
 
 CALLOUT = ("flex gap-[11px] rounded-[10px] border border-[#4a3c17] "
            "bg-[rgba(251,191,36,0.07)] px-[14px] py-3")

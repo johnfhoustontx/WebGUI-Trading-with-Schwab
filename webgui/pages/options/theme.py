@@ -1271,6 +1271,26 @@ _TOKENS = build_tokens(THEME)
 PAGE = _TOKENS["PAGE"]
 CARD = _TOKENS["CARD"]
 EYEBROW = _TOKENS["EYEBROW"]
+# The text scale (audit UI-09): every small text on a page is one of these five
+# pixel sizes. A heading takes ``[typography] titles`` through
+# ``kit.section_title``; a size of DISPLAY_MIN_PX and up is a display numeral (a
+# hero figure, a gauge's reading), outside the scale. Constants, not config:
+# the class strings in the pages follow them. ``test_kit_ratchet.py`` holds the
+# off-scale sizes left at a shrink-only count.
+TEXT_STEPS = (10, 11, 12, 13, 14)
+def _px(size, default):
+    """``"16px"`` → 16; ``default`` for any other unit or a bad value."""
+    s = normalize_size(size)
+    try:
+        return int(round(float(s[:-2]))) if s.endswith("px") else default
+    except ValueError:
+        return default
+
+
+TITLE_PX = _px(THEME["typography"]["titles"], 16)
+DISPLAY_MIN_PX = 17
+# The one link colour (audit UI-18/20/21): the focus blue, underlined on hover.
+LINK = f"text-[{THEME['palette']['focus']}] no-underline hover:underline"
 LABEL = _TOKENS["LABEL"]
 MUTED = _TOKENS["MUTED"]
 BTN = _TOKENS["BTN"]

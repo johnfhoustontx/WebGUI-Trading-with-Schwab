@@ -1007,10 +1007,9 @@ def finder_columns():
     ]
     cols = [{"name": name, "label": label, "field": field, "sortable": sortable,
              "align": "left"} for name, label, field, sortable in spec]
-    # Unwrapped, a condor's legs and a collar's "for 100 shares" push the actions
-    # off-screen at 1440 px.
-    cols.append({"name": "actions", "label": "", "field": "actions",
-                 "sortable": False, "align": "center"})
+    # The row's actions are the detail panel's (audit UI-18/20/21): the per-row
+    # icon column, the last in the app, is gone. Wrapped headers and cells still
+    # keep a condor's legs and a collar's "for 100 shares" on screen at 1440 px.
     for col in cols:
         col["headerClasses"] = _WRAP_HEADER
         if col["name"] in _WRAP_CELL:

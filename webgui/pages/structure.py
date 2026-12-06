@@ -178,7 +178,7 @@ def structure_map(pos):
             # Named, because a lone amber hairline between two glowing walls is
             # not self-explanatory. `ml-[-6px]` half-centres it on the tick.
             ui.label("FLIP").classes(
-                f"absolute bottom-[-4px] ml-[-7px] text-[9px] "
+                f"absolute bottom-[-4px] ml-[-7px] text-[10px] "
                 f"text-[#4b6070] {_left_class(pos['flip'])}")
         if pos.get("spot") is not None:
             # A ring, not a dot: it has to read as a position ON the span

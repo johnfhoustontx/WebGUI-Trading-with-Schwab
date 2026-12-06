@@ -1232,7 +1232,7 @@ def _chip(hexv, fill=0.12, weight="", wrap=False, track=".16em",
     """
     flow = "break-words leading-[1.3]" if wrap else "whitespace-nowrap"
     bg = "" if fill is None else f"bg-[{hexv}]/[{fill}]"
-    return (f"{pad} py-[2px] rounded-[2px] text-[9px] tracking-[{track}] {flow} "
+    return (f"{pad} py-[2px] rounded-[2px] text-[10px] tracking-[{track}] {flow} "
             f"border border-[{hexv}] {bg} text-[{hexv}] {weight}").strip()
 
 
@@ -3419,7 +3419,7 @@ def _board_row(row, glow):
         # dealer regime chip: a chip stretched to its track is a box around
         # a word rather than a label on it.
         ui.label(row["signal"].upper()).classes(
-            f"self-start px-[5px] py-[2px] rounded-[2px] text-[9px] "
+            f"self-start px-[5px] py-[2px] rounded-[2px] text-[10px] "
             f"tracking-[.1em] whitespace-nowrap {_signal_class(row['signal'])}")
         # An empty setup tag renders NO chip: an empty cell reads as "no
         # setup", where a "NEUTRAL" chip would read as a finding.
@@ -3835,7 +3835,7 @@ def render():
             ui.label("SIGNALS").classes(_STRIP_EYEBROW)
             for fact in facts:
                 ui.label(f"{fact['label']} {fact['count']}").classes(
-                    f"px-[5px] py-[2px] rounded-[2px] text-[9px] "
+                    f"px-[5px] py-[2px] rounded-[2px] text-[10px] "
                     f"tracking-[.1em] whitespace-nowrap {fact['cls']}")
 
     def _paint_board():

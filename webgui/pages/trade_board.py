@@ -458,7 +458,7 @@ def _table(board, side, accent, rows, hide_gated):
             with ui.column().classes(f"{_TABLE_MIN} gap-0"):
                 with ui.element("div").classes(
                         f"grid {_COLS} gap-x-3 px-[6px] pb-[9px] {sh.RULE} "
-                        f"text-[9.5px] font-bold tracking-[0.13em] {_FAINT}"):
+                        f"text-[10px] font-bold tracking-[0.13em] {_FAINT}"):
                     for i, h in enumerate(_HEAD):
                         label = metric_head if h is None else h
                         with ui.label(label).classes(
@@ -476,26 +476,26 @@ def _row(r, side):
             f"grid {_COLS} gap-x-3 items-center px-[6px] py-[11px] "
             f"{sh.HAIRLINE}"):
         ui.label(r["symbol"]).classes(
-            f"text-[13.5px] font-bold {theme.LABEL}")
+            f"text-[14px] font-bold {theme.LABEL}")
         ui.label(r["pctl"]).classes(f"{sh.VALUE} text-right")
         ui.label(r["score"]).classes(
-            f"text-[12.5px] text-right {r['score_class']}")
+            f"text-[13px] text-right {r['score_class']}")
         ui.label(r["exp"]).classes(
-            f"text-[12.5px] text-right {r['exp_class']}")
+            f"text-[13px] text-right {r['exp_class']}")
         ui.label(r["hit"]).classes(
-            f"text-[12.5px] text-right {theme.MUTED}")
+            f"text-[13px] text-right {theme.MUTED}")
         ui.label(metric_cell(r, side)[1]).classes(
-            f"text-[12.5px] text-right {theme.MUTED}")
+            f"text-[13px] text-right {theme.MUTED}")
         ui.label(r["dealer"]).classes(
             f"text-[12px] whitespace-nowrap {r['dealer_class']}")
         with ui.row().classes("items-baseline gap-[7px] min-w-0"):
-            ui.label(r["iv"]).classes(f"text-[12.5px] {theme.LABEL}")
+            ui.label(r["iv"]).classes(f"text-[13px] {theme.LABEL}")
             if r["iv_state"]:
                 ui.label("· " + r["iv_state"]).classes(
-                    f"text-[11.5px] {r['iv_class']}")
+                    f"text-[12px] {r['iv_class']}")
         ui.label(r["gate"]).classes(
             f"{T.CHIP_BASE} {r['gate_chip']} justify-self-start "
-            "text-[11.5px] font-semibold tracking-normal px-[10px] py-[3px]")
+            "text-[12px] font-semibold tracking-normal px-[10px] py-[3px]")
 
 
 _BOOK_COLS = "w-full [grid-template-columns:84px_70px_96px_100px_78px_1fr]"
@@ -506,7 +506,7 @@ def _book_table(rows):
         with ui.column().classes("min-w-[520px] gap-0"):
             with ui.element("div").classes(
                     f"grid {_BOOK_COLS} gap-x-3 px-[6px] pb-[9px] {sh.RULE} "
-                    f"text-[9.5px] font-bold tracking-[0.13em] {_FAINT}"):
+                    f"text-[10px] font-bold tracking-[0.13em] {_FAINT}"):
                 for h in ("SYMBOL", "SIDE", "AS", "OPENED", "P/L", "STATUS"):
                     with ui.label(h):
                         sh.tip(th.column_help(h))
@@ -525,5 +525,5 @@ def _book_table(rows):
                     ui.label(r["opened_on"]).classes(
                         f"text-[12px] {theme.MUTED}")
                     ui.label(r["pnl"]).classes(
-                        f"text-[12.5px] {r['pnl_class']}")
+                        f"text-[13px] {r['pnl_class']}")
                     ui.label(r["status"]).classes(f"text-[12px] {theme.MUTED}")

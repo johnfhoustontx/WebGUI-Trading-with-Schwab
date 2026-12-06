@@ -89,7 +89,7 @@ _CARD = f"{_t.CARD} w-full min-w-0 gap-3 flex-nowrap"
 _SEARCH = "flex-1 min-w-[200px]"
 _SEARCH_PROPS = f'debounce=400 clearable input-class="placeholder:text-[{xp._P["icon"]}]"'
 _COUNT = f"ml-auto text-[12px] tabular-nums text-[{xp._P['icon']}] whitespace-nowrap"
-_STATUS = "text-[12.5px] whitespace-nowrap"
+_STATUS = "text-[13px] whitespace-nowrap"
 _ADD_ERR = "text-[12px] text-rose-300"
 _SETTINGS_LINK = "text-[12px] text-[#7d93ff] no-underline hover:underline"
 

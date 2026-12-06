@@ -223,7 +223,7 @@ def render():
                 cls = (V.TONE[lab["tone"]]["axis"]
                        if lab["tone"] in ("up", "down") else theme.MUTED)
                 ui.label(lab["text"]).classes(
-                    f"{cls} text-[9.5px] tracking-[.12em] "
+                    f"{cls} text-[10px] tracking-[.12em] "
                     "uppercase leading-none whitespace-nowrap")
         if not g:
             return
@@ -283,7 +283,7 @@ def render():
                         f"{tone['foot_pct']} text-[20px] "
                         "font-medium leading-none")
                     ui.label(side["label"]).classes(
-                        f"{tone['foot_lbl']} text-[10.5px] "
+                        f"{tone['foot_lbl']} text-[11px] "
                         "tracking-[.14em] uppercase leading-none "
                         "whitespace-nowrap")
 
@@ -316,7 +316,7 @@ def render():
                                 "text-[10px] tracking-[.12em] uppercase "
                                 "leading-none")
                     ui.label(p["blurb"]).classes(
-                        f"text-[12.5px] leading-[1.4] mb-[18px] "
+                        f"text-[13px] leading-[1.4] mb-[18px] "
                         f"{theme.MUTED}")
                     with ui.element("div").classes(
                             "grid grid-cols-[repeat(auto-fill,minmax(146px,1fr))] "
@@ -329,7 +329,7 @@ def render():
                                         "items-baseline justify-between "
                                         "w-full no-wrap gap-2 mb-[7px]"):
                                     ui.label(str(s["name"] or "")).classes(
-                                        "text-[13.5px] font-medium "
+                                        "text-[14px] font-medium "
                                         "leading-[1.15] tracking-[-0.01em] "
                                         "truncate")
                                     ui.label(str(s["etf"] or "")).classes(
@@ -345,7 +345,7 @@ def render():
                                         "tracking-[-0.02em] leading-none")
                                     ui.label("RS-Mom").classes(
                                         f"{theme.MUTED} "
-                                        "text-[9.5px] tracking-[.12em] "
+                                        "text-[10px] tracking-[.12em] "
                                         "uppercase leading-none")
                                 with ui.element("div").classes(
                                         "relative h-[3px] w-full "

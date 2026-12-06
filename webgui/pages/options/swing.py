@@ -376,7 +376,7 @@ _MAX_LOSS_SLOT = r'''
 <q-td :props="props">
   {{ props.row.max_loss }}
   <q-badge v-if="props.row._undefined_risk" label="undefined risk"
-           class="q-ml-xs text-[9px] px-1 py-0 __FILL_NEG__"/>
+           class="q-ml-xs text-[10px] px-1 py-0 __FILL_NEG__"/>
 </q-td>
 '''.replace("__FILL_NEG__", FILL_NEG)
 
@@ -579,9 +579,9 @@ def render(public=False):
         # 3 - Strategy chips, and the list's "Only clear" filter beside them.
         with ui.row().classes("w-full items-center gap-2 no-wrap"):
             chips_row = ui.row().classes("flex-grow min-w-0 items-center gap-2 flex-wrap")
-            clear_switch = ui.switch("Only clear", value=False).classes("shrink-0")
+            clear_switch = kit.switch("Only clear").classes("shrink-0")
             with clear_switch:
-                ui.tooltip(ct.ONLY_CLEAR_TIP).props("delay=350")
+                kit.tip(ct.ONLY_CLEAR_TIP).props("delay=350")
         # 4 - Top picks: four across, two on a narrow screen, one on a phone.
         picks_grid = ui.element("div").classes(
             "grid w-full gap-3 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4")
@@ -706,6 +706,34 @@ def render(public=False):
         lambda row_id: checklist_candidate_for(row_id, by_id, state["all_rows"]),
         gone_text=detail.GONE_FINDER_TEXT)
 
+    # The selected row's actions, in the panel's footer (the 2026-09-19
+    # standard; audit UI-18/20/21 retired the Finder's per-row icon column, the
+    # last one). Paper HIDES on a row its list row does not allow, as the icon
+    # did.
+    with detail_panel.actions:
+        kit.button("Expected Move", kind="secondary", icon="show_chart",
+                   on_click=lambda: _send_selected("em"))
+        kit.button("Calculator", kind="secondary", icon="calculate",
+                   on_click=lambda: _send_selected("calc"))
+        paper_btn = kit.button("Paper trade", kind="primary", icon="request_quote",
+                               on_click=lambda: _send_selected("paper"))
+
+    def _selected_allows_paper():
+        row = next((r for r in state["all_rows"] if r.get("id") == state["sel_id"]), None)
+        return bool((row or {}).get("_allow_paper"))
+
+    @guard
+    def _send_selected(kind):
+        sig = by_id.get(state["sel_id"])
+        if not sig:
+            return
+        if kind == "em":
+            handoff.send_to_expected_move(handoff.signal_to_em_payload(sig))
+        elif kind == "calc":
+            handoff.send_signal_to_calculator(sig)
+        elif _selected_allows_paper():
+            handoff.send_to_paper(sig)
+
     @guard
     def _select_signal(sig):
         if not sig:
@@ -714,6 +742,7 @@ def render(public=False):
         # too, and marks the list row the same signal built - the panel is about
         # one signal however it was reached.
         state["sel_id"] = sig.get("id")
+        paper_btn.set_visibility(_selected_allows_paper())
         kit.mark_selected(table.rows, state["sel_id"])
         table.update()
         # Every selection opens the panel: a click that updated a collapsed panel
@@ -813,8 +842,6 @@ def render(public=False):
         _show_page(args.get("pagination"))
 
     table.on("request", _on_page_request, ["pagination"])
-    # Per-row Calculator / Paper (gated) / Expected Move - legs-aware.
-    handoff.add_strategy_row_actions(table, lambda row: by_id.get((row or {}).get("id")))
     table.add_slot("body-cell-strategy", _STRATEGY_SLOT)
     table.add_slot("body-cell-composite_score", _SCORE_SLOT)
     table.add_slot("body-cell-expiry", _EXPIRY_SLOT)

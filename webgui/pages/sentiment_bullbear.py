@@ -217,7 +217,7 @@ _TRACK = f"bg-[{_P['card_border']}]"
 # variant of whatever face is in use, so the band stays aligned on the app font
 # now that the page-scoped mono face is gone.
 _NUM = "tabular-nums text-right pr-4 leading-none whitespace-nowrap"
-_CAPTION = (f"{_FAINT} text-[9.5px] tracking-[.2em] uppercase "
+_CAPTION = (f"{_FAINT} text-[10px] tracking-[.2em] uppercase "
             "leading-none whitespace-nowrap")
 _CHIP = ("border rounded-full px-2.5 py-[3px] text-[10px] tracking-[.06em] "
          "leading-none whitespace-nowrap")
@@ -248,7 +248,7 @@ _ROW_INDENT = {"sector": "pl-6", "industry": "pl-12", "stock": "pl-[76px]"}
 # fiftieth of a lightness step apart. The SIZE carries the third distinction,
 # 14 / 12.5 / 12px, exactly as it did before.
 _NAME_TXT = {"sector": f"{theme.LABEL} text-[14px] font-semibold",
-             "industry": f"{theme.MUTED} text-[12.5px]",
+             "industry": f"{theme.MUTED} text-[13px]",
              "stock": f"{theme.MUTED} text-[12px]"}
 
 # The ONE escape hatch (CLAUDE.md): Quasar-internal DOM ``.classes()`` cannot
@@ -308,7 +308,7 @@ def render():
             sub_lbl = ui.label(
                 "Counted at sector level. Expand a sector for the GICS "
                 "sub-industries inside it, a sub-industry for its stocks — each level counts "
-                "separately.").classes(f"{_FAINT} text-[12.5px] leading-snug")
+                "separately.").classes(f"{_FAINT} text-[13px] leading-snug")
             dist_box = ui.row().classes("flex-wrap gap-1.5 pt-1")
 
         # The spinner lives on the region's OUTER element while ``_rebuild``
@@ -341,7 +341,7 @@ def render():
             "closes, scaled by how well the line fits. vs SPY is the excess "
             "return over the benchmark. Both are scored once a night; only "
             "Today is live.").classes(
-                f"{_FAINT} text-[11.5px] leading-relaxed max-w-[820px]")
+                f"{_FAINT} text-[12px] leading-relaxed max-w-[820px]")
 
     # ── row builders (one shape, three levels) ──────────────────────────────
     def _set_day(cell, key):
@@ -391,7 +391,7 @@ def render():
                 ui.label(str(node.get("label") or node.get("symbol") or "")) \
                     .classes(f"{_NAME_TXT[level]} leading-none truncate")
                 ui.label(str(node.get("symbol") or "")).classes(
-                    f"{_FAINT} text-[9.5px] tracking-[.08em] shrink-0")
+                    f"{_FAINT} text-[10px] tracking-[.08em] shrink-0")
             with ui.row().classes("items-center"):
                 ui.label(B.quadrant_label(quad)).classes(
                     f"{_CHIP} {B.quadrant_class(quad)}")

@@ -130,14 +130,14 @@ UNDATED_HEAD = "DATE NOT YET PUBLISHED"
 # utility - the source badges an earlier version drew were written that way and
 # never showed at any width.
 _SM_ONLY = "max-sm:hidden"
-_CAPS = f"text-[10.5px] font-semibold uppercase tracking-[.14em] text-[{_P['icon']}] whitespace-nowrap"
+_CAPS = f"text-[11px] font-semibold uppercase tracking-[.14em] text-[{_P['icon']}] whitespace-nowrap"
 _GRID = "w-full grid grid-cols-1 lg:grid-cols-3 gap-4 items-start"
 _LEFT = "lg:col-span-2 min-w-0 w-full flex flex-col gap-3 flex-nowrap"
 _RIGHT = "min-w-0 w-full flex flex-col gap-4 flex-nowrap"
 _FILTER_CARD = f"{_t.CARD} w-full min-w-0 gap-3 flex-nowrap"
 _SIDE_CARD = f"{_t.CARD} w-full min-w-0 gap-2 flex-nowrap"
 _CARD_HEAD = "w-full items-baseline gap-2 flex-nowrap"
-_CARD_NOTE = f"ml-auto text-[11.5px] text-[{_P['icon']}] whitespace-nowrap"
+_CARD_NOTE = f"ml-auto text-[12px] text-[{_P['icon']}] whitespace-nowrap"
 
 # The search box: a boxed app field (APP_FIELD_CSS) with a search icon; its
 # placeholder muted so it never reads as a filter already in force.
@@ -160,7 +160,7 @@ _CHIP_OFF = f"border-[{_P['input_border']}] bg-[{_P['input_bg']}] text-[{_P['tex
 _CHIP_ON = f"border-[{_P['focus']}] bg-[{_P['focus']}]/15 text-[{_P['title']}]"
 _CHIP_N = f"text-[11px] text-[{_P['icon']}] tabular-nums"
 _PILL = ("items-center flex-nowrap rounded-full border px-3 py-0.5 cursor-pointer "
-         "select-none text-[12.5px]")
+         "select-none text-[13px]")
 # MOST MENTIONED: a boxed ticker and its count.
 _TREND = ("items-center gap-1.5 flex-nowrap rounded-[6px] border px-2 py-0.5 "
           "cursor-pointer select-none")
@@ -184,7 +184,7 @@ ROW_ACCENT = {"high": "border-l-rose-500 bg-rose-500/[0.07]",
               None: "border-l-transparent"}
 # w-[4.5rem] holds a dated stamp ("Tue 16:22") on one line.
 _STAMP = f"w-[4.5rem] shrink-0 text-[13px] tabular-nums text-[{_P['muted']}] whitespace-nowrap"
-_BAND = "w-9 shrink-0 text-[10.5px] font-bold tracking-[.08em] whitespace-nowrap cursor-default"
+_BAND = "w-9 shrink-0 text-[11px] font-bold tracking-[.08em] whitespace-nowrap cursor-default"
 BAND_TEXT = {"high": "text-rose-400", "med": "text-amber-400", "low": f"text-[{_P['icon']}]",
              None: ""}
 _HEADLINE = (f"text-[14px] font-medium text-[{_P['title']}] no-underline hover:underline "
@@ -198,7 +198,7 @@ _MORE_TICKERS = ("text-[11px] font-semibold px-1.5 py-px rounded-[4px] border "
                  f"border-[{_P['btn_border']}] text-[{_P['text']}] shrink-0 whitespace-nowrap cursor-default")
 # The first source, accent blue, right-aligned in a fixed-width cell (kept
 # empty for a row with none); every source on hover when there are several.
-_SOURCE = (f"w-32 shrink-0 text-right text-[12.5px] text-[#7d93ff] truncate "
+_SOURCE = (f"w-32 shrink-0 text-right text-[13px] text-[#7d93ff] truncate "
            f"cursor-default {_SM_ONLY}")
 
 # ── the SEC card ─────────────────────────────────────────────────────────────
@@ -218,19 +218,19 @@ _SEC_SYM = f"w-14 shrink-0 flex {_SM_ONLY}"
 _SEC_NONE = f"text-[12px] text-[{_P['icon']}]"
 _SEC_NAME = (f"text-[13px] font-medium text-[{_P['title']}] no-underline hover:underline "
              "truncate min-w-0 flex-1")
-_SEC_VALUE = f"text-[12.5px] font-semibold tabular-nums {_t.TXT_POS} shrink-0 whitespace-nowrap"
-_SEC_TIME = (f"w-[4.5rem] shrink-0 text-right text-[12.5px] tabular-nums text-[{_P['muted']}] "
+_SEC_VALUE = f"text-[13px] font-semibold tabular-nums {_t.TXT_POS} shrink-0 whitespace-nowrap"
+_SEC_TIME = (f"w-[4.5rem] shrink-0 text-right text-[13px] tabular-nums text-[{_P['muted']}] "
              "whitespace-nowrap")
 
 # ── the calendar hero and agenda ─────────────────────────────────────────────
 _HERO = ("w-full gap-1.5 flex-nowrap rounded-[12px] border border-[#34407a] "
          f"bg-gradient-to-br from-[#161e44] to-[{_P['card_bg']}] px-4 py-3.5")
 _HERO_HEAD = "w-full items-center gap-2 flex-nowrap"
-_HERO_EYEBROW = ("text-[10.5px] font-semibold uppercase tracking-[.14em] "
+_HERO_EYEBROW = ("text-[11px] font-semibold uppercase tracking-[.14em] "
                  f"text-[{_P['text']}] whitespace-nowrap")
 _HERO_COUNT = f"ml-auto text-[13px] font-semibold tabular-nums text-[{_P['title']}] whitespace-nowrap"
 _HERO_TITLE = f"text-[16px] font-semibold leading-snug text-[{_P['title']}] line-clamp-2 w-full"
-_HERO_WHEN = f"text-[12.5px] tabular-nums text-[{_P['muted']}]"
+_HERO_WHEN = f"text-[13px] tabular-nums text-[{_P['muted']}]"
 _HERO_QUIET = f"text-[13px] text-[{_P['muted']}]"
 _DAY = f"{_CAPS} pt-2"
 _CAL_ROW = ("w-full items-center gap-3 flex-nowrap overflow-hidden py-2 pl-2 pr-1 "
@@ -239,7 +239,7 @@ _CAL_ROW = ("w-full items-center gap-3 flex-nowrap overflow-hidden py-2 pl-2 pr-
 CAL_ACCENT = {True: "border-l-amber-400 bg-amber-400/[0.07]", False: "border-l-transparent"}
 _CAL_TIME = f"w-11 shrink-0 text-[13px] tabular-nums text-[{_P['text']}] whitespace-nowrap"
 _BADGE_SLOT = "w-[4.75rem] shrink-0 flex"
-_BADGE = ("text-[9.5px] font-bold tracking-[.06em] px-1.5 py-px rounded-[4px] "
+_BADGE = ("text-[10px] font-bold tracking-[.06em] px-1.5 py-px rounded-[4px] "
           "whitespace-nowrap cursor-default")
 BADGE_CLASSES = {"FOMC": "bg-rose-500/15 text-rose-300",
                  "SPEECH": f"bg-[{_P['focus']}]/15 text-[#a9b6ff]",
@@ -254,7 +254,7 @@ _CAL_LINE1 = "w-full items-baseline gap-2 flex-nowrap overflow-hidden"
 _CAL_TITLE = f"text-[13px] font-semibold text-[{_P['title']}] truncate min-w-0 shrink-0 max-w-[78%]"
 _CAL_SUB = f"text-[12px] text-[{_P['icon']}] truncate min-w-0 flex-1 {_SM_ONLY}"
 _CAL_LINE = f"text-[12px] text-[{_P['muted']}] truncate w-full"
-_CAL_CHIP = ("text-[9.5px] font-bold uppercase tracking-[.06em] text-amber-300 "
+_CAL_CHIP = ("text-[10px] font-bold uppercase tracking-[.06em] text-amber-300 "
              "rounded-[4px] bg-amber-400/15 px-1 py-px shrink-0 cursor-default")
 _CAL_NOTE = f"text-xs {_t.TXT_WARN}"
 _CAL_EMPTY = f"text-xs {_t.MUTED}"
