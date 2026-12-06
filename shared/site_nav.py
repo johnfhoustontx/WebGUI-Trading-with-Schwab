@@ -344,10 +344,10 @@ SITE_NAV_CSS = """
 }
 .ns-site-bar .ns-spacer { flex: 1; }
 .ns-site-bar .ns-brand {
-  font-family: var(--font-heading);
-  font-weight: 600;
+  font-family: var(--font-brand);
+  font-weight: var(--font-brand-weight);
   font-size: 14px;
-  letter-spacing: 0.14em;
+  letter-spacing: var(--brand-tracking);
   text-transform: uppercase;
   color: var(--color-text);
 }

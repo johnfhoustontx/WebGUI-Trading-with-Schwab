@@ -76,3 +76,55 @@ def test_stylesheets_declare_no_colour_or_font_tokens():
         css = (SITE / "assets" / name).read_text(encoding="utf-8")
         found = re.findall(r"(--(?:color|font)-[\w-]+)\s*:", css)
         assert not found, f"{name} declares {found}: they belong in tokens.css"
+
+
+# --- the wordmark and the marks (Task 5) ------------------------------------
+
+def _rule(css, selector):
+    m = re.search(rf"(?m)^{re.escape(selector)}\s*\{{([^}}]*)\}}", css)
+    assert m, selector
+    return {k.strip(): v.strip() for k, _, v in
+            (d.partition(":") for d in m.group(1).split(";")) if v.strip()}
+
+
+def test_the_lockup_wears_the_apps_wordmark():
+    brand = _rule((SITE / "assets" / "site.css").read_text(encoding="utf-8"), ".ns-brand")
+    assert brand["font-family"] == "var(--font-brand)"
+    assert brand["font-weight"] == "var(--font-brand-weight)"
+    assert brand["letter-spacing"] == "var(--brand-tracking)"
+
+
+def test_the_site_mark_is_the_apps_mark():
+    app = ROOT / "webgui" / "static" / "img" / "neuralstrike-mark.svg"
+    assert (SITE / "assets" / "mark.svg").read_bytes() == app.read_bytes()
+
+
+def test_the_favicon_wears_the_app_colours():
+    svg = (SITE / "assets" / "favicon.svg").read_text(encoding="utf-8").lower()
+    for colour in ("#0c1020", "#6b86ff", "#eef1f6"):
+        assert colour in svg, colour
+    for old in ("#161826", "#e9e9ed"):
+        assert old not in svg, old
+
+
+def _has_accent(path, size):
+    from PIL import Image
+    im = Image.open(path)
+    assert im.size == size, (path.name, im.size)
+    raw = im.convert("RGB").tobytes()
+    px = zip(raw[0::3], raw[1::3], raw[2::3])
+    return any(abs(r - 107) < 24 and abs(g - 134) < 24 and abs(b - 255) < 24 for r, g, b in px)
+
+
+def test_the_raster_icons_carry_the_accent():
+    assert _has_accent(SITE / "favicon.ico", (48, 48))
+    assert _has_accent(SITE / "apple-touch-icon.png", (180, 180))
+    assert _has_accent(SITE / "assets" / "social.png", (1200, 630))
+
+
+def test_the_social_image_has_no_violet():
+    from PIL import Image
+    raw = Image.open(SITE / "assets" / "social.png").convert("RGB").tobytes()
+    px = zip(raw[0::3], raw[1::3], raw[2::3])
+    assert not any(abs(r - 145) < 12 and abs(g - 132) < 12 and abs(b - 217) < 12
+                   for r, g, b in px), "the old violet #9184d9 is still drawn"

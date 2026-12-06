@@ -139,9 +139,10 @@ a_to        = "#eef1f6"
 b_from      = "#6b86ff"        # "Strike" — [menu].accent, flat
 b_to        = "#6b86ff"
 # THE FLIP: two chevrons converging on a level — dealer hedging pinned to the
-# gamma flip. Same geometry the public site draws; a different accent on
-# purpose, since the two surfaces run different palettes and the mark is
-# carried by its form rather than by one fixed hex. SVG, so it stays sharp in
+# gamma flip. The SAME FILE the public site serves (deploy/site/assets/mark.svg,
+# a byte-identical copy since audit UI-03: one palette for site and app). Its
+# colours are literals, so an accent change here is redrawn there by hand and
+# by tools/build_site_icons.py for the raster icons. SVG, so it stays sharp in
 # the 28px header slot and on a retina display; the old .png is left in place
 # unreferenced rather than deleted, so reverting is one line here.
 mark        = "/static/img/neuralstrike-mark.svg"

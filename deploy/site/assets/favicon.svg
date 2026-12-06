@@ -12,10 +12,10 @@
     Carries its own ground because a favicon is composited onto browser chrome
     of unknown colour — a transparent mark disappears into a dark tab strip.
   -->
-  <rect width="64" height="64" rx="14" fill="#161826"/>
+  <rect width="64" height="64" rx="14" fill="#0c1020"/>
   <rect x="10" y="30" width="44" height="4" rx="2" fill="#6b86ff"/>
-  <path d="M22 12 L32 23.5 L42 12" fill="none" stroke="#e9e9ed"
+  <path d="M22 12 L32 23.5 L42 12" fill="none" stroke="#eef1f6"
         stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M22 52 L32 41 L42 52" fill="none" stroke="#e9e9ed"
+  <path d="M22 52 L32 41 L42 52" fill="none" stroke="#eef1f6"
         stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>

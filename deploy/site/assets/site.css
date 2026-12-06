@@ -79,10 +79,10 @@ a:hover { color: var(--color-accent-300); text-decoration: underline; }
 .ns-spacer { flex: 1; }
 
 .ns-brand {
-  font-family: var(--font-heading);
-  font-weight: 600;
+  font-family: var(--font-brand);
+  font-weight: var(--font-brand-weight);
   font-size: 14px;
-  letter-spacing: 0.14em;
+  letter-spacing: var(--brand-tracking);
   text-transform: uppercase;
   color: var(--color-text);
 }

@@ -285,9 +285,9 @@ def test_the_apex_clears_the_rule():
 
 
 def test_the_app_and_the_site_draw_the_same_mark():
-    """The web GUI's header mark is a different FILE with a different accent --
-    the two surfaces run different palettes on purpose -- but it must not be a
-    different SHAPE, or they stop being one brand.
+    """The web GUI's header mark and the site's are one drawing in one palette
+    since audit UI-03 (byte-identical copies, pinned in test_site_tokens.py);
+    this keeps the SHAPE pinned to the geometry every other copy draws.
 
     ⚠ It takes the LARGE drawing. `.brand-mark` renders at 44px, which is well
     inside large territory; it shipped briefly with the small variant because a

@@ -1,26 +1,25 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="NeuralStrike">
   <!--
-    THE FLIP — the web GUI's header mark. Same geometry as the public site's
-    deploy/site/assets/mark.svg; different accent, deliberately.
+    THE FLIP - the NeuralStrike mark. Two chevrons converging on a level:
+    dealer hedging pinned to the gamma flip. Three shapes, which is what lets
+    it survive small sizes.
 
-    The site runs Nocturne (accent #9184d9) and the app runs its own dark-navy
-    theme (accent #6b86ff, [menu].accent in config/theme.toml). Both are the
-    same blue-violet family at different tunings, and the mark is carried by
-    its FORM, not by one fixed hex — so each surface keeps its own palette and
-    they still read as one brand. Forcing a single hex across both would put a
-    foreign colour on one of them, which is exactly the fault this mark
-    replaced.
+    ONE FILE, TWO PLACES (audit UI-03, one visual system): the web GUI's header
+    (webgui/static/img/neuralstrike-mark.svg) and the public site
+    (deploy/site/assets/mark.svg) are byte-identical copies, and
+    deploy/tests/test_site_tokens.py keeps them so. The site's nav and hero
+    inline the same geometry and take their colours from tokens.css.
 
-    ⚠ This is the LARGE optical variant, because `.brand-mark` renders at 44px
-    — not the 28px an earlier version of this comment claimed. At 44 the small
-    variant's heavier strokes read as clumsy; the small drawing exists for the
-    favicon's 16px, where the large one's rule falls below a device pixel.
-    Check the rendered size before swapping between them.
+    TWO OPTICAL SIZES EXIST AND THEY ARE NOT THE SAME DRAWING. This is the
+    LARGE one, for roughly 24px and up (the app header renders it at 44px).
+    favicon.svg carries a heavier variant, because at 16px this file's
+    2.5-unit rule lands on 0.6 of a device pixel and disappears.
 
-    ⚠ Loaded through <img> by webgui/main.py:brand_mark_src, so it gets no
-    stylesheet and its colours must be literals. If [colors].title or
-    [menu].accent move in config/theme.toml, the two hexes below do not follow
-    on their own.
+    The rule is SOLID, not faded: a mark has to survive one-colour reproduction.
+
+    Colours are literals because an SVG loaded through <img> gets no
+    stylesheet: [menu].accent and [palette].title in config/theme.toml. If
+    those move, change the two hexes below in BOTH copies.
   -->
   <rect x="5" y="30.75" width="54" height="2.5" rx="1.25" fill="#6b86ff"/>
   <path d="M20 11 L32 23 L44 11" fill="none" stroke="#eef1f6"
