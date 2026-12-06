@@ -121,10 +121,10 @@ def _section(text, page):
 
 # (owning page section, label for the test id, the term that section must EXPLAIN)
 SUBTABS_AND_SCREENS = [
-    ("Market Scanner", "Scanner 0-DTE", "0-DTE"),
-    ("Market Scanner", "Scanner Swing", "Swing"),
-    ("Market Scanner", "Scanner Directional", "Directional"),
-    ("Market Scanner", "Why no trade dialog", "Why no trade"),
+    ("Option Signals", "Scanner 0-DTE", "0-DTE"),
+    ("Option Signals", "Scanner Swing", "Swing"),
+    ("Option Signals", "Scanner Directional", "Directional"),
+    ("Option Signals", "Why no trade dialog", "Why no trade"),
     ("Dealer Positioning", "Gamma view", "Gamma"),
     ("Dealer Positioning", "Charm view", "Charm"),
     ("Dealer Positioning", "Delta view", "Delta"),

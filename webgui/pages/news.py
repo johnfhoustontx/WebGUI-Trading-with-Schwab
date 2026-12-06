@@ -54,6 +54,7 @@ Sunday is not a fault.
 """
 from __future__ import annotations
 
+import screen_names
 import datetime as _dt
 import math
 from types import SimpleNamespace
@@ -861,7 +862,7 @@ def render(public=False):
 
     refresh_btn = None
     with kit.page():
-        head = kit.header("Market News", view=nv.VIEW)
+        head = kit.header(screen_names.name("/news"), view=nv.VIEW)
         if _may_enqueue:
             @guard
             def _refresh():

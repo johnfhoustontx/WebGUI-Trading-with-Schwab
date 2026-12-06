@@ -61,6 +61,7 @@ view and imports no engine and no config module of the service.
 """
 from __future__ import annotations
 
+import screen_names
 import datetime as _dt
 import re
 from zoneinfo import ZoneInfo
@@ -2052,7 +2053,7 @@ def render():
              "countdown": None}
 
     with kit.page():
-        head = kit.header("Opening Scalp", view=VIEW)
+        head = kit.header(screen_names.name("/options/scalp"), view=VIEW)
         notice = ui.label("").classes(f"text-sm {_t.LABEL}")
         body = ui.column().classes("w-full gap-4")
 

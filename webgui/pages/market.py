@@ -35,6 +35,7 @@ IMPORTANT — colour semantics: direction (up/down/flat) keys on the service's
 up = risk-off = red, TLT up = red, …), which the prototype's naïve pct-sign
 colouring would break. Wash MAGNITUDE still scales with |%change|.
 """
+import screen_names
 import asyncio
 import datetime as _dt
 from zoneinfo import ZoneInfo
@@ -599,7 +600,7 @@ def render():
     _VAL = "text-[15px] leading-none tabular-nums"
 
     with wrap:
-        kit.header("Macro Board", view=VIEW, stale=True)
+        kit.header(screen_names.name("/market"), view=VIEW, stale=True)
         # !py-2: the bar holds three short lines, so the card's own padding
         # made the frame mostly empty space.
         with kit.control_bar().classes("!py-2"):

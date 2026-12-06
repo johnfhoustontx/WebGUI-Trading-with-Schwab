@@ -27,6 +27,7 @@ Three rules from the Phase 1 review, and where each lives:
 """
 from __future__ import annotations
 
+import screen_names
 import datetime as dt
 import logging
 import time
@@ -175,7 +176,7 @@ def render():
              "t0": None, "rows": [], "row_signal": {}, "memo": {}}
 
     with kit.page():
-        kit.header("Strategy Finder")
+        kit.header(screen_names.name("/options/swing"))
         ui.label(intro_text(pin, _window())).classes(f"text-sm {MUTED}")
         with kit.control_bar():
             symbol_in = kit.symbol_field(value=DEFAULT_SYMBOL, tab=False,

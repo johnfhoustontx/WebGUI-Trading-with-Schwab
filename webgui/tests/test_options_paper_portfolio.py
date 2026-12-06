@@ -119,7 +119,7 @@ def test_side_badge_class():
 
 def test_the_account_is_built_from_the_kit():
     src = inspect.getsource(portfolio.render)
-    assert 'kit.header("Paper Account", view="options:paper_account")' in src
+    assert 'kit.header(screen_names.name("/options/portfolio"), view="options:paper_account")' in src
     assert "kit.section_title(\"Open positions\")" in src
 
 

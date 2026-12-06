@@ -489,7 +489,7 @@ def test_captured_row_actions_live_in_the_panel_footer():
     src = inspect.getsource(captured.render)
     assert "detail_panel.actions" in src and "Close signal" in src
     assert "Select a signal first" not in src
-    assert 'kit.header("Captured Signals", view="options:captured")' in src
+    assert 'kit.header(screen_names.name("/options/captured"), view="options:captured")' in src
 
 
 def test_reload_and_reprice_say_different_things():

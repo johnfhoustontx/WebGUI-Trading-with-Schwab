@@ -9,6 +9,7 @@ Widgets only: values come from ``trade_terminal``, classes from
 ``terminal_theme``. The four screens share `trade_shell.page`, so this module
 never wires a poller.
 """
+import screen_names
 from nicegui import ui
 
 from pages import fmt
@@ -35,7 +36,7 @@ _TRACK = f"bg-[{_P['card_border']}]"
 
 
 def render():
-    sh.page(_build, "Overview")
+    sh.page(_build, screen_names.name("/trade"))
 
 
 def _build(state, refs):

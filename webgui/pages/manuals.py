@@ -13,6 +13,7 @@ The page itself is the kit's form width: a header line and one card per manual,
 with no description sentence of its own — ``page_help["/manuals"]`` carries that,
 including the Word (.docx) copies the HTML links do not mention.
 """
+import screen_names
 from nicegui import ui
 
 from pages import ui_kit as kit
@@ -84,7 +85,7 @@ def render():
     icon and the button were taking their space off the top. Open drops to its
     own line instead, ``ml-auto`` keeping it on the right."""
     with kit.page(width="form"):
-        kit.header("User Manuals")
+        kit.header(screen_names.name("/manuals"))
         for slug, m in MANUALS.items():
             with ui.row().classes(f"{theme.CARD} w-full items-center gap-3 "
                                   "flex-wrap sm:flex-nowrap"):

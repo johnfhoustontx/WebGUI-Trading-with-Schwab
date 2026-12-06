@@ -39,6 +39,7 @@ all, so a stamp on ``cache:options:dossier:<SYMBOL>`` would read "Waiting for
 data" on exactly the names this page covers best. The per-symbol chip
 (``SCANNED HH:MM`` / ``FETCHED HH:MM``) answers that other question and stays.
 """
+import screen_names
 import datetime as _dt
 import logging
 from urllib.parse import quote as _quote
@@ -927,7 +928,7 @@ def render(symbol=None):
         # published round the clock, and it is in neither
         # ``alerts.RTH_ONLY_VIEWS`` nor ``alerts.STALE_OVERRIDES`` — so
         # ``stale=True`` ages it on the thresholds the nav badge already uses.
-        kit.header("Symbol", view=HEADER_VIEW, stale=True)
+        kit.header(screen_names.name("/symbol"), view=HEADER_VIEW, stale=True)
 
         # ── header card: the page's SUBJECT ──────────────────────────────────
         # The ticker, its price and its coverage are not page chrome; they are
@@ -982,7 +983,7 @@ def render(symbol=None):
         with ui.element("div").classes(
                 "grid grid-cols-1 lg:grid-cols-2 gap-4 w-full"):
             sig_body = _band("Today's signals", (
-                ("Market Scanner", _go_route("/options/scanner"),
+                (screen_names.name("/options/scanner"), _go_route("/options/scanner"),
                  "/options/scanner"),))
             flow_body = _band("Flow alerts", (
                 ("Flow Alerts", _go_route("/options/flow"), "/options/flow"),))

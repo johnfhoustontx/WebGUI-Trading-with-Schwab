@@ -295,5 +295,5 @@ def test_the_page_reads_the_paper_account_view_not_a_second_one():
 def test_shares_is_built_from_the_kit():
     import inspect
     src = inspect.getsource(shares.render)
-    assert 'kit.header("Shares", view=VIEW)' in src
+    assert 'kit.header(screen_names.name("/options/shares"), view=VIEW)' in src
     assert "calc-v2" not in src and "QUASAR_INTERNAL_CSS" not in src

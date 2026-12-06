@@ -539,7 +539,7 @@ def test_row_actions_live_in_the_panel_footer():
 
 def test_the_page_is_built_from_the_kit():
     src = inspect.getsource(paper.render)
-    assert 'kit.header("Paper Ledger", view="options:paper_trades")' in src
+    assert 'kit.header(screen_names.name("/options/paper"), view="options:paper_trades")' in src
     assert "PAPER_CSS" not in src
 
 

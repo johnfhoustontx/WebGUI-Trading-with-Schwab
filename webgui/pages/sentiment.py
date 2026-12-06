@@ -38,6 +38,7 @@ had finished building. Every Refresh after that raised a scrim that no longer
 existed. ``kit.region`` keeps the spinner on ``outer`` and clears only
 ``content``, so Refresh shows a spinner here for the first time.
 """
+import screen_names
 import math
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
@@ -832,7 +833,7 @@ def render():
         # ``alerts.RTH_ONLY_VIEWS`` nor ``alerts.STALE_OVERRIDES``, so the nav
         # badge's own 600 s / 45 min thresholds are the right ones — and the
         # stamp and the badge then agree by construction.
-        head = kit.header("Sentiment", view=VIEW, stale=True)
+        head = kit.header(screen_names.name("/sentiment"), view=VIEW, stale=True)
         # Not drawn on the public live origin — its only job is to enqueue a
         # sentiment refresh, which that process refuses. See shell.may_enqueue.
         if _may_enqueue:

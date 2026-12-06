@@ -533,5 +533,5 @@ def test_the_status_line_leaves_the_clock_to_the_header():
 def test_income_is_built_from_the_kit():
     import inspect
     src = inspect.getsource(income.render)
-    assert 'kit.header("Income Window", view=VIEW)' in src
+    assert 'kit.header(screen_names.name("/options/income"), view=VIEW)' in src
     assert "calc-v2" not in src and "QUASAR_INTERNAL_CSS" not in src

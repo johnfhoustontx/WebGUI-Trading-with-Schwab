@@ -193,7 +193,7 @@ keys that feed it. Menu order matches the rail.</p>
 <td><code>cache:xfeed:latest</code>, <code>:accounts</code>; the page asks <code>query</code> (and <code>add_account</code> / <code>remove_account</code> / <code>set_group</code>) on <code>cmd:xfeed</code> and reads the answer at <code>cache:xfeed:answer:&lt;id&gt;</code></td>
 </tr>
 <tr>
-<td><strong>Market Dashboard</strong></td>
+<td><strong>Macro Board</strong></td>
 <td><code>market_svc</code> :8215</td>
 <td><code>cache:market:dashboard</code>, <code>:summary</code>, <code>:read</code> (the Desk's Market read), <code>:volume</code> (traded volume, for the Market read and the reports), <code>:holdings</code> (each fund tile's top holdings, quoted, for the hover card)</td>
 </tr>
@@ -228,7 +228,7 @@ keys that feed it. Menu order matches the rail.</p>
 <td><code>cache:options:sim_meta</code>, <code>:sim_chain</code>, <code>:sim_result</code>, <code>:sim_replay</code></td>
 </tr>
 <tr>
-<td><strong>Market Scanner</strong></td>
+<td><strong>Option Signals</strong></td>
 <td><code>options_svc</code></td>
 <td><code>cache:options:scan_day</code> (rendered), <code>:scan</code> (live counts)</td>
 </tr>
@@ -250,7 +250,7 @@ keys that feed it. Menu order matches the rail.</p>
 <tr>
 <td><strong>Paper Ledger</strong></td>
 <td><code>options_svc</code></td>
-<td><code>cache:options:paper_trades</code>, <code>:paper_analyze</code>, <code>:paper_create</code> (the Paper button's answer, read by Market Scanner and Strategy Finder), <code>:paper_live</code> (the open trades' live P&amp;L, <code>{"marks": {trade_id: {"unrealized_pnl": total $, "current_value": per share}}}</code>, every 3 s in the regular session, <code>skip_unchanged</code>; <code>{"marks": {}}</code> outside it)</td>
+<td><code>cache:options:paper_trades</code>, <code>:paper_analyze</code>, <code>:paper_create</code> (the Paper button's answer, read by Option Signals and Strategy Finder), <code>:paper_live</code> (the open trades' live P&amp;L, <code>{"marks": {trade_id: {"unrealized_pnl": total $, "current_value": per share}}}</code>, every 3 s in the regular session, <code>skip_unchanged</code>; <code>{"marks": {}}</code> outside it)</td>
 </tr>
 <tr>
 <td><strong>Paper Account</strong></td>
@@ -1827,7 +1827,7 @@ or <code>SWING_STRUCT</code> (<code>shared.structures.TRACKED_SCANNER_TYPES</cod
 columns. Every multi-row reader in <code>signal_db</code> leaves them out unless called with
 <code>tracked=True</code>, which returns only them. A query of your own over <code>signals</code> must
 add <code>shared.structures.not_tracked_sql(prefix)</code> unless it means to read them.</p>
-<p><strong><code>cache:options:scan_day</code></strong> — the day union the Market Scanner and the Symbol
+<p><strong><code>cache:options:scan_day</code></strong> — the day union the Option Signals screen and the Symbol
 Dossier render: <code>{date, scan_seq, signals_0dte[], signals_swing[],
 signals_directional[], structures_0dte[], structures_swing[], setups, truncated?}</code>. <code>date</code> is the <strong>Central</strong> trading date —
 check it before trusting any row's <code>live</code>, because a failed first merge of a new day

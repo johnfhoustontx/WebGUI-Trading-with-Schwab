@@ -17,7 +17,7 @@ def test_the_row_sits_directly_under_the_desk():
     caption, entries = frame.NAV_SECTIONS[0]
     assert caption is None
     assert [e[1] for e in entries] == ["/desk", ROUTE, "/symbol"]
-    assert entries[1] == ("page", ROUTE, "Market Dashboard", "dashboard")
+    assert entries[1] == ("page", ROUTE, "Macro Board", "dashboard")
 
 
 def test_the_row_wears_the_dashboard_picture():
@@ -37,7 +37,7 @@ def test_trend_and_sentiment_keeps_its_other_six_tabs_in_order():
 
 def test_the_page_has_no_tab_strip_and_a_bare_breadcrumb():
     assert frame._group_children(ROUTE) is None
-    assert frame.breadcrumb_trail(ROUTE) == ["Market Dashboard"]
+    assert frame.breadcrumb_trail(ROUTE) == ["Macro Board"]
 
 
 def test_the_trend_and_sentiment_row_now_opens_on_sentiment():
@@ -46,20 +46,23 @@ def test_the_trend_and_sentiment_row_now_opens_on_sentiment():
     assert group[3][0][0] == "/sentiment"
 
 
-def test_the_route_is_titled_market_dashboard(monkeypatch):
+def test_the_route_is_titled_macro_board(monkeypatch):
+    """The browser title is the rail's word for the active route (UI-01: one
+    name, Macro Board, where the rail said "Market Dashboard")."""
     import main
     got = {}
 
     @contextlib.contextmanager
-    def _layout(active, title, *a, **k):
-        got.update(active=active, title=title)
+    def _layout(active, *a, **k):
+        got.update(active=active)
         yield
 
     monkeypatch.setattr(main, "_layout", _layout)
     from pages import market
     monkeypatch.setattr(market, "render", lambda *a, **k: None)
     main.market_page()
-    assert got == {"active": ROUTE, "title": "Market Dashboard"}
+    assert got == {"active": ROUTE}
+    assert main._NAV_LABEL[ROUTE] == "Macro Board"
 
 
 def test_the_website_still_publishes_it_at_macro():

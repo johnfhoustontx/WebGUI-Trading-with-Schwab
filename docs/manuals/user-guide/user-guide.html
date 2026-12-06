@@ -106,7 +106,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 </li>
 </ul>
 </li>
-<li><a href="#market-dashboard">Market Dashboard</a></li>
+<li><a href="#macro-board">Macro Board</a></li>
 <li><a href="#symbol">Symbol</a></li>
 </ul>
 </li>
@@ -134,7 +134,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 <li><a href="#calculator">Calculator</a></li>
 <li><a href="#simulator">Simulator</a></li>
 <li><a href="#expected-move">Expected Move</a></li>
-<li><a href="#market-scanner">Market Scanner</a><ul>
+<li><a href="#option-signals">Option Signals</a><ul>
 <li><a href="#copying-a-trade-to-thinkorswim">Copying a trade to ThinkorSwim</a></li>
 <li><a href="#sending-a-live-order-send-live-order">Sending a live order (Send Live Order)</a></li>
 <li><a href="#using-the-checklist-to-pick-a-trade">Using the checklist to pick a trade</a></li>
@@ -287,7 +287,7 @@ just click <strong>Authorize</strong> again.</p>
   is silent on those channels. Once they are set, the app also posts a <strong>trade idea</strong>
   ten times a session — every 30 minutes from 08:40 to 11:40 CT, then hourly at
   12:40, 13:40 and 14:40: the best Strong or Good trade
-  on the Market Scanner, drawn as an image with its legs, grade, risk, profit,
+  on the Option Signals screen, drawn as an image with its legs, grade, risk, profit,
   probability of profit and payoff chart. It picks from every Scanner table: the
   credit spreads, the Directional tab's single options, and the <strong>Other structures</strong>
   (debit spreads, butterflies and condors, long straddles and strangles,
@@ -429,11 +429,11 @@ sign-in; there is no exception for the machine's own browser.</p>
 <p>Twenty-seven of the app's screens are also published <strong>without any sign-in</strong> on
 a second address, <code>https://live.neuralstrike.co</code> — the Desk, <strong>Symbol</strong>,
 Opportunity Board, Flow Alerts, Macro Board, Sentiment, Bull / Bear Map, Sector &amp;
-Industry, Sector Rotation, RRG, Momentum, <strong>Net Premium &amp; Flow</strong>, <strong>Gamma</strong>, the Market Scanner
+Industry, Sector Rotation, RRG, Momentum, <strong>Net Premium &amp; Flow</strong>, <strong>Gamma</strong>, the Option Signals screen
 (published as <strong>Option Signals</strong>), the <strong>Strategy Finder</strong>, the Rescue ad-hoc
 form (published as <strong>Rescue my Sh*tty trade</strong>), the <strong>Calculator</strong>, the
 <strong>Simulator</strong>, the <strong>Expected Move</strong>, the <strong>Opening Scalp</strong>, Trade Analyzer's
-<strong>Rank Board</strong>, the Options <strong>Income</strong>, <strong>Captured Signals</strong>, <strong>Paper Ledger</strong> and
+<strong>Rank Board</strong>, the Options <strong>Income Window</strong>, <strong>Captured Signals</strong>, <strong>Paper Ledger</strong> and
 <strong>Shares</strong> pages, <strong>Market News</strong> and the <strong>X Feed</strong>. Gamma shows Dealer
 Positioning's four views there, and Net Premium &amp; Flow shows Net Prem and Flow:
 Open Interest is left out because its wider chain costs Schwab calls.</p>
@@ -455,9 +455,9 @@ there at all. The logo goes to the site's Home page, and the site's own pages
 <li><strong>Rank Board</strong> (<code>/rank-board</code>) has no Rebuild, no Symbol box and no Deep Dive
   or AI Query. Trade Analyzer's Overview, Evidence and Trade Plan show your last
   analysis, so they are not published, and the Rank Board has no tab strip there.</li>
-<li><strong>Income</strong> (<code>/income</code>), <strong>Captured Signals</strong> (<code>/captured-signals</code>), <strong>Paper
+<li><strong>Income Window</strong> (<code>/income</code>), <strong>Captured Signals</strong> (<code>/captured-signals</code>), <strong>Paper
   Ledger</strong> (<code>/paper-ledger</code>) and <strong>Shares</strong> (<code>/shares</code>) show your books as they
-  stand, under an Options tab strip with Market Scanner and Rescue. Nothing on
+  stand, under an Options tab strip with Option Signals and Rescue. Nothing on
   them changes anything: no Refresh, Reprice now, Close, Delete, Delete all
   closed, Analyze, Expected Move or open-in-account button, and no stop or
   target toasts. Clicking a Paper Ledger row opens its detail and asks for no
@@ -682,7 +682,7 @@ tab does not glow.</p>
 <p>The rail is organised into <strong>three captioned sections</strong>, each answering one
 question, plus a block of machine controls pinned to the bottom. Above the
 captions sit the three entry points: <strong>Desk</strong> (the home page — what is
-happening), <strong>Market Dashboard</strong> (the macro tape at a glance) and <strong>Symbol</strong> (one
+happening), <strong>Macro Board</strong> (the macro tape at a glance) and <strong>Symbol</strong> (one
 screen about one ticker).</p>
 <p><strong>MARKETS — what is the market doing?</strong></p>
 <table>
@@ -734,7 +734,7 @@ screen about one ticker).</p>
 </tr>
 <tr>
 <td><strong>Options</strong> (group)</td>
-<td>Market Scanner · Income · Captured Signals · Paper Ledger · Paper Account · Shares · Rescue</td>
+<td>Option Signals · Income · Captured Signals · Paper Ledger · Paper Account · Shares · Rescue</td>
 </tr>
 <tr>
 <td><strong>Opening Scalp</strong> (standalone)</td>
@@ -974,7 +974,7 @@ six readings are still on the strip at the top of the page.</p>
 button's second line shows when the reading was taken and how it counts, for example
 "12:45 CT · next 13:00 · 2 tailwinds · 2 headwinds", so the page says something
 with the popup closed. <strong>Either button glows</strong> for five minutes after a new reading or a new report (Settings → Configuration → Market read → <em>Glow the Desk's buttons for</em>; 0 turns it off).</p>
-<p>The Desk, the Market Dashboard and Flow Alerts each show part of what the market
+<p>The Desk, the Macro Board and Flow Alerts each show part of what the market
 is doing. The Market read lines seven of those readings up and says, for each, which
 way it points <strong>for stocks</strong>.</p>
 <table>
@@ -995,7 +995,7 @@ way it points <strong>for stocks</strong>.</p>
 </tr>
 <tr>
 <td><strong>Breadth</strong></td>
-<td>Rising against falling funds and stocks on the Market Dashboard's equity frames</td>
+<td>Rising against falling funds and stocks on the Macro Board's equity frames</td>
 <td>60% or more are rising</td>
 <td>40% or fewer are rising</td>
 </tr>
@@ -1019,7 +1019,7 @@ way it points <strong>for stocks</strong>.</p>
 </tr>
 <tr>
 <td><strong>Cross-asset</strong></td>
-<td>Long Treasuries, the dollar and high-yield credit, by their Market Dashboard colours</td>
+<td>Long Treasuries, the dollar and high-yield credit, by their Macro Board colours</td>
 <td>At least two are risk-on</td>
 <td>At least two are risk-off</td>
 </tr>
@@ -1128,7 +1128,7 @@ it (every five minutes by default). With Flow Alerts' public
 switch off, the flow row counts as no reading on the card too.</p>
 <p><strong>To change it:</strong> Settings → Configuration → <strong>Market read → Homepage weather card</strong>:
 the switch, the three sky thresholds, and how often an open homepage re-reads it.</p>
-<h2 id="market-dashboard">Market Dashboard</h2>
+<h2 id="macro-board">Macro Board</h2>
 <p><strong>Route:</strong> <code>/market</code>. It has its own rail row, directly under <strong>Desk</strong> (until 5
 December 2026 it was the first Trend &amp; Sentiment tab). (The app's landing page is the <strong>Desk</strong> — opening
 <code>http://127.0.0.1:8500</code> redirects there.)</p>
@@ -1234,8 +1234,8 @@ to the page that owns those facts:</p>
 </tr>
 <tr>
 <td><strong>Today</strong></td>
-<td>Two columns. <strong>Signals</strong>: this name's rows from today's Market Scanner, each with the time it was first seen and how many scans it has survived, its score trend, and a small line of the score across the day — plus one line per setup, such as <em>Live since 09:15 · 1 gap</em>. <strong>Flow alerts</strong>: this name's alerts, newest first</td>
-<td>Market Scanner · Flow Alerts</td>
+<td>Two columns. <strong>Signals</strong>: this name's rows from today's Option Signals, each with the time it was first seen and how many scans it has survived, its score trend, and a small line of the score across the day — plus one line per setup, such as <em>Live since 09:15 · 1 gap</em>. <strong>Flow alerts</strong>: this name's alerts, newest first</td>
+<td>Option Signals · Flow Alerts</td>
 </tr>
 <tr>
 <td><strong>In the news</strong></td>
@@ -2487,9 +2487,9 @@ draws every leg's strike. What you change here is what they open with next:</p>
 shared, and the <strong>Look-back</strong> is this page's own.</p>
 <p>The <strong>Expected Move</strong> button on a signal row opens it in a new browser tab,
 pre-filled and drawn, and that trade becomes the shared position too.</p>
-<h2 id="market-scanner">Market Scanner</h2>
+<h2 id="option-signals">Option Signals</h2>
 <p><strong>Route:</strong> <code>/options/scanner</code>.</p>
-<p>The Market Scanner continuously looks for credit-spread opportunities and lists them in a
+<p>The Option Signals screen continuously looks for credit-spread opportunities and lists them in a
 two-pane layout.</p>
 <p><strong>Left pane — the signal list:</strong></p>
 <ul>
@@ -2521,7 +2521,7 @@ two-pane layout.</p>
 checklist at the top.</p>
 <h3 id="copying-a-trade-to-thinkorswim">Copying a trade to ThinkorSwim</h3>
 <p>The contract card at the top of the detail panel has a <strong>Copy ThinkorSwim
-order</strong> button — on every page that shows the panel, such as the Market Scanner,
+order</strong> button — on every page that shows the panel, such as the Option Signals screen,
 Captured Signals and the Paper Ledger. It puts a <em>first triggers OCO</em> bracket on
 the clipboard; for a debit vertical:</p>
 <pre><code>BUY +1 VERTICAL SPX 100 (Weeklys) 30 OCT 26 5800/5810 CALL @1.50 LMT [TO OPEN/TO OPEN]
@@ -2589,7 +2589,7 @@ not change them: anything a signed-in browser could change there would get
 round the authenticator code Send asks for.</p>
 <p><strong>Where it starts.</strong></p>
 <ul>
-<li>Every <strong>Trade detail</strong> panel (Market Scanner, Swing, Captured Signals, Paper
+<li>Every <strong>Trade detail</strong> panel (Option Signals, Swing, Captured Signals, Paper
   Ledger, Calculator) has a <strong>Send Live Order</strong> button under <strong>Copy ThinkorSwim
   order</strong>, for the same trade.</li>
 <li>When an idea posts and is booked to the Paper Ledger, a banner appears under the
@@ -2988,7 +2988,7 @@ ran".</p>
 their row. It opens that trade in the <strong>paper account</strong> — the book with cash and
 share lots behind it, which is the one an assignment can turn into stock. The two
 credit spreads do not have the button: their route is <strong>Send to Paper trade</strong> on
-the Market Scanner, which writes the paper <em>ledger</em>, a separate book that tracks
+the Option Signals screen, which writes the paper <em>ledger</em>, a separate book that tracks
 marks rather than cash.</p>
 <p>Press it, confirm the number of contracts, and the account answers in a moment —
 either a confirmation, or a refusal saying exactly what stopped it. It will refuse
@@ -3045,7 +3045,7 @@ the contract is worth when you press the button.</p>
   The time and delta stops fire on time and delta, so no column shows them.</li>
 </ul>
 <h3 id="tracked-structures">Tracked structures</h3>
-<p>Under the signals is a second, read-only section. It holds the Market Scanner's
+<p>Under the signals is a second, read-only section. It holds the Option Signals screen's
 <strong>Other structures</strong> and <strong>Directional</strong> rows: debit spreads, straddles and
 strangles, butterflies and condors, calendars, backspreads, and single calls and
 puts. The app writes each one down when a scan finishes during regular hours and
@@ -3263,7 +3263,7 @@ Paper Account.</p>
   take a share of. On a $2.00 spread over $5 strikes those are +$150 and +$100.</li>
 <li><strong>Time exit at 21 days to expiry</strong>, up or down. ⚠ A position that already had
   21 days or fewer when you opened it is <strong>not</strong> time-exited — that is everything
-  from the Market Scanner's <strong>Directional</strong> tab, which scans 0–15 days out. Those
+  from the Option Signals screen's <strong>Directional</strong> tab, which scans 0–15 days out. Those
   ride on their target and on expiry.</li>
 <li><strong>Butterflies and condors</strong> (from the Strategy Finder) take the same +50% target,
   measured against their maximum profit, but have <strong>no time exit</strong> at all. They
@@ -3451,7 +3451,7 @@ landed.</p>
 <p><strong>Mark and Unrealized are deliberately blank.</strong> Nothing in this app re-prices a bare
 share, so there is no current value to report, and printing the cost basis in the Mark
 column would look like a live quote. To see what a holding is worth right now, look the
-symbol up on <strong>Market Dashboard</strong> or in your broker.</p>
+symbol up on <strong>Macro Board</strong> or in your broker.</p>
 <p><strong>Covering call</strong> shows the call already written against that symbol, as strike and
 expiry — for example <code>210c 10/16</code>, with <code>×2</code> if more than one contract. A blank cell
 means the shares are uncovered: all the upside is yours and no premium is being
@@ -3465,7 +3465,7 @@ strike — the shares are called away at that strike, and the cash comes back wi
 gain booked as realised P&amp;L. (A call that finishes at or below its strike expires
 worthless: you keep the premium and the shares stay.) There is no way to sell a lot
 by hand; being called away is the only exit the book has.</p>
-<p>What lots are <em>for</em> is the <strong>Income</strong> tab, which screens covered calls against them
+<p>What lots are <em>for</em> is the <strong>Income Window</strong> tab, which screens covered calls against them
 and never offers a strike below their cost basis.</p>
 <h2 id="rescue">Rescue</h2>
 <p><strong>Route:</strong> <code>/options/rescue</code>.</p>
@@ -3975,7 +3975,7 @@ for $SPX.</em></p>
 <p><strong>Only clear</strong></p>
 <p>The switch beside the chips hides every idea that is not fully clear on the
 checklist — blocks, cautions, and anything the checks could not finish (see <em>Using
-the checklist to pick a trade</em> under <strong>Market Scanner</strong>; the checks are the same
+the checklist to pick a trade</em> under <strong>Option Signals</strong>; the checks are the same
 nine). Two things to know here:</p>
 <ul>
 <li>It filters the <strong>ranked list only</strong>. The top-pick cards go on showing the best
@@ -4061,7 +4061,7 @@ all four. Each card shows:</p>
 </tr>
 <tr>
 <td><strong>Checks</strong></td>
-<td>the go / no-go checklist's verdict for that idea, in one chip — <em>Clear · 7 of 9</em>, <em>2 cautions</em>, <em>Blocked</em>, <em>Partly checked</em>, or a dash until the checks have run. Hover for the whole sentence — or, on a caution chip, for the cautions themselves; click the row to read all nine lines in the detail panel. This column does not sort, and neither does the Market Scanner's</td>
+<td>the go / no-go checklist's verdict for that idea, in one chip — <em>Clear · 7 of 9</em>, <em>2 cautions</em>, <em>Blocked</em>, <em>Partly checked</em>, or a dash until the checks have run. Hover for the whole sentence — or, on a caution chip, for the cautions themselves; click the row to read all nine lines in the detail panel. This column does not sort, and neither does the Option Signals screen's</td>
 </tr>
 <tr>
 <td><strong>Grade</strong></td>
@@ -4217,7 +4217,7 @@ contract.</p>
   move the stock sharply either way, so read the tag before you trade it. A
   calendar or diagonal is checked against its <strong>later</strong> expiration, because the
   back month is still open when a report lands after the near month expires. The
-  Market Scanner and the Income Window drop these trades instead of tagging them.</li>
+  Option Signals and the Income Window drop these trades instead of tagging them.</li>
 <li><strong>Below the quality bar</strong> counts candidates that were built and scored but did
   not clear the bar. That count is what tells "everything failed" apart from
   "nothing was found".</li>
@@ -4411,17 +4411,17 @@ pair against SPY, since relative return is what the model actually predicts.</p>
 <tbody>
 <tr>
 <td><strong>Send to Calculator</strong></td>
-<td>Market Scanner, Strategy Finder</td>
+<td>Option Signals, Strategy Finder</td>
 <td>Opens the Calculator pre-filled (strategy, symbol, expiry, strikes, premiums, IV) and runs it.</td>
 </tr>
 <tr>
 <td><strong>Send to Paper trade</strong></td>
-<td>Market Scanner, Strategy Finder</td>
+<td>Option Signals, Strategy Finder</td>
 <td>Asks for a quantity, showing each of the ledger's risk limits in green (fits) or red (breaks) for that quantity, then creates a Paper Ledger trade if it fits. A message a moment later says it opened, or why not. Stays on the current page.</td>
 </tr>
 <tr>
 <td><strong>Expected Move</strong></td>
-<td>Market Scanner, Strategy Finder, Paper Ledger, Captured, Calculator</td>
+<td>Option Signals, Strategy Finder, Paper Ledger, Captured, Calculator</td>
 <td>Opens the Expected Move chart in a new browser tab, pre-filled and drawn.</td>
 </tr>
 </tbody>

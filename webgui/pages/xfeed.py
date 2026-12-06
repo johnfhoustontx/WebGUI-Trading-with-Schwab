@@ -35,6 +35,7 @@ accounts by group, change group, stop watching, where the interval is set).
 """
 from __future__ import annotations
 
+import screen_names
 import re
 import time
 from uuid import uuid4
@@ -150,7 +151,7 @@ class XFeedPage:
     # ── build ────────────────────────────────────────────────────────────
     def _build(self):
         with kit.page():
-            head = kit.header("X Feed", view=self.v_latest)
+            head = kit.header(screen_names.name("/news/x"), view=self.v_latest)
             with head.actions, ui.row().classes("items-center gap-1.5 flex-nowrap"):
                 self.status_dot = ui.element("span").classes(xp.STATUS_DOT_BASE)
                 self.status = ui.label("").classes(_STATUS)

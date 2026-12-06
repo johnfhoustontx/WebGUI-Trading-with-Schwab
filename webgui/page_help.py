@@ -235,7 +235,7 @@ own each fact, so this is an index, not a replacement.
   the Bull / Bear map with its rank, and the next **earnings** date. *Not
   covered* means the calendar has no data for this name — it does **not** mean
   no report is coming.
-- **Today** — this name's signals from the Market Scanner, each with **when it
+- **Today** — this name's signals from the Option Signals screen, each with **when it
   first showed up**, how many scans it has survived, and whether its score is
   rising or fading (the small line is the score across the day), beside its flow
   alerts, newest first.
@@ -274,7 +274,7 @@ ticker. *Couldn't fetch* means Schwab could not be reached — the ticker may be
 fine; try again in a minute.
 """,
     "/options/scanner": """
-**Market Scanner — the simple version**
+**Option Signals — the simple version**
 
 Finds option trades across the watchlist and scores each one **0–100** for
 quality: **credit spreads** (you sell risk and collect cash up front), the
@@ -421,7 +421,7 @@ directional trades on their own tab.
     "/options/swing": """
 **Strategy Finder — the simple version**
 
-Like the Market Scanner, but you pick one symbol and it ranks every strategy
+Like the Option Signals screen, but you pick one symbol and it ranks every strategy
 it can build for it on one score. It reads the **whole option chain**: every
 strategy is built on **every expiration** in your range, not just the nearest
 one. Top to bottom: the scan bar, a summary of the scan, strategy chips, up to
@@ -514,7 +514,7 @@ four top picks, and the full ranked list.
   tagged** — *Earnings Nov 19* (with the year when it falls in another one) — as
   a warning badge on its card and a small tag after its name in the list. The
   report can move the stock sharply either way, so read the tag before trading
-  it. The Market Scanner and the Income Window drop those trades instead.
+  it. The Option Signals screen and the Income Window drop those trades instead.
 - **Strategy chips** — one per group with its count, plus **All**. Click a chip
   to show only that group; click more to add them; click the last one off (or
   **All**) to see everything again. Chips filter instantly — nothing is
@@ -549,7 +549,7 @@ four top picks, and the full ranked list.
   cap.
 - **Cost** says which way the money moves: `$195.00 debit`, `$804.00 credit`, and
   `$54,058.00 debit for 100 shares` when the trade holds stock.
-- **Checks** — the same go / no-go checklist the Market Scanner shows, in one
+- **Checks** — the same go / no-go checklist the Option Signals screen shows, in one
   chip per row: *Clear · 7 of 9*, *2 cautions*, *Blocked* (the paper ledger would
   refuse it), *Partly checked* (something the checks read hasn't loaded yet), or
   a dash until they have run. Hover for the whole verdict — or, on a caution
@@ -691,7 +691,7 @@ each morning. Three kinds of trade sit on one ranked board:
 - **The wallet button** on a cash-secured put or a covered call opens that trade in
   the **paper account** — the book with cash and share lots, so a put assigned there
   really does become stock on the **Shares** tab. The two spreads have no button:
-  their route is *Send to Paper trade* on the Market Scanner, which writes the paper
+  their route is *Send to Paper trade* on the Option Signals screen, which writes the paper
   *ledger* instead. You are filled at the **live** price, not the morning board's,
   and the account answers in a moment with either a confirmation or a refusal that
   says what stopped it — not enough cash, no lot behind the call, a lot already
@@ -1565,13 +1565,13 @@ engine's positions live on **Paper Account**.
   today with Schwab's status. The Ledger row is not changed by the real order.
   Off until `mode` is set to live in config/local/live_orders.toml on the
   box: Settings shows the switch and the two ceilings but does not change them.
-- Use it to test ideas from the Market Scanner without risk.
+- Use it to test ideas from the Option Signals screen without risk.
 """,
     "/options/captured": """
 **Captured Signals — the simple version**
 
 Signals you're **tracking over time** to see whether they're working — from the
-Market Scanner, and since 2026-09-11 the once-daily **Income** board too.
+Option Signals, and since 2026-09-11 the once-daily **Income Window** board too.
 
 - **Newest first** — the table opens with your most recently captured signal at
   the top. Click any column heading to re-sort it.
@@ -1608,10 +1608,10 @@ Market Scanner, and since 2026-09-11 the once-daily **Income** board too.
   have been priced — hover it to see how many of them carry a live mark.
 - **Nothing is captured outside 8:30–3:00 CT**, and since 2026-10-02 nothing is
   offered then either: a scan that finishes before the bell or after the close
-  leaves the Market Scanner's tabs empty. A premarket quote is
+  leaves the Option Signals screen's tabs empty. A premarket quote is
   priced off *yesterday's* close, so a signal shown then carries a credit the
   open would have gapped away from.
-- **At most 2 open signals per symbol**, counting Market Scanner and Income rows
+- **At most 2 open signals per symbol**, counting Option Signals and Income rows
   together. When a scan offers more, the highest-scoring ones are kept. Once a
   symbol has 2 open, nothing new is captured for it until one closes, so the paper
   Account can't take a third position in it from here either.
@@ -1713,7 +1713,7 @@ the strike. Those shares land here.
 - **Mark** and **Unrealized** are **blank on purpose.** Nothing here re-prices a bare
   share, so there is no current value to show — and a number nothing measured is
   worse than an empty cell. To see what a holding is worth right now, look it up on
-  **Market Dashboard** or in your broker.
+  **Macro Board** or in your broker.
 - **Covering call** — the call already written against that symbol, if there is one.
   Blank means the shares are uncovered: you keep all the upside, and you are
   collecting no premium. A call **spread** on the same symbol is *not* a covering
@@ -1722,7 +1722,7 @@ the strike. Those shares land here.
   written against — so with two lots of one name and one call written, the same
   call shows on both rows and the screen cannot tell you which hundred shares are
   covered.
-- Shares owned are what make a **covered call** possible. The **Income** tab screens
+- Shares owned are what make a **covered call** possible. The **Income Window** tab screens
   calls against these lots, never below their cost basis.
 - Nothing on this page is an action. A lot appears when the engine settles an
   in-the-money short put, and leaves when a covered call written against it finishes
@@ -2130,7 +2130,7 @@ Your **real** Schwab holdings, with context.
   Configuration → Portfolio).
 """,
     "/market": """
-**Market Dashboard — the simple version**
+**Macro Board — the simple version**
 
 A live grid of macro tickers, grouped into framed panels by category.
 
@@ -2604,7 +2604,7 @@ def help_md(active: str) -> str:
 # ---------------------------------------------------------------------------
 
 SUBTAB_HELP: dict[str, dict[str, str]] = {
-    "/options/scanner": {  # Market Scanner
+    "/options/scanner": {  # Option Signals
         "0-DTE": "Short-dated trades — 0 to 4 days to expiration, not only "
                  "today. Credit spreads and the other structures (debit "
                  "spreads, straddles, butterflies, condors) in one table. "

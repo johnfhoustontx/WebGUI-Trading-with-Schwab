@@ -3681,7 +3681,7 @@ def test_the_desk_frame_is_the_kit_and_carries_no_surface_of_its_own():
     the Updated stamp. Nothing that encodes a READING moves."""
     src = inspect.getsource(d.render)
     assert "kit.page()" in src
-    assert 'kit.header("Desk", view=HEADER_VIEW, stale=True)' in src
+    assert 'kit.header(screen_names.name("/desk"), view=HEADER_VIEW, stale=True)' in src
     module = _desk_src()
     for token in ("CONSOLE_PAGE", "DESK_FONT", "CONSOLE_FONT_HEAD_HTML",
                   "CONSOLE_DISPLAY", "CONSOLE_CARD", "CONSOLE_RULE",

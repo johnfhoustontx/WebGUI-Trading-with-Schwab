@@ -31,6 +31,7 @@ Interaction model (2026-09-12 — no action buttons):
 Pure transforms (banding, grid mapping, formatting, chain extractors) are
 unit-tested; ``render()`` wires the form + visuals.
 """
+import screen_names
 import datetime as dt
 
 from .inputs import should_load
@@ -1079,7 +1080,7 @@ def render(public=False):
         # ⚠ No ``view=``: options:calc_chain / calc_result / calc_iv / calc_rating
         # are REQUEST/RESPONSE views this page enqueues itself, so an "Updated"
         # stamp on one would report how long ago the reader last pressed Load.
-        head = kit.header("Calculator")
+        head = kit.header(screen_names.name("/options/calculator"))
         with head.actions:
             kit.button("Expected move", kind="secondary", icon="show_chart",
                        on_click=lambda: send_to_em(),

@@ -35,6 +35,7 @@ segments, the panel dots and titles, the chips and their bars) encodes a value.
 Panel hairlines, the quadrant grid, the gauge groove, the zero tick and the chip
 bar troughs are chart FURNITURE and take app border tokens.
 """
+import screen_names
 import bus_client
 from pages import rotation_view as V
 from pages import ui_kit as kit
@@ -98,7 +99,7 @@ def render():
     with kit.page():
         # No description line: what this board is and how to read it is the
         # opening of page_help.HELP_MD["/sentiment/rotation"].
-        head = kit.header("Sector Rotation", view=VIEW, stale=False)
+        head = kit.header(screen_names.name("/sentiment/rotation"), view=VIEW, stale=False)
         # Not drawn on the public live origin — see shell.may_enqueue.
         if _may_enqueue:
             with head.actions:

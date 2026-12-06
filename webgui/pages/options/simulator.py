@@ -44,6 +44,7 @@ HIDDEN (one in an inactive tab panel, one until a result lands), so every path
 that reveals one goes through ``_show_chart`` and reflows it: see the comment
 above that function.
 """
+import screen_names
 import bus_client
 import page_help as _page_help
 from nicegui import ui
@@ -408,7 +409,7 @@ def render(public=False):
         # the question this page's reader has: whether the snapshot on screen is
         # the one the last Load brought back. No page ACTION sits beside it —
         # the entry panel's Load button is this screen's control bar.
-        kit.header("Simulator", view="options:sim_meta", stale=False)
+        kit.header(screen_names.name("/options/simulator"), view="options:sim_meta", stale=False)
 
         # The shared entry panel (2026-09-12): ticker, expiry strip, and the
         # chain grid BESIDE the leg table. The Simulator keeps the app-wide navy

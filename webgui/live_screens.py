@@ -11,6 +11,8 @@ forbidden list" but "would I put this on a billboard".
 """
 from dataclasses import dataclass, field
 
+from screen_names import name
+
 
 @dataclass(frozen=True)
 class Screen:
@@ -44,25 +46,25 @@ _NETPREM = {"gamma_netprem_group": "indices",
             "gamma_netprem_mode": "dollars"}
 
 SCREENS = (
-    Screen("desk", "/desk", "The Desk", "desk", "/desk"),
-    Screen("opportunity", "/opportunity", "Opportunity Board", "options.matrix",
+    Screen("desk", "/desk", name("/desk"), "desk", "/desk"),
+    Screen("opportunity", "/opportunity", name("/options/matrix"), "options.matrix",
            "/options/matrix"),
-    Screen("flow", "/flow", "Flow Alerts", "options.flow", "/options/flow"),
+    Screen("flow", "/flow", name("/options/flow"), "options.flow", "/options/flow"),
     # Skin A is Instrument (the owner's choice for /macro, 2026-12-04; it was
     # the Heat Lattice, B). The page reads it from app_settings, so this is a
     # settings pin rather than a render kwarg.
-    Screen("macro", "/macro", "Macro Board", "market", "/market",
+    Screen("macro", "/macro", name("/market"), "market", "/market",
            settings={"macro_skin": "A"}),
-    Screen("sentiment", "/sentiment", "Sentiment", "sentiment", "/sentiment"),
-    Screen("bullbear", "/bullbear", "Bull / Bear Map", "sentiment_bullbear",
+    Screen("sentiment", "/sentiment", name("/sentiment"), "sentiment", "/sentiment"),
+    Screen("bullbear", "/bullbear", name("/sentiment/bullbear"), "sentiment_bullbear",
            "/sentiment/bullbear"),
     # Collapsed is already the page's build state (state["expanded"] = set()).
-    Screen("sectors", "/sectors", "Sector & Industry", "sentiment_sectors",
+    Screen("sectors", "/sectors", name("/sentiment/sectors"), "sentiment_sectors",
            "/sentiment/sectors"),
-    Screen("rotation", "/rotation", "Sector Rotation", "sentiment_rotation",
+    Screen("rotation", "/rotation", name("/sentiment/rotation"), "sentiment_rotation",
            "/sentiment/rotation"),
-    Screen("rrg", "/rrg", "RRG", "sentiment_rrg", "/sentiment/rrg"),
-    Screen("momentum", "/momentum", "Momentum", "sentiment_momentum",
+    Screen("rrg", "/rrg", name("/sentiment/rrg"), "sentiment_rrg", "/sentiment/rrg"),
+    Screen("momentum", "/momentum", name("/sentiment/momentum"), "sentiment_momentum",
            "/sentiment/momentum", kwargs={"level": "industry"}),
     # The PUBLIC GAMMA PAGE (2026-09-22): the app's dropdown over every symbol
     # options_svc collects, and since 2026-12-05 Dealer Positioning's four
@@ -73,14 +75,14 @@ SCREENS = (
     # symbol live (``bus_client.request_public_gamma`` on cmd:gamma_public, the
     # live ACL user's fifth write selector), which costs no Schwab call. Roadmap:
     # docs/plans/2026-09-21-public-gamma-any-symbol-roadmap.md.
-    Screen("gamma", "/gamma", "Gamma", "options.gamma", "/options/gamma",
+    Screen("gamma", "/gamma", name("/options/gamma"), "options.gamma", "/options/gamma",
            kwargs={"public": True}),
     # NET PREMIUM & FLOW (2026-12-05): the app's page of the same name, with
     # Net Prem and Flow (Open Interest stays private: its wider chain costs
     # Schwab calls). The same public render as /gamma, over the other family of
     # views, so it reads only published keys and its one write is the same
     # hot-set ask. It replaced the pinned /net-premium screen (RETIRED_ROUTES).
-    Screen("net-premium-flow", "/net-premium-flow", "Net Premium & Flow",
+    Screen("net-premium-flow", "/net-premium-flow", name("/options/net-premium-flow"),
            "options.gamma", "/options/net-premium-flow",
            kwargs={"public": True, "family": "flow"}, settings=_NETPREM),
     # OPTION SIGNALS (2026-10-07): the Market Scanner, first in the site's Tools
@@ -94,14 +96,14 @@ SCREENS = (
     # are refused in ``checks_feed.read_context``). Every visitor draws from
     # ONE build of the rows (``scanner_shared``).
     # Design: docs/plans/2026-10-07-public-option-signals-design.md.
-    Screen("signals", "/signals", "Option Signals", "options.scanner",
+    Screen("signals", "/signals", name("/options/scanner"), "options.scanner",
            "/options/scanner"),
     # ⚠ THE ONE SCREEN THAT WRITES. A visitor's Scan puts one validated symbol
     # on cmd:finder_public (bus_client.request_public_scan; the live ACL user's
     # only write selector) and options_svc answers it. ``public=True`` hands off
     # to pages/options/finder_live.py before the private Finder builds anything.
     # Roadmap: docs/plans/2026-09-21-public-strategy-finder-roadmap.md.
-    Screen("finder", "/finder", "Strategy Finder", "options.swing",
+    Screen("finder", "/finder", name("/options/swing"), "options.swing",
            "/options/swing", kwargs={"public": True}),
     # The SECOND screen that writes: a visitor's strikes loads and rescue
     # requests go on cmd:rescue_public (bus_client.request_public_ladder /
@@ -122,9 +124,9 @@ SCREENS = (
     # two hand a position across through TAB storage (public_handoff), one
     # visitor per browser tab.
     # Blueprint: docs/plans/2026-09-21-public-calculator-simulator-design.md.
-    Screen("calculator", "/calculator", "Calculator", "options.calculator",
+    Screen("calculator", "/calculator", name("/options/calculator"), "options.calculator",
            "/options/calculator", kwargs={"public": True}),
-    Screen("simulator", "/simulator", "Simulator", "options.simulator",
+    Screen("simulator", "/simulator", name("/options/simulator"), "options.simulator",
            "/options/simulator", kwargs={"public": True}),
     # The third Strategy Tool (2026-10-24), and the FIFTH screen that writes - on
     # the Calculator's own stream: a visitor's chain and expiration loads, and
@@ -134,7 +136,7 @@ SCREENS = (
     # page builds anything (the owner's em_chain / expected_move commands and
     # shared_position never exist here). The three tools share the frame's
     # Strategy Tools tab strip.
-    Screen("expected-move", "/expected-move", "Expected Move",
+    Screen("expected-move", "/expected-move", name("/options/expected-move"),
            "options.expected_move", "/options/expected-move",
            kwargs={"public": True}),
     # A pure READER - the one Tools screen that writes nothing. Reads
@@ -145,7 +147,7 @@ SCREENS = (
     # cache:news:feed - a wildcard cannot exclude one key - so what keeps the
     # private feed off this origin is code, pinned by tests/test_news_live.py.
     # Design: docs/plans/2026-09-25-news-feed-design.md.
-    Screen("news", "/news", "Market News", "news", "/news",
+    Screen("news", "/news", name("/news"), "news", "/news",
            kwargs={"public": True}),
     # X FEED (2026-11-24): the watched X accounts' posts, a pure READER. It reads
     # cache:xfeed:latest_public and cache:xfeed:accounts_public, which xfeed_svc
@@ -158,7 +160,7 @@ SCREENS = (
     # ⚠ Its route is /x-feed, NOT the private /news/x: a public route equal to a
     # private one shadows it in the shared app's auth sweep, a set
     # tests/test_auth_covers_every_route.py holds closed.
-    Screen("x-feed", "/x-feed", "X Feed", "xfeed", "/news/x"),
+    Screen("x-feed", "/x-feed", name("/news/x"), "xfeed", "/news/x"),
     # THREE READ-ONLY SCREENS (2026-12-04), each a READER that writes nothing
     # on this origin. Reached from the rail.
     # ⚠ Their routes differ from the private ones on purpose: a public route
@@ -171,17 +173,17 @@ SCREENS = (
     # symbol the app neither scans nor collects reads NOT COVERED. No Refresh,
     # no Find trades, no Expected Move (both hand-offs share one stash across
     # visitors), no Your position band. Gated on the process in pages/symbol.py.
-    Screen("symbol", "/ticker", "Symbol", "symbol", "/symbol",
+    Screen("symbol", "/ticker", name("/symbol"), "symbol", "/symbol",
            symbol_param=True),
     # OPENING SCALP: the 08:36 call off cache:options:scalp, with no Refresh.
-    Screen("opening-scalp", "/opening-scalp", "Opening Scalp", "options.scalp",
+    Screen("opening-scalp", "/opening-scalp", name("/options/scalp"), "options.scalp",
            "/options/scalp"),
     # TRADE ANALYZER's RANK BOARD, the one symbol-independent screen of the four
     # (the other three show the owner's last analysis). No Rebuild, and the
     # trade shell builds no command bar here: no Symbol box (Enter is an
     # analyze) and no Deep Dive / AI Query (a paid Claude call each). The model
     # paper book it shows is the model's, not the owner's.
-    Screen("rank-board", "/rank-board", "Rank Board", "trade_board",
+    Screen("rank-board", "/rank-board", name("/trade/board"), "trade_board",
            "/trade/board"),
     # THE OPTIONS GROUP'S BOOKS (2026-12-04, the owner's decision): Income,
     # Captured Signals, Paper Ledger and Shares, READ-ONLY. Paper money only;
@@ -189,12 +191,12 @@ SCREENS = (
     # of its commands (Refresh, Reprice, Close, Delete, Analyze, the Income
     # board's open-in-account button) and no Expected Move hand-off (a stash
     # every visitor would share): test_live_commands.py.
-    Screen("income", "/income", "Income", "options.income", "/options/income"),
-    Screen("captured-signals", "/captured-signals", "Captured Signals",
+    Screen("income", "/income", name("/options/income"), "options.income", "/options/income"),
+    Screen("captured-signals", "/captured-signals", name("/options/captured"),
            "options.captured", "/options/captured"),
-    Screen("paper-ledger", "/paper-ledger", "Paper Ledger", "options.paper",
+    Screen("paper-ledger", "/paper-ledger", name("/options/paper"), "options.paper",
            "/options/paper"),
-    Screen("shares", "/shares", "Shares", "options.shares", "/options/shares"),
+    Screen("shares", "/shares", name("/options/shares"), "options.shares", "/options/shares"),
 )
 
 

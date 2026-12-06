@@ -26,18 +26,18 @@ keys that feed it. Menu order matches the rail.
 | **Flow Alerts** | `options_svc` | `cache:options:flow_alerts`, `:flow_sides`, `:flow_followup` |
 | **Market News** | `news_svc` :8216 | `cache:news:feed`, `:sec`, `:calendar`, `:status` (the public copy reads `:feed_public`, `:sec_public`, `:calendar_public`); also the Desk's Headlines panel (`:feed`) and the Symbol page's news band (`:feed` + `:sec`) |
 | **X Feed** | `xfeed_svc` :8219 | `cache:xfeed:latest`, `:accounts`; the page asks `query` (and `add_account` / `remove_account` / `set_group`) on `cmd:xfeed` and reads the answer at `cache:xfeed:answer:<id>` |
-| **Market Dashboard** | `market_svc` :8215 | `cache:market:dashboard`, `:summary`, `:read` (the Desk's Market read), `:volume` (traded volume, for the Market read and the reports), `:holdings` (each fund tile's top holdings, quoted, for the hover card) |
+| **Macro Board** | `market_svc` :8215 | `cache:market:dashboard`, `:summary`, `:read` (the Desk's Market read), `:volume` (traded volume, for the Market read and the reports), `:holdings` (each fund tile's top holdings, quoted, for the hover card) |
 | **Sentiment** | `sentiment_svc` :8210 | `cache:sentiment:composite`, `:regime`, `:regime_history`, `:intraday_history` |
 | **Sector & Industry** | `sentiment_svc` | `cache:sentiment:sectors` |
 | **Sector Rotation** · **RRG** | `sentiment_svc` | `cache:sentiment:rotation` |
 | **Momentum** | `sentiment_svc` | `cache:sentiment:momentum` |
 | **Calculator** | `options_svc` | `cache:options:calc_chain`, `:calc_result`, `:calc_iv`, `:calc_rating` |
 | **Simulator** | `options_svc` | `cache:options:sim_meta`, `:sim_chain`, `:sim_result`, `:sim_replay` |
-| **Market Scanner** | `options_svc` | `cache:options:scan_day` (rendered), `:scan` (live counts) |
+| **Option Signals** | `options_svc` | `cache:options:scan_day` (rendered), `:scan` (live counts) |
 | **Strategy Finder** | `options_svc` | `cache:options:swing` |
 | **Expected Move** | `options_svc` | `cache:options:em_chain`, `:expected_move` |
 | **Captured Signals** | `options_svc` | `cache:options:captured`, `:captured_flags`, `:captured_closed`, `:tracked` |
-| **Paper Ledger** | `options_svc` | `cache:options:paper_trades`, `:paper_analyze`, `:paper_create` (the Paper button's answer, read by Market Scanner and Strategy Finder), `:paper_live` (the open trades' live P&L, `{"marks": {trade_id: {"unrealized_pnl": total $, "current_value": per share}}}`, every 3 s in the regular session, `skip_unchanged`; `{"marks": {}}` outside it) |
+| **Paper Ledger** | `options_svc` | `cache:options:paper_trades`, `:paper_analyze`, `:paper_create` (the Paper button's answer, read by Option Signals and Strategy Finder), `:paper_live` (the open trades' live P&L, `{"marks": {trade_id: {"unrealized_pnl": total $, "current_value": per share}}}`, every 3 s in the regular session, `skip_unchanged`; `{"marks": {}}` outside it) |
 | **Paper Account** | `options_svc` | `cache:options:paper_account`, `:paper_analytics` |
 | **Rescue** | `options_svc` | `cache:options:rescue:<position_id>`, `:rescue_summary` |
 | **Opening Scalp** | `options_svc` | `cache:options:scalp` |
@@ -429,7 +429,7 @@ columns. Every multi-row reader in `signal_db` leaves them out unless called wit
 `tracked=True`, which returns only them. A query of your own over `signals` must
 add `shared.structures.not_tracked_sql(prefix)` unless it means to read them.
 
-**`cache:options:scan_day`** — the day union the Market Scanner and the Symbol
+**`cache:options:scan_day`** — the day union the Option Signals screen and the Symbol
 Dossier render: `{date, scan_seq, signals_0dte[], signals_swing[],
 signals_directional[], structures_0dte[], structures_swing[], setups, truncated?}`. `date` is the **Central** trading date —
 check it before trusting any row's `live`, because a failed first merge of a new day

@@ -24,7 +24,7 @@ Plain-English definitions of the terms you'll run into trading and analyzing opt
 
 **Futures option** — An option whose underlying is a futures contract, not shares. Its multiplier is the future's dollars a point: $50 a point for /ES and $20 for /NQ (the E-mini sizes), not 100. Each series names the future it is written on (for example `/ESZ26`) and its own expiry.
 
-**Front month and the roll (futures)** — Index futures expire four times a year, and each contract is named by a letter for its month: H (March), M (June), U (September), Z (December), then the year. The *front month* is the nearest one, which is where nearly all the trading is. Traders *roll* to the next contract shortly before the front one expires. The Market Dashboard's Index Futures tiles (/ES, /NQ, /YM, /RTY) always show the front month, written like `/ES[Z26]`, and move to the next contract 8 days before expiry. /YM is the E-mini Dow ($5 a point) and /RTY the E-mini Russell 2000 ($50 a point).
+**Front month and the roll (futures)** — Index futures expire four times a year, and each contract is named by a letter for its month: H (March), M (June), U (September), Z (December), then the year. The *front month* is the nearest one, which is where nearly all the trading is. Traders *roll* to the next contract shortly before the front one expires. The Macro Board's Index Futures tiles (/ES, /NQ, /YM, /RTY) always show the front month, written like `/ES[Z26]`, and move to the next contract 8 days before expiry. /YM is the E-mini Dow ($5 a point) and /RTY the E-mini Russell 2000 ($50 a point).
 
 **Long / Short** — Long means you bought it. Short means you sold it (and owe something). "Long puts" and "short calls" are very different positions even though both are bearish.
 

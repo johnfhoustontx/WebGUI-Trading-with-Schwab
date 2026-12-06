@@ -146,7 +146,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 </ul>
 </li>
 <li><a href="#signal-age-and-score-trend">Signal age and score trend</a><ul>
-<li><a href="#other-structures-on-the-market-scanner">Other structures on the Market Scanner</a></li>
+<li><a href="#other-structures-on-the-option-signals-screen">Other structures on the Option Signals screen</a></li>
 <li><a href="#tracked-structures">Tracked structures</a></li>
 </ul>
 </li>
@@ -336,7 +336,7 @@ would mean writing the same formulas out four times and letting the copies drift
 <td><em>GEX / Gamma</em> (the premium series, <strong>Hedging-flow model (HIRO)</strong> for the two hedging alerts, and <strong>Bought / sold estimate on flow alerts</strong>) · <em>Constants Appendix</em> (detector thresholds)</td>
 </tr>
 <tr>
-<td><strong>Market Dashboard</strong></td>
+<td><strong>Macro Board</strong></td>
 <td><em>Architecture Overview</em> — the board normalizes and colours quotes rather than deriving anything</td>
 </tr>
 <tr>
@@ -360,7 +360,7 @@ would mean writing the same formulas out four times and letting the copies drift
 <td><em>Black-Scholes &amp; the Simulator</em></td>
 </tr>
 <tr>
-<td><strong>Market Scanner</strong></td>
+<td><strong>Option Signals</strong></td>
 <td><em>Options Scoring</em> · <em>Technical Indicators</em></td>
 </tr>
 <tr>
@@ -1612,7 +1612,7 @@ z
 <tr>
 <td>market_svc</td>
 <td>8215</td>
-<td>Live macro-ticker Market Dashboard (~3 s RTH poll), and its fund tiles' top holdings for the hover card (<code>cache:market:holdings</code>, one quote request every 15 s in the session, 300 s outside it). Its /ES, /NQ, /YM and /RTY tiles quote the front-month contract: quarterly (H, M, U, Z), expiring the third Friday of the month or the session before when that Friday is a closure, and switched <code>[futures] roll_days_before_expiry</code> days (8) before expiry — <code>shared/futures.py</code>. Each published tile also carries <code>chart_symbol</code> and <code>chart_embed</code> for the hover chart (see <em>Tile charts (Macro Board)</em>).</td>
+<td>Live macro-ticker Macro Board (~3 s RTH poll), and its fund tiles' top holdings for the hover card (<code>cache:market:holdings</code>, one quote request every 15 s in the session, 300 s outside it). Its /ES, /NQ, /YM and /RTY tiles quote the front-month contract: quarterly (H, M, U, Z), expiring the third Friday of the month or the session before when that Friday is a closure, and switched <code>[futures] roll_days_before_expiry</code> days (8) before expiry — <code>shared/futures.py</code>. Each published tile also carries <code>chart_symbol</code> and <code>chart_embed</code> for the hover chart (see <em>Tile charts (Macro Board)</em>).</td>
 </tr>
 <tr>
 <td>news_svc</td>
@@ -1902,7 +1902,7 @@ what it does with that copy:</p>
 </tbody>
 </table>
 <p>Intraday price bars are never stored. A caller can state its own limit with
-<code>maxAge=&lt;seconds&gt;</code> (<code>maxAge=0</code> always fetches); the Market Dashboard's 3-second quote
+<code>maxAge=&lt;seconds&gt;</code> (<code>maxAge=0</code> always fetches); the Macro Board's 3-second quote
 poll sends 1.</p>
 <p>Rules that hold in every case:</p>
 <ul>
@@ -3568,7 +3568,7 @@ composite = 0.7 · quality + 0.3 · fit
 rewards a <strong>wide</strong> profit zone (breakeven spread ÷ 1-σ move). Both are measured in units
 of the 1-σ move <strong>to that candidate's own expiry</strong> — daily expected move × √DTE, floored
 at one day — so a 30-DTE breakeven is judged against a 30-day move, not a 1-day one.
-The <strong>Market Scanner's Directional tab</strong> scores its single-leg candidates the same way
+The <strong>Option Signals' Directional tab</strong> scores its single-leg candidates the same way
 (<code>run_full_scan</code> passes the same <code>daily_move</code>), so one candidate scores identically on
 both pages; in either, a candidate without a usable DTE falls back to one move at its
 scan window's DTE minimum. The Scanner's <strong>other structures</strong> (below; listed in the same
@@ -3674,7 +3674,7 @@ Income Window keeps <code>every_expiry=False</code>.</p>
 <code>screen_spreads</code> receives no earnings date, and every candidate the drop would have
 removed — <code>earnings_gate_applies(trade_type, dte)</code> and <code>check_earnings_conflict(date,
 latest leg expiry)</code> — keeps its place and gains <code>spans_earnings: True</code> plus
-<code>earnings_date</code>. The Income Window keeps the default <code>"drop"</code>, and the Market Scanner's
+<code>earnings_date</code>. The Income Window keeps the default <code>"drop"</code>, and the Option Signals screen's
 <code>run_full_scan</code> still drops inside <code>screen_spreads</code>.</p>
 <p><strong>The chain.</strong> <code>compute.fetch_scan_chain(symbol, dte_max)</code> serves every <code>swing_scan</code>
 caller. It lists expirations (<code>/expirationchain</code>, 0.2–0.3 s), keeps those from <strong>today</strong>
@@ -4084,7 +4084,7 @@ delta &lt; -2.0                     -&gt; &quot;fading&quot;   (shown  ▼ -6.1)
 because the composite is recomputed from scratch on every scan, so a point or two of
 movement between scans is noise. A trend is only ever computed within one setup, so
 the credit-spread composite and the Directional tab's Fit + Quality score never meet.</p>
-<h3 id="other-structures-on-the-market-scanner">Other structures on the Market Scanner</h3>
+<h3 id="other-structures-on-the-option-signals-screen">Other structures on the Option Signals screen</h3>
 <p>Since 2026-10-06 each scan also builds, for the 0-DTE window (DTE 0–4) and the Swing
 window (DTE 5–15), every structure that is not a credit spread
 (<code>options-scanner/structure_scan.py</code>, called from <code>run_full_scan</code>):</p>
@@ -7626,7 +7626,7 @@ either way - distinct from <code>TIME_STOP</code>, which means DTE &lt;= <code>c
 underwater, and for a captured signal also held at least <code>[stops]
 time_stop_min_hold_min</code> (30) minutes since <code>first_seen_ts</code>; the paper Account and
 the Ledger pass no holding time and keep the plain rule), and the <code>dte_at_entry &gt; exit_dte</code> condition is load-bearing: the
-Market Scanner's Directional tab scans <strong>DTE 0-4</strong> and <strong>DTE 5-15</strong>, so every
+Option Signals' Directional tab scans <strong>DTE 0-4</strong> and <strong>DTE 5-15</strong>, so every
 debit it can produce arrives inside 21 days and an unguarded rule would close
 100% of them on the following cycle. Those positions are bounded by their target
 and by the expiry settlement instead. An unknown <code>dte_at_entry</code> declines the exit.</p>

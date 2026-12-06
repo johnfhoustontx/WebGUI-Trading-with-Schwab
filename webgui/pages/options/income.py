@@ -33,6 +33,7 @@ line carries counts only, and one region covers the table a publish replaces.
 """
 from __future__ import annotations
 
+import screen_names
 import bus_client
 import shell as _shell
 from pages import copy as _copy  # the ONE copy (pages/copy.py)
@@ -379,7 +380,7 @@ def render():
     # answer to the owner's clicks (options:income_open) is never read there.
     _may_enqueue = _shell.may_enqueue()
     with kit.page():
-        kit.header("Income Window", view=VIEW)
+        kit.header(screen_names.name("/options/income"), view=VIEW)
         status = kit.status_line(_copy.WAITING_OPTIONS)
         # Until the first payload lands, an empty grid is indistinguishable from
         # "nothing qualified today" — which is a real and common outcome here.

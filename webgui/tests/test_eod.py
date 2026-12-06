@@ -767,11 +767,11 @@ def test_both_frames_wear_the_kit_page_and_name_themselves():
     """Neither frame had a title at all - ``main.py`` supplied one as the
     browser title and the breadcrumb, and the page itself opened on a button
     row. The standard gives every page one header line."""
-    for fn, title in ((eod.render, "EOD Report"),
-                      (eod.render_detail, "EOD Report — Detail")):
+    for fn, title in ((eod.render, 'screen_names.name("/eod")'),
+                      (eod.render_detail, '"EOD Report — Detail"')):
         src = _src(fn)
         assert "kit.page()" in src, fn.__name__
-        assert f'kit.header("{title}")' in src, fn.__name__
+        assert f'kit.header({title})' in src, fn.__name__
 
 
 def test_neither_frame_claims_a_freshness_stamp_over_six_views(monkeypatch,

@@ -31,7 +31,7 @@ Almost every screen in this app is a different lens on that idea:
 - **Dealer Positioning** measures the hedging pressure directly.
 - **Flow Alerts** and **Net Premium & Flow** watch where the option money is actually going.
 - **Sentiment** and **Market Regime** describe the environment that pressure acts in.
-- **Market Scanner**, **Strategy Finder** and **Rescue** turn it into specific trades.
+- **Option Signals**, **Strategy Finder** and **Rescue** turn it into specific trades.
 
 If you only ever learn one concept from this guide, make it dealer gamma — it is
 explained in plain language under [Dealer Positioning](#dealer-positioning).
@@ -80,7 +80,7 @@ right now?*) and **Symbol** (*tell me everything about this one ticker*).
 |---|---|
 | **Strategy Tools** ▸ Calculator | You have a specific trade in mind and want its risk, reward and breakeven. |
 | ▸ Simulator | You want to know how that trade behaves as price, time and volatility change. |
-| **Options** ▸ Market Scanner | You want today's ranked credit-spread and directional candidates. |
+| **Options** ▸ Option Signals | You want today's ranked credit-spread and directional candidates. |
 | ▸ Expected Move | You want to see whether your strikes sit outside the market's expected range. |
 | ▸ Captured Signals | You want to follow signals you bookmarked and see if they worked. |
 | ▸ Paper Ledger | You want your own hand-kept practice trades. |
@@ -112,7 +112,7 @@ mistake.
 This is the intended path through the app. You will not use every page every day.
 
 **Before the open (07:00–08:30 CT).**
-Start at **Market Dashboard** for the overnight tape — futures, volatility, currencies.
+Start at **Macro Board** for the overnight tape — futures, volatility, currencies.
 Then **Sentiment** for the mood reading and the day's regime. Then **Dealer
 Positioning** on `$SPX` or `SPY`: note the gamma flip level and the call/put walls,
 because those are the levels price will interact with all day. The app has already run
@@ -124,7 +124,7 @@ should treat them the same way — opening prints distort every measure on these
 Watch **Flow Alerts** for early unusual activity.
 
 **Finding a trade (09:00 CT onward).**
-**Market Scanner** auto-scans every 15 minutes and ranks candidates 0–100. Or start
+**Option Signals** auto-scans every 15 minutes and ranks candidates 0–100. Or start
 from **Opportunity Board**, pick the hottest symbol, and run **Strategy Finder** on it
 to compare every structure. Either way, send the candidate to **Calculator** to see its
 risk and breakeven, **Simulator** to see how it behaves, and **Expected Move** to check
@@ -164,7 +164,7 @@ Three things are worth knowing before you trust a screen:
 - **All times are US Central (CT)** unless stated. The regular session is
   08:30–15:00 CT (09:30–16:00 ET).
 - **DTE** means days to expiration. **0-DTE** as a *term* means expiring today; the
-  Market Scanner's **0-DTE tab** is a wider bucket covering **0–4 DTE**, so check the
+  Option Signals' **0-DTE tab** is a wider bucket covering **0–4 DTE**, so check the
   Exp column rather than assuming same-day.
 - **PCS** = put credit spread (mildly bullish). **CCS** = call credit spread (mildly
   bearish). **IC** = iron condor (both, neutral).
@@ -333,7 +333,7 @@ breadth, structure, volatility, flow, cross-asset and volume — each marked **T
 **Headwind** or **Neutral** *for stocks*, retaken on the clock every 15 minutes while
 the market is open. Each one is a reading that already exists on another page; this
 panel only says which way it points and what changed since the last reading. It is the
-closest the app comes to reading the Desk, the [Market Dashboard](#market-dashboard) and
+closest the app comes to reading the Desk, the [Macro Board](#macro-board) and
 [Flow Alerts](#flow-alerts) together, and it does it by fixed rule, with no generated
 text. A row whose data is missing or out of date reads **No reading**, which is not
 Neutral; when the Market read is switched off in Settings the button leaves the page.
@@ -448,9 +448,9 @@ chime — there is deliberately no second switch to fall out of step with the fi
 
 ---
 
-## Market Dashboard
+## Macro Board
 
-*Menu: Market Dashboard, directly under Desk at the top of the rail · Route
+*Menu: Macro Board, directly under Desk at the top of the rail · Route
 `/market` — a page of its own since 5 December 2026 (it was the first Trend &
 Sentiment tab)*
 
@@ -655,7 +655,7 @@ a new trade, because the position band searches all three books at once.
 | **Structure** | Where is price between the put wall and the call wall, and which side of the gamma flip? | [Dealer Positioning](#dealer-positioning), already set to the symbol — offered only for a name the app already collects (see the caveats) |
 | **Volatility** | Is option premium rich or cheap for this name right now, and how far is it expected to move? | [Expected Move](#expected-move) |
 | **Context** | What is the market doing, where does this name sit in its sector, and when does it report? | [Bull / Bear Map](#bull-bear-map) |
-| **Today — Signals** | Did the scanner find a trade here today, how long has it been live, and is its score improving? | [Market Scanner](#market-scanner) |
+| **Today — Signals** | Did the scanner find a trade here today, how long has it been live, and is its score improving? | [Option Signals](#option-signals) |
 | **Today — Flow alerts** | Did anything unusual trade in this name today? | [Flow Alerts](#flow-alerts) |
 | **In the news** | Has anything been published about this name? The eight newest items tagged with it | [Market News](#market-news) |
 | **Your position** | What do I already have on in this name, and is any of it in trouble? | [Paper Ledger](#paper-ledger) · [Rescue](#rescue) |
@@ -668,7 +668,7 @@ amplify them.
 
 **Volatility.** **Vol Rank** is the app's variance-risk-premium reading — where today's
 at-the-money implied volatility sits against a year of *realised* volatility — and it
-is the same number the Market Scanner shows. **IV vs HV** divides implied volatility by
+is the same number the Option Signals screen shows. **IV vs HV** divides implied volatility by
 30-day realised volatility and names the result with the scorer's own words: *high* at
 1.2× or more, *low* at 0.9× or less, otherwise *mid*. The **expected move** is one
 standard deviation over one and seven calendar days.
@@ -685,7 +685,7 @@ the map does not rank says so rather than inventing a quadrant.
 | **Earnings: none scheduled** | The calendar covers this name and has nothing on it. |
 | **Earnings: not covered by the calendar** | The calendar has no data for this name. A report could still be coming. |
 
-**Signals.** Each row is a Market Scanner signal for this name, with the time its
+**Signals.** Each row is a Option Signals signal for this name, with the time its
 setup was first seen and how many scans it has survived (*09:15 · 3x*), its score
 trend (*▲ +4.0* rising, *▼ −3.5* fading, *▬ +1.0* steady within two points, or *new*
 while there are fewer than four readings — an hour of scans — to name a direction), and a small line of the setup's best score across the day. Above the
@@ -754,7 +754,7 @@ Opportunity Board refreshes every minute, a look-up is a snapshot.
 ### Related pages
 
 [Desk](#desk) · [Dealer Positioning](#dealer-positioning) ·
-[Opportunity Board](#opportunity-board) · [Market Scanner](#market-scanner) ·
+[Opportunity Board](#opportunity-board) · [Option Signals](#option-signals) ·
 [Flow Alerts](#flow-alerts)
 
 ---
@@ -1294,7 +1294,7 @@ credit-spread filters exclude.
 
 - Counts are gated on the session date, so on a non-trading day you are looking at the
   last session's numbers. The header states the session it is showing.
-- **P/C here is volume-based**, while the Market Dashboard's Put/Call tile is
+- **P/C here is volume-based**, while the Macro Board's Put/Call tile is
   cap-weighted across sectors. They are different measures and will disagree.
 - `na` in the GEX column is normal for names with thin option chains.
 
@@ -1886,7 +1886,7 @@ everything else on the page.
 and its confidence figure is the honest guard against that. There is also a documented
 open issue: an all-missing read of the structural price inputs scores near-maximum
 bullish rather than neutral. Watch the confidence number, and cross-check against
-[Market Dashboard](#market-dashboard) when a reading looks surprising.
+[Macro Board](#macro-board) when a reading looks surprising.
 
 ### When to use it
 
@@ -1905,7 +1905,7 @@ can genuinely change within a session — the share table shows that happening.
 
 ### Related pages
 
-[Market Dashboard](#market-dashboard) · [Sector Rotation](#sector-rotation).
+[Macro Board](#macro-board) · [Sector Rotation](#sector-rotation).
 
 ---
 
@@ -2077,7 +2077,7 @@ three windows is a materially better bet than doing it in the index.
 
 **Where it is weak.** Sector ETF returns are cap-weighted, so a single mega-cap can
 carry a sector's number. Cross-check with the equal-weight comparisons on
-[Market Dashboard](#market-dashboard).
+[Macro Board](#macro-board).
 
 ### When to use it
 
@@ -2538,7 +2538,7 @@ submitted there would be recorded as a bare short call. Nothing on this page
 places a trade in any case.
 
 ⚠ **"Covered call" means something narrower elsewhere in the app.** The
-[Income Window](#income), [Paper Account](#paper-account) and [Rescue](#rescue)
+[Income Window](#income-window), [Paper Account](#paper-account) and [Rescue](#rescue)
 all use the name for the **option leg on its own**, because the paper book tracks
 the shares separately — which is why such a position's P&L there covers the call
 and not the stock. Here it is the whole position, shares included; the
@@ -2634,7 +2634,7 @@ and a position.
 
 [Simulator](#simulator) (behaviour over time and volatility) ·
 [Expected Move](#expected-move) (is the short strike even reachable) ·
-[Market Scanner](#market-scanner) and [Strategy Finder](#strategy-finder) (sources).
+[Option Signals](#option-signals) and [Strategy Finder](#strategy-finder) (sources).
 
 ---
 
@@ -2828,14 +2828,14 @@ Other caveats:
 
 ### Related pages
 
-[Calculator](#calculator) · [Simulator](#simulator) · [Market Scanner](#market-scanner) ·
+[Calculator](#calculator) · [Simulator](#simulator) · [Option Signals](#option-signals) ·
 [Dealer Positioning](#dealer-positioning) (walls versus the cone is a strong combination).
 
 ---
 
-## Market Scanner
+## Option Signals
 
-*Menu: STRATEGY → Options → Market Scanner · Route `/options/scanner`*
+*Menu: STRATEGY → Options → Option Signals · Route `/options/scanner`*
 
 ### What it is
 
@@ -3243,15 +3243,15 @@ people have it open.
 
 ---
 
-## Income
+## Income Window
 
-*Menu: STRATEGY → Options → Income · Route `/options/income`*
+*Menu: STRATEGY → Options → Income Window · Route `/options/income`*
 
 ### What it is
 
 The premium-selling board at a **30–45 day** horizon: put credit spreads, call credit
 spreads, cash-secured puts and **covered calls against stock the paper account already
-holds**, scanned across the whole watchlist and ranked together on one list. It is the same *find* step [Market Scanner](#market-scanner) and
+holds**, scanned across the whole watchlist and ranked together on one list. It is the same *find* step [Option Signals](#option-signals) and
 [Strategy Finder](#strategy-finder) perform, at a longer horizon and with an income
 rather than a directional thesis.
 
@@ -3326,7 +3326,7 @@ them would let the gate fail open silently on exactly the names most likely to b
 
 The shorter windows are gated too, as of **2026-09-09**. They were not before: the live
 scan never handed the gate a date to check, so it was a no-op everywhere except here.
-The Market Scanner's swing signals, and every 0-DTE-bucket candidate that is not a
+The Option Signals screen's swing signals, and every 0-DTE-bucket candidate that is not a
 *same-day* expiry, now consult the same calendar. This screen remains the only one that
 **shows** you the three-state answer; the others simply drop what straddles a report.
 
@@ -3406,7 +3406,7 @@ highest-scoring signals are captured; once a symbol has two open, nothing new is
 captured for it until one closes. Because the paper Account enters from these
 captures, a symbol whose two slots are held by Income rows can't get a 0-DTE
 signal into the Account either. That trade-off was chosen on purpose. The
-skipped signals still show on the Market Scanner and the Income page.
+skipped signals still show on the Option Signals screen and the Income page.
 
 **The footer** sums the session in four figures: signals **opened today** and
 **closed today** (counts of captures and of closes, so a signal taken and closed in
@@ -3434,7 +3434,7 @@ close by hand.
 
 ### Tracked structures
 
-A second section under the signals, read-only. It holds what the Market Scanner
+A second section under the signals, read-only. It holds what the Option Signals screen
 builds that is not a credit spread (debit spreads, straddles and strangles,
 butterflies and condors, calendars, backspreads) and the Directional tab's
 single calls and puts. Each row is written down when a scan finishes during
@@ -3509,7 +3509,7 @@ Capture liberally during the session; review weekly.
 
 ### Related pages
 
-[Market Scanner](#market-scanner) · [Paper Ledger](#paper-ledger) ·
+[Option Signals](#option-signals) · [Paper Ledger](#paper-ledger) ·
 [Rescue](#rescue) (which reads these positions) · [Settings](#settings).
 
 ---
@@ -3602,7 +3602,7 @@ fastest.
 
 ⚠ **A position you opened with 21 days or fewer already left is never time-exited**
 — otherwise the rule would close it on the next hourly run, which is worse than
-having no rule. Everything the Market Scanner's **Directional** tab produces is
+having no rule. Everything the Option Signals screen's **Directional** tab produces is
 in that category (it scans 0–4 and 5–15 days out), so those rows are bounded by
 their profit target and by expiry, not by the clock rule. The [Strategy
 Finder](#strategy-finder) is the page that produces longer-dated debits.
@@ -3635,7 +3635,7 @@ percent-of-premium stop on if you want one.
 ### Risk limits on new trades
 
 **Since 2026-09-15 the ledger can say no.** A trade sent from the [Market
-Scanner](#market-scanner) or [Strategy Finder](#strategy-finder) is checked against
+Scanner](#option-signals) or [Strategy Finder](#strategy-finder) is checked against
 this ledger's **own** open trades before anything is written. Before then it had no
 limit at all — the quantity you typed was the quantity booked.
 
@@ -3652,7 +3652,7 @@ The three dollar limits — per trade, per symbol and per sector — are set sep
 for each book (Settings → Configuration → Paper books): the ledger's are **none**
 (a per-trade limit of 0 is no limit; it was $750 until 2026-11-23), **$1,500** and
 **$1,500**, the Paper Account's **$1,500**, **$1,500** and **$3,000**. The Paper
-Account's per-trade figure decides how wide the Market Scanner builds its spreads,
+Account's per-trade figure decides how wide the Option Signals screen builds its spreads,
 and — while the ledger has no per-trade limit — how wide the Strategy Finder and
 Income Window build theirs; set a ledger figure and those two size against it.
 
@@ -3973,7 +3973,7 @@ considerably less on arrival.
   a bare equity symbol, so **Mark** and **Unrealized** render an em-dash on every row.
   That is honest rather than useful: the alternative was to print the cost basis in a
   column labelled Mark, or a 0.00 unrealized, both of which would read as measurements.
-  Price the shares in your broker or on [Market Dashboard](#market-dashboard).
+  Price the shares in your broker or on [Macro Board](#macro-board).
 - **Coverage is recorded per symbol, not per lot.** The paper book stores no link from a
   covered call back to the specific lot it was written against, so one open call shows on
   every lot of that symbol. With two lots of one name and one call written, the screen
@@ -3987,12 +3987,12 @@ considerably less on arrival.
 
 Before writing a covered call, to see what you actually hold and at what basis; and
 after any expiry day on which you had short puts near the money, to see whether one was
-assigned. [Income](#income) screens calls against these lots automatically, never below
+assigned. [Income](#income-window) screens calls against these lots automatically, never below
 their cost basis.
 
 ### Related pages
 
-[Paper Account](#paper-account) · [Income](#income) · [Paper Ledger](#paper-ledger).
+[Paper Account](#paper-account) · [Income](#income-window) · [Paper Ledger](#paper-ledger).
 
 ---
 
@@ -4355,7 +4355,7 @@ refit never rewrites a published call. A missing reading is no push, never a vot
 
 ### What it is
 
-The Market Scanner inverted. Instead of scanning many symbols for one kind of trade, you
+The Option Signals screen inverted. Instead of scanning many symbols for one kind of trade, you
 give it **one symbol** and it ranks **every strategy family** for that symbol on a single
 comparable score. It reads the **whole option chain**: every structure is built on every
 listed expiration inside your range, out to the last one when the range has no upper
@@ -4510,7 +4510,7 @@ cards and the list follow it. A new symbol starts back at All.
 
 **Only clear**, the switch beside the chips, hides every idea that is not fully
 clear on the [Go / No-Go checklist](#the-go-no-go-checklist) — the same nine checks
-the Market Scanner shows, read against the same live feeds. Two differences from
+the Option Signals screen shows, read against the same live feeds. Two differences from
 the Scanner's copy, both deliberate: it filters the **ranked list only**, leaving
 the top-pick cards to go on showing the best of each group (the cards exist to
 compare structures, and hiding one would remove the comparison rather than a
@@ -4553,7 +4553,7 @@ mistaken for a contract's worth.
 | **Cost** | as on the cards |
 | **Max profit** / **Max loss** | dollars, or **∞**; a naked short's loss carries an *undefined risk* tag, because its figure is a margin estimate, not a cap |
 | **Probability of profit** | bar plus percent |
-| **Checks** | the [Go / No-Go checklist's](#the-go-no-go-checklist) verdict in one chip — on hover, the full sentence, or the cautions themselves on a caution chip; every line in the detail panel. **Not sortable**, as on the Market Scanner |
+| **Checks** | the [Go / No-Go checklist's](#the-go-no-go-checklist) verdict in one chip — on hover, the full sentence, or the cautions themselves on a caution chip; every line in the detail panel. **Not sortable**, as on the Option Signals screen |
 | **Grade** | quality grade, with its reason on hover |
 
 The last column holds **Send to Calculator**, **Send to Paper trade** (where allowed) and
@@ -4651,7 +4651,7 @@ operator decision, because a scan out to a year would otherwise stop every singl
 at its next report. A report can gap the stock either way, which is the tag's whole
 point. A calendar or diagonal is checked against its **latest** expiration: the back
 month is still open through a report that lands after the front expires. The
-[Market Scanner](#market-scanner) and the [Income](#income) window **drop** such
+[Option Signals](#option-signals) and the [Income](#income-window) window **drop** such
 trades instead.
 
 **Calculator** (on a card) and the list's **Send to Calculator** and **Expected Move**
@@ -4697,7 +4697,7 @@ symbol, and any time you have a directional opinion and want the best way to exp
 
 ### Related pages
 
-[Market Scanner](#market-scanner) · [Calculator](#calculator) ·
+[Option Signals](#option-signals) · [Calculator](#calculator) ·
 [Overview](#overview) (for the directional opinion itself).
 
 ---
@@ -5841,7 +5841,7 @@ Pages carrying their own subtab row, and what each subtab does.
 
 | Page | Subtabs |
 |---|---|
-| **Market Scanner** | **0-DTE** (expiring today) · **Swing** (multi-day credit spreads) · **Directional** (single-leg longs and shorts, scored on a *different*, non-comparable scale) |
+| **Option Signals** | **0-DTE** (expiring today) · **Swing** (multi-day credit spreads) · **Directional** (single-leg longs and shorts, scored on a *different*, non-comparable scale) |
 | **Dealer Positioning** | **Gamma** (hedging intensity) · **Charm** (time decay of hedges) · **Delta** (directional exposure) · **Vanna** (volatility sensitivity) |
 | **Net Premium & Flow** | **Net Prem** (net premium, up to 28 symbols) · **Flow** (call vs put premium ribbon) · **Open Interest** (open contracts by strike and expiration) |
 | **Simulator** | **Price & Time** (price and time sliders) · **Volatility** (volatility multiplier) · **History** (real historical path) |
@@ -5856,14 +5856,14 @@ What updates when. All times US Central.
 
 | What | Cadence | Window | Notes |
 |---|---|---|---|
-| Market Dashboard | **3 s** | Regular hours | 15 s off-hours; 60 s at weekends |
+| Macro Board | **3 s** | Regular hours | 15 s off-hours; 60 s at weekends |
 | Portfolio P&L | **2 s** | Streaming | Full rebuild every 10 min (hourly off-hours) |
 | Gamma collection | **1 min** | 08:00–15:20 | ~90 symbols; five series each. A poll that overruns its minute skips the next one |
 | Flow-alert detection | **1 min** | With the gamma collection | |
 | Opportunity Board | **1 min** | With the gamma collection | Spot/Day % overlaid on the ~30 s header tick |
 | Sentiment composite | **2 min** | Market hours | Kept at the closing reading after the close; 15 min before the open |
 | Dealer Positioning page | **2 min** | | The page; the data collects every minute |
-| Market Scanner auto-scan | **15 min** | 08:00–15:15 | |
+| Option Signals auto-scan | **15 min** | 08:00–15:15 | |
 | Market Trend | **15 min** | | |
 | Market Regime | **5 min** | Market hours | Holds the last read outside them |
 | Captured-signal management | **5 min** | Market hours | If enabled in Settings |
@@ -5885,9 +5885,9 @@ workflow.
 
 | From | Action | To | What carries across |
 |---|---|---|---|
-| Market Scanner · Strategy Finder | **Send to Calculator** | Calculator | Symbol and all legs (the chain loads first, then the legs apply) |
-| Market Scanner · Strategy Finder | **Send to Paper trade** | Paper Ledger | The trade, as a paper entry — if it fits the ledger's risk limits; a message answers either way |
-| Market Scanner · Strategy Finder · Paper · Captured · Calculator | **Expected Move** | Expected Move (new tab) | Symbol, expiry and strikes |
+| Option Signals · Strategy Finder | **Send to Calculator** | Calculator | Symbol and all legs (the chain loads first, then the legs apply) |
+| Option Signals · Strategy Finder | **Send to Paper trade** | Paper Ledger | The trade, as a paper entry — if it fits the ledger's risk limits; a message answers either way |
+| Option Signals · Strategy Finder · Paper · Captured · Calculator | **Expected Move** | Expected Move (new tab) | Symbol, expiry and strikes |
 | Calculator ⇄ Simulator ⇄ Expected Move | *(nothing to press)* | the other pages | One shared position: symbol, strategy, legs, selected expiration — whichever page was edited last (the Expected Move shares the symbol, expiry and strikes) |
 | Flow Alerts | **click a row** | Dealer Positioning | That row's symbol |
 | Symbol | **→ Dealer Positioning** (names the app collects only) | Dealer Positioning | The dossier's symbol |

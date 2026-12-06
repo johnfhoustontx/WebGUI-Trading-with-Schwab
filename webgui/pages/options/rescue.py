@@ -11,6 +11,7 @@ imported lazily inside ``render()`` only (mirrors ``expected_move.py`` /
 ``simulator.py``).
 """
 
+import screen_names
 import page_help as _page_help
 from shared.numeric import parsed_finite as _parsed_finite
 from pages import copy as _copy  # the ONE copy (pages/copy.py)
@@ -957,7 +958,7 @@ def render(public=False):
     _shell.bind_breadcrumb_leaf(tabs, initial="At-Risk Board")   # default on tab_panels
 
     with kit.page():
-        kit.header("Rescue")
+        kit.header(screen_names.name("/options/rescue"))
         # The board merges two views ON DEMAND and the menu is computed per
         # click, so there is no one view whose publish time this page could
         # stamp — the header carries the title alone.

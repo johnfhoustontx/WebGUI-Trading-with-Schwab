@@ -18,6 +18,7 @@ standard): the header line carries the Updated stamp and the page actions, the
 selected trade's buttons live in the detail panel's footer, and every delete
 asks first. Dialogs stay client-side (input collection only).
 """
+import screen_names
 import bus_client
 import shell as _shell
 # Values stored as text are read; NaN, the infinities and a bool are not (a
@@ -626,7 +627,7 @@ def render():
     refresh_btn = analyze_btn = None
 
     with kit.page():
-        head = kit.header("Paper Ledger", view="options:paper_trades")
+        head = kit.header(screen_names.name("/options/paper"), view="options:paper_trades")
         if _may_enqueue:
             with head.actions:
                 kit.button("Delete all closed", kind="danger",

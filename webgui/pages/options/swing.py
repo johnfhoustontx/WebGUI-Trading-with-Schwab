@@ -43,6 +43,7 @@ selected-row accent. Two controls stay raw with their reasons at the call site:
 the segmented pill (``_Segmented``) and the strategy filter chip (``_chip``),
 both of which carry a SELECTED state the kit's four button kinds do not model.
 """
+import screen_names
 from contextlib import contextmanager
 
 import bus_client
@@ -505,7 +506,7 @@ def render(public=False):
         # reader's question: whether the ideas on screen are the ones the last
         # Scan brought back. No page ACTION sits beside it - Scan, in the control
         # bar below, is this screen's one action.
-        kit.header("Strategy Finder", view=SWING_VIEW, stale=False)
+        kit.header(screen_names.name("/options/swing"), view=SWING_VIEW, stale=False)
         # The page's one status sentence, under the header rather than wedged
         # into the scan bar: its only text is SCAN_SLOW, two sentences long,
         # which used to wrap the bar it sat in.

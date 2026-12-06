@@ -16,6 +16,7 @@ STRINGS. The pure builders (``bars_from_gex`` sorts + numeric-compares strikes;
 ``heatmap_matrix`` sorts strikes) require float keys — so the page re-floats them
 via ``_refloat_keys`` BEFORE feeding the builders. The builders stay unchanged.
 """
+import screen_names
 import datetime as _dt
 import itertools
 import json
@@ -2014,7 +2015,8 @@ FAMILIES = {"dealer": list(_VIEWS), "flow": ["Net Prem", "Flow", _oi.VIEW]}
 FAMILY_ROUTE = {"dealer": "/options/gamma", "flow": "/options/net-premium-flow"}
 # Each family's page header: the page the rail row opened, not the page the
 # views came from.
-FAMILY_TITLE = {"dealer": "Dealer Positioning", "flow": "Net Premium & Flow"}
+FAMILY_TITLE = {"dealer": screen_names.name("/options/gamma"),
+                "flow": screen_names.name("/options/net-premium-flow")}
 # Every view this module draws, whichever page shows it.
 _VIEW_ORDER = FAMILIES["dealer"] + FAMILIES["flow"]
 

@@ -1479,7 +1479,7 @@ def _nav_group_link(label: str, icon: str, children, active: str) -> None:
 
 
 @contextmanager
-def _layout(active: str, title: str):
+def _layout(active: str):
     """Render shared chrome (header, nav drawer, proxy banner).
 
     Yields the content container the page should populate.
@@ -1643,7 +1643,7 @@ def _root_to_desk():
 
 @_page("/desk")
 def desk_page() -> None:
-    with _layout("/desk", "Desk"):
+    with _layout("/desk"):
         from pages import desk
         desk.render()
 
@@ -1655,63 +1655,63 @@ def symbol_page(symbol: str | None = None) -> None:
     # dossier must be linkable and bookmarkable — and it reaches a Redis key name
     # and a Schwab lookup, so pages.symbol.render allow-lists it through
     # shared.symbols.clean_symbol HERE, and the service allow-lists it AGAIN.
-    with _layout("/symbol", "Symbol"):
+    with _layout("/symbol"):
         from pages import symbol as _symbol_page
         _symbol_page.render(symbol)
 
 
 @_page("/options/scanner")
 def options_scanner_page() -> None:
-    with _layout("/options/scanner", "Options · Market Scanner"):
+    with _layout("/options/scanner"):
         from pages.options import scanner
         scanner.render()
 
 
 @_page("/options/paper")
 def options_paper_page() -> None:
-    with _layout("/options/paper", "Options · Paper Ledger"):
+    with _layout("/options/paper"):
         from pages.options import paper
         paper.render()
 
 
 @_page("/options/captured")
 def options_captured_page() -> None:
-    with _layout("/options/captured", "Options · Captured Signals"):
+    with _layout("/options/captured"):
         from pages.options import captured
         captured.render()
 
 
 @_page("/options/portfolio")
 def options_portfolio_page() -> None:
-    with _layout("/options/portfolio", "Options · Paper Account"):
+    with _layout("/options/portfolio"):
         from pages.options import portfolio
         portfolio.render()
 
 
 @_page("/options/shares")
 def options_shares_page() -> None:
-    with _layout("/options/shares", "Options · Shares"):
+    with _layout("/options/shares"):
         from pages.options import shares
         shares.render()
 
 
 @_page("/options/calculator")
 def options_calculator_page() -> None:
-    with _layout("/options/calculator", "Calculator"):
+    with _layout("/options/calculator"):
         from pages.options import calculator
         calculator.render()
 
 
 @_page("/options/swing")
 def options_swing_page() -> None:
-    with _layout("/options/swing", "Strategy Finder"):
+    with _layout("/options/swing"):
         from pages.options import swing
         swing.render()
 
 
 @_page("/options/income")
 def options_income_page() -> None:
-    with _layout("/options/income", "Options · Income"):
+    with _layout("/options/income"):
         from pages.options import income
         income.render()
 
@@ -1745,7 +1745,7 @@ def options_gamma_page(view: str | None = None, tab: str | None = None) -> None:
         return RedirectResponse(
             f"{gamma.FAMILY_ROUTE['flow']}?tab={gamma.tab_slug(moved)}",
             status_code=308)
-    with _layout("/options/gamma", "Dealer Positioning"):
+    with _layout("/options/gamma"):
         gamma.render(view=view, tab=tab)
 
 
@@ -1755,98 +1755,98 @@ def options_net_premium_flow_page(tab: str | None = None) -> None:
     # Interest, drawn by the same render (gamma.render(family="flow")). ``tab``
     # only picks which subtab opens (gamma.view_for_tab, total); there is no
     # ``view`` pin here, since no public screen needs one.
-    with _layout("/options/net-premium-flow", "Net Premium & Flow"):
+    with _layout("/options/net-premium-flow"):
         from pages.options import gamma
         gamma.render(family="flow", tab=tab)
 
 
 @_page("/options/simulator")
 def options_simulator_page() -> None:
-    with _layout("/options/simulator", "Strategy Tools · Simulator"):
+    with _layout("/options/simulator"):
         from pages.options import simulator
         simulator.render()
 
 
 @_page("/options/expected-move")
 def options_expected_move_page() -> None:
-    with _layout("/options/expected-move", "Strategy Tools · Expected Move"):
+    with _layout("/options/expected-move"):
         from pages.options import expected_move
         expected_move.render()
 
 
 @_page("/options/rescue")
 def options_rescue_page() -> None:
-    with _layout("/options/rescue", "Options · Rescue"):
+    with _layout("/options/rescue"):
         from pages.options import rescue
         rescue.render()
 
 
 @_page("/options/matrix")
 def options_matrix_page() -> None:
-    with _layout("/options/matrix", "Opportunity Board"):
+    with _layout("/options/matrix"):
         from pages.options import matrix
         matrix.render()
 
 
 @_page("/options/flow")
 def options_flow_page() -> None:
-    with _layout("/options/flow", "Flow Alerts"):
+    with _layout("/options/flow"):
         from pages.options import flow
         flow.render()
 
 
 @_page("/options/scalp")
 def options_scalp_page() -> None:
-    with _layout("/options/scalp", "Opening Scalp"):
+    with _layout("/options/scalp"):
         from pages.options import scalp
         scalp.render()
 
 
 @_page("/news")
 def news_page() -> None:
-    with _layout("/news", "Market News · Headlines"):
+    with _layout("/news"):
         from pages import news
         news.render()
 
 
 @_page("/news/x")
 def news_x_page() -> None:
-    with _layout("/news/x", "Market News · X Feed"):
+    with _layout("/news/x"):
         from pages import xfeed
         xfeed.render()
 
 
 @_page("/sentiment")
 def sentiment_page() -> None:
-    with _layout("/sentiment", "Sentiment"):
+    with _layout("/sentiment"):
         from pages import sentiment
         sentiment.render()
 
 
 @_page("/sentiment/bullbear")
 def sentiment_bullbear_page() -> None:
-    with _layout("/sentiment/bullbear", "Bull / Bear Map"):
+    with _layout("/sentiment/bullbear"):
         from pages import sentiment_bullbear
         sentiment_bullbear.render()
 
 
 @_page("/sentiment/sectors")
 def sentiment_sectors_page() -> None:
-    with _layout("/sentiment/sectors", "Sector & Industry"):
+    with _layout("/sentiment/sectors"):
         from pages import sentiment_sectors
         sentiment_sectors.render()
 
 
 @_page("/sentiment/rotation")
 def sentiment_rotation_page() -> None:
-    with _layout("/sentiment/rotation", "Sector Rotation"):
+    with _layout("/sentiment/rotation"):
         from pages import sentiment_rotation
         sentiment_rotation.render()
 
 
 @_page("/sentiment/rrg")
 def sentiment_rrg_page() -> None:
-    with _layout("/sentiment/rrg", "RRG"):
+    with _layout("/sentiment/rrg"):
         from pages import sentiment_rrg
         sentiment_rrg.render()
 
@@ -1855,70 +1855,70 @@ def sentiment_rrg_page() -> None:
 def sentiment_momentum_page(level: str = "industry") -> None:
     # ?level=stock deep-links the Stocks view (the dropdown still switches it
     # in place); render() coerces anything unknown back to industry.
-    with _layout("/sentiment/momentum", "Momentum"):
+    with _layout("/sentiment/momentum"):
         from pages import sentiment_momentum
         sentiment_momentum.render(level=level)
 
 
 @_page("/trade")
 def trade_page() -> None:
-    with _layout("/trade", "Overview"):
+    with _layout("/trade"):
         from pages import trade_overview
         trade_overview.render()
 
 
 @_page("/trade/evidence")
 def trade_evidence_page() -> None:
-    with _layout("/trade/evidence", "Evidence"):
+    with _layout("/trade/evidence"):
         from pages import trade_evidence
         trade_evidence.render()
 
 
 @_page("/trade/board")
 def trade_board_page() -> None:
-    with _layout("/trade/board", "Rank Board"):
+    with _layout("/trade/board"):
         from pages import trade_board
         trade_board.render()
 
 
 @_page("/trade/plan")
 def trade_plan_page() -> None:
-    with _layout("/trade/plan", "Trade Plan"):
+    with _layout("/trade/plan"):
         from pages import trade_plan_screen
         trade_plan_screen.render()
 
 
 @_page("/portfolio")
 def portfolio_page() -> None:
-    with _layout("/portfolio", "Portfolio"):
+    with _layout("/portfolio"):
         from pages import portfolio
         portfolio.render()
 
 
 @_page("/eod")
 def eod_page() -> None:
-    with _layout("/eod", "EOD Report"):
+    with _layout("/eod"):
         from pages import eod
         eod.render()
 
 
 @_page("/model-health")
 def model_health_page() -> None:
-    with _layout("/model-health", "Model Health"):
+    with _layout("/model-health"):
         from pages import model_health
         model_health.render()
 
 
 @_page("/eod/detail")
 def eod_detail_page() -> None:
-    with _layout("/eod", "EOD Report — Detail"):
+    with _layout("/eod"):
         from pages import eod
         eod.render_detail()
 
 
 @_page("/eod/weekly")
 def eod_weekly_page() -> None:
-    with _layout("/eod", "Weekly idea review"):
+    with _layout("/eod"):
         from pages import idea_review
         idea_review.render()
 
@@ -1934,7 +1934,7 @@ def send_order_page(request: Request, trade: str | None = None,
     # finds nothing. ``request`` is injected, never a query
     # parameter: the authenticator code's failures count against this address.
     # Private only: never in live_screens (live-order design, Phase 1).
-    with _layout("/options/paper", "Send Live Order"):
+    with _layout("/options/paper"):
         from pages import send_order
         send_order.render(trade, _client_ip(request), spec)
 
@@ -1944,14 +1944,14 @@ def live_orders_page() -> None:
     # Today's live orders and their Cancel (live-order design, Phase 3). No
     # parameters: nothing a stranger types reaches it. Private only: never in
     # live_screens.
-    with _layout("/options/paper", "Today's Live Orders"):
+    with _layout("/options/paper"):
         from pages import live_orders
         live_orders.render()
 
 
 @_page("/social")
 def social_page() -> None:
-    with _layout("/social", "Social Cards"):
+    with _layout("/social"):
         from pages import social_cards
         social_cards.render()
 
@@ -1964,42 +1964,42 @@ def _x_to_social():
 
 @_page("/blog")
 def blog_page() -> None:
-    with _layout("/blog", "Blog"):
+    with _layout("/blog"):
         from pages import blog
         blog.render()
 
 
 @_page("/market")
 def market_page() -> None:
-    with _layout("/market", "Market Dashboard"):
+    with _layout("/market"):
         from pages import market
         market.render()
 
 
 @_page("/status")
 def status_page() -> None:
-    with _layout("/status", "System Status"):
+    with _layout("/status"):
         from pages import status
         status.render()
 
 
 @_page("/settings")
 def settings_page() -> None:
-    with _layout("/settings", "Settings"):
+    with _layout("/settings"):
         from pages import settings
         settings.render()
 
 
 @_page("/manuals")
 def manuals_page() -> None:
-    with _layout("/manuals", "User Manuals"):
+    with _layout("/manuals"):
         from pages import manuals
         manuals.render()
 
 
 @_page("/terminate")
 def terminate_page() -> None:
-    with _layout("/terminate", "Stop All Services"):
+    with _layout("/terminate"):
         from pages import terminate
         terminate.render()
 

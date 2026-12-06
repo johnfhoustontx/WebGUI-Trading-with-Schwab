@@ -623,6 +623,7 @@ def test_the_page_module_names_no_owner_view():
 _ALLOWED_IMPORTS = {"nicegui", "bus_client", "visitor_limit", "shared.public_tools",
                     "shared.public_rescue", "shared.public_scan", "shared.symbols",
                     "shared.market_calendar", "shared",
+                    "screen_names",   # the screen's one name: pure data (UI-01)
                     # webgui/shell.py, the Tier-1 page seam (no engine, no bus):
                     # Open in Simulator navigates through shell.navigate_to, the
                     # only navigation tests/test_live_navigation.py allows on a

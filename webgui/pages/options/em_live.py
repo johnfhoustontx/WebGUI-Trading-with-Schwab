@@ -34,6 +34,7 @@ The chart is the private page's own: ``expected_move.expected_move_figure``,
 """
 from __future__ import annotations
 
+import screen_names
 import datetime as dt
 import logging
 import time
@@ -57,7 +58,7 @@ from .pub_chain_view import ladder_strikes, listed_expirations, loaded_expiratio
 log = logging.getLogger(__name__)
 
 ROUTE = "/options/expected-move"     # the PRIVATE route; shell maps it
-TITLE = "Expected Move"
+TITLE = screen_names.name("/options/expected-move")
 DEFAULT_SYMBOL = "SPY"
 POLL_SEC = 1.0
 WINDOW = _calc_live.WINDOW

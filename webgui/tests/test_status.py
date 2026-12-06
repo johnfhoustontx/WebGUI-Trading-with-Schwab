@@ -737,7 +737,7 @@ def _scrims(host):
 def test_the_frame_is_the_kit_and_carries_no_chrome_of_its_own():
     src = inspect.getsource(status.render)
     assert "kit.page()" in src
-    assert 'kit.header("System Status")' in src
+    assert 'kit.header(screen_names.name("/status"))' in src
     assert 'kit.section_title("Published data freshness")' in src
     # ⚠ The three raw Quasar fills are NOT grepped for here - the page's own
     # prose names them while explaining why they went, which is the manuals.py

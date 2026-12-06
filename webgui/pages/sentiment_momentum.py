@@ -47,6 +47,7 @@ mounted it inside ``quad_box`` and ``_paint_quadrants`` opens with
 Refresh raised a scrim that no longer existed. ``kit.region`` keeps the spinner
 on ``outer`` and clears only ``content``.
 """
+import screen_names
 import bus_client
 from pages import momentum_view as V
 from pages import ui_kit as kit
@@ -288,7 +289,7 @@ def render(level="industry"):
         # at = "16:20"`` recomputes it ONCE A NIGHT, so ``alerts.stale_after``
         # would paint the stamp amber every single day. A view that is not due
         # to publish now has an age that says nothing.
-        head = kit.header("Momentum", view=VIEW, stale=False)
+        head = kit.header(screen_names.name("/sentiment/momentum"), view=VIEW, stale=False)
         # Not drawn on the public live origin — see shell.may_enqueue: a
         # refresh is eleven sector chains plus their histories per click,
         # against the owner's Schwab budget.

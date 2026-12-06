@@ -43,6 +43,7 @@ Tailwind-first per house rules, and this page needs **no** ``ui.add_css``
 escape-hatch at all — the fractional column tracks, the flush tiles, the
 truncation and the scroll wrapper are all utilities.
 """
+import screen_names
 import bus_client
 from nicegui import ui
 from pages import sector_heat as H
@@ -128,7 +129,7 @@ def render():
         # ``alerts.STALE_OVERRIDES`` has no entry for it, so the 600 s default
         # would paint the stamp amber for ~50 minutes of every hour. Turning it
         # on needs an override of ~70 min first.
-        head = kit.header("Sector & Industry", view=VIEW, stale=False)
+        head = kit.header(screen_names.name("/sentiment/sectors"), view=VIEW, stale=False)
         # Not drawn on the public live origin — see shell.may_enqueue.
         if _may_enqueue:
             with head.actions:

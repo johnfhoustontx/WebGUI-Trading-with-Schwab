@@ -36,6 +36,7 @@ process control, not an app engine) + the webgui's own ``auth``/``auth_store``.
 ``stop_command`` and ``verify_stop_code`` are the testable surface; ``render`` is
 thin wiring.
 """
+import screen_names
 import dataclasses
 import logging
 import subprocess
@@ -185,7 +186,7 @@ def render():
     rail already draws this route that way (``main._nav_danger_link``).
     """
     with kit.page(width="form"):
-        kit.header("Stop All Services")
+        kit.header(screen_names.name("/terminate"))
         with ui.column().classes(f"{theme.CARD} w-full gap-2"):
             with ui.row().classes("items-center gap-2"):
                 ui.icon("warning").classes(f"text-2xl {theme.TXT_WARN}")

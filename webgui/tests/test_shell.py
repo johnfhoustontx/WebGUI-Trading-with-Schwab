@@ -102,7 +102,7 @@ def test_group_children_maps_routes_to_their_group():
     """The top tab strip shows the active route's group; flat + rail pages have none."""
     import main
     opts = main._group_children("/options/rescue")
-    assert ("/options/scanner", "Market Scanner", "radar") in opts  # Options group
+    assert ("/options/scanner", "Option Signals", "radar") in opts  # Options group
     assert main._group_children("/sentiment/rotation") == main.SENTIMENT_CHILDREN
     # Market Dashboard left the group on 2026-12-05 for a rail row of its own.
     assert main._group_children("/market") is None
@@ -513,7 +513,7 @@ def test_breadcrumb_trail_starts_at_a_section_for_every_page():
     and "Options" (a group) in the same slot."""
     import main
     # A page inside a group → three crumbs, the full path through the menu.
-    assert main.breadcrumb_trail("/options/scanner") == ["Strategy", "Options", "Market Scanner"]
+    assert main.breadcrumb_trail("/options/scanner") == ["Strategy", "Options", "Option Signals"]
     assert main.breadcrumb_trail("/sentiment/rotation") == [
         "Markets", "Trend & Sentiment", "Sector Rotation"]
     assert main.breadcrumb_trail("/eod") == ["Account", "More", "EOD Report"]

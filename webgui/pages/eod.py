@@ -14,6 +14,7 @@ than raising.
 """
 from __future__ import annotations
 
+import screen_names
 import datetime as dt
 import os
 import re
@@ -1166,7 +1167,7 @@ def render() -> None:
         ui.navigate.to(f"/eod/file?date={_ct_today()}&which={which}", new_tab=True)
 
     with kit.page():
-        head = kit.header("EOD Report")
+        head = kit.header(screen_names.name("/eod"))
         # ⚠ THREE labelled actions do not fit a phone, and the failure is silent.
         # kit.header's actions row is ``no-wrap`` and a Quasar button's own
         # content row WRAPS, so a button's min-content width is one word: at

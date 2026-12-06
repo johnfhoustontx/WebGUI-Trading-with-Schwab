@@ -339,7 +339,7 @@ def test_the_macro_frame_is_the_kit_and_carries_no_surface_of_its_own():
     import inspect
     src = inspect.getsource(market.render)
     assert "kit.page()" in src
-    assert 'kit.header("Macro Board", view=VIEW, stale=True)' in src
+    assert 'kit.header(screen_names.name("/market"), view=VIEW, stale=True)' in src
     # A ground, a text step, a face and a border are surface WHEREVER they live
     # — in the frame or in a module-level helper (the db39442 lesson).
     whole = inspect.getsource(market)

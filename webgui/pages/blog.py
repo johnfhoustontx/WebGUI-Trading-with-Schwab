@@ -23,6 +23,7 @@ sandboxed frame that grants no scripts.
 """
 from __future__ import annotations
 
+import screen_names
 import datetime as _dt
 import pathlib
 import re
@@ -383,7 +384,7 @@ def render() -> None:
     }
 
     with kit.page():
-        kit.header("Blog", view=blog_inbox.VIEW_DRAFTS)
+        kit.header(screen_names.name("/blog"), view=blog_inbox.VIEW_DRAFTS)
         kit.notice("Nothing here is public until you press Publish. An uploaded "
                    "document is cleaned first, and its scripts never run.")
 

@@ -29,6 +29,7 @@ line carries counts only, and one region covers the table a publish replaces.
 """
 from __future__ import annotations
 
+import screen_names
 import bus_client
 from pages import copy as _copy  # the ONE copy (pages/copy.py)
 from pages import fmt as _fmt    # the ONE numeric vocabulary (pages/fmt.py)
@@ -308,7 +309,7 @@ def render():
     # (``page_help.HELP_MD["/options/shares"]``), and the Mark column's own
     # header still names the reason at the cell.
     with kit.page():
-        kit.header("Shares", view=VIEW)
+        kit.header(screen_names.name("/options/shares"), view=VIEW)
         status = kit.status_line(_copy.WAITING_OPTIONS)
         # Until the first payload lands, an empty grid is indistinguishable from
         # an account that holds no stock — the normal state of this page.

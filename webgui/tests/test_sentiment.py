@@ -947,7 +947,7 @@ def test_the_console_frame_is_the_kit_and_carries_no_surface_of_its_own():
     import inspect
     src = inspect.getsource(S)
     assert "kit.page()" in src
-    assert 'kit.header("Sentiment", view=VIEW, stale=True)' in src
+    assert 'kit.header(screen_names.name("/sentiment"), view=VIEW, stale=True)' in src
     assert "kit.region(" in src
     # The page's own display face and its page-scoped ground are gone.
     for token in ("CONSOLE_FONT_HEAD_HTML", "CONSOLE_PAGE"):

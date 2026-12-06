@@ -91,7 +91,7 @@ def test_the_board_is_a_scheduled_view_with_a_stale_stamp():
     threshold. An on-demand view would leave ``stale`` off."""
     import inspect
     src = inspect.getsource(matrix.render)
-    assert 'kit.header("Opportunity Board", view=VIEW, stale=True)' in src
+    assert 'kit.header(screen_names.name("/options/matrix"), view=VIEW, stale=True)' in src
 
 
 # --- ETH-eligible badge (E2) -------------------------------------------------

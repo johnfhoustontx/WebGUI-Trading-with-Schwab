@@ -133,7 +133,7 @@ class TestThePortfolioFrameIsTheKits:
         what ``page_help`` is for — no page in the standard carries one."""
         src = inspect.getsource(portfolio.render)
         assert "kit.page()" in src
-        assert 'kit.header("Portfolio", view=VIEW, stale=False)' in src
+        assert 'kit.header(screen_names.name("/portfolio"), view=VIEW, stale=False)' in src
         assert "Portfolio Analyzer" not in src
         assert "Sector breakdown, vs-sector performance" not in src
 

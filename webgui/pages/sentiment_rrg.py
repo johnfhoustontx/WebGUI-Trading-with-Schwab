@@ -32,6 +32,7 @@ every ``TONE`` dot encode a value, and the standard keeps every such colour.
 Gridlines, the crosshair and the plot frame are chart FURNITURE and take app
 border tokens.
 """
+import screen_names
 import bus_client
 from nicegui import ui
 from pages import fmt as _fmt
@@ -70,7 +71,7 @@ def render():
     with kit.page():
         # No description line: "where every sector sits, and which way it is
         # heading" is the first sentence of the page help.
-        head = kit.header("RRG", view=VIEW, stale=False)
+        head = kit.header(screen_names.name("/sentiment/rrg"), view=VIEW, stale=False)
         # Not drawn on the public live origin — see shell.may_enqueue. A Refresh
         # is eleven sector chains plus their histories, per click.
         if _may_enqueue:

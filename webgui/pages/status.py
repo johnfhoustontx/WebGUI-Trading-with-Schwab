@@ -31,6 +31,7 @@ The pure builders (status wording/colors, overall rollup, age formatting,
 target/freshness layout) are unit-tested in ``webgui/tests/test_status.py``; the
 network/redis probes are thin and verified by screenshot.
 """
+import screen_names
 import datetime as _dt
 import math
 import subprocess
@@ -143,7 +144,7 @@ _FRESHNESS = [
     ("Options · Gamma collector", "options:gex_status", True),
     ("Portfolio", "portfolio:positions", True),
     ("Trade (on-demand)", "trade:analysis", False),
-    ("Market Dashboard", "market:dashboard", True),
+    ("Macro Board", "market:dashboard", True),
 ]
 
 
@@ -846,7 +847,7 @@ def render():
              "warn_hours": clock_warn_hours()}
 
     with kit.page():
-        head = kit.header("System Status")
+        head = kit.header(screen_names.name("/status"))
         # ⚠ THE STAMP IS DRIVEN BY HAND, and the kit is deliberately NOT edited.
         # kit.header binds its stamp to a bus view's ``:ts`` side key — the time
         # a publisher last confirmed that view current. This page has no such

@@ -19,6 +19,7 @@ the third place, and two decimals would print 0.24 vs 0.24 for a real gap.
 """
 from __future__ import annotations
 
+import screen_names
 import bus_client
 from nicegui import run, ui
 
@@ -436,7 +437,7 @@ def render():
     """Build the page: the verdict table and, per model, what it said against
     what happened and which inputs moved. Repaints when the view publishes."""
     with kit.page():
-        head = kit.header("Model Health", view=VIEW)
+        head = kit.header(screen_names.name("/model-health"), view=VIEW)
         status = kit.status_line(NOT_YET)
         board = kit.region("Loading Model Health…")
         with board.content:

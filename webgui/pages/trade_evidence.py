@@ -10,6 +10,7 @@ the track record is about the MODEL, the history is about this SYMBOL, and five
 reads of one name can never support a correlation — which is why the history
 shows rows rather than a statistic.
 """
+import screen_names
 from nicegui import ui
 
 from pages import fmt
@@ -39,7 +40,7 @@ _GRID = ("grid w-full items-center gap-x-3 "
 
 
 def render():
-    sh.page(_build, "Evidence")
+    sh.page(_build, screen_names.name("/trade/evidence"))
 
 
 def _build(state, refs):

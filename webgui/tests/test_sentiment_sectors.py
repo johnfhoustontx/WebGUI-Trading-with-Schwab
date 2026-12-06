@@ -248,7 +248,7 @@ def test_the_sectors_frame_is_the_kit_and_carries_no_surface_of_its_own():
     from pages import sentiment_sectors
     src = inspect.getsource(sentiment_sectors)
     assert "kit.page()" in src
-    assert 'kit.header("Sector & Industry", view=VIEW, stale=False)' in src
+    assert 'kit.header(screen_names.name("/sentiment/sectors"), view=VIEW, stale=False)' in src
     # The page-scoped ground, faces, greys and rules are gone. stale=False is
     # deliberate: the view publishes hourly (sentiment_svc SECTORS_MINUTE = 38)
     # and alerts.STALE_OVERRIDES has no entry for it, so the 600 s default

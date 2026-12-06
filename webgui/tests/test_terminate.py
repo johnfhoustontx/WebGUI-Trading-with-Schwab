@@ -440,7 +440,7 @@ def _confirm(dlg):
 def test_the_frame_is_the_kit_and_carries_no_surface_of_its_own():
     src = inspect.getsource(terminate.render)
     assert 'kit.page(width="form")' in src
-    assert 'kit.header("Stop All Services")' in src
+    assert 'kit.header(screen_names.name("/terminate"))' in src
     for token in ("text-h5", "max-w-2xl", "opacity-", "ui.dialog(", "ui.notify(",
                   "ui.button("):
         assert token not in src, f"{token} is the page building its own chrome"

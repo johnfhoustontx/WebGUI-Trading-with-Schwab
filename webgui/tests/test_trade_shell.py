@@ -21,6 +21,8 @@ PAGES = pathlib.Path(__file__).resolve().parents[1] / "pages"
 # cross-checked against main.TRADE_CHILDREN below rather than trusted here.
 SCREENS = (("trade_overview", "Overview"), ("trade_evidence", "Evidence"),
            ("trade_board", "Rank Board"), ("trade_plan_screen", "Trade Plan"))
+_ROUTE = {"Overview": "/trade", "Evidence": "/trade/evidence",
+          "Rank Board": "/trade/board", "Trade Plan": "/trade/plan"}
 
 
 def _src(name):
@@ -112,7 +114,8 @@ def test_the_shell_takes_the_screen_s_own_title():
 
 @pytest.mark.parametrize("module_name,title", SCREENS)
 def test_each_screen_passes_the_nav_s_word(module_name, title):
-    assert f'"{title}"' in _src(module_name), \
+    # The name is screen_names' (audit UI-01), read by route.
+    assert f'screen_names.name("{_ROUTE[title]}")' in _src(module_name), \
         f"{module_name} must pass {title!r} to trade_shell.page"
 
 

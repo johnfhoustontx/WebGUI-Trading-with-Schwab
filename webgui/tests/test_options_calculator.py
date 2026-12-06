@@ -1197,7 +1197,7 @@ def test_the_header_names_the_page_and_stamps_nothing():
     starts no poll."""
     import inspect
     src = inspect.getsource(calc.render)
-    assert 'kit.header("Calculator")' in src
+    assert 'kit.header(screen_names.name("/options/calculator"))' in src
 
 
 def test_the_two_actions_are_header_actions_with_the_primary_last():

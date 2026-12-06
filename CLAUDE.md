@@ -300,7 +300,10 @@ rail element needs three classes and `!important`, or it is decorative.
 
 **Adding a page.** A leaf module with `render()`; a `@ui.page` in `main.py` inside
 `_layout`; the route in `test_shell.py`; the page in `test_no_inline_style.py`.
-Build it from the page kit (`pages/ui_kit.py`): `kit.page`, `kit.header`,
+A screen's name lives ONCE, in `webgui/screen_names.py`: the rail row
+(`frame._row`), the header (`kit.header(screen_names.name(route))`) and a
+public `Screen.title` read it, and `test_screen_names.py` fails on a header
+that spells it. Build it from the page kit (`pages/ui_kit.py`): `kit.page`, `kit.header`,
 `kit.button`, `kit.table`, `kit.confirm`, `kit.toast`. `tests/test_ui_kit_guard.py`
 fails on a raw `ui.button` / `ui.dialog` / `ui.notify` / `ui.table`.
 A tab strip wears `compact-tabs` or `compact-subtabs`, the classes the active-tab

@@ -15,6 +15,7 @@ is never registered in ``live_main``.
 """
 from __future__ import annotations
 
+import screen_names
 import datetime as _dt
 import json
 import urllib.parse
@@ -120,7 +121,7 @@ def render() -> None:
     state = {"rows": []}
 
     with kit.page():
-        kit.header("Social Cards")
+        kit.header(screen_names.name("/social"))
         kit.section_title("Cards")
         box = ui.column().classes("w-full gap-2")
         kit.section_title("Post to X")

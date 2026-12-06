@@ -4,7 +4,28 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-06 (**Eighth batch of audit fixes: one visual system, UI-03.**)
+**Last updated:** 2026-12-06 (**Ninth batch of audit fixes: one name per screen, UI-01.**)
+
+- **Every screen has one name**, held once in `webgui/screen_names.py` (pure
+  data) and read by the rail (`frame._row`), the browser title, the page
+  header (`kit.header(screen_names.name(route))`), the Trade Analyzer shell and
+  the public screens' `Screen.title`. The owner chose the four that disagreed:
+  **Macro Board** (the rail said Market Dashboard), **Option Signals** (the app
+  said Market Scanner), **Dealer Positioning** (the website said Gamma) and
+  **Income Window** (the rail said Income). The website's Desk is "Desk", not
+  "The Desk", and the public news screen is "Headlines", its rail tab's word.
+  The one deliberate exception is the public Rescue form's title, "Rescue my
+  Sh*tty trade", the site's own brand for it; Settings' "General" header is a
+  tab's name and stays.
+- `main._layout` lost its `title` argument: nothing read it (the browser
+  title has come from the rail's word since August), so it was a third copy of
+  each name waiting to drift.
+- `webgui/tests/test_screen_names.py` fails on a page header that spells a
+  screen's name itself, on a public `TITLE` constant that does, and on a rail
+  or public title that differs from the table. The manuals, the page guides,
+  the routes doc and the site's Home and Ideas pages use the new names.
+
+**Prior —** 2026-12-06 (**Eighth batch of audit fixes: one visual system, UI-03.**)
 
 - **The site wears the app's look** (the owner's decision: one system, the
   app's). `shared/site_tokens.py` renders the site's colour and font tokens

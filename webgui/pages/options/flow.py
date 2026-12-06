@@ -20,6 +20,7 @@ calling that stale would report a working feed as broken.
 """
 from __future__ import annotations
 
+import screen_names
 import datetime as _dt
 from zoneinfo import ZoneInfo
 
@@ -916,7 +917,7 @@ def render():
     # One answer per page: the origin is process state.
     hiding = _shell.hides_non_public()
     with kit.page():
-        kit.header("Flow Alerts", view=VIEW)
+        kit.header(screen_names.name("/options/flow"), view=VIEW)
         with kit.control_bar():
             symbol_sel = kit.select_field("Symbol", ["All"], value="All", width="w-40")
             # One chip per alert type, each carrying today's count — the

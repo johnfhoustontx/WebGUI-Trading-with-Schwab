@@ -38,6 +38,7 @@ the chips. ⚠ Two consequences are written down where they bite: the header
 stamp reads ``HEADER_VIEW``, and the width arithmetic below was all sized in a
 monospace this page no longer loads.
 """
+import screen_names
 import json
 import logging
 import time
@@ -3565,7 +3566,7 @@ def render():
         # the freshness view the strip already prints). Its two actions open
         # the Market read and the Market report as dialogs; the Desk still
         # commands nothing — it reads eleven views on one batched poll.
-        head = kit.header("Desk", view=HEADER_VIEW, stale=True)
+        head = kit.header(screen_names.name("/desk"), view=HEADER_VIEW, stale=True)
         with head.actions:
             # Feed freshness sits beside the Updated stamp: both answer "is
             # what I am looking at current". The dot alone (by request,

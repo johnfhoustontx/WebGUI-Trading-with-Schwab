@@ -627,7 +627,7 @@ def test_status_line_includes_errors():
 def test_the_scanner_is_built_from_the_kit():
     import inspect
     src = inspect.getsource(scanner.render)
-    assert 'kit.header("Market Scanner", view="options:scan", stale=True)' in src
+    assert 'kit.header(screen_names.name("/options/scanner"), view="options:scan", stale=True)' in src
     assert "detail_panel.actions" in src
     assert "add_row_actions" not in src and "add_strategy_row_actions" not in src
     assert "kit.info_dialog(FUNNEL_TITLE)" in src

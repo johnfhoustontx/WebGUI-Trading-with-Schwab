@@ -22,6 +22,7 @@ the combination CLAUDE.md's blanket rule forbade, measured and settled FOR THIS
 PAGE in commit 4980539 (1 → 3 series, no throw); and every colour in this module
 encodes a value."""
 
+import screen_names
 import math
 
 from pages import fmt as _fmt
@@ -310,7 +311,7 @@ def render(public=False):
         # question this reader has: whether the cone on screen is the one the
         # last Draw brought back. No page ACTION sits beside it — Draw, in the
         # control bar under it, is this screen's one action.
-        kit.header("Expected Move", view="options:expected_move", stale=False)
+        kit.header(screen_names.name("/options/expected-move"), view="options:expected_move", stale=False)
 
         with kit.control_bar():
             symbol_in = kit.symbol_field(value="SPY",

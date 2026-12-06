@@ -481,6 +481,7 @@ _FRAME_IMPORTS = {
     "nicegui.ui", "shell", "page_help", "market_hours", "frame_geometry", "repo_paths",
     "pages.session_clock", "pages.options.theme", "pages.ui_guard",
     "shared.market_calendar",
+    "screen_names",   # every screen's one name (audit UI-01): pure data, no imports
 }
 
 

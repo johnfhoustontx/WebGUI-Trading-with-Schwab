@@ -24,6 +24,7 @@ Built on the page kit (``pages/ui_kit.py``, the 2026-09-19 consistency
 standard): the header line carries the Updated stamp, Refresh and Reprice now;
 the selected signal's buttons live in the detail panel's footer.
 """
+import screen_names
 from datetime import datetime
 
 import bus_client
@@ -379,7 +380,7 @@ def render():
     refresh_btn = reprice_btn = close_dlg = None
 
     with kit.page():
-        head = kit.header("Captured Signals", view="options:captured")
+        head = kit.header(screen_names.name("/options/captured"), view="options:captured")
         if _may_enqueue:
             with head.actions:
                 refresh_btn = kit.button("Refresh", kind="secondary",

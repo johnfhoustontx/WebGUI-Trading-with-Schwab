@@ -83,7 +83,7 @@ def test_the_rrg_frame_is_the_kit_and_carries_no_surface_of_its_own():
     from pages import sentiment_rrg
     src = inspect.getsource(sentiment_rrg.render)
     assert "kit.page()" in src
-    assert 'kit.header("RRG", view=VIEW, stale=False)' in src
+    assert 'kit.header(screen_names.name("/sentiment/rrg"), view=VIEW, stale=False)' in src
     # The page-scoped ground, face and ladder are gone from the frame.
     for token in ("RT_VOID_BG", "RT_SANS", "ROTATION_FONT_HEAD_HTML"):
         assert token not in src, f"{token} is a page-scoped surface value"
@@ -137,7 +137,7 @@ def test_the_rotation_scrim_survives_the_repaint_that_used_to_delete_it():
 def test_the_rotation_frame_is_the_kit_and_carries_no_surface_of_its_own():
     src = inspect.getsource(R.render)
     assert "kit.page()" in src
-    assert 'kit.header("Sector Rotation", view=VIEW, stale=False)' in src
+    assert 'kit.header(screen_names.name("/sentiment/rotation"), view=VIEW, stale=False)' in src
     # The page-scoped ground, face, panel fill and ladder are gone.
     for token in ("RT_VOID_BG", "RT_SANS", "RT_MONO", "RT_PANEL_BG",
                   "ROTATION_FONT_HEAD_HTML"):

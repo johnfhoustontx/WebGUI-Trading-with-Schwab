@@ -763,7 +763,8 @@ def test_the_private_attribute_walk_bites():
 
 
 _ALLOWED_IMPORTS = {"nicegui", "bus_client", "visitor_limit", "shared.public_tools",
-                    "shared.symbols", "shared.market_calendar", "shared"}
+                    "shared.symbols", "shared.market_calendar", "shared",
+                    "screen_names"}   # the screen's one name: pure data (UI-01)
 _STDLIB = {"__future__", "datetime", "logging", "math", "time", "zoneinfo"}
 
 

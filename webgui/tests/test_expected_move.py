@@ -657,7 +657,7 @@ def test_the_frame_is_the_kit_and_the_page_finally_names_itself():
 
     src = inspect.getsource(em.render)
     assert "kit.page()" in src
-    assert ('kit.header("Expected Move", view="options:expected_move", stale=False)'
+    assert ('kit.header(screen_names.name("/options/expected-move"), view="options:expected_move", stale=False)'
             in src), "the header names the page and stamps the on-demand view"
     assert "with kit.control_bar():" in src
     assert "kit.status_line()" in src

@@ -42,6 +42,7 @@ The Simulator hand-off is WRITE-only here: every leg change and load writes
 """
 from __future__ import annotations
 
+import screen_names
 import datetime as dt
 import logging
 import time
@@ -101,7 +102,7 @@ def _held_chain(chain):
     Settings saves it with no restart)."""
     return page_chain(chain, public_scan.show_leg_quotes())
 
-TITLE = "Calculator"
+TITLE = screen_names.name("/options/calculator")
 SIMULATOR_ROUTE = "/options/simulator"   # the PRIVATE route; shell maps it
 DEFAULT_SYMBOL = "SPY"
 DEFAULT_STRATEGY = "PCS"

@@ -26,6 +26,7 @@ once.
 on volatility factors. On a RANKED board that is the single most important thing
 to know: the top of the ordering is the high-beta end of the universe.
 """
+import screen_names
 from nicegui import ui
 
 import bus_client
@@ -310,7 +311,7 @@ def render():
     # day before the open (``services/trade_svc/scheduler.board_step``) and
     # otherwise only by Rebuild, so its age overnight and at the weekend says
     # nothing about whether it is behind; its ``as of`` date does.
-    sh.page(_build, "Rank Board", view=VIEW)
+    sh.page(_build, screen_names.name("/trade/board"), view=VIEW)
 
 
 def _build(state, refs):

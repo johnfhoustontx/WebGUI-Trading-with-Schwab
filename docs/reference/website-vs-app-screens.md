@@ -143,7 +143,7 @@ App `/desk` · Website `/desk` · same page module (`pages/desk.py`).
 
 ### Macro Board
 
-App `/market` (Market Dashboard) · Website `/macro` · same page (`pages/market.py`).
+App `/market` (Macro Board) · Website `/macro` · same page (`pages/market.py`).
 
 - **Starting skin.** Website: always Instrument (skin A, pinned 2026-12-04).
   App: whichever skin the owner last picked.
@@ -271,7 +271,7 @@ answers 308 here.
 - **Website: no refresh countdown and no History row**; the App shows both on
   the Net Prem subtab although they do nothing useful there.
 
-### Option Signals (Market Scanner)
+### Option Signals
 
 App `/options/scanner` · Website `/signals` · same page
 (`pages/options/scanner.py` with `detail.py`, `checks_feed.py`). The page
@@ -471,7 +471,7 @@ other three show the owner's last analysis.
 Website `/income`, `/captured-signals`, `/paper-ledger`, `/shares` · the App's
 `/options/income`, `/options/captured`, `/options/paper`, `/options/shares` ·
 same page modules. Published read-only on 2026-12-04 at the owner's request;
-the Paper Account stays private. They join Market Scanner and Rescue in the
+the Paper Account stays private. They join Option Signals and Rescue in the
 Website's Options tab strip. No grid tile.
 
 - **Income.** Website: no Actions column and no open-in-account button, and the

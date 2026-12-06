@@ -41,6 +41,7 @@ open with, and the selected row's Calculator / Paper trade / Expected Move
 buttons live in the detail panel's footer instead of a per-row icon column.
 ``SCAN_CSS`` stays — this table's column count still needs its compact padding.
 """
+import screen_names
 import datetime as dt
 import threading
 from zoneinfo import ZoneInfo
@@ -1097,7 +1098,7 @@ def render():
             return _table(directional_columns())
 
     with kit.page():
-        head = kit.header("Market Scanner", view="options:scan", stale=True)
+        head = kit.header(screen_names.name("/options/scanner"), view="options:scan", stale=True)
         with head.actions:
             # Quiet, and left of Run scan: it explains the tables rather than
             # changing them, so it must not read as the page's action.

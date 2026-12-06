@@ -18,6 +18,7 @@ from nicegui import ui
 
 import market_hours
 import page_help
+import screen_names
 from frame_geometry import (HEADER_PX, NAV_WIDTH_OPEN,  # noqa: F401 - main, the harness
                             NAV_WIDTH_RAIL)
 from pages import session_clock
@@ -63,22 +64,28 @@ class OwnerHooks:
     on_pin: Callable[[Any], None]                      # the logo's click, given the drawer
 
 
+def _row(route: str, icon: str) -> tuple:
+    """A rail row: ``(route, label, icon)``, its label the screen's ONE name
+    (``screen_names``, audit UI-01)."""
+    return (route, screen_names.name(route), icon)
+
+
 # Options is a menu GROUP; each child is a tab in the strip. Ordered by the
 # trading workflow: find → analyze → track → repair. (route, label, icon)
 OPTIONS_CHILDREN = [
-    ("/options/scanner", "Market Scanner", "radar"),
+    _row("/options/scanner", "radar"),
     # Strategy Finder is NOT here: it left this strip on 2026-09-13 for its own
     # main-menu row, directly under this group (see FLAT_NAV / NAV_SECTIONS).
     # The 30-45 DTE income window sits in the FIND phase beside the other two
     # scanners — it is the same find -> analyze -> track -> repair workflow at a
     # longer horizon, which is why it is a tab here and not a new rail group
     # (design doc 2026-09-05, "Menu placement").
-    ("/options/income", "Income", "savings"),
+    _row("/options/income", "savings"),
     # Expected Move left this strip on 2026-10-24 for Strategy Tools, where it
     # shares the Calculator's and the Simulator's position.
-    ("/options/captured", "Captured Signals", "bookmark"),
-    ("/options/paper", "Paper Ledger", "request_quote"),
-    ("/options/portfolio", "Paper Account", "account_balance_wallet"),
+    _row("/options/captured", "bookmark"),
+    _row("/options/paper", "request_quote"),
+    _row("/options/portfolio", "account_balance_wallet"),
     # Shares sits in the TRACK phase beside the two paper screens: put
     # assignment turns an option position into stock, so the inventory is part
     # of what the book holds, not a separate workflow (design doc 2026-09-05).
@@ -89,8 +96,8 @@ OPTIONS_CHILDREN = [
     # narrow width is UNVERIFIED (nobody has opened a browser on it). The
     # design's stated fallback if it wraps is to move THIS page under ACCOUNT
     # beside /portfolio.
-    ("/options/shares", "Shares", "inventory_2"),
-    ("/options/rescue", "Rescue", "healing"),
+    _row("/options/shares", "inventory_2"),
+    _row("/options/rescue", "healing"),
 ]
 
 # Market context is a menu GROUP of the sentiment reads. NOTE ``_nav_group_link``
@@ -98,28 +105,28 @@ OPTIONS_CHILDREN = [
 # Market Dashboard (/market) was its first tab until 2026-12-05, when it became a
 # rail row of its own under the Desk (FLAT_NAV). (route, label, icon)
 SENTIMENT_CHILDREN = [
-    ("/sentiment", "Sentiment", "insights"),
-    ("/sentiment/bullbear", "Bull / Bear Map", "account_tree"),
-    ("/sentiment/sectors", "Sector & Industry", "table_chart"),
-    ("/sentiment/rotation", "Sector Rotation", "donut_large"),
-    ("/sentiment/rrg", "RRG", "scatter_plot"),
-    ("/sentiment/momentum", "Momentum", "trending_up"),
+    _row("/sentiment", "insights"),
+    _row("/sentiment/bullbear", "account_tree"),
+    _row("/sentiment/sectors", "table_chart"),
+    _row("/sentiment/rotation", "donut_large"),
+    _row("/sentiment/rrg", "scatter_plot"),
+    _row("/sentiment/momentum", "trending_up"),
 ]
 
 # Standalone MAIN-MENU (rail) pages shown directly UNDER the Options group. Each
 # is its own page with NO tab strip — deliberately NOT Options tab-strip entries.
 # (route, label, icon)
 OPTIONS_RAIL = [
-    ("/options/gamma", "Dealer Positioning", "stacked_line_chart"),
+    _row("/options/gamma", "stacked_line_chart"),
     # Net Premium & Flow (2026-12-05): Dealer Positioning's options-flow views
     # and Open Interest, on a page of their own directly under it.
-    ("/options/net-premium-flow", "Net Premium & Flow", "waterfall_chart"),
-    ("/options/matrix", "Opportunity Board", "grid_on"),
-    ("/options/flow", "Flow Alerts", "bolt"),
+    _row("/options/net-premium-flow", "waterfall_chart"),
+    _row("/options/matrix", "grid_on"),
+    _row("/options/flow", "bolt"),
     # Opening Scalp: the 08:36 CT call on $SPX / SPY / QQQ, with the measured
     # win rates of four 0DTE scalps. A morning read like Flow Alerts, so it sits
     # beside it - a rail page, not a tenth tab on the Options strip.
-    ("/options/scalp", "Opening Scalp", "timer"),
+    _row("/options/scalp", "timer"),
 ]
 
 # Market News became a GROUP on 2026-11-13. Headlines (/news: headlines, SEC
@@ -129,8 +136,8 @@ OPTIONS_RAIL = [
 # market-wide reads, so the group sits under MARKETS where the page used to.
 # (route, label, icon)
 MARKET_NEWS_CHILDREN = [
-    ("/news", "Headlines", "newspaper"),
-    ("/news/x", "X Feed", "alternate_email"),
+    _row("/news", "newspaper"),
+    _row("/news/x", "alternate_email"),
 ]
 
 # The two MODELLING tools, paired as their own group (2026-07-28). They are the
@@ -146,9 +153,9 @@ MARKET_NEWS_CHILDREN = [
 # the three share (``pages/options/shared_position.py``). Its route keeps its
 # old address, so every hand-off and bookmark still lands. (route, label, icon)
 STRATEGY_TOOLS_CHILDREN = [
-    ("/options/calculator", "Calculator", "calculate"),
-    ("/options/simulator", "Simulator", "science"),
-    ("/options/expected-move", "Expected Move", "candlestick_chart"),
+    _row("/options/calculator", "calculate"),
+    _row("/options/simulator", "science"),
+    _row("/options/expected-move", "candlestick_chart"),
 ]
 
 # Trade Analyzer became a GROUP on 2026-08-22 (Phase 5): the single-symbol
@@ -156,45 +163,45 @@ STRATEGY_TOOLS_CHILDREN = [
 # find a candidate, then research it — so they are peer tabs rather than one
 # page hiding inside the other. (route, label, icon)
 TRADE_CHILDREN = [
-    ("/trade", "Overview", "query_stats"),
-    ("/trade/evidence", "Evidence", "fact_check"),
-    ("/trade/board", "Rank Board", "leaderboard"),
-    ("/trade/plan", "Trade Plan", "assignment"),
+    _row("/trade", "query_stats"),
+    _row("/trade/evidence", "fact_check"),
+    _row("/trade/board", "leaderboard"),
+    _row("/trade/plan", "assignment"),
 ]
 
 # Flat top-level items (single-page apps). (route, label, icon)
 FLAT_NAV = [
-    ("/desk", "Desk", "space_dashboard"),
+    _row("/desk", "space_dashboard"),
     # The macro tile board, out of Trend & Sentiment on 2026-12-05 (the owner's
     # ask) into the landing block, directly under the Desk.
-    ("/market", "Market Dashboard", "dashboard"),
+    _row("/market", "dashboard"),
     # The Symbol Dossier: one screen per ticker. It joins the Desk in the
     # caption-less leading block (NAV_SECTIONS) — Desk answers "what is
     # happening", Symbol answers "tell me about X", and those are the two entry
     # points; everything else in the rail is a workflow step.
-    ("/symbol", "Symbol", "manage_search"),
+    _row("/symbol", "manage_search"),
     # Promoted out of the Options tab strip on 2026-09-13: it sits in the rail
     # directly under the Options group and above Trade Analyzer. It is a
     # one-symbol "which structure fits?" tool, used on its own rather than as a
     # step you tab into from the Scanner.
-    ("/options/swing", "Strategy Finder", "swap_vert"),
-    ("/portfolio", "Portfolio", "account_balance"),
+    _row("/options/swing", "swap_vert"),
+    _row("/portfolio", "account_balance"),
 ]
 
 # "More" is a menu GROUP for reports / documentation. Its tab strip is
 # MORE_CHILDREN + SETTINGS_CHILDREN, so User Manuals renders as a flat PEER tab
 # of EOD Report — the old indented sub-group is retired. (route, label, icon)
 MORE_CHILDREN = [
-    ("/eod", "EOD Report", "summarize"),
-    ("/blog", "Blog", "article"),
-    ("/social", "Social Cards", "share"),
-    ("/model-health", "Model Health", "monitor_heart"),
+    _row("/eod", "summarize"),
+    _row("/blog", "article"),
+    _row("/social", "share"),
+    _row("/model-health", "monitor_heart"),
 ]
 
 # Sub-menu items that used to nest under the Settings entry; Settings is now a
 # standalone rail page (SYSTEM_RAIL), so this renders as a More tab. (route, label, icon)
 SETTINGS_CHILDREN = [
-    ("/manuals", "User Manuals", "menu_book"),
+    _row("/manuals", "menu_book"),
 ]
 
 # Standalone MAIN-MENU (rail) pages pinned to the BOTTOM of the drawer (2026-08-12).
@@ -210,9 +217,9 @@ SETTINGS_CHILDREN = [
 # active wash is unreachable by construction, since ``active`` is always the
 # route of a shell page being rendered and this route renders none.
 SYSTEM_RAIL = [
-    ("/status", "System Status", "monitor_heart"),
-    ("/settings", "Settings", "settings"),
-    ("/terminate", "Stop All Services", "power_settings_new"),
+    _row("/status", "monitor_heart"),
+    _row("/settings", "settings"),
+    _row("/terminate", "power_settings_new"),
     (LOGOUT_ROUTE, "Sign out", "logout"),
 ]
 

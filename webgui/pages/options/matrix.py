@@ -13,6 +13,7 @@ cadence, so its age is a real reading rather than a number that says nothing.
 """
 from __future__ import annotations
 
+import screen_names
 from urllib.parse import quote as _quote
 
 import bus_client
@@ -299,7 +300,7 @@ def render():
     # only where ``/symbol`` exists, and it names itself in its own tooltip.
     linked = _shell.can_navigate(DOSSIER_ROUTE)
     with kit.page():
-        kit.header("Opportunity Board", view=VIEW, stale=True)
+        kit.header(screen_names.name("/options/matrix"), view=VIEW, stale=True)
         with ui.row().classes("w-full items-center gap-2 flex-wrap"):
             status = kit.status_line(_copy.WAITING_OPTIONS)
             ui.space()

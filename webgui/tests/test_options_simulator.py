@@ -1016,7 +1016,7 @@ def test_the_simulator_frame_is_the_kit_and_carries_no_surface_of_its_own():
     import inspect
     src = inspect.getsource(sim.render)
     assert "kit.page()" in src
-    assert 'kit.header("Simulator", view="options:sim_meta", stale=False)' in src
+    assert 'kit.header(screen_names.name("/options/simulator"), view="options:sim_meta", stale=False)' in src
     # The page-scoped escape hatch and its scope hook go: ``APP_FIELD_CSS`` is
     # the identical block under ``.ns-app``, injected app-wide by BOTH
     # entrypoints, so a per-page copy is a second one free to drift.

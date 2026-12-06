@@ -41,6 +41,7 @@ underneath — which is precisely the ``outer`` / ``content`` split ``kit.region
 formalises, so the scroller moves INSIDE ``region.content`` rather than becoming
 it. The sibling rotation screens each had the bug this page did not.
 """
+import screen_names
 import datetime
 from time import monotonic
 
@@ -286,7 +287,7 @@ def render():
         # tape is open and every 5 min when it is closed
         # (``sentiment_svc.scheduler.bullbear_due``), so both of
         # ``alerts.stale_after``'s thresholds are honest here.
-        head = kit.header("Bull / Bear Map", view=VIEW, stale=True)
+        head = kit.header(screen_names.name("/sentiment/bullbear"), view=VIEW, stale=True)
         # Not drawn on the public live origin — see shell.may_enqueue.
         if _may_enqueue:
             with head.actions:

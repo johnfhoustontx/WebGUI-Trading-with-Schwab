@@ -1588,7 +1588,7 @@ def _patch_stamp_bus(monkeypatch, read_meta):
 def test_the_dossier_frame_is_the_kit_and_carries_no_surface_of_its_own():
     src = _function_source("render")
     assert "kit.page()" in src
-    assert 'kit.header("Symbol", view=HEADER_VIEW, stale=True)' in src
+    assert 'kit.header(screen_names.name("/symbol"), view=HEADER_VIEW, stale=True)' in src
     # The console's ground, its display face and its accent rules are gone.
     for token in ("CONSOLE_PAGE", "CONSOLE_CARD", "CONSOLE_DISPLAY",
                   "CONSOLE_FONT_HEAD_HTML", "CONSOLE_RULE"):

@@ -18,6 +18,7 @@ standard): the header line carries the Updated stamp and the page actions
 (Reset first, the primary manage cycle last), one region covers everything a
 refresh replaces, and Reset asks before it clears the book.
 """
+import screen_names
 import bus_client
 from pages import fmt as _fmt
 from pages.fmt import round_or_none as _round  # the ONE copy (pages/fmt.py)
@@ -228,7 +229,7 @@ def render():
     """Paper Account: the header line's actions, the account cards, the open
     positions and fills, and the book's own analytics (bus-fed)."""
     with kit.page():
-        head = kit.header("Paper Account", view="options:paper_account")
+        head = kit.header(screen_names.name("/options/portfolio"), view="options:paper_account")
         with head.actions:
             # Danger first, primary last: Reset clears the whole book, and the
             # manage cycle is the one action this page is usually opened for.

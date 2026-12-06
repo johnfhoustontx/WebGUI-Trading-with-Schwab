@@ -32,6 +32,7 @@ the client connects, and never writes it.
 """
 from __future__ import annotations
 
+import screen_names
 import datetime as dt
 import logging
 import time
@@ -59,7 +60,7 @@ from .pub_chain_view import (LEG_SCROLL, LEG_TABLE_MIN, ladder_strikes,
 
 log = logging.getLogger(__name__)
 
-TITLE = "Simulator"
+TITLE = screen_names.name("/options/simulator")
 DEFAULT_STRATEGY = "PCS"
 POLL_SEC = 1.0
 #: Quiet time after the last edit or slider step before a sweep is asked for -

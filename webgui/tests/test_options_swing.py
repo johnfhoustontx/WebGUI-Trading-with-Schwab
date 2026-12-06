@@ -1997,7 +1997,7 @@ def test_the_finder_frame_is_the_page_kit_and_names_the_page():
     dead-space cleanup."""
     src = inspect.getsource(swing.render)
     assert "kit.page()" in src
-    assert 'kit.header("Strategy Finder", view=SWING_VIEW, stale=False)' in src
+    assert 'kit.header(screen_names.name("/options/swing"), view=SWING_VIEW, stale=False)' in src
     # The page's own link styling goes with it.
     assert not hasattr(swing, "CHANGE_LINK")
 

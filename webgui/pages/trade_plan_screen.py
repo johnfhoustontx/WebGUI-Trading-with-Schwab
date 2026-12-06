@@ -9,6 +9,7 @@ Both are always rendered. A blocked side with its reasons is a research finding,
 and hiding it would leave the screen looking like the model simply had nothing
 to say — which is a different claim entirely.
 """
+import screen_names
 from nicegui import ui
 
 from pages import fmt
@@ -53,7 +54,7 @@ _CALC_NO_STRUCTURE_TIP = (
 
 
 def render():
-    sh.page(_build, "Trade Plan")
+    sh.page(_build, screen_names.name("/trade/plan"))
 
 
 def _build(state, refs):

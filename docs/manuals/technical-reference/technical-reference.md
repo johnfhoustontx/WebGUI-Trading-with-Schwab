@@ -33,13 +33,13 @@ Use this map to get from a screen to its numbers. Menu order matches the rail.
 | **Net Premium & Flow** | *GEX / Gamma* (the premium series behind Flow and Net Prem, and the open interest the Open Interest tab maps) |
 | **Opportunity Board** | *GEX / Gamma* (the flip and flow series) · *Options Scoring* (its signal counts) |
 | **Flow Alerts** | *GEX / Gamma* (the premium series, **Hedging-flow model (HIRO)** for the two hedging alerts, and **Bought / sold estimate on flow alerts**) · *Constants Appendix* (detector thresholds) |
-| **Market Dashboard** | *Architecture Overview* — the board normalizes and colours quotes rather than deriving anything |
+| **Macro Board** | *Architecture Overview* — the board normalizes and colours quotes rather than deriving anything |
 | **Sentiment** | *Sentiment Calculations*, including the composite blend, the intraday trend, and the blended market regime |
 | **Sector & Industry** | *Sentiment Calculations* → **Sector Performance** |
 | **Sector Rotation** · **RRG** | *Sentiment Calculations* → **Rotation** |
 | **Momentum** | *Sentiment Calculations* (the nightly cascade; see also the cadence table) |
 | **Calculator** · **Simulator** | *Black-Scholes & the Simulator* |
-| **Market Scanner** | *Options Scoring* · *Technical Indicators* |
+| **Option Signals** | *Options Scoring* · *Technical Indicators* |
 | **Strategy Finder** | *Options Scoring* (the Fit + Quality score) |
 | **Expected Move** | *Options Scoring* → **Expected move and IV analysis** |
 | **Captured Signals** · **Paper Ledger** · **Paper Account** | *Options Scoring* (entry quality) · *Rescue Tested Trades* (the management rules) · *Debit exit rules* (the Ledger's debit rows) · *Trade ideas in the Paper Ledger* (its tagged idea rows) · *The daily 0-DTE condor in the Paper Ledger* (its SPY condor rows) |
@@ -296,7 +296,7 @@ Redis backbone. No two Tier-2 services talk to each other directly.
 | options_svc | 8211 | Scans, paper trading, gamma collection, flow alerts, calculator, simulator, expected move, rescue. |
 | portfolio_svc | 8212 | Holdings, sectors, performance, live P&L stream. |
 | trade_svc | 8213 | On-demand single-symbol analysis + deep dive; the daily watchlist dividend pull. |
-| market_svc | 8215 | Live macro-ticker Market Dashboard (~3 s RTH poll), and its fund tiles' top holdings for the hover card (`cache:market:holdings`, one quote request every 15 s in the session, 300 s outside it). Its /ES, /NQ, /YM and /RTY tiles quote the front-month contract: quarterly (H, M, U, Z), expiring the third Friday of the month or the session before when that Friday is a closure, and switched `[futures] roll_days_before_expiry` days (8) before expiry — `shared/futures.py`. Each published tile also carries `chart_symbol` and `chart_embed` for the hover chart (see *Tile charts (Macro Board)*). |
+| market_svc | 8215 | Live macro-ticker Macro Board (~3 s RTH poll), and its fund tiles' top holdings for the hover card (`cache:market:holdings`, one quote request every 15 s in the session, 300 s outside it). Its /ES, /NQ, /YM and /RTY tiles quote the front-month contract: quarterly (H, M, U, Z), expiring the third Friday of the month or the session before when that Friday is a closure, and switched `[futures] roll_days_before_expiry` days (8) before expiry — `shared/futures.py`. Each published tile also carries `chart_symbol` and `chart_embed` for the hover chart (see *Tile charts (Macro Board)*). |
 | news_svc | 8216 | Market News: polls free public RSS / Google News / Yahoo / SEC EDGAR feeds and the economic calendar (Fed, BLS, BEA, FRED, Nasdaq) into `news.db`. No Schwab, no Claude, no proxy. |
 | blog_svc | 8217 | The site Blog: cleans an uploaded HTML document, keeps drafts and entries in `blog.db` and the files beside it, and writes published entries into the served site. No Schwab, no Claude, no proxy; the one outside request is the typeface copy from Google Fonts at upload. |
 | xfeed_svc | 8219 | The X Feed: polls the FxEmbed API for the watched X accounts into `xfeed.db` (the standalone Node feed's schema), publishes the newest posts and the accounts, and answers the page's per-request queries. No Schwab, no Claude, no proxy; the one outside host is `api.fxtwitter.com`. |
@@ -363,7 +363,7 @@ What counts as a usable copy when the mode is `on`:
 | Daily price bars | The same symbol and range was already fetched in the same part of the day: before the open, during the session, or after the bar settles (`bars.settle_min`, 10 minutes after the close). During the session the stored series is re-served for at most `bars.session_ttl_sec` (1,740 s); with `bars.today_bar = "quote"` today's bar is rebuilt from the live quote instead. |
 
 Intraday price bars are never stored. A caller can state its own limit with
-`maxAge=<seconds>` (`maxAge=0` always fetches); the Market Dashboard's 3-second quote
+`maxAge=<seconds>` (`maxAge=0` always fetches); the Macro Board's 3-second quote
 poll sends 1.
 
 Rules that hold in every case:
@@ -1276,7 +1276,7 @@ composite = 0.7 · quality + 0.3 · fit
 rewards a **wide** profit zone (breakeven spread ÷ 1-σ move). Both are measured in units
 of the 1-σ move **to that candidate's own expiry** — daily expected move × √DTE, floored
 at one day — so a 30-DTE breakeven is judged against a 30-day move, not a 1-day one.
-The **Market Scanner's Directional tab** scores its single-leg candidates the same way
+The **Option Signals' Directional tab** scores its single-leg candidates the same way
 (`run_full_scan` passes the same `daily_move`), so one candidate scores identically on
 both pages; in either, a candidate without a usable DTE falls back to one move at its
 scan window's DTE minimum. The Scanner's **other structures** (below; listed in the same
@@ -1354,7 +1354,7 @@ Income Window keeps `every_expiry=False`.
 `screen_spreads` receives no earnings date, and every candidate the drop would have
 removed — `earnings_gate_applies(trade_type, dte)` and `check_earnings_conflict(date,
 latest leg expiry)` — keeps its place and gains `spans_earnings: True` plus
-`earnings_date`. The Income Window keeps the default `"drop"`, and the Market Scanner's
+`earnings_date`. The Income Window keeps the default `"drop"`, and the Option Signals screen's
 `run_full_scan` still drops inside `screen_spreads`.
 
 **The chain.** `compute.fetch_scan_chain(symbol, dte_max)` serves every `swing_scan`
@@ -1589,7 +1589,7 @@ because the composite is recomputed from scratch on every scan, so a point or tw
 movement between scans is noise. A trend is only ever computed within one setup, so
 the credit-spread composite and the Directional tab's Fit + Quality score never meet.
 
-### Other structures on the Market Scanner
+### Other structures on the Option Signals screen
 
 Since 2026-10-06 each scan also builds, for the 0-DTE window (DTE 0–4) and the Swing
 window (DTE 5–15), every structure that is not a credit spread
@@ -4511,7 +4511,7 @@ either way - distinct from `TIME_STOP`, which means DTE <= `cut_dte` **and**
 underwater, and for a captured signal also held at least `[stops]
 time_stop_min_hold_min` (30) minutes since `first_seen_ts`; the paper Account and
 the Ledger pass no holding time and keep the plain rule), and the `dte_at_entry > exit_dte` condition is load-bearing: the
-Market Scanner's Directional tab scans **DTE 0-4** and **DTE 5-15**, so every
+Option Signals' Directional tab scans **DTE 0-4** and **DTE 5-15**, so every
 debit it can produce arrives inside 21 days and an unguarded rule would close
 100% of them on the following cycle. Those positions are bounded by their target
 and by the expiry settlement instead. An unknown `dte_at_entry` declines the exit.

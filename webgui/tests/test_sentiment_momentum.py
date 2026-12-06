@@ -306,7 +306,7 @@ def test_the_momentum_frame_is_the_kit_and_carries_no_surface_of_its_own():
     that says nothing."""
     src = inspect.getsource(sm)
     assert "kit.page()" in src
-    assert 'kit.header("Momentum", view=VIEW, stale=False)' in src
+    assert 'kit.header(screen_names.name("/sentiment/momentum"), view=VIEW, stale=False)' in src
     assert "kit.region(" in src
     # The page-scoped ground, the two faces and the warm-neutral ladder are
     # gone. Read off the NAMES the module binds rather than the source text, so

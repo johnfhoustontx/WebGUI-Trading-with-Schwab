@@ -41,6 +41,7 @@ persists across navigation (single-user). The pure display builders
 (``proxy_status``/``stream_status``/``suggestion_text``/``status_line``) are
 unit-tested.
 """
+import screen_names
 import logging
 import time
 import uuid
@@ -556,7 +557,7 @@ def render():
         # stamp that may go amber nightly on a healthy stack is worse than no
         # stamp at all, and the nav badge's own threshold is where that
         # contradiction gets settled — not here.
-        head = kit.header("Portfolio", view=VIEW, stale=False)
+        head = kit.header(screen_names.name("/portfolio"), view=VIEW, stale=False)
         with head.actions:
             refresh_btn = kit.button("Refresh", kind="secondary", icon="refresh")
 

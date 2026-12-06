@@ -39,6 +39,7 @@ through ``news_view.safe_href``). This module calls ``ui.html`` nowhere.
 """
 from __future__ import annotations
 
+import screen_names
 import bus_client
 from nicegui import context, run
 from shared.symbols import clean_symbol
@@ -49,7 +50,7 @@ from pages import ui_kit as kit
 from pages.ui_guard import guard_async
 from pages.view_watch import watch_view
 
-TITLE = "Market News"
+TITLE = screen_names.name("/news")
 # The private page's own empty-feed line, never a copy of it.
 EMPTY_FEED = news.EMPTY_FEED
 

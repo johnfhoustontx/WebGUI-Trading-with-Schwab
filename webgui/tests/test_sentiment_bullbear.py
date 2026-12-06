@@ -138,7 +138,8 @@ def test_the_page_imports_nothing_below_tier_one():
     # engine, no proxy, no ``sys.path`` glue.
     assert got <= {"datetime", "time", "bus_client", "nicegui", "pages", "shell",
                    "pages.options", "pages.options.theme", "pages.rotation_view",
-                   "pages.ui_guard", "pages.ui_kit"}
+                   "pages.ui_guard", "pages.ui_kit",
+                   "screen_names"}   # the screen's one name: pure data (UI-01)
 
 
 # ── the two clocks ───────────────────────────────────────────────────────────
@@ -686,7 +687,7 @@ def test_the_bullbear_frame_is_the_kit_and_carries_no_surface_of_its_own():
     thresholds — 600 s in session, 45 min out of it — are honest."""
     src = inspect.getsource(P)
     assert "kit.page()" in src
-    assert 'kit.header("Bull / Bear Map", view=VIEW, stale=True)' in src
+    assert 'kit.header(screen_names.name("/sentiment/bullbear"), view=VIEW, stale=True)' in src
     assert "kit.region(" in src
     # The page-scoped ground, the two faces and the warm-neutral ladder are
     # gone. Read off the NAMES the module binds and uses rather than the source
