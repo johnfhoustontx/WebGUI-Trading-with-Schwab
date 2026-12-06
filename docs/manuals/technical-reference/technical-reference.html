@@ -1011,12 +1011,17 @@ cd webgui ; ..\.venv/bin/python -m pytest -q
   <code>DELETE</code> reuses pages without shrinking the file — reclaim space with the offline
   <code>tools/vacuum_gex.py</code> (or <strong>Settings → Maintenance → Vacuum GEX history DB</strong>), which
   refuses to run while the collector is active.</li>
-<li><strong><code>gex_archive.db</code> grows on purpose.</strong> The Gamma Archive
-  (<code>tools/archive_gex.py</code>, 17:00 CT on weekdays) copies each closed session out of
-  <code>gex_history.db</code> before the purge reaches it, and nothing ever purges it. It keeps
-  a row every 5 minutes for strikes within 15% of spot (<code>config/gex_archive.toml</code>,
-  <strong>Settings → Configuration → Gamma Archive</strong>), about 54 MB a session. A night it
-  misses is caught up on the next run while the live store still holds the session.</li>
+<li><strong>The Gamma Archive grows on purpose.</strong> <code>tools/archive_gex.py</code> (17:00 CT on
+  weekdays) copies each closed session out of <code>gex_history.db</code> before the purge
+  reaches it, and nothing ever purges it. It keeps a row every 5 minutes for strikes
+  within 15% of spot (<code>config/gex_archive.toml</code>, <strong>Settings → Configuration → Gamma
+  Archive</strong>), about 54 MB a session. A night it misses is caught up on the next run
+  while the live store still holds the session. Since December 2026 each session goes
+  to its month's file, <code>options-scanner/gex_archive_months/YYYY-MM.db</code>; the single
+  <code>gex_archive.db</code> written before then is kept, read and never written again. The
+  readers (Model Health's Alert quality) read every file. A closed month never
+  changes, so the nightly backup hard-links it from the night before instead of
+  copying it again.</li>
 </ul>
 <hr />
 <h1 id="architecture-overview">Architecture Overview</h1>

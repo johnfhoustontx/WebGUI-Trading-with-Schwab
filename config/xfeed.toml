@@ -47,6 +47,12 @@ enabled = true           # false: the public page shows no posts at all
 groups = ["*"]           # "*" = every watched account; or group names, e.g. ["Macro", "News"]
 ungrouped = true         # with named groups: also the accounts in no group
 
+[retention]
+# How long a post is kept. Older posts, and the gaps that end before them, are
+# deleted for good at most once an hour (45 days chosen 2026-12-06). 0 keeps
+# every post. The store no longer keeps FxEmbed's raw answer for each post.
+posts_days = 45
+
 # The feed's new posts to a Discord channel (services/xfeed_svc/discord_feed.py): the
 # same posts the app gets on each poll. Each goes to the channel once, as a plain
 # link on the FxEmbed host below, and Discord draws the post (text, images, video,

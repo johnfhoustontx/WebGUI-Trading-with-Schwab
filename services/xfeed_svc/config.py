@@ -51,6 +51,11 @@ DEFAULTS = {
         "groups": ["*"],
         "ungrouped": True,
     },
+    # How long a post is kept (audit DB-04; the owner chose 45 days on
+    # 2026-12-06). 0 keeps every post. Pruned at most hourly.
+    "retention": {
+        "posts_days": 45,
+    },
     # The feed's new posts to a Discord channel as FxEmbed links (discord_feed.py). Ships OFF.
     # The webhook is NOT here: it is a secret, routes.x_feed.discord in
     # shared/notifications.json, and there is no fall back to another webhook.

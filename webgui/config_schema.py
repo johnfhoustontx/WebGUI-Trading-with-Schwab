@@ -4297,6 +4297,12 @@ _XFEED = ConfigFile(
             Field("public.ungrouped", "Also accounts in no group",
                   "Used only when Groups shown names groups rather than *.", kind="bool"),
         )),
+        Section("Retention", "How long the feed keeps the posts it has read.", (
+            Field("retention.posts_days", "Keep posts for",
+                  "Older posts are deleted for good, at most once an hour. "
+                  "0 keeps every post.",
+                  kind="int", unit="days", min=0, max=36500, step=1),
+        )),
         Section("Discord", "The feed's new posts, the same ones the app gets on each poll, sent "
                 "to a Discord channel, each once, as a link Discord draws the post from. Never an "
                 "account's first page when it is added. The channel's webhook is set on the server, "

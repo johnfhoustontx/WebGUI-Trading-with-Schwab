@@ -272,7 +272,11 @@ class Store:
                     p["origin"], p["type"], p.get("text"), p.get("author_name"), p.get("author_handle"),
                     p.get("author_avatar"), p.get("url"),
                     _dumps(p.get("cashtags") or []), _dumps(p.get("media") or []),
-                    _dumps(p.get("quote")), _dumps(p.get("counts") or {}), _dumps(p.get("raw"))))
+                    _dumps(p.get("quote")), _dumps(p.get("counts") or {}),
+                    # ``raw`` (FxEmbed's whole answer) is no longer kept: nothing
+                    # read it, and it was 90 of the store's 146 MB (audit DB-04).
+                    # The column stays for the Node app's schema.
+                    None))
                 n += cur.rowcount
             return n
 
@@ -421,6 +425,32 @@ class Store:
         never live again, so its record is no longer needed to stop a resend."""
         with self._write() as c:
             return c.execute("DELETE FROM discord_sent WHERE queued_at < ?", (before,)).rowcount
+
+    def prune_posts(self, *, before) -> int:
+        """Delete the posts older than ``before`` (ms) and the gaps that end
+        before it; the number of posts deleted. A post is old when BOTH its
+        feed time and the time it was stored are: an old post seen again (a
+        pinned one) is stored again as a hidden row and kept, so it is not
+        deleted and stored again on every poll (audit DB-04)."""
+        with self._write() as c:
+            n = c.execute("DELETE FROM posts WHERE sort_at < ? AND first_seen_at < ?",
+                          (before, before)).rowcount
+            c.execute("DELETE FROM gaps WHERE to_at < ?", (before,))
+        return n
+
+    def drop_raw_once(self) -> bool:
+        """Empty the ``raw`` column and compact the file, the first time only
+        (remembered in ``settings``). True when it ran."""
+        if self.get_setting("raw_dropped"):
+            return False
+        with self._write() as c:
+            c.execute("UPDATE posts SET raw = NULL WHERE raw IS NOT NULL")
+        with self._lock:
+            self._c.execute("VACUUM")
+            # In WAL mode the main file shrinks only once the log is written back.
+            self._c.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        self.set_setting("raw_dropped", True)
+        return True
 
     def get_setting(self, key, fallback=None):
         with self._lock:

@@ -2436,8 +2436,9 @@ them name a ticker?"</em> without leaving the app or signing in to X.</p>
 <h3 id="where-the-data-comes-from_7">Where the data comes from</h3>
 <p>The <code>xfeed_svc</code> service checks every watched account through the FxEmbed API (not X
 itself) once per interval — 60 seconds by default, set in <strong>Settings → Configuration</strong>
-— and keeps every post in its own store. The page shows the newest few hundred live
-and asks the service for anything filtered or older.</p>
+— and keeps each post in its own store for 45 days (<strong>Settings → Configuration →
+X feed → Retention</strong>; 0 keeps every post). The page shows the newest few hundred live
+and asks the service for anything filtered or older, back to that limit.</p>
 <h3 id="reading-the-screen_5">Reading the screen</h3>
 <ul>
 <li><strong>Each post is one line</strong>: the time (Central), <strong>POST</strong>, <strong>RT</strong> (a repost) or

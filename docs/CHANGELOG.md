@@ -4,7 +4,25 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-06 (**Thirteenth batch of audit fixes: timeouts, deadlines and repeated fetches, IO-05 and API-03..07.**)
+**Last updated:** 2026-12-06 (**Fourteenth batch of audit fixes: two stores that grew forever, DB-04 and DB-05.**)
+
+- **DB-04, the X Feed keeps 45 days.** Each post stored FxEmbed's whole answer in
+  `raw`, which nothing read: 90 of the store's 146 MB. New posts are stored
+  without it, the stored copies are dropped once and the file compacted, and
+  posts and gaps older than 45 days are deleted hourly
+  (`config/xfeed.toml [retention] posts_days`, the owner's choice; 0 keeps them
+  all). An original older than the window is not shown as new when it reappears
+  (a pinned post).
+- **DB-05, the Gamma Archive is one file per month.** It grew 54 MB a session in
+  one file, copied whole into each of seven backup generations (1.7 GB of a
+  5.6 GB generation, 84 GB free). Sessions now go to
+  `options-scanner/gex_archive_months/YYYY-MM.db`; the old `gex_archive.db` is
+  kept as it is and still read. The nightly backup hard-links an archive file
+  that has not changed since the last clean generation, so a closed month takes
+  its space once (the owner's choice). Restore, the standby sync and the offsite
+  upload are unchanged.
+
+**Prior —** 2026-12-06 (**Thirteenth batch of audit fixes: timeouts, deadlines and repeated fetches, IO-05 and API-03..07.**)
 
 - **IO-05, Redis calls time out.** Every real bus connection waits at most 3 s
   on the socket and 2 s to connect (`config/services.toml [redis]`). A Redis

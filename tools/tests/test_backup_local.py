@@ -715,3 +715,92 @@ def test_copied_neighbour_files_keep_only_the_owner_exec_bit(tmp_path):
     base = out / bl.NEIGHBOURS_DIR / "cos-hub" / "dir"
     assert (base / "run.sh").stat().st_mode & 0o777 == 0o700
     assert (base / "app.py").stat().st_mode & 0o777 == 0o600
+
+
+# ── an unchanged archive file is linked, not copied again (audit DB-05) ──────
+MONTH = "options-scanner/gex_archive_months/2026-11.db"
+
+
+def _store(path, rows=1):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    con = sqlite3.connect(path)
+    con.execute("CREATE TABLE IF NOT EXISTS t (x)")
+    con.executemany("INSERT INTO t VALUES (?)", [(i,) for i in range(rows)])
+    con.commit()
+    con.close()
+
+
+def _run(tmp_path, monkeypatch, stamp):
+    monkeypatch.setattr(bl, "REPO_ROOT", tmp_path / "repo")
+    monkeypatch.setattr(bl, "DATA_TREES", ())
+    monkeypatch.setattr(bl, "EXTRA_FILES", ())
+    monkeypatch.setattr(bl, "backup_redis", lambda dst: (True, "stubbed"))
+
+    class _Now(bl.dt.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return cls.fromisoformat(stamp)
+    monkeypatch.setattr(bl.dt, "datetime", _Now)
+    assert bl.main(["--dest", str(tmp_path / "out"), "--no-offsite"]) == 0
+    return tmp_path / "out" / f"{bl.ENV_NAME}_{_Now.now().strftime('%Y-%m-%d_%H%M')}"
+
+
+def test_an_unchanged_month_file_is_hard_linked_from_the_last_generation(tmp_path, monkeypatch):
+    _store(tmp_path / "repo" / MONTH)
+    _store(tmp_path / "repo" / "data" / "live.db")
+    first = _run(tmp_path, monkeypatch, "2026-12-07 20:00")
+    second = _run(tmp_path, monkeypatch, "2026-12-08 20:00")
+    assert os.path.samefile(first / MONTH, second / MONTH)
+    assert not os.path.samefile(first / "data/live.db", second / "data/live.db")
+    assert bl.verify(second / MONTH) == "ok"
+
+
+def test_a_changed_month_file_is_backed_up_again(tmp_path, monkeypatch):
+    src = tmp_path / "repo" / MONTH
+    _store(src)
+    first = _run(tmp_path, monkeypatch, "2026-12-07 20:00")
+    _store(src, rows=3)
+    os.utime(src, ns=(src.stat().st_mtime_ns + 10**9,) * 2)
+    second = _run(tmp_path, monkeypatch, "2026-12-08 20:00")
+    assert not os.path.samefile(first / MONTH, second / MONTH)
+    con = sqlite3.connect(f"file:{second / MONTH}?mode=ro&immutable=1", uri=True)
+    assert con.execute("SELECT COUNT(*) FROM t").fetchone()[0] == 4
+    con.close()
+
+
+def test_a_generation_that_did_not_finish_clean_is_never_linked_from(tmp_path, monkeypatch):
+    _store(tmp_path / "repo" / MONTH)
+    first = _run(tmp_path, monkeypatch, "2026-12-07 20:00")
+    (first / bl.OK_MARKER).unlink()
+    second = _run(tmp_path, monkeypatch, "2026-12-08 20:00")
+    assert not os.path.samefile(first / MONTH, second / MONTH)
+
+
+def test_a_store_with_unwritten_changes_in_its_wal_is_backed_up_again(tmp_path, monkeypatch):
+    src = tmp_path / "repo" / MONTH
+    _store(src)
+    first = _run(tmp_path, monkeypatch, "2026-12-07 20:00")
+    wal = src.with_name(src.name + "-wal")
+    wal.write_bytes(b"x" * 10)
+    assert not bl.unchanged_since(src, first / MONTH)
+    wal.write_bytes(b"")
+    assert bl.unchanged_since(src, first / MONTH)
+
+
+def test_only_the_archive_files_are_ever_linked():
+    assert bl.linkable("options-scanner/gex_archive.db")
+    assert bl.linkable(MONTH)
+    assert not bl.linkable("options-scanner/data/gex_history.db")
+    assert not bl.linkable("options-scanner/gex_archive_months_x/2026-11.db")
+
+
+def test_a_failed_link_falls_back_to_a_full_copy(tmp_path, monkeypatch):
+    _store(tmp_path / "repo" / MONTH)
+    first = _run(tmp_path, monkeypatch, "2026-12-07 20:00")
+
+    def no_link(*a, **k):
+        raise OSError("cross-device")
+    monkeypatch.setattr(bl.os, "link", no_link)
+    second = _run(tmp_path, monkeypatch, "2026-12-08 20:00")
+    assert not os.path.samefile(first / MONTH, second / MONTH)
+    assert bl.verify(second / MONTH) == "ok"

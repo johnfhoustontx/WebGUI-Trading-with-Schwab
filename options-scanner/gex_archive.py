@@ -22,6 +22,11 @@ from shared import market_calendar as mc
 from shared.config_toml import toml_loader
 
 DB_PATH = Path(__file__).parent / "gex_archive.db"
+# One file per month from December 2026 (audit DB-05): a closed month never
+# changes again, so each backup generation hard-links it from the one before
+# instead of copying it. ``DB_PATH`` holds every session up to the switch and
+# is read, never written, from then on.
+MONTHS_DIR = Path(__file__).parent / "gex_archive_months"
 
 DEFAULTS = {
     "enabled": True,
@@ -214,4 +219,55 @@ def archive_new_sessions(source, archive, now, code_version=None) -> list[tuple]
     for day in closed_sessions(source, now):
         if day not in held:
             done.append((day, *archive_session(source, archive, day, cfg, code_version)))
+    return done
+
+
+def month_path(day: str, root=None) -> Path:
+    """The month file a session date (``YYYY-MM-DD``) is written to."""
+    return Path(MONTHS_DIR if root is None else root) / f"{day[:7]}.db"
+
+
+def archive_files(root=None, legacy=None) -> list[Path]:
+    """Every archive file there is: the old single file first, then the month
+    files oldest first. Resolved at call time."""
+    legacy = Path(DB_PATH if legacy is None else legacy)
+    root = Path(MONTHS_DIR if root is None else root)
+    out = [legacy] if legacy.is_file() else []
+    if root.is_dir():
+        out += sorted(p for p in root.glob("*.db") if p.is_file())
+    return out
+
+
+def archived_dates_in(paths) -> set[str]:
+    """The sessions held across ``paths``, each opened read-only."""
+    held = set()
+    for path in paths:
+        conn = sqlite3.connect(f"file:{Path(path).as_posix()}?mode=ro", uri=True)
+        try:
+            if conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' "
+                            "AND name = 'archived_sessions'").fetchone():
+                held |= archived_dates(conn)
+        finally:
+            conn.close()
+    return held
+
+
+def archive_into_months(source, now, code_version=None, root=None, legacy=None) -> list[tuple]:
+    """Archive every closed session no archive file holds, each into its month's
+    file, oldest first. Returns ``(date, snapshot_rows, term_rows)`` for each."""
+    cfg = settings()
+    if not cfg["enabled"]:
+        return []
+    held = archived_dates_in(archive_files(root, legacy))
+    done = []
+    for day in closed_sessions(source, now):
+        if day in held:
+            continue
+        path = month_path(day, root)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        archive = connect_archive(path)
+        try:
+            done.append((day, *archive_session(source, archive, day, cfg, code_version)))
+        finally:
+            archive.close()
     return done

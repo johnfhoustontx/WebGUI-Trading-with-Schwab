@@ -1635,8 +1635,9 @@ them name a ticker?"* without leaving the app or signing in to X.
 
 The `xfeed_svc` service checks every watched account through the FxEmbed API (not X
 itself) once per interval — 60 seconds by default, set in **Settings → Configuration**
-— and keeps every post in its own store. The page shows the newest few hundred live
-and asks the service for anything filtered or older.
+— and keeps each post in its own store for 45 days (**Settings → Configuration →
+X feed → Retention**; 0 keeps every post). The page shows the newest few hundred live
+and asks the service for anything filtered or older, back to that limit.
 
 ### Reading the screen
 

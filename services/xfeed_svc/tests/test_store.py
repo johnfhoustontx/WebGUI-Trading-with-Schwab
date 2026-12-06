@@ -247,7 +247,7 @@ def test_concurrent_threads_do_not_error(tmp_path):
 
 
 def test_failed_write_rolls_back_and_store_stays_usable(repo):
-    bad = make_post(raw={"x": object()})  # json cannot encode it
+    bad = make_post(counts={"x": object()})  # json cannot encode it
     with pytest.raises(TypeError):
         repo.insert_posts([make_post(), bad])
     assert repo.query_feed() == []

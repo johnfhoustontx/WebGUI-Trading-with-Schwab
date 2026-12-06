@@ -1414,7 +1414,8 @@ on a phone). All times are Central, on a 24-hour clock.
   one to filter by it, again to clear. At the right: how many posts are shown
   (**300+** means there are older ones).
 - **Load older posts** at the bottom (it also loads by itself as you scroll
-  near it) reaches back through the whole history, not just the newest posts.
+  near it) reaches back through the history the feed keeps, 45 days by
+  default (**Settings → Configuration → X feed → Retention**).
 - **Accounts** — add one by **@handle** or an x.com link, with a group if you
   like (an existing group's name is offered as you type). A new account starts
   from its **next** post: what it posted before is not pulled in. Under each

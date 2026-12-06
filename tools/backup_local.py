@@ -251,6 +251,66 @@ def db_paths(root):
                   and not _excluded(p))
 
 
+# Stores that, once unchanged, are HARD-LINKED from the last clean generation
+# instead of copied again (audit DB-05). The Gamma Archive is written one file
+# per month and a closed month never changes, so seven generations hold one
+# copy of it, not seven (it was 1.7 GB of a 5.6 GB generation). Every
+# generation is still complete: a link is the same file, and pruning one
+# generation leaves the others' copy in place.
+LINK_UNCHANGED = (
+    "options-scanner/gex_archive.db",
+    "options-scanner/gex_archive_months/",
+)
+
+
+def linkable(rel) -> bool:
+    """True for a store ``LINK_UNCHANGED`` names (a file, or a folder ending /)."""
+    rel = pathlib.PurePosixPath(rel).as_posix()
+    return any(rel == x or (x.endswith("/") and rel.startswith(x)) for x in LINK_UNCHANGED)
+
+
+def unchanged_since(src, prev_copy) -> bool:
+    """True when ``src`` is exactly what ``prev_copy`` was taken from: the copy
+    carries the source's modification time (``copy_db`` stamps it), and no
+    change waits in the source's write-ahead log."""
+    try:
+        if prev_copy.stat().st_mtime_ns != src.stat().st_mtime_ns:
+            return False
+        wal = src.with_name(src.name + "-wal")
+        return not (wal.exists() and wal.stat().st_size > 0)
+    except OSError:
+        return False
+
+
+def last_clean_generation(dest_root, current):
+    """The newest generation other than ``current`` that finished clean, or None."""
+    gens = sorted((d for d in dest_root.iterdir()
+                   if d.is_dir() and d != current and (d / OK_MARKER).is_file()),
+                  reverse=True)
+    return gens[0] if gens else None
+
+
+def copy_db(src, dst, rel, prev_gen):
+    """Back up one store. Returns ``(size, linked)``. A ``linkable`` store that
+    has not changed since ``prev_gen`` took it is hard-linked from there; any
+    other, or a link that fails, goes through ``backup_db`` and, if linkable,
+    carries the source's modification time for the next night's comparison."""
+    if linkable(rel) and prev_gen is not None:
+        prev = prev_gen / rel
+        if prev.is_file() and unchanged_since(src, prev):
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            try:
+                os.link(prev, dst)
+                return dst.stat().st_size, True
+            except OSError:
+                pass
+    mtime = src.stat().st_mtime_ns
+    size = backup_db(src, dst)
+    if linkable(rel):
+        os.utime(dst, ns=(mtime, mtime))
+    return size, False
+
+
 def backup_db(src, dst):
     """Online-backup `src` to `dst`. Returns the destination size in bytes.
 
@@ -645,11 +705,12 @@ def main(argv=None):
     failures = []
     total = 0
 
+    prev_gen = last_clean_generation(dest_root, out)
     for src in db_paths(REPO_ROOT):
         rel = src.relative_to(REPO_ROOT)
         dst = out / rel
         try:
-            size = backup_db(src, dst)
+            size, linked = copy_db(src, dst, rel.as_posix(), prev_gen)
         except Exception as exc:  # noqa: BLE001
             failures.append(f"{rel}: {exc}")
             print(f"  FAIL  {rel}: {exc}")
@@ -659,7 +720,7 @@ def main(argv=None):
         flag = "ok  " if state == "ok" else "BAD "
         if state != "ok":
             failures.append(f"{rel}: integrity_check={state}")
-        print(f"  {flag}{rel}  {size:,} bytes")
+        print(f"  {flag}{rel}  {size:,} bytes{'  (linked, unchanged)' if linked else ''}")
 
     ok, detail = backup_redis(out / "redis" / f"db{REDIS_DB}.rdb")
     print(f"  {'ok  ' if ok else 'FAIL'}redis db{REDIS_DB}  {detail}")

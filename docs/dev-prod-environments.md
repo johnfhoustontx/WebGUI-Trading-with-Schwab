@@ -988,6 +988,14 @@ level 3: about 30% smaller), encrypts it and uploads it to Google Drive as
 `<generation>.tar.zst.age`. Archives from before 2026-11-11 are `.tar.age`
 (not compressed) and age out of the same rotation.
 
+**An unchanged Gamma Archive file is hard-linked, not copied** (audit DB-05,
+`backup_local.LINK_UNCHANGED`). The archive is one file per month
+(`options-scanner/gex_archive_months/YYYY-MM.db`, plus the single
+`gex_archive.db` frozen at the switch), and a file whose modification time
+matches the copy in the last generation that finished clean is linked from it.
+Every generation is still complete; `du` counts a linked file once. The copy
+carries the source's modification time on purpose: that is the comparison.
+
 Old archives are deleted from Drive **past the trash**
 (`rclone deletefile --drive-use-trash=false`). A plain delete puts the file in
 the Drive trash, which still counts against the quota: by 2026-11-11 the trash

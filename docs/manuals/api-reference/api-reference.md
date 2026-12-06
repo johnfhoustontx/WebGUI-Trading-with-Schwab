@@ -1176,7 +1176,13 @@ command_handler=handlers.handle_command, slow_commands=handlers.SLOW)`). Polls t
 no key) for each watched X account into `services/xfeed_svc/data/xfeed.db` (the
 standalone Node feed's schema: `accounts`, `posts`, `gaps`, `settings`; times in epoch
 milliseconds) and publishes two views. **No Schwab call, no Claude call, no proxy.**
-Tunables are `config/xfeed.toml` (`[fxembed]`, `[poller]`, `[views]`, `[page]`, `[public]`, `[discord]`), re-read
+Posts are kept `[retention] posts_days` (45; 0 keeps all): at the end of a poll cycle,
+at most hourly, the poller deletes posts whose feed time and stored time are both older,
+and the gaps that end before them; an original older than that window is never shown
+as new again (a pinned post is stored hidden). The `raw` column (FxEmbed's whole answer)
+is no longer written, and was emptied once, with a `VACUUM`, on the first cycle after
+2026-12-06 (`settings.raw_dropped`).
+Tunables are `config/xfeed.toml` (`[fxembed]`, `[poller]`, `[views]`, `[page]`, `[public]`, `[retention]`, `[discord]`), re-read
 every tick — except `[fxembed]`: the FxEmbed client is built once, so those keys need an
 `xfeed_svc` restart (Settings says so). The fetch deadline watchdog is `shared/http_watchdog.py`, shared with
 `news_svc`. Design: `docs/plans/2026-11-13-x-feed-design.md`.

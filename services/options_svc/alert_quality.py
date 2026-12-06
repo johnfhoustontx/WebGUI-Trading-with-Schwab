@@ -49,20 +49,32 @@ def slot(ts) -> int:
     return (t.hour * 60 + t.minute) // 5
 
 
-def _archive_path(archive_path):
-    if archive_path is not None:
-        return Path(archive_path)
-    import gex_archive
-    return Path(gex_archive.DB_PATH)
+def _archive_paths(archive_path):
+    """The archive files to read. ``None`` is every file the app's archive has
+    (the old single file and the month files, audit DB-05); a path, or a list
+    of paths, is read as given."""
+    if archive_path is None:
+        import gex_archive
+        return gex_archive.archive_files()
+    if isinstance(archive_path, (list, tuple)):
+        return [Path(p) for p in archive_path]
+    return [Path(archive_path)]
 
 
 def load_paths(archive_path=None, symbols=None, since_ts=None) -> dict:
     """``{(symbol, session date): [(ts, spot), ...]}`` from the archive's
     ``gex`` view: fetched rows with a price only.
     ``symbols`` and ``since_ts`` narrow it; a missing archive is empty."""
-    path = _archive_path(archive_path)
-    if not path.exists():
+    if symbols is not None and not symbols:
         return {}
+    out = defaultdict(list)
+    for path in _archive_paths(archive_path):
+        if path.exists():
+            _read_paths(path, symbols, since_ts, out)
+    return {key: sorted(rows) for key, rows in out.items()}
+
+
+def _read_paths(path, symbols, since_ts, out):
     conn = sqlite3.connect(f"file:{path.as_posix()}?mode=ro", uri=True)
     try:
         sql = (f"SELECT symbol, ts, spot FROM snapshots WHERE view = 'gex' "
@@ -70,17 +82,13 @@ def load_paths(archive_path=None, symbols=None, since_ts=None) -> dict:
         args = []
         if symbols is not None:
             names = sorted(symbols)
-            if not names:
-                return {}
             sql += f" AND symbol IN ({', '.join('?' * len(names))})"
             args += names
         if since_ts is not None:
             sql += " AND ts >= ?"
             args.append(int(since_ts))
-        out = defaultdict(list)
         for sym, ts, spot in conn.execute(sql + " ORDER BY symbol, ts", args):
             out[(sym, _day(ts))].append((int(ts), float(spot)))
-        return dict(out)
     finally:
         conn.close()
 

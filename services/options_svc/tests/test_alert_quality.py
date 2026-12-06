@@ -267,3 +267,27 @@ def test_evaluate_reads_one_symbol_at_a_time_from_a_floor(monkeypatch, tmp_path)
                          n_boot=cfg.bootstrap_draws())
     assert got == want
     assert got["alerts"] == 8
+
+
+# ── one archive file per month (audit DB-05) ────────────────────────────────
+def test_with_no_path_every_archive_file_is_read(tmp_path, monkeypatch):
+    import gex_archive
+    early, late = _sessions(2, first=dt.date(2026, 11, 30))     # Nov 30, Dec 1
+    legacy, months = tmp_path / "gex_archive.db", tmp_path / "months"
+    months.mkdir()
+    _archive(legacy, [("SPY", "gex", _ts(early, 10, 0), 100.0, None)])
+    _archive(months / "2026-12.db", [("SPY", "gex", _ts(late, 10, 0), 101.0, None)])
+    monkeypatch.setattr(gex_archive, "DB_PATH", legacy)
+    monkeypatch.setattr(gex_archive, "MONTHS_DIR", months)
+    assert set(aq.load_paths()) == {("SPY", early.isoformat()), ("SPY", late.isoformat())}
+    assert set(aq.load_paths(symbols={"SPY"}, since_ts=_ts(late, 0, 0))) == {
+        ("SPY", late.isoformat())}
+
+
+def test_a_session_split_across_two_files_is_one_ordered_path(tmp_path):
+    day = _sessions(1)[0]
+    a, b = tmp_path / "a.db", tmp_path / "b.db"
+    _archive(a, [("SPY", "gex", _ts(day, 10, 5), 101.0, None)])
+    _archive(b, [("SPY", "gex", _ts(day, 10, 0), 100.0, None)])
+    path = aq.load_paths([a, b])[("SPY", day.isoformat())]
+    assert [s for _t, s in path] == [100.0, 101.0]

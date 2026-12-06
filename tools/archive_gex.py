@@ -6,6 +6,10 @@ run at any time: it takes only closed sessions, and skips any it already holds.
     .venv/bin/python -X utf8 tools/archive_gex.py
     .venv/bin/python -X utf8 tools/archive_gex.py --db /path/to/gex_history.db --archive /path/to/out.db
 
+Without ``--archive`` each session goes to its month's file in
+``options-scanner/gex_archive_months/`` (audit DB-05); the single
+``gex_archive.db`` written before December 2026 is read, never written.
+
 ``--db`` reads a COPY of the store, immutably: a backup, to save sessions the live
 store has already purged. Design: docs/plans/2026-10-31-gamma-archive-design.md
 """
@@ -53,18 +57,27 @@ def open_source(db=None):
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Archive closed GEX sessions.")
     ap.add_argument("--db", help="read this COPY of gex_history.db, immutably")
-    ap.add_argument("--archive", help="write this file instead of the app's archive")
+    ap.add_argument("--archive", help="write this ONE file instead of the app's "
+                    "month files")
     args = ap.parse_args(argv)
 
     source = open_source(args.db)
-    archive = gex_archive.connect_archive(args.archive)
     try:
-        done = gex_archive.archive_new_sessions(source, archive, _dt.datetime.now(),
-                                                code_version())
-        total = len(gex_archive.archived_dates(archive))
+        if args.archive is None:
+            # The app's archive: one file per month (audit DB-05).
+            done = gex_archive.archive_into_months(source, _dt.datetime.now(),
+                                                   code_version())
+            total = len(gex_archive.archived_dates_in(gex_archive.archive_files()))
+        else:
+            archive = gex_archive.connect_archive(args.archive)
+            try:
+                done = gex_archive.archive_new_sessions(source, archive,
+                                                        _dt.datetime.now(), code_version())
+                total = len(gex_archive.archived_dates(archive))
+            finally:
+                archive.close()
     finally:
         source.close()
-        archive.close()
     for day, snapshot_rows, term_rows in done:
         print(f"archived {day}: {snapshot_rows} snapshot rows, {term_rows} term rows")
     print(f"{len(done)} new, {total} sessions held")

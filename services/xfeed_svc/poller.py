@@ -162,8 +162,28 @@ def _changed(account, result) -> bool:
     return (result.get("status") != "ok") != was_failing
 
 
-def poll_account(store, fx, account, *, now, cfg, sleep=time.sleep, force_catchup=False, cycle_ms=0) -> dict:
-    """Poll one account once. Returns the newly visible feed rows and any gap that was recorded."""
+_RETENTION_DEFAULT = 45
+_RETENTION_MAX = 36_500
+PRUNE_EVERY_MS = 3_600_000
+
+
+def retention_days(full_cfg) -> int:
+    """``[retention] posts_days``: a whole number of days, 0 = keep every post;
+    anything else reads as 45."""
+    sec = full_cfg.get("retention") if isinstance(full_cfg, dict) else None
+    v = sec.get("posts_days") if isinstance(sec, dict) else None
+    if isinstance(v, bool) or not isinstance(v, int) or not 0 <= v <= _RETENTION_MAX:
+        return _RETENTION_DEFAULT
+    return v
+
+
+def poll_account(store, fx, account, *, now, cfg, sleep=time.sleep, force_catchup=False, cycle_ms=0,
+                 keep_from=None) -> dict:
+    """Poll one account once. Returns the newly visible feed rows and any gap that was recorded.
+
+    ``keep_from`` (ms) is the retention window's start: an original created
+    before it is never new. It was pruned, so it is unseen again, and a pinned
+    one would otherwise come back as a catch-up post (audit DB-04)."""
     handle = account["handle"]
     max_pages = int(cfg["max_pages"])
     old_post_slack_ms = cfg["live_slack_min"] * 60_000
@@ -245,6 +265,8 @@ def poll_account(store, fx, account, *, now, cfg, sleep=time.sleep, force_catchu
         p = it["post"]
         # older originals pre-date the account being added
         is_new = i < frontier if p["type"] == "repost" else p["created_at"] >= baseline_at
+        if is_new and keep_from is not None and p["type"] != "repost" and p["created_at"] < keep_from:
+            is_new = False
         (shown if is_new else hidden).append(it)
 
     def is_live(it):
@@ -290,6 +312,26 @@ class Poller:
 
     def _cfg(self):
         return self._load_cfg()["poller"]
+
+    def _keep_from(self, now):
+        days = retention_days(self._load_cfg())
+        return now - days * 86_400_000 if days else None
+
+    def maintain(self) -> None:
+        """Drop the stored raw copies once, and prune posts past the retention
+        window at most hourly. Never raises: a fault is counted."""
+        now = self._now_ms()
+        last = getattr(self, "_last_prune", None)
+        if last is not None and now - last < PRUNE_EVERY_MS:
+            return
+        self._last_prune = now
+        try:
+            self._store.drop_raw_once()
+            keep_from = self._keep_from(now)
+            if keep_from is not None:
+                self._store.prune_posts(before=keep_from)
+        except Exception as exc:  # noqa: BLE001 - housekeeping never stops a poll
+            _degrade.degraded(AREA, detail=_trace.where("pruning old posts", exc), exc_info=False)
 
     def stop(self) -> None:
         """Ask a running cycle to finish: it polls no further account. Shutdown calls this."""
@@ -357,9 +399,11 @@ class Poller:
                     force_catchup = handle not in self._polled_since_start or account["fail_count"] > 0
                     r = None
                     try:
-                        r = poll_account(self._store, self._fx, account, now=self._now_ms(), cfg=self._cfg(),
+                        polled_at = self._now_ms()
+                        r = poll_account(self._store, self._fx, account, now=polled_at, cfg=self._cfg(),
                                          sleep=self._sleep, force_catchup=force_catchup,
-                                         cycle_ms=self._cycle_ms)
+                                         cycle_ms=self._cycle_ms,
+                                         keep_from=self._keep_from(polled_at))
                         if r["status"] == "ok":
                             self._polled_since_start.add(handle)
                     except Exception as exc:
@@ -378,6 +422,7 @@ class Poller:
             # A cycle with no account due is not a cycle's length: keep the last one.
             if due:
                 self._cycle_ms = max(0, self._now_ms() - started)
+            self.maintain()     # the retention prune, at most hourly (audit DB-04)
         except Exception:
             log.exception("poll cycle failed")
         finally:
