@@ -21,7 +21,7 @@
     Nocturne blurple here, the app's #6b86ff in the web GUI header. The brand
     is carried by the FORM, not by a fixed hex.
   -->
-  <rect x="5" y="30.75" width="54" height="2.5" rx="1.25" fill="#9184d9"/>
+  <rect x="5" y="30.75" width="54" height="2.5" rx="1.25" fill="#6b86ff"/>
   <path d="M20 11 L32 23 L44 11" fill="none" stroke="#e9e9ed"
         stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
   <path d="M20 53 L32 41 L44 53" fill="none" stroke="#e9e9ed"

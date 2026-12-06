@@ -8,6 +8,12 @@
 # Loader: webgui/pages/options/theme.py:load_theme().
 # Tip: easiest way to edit — Settings → Appearance in the app itself.
 #
+# THE PUBLIC SITE wears these colours and fonts too (one visual system, audit
+# UI-03), through deploy/site/assets/tokens.css. A change to THIS FILE reaches
+# the site only after `python tools/build_site_tokens.py` is run and its output
+# committed (deploy/tests/test_site_tokens.py fails until it is). Settings →
+# Appearance writes config/local/theme.toml, which the site never reads.
+#
 # ── ACTIVE PALETTE: "Deep Slate" (2026-07-11) ───────────────────────────────
 # Content-area palette + typography adopted from the "Deep Slate" redesign
 # handoff: deep charcoal-blue chrome, a single blue accent (#6b86ff), semantic

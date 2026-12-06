@@ -154,7 +154,8 @@ def test_the_parts_are_read_from_the_tracked_page(parts):
         '<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">',
         '<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">',
         '<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">')
-    assert parts["styles"] == ('<link rel="stylesheet" href="assets/nocturne.css">',
+    assert parts["styles"] == ('<link rel="stylesheet" href="assets/tokens.css">',
+                               '<link rel="stylesheet" href="assets/nocturne.css">',
                                '<link rel="stylesheet" href="assets/site.css">')
     assert DISCLAIMER in parts["footer"]
 
