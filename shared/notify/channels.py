@@ -374,14 +374,68 @@ def _log_http(what: str, resp) -> None:
         pass
 
 
+def _retry_wait(resp):
+    """Seconds to wait before sending again, or None for "do not send again".
+
+    Only a 429 (too many messages) or a 5xx is worth a second try; a 400 is the
+    message itself and will be refused again. The wait is the one the service
+    asks for (Telegram: ``parameters.retry_after``; Discord: ``retry_after`` or
+    the ``Retry-After`` header), else 1 s, and a wait above ``[send]
+    retry_max_wait_sec`` is no retry at all: a sender must not hold its caller
+    for long. Never raises."""
+    try:
+        code = getattr(resp, "status_code", None)
+        if not isinstance(code, int) or not (code == 429 or code >= 500):
+            return None
+        from shared.notify import switches
+        cap = switches.send_settings()["retry_max_wait_sec"]
+        if cap <= 0:
+            return None
+        wait = None
+        try:
+            body = resp.json()
+        except Exception:  # noqa: BLE001 — a body that is not JSON has no wait
+            body = None
+        if isinstance(body, dict):
+            params = body.get("parameters")
+            wait = (params.get("retry_after") if isinstance(params, dict) else None) \
+                or body.get("retry_after")
+        if wait is None:
+            wait = (getattr(resp, "headers", None) or {}).get("Retry-After")
+        try:
+            wait = float(wait) if wait is not None else 1.0
+        except (TypeError, ValueError):
+            wait = 1.0
+        if not 0 <= wait <= cap:
+            return None
+        return wait
+    except Exception:  # noqa: BLE001 — a retry decision must never break a send
+        return None
+
+
+def _post_checked(what: str, post) -> None:
+    """``post()`` once, and once more when the service asks us to wait (audit
+    API-09, 2026-12-05). ``send_telegram`` and ``send_discord`` used to discard
+    the response, so a 429 or 400 dropped the alert with nothing in the log.
+    Every refusal that is not followed by a success is logged."""
+    import time as _time
+    resp = post()
+    wait = _retry_wait(resp)
+    if wait is not None:
+        _time.sleep(wait)
+        resp = post()
+    _log_http(what, resp)
+
+
 def send_telegram(token: str, chat_id, text: str) -> None:
     if not token or not chat_id:
         return
     try:
-        requests.post(_TELEGRAM_API.format(token=token), json={
-            "chat_id": chat_id, "text": text, "parse_mode": "HTML",
-            "disable_web_page_preview": True,
-        }, timeout=8)
+        _post_checked("Telegram", lambda: requests.post(
+            _TELEGRAM_API.format(token=token), json={
+                "chat_id": chat_id, "text": text, "parse_mode": "HTML",
+                "disable_web_page_preview": True,
+            }, timeout=8))
     except Exception as exc:  # noqa: BLE001 — best-effort
         log.warning("Telegram send failed (%s)", _why(exc))
 
@@ -443,7 +497,8 @@ def send_discord(webhook_url: str, embed: dict) -> None:
     if not webhook_url:
         return
     try:
-        requests.post(webhook_url, json={"embeds": [embed]}, timeout=8)
+        _post_checked("Discord", lambda: requests.post(
+            webhook_url, json={"embeds": [embed]}, timeout=8))
     except Exception as exc:  # noqa: BLE001
         log.warning("Discord send failed (%s)", _why(exc))
 

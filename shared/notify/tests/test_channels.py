@@ -776,3 +776,96 @@ def test_route_only_is_empty_under_the_environment_gate(tmp_path, monkeypatch):
     f = tmp_path / "n.json"
     f.write_text(json.dumps({"enabled": True, "routes": {"x_feed": {"discord": _HOOK}}}))
     assert ch.discord_route_only(ch.load_config(f), "x_feed") == ""
+
+
+# -- a refused send is retried once and logged (audit API-09, 2026-12-05) ------
+
+class _RetryResp:
+    def __init__(self, code, body=None, headers=None, text=""):
+        self.status_code = code
+        self._body = body
+        self.headers = headers or {}
+        self.text = text
+
+    def json(self):
+        if self._body is None:
+            raise ValueError("no json")
+        return self._body
+
+
+def _scripted(monkeypatch, *responses):
+    """``requests.post`` answering ``responses`` in order; returns the calls."""
+    calls, queue = [], list(responses)
+    monkeypatch.setattr(ch.requests, "post",
+                        lambda *a, **k: (calls.append(a), queue.pop(0))[1])
+    slept = []
+    import time
+    monkeypatch.setattr(time, "sleep", slept.append)
+    return calls, slept
+
+
+def _cap(monkeypatch, sec):
+    from shared.notify import switches
+    monkeypatch.setattr(switches, "send_settings", lambda: {"retry_max_wait_sec": sec})
+
+
+def test_telegram_429_is_sent_again_after_the_wait_it_asks_for(monkeypatch):
+    _cap(monkeypatch, 5)
+    calls, slept = _scripted(monkeypatch,
+                             _RetryResp(429, {"ok": False, "parameters": {"retry_after": 3}}),
+                             _RetryResp(200, {"ok": True}))
+    ch.send_telegram("T", 5, "hello")
+    assert len(calls) == 2 and slept == [3.0]
+
+
+def test_discord_429_reads_its_retry_after(monkeypatch):
+    _cap(monkeypatch, 5)
+    calls, slept = _scripted(monkeypatch, _RetryResp(429, {"retry_after": 0.5}), _RetryResp(204))
+    ch.send_discord("https://d", {"title": "x"})
+    assert len(calls) == 2 and slept == [0.5]
+
+
+def test_a_5xx_is_sent_again_after_a_second(monkeypatch):
+    _cap(monkeypatch, 5)
+    calls, slept = _scripted(monkeypatch, _RetryResp(502, text="bad gateway"), _RetryResp(200))
+    ch.send_discord("https://d", {"title": "x"})
+    assert len(calls) == 2 and slept == [1.0]
+
+
+def test_a_400_is_not_sent_again_and_is_logged(monkeypatch, caplog):
+    _cap(monkeypatch, 5)
+    calls, slept = _scripted(monkeypatch, _RetryResp(400, {"ok": False}, text="Bad Request: can't parse"))
+    with caplog.at_level("WARNING"):
+        ch.send_telegram("T", 5, "<b>broken")
+    assert len(calls) == 1 and slept == []
+    assert "Telegram rejected: HTTP 400" in caplog.text
+
+
+def test_a_wait_longer_than_the_cap_is_no_retry_and_is_logged(monkeypatch, caplog):
+    _cap(monkeypatch, 5)
+    calls, slept = _scripted(monkeypatch,
+                             _RetryResp(429, {"parameters": {"retry_after": 40}}, text="Too Many Requests"))
+    with caplog.at_level("WARNING"):
+        ch.send_telegram("T", 5, "hello")
+    assert len(calls) == 1 and slept == []
+    assert "HTTP 429" in caplog.text
+
+
+def test_a_cap_of_zero_turns_the_retry_off(monkeypatch):
+    _cap(monkeypatch, 0)
+    calls, slept = _scripted(monkeypatch, _RetryResp(429, {"retry_after": 1}))
+    ch.send_discord("https://d", {"title": "x"})
+    assert len(calls) == 1 and slept == []
+
+
+def test_a_second_refusal_is_logged(monkeypatch, caplog):
+    _cap(monkeypatch, 5)
+    _scripted(monkeypatch, _RetryResp(503), _RetryResp(503, text="still down"))
+    with caplog.at_level("WARNING"):
+        ch.send_discord("https://d", {"title": "x"})
+    assert "Discord rejected: HTTP 503" in caplog.text
+
+
+def test_send_settings_reads_its_range():
+    from shared.notify import switches
+    assert switches.send_settings() == {"retry_max_wait_sec": 5}

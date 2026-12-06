@@ -32,12 +32,17 @@ _SITE_RANGES = {"keep_days": (1, 30), "refresh_min": (5, 60), "live_sec": (0, 30
 # [system]: the server alerts (shared/notify/system_alert.py).
 _SYSTEM_DEFAULTS = {"token_warn_hours": 48, "failure_repeat_hours": 6}
 _SYSTEM_RANGES = {"token_warn_hours": (1, 168), "failure_repeat_hours": (1, 168)}
+# [send]: a Telegram or Discord message refused with 429 or a 5xx is sent once
+# more after the wait the service asks for, if that is no longer than this.
+_SEND_DEFAULTS = {"retry_max_wait_sec": 5}
+_SEND_RANGES = {"retry_max_wait_sec": (0, 30)}
 
 
 def _make_loader(path):
     return toml_loader(path, {"channels": {}, "calendar": dict(_CAL_DEFAULTS),
                               "site": dict(_SITE_DEFAULTS),
-                              "system": dict(_SYSTEM_DEFAULTS)},
+                              "system": dict(_SYSTEM_DEFAULTS),
+                              "send": dict(_SEND_DEFAULTS)},
                        label="notify.toml")
 
 
@@ -86,6 +91,23 @@ def system_settings() -> dict:
     if not isinstance(block, dict):
         return out
     for key, (lo, hi) in _SYSTEM_RANGES.items():
+        v = block.get(key)
+        if isinstance(v, int) and not isinstance(v, bool) and lo <= v <= hi:
+            out[key] = v
+    return out
+
+
+def send_settings() -> dict:
+    """``{"retry_max_wait_sec"}``; a value that is not a whole number in its
+    range reads as the default. Never raises."""
+    out = dict(_SEND_DEFAULTS)
+    try:
+        block = _load().get("send")
+    except Exception:  # noqa: BLE001
+        return out
+    if not isinstance(block, dict):
+        return out
+    for key, (lo, hi) in _SEND_RANGES.items():
         v = block.get(key)
         if isinstance(v, int) and not isinstance(v, bool) and lo <= v <= hi:
             out[key] = v

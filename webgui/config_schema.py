@@ -2791,6 +2791,15 @@ _NOTIFY = ConfigFile(
                   "that fails every 15 minutes does not send four an hour.",
                   kind="int", unit="hours", min=1, max=168, step=1),
         )),
+        Section("Sending", "How a Telegram or Discord message is handled when "
+                "the service refuses it.", (
+            Field("send.retry_max_wait_sec", "Longest wait before trying again",
+                  "A message refused as too many messages, or by a server "
+                  "error, is sent once more after the wait the service asks "
+                  "for, when that wait is no longer than this. 0 never sends "
+                  "again. Every refusal is logged.",
+                  kind="int", unit="s", min=0, max=30, step=1),
+        )),
     ),
 )
 
