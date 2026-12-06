@@ -58,6 +58,7 @@ from services import _proxy  # noqa: E402
 from services.options_svc import commission  # noqa: E402  (round-trip $ for the break-even floor)
 from services.options_svc import forward_grid as _forward  # noqa: E402  (the heatmaps' projected afternoon)
 from services.options_svc import gamma_window as _gw  # noqa: E402  (the gamma display window + scale lock)
+from services.options_svc import gamma_incremental as _gi  # noqa: E402  (per-row gamma work, audit EF-02)
 from services.options_svc import greeks_census as _census  # noqa: E402  (a chain with no Greeks at all)
 from services.options_svc import idea_ledger as _ideas  # noqa: E402  (posted-idea rows stay out of the user's book)
 from services.options_svc import ledger_exits as _ledger_exits  # noqa: E402  (the Ledger's exit decision, hourly and live)
@@ -3921,7 +3922,7 @@ def gamma_walls(vname, data, spot):
 
 
 # Views with directional walls (mirrors gamma_walls — Charm/Vanna have none).
-_WALL_VIEWS = frozenset({"GEX", "DEX"})
+_WALL_VIEWS = _gi.WALL_VIEWS
 
 
 def _matrix_dealer_levels(gh, conn, symbol, session_date):
@@ -3985,46 +3986,9 @@ def _matrix_iv_series(gh, conn, symbol, session_date):
         return []
 
 
-def _level_track(rows, vname):
-    """Per-snapshot flip / call-wall / put-wall levels, parallel 1:1 with ``rows``.
-
-    Powers the heatmap's optional "level movement" overlay: where the walls and the
-    gamma flip sat at every point in the session, not just now. Positional
-    alignment matters — the page indexes these by the heatmap's time-category
-    index, which is the row index.
-
-    Flip is the STORED column (already the value the summary shows). The walls are
-    RECOMPUTED per row from that row's own per-strike grid via the engine's
-    directional picker, because the stored ``top_pos_strike``/``top_neg_strike``
-    are a DIFFERENT metric — the max/min NET strike anywhere in the chain, vs the
-    largest call ABOVE spot / most-negative put BELOW spot that the chart draws.
-    Measured on a live session, the two disagreed on 383 of 383 rows, so reusing
-    the stored columns would draw tracks that contradict the wall lines beside
-    them. Recomputing costs ~11 ms per view per session.
-
-    MUST run BEFORE ``_crop_gamma_views``: a wall can sit outside the ±N-strike
-    display window, and the crop would silently truncate the grid it's found in.
-
-    Missing/garbage rows yield ``None`` placeholders rather than dropping out, so
-    the arrays stay aligned with the time axis. Never raises."""
-    import gamma_tool as gt
-
-    out = {"flip": [], "call_wall": [], "put_wall": []}
-    walled = vname in _WALL_VIEWS
-    for r in (rows or []):
-        flip = call_w = put_w = None
-        try:
-            flip = r[2] if isinstance(r[2], (int, float)) else None
-            spot, grid = r[1], r[6]
-            if walled and grid and isinstance(spot, (int, float)) and spot > 0:
-                w = gt.get_directional_walls({"gex": grid}, spot) or {}
-                call_w, put_w = w.get("call_wall"), w.get("put_wall")
-        except Exception:
-            log.debug("_level_track row failed", exc_info=True)
-        out["flip"].append(flip)
-        out["call_wall"].append(call_w)
-        out["put_wall"].append(put_w)
-    return out
+# The wall / flip track and the premium ladder are computed once per row in
+# gamma_incremental (audit EF-02); these names are what callers import.
+_level_track = _gi.level_track
 
 
 # Strikes shown on each side of spot in the Gamma page's bar/heatmap window
@@ -4094,77 +4058,9 @@ def _crop_gamma_views(views, spot, n_side=None):
     return views
 
 
-# ── Premium Divergence strike ladder ────────────────────────────────────────
-# Half-width of the ladder: 5 below + spot + 5 above = the spec's 11 rows.
-PREM_LADDER_N_SIDE = 5
-
-
-def _ladder_cells(grid):
-    """``{strike: cell}`` → ``{float strike: (call, put)}``, unusable entries dropped.
-
-    Strike keys are coerced because grids stored in the LEGACY JSON format
-    round-trip their float keys as STRINGS — the same trap ``_refloat_keys``
-    exists for on the Greek grids. A cell missing either side is skipped rather
-    than zero-filled: zero is a real reading here ("nothing traded this side"),
-    so a filled row would be indistinguishable from a genuine one.
-    """
-    out = {}
-    if not isinstance(grid, dict):
-        return out
-    for raw_strike, cell in grid.items():
-        try:
-            strike = float(raw_strike)
-        except (TypeError, ValueError):
-            continue
-        if not math.isfinite(strike) or not isinstance(cell, dict):
-            continue
-        call, put = _finite(cell.get("call")), _finite(cell.get("put"))
-        if call is None or put is None:
-            continue
-        out[strike] = (call, put)
-    return out
-
-
-def prem_ladder(rows, n_side=PREM_LADDER_N_SIDE):
-    """``load_date_with_grid(…, "prem")`` rows → the panel's scrubbable ladder.
-
-    ``[{"ts", "spot", "rows": [[strike, call_$, put_$], …]}, …]``, ts-ascending,
-    each entry cropped to the ±``n_side`` strikes around **that row's own spot**.
-
-    Centring per row rather than on the latest spot is the point: the ladder
-    answers "premium by strike where spot was THEN", so a session-wide centre
-    would slide every earlier ladder off the money on a trending day — the day
-    the panel is most worth reading. It also keeps the payload flat at
-    ~(2·n_side+1) rows per timestamp instead of the whole chain.
-
-    ``net`` is deliberately NOT transmitted: it is one subtraction in the
-    browser, and shipping it would grow the payload by a third for a value the
-    scrub recomputes anyway.
-
-    PURE and TOTAL — a malformed row, an unreadable grid or a row with no usable
-    spot is skipped, never raised on. A row with no centre is dropped outright:
-    an uncentred ladder would put arbitrary wing strikes under a header that
-    says "premium by strike @ <time>".
-    """
-    out = []
-    for row in rows or ():
-        try:
-            ts, spot, grid = row[0], row[1], row[6]
-        except (TypeError, IndexError, KeyError):
-            continue
-        ts = _finite(ts)
-        spot = _finite(spot)
-        if ts is None or spot is None:
-            continue
-        cells = _ladder_cells(grid)
-        if not cells:
-            continue
-        keep = _window_around(cells.keys(), spot, n_side)
-        picked = [[k, cells[k][0], cells[k][1]] for k in sorted(cells) if k in keep]
-        if picked:
-            out.append({"ts": int(ts), "spot": spot, "rows": picked})
-    out.sort(key=lambda e: e["ts"])
-    return out
+PREM_LADDER_N_SIDE = _gi.PREM_LADDER_N_SIDE
+_ladder_cells = _gi._ladder_cells
+prem_ladder = _gi.prem_ladder
 
 
 # Session-history memo for gamma_snapshot: decoded heatmap rows per
@@ -4184,6 +4080,7 @@ def reset_gamma_history_memo():
     """Drop the memoized session history (test helper / manual reset)."""
     with _HIST_LOCK:
         _HIST_MEMO.update(date=None, data={})
+    _gi.reset()     # what was derived from those rows goes with them
 
 
 # Per-tick chain stash: the 1-min collector branch fetches the viewed symbol's
@@ -4531,11 +4428,17 @@ def gamma_snapshot(symbol: str, chain=None, with_term: bool = True) -> dict | No
                 # Intraday movement of the flip + walls, parallel to `history`.
                 # Built HERE, before _crop_gamma_views, so the wall search sees each
                 # snapshot's FULL grid (a wall can sit outside the display window).
-                "levels": _level_track(_rows, vname),
+                # Each row once a session, then only new rows (audit EF-02).
+                "levels": _level_track(_rows, vname, key=(symbol, vname, "levels"),
+                                       date=session_date),
                 # The heatmap's locked colour maximum, from the UNCROPPED rows
                 # like the tracks above (the crop follows the current spot).
-                "scale_lock": _gw.scale_lock(_rows, n_side=_heat_cfg.n_side(),
-                                             **_heat_cfg.lock()),
+                # Fixed once its minutes pass, so it is computed once (EF-02).
+                "scale_lock": _gi.once(
+                    (symbol, vname, "lock", _heat_cfg.n_side(),
+                     tuple(sorted(_heat_cfg.lock().items()))), session_date, _rows,
+                    lambda rs: _gw.scale_lock(rs, n_side=_heat_cfg.n_side(),
+                                              **_heat_cfg.lock())),
             }
             if vname == "DEX":
                 entry["hedge"] = {
@@ -4593,7 +4496,8 @@ def gamma_snapshot(symbol: str, chain=None, with_term: bool = True) -> dict | No
             try:
                 ladder = prem_ladder(_rth_only(
                     _history_rows_incremental(gh, hist_conn, symbol, "prem",
-                                              session_date), rth))
+                                              session_date), rth),
+                    key=(symbol, "prem"), date=session_date)
             except Exception:
                 log.debug("premium ladder load failed", exc_info=True)
                 ladder = []

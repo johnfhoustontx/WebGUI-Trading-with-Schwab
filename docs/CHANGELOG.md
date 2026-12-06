@@ -4,7 +4,20 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-05 (**Third batch of audit fixes.**)
+**Last updated:** 2026-12-05 (**Fourth batch of audit fixes.**)
+
+- **EF-02, the gamma snapshot's per-minute work.** Each minute `gamma_snapshot`
+  recomputed three things over the whole session's rows for every published
+  view: the wall and flip track, the Premium Divergence ladder and the heatmap's
+  colour lock. By the close that was about 400 ms per symbol a minute for rows
+  that never change, and the one-minute branch skipped 14 slots on 2026-12-04.
+  A per-row result is now computed once and kept; each minute computes only the
+  new rows, and the colour lock is computed once it exists
+  (`services/options_svc/gamma_incremental.py`). Anything that is not a clean
+  extension of what was kept (another date, fewer rows, a different first row)
+  computes it all, as before. Kept results follow the history memo's idle rule.
+
+**Prior —** 2026-12-05 (**Third batch of audit fixes.**)
 
 - **Two redirects at the edge.** `www.neuralstrike.co` served the site itself,
   so every page had two addresses; it is now a 308 to the bare domain, path and
