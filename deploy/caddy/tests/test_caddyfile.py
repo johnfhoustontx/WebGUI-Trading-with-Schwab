@@ -1221,3 +1221,14 @@ def test_the_standby_still_refuses_a_dev_checkout(monkeypatch):
     monkeypatch.setattr(caddy, "ENV_NAME", "dev")
     with pytest.raises(SystemExit):
         caddy.render()
+
+
+# ── SE-16: every page host says nosniff and sends only its origin out ──────────
+
+@pytest.mark.parametrize("host_attr", ["SITE_HOST", "LIVE_HOST", "APP_HOST"])
+def test_every_page_host_sends_nosniff_and_a_referrer_policy(_posix_root, host_attr):
+    block = _block(caddy.render(), getattr(caddy, host_attr) + " ")
+    assert f'X-Content-Type-Options "{caddy.NOSNIFF}"' in block
+    assert f'Referrer-Policy "{caddy.REFERRER_POLICY}"' in block
+    assert caddy.NOSNIFF == "nosniff"
+    assert caddy.REFERRER_POLICY == "strict-origin-when-cross-origin"

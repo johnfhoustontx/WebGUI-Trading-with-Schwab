@@ -364,13 +364,14 @@ class TokenManager:
             timeout=30,
         )
         if resp.status_code != 200:
-            logger.error(f"Token refresh failed ({resp.status_code}): {resp.text}")
+            logger.error(f"Token refresh failed ({resp.status_code}): "
+                         f"{refresh_error_reason(resp)}")
             # Schwab's rejection is AUTHORITATIVE in a way the stored
             # RefreshTokenExpiresAt stamp is not: a token can be revoked long
             # before the expiry we wrote down. Record it so /health can see the
             # outage — see the note on _is_refresh_expired.
             self.refresh_rejected = True
-            self.refresh_error = f"{resp.status_code}: {resp.text[:300]}"
+            self.refresh_error = f"{resp.status_code}: {refresh_error_reason(resp)}"
             raise RuntimeError(f"Token refresh failed: {resp.status_code}")
         data = resp.json()
         self.refresh_rejected = False
@@ -1087,6 +1088,32 @@ def passthrough(endpoint: str, params: Optional[str] = None):
 # PLACE route, off unless config/live_orders.toml says mode = "live")
 #############################################
 
+_ACCOUNT_IN_PATH = re.compile(r"(/accounts/)[^/?]+")
+
+
+def redact_endpoint(endpoint):
+    """A trader endpoint fit for the journal: the account hash is cut out
+    (audit SE-203). ``/accounts/<hash>/orders`` logs as ``/accounts/…/orders``.
+    Any segment there is cut, ``accountNumbers`` included: telling a hash from
+    a word is not worth a rule, and that call is never retried."""
+    return _ACCOUNT_IN_PATH.sub(lambda m: m.group(1) + "…", str(endpoint))
+
+
+def refresh_error_reason(resp, limit=200):
+    """Why Schwab refused a token refresh, without echoing its whole body
+    (audit SE-203): the ``error`` and ``error_description`` fields when the
+    answer is JSON, else the first ``limit`` characters."""
+    try:
+        body = resp.json()
+    except Exception:  # noqa: BLE001 - not JSON: a cut of the text
+        return (resp.text or "")[:limit]
+    if isinstance(body, dict):
+        parts = [str(body.get(k)) for k in ("error", "error_description") if body.get(k)]
+        if parts:
+            return ": ".join(parts)[:limit]
+    return str(body)[:limit]
+
+
 def trader_request(method: str, endpoint: str, json_body: dict = None) -> dict:
     """
     Authenticated READ of the Schwab Trader API.
@@ -1144,7 +1171,8 @@ def trader_request(method: str, endpoint: str, json_body: dict = None) -> dict:
             result = {"status_code": 502, "data": None, "error": str(e)}
         if attempt < attempts - 1:
             time.sleep(RETRY_BACKOFF_BASE * (2 ** attempt))
-            logger.info(f"Retrying trader {endpoint} (attempt {attempt + 2}/{attempts})")
+            logger.info(f"Retrying trader {redact_endpoint(endpoint)} "
+                        f"(attempt {attempt + 2}/{attempts})")
     return result
 
 

@@ -17,6 +17,7 @@ DEFAULTS = {
         "timeout_s": 15,
         "not_found_retries": 3,
         "retry_delay_s": 0.5,
+        "max_body_kb": 4096,
     },
     "poller": {
         "interval_s": 60,          # minimum 30, enforced in code

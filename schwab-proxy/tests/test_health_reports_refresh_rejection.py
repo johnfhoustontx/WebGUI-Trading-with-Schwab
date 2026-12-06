@@ -163,3 +163,50 @@ class TestHealthSaysHowLongTheSignInHasLeft:
         tm.tokens = {}
         monkeypatch.setattr(proxy, "token_mgr", tm)
         assert proxy.health()["refresh_token_hours_left"] is None
+
+
+# ── SE-203: what reaches the journal ─────────────────────────────────────────
+
+class TestTheJournalGetsNoAccountOrBody:
+    def test_a_retried_trader_path_logs_without_the_account_hash(self):
+        assert proxy.redact_endpoint("/accounts/ABC123HASH/orders") == "/accounts/…/orders"
+        assert proxy.redact_endpoint("/accounts/ABC123HASH?fields=positions") == \
+            "/accounts/…?fields=positions"
+        assert "ABC123HASH" not in proxy.redact_endpoint(
+            "/accounts/ABC123HASH/orders/42")
+
+    def test_a_refused_refresh_keeps_schwabs_reason_not_its_body(self):
+        class Resp:
+            text = '{"error":"invalid_grant","error_description":"revoked","extra":"x"}'
+
+            @staticmethod
+            def json():
+                return {"error": "invalid_grant", "error_description": "revoked",
+                        "extra": "x"}
+        assert proxy.refresh_error_reason(Resp()) == "invalid_grant: revoked"
+
+    def test_a_body_that_is_not_json_is_cut(self):
+        class Resp:
+            text = "x" * 5000
+
+            @staticmethod
+            def json():
+                raise ValueError("not json")
+        assert proxy.refresh_error_reason(Resp()) == "x" * 200
+
+    def test_the_failure_line_logs_the_reason(self, monkeypatch, caplog):
+        tm = _manager()
+
+        class Resp:
+            status_code = 400
+            text = '{"error":"invalid_grant","error_description":"revoked","raw":"SECRETISH"}'
+
+            @staticmethod
+            def json():
+                import json
+                return json.loads(Resp.text)
+        monkeypatch.setattr(proxy.requests, "post", lambda *a, **k: Resp())
+        with caplog.at_level("ERROR"), pytest.raises(RuntimeError):
+            tm._refresh()
+        assert "invalid_grant: revoked" in caplog.text
+        assert "SECRETISH" not in caplog.text and "SECRETISH" not in tm.refresh_error

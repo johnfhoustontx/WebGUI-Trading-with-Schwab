@@ -875,7 +875,7 @@ cp shared/notifications.example.json shared/notifications.json
 Fill in when creds are ready:
 - **Telegram:** create a bot via `@BotFather` → `bot_token`; message the bot, then `https://api.telegram.org/bot<TOKEN>/getUpdates` → `chat_id`.
 - **Discord:** channel → Integrations → Webhooks → New Webhook → copy URL.
-- **SMS (Google Fi):** `fi_number` = your 10-digit Fi number; `smtp_user` = `fernandesj@gmail.com`; `smtp_app_password` = a Gmail **App Password** (Google Account → Security → 2-Step Verification → App passwords). Messages arrive from `<fi_number>@msg.fi.google.com`.
+- **SMS (Google Fi):** `fi_number` = your 10-digit Fi number; `smtp_user` = `you@example.com`; `smtp_app_password` = a Gmail **App Password** (Google Account → Security → 2-Step Verification → App passwords). Messages arrive from `<fi_number>@msg.fi.google.com`.
 
 Verify `shared/notifications.json` is gitignored:
 

@@ -4214,6 +4214,9 @@ _XFEED = ConfigFile(
                   "A 404 for a real account is retried this many times before it is counted.",
                   kind="int", min=0, max=10, step=1),
             Field("fxembed.retry_delay_s", "Delay between retries", "", kind="float", unit="s", min=0, max=30, step=0.1),
+            Field("fxembed.max_body_kb", "Largest answer read",
+                  "Past this the poll counts as an error instead of reading on.",
+                  kind="int", unit="KB", min=64, max=65536, step=64),
         ), restart=(XFEED,)),
         Section("Poller", "How often and how patiently the accounts are read.", (
             Field("poller.interval_s", "Poll every", "Below 30 seconds is read as 30.",

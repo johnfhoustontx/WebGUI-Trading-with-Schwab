@@ -39,7 +39,7 @@ Google Fi has a proprietary email-to-text gateway that remains functional in 202
 > Email `<10-digit-Fi-number>@msg.fi.google.com` → delivered to the phone as a text.
 
 So SMS = send an email through SMTP to that address. The sender is the user's Gmail
-(`fernandesj@gmail.com`) with a **Gmail app password** over `smtp.gmail.com:587` (STARTTLS).
+(`you@example.com`) with a **Gmail app password** over `smtp.gmail.com:587` (STARTTLS).
 
 Sources:
 - <https://support.google.com/fi/answer/6356597?hl=en>

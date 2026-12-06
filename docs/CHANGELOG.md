@@ -4,7 +4,33 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-05 (**Fifth batch of audit fixes.**)
+**Last updated:** 2026-12-05 (**Sixth batch of audit fixes: security.**)
+
+- **SE-16, headers.** The site, the live screens and the app now send
+  `X-Content-Type-Options: nosniff` and `Referrer-Policy:
+  strict-origin-when-cross-origin` (`generate_caddyfile.NOSNIFF` /
+  `REFERRER_POLICY`). No CSP on the NiceGUI hosts: their pages need inline
+  script and eval, so a policy that let them run would add nothing. Applying it
+  needs `generate_caddyfile.py --install` on the box.
+- **SE-203, the proxy's journal.** A retried trader call logged its path with
+  the account hash; it now logs `/accounts/…` (`redact_endpoint`). A refused
+  token refresh logged Schwab's whole answer; it now logs and reports only
+  Schwab's `error` and `error_description` (`refresh_error_reason`).
+- **SE-204, the Claude CLI child.** It inherited the whole service environment
+  minus three names, which on prod is the Redis password, the proxy's shared
+  secret, three data keys and the SSH agent socket. It now gets an allow-list
+  (home, path, clock, locale, temp and config dirs, network proxy and CA bundle)
+  plus its token. Checked on prod: the CLI starts with only those.
+- **SE-206, the X feed.** An FxEmbed answer is read up to
+  `config/xfeed.toml [fxembed] max_body_kb` (4096); past it the poll is an
+  error, not a cut timeline.
+- **Not applied, with reasons in the audit's verification log:** `admin off`
+  (SE-205, it would break `systemctl reload caddy`), same-host news redirects
+  (SE-206, feeds move host), and moving the box addresses out of
+  `config/standby.toml` (SE-202, an owner decision: the start fence reads them).
+  The personal mail address in three docs was replaced.
+
+**Prior —** 2026-12-05 (**Fifth batch of audit fixes.**)
 
 - **IO-07, the header clock counts in the browser.** The session countdown was
   pushed from the server to every tab once a second, on both origins and in

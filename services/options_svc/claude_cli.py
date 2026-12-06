@@ -65,8 +65,18 @@ DEFAULT_TOKEN_FILE = "~/.config/neuralstrike/claude.env"
 TOKEN_KEY = "CLAUDE_CODE_OAUTH_TOKEN"
 TIMEOUT_SEC = 360
 # Credentials Claude Code would prefer over the subscription token, plus the one
-# that would point it at another endpoint entirely.
+# that would point it at another endpoint entirely. Never passed, even if a
+# name below would let them through.
 _STRIPPED_ENV = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL")
+# What the child IS given (audit SE-204). It used to get the whole service
+# environment minus the three above, and on prod that is the Redis password,
+# the proxy's shared secret, three data API keys and the SSH agent socket. The
+# CLI needs a home, a path, a clock, a locale, its temp and config dirs, and a
+# network proxy or CA bundle where the box has one.
+_ALLOWED_ENV = ("HOME", "PATH", "USER", "LOGNAME", "SHELL", "LANG", "TZ", "TMPDIR",
+                "HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY", "https_proxy", "http_proxy",
+                "no_proxy", "SSL_CERT_FILE", "SSL_CERT_DIR", "NODE_EXTRA_CA_CERTS")
+_ALLOWED_PREFIXES = ("LC_", "XDG_", "CLAUDE_")
 
 
 class CliUnusable(RuntimeError):
@@ -95,7 +105,9 @@ def _read_token(token_file: str) -> str | None:
 
 
 def _child_env(token: str) -> dict:
-    env = {k: v for k, v in os.environ.items() if k not in _STRIPPED_ENV}
+    env = {k: v for k, v in os.environ.items()
+           if k not in _STRIPPED_ENV
+           and (k in _ALLOWED_ENV or k.startswith(_ALLOWED_PREFIXES))}
     env[TOKEN_KEY] = token
     return env
 

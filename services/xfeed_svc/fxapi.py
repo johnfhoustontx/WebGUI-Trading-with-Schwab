@@ -36,13 +36,32 @@ class FxClient:
         self._timeout = cfg["timeout_s"]
         self._retries = int(cfg["not_found_retries"])
         self._delay = cfg["retry_delay_s"]
+        # The most of one answer that is read (audit SE-206): the body was read
+        # whole, however large. Bad or missing reads as the shipped 4 MB.
+        try:
+            kb = int(cfg.get("max_body_kb", 4096))
+        except (TypeError, ValueError):
+            kb = 4096
+        self._max_bytes = max(64, kb) * 1024
         self._session = session
         self._sleep = sleep
 
     def _get(self, url, headers):
         if self._session is not None:
             return self._session.get(url, headers=headers, timeout=self._timeout)
-        return _wd.get(url, headers=headers, timeout=self._timeout)
+        return _wd.get(url, headers=headers, timeout=self._timeout, stream=True)
+
+    def _body(self, r):
+        """The answer's text, or None when it is over ``max_body_kb``."""
+        if not hasattr(r, "iter_content"):         # a test double holding its text
+            text = getattr(r, "text", "") or ""
+            return None if len(text.encode("utf-8")) > self._max_bytes else text
+        body = bytearray()
+        for chunk in r.iter_content(chunk_size=64 * 1024):
+            body += chunk
+            if len(body) > self._max_bytes:
+                return None
+        return bytes(body).decode(r.encoding or "utf-8", errors="replace")
 
     def _once(self, url):
         headers = {"User-Agent": self._ua, "Accept": "application/json"}
@@ -60,7 +79,12 @@ class FxClient:
                 _wd.ACTIVE.watch = None
             if watch.expired:                      # a cut body must not pass as a short one
                 return _err("timeout")
-            return self._classify(r)
+            body = self._body(r) if 200 <= r.status_code < 300 and r.status_code != 204 else ""
+            if watch.expired:
+                return _err("timeout")
+            if body is None:
+                return _err("answer too large")
+            return self._classify(r, body)
         except requests.Timeout:
             return _err("timeout")
         except Exception as exc:                   # never raises
@@ -77,7 +101,7 @@ class FxClient:
             watch.close()
 
     @staticmethod
-    def _classify(r):
+    def _classify(r, text):
         code = r.status_code
         if code == 204:
             return {"status": "ok", "results": [], "cursor_bottom": None}
@@ -88,7 +112,7 @@ class FxClient:
         if not 200 <= code < 300:
             return _err(f"HTTP {code}")
         try:
-            body = json.loads(r.text)
+            body = json.loads(text)
         except ValueError:
             return _err("bad response from FxEmbed")
         if not isinstance(body, dict):

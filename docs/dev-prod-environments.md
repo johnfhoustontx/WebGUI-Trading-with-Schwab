@@ -149,7 +149,7 @@ disagree**, and only one of them complains:
 
 So an unquoted value with a space starts the services perfectly and breaks the
 snapshot tool later, at a moment unconnected to the edit that caused it. Found
-2026-08-31 adding `EDGAR_USER_AGENT=NeuralStrike/1.0 (fernandesj@gmail.com)`:
+2026-08-31 adding `EDGAR_USER_AGENT=NeuralStrike/1.0 (you@example.com)`:
 bash died on the parentheses. Write it as
 
 ```

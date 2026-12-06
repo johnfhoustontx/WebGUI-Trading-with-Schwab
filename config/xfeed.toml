@@ -12,6 +12,9 @@ user_agent = "neuralstrike-xfeed/1.0"
 timeout_s = 15
 not_found_retries = 3
 retry_delay_s = 0.5
+# The most of one answer that is read, in KB: past it the poll is an error,
+# not a cut timeline. A page of posts is well under a megabyte.
+max_body_kb = 4096
 
 [poller]
 interval_s = 60          # minimum 30, enforced in code

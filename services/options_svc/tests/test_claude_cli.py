@@ -174,6 +174,25 @@ def test_child_env_strips_api_credentials_and_carries_the_token_only_in_env(tmp_
     assert not any("tok-xyz" in a for a in call["argv"])       # never in the process list
 
 
+def test_child_env_carries_only_what_the_cli_needs(tmp_path, monkeypatch):
+    """Audit SE-204: the service's own secrets never reach the child."""
+    for name in ("MEMURAI_PASSWORD", "PROXY_SHARED_SECRET", "FRED_API_KEY",
+                 "ALPHAVANTAGE_API_KEY", "SSH_AUTH_SOCK", "NTFY_TOPIC"):
+        monkeypatch.setenv(name, "must-not-pass")
+    monkeypatch.setenv("HOME", "/home/x")
+    monkeypatch.setenv("TZ", "America/Chicago")
+    monkeypatch.setenv("LC_ALL", "C.UTF-8")
+    monkeypatch.setenv("XDG_RUNTIME_DIR", "/run/user/1000")
+    runner = _Runner(_stdout(_init(), _result(structured_output={"bias": 0})))
+    _client(runner, tmp_path, token="tok-xyz").messages.create(**_structured_kwargs())
+
+    env = runner.calls[0]["env"]
+    assert "must-not-pass" not in env.values()
+    assert env["HOME"] == "/home/x" and env["TZ"] == "America/Chicago"
+    assert env["LC_ALL"] == "C.UTF-8" and env["XDG_RUNTIME_DIR"] == "/run/user/1000"
+    assert env["CLAUDE_CODE_OAUTH_TOKEN"] == "tok-xyz"
+
+
 def test_runs_isolated_from_any_project_or_user_settings(tmp_path):
     runner = _Runner(_stdout(_init(), _result(structured_output={"bias": 0})))
     _client(runner, tmp_path).messages.create(**_structured_kwargs())

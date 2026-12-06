@@ -104,6 +104,14 @@ RATE_LIMIT_EXEMPT = ("/_nicegui/*", "/_nicegui_ws/*", "/static/*", "/favicon.ico
 # is precisely why its block has to send its own rather than lean on this one.
 HSTS = "max-age=31536000"
 
+# Sent by every host that serves pages (audit SE-16): a browser must not guess
+# a file's type from its bytes, and a link out carries this origin only, never
+# the path (a Symbol page's ticker, a Blog entry's slug). No page here reads a
+# full Referer. Not a Content-Security-Policy: NiceGUI's pages need inline
+# script and eval, so a policy that let them run would add nothing.
+NOSNIFF = "nosniff"
+REFERRER_POLICY = "strict-origin-when-cross-origin"
+
 # The two self-hosted woff2 faces. Long, because they are byte-stable for the
 # life of the brand and are the largest repeated download on the site.
 FONT_MAX_AGE = 2592000          # 30 days
@@ -385,6 +393,8 @@ def _public_block():
 {retired}
 
     header Strict-Transport-Security "{HSTS}"
+    header X-Content-Type-Options "{NOSNIFF}"
+    header Referrer-Policy "{REFERRER_POLICY}"
 
     # -- Caching ------------------------------------------------------------
     # This site shipped with NO Cache-Control. file_server sends ETag and
@@ -558,6 +568,8 @@ def _live_block():
     encode zstd gzip
 
     header Strict-Transport-Security "{HSTS}"
+    header X-Content-Type-Options "{NOSNIFF}"
+    header Referrer-Policy "{REFERRER_POLICY}"
 {_access_log_lines("live")}{_live_log_skip()}{_rate_limit_lines(live_rate_limit())}
     # Public to READ, not to ARCHIVE. Without this the origin 404s here, which
     # crawlers read as crawl-everything -- see the docstring for why that is
@@ -620,6 +632,8 @@ def _app_block():
 
     header {{
         Strict-Transport-Security "{HSTS}"
+        X-Content-Type-Options "{NOSNIFF}"
+        Referrer-Policy "{REFERRER_POLICY}"
         # The public one-pager is a separate origin and must not frame this.
         Content-Security-Policy "frame-ancestors 'self'"
     }}

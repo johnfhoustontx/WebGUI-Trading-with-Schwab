@@ -177,3 +177,40 @@ def test_unexpected_fault_is_counted_and_still_returned_as_error():
     fx._once = lambda url: (_ for _ in ()).throw(ValueError("handle=secret"))
     assert fx.fetch_statuses("nasa") == {"status": "error", "error": "network: handle=secret"}
     assert _degrade.counts() == {"xfeed.fxapi": 1}
+
+
+# ── SE-206: an answer is read up to max_body_kb ──────────────────────────────
+
+class StreamResp(Resp):
+    """A streamed answer: its bytes come out of iter_content in chunks."""
+
+    def __init__(self, status, raw):
+        super().__init__(status, "")
+        self.raw, self.encoding, self.read = raw, None, 0
+        del self.text
+
+    def iter_content(self, chunk_size=1):
+        for i in range(0, len(self.raw), chunk_size):
+            self.read += min(chunk_size, len(self.raw) - i)
+            yield self.raw[i:i + chunk_size]
+
+
+def test_an_answer_over_the_cap_is_an_error_and_is_not_read_on():
+    big = StreamResp(200, b"x" * (1024 * 1024))
+    fx, _s, _ = client([big], max_body_kb=64)
+    r = fx.fetch_statuses("nasa")
+    assert r["status"] == "error" and "too large" in r["error"]
+    assert big.read < 1024 * 1024                  # it stopped reading
+
+
+def test_a_streamed_answer_under_the_cap_is_read_as_before():
+    body = json.dumps({"code": 200, "results": [{"id": "1"}],
+                       "cursor": {"top": "t", "bottom": "b"}}).encode()
+    fx, _s, _ = client([StreamResp(200, body)], max_body_kb=64)
+    r = fx.fetch_statuses("nasa")
+    assert r["status"] == "ok" and r["results"] == [{"id": "1"}]
+
+
+def test_a_bad_cap_reads_as_the_shipped_one():
+    fx, _s, _ = client([], max_body_kb="junk")
+    assert fx._max_bytes == 4096 * 1024
