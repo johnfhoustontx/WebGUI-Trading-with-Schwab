@@ -189,6 +189,7 @@ def _rules(css):
 
 _SITE_CSS = _rules((_SITE / "assets" / "site.css").read_text(encoding="utf-8"))
 _NOCTURNE = _rules((_SITE / "assets" / "nocturne.css").read_text(encoding="utf-8"))
+_TOKENS = _rules((_SITE / "assets" / "tokens.css").read_text(encoding="utf-8"))
 _OURS = _rules(site_nav.SITE_NAV_CSS)
 
 _FROM_SITE = (".ns-nav", ".ns-spacer", ".ns-brand", ".ns-brand .ns-brand-b",
@@ -210,12 +211,34 @@ def test_each_button_rule_matches_nocturne(selector):
 
 def test_the_tokens_are_the_sites_tokens():
     ours = {k: v for k, v in _OURS[".ns-site-bar"].items() if k.startswith("--")}
-    # nocturne.css holds the design tokens; site.css's own :root holds the
-    # menu's (--ns-nav-pad, which the hero reads too).
-    root = {**_NOCTURNE[":root"], **_SITE_CSS[":root"]}
+    # tokens.css holds the colour and font tokens (generated from the app's
+    # theme.toml, audit UI-03), nocturne.css the spacing and radii, and
+    # site.css's own :root the menu's (--ns-nav-pad, which the hero reads too).
+    root = {**_TOKENS[":root"], **_NOCTURNE[":root"], **_SITE_CSS[":root"]}
     assert ours, "no tokens were read -- this would be vacuous"
     for name, value in ours.items():
         assert root.get(name) == value, name
+
+
+def test_the_menu_carries_the_apps_accent_not_the_old_violet():
+    tokens = _OURS[".ns-site-bar"]
+    assert tokens["--color-accent"] == _TOKENS[":root"]["--color-accent"]
+    assert "#9184d9" not in site_nav.SITE_NAV_CSS.lower()
+
+
+def test_an_unreadable_tokens_file_gives_an_empty_block(tmp_path):
+    assert site_nav._token_block(tmp_path / "none.css") == ""
+
+
+def test_a_tokens_file_without_a_root_block_gives_an_empty_block(tmp_path):
+    f = tmp_path / "tokens.css"
+    f.write_text("body { color: red; }", encoding="utf-8")
+    assert site_nav._token_block(f) == ""
+
+
+def test_the_menu_loads_no_google_font():
+    assert not hasattr(site_nav, "FONT_HEAD_HTML")
+    assert "fonts.googleapis.com" not in site_nav.SITE_NAV_CSS
 
 
 def test_every_token_the_menu_uses_is_defined():

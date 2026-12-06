@@ -197,14 +197,6 @@ def _mark_new(nav, base) -> str:
                                f'aria-label="{NEW_LABEL}">{m.group(2)}{NEW_BADGE_HTML}</a>'),
                     nav, count=1)
 
-# The site self-hosts Inter (site.css). The live process already takes its two
-# faces from Google Fonts ([typography].font_url, [brand].font_url), so the
-# menu's face comes from there too rather than as a new route on this origin.
-# Weights: 400 the links, 500 the button, 600 the wordmark -- site.css's own.
-FONT_HEAD_HTML = ('<link rel="stylesheet" href="https://fonts.googleapis.com/'
-                  'css2?family=Inter:wght@400;500;600&display=swap">')
-
-
 def _absolute(href, base):
     """``report.html`` -> ``https://host/report.html``; ``index.html`` -> home.
     ``APP_URL`` is absolute already and is returned as it is."""
@@ -296,23 +288,37 @@ def site_nav_html(screen_title="", *, site_host=None, page=None,
     return nav
 
 
-# The menu's styling, from deploy/site/assets/nocturne.css (the tokens, .btn)
+# The menu's styling: colours and fonts from tokens.css (above), .btn from nocturne.css
 # and site.css (the menu rules), every rule scoped under `.ns-site-bar` so none
 # of it reaches the screen below. ⚠ The documented escape hatch: the menu is a
 # raw HTML string inside `ui.html`, which no `.classes()` can reach.
 # shared/tests/test_site_nav.py compares each declaration with the site's own
 # stylesheets, so a retune there fails here until it is copied.
+TOKENS_CSS = pathlib.Path(repo_paths.SITE_ROOT) / "assets" / "tokens.css"
+_ROOT_BLOCK_RE = re.compile(r":root\s*\{([^{}]*)\}")
+
+
+def _token_block(path=None):
+    """The ``--name: value;`` declarations of ``tokens.css``'s ``:root``, one
+    per line, or ``""`` when the file cannot be read or holds no such block.
+
+    tokens.css is GENERATED from the app's config/theme.toml
+    (tools/build_site_tokens.py, audit UI-03), so the menu wears the same
+    colours and fonts as the site and the app without a hand-kept copy."""
+    try:
+        text = pathlib.Path(path or TOKENS_CSS).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return ""
+    m = _ROOT_BLOCK_RE.search(re.sub(r"/\*.*?\*/", "", text, flags=re.S))
+    if not m:
+        return ""
+    decls = [" ".join(d.split()) for d in m.group(1).split(";")]
+    return "".join(f"  {d};\n" for d in decls if d.startswith("--"))
+
+
 SITE_NAV_CSS = """
 .ns-site-bar {
-  --color-bg: #161826;
-  --color-text: #e9e9ed;
-  --color-accent: #9184d9;
-  --color-accent-300: #d2cefd;
-  --color-divider: color-mix(in srgb, #e9e9ed 16%, transparent);
-  --font-heading: "Inter", system-ui, sans-serif;
-  --font-heading-weight: 500;
-  --font-body: "Inter", system-ui, sans-serif;
-  --space-2: 5.6px;
+""" + _token_block() + """  --space-2: 5.6px;
   --space-3: 8.4px;
   --radius-md: 8px;
   --ns-nav-pad: clamp(16px, 3vw, 40px);
