@@ -175,6 +175,7 @@ def test_two_menus_or_none_draws_no_menu(tmp_path):
 def _rules(css):
     """``{selector: {property: value}}`` for each selector's FIRST rule."""
     css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    css = re.sub(r"@import[^;]*;", "", css)   # nocturne.css's own imports
     out = {}
     for sel, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css):
         sel = " ".join(sel.split())

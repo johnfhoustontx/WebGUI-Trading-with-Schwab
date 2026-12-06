@@ -4693,6 +4693,9 @@ Preferences, all saved on your machine:
   it to every screen; **Reset to shipped values** (confirm-gated) goes back.
   The menu's **Tab glow** sets how far the active tab's glow spreads, in pixels
   (12 as shipped; 0 turns it off). It takes the menu **Accent** colour.
+  Your changes restyle the app only: the public website (neuralstrike.co and
+  its live screens) keeps the shipped colours and fonts, which it shares with
+  the app as shipped.
 - **To choose the Dealer Positioning colours**, open **Settings → Appearance** and
   find the **Dealer Positioning** group. The top row is the put side and the
   bottom row the call side, and both rows run the same way. **Put** and

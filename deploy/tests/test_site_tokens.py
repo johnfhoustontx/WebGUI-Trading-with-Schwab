@@ -20,8 +20,9 @@ SITE = ROOT / "deploy" / "site"
 TOKENS = SITE / "assets" / "tokens.css"
 PAGES = ("index.html", "glossary.html", "report.html", "ideas.html",
          "blog.html", "live.html")
-# The pre-UI-03 violet: the accent, its stand-in, and two steps of its ramp.
-VIOLET = ("9184d9", "a7a1db", "968ae0", "796cbf")
+# The pre-UI-03 palette: the violet accent, its stand-in, two steps of its
+# ramp, the charcoal page and its text.
+VIOLET = ("9184d9", "a7a1db", "968ae0", "796cbf", "161826", "e9e9ed")
 
 
 def _builder():
@@ -128,3 +129,23 @@ def test_the_social_image_has_no_violet():
     px = zip(raw[0::3], raw[1::3], raw[2::3])
     assert not any(abs(r - 145) < 12 and abs(g - 132) < 12 and abs(b - 217) < 12
                    for r, g, b in px), "the old violet #9184d9 is still drawn"
+
+
+# --- pages written before UI-03 (generated, kept forever) -------------------
+
+def test_a_page_that_links_only_nocturne_still_gets_the_tokens_and_fonts():
+    """A trade idea's page (deploy/site/t/<id>/) is written ONCE and kept: those
+    on prod link nocturne.css and site.css and nothing else. nocturne.css
+    imports the tokens and the fonts itself, so they keep their colours."""
+    css = (SITE / "assets" / "nocturne.css").read_text(encoding="utf-8")
+    body = re.sub(r"/\*.*?\*/", "", css, flags=re.S).lstrip()
+    imports = re.findall(r'@import url\("([^"]+)"\);', body)
+    assert imports[:2] == ["fonts/fonts.css", "tokens.css"], imports
+    assert body.startswith("@import"), "an @import must come first or it is ignored"
+
+
+def test_page_writers_carry_the_new_page_colour():
+    for rel in ("services/blog_svc/sitewriter.py", "services/options_svc/trade_pages.py"):
+        text = (ROOT / rel).read_text(encoding="utf-8").lower()
+        assert "161826" not in text, rel
+        assert '<meta name="theme-color" content="#0c1020">' in text, rel

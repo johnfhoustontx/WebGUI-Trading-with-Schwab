@@ -619,7 +619,11 @@ def test_no_stylesheet_imports_a_remote_font():
     removed when the sheet is next refreshed from the design bundle."""
     for sheet in ("assets/site.css", "assets/nocturne.css"):
         live = _css(sheet)
-        assert "@import" not in live, f"{sheet} has an @import, which may be remote"
+        # nocturne.css imports the site's own tokens.css and fonts.css (for
+        # pages written before UI-03); any other @import may be remote.
+        for target in re.findall(r"@import\s+([^;]+);", live):
+            assert target.strip() in ('url("tokens.css")', 'url("fonts/fonts.css")'), (
+                f"{sheet} imports {target}, which may be remote")
         for host in ("googleapis", "gstatic"):
             assert host not in live, f"{sheet} reaches {host}"
             # A commented-out URL is one uncomment away from being live again,
@@ -1338,9 +1342,12 @@ def test_the_stylesheet_defines_every_class_the_service_wraps_an_entry_in():
 # measured in a browser (a vertical scrollbar present) for exactly the words in
 # MENU_WORDS. Not derivable here: it is the rendered width of text.
 # 905 with Gallery and the Tools menu; 775 once both went (measured
-# 2026-10-24: 3px over at 770, clear at 780). The wrap stays at 960, so the
-# menu now wraps earlier than it must -- loosening that is a choice, not a fix.
-MENU_FITS_FROM = 775
+# 2026-10-24: 3px over at 770, clear at 780). Re-measured 2026-12-06 when the
+# site moved from Inter to the app's IBM Plex and Montserrat wordmark (audit
+# UI-03): one row needs 746px plus a 15px scrollbar, so 762. The wrap stays at
+# 960, so the menu wraps earlier than it must -- loosening that is a choice,
+# not a fix.
+MENU_FITS_FROM = 765
 MENU_WORDS = ["Market report", "Trade ideas", "Blog", "Glossary", "Community"]
 
 

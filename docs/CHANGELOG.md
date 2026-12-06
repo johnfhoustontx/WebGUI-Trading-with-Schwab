@@ -4,7 +4,40 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-06 (**Seventh batch of audit fixes: dead code.**)
+**Last updated:** 2026-12-06 (**Eighth batch of audit fixes: one visual system, UI-03.**)
+
+- **The site wears the app's look** (the owner's decision: one system, the
+  app's). `shared/site_tokens.py` renders the site's colour and font tokens
+  from the TRACKED `config/theme.toml`; `tools/build_site_tokens.py` writes
+  them to `deploy/site/assets/tokens.css`, which every page links before
+  `nocturne.css` (now spacing and elevation only) and which the live screens'
+  site menu reads. Blue `#6b86ff` on navy `#0c1020` replaces violet `#9184d9`
+  on charcoal `#161826`; the ramps are rebuilt in OKLCH on the old lightness
+  scale. The operator's `config/local/theme.toml` never reaches the site.
+  ⚠ A trade idea's page (`t/<id>/`) is written once and kept, linking only
+  `nocturne.css` and `site.css`, so `nocturne.css` now imports `fonts.css` and
+  `tokens.css` itself: the pages already on prod keep their colours and fonts
+  (checked in a browser with the two new links removed). Blog entries are
+  rewritten by `blog_svc`'s rebuild at start.
+- **Fonts on our own origins.** IBM Plex Sans, IBM Plex Mono and Montserrat
+  800 (Google's own woff2, SIL OFL, 268 KB) ship in `webgui/static/fonts/` and
+  `deploy/site/assets/fonts/`, kept identical by a test. The app and the live
+  screens no longer call Google; Google's preconnect is emitted only if an
+  operator types a Google URL into Settings → Appearance. Inter is gone.
+  Framed documents (Blog entries, the report) take the faces from the site's
+  `fonts.css` under names of their own, inside the entries' `font-src 'self'`.
+- **The wordmark and the mark.** The site's lockup is the app's (Montserrat
+  800, `.14em`), `mark.svg` is the app's file, and `favicon.ico`,
+  `apple-touch-icon.png` and `assets/social.png` are drawn by
+  `tools/build_site_icons.py` from the theme and the self-hosted fonts.
+- **Measured.** The menu's one-row width with Plex: 746 px plus the scrollbar,
+  `MENU_FITS_FROM` 775 → 765. Verified by rendering the site locally (1280 and
+  375 px: Plex and the accent load, nothing off-origin) and the Desk in the
+  page harness (Plex and Montserrat from `/static/fonts/`, no Google request).
+- Settings → Appearance help and the User Guide now say the website keeps the
+  shipped look. Design and plan: `docs/plans/2026-12-06-one-visual-system-*`.
+
+**Prior —** 2026-12-06 (**Seventh batch of audit fixes: dead code.**)
 
 - **DC-401, the event publishes (the owner's decision: delete them).** About
   seventy `events:*` channels were published and nothing in this repo

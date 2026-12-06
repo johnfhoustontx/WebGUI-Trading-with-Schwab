@@ -1,4 +1,11 @@
 /* Nocturne — spacing tokens and component classes. Colours and fonts come from tokens.css, generated from the app's config/theme.toml (audit UI-03): retune them there. */
+/* The two imports below are for pages written BEFORE UI-03 and kept forever
+   (a trade idea's page under t/<id>/ is written once): they link this file and
+   site.css only, so this file brings the fonts and the tokens with it. Every
+   current page also links both itself, first, so they load in parallel; the
+   repeat comes from cache. Same-origin and relative: no off-origin request. */
+@import url("fonts/fonts.css");
+@import url("tokens.css");
 /* The design system's Google Fonts @import was REMOVED here: this site
    self-hosts Inter in site.css, so it makes no off-origin request at all.
    Restoring this line hands every visitor's IP to Google and breaks

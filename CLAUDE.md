@@ -316,6 +316,11 @@ new colour on that page comes from `gamma.palette`, never a hex literal. The one
 escape hatch is `ui.add_css` for Quasar-internal or teleported DOM. Out of scope:
 raw `HTMLResponse` documents, `ui.html` fragments, Highcharts option dicts.
 ⚠ The bundled Tailwind JIT does not generate a class containing `var(...)`.
+The public site shares the App's look: its colours and fonts are
+`deploy/site/assets/tokens.css`, GENERATED from the tracked `theme.toml` by
+`tools/build_site_tokens.py` (rerun and commit after a `theme.toml` colour or
+font change; a test fails until you do). Fonts are self-hosted; never link
+Google Fonts.
 
 **Shared page vocabulary.** `pages/fmt.py` (numbers: `num` is strict, `float_or`
 permissive, and they differ on purpose; a price, strike, ratio, percentage or

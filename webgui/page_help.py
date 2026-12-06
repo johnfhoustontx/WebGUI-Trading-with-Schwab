@@ -2622,7 +2622,9 @@ SUBTAB_HELP: dict[str, dict[str, str]] = {
                    "and maintenance.",
         "Appearance": "Every colour and font in the app, with a live preview, "
                       "including the Dealer Positioning put and call colours. "
-                      "Saved changes show after a web GUI restart.",
+                      "Saved changes show after a web GUI restart. The public "
+                      "website keeps the shipped look: your changes here are "
+                      "yours alone.",
         "Configuration": "Every trading setting — scanner floors, per-trade caps, "
                          "exit rules, flow alerts, schedules, symbols, "
                          "local market data, the sector map and commissions — "

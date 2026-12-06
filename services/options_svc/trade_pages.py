@@ -162,7 +162,7 @@ def page_html(parts, row, pid, site_host, *, image_height=630) -> str:
         f'<meta property="og:image:height" content="{int(image_height)}">',
         f'<meta property="og:image:alt" content="{caption}">',
         '<meta name="twitter:card" content="summary_large_image">',
-        '<meta name="theme-color" content="#161826">',
+        '<meta name="theme-color" content="#0c1020">',
         *parts["icons"],
         *parts["styles"],
         "</head>",

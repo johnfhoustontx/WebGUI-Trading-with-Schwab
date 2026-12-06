@@ -28,6 +28,18 @@ override to `false` hides that item on the Website.
 Background: [the public live screens](public-live-screens.md) (why the Website
 is read-only, the four layers, the write paths).
 
+**One look (audit UI-03, 2026-12-06).** The static site (`neuralstrike.co`),
+the Website and the App share one palette, one typeface and one wordmark: the
+App's, as shipped in `config/theme.toml`. The site reads them from
+`deploy/site/assets/tokens.css`, which `tools/build_site_tokens.py` generates
+from the TRACKED `theme.toml` and never from the operator's `config/local/`
+override, so a Settings → Appearance change restyles the App only. Fonts
+(IBM Plex Sans and Mono, Montserrat for the wordmark) are self-hosted twice:
+`webgui/static/fonts/` for the App and the Website, `deploy/site/assets/fonts/`
+for the site. The raster icons and the link-preview image are drawn by
+`tools/build_site_icons.py`. Design:
+[one visual system](../plans/2026-12-06-one-visual-system-design.md).
+
 ---
 
 ## At a glance

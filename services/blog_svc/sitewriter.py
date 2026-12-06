@@ -233,7 +233,7 @@ def entry_page(parts, entry, site_host, *, card: bool = False) -> str:
         f'<meta property="og:description" content="{summary}">',
         f'<meta property="og:url" content="{address}">',
         *card_meta,
-        '<meta name="theme-color" content="#161826">',
+        '<meta name="theme-color" content="#0c1020">',
         *parts["icons"],
         *parts["styles"],
         "</head>",

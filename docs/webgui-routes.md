@@ -2299,7 +2299,9 @@ button left as `https://<live_host>/desk`, the sticky class dropped (a screen pi
 headers), and `screen.title` as the site's `.ns-crumb` after the wordmark. Its
 styling is `site_nav.SITE_NAV_CSS`, the site's own declarations scoped under
 `.ns-site-bar` (`shared/tests/test_site_nav.py` compares each with `site.css` and
-`nocturne.css`), and its face is Inter from Google Fonts. `_render` takes NiceGUI's
+`nocturne.css`); its colour and font tokens are read from the generated
+`deploy/site/assets/tokens.css`, and its faces are the app's self-hosted IBM Plex
+and Montserrat (audit UI-03). `_render` takes NiceGUI's
 page padding off so the menu runs edge to edge; `_CONTENT` (`p-8`, `pb-14`) puts it
 back around the screen. A change to the site's menu reaches the screens on their
 next restart.
