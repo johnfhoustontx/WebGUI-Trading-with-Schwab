@@ -31,6 +31,7 @@ Version 1.0.0 Changes:
 
 import json
 import os
+import stat
 import re
 import sys
 import hmac
@@ -279,9 +280,31 @@ class TokenManager:
         return raw
 
     def _save_tokens(self):
+        """⚠ Atomically (audit IO-15 / SE-07, 2026-12-05): a crash between an
+        ``open("w")`` truncating the file and the dump finishing left an empty
+        tokens file, which costs the Schwab sign-in (7 days, renewed only by
+        signing in again). The temp file is created 0600 by ``mkstemp`` and
+        takes the old file's mode, so the replace never widens who can read it."""
+        import tempfile
         TOKEN_FILE.parent.mkdir(parents=True, exist_ok=True)
-        with open(TOKEN_FILE, "w") as f:
-            json.dump(self.tokens, f, indent=2)
+        fd, tmp = tempfile.mkstemp(dir=TOKEN_FILE.parent,
+                                   prefix=TOKEN_FILE.name + ".", suffix=".tmp")
+        try:
+            try:
+                os.chmod(tmp, stat.S_IMODE(os.stat(TOKEN_FILE).st_mode))
+            except FileNotFoundError:
+                pass
+            with os.fdopen(fd, "w") as f:
+                json.dump(self.tokens, f, indent=2)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(tmp, TOKEN_FILE)
+        except BaseException:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+            raise
 
     def _is_expired(self) -> bool:
         ea = self.tokens.get("ExpiresAt", "")

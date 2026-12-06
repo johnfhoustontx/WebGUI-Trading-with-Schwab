@@ -4,7 +4,30 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-05 (**First fixes from the 2026-12-05 audit.**)
+**Last updated:** 2026-12-05 (**Second batch of audit fixes.**)
+
+- **DB-02 / DB-03, the X feed's queries.** The account index is now
+  `(account_handle, origin)`, so the per-account counts read only the index, and
+  the sort index is the feed's whole order `(sort_at, status_id, account_handle)`.
+  The public feed joins on `+p.account_handle`, so it walks that index newest
+  first and stops at its limit instead of sorting every post of the listed
+  accounts. Both are pinned by query-plan tests. The indexes are built when
+  `xfeed_svc` starts.
+- **API-01 / API-02, the sentiment refresh.** Each 120 s refresh fetched $VIX's
+  and the 11 sector ETFs' daily history again (2,748 requests a day) and made
+  six quote calls. Daily history is now kept for the day (a daily series ends at
+  the previous close), and the quotes are one batch.
+- **API-09, Telegram and Discord.** `send_telegram` and `send_discord` ignored
+  the response, so a 429 or a 400 dropped an alert with nothing in the log.
+  Every refusal is now logged, and a 429 or 5xx is sent once more after the wait
+  the service asks for, up to `config/notify.toml [send] retry_max_wait_sec` (5 s;
+  Settings → Push notifications → Sending).
+- **IO-14 / IO-15, atomic writes.** The sentiment bridge and the proxy's tokens
+  file are written to a temp file and moved over the old one, so a reader never
+  sees half a bridge and a crash mid-write cannot empty the tokens file. The
+  tokens file keeps its permissions; leftover temp files are gitignored.
+
+**Prior —** 2026-12-05 (**First fixes from the 2026-12-05 audit.**)
 
 The audit itself is [docs/audits/2026-12-05-app-audit.md](audits/2026-12-05-app-audit.md).
 Four of its small fixes:

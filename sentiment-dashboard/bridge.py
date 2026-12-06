@@ -35,10 +35,29 @@ logger = logging.getLogger(__name__)
 
 
 def _write_one(payload: dict, path: Path) -> Path:
-    """Internal: write a payload dict to ``path`` as indented JSON."""
+    """Internal: write a payload dict to ``path`` as indented JSON.
+
+    ⚠ Atomically: a temp file in the same folder, fsynced, then ``os.replace``d
+    over the old one. ``regime_filter`` reads this file during a scan, and a read
+    that landed between an ``open("w")`` truncating it and the dump finishing
+    found no bridge, which turned the regime filter off for that scan (audit
+    IO-14, 2026-12-05)."""
+    import os
+    import tempfile
     path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(payload, f, indent=2)
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=path.name + ".", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(payload, f, indent=2)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
     return path
 
 

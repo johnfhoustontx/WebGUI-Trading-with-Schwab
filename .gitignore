@@ -1,10 +1,12 @@
 # Secrets — NEVER commit
 **/tokens.json
 **/proxy_tokens.json
+**/proxy_tokens.json.*.tmp
 **/appsettings.json
 **/config_notifications.py
 **/ai_config.json
 shared/sentiment_bridge.json
+**/sentiment_bridge.json.*.tmp
 shared/notifications.json
 shared/webgui_auth.json
 shared/anthropic_key.txt

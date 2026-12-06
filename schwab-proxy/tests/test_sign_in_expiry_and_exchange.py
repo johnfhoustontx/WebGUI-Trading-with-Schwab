@@ -223,3 +223,34 @@ def test_the_code_is_sent_in_the_body_so_it_is_not_in_the_access_log(client):
     assert c.get("/auth/exchange").status_code == 405
     route = next(r for r in proxy.app.routes if getattr(r, "path", "") == "/auth/exchange")
     assert route.methods == {"POST"}
+
+
+# ── the tokens file is replaced, never truncated (audit IO-15) ──────────────
+def test_save_tokens_replaces_the_file_whole(tmp_path, monkeypatch):
+    import json
+    tm = _manager(tmp_path, monkeypatch)
+    proxy.TOKEN_FILE.write_text('{"AccessToken": "previous"}')
+    tm._save_tokens()
+    assert json.loads(proxy.TOKEN_FILE.read_text())["AccessToken"] == "old-access-token"
+    assert [p.name for p in tmp_path.iterdir()] == ["proxy_tokens.json"]   # no temp left
+
+
+def test_a_failed_save_leaves_the_old_tokens_and_no_temp_file(tmp_path, monkeypatch):
+    tm = _manager(tmp_path, monkeypatch)
+    proxy.TOKEN_FILE.write_text('{"AccessToken": "previous"}')
+    tm.tokens = {"AccessToken": object()}          # json.dump raises mid-write
+    with pytest.raises(TypeError):
+        tm._save_tokens()
+    assert proxy.TOKEN_FILE.read_text() == '{"AccessToken": "previous"}'
+    assert [p.name for p in tmp_path.iterdir()] == ["proxy_tokens.json"]
+
+
+def test_save_tokens_keeps_the_files_mode(tmp_path, monkeypatch):
+    import os
+    import stat
+    tm = _manager(tmp_path, monkeypatch)
+    proxy.TOKEN_FILE.write_text("{}")
+    os.chmod(proxy.TOKEN_FILE, 0o600)
+    before = stat.S_IMODE(os.stat(proxy.TOKEN_FILE).st_mode)
+    tm._save_tokens()
+    assert stat.S_IMODE(os.stat(proxy.TOKEN_FILE).st_mode) == before

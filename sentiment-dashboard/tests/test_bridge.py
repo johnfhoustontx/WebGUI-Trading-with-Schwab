@@ -121,3 +121,26 @@ def test_payload_includes_trend_regime_block(tmp_path):
         "bear_rally", "bear_trend",
     }
     assert round_trip["schema_version"] == "4.2"
+
+
+# -- the bridge is replaced, never truncated (audit IO-14) ---------------------
+
+def test_a_failed_write_leaves_the_old_bridge_and_no_temp_file(tmp_path):
+    import json as _json
+    import bridge as _bridge
+    out = tmp_path / "b.json"
+    out.write_text('{"regime": "previous"}')
+    with __import__("pytest").raises(TypeError):
+        _bridge._write_one({"regime": object()}, out)
+    assert _json.loads(out.read_text()) == {"regime": "previous"}
+    assert [p.name for p in tmp_path.iterdir()] == ["b.json"]
+
+
+def test_a_write_replaces_the_bridge_whole(tmp_path):
+    import json as _json
+    import bridge as _bridge
+    out = tmp_path / "b.json"
+    out.write_text('{"regime": "previous"}')
+    _bridge._write_one({"regime": "bull"}, out)
+    assert _json.loads(out.read_text()) == {"regime": "bull"}
+    assert [p.name for p in tmp_path.iterdir()] == ["b.json"]
