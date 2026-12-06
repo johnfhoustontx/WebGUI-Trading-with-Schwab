@@ -365,13 +365,10 @@ looked. Two consequences worth remembering:
 
 Fixtures are now **derived from the constant or relative to today** wherever the
 subject is one (the reasoning `gex_collector.py` already applied to
-`LOCK_TTL_SEC`). Nothing was xfail-ed to paper over a failure. The two remaining
-**skips** and the one **xfail** are deliberate and named:
+`LOCK_TTL_SEC`). Nothing was xfail-ed to paper over a failure. The one **xfail**
+is deliberate and named (the three skipped Tk-entrypoint test files, which could
+only pass in the source repo, were deleted on 2026-12-06, audit DC-901):
 
-- `options-scanner/tests/test_dashboard_*` (2 skips) and
-  `sentiment-dashboard/tests/test_apply_sector_perf.py` (1 skip) carry module-level
-  `pytest.importorskip`s for the Tk entrypoints **this fork deliberately never
-  copied** - they can only pass in the source repo.
 - `sentiment_svc/tests/test_compute_regime.py::test_daily_history_wins_over_session_latch`
   is `xfail(strict=True)` over a **real open bug**: the `$VIX1D` session latch
   beats the daily close, so `vix1d_prev` reads 18.0 where the true prior close is

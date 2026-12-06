@@ -280,11 +280,9 @@ Besides the new highs view, the only non-Schwab read is `Sectors_Industries_ETFs
 cd sentiment-dashboard; ..\.venv\Scripts\python -m pytest tests -q
 ```
 
-**Baseline: 507 passed, 1 skipped, 0 failed** (2026-08-21). The skip is
-`test_apply_sector_perf.py`, a module-level `importorskip("sentiment_dashboard")`
-- it exercises the Tk entrypoint this fork never copied, so it can only pass in
-the source repo. Required green before merging any change under `scoring/` or
-`bridge.py`.
+**Baseline: no skips and no failures** (the one skip, `test_apply_sector_perf.py`,
+exercised the Tk entrypoint this fork never copied and was deleted on 2026-12-06).
+Required green before merging any change under `scoring/` or `bridge.py`.
 
 There is no Tk UI here to verify manually; check webgui behaviour on
 `/sentiment` instead.

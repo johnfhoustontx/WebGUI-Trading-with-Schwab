@@ -94,9 +94,6 @@ proxy is mocked, so the suites need no live Redis or network.
 `options-scanner` was copied verbatim and carries a small documented baseline of
 failures, so its job is `soft` and the following are deselected:
 
-- `tests/test_dashboard_captured_signals_drift.py` — tkinter dashboard test; needs a
-  display and crashes headless.
-- `tests/test_dashboard_tree_signal_map.py` — same tkinter-display class.
 - `tests/test_key_levels_doc.py` — references a doc that was not copied into this repo.
 - `tests/test_scanner_engine.py::TestEarningsAvoidance` — date-relative (asserts against
   "now").

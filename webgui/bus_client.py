@@ -5,12 +5,15 @@ webgui uses this to:
 
 * **read** the Redis (or fakeredis) cache that services publish — no direct
   engine imports;
-* **enqueue commands** onto a service's command stream (e.g. "refresh");
-* **react to change events** via a background subscription thread.
+* **enqueue commands** onto a service's command stream (e.g. "refresh").
+
+Pages learn of a change by probing a view's ``:ver`` counter
+(``read_versions`` / ``read_gated``), never by subscribing: the pub/sub listener
+this module once held had no caller and went with the unread publishes
+(audit DC-401, 2026-12-06).
 
 Dependency-light on purpose: only ``threading`` + ``shared.bus``. This module
-must import cleanly under plain pytest (no NiceGUI app). The page layer is
-responsible for marshaling event callbacks back onto the UI thread safely.
+must import cleanly under plain pytest (no NiceGUI app).
 """
 from __future__ import annotations
 
@@ -18,7 +21,7 @@ import pathlib
 import sys
 import threading
 from collections import OrderedDict
-from typing import Any, Callable, Iterable
+from typing import Iterable
 
 # Repo root on sys.path -> ``shared`` package is importable (mirrors webgui/proxy.py).
 _REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -60,8 +63,7 @@ def bus() -> Bus:
     """Lazy process-wide Bus singleton (fakeredis under pytest, else Memurai).
 
     A single shared instance is still the right shape - it avoids per-call
-    connection churn, and the EventListener thread and any publisher stay on one
-    object. (The fakeredis caveat this docstring used to give as the REASON is
+    connection churn. (The fakeredis caveat this docstring used to give as the REASON is
     handled inside ``Bus`` since 2026-08-21: every fake now shares one FakeServer
     per running test, so pub/sub fans out across instances the way prod does.)
     """
@@ -441,59 +443,3 @@ def request_public_gamma(raw_symbol) -> str:
     if command is None:
         raise ValueError(f"not a symbol the Gamma page offers: {raw_symbol!r}")
     return bus().enqueue_command(public_gamma.STREAM, command)
-
-
-class EventListener:
-    """Background daemon thread that fans an events channel out to a callback.
-
-    Subscribes to ``channel`` on the singleton Bus and calls ``callback(version)``
-    for every message carrying a ``"version"`` field. Robust by design for a
-    long-lived single-user GUI: the run loop swallows exceptions so a bad
-    callback or a transient backend hiccup never kills the thread. Call
-    :meth:`stop` to end it.
-    """
-
-    def __init__(self, channel: str, callback: Callable[[Any], None],
-                 poll_timeout: float = 0.5) -> None:
-        self._channel = channel
-        self._callback = callback
-        self._poll_timeout = poll_timeout
-        self._stopped = False
-        self._sub: Any = None
-        self.subscribed = False  # flips True once the channel subscription is live
-        self._thread = threading.Thread(target=self._run, daemon=True)
-        self._thread.start()
-
-    def _run(self) -> None:
-        try:
-            # Use the singleton Bus so we share the (fake)redis instance with
-            # publishers in this process.
-            self._sub = bus().subscribe(self._channel)
-            self.subscribed = True
-        except Exception:
-            return
-        while not self._stopped:
-            try:
-                msg = self._sub.get_message(timeout=self._poll_timeout)
-                if msg and "version" in msg:
-                    self._callback(msg["version"])
-            except Exception:
-                # Never let a bad callback or transient error kill the thread.
-                continue
-
-    def stop(self) -> None:
-        """Signal the loop to exit and best-effort close the subscription."""
-        self._stopped = True
-        try:
-            if self._sub is not None:
-                self._sub.close()
-        except Exception:
-            pass
-
-
-def on_event(channel: str, callback: Callable[[Any], None]) -> EventListener:
-    """Start an :class:`EventListener` on ``channel`` and return it.
-
-    Example: ``on_event('events:sentiment:composite', lambda v: ...)``.
-    """
-    return EventListener(channel, callback)

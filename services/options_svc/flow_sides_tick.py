@@ -40,9 +40,7 @@ if str(OPTIONS_SCANNER) not in sys.path:
 log = logging.getLogger(__name__)
 
 CACHE_SIDES = "cache:options:flow_sides"
-EVENT_SIDES = "events:options:flow_sides"
 CACHE_FOLLOWUP = "cache:options:flow_followup"
-EVENT_FOLLOWUP = "events:options:flow_followup"
 
 # The alert kinds that name ONE contract. A premium shift, a gamma flip and the
 # hedging-flow rows are about a whole symbol and have no tally.
@@ -469,8 +467,8 @@ def _retract(bus, today) -> None:
     if _RETRACTED["date"] == today:
         return
     bus.cache_set(CACHE_SIDES, {"date": today, "public": False, "contracts": {}},
-                  event=EVENT_SIDES, skip_unchanged=True)
-    bus.cache_set(CACHE_FOLLOWUP, dict(_NO_FOLLOWUP), event=EVENT_FOLLOWUP,
+                  skip_unchanged=True)
+    bus.cache_set(CACHE_FOLLOWUP, dict(_NO_FOLLOWUP),
                   skip_unchanged=True)
     _RETRACTED["date"] = today
 
@@ -552,9 +550,9 @@ def after_alerts(bus, fresh, today, now_ts) -> None:
                                     "side": _S["flagged"][aid]["side"],
                                     "osi": _S["flagged"][aid]["osi"]}
                               for aid, f in figures.items()}},
-                event=EVENT_SIDES, skip_unchanged=True)
+                skip_unchanged=True)
         if followup is not None:
-            bus.cache_set(CACHE_FOLLOWUP, followup, event=EVENT_FOLLOWUP,
+            bus.cache_set(CACHE_FOLLOWUP, followup,
                           skip_unchanged=True)
             _S["followup_dirty"] = False
             _S["followup_pub"] = (public, follow_on)

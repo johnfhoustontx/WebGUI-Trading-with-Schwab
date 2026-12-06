@@ -165,16 +165,14 @@ def _write_status(bus, status, now=None) -> None:
     start, end = market_calendar.window_bounds(WINDOW)
     status["window"] = {"start": start.strftime("%H:%M"),
                         "end": end.strftime("%H:%M"), "tz": "CT"}
-    version = bus.cache_set(pr.STATUS_KEY, status)
-    bus.publish(pr.STATUS_EVENT, {"version": version})
+    bus.cache_set(pr.STATUS_KEY, status)
 
 
 def _answer(bus, key, outcome, now) -> None:
     view = pr.answer_view(key)
-    version = bus.cache_set(pr.cache_key(view), {"outcome": outcome,
+    bus.cache_set(pr.cache_key(view), {"outcome": outcome,
                                                  "at": now.isoformat()},
                             ttl=pr.limits()["answer_keep_min"] * 60)
-    bus.publish(pr.event(view), {"version": version})
 
 
 def _payload(bus, view):
@@ -298,9 +296,8 @@ def _handle_compute(bus, command, now, lim, status) -> None:
         else:
             adv = {**advisory_only(adv), "public": True,
                    "computed_at": now.isoformat()}
-            version = bus.cache_set(pr.cache_key(view), adv,
+            bus.cache_set(pr.cache_key(view), adv,
                                     ttl=lim["result_keep_min"] * 60)
-            bus.publish(pr.event(view), {"version": version})
             outcome = "done"
     except Exception:  # noqa: BLE001 - one visitor's request must not kill the loop
         _degrade.degraded("options.rescue_public_compute", detail=spec["symbol"])

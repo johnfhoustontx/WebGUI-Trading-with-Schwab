@@ -530,16 +530,6 @@ def test_two_identical_refusals_are_two_distinguishable_publishes(paper_db):
     assert bus.cache_version(handlers.CACHE_INCOME_OPEN) != v1
 
 
-def test_the_event_the_page_subscribes_to_is_published(paper_db):
-    bus = Bus(fake=True)
-    sub = bus.subscribe(handlers.EVENT_INCOME_OPEN)
-
-    handlers.handle_command(bus, Command(
-        type="income_open", args={"row": _csp_row(), "qty": 1}))
-
-    assert sub.get_message(timeout=1.0) is not None
-
-
 def test_a_replayed_open_is_refused_and_says_so(paper_db):
     """``income_open`` MUTATES the book — it reserves collateral and writes a
     position. Consumer groups are created at id 0, so a fresh group re-delivers

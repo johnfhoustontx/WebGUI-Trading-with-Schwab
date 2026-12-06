@@ -36,14 +36,12 @@ COMMAND_TYPE = "gamma_public"
 # dropdown list is public, so it names nothing a visitor typed.
 STATUS_VIEW = "options:gamma_public_status"
 STATUS_KEY = f"cache:{STATUS_VIEW}"
-STATUS_EVENT = "events:options:gamma_public_status"
 
 # The dropdown's list, published by options_svc beside the private page's own
 # (``cache:options:gamma_symbols``) so the public page reads a key written FOR
 # it, and the worker validates against the same list the page shows.
 SYMBOLS_VIEW = "options:gamma_pub_symbols"
 SYMBOLS_KEY = f"cache:{SYMBOLS_VIEW}"
-SYMBOLS_EVENT = "events:options:gamma_pub_symbols"
 
 # The views the public page draws history for (no Term: decision D6). Flow
 # draws from the main payload and needs no history key.

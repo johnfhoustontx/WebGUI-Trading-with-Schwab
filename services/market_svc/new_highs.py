@@ -78,9 +78,7 @@ from shared import new_highs_config as cfg_mod
 from shared.numeric import finite
 
 CACHE = "cache:market:new_highs"
-EVENT = "events:market:new_highs"
 DETAIL = "cache:market:new_highs_detail"
-DETAIL_EVENT = "events:market:new_highs_detail"
 
 SOURCE = "TradingView"
 _CT = ZoneInfo("America/Chicago")
@@ -233,7 +231,7 @@ def publish_detail(bus, payload) -> int:
     no timestamp in it, so an unchanged list bumps no version)."""
     from shared.contracts.market import MarketNewHighsDetail
     return bus.cache_set(DETAIL, MarketNewHighsDetail(**payload).model_dump(),
-                         event=DETAIL_EVENT, skip_unchanged=True)
+                         skip_unchanged=True)
 
 
 def stale_after_sec(cfg) -> int:
@@ -249,7 +247,7 @@ def publish(bus, payload) -> int:
     ``skip_unchanged``: the view carries no timestamp, so a refresh that finds the
     same counts only refreshes ``:ts`` and bumps no version."""
     from shared.contracts.market import MarketNewHighs
-    return bus.cache_set(CACHE, MarketNewHighs(**payload).model_dump(), event=EVENT,
+    return bus.cache_set(CACHE, MarketNewHighs(**payload).model_dump(),
                          skip_unchanged=True)
 
 

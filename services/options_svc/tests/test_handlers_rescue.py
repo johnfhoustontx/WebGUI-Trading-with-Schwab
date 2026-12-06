@@ -104,15 +104,12 @@ def test_publish_rescue_summary(monkeypatch):
     }
     monkeypatch.setattr(handlers.compute, "assess_open_positions", lambda: assessed)
 
-    sub = bus.subscribe(handlers.EVENT_RESCUE_SUMMARY)
     handlers.publish_rescue_summary(bus)
-    msg = sub.get_message(timeout=1.0)
-    sub.close()
 
     env = bus.cache_get(handlers.CACHE_RESCUE_SUMMARY)
     assert env is not None
     assert env.payload == {"n_tested": 1, "n_critical": 0, "position_ids": [1]}
-    assert msg is not None and msg.get("version") == env.version
+    assert env.version >= 1
 
 
 def test_publish_rescue_summary_skips_unchanged(monkeypatch):
@@ -184,18 +181,12 @@ def test_run_rescue_caches_advisory(monkeypatch):
     monkeypatch.setattr(handlers.compute, "compute_rescue",
                         lambda pid, source="paper": dict(_SAMPLE_ADVISORY, position_id=pid))
 
-    sub = bus.subscribe(handlers.EVENT_RESCUE)
     handlers.run_rescue(bus, 5)
-    msg = sub.get_message(timeout=1.0)
-    sub.close()
 
     env = bus.cache_get(f"{handlers.CACHE_RESCUE}:5")
     assert env is not None
     assert env.payload["position_id"] == 5
     assert env.payload["symbol"] == "SPY"
-    assert msg is not None
-    assert msg.get("version") == env.version
-    assert msg.get("position_id") == 5
 
 
 def test_run_rescue_passes_source_and_caches_str_id(monkeypatch):
@@ -354,21 +345,15 @@ def test_run_rescue_adhoc_caches_advisory(monkeypatch):
                         lambda spec: seen.update(spec=spec)
                         or dict(_SAMPLE_ADVISORY, position_id="adhoc", source="adhoc"))
 
-    sub = bus.subscribe(handlers.EVENT_RESCUE)
     spec = {"symbol": "SPY", "strategy": "PCS", "short_strike": 500.0,
             "long_strike": 495.0, "expiration": "2099-07-31"}
     handlers.run_rescue_adhoc(bus, spec)
-    msg = sub.get_message(timeout=1.0)
-    sub.close()
 
     assert seen["spec"] == spec
     env = bus.cache_get(f"{handlers.CACHE_RESCUE}:adhoc")
     assert env is not None
     assert env.payload["position_id"] == "adhoc"
     assert env.payload["source"] == "adhoc"
-    assert msg is not None
-    assert msg.get("version") == env.version
-    assert msg.get("position_id") == "adhoc"
 
 
 def test_handle_command_dispatches_rescue_adhoc(monkeypatch):

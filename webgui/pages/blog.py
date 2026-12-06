@@ -67,7 +67,7 @@ REMOVED_WORDS = {
 }
 _OTHER = ("other element", "other elements")
 
-_SOURCES = {"upload": "Uploaded file", "chat": "Claude Chat"}
+_SOURCES = {"upload": "Uploaded file"}
 
 # A host name as ``repo_paths.SITE_HOST`` spells one, with an optional port.
 # Checked because it is written into a link the owner clicks.

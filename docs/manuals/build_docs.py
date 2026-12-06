@@ -24,7 +24,6 @@ import markdown
 from bs4 import BeautifulSoup, NavigableString, Tag
 
 from docx import Document
-from docx.enum.section import WD_SECTION
 from docx.enum.table import WD_TABLE_ALIGNMENT
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml import OxmlElement
@@ -418,11 +417,8 @@ USER_GUIDE_SHOTS = {
     "Dealer Positioning": "images/gamma.png",
     "Simulator": "images/simulator.png",
     "Expected Move": "images/expected-move.png",
-    "Sentiment dashboard": "images/sentiment.png",
     "Sector Rotation": "images/rotation.png",
-    "Trade": "images/trade.png",
     "Portfolio": "images/portfolio.png",
-    "Driver": "images/driver.png",
 }
 
 # Content width for US Letter with 1" margins is 6.5"; keep a hair under so the

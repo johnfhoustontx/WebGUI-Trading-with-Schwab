@@ -116,20 +116,41 @@ def test_adx_magnitude_is_direction_agnostic():
         technical.calculate_adx(df, 14), abs=1e-9)
 
 
-def test_adx_matches_the_trade_svc_reference_implementation():
-    """`compute._adx_series` is the same Wilder ADX over a Series; the two are
-    separate implementations (Tier-2 needs the series, callers here need the
-    scalar) and must not drift apart.
+def _adx_series(daily, period=14):
+    """An independent Wilder ADX over a Series: TR/+DM/-DM and the final ADX all
+    Wilder-smoothed (ewm alpha=1/period). It lived in ``compute`` as part of the
+    Markov reconstruction until that went (audit DC-201, 2026-12-06); it is kept
+    here as the reference ``calculate_adx`` is checked against."""
+    high, low, close = daily["high"], daily["low"], daily["close"]
+    up = high.diff()
+    down = -low.diff()
+    plus_dm = (((up > down) & (up > 0)) * up.clip(lower=0)).fillna(0.0)
+    minus_dm = (((down > up) & (down > 0)) * down.clip(lower=0)).fillna(0.0)
+    tr = pd.concat([(high - low), (high - close.shift()).abs(),
+                    (low - close.shift()).abs()], axis=1).max(axis=1)
 
-    They seed differently ON PURPOSE — this one drops the leading NaN and uses an
-    SMA seed (the TOS/TradingView convention), `_adx_series` uses ewm's own
-    warmup — so they agree only once that warmup has decayed. At 250 bars the two
-    are identical to 6dp; at 60 bars they differ by 0.70, which is the seeding,
-    not the formula. Hence the long series here.
+    def _rma(series):
+        return series.ewm(alpha=1.0 / period, adjust=False, min_periods=period).mean()
+    atr = _rma(tr).replace(0, 1e-4)
+    plus_di = 100 * _rma(plus_dm) / atr
+    minus_di = 100 * _rma(minus_dm) / atr
+    dx = 100 * (plus_di - minus_di).abs() / (plus_di + minus_di).replace(0, 1e-4)
+    return _rma(dx)
+
+
+def test_adx_matches_an_independent_reference_implementation():
+    """``_adx_series`` above is the same Wilder ADX written separately, and the
+    two must not drift apart.
+
+    They seed differently ON PURPOSE - ``calculate_adx`` drops the leading NaN
+    and uses an SMA seed (the TOS/TradingView convention), ``_adx_series`` uses
+    ewm's own warmup - so they agree only once that warmup has decayed. At 250
+    bars the two are identical to 6dp; at 60 bars they differ by 0.70, which is
+    the seeding, not the formula. Hence the long series here.
     """
     df = _walk_ohlc(n=250)
     assert technical.calculate_adx(df, 14) == pytest.approx(
-        float(compute._adx_series(df, 14).iloc[-1]), abs=1e-6)
+        float(_adx_series(df, 14).iloc[-1]), abs=1e-6)
 
 
 def test_vwap_resets_per_session():

@@ -21,7 +21,6 @@ from services.portfolio_svc.state import STATE
 from shared.contracts.portfolio import PortfolioModel
 
 CACHE = "cache:portfolio:positions"
-EVENT = "events:portfolio:positions"
 
 
 def publish_current(bus, state) -> int:
@@ -39,7 +38,6 @@ def publish_current(bus, state) -> int:
     progress.attach(payload, model, prices=prices)
     pm = PortfolioModel(**payload)
     version = bus.cache_set(CACHE, pm.model_dump())
-    bus.publish(EVENT, {"version": version})
     return version
 
 

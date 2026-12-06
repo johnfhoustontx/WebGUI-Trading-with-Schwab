@@ -17,20 +17,11 @@ that answers:
 Design: docs/plans/2026-10-06-site-blog-design.md; what is built:
 docs/reference/blog.md.
 
-**PARKED: the connector.** The design has a third process, a gate that would
-let a conversation in Claude Chat file a draft directly. NONE of it is built:
-there is no gate, nothing writes ``INBOX_STREAM``, and ``blog_svc`` reads
-``cmd:blog`` only. What this module still carries for it is inert and marked
-where it stands: ``INBOX_STREAM``, ``INBOX_TYPES``, ``revise_command``,
-``answer_view`` and the ``"chat"`` source. If the connector is built:
-
-* ``INBOX_STREAM`` carries whole documents and needs a cap of its own first
-  (``config/services.toml [stream_keep]``;
-  ``shared/tests/test_service_limits.py`` fails the day something names the
-  stream without one). It would also be named in the gate's Redis ACL write
-  selector, so renaming it here without the ACL would fail every call.
-* ``submit_command`` and ``revise_command`` are the only builders whose output
-  belongs on it, and neither can produce a publish, discard or unpublish.
+The connector the design also described (a gate that would let a Claude Chat
+conversation file a draft on a stream of its own) was never built, and what
+this module held for it was removed on 2026-12-06 (audit DC-203). A new
+stream that carries a whole document needs a cap in
+``config/services.toml [stream_keep]`` before anything writes it.
 
 ⚠ **Nothing publishes without the operator.** Publish, discard and unpublish
 come from ``owner_command`` alone and travel on ``cmd:blog``.
@@ -57,12 +48,6 @@ from shared.config_toml import toml_loader
 
 # ── the streams and the views ────────────────────────────────────────────────
 
-# PARKED (see the module docstring): nothing writes or reads this stream. As
-# designed it is the gate's ONLY write, and deliberately not ``cmd:blog``: that
-# stream carries the operator's Publish, and the gate's Redis user must be
-# unable to reach it. It has NO cap of its own in ``[stream_keep]`` while it is
-# unused; it needs one before anything writes it.
-INBOX_STREAM = "cmd:blog_inbox"
 # The private app's commands go on ``cmd:<OWNER_DOMAIN>``, the spelling
 # ``bus_client.request(domain, command)`` takes.
 OWNER_DOMAIN = "blog"
@@ -192,24 +177,6 @@ def is_id(raw) -> bool:
 def new_id() -> str:
     """A fresh draft or request id: 64 random bits, 16 hex characters."""
     return secrets.token_hex(8)
-
-
-def answer_view(request_id) -> str:
-    """The cache VIEW that would hold how ONE connector request ended.
-
-    PARKED with the connector: nothing writes or reads such a view in this
-    build. As designed, every inbox request gets one, a refusal as much as a
-    result, and it expires, so the gate polls its own answer and never a map of
-    everyone's. (How long it lives was a setting, ``answer_keep_sec``; it went
-    when nothing read it and comes back with whatever writes the view.)
-
-    Raises ``ValueError`` for anything that is not an id. The id becomes part of
-    a Redis KEY NAME, so a string this module did not make is never spliced into
-    one - and a raise, unlike an empty string, cannot be written to by mistake.
-    Check ``is_id`` first on a path that must not raise."""
-    if not is_id(request_id):
-        raise ValueError("not a blog request id")
-    return f"blog:answer:{request_id}"
 
 
 # ── how an entry is isolated ─────────────────────────────────────────────────
@@ -702,17 +669,10 @@ def html_ok(html) -> bool:
 # ── the commands ─────────────────────────────────────────────────────────────
 
 # Where a draft came from. The service does not believe it: it stamps "upload"
-# on everything it reads from cmd:blog, whatever the command says. ("chat" is
-# what the PARKED connector's drafts would be stamped; nothing stamps it today.)
-SOURCES = ("chat", "upload")
+# on everything it reads from cmd:blog, whatever the command says.
+SOURCES = ("upload",)
 
 SUBMIT_TYPE = "draft_submit"
-# PARKED: the service has no handler for it (its command table is the four in
-# ``blog_svc.handlers.COMMANDS``), so one sent today is answered "not understood".
-REVISE_TYPE = "draft_revise"
-# PARKED: what would belong on INBOX_STREAM. No member may ever change what the
-# public sees.
-INBOX_TYPES = (SUBMIT_TYPE, REVISE_TYPE)
 
 
 def submit_command(html, fields, *, source, request_id, revises=None) -> dict | None:
@@ -732,8 +692,7 @@ def submit_command(html, fields, *, source, request_id, revises=None) -> dict | 
     service's to say, not this builder's.
 
     The private page's upload puts it on ``cmd:blog``, and it makes a DRAFT,
-    never an entry. (The parked connector's gate would put the same command on
-    ``INBOX_STREAM``.)"""
+    never an entry."""
     if source not in SOURCES or not is_id(request_id) or not html_ok(html):
         return None
     args = {"request_id": request_id, "source": source, "html": html,
@@ -744,18 +703,6 @@ def submit_command(html, fields, *, source, request_id, revises=None) -> dict | 
             return None
         args["revises"] = slug
     return {"type": SUBMIT_TYPE, "args": args}
-
-
-def revise_command(draft_id, html, fields, *, request_id) -> dict | None:
-    """PARKED with the connector: nothing sends this and the service has no
-    handler for it. The command that would replace a draft still waiting, or
-    ``None``. Refuses what ``submit_command`` refuses, and a ``draft_id`` that
-    is not an id."""
-    if not is_id(draft_id) or not is_id(request_id) or not html_ok(html):
-        return None
-    return {"type": REVISE_TYPE,
-            "args": {"request_id": request_id, "draft_id": draft_id,
-                     "html": html, "fields": clean_fields(fields)}}
 
 
 # The operator's commands, and the ONE target each takes. They travel on

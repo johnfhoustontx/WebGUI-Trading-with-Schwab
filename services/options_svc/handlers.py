@@ -217,30 +217,25 @@ def _is_stale_side_effect(command) -> bool:
 
 
 CACHE_SCAN = "cache:options:scan"
-EVENT_SCAN = "events:options:scan"
 
 # The day's accumulated signal union — read by the Scanner page ONLY. Deliberately
 # a SEPARATE key from CACHE_SCAN, which stays live-only: it is the latest scan, and
 # a signal that no longer qualifies must not be offered from it.
 CACHE_SCAN_DAY = "cache:options:scan_day"
-EVENT_SCAN_DAY = "events:options:scan_day"
 
 # Why each symbol did or did not produce a signal. A THIRD key rather than a
 # field on either of the two above: ScanResult does not declare it (so the
 # projection would drop it) and every scan reader would pay for bytes it never
 # shows. See shared.contracts.options.ScanFunnel.
 CACHE_SCAN_FUNNEL = "cache:options:scan_funnel"
-EVENT_SCAN_FUNNEL = "events:options:scan_funnel"
 
 
 CACHE_SWING = "cache:options:swing"
-EVENT_SWING = "events:options:swing"
 
 # The 30-45 DTE income window's published board. One view for the WHOLE
 # watchlist (see publish_income) — unlike cache:options:swing, which is one
 # on-demand symbol at a time.
 CACHE_INCOME = "cache:options:income"
-EVENT_INCOME = "events:options:income"
 
 # The OUTCOME of one ``income_open`` — what the Income page turns into a toast.
 # A separate view from the board, because it is a different kind of thing: the
@@ -256,7 +251,6 @@ EVENT_INCOME = "events:options:income"
 # down". The TTL keeps a stale answer from being read as a fresh one after a
 # restart.
 CACHE_INCOME_OPEN = "cache:options:income_open"
-EVENT_INCOME_OPEN = "events:options:income_open"
 INCOME_OPEN_TTL_SEC = 600
 
 # The OUTCOME of one ``paper_create`` - opened, refused by a risk cap, stale, or
@@ -266,7 +260,6 @@ INCOME_OPEN_TTL_SEC = 600
 # answer is not read as fresh after a restart. Until 2026-09-15 a refused
 # paper_create raised and was dead-lettered: a button that did nothing.
 CACHE_PAPER_CREATE = "cache:options:paper_create"
-EVENT_PAPER_CREATE = "events:options:paper_create"
 PAPER_CREATE_TTL_SEC = 600
 
 # The Paper LEDGER's book as the risk caps see it - open trades, equity, the
@@ -277,7 +270,6 @@ PAPER_CREATE_TTL_SEC = 600
 # ``sectors.group_key`` delegates to, for ANY symbol. Republished by every
 # ``refresh_paper_trades``; the service still enforces on the click.
 CACHE_LEDGER_CAPS = "cache:options:ledger_caps"
-EVENT_LEDGER_CAPS = "events:options:ledger_caps"
 # The command consumer and the manage tick run refresh_paper_trades on different
 # executor threads. Without this lock two refreshes can interleave read-book and
 # write, and an OLDER book overwrites a newer one - staying wrong until the next
@@ -285,35 +277,26 @@ EVENT_LEDGER_CAPS = "events:options:ledger_caps"
 _LEDGER_CAPS_LOCK = threading.Lock()
 
 CACHE_PAPER = "cache:options:paper_account"
-EVENT_PAPER = "events:options:paper_account"
 # Manual (scanner-baseline) book performance analytics (equity curve + MAE/MFE; no
 # posture post-mortem).
 CACHE_PAPER_ANALYTICS = "cache:options:paper_analytics"
-EVENT_PAPER_ANALYTICS = "events:options:paper_analytics"
 
 CACHE_PAPER_TRADES = "cache:options:paper_trades"
-EVENT_PAPER_TRADES = "events:options:paper_trades"
 
 CACHE_PAPER_ANALYZE = "cache:options:paper_analyze"
-EVENT_PAPER_ANALYZE = "events:options:paper_analyze"
 
 CACHE_CAPTURED = "cache:options:captured"
-EVENT_CAPTURED = "events:options:captured"
 
 CACHE_CAPTURED_FLAGS = "cache:options:captured_flags"
-EVENT_CAPTURED_FLAGS = "events:options:captured_flags"
 
 # Captured auto-manage: today's closed captured outcomes (EOD page) + the
 # Settings auto-close master toggle (default ON; only an explicit False disables).
 CACHE_CAPTURED_CLOSED = "cache:options:captured_closed"
-EVENT_CAPTURED_CLOSED = "events:options:captured_closed"
 CACHE_CAPTURED_PERF = "cache:options:captured_perf"
-EVENT_CAPTURED_PERF = "events:options:captured_perf"
 # The TRACKED structures (services/options_svc/tracked.py): what the scanner
 # records that is not a credit spread, measured and never traded. Its own view,
 # because every reader of the captured views excludes these rows.
 CACHE_TRACKED = "cache:options:tracked"
-EVENT_TRACKED = "events:options:tracked"
 CACHE_AUTOCLOSE_ENABLED = "cache:options:autoclose_enabled"
 
 # MANUAL paper account's opt-in break-even lifecycle toggle — the INVERSE
@@ -327,7 +310,6 @@ CACHE_NOTIFIED_SCAN = "cache:options:notified_scan"
 CACHE_NOTIFIED_CAPTURED = "cache:options:notified_captured"
 
 CACHE_ACTION_ALERT = "cache:options:action_alert"
-EVENT_ACTION_ALERT = "events:options:action_alert"
 
 CACHE_MARKET_SNAPSHOT = "cache:options:market_snapshot"
 #: What the hourly trade idea last did (posted / skipped + why) and today's posted
@@ -338,10 +320,8 @@ CACHE_TRADE_IDEA = "cache:options:trade_idea"
 CACHE_IDEA_SHADOW = "cache:options:idea_shadow"
 
 CACHE_EOD_SUMMARY = "cache:options:eod_summary"
-EVENT_EOD_SUMMARY = "events:options:eod_summary"
 
 CACHE_GAMMA = "cache:options:gamma"
-EVENT_GAMMA = "events:options:gamma"
 
 # Each view's intraday history lives in its OWN key, not inline in CACHE_GAMMA.
 # Measured 2026-08-20 in prod: the main payload had regrown to 4.53 MB, of which
@@ -444,9 +424,6 @@ def gamma_pub_key(symbol) -> str:
     return f"cache:options:gamma_pub:{str(symbol).strip().upper()}"
 
 
-def gamma_pub_event(symbol) -> str:
-    return f"events:options:gamma_pub:{str(symbol).strip().upper()}"
-
 
 # One symbol's on-demand dossier. PER-SYMBOL, following gamma_pub_key rather
 # than the single shared cache:options:gamma slot: that one is symbol-agnostic
@@ -455,9 +432,6 @@ def gamma_pub_event(symbol) -> str:
 def dossier_key(symbol) -> str:
     return f"cache:options:dossier:{str(symbol).strip().upper()}"
 
-
-def dossier_event(symbol) -> str:
-    return f"events:options:dossier:{str(symbol).strip().upper()}"
 
 
 # A full dossier costs 4-5 Schwab calls (quote, GEX chain, price history, IV
@@ -524,10 +498,8 @@ def gamma_pub_history_key(symbol, view) -> str:
             f"_{str(view).lower()}")
 
 CACHE_GAMMA_EXPLAIN = "cache:options:gamma_explain"
-EVENT_GAMMA_EXPLAIN = "events:options:gamma_explain"
 
 CACHE_GAMMA_ANALYZE = "cache:options:gamma_analyze"
-EVENT_GAMMA_ANALYZE = "events:options:gamma_analyze"
 
 # Scheduled (auto-run) $SPX/SPY/QQQ Gamma Analyze briefings — one cache key per
 # daily slot so each is independently viewable and persists in Redis until the next
@@ -543,73 +515,55 @@ ANALYZE_SLOT_TITLES = {
 }
 CACHE_GAMMA_ANALYZE_SCHED = {
     slot: f"cache:options:gamma_analyze_{slot}" for slot in ANALYZE_SLOT_TITLES}
-EVENT_GAMMA_ANALYZE_SCHED = {
-    slot: f"events:options:gamma_analyze_{slot}" for slot in ANALYZE_SLOT_TITLES}
 
 # Gamma briefing HISTORY (the persisted Auto/ad-hoc briefings) — an index of stored
 # briefings for the in-app picker, and the latest on-demand regenerated history report
 # (HTML rebuilt from the stored structured analysis via the gamma_history command).
 CACHE_GAMMA_BRIEFINGS = "cache:options:gamma_briefings"
-EVENT_GAMMA_BRIEFINGS = "events:options:gamma_briefings"
 CACHE_GAMMA_HISTORY = "cache:options:gamma_history"
-EVENT_GAMMA_HISTORY = "events:options:gamma_history"
 
 CACHE_GAMMA_SYMBOLS = "cache:options:gamma_symbols"
-EVENT_GAMMA_SYMBOLS = "events:options:gamma_symbols"
 
 CACHE_SIM_META = "cache:options:sim_meta"
-EVENT_SIM_META = "events:options:sim_meta"
 # The Simulator entry panel's chain grid - the thinned chain from sim_fetch's
 # own /chains call. Its own key, so a Simulator load never changes the
 # Calculator's chain (cache:options:calc_chain).
 CACHE_SIM_CHAIN = "cache:options:sim_chain"
-EVENT_SIM_CHAIN = "events:options:sim_chain"
 
 CACHE_SIM_RESULT = "cache:options:sim_result"
-EVENT_SIM_RESULT = "events:options:sim_result"
 
 CACHE_SIM_REPLAY = "cache:options:sim_replay"
-EVENT_SIM_REPLAY = "events:options:sim_replay"
 
 CACHE_CALC_CHAIN = "cache:options:calc_chain"
-EVENT_CALC_CHAIN = "events:options:calc_chain"
 
 CACHE_CALC_RESULT = "cache:options:calc_result"
-EVENT_CALC_RESULT = "events:options:calc_result"
 
 CACHE_CALC_IV = "cache:options:calc_iv"
-EVENT_CALC_IV = "events:options:calc_iv"
 
 # Rate my trade: one answer per request, matched page-side by ``request_id``.
 CACHE_CALC_RATING = "cache:options:calc_rating"
-EVENT_CALC_RATING = "events:options:calc_rating"
 
 CACHE_CALIBRATION = "cache:options:calibration"
-EVENT_CALIBRATION = "events:options:calibration"
 
 CACHE_GEX_STATUS = "cache:options:gex_status"
-EVENT_GEX_STATUS = "events:options:gex_status"
 
 # Per-index 25-delta options-flow skew (level + change since the prior snapshot).
 # No strict contract (mirrors gex_status): a small read-only dict the sentiment
 # service reads defensively as an aggression input. Published on each 2-min GEX
 # tick right after collection (rides collect_gex_history).
 CACHE_FLOW_SKEW = "cache:options:flow_skew"
-EVENT_FLOW_SKEW = "events:options:flow_skew"
 
 # Options Matrix — a per-symbol hotness roll-up (signal/alert counts + flip) built
 # from the just-written GEX rows. Published on each 1-min GEX tick right after the
 # flow-skew + flow-alert publishes (rides collect_gex_history). skip_unchanged so an
 # unchanged matrix doesn't wake GUI version-pollers.
 CACHE_MATRIX = "cache:options:matrix"
-EVENT_MATRIX = "events:options:matrix"
 
 # Net Prem — intraday net options premium per symbol for the Dealer Positioning
 # "Net Prem" view. Published on each 1-min GEX tick right after the matrix, over
 # the rows collect_gex_snapshots just wrote. Its own read (NOT a slice of the
 # matrix's) — see publish_net_premium's docstring for why they cannot share.
 CACHE_NET_PREMIUM = "cache:options:net_premium"
-EVENT_NET_PREMIUM = "events:options:net_premium"
 
 # Options-flow alerts (premium crossover + unusual call/put activity). Detected on
 # each 1-min GEX tick over the collected universe, pushed to the phone (best-effort),
@@ -621,7 +575,6 @@ _FLOW_COOLDOWN_KEY = "cache:options:flow_alert_cooldowns"
 # HIRO-model dealer hedging flow: a small per-symbol summary for the screen
 # (docs/plans/2026-10-01-hiro-alert-design.md). Its alerts join CACHE_FLOW_ALERTS.
 CACHE_HIRO = "cache:options:hiro"
-EVENT_HIRO = "events:options:hiro"
 # Per-symbol last-alerted gamma regime ('positive'/'negative'), date-scoped so the
 # first snapshot each day sets the baseline without firing an open-time alert.
 _GAMMA_REGIME_KEY = "cache:options:gamma_regime_state"
@@ -636,10 +589,8 @@ _FLOW_ALERTS_MAX = 300
 _FLOW_CROSSOVER_TAIL = 4
 
 CACHE_EXPECTED_MOVE = "cache:options:expected_move"
-EVENT_EXPECTED_MOVE = "events:options:expected_move"
 
 CACHE_EM_CHAIN = "cache:options:em_chain"
-EVENT_EM_CHAIN = "events:options:em_chain"
 
 CACHE_RESCUE = "cache:options:rescue"            # per-id: f"{CACHE_RESCUE}:{position_id}"
 # Per-position boards are TRANSIENT: one key per rescued position, written on
@@ -650,12 +601,9 @@ CACHE_RESCUE = "cache:options:rescue"            # per-id: f"{CACHE_RESCUE}:{pos
 # The rescue SUMMARY beside it is a single rolling key and is NOT expired.
 RESCUE_BOARD_TTL_SEC = 6 * 3600
 CACHE_RESCUE_SUMMARY = "cache:options:rescue_summary"
-EVENT_RESCUE = "events:options:rescue"
-EVENT_RESCUE_SUMMARY = "events:options:rescue_summary"
 # The Portfolio page's Review button (``trade_review``): ONE answer at a time,
 # matched by the page on its ``request_id``.
 CACHE_TRADE_REVIEW = "cache:options:trade_review"
-EVENT_TRADE_REVIEW = "events:options:trade_review"
 NEWS_FEED_VIEW = "cache:news:feed"
 
 # Defaults for a key the command omits: the Strategy Finder's UNTOUCHED scan
@@ -774,8 +722,7 @@ def rescan(bus) -> None:
                          for k, default in _SCAN_DEFAULTS.items()})
 
     # One cache view holds the whole result (both signal lists + metadata).
-    version = bus.cache_set(CACHE_SCAN, scan.model_dump())
-    bus.publish(EVENT_SCAN, {"version": version})
+    bus.cache_set(CACHE_SCAN, scan.model_dump())
 
     # Day-persistent union for the Scanner page. A SEPARATE key on purpose:
     # cache:options:scan stays live-only - it is the latest scan, and a signal that
@@ -792,8 +739,7 @@ def rescan(bus) -> None:
         prev = bus.cache_get(CACHE_SCAN_DAY)
         day = compute.merge_day_signals(
             prev.payload if prev is not None else None, scan.model_dump(), today)
-        day_version = bus.cache_set(CACHE_SCAN_DAY, day)
-        bus.publish(EVENT_SCAN_DAY, {"version": day_version})
+        bus.cache_set(CACHE_SCAN_DAY, day)
     except Exception:  # noqa: BLE001
         log.exception("scan day-union merge failed (non-fatal)")
 
@@ -813,7 +759,7 @@ def rescan(bus) -> None:
         snap = ScanFunnel(timestamp=result.get("timestamp"),
                           symbols=result.get("funnel") or {})
         bus.cache_set(CACHE_SCAN_FUNNEL, snap.model_dump(),
-                      event=EVENT_SCAN_FUNNEL, skip_unchanged=True)
+                      skip_unchanged=True)
     except Exception:  # noqa: BLE001
         _degrade.degraded("options.scan_funnel")
 
@@ -852,7 +798,7 @@ def _cache_matrix(bus, view) -> None:
         log.exception("matrix payload could not be validated against "
                       "MatrixSnapshot - NOT publishing (shape regression)")
     else:
-        bus.cache_set(CACHE_MATRIX, snap.model_dump(), event=EVENT_MATRIX,
+        bus.cache_set(CACHE_MATRIX, snap.model_dump(),
                       skip_unchanged=True)
 
 
@@ -910,8 +856,7 @@ def swing_scan(bus, args: dict) -> None:
     args = args or {}
     params = {k: args.get(k, default) for k, default in _SWING_DEFAULTS.items()}
     payload = finder_payload(bus, params, echo_args=args, ask_if_large=True)
-    version = bus.cache_set(CACHE_SWING, payload)
-    bus.publish(EVENT_SWING, {"version": version})
+    bus.cache_set(CACHE_SWING, payload)
 
 
 def finder_payload(bus, params: dict, *, echo_args, ask_if_large: bool,
@@ -1292,7 +1237,7 @@ def publish_income(bus, symbols=None) -> None:
     # thing publish_net_premium documents about its own fresh ``ts``). It is kept
     # because it is the safe default on a republisher and costs one small read on
     # a twice-a-day path — not because it suppresses anything today.
-    bus.cache_set(CACHE_INCOME, snap.model_dump(), event=EVENT_INCOME,
+    bus.cache_set(CACHE_INCOME, snap.model_dump(),
                   skip_unchanged=True)
 
     # Capture the board for the nightly calibration (C1) — AFTER the publish and
@@ -1361,14 +1306,12 @@ def refresh_paper_account(bus) -> None:
     # The Stop and Target columns, read off the switch the manage cycle obeys.
     exit_levels.account((data or {}).get("positions"), manual_paper_lifecycle_enabled(bus))
     if _valid(PaperAccountView, data, "paper_account"):
-        version = bus.cache_set(CACHE_PAPER, data)
-        bus.publish(EVENT_PAPER, {"version": version})
+        bus.cache_set(CACHE_PAPER, data)
     # Manual-book analytics (equity curve + MAE/MFE) — defensive; can't block the account
     # republish above.
     try:
         analytics = compute.manual_analytics()
-        va = bus.cache_set(CACHE_PAPER_ANALYTICS, analytics)
-        bus.publish(EVENT_PAPER_ANALYTICS, {"version": va})
+        bus.cache_set(CACHE_PAPER_ANALYTICS, analytics)
     except Exception:
         log.exception("manual analytics publish degraded")
 
@@ -1384,7 +1327,7 @@ def publish_rescue_summary(bus) -> None:
     summary = res.get("summary", {"n_tested": 0, "n_critical": 0, "position_ids": []})
     if _valid(RescueSummary, summary, "rescue_summary"):
         bus.cache_set(CACHE_RESCUE_SUMMARY, summary,
-                      event=EVENT_RESCUE_SUMMARY, skip_unchanged=True)
+                      skip_unchanged=True)
 
 
 def run_manage_and_refresh(bus) -> None:
@@ -1583,8 +1526,7 @@ def refresh_paper_trades(bus, reprice: bool = True, keep_live_pnl: bool = False)
         exit_levels.ledger((data or {}).get("trades"))   # the Stop and Target columns
         if _valid(PaperTradesView, data, "paper_trades"):
             trades = (data or {}).get("trades") or None
-            version = bus.cache_set(CACHE_PAPER_TRADES, data)
-            bus.publish(EVENT_PAPER_TRADES, {"version": version})
+            bus.cache_set(CACHE_PAPER_TRADES, data)
     finally:
         if trades is None:
             refresh_ledger_caps(bus)
@@ -1603,8 +1545,8 @@ def refresh_ledger_caps(bus, trades=None) -> None:
     which carries the same constant. ``trades`` (all Ledger trades,
     already read) skips a second DB read.
 
-    ``event=`` rides the write, so an unchanged book (``skip_unchanged``) bumps
-    no version and fires no repaint event. Never raises: a failure is a degrade.
+    An unchanged book (``skip_unchanged``) bumps no version, so the page's
+    version probe sees no change. Never raises: a failure is a degrade.
     """
     try:
         from shared import book_caps as _book_caps
@@ -1617,7 +1559,7 @@ def refresh_ledger_caps(bus, trades=None) -> None:
             # A book whose equity is not a real number is not published: the
             # dialog keeps the last book that was one.
             if _valid(LedgerCaps, state, "ledger_caps"):
-                bus.cache_set(CACHE_LEDGER_CAPS, state, event=EVENT_LEDGER_CAPS,
+                bus.cache_set(CACHE_LEDGER_CAPS, state,
                               skip_unchanged=True)
     except Exception:  # noqa: BLE001
         _degrade.degraded("options.ledger_caps")
@@ -1635,9 +1577,8 @@ def _publish_captured(bus, signals) -> None:
     close changes the day's closed count and booked total as it happens.
     """
     exit_levels.captured(signals)      # the Stop and Target columns, from the rules
-    version = bus.cache_set(CACHE_CAPTURED,
+    bus.cache_set(CACHE_CAPTURED,
                             {"signals": signals, "day": compute.captured_day_summary()})
-    bus.publish(EVENT_CAPTURED, {"version": version})
 
 
 def refresh_captured(bus) -> None:
@@ -1672,8 +1613,7 @@ def publish_captured_closed(bus) -> None:
     land in ``signal_outcomes`` too (the EOD 'Captured — closed today' section reads
     this). ``compute.captured_closed_today`` is fully defensive."""
     data = compute.captured_closed_today()
-    version = bus.cache_set(CACHE_CAPTURED_CLOSED, data)
-    bus.publish(EVENT_CAPTURED_CLOSED, {"version": version})
+    bus.cache_set(CACHE_CAPTURED_CLOSED, data)
 
 
 def publish_captured_performance(bus) -> None:
@@ -1689,8 +1629,7 @@ def publish_captured_performance(bus) -> None:
     numbers and never the publish.
     """
     data = compute.captured_performance()
-    version = bus.cache_set(CACHE_CAPTURED_PERF, data)
-    bus.publish(EVENT_CAPTURED_PERF, {"version": version})
+    bus.cache_set(CACHE_CAPTURED_PERF, data)
 
 
 def publish_tracked(bus) -> None:
@@ -1698,7 +1637,7 @@ def publish_tracked(bus) -> None:
 
     Reads ``signals.db`` only - no Schwab call. ``tracked.view`` is defensive,
     and an unchanged view is a skipped write (it carries no clock of its own)."""
-    bus.cache_set(CACHE_TRACKED, tracked.view(), event=EVENT_TRACKED,
+    bus.cache_set(CACHE_TRACKED, tracked.view(),
                   skip_unchanged=True)
 
 
@@ -1894,14 +1833,14 @@ def _gamma_snapshot_or_empty(symbol) -> dict:
     return snap
 
 
-# A publish target: (main key, event, per-view history key builder, the views
+# A publish target: (main key, per-view history key builder, the views
 # whose history it wants). ``None`` for the last means EVERY view — the private
 # page has a picker, so every view it can be switched to must have its rows.
-_GAMMA_PRIVATE_TARGET = (CACHE_GAMMA, EVENT_GAMMA, gamma_history_key, None)
+_GAMMA_PRIVATE_TARGET = (CACHE_GAMMA, gamma_history_key, None)
 
 
 def _gamma_pub_target(symbol):
-    return (gamma_pub_key(symbol), gamma_pub_event(symbol),
+    return (gamma_pub_key(symbol),
             lambda view: gamma_pub_history_key(symbol, view),
             published_gamma_history_views(symbol))
 
@@ -1931,9 +1870,9 @@ def _gamma_pub_targets(symbol, hot=None):
         if permanent:
             extra = views - published_gamma_history_views(sym)
             if extra:
-                out.append((None, None, history, extra, _gamma_hot_ttl()))
+                out.append((None, history, extra, _gamma_hot_ttl()))
         else:
-            out.append((gamma_pub_key(sym), gamma_pub_event(sym), history, views,
+            out.append((gamma_pub_key(sym), history, views,
                         _gamma_hot_ttl()))
     return tuple(out)
 
@@ -1946,7 +1885,7 @@ def _gamma_targets(symbol):
 
 
 def _publish_gamma(bus, snap, symbol, *, targets) -> None:
-    """Write the history keys FIRST, then the slim main payload, then publish.
+    """Write the history keys FIRST, then the slim main payload.
 
     That order matters: the page reacts to the MAIN key's version bump and then
     reads the history it needs, so history-already-written is the only skew it can
@@ -1959,7 +1898,7 @@ def _publish_gamma(bus, snap, symbol, *, targets) -> None:
     leaving the previous symbol's rows in the key would let the page pair them
     with this symbol's bars.
 
-    ``targets`` — the ``(main key, event, per-view history key builder, wanted
+    ``targets`` — the ``(main key, per-view history key builder, wanted
     views)`` tuples this snapshot goes to. It is a LIST rather than a second call
     per destination because the history rows are POPPED out of the snapshot here:
     a second call would find them already gone and would publish empty rows over
@@ -1979,11 +1918,11 @@ def _publish_gamma(bus, snap, symbol, *, targets) -> None:
             band_by_view[view] = (entry.pop("forward", None)
                                   if isinstance(entry, dict) else None)
     for target in targets:
-        main_key, event_key, history_key, wanted = target[:4]
-        # A fifth element is a TTL for every key the target writes (the public
+        main_key, history_key, wanted = target[:3]
+        # A fourth element is a TTL for every key the target writes (the public
         # Gamma page's hot symbols). A main key of None writes history only: a
         # lease on a permanent symbol adds views, never a second main write.
-        ttl = target[4] if len(target) > 4 else None
+        ttl = target[3] if len(target) > 3 else None
         for view, rows in rows_by_view.items():
             if wanted is not None and view not in wanted:
                 continue      # no screen draws it — see PUBLISHED_GAMMA_HISTORY_VIEWS
@@ -1993,8 +1932,7 @@ def _publish_gamma(bus, snap, symbol, *, targets) -> None:
                           skip_unchanged=True, ttl=ttl)
         if main_key is None:
             continue
-        version = bus.cache_set(main_key, snap, ttl=ttl)
-        bus.publish(event_key, {"version": version})
+        bus.cache_set(main_key, snap, ttl=ttl)
 
 
 def _current_gamma_symbol(bus) -> str:
@@ -2212,7 +2150,7 @@ def publish_flow_skew(bus) -> None:
         return
     try:
         view = compute.flow_skew_view()
-        bus.cache_set(CACHE_FLOW_SKEW, view, event=EVENT_FLOW_SKEW)
+        bus.cache_set(CACHE_FLOW_SKEW, view)
     except Exception:
         log.exception("publish_flow_skew degraded")
 
@@ -2321,7 +2259,7 @@ def publish_net_premium(bus) -> None:
             log.exception("net-premium payload could not be validated against "
                           "NetPremiumSnapshot — NOT publishing (shape regression)")
         else:
-            bus.cache_set(CACHE_NET_PREMIUM, snap.model_dump(), event=EVENT_NET_PREMIUM)
+            bus.cache_set(CACHE_NET_PREMIUM, snap.model_dump())
     except Exception:
         log.exception("publish_net_premium degraded")
 
@@ -2581,7 +2519,7 @@ def _run_hiro(conn, cfg, bus, today, cooldowns, now_ts):
     if view:
         try:
             bus.cache_set(CACHE_HIRO, {"date": today, "symbols": view},
-                          event=EVENT_HIRO, skip_unchanged=True)
+                          skip_unchanged=True)
         except Exception:
             _degrade.degraded("options.run_hiro.publish")
     return out
@@ -2746,7 +2684,7 @@ def publish_gex_status(bus) -> None:
     data = compute.gex_status_view()
     # Per-tick republisher: skip the version bump + publish when the status view
     # is unchanged (e.g. off-hours), so it doesn't wake the GUI poller needlessly.
-    bus.cache_set(CACHE_GEX_STATUS, data, event=EVENT_GEX_STATUS, skip_unchanged=True)
+    bus.cache_set(CACHE_GEX_STATUS, data, skip_unchanged=True)
 
 
 def refresh_calibration(bus) -> None:
@@ -2767,7 +2705,7 @@ def refresh_calibration(bus) -> None:
     from services.options_svc.calibration import load_and_build
 
     bus.cache_set(CACHE_CALIBRATION, load_and_build(),
-                  event=EVENT_CALIBRATION, skip_unchanged=True)
+                  skip_unchanged=True)
 
 
 def _persist_briefing(res, slot, now) -> None:
@@ -2812,7 +2750,7 @@ def publish_gamma_briefing_index(bus) -> None:
     except Exception:
         log.exception("gamma briefing index degraded")
     bus.cache_set(CACHE_GAMMA_BRIEFINGS, {"briefings": briefings},
-                  event=EVENT_GAMMA_BRIEFINGS, skip_unchanged=True)
+                  skip_unchanged=True)
 
 
 def run_gamma_history(bus, date, slot=None) -> None:
@@ -2837,9 +2775,8 @@ def run_gamma_history(bus, date, slot=None) -> None:
     except Exception:
         log.exception("gamma history load degraded")
     html = compute.analyze_history_doc(rows, title=title)
-    version = bus.cache_set(CACHE_GAMMA_HISTORY,
+    bus.cache_set(CACHE_GAMMA_HISTORY,
                             {"html": html, "date": date, "slot": slot})
-    bus.publish(EVENT_GAMMA_HISTORY, {"version": version})
 
 
 def run_scheduled_gamma_analyze(bus, slot) -> None:
@@ -2880,8 +2817,7 @@ def run_scheduled_gamma_analyze(bus, slot) -> None:
     res = (compute.eod_briefing(label=label, **via) if slot == "close"
            else compute.gamma_analyze(label=label, **via))
     res = {**res, "slot": slot, "generated_at": now.isoformat()}
-    version = bus.cache_set(CACHE_GAMMA_ANALYZE_SCHED[slot], res)
-    bus.publish(EVENT_GAMMA_ANALYZE_SCHED[slot], {"version": version})
+    bus.cache_set(CACHE_GAMMA_ANALYZE_SCHED[slot], res)
     _persist_briefing(res, slot, now)      # record to history (best-effort)
     publish_gamma_briefing_index(bus)      # refresh the in-app history picker
     # Phone push: render the briefing to a PNG and send it inline (Telegram +
@@ -2922,8 +2858,7 @@ def run_action_alert(bus, slot=None) -> None:
                "total": push_notify.action_total(items), "sent": bool(sent),
                "generated_at": _dt.datetime.now(_ZI("America/Chicago")).isoformat()}
     try:
-        version = bus.cache_set(CACHE_ACTION_ALERT, payload)
-        bus.publish(EVENT_ACTION_ALERT, {"version": version})
+        bus.cache_set(CACHE_ACTION_ALERT, payload)
     except Exception:
         log.exception("action_alert cache_set degraded")
 
@@ -3187,7 +3122,6 @@ def write_site_sitemaps() -> None:
 
 
 CACHE_SOCIAL_CARDS = "cache:options:social_cards"
-EVENT_SOCIAL_CARDS = "events:options:social_cards"
 
 
 def publish_idea_cards(bus) -> None:
@@ -3202,7 +3136,7 @@ def publish_idea_cards(bus) -> None:
         manifest = site_ideas.read_manifest() if enabled else None
         rows = site_ideas.card_rows(manifest) if enabled else []
         bus.cache_set(CACHE_SOCIAL_CARDS, {"cards": rows, "site_enabled": enabled},
-                      event=EVENT_SOCIAL_CARDS, skip_unchanged=True)
+                      skip_unchanged=True)
     except Exception:  # noqa: BLE001
         _degrade.degraded("options.publish_idea_cards")
 
@@ -3413,8 +3347,7 @@ def run_eod_summary(bus, slot=None) -> None:
                "books": push_notify.eod_book_count(summary), "sent": bool(sent),
                "generated_at": _dt.datetime.now(_ZI("America/Chicago")).isoformat()}
     try:
-        version = bus.cache_set(CACHE_EOD_SUMMARY, payload)
-        bus.publish(EVENT_EOD_SUMMARY, {"version": version})
+        bus.cache_set(CACHE_EOD_SUMMARY, payload)
     except Exception:
         log.exception("eod_summary cache_set degraded")
 
@@ -3425,13 +3358,11 @@ def publish_gamma_symbols(bus) -> None:
     dropdown without importing any engine. No strict contract: a small read-only
     ``{"symbols":[...]}`` dict; ``compute.gamma_symbol_options`` is defensive."""
     data = {"symbols": compute.gamma_symbol_options()}
-    version = bus.cache_set(CACHE_GAMMA_SYMBOLS, data)
-    bus.publish(EVENT_GAMMA_SYMBOLS, {"version": version})
+    bus.cache_set(CACHE_GAMMA_SYMBOLS, data)
     # The same list for the public Gamma page, in a key written FOR it: the
     # public process never reads the private page's key, and the hot-set worker
     # validates a visitor's pick against exactly what the page offers.
-    version = bus.cache_set(public_gamma.SYMBOLS_KEY, data)
-    bus.publish(public_gamma.SYMBOLS_EVENT, {"version": version})
+    bus.cache_set(public_gamma.SYMBOLS_KEY, data)
 
 
 def run_rescue(bus, position_id, source: str = "paper") -> None:
@@ -3448,8 +3379,7 @@ def run_rescue(bus, position_id, source: str = "paper") -> None:
     ``cache:options:rescue:<position_id>`` (the string signal_id works as a key)."""
     adv = compute.compute_rescue(position_id, source)
     key = f"{CACHE_RESCUE}:{position_id}"
-    version = bus.cache_set(key, adv, ttl=RESCUE_BOARD_TTL_SEC)
-    bus.publish(EVENT_RESCUE, {"version": version, "position_id": position_id})
+    bus.cache_set(key, adv, ttl=RESCUE_BOARD_TTL_SEC)
 
 
 #: Where an ad-hoc rescue menu is answered: ``adhoc`` is the Rescue page's
@@ -3472,8 +3402,7 @@ def run_rescue_adhoc(bus, spec, slot: str = "adhoc") -> None:
         slot = "adhoc"
     adv = compute.compute_rescue_adhoc(spec)
     key = f"{CACHE_RESCUE}:{slot}"
-    version = bus.cache_set(key, adv, ttl=RESCUE_BOARD_TTL_SEC)
-    bus.publish(EVENT_RESCUE, {"version": version, "position_id": slot})
+    bus.cache_set(key, adv, ttl=RESCUE_BOARD_TTL_SEC)
 
 
 def _review_client(settings):
@@ -3537,8 +3466,7 @@ def run_trade_review(bus, spec, request_id) -> None:
     else:
         spec["symbol"] = symbol
         answer = _reviewed(bus, spec, symbol, settings, request_id, now)
-    version = bus.cache_set(CACHE_TRADE_REVIEW, answer, ttl=RESCUE_BOARD_TTL_SEC)
-    bus.publish(EVENT_TRADE_REVIEW, {"version": version, "request_id": request_id})
+    bus.cache_set(CACHE_TRADE_REVIEW, answer, ttl=RESCUE_BOARD_TTL_SEC)
 
 
 def _reviewed(bus, spec, symbol, settings, request_id, now):
@@ -3610,8 +3538,7 @@ def run_rescue_apply(bus, position_id, candidate) -> None:
                     "position_id": position_id,
                 },
             }
-            version = bus.cache_set(key, adv, ttl=RESCUE_BOARD_TTL_SEC)
-            bus.publish(EVENT_RESCUE, {"version": version, "position_id": position_id})
+            bus.cache_set(key, adv, ttl=RESCUE_BOARD_TTL_SEC)
             return
 
         own = _own_rescue_candidate(bus, key, position_id, candidate)
@@ -3642,8 +3569,7 @@ def run_rescue_apply(bus, position_id, candidate) -> None:
                    if isinstance(adv, dict) else "advisory unavailable"}
         adv["apply_result"] = result
 
-        version = bus.cache_set(key, adv, ttl=RESCUE_BOARD_TTL_SEC)
-        bus.publish(EVENT_RESCUE, {"version": version, "position_id": position_id})
+        bus.cache_set(key, adv, ttl=RESCUE_BOARD_TTL_SEC)
     except Exception as e:
         # Never let a bad apply kill the consumer; surface the error to the GUI.
         _degrade.degraded("options.run_rescue_apply")
@@ -3652,8 +3578,7 @@ def run_rescue_apply(bus, position_id, candidate) -> None:
             "error": f"{type(e).__name__}: {e}",
             "apply_result": {"ok": False, "error": str(e), "position_id": position_id},
         }
-        version = bus.cache_set(key, adv, ttl=RESCUE_BOARD_TTL_SEC)
-        bus.publish(EVENT_RESCUE, {"version": version, "position_id": position_id})
+        bus.cache_set(key, adv, ttl=RESCUE_BOARD_TTL_SEC)
 
 
 def _own_rescue_candidate(bus, key, position_id, echoed):
@@ -3684,8 +3609,7 @@ def _publish_income_open(bus, result: dict) -> None:
     payload = dict(result or {})
     payload["seq"] = _INCOME_OPEN_SEQ
     payload.setdefault("ts", _dt.datetime.now(mc.CT).isoformat())
-    version = bus.cache_set(CACHE_INCOME_OPEN, payload, ttl=INCOME_OPEN_TTL_SEC)
-    bus.publish(EVENT_INCOME_OPEN, {"version": version})
+    bus.cache_set(CACHE_INCOME_OPEN, payload, ttl=INCOME_OPEN_TTL_SEC)
 
 
 _INCOME_OPEN_SEQ = 0
@@ -3713,8 +3637,7 @@ def _publish_paper_create(bus, result: dict) -> None:
                    else _dt.datetime.now(mc.CT).isoformat(),
                    "message": "The result could not be read. Check the Paper "
                               "Ledger before trying again."}
-    version = bus.cache_set(CACHE_PAPER_CREATE, payload, ttl=PAPER_CREATE_TTL_SEC)
-    bus.publish(EVENT_PAPER_CREATE, {"version": version})
+    bus.cache_set(CACHE_PAPER_CREATE, payload, ttl=PAPER_CREATE_TTL_SEC)
 
 
 def run_income_open(bus, command) -> None:
@@ -4155,8 +4078,7 @@ def _cmd_paper_delete_closed(bus, command):
 @_command("paper_analyze")
 def _cmd_paper_analyze(bus, command):
     res = compute.analyze_paper(command.args.get("trade_id"))
-    version = bus.cache_set(CACHE_PAPER_ANALYZE, res)
-    bus.publish(EVENT_PAPER_ANALYZE, {"version": version})
+    bus.cache_set(CACHE_PAPER_ANALYZE, res)
 
 
 @_command("captured_reload")
@@ -4171,8 +4093,7 @@ def _cmd_captured_reprice(bus, command):
     # Cache the repriced signal list (so the table shows fresh marks) +
     # the flags list (so the page can notify) under separate views.
     _publish_captured(bus, res["signals"])
-    fver = bus.cache_set(CACHE_CAPTURED_FLAGS, {"flags": res["flags"]})
-    bus.publish(EVENT_CAPTURED_FLAGS, {"version": fver})
+    bus.cache_set(CACHE_CAPTURED_FLAGS, {"flags": res["flags"]})
     _notify_captured(bus, res.get("signals"))
 
 
@@ -4221,16 +4142,14 @@ def _cmd_gamma_refresh(bus, command):
 @_command("gamma_explain")
 def _cmd_gamma_explain(bus, command):
     res = compute.gamma_explain(command.args.get("symbol", "$SPX"))
-    version = bus.cache_set(CACHE_GAMMA_EXPLAIN, res)
-    bus.publish(EVENT_GAMMA_EXPLAIN, {"version": version})
+    bus.cache_set(CACHE_GAMMA_EXPLAIN, res)
 
 
 @_command("gamma_analyze")
 def _cmd_gamma_analyze(bus, command):
     # Replay-guarded (see _REPLAY_GUARDED): a PAID Claude call.
     res = compute.gamma_analyze()
-    version = bus.cache_set(CACHE_GAMMA_ANALYZE, res)
-    bus.publish(EVENT_GAMMA_ANALYZE, {"version": version})
+    bus.cache_set(CACHE_GAMMA_ANALYZE, res)
     # Record ad-hoc runs to history too, under a time-stamped slot so repeated
     # clicks in a day are each kept (distinct from the scheduled slots).
     import datetime as _dt
@@ -4254,11 +4173,9 @@ def _cmd_sim_fetch(bus, command):
     # reads the chain, so chain-already-written is the only skew it can see
     # (the gamma history ordering, for the same reason).
     chain = meta.pop("chain", None) if isinstance(meta, dict) else None
-    cver = bus.cache_set(CACHE_SIM_CHAIN, {"symbol": (meta or {}).get("symbol"),
+    bus.cache_set(CACHE_SIM_CHAIN, {"symbol": (meta or {}).get("symbol"),
                                            "chain": chain})
-    bus.publish(EVENT_SIM_CHAIN, {"version": cver})
-    version = bus.cache_set(CACHE_SIM_META, meta)
-    bus.publish(EVENT_SIM_META, {"version": version})
+    bus.cache_set(CACHE_SIM_META, meta)
 
 
 @_command("sim_fetch_expiry")
@@ -4273,11 +4190,9 @@ def _cmd_sim_fetch_expiry(bus, command):
         cached = env.payload if env is not None else None
         base = ((cached or {}).get("chain")
                 if (cached or {}).get("symbol") == meta.get("symbol") else None)
-        cver = bus.cache_set(CACHE_SIM_CHAIN, {"symbol": meta.get("symbol"),
+        bus.cache_set(CACHE_SIM_CHAIN, {"symbol": meta.get("symbol"),
                                                "chain": compute.merge_chains(base, extra)})
-        bus.publish(EVENT_SIM_CHAIN, {"version": cver})
-        version = bus.cache_set(CACHE_SIM_META, meta)
-        bus.publish(EVENT_SIM_META, {"version": version})
+        bus.cache_set(CACHE_SIM_META, meta)
 
 
 @_command("sim_run")
@@ -4287,8 +4202,7 @@ def _cmd_sim_run(bus, command):
         a.get("symbol"), a.get("expiry"), a.get("kind"), a.get("strike"),
         a.get("direction"), a.get("dt", 5.0), a.get("mult", 1.5),
         legs=a.get("legs"))
-    version = bus.cache_set(CACHE_SIM_RESULT, result)
-    bus.publish(EVENT_SIM_RESULT, {"version": version})
+    bus.cache_set(CACHE_SIM_RESULT, result)
 
 
 @_command("sim_replay")
@@ -4298,8 +4212,7 @@ def _cmd_sim_replay(bus, command):
         a.get("symbol"), a.get("expiry"), a.get("kind"),
         a.get("strike"), a.get("direction"), a.get("lookback", "auto"),
         legs=a.get("legs"))
-    version = bus.cache_set(CACHE_SIM_REPLAY, res)
-    bus.publish(EVENT_SIM_REPLAY, {"version": version})
+    bus.cache_set(CACHE_SIM_REPLAY, res)
 
 
 @_command("calc_load")
@@ -4310,8 +4223,7 @@ def _cmd_calc_load(bus, command):
     # survives for a symbol whose expiration list cannot be fetched.
     lazy = {"lazy": True, "expiries": a.get("expiries")} if a.get("lazy") else {}
     cc = compute.calc_load_symbol(a.get("symbol", "SPY"), **lazy)
-    version = bus.cache_set(CACHE_CALC_CHAIN, cc)
-    bus.publish(EVENT_CALC_CHAIN, {"version": version})
+    bus.cache_set(CACHE_CALC_CHAIN, cc)
 
 
 @_command("calc_load_expiry")
@@ -4321,15 +4233,13 @@ def _cmd_calc_load_expiry(bus, command):
     cc = compute.calc_load_expiry(env.payload if env is not None else None,
                                   a.get("symbol"), a.get("expiry"))
     if cc is not None:          # a stale click writes nothing
-        version = bus.cache_set(CACHE_CALC_CHAIN, cc)
-        bus.publish(EVENT_CALC_CHAIN, {"version": version})
+        bus.cache_set(CACHE_CALC_CHAIN, cc)
 
 
 @_command("calc_compute")
 def _cmd_calc_compute(bus, command):
     result = compute.calc_compute(**(command.args or {}))
-    version = bus.cache_set(CACHE_CALC_RESULT, result)
-    bus.publish(EVENT_CALC_RESULT, {"version": version})
+    bus.cache_set(CACHE_CALC_RESULT, result)
 
 
 @_command("calc_iv")
@@ -4338,8 +4248,7 @@ def _cmd_calc_iv(bus, command):
     res = compute.calc_iv(a.get("spot"), a.get("strike"),
                           a.get("option_type"), a.get("mark"),
                           a.get("expiry"), a.get("rate", 0.045))
-    version = bus.cache_set(CACHE_CALC_IV, res)
-    bus.publish(EVENT_CALC_IV, {"version": version})
+    bus.cache_set(CACHE_CALC_IV, res)
 
 
 @_command("calc_rate")
@@ -4353,10 +4262,9 @@ def _cmd_calc_rate(bus, command):
                           market_state=_market_state(bus))
     # Always answers its request - a refusal is a sentence the dialog shows,
     # never a silence it would wait out.
-    version = bus.cache_set(CACHE_CALC_RATING, {
+    bus.cache_set(CACHE_CALC_RATING, {
         "request_id": a.get("request_id"), "symbol": a.get("symbol"),
         "legs": a.get("legs"), "row": out.get("row"), "error": out.get("error")})
-    bus.publish(EVENT_CALC_RATING, {"version": version})
 
 
 @_command("dossier")
@@ -4381,7 +4289,7 @@ def _cmd_dossier(bus, command):
         return
     payload = dossier.build_dossier(symbol)
     bus.cache_set(dossier_key(symbol), payload,
-                  event=dossier_event(symbol), ttl=DOSSIER_TTL_SEC)
+                  ttl=DOSSIER_TTL_SEC)
 
 
 @_command("scalp_refresh")
@@ -4447,15 +4355,13 @@ def _cmd_expected_move(bus, command):
     res = compute.compute_expected_move(
         a.get("symbol"), a.get("expiry"), a.get("legs") or [],
         a.get("lookback", "auto"))
-    version = bus.cache_set(CACHE_EXPECTED_MOVE, res)
-    bus.publish(EVENT_EXPECTED_MOVE, {"version": version})
+    bus.cache_set(CACHE_EXPECTED_MOVE, res)
 
 
 @_command("em_chain")
 def _cmd_em_chain(bus, command):
     res = compute.em_chain_meta((command.args or {}).get("symbol", "SPY"))
-    version = bus.cache_set(CACHE_EM_CHAIN, res)
-    bus.publish(EVENT_EM_CHAIN, {"version": version})
+    bus.cache_set(CACHE_EM_CHAIN, res)
 
 
 @_command("rescue")

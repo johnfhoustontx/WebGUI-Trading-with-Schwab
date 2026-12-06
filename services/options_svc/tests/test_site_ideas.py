@@ -291,7 +291,7 @@ def test_publish_idea_cards_writes_the_view(tmp_path, monkeypatch):
     key, payload, kw = bus.sets[0]
     assert key == "cache:options:social_cards"
     assert payload["site_enabled"] is True and len(payload["cards"]) == 1
-    assert kw["skip_unchanged"] is True and kw["event"]
+    assert kw["skip_unchanged"] is True and not kw.get("event")
 
 
 def test_publish_idea_cards_with_site_off(tmp_path, monkeypatch):

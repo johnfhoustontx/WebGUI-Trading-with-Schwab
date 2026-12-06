@@ -12,8 +12,7 @@ republish_min``.
 No Schwab, no Claude. The one thing that leaves the box is the typeface copy at
 upload (``fonts.localize``, Google Fonts only).
 
-There is no second stream: the connector that would feed ``cmd:blog_inbox`` is
-not built, and nothing here reads it.
+It reads one stream, ``cmd:blog``, which only the private app's Blog page writes.
 
 Importable without side effects; starts uvicorn only under __main__.
 """

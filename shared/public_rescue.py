@@ -49,7 +49,6 @@ COMPUTE_TYPE = "public_rescue"
 
 STATUS_VIEW = "options:rescue_public_status"
 STATUS_KEY = f"cache:{STATUS_VIEW}"
-STATUS_EVENT = "events:options:rescue_public_status"
 
 
 def ladder_view(symbol) -> str:
@@ -80,9 +79,6 @@ def answer_view(key) -> str:
 def cache_key(view) -> str:
     return f"cache:{view}"
 
-
-def event(view) -> str:
-    return f"events:{view}"
 
 
 # ── validation ───────────────────────────────────────────────────────────────

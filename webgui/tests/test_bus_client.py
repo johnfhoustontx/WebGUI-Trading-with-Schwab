@@ -1,9 +1,7 @@
 """Tests for webgui/bus_client.py — the GUI-side bus client.
 
 Single-user, process-wide lazy Bus singleton. Under pytest the Bus auto-selects
-fakeredis (PYTEST_CURRENT_TEST is set), so these need no live Memurai. The
-singleton is what lets the EventListener thread and the test's publish share one
-fakeredis instance — separate FakeStrictRedis objects do NOT share pub/sub state.
+fakeredis (PYTEST_CURRENT_TEST is set), so these need no live Memurai.
 """
 import time
 
@@ -81,28 +79,6 @@ def test_request_enqueues_command():
         "cmd:sentiment", group="g", consumer="c", block_ms=50
     )
     assert cmds[0][1].type == "refresh"
-
-
-def test_on_event_fires_callback_on_publish():
-    got = []
-    listener = bus_client.on_event(
-        "events:sentiment:composite", lambda v: got.append(v)
-    )
-    try:
-        # Give the daemon thread a moment to subscribe before publishing.
-        deadline = time.monotonic() + 2.0
-        while time.monotonic() < deadline and not listener.subscribed:
-            time.sleep(0.02)
-
-        bus_client.bus().publish("events:sentiment:composite", {"version": 7})
-
-        deadline = time.monotonic() + 3.0
-        while time.monotonic() < deadline and not got:
-            time.sleep(0.02)
-
-        assert got == [7]
-    finally:
-        listener.stop()
 
 
 # ── version-gated reads (2026-08-20) ───────────────────────────────────────
@@ -306,25 +282,6 @@ def test_reads_still_work_when_read_only():
     assert bus_client.read_metas(["options:scan"])["options:scan"] == (1, env.ts)
     assert bus_client.read_gated("options:scan", {}) == ({"signals": [1, 2]}, True)
     assert bus_client.ping() is True
-
-
-def test_the_event_subscription_still_fires_when_read_only():
-    """A subscription is a READ — the live screens repaint off it. Nothing in the
-    refusal may touch the subscribe path."""
-    bus_client.set_read_only(True)
-    got = []
-    listener = bus_client.on_event("events:options:gamma", lambda v: got.append(v))
-    try:
-        deadline = time.monotonic() + 2.0
-        while time.monotonic() < deadline and not listener.subscribed:
-            time.sleep(0.02)
-        bus_client.bus().publish("events:options:gamma", {"version": 4})
-        deadline = time.monotonic() + 3.0
-        while time.monotonic() < deadline and not got:
-            time.sleep(0.02)
-        assert got == [4]
-    finally:
-        listener.stop()
 
 
 def test_a_connection_url_can_be_pinned():

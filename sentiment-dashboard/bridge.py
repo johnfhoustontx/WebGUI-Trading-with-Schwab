@@ -5,11 +5,10 @@ This module is intentionally UI-free: it accepts a fully-built payload
 dict and writes it to disk. The UI shell in ``sentiment_dashboard.py``
 constructs the payload and calls :func:`write_bridge`.
 
-v4.0 — The bridge file canonical location is now
-``repo_paths.BRIDGE_PATH`` (``shared/sentiment_bridge.json``). We also
-continue to write a copy at the
-legacy in-package path with ``deprecated_path: true`` merged in so any
-external consumer that hasn't been migrated yet keeps working.
+The bridge file's one location is ``repo_paths.BRIDGE_PATH``
+(``shared/sentiment_bridge.json``). The second copy this once wrote beside
+itself, flagged ``deprecated_path``, had no reader and went on 2026-12-06
+(audit DC-107).
 """
 import json
 import logging
@@ -27,9 +26,6 @@ BRIDGE_SCHEMA_VERSION = "4.2"
 # Blueprint Analyzer. Lives outside the SentimentDashboard package so
 # downstream tools don't have to import this repo to know where to look.
 CANONICAL_PATH = BRIDGE_PATH
-
-# Legacy location kept for backward compatibility while consumers migrate.
-LEGACY_PATH = Path(__file__).parent / "sentiment_bridge.json"
 
 logger = logging.getLogger(__name__)
 
@@ -67,9 +63,7 @@ def write_bridge(
 ) -> Path:
     """Write the bridge payload as JSON.
 
-    Default behavior (no ``path`` arg) writes both the canonical and
-    legacy locations. The legacy copy gets an extra ``deprecated_path:
-    true`` flag merged in to nudge consumers to migrate.
+    Default behavior (no ``path`` arg) writes the canonical location.
 
     Tests can pass an explicit ``path`` to redirect writes to a tmp
     directory; in that case only that single path is written.
@@ -91,20 +85,11 @@ def write_bridge(
         )
         return out
 
-    # Default: dual-write to canonical + legacy.
     _write_one(payload, CANONICAL_PATH)
-    legacy_payload = {**payload, "deprecated_path": True}
-    try:
-        _write_one(legacy_payload, LEGACY_PATH)
-    except OSError as e:
-        # Legacy write is best-effort; don't fail the recalc if the
-        # legacy directory is read-only or otherwise unwritable.
-        logger.warning("Legacy bridge write failed: %s", e)
     logger.info(
-        "Bridge written: score=%s regime=%s -> %s (+ legacy %s)",
+        "Bridge written: score=%s regime=%s -> %s",
         payload.get("composite_score"),
         payload.get("regime"),
         CANONICAL_PATH,
-        LEGACY_PATH.name,
     )
     return CANONICAL_PATH

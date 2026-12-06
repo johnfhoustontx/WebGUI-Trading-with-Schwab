@@ -15,7 +15,7 @@ the site menu, a list at `blog.html`, and each entry on its own page inside a
 sandboxed frame.
 
 **What does not exist.** The connector that would let Claude Chat file drafts
-directly. See [Parked: the connector](#parked-the-connector).
+directly. See [The connector, never built](#the-connector-never-built).
 
 Per-page behaviour of `/blog` is in [webgui-routes.md](../webgui-routes.md); the
 design and plan are
@@ -693,46 +693,25 @@ policy header needs.
   the first live copy is step 5 of Task 12 in
   [the plan](../plans/2026-10-06-site-blog-plan.md).
 
-## Parked: the connector
+## The connector, never built
 
 The design describes a larger feature: a connector, so a conversation in Claude
 Chat could file a draft directly. It needs a separate internet-facing process
 (`blog_gate`), an OAuth sign-in approved inside the private app, a fourth
 hostname and an edge rule for it. The owner cut scope on 2026-10-06 to "the
-blog page and a way to upload an HTML file". **None of the connector is
-built.**
+blog page and a way to upload an HTML file", and **none of it was built**.
 
-What the code still carries for it, and what that means today:
+What the code held for it went in two steps. On 2026-10-06 three settings
+(`[limits] submissions_per_hour`, `max_wait_sec`, `answer_keep_sec`) and the cap
+on its stream; a `config/local/blog.toml` that still names one is read without
+error and the key is ignored. On **2026-12-06** (audit DC-203) the rest: the
+stream name `cmd:blog_inbox`, the `draft_revise` builder, the per-request answer
+view, the `"chat"` source, and in the store `replace_draft`, the submission log
+and the key-value table. The store no longer creates the `submissions` and `kv`
+tables; a `blog.db` from before keeps them, empty and unread.
 
-- `shared.blog_inbox` names a second stream, `cmd:blog_inbox`
-  (`INBOX_STREAM`), and builds `draft_revise` commands (`revise_command`) and
-  per-request answer views (`answer_view`). Nothing writes or reads that
-  stream: `blog_svc` consumes `cmd:blog` only. Each is marked PARKED where it
-  stands in the module.
-- The store has a `replace_draft` method and a submission log no command
-  reaches.
-
-What was removed, and has to come back with the connector:
-
-- **Three settings.** `config/blog.toml [limits]` had `submissions_per_hour`,
-  `max_wait_sec` and `answer_keep_sec`, each with a row under Settings →
-  Configuration. Nothing read them, so changing one changed nothing, and two
-  other settings told the owner to stay under one of them. They are gone from
-  the file, from `blog_inbox.DEFAULTS` and `BOUNDS`, and from the catalogue. A
-  `config/local/blog.toml` that still names one is read without error; the key
-  is ignored.
-- **The cap on `cmd:blog_inbox`.** `config/services.toml [stream_keep]` and
-  `shared/service_limits.py` capped it at 50 beside `cmd:blog`, with a row
-  under Settings ("Drafts arriving from Claude Chat"). ⚠ The stream would carry
-  whole documents exactly as `cmd:blog` does, and with no cap of its own it is
-  trimmed like any other stream, at 1000 entries. That is safe only while
-  nothing writes it. `shared/tests/test_service_limits.py`
-  (`test_the_parked_inbox_stream_has_no_cap_because_nothing_writes_it`) fails
-  the day any code outside `shared/blog_inbox.py` names the stream: restore the
-  cap, its ceiling and its Settings row **before** anything writes to it.
-- The private page can label a draft's source "Claude Chat". Every draft this
-  build makes is stamped `upload`.
-
-The design for all of it is in
+If the connector is ever built, its stream carries whole documents exactly as
+`cmd:blog` does, so it needs a cap in `config/services.toml [stream_keep]`
+**before** anything writes it. The design is in
 [`plans/2026-10-06-site-blog-design.md`](../plans/2026-10-06-site-blog-design.md)
 ("The connector"); the unbuilt tasks are 14 to 23 of the plan.

@@ -4,7 +4,41 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-05 (**Sixth batch of audit fixes: security.**)
+**Last updated:** 2026-12-06 (**Seventh batch of audit fixes: dead code.**)
+
+- **DC-401, the event publishes (the owner's decision: delete them).** About
+  seventy `events:*` channels were published and nothing in this repo
+  subscribed: every page learns of a change from `cache:…:ver`. The publishes
+  went, with their constants, the `event_key` slot of the gamma publish targets,
+  the public tools' `event()` helpers and `bus_client.on_event` /
+  `EventListener`. **Three were kept**: the cos-hub on the box subscribes to
+  `events:options:flow_alerts`, `events:sentiment:regime` and
+  `events:market:summary` (checked on prod with `PUBSUB NUMSUB`; the audit had
+  searched this repo only). `tests/test_cos_hub_channels.py` holds those three
+  and fails on any new publish.
+- **DC-203, the parked Blog connector (the owner's decision: remove it).** The
+  inbox stream name, the revise command, the per-request answer view, the
+  `"chat"` source, and in the store `replace_draft`, the submission log and the
+  key-value table. A new `blog.db` no longer has the `submissions` and `kv`
+  tables; the one on prod keeps them, empty and unread.
+- **DC-201, the Markov forecast.** Its engine (`trade-analyzer/src/analysis/
+  markov.py`), the reconstruction, the pooled prior, the forecast block, the
+  `markov` field of `TradeAnalysis` and their tests. An analysis cached before
+  this still reads. The independent ADX it carried moved into
+  `trade_svc/tests/test_technical.py`, where it is still the reference.
+- **DC-301, a Setting that did nothing:** `[intraday] promotion_sessions`.
+- **DC-107, the legacy bridge copy** in `sentiment-dashboard/`, written every
+  two minutes and read by nothing.
+- **DC-901, three test files that always skipped** (Tk entrypoints this fork
+  never had). **DC-1001**, three Word manual image keys that matched no heading,
+  and their images. **DC-601**, `deploy/site/assets/logo.jpg`.
+- **Kept, with the reason in the audit's log:** DC-210-212, the standalone
+  `calc_vanna_from_chain` / `calc_charm_from_chain`: the vanna tests check the
+  combined pass against them.
+- The API and Technical references, the blog reference, the routes doc and
+  CLAUDE.md (the tier diagram said pages subscribe to pub/sub) were corrected.
+
+**Prior —** 2026-12-05 (**Sixth batch of audit fixes: security.**)
 
 - **SE-201, live orders (the owner's decision: hand-edit only).** The
   authenticator code guarded the Send click, but the switch, the code rule and

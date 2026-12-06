@@ -35,17 +35,13 @@ def test_publish_current_caches_and_publishes():
     state.proxy_up = True
     state.streaming = True
 
-    sub = bus.subscribe("events:portfolio:positions")
     version = handlers.publish_current(bus, state)
-    msg = sub.get_message(timeout=1.0)
-    sub.close()
 
     env = bus.cache_get("cache:portfolio:positions")
     assert env is not None and env.version == version == 1
     pm = PortfolioModel.from_json(json.dumps(env.payload))
     assert pm.holdings_rows[0]["symbol"] == "AAPL"
     assert pm.proxy_up is True and pm.streaming is True
-    assert msg is not None and "version" in msg
 
 
 def test_rebuild_proxy_down_publishes_empty(monkeypatch):

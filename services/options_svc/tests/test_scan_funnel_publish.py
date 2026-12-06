@@ -123,4 +123,3 @@ def test_a_changed_funnel_reaches_the_view(monkeypatch):
 
 def test_the_view_keys_are_the_ones_the_page_will_read(monkeypatch):
     assert handlers.CACHE_SCAN_FUNNEL == "cache:options:scan_funnel"
-    assert handlers.EVENT_SCAN_FUNNEL == "events:options:scan_funnel"

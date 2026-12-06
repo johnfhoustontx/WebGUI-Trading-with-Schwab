@@ -87,7 +87,6 @@ from services.options_svc import (scalp_call, scalp_chain, scalp_confirm, scalp_
 log = logging.getLogger("options_svc.scalp_intraday_call")
 
 VIEW = scalp_call.VIEW
-EVENT = scalp_call.EVENT
 
 NO_EDGE = scalp_call.NO_EDGE
 NO_VOL = scalp_call.NO_VOL
@@ -443,7 +442,7 @@ def _publish(bus, day, now, section, db_path) -> bool:
     if not _valid(payload):
         return False
     try:
-        bus.cache_set(VIEW, payload, event=EVENT)
+        bus.cache_set(VIEW, payload)
     except Exception:
         _degrade.degraded(_AREA, detail="publish")
         return False
@@ -550,5 +549,5 @@ def _run_slot(bus, slot, now, db_path, client, scheduled=False) -> bool:
     return published
 
 
-__all__ = ["VIEW", "EVENT", "FLAT", "NO_BARS", "MISSED", "EARLY_CLOSE", "RATES_BASIS",
+__all__ = ["VIEW", "FLAT", "NO_BARS", "MISSED", "EARLY_CLOSE", "RATES_BASIS",
            "current_slot", "build_slot", "run_slot", "run_scheduled"]

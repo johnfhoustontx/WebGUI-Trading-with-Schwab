@@ -65,7 +65,6 @@ def test_health_counts_dead_letters_on_cmd_blog_only(monkeypatch):
     with TestClient(app) as client:
         assert client.get("/health").json()["dead_letters"] == 0
     assert asked == [["cmd:blog"]]
-    assert blog_inbox.INBOX_STREAM not in asked[0]
 
 
 def test_importing_the_app_opens_no_store_and_writes_no_site():

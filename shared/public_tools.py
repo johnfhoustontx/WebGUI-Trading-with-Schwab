@@ -87,9 +87,6 @@ def cache_key(view) -> str:
     return f"cache:{view}"
 
 
-def event(view) -> str:
-    return f"events:{view}"
-
 
 # ── validation ───────────────────────────────────────────────────────────────
 

@@ -276,7 +276,6 @@ def publish(bus, symbol, payload, keep_min):
     choose the symbols, so every key must expire - and announce it."""
     view = pr.ladder_view(symbol)
     version = bus.cache_set(pr.cache_key(view), payload, ttl=keep_min * 60)
-    bus.publish(pr.event(view), {"version": version})
     return version
 
 

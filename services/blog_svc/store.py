@@ -240,20 +240,8 @@ CREATE TABLE IF NOT EXISTS entries (
     fonts TEXT NOT NULL, font_links TEXT NOT NULL, digest TEXT NOT NULL,
     published_at TEXT NOT NULL, updated_at TEXT NOT NULL
 );
-CREATE TABLE IF NOT EXISTS submissions (at TEXT NOT NULL);
-CREATE INDEX IF NOT EXISTS idx_submissions_at ON submissions(at);
-CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 """
 
-# How long a row of the submission log is kept. The log backs an HOURLY limit,
-# so anything past an hour is already unread; two days leaves room to look at
-# what happened yesterday. Not a config key: no setting of it changes anything
-# an operator can see, and one below the limit's own window would break the limit.
-SUBMISSIONS_KEEP_HOURS = 48
-
-# A key of the ``kv`` table: a short plain name, so none can be mistaken for SQL
-# or for another key written with different capitals.
-KV_KEY_RE = re.compile(r"^[a-z][a-z0-9_]{0,40}\Z")
 
 # A file this module was part-way through writing: ``.<final name>.<12 hex>.tmp``.
 # ``repair`` deletes these and nothing else that merely ends in ``.tmp``.
@@ -830,48 +818,6 @@ class Store:
                     self._undo(folder, True)
                 raise
 
-    def replace_draft(self, draft_id, draft, html, font_files) -> bool:
-        """Replace a draft that is still waiting. Its ``id``, ``source``,
-        ``revises``, ``revises_published_at`` and ``received_at`` are KEPT,
-        whatever ``draft`` says for them; everything else is replaced. False,
-        and nothing written, for an id that is not stored. A ``StoreRefusal``
-        as for ``add_draft``, and ``busy`` when the draft's current document is
-        still waiting to be moved into place and cannot be (see ``_land``)."""
-        _draft_id(draft_id)
-        if not isinstance(draft, dict):
-            raise StoreRefusal("bad_input")
-        # Which gate the address must pass depends on the stored row (a
-        # revision keeps its entry's address). This is the part that needs no
-        # row: no address of any kind is past the ceiling, or reserved.
-        _old_slug(draft.get("slug"))
-        new = _described(draft)
-        data, files = _document(html), _typefaces(font_files)
-        folder = self._staging(draft_id)
-        landed = False
-        with self._lock:
-            try:
-                with self._write():
-                    old = self._c.execute("SELECT revises, digest FROM drafts WHERE id=?",
-                                          (draft_id,)).fetchone()
-                    if old is None:
-                        return False
-                    slug = _draft_slug(new["slug"], old["revises"])
-                    self._put_fonts(files)
-                    self._land(folder, data, False, old["digest"])
-                    landed = True
-                    self._c.execute(
-                        "UPDATE drafts SET slug=?, title=?, summary=?, tags=?, removed=?, "
-                        "fonts=?, font_links=?, font_note=?, bytes=?, digest=? WHERE id=?",
-                        (slug, new["title"], new["summary"], json.dumps(new["tags"]),
-                         json.dumps(new["removed"]), json.dumps(sorted(files)),
-                         json.dumps(new["font_links"]), new["font_note"], len(data),
-                         hashlib.sha256(data).hexdigest(), draft_id))
-            except BaseException:
-                if landed:
-                    self._undo(folder, False)
-                raise
-            self._finish(folder)
-            return True
 
     def draft(self, draft_id) -> dict | None:
         """The draft, or ``None`` - also for an id that is not one."""
@@ -1073,10 +1019,6 @@ class Store:
                             if isinstance(name, str) and blog_inbox.FONT_NAME_RE.match(name))
         return used
 
-    def fonts_in_use(self) -> set:
-        """Every typeface a draft or an entry names."""
-        with self._lock:
-            return self._named_fonts()
 
     def font_bytes(self, name):
         """One typeface from the pool. ``None`` when it is not there, when the
@@ -1268,59 +1210,4 @@ class Store:
                        an_address, report["published_removed"], set(entries))
         self._step(report, "fonts", self._mend_fonts)
 
-    # ── the submission log ─────────────────────────────────────────────────
-    def note_submission(self, iso) -> None:
-        """Record one draft filed by the connector at ``iso``, and forget every
-        one more than ``SUBMISSIONS_KEEP_HOURS`` before it."""
-        when = _moment(iso)
-        cutoff = _iso(when - dt.timedelta(hours=SUBMISSIONS_KEEP_HOURS))
-        with self._write():
-            self._c.execute("INSERT INTO submissions (at) VALUES (?)", (_iso(when),))
-            self._forget_submissions(cutoff)
 
-    def _forget_submissions(self, before) -> int:
-        """The one delete behind ``prune_submissions`` and the tidy-up in
-        ``note_submission``. ``before`` is a stored spelling; the caller holds
-        the transaction."""
-        return self._c.execute("DELETE FROM submissions WHERE at < ?", (before,)).rowcount
-
-    def count_submissions_since(self, iso) -> int:
-        """How many were noted at ``iso`` or later."""
-        since = _utc(iso)
-        with self._lock:
-            return self._c.execute("SELECT COUNT(*) FROM submissions WHERE at >= ?",
-                                   (since,)).fetchone()[0]
-
-    def prune_submissions(self, before_iso) -> int:
-        """Forget every submission noted before ``before_iso``; how many went."""
-        before = _utc(before_iso)
-        with self._write():
-            return self._forget_submissions(before)
-
-    # ── the key-value table ────────────────────────────────────────────────
-    def get_kv(self, key, default=None):
-        """The JSON value stored under ``key``; ``default`` when there is none
-        or what is stored cannot be read."""
-        if not isinstance(key, str) or not KV_KEY_RE.match(key):
-            raise StoreRefusal("bad_name")
-        with self._lock:
-            row = self._c.execute("SELECT value FROM kv WHERE key=?", (key,)).fetchone()
-        if row is None:
-            return default
-        try:
-            return json.loads(row["value"])
-        except (TypeError, ValueError):
-            return default
-
-    def set_kv(self, key, value) -> None:
-        if not isinstance(key, str) or not KV_KEY_RE.match(key):
-            raise StoreRefusal("bad_name")
-        try:
-            # ASCII out: a lone surrogate inside a value is written as an
-            # escape and comes back as it went in, where the raw character
-            # would fail at the database.
-            text = json.dumps(value, allow_nan=False)
-        except (TypeError, ValueError):
-            raise StoreRefusal("bad_input") from None
-        with self._write():
-            self._c.execute("INSERT OR REPLACE INTO kv (key, value) VALUES (?, ?)", (key, text))

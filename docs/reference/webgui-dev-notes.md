@@ -609,8 +609,9 @@ pinned `47.0052` — the buggy output — because a characterization test record
 what the code *does*, and only a test written against an INDEPENDENT reference
 records what it *should*. The replacements are property-based (a flat tape is not
 a trend; mirroring a series cannot change trend STRENGTH) plus an equivalence
-against `trade_svc.compute._adx_series`, which had the formula right the whole
-time. (2) The 2026-07-01 audit closed a finding claiming "+DM/-DM rule & DX were
+against `_adx_series`, which had the formula right the whole time (it lived in
+`trade_svc.compute` until the Markov code went on 2026-12-06, and is now the
+reference copy in `trade_svc/tests/test_technical.py`). (2) The 2026-07-01 audit closed a finding claiming "+DM/-DM rule & DX were
 already correct; only smoothing changed" — that claim was simply false, and it
 bought three more weeks of a wrong needle. ⚠ The two implementations **seed
 differently on purpose** (`calculate_adx` drops the leading NaN and uses an SMA

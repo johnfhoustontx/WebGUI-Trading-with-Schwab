@@ -20,27 +20,19 @@ import logging
 log = logging.getLogger("news_svc.handlers")
 
 CACHE_FEED = "cache:news:feed"
-EVENT_FEED = "events:news:feed"
 CACHE_PUBLIC = "cache:news:feed_public"
-EVENT_PUBLIC = "events:news:feed_public"
 CACHE_SEC = "cache:news:sec"
-EVENT_SEC = "events:news:sec"
 CACHE_SEC_PUBLIC = "cache:news:sec_public"
-EVENT_SEC_PUBLIC = "events:news:sec_public"
 CACHE_STATUS = "cache:news:status"
-EVENT_STATUS = "events:news:status"
 # The economic calendar (``econ_calendar``). Names mirror webgui/pages/news_view.py
 # VIEW_CAL / VIEW_CAL_PUBLIC / VIEW_CAL_STATUS.
 CACHE_CAL = "cache:news:calendar"
-EVENT_CAL = "events:news:calendar"
 CACHE_CAL_PUBLIC = "cache:news:calendar_public"
-EVENT_CAL_PUBLIC = "events:news:calendar_public"
 CACHE_CAL_STATUS = "cache:news:calendar_status"
-EVENT_CAL_STATUS = "events:news:calendar_status"
 
 
 def publish_feed(bus, rows) -> int:
-    return bus.cache_set(CACHE_FEED, {"items": rows}, event=EVENT_FEED, skip_unchanged=True)
+    return bus.cache_set(CACHE_FEED, {"items": rows}, skip_unchanged=True)
 
 
 def publish_feed_public(bus, rows) -> int:
@@ -49,38 +41,38 @@ def publish_feed_public(bus, rows) -> int:
     every publish (``compute.run_poll``). Never build it by filtering the
     private view, and never from the ingest-time ``public`` column alone: a feed
     switched private must vanish from here on the next poll."""
-    return bus.cache_set(CACHE_PUBLIC, {"items": rows}, event=EVENT_PUBLIC,
+    return bus.cache_set(CACHE_PUBLIC, {"items": rows},
                          skip_unchanged=True)
 
 
 def publish_sec(bus, rows) -> int:
     """The SEC kinds only (``store.newest(kinds=...)``), owner view."""
-    return bus.cache_set(CACHE_SEC, {"items": rows}, event=EVENT_SEC, skip_unchanged=True)
+    return bus.cache_set(CACHE_SEC, {"items": rows}, skip_unchanged=True)
 
 
 def publish_sec_public(bus, rows) -> int:
     """⚠ As ``publish_feed_public``: ``rows`` MUST come from
     ``store.newest(public_sources=<the feeds public NOW>, kinds=...)``, with the
     impact re-scored from the public row - never a filter of the owner's view."""
-    return bus.cache_set(CACHE_SEC_PUBLIC, {"items": rows}, event=EVENT_SEC_PUBLIC,
+    return bus.cache_set(CACHE_SEC_PUBLIC, {"items": rows},
                          skip_unchanged=True)
 
 
 def publish_status(bus, feeds, now) -> int:
     """``feeds``: one row per configured feed (``compute.status_rows``)."""
-    return bus.cache_set(CACHE_STATUS, {"feeds": feeds, "ts": now}, event=EVENT_STATUS)
+    return bus.cache_set(CACHE_STATUS, {"feeds": feeds, "ts": now})
 
 
 def publish_calendar(bus, payload) -> int:
     """``econ.build_calendar(public_symbols=None)`` - the owner view. No ``ts``."""
-    return bus.cache_set(CACHE_CAL, payload, event=EVENT_CAL, skip_unchanged=True)
+    return bus.cache_set(CACHE_CAL, payload, skip_unchanged=True)
 
 
 def publish_calendar_public(bus, payload) -> int:
     """⚠ ``payload`` MUST be BUILT with ``public_symbols=set(collection_base())``
     (``econ_calendar._publish``) - never a filter of the owner view: the
     dividends of ``[tickers] extras`` reach only ``publish_calendar``."""
-    return bus.cache_set(CACHE_CAL_PUBLIC, payload, event=EVENT_CAL_PUBLIC,
+    return bus.cache_set(CACHE_CAL_PUBLIC, payload,
                          skip_unchanged=True)
 
 
@@ -92,7 +84,7 @@ def publish_calendar_status(bus, sources) -> int:
     stamp would rewrite and repaint on every tick for nothing. "Updated at" is
     the ``{key}:ts`` side key, as for the item views."""
     return bus.cache_set(CACHE_CAL_STATUS, {"sources": sources},
-                         event=EVENT_CAL_STATUS, skip_unchanged=True)
+                         skip_unchanged=True)
 
 
 def handle_command(bus, command) -> None:

@@ -1,5 +1,5 @@
 """shared.blog_inbox: the blog's requests, its validators, the frame policy and
-its config - the one module the service, the connector gate and Tier 1 share."""
+its config - the one module the service and Tier 1 share."""
 import pathlib
 import subprocess
 import sys
@@ -51,35 +51,14 @@ def _cfg(monkeypatch, **sections):
 
 # ── the streams and the views ───────────────────────────────────────────────
 
-def test_the_inbox_stream_is_its_own_and_never_the_owner_stream():
-    """The gate's Redis user may XADD on exactly this key (phase 2). cmd:blog
-    carries publish, discard and unpublish."""
-    assert bi.INBOX_STREAM == "cmd:blog_inbox"
-    assert bi.INBOX_STREAM != f"cmd:{bi.OWNER_DOMAIN}"
+def test_the_owner_stream_is_the_blogs():
     assert bi.OWNER_DOMAIN == "blog"
+    assert not hasattr(bi, "INBOX_STREAM")     # the parked connector went (DC-203)
 
 
 def test_the_views_are_the_blogs_own():
     assert (bi.VIEW_DRAFTS, bi.VIEW_POSTS, bi.VIEW_RESULT) == (
         "blog:drafts", "blog:posts", "blog:result")
-
-
-def test_an_answer_view_is_per_request():
-    rid = bi.new_id()
-    assert bi.answer_view(rid) == f"blog:answer:{rid}"
-    assert bi.answer_view(rid) != bi.answer_view(bi.new_id())
-
-
-@pytest.mark.parametrize("raw", ["", None, 7, "x", "../drafts", "blog:drafts",
-                                 "0123456789ABCDEF", "0123456789abcde",
-                                 "0123456789abcdef0", "0123456789abcdef\n",
-                                 " 0123456789abcdef", "0123456789abcde*"])
-def test_a_bad_id_names_no_answer_view(raw):
-    """The id becomes part of a Redis KEY NAME. A caller's string that is not an
-    id this module made must never be spliced into one."""
-    assert bi.is_id(raw) is False
-    with pytest.raises(ValueError):
-        bi.answer_view(raw)
 
 
 def test_a_new_id_is_sixteen_hex_and_not_repeated():
@@ -266,14 +245,14 @@ def test_an_existing_address_is_still_an_allow_list():
 
 def test_publishing_and_drafting_keep_the_current_limit(monkeypatch):
     """Only naming an entry that exists is loosened. A new address - typed on
-    the Blog page or sent by Claude Chat - is still held to today's limit."""
+    the Blog page - is still held to today's limit."""
     slug = "a" * 60
     _cfg(monkeypatch, limits={"slug_chars": 40})
     assert bi.clean_fields({"slug": slug})["slug"] == ""
     cmd = bi.owner_command("publish", bi.new_id(), draft_id=bi.new_id(),
                            fields={"slug": slug})
     assert cmd["args"]["fields"]["slug"] == ""
-    sub = bi.submit_command(DOC, {"slug": slug}, source="chat", request_id=bi.new_id())
+    sub = bi.submit_command(DOC, {"slug": slug}, source="upload", request_id=bi.new_id())
     assert sub["args"]["fields"]["slug"] == ""
 
 
@@ -511,7 +490,6 @@ def test_a_document_that_cannot_be_encoded_is_refused_not_raised():
 def test_a_document_over_the_limit_builds_no_command(monkeypatch):
     big = "x" * (bi.limits()["max_html_kb"] * 1024 + 1)
     assert bi.submit_command(big, {}, source="upload", request_id=bi.new_id()) is None
-    assert bi.revise_command(bi.new_id(), big, {}, request_id=bi.new_id()) is None
     _cfg(monkeypatch, limits={"max_html_kb": 1})
     assert bi.submit_command("x" * 1025, {}, source="upload",
                              request_id=bi.new_id()) is None
@@ -521,7 +499,7 @@ def test_a_document_over_the_limit_builds_no_command(monkeypatch):
 
 # ── the commands ────────────────────────────────────────────────────────────
 
-@pytest.mark.parametrize("source", ["chat", "upload"])
+@pytest.mark.parametrize("source", ["upload"])
 def test_a_submit_command_carries_the_document_and_cleaned_fields(source):
     rid = bi.new_id()
     cmd = bi.submit_command(DOC, {"title": "  A  title ", "slug": "../etc",
@@ -580,42 +558,23 @@ def test_the_entry_a_submit_command_replaces_is_named_by_keyword_only():
 
 def test_an_unknown_source_or_a_bad_request_id_builds_no_command():
     rid = bi.new_id()
-    for source in ("", None, "Chat", "email", "upload ", 1):
+    for source in ("", None, "chat", "Chat", "email", "upload ", 1):
         assert bi.submit_command(DOC, {}, source=source, request_id=rid) is None
     for bad in ("", None, "x", rid.upper(), rid + "0", rid + "\n", 7):
-        assert bi.submit_command(DOC, {}, source="chat", request_id=bad) is None
-        assert bi.revise_command(bi.new_id(), DOC, {}, request_id=bad) is None
+        assert bi.submit_command(DOC, {}, source="upload", request_id=bad) is None
         assert bi.owner_command("discard", bad, draft_id=bi.new_id()) is None
-    assert set(bi.SOURCES) == {"chat", "upload"}
+    assert set(bi.SOURCES) == {"upload"}
 
 
-def test_a_revise_command_names_the_draft_it_replaces():
-    rid, draft = bi.new_id(), bi.new_id()
-    cmd = bi.revise_command(draft, DOC, {"summary": " S "}, request_id=rid)
-    assert cmd == {"type": bi.REVISE_TYPE, "args": {
-        "request_id": rid, "draft_id": draft, "html": DOC,
-        "fields": {"title": "", "summary": "S", "tags": [], "slug": ""}}}
-    assert bi.REVISE_TYPE == "draft_revise"
-    for bad in ("", None, "../x", draft.upper(), 7):
-        assert bi.revise_command(bad, DOC, {}, request_id=rid) is None
-    assert bi.revise_command(draft, "", {}, request_id=rid) is None
-
-
-def test_there_is_no_publish_command_for_the_inbox():
-    """owner_command builds publish/discard/unpublish; nothing here puts one on
-    INBOX_STREAM. The service enforces it; this pins the builder."""
+def test_the_owner_kinds_are_the_three_and_a_submit_is_never_one():
+    """owner_command builds publish/discard/unpublish and nothing else; the
+    upload's builder makes a draft and can produce none of them."""
     assert bi.owner_command("publish", bi.new_id(), draft_id=bi.new_id())["type"] == "publish"
     assert bi.owner_command("delete_everything", bi.new_id()) is None
     assert set(bi.OWNER_KINDS) == {"publish", "discard", "unpublish"}
-    assert set(bi.INBOX_TYPES) == {bi.SUBMIT_TYPE, bi.REVISE_TYPE}
-    assert not set(bi.INBOX_TYPES) & set(bi.OWNER_KINDS)
-    # The two builders the gate calls can produce nothing but an inbox type...
-    for cmd in (bi.submit_command(DOC, {}, source="chat", request_id=bi.new_id()),
-                bi.revise_command(bi.new_id(), DOC, {}, request_id=bi.new_id())):
-        assert cmd["type"] in bi.INBOX_TYPES
-    # ...and the owner builder refuses to build one of those.
-    for kind in bi.INBOX_TYPES:
-        assert bi.owner_command(kind, bi.new_id(), draft_id=bi.new_id()) is None
+    cmd = bi.submit_command(DOC, {}, source="upload", request_id=bi.new_id())
+    assert cmd["type"] == bi.SUBMIT_TYPE not in bi.OWNER_KINDS
+    assert bi.owner_command(bi.SUBMIT_TYPE, bi.new_id(), draft_id=bi.new_id()) is None
 
 
 def test_publish_names_a_draft_and_carries_the_operators_edits():

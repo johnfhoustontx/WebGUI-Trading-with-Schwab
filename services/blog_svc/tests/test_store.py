@@ -299,41 +299,6 @@ def test_a_document_that_is_not_text_is_refused(st, root, bad):
     assert tree(root) == before
 
 
-def test_replace_draft_keeps_who_and_when_and_replaces_the_rest(st, root):
-    old_name, old_data = font(b"old")
-    new_name, new_data = font(b"new")
-    st.add_draft(a_draft(source="chat", received_at=at(5)), doc("before"), {old_name: old_data})
-
-    ok = st.replace_draft(ID_A, a_draft(
-        ID_B, source="upload", revises="something-else", received_at=at(40),
-        slug="second-thoughts", title="Second thoughts", summary="New.", tags=["three"],
-        removed={"iframe": 1}, font_links=[], font_note="Typefaces could not be fetched."),
-        doc("after"), {new_name: new_data})
-
-    assert ok is True
-    got = st.draft(ID_A)
-    assert (got["id"], got["source"], got["revises"], got["received_at"]) == (
-        ID_A, "chat", None, stored(5))
-    assert (got["slug"], got["title"], got["summary"], got["tags"]) == (
-        "second-thoughts", "Second thoughts", "New.", ["three"])
-    assert got["removed"] == {"iframe": 1}
-    assert got["fonts"] == [new_name] and got["font_links"] == []
-    assert got["font_note"] == "Typefaces could not be fetched."
-    assert got["bytes"] == len(doc("after").encode("utf-8"))
-    assert st.draft_html(ID_A) == doc("after")
-    assert (root / "staging" / ID_A / "entry.html").read_bytes() == doc("after").encode("utf-8")
-    assert st.draft(ID_B) is None
-    assert leftovers(root) == []
-
-
-def test_replacing_a_draft_that_is_not_there_is_false_and_writes_nothing(st, root):
-    name, data = font(b"x")
-    before = tree(root)
-    assert st.replace_draft(ID_A, a_draft(), doc(), {name: data}) is False
-    assert tree(root) == before
-    assert not (root / "staging").exists() and not (root / "fonts").exists()
-
-
 def test_discard_removes_the_row_and_the_staged_folder(st, root):
     st.add_draft(a_draft(), doc(), {})
     assert st.discard(ID_A) is True
@@ -524,16 +489,6 @@ def test_a_typeface_cut_short_on_disk_is_written_again(st, root):
     assert (root / "fonts" / name).read_bytes() == data
 
 
-def test_fonts_in_use_is_every_draft_and_every_entry(st):
-    one, two, three = font(b"1"), font(b"2"), font(b"3")
-    st.add_draft(a_draft(ID_A, slug="published"), doc("a"), dict([one, two]))
-    st.publish(ID_A, fields(slug="published"), at(1))
-    st.add_draft(a_draft(ID_B), doc("b"), dict([two, three]))
-    assert st.fonts_in_use() == {one[0], two[0], three[0]}
-    assert st.font_bytes(two[0]) == two[1]
-    assert st.font_bytes(font(b"never stored")[0]) is None
-
-
 def test_a_font_still_named_by_a_draft_is_not_pruned(st, root):
     kept, gone = font(b"kept"), font(b"gone")
     st.add_draft(a_draft(ID_A), doc("a"), dict([kept]))
@@ -676,7 +631,6 @@ def test_no_path_is_built_from_an_unvalidated_name(st, root, bad):
     st.add_draft(a_draft(ID_B), doc(), {})
     before = tree(root)
     for call in (lambda: st.add_draft(a_draft(bad), doc(), {}),
-                 lambda: st.replace_draft(bad, a_draft(), doc(), {}),
                  lambda: st.publish(bad, fields(), at(1))):
         with refused("bad_name"):
             call()
@@ -706,8 +660,7 @@ def test_no_path_is_built_from_an_unvalidated_slug(st, root, bad):
     st.add_draft(a_draft(ID_B, slug="waiting"), doc(), {})
     before = tree(root)
     calls = [lambda: st.publish(ID_B, fields(slug=bad), at(2)),
-             lambda: st.add_draft(a_draft(ID_C, slug=bad), doc(), {}),
-             lambda: st.replace_draft(ID_B, a_draft(ID_B, slug=bad), doc(), {})]
+             lambda: st.add_draft(a_draft(ID_C, slug=bad), doc(), {})]
     if bad is not None:                     # ``revises=None`` is "not a revision"
         calls.append(lambda: st.add_draft(a_draft(ID_C, revises=bad), doc(), {}))
     for call in calls:
@@ -754,7 +707,6 @@ def test_an_address_that_is_a_windows_device_is_refused(st, root, name):
     before = tree(root)
     for call in (lambda: st.add_draft(a_draft(ID_B, slug=name), doc(), {}),
                  lambda: st.add_draft(a_draft(ID_B, revises=name), doc(), {}),
-                 lambda: st.replace_draft(ID_A, a_draft(slug=name), doc(), {}),
                  lambda: st.publish(ID_A, fields(slug=name), at(1))):
         with refused("bad_name"):
             call()
@@ -830,7 +782,6 @@ def test_a_validator_that_let_a_path_through_is_still_stopped(st, root, monkeypa
     climbers = ["../../outside", "..", ".", "a/b", "a\\b", "c:outside", "outside/", ""]
     for name in climbers:
         for call in (lambda: st.add_draft(a_draft(name), doc(), {}),
-                     lambda: st.replace_draft(name, a_draft(), doc(), {}),
                      lambda: st.publish(name, fields(), at(1)),
                      lambda: st.publish(ID_A, fields(slug=name), at(1))):
             with refused("bad_name"):
@@ -908,15 +859,13 @@ def test_making_a_store_writes_only_its_database(root):
 
 def test_the_tables_are_the_ones_the_design_names(st, root):
     columns = {name: [r[1] for r in rows(root, f"PRAGMA table_info({name})")]
-               for name in ("drafts", "entries", "submissions", "kv")}
+               for name in ("drafts", "entries")}
     assert columns == {
         "drafts": ["id", "source", "revises", "slug", "title", "summary", "tags", "removed",
                    "fonts", "font_links", "font_note", "bytes", "digest", "received_at",
                    "revises_published_at"],
         "entries": ["slug", "title", "summary", "tags", "fonts", "font_links", "digest",
-                    "published_at", "updated_at"],
-        "submissions": ["at"],
-        "kv": ["key", "value"]}
+                    "published_at", "updated_at"]}
 
 
 # ── an interrupted write, and what repair makes of it ───────────────────────
@@ -1069,66 +1018,6 @@ def test_a_crash_after_a_revisions_rows_and_before_its_file_moves(root, monkeypa
         assert (published / "entry.html").read_bytes() == doc("new words").encode("utf-8")
         assert after.entry_html("first-entry") == doc("new words")
         assert after.drafts() == [] and leftovers(root) == []
-
-
-def test_a_crash_while_a_drafts_replacement_is_staged(root, monkeypatch):
-    old_font, new_font = font(b"old"), font(b"new")
-    first = store.Store(data_dir=root)
-    first.add_draft(a_draft(), doc("before"), dict([old_font]))
-    was = first.draft(ID_A)
-    crash_at(monkeypatch, first, "_commit")
-    with pytest.raises(Crash):
-        first.replace_draft(ID_A, a_draft(title="After"), doc("after"), dict([new_font]))
-    first.close()
-
-    with reopened(root) as after:
-        assert after.draft_html(ID_A) == doc("before")
-        report = after.repair()
-        assert report["temp_removed"] == 1 and report["drafts_removed"] == []
-        assert after.draft(ID_A) == was
-        assert after.draft_html(ID_A) == doc("before")
-        # The old document's typeface is still named, so it survives a prune.
-        assert after.prune_fonts() == 1
-        assert (root / "fonts" / old_font[0]).is_file()
-        assert leftovers(root) == []
-
-
-def test_a_crash_after_a_replacements_row_and_before_its_file_moves(root, monkeypatch):
-    """The other half. The row now names the NEW document's typefaces, so the
-    document that goes with it must be the new one - a prune here would
-    otherwise strip the typefaces from whichever document was left showing."""
-    old_font, new_font = font(b"old"), font(b"new")
-    first = store.Store(data_dir=root)
-    first.add_draft(a_draft(), doc("before"), dict([old_font]))
-    crash_at(monkeypatch, first, "_settle")
-    with pytest.raises(Crash):
-        first.replace_draft(ID_A, a_draft(title="After"), doc("after"), dict([new_font]))
-    first.close()
-
-    with reopened(root) as after:
-        row = after.draft(ID_A)
-        assert row["title"] == "After"
-        # Before any repair, through the shared reader (see the entry above).
-        assert blog_inbox.read_document(root / "staging" / ID_A, row["digest"]) == \
-            doc("after").encode("utf-8")
-        assert after.repair()["settled"] == 1
-        assert after.draft_html(ID_A) == doc("after")
-        staged = root / "staging" / ID_A / "entry.html"
-        assert staged.read_bytes() == doc("after").encode("utf-8")
-        assert after.draft(ID_A)["fonts"] == [new_font[0]]
-        assert after.prune_fonts() == 1 and (root / "fonts" / new_font[0]).is_file()
-        assert leftovers(root) == []
-
-
-def test_a_replacement_whose_row_fails_puts_nothing_in_the_way(st, root, monkeypatch):
-    st.add_draft(a_draft(), doc("before"), {})
-    was = st.draft(ID_A)
-
-    with failing_commit(monkeypatch, st), pytest.raises(sqlite3.OperationalError):
-        st.replace_draft(ID_A, a_draft(title="After"), doc("after"), {})
-
-    assert st.draft(ID_A) == was and st.draft_html(ID_A) == doc("before")
-    assert leftovers(root) == []
 
 
 def test_a_revision_whose_rows_fail_leaves_the_entry_as_it_was(st, root, monkeypatch):
@@ -1310,8 +1199,7 @@ def test_repair_clears_half_written_files_and_only_those(st, root):
 def test_every_file_is_written_under_a_name_repair_would_clear(st, root, monkeypatch):
     """A crash in the middle of a write leaves the temporary file. ``repair``
     deletes only names of one pattern, so every temporary name the store
-    really uses has to BE of that pattern - for a typeface, a document and a
-    replacement alike."""
+    really uses has to BE of that pattern - for a typeface and a document alike."""
     renamed, real_replace = [], os.replace
 
     def watch(src, dst, *a, **k):
@@ -1321,14 +1209,12 @@ def test_every_file_is_written_under_a_name_repair_would_clear(st, root, monkeyp
     name, data = font(b"x")
 
     st.add_draft(a_draft(), doc("one"), {name: data})
-    st.replace_draft(ID_A, a_draft(), doc("two"), {})
 
     temporary = [(src, dst) for src, dst in renamed if src != "entry.html.next"]
-    assert sorted(dst for _, dst in temporary) == sorted([name, "entry.html", "entry.html.next"])
+    assert sorted(dst for _, dst in temporary) == sorted([name, "entry.html"])
     for src, dst in temporary:
         assert store._TMP_RE.match(src), src
         assert src.startswith(f".{dst}.")
-    assert ("entry.html.next", "entry.html") in renamed
     for final in (name, "entry.html", "entry.html.next", "notes.tmp", ".hidden.tmp",
                   ".entry.html.0123456789AB.tmp", ".entry.html.0123456789ab.tmp\n"):
         assert not store._TMP_RE.match(final), final
@@ -1343,14 +1229,6 @@ def test_a_write_that_fails_leaves_no_temporary_file(st, root, monkeypatch):
             st.add_draft(a_draft(), doc(), {})
     assert leftovers(root) == [] and not (root / "staging" / ID_A).exists()
     assert st.drafts() == []
-
-
-def test_replacing_a_draft_puts_back_a_document_that_went_missing(st, root):
-    st.add_draft(a_draft(), doc("before"), {})
-    (root / "staging" / ID_A / "entry.html").unlink()
-    assert st.draft_html(ID_A) is None
-    assert st.replace_draft(ID_A, a_draft(), doc("after"), {}) is True
-    assert st.draft_html(ID_A) == doc("after") and leftovers(root) == []
 
 
 def test_repair_reports_a_typeface_that_is_named_and_not_there(st, root):
@@ -1481,7 +1359,6 @@ def test_no_refusal_quotes_the_document(st, root):
                  lambda: st.add_draft(a_draft(ID_B, slug="../x"), doc("SECRET-MARK"), {}),
                  lambda: st.add_draft(a_draft(ID_B), doc("SECRET-MARK"), {name: b"SECRET-MARK"}),
                  lambda: st.add_draft(a_draft(ID_B, title=None), doc("SECRET-MARK"), {}),
-                 lambda: st.replace_draft(ID_A, a_draft(slug="A"), doc("SECRET-MARK"), {}),
                  lambda: st.add_draft(a_draft(ID_B), doc("SECRET-MARK").encode(), {})):
         with pytest.raises(ValueError) as caught:
             call()
@@ -1586,7 +1463,7 @@ def test_many_threads_filing_and_pruning_lose_no_typeface(st, root):
     assert errors == []
     assert len(st.drafts()) == 40
     on_disk = {p.name for p in (root / "fonts").iterdir()}
-    assert st.fonts_in_use() == on_disk and len(on_disk) == 40
+    assert st._named_fonts() == on_disk and len(on_disk) == 40
     assert st.repair()["fonts_missing"] == []
 
 
@@ -1619,16 +1496,13 @@ def test_an_entry_keeps_its_address_when_the_limit_is_lowered(st, root, monkeypa
     st.add_draft(a_draft(ID_B, slug="short"), doc("b"), {})
     with refused("bad_name"):
         st.publish(ID_B, fields(slug="b" * ceiling), at(2))
-    with refused("bad_name"):
-        st.replace_draft(ID_B, a_draft(ID_B, slug="b" * ceiling), doc("b"), {})
     assert st.draft(ID_B)["slug"] == "short" and len(st.entries()) == 1
 
-    # A revision of it is still filed, replaced and published under it.
+    # A revision of it is still filed and published under it.
     st.add_draft(a_draft(ID_C, slug=long_slug, revises=long_slug), doc("revised"), {})
-    assert st.replace_draft(ID_C, a_draft(slug=long_slug), doc("revised twice"), {}) is True
     entry = st.publish(ID_C, fields(slug=long_slug), at(3))
     assert entry["published_at"] == stored(1) and entry["updated_at"] == stored(3)
-    assert st.entry_html(long_slug) == doc("revised twice")
+    assert st.entry_html(long_slug) == doc("revised")
 
     assert st.unpublish(long_slug) is True
     assert st.entries() == [] and not (root / "published" / long_slug).exists()
@@ -1688,19 +1562,10 @@ def test_each_kind_of_bad_argument_has_its_code(st, root):
         ("bad_name", lambda: st.add_draft(a_draft("nope"), doc(), {})),
         ("bad_name", lambda: st.add_draft(a_draft(ID_B, slug="No Good"), doc(), {})),
         ("bad_name", lambda: st.add_draft(a_draft(ID_B, revises="No Good"), doc(), {})),
-        ("bad_name", lambda: st.replace_draft("nope", a_draft(), doc(), {})),
-        ("bad_name", lambda: st.replace_draft(ID_A, a_draft(slug="No Good"), doc(), {})),
-        ("bad_input", lambda: st.replace_draft(ID_A, a_draft(tags="one"), doc(), {})),
-        ("bad_input", lambda: st.replace_draft(ID_A, a_draft(), 7, {})),
         ("bad_name", lambda: st.publish("nope", fields(), at(1))),
         ("bad_name", lambda: st.publish(ID_A, fields(slug="No Good"), at(1))),
         ("bad_input", lambda: st.publish(ID_A, "fields", at(1))),
         ("bad_input", lambda: st.publish(ID_A, fields(), "noon")),
-        ("bad_input", lambda: st.note_submission("noon")),
-        ("bad_input", lambda: st.count_submissions_since(None)),
-        ("bad_name", lambda: st.set_kv("Not A Key", 1)),
-        ("bad_name", lambda: st.get_kv("Not A Key")),
-        ("bad_input", lambda: st.set_kv("key", {1, 2})),
     ]:
         with refused(code):
             call()
@@ -1737,10 +1602,6 @@ def test_a_draft_records_which_entry_it_revises(st):
     assert st.draft(ID_B)["revises_published_at"] == stored(10)
     assert st.draft(ID_C)["revises"] == "not-published-yet"
     assert st.draft(ID_C)["revises_published_at"] is None
-    # A replacement keeps both, whatever it is handed.
-    st.replace_draft(ID_B, a_draft(revises=None, revises_published_at=stored(59)), doc("x"), {})
-    assert st.draft(ID_B)["revises"] == "first-entry"
-    assert st.draft(ID_B)["revises_published_at"] == stored(10)
 
 
 def test_what_a_caller_says_a_draft_revises_at_is_not_believed(st):
@@ -1907,11 +1768,22 @@ def failing_at(monkeypatch, target, where, *, final_rename_refused):
 
 def a_draft_with_a_rename_waiting(st, root, monkeypatch):
     """Draft ID_A: its row names ``doc("two")``, which is under ``.next``;
-    ``entry.html`` still holds ``doc("one")``. Returns the folder."""
+    ``entry.html`` still holds ``doc("one")``. Returns the folder.
+
+    The state an interrupted replacement of a draft left. The replacement went
+    with the parked connector (audit DC-203, 2026-12-06), so the state is made
+    by hand: a store written before then may still hold one, and publish and
+    repair must still read it as the row says."""
     folder = root / "staging" / ID_A
     st.add_draft(a_draft(), doc("one"), {})
-    with failing_at(monkeypatch, st, None, final_rename_refused=True):
-        assert st.replace_draft(ID_A, a_draft(title="Two"), doc("two"), {}) is True
+    (folder / "entry.html.next").write_bytes(doc("two").encode("utf-8"))
+    con = sqlite3.connect(str(pathlib.Path(root) / "blog.db"))
+    try:
+        with con:
+            con.execute("UPDATE drafts SET digest=?, title=? WHERE id=?",
+                        (sha(doc("two")), "Two", ID_A))
+    finally:
+        con.close()
     assert (folder / "entry.html").read_bytes() == doc("one").encode("utf-8")
     assert (folder / "entry.html.next").read_bytes() == doc("two").encode("utf-8")
     assert rows(root, "SELECT digest, title FROM drafts") == [(sha(doc("two")), "Two")]
@@ -1959,49 +1831,6 @@ def test_an_entry_read_while_a_rename_waits(st, root, monkeypatch):
     assert st.entry_html("first-entry") == doc("two")
     assert (folder / "entry.html").read_bytes() == doc("two").encode("utf-8")
     assert leftovers(root) == []
-
-
-@pytest.mark.parametrize("where", FAILURES)
-def test_a_failed_replacement_does_not_cost_a_draft_its_waiting_document(
-        st, root, monkeypatch, where):
-    """The rename can now go through. The second replacement finishes it FIRST,
-    then fails at ``where`` - and the draft is exactly the one that was
-    committed before: its row, and its document under the final name."""
-    folder = a_draft_with_a_rename_waiting(st, root, monkeypatch)
-    was = st.draft(ID_A)
-
-    with failing_at(monkeypatch, st, where, final_rename_refused=False):
-        with pytest.raises((OSError, sqlite3.OperationalError)) as caught:
-            st.replace_draft(ID_A, a_draft(title="Three"), doc("three"), {})
-    assert not isinstance(caught.value, store.StoreRefusal)
-
-    assert st.draft(ID_A) == was and st.draft_html(ID_A) == doc("two")
-    assert (folder / "entry.html").read_bytes() == doc("two").encode("utf-8")
-    assert leftovers(root) == []
-    report = st.repair()
-    assert report["ok"] is True and report["drafts_removed"] == []
-    assert st.draft_html(ID_A) == doc("two")
-
-
-@pytest.mark.parametrize("where", FAILURES + [None])
-def test_a_replacement_waits_for_a_rename_it_cannot_finish(st, root, monkeypatch, where):
-    """The rename is STILL refused. Writing the next ``.next`` would destroy
-    the only copy of the current document, so the replacement is refused
-    (``busy``) before it writes anything - whatever would have gone wrong after."""
-    folder = a_draft_with_a_rename_waiting(st, root, monkeypatch)
-    was, before = st.draft(ID_A), tree(root)
-
-    with failing_at(monkeypatch, st, where, final_rename_refused=True):
-        with refused("busy"):
-            st.replace_draft(ID_A, a_draft(title="Three"), doc("three"), {})
-
-    assert tree(root) == before
-    assert st.draft(ID_A) == was
-    assert blog_inbox.read_document(folder, was["digest"]) == doc("two").encode("utf-8")
-    # Once the rename can go through, the same replacement simply works.
-    assert st.replace_draft(ID_A, a_draft(title="Three"), doc("three"), {}) is True
-    assert st.draft_html(ID_A) == doc("three") and leftovers(root) == []
-    assert (folder / "entry.html").read_bytes() == doc("three").encode("utf-8")
 
 
 @pytest.mark.parametrize("where", FAILURES)
@@ -2060,26 +1889,6 @@ def test_a_draft_with_a_rename_waiting_publishes_the_document_its_row_names(
     assert st.entry_html("first-entry") == doc("two")
     assert (root / "published" / "first-entry" / "entry.html").read_bytes() == \
         doc("two").encode("utf-8")
-
-
-@pytest.mark.parametrize("where", ["temp", "write", "fsync", "rename"])
-def test_a_replacement_that_wrote_nothing_removes_nothing(st, root, monkeypatch, where):
-    """A ``.next`` this call did not write is not this call's to delete. Here
-    one is left over from an interrupted write (it matches no row); the
-    replacement fails before writing its own, and the leftover is untouched -
-    the undo takes back what was done, not what was found."""
-    st.add_draft(a_draft(), doc("one"), {})
-    waiting = root / "staging" / ID_A / "entry.html.next"
-    waiting.write_bytes(b"left by something else")
-    before = tree(root)
-
-    with failing_at(monkeypatch, st, where, final_rename_refused=False):
-        with pytest.raises(OSError):
-            st.replace_draft(ID_A, a_draft(), doc("two"), {})
-
-    assert tree(root) == before
-    assert waiting.read_bytes() == b"left by something else"
-    assert st.draft_html(ID_A) == doc("one")
 
 
 # ── a lookup while its folder is being removed ──────────────────────────────
@@ -2254,25 +2063,6 @@ def test_a_link_named_like_a_typeface_is_skipped_by_a_prune(st, root):
     assert st.repair()["ok"] is True
 
 
-def test_nothing_is_written_through_a_link(st, root):
-    """A staged or published folder that has become a link is not followed by
-    a replacement: the document would land outside the data folder."""
-    outside = root.parent / "outside"
-    outside.mkdir()
-    st.add_draft(a_draft(ID_A), doc("one"), {})
-    folder = root / "staging" / ID_A
-    (folder / "entry.html").rename(outside / "entry.html")
-    folder.rmdir()
-    link_to(folder, outside)
-    before = tree(outside)
-
-    with refused("busy"):
-        st.replace_draft(ID_A, a_draft(), doc("two"), {})
-
-    assert tree(outside) == before
-    assert rows(root, "SELECT digest FROM drafts") == [(sha(doc("one")),)]
-
-
 def test_a_new_draft_replaces_a_link_left_under_its_name(st, root):
     """...and a NEW folder is made in place of a link, never inside what the
     link points at."""
@@ -2334,112 +2124,6 @@ def test_the_store_and_the_shared_readers_agree_on_the_layout(st, root):
     assert blog_inbox.read_font(root / blog_inbox.FONTS_DIR, name) == data
     assert blog_inbox.font_name_for(data) == name
     assert (store.DOC, store.NEXT) == (blog_inbox.DOC_NAME, blog_inbox.NEXT_NAME)
-
-
-# ── the submission log ───────────────────────────────────────────────────────
-
-def test_submissions_are_counted_from_a_moment_on(st):
-    for minute in (0, 10, 20, 30):
-        st.note_submission(at(minute))
-    assert st.count_submissions_since(at(0)) == 4
-    assert st.count_submissions_since(at(10)) == 3          # the moment itself counts
-    assert st.count_submissions_since(at(11)) == 2
-    assert st.count_submissions_since(at(31)) == 0
-
-
-def test_submissions_are_compared_as_moments_not_as_text(st):
-    """One instant written three ways must count as one instant. As text,
-    ``+00:00`` and ``-05:00`` and a fraction sort in the wrong places."""
-    st.note_submission("2026-10-06T07:00:00-05:00")         # 12:00 UTC
-    st.note_submission("2026-10-06T12:00:00.500000+00:00")
-    st.note_submission("2026-10-06T13:30:00+01:00")         # 12:30 UTC
-    assert st.count_submissions_since("2026-10-06T12:00:00+00:00") == 3
-    assert st.count_submissions_since("2026-10-06T12:00:00.250+00:00") == 2
-    assert st.count_submissions_since("2026-10-06T08:00:00-04:00") == 3
-    assert st.count_submissions_since("2026-10-06T12:29:59Z") == 1
-
-
-def test_old_submissions_can_be_pruned(st, root):
-    for minute in (0, 10, 20):
-        st.note_submission(at(minute))
-    assert st.prune_submissions(at(10)) == 1                # strictly before
-    assert st.count_submissions_since(at(0)) == 2
-    assert rows(root, "SELECT COUNT(*) FROM submissions") == [(2,)]
-
-
-def test_noting_a_submission_clears_what_is_two_days_old(st, root):
-    """The table backs an HOURLY limit. Without this it grows by a row for
-    every draft the connector ever files."""
-    st.note_submission("2026-10-01T00:00:00+00:00")
-    st.note_submission("2026-10-04T12:00:01+00:00")         # 47 h 59 m 59 s before
-    st.note_submission("2026-10-04T12:00:00+00:00")         # 48 h before, to the second
-    st.note_submission("2026-10-04T11:59:59+00:00")         # a second more
-    # The first is already gone: it was more than two days before the second.
-    assert rows(root, "SELECT COUNT(*) FROM submissions") == [(3,)]
-
-    st.note_submission("2026-10-06T12:00:00+00:00")
-
-    kept = sorted(r[0] for r in rows(root, "SELECT at FROM submissions"))
-    assert kept == ["2026-10-04T12:00:00.000000+00:00", "2026-10-04T12:00:01.000000+00:00",
-                    "2026-10-06T12:00:00.000000+00:00"]
-    assert store.SUBMISSIONS_KEEP_HOURS == 48
-
-
-@pytest.mark.parametrize("bad", ["2026-10-06T12:00:00", "", None, 0, "soon"])
-def test_the_submission_log_takes_only_a_time_with_its_timezone(st, root, bad):
-    for call in (lambda: st.note_submission(bad), lambda: st.count_submissions_since(bad),
-                 lambda: st.prune_submissions(bad)):
-        with pytest.raises(ValueError):
-            call()
-    assert rows(root, "SELECT COUNT(*) FROM submissions") == [(0,)]
-
-
-# ── the key-value table ──────────────────────────────────────────────────────
-
-def test_a_value_round_trips_as_json(st):
-    assert st.get_kv("connection") is None
-    assert st.get_kv("connection", {"epoch": 0}) == {"epoch": 0}
-    for value in ({"epoch": 3, "since": at(1), "clients": ["a", "b"]}, [1, 2.5, None],
-                  "text " + E_ACUTE + GRINNING_FACE, 7, False, None):
-        st.set_kv("connection", value)
-        assert st.get_kv("connection", "default") == value
-    st.set_kv("other_key_2", 1)
-    assert st.get_kv("connection") is None and st.get_kv("other_key_2") == 1
-
-
-def test_a_stored_none_is_not_the_default(st):
-    st.set_kv("flag", None)
-    assert st.get_kv("flag", "default") is None
-
-
-@pytest.mark.parametrize("bad", ["", "A", "Epoch", "1st", "_x", "a-b", "a b", "a.b", "a" * 42,
-                                 "key\n", None, 7, "drafts; DROP TABLE kv"])
-def test_a_key_is_a_short_plain_name(st, root, bad):
-    with pytest.raises(ValueError):
-        st.set_kv(bad, 1)
-    with pytest.raises(ValueError):
-        st.get_kv(bad)
-    assert rows(root, "SELECT COUNT(*) FROM kv") == [(0,)]
-
-
-def test_the_longest_key_is_forty_one_characters(st):
-    st.set_kv("a" * 41, 1)
-    assert st.get_kv("a" * 41) == 1
-    assert store.KV_KEY_RE.match("a" * 41) and not store.KV_KEY_RE.match("a" * 42)
-
-
-@pytest.mark.parametrize("bad", [float("nan"), float("inf"), {1, 2}, b"bytes", object()])
-def test_a_value_that_is_not_json_is_refused(st, root, bad):
-    st.set_kv("kept", {"epoch": 1})
-    with pytest.raises(ValueError):
-        st.set_kv("kept", bad)
-    assert st.get_kv("kept") == {"epoch": 1}
-
-
-def test_a_value_someone_damaged_reads_as_the_default(st, root):
-    st.set_kv("connection", {"epoch": 1})
-    run_sql(root, "UPDATE kv SET value=? WHERE key=?", "{not json", "connection")
-    assert st.get_kv("connection", "default") == "default"
 
 
 # ── the module itself ────────────────────────────────────────────────────────

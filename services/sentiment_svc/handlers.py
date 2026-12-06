@@ -271,13 +271,7 @@ CACHE_REGIME_HISTORY = "cache:sentiment:regime_history"
 CACHE_MOMENTUM = "cache:sentiment:momentum"
 CACHE_BULLBEAR = "cache:sentiment:bullbear"
 
-EVENT_COMPOSITE = "events:sentiment:composite"
-EVENT_SECTORS = "events:sentiment:sectors"
-EVENT_ROTATION = "events:sentiment:rotation"
-EVENT_INTRADAY = "events:sentiment:intraday_history"
 EVENT_REGIME = "events:sentiment:regime"
-EVENT_MOMENTUM = "events:sentiment:momentum"
-EVENT_BULLBEAR = "events:sentiment:bullbear"
 
 
 # --- 2-min intraday sentiment+trend series ------------------------------------
@@ -470,8 +464,7 @@ def _record_intraday(bus, live, trend):
             intraday_history_db.prune(conn, n_days=5)
             rows = intraday_history_db.load_recent(conn, n_days=5)
             points = [{"ts": r[0], "sentiment": r[1], "trend": r[2]} for r in rows]
-            version = bus.cache_set(CACHE_INTRADAY, {"points": points})
-            bus.publish(EVENT_INTRADAY, {"version": version})
+            bus.cache_set(CACHE_INTRADAY, {"points": points})
     except Exception:  # noqa: BLE001
         log.exception("intraday history record failed")
 
@@ -831,8 +824,7 @@ def refresh(bus, with_sectors: bool = False) -> None:
     payload["proxy_up"] = compute.proxy_up()
     # When the next reading is due, for the status line on the page.
     payload["refresh_sec"] = scheduler.refresh_interval_sec(now_ct)
-    version = bus.cache_set(CACHE_COMPOSITE, payload)
-    bus.publish(EVENT_COMPOSITE, {"version": version})
+    bus.cache_set(CACHE_COMPOSITE, payload)
 
     # skip_unchanged: the 30-day history is cached per session-day, so most ticks
     # write a byte-identical payload — don't bump the version (no GUI repaint).
@@ -847,13 +839,12 @@ def refresh(bus, with_sectors: bool = False) -> None:
         try:
             sector = compute.load_sector_perf(spy)
             industries = _load_all_industries(sector, spy)
-            v = bus.cache_set(CACHE_SECTORS, {
+            bus.cache_set(CACHE_SECTORS, {
                 "sector": sector,
                 "industries": industries,
                 "sector_at": now_iso,
                 "summary": compute.derive_sector_summary(sector),
             })
-            bus.publish(EVENT_SECTORS, {"version": v})
         except Exception:  # noqa: BLE001 — sector failure must not abort refresh.
             log.exception("sector perf refresh failed")
             sector = None
@@ -888,13 +879,12 @@ def refresh_rotation(bus) -> None:
         risk_threshold = compute.rotation_risk_threshold()
     except Exception:  # noqa: BLE001
         risk_threshold = None
-    version = bus.cache_set(CACHE_ROTATION, {
+    bus.cache_set(CACHE_ROTATION, {
         "assessment": a,
         "weights": weights,
         "risk_threshold": risk_threshold,
         "error": err,
     })
-    bus.publish(EVENT_ROTATION, {"version": version})
 
 
 # --- momentum cascade (nightly) ----------------------------------------------
@@ -941,8 +931,7 @@ def refresh_momentum(bus, session_date=None, force=False) -> None:
     except Exception:  # noqa: BLE001 — a bad cascade must not blank the pages
         log.exception("momentum payload failed contract validation; not published")
         return
-    version = bus.cache_set(CACHE_MOMENTUM, payload)
-    bus.publish(EVENT_MOMENTUM, {"version": version})
+    bus.cache_set(CACHE_MOMENTUM, payload)
 
 
 # --- Bull / Bear Map (live day-moves over the nightly tree) -------------------
@@ -1018,7 +1007,7 @@ def publish_bullbear(bus) -> None:
     if stored is not None and _unchanged_but_for_the_stamp(stored, payload):
         payload["quoted_at"] = stored.get("quoted_at")
     version = bus.cache_set(CACHE_BULLBEAR, payload,
-                            event=EVENT_BULLBEAR, skip_unchanged=True)
+                            skip_unchanged=True)
     _BULLBEAR_MEMO.update(ver=version, payload=payload)
 
 

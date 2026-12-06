@@ -30,8 +30,7 @@ own; ``blog:result`` is written plainly, so a repeated answer still repaints.
 
 The service trusts nothing on the stream: every validator in ``blog_inbox`` is
 run again on what is read, and a draft's ``source`` is stamped ``"upload"``
-whatever the command claims (the connector that would stamp ``"chat"`` is not
-built).
+whatever the command claims.
 
 Design: docs/plans/2026-10-06-site-blog-design.md ("Shape", "Rules that keep
 it safe").
@@ -50,13 +49,9 @@ log = logging.getLogger("blog_svc.handlers")
 AREA = "blog.handlers"
 
 CACHE_DRAFTS = f"cache:{blog_inbox.VIEW_DRAFTS}"
-EVENT_DRAFTS = f"events:{blog_inbox.VIEW_DRAFTS}"
 CACHE_POSTS = f"cache:{blog_inbox.VIEW_POSTS}"
-EVENT_POSTS = f"events:{blog_inbox.VIEW_POSTS}"
 CACHE_RESULT = f"cache:{blog_inbox.VIEW_RESULT}"
-EVENT_RESULT = f"events:{blog_inbox.VIEW_RESULT}"
 CACHE_CARDS = f"cache:{social_cards.VIEW_BLOG}"
-EVENT_CARDS = f"events:{social_cards.VIEW_BLOG}"
 
 # What one row of each view holds. Named here so that nothing else - a draft's
 # typeface list, a column added to the store later - reaches a key the public
@@ -169,7 +164,7 @@ def answer(bus, request_id, command, ok, message, **extra) -> None:
         "draft_id": draft_id if blog_inbox.is_id(draft_id) else "",
         "slug": slug if isinstance(slug, str) and blog_inbox.existing_slug(slug) == slug else "",
     }
-    bus.cache_set(CACHE_RESULT, payload, event=EVENT_RESULT)
+    bus.cache_set(CACHE_RESULT, payload)
 
 
 def _row(source, keys) -> dict:
@@ -192,14 +187,14 @@ def publish_views(bus, store) -> None:
         drafts = [_row(draft, DRAFT_KEYS) for draft in store.drafts()]
         stored = store.entries()
         entries = [_row(entry, ENTRY_KEYS) for entry in stored]
-        bus.cache_set(CACHE_DRAFTS, {"drafts": drafts}, event=EVENT_DRAFTS,
+        bus.cache_set(CACHE_DRAFTS, {"drafts": drafts},
                       skip_unchanged=True)
-        bus.cache_set(CACHE_POSTS, {"entries": entries}, event=EVENT_POSTS,
+        bus.cache_set(CACHE_POSTS, {"entries": entries},
                       skip_unchanged=True)
         # The cards the site holds, for the private Social Cards page. Rows carry
         # no time of their own, so an unchanged list bumps nothing.
         bus.cache_set(CACHE_CARDS, {"cards": sitewriter.card_rows(None, store, stored)},
-                      event=EVENT_CARDS, skip_unchanged=True)
+                      skip_unchanged=True)
 
 
 # ── pieces the commands share ────────────────────────────────────────────────

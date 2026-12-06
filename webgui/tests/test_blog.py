@@ -169,7 +169,7 @@ def test_the_removal_words_are_one_module_level_table():
 # ── source_text / size_text / when_text / date_text ──────────────────────────
 def test_source_text_is_written_from_the_owners_side():
     assert page.source_text("upload") == "Uploaded file"
-    assert page.source_text("chat") == "Claude Chat"
+    assert page.source_text("chat") == "Unknown"     # the connector was never built
     for junk in (None, "", "UPLOAD", 5, ["upload"], {"a": 1}):
         assert page.source_text(junk) == "Unknown"
 

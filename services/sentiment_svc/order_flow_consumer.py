@@ -58,7 +58,6 @@ RECONNECT_WAIT_SEC = 3.0   # base pause before reconnecting a dropped stream
 RECONNECT_WAIT_MAX_SEC = 60.0  # cap on the exponential reconnect backoff
 
 CACHE_ORDER_FLOW = "cache:sentiment:order_flow"
-EVENT_ORDER_FLOW = "events:sentiment:order_flow"
 
 # Shared rolling windows: {symbol: deque[(monotonic_ts, tick)]}. Touched by the
 # blocking worker thread (append) and the publish path (prune + read), so every
@@ -446,7 +445,7 @@ def publish(bus) -> None:
         if opt_view:
             view = dict(view)
             view["options"] = opt_view
-        version = bus.cache_set(CACHE_ORDER_FLOW, view, event=EVENT_ORDER_FLOW)
+        version = bus.cache_set(CACHE_ORDER_FLOW, view)
         return version
     except Exception:  # noqa: BLE001
         log.exception("order-flow publish failed")

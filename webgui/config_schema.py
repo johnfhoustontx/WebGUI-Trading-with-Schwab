@@ -1412,9 +1412,6 @@ _SCALP = ConfigFile(
                   "counts as an edge. 0.005 is about a 7-point win-rate difference "
                   "near a 50% win rate (0 up to, not including, 0.25).",
                   kind="float", min=0, max=0.249, step=0.001),
-            Field("intraday.promotion_sessions", "Sessions to promote",
-                  "Sessions of calls a group needs before it can be promoted.",
-                  kind="int", min=1, max=1000, step=1),
         )),
         Section("Intraday blocks",
                 "The three parts of the day the study keeps apart. Every slot "

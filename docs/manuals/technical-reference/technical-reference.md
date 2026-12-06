@@ -273,9 +273,9 @@ Redis backbone. No two Tier-2 services talk to each other directly.
   public request paths (the Strategy Finder, Rescue, and the Strategy Tools:
   the Calculator, Simulator and Expected Move), each an append-only stream. Caddy fronts
   both: `app.` with password and TOTP, `live.` with no login.
-- **Tier 3, store and communication.** Redis (:6379) holds `cache:{domain}:{view}`,
-  the `events:{domain}:{view}` pub/sub channels and the `cmd:{domain}` command
-  streams. `shared/bus` wraps it; `shared/contracts` holds the typed payloads that
+- **Tier 3, store and communication.** Redis (:6379) holds `cache:{domain}:{view}`
+  and the `cmd:{domain}` command streams, and carries three `events:*` pub/sub
+  channels for a reader outside this repo (nothing here subscribes). `shared/bus` wraps it; `shared/contracts` holds the typed payloads that
   some views are validated against on write.
 - **Tier 2, services.** Eight FastAPI services, `services/{domain}_svc`: sentiment,
   options, portfolio, trade, market, news, blog and xfeed. Each imports only its own
@@ -321,9 +321,8 @@ Ports come from `config/ports.toml` via `repo_paths.py` — never hard-coded.
 2. The owning service's consumer loop drains the stream and dispatches to a handler.
 3. The handler calls its **compute** layer (the engines), which fetches market data
    from the proxy and computes a result.
-4. The result is validated against a **contract**, written to `cache:{domain}:{view}`
-   (which increments a version counter), and an event is published on
-   `events:{domain}:{view}`.
+4. The result is validated against a **contract** and written to
+   `cache:{domain}:{view}`, which increments a version counter.
 5. The GUI's version-poll timer sees the new version, reads the cache, and repaints.
 
 ## Local market data — the proxy's store, the collector's tiers, the scan's wide fetch
@@ -2056,72 +2055,6 @@ analysis; nothing here is fetched from Schwab.
   picked up by a running service. `[display] industry_top` is read on every
   analysis.
 
-## Markov 2.0 forecast (Position)
-
-**Files:** `trade-analyzer/src/analysis/markov.py` (pure math) +
-`services/trade_svc/compute.py` (reconstruction, prior, wiring). A probabilistic
-forward layer on the **Short Term** composite score, rendered as the third card in the
-verdict row. *(It forecasts the **legacy** technical-momentum `composite_daily`, a
-separate lens from the validated swing model above — a documented coexistence.)*
-
-**States — 5 score bands** anchored at the verdict's decision boundaries
-(`classify_band`):
-
-| Band | Composite-score range | Verdict zone |
-|------|-----------------------|--------------|
-| 0 Strong-Bear | [−100, −40) | SELL |
-| 1 Weak-Bear | [−40, −15) | HOLD |
-| 2 Neutral | [−15, +15) | HOLD |
-| 3 Weak-Bull | [+15, +40) | HOLD |
-| 4 Strong-Bull | [+40, +100] | BUY |
-
-**Markov base score (`composite_daily`).** The live verdict mixes intraday-only
-factors (intraday VWAP, intraday relative volume, multi-timeframe EMA alignment) that
-cannot be reconstructed for past bars, so the chain instead runs on a parallel
-**daily-only** composite computed identically for every historical bar and for "now"
-(`reconstruct_daily_composite`): EMA-alignment (price vs the daily 12/21/50/200 EMA
-stack), ADX (directional), RSI, MACD, daily relative volume, distance-from-252-day-
-high, RS vs SPY (63d/126d), and sector-ETF-vs-SPY RS — the daily-reconstructable
-subset of the Position factors, weights renormalized to a 100-point scale. A bar with
-a missing close is excluded (it is not an observation).
-
-**Transition matrix — hybrid (per-symbol + pooled prior).** Day-to-day band
-transitions over ~1 yr of `composite_daily` form a 5×5 count matrix `C_sym`
-(`count_matrix`). Each row is Bayesian-shrunk toward a pooled prior via a
-Dirichlet-multinomial blend (`shrink`, α = 30):
-
-```
-P[i,j] = (C_sym[i,j] + α · Prior[i,j]) / (Σ_j C_sym[i,j] + α)
-```
-
-The **pooled prior** (`build_pooled_prior` / `get_prior`) aggregates band transitions
-across a curated 17-symbol universe, row-normalized (`pooled_prior`); it is cached at
-`cache:trade:markov_prior` and rebuilt lazily once per day (uniform fallback on
-failure).
-
-**Forecast** (`forecast`). From the current band, the n-step distribution is
-`dist₀ · Pⁿ` (`project`) for n = 5 / 10 / 20 trading days, yielding **P(BUY)** =
-P(band 4), **P(SELL)** = P(band 0), and **E[score]** = Σ midpoint·prob over band
-midpoints `[−70, −27.5, 0, +27.5, +70]`. The row's self-transition probability is the
-**persistence**; the **stationary** (long-run) distribution is found by power
-iteration (robust to reducible chains).
-
-**Drift tilt** (`drift_tilt`, `row_confidence`). The expected forward move drives a
-bounded, confidence-weighted adjustment to the displayed score:
-
-```
-drift      = E[score @ 10d] − composite_daily_now
-confidence = n / (n + 40)            # n = observed transitions out of the current band
-tilt       = clip(0.5 · drift, −12, +12) · confidence
-markov_adjusted_score = clip(composite_full + tilt, −100, +100)
-```
-
-`composite_full` is the live (intraday-enriched) Position score. **No feedback by
-construction:** the chain is built only from `composite_daily`, so the tilt added to
-`composite_full` can never feed back into the matrix. The tilt moves the **score**
-only — the Buy/Hold/Sell **label** is never re-derived from it. Every step is
-defensive: any failure yields no Markov block and the verdict is unchanged.
-
 ---
 
 # Portfolio Analytics
@@ -3024,8 +2957,7 @@ counts toward the Opportunity Board's flow count or Hotness
 (`compute._count_flow_alerts` skips `hiro_*` cooldown keys) or the EOD mover counts
 (`compute._notable_movers`).
 
-**The summary view `cache:options:hiro`** (`skip_unchanged`, event
-`events:options:hiro`): `{date, symbols: {SYM: {ts, spot, impact, cum,
+**The summary view `cache:options:hiro`** (`skip_unchanged`): `{date, symbols: {SYM: {ts, spot, impact, cum,
 window_impact, sigma, mult, unclassified_share}}}`, where `ts` is that symbol's
 newest stored minute. It is written only once a symbol has a stored minute, and the
 window, σ and multiple are published as `null` rather than a non-finite number. A
@@ -4035,10 +3967,9 @@ The scorecard gains `intraday` (`scalp_score`): per symbol and per block, the la
 (`{days, rows, wins, rate, p_base}`, `days` distinct days, `rows` slot-roles) and
 `by_word` (the long-with-the-move role's `{days, rows, wins, win_rate}` for Confirms,
 Mixed and Contradicts). The 08:36 sections count role-days in `days`; the intraday ones
-count days. The word split is an informal look until a declared promotion study (after
-`[intraday] promotion_sessions`, 40, recorded sessions) says whether the confirmation
-**word** belongs in the study's rates; **that study is not built, and nothing is promoted
-automatically.** The chance of target does not wait for it: it reads the recorded
+count days. The word split is an informal look; whether the confirmation **word**
+belongs in the study's rates would take a declared promotion study, which **is not
+built, and nothing is promoted automatically.** The chance of target does not wait for it: it reads the recorded
 sources themselves, not the word.
 
 ## The chance of target
@@ -4349,7 +4280,7 @@ backup: it holds 1-minute history (about 6 weeks at Schwab) and 5-minute history
 `iv_scales`, `min_samples`, `scorecard_days`; `[news] items`; `[context] report_url`.
 For the 15-minute calls: `[intraday]` `start`, `end`, `interval_min`, `grace_min`,
 `dead_zone_pct` (0.03), `breadth_agree` (0.6), `vwap_max_missing` (0.25),
-`min_brier_margin` (0.005), `promotion_sessions` (40), and
+`min_brier_margin` (0.005), and
 `[intraday.blocks.<name>]` `start` / `end`; `[confirm]` `flow_window_min` (30),
 `flow_margin` (2), `netprem_margin` (0.1), `sides_majority` (0.6),
 `breadth_min_members` (5), `min_sources` (2), `max_age_min` (5), `cuts`

@@ -56,7 +56,6 @@ import paper_lock as _paper_lock  # noqa: E402  (the one lock for both paper boo
 log = logging.getLogger(__name__)
 
 CACHE_LIVE = "cache:options:paper_live"
-EVENT_LIVE = "events:options:paper_live"
 _CT = ZoneInfo("America/Chicago")
 
 # These follow the proxy and the Ledger store, not an operator's choice, so they
@@ -511,7 +510,7 @@ def evaluate(state, now_ct, now, cfg, *, client=None, on_close=None, fetch=_fetc
 def publish(bus, marks) -> None:
     """``cache:options:paper_live``. ``skip_unchanged``, so an unchanged set of
     marks bumps no version and fires no repaint, and so no timestamp of its own."""
-    bus.cache_set(CACHE_LIVE, {"marks": marks}, event=EVENT_LIVE, skip_unchanged=True)
+    bus.cache_set(CACHE_LIVE, {"marks": marks}, skip_unchanged=True)
 
 
 def _eval_worker(bus, state, stop, on_close) -> None:

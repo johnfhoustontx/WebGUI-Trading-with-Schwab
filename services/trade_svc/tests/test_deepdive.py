@@ -71,7 +71,6 @@ def test_handle_command_deepdive(monkeypatch):
     bus = _FakeBus()
     handlers.handle_command(bus, types.SimpleNamespace(type="deepdive", args={"symbol": "oklo"}))
     assert "OKLO" in bus.sets["cache:trade:deepdive"]["symbol"]
-    assert bus.published and bus.published[0][0] == "events:trade:deepdive"
 
 
 def test_handle_command_deepdive_query(monkeypatch):
@@ -81,7 +80,6 @@ def test_handle_command_deepdive_query(monkeypatch):
     bus = _FakeBus()
     handlers.handle_command(bus, types.SimpleNamespace(type="deepdive_query", args={"symbol": "oklo"}))
     assert bus.sets["cache:trade:deepdive_query"]["markdown"] == "PROMPT"
-    assert bus.published and bus.published[0][0] == "events:trade:deepdive_query"
 
 
 # ── 25-delta skew: ONE sign convention across the app (Phase 3, task 3.1) ────

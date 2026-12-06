@@ -28,7 +28,6 @@ COMMAND_TYPE = "public_scan"
 
 STATUS_VIEW = "options:finder_public_status"
 STATUS_KEY = f"cache:{STATUS_VIEW}"
-STATUS_EVENT = "events:options:finder_public_status"
 
 
 def result_view(symbol) -> str:
@@ -41,9 +40,6 @@ def result_key(symbol) -> str:
     ``cache:options:swing`` slot, which holds whatever the owner last scanned."""
     return f"cache:{result_view(symbol)}"
 
-
-def result_event(symbol) -> str:
-    return f"events:{result_view(symbol)}"
 
 
 def request_command(raw_symbol):

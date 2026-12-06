@@ -50,8 +50,6 @@ if str(TRADE_ANALYZER) not in sys.path:
 
 import technical  # noqa: E402  (shared indicator lib, imported standalone to dodge the package __init__)
 from src.analysis import factors as _factors  # noqa: E402  (pure swing factor library)
-from src.analysis import markov as _markov  # noqa: E402
-from src.analysis import scoring as _scoring  # noqa: E402  (src.analysis.scoring — namespaced, not the colliding top-level `scoring`)
 from src.analysis.fundamentals import Fundamentals, parse_schwab_fundamentals  # noqa: E402
 from src.analysis.recommendation import (  # noqa: E402
     InvestorInputs, InvestorVerdict, PositionInputs, PositionVerdict)
@@ -194,165 +192,8 @@ def _neutral_sector_strength():
                           sector_above_50ema=True, rs_3m_percentile=0.5)
 
 
-# ── Markov base-score reconstruction (Task 2.1) ──────────────────────────────
-# Per-bar daily-only composite score the Markov chain learns from. Uses ONLY the
-# nine daily-reconstructable factors (drops the intraday-only vwap/volume_profile
-# the live verdict adds), renormalized to a [-100, 100] scale. Vectorized — full
-# pandas Series, no per-bar Python loop over history — and defensive (any failure
-# returns an empty Series so Markov simply won't run).
-_MK_WEIGHTS = {
-    "ema": 20, "adx": 10, "rsi": 10, "macd": 10, "rel_vol": 5,
-    "dist52": 5, "rs3m": 10, "rs6m": 10, "sector": 10,
-}
-_MK_WEIGHT_SUM = sum(_MK_WEIGHTS.values())  # 90
-_MK_WARMUP = 50  # null the warmup region before long windows are seeded
-
-
-def _ema_series(close, span):
-    return close.ewm(span=span, adjust=False).mean()
-
-
-def _rsi_series(close, period=14):
-    # Wilder's smoothing (RMA), matching technical.calculate_rsi and the
-    # reference implementations (TOS/TradingView/StockCharts): smooth gains and
-    # losses with ewm(alpha=1/period, adjust=False) rather than a simple rolling
-    # mean. (An SMA seed vs. the ewm's own warmup differs only in the earliest
-    # bars, which the reconstruction nulls in its warmup region anyway.)
-    delta = close.diff()
-    gain = delta.where(delta > 0, 0.0)
-    loss = (-delta).where(delta < 0, 0.0)
-    avg_gain = gain.ewm(alpha=1.0 / period, adjust=False, min_periods=period).mean()
-    avg_loss = loss.ewm(alpha=1.0 / period, adjust=False, min_periods=period).mean()
-    rs = avg_gain / avg_loss.replace(0, 1e-4)
-    return (100 - (100 / (1 + rs))).where(close.notna())
-
-
-def _adx_series(daily, period=14):
-    """Wilder ADX as a Series (mirrors technical.calculate_adx): TR/+DM/-DM and
-    the final ADX are all Wilder-smoothed (ewm alpha=1/period), not simple
-    rolling means."""
-    high, low, close = daily["high"], daily["low"], daily["close"]
-    up = high.diff()
-    down = -low.diff()
-    plus_dm = (((up > down) & (up > 0)) * up.clip(lower=0)).fillna(0.0)
-    minus_dm = (((down > up) & (down > 0)) * down.clip(lower=0)).fillna(0.0)
-    tr = pd.concat([(high - low), (high - close.shift()).abs(),
-                    (low - close.shift()).abs()], axis=1).max(axis=1)
-    _rma = lambda s: s.ewm(alpha=1.0 / period, adjust=False, min_periods=period).mean()
-    atr = _rma(tr).replace(0, 1e-4)
-    plus_di = 100 * _rma(plus_dm) / atr
-    minus_di = 100 * _rma(minus_dm) / atr
-    dx = 100 * (plus_di - minus_di).abs() / (plus_di + minus_di).replace(0, 1e-4)
-    return _rma(dx)
-
-
-def _aligned_close(hist, target_index):
-    """Datetime-aligned close for a reference history, reindexed onto the target
-    (symbol) datetime index with forward-fill; None when unavailable. This makes
-    RS line up by DATE, not by integer position (SPY/sector may differ in length
-    or start date from the symbol)."""
-    if hist is None or getattr(hist, "empty", True) or "datetime" not in hist.columns:
-        return None
-    s = hist.set_index("datetime")["close"].astype(float)
-    return s.reindex(target_index).ffill()
-
-
-def _rs_score_series(sym_close, ref_close, lookback):
-    """Per-bar RS percentile (sym vs ref over ``lookback``) -> score series; neutral
-    (0) where the reference is missing or the window isn't filled yet."""
-    if ref_close is None:
-        return pd.Series(0.0, index=sym_close.index)
-    pct = _factors.rs_percentile_series(sym_close, ref_close, lookback)
-    return pct.map(lambda p: _scoring.score_relative_strength_percentile(float(p)))
-
-
-def reconstruct_daily_composite(daily, spy, sector_hist):
-    """Per-bar daily-only composite score Series (the Markov base score).
-
-    Uses only daily-reconstructable factors (renormalized to 100); returns an
-    all-NaN Series when history is too short, and an empty Series on any error
-    (Markov simply won't run). Vectorized — no per-bar Python loop over history.
-    """
-    try:
-        if daily is None or len(daily) < 60:
-            if daily is None:
-                return pd.Series([], dtype=float)
-            idx = daily["datetime"] if "datetime" in daily.columns else daily.index
-            return pd.Series([np.nan] * len(daily), index=idx)
-        d = daily.copy()
-        if "datetime" in d.columns:
-            d = d.set_index("datetime")
-        close = d["close"].astype(float)
-
-        emas = [_ema_series(close, p) for p in (12, 21, 50, 200)]
-        above = sum((close > e).astype(float) for e in emas) / len(emas)
-        ema_score = (above * 2 - 1) * 100
-        slope = np.where(ema_score.to_numpy() >= 0, 1, -1)
-
-        # ADX + EMA-alignment tiers are inlined (vectorized) rather than calling
-        # the scalar _scoring primitives; keep the 15/20/25→30/60/100 ADX tiers
-        # in sync with scoring.score_adx_directional if that ever changes.
-        adx = _adx_series(d)
-        adx_score = pd.Series(0.0, index=close.index)
-        adx_score = (adx_score.mask(adx >= 15, 30.0)
-                              .mask(adx >= 20, 60.0)
-                              .mask(adx >= 25, 100.0)) * slope
-
-        rsi = _rsi_series(close)
-        rsi_score = rsi.map(lambda v: _scoring.score_rsi(float(v)) if pd.notna(v) else 0)
-
-        macd_line = _ema_series(close, 12) - _ema_series(close, 26)
-        macd_hist = macd_line - macd_line.ewm(span=9, adjust=False).mean()
-        macd_score = pd.Series(
-            [_scoring.score_macd(float(h), float(p)) if pd.notna(h) and pd.notna(p) else 0
-             for h, p in zip(macd_hist, macd_hist.shift())], index=close.index)
-
-        vol = d["volume"].astype(float)
-        rel = vol / vol.rolling(20).mean().replace(0, 1e-4)
-        rel_score = pd.Series(
-            [_scoring.score_relative_volume(float(r), s) if pd.notna(r) else 0
-             for r, s in zip(rel, slope)], index=close.index)
-
-        roll_high = close.rolling(252, min_periods=20).max()
-        dist = (roll_high - close) / roll_high.replace(0, np.nan)
-        dist_score = dist.map(
-            lambda x: _scoring.score_distance_from_52wk_high(float(x)) if pd.notna(x) else 0)
-
-        spy_close = _aligned_close(spy, close.index)
-        sec_close = _aligned_close(sector_hist, close.index)
-        rs3 = _rs_score_series(close, spy_close, 63)
-        rs6 = _rs_score_series(close, spy_close, 126)
-        sec_score = _rs_score_series(sec_close, spy_close, 63) if sec_close is not None \
-            else pd.Series(0.0, index=close.index)
-
-        w = _MK_WEIGHTS
-        weighted = (ema_score * w["ema"] + adx_score * w["adx"]
-                    + rsi_score * w["rsi"] + macd_score * w["macd"]
-                    + rel_score * w["rel_vol"] + dist_score * w["dist52"]
-                    + rs3 * w["rs3m"] + rs6 * w["rs6m"] + sec_score * w["sector"])
-        composite = (weighted / _MK_WEIGHT_SUM).clip(-100, 100)
-        # A bar with a missing close is NOT an observation: null it so the Markov
-        # chain breaks there (a data hole must never read as a bearish state).
-        # (Bars immediately AFTER a hole may be marginally contaminated via the
-        # rolling/ewm windows — acceptable: daily equity history is gap-free in
-        # practice; the hole bars themselves are correctly excluded.)
-        composite = composite.where(close.notna())
-        if len(composite) > _MK_WARMUP:
-            composite.iloc[:_MK_WARMUP] = np.nan
-        return composite
-    except Exception:
-        _degrade.degraded("trade.reconstruct_daily_composite")
-        return pd.Series([], dtype=float)
-
-
-# ── Markov pooled prior (Task 3.2) ───────────────────────────────────────────
-# A universe-wide pooled transition prior is the shrinkage target for each
-# symbol's own (often thin) transition matrix. It is rebuilt lazily at most once
-# per day and cached in Redis; analyze() reads it via get_prior().
-_PRIOR_KEY = "cache:trade:markov_prior"
-# A curated, sector-diverse universe for the pooled transition prior. Kept small
-# (~17) so the once-daily rebuild is fast; ~500 daily transitions/symbol is ample
-# for a 5x5 matrix.
+# A curated, sector-diverse fallback universe for the swing model's cross-section,
+# used when the model artifact predates its own ``fit_universe``.
 _MK_UNIVERSE = ["AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "META", "JPM", "BAC",
                 "UNH", "JNJ", "XOM", "CVX", "HD", "WMT", "CAT", "SPY", "QQQ"]
 
@@ -360,9 +201,9 @@ _BUS = None
 
 
 def _bus():
-    """Lazy module-level Bus singleton (the prior cache is the only thing in
-    compute that touches Redis directly; analyze() is on-demand so one shared
-    connection is fine)."""
+    """Lazy module-level Bus singleton (the universe snapshot is what compute
+    caches in Redis directly; analyze() is on-demand so one shared connection
+    is fine)."""
     global _BUS
     if _BUS is None:
         from shared.bus import Bus
@@ -374,73 +215,11 @@ def _today_ct_str():
     return date.today().isoformat()
 
 
-def _symbol_band_series(sym):
-    """Daily composite -> band index Series for one universe symbol (or None).
-
-    Self-contained (fetches its own daily/SPY/sector history) so it is trivially
-    mockable in tests. Defensive: thin/missing history -> None.
-    """
-    daily = _price_history(sym, "year", 2, "daily", 1)
-    if daily is None or len(daily) < 220:
-        return None
-    spy = daily if sym == "SPY" else _price_history("SPY", "year", 2, "daily", 1)
-    sect = resolve_sector(sym)
-    sector_hist = _price_history(sect["etf"], "year", 2, "daily", 1) if sect["etf"] else None
-    comp = reconstruct_daily_composite(daily, spy, sector_hist).dropna()
-    if comp.empty:
-        return None
-    return comp.map(_markov.classify_band)
-
-
-def build_pooled_prior(universe):
-    """Sum band transitions across the universe -> (prior matrix, n_symbols)."""
-    C = np.zeros((5, 5))
-    n = 0
-    results = parallel_map(lambda s: (s, _symbol_band_series(s)), list(universe))
-    for _sym, bands in results:
-        if bands is None or getattr(bands, "empty", True):
-            continue
-        C += _markov.count_matrix([int(b) for b in bands])
-        n += 1
-    return _markov.pooled_prior(C), n
-
-
-def _read_prior_cache():
-    try:
-        env = _bus().cache_get(_PRIOR_KEY)
-        return env.payload if env else None
-    except Exception:
-        return None
-
-
-def _write_prior_cache(matrix, n):
-    try:
-        _bus().cache_set(_PRIOR_KEY, {
-            "matrix": [[float(x) for x in row] for row in matrix],
-            "date": _today_ct_str(), "n_symbols": int(n)})
-    except Exception:
-        pass
-
-
-def get_prior():
-    """(prior matrix ndarray, version-string). Lazy: reuse today's cached prior;
-    else rebuild from the universe and cache it; uniform fallback on failure."""
-    cached = _read_prior_cache()
-    if cached and cached.get("date") == _today_ct_str() and cached.get("matrix"):
-        return np.array(cached["matrix"], dtype=float), cached["date"]
-    try:
-        matrix, n = build_pooled_prior(_MK_UNIVERSE)
-        _write_prior_cache(matrix, n)
-        return matrix, _today_ct_str()
-    except Exception:
-        return np.full((5, 5), 0.2), "uniform"
-
-
 # ── Swing-model universe factor snapshot (Phase 3, Task 3.3) ─────────────────
 # The validated swing model is scored CROSS-SECTIONALLY (a symbol's factor value
 # is z-scored against the same factor across the watchlist), matching how the
 # offline calibration was built. That requires a snapshot of every factor's
-# current value across a representative universe. Like the Markov prior it is
+# current value across a representative universe. It is
 # rebuilt lazily at most once per day and cached in Redis; analyze() reads it via
 # get_universe_snapshot(). Uses the model's fit_universe — the SAME cross-section the
 # calibration was built on (~78 names) — falling back to the smaller _MK_UNIVERSE when
@@ -913,61 +692,6 @@ def get_universe_snapshot():
         return snapshot
     except Exception:
         return {}
-
-
-# ── Markov forecast block (Task 3.3) ─────────────────────────────────────────
-_MK_HORIZONS = [5, 10, 20]
-# Denser near-term horizons for the CHART ONLY. The 5/10/20d forecast converges to
-# the (bull-leaning) prior stationary, so the chart looked identical for every
-# symbol; the near-term transient is the score-specific part. This does NOT feed the
-# tilt (still horizon _MK_DRIFT_HORIZON) or the metric cards (still _MK_HORIZONS).
-_MK_TRAJECTORY_HORIZONS = [1, 2, 3, 5, 10, 20]
-_MK_DRIFT_HORIZON = 10
-_MK_ALPHA = 30.0
-_MK_K = 0.5
-_MK_MAX_PTS = 12.0
-
-
-# CURRENTLY UNUSED — analyze() no longer builds a Markov block (the Trade page's
-# Markov Forecast card was removed). Kept (with reconstruct_daily_composite /
-# _symbol_band_series / build_pooled_prior / get_prior and the pure engine) tested
-# and revivable rather than deleted.
-def build_markov_block(band_series, composite_daily_now, composite_full):
-    """Markov forecast + tilt for one symbol from its band-index series, or None
-    if it can't be built (too few observations / any error)."""
-    try:
-        bands = band_series.dropna()
-        if bands.empty or len(bands) < 30:
-            return None
-        prior, version = get_prior()
-        C_sym = _markov.count_matrix([int(b) for b in bands])
-        P = _markov.shrink(C_sym, prior, alpha=_MK_ALPHA)
-        current = _markov.classify_band(composite_daily_now)
-        fc = _markov.forecast(P, current, _MK_HORIZONS)
-        traj = _markov.forecast(P, current, _MK_TRAJECTORY_HORIZONS)["horizons"]
-        conf = _markov.row_confidence(C_sym[current])
-        tilt = _markov.drift_tilt(fc, composite_daily_now, _MK_DRIFT_HORIZON,
-                                  k=_MK_K, max_pts=_MK_MAX_PTS, confidence=conf)
-        h = next((x for x in fc["horizons"] if x["n"] == _MK_DRIFT_HORIZON), None)
-        drift = float(h["e_score"] - composite_daily_now) if h else 0.0
-        return {
-            "current_band": current,
-            "band_labels": _markov.BAND_LABELS,
-            "transition_row": fc["transition_row"],
-            "persistence": fc["persistence"],
-            "stationary": fc["stationary"],
-            "horizons": fc["horizons"],
-            "trajectory": [{"n": h["n"], "dist": h["dist"]} for h in traj],
-            "drift": drift,
-            "tilt": float(tilt),
-            "confidence": float(conf),
-            "composite_daily": float(composite_daily_now),
-            "markov_adjusted_score": float(np.clip(composite_full + tilt, -100, 100)),
-            "prior_version": version,
-        }
-    except Exception:
-        _degrade.degraded("trade.build_markov_block")
-        return None
 
 
 # ── short interest: FINRA numerator, Schwab denominator ─────────────────────
@@ -1654,17 +1378,11 @@ def analyze(symbol):
         position_verdict = {"verdict": "HOLD", "score": 0, "breakdown": [],
                             "top_reasons": [], "gates_triggered": [f"error: {exc}"]}
 
-    # (The Markov 2.0 forecast + drift tilt used to be built here. It is no longer
-    # computed: the Trade page's Markov card was REMOVED, so the block had no
-    # reader — and building it cost a pooled-prior rebuild on every request. The
-    # engine + helpers below remain, so reviving the card is a re-wire, not a
-    # rewrite.)
-
     # Validated swing-model verdict (Phase 3): score this symbol's current factors
     # cross-sectionally against today's cached universe snapshot (falling back to
     # the artifact's historical per-factor norm), then read the BUY/HOLD/SELL
     # verdict off the calibration band. Fully defensive: any failure leaves
-    # swing_block None and the existing verdict/markov untouched.
+    # swing_block None and the existing verdict untouched.
     swing_block = None
     _peers = None
     try:

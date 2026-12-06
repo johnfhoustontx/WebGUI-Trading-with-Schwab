@@ -225,8 +225,7 @@ def _write_status(bus, status, now) -> None:
     start, end = market_calendar.window_bounds(WINDOW)
     status["window"] = {"start": start.strftime("%H:%M"),
                         "end": end.strftime("%H:%M"), "tz": "CT"}
-    version = bus.cache_set(pt.STATUS_KEY, status)
-    bus.publish(pt.event(pt.STATUS_VIEW), {"version": version})
+    bus.cache_set(pt.STATUS_KEY, status)
 
 
 _KEEP = object()
@@ -261,15 +260,13 @@ def _answer(bus, key, outcome, now, text=None) -> None:
     answer = {"outcome": outcome, "at": now.isoformat()}
     if text:
         answer["error_text"] = text
-    version = bus.cache_set(pt.cache_key(view), answer,
+    bus.cache_set(pt.cache_key(view), answer,
                             ttl=pt.limits()["answer_keep_min"] * 60)
-    bus.publish(pt.event(view), {"version": version})
 
 
 def _publish(bus, key, payload, ttl_sec) -> None:
     view = pt.result_view(key)
-    version = bus.cache_set(pt.cache_key(view), payload, ttl=int(ttl_sec))
-    bus.publish(pt.event(view), {"version": version})
+    bus.cache_set(pt.cache_key(view), payload, ttl=int(ttl_sec))
 
 
 def _stamped(bus, key, payload, now, lim, quotes=None) -> None:

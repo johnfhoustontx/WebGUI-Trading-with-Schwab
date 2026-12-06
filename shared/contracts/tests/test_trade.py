@@ -48,20 +48,11 @@ def test_tradeanalysis_rejects_wrong_type():
         TradeAnalysis.from_json('{"symbol": "SPY", "ema_alignment": "not-a-dict"}')
 
 
-def test_trade_accepts_payload_without_markov():
-    t = TradeAnalysis(symbol="AAPL")
-    assert t.markov is None
-
-
-def test_trade_accepts_payload_with_markov():
-    t = TradeAnalysis(symbol="AAPL", markov={
-        "current_band": 3, "band_labels": ["a"], "transition_row": [0.2] * 5,
-        "horizons": [{"n": 10, "dist": [0.2] * 5, "p_buy": 0.3, "p_sell": 0.1,
-                      "e_score": 12.0}],
-        "drift": 8.0, "tilt": 6.0, "markov_adjusted_score": 46.0,
-        "confidence": 0.7, "prior_version": "2026-06-21",
-    })
-    assert t.markov["current_band"] == 3
+def test_an_old_payload_with_a_markov_block_still_reads():
+    """The Markov block went 2026-12-06 (audit DC-201); an analysis cached
+    before then still validates, and the field is simply not read."""
+    t = TradeAnalysis.from_json('{"symbol": "AAPL", "markov": {"current_band": 3}}')
+    assert t.symbol == "AAPL" and not hasattr(t, "markov")
 
 
 def test_trade_accepts_swing_model_block():

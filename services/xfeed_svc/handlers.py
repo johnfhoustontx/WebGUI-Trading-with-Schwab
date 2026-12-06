@@ -32,15 +32,11 @@ log = logging.getLogger("xfeed_svc.handlers")
 AREA = "xfeed.handlers"
 
 CACHE_LATEST = "cache:xfeed:latest"
-EVENT_LATEST = "events:xfeed:latest"
 CACHE_ACCOUNTS = "cache:xfeed:accounts"
-EVENT_ACCOUNTS = "events:xfeed:accounts"
 # The public site's pair (``publish_public``): only the accounts config/xfeed.toml
 # ``[public]`` names.
 CACHE_LATEST_PUBLIC = "cache:xfeed:latest_public"
-EVENT_LATEST_PUBLIC = "events:xfeed:latest_public"
 CACHE_ACCOUNTS_PUBLIC = "cache:xfeed:accounts_public"
-EVENT_ACCOUNTS_PUBLIC = "events:xfeed:accounts_public"
 
 COMMANDS = ("add_account", "remove_account", "set_group", "query")
 SLOW = frozenset({"add_account", "remove_account", "set_group"})
@@ -77,7 +73,7 @@ def publish_latest(bus, rt) -> int:
     # holding that many posts as "there are older ones".
     payload = {"rows": rows, "tickers": top_tickers(rows, views["top_tickers"]), "total": len(rows),
                "limit": views["latest_rows"]}
-    return bus.cache_set(CACHE_LATEST, payload, event=EVENT_LATEST, skip_unchanged=True)
+    return bus.cache_set(CACHE_LATEST, payload, skip_unchanged=True)
 
 
 def publish_accounts(bus, rt) -> int:
@@ -88,7 +84,7 @@ def publish_accounts(bus, rt) -> int:
         "interval_s": rt.poller.interval_s(),
         "page": cfg["page"],
     }
-    return bus.cache_set(CACHE_ACCOUNTS, payload, event=EVENT_ACCOUNTS, skip_unchanged=True)
+    return bus.cache_set(CACHE_ACCOUNTS, payload, skip_unchanged=True)
 
 
 # -- the public views -------------------------------------------------------
@@ -126,13 +122,13 @@ def publish_public(bus, rt) -> None:
     bus.cache_set(CACHE_LATEST_PUBLIC, {
         "rows": rows, "tickers": top_tickers(rows, views["top_tickers"]), "total": len(rows),
         "limit": views["latest_rows"],
-    }, event=EVENT_LATEST_PUBLIC, skip_unchanged=True)
+    }, skip_unchanged=True)
     bus.cache_set(CACHE_ACCOUNTS_PUBLIC, {
         "accounts": [{k: a.get(k) for k in _PUBLIC_ACCOUNT_KEYS} for a in accounts],
         "counts": {h: counts[h] for h in handles if h in counts},
         "interval_s": rt.poller.interval_s(),
         "page": {"new_highlight_s": cfg["page"]["new_highlight_s"]},
-    }, event=EVENT_ACCOUNTS_PUBLIC, skip_unchanged=True)
+    }, skip_unchanged=True)
 
 
 def publish_all(bus, rt) -> None:

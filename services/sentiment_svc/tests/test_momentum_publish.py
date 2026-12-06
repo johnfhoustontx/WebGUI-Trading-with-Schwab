@@ -115,7 +115,6 @@ def test_handler_caches_and_publishes(monkeypatch):
 
     assert handlers.CACHE_MOMENTUM in bus.cache
     assert bus.cache[handlers.CACHE_MOMENTUM]["session_date"] == "2026-07-28"
-    assert bus.published and bus.published[0][0] == handlers.EVENT_MOMENTUM
 
 
 def test_handler_does_not_touch_the_existing_views(monkeypatch):

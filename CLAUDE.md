@@ -242,18 +242,17 @@ The shape:
 
 ```
 TIER 1 GUI         webgui/ NiceGUI (:8500) — render() only; reads Redis cache on
-                   page build, subscribes to pub/sub for repaints, enqueues commands.
+                   page build, probes :ver counters for repaints, enqueues commands.
                    No engine imports, no Schwab calls, no sys.path glue.
-        ▲ cache read / subscribe          │ commands
+        ▲ cache read / :ver probe         │ commands
 TIER 3 STORE+COMM  Redis (:6379): cache:{domain}:{view} (replaces _CACHE/_LAST_RESULTS),
-                   events:{domain}:{view} pub/sub (replaces bridge file + version polling),
                    cmd:{domain} Redis Streams (GUI→service RPC). shared/contracts/ (typed
                    payloads = the API) + shared/bus/ (redis-py wrapper, fakeredis under pytest).
                    On-disk DBs unchanged. sentiment_bridge.json kept as dual-write shim.
         ▲ publish                          │ consume
 TIER 2 PROCESSING  services/{domain}_svc FastAPI (options/sentiment/trade/portfolio/market/news/blog):
                    each imports ONLY its engines, owns its scheduler/auto-scan + command
-                   consumer, validates+caches+publishes. Separate processes ⇒ the scoring/
+                   consumer, validates+caches. Separate processes ⇒ the scoring/
                    notifier sys.path collision class CANNOT occur (options_scoring() guard is
                    DELETED, not ported). Calls schwab-proxy (:8100) for data.
 ```
@@ -449,8 +448,9 @@ Detail: [development notes](docs/reference/webgui-dev-notes.md) (the NaN section
   `session_close_on`, so a half day stops at its early close.
 - A session-scoped scorer gets ONE session (`_session_frame`);
   `calculate_ema_alignment` raises on a timeframe name it does not know.
-- `technical.calculate_adx` and `_adx_series` seed differently on purpose: compare
-  them on a long series or not at all. A characterization test pins what code
+- `technical.calculate_adx` and the reference `_adx_series` (in
+  `trade_svc/tests/test_technical.py`) seed differently on purpose: compare them
+  on a long series or not at all. A characterization test pins what code
   DOES; only a test against an independent reference pins what it should.
 - There are TWO RRG engines with different momentum definitions
   (`scoring/rotation` and `sector_rotation_assessment`). Characterise a rotation

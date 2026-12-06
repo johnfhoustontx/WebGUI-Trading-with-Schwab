@@ -205,7 +205,10 @@ def test_the_operators_fields_win_over_the_documents(bus):
 
 
 def test_a_draft_is_an_upload_whatever_the_command_claims(bus):
-    assert upload(bus, source="chat")["ok"] is True
+    command = blog_inbox.submit_command(DOC, {}, source="upload", request_id=blog_inbox.new_id())
+    command["args"]["source"] = "chat"        # a claim the builder would never make
+    handlers.handle_command(bus, Command(**command))
+    assert result(bus)["ok"] is True
     assert stored()[0][0]["source"] == "upload"
 
 
@@ -770,8 +773,6 @@ def test_the_command_table_is_the_four_and_no_more():
     assert set(handlers.COMMANDS) == {"draft_submit", "publish", "discard", "unpublish"}
     assert blog_inbox.SUBMIT_TYPE in handlers.COMMANDS
     assert set(blog_inbox.OWNER_KINDS) <= set(handlers.COMMANDS)
-    # The connector's revise is not built.
-    assert blog_inbox.REVISE_TYPE not in handlers.COMMANDS
 
 
 @pytest.mark.parametrize("kind", ["draft_revise", "publish_all", "", "PUBLISH", None, 7])

@@ -26,25 +26,20 @@ from shared.contracts.trade import TradeAnalysis, RankBoard, ModelBook
 log = logging.getLogger(__name__)
 
 CACHE_ANALYSIS = "cache:trade:analysis"
-EVENT_ANALYSIS = "events:trade:analysis"
 
 # The ranked cross-section (Phase 5). Rebuilt on demand and once the universe
 # snapshot has been refreshed for the day; the snapshot is the expensive part
 # and the board is pure scoring on top of it.
 CACHE_RANK_BOARD = "cache:trade:rank_board"
-EVENT_RANK_BOARD = "events:trade:rank_board"
 
 # The model's own paper book (Phase 6): what following the board would have
 # done. Isolated from the other paper books, and paper only.
 CACHE_MODEL_BOOK = "cache:trade:model_book"
-EVENT_MODEL_BOOK = "events:trade:model_book"
 
 # EquityDeepDive on-demand views (loose {html|markdown, symbol, ts} dicts — NOT
 # projected onto TradeAnalysis; the webgui serves them raw / in a copyable page).
 CACHE_DEEPDIVE = "cache:trade:deepdive"
-EVENT_DEEPDIVE = "events:trade:deepdive"
 CACHE_DEEPDIVE_QUERY = "cache:trade:deepdive_query"
-EVENT_DEEPDIVE_QUERY = "events:trade:deepdive_query"
 
 # The TradeAnalysis fields we project the compute dict onto (dropping extras the
 # GUI ignores). ``.get`` with the field default keeps a partial/error result
@@ -65,7 +60,6 @@ _FIELDS = {
     "sector": {},
     "position_verdict": {},
     "investor_verdict": {},
-    "markov": None,
     "swing_model": None,
     "fundamentals": {},
     "fundamentals_available": False,
@@ -100,8 +94,7 @@ def analyze(bus, args) -> None:
     ta = TradeAnalysis(**{k: result.get(k, default)
                           for k, default in _FIELDS.items()})
 
-    version = bus.cache_set(CACHE_ANALYSIS, ta.model_dump())
-    bus.publish(EVENT_ANALYSIS, {"version": version})
+    bus.cache_set(CACHE_ANALYSIS, ta.model_dump())
 
 
 def rank_board(bus, args=None) -> dict:
@@ -117,7 +110,7 @@ def rank_board(bus, args=None) -> dict:
     rb = RankBoard(**{k: board.get(k, d) for k, d in _BOARD_FIELDS.items()})
     payload = rb.model_dump()
     bus.cache_set(CACHE_RANK_BOARD, payload,
-                  event=EVENT_RANK_BOARD, skip_unchanged=True)
+                  skip_unchanged=True)
     return payload
 
 
@@ -134,7 +127,7 @@ def model_book(bus, args=None) -> None:
     book = compute.run_model_book()
     mbk = ModelBook(**{k: book.get(k, d) for k, d in _MODEL_BOOK_FIELDS.items()})
     bus.cache_set(CACHE_MODEL_BOOK, mbk.model_dump(),
-                  event=EVENT_MODEL_BOOK, skip_unchanged=True)
+                  skip_unchanged=True)
 
 
 _MODEL_BOOK_FIELDS = {"as_of": None, "positions": [], "summary": {}}
@@ -143,15 +136,13 @@ _MODEL_BOOK_FIELDS = {"as_of": None, "positions": [], "summary": {}}
 def deepdive(bus, args) -> None:
     """Run the EquityDeepDive quant report for the symbol; cache the HTML + publish."""
     res = compute.run_deep_dive((args or {}).get("symbol", ""))
-    version = bus.cache_set(CACHE_DEEPDIVE, res)
-    bus.publish(EVENT_DEEPDIVE, {"version": version})
+    bus.cache_set(CACHE_DEEPDIVE, res)
 
 
 def deepdive_query(bus, args) -> None:
     """Build the chat-prompt query for the symbol; cache the markdown + publish."""
     res = compute.build_deep_dive_query((args or {}).get("symbol", ""))
-    version = bus.cache_set(CACHE_DEEPDIVE_QUERY, res)
-    bus.publish(EVENT_DEEPDIVE_QUERY, {"version": version})
+    bus.cache_set(CACHE_DEEPDIVE_QUERY, res)
 
 
 # A ``dividends_refresh`` older than this is a REPLAY, not a request: acted on

@@ -217,7 +217,7 @@ def test_a_refresh_or_a_changed_view_cannot_change_a_grade(db, bus):
     later = {s: make_chain(s, iv=35.0, spot=entry_spot(s) * 1.02) for s in PRICES}
     scalp_call.run(bus, now=NOW.replace(hour=17), db_path=db, client=FakeClient(later))
     bus.cache_set(scalp_call.VIEW, {"day": ISO, "state": "call", "symbols": {
-        "SPY": {"direction": -1, "roles": {}}}}, event=scalp_call.EVENT)
+        "SPY": {"direction": -1, "roles": {}}}})
     assert scalp_grade.grade_day(ISO, db_path=db) == 0      # write-once: nothing to do
     assert grades(db) == first
 

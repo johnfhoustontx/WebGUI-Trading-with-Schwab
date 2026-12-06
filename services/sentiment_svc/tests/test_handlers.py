@@ -94,10 +94,7 @@ def test_refresh_caches_composite_and_publishes(monkeypatch):
     spy = [1.0, 2.0]
     calls = _patch_compute(monkeypatch, live=live, snaps=snaps, spy=spy)
 
-    sub = bus.subscribe("events:sentiment:composite")
     handlers.refresh(bus, with_sectors=False)
-    msg = sub.get_message(timeout=1.0)
-    sub.close()
 
     comp = bus.cache_get("cache:sentiment:composite")
     assert comp is not None
@@ -108,7 +105,6 @@ def test_refresh_caches_composite_and_publishes(monkeypatch):
     derived = comp.payload["derived"]
     assert set(derived) == {"weights", "size", "bias", "signal",
                             "velocity", "divergence", "trend"}
-    assert msg is not None and "version" in msg
 
     hist = bus.cache_get("cache:sentiment:history")
     assert hist is not None
@@ -125,10 +121,7 @@ def test_refresh_with_sectors_writes_sector_view(monkeypatch):
     calls = _patch_compute(monkeypatch, live=_fake_live(),
                            snaps=[{"x": 1}], spy=[1.0], sector=sector)
 
-    sub = bus.subscribe("events:sentiment:sectors")
     handlers.refresh(bus, with_sectors=True)
-    msg = sub.get_message(timeout=1.0)
-    sub.close()
 
     sec = bus.cache_get("cache:sentiment:sectors")
     assert sec is not None
@@ -138,7 +131,6 @@ def test_refresh_with_sectors_writes_sector_view(monkeypatch):
     assert sec.payload["summary"] == {"wpct": 0.70, "score": 7.8}
     # Empty sector_data -> no sectors to enumerate -> empty industries view.
     assert sec.payload["industries"] == {}
-    assert msg is not None and "version" in msg
     assert calls["sector_perf"] == 1
     assert calls["bridge"] == 1
 
@@ -313,10 +305,7 @@ def test_refresh_rotation_caches_and_publishes(monkeypatch):
     monkeypatch.setattr(handlers.compute, "rotation_weights", lambda: weights)
     monkeypatch.setattr(handlers.compute, "rotation_risk_threshold", lambda: 1.5)
 
-    sub = bus.subscribe("events:sentiment:rotation")
     handlers.refresh_rotation(bus)
-    msg = sub.get_message(timeout=1.0)
-    sub.close()
 
     rot = bus.cache_get("cache:sentiment:rotation")
     assert rot is not None
@@ -324,7 +313,6 @@ def test_refresh_rotation_caches_and_publishes(monkeypatch):
     assert rot.payload["weights"] == weights
     assert rot.payload["risk_threshold"] == 1.5
     assert rot.payload["error"] is None
-    assert msg is not None and "version" in msg
 
 
 def test_refresh_rotation_caches_error(monkeypatch):
@@ -688,16 +676,12 @@ def test_refresh_records_and_publishes_intraday_during_rth(monkeypatch):
                         handlers.intraday_history_db.connect(":memory:"))
     handlers._TREND["trend"] = {"score": 70.0}
 
-    sub = bus.subscribe("events:sentiment:intraday_history")
     handlers.refresh(bus, with_sectors=False)
-    msg = sub.get_message(timeout=1.0)
-    sub.close()
 
     view = bus.cache_get("cache:sentiment:intraday_history")
     assert view is not None
     pts = view.payload["points"]
     assert pts and pts[-1]["sentiment"] == 6.0 and pts[-1]["trend"] == 70.0
-    assert msg is not None and "version" in msg
 
 
 def test_refresh_skips_intraday_off_hours(monkeypatch):

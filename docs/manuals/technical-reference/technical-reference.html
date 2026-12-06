@@ -71,7 +71,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 <div class="titleblock">
   <div class="lockup"><svg class="mark" viewBox="0 0 64 64" width="34" height="34" aria-hidden="true"><rect x="5" y="30.75" width="54" height="2.5" rx="1.25" fill="#5d5294"/><path d="M20 11 L32 23 L44 11" fill="none" stroke="#5d5294" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 53 L32 41 L44 53" fill="none" stroke="#5d5294" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="word">NeuralStrike</span></div>
   <h1>Technical Reference</h1>
-  <div class="meta">NeuralStrike · Generated 2026-12-05</div>
+  <div class="meta">NeuralStrike · Generated 2026-12-06</div>
 </div>
 <div class="toc"><span class="toctitle">Contents</span><ul>
 <li><a href="#about-this-document">About this document</a><ul>
@@ -159,7 +159,6 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 <li><a href="#fundamentals-parsing">Fundamentals parsing</a></li>
 <li><a href="#validated-swing-model-position-18-wk">Validated swing model (Position, 1–8 wk)</a></li>
 <li><a href="#sector-industry-sub-industry-and-the-industrys-leaders">Sector, industry, sub-industry and the industry's leaders</a></li>
-<li><a href="#markov-20-forecast-position">Markov 2.0 forecast (Position)</a></li>
 </ul>
 </li>
 <li><a href="#portfolio-analytics">Portfolio Analytics</a></li>
@@ -1557,9 +1556,9 @@ z
   public request paths (the Strategy Finder, Rescue, and the Strategy Tools:
   the Calculator, Simulator and Expected Move), each an append-only stream. Caddy fronts
   both: <code>app.</code> with password and TOTP, <code>live.</code> with no login.</li>
-<li><strong>Tier 3, store and communication.</strong> Redis (:6379) holds <code>cache:{domain}:{view}</code>,
-  the <code>events:{domain}:{view}</code> pub/sub channels and the <code>cmd:{domain}</code> command
-  streams. <code>shared/bus</code> wraps it; <code>shared/contracts</code> holds the typed payloads that
+<li><strong>Tier 3, store and communication.</strong> Redis (:6379) holds <code>cache:{domain}:{view}</code>
+  and the <code>cmd:{domain}</code> command streams, and carries three <code>events:*</code> pub/sub
+  channels for a reader outside this repo (nothing here subscribes). <code>shared/bus</code> wraps it; <code>shared/contracts</code> holds the typed payloads that
   some views are validated against on write.</li>
 <li><strong>Tier 2, services.</strong> Eight FastAPI services, <code>services/{domain}_svc</code>: sentiment,
   options, portfolio, trade, market, news, blog and xfeed. Each imports only its own
@@ -1833,9 +1832,8 @@ z
 <li>The owning service's consumer loop drains the stream and dispatches to a handler.</li>
 <li>The handler calls its <strong>compute</strong> layer (the engines), which fetches market data
    from the proxy and computes a result.</li>
-<li>The result is validated against a <strong>contract</strong>, written to <code>cache:{domain}:{view}</code>
-   (which increments a version counter), and an event is published on
-   <code>events:{domain}:{view}</code>.</li>
+<li>The result is validated against a <strong>contract</strong> and written to
+   <code>cache:{domain}:{view}</code>, which increments a version counter.</li>
 <li>The GUI's version-poll timer sees the new version, reads the cache, and repaints.</li>
 </ol>
 <h2 id="local-market-data-the-proxys-store-the-collectors-tiers-the-scans-wide-fetch">Local market data — the proxy's store, the collector's tiers, the scan's wide fetch</h2>
@@ -4749,87 +4747,6 @@ analysis; nothing here is fetched from Schwab.</p>
   picked up by a running service. <code>[display] industry_top</code> is read on every
   analysis.</li>
 </ul>
-<h2 id="markov-20-forecast-position">Markov 2.0 forecast (Position)</h2>
-<p><strong>Files:</strong> <code>trade-analyzer/src/analysis/markov.py</code> (pure math) +
-<code>services/trade_svc/compute.py</code> (reconstruction, prior, wiring). A probabilistic
-forward layer on the <strong>Short Term</strong> composite score, rendered as the third card in the
-verdict row. <em>(It forecasts the </em><em>legacy</em><em> technical-momentum <code>composite_daily</code>, a
-separate lens from the validated swing model above — a documented coexistence.)</em></p>
-<p><strong>States — 5 score bands</strong> anchored at the verdict's decision boundaries
-(<code>classify_band</code>):</p>
-<table>
-<thead>
-<tr>
-<th>Band</th>
-<th>Composite-score range</th>
-<th>Verdict zone</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>0 Strong-Bear</td>
-<td>[−100, −40)</td>
-<td>SELL</td>
-</tr>
-<tr>
-<td>1 Weak-Bear</td>
-<td>[−40, −15)</td>
-<td>HOLD</td>
-</tr>
-<tr>
-<td>2 Neutral</td>
-<td>[−15, +15)</td>
-<td>HOLD</td>
-</tr>
-<tr>
-<td>3 Weak-Bull</td>
-<td>[+15, +40)</td>
-<td>HOLD</td>
-</tr>
-<tr>
-<td>4 Strong-Bull</td>
-<td>[+40, +100]</td>
-<td>BUY</td>
-</tr>
-</tbody>
-</table>
-<p><strong>Markov base score (<code>composite_daily</code>).</strong> The live verdict mixes intraday-only
-factors (intraday VWAP, intraday relative volume, multi-timeframe EMA alignment) that
-cannot be reconstructed for past bars, so the chain instead runs on a parallel
-<strong>daily-only</strong> composite computed identically for every historical bar and for "now"
-(<code>reconstruct_daily_composite</code>): EMA-alignment (price vs the daily 12/21/50/200 EMA
-stack), ADX (directional), RSI, MACD, daily relative volume, distance-from-252-day-
-high, RS vs SPY (63d/126d), and sector-ETF-vs-SPY RS — the daily-reconstructable
-subset of the Position factors, weights renormalized to a 100-point scale. A bar with
-a missing close is excluded (it is not an observation).</p>
-<p><strong>Transition matrix — hybrid (per-symbol + pooled prior).</strong> Day-to-day band
-transitions over ~1 yr of <code>composite_daily</code> form a 5×5 count matrix <code>C_sym</code>
-(<code>count_matrix</code>). Each row is Bayesian-shrunk toward a pooled prior via a
-Dirichlet-multinomial blend (<code>shrink</code>, α = 30):</p>
-<pre><code>P[i,j] = (C_sym[i,j] + α · Prior[i,j]) / (Σ_j C_sym[i,j] + α)
-</code></pre>
-<p>The <strong>pooled prior</strong> (<code>build_pooled_prior</code> / <code>get_prior</code>) aggregates band transitions
-across a curated 17-symbol universe, row-normalized (<code>pooled_prior</code>); it is cached at
-<code>cache:trade:markov_prior</code> and rebuilt lazily once per day (uniform fallback on
-failure).</p>
-<p><strong>Forecast</strong> (<code>forecast</code>). From the current band, the n-step distribution is
-<code>dist₀ · Pⁿ</code> (<code>project</code>) for n = 5 / 10 / 20 trading days, yielding <strong>P(BUY)</strong> =
-P(band 4), <strong>P(SELL)</strong> = P(band 0), and <strong>E[score]</strong> = Σ midpoint·prob over band
-midpoints <code>[−70, −27.5, 0, +27.5, +70]</code>. The row's self-transition probability is the
-<strong>persistence</strong>; the <strong>stationary</strong> (long-run) distribution is found by power
-iteration (robust to reducible chains).</p>
-<p><strong>Drift tilt</strong> (<code>drift_tilt</code>, <code>row_confidence</code>). The expected forward move drives a
-bounded, confidence-weighted adjustment to the displayed score:</p>
-<pre><code>drift      = E[score @ 10d] − composite_daily_now
-confidence = n / (n + 40)            # n = observed transitions out of the current band
-tilt       = clip(0.5 · drift, −12, +12) · confidence
-markov_adjusted_score = clip(composite_full + tilt, −100, +100)
-</code></pre>
-<p><code>composite_full</code> is the live (intraday-enriched) Position score. <strong>No feedback by
-construction:</strong> the chain is built only from <code>composite_daily</code>, so the tilt added to
-<code>composite_full</code> can never feed back into the matrix. The tilt moves the <strong>score</strong>
-only — the Buy/Hold/Sell <strong>label</strong> is never re-derived from it. Every step is
-defensive: any failure yields no Markov block and the verdict is unchanged.</p>
 <hr />
 <h1 id="portfolio-analytics">Portfolio Analytics</h1>
 <p><strong>File:</strong> <code>portfolio-analyzer/src/</code>.</p>
@@ -5743,8 +5660,7 @@ reversal is always pushed and a surge only at <code>mult</code> ≥ <code>push_k
 counts toward the Opportunity Board's flow count or Hotness
 (<code>compute._count_flow_alerts</code> skips <code>hiro_*</code> cooldown keys) or the EOD mover counts
 (<code>compute._notable_movers</code>).</p>
-<p><strong>The summary view <code>cache:options:hiro</code></strong> (<code>skip_unchanged</code>, event
-<code>events:options:hiro</code>): <code>{date, symbols: {SYM: {ts, spot, impact, cum,
+<p><strong>The summary view <code>cache:options:hiro</code></strong> (<code>skip_unchanged</code>): <code>{date, symbols: {SYM: {ts, spot, impact, cum,
 window_impact, sigma, mult, unclassified_share}}}</code>, where <code>ts</code> is that symbol's
 newest stored minute. It is written only once a symbol has a stored minute, and the
 window, σ and multiple are published as <code>null</code> rather than a non-finite number. A
@@ -6984,10 +6900,9 @@ next night; a short session is never graded.</p>
 (<code>{days, rows, wins, rate, p_base}</code>, <code>days</code> distinct days, <code>rows</code> slot-roles) and
 <code>by_word</code> (the long-with-the-move role's <code>{days, rows, wins, win_rate}</code> for Confirms,
 Mixed and Contradicts). The 08:36 sections count role-days in <code>days</code>; the intraday ones
-count days. The word split is an informal look until a declared promotion study (after
-<code>[intraday] promotion_sessions</code>, 40, recorded sessions) says whether the confirmation
-<strong>word</strong> belongs in the study's rates; <strong>that study is not built, and nothing is promoted
-automatically.</strong> The chance of target does not wait for it: it reads the recorded
+count days. The word split is an informal look; whether the confirmation <strong>word</strong>
+belongs in the study's rates would take a declared promotion study, which <strong>is not
+built, and nothing is promoted automatically.</strong> The chance of target does not wait for it: it reads the recorded
 sources themselves, not the word.</p>
 <h2 id="the-chance-of-target">The chance of target</h2>
 <p>Design <code>docs/plans/2026-10-22-scalp-weighted-probability-design.md</code>. Every published call
@@ -7385,7 +7300,7 @@ backup: it holds 1-minute history (about 6 weeks at Schwab) and 5-minute history
 <code>iv_scales</code>, <code>min_samples</code>, <code>scorecard_days</code>; <code>[news] items</code>; <code>[context] report_url</code>.
 For the 15-minute calls: <code>[intraday]</code> <code>start</code>, <code>end</code>, <code>interval_min</code>, <code>grace_min</code>,
 <code>dead_zone_pct</code> (0.03), <code>breadth_agree</code> (0.6), <code>vwap_max_missing</code> (0.25),
-<code>min_brier_margin</code> (0.005), <code>promotion_sessions</code> (40), and
+<code>min_brier_margin</code> (0.005), and
 <code>[intraday.blocks.&lt;name&gt;]</code> <code>start</code> / <code>end</code>; <code>[confirm]</code> <code>flow_window_min</code> (30),
 <code>flow_margin</code> (2), <code>netprem_margin</code> (0.1), <code>sides_majority</code> (0.6),
 <code>breadth_min_members</code> (5), <code>min_sources</code> (2), <code>max_age_min</code> (5), <code>cuts</code>

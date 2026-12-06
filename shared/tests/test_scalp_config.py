@@ -339,7 +339,7 @@ def test_the_intraday_defaults_are_the_specs_values():
     assert sc.confirm_weights() == {"flow": 1.0, "netprem": 1.0, "dealer": 1.0,
                                     "sentiment": 0.5}
     assert (sc.flow_window_min(), sc.flow_margin(), sc.netprem_margin(),
-            sc.confirm_max_age_min(), sc.promotion_sessions()) == (30, 2, 0.1, 5, 40)
+            sc.confirm_max_age_min()) == (30, 2, 0.1, 5)
     assert sc.confirm_cuts() == (-0.34, 0.34)
     assert sc.sides_majority() == 0.6
 
@@ -348,7 +348,6 @@ def test_bad_intraday_values_fall_back(monkeypatch):
     monkeypatch.setattr(sc, "load", lambda: {
         "intraday": {"start": "8:5x", "end": 7, "interval_min": 0, "grace_min": -1,
                      "dead_zone_pct": "wide", "breadth_agree": 2,
-                     "promotion_sessions": 1.5,
                      "blocks": {"morning": {"start": "08:51"}}},
         "confirm": {"flow_window_min": 0, "flow_margin": True, "netprem_margin": -0.1,
                     "max_age_min": "soon", "cuts": [0.5, 0.2], "sides_majority": 0.5,
@@ -359,7 +358,6 @@ def test_bad_intraday_values_fall_back(monkeypatch):
     assert sc.intraday_grace_min() == 5
     assert sc.intraday_dead_zone_pct() == 0.03
     assert sc.breadth_agree() == 0.6
-    assert sc.promotion_sessions() == 40
     assert sc.flow_window_min() == 30
     assert sc.flow_margin() == 2
     assert sc.netprem_margin() == 0.1
@@ -400,14 +398,13 @@ def test_a_start_after_the_end_is_the_default_schedule(monkeypatch):
 def test_good_intraday_values_are_read(monkeypatch):
     monkeypatch.setattr(sc, "load", lambda: {
         "intraday": {"start": "09:00", "end": "10:00", "interval_min": 30,
-                     "grace_min": 3, "dead_zone_pct": 0.05, "breadth_agree": 0.7,
-                     "promotion_sessions": 60},
+                     "grace_min": 3, "dead_zone_pct": 0.05, "breadth_agree": 0.7},
         "confirm": {"flow_window_min": 20, "flow_margin": 3, "netprem_margin": 0.2,
                     "max_age_min": 4, "cuts": [-0.5, 0.25], "sides_majority": 0.75,
                     "weights": {"flow": 2, "netprem": 0, "dealer": 1.5, "sentiment": 0.25}}})
     assert sc.intraday_slots(_DAY) == ["09:00", "09:30", "10:00"]
-    assert (sc.intraday_grace_min(), sc.intraday_dead_zone_pct(), sc.breadth_agree(),
-            sc.promotion_sessions()) == (3, 0.05, 0.7, 60)
+    assert (sc.intraday_grace_min(), sc.intraday_dead_zone_pct(),
+            sc.breadth_agree()) == (3, 0.05, 0.7)
     assert (sc.flow_window_min(), sc.flow_margin(), sc.netprem_margin(),
             sc.confirm_max_age_min()) == (20, 3, 0.2, 4)
     assert sc.confirm_cuts() == (-0.5, 0.25)

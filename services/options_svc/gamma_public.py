@@ -177,8 +177,7 @@ def _write_status(bus, now) -> None:
                    "tz": "CT"},
         "updated": now.isoformat(),
     }
-    version = bus.cache_set(public_gamma.STATUS_KEY, status)
-    bus.publish(public_gamma.STATUS_EVENT, {"version": version})
+    bus.cache_set(public_gamma.STATUS_KEY, status)
 
 
 def decide(bus, command, now) -> tuple:

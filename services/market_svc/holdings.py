@@ -26,7 +26,6 @@ from shared import market_calendar as mc
 from shared.contracts.market import MarketHoldings
 
 CACHE = "cache:market:holdings"
-EVENT = "events:market:holdings"
 
 _CT = ZoneInfo("America/Chicago")
 
@@ -85,7 +84,7 @@ def publish(bus, payload) -> int:
     """Validate against MarketHoldings and cache+publish. Returns the version.
 
     No ``skip_unchanged``: the payload carries its own ``ts``."""
-    return bus.cache_set(CACHE, MarketHoldings(**payload).model_dump(), event=EVENT)
+    return bus.cache_set(CACHE, MarketHoldings(**payload).model_dump())
 
 
 def refresh(bus, state, now=None, wall=None):

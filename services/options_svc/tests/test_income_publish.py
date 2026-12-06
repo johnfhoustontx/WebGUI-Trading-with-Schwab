@@ -52,16 +52,6 @@ def test_publish_income_writes_the_view_and_bumps_the_version(monkeypatch):
     assert bus.cache_version(handlers.CACHE_INCOME) != before
 
 
-def test_publish_income_publishes_the_event_the_page_subscribes_to(monkeypatch):
-    bus = Bus(fake=True)
-    monkeypatch.setattr(handlers.compute, "income_scan", _one_row_each)
-    sub = bus.subscribe(handlers.EVENT_INCOME)
-
-    handlers.publish_income(bus, symbols=["AAPL"])
-
-    assert sub.get_message(timeout=1.0) is not None
-
-
 # ── one bad symbol must not lose the pass, and must leave a trace ────────────
 
 def test_publish_income_survives_one_symbol_failing(monkeypatch):

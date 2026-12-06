@@ -112,8 +112,7 @@ def _write_status(bus, status) -> None:
     last = status["last"]
     while len(last) > LAST_KEEP:
         del last[next(iter(last))]
-    version = bus.cache_set(public_scan.STATUS_KEY, status)
-    bus.publish(public_scan.STATUS_EVENT, {"version": version})
+    bus.cache_set(public_scan.STATUS_KEY, status)
 
 
 def _record(status, symbol, outcome, now, *, scanned=False) -> None:
@@ -246,9 +245,8 @@ def _scan_and_publish(bus, symbol, now, lim) -> str:
         if outcome == "scanned":
             payload = trim_for_public(payload, public_scan.rows_per_type())
             payload = {**payload, "public": True, "scanned_at": now.isoformat()}
-            version = bus.cache_set(public_scan.result_key(symbol), payload,
+            bus.cache_set(public_scan.result_key(symbol), payload,
                                     ttl=lim["result_keep_hours"] * 3600)
-            bus.publish(public_scan.result_event(symbol), {"version": version})
         return outcome
     except Exception:  # noqa: BLE001 - one visitor's scan must not kill the loop
         _degrade.degraded("options.finder_public", detail=symbol)

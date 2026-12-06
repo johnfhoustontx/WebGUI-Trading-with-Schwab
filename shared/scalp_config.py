@@ -53,7 +53,7 @@ DEFAULTS = {
     "context": {"report_url": "https://neuralstrike.co/report.html"},
     "intraday": {
         "start": "08:51", "end": "13:51", "interval_min": 15, "grace_min": 5,
-        "dead_zone_pct": 0.03, "breadth_agree": 0.6, "promotion_sessions": 40,
+        "dead_zone_pct": 0.03, "breadth_agree": 0.6,
         "vwap_max_missing": 0.25, "min_brier_margin": 0.005,
         "blocks": {"morning": {"start": "08:51", "end": "09:51"},
                    "midday": {"start": "10:06", "end": "12:21"},
@@ -465,11 +465,6 @@ def min_brier_margin() -> float:
     if not _real(raw) or not (0 <= raw < 0.25):
         return float(DEFAULTS["intraday"]["min_brier_margin"])
     return float(raw)
-
-
-def promotion_sessions() -> int:
-    """Sessions an intraday group needs before it can be promoted."""
-    return _count("intraday", "promotion_sessions")
 
 
 def flow_window_min() -> int:

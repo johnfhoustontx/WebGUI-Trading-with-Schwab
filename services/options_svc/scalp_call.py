@@ -94,7 +94,6 @@ from services.options_svc import (scalp_chain, scalp_confirm, scalp_fetch, scalp
 log = logging.getLogger("options_svc.scalp_call")
 
 VIEW = "cache:options:scalp"
-EVENT = "events:options:scalp"
 NEWS_VIEW = "cache:news:feed"
 FLOW_VIEW = "cache:options:flow_alerts"
 
@@ -588,7 +587,7 @@ def _run(bus, now, db_path, client) -> None:
     if not _valid(payload):
         return
     try:
-        bus.cache_set(VIEW, payload, event=EVENT)
+        bus.cache_set(VIEW, payload)
     except Exception:
         _degrade.degraded("options.scalp_publish")
         return
@@ -677,7 +676,7 @@ def republish_scorecard(bus, db_path=None) -> bool:
         if not _valid(payload):
             return False
         try:
-            bus.cache_set(VIEW, payload, event=EVENT)
+            bus.cache_set(VIEW, payload)
         except Exception:
             _degrade.degraded("options.scalp_publish")
             return False
@@ -741,4 +740,4 @@ def context(bus, day) -> dict:
             "flow": _flow(bus, day)}
 
 
-__all__ = ["VIEW", "EVENT", "NO_EDGE", "build", "run", "republish_scorecard", "context"]
+__all__ = ["VIEW", "NO_EDGE", "build", "run", "republish_scorecard", "context"]

@@ -125,8 +125,6 @@ vwap_max_missing = 0.25
 # with the base rate. Declared before the study was read; the 08:36 study does
 # not use it.
 min_brier_margin = 0.005
-# Sessions of calls a group needs before it can be promoted.
-promotion_sessions = 40
 # Half days are in config/sessions.toml [early_close] (moved 2026-11-19). On one
 # no call is made whose entry + the time stop would pass the early close, and the
 # study leaves those slots out.

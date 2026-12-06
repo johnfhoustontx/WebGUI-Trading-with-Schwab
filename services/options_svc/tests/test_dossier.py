@@ -504,7 +504,6 @@ def built(monkeypatch):
 def test_dossier_key_is_per_symbol_and_normalised():
     assert handlers.dossier_key(" mu ") == "cache:options:dossier:MU"
     assert handlers.dossier_key("MU") != handlers.dossier_key("NVDA")
-    assert handlers.dossier_event(" mu ") == "events:options:dossier:MU"
 
 
 def test_the_command_writes_its_own_symbols_key_and_never_the_gamma_slot(built):
@@ -519,7 +518,7 @@ def test_the_command_writes_its_own_symbols_key_and_never_the_gamma_slot(built):
     assert bus.cache_get("cache:options:gamma") is None
 
 
-def test_the_write_carries_the_ttl_and_the_symbols_own_event(built, monkeypatch):
+def test_the_write_carries_the_ttl_and_no_event(built, monkeypatch):
     bus = Bus(fake=True)
     writes = []
     real = bus.cache_set
@@ -533,7 +532,7 @@ def test_the_write_carries_the_ttl_and_the_symbols_own_event(built, monkeypatch)
     handlers.handle_command(bus, Command(type="dossier", args={"symbol": "MU"}))
 
     assert writes == [{"key": "cache:options:dossier:MU",
-                       "event": "events:options:dossier:MU",
+                       "event": None,
                        "ttl": handlers.DOSSIER_TTL_SEC}]
 
 

@@ -1,6 +1,6 @@
 """Round-trip tests for bridge.write_bridge.
 
-All tests redirect both CANONICAL_PATH and LEGACY_PATH onto ``tmp_path``
+All tests redirect CANONICAL_PATH onto ``tmp_path``
 so they never touch the real on-disk location
 (``repo_paths.BRIDGE_PATH`` under ``shared/``).
 """
@@ -13,12 +13,10 @@ import bridge
 
 @pytest.fixture
 def tmp_bridge_paths(tmp_path, monkeypatch):
-    """Patch bridge.CANONICAL_PATH and LEGACY_PATH onto tmp_path."""
+    """Patch bridge.CANONICAL_PATH onto tmp_path; return it and tmp_path."""
     canonical = tmp_path / "shared" / "sentiment_bridge.json"
-    legacy = tmp_path / "pkg" / "sentiment_bridge.json"
     monkeypatch.setattr(bridge, "CANONICAL_PATH", canonical)
-    monkeypatch.setattr(bridge, "LEGACY_PATH", legacy)
-    return canonical, legacy
+    return canonical, tmp_path
 
 
 def test_bridge_schema_version_constant():
@@ -67,25 +65,19 @@ def test_write_bridge_creates_parent_dir(tmp_path):
     assert nested.exists()
 
 
-def test_write_bridge_default_writes_canonical_and_legacy(tmp_bridge_paths):
-    """With no path arg, bridge writes both canonical and legacy paths."""
-    canonical, legacy = tmp_bridge_paths
+def test_write_bridge_default_writes_the_canonical_file_only(tmp_bridge_paths):
+    """With no path arg, bridge writes the canonical path and nothing else."""
+    canonical, root = tmp_bridge_paths
     payload = {"composite_score": 5.5, "regime": "neutral"}
     returned = bridge.write_bridge(payload)
     assert returned == canonical
-    assert canonical.exists()
-    assert legacy.exists()
+    assert [p for p in root.rglob("*") if p.is_file()] == [canonical]
+    assert not hasattr(bridge, "LEGACY_PATH")
 
     canon = json.loads(canonical.read_text(encoding="utf-8"))
-    leg = json.loads(legacy.read_text(encoding="utf-8"))
-
-    # Canonical copy: clean payload + auto schema_version, no deprecated flag.
     assert canon["composite_score"] == 5.5
     assert canon["schema_version"] == "4.2"
     assert "deprecated_path" not in canon
-    # Legacy copy: same data + deprecated_path marker.
-    assert leg["composite_score"] == 5.5
-    assert leg["deprecated_path"] is True
 
 
 def test_payload_includes_trend_regime_block(tmp_path):
