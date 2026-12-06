@@ -347,7 +347,7 @@ def build_default_legs(template, spot, strikes, expiries):
             # ⚠ A SHARE leg has neither. A strike on it would look meaningful
             # and mean nothing; an expiry would make it a candidate for the
             # FRONT-leg horizon in options_calculator._leg_expiry_years and pin
-            # the whole P&L grid at T=0. The key set stays identical either way,
+            # the whole P/L grid at T=0. The key set stays identical either way,
             # so no consumer needs to know.
             "strike": (None if stock
                        else _role_strike(spec["strike_role"], spot, strikes)),

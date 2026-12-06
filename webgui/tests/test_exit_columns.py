@@ -1,7 +1,7 @@
 """The Stop, Stop rule and Target columns on the three paper books.
 
 The service computes the levels (services/options_svc/exit_levels.py); these
-tests pin that each table shows them, beside its P&L, from the row's own keys.
+tests pin that each table shows them, beside its P/L, from the row's own keys.
 """
 from pages.options import captured, exit_columns, paper, portfolio
 

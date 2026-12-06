@@ -149,7 +149,11 @@ FONT = "#e6e6e6"
 
 # Friendlier toggle/title labels: GEX→GAMMA, DEX→DELTA (internal view keys + the
 # engine/cache strings stay "GEX"/"DEX" — only the display label changes).
-_VIEW_LABELS = {"GEX": "GAMMA", "DEX": "DELTA"}
+_VIEW_LABELS = {"GEX": "Gamma", "DEX": "Delta", "Net Prem": "Net Premium"}
+# Title case like Charm and Vanna beside them, and the word whole (audit
+# UI-14/15). The ``?tab=`` slugs predate these labels and are addresses people
+# hold, so they stay what they were (``tab_slug``).
+_TAB_SLUGS = {"GEX": "gamma", "DEX": "delta", "Net Prem": "net-prem"}
 
 # Shared plot-area margins for the "by strike" bars + the intraday heatmap. Both
 # panels use the SAME top/bottom margins so their Strike axes occupy the identical
@@ -311,7 +315,7 @@ def uniform_strike_grid(strikes, z):
 
 
 def _view_label(view):
-    """Display label for a view (GEX→GAMMA, DEX→DELTA; others unchanged)."""
+    """Display label for a view (GEX→Gamma, DEX→Delta, Net Prem→Net Premium)."""
     return _VIEW_LABELS.get(view, view)
 
 
@@ -1962,7 +1966,7 @@ def net_prem_status_text(payload, now=None):
     parts.append(f"{n} collected")
     if when is not None:
         parts.append("updated "
-                     + when.astimezone(_NP_CT).strftime("%I:%M %p").lstrip("0"))
+                     + _fmt.clock(when.astimezone(_NP_CT)))
     text = " · ".join(parts)
 
     if age is not None and age > _NP_STALE_SEC and _np_in_window(now):
@@ -2044,7 +2048,7 @@ def _resolve_view(view):
 
 def tab_slug(view) -> str:
     """The ``?tab=`` value that opens ``view``."""
-    return _view_label(view).lower().replace(" ", "-")
+    return _TAB_SLUGS.get(view) or _view_label(view).lower().replace(" ", "-")
 
 
 def view_for_tab(tab, public=False, family=None):

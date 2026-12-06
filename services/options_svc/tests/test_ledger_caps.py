@@ -198,7 +198,7 @@ def test_a_trade_whose_max_loss_cannot_be_read_is_refused_not_opened(ledger):
 def test_a_bad_quantity_is_an_error_outcome_and_writes_nothing(ledger, qty):
     out = compute.create_paper_trade(_pcs(), qty)
     assert out["status"] == "error"
-    assert out["message"] == "Quantity must be a whole number of at least 1."
+    assert out["message"] == "Contracts must be a whole number of at least 1."
     assert ledger.get_open_trades() == []
 
 

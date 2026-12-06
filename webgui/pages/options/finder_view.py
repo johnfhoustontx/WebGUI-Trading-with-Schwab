@@ -62,14 +62,7 @@ def money(v):
     ``$4.50``. A negative keeps a leading minus (``-$300.00``). No reading
     (None, NaN, a bool) is the em-dash.
     """
-    f = _fmt.num(v)
-    if f is None:
-        return NO_READING
-    a = abs(f)
-    body = f"{a:,.{_fmt.DECIMALS}f}"
-    # The sign is decided AFTER rounding: -0.001 is "$0.00", never "-$0.00".
-    sign = "-" if f < 0 and body.strip("0.,") else ""
-    return f"{sign}${body}"
+    return _fmt.money(v)                          # the one money formatter (audit UI-08)
 
 
 def _share_count(legs):

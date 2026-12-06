@@ -26,7 +26,7 @@ ORD = {
 def test_account_cards_labels_and_values():
     cards = portfolio.account_cards(SNAP)
     labels = {c[0] for c in cards}
-    assert {"Equity", "Cash", "Session P&L", "Open"} <= labels
+    assert {"Equity", "Cash", "Session P/L", "Open"} <= labels
     equity = dict((c[0], c[1]) for c in cards)["Equity"]
     assert "25,100" in equity
 

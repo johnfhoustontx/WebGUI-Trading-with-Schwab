@@ -25,7 +25,7 @@ def test_grid_extremes():
 
 def test_eval_date_labels():
     dates = [dt.date(2026, 1, 15), dt.date(2026, 2, 28)]
-    assert calc.eval_date_labels(dates) == ["01/15", "02/28"]
+    assert calc.eval_date_labels(dates) == ["Jan 15", "Feb 28"]   # the app's one day order (audit UI-06)
 
 
 def test_formatters():
@@ -149,7 +149,7 @@ def test_calculator_holds_no_engine_imports():
 
 def test_render_grid_takes_preformatted_labels():
     """``_render_grid`` now consumes pre-formatted MM/DD label STRINGS (no date
-    objects); a graceful-empty grid renders a 'No P&L data.' note."""
+    objects); a graceful-empty grid renders a 'No P/L data.' note."""
     import types
 
     captured = {"html": None, "label": None}
@@ -176,9 +176,9 @@ def test_render_grid_takes_preformatted_labels():
     real_nicegui = sys.modules.get("nicegui")
     sys.modules["nicegui"] = types.SimpleNamespace(ui=fake_ui)
     try:
-        # Empty grid -> "No P&L data." note (no exception).
+        # Empty grid -> "No P/L data." note (no exception).
         calc._render_grid(_FakeBox(), ["06/18", "06/19"], [], 450.0)
-        assert captured["label"] == "No P&L data."
+        assert captured["label"] == "No P/L data."
 
         # Populated grid -> the pre-formatted labels appear verbatim in the HTML.
         pnl = [{"price": 450.0, "pnl": [10, -5], "pnl_pct": [2.0, -1.0]}]
@@ -578,7 +578,7 @@ def test_chain_status_facts_does_not_claim_ready_on_an_empty_chain():
     assert facts["state"] == "idle"
 
 
-# ── the P&L matrix: % of max return, on the design's palette ─────────────────
+# ── the P/L matrix: % of max return, on the design's palette ─────────────────
 
 def _basis(max_profit=None, entry_credit=None):
     """A basis via the REAL resolver, so these tests exercise the shipping path
@@ -631,7 +631,7 @@ def test_matrix_cell_facts_survives_a_degenerate_grid():
 
 def test_matrix_cell_facts_never_renders_a_real_reading_as_no_reading():
     # The ramp carries a floor: the faintest REAL cell must still be tinted, or
-    # a genuine $0 is indistinguishable from a cell that carries no P&L at all.
+    # a genuine $0 is indistinguishable from a cell that carries no P/L at all.
     missing = calc.matrix_cell_facts(None, _basis(180.0), g_max=1e9, g_min=-1e9)
     for pnl in (0.0, 0.4, -0.4):
         cell = calc.matrix_cell_facts(pnl, _basis(180.0), g_max=1e9, g_min=-1e9)
@@ -806,7 +806,7 @@ def test_matrix_html_gives_a_long_call_real_percentages_not_em_dashes():
     assert "+22.50%" in body        # the +90 cell against a 400 cost
     assert "-75.00%" in body        # …and the -300 cell
     # The ONLY em-dashes left are the two belonging to the one cell that
-    # genuinely carries no P&L — not a column-wide "no basis" wipe.
+    # genuinely carries no P/L — not a column-wide "no basis" wipe.
     assert body.count("—") == 2
 
 

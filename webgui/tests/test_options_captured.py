@@ -257,7 +257,7 @@ def test_footer_cells_report_the_four_requested_figures():
     day = {"date": "2026-08-19", "opened": 4, "closed": 2, "booked_pnl": 61.5}
     cells = captured.footer_cells(day, [{"unrealized_pnl": 12.0}, {"unrealized_pnl": -4.5}])
     assert [c["label"] for c in cells] == [
-        "Opened today", "Closed today", "P&L today (booked)", "P&L today (open)"]
+        "Opened today", "Closed today", "P/L today (booked)", "P/L today (open)"]
     assert [c["value"] for c in cells] == ["4", "2", "+$61.50", "+$7.50"]
 
 
@@ -424,7 +424,7 @@ def test_column_labels_say_what_the_cell_holds():
     labels = [c["label"] for c in captured.captured_columns()]
     assert labels == ["Action", "Symbol", "Strategy", "Style", "Opened",
                       "Expiry", "DTE at entry", "Entry", "Mark", "Max loss",
-                      "Open P&L", "Stop", "Stop rule", "Target", "Entry grade"]
+                      "Open P/L", "Stop", "Stop rule", "Target", "Entry grade"]
 
 
 def test_the_two_frozen_columns_say_they_are_frozen():
@@ -454,8 +454,8 @@ def test_open_pnl_is_right_HERE_and_wrong_on_the_paper_ledger():
     from pages.options import paper
     here = {c["name"]: c["label"] for c in captured.captured_columns()}
     there = {c["name"]: c["label"] for c in paper.paper_columns()}
-    assert here["unrealized_pnl"] == "Open P&L"
-    assert there["pnl"] == "P&L"
+    assert here["unrealized_pnl"] == "Open P/L"
+    assert there["pnl"] == "P/L"
 
 
 def test_mode_is_not_relabelled_trade_type():

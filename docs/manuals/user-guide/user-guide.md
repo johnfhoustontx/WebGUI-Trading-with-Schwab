@@ -13,7 +13,7 @@ From this one interface you can:
   candidate scored 0–100 for quality.
 - **Analyze** a single ticker for a position (1–8 week) and investor (months+)
   Buy / Hold / Sell verdict.
-- **Model** options trades — a P&L calculator, an expected-move chart, a
+- **Model** options trades — a P/L calculator, an expected-move chart, a
   Black-Scholes "what-if" simulator, and a dealer-gamma (GEX) view.
 - **Track** paper trades and captured signals, with automatic management.
 - **Read the market's mood** through a sentiment composite, Day/Week/Month trend
@@ -111,22 +111,22 @@ The app reads market data and your positions from Schwab, so you need:
   Each card also shows **how the idea did, exactly as the Paper Ledger has it**:
   every posted idea is booked there, valued every five minutes from option quotes,
   and closed at its profit target or stop, by hand, or at expiry. The card shows the
-  Ledger row's Open or Closed state and its P&L per contract (an open idea's P&L
+  Ledger row's Open or Closed state and its P/L per contract (an open idea's P/L
   beside its target), marked *Paper Ledger*. A **single-option** idea (a long call
   or put) shows its state and exit but no dollar result while the public quotes
   switch (`config/finder_public.toml [display] show_leg_quotes`) is off, because its
-  P&L is that one option's price; it also stays out of the record's dollar total. An
+  P/L is that one option's price; it also stays out of the record's dollar total. An
   idea the Ledger does not hold (posted before the Ledger booked ideas, or with idea
   booking off) is still *modelled* from the stock price under the app's exit rules,
   and says so. It refreshes every 15 minutes during the session (*Result refresh* in
   the same section).
-  **An open idea's P&L keeps pace with the Paper Ledger** (since 2026-11-25). In
+  **An open idea's P/L keeps pace with the Paper Ledger** (since 2026-11-25). In
   the regular session (08:30–15:00 CT) the Ledger prices open trades from the
   option stream every few seconds, and the site takes that same figure every 30
-  seconds (*Open P&L update* in the same section; 0 turns it off). A page you have
-  open re-reads it on the same cadence while a trade on it is open, so its P&L,
+  seconds (*Open P/L update* in the same section; 0 turns it off). A page you have
+  open re-reads it on the same cadence while a trade on it is open, so its P/L,
   its *as of* time and its Open or Closed badge change without a reload. The
-  stock price beside the P&L still moves with the 15-minute refresh. Outside the
+  stock price beside the P/L still moves with the 15-minute refresh. Outside the
   session, or when the live prices stop, the card shows the Ledger's own
   five-minute figure, as before.
   **Each trade also has a page of its own**, at
@@ -884,7 +884,7 @@ ten mega-caps, sectors, thematic ETFs, credit, crypto, metals and countries.
   highest high of the window before today; a stock that only matched it, or has not
   traded today, is not counted. The counts refresh every minute while the market is open, from TradingView's
   screener, and are greyed (*as of the close*) when they are from an earlier session,
-  or marked with the time of the last good count (*as of 10:00 AM CT*) when the
+  or marked with the time of the last good count (*as of 10:00 CT*) when the
   refreshes have stopped during the session.
   **Hover a count** to see which sectors it comes from, the most stocks first: the 11
   standard (GICS) sectors, the same ones as the Sector SPDR tiles. **Click a sector**
@@ -1060,19 +1060,19 @@ buttons and the refresh countdown work as they do there.
 
 | View | What it shows | When to use it |
 |------|---------------|----------------|
-| **Net Prem** | Net premium (call dollars − put dollars) for **many symbols at once**. The default. | Comparing where money is going across names. |
+| **Net Premium** | Net premium (call dollars − put dollars) for **many symbols at once**. The default. | Comparing where money is going across names. |
 | **Flow** | Today's call premium vs put premium for this symbol, as a ribbon. | Confirming a directional bias intraday. |
 | **Open Interest** | Where the open contracts sit, by strike, across **every expiration** the symbol has ($SPX: its nearest twelve), with put and call bars for one expiry on the same strike rows and a rail placing the price among the walls and max pain. | Finding the strikes and the expiry that hold the positions. |
 
 Each view has its own address: `/options/net-premium-flow?tab=net-prem`,
-`?tab=flow` and `?tab=open-interest`. The bare address starts on **Net Prem**.
+`?tab=flow` and `?tab=open-interest`. The bare address starts on **Net Premium**.
 
 **Flow** — the **crossover** is the read: the moment call dollars overtake put
 dollars, or the reverse. That is the same event the **Flow Alerts** page logs, shown
 here in context so you can tell a decisive break from a wobble. A strike ladder shows
 where in the chain the premium sits.
 
-**Net Prem** — the only view showing more than one symbol, with a menu of **28** in
+**Net Premium** — the only view showing more than one symbol, with a menu of **28** in
 three group tabs (**Indices & Broad**, **SPDR Sectors**, **Mega-caps**). Two things
 are easy to get wrong:
 
@@ -1558,7 +1558,7 @@ a 24-hour clock.
     value. For a day after a release the row sits at the release (and is hidden
     once that day has passed, until its next release date shows) and reads either
     **Awaiting the release** while the service checks for the new number every 2
-    minutes for up to an hour, or **Actual … · Prior … · Released 7:30 AM CT** once the
+    minutes for up to an hour, or **Actual … · Prior … · Released 07:30 CT** once the
     new number has arrived. A report
     with two figures (CPI and Core CPI) shows a line for each. A report with no future
     date is listed at the end under *Date not yet published*.
@@ -1864,9 +1864,9 @@ signals the app finds; and **Trade Analyzer** judges a single stock.
 
 **Route:** `/options/calculator`.
 
-An options P&L calculator for **any multi-leg structure**, with a price/time matrix.
+An options P/L calculator for **any multi-leg structure**, with a price/time matrix.
 The shared **entry panel** runs across the top — symbol, strategy, expiry strip, and
-the option chain beside the legs — with the results (six metric cards over the P&L
+the option chain beside the legs — with the results (six metric cards over the P/L
 matrix) below it. It wears its own near-black palette rather than the app-wide navy.
 
 **The entry panel (shared with the Simulator).** Across the top of the page:
@@ -1980,9 +1980,9 @@ one.
   break-even crossing). A card reads **Unlimited** where there genuinely is no cap —
   a long call's upside, a naked call's risk — and a **dash** where there is no
   reading at all, never a misleading `$0`.
-- A **P&L matrix** — rows are real chain strikes around spot, columns are evaluation
+- A **P/L matrix** — rows are real chain strikes around spot, columns are evaluation
   dates running from **Now** (the trade's current mark-to-market) to **Exp** (the
-  payoff at expiration). Each cell shows the dollar P&L and a percentage, shaded
+  payoff at expiration). Each cell shows the dollar P/L and a percentage, shaded
   green (profit) to red (loss). Your spot row is picked out in amber and scrolled
   into view.
 - **What the percentage is a percentage of is written in the column heading.**
@@ -2131,7 +2131,7 @@ two-pane layout.
 - A **Why no trade?** button left of **Run scan**, which explains where each
   symbol stopped rather than changing what the table shows (see below).
 - A plain-English **VIX term** label (for example, *"VIX term: Contango (near-term
-  calm) · as of 1:32 PM"*).
+  calm) · as of 13:32"*).
 - Brand-new signals get a **NEW** badge.
 - Each tab shows **100 rows a page**; the footer's arrows move through the day's
   list, and clicking a column header sorts the whole day, not the page you are on.
@@ -2338,7 +2338,7 @@ as it last read* and stops judging it. Click another row to start again.
 
 **Per-row action buttons** (also see *Cross-page actions* below):
 
-- **Send to Calculator** — open the P&L Calculator pre-filled with this trade.
+- **Send to Calculator** — open the P/L Calculator pre-filled with this trade.
 - **Send to Paper trade** — create a paper trade from this signal, if it fits the
   Paper Ledger's risk limits. The box shows each limit in green or red for the
   quantity you type before you send, and a message a moment later says whether it
@@ -2592,10 +2592,10 @@ Signals the system has "captured" to track over time, with live re-pricing.
   reason) are at the foot of the detail panel and act on the row you clicked.
 - **Table:** a color-coded **Action** (green TAKE_PROFIT / red CUT / amber HOLD),
   Symbol, Strategy, Style, Opened, Expiry, DTE at entry, Entry, **Mark** (what
-  the spread costs to close now), Max loss, Open P&L (green/red) and Entry grade.
+  the spread costs to close now), Max loss, Open P/L (green/red) and Entry grade.
   It opens **newest capture first**; click any column heading to re-sort it.
 - Click a row for its detail panel.
-- **Footer:** opened today, closed today, P&L today (booked) and P&L today (open).
+- **Footer:** opened today, closed today, P/L today (booked) and P/L today (open).
   The open figure covers every signal still running, and shows a dash rather than
   $0.00 until you have priced them with **Reprice now**.
 - When a captured signal hits a stop or target, the page raises a notification.
@@ -2609,7 +2609,7 @@ Signals the system has "captured" to track over time, with live re-pricing.
   break-even and trail stops wait out **08:30–08:45** and **14:45–15:00 CT**, when
   quotes are wide; the loss stops do not. Numbers and switches: **Settings →
   Configuration → Exits & trade management → Profit trail**.
-- **Stop, Stop rule and Target** columns, beside the P&L: the P&L at which the
+- **Stop, Stop rule and Target** columns, beside the P/L: the P/L at which the
   rules close the position now, in dollars for the whole position. **Stop rule**
   says which stop it is (**Loss stop**, **Break-even**, **Trailing**, or a trade
   idea's own stop), and the stop rises as the trade gains. A dash means no level:
@@ -2687,7 +2687,7 @@ app's own **trade ideas**, tagged and followed separately (see *Trade ideas in t
 ledger* below).
 
 - **Action buttons:** Reload, **Close selected**, **Analyze selected** (live
-  Greeks + P&L overlay), **Delete selected**, **Delete all closed**.
+  Greeks + P/L overlay), **Delete selected**, **Delete all closed**.
 - ⚠ **Close selected asks for a different number depending on the trade.** For a
   credit spread it is the **debit you pay** to close; for a long option or debit
   spread it is the **credit you receive**. The dialog's label says which. Both are
@@ -2697,25 +2697,25 @@ ledger* below).
   frame with no rows is not shown. Clicking a row in any frame loads it into the
   one detail panel. (They replaced the All / My trades / Trade ideas buttons.)
 - **Table:** Trade ID, Symbol, Strategy, Strikes, Expiration, Qty, Entry Credit,
-  Max Loss, P&L, Status, Entry Time.
-- **P&L by account** (in its own frame, under the three): one line each for **My trades**, **Trade
+  Max Loss, P/L, Status, Entry Time.
+- **P/L by account** (in its own frame, under the three): one line each for **My trades**, **Trade
   idea**, **SPY condor** and **Shadow idea**, plus a **Total**, over every row on
   the ledger. Columns: Trades,
-  Open, Closed, **Realized P&L** (closed and expired trades), **Open P&L** (open
-  trades at their live mark), **Total P&L** and **Win rate** (the share of closed
-  trades that made money). An open trade not yet priced is left out of Open P&L,
+  Open, Closed, **Realized P/L** (closed and expired trades), **Open P/L** (open
+  trades at their live mark), **Total P/L** and **Win rate** (the share of closed
+  trades that made money). An open trade not yet priced is left out of Open P/L,
   and a note under the table says how many, rather than counting it as zero.
 - Click a row to load its **detail panel**; the app automatically runs a live
-  analysis and overlays current Greeks and P&L.
+  analysis and overlays current Greeks and P/L.
 - Each row also has an **Expected Move** button.
 
-**Live P&L.** In the regular session (08:30–15:00 CT) every open trade is priced
+**Live P/L.** In the regular session (08:30–15:00 CT) every open trade is priced
 from the option stream every **3 seconds**, the way the Portfolio is, and the
-count line above the table ends *open P&L live from the option stream*. The
+count line above the table ends *open P/L live from the option stream*. The
 price is the one the hourly check would take from the same quotes: the middle of
 each leg's bid and ask for a long option, a debit spread and the self-managed
 rows, and a realistic buy-back for a credit spread. Outside the session, or while
-the stream is down, the P&L is the last hourly price or the one **Reload** took.
+the stream is down, the P/L is the last hourly price or the one **Reload** took.
 
 **Your own trades' exits run on the live prices too.** A credit spread's +50%
 target and profit trail, and a long option's or debit spread's rules, are checked
@@ -2740,7 +2740,7 @@ message says why. The limits:
 | Per symbol | **3** open positions and **$1,500** of max loss |
 | Per sector | **5** open positions and **$1,500** of max loss (the index products — $SPX, SPY, QQQ, $NDX, DIA, IWM — share one group) |
 | Per expiration | **5** open positions expiring the same day, across every symbol |
-| Whole ledger | open max loss at most **20%** of equity — $25,000 plus the realized P&L of your closed trades |
+| Whole ledger | open max loss at most **20%** of equity — $25,000 plus the realized P/L of your closed trades |
 
 **The Paper trade box shows the limits before you send.** It opens with a heading
 such as *Paper trade ORCL Credit spread — put · 2026-10-16*, the trade's risk (*Risk
@@ -2754,11 +2754,11 @@ type:
 - **grey** — *Not checked*, with the reason.
 
 When a line is red, **Create** is greyed out and the box says *Up to N contracts
-fit.*, or *No quantity fits the paper ledger's limits right now.* The **Quantity**
+fit.*, or *No quantity fits the paper ledger's limits right now.* The **Contracts**
 box opens at the number of contracts **Send Live Order** would open at for the same
 trade (the most whose max loss is $1,000 or less, 1 when one contract risks more),
 lowered to the largest quantity that fits these limits when that is fewer. When you leave the
-**Quantity** box, a number above the largest quantity that fits drops back to it (to
+**Contracts** box, a number above the largest quantity that fits drops back to it (to
 1 when nothing fits). The box also stops at 100 contracts, the most one trade can
 open, and **Create** is greyed out when the quantity is not a whole number of at
 least 1.
@@ -2782,7 +2782,7 @@ A second or so after you press **Create** in the quantity box, a message answers
 - *Paper ledger: not opened — ORCL already holds 3 of 3 positions.* — close a
   position in that symbol, sector or expiration first.
 
-⚠ Equity counts your closed trades' realized P&L, so **Delete all closed** also
+⚠ Equity counts your closed trades' realized P/L, so **Delete all closed** also
 changes the 20% limit. With no per-trade limit, the $1,500 symbol and sector limits
 are what bound one trade: a $1,500 trade by itself fills both. The limits apply to this ledger only — the Paper Account's automatic
 engine has its own, higher ones: $1,500 per trade, $1,500 per symbol and
@@ -2817,7 +2817,7 @@ Paper Account.
 - **Trade ideas, the daily condor and shadow ideas** keep their own stop and
   target, and also close on the profit trail; the weekly review and `/eod` show
   those as **Trailing stop**.
-- **Stop, Stop rule and Target** columns, beside the P&L: the P&L at which the
+- **Stop, Stop rule and Target** columns, beside the P/L: the P/L at which the
   rules close the position now, in dollars for the whole position. **Stop rule**
   says which stop it is (**Loss stop**, **Break-even**, **Trailing**, or a trade
   idea's own stop), and the stop rises as the trade gains. A dash means no level:
@@ -2849,7 +2849,7 @@ by the same books as everything else. These rows behave differently from yours:
   marks* setting), at minutes that keep clear of the busiest proxy minutes (the
   scheduled scan's first minutes, which move with the scan's start offset, and the
   first minute after the hour and half hour). The page
-  shows its latest mark as the row's P&L at any hour. The worst point it has reached
+  shows its latest mark as the row's P/L at any hour. The worst point it has reached
   (its lowest mark, in dollars) is kept on the row. A mark that cannot be made is
   skipped, never written as zero.
 - **Closes itself.** On the first of its **stop** (checked first), its **target**, or
@@ -2936,7 +2936,7 @@ Discord, Telegram, X, the site or the calendar. Set under Settings → Configura
 
 The account view for the automated paper-trading engine.
 
-- **Account cards:** Equity, Cash, Buying-power reserved, Session P&L, Total P&L,
+- **Account cards:** Equity, Cash, Buying-power reserved, Session P/L, Total P/L,
   Open count, and engine status (RUNNING / HALTED).
 - **Action buttons:** Reload, **Run entry cycle** (open positions for eligible
   captured signals), **Run manage cycle** (re-price and auto-close), **Reset**
@@ -2948,7 +2948,7 @@ The account view for the automated paper-trading engine.
   break-even and trail stops wait out **08:30–08:45** and **14:45–15:00 CT**, when
   quotes are wide; the loss stops do not. Numbers and switches: **Settings →
   Configuration → Exits & trade management → Profit trail**.
-- **Stop, Stop rule and Target** columns, beside the P&L: the P&L at which the
+- **Stop, Stop rule and Target** columns, beside the P/L: the P/L at which the
   rules close the position now, in dollars for the whole position. **Stop rule**
   says which stop it is (**Loss stop**, **Break-even**, **Trailing**, or a trade
   idea's own stop), and the stop rises as the trade gains. A dash means no level:
@@ -3005,7 +3005,7 @@ written one call, that call appears on both rows.
 There is nothing to press. Lots appear when the engine settles an in-the-money short
 put, and disappear when a covered call written against them finishes **above** its
 strike — the shares are called away at that strike, and the cash comes back with the
-gain booked as realised P&L. (A call that finishes at or below its strike expires
+gain booked as realised P/L. (A call that finishes at or below its strike expires
 worthless: you keep the premium and the shares stay.) There is no way to sell a lot
 by hand; being called away is the only exit the book has.
 
@@ -3031,7 +3031,7 @@ of concrete ways to fix it, with the commission-adjusted cash and risk of each.
 **The at-risk table** (top of the page) lists every paper position and captured
 signal the system has flagged as **tested** or **critical**, heat-colored and sorted
 by **heat** (a 0–100 danger score — higher is more urgent). A position earns its
-heat from how close the underlying is to the short strike, the short-leg delta, P&L
+heat from how close the underlying is to the short strike, the short-leg delta, P/L
 versus the credit taken in, days to expiration, and dealer-gamma / market-regime
 context. Detection rides the paper account's hourly manage cycle (09:00–14:00 CT, or
 whenever you press **Run manage cycle**), so the table stays current on its own.
@@ -3766,7 +3766,7 @@ the ungated names from each pool, applies the Trade Plan's stop, target and
 carried entirely by its longs is a different thing from one that works on both
 sides.
 
-Two details worth knowing before reading its P&L:
+Two details worth knowing before reading its P/L:
 
 - It trades the **underlying stock**, not the options structure the Trade Plan
   suggests. A spread's time decay and volatility swings would swamp the actual
@@ -3841,14 +3841,14 @@ Your live Schwab portfolio, with sector context and a performance scorecard.
   longer counts as the combined trade's stop, so it is measured against the
   computed stop instead. To see the two spreads apart again, switch off *Show
   a butterfly or iron condor as one row* under Settings → Configuration →
-  *Portfolio* → *Holdings*. Option marks and P&L update live; gains are green and losses red,
+  *Portfolio* → *Holdings*. Option marks and P/L update live; gains are green and losses red,
   and an option expiring today has its expiration highlighted in amber.
 - **Sectors** tab — your sector weights vs the benchmark.
 - **Performance** tab — per-position letter grades (Return / Capital / Risk /
   Entry), a composite, annualized return, vs-sector, and drawdown. Click a row to
   see its **advisory suggestions** below the table.
 
-P&L streams live tick-by-tick; press **Refresh** to rebuild sectors and grades.
+P/L streams live tick-by-tick; press **Refresh** to rebuild sectors and grades.
 
 ### Trade progress — how each option trade is doing
 
@@ -4163,7 +4163,7 @@ recover a day the machine was off for. Weekends and market holidays are skipped.
   month's days appear below it, each with a **Summary** and a **Detail** link
   that open in a new tab.
 
-> Realized P&L is bucketed by **exit** date, while opened trades are bucketed by
+> Realized P/L is bucketed by **exit** date, while opened trades are bucketed by
 > **entry** date. They answer different questions and will not reconcile to each
 > other — that is correct, not a bug. That includes open trades: realized profit and
 > the closed count only ever include closed trades, but the **Opened** column counts
@@ -4856,7 +4856,7 @@ Open **System Status → Schwab Authorization → Authorize** and follow the thr
 steps in the dialog (log in at Schwab, copy the address of the page that fails
 to load, paste it).
 
-**My live portfolio P&L isn't moving.**
+**My live portfolio P/L isn't moving.**
 Check the Portfolio status bar: if the live-stream indicator is off or the proxy is
 down, ticks aren't arriving. Press **Refresh**, and verify the gateway on the
 Status page.

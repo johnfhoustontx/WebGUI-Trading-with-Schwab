@@ -53,12 +53,13 @@ def _ct(ms):
 
 
 def _hhmm(ms) -> str:
-    return _ct(ms).strftime("%H:%M")
+    from pages import fmt
+    return fmt.clock(_ct(ms))
 
 
 def _day_label(ms) -> str:
-    d = _ct(ms)
-    return f"{d.strftime('%a')} {d.day} {d.strftime('%b')}"
+    from pages import fmt
+    return fmt.day(_ct(ms), weekday=True)      # the app's one day order (audit UI-06)
 
 
 def _headline(row) -> str:

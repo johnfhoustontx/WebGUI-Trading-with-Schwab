@@ -294,8 +294,8 @@ def paper_result_toast(payload):
 # shared.book_caps.describe ("Risks $X, over ...", "Open risk across the book
 # ...") and the options service ("The paper ledger could not ...", "The request
 # waited ...", "The signal is missing ...", "The trade's max loss ...",
-# "Quantity must be ..."). A message opening on anything else keeps its capitals.
-_SENTENCE_OPENERS = frozenset({"Risks", "Open", "The", "Quantity"})
+# "Contracts must be ..."). A message opening on anything else keeps its capitals.
+_SENTENCE_OPENERS = frozenset({"Risks", "Open", "The", "Contracts"})
 
 
 def _continue_sentence(message):
@@ -481,7 +481,7 @@ def send_to_paper(signal):
         # min only: the ceiling MOVES with the quantity (``qty_max`` is never
         # below a typed quantity that fits), so ``paint`` writes it into
         # ``_props["max"]`` rather than freezing it into the field's own check.
-        qty = kit.number_field("Quantity", value=start, min=1, integer=True)
+        qty = kit.number_field("Contracts", value=start, min=1, integer=True)
 
     def confirm():
         # A latch, not just the button: a queued second click still runs

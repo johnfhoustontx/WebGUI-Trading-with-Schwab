@@ -507,7 +507,7 @@ def _book_table(rows):
             with ui.element("div").classes(
                     f"grid {_BOOK_COLS} gap-x-3 px-[6px] pb-[9px] {sh.RULE} "
                     f"text-[9.5px] font-bold tracking-[0.13em] {_FAINT}"):
-                for h in ("SYMBOL", "SIDE", "AS", "OPENED", "P&L", "STATUS"):
+                for h in ("SYMBOL", "SIDE", "AS", "OPENED", "P/L", "STATUS"):
                     with ui.label(h):
                         sh.tip(th.column_help(h))
             if not rows:

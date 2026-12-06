@@ -253,7 +253,7 @@ def test_an_empty_book_renders_nothing_rather_than_a_row_of_zeros():
 
 def test_the_book_discloses_that_it_trades_the_underlying():
     """A deliberate deviation from the phase plan, so it has to be visible
-    where the numbers are — otherwise the P&L reads as options P&L."""
+    where the numbers are — otherwise the P/L reads as options P/L."""
     note = trade_board.book_note().lower()
     assert "underlying" in note or "stock" in note
 

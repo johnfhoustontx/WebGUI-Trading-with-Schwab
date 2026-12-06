@@ -232,8 +232,8 @@ def quadrant_panels(rows, top_names=3):
 
 # ── 4 · what a score is made of ──────────────────────────────────────────────
 COMPONENT_ORDER = ("trend", "rs", "accel", "path", "participation")
-COMPONENT_LABEL = {"trend": "Trend", "rs": "RS", "accel": "Accel",
-                   "path": "Path", "participation": "Partic."}
+COMPONENT_LABEL = {"trend": "Trend", "rs": "RS", "accel": "Acceleration",
+                   "path": "Path", "participation": "Participation"}
 COMPONENT_MEANING = {
     "trend": "How strong the price trend is",
     "rs": "Strength against the benchmark",

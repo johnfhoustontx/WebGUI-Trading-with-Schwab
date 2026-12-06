@@ -21,14 +21,14 @@ def _posted(**kw):
 def test_a_booked_idea_offers_its_ticket():
     got = ib.banner_for(_posted(), NOW, mode="preview", prompt=PROMPT)
     assert got == {"trade_id": "ab12cd34", "href": "/send-order?trade=ab12cd34",
-                   "text": "New trade idea: PLTR Call Debit Spread, 21 Nov 26"}
+                   "text": "New trade idea: PLTR Call Debit Spread, Nov 21, 2026"}
 
 
 def test_the_banner_names_the_symbol():
     """The idea's label is the structure alone ("Iron Butterfly")."""
     idea = {"symbol": "SPY", "label": "Iron Butterfly", "expiration": "2026-11-20"}
     got = ib.banner_for(_posted(idea=idea), NOW, mode="preview", prompt=PROMPT)
-    assert got["text"] == "New trade idea: SPY Iron Butterfly, 20 Nov 26"
+    assert got["text"] == "New trade idea: SPY Iron Butterfly, Nov 20, 2026"
     idea = {"symbol": "QQQ", "type": "IRON_CONDOR"}                 # no label
     got = ib.banner_for(_posted(idea=idea), NOW, mode="preview", prompt=PROMPT)
     assert got["text"] == "New trade idea: QQQ Iron Condor"

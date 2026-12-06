@@ -245,7 +245,7 @@ def test_a_reading_from_another_day_is_stale_and_names_its_day():
     view = _view(date="2026-10-02", slot="15:00", ts=_ts(15, 0, "2026-10-02"),
                  next_slot=None, final=True)
     h = d.read_header(view, _at(8, 0))
-    assert (h["state"], h["text"]) == ("stale", "Fri 2 Oct · 15:00 CT")
+    assert (h["state"], h["text"]) == ("stale", "Fri Oct 2 · 15:00 CT")
 
 
 @pytest.mark.parametrize("view", [None, {}, 5, {"rows": []}, {"date": MON}])
@@ -461,7 +461,7 @@ def test_a_stale_reading_keeps_the_buttons_line_in_the_common_colour(monkeypatch
     d.render()
     assert "opacity-50" not in made[0].read_status._classes
     assert made[0].read_status._classes == made[0].idea_status._classes
-    assert made[0].read_status.text == "Fri 2 Oct · 15:00 CT"
+    assert made[0].read_status.text == "Fri Oct 2 · 15:00 CT"
 
 
 def test_a_reading_withdrawn_while_the_dialog_is_open_closes_it(monkeypatch):

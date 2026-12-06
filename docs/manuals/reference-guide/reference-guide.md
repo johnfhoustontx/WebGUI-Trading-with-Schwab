@@ -95,7 +95,7 @@ The autonomous Claude paper trader (*Claude Trades*) was removed on 2026-09-22.
 
 | Page | Reach for it when… |
 |---|---|
-| **Portfolio** | You want your real Schwab holdings with live P&L and sector context. |
+| **Portfolio** | You want your real Schwab holdings with live P/L and sector context. |
 | **More** ▸ EOD Report | You want the day's results across every book. |
 | ▸ Blog | You want to put an entry on the public site's Blog, or take one off. |
 | ▸ User Manuals | You want this guide and the other four. |
@@ -165,7 +165,7 @@ Three things are worth knowing before you trust a screen:
   08:30–15:00 CT (09:30–16:00 ET).
 - **DTE** means days to expiration. **0-DTE** as a *term* means expiring today; the
   Option Signals' **0-DTE tab** is a wider bucket covering **0–4 DTE**, so check the
-  Exp column rather than assuming same-day.
+  Expiry column rather than assuming same-day.
 - **PCS** = put credit spread (mildly bullish). **CCS** = call credit spread (mildly
   bearish). **IC** = iron condor (both, neutral).
 - Scores are **0–100 with higher meaning better**. The sentiment composite runs
@@ -174,7 +174,7 @@ Three things are worth knowing before you trust a screen:
   one title line, and on the right the time that reading was last confirmed
   current, then the page's buttons with the main action rightmost. A line of
   counts sits under it.
-- **"Updated 10:42 AM CT" is not a clock.** It is when the service behind the
+- **"Updated 10:42 CT" is not a clock.** It is when the service behind the
   page last confirmed the reading, so a page can sit at the same stamp all
   weekend and be perfectly healthy. A page that has published nothing says
   *Waiting for data* instead of inventing a time. Only the pages that publish on
@@ -520,7 +520,7 @@ TradingView's screener every minute while the market is open and once just after
 the close; 13 weeks is its 3-month window and 4 weeks its 1-month window. From an
 earlier session they are greyed and marked *as of the close*; when the refreshes stop
 during the session (TradingView not answering) they are greyed and marked with the
-time of the last good count, *as of 10:00 AM CT*.
+time of the last good count, *as of 10:00 CT*.
 
 **Behind each count.** Hover a count to see the sectors its stocks belong to, the most
 first. They are the 11 standard (GICS) sectors, the same ones as the board's Sector
@@ -821,7 +821,7 @@ level on this page. Above it, expect mean-reversion; below it, expect momentum.
 | **Delta** | The dealers' *directional* exposure in dollars. | Judging which way the aggregate hedge leans. |
 | **Vanna** | How hedges change when **volatility** changes. | Volatility-event days — CPI, Fed, earnings. |
 
-They share one layout and are described together below. **Flow**, **Net Prem** and
+They share one layout and are described together below. **Flow**, **Net Premium** and
 **Open Interest** were subtabs here until 2026-12-05; they are now their own page,
 [Net Premium & Flow](#net-premium-flow), directly under this one in the rail, and an
 old `/options/gamma?tab=flow` address opens that page on the same tab.
@@ -1032,7 +1032,7 @@ Four concrete uses, one per family of view:
 3. **Confirming a bias** (**Flow**, on [Net Premium & Flow](#net-premium-flow)). Positioning tells you where dealers *are*; the
    premium ribbon tells you which way today's money is leaning, and its crossover
    dates that change to a minute.
-4. **Choosing an expiry, and choosing a name** (**Open Interest**, **Net Prem**,
+4. **Choosing an expiry, and choosing a name** (**Open Interest**, **Net Premium**,
    also on Net Premium & Flow). Open
    Interest shows which expiration and which strikes hold the open contracts, so a DTE
    choice stops being arbitrary.
@@ -1079,7 +1079,7 @@ per symbol) · [Expected Move](#expected-move) (whether your strike is reachable
 
 Where the option money is going, and where the open contracts sit: three views that
 were Dealer Positioning subtabs until 2026-12-05. It sits directly under Dealer
-Positioning in the MARKETS rail. Its subtabs are **Net Prem**
+Positioning in the MARKETS rail. Its subtabs are **Net Premium**
 (the default), **Flow** and **Open Interest**, and each has its own address
 (`?tab=net-prem`, `?tab=flow`, `?tab=open-interest`).
 
@@ -1602,7 +1602,7 @@ when a symbol shows up on [Flow Alerts](#flow-alerts) or the
   change in thousands, level). It may differ in the last digit from the agency's own
   release text.
 - **Times are 24-hour** on the list, the SEC card and the agenda (*16:22*), and
-  12-hour in full dates (*Mon Sep 28 · 7:15 AM CT*).
+  in full dates too (*Mon Sep 28 · 07:15 CT*): the app has one 24-hour clock.
 
 ### On the public site
 
@@ -2334,16 +2334,16 @@ than the top twenty.
 | Column | What it measures |
 |---|---|
 | **SCORE** | The blended momentum score (a z-score, so 0 is average). |
-| **PCTL** | Percentile within the universe. |
+| **PERCENTILE** | Percentile within the universe. |
 | **TREND** | Price trend strength. |
 | **RS** | Relative strength versus the benchmark. |
-| **ACCEL** | Whether the momentum is still building or fading. |
+| **ACCELERATION** | Whether the momentum is still building or fading. |
 | **PATH** | Path quality — how smooth the advance was. A smooth climb is more durable than a spike. |
-| **PARTIC.** | **Participation** — for an industry, how many of its five constituents are above their own 50-day average. Leadership its own members do not confirm is thin. |
+| **PARTICIPATION** | for an industry, how many of its five constituents are above their own 50-day average. Leadership its own members do not confirm is thin. |
 | **QUADRANT** | Where it sits on the scatter. |
 | **Δ** | Rank change since the previous session. |
 
-**Align** shows three blocks — sector, industry, stock — filled when each is in its top
+**Alignment** shows three blocks — sector, industry, stock — filled when each is in its top
 quartile. **Three filled blocks is the highest-conviction row on the page**: the stock
 is strong, its industry is strong, and its sector is strong.
 
@@ -2360,7 +2360,7 @@ telling you which of those two states you are in *before* showing you the list.
 Practically, the highest-value output is **alignment** — a name where the whole hierarchy
 agrees. The green panel in section 2 lists every one of them, ranked, and those are the
 candidates worth taking to [Overview](#overview) or
-[Strategy Finder](#strategy-finder). The leaderboard's **Align** column shows the same
+[Strategy Finder](#strategy-finder). The leaderboard's **Alignment** column shows the same
 thing per row, as three blocks, but only for the names inside its top/bottom slice.
 
 **Where it is weak.** It is nightly, so it cannot react to today's news. Participation is
@@ -2415,7 +2415,7 @@ option chain. This is where you find out what a trade actually risks before you 
 ### Reading the screen
 
 **The top of the screen is the shared entry panel** (the Simulator mounts the same
-one); the pricing assumptions, six metric cards and P&L matrix sit below it at full
+one); the pricing assumptions, six metric cards and P/L matrix sit below it at full
 width. The page wears its own near-black palette rather than the app-wide navy — that
 is deliberate, not a theming accident. **There are no action buttons** (since
 2026-09-12): no Load, Fetch Premiums, IV Update or Calculate. Every edit re-prices a
@@ -2541,7 +2541,7 @@ places a trade in any case.
 ⚠ **"Covered call" means something narrower elsewhere in the app.** The
 [Income Window](#income-window), [Paper Account](#paper-account) and [Rescue](#rescue)
 all use the name for the **option leg on its own**, because the paper book tracks
-the shares separately — which is why such a position's P&L there covers the call
+the shares separately — which is why such a position's P/L there covers the call
 and not the stock. Here it is the whole position, shares included; the
 **100 SHARES** chip under the Strategy menu is what tells you which one you are
 looking at.
@@ -2866,7 +2866,7 @@ never be confused.
 
 | Tab | Contents |
 |---|---|
-| **0-DTE** | The *short-dated* bucket: **0 to 4 DTE**, not only today. Fast, high-decay, unforgiving. Read the Exp column — a 3-DTE spread in this tab is held across sessions, and can straddle an earnings report. |
+| **0-DTE** | The *short-dated* bucket: **0 to 4 DTE**, not only today. Fast, high-decay, unforgiving. Read the Expiry column — a 3-DTE spread in this tab is held across sessions, and can straddle an earnings report. |
 | **Swing** | Multi-day credit spreads, typically 5–15 DTE. |
 | **Directional** | Single-leg long and short calls and puts. A bought call or put is listed only at grade **Good** or **Strong**; a sold one is also listed at Marginal. |
 
@@ -3229,8 +3229,8 @@ yours:
   Those are read off a contract's own quote, and the public Calculator and
   Simulator withhold them under the same switch.
 - **The price of a single option**, under the same switch. A row made of one
-  option (most of the Directional tab) shows a dash for Debit/Credit, Max P,
-  Max L, R:R and BE, and its panel says the price is not shown. Its probability,
+  option (most of the Directional tab) shows a dash for Debit/Credit, Max profit,
+  Max loss, R:R and Breakeven, and its panel says the price is not shown. Its probability,
   score and grade still show. A spread's net debit or credit is still shown.
 
 Every visitor is shown the same built rows, rebuilt when a scan lands, so the
@@ -3382,7 +3382,7 @@ time, re-pricing it and telling you whether it worked — without committing to 
 | **Entry** | What was taken in at capture: positive for a credit, negative for a debit. |
 | **Mark** | What the spread costs to close **now**. |
 | **Max loss** | The most the trade can lose. |
-| **Open P&L** | The paper result if you had taken it. |
+| **Open P/L** | The paper result if you had taken it. |
 | **Entry grade** | Quality at capture — **Good** or **Marginal**. It never moves. |
 
 The table opens **newest capture first**; click any column heading to re-sort it.
@@ -3411,12 +3411,12 @@ skipped signals still show on the Option Signals screen and the Income page.
 
 **The footer** sums the session in four figures: signals **opened today** and
 **closed today** (counts of captures and of closes, so a signal taken and closed in
-the same session appears in both), **P&L today (booked)** — the realized total of
-today's closes — and **P&L today (open)**, the unrealized total across every signal
+the same session appears in both), **P/L today (booked)** — the realized total of
+today's closes — and **P/L today (open)**, the unrealized total across every signal
 still running, whenever it was captured. Both counts and the booked figure are dated
 in **CT**, matching how the database stamps them.
 
-⚠ **Open P&L reads an em dash, not $0.00, until the signals are priced.** The stored
+⚠ **Open P/L reads an em dash, not $0.00, until the signals are priced.** The stored
 view carries no marks until a reprice runs, so on a cold page every unrealized figure
 is unknown rather than zero — reporting that as $0.00 would show a flat book where
 there is really no reading at all. An empty book still shows a true $0.00. Hover the
@@ -3497,12 +3497,12 @@ still calibrating. Capturing every signal you *considered* — not just the ones
 — builds an honest record of whether the scoring actually predicts outcomes, free of the
 selection bias in your own trade history.
 
-Compare the **GRADE** column against realised P&L over a few weeks. If "Good" signals do
+Compare the **GRADE** column against realised P/L over a few weeks. If "Good" signals do
 not outperform "Marginal" ones, the grading is not adding value for your style, and you
 should weight it less.
 
 **Where it is weak.** Captured signals are priced at the mark, with no slippage or
-commission. Real fills are worse. The P&L column is an upper bound.
+commission. Real fills are worse. The P/L column is an upper bound.
 
 ### When to use it
 
@@ -3526,7 +3526,7 @@ in the detail panel, and no stop or target toasts.
 ### What it is
 
 Your **hand-kept** practice book. Trades you sent here yourself, with live unrealized
-P&L. No real money.
+P/L. No real money.
 
 ⚠ **Since 2026-09-12 it is not entirely hand-kept.** Long options and debit
 spreads here now **close themselves** on two rules (see *Automatic exits* below).
@@ -3556,21 +3556,21 @@ rules — see *Trade ideas in the ledger* below.)
 | Management cycle | **Hourly, 09:00–14:00 CT** on trading days (the manual paper account's own cadence), plus **Run manage cycle** on [Paper Account](#paper-account). Your own trades' rules are ALSO checked on every live price and close once a rule has held for 10 s (`config/paper.toml [live_marks]`) |
 | Expiry settlement | **15:05 CT** on trading days: a settle-only pass closes each expired trade at intrinsic value against that day's close. One missed is settled later against the expiration day's daily close, never a later day's price |
 
-### P&L by account
+### P/L by account
 
-Under the three frames, **P&L by account** totals the ledger: one line each for **My
+Under the three frames, **P/L by account** totals the ledger: one line each for **My
 trades**, **Trade idea**, **SPY condor** and **Shadow idea** (an account with no row
 on the ledger has no line), plus a **Total** when more than one is shown.
 
 | Column | What it sums |
 |---|---|
-| **Realized P&L** | the booked P&L of the closed and expired trades |
-| **Open P&L** | the live P&L of the open trades that have a current price |
-| **Total P&L** | the two together |
-| **Win rate** | the share of closed trades, with a booked P&L, that made money |
+| **Realized P/L** | the booked P/L of the closed and expired trades |
+| **Open P/L** | the live P/L of the open trades that have a current price |
+| **Total P/L** | the two together |
+| **Win rate** | the share of closed trades, with a booked P/L, that made money |
 
 An open trade with no live price yet (off-hours, before its first re-price) is
-**left out of Open P&L, never counted as zero**; a note under the summary says how
+**left out of Open P/L, never counted as zero**; a note under the summary says how
 many. Rows cleared by **Delete all closed** are not on the ledger, so they are not
 in the summary either.
 
@@ -3646,7 +3646,7 @@ limit at all — the quantity you typed was the quantity booked.
 | Per symbol | **3** open positions and **$1,500** of max loss |
 | Per sector | **5** open positions and **$1,500** of max loss — the index products ($SPX, SPY, QQQ, $NDX, DIA, IWM) count as one group |
 | Per expiration | **5** open positions expiring the same day, across every symbol |
-| Whole ledger | open max loss at most **20%** of equity — $25,000 plus the realized P&L of closed trades |
+| Whole ledger | open max loss at most **20%** of equity — $25,000 plus the realized P/L of closed trades |
 
 The position counts and the 20% limit are the [Paper Account](#paper-account)'s own.
 The three dollar limits — per trade, per symbol and per sector — are set separately
@@ -3663,7 +3663,7 @@ when it fits (*Position 2 of 3 in ORCL*), red when it breaks (*ORCL risk would
 reach $1,800 of $1,500*), grey when it was not checked (*Not checked: no per-trade
 limit*). A red line greys out
 **Create** and says *Up to N contracts fit.* (or that no quantity fits), and the
-**Quantity** box drops back to the largest quantity that fits when you leave it; 100
+**Contracts** box drops back to the largest quantity that fits when you leave it; 100
 is the box's own ceiling. The box opens at the size the live order ticket would (the
 most contracts whose max loss is $1,000 or less), or lower when the limits allow
 fewer. The preview reads the same limits and the same open
@@ -3684,7 +3684,7 @@ later, on the page you sent it from:
 ⚠ **Three things that follow from the rules:**
 
 - **Delete all closed moves the 20% limit**, because equity is built from the
-  realized P&L of closed trades and deleting them deletes that history.
+  realized P/L of closed trades and deleting them deletes that history.
 - **One $1,500 trade fills its symbol and its sector**: with no per-trade limit,
   the per-symbol and per-sector risk limits ($1,500 each) are what bound one trade.
 - **An old open row whose max loss cannot be read counts $0** toward the dollar
@@ -3771,15 +3771,15 @@ ThinkorSwim.
 
 ### Reading the screen
 
-Columns: **SYMBOL · STRAT · STRIKES · EXP · QTY · CREDIT · RISK · P&L · STATUS ·
-ENTRY**, newest first. P&L shows realized for closed trades and live unrealized for open
+Columns: **SYMBOL · STRAT · STRIKES · EXP · QTY · CREDIT · RISK · P/L · STATUS ·
+ENTRY**, newest first. P/L shows realized for closed trades and live unrealized for open
 ones, coloured green or red.
 
 **Buttons:** **Reload** · **Close** (records an exit) · **Analyze** · **Delete** ·
 **Delete all closed**.
 
 **Analyze** opens a dialog with a verdict, a written rationale, and the metrics behind
-it — unrealized P&L and percentage, current price, DTE, target and breakeven. Clicking a
+it — unrealized P/L and percentage, current price, DTE, target and breakeven. Clicking a
 row updates the detail panel silently instead.
 
 > In the detail panel, the speedometer falls back to **probability of profit** for paper
@@ -3805,7 +3805,7 @@ Whenever you would have taken a trade but did not.
 **On the public site** (`live.neuralstrike.co/paper-ledger`) the Ledger is shown to
 read only: no **Refresh**, **Delete all closed**, **Delete**, **Expected Move**,
 **Analyze** or **Close trade**. A row click opens its detail and asks for no live
-analysis. The **P&L by account** table names the books (My trades, Trade idea, SPY
+analysis. The **P/L by account** table names the books (My trades, Trade idea, SPY
 condor, Shadow idea), never a brokerage account. The Paper Account is not published.
 
 ## Paper Account
@@ -3829,10 +3829,10 @@ closes positions on its own from captured signals. Distinct from the hand-kept
 ### Reading the screen
 
 **Cards:** Equity · Cash · **BP Reserved** (buying power held against open positions) ·
-Session P&L · Total P&L · Open count · Engine status.
+Session P/L · Total P/L · Open count · Engine status.
 
 **Open positions:** ID · Symbol · Strat · Strikes · Exp · Qty · **Credit** (collected at
-entry) · **CurVal** (cost to close now) · **P&L$** · Status.
+entry) · **CurVal** (cost to close now) · **P/L$** · Status.
 
 > Read Credit against CurVal. A credit spread is profitable when CurVal is *below* the
 > credit collected — you sold high and can buy back lower.
@@ -4026,7 +4026,7 @@ fix them, each costed including commissions.
 |---|---|
 | **SYMBOL** / **STRAT** / **STRIKES** / **STRIKE DATE** | The position. |
 | **Δ SHORT** | The short strike's delta — the closest thing to a live probability that it finishes in the money. Rising delta is the warning. |
-| **P&L** | Current unrealized result. |
+| **P/L** | Current unrealized result. |
 | **HEAT** | A 0–100 danger score. Green is calm, red is danger. |
 | **STATE** | **tested** (price has reached the short strike) or **critical**. |
 
@@ -4073,7 +4073,7 @@ higher than shown.
 
 > **Δ short is the number to watch.** As a rough guide, a short strike delta above about
 > 0.30 on a spread you sold at 0.15 means the trade has roughly doubled its risk of
-> finishing in the money. That is usually the moment to act, not when the P&L column
+> finishing in the money. That is usually the moment to act, not when the P/L column
 > turns red.
 
 ### When to use it
@@ -5000,7 +5000,7 @@ is strictly read-only; no action on this page can affect your account.
 | | |
 |---|---|
 | Service | `portfolio_svc` (:8212), `cache:portfolio:positions` |
-| Live P&L | Streamed from Schwab and republished at most every **2 seconds** |
+| Live P/L | Streamed from Schwab and republished at most every **2 seconds** |
 | Full rebuild | Every **10 minutes** during market hours (hourly off-hours), or on **Refresh** |
 
 ### Reading the screen
@@ -5129,7 +5129,7 @@ stream is live.
 
 **VS SECTOR is the column to read.** A position up 8% in a sector up 15% is a *losing*
 position in the only sense that matters — you would have done better owning the sector
-ETF. Absolute P&L cannot show you that; this can, over three horizons at once.
+ETF. Absolute P/L cannot show you that; this can, over three horizons at once.
 
 The Sectors tab answers a different question: concentration. Most self-directed
 portfolios are far more concentrated than their owner believes, usually in technology,
@@ -5142,7 +5142,7 @@ show *Unknown* and no relative strength.
 
 ### When to use it
 
-Daily for the P&L; weekly for the Sectors and Performance tabs, which is where the
+Daily for the P/L; weekly for the Sectors and Performance tabs, which is where the
 useful decisions are.
 
 ### Related pages
@@ -5168,11 +5168,11 @@ of its own and calls no external service.
 
 ### Reading the screen
 
-**Summary tiles:** paper session P&L · scanner signals · captured signals · paper trades ·
-trade idea P&L today (closed ideas, with the count closed).
+**Summary tiles:** paper session P/L · scanner signals · captured signals · paper trades ·
+trade idea P/L today (closed ideas, with the count closed).
 
 **Performance blocks, one per book** — *Manual paper*, *Captured signals* and *Trade
-ideas*. The manual book leads with equity, session P&L, open unrealized and open count and
+ideas*. The manual book leads with equity, session P/L, open unrealized and open count and
 excludes the Ledger's trade-idea rows; the captured book has no account behind it, and its
 figures assume one contract per signal; the trade-ideas book is those idea rows alone. Then
 a table:
@@ -5183,12 +5183,12 @@ a table:
 | **Weekly (WTD)** | Week to date. |
 | **MTD** | Month to date. |
 
-Columns are realized P&L, closed count with a win-loss split, win %, and opened count.
+Columns are realized P/L, closed count with a win-loss split, win %, and opened count.
 There is no premium column: summed over a period it netted credits received against
 debits paid, so a month of debit trades showed a large negative "credit" that read as a
 loss.
 
-> **Realized P&L is bucketed by *exit* date; opened trades are bucketed by *entry*
+> **Realized P/L is bucketed by *exit* date; opened trades are bucketed by *entry*
 > date.** They are answering different questions and will not reconcile to each other.
 > That is correct.
 
@@ -5198,7 +5198,7 @@ table (your own Ledger rows only), the scanner and captured tables, and a **Trad
 section: ideas posted today, ideas closed today that were posted earlier, and open ideas
 at their last mark (structure by name, entry and exit with which way the money went, the
 reason in words, time held in words, worst point in dollars and as a percent of maximum
-loss), then closed P&L for the day, week and
+loss), then closed P/L for the day, week and
 month, with the open trades' unrealized total on its own line, never in those totals. Both
 views use a jump-link table of contents and collapsible sections that work in the exported
 file as well as in the app.
@@ -5231,7 +5231,7 @@ and commissions are not in these numbers, so treat every figure as optimistic.
 
 ### Caveats and gotchas
 
-- Realized P&L reads `$0` or `—` until trades actually close. That is by design, not a
+- Realized P/L reads `$0` or `—` until trades actually close. That is by design, not a
   failure.
 - **Generate** captures the caches *at the moment you press it*. Generating mid-session
   archives a partial day — and it overwrites that date's files, including the 15:15
@@ -5844,7 +5844,7 @@ Pages carrying their own subtab row, and what each subtab does.
 |---|---|
 | **Option Signals** | **0-DTE** (expiring today) · **Swing** (multi-day credit spreads) · **Directional** (single-leg longs and shorts, scored on a *different*, non-comparable scale) |
 | **Dealer Positioning** | **Gamma** (hedging intensity) · **Charm** (time decay of hedges) · **Delta** (directional exposure) · **Vanna** (volatility sensitivity) |
-| **Net Premium & Flow** | **Net Prem** (net premium, up to 28 symbols) · **Flow** (call vs put premium ribbon) · **Open Interest** (open contracts by strike and expiration) |
+| **Net Premium & Flow** | **Net Premium** (net premium, up to 28 symbols) · **Flow** (call vs put premium ribbon) · **Open Interest** (open contracts by strike and expiration) |
 | **Simulator** | **Price & Time** (price and time sliders) · **Volatility** (volatility multiplier) · **History** (real historical path) |
 | **Portfolio** | **Holdings** · **Sectors** (weights vs S&P) · **Performance** (graded positions) |
 | **Rescue** | **At-Risk Board** · **Ad-hoc Trade** |
@@ -5858,7 +5858,7 @@ What updates when. All times US Central.
 | What | Cadence | Window | Notes |
 |---|---|---|---|
 | Macro Board | **3 s** | Regular hours | 15 s off-hours; 60 s at weekends |
-| Portfolio P&L | **2 s** | Streaming | Full rebuild every 10 min (hourly off-hours) |
+| Portfolio P/L | **2 s** | Streaming | Full rebuild every 10 min (hourly off-hours) |
 | Gamma collection | **1 min** | 08:00–15:20 | ~90 symbols; five series each. A poll that overruns its minute skips the next one |
 | Flow-alert detection | **1 min** | With the gamma collection | |
 | Opportunity Board | **1 min** | With the gamma collection | Spot/Day % overlaid on the ~30 s header tick |

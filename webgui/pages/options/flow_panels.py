@@ -21,7 +21,7 @@ chrome from NiceGUI components would mean JS reaching across into Quasar's DOM;
 as one fragment the script only ever rewrites text nodes and bar widths on ids
 it owns. Raw ``ui.html`` fragments with inline styles are the documented
 out-of-scope case for the Tailwind-first standard — the same exemption the
-Calculator's P&L heatmap and the Gamma Explain block use. The one thing that
+Calculator's P/L heatmap and the Gamma Explain block use. The one thing that
 genuinely cannot be inlined, the pulse keyframes, lives in
 ``theme.FLOW_KEYFRAMES_CSS``.
 
@@ -283,7 +283,8 @@ def session_pill(times, now=None):
         short = f"{at:%H:%M} CT"
         return {"text": f"SESSION CLOSED · {short}", "short": short,
                 "live": False}
-    short = f"{at:%a %d %b}".upper()
+    from pages import fmt as _fmt_day
+    short = _fmt_day.day(at, weekday=True).upper()      # the one day order (audit UI-06)
     return {"text": f"LAST SESSION · {short}", "short": short, "live": False}
 
 

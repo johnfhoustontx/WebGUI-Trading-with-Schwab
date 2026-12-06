@@ -52,8 +52,7 @@ def _money(v) -> str:
     cost runs to five and six figures where an unseparated ``119500.00`` is
     genuinely hard to read at a glance. Same absent-reading contract.
     """
-    f = _fmt.num(v)
-    return _fmt.NO_READING if f is None else f"{f:,.2f}"
+    return _fmt.price(v)          # two decimals, separated: the one formatter (audit UI-08)
 
 
 # ── provenance ──────────────────────────────────────────────────────────────

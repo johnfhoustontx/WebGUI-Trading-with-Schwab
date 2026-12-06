@@ -109,7 +109,7 @@ def test_replay_figure_stacks_price_and_greeks():
     # Greeks. Rho left the panels on 2026-09-11 (still in the payload) — it is the
     # Greek that matters least at these tenors, and a seventh panel crowded all six.
     assert [s["name"] for s in fig["series"]] == [
-        "Price", "Profit / loss", "Delta", "Gamma", "Theta per day", "Vega"]
+        "Price", "P/L", "Delta", "Gamma", "Theta per day", "Vega"]
     assert len(fig["yAxis"]) == 6
     # Each series points at its own yAxis index.
     assert [s["yAxis"] for s in fig["series"]] == [0, 1, 2, 3, 4, 5]

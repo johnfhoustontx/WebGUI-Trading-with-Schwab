@@ -73,7 +73,7 @@ def build_eod_css(theme_values) -> str:
     ⚠ The tile's colour sits on ``.tile``, NOT on ``.tile .v`` — a specificity
     trap that a first draft walked straight into and a screenshot did not show.
     ``.eod-report .tile .v`` is THREE classes and out-specifies
-    ``.eod-report .neg``, which is two, so the two P&L tiles rendered title
+    ``.eod-report .neg``, which is two, so the two P/L tiles rendered title
     white while still reading as red to the eye; measured,
     ``getComputedStyle(".v.neg").color`` was ``rgb(238,241,246)``. On ``.tile``
     an unsigned value INHERITS the title colour while a signed one is claimed
@@ -157,11 +157,8 @@ def wrap_document(fragment: str, css: str, title: str) -> str:
 
 
 def _money(v) -> str:
-    n = _num(v)
-    if n is None:
-        return "—"  # em dash
-    sign = "-" if n < 0 else ""
-    return f"{sign}${abs(n):,.2f}"
+    from pages import fmt                         # the one money formatter (audit UI-08)
+    return fmt.money(v)
 
 
 def _cell(v) -> str:
@@ -202,7 +199,7 @@ def captured_section(cache) -> str:
             + "</tr>"
         )
     return _table(
-        ["Symbol", "Entry score", "Current", "Drift", "Action", "Open P&L"],
+        ["Symbol", "Entry score", "Current", "Drift", "Action", "Open P/L"],
         rows, empty="No captured signals.")
 
 
@@ -265,7 +262,7 @@ def paper_section(trades_cache, account_cache) -> str:
         summary = (
             '<p class="summary-line">'
             f'Equity {_money(snap.get("equity"))} · '
-            f'Session P&L <span class="{_pn_class(snap.get("session_pnl"))}">'
+            f'Session P/L <span class="{_pn_class(snap.get("session_pnl"))}">'
             f'{_money(snap.get("session_pnl"))}</span> · '
             f'Realized {_money(snap.get("realized_pnl"))} · '
             f'Open unrealized <span class="{_pn_class(snap.get("open_unrealized"))}">'
@@ -290,7 +287,7 @@ def paper_section(trades_cache, account_cache) -> str:
             + "</tr>"
         )
     table = _table(
-        ["Symbol", "Strategy", "Status", "Entry", "Realized P&L"], rows,
+        ["Symbol", "Strategy", "Status", "Entry", "Realized P/L"], rows,
         empty="No paper trades.")
     return summary + table
 
@@ -352,7 +349,7 @@ def normalize_trades(raw, *, kind):
     No entry credit is carried: summed over a period it netted credits received
     against debits paid (a debit is stored as a negative credit), so a book of
     debit trade ideas showed a large negative "credit collected" that read as a
-    loss. Realized P&L is the performance figure."""
+    loss. Realized P/L is the performance figure."""
     out = []
     for t in raw or []:
         t = t or {}
@@ -491,7 +488,7 @@ def performance_table_html(buckets):
             f'<td>{_pct(b.get("win_rate"))}</td>'
             f'<td>{int(b.get("opened", 0))}</td>'
             "</tr>")
-    return _table(["Period", "Realized P&L", "Closed (W-L)", "Win %", "Opened"],
+    return _table(["Period", "Realized P/L", "Closed (W-L)", "Win %", "Opened"],
                   rows, empty="No activity.")
 
 
@@ -508,7 +505,7 @@ def breakdown_table_html(rows):
             f'<td class="{_pn_class(r.get("realized"))}">{_money(r.get("realized"))}</td>'
             f'<td>{_pct(r.get("win_rate"))}</td>'
             "</tr>")
-    return _table(["Group", "Trades", "Open", "Closed", "Realized P&L", "Win %"],
+    return _table(["Group", "Trades", "Open", "Closed", "Realized P/L", "Win %"],
                   body, empty="No trades.")
 
 
@@ -653,7 +650,7 @@ def idea_rows(trades, today, now=None, *, source="trade_idea") -> dict:
 
 
 _IDEA_COLS = ["Posted", "Symbol", "Structure", "Grade", IDEA_ENTRY_COL,
-              IDEA_EXIT_COL, "Reason", "Held", "MAE $", "MAE % of max loss", "P&L"]
+              IDEA_EXIT_COL, "Reason", "Held", "MAE $", "MAE % of max loss", "P/L"]
 
 #: Each idea book's words. A shadow pick was never posted, so its tables say
 #: "Picked" where the posted ideas say "Posted".
@@ -690,7 +687,7 @@ def _idea_table(rows, empty, when="Posted") -> str:
 def idea_section(paper_trades_cache, today, now=None, *, source="trade_idea") -> str:
     """The detail report's "Trade ideas" section (or, with ``source=SHADOW_SOURCE``,
     its "Shadow ideas" section): today's ideas, the ones closed today from earlier
-    days, the open ones at their last mark, then closed P&L for the day / week /
+    days, the open ones at their last mark, then closed P/L for the day / week /
     month. The open trades' unrealized total is its own line and never enters
     those period totals."""
     words = _IDEA_WORDS[source]
@@ -716,7 +713,7 @@ def idea_section(paper_trades_cache, today, now=None, *, source="trade_idea") ->
         + _idea_table(rows["closed_today_earlier"], words["earlier"], when)
         + "<h3>Open now</h3>"
         + _idea_table(rows["open"], words["open"], when)
-        + f'<p class="summary-line">Closed P&amp;L: {totals}</p>'
+        + f'<p class="summary-line">Closed P/L: {totals}</p>'
         + '<p class="summary-line">Open trades, unrealized: '
         f'<span class="{_pn_class(unreal_total)}">{_money(unreal_total)}</span> '
         f'({len(rows["open"])} open; not in the totals above)</p>'
@@ -775,7 +772,7 @@ def _book_now_line(snapshot):
     return (
         '<p class="book-now">'
         f'Equity {_money(s.get("equity"))} · '
-        f'Session P&L <span class="{_pn_class(s.get("session_pnl"))}">{_money(s.get("session_pnl"))}</span> · '
+        f'Session P/L <span class="{_pn_class(s.get("session_pnl"))}">{_money(s.get("session_pnl"))}</span> · '
         f'Open unrealized <span class="{_pn_class(s.get("open_unrealized"))}">{_money(s.get("open_unrealized"))}</span> · '
         f'{int(_num(s.get("open_count"), 0))} open'
         "</p>"
@@ -906,14 +903,14 @@ def summary_fragment(snap: dict, detail_href: str, today=None) -> str:
     idea_day = period_buckets(books["Trade ideas"], today)["daily"]
     shadow_day = period_buckets(books["Shadow ideas"], today)["daily"]
     tiles = "".join([
-        _tile("Paper session P&L", _money(session_pnl), _pn_class(session_pnl)),
+        _tile("Paper session P/L", _money(session_pnl), _pn_class(session_pnl)),
         _tile("Scanner signals", n_scan),
         _tile("Captured signals", n_cap),
         _tile("Paper trades", n_paper),
-        _tile("Trade idea P&L today",
+        _tile("Trade idea P/L today",
               f'{_money(idea_day["realized"])} · {idea_day["closed"]} closed',
               _pn_class(idea_day["realized"])),
-        _tile("Shadow idea P&L today",
+        _tile("Shadow idea P/L today",
               f'{_money(shadow_day["realized"])} · {shadow_day["closed"]} closed',
               _pn_class(shadow_day["realized"])),
     ])
@@ -1016,9 +1013,10 @@ def pick_month(months, current) -> str | None:
 
 
 def day_label(date: str) -> str:
-    """``2026-10-02`` → ``Fri 2 Oct`` for an archive entry. PURE."""
-    d = dt.date.fromisoformat(date)
-    return f"{d.strftime('%a')} {d.day} {d.strftime('%b')}"
+    """``2026-10-02`` → ``Fri Oct 2`` for an archive entry: the app's one day
+    order (``fmt.day``, audit UI-06). PURE."""
+    from pages import fmt
+    return fmt.day(dt.date.fromisoformat(date), weekday=True)
 
 
 def atomic_write_text(path: Path, text: str) -> None:

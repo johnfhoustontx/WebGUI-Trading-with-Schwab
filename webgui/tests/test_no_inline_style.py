@@ -39,7 +39,7 @@ def test_phase3a_pages_have_no_inline_style():
 
 
 # Phase 3b builder/analytic screens: Calculator + Simulator on Tailwind tokens.
-# The Calculator's P&L heatmap grid is a raw ``ui.html()`` HTML string with inline
+# The Calculator's P/L heatmap grid is a raw ``ui.html()`` HTML string with inline
 # ``style=`` attributes (NOT the `.style(` method / Vue `:style=` binding) — so it
 # is out of scope and the guard (which checks `.style(`/`:style=`) still passes.
 PHASE_3B_FILES = ["calculator.py", "simulator.py"]

@@ -32,8 +32,8 @@ def test_friday_data_on_saturday_names_the_session():
     """The reported bug: 'LIVE' at 9pm Saturday over Friday's series."""
     s = F.session_pill([_ts(2026, 8, 14, 15, 0)], now=_ts(2026, 8, 15, 20, 54))
     assert s["live"] is False
-    assert s["text"] == "LAST SESSION · FRI 14 AUG"
-    assert s["short"] == "FRI 14 AUG"
+    assert s["text"] == "LAST SESSION · FRI AUG 14"
+    assert s["short"] == "FRI AUG 14"
 
 
 def test_after_the_close_on_the_same_day_says_closed_not_live():
@@ -65,7 +65,7 @@ def test_a_stale_pill_drops_the_green_and_the_pulse():
     """The dot is an assertion of its own — a pulsing green light says 'arriving
     now' whatever the words beside it say."""
     live = F._live_pill("LIVE · STREAMING", True)
-    stale = F._live_pill("LAST SESSION · FRI 14 AUG", False)
+    stale = F._live_pill("LAST SESSION · FRI AUG 14", False)
     assert "fx-pulse" in live and "fx-pulse" not in stale
     assert F.C["live"] in live and F.C["live"] not in stale
 
@@ -137,7 +137,7 @@ def test_the_net_premium_pill_dates_its_series_and_keeps_the_count():
             "QQQ": [(_ts(2026, 8, 14, 9, i), -4.0) for i in range(5)]}
     html, _ = F.field_panel(rows, ["SPY", "QQQ"], {}, "dollars", "u")
     assert "2 SYMBOLS" in html
-    assert "FRI 14 AUG" in html or "CT" in html
+    assert "FRI AUG 14" in html or "CT" in html
 
 
 def test_skew_mode_keeps_its_percentage_axis():

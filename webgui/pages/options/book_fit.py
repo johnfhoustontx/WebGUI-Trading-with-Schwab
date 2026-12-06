@@ -45,7 +45,7 @@ def short_reason(rung):
     return _SHORT.get(rung.get("code"), "blocked")
 
 
-BAD_QUANTITY = "Quantity must be a whole number of at least 1."
+BAD_QUANTITY = "Contracts must be a whole number of at least 1."
 
 
 def whole_quantity(qty):

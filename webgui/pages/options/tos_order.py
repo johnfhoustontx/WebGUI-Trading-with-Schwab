@@ -185,7 +185,7 @@ def is_monthly(d):
 
 def expiry_text(d):
     """``30 OCT 26`` / ``6 NOV 26``: ThinkorSwim pads no day."""
-    return f"{d.day} {d.strftime('%b %y').upper()}"
+    return f"{d.day} {d.strftime('%b %y').upper()}"   # day-order: ThinkorSwim's syntax
 
 
 def strike_text(k):

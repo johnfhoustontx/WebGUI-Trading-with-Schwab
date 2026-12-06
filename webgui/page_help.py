@@ -763,7 +763,7 @@ every change; the one button, **Rate my trade**, asks for a verdict.
   Contracts** and **Strikes** — rarely changed. IV is re-worked from the chain on
   every load, so a typed IV lasts until the next one.
 - The **six cards** — entry credit/debit, max risk, max return, return on risk,
-  breakeven(s), probability of profit — and the **P&L matrix** under them update
+  breakeven(s), probability of profit — and the **P/L matrix** under them update
   a moment after you stop editing: one row per real strike, one column per date
   from **Now** (today's mark-to-market) to **Exp** (the payoff at expiration),
   green = profit, red = loss, spot row in amber. Calendars price each leg at its
@@ -802,7 +802,7 @@ accelerate price.
 - **Gamma / Charm / Delta / Vanna** — the small tabs at the very top (under the
   page tabs): different lenses on dealer positioning; the **walls** mark likely
   support/resistance. The header names the one you're on, e.g. "Markets ›
-  Dealer Positioning › Gamma". Flow, Net Prem and Open Interest moved to their
+  Dealer Positioning › Gamma". Flow, Net Premium and Open Interest moved to their
   own page, **Net Premium & Flow**, the row under this one.
 - **Bars + heat map** — show ±20 strikes around spot, so the size stays steady as
   the day moves. **Press and hold** the left mouse button on the heat map to read a
@@ -904,12 +904,12 @@ accelerate price.
 Where the options **money** is going today, and where the open contracts sit.
 These three views moved here from Dealer Positioning on 5 December 2026.
 
-- **Net Prem / Flow / Open Interest** — the small tabs at the very top (under the
-  page tabs). The page opens on Net Prem; the address names the tab you are on, so
+- **Net Premium / Flow / Open Interest** — the small tabs at the very top (under the
+  page tabs). The page opens on Net Premium; the address names the tab you are on, so
   a bookmark reopens it.
-- **Symbol dropdown** — Flow and Open Interest are one symbol at a time; Net Prem
+- **Symbol dropdown** — Flow and Open Interest are one symbol at a time; Net Premium
   plots many at once and hides the dropdown.
-- **Net Prem** — the one tab that shows **many symbols at once**: the day's net
+- **Net Premium** — the one tab that shows **many symbols at once**: the day's net
   options premium (call dollars **minus** put dollars) as one line per name,
   from a menu of 28. The group tabs (**Indices & Broad**, **SPDR Sectors**,
   **Mega-caps**) only filter the tick-boxes — your picks **stay selected** when
@@ -935,7 +935,7 @@ These three views moved here from Dealer Positioning on 5 December 2026.
   for the rest). The cells and the put and call bars share one strike axis, and a
   rail on top places the price among the walls and max pain for the expiry you
   click. Open interest updates once a day.
-- **On the website** this page has Net Prem and Flow; Open Interest is the app's
+- **On the website** this page has Net Premium and Flow; Open Interest is the app's
   alone, because its wider chain costs data calls.
 """,
     "/options/simulator": """
@@ -1450,23 +1450,23 @@ engine's positions live on **Paper Account**.
   condor), then **Trade ideas**, then **Shadow ideas**. A frame with no rows is
   not shown.
 - **Each row** is a trade: its strikes, **Expiry**, how many **Contracts**, what
-  you took in at (**Entry**), the **Max loss** if it goes wrong, live **P&L**,
+  you took in at (**Entry**), the **Max loss** if it goes wrong, live **P/L**,
   and when you **Opened** it. A butterfly's middle strike reads `S 2×100C`
   (two contracts), and its detail panel lists both breakevens.
 - **Entry is positive for a credit and negative for a debit** — one column, and
-  the sign tells you which. **P&L** is unrealised while a trade is open and
+  the sign tells you which. **P/L** is unrealised while a trade is open and
   realised once it is closed.
-- **Open P&L updates live** during the regular session (08:30–15:00 CT): every
+- **Open P/L updates live** during the regular session (08:30–15:00 CT): every
   open trade is priced from the option stream every **3 seconds**, the way the
-  Portfolio is, and the count line says *open P&L live from the option stream*.
+  Portfolio is, and the count line says *open P/L live from the option stream*.
   Outside the session, or while the stream is down, it shows the last hourly
   price or the one **Refresh** took.
-- **P&L by account**, in its own frame under the three, totals the ledger — one line each for
+- **P/L by account**, in its own frame under the three, totals the ledger — one line each for
   **My trades**, **Trade idea**, **SPY condor** and **Shadow idea**, plus a
-  **Total**. **Realized P&L** sums the closed and expired trades, **Open P&L** the
+  **Total**. **Realized P/L** sums the closed and expired trades, **Open P/L** the
   open ones, and **Win rate** is the share of closed trades that made money. An
   open trade with no live
-  price yet is left out of Open P&L (a note says how many) rather than counted as
+  price yet is left out of Open P/L (a note says how many) rather than counted as
   zero.
 - **Click a row** to load it into the **detail panel** on the right; its
   **Delete**, **Expected Move**, **Analyze** and **Close trade** buttons sit at
@@ -1502,7 +1502,7 @@ engine's positions live on **Paper Account**.
   below that best. No loss stop. Long options and debit spreads get the same
   trail on top of the rules above, and trade ideas, the daily condor and shadow
   ideas on their own 5-minute marks (shown as **Trailing stop**).
-- **Stop, Stop rule and Target** — the P&L at which this trade closes now, for
+- **Stop, Stop rule and Target** — the P/L at which this trade closes now, for
   the whole position. The stop rises as the trade gains (**Trailing** once the
   trail arms); a dash means no level, so a credit spread shows no stop until its
   trail arms.
@@ -1510,7 +1510,7 @@ engine's positions live on **Paper Account**.
   exception, below): no limit per trade (Settings → Configuration can set one);
   3 positions and $1,500 per symbol; 5 positions and $1,500 per sector;
   5 positions sharing one expiration; and open max loss at most 20% of equity
-  ($25,000 plus your closed trades' realized P&L, so **Delete all closed** moves
+  ($25,000 plus your closed trades' realized P/L, so **Delete all closed** moves
   it). A trade that would break one is not written, and a message on the page you
   sent it from says which limit — plus *Up to N contracts fit* when a smaller size
   would clear them all. The Paper button's order box starts at the size **Send Live Order**
@@ -1589,11 +1589,11 @@ Option Signals, and since 2026-09-11 the once-daily **Income Window** board too.
   trail stops wait out **08:30–08:45** and **14:45–15:00 CT**: the quotes then are
   wide, and on a past sample most break-even stops there booked a loss the stock
   never made. The loss stops still fire.
-- **Stop, Stop rule and Target** — the Open P&L at which the signal closes now.
+- **Stop, Stop rule and Target** — the Open P/L at which the signal closes now.
   The stop starts at the loss stop and rises to **Trailing** once the trail
   arms. The time and delta stops are not shown: they fire on time and delta.
 - **Entry vs Mark** — what you took in against what it would cost to close now;
-  **Open P&L** is the difference, green in profit and red in loss. Entry is
+  **Open P/L** is the difference, green in profit and red in loss. Entry is
   positive for a credit and negative for a debit, so a **Directional** signal
   (see **Style**) shows a negative Entry — that is a debit paid, not a loss.
 - **DTE at entry** and **Entry grade** are frozen at the moment you captured the
@@ -1604,8 +1604,8 @@ Option Signals, and since 2026-09-11 the once-daily **Income Window** board too.
 - Click a row to load it into the **detail panel** on the right; its **Expected
   Move** and **Close signal** buttons sit at the foot of that panel.
 - **The footer** under the table sums the day: how many signals were captured and
-  closed today, the **booked** P&L of today's closes, and the **open** P&L across
-  every signal still running. Open P&L shows a dash, not $0.00, until the signals
+  closed today, the **booked** P/L of today's closes, and the **open** P/L across
+  every signal still running. Open P/L shows a dash, not $0.00, until the signals
   have been priced — hover it to see how many of them carry a live mark.
 - **Nothing is captured outside 8:30–3:00 CT**, and since 2026-10-02 nothing is
   offered then either: a scan that finishes before the bell or after the close
@@ -1656,7 +1656,7 @@ The account behind the automated paper-trading engine.
 This is the **engine's own account** — it opens and closes positions on its own.
 Trades you sent by hand live on **Paper Ledger**.
 
-- **Cards** — equity, cash, P&L, open count, engine status.
+- **Cards** — equity, cash, P/L, open count, engine status.
 - **Run entry / manage cycle** — open new positions from captured signals, or
   re-price and auto-close existing ones. This also runs on its own **at the top of
   each hour, 09:00–14:00 CT** (on a half day, only the hours before its 12:00
@@ -1671,7 +1671,7 @@ Trades you sent by hand live on **Paper Ledger**.
   lifecycle switch is set: once its best profit reaches **25% of the credit**, it
   is closed if it falls **10 points of the credit** below that best, never below
   break-even plus commissions (exit **TRAIL_STOP**).
-- **Stop, Stop rule and Target** — the Open P&L at which the position closes
+- **Stop, Stop rule and Target** — the Open P/L at which the position closes
   now, for all its contracts. With the break-even lifecycle switch on there is
   no Target: the position rides past +50% under its break-even stop. Turn that
   switch off (Settings → Captured trade auto-management) to close at +50%.
@@ -1681,7 +1681,7 @@ Trades you sent by hand live on **Paper Ledger**.
   put's stops would fire exactly when assignment, the point of the wheel, becomes
   likely. The 21-day rule only ever ends a winner early.
 - **The two lines above the tables.** The first is the book's **track record** —
-  closed trades, win rate, realized P&L, profit factor — and it stays blank until
+  closed trades, win rate, realized P/L, profit factor — and it stays blank until
   something has actually closed, because "0.0% win" on an all-open book would say
   it loses rather than that it has no record yet. The second is the book's
   **risk**: net theta in dollars a day (what the book earns for a day passing —
@@ -2079,11 +2079,11 @@ Your **real** Schwab holdings, with context.
   Liquidity** (cash + market value): **Shares** and **Options** apart (price,
   change %, trade price, unrealized P/L in $ and %, day P/L), and a
   credit or debit **spread is one row**, and so is a **butterfly** or an
-  **iron condor** made of two spreads. Live P&L (green gain, red loss), and an
+  **iron condor** made of two spreads. Live P/L (green gain, red loss), and an
   option expiring **today** has its date in amber.
 - **Sectors** — are you over- or under-weight vs the S&P?
 - **Performance** — letter grades per position; click one for advice.
-- P&L streams live. The positions themselves are read again from Schwab every
+- P/L streams live. The positions themselves are read again from Schwab every
   2 minutes in market hours and hourly outside them (Settings → Configuration
   → Portfolio), so a trade you just opened or closed shows within 2 minutes;
   **Refresh** reads them at once and rebuilds the grades.
@@ -2609,7 +2609,7 @@ SUBTAB_HELP: dict[str, dict[str, str]] = {
         "0-DTE": "Short-dated trades — 0 to 4 days to expiration, not only "
                  "today. Credit spreads and the other structures (debit "
                  "spreads, straddles, butterflies, condors) in one table. "
-                 "Fastest decay, highest risk. Check the Exp column: anything "
+                 "Fastest decay, highest risk. Check the Expiry column: anything "
                  "past today is held overnight.",
         "Swing": "Trades 5 to 15 days out — slower decay, more room to be right. "
                  "Credit spreads and the other structures in one table, "
@@ -2680,7 +2680,7 @@ SUBTAB_HELP: dict[str, dict[str, str]] = {
     },
     "/portfolio": {
         "Holdings": "Each account's shares and options, a spread as one row, with "
-                    "live P&L and each stock versus its sector.",
+                    "live P/L and each stock versus its sector.",
         "Sectors": "Your sector weights versus the S&P benchmark (over/under-weight).",
         "Performance": "Per-position letter grades and a composite; click a row for "
                        "advice.",

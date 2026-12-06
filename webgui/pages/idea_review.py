@@ -65,7 +65,7 @@ def archive_weeks(root=None) -> list[str]:
 
 
 def week_label(week: str) -> str:
-    """``2026-W43`` → ``2026-W43 · 19 Oct to 23 Oct``; the bare key for a week
+    """``2026-W43`` → ``2026-W43 · Oct 19 to Oct 23``; the bare key for a week
     the calendar does not have. PURE."""
     try:
         year, wk = week.split("-W")
@@ -73,8 +73,8 @@ def week_label(week: str) -> str:
         fri = dt.date.fromisocalendar(int(year), int(wk), 5)
     except (ValueError, AttributeError):
         return week
-    return (f"{week} · {mon.day} {mon.strftime('%b')} to "
-            f"{fri.day} {fri.strftime('%b')}")
+    from pages import fmt                    # the app's one day order (audit UI-06)
+    return f"{week} · {fmt.day(mon)} to {fmt.day(fri)}"
 
 
 def file_url(week: str) -> str:

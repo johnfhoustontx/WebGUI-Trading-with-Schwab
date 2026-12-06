@@ -615,7 +615,7 @@ def expiry_caption(signal):
     if len(_option_expiries(s.get("legs"))) > 1:
         return None
     exp = s.get("expiration")
-    return f"Exp {_fmt.expiry_with_days(exp)}" if exp else None
+    return f"Expiry {_fmt.expiry_with_days(exp)}" if exp else None
 
 
 def _lines_from_legs(legs):

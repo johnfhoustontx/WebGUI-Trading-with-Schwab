@@ -45,7 +45,7 @@ def test_a_missing_archive_folder_lists_nothing(tmp_path):
 
 
 def test_week_label_names_the_days(tmp_path):
-    assert idea_review.week_label("2026-W43") == "2026-W43 · 19 Oct to 23 Oct"
+    assert idea_review.week_label("2026-W43") == "2026-W43 · Oct 19 to Oct 23"
     # a week the regex allows but the calendar does not has no dates to show
     assert idea_review.week_label("2026-W99") == "2026-W99"
 

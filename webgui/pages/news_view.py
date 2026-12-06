@@ -36,6 +36,8 @@ from zoneinfo import ZoneInfo
 from shared.numeric import finite as _finite  # one shared definition (audit CQ-07)
 from shared.symbols import clean_symbol
 
+from pages import fmt  # the one clock and day order (audit UI-06); imports only math
+
 _CT = ZoneInfo("America/Chicago")   # display zone, and a naive ``now`` (CLAUDE.md)
 VIEW = "news:feed"
 VIEW_PUBLIC = "news:feed_public"
@@ -125,7 +127,7 @@ def _sources(it):
 
 
 def _time(ct):
-    return ct.strftime("%I:%M %p").lstrip("0") if ct else ""
+    return fmt.clock(ct)
 
 
 def _day(ct):
@@ -134,9 +136,9 @@ def _day(ct):
 
 
 def _clock(ct):
-    """``"9:41"`` / ``"16:22"`` - 24-hour, the hour unpadded. A column of
-    times with no AM/PM must not be ambiguous."""
-    return f"{ct.hour}:{ct.minute:02d}"
+    """``"09:41"`` / ``"16:22"``: the app's one 24-hour clock (``fmt.clock``,
+    audit UI-06)."""
+    return fmt.clock(ct)
 
 
 def _stamp(ct, today_ct):
@@ -488,7 +490,7 @@ def _explicitly_not_bootstrap(flag):
 
 
 def _weekday_day(d):
-    return f"{d.strftime('%a %b')} {d.day}"
+    return fmt.day(d, weekday=True)
 
 
 def _date(s):
@@ -501,7 +503,7 @@ def _date(s):
 
 
 def _when_text(at, date):
-    """``"Wed Oct 28 \u00b7 1:00 PM CT"`` for an instant, ``"Mon Oct 5"`` for a date
+    """``"Wed Oct 28 \u00b7 13:00 CT"`` for an instant, ``"Mon Oct 5"`` for a date
     only, ``""`` for neither."""
     when = _dt(at)
     if when is not None:
@@ -537,7 +539,7 @@ AWAITING = "Awaiting the release"
 
 
 def _released_text(last, now):
-    """``"Released 7:30 AM CT"``; the day is named when the release fell on an
+    """``"Released 07:30 CT"``; the day is named when the release fell on an
     earlier Central date than ``now`` (a release can be up to ``actual_fresh_h``
     old, and a bare time would read as today's)."""
     try:
@@ -559,7 +561,7 @@ def indicator_state(ind, now, cfg) -> dict:
     ``released`` (value landed) or ``awaiting`` (not yet); otherwise it is
     ``upcoming``: Actual \u2014, Prior = the latest observation.
 
-    ``status`` is the tile's state line: ``"Released 7:30 AM CT"`` (the
+    ``status`` is the tile's state line: ``"Released 07:30 CT"`` (the
     release's weekday and date added when it fell on an earlier Central day),
     ``AWAITING`` while the value has not landed, ``""`` when upcoming.
 

@@ -39,15 +39,8 @@ _SETTLE_HOUR = 16
 
 def _money(v, signed=False):
     """``$1,234.00`` — a position figure, always to the cent."""
-    v = num(v)
-    if v is None:
-        return NO_READING
-    if abs(v) < 0.005:              # rounds to zero cents: never "-$0.00"
-        return "$0.00"
-    txt = f"${abs(v):,.2f}"
-    if signed:
-        return f"{'+' if v >= 0 else '-'}{txt}"
-    return f"-{txt}" if v < 0 else txt
+    from pages import fmt                         # the one money formatter (audit UI-08)
+    return fmt.money(v, signed=signed)
 
 
 # -- units ---------------------------------------------------------------------

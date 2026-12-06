@@ -238,7 +238,7 @@ class TestTheRankBoardAndTradePlanJoinTheAppLadder:
         assert re.search(r"\bT\.BAR_POS\b", src), screen
 
     def test_the_rank_board_keeps_its_own_signed_readings(self):
-        """The half that must not change: score, expectancy and P&L classes
+        """The half that must not change: score, expectancy and P/L classes
         still come from the pure builders' finite palette."""
         src = _src("trade_board")
         for cls in ("score_class", "exp_class", "pnl_class", "gate_chip",

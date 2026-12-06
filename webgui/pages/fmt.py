@@ -223,12 +223,20 @@ def pct(v, signed=False):
 
 def money(v, signed=False):
     """A dollar total: ``$1,250.00`` / ``-$40.00``; ``signed`` adds the ``+``
-    to a gain and leaves exactly flat unsigned (``$0.00``)."""
+    to a gain and leaves flat unsigned (``$0.00``). The sign is decided AFTER
+    rounding, so a figure that rounds to nothing never reads ``-$0.00``."""
     f = num(v)
     if f is None:
         return NO_READING
-    sign = "-" if f < 0 else ("+" if signed and f > 0 else "")
-    return f"{sign}${abs(f):,.{DECIMALS}f}"
+    body = f"{abs(f):,.{DECIMALS}f}"
+    return f"{_sign(f, body, signed)}${body}"
+
+
+def _sign(f, body, signed):
+    """``-`` / ``+`` / nothing for a figure already rounded to ``body``."""
+    if not body.strip("0.,"):
+        return ""
+    return "-" if f < 0 else ("+" if signed and f > 0 else "")
 
 
 # Largest first. A figure that ROUNDS to 1000 of its unit steps up one unit, so
@@ -253,6 +261,35 @@ def money_short(v, signed=False):
     f = num(v)
     if f is None:
         return NO_READING
-    sign = "-" if f < 0 else ("+" if signed and f > 0 else "")
     text, suffix = scaled(f)
-    return f"{sign}${text}{suffix}"
+    return f"{_sign(f, text, signed)}${text}{suffix}"
+
+
+# ── clocks and days (audit UI-06) ────────────────────────────────────────────
+# One clock on every page, 24-hour (the owner's choice, 2026-12-06), and one day
+# order. The month and weekday names are fixed English: ``strftime("%b")``
+# follows the host's locale.
+_MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun",
+           "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+_WEEKDAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+
+
+def clock(when, seconds=False, zone=False):
+    """``09:05`` / ``09:05:07`` / ``09:05 CT``; ``""`` for no time. The caller
+    converts to Central time first."""
+    if when is None:
+        return ""
+    text = f"{when.hour:02d}:{when.minute:02d}"
+    if seconds:
+        text += f":{when.second:02d}"
+    return text + " CT" if zone else text
+
+
+def day(when, weekday=False, year=False):
+    """``Dec 7`` / ``Mon Dec 7`` / ``Dec 7, 2026``; ``""`` for no day."""
+    if when is None:
+        return ""
+    text = f"{_MONTHS[when.month - 1]} {when.day}"
+    if weekday:
+        text = f"{_WEEKDAYS[when.weekday()]} {text}"
+    return f"{text}, {when.year}" if year else text

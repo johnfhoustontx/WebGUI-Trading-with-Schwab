@@ -586,12 +586,12 @@ def checklist_candidate_for(row_id, by_id, painted):
 
 
 def _short_time(iso):
-    """ISO timestamp -> short local time like '1:32 PM'; '' on failure/None."""
+    """ISO timestamp -> short local time like '13:32'; '' on failure/None."""
     if not iso:
         return ""
     try:
         t = dt.datetime.fromisoformat(iso)
-        return t.strftime("%I:%M %p").lstrip("0")
+        return _fmt.clock(t)
     except Exception:
         return ""
 

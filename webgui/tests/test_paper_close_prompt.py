@@ -2,7 +2,7 @@
 
 You do not pay a debit to close a long call — you RECEIVE a credit, and the
 number the engine wants is the position's value. The label said the opposite, and
-behind it ``close_paper_trade`` booked the P&L with the credit formula (fixed in
+behind it ``close_paper_trade`` booked the P/L with the credit formula (fixed in
 ``paper_trader``), so the wrong word was sitting on top of a wrong number.
 
 ⚠ The rule the repo's copy pass set: a label names what the number is FOR, and a

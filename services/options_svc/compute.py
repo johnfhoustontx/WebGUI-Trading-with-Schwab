@@ -2038,7 +2038,7 @@ def open_income_position(row, qty: int = 1) -> dict:
         except (TypeError, ValueError):
             qty = 0
         if qty < 1:
-            return _reject("bad_quantity", "Quantity must be at least 1 contract.",
+            return _reject("bad_quantity", "Contracts must be at least 1.",
                            symbol=symbol)
 
         if not has_paper_account():
@@ -2728,7 +2728,7 @@ def create_paper_trade(signal: dict, qty: int) -> dict:
         return {"symbol": sig.get("symbol"), "type": sig.get("type"),
                 "expiration": sig.get("expiration"), "qty": _json_safe_scalar(qty),
                 "rungs": [], "status": "error",
-                "message": "Quantity must be a whole number of at least 1."}
+                "message": "Contracts must be a whole number of at least 1."}
     base = {"symbol": sig.get("symbol"), "type": sig.get("type"),
             "expiration": sig.get("expiration"), "qty": n_qty, "rungs": []}
     try:

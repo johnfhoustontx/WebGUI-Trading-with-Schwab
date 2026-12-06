@@ -224,17 +224,8 @@ def tone_class(a):
 
 
 def _money(v):
-    """Compact dollars: $2.13M / $400.00k / $912.00. '' when unusable."""
-    try:
-        v = float(v)
-    except (TypeError, ValueError):
-        return ""
-    a = abs(v)
-    if a >= 999_500:            # rounds to >= $1.00M -> use the M form
-        return f"${v/1e6:.2f}M"
-    if a >= 1e3:
-        return f"${v/1e3:.2f}k"
-    return f"${v:,.2f}"
+    """Compact dollars: $2.13M / $400.00K / $912.00. '' when unusable."""
+    return "" if _fmt.num(v) is None else _fmt.money_short(v)   # audit UI-08
 
 
 def _hiro_money(v):
@@ -717,13 +708,13 @@ def followup_columns():
 
 
 def followup_title(view):
-    """"Previous session · Fri 2 Oct", or the bare heading with no usable date."""
+    """"Previous session · Fri Oct 2", or the bare heading with no usable date."""
     date = view.get("date") if isinstance(view, dict) else None
     try:
         d = _dt.date.fromisoformat(date)
     except (TypeError, ValueError):
         return "Previous session"
-    return f"Previous session · {d.strftime('%a')} {d.day} {d.strftime('%b')}"
+    return f"Previous session · {_fmt.day(d, weekday=True)}"
 
 
 # The kinds whose alerts the service may stamp ``public: False`` today.

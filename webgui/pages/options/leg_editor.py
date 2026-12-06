@@ -550,7 +550,7 @@ def build_leg_editor(container, *, strikes_for, expiries_for, show_premium,
         with ui.row().classes("items-end gap-2 no-wrap leg-row"):
             # Compact widths so the whole row (incl. the remove ✕) fits the
             # Calculator's fixed-width left column and never spills onto the
-            # P&L matrix beside it.
+            # P/L matrix beside it.
             ui.select(["call", "put"], value=leg.get("option_type"), label=lab("Type")) \
                 .classes("w-24").on_value_change(lambda e, i=i: _set_field(i, "option_type", e.value))
             ui.select(["long", "short"], value=leg.get("side"), label=lab("Side")) \

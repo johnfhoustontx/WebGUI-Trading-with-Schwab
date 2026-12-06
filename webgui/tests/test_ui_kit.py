@@ -26,12 +26,12 @@ def test_nothing_published_is_waiting_never_a_time():
 def test_freshness_reads_central_time():
     # 15:42 UTC on 2026-09-18 is 10:42 CDT
     assert kit.freshness("2026-09-18T15:42:00+00:00", _utc(18, 15, 50)) == \
-        ("Updated 10:42 AM CT", "fresh")
+        ("Updated 10:42 CT", "fresh")
 
 
 def test_a_naive_stamp_is_utc_not_local():
     assert kit.freshness("2026-09-18T15:42:00", _utc(18, 15, 50))[0] == \
-        "Updated 10:42 AM CT"
+        "Updated 10:42 CT"
 
 
 def test_a_winter_stamp_reads_central_STANDARD_time():
@@ -41,23 +41,23 @@ def test_a_winter_stamp_reads_central_STANDARD_time():
     a ``CT`` replaced by a fixed ``-5`` offset satisfies the whole suite while
     being wrong for four months of the year — measured: that swap passes all
     5207 tests without this test, and fails only this one with it. In January
-    Central is CST (UTC-6), so 22:03 UTC is 4:03 PM, not the 5:03 PM a fixed
+    Central is CST (UTC-6), so 22:03 UTC is 16:03, not the 17:03 a fixed
     offset gives. The stamp is on every page and on both public origins, so the
     failure would be an hour late everywhere, all winter, with nothing red.
     """
     jan = dt.datetime(2026, 1, 15, 22, 10, tzinfo=UTC)
     assert kit.freshness("2026-01-15T22:03:00+00:00", jan) == \
-        ("Updated 4:03 PM CT", "fresh")
+        ("Updated 16:03 CT", "fresh")
 
 
 def test_a_stamp_from_another_day_names_the_day():
     assert kit.freshness("2026-09-17T20:15:00+00:00", _utc(18, 15, 0)) == \
-        ("Updated Sep 17 3:15 PM CT", "fresh")
+        ("Updated Sep 17 15:15 CT", "fresh")
 
 
 def test_past_the_threshold_is_stale():
     assert kit.freshness("2026-09-18T15:00:00+00:00", _utc(18, 15, 30),
-                         stale_after_sec=600) == ("Stale · updated 10:00 AM CT", "stale")
+                         stale_after_sec=600) == ("Stale · updated 10:00 CT", "stale")
 
 
 def test_no_threshold_means_never_stale():
@@ -73,7 +73,7 @@ def test_a_naive_now_is_utc_as_well():
                           stale_after_sec=600)
     naive = kit.freshness("2026-09-18T15:00:00+00:00",
                           dt.datetime(2026, 9, 18, 15, 30), stale_after_sec=600)
-    assert naive == aware == ("Stale · updated 10:00 AM CT", "stale")
+    assert naive == aware == ("Stale · updated 10:00 CT", "stale")
 
 
 def test_the_scanner_is_not_called_stale_on_a_sunday():
@@ -221,7 +221,7 @@ def test_the_poll_stamps_what_the_bus_reports(monkeypatch):
     with ui.card():
         h = kit.header("Paper Ledger", view="options:paper_trades", _now=lambda: now)
     asyncio.run(h.poll())
-    assert h.stamp.text == "Updated 10:29 AM CT"
+    assert h.stamp.text == "Updated 10:29 CT"
 
 
 def test_a_scheduled_view_that_falls_behind_turns_amber(monkeypatch):
@@ -252,10 +252,10 @@ def test_a_bus_failure_keeps_the_last_stamp_and_still_lets_it_age(monkeypatch):
         h = kit.header("Paper Ledger", view="options:paper_trades", stale=True,
                        _now=lambda: clock["now"])
     asyncio.run(h.poll())
-    assert h.stamp.text == "Updated 10:29 AM CT"
+    assert h.stamp.text == "Updated 10:29 CT"
     clock["now"] = _utc(18, 18, 30)                  # three hours on, still down
     asyncio.run(h.poll())
-    assert h.stamp.text == "Stale · updated 10:29 AM CT"
+    assert h.stamp.text == "Stale · updated 10:29 CT"
     assert theme.TXT_WARN in h.stamp.classes
 
 
@@ -270,7 +270,7 @@ def test_a_view_that_goes_EMPTY_says_waiting_not_the_old_time(monkeypatch):
         h = kit.header("Paper Ledger", view="options:paper_trades",
                        _now=lambda: _utc(18, 15, 30))
     asyncio.run(h.poll())
-    assert h.stamp.text == "Updated 10:29 AM CT"
+    assert h.stamp.text == "Updated 10:29 CT"
     asyncio.run(h.poll())
     assert h.stamp.text == kit.WAITING_TEXT
 
@@ -629,7 +629,7 @@ def test_empty_state_is_one_muted_line():
 
 def test_table_columns_sortable_and_numbers_right():
     cols = [{"name": "symbol", "label": "Symbol", "field": "symbol"},
-            {"name": "pnl", "label": "P&L", "field": "pnl"},
+            {"name": "pnl", "label": "P/L", "field": "pnl"},
             {"name": "actions", "label": "", "field": "actions"}]
     out = kit.table_columns(cols, numeric=("pnl",))
     assert out[0]["sortable"] is True and out[0]["align"] == "left"

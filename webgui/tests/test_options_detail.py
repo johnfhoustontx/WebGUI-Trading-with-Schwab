@@ -603,10 +603,10 @@ def test_contract_lines_share_leg_does_not_make_a_single_expiry_multi():
 
 
 def test_expiry_caption_single_expiry_is_unchanged():
-    assert detail.expiry_caption({"expiration": "2026-10-16"}) == "Exp 2026-10-16"
+    assert detail.expiry_caption({"expiration": "2026-10-16"}) == "Expiry 2026-10-16"
     sig = {"expiration": "2026-10-16",
            "legs": [_stock(), _opt("call", "short", 545.0, "2026-10-16")]}
-    assert detail.expiry_caption(sig) == "Exp 2026-10-16"
+    assert detail.expiry_caption(sig) == "Expiry 2026-10-16"
 
 
 def test_expiry_caption_absent_when_the_legs_carry_their_own_dates():

@@ -13,7 +13,7 @@ def signed_dollar(v):
 
 
 def equity_curve_figure(curve):
-    """Highcharts figure: cumulative-realized EQUITY line + daily-realized P&L columns.
+    """Highcharts figure: cumulative-realized EQUITY line + daily-realized P/L columns.
 
     ``curve`` = ``perf_analytics.equity_curve`` output (``[{date, equity, realized}]``).
     An empty curve yields a valid empty chart (no series data). Dark-navy themed; built
@@ -33,13 +33,13 @@ def equity_curve_figure(curve):
         "yAxis": [
             {"title": {"text": "Equity ($)", "style": {"color": "#8794b4"}},
              "labels": {"style": {"color": "#8794b4"}}, "gridLineColor": "#1b2740"},
-            {"title": {"text": "Daily P&L ($)", "style": {"color": "#8794b4"}},
+            {"title": {"text": "Daily P/L ($)", "style": {"color": "#8794b4"}},
              "labels": {"style": {"color": "#8794b4"}}, "opposite": True,
              "gridLineWidth": 0},
         ],
         "tooltip": {"shared": True, "valueDecimals": 2, "valuePrefix": "$"},
         "series": [
-            {"type": "column", "name": "Daily P&L", "yAxis": 1, "data": daily,
+            {"type": "column", "name": "Daily P/L", "yAxis": 1, "data": daily,
              "color": "#3b82f6", "negativeColor": NEG_HEX, "borderWidth": 0},
             {"type": "line", "name": "Equity", "yAxis": 0, "data": equity,
              "color": POS_HEX, "lineWidth": 2, "marker": {"enabled": False}},

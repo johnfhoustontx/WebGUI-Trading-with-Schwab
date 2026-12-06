@@ -64,7 +64,7 @@ def paper_columns():
     # word for a timestamp regardless. The rename is therefore a SWAP: a reader
     # who knows the old layout sees "Entry" move from a time to a price.
     #
-    # WARNING: "P&L" is NOT renamed to /desk's "OPEN P&L". ``trade_pnl`` returns
+    # WARNING: "P/L" is NOT renamed to /desk's "OPEN P/L". ``trade_pnl`` returns
     # REALIZED for a closed trade, so half these rows are not open at all.
     #
     # "Strategy" and "Contracts" are spelled out where /desk keeps STRAT and QTY:
@@ -75,7 +75,7 @@ def paper_columns():
         ("symbol", "Symbol"), ("strategy", "Strategy"),
         ("strikes", "Strikes"), ("expiration", "Expiry"),
         ("quantity", "Contracts"), ("entry_credit_total", "Entry"),
-        ("max_loss_total", "Max loss"), ("pnl", "P&L"),
+        ("max_loss_total", "Max loss"), ("pnl", "P/L"),
         ("status", "Status"), ("entry_time", "Opened"),
     ]
     # No ``actions`` column: the selected trade's buttons live in the detail
@@ -83,12 +83,12 @@ def paper_columns():
     # row and the icon column's width goes back to the data.
     cols = [{"name": f, "label": lbl, "field": f, "sortable": True, "align": "left"}
             for f, lbl in spec]
-    # Stop, Stop rule and Target sit right after P&L, which they are levels of.
+    # Stop, Stop rule and Target sit right after P/L, which they are levels of.
     at = next(i for i, c in enumerate(cols) if c["name"] == "pnl") + 1
     return cols[:at] + exit_columns.columns() + cols[at:]
 
 
-# P&L cell colors (green profit / red loss / grey flat-or-unknown).
+# P/L cell colors (green profit / red loss / grey flat-or-unknown).
 # The theme's one pair (audit UI-02); these were Material's old defaults.
 PNL_GREEN, PNL_RED, PNL_NEUTRAL, PNL_AMBER = POS_HEX, NEG_HEX, NEUTRAL_HEX, WARN_HEX
 
@@ -117,7 +117,7 @@ def analyze_popup_rows(res):
     rows = []
     pnl = m.get("unrealized_pnl")
     if isinstance(pnl, (int, float)):
-        rows.append(("Unrealized P&L", f"{pnl:+,.2f}", pnl_color(pnl)))
+        rows.append(("Unrealized P/L", f"{pnl:+,.2f}", pnl_color(pnl)))
     pct = m.get("unrealized_pnl_pct")
     if isinstance(pct, (int, float)):
         rows.append(("% of max profit", _fmt.pct(pct, signed=True), PNL_NEUTRAL))
@@ -137,14 +137,14 @@ def analyze_popup_rows(res):
 
 
 def pnl_color(v):
-    """Hex color for a P&L value: green > 0, red < 0, grey for 0 / None."""
+    """Hex color for a P/L value: green > 0, red < 0, grey for 0 / None."""
     if not isinstance(v, (int, float)) or v == 0:
         return PNL_NEUTRAL
     return PNL_GREEN if v > 0 else PNL_RED
 
 
 def pnl_class(v):
-    """Tailwind ``text-[<hex>]`` class for a P&L value (green / red / grey-neutral).
+    """Tailwind ``text-[<hex>]`` class for a P/L value (green / red / grey-neutral).
 
     Note paper's neutral is the theme's grey ``NEUTRAL_HEX`` (NOT '' like captured) — so 0 / None
     always carries a class. Mirrors ``pnl_color``."""
@@ -158,7 +158,7 @@ def status_badge_class(status):
 
 
 def trade_pnl(t):
-    """Display P&L for a ledger trade: realized when closed, live unrealized when
+    """Display P/L for a ledger trade: realized when closed, live unrealized when
     OPEN (attached by the service's reprice). None when unavailable (e.g. an open
     trade not yet repriced / off-hours with no live chain)."""
     t = t or {}
@@ -213,7 +213,7 @@ _TAGS = {"trade_idea": (IDEA_TAG, IDEA_TAG_CLASS),
 DELETE_BODY = "It leaves the ledger for good."
 DELETE_IDEA_BODY = ("It leaves the ledger for good, and the trade drops out of the "
                     "weekly review of trade ideas.")
-DELETE_CLOSED_BODY = ("Their realized P&L leaves the ledger, and the deployment cap's "
+DELETE_CLOSED_BODY = ("Their realized P/L leaves the ledger, and the deployment cap's "
                       "equity moves with it. Closed trade ideas and SPY condors leave "
                       "this list too, but are kept: the ideas for the weekly review "
                       "and the end-of-day report, the condors as their record.")
@@ -310,7 +310,7 @@ def paper_rows(trades):
 
 def ledger_status(trades, live=False):
     """The status line: how many trades on the ledger, how many open, and
-    whether their P&L is live. PURE. Blank for no trades - the empty table
+    whether their P/L is live. PURE. Blank for no trades - the empty table
     says that."""
     trades = list(trades or [])
     if not trades:
@@ -326,11 +326,11 @@ def ledger_status(trades, live=False):
 # stream every few seconds (services/options_svc/ledger_live.py) and publishes
 # just those marks, so the whole Ledger view is not re-sent every few seconds.
 LIVE_VIEW = "options:paper_live"
-LIVE_NOTE = "open P&L live from the option stream"
+LIVE_NOTE = "open P/L live from the option stream"
 
 
 def live_marks(payload) -> dict:
-    """``{trade_id: total P&L}`` from the live view: only real numbers (a bool is
+    """``{trade_id: total P/L}`` from the live view: only real numbers (a bool is
     not one). PURE. An empty or missing view is ``{}``: the page shows the
     Ledger view's own figures, as it did before live marks."""
     marks = (payload or {}).get("marks") if isinstance(payload, dict) else None
@@ -357,7 +357,7 @@ def apply_live(trades, marks):
     return out
 
 
-# ── the P&L summary under the ledger: one row per account ────────────────────
+# ── the P/L summary under the ledger: one row per account ────────────────────
 # The operator's own trades first, then the self-managed books in the order the
 # tags are declared. A source this page does not know reads as the operator's own,
 # exactly as ``tag_of`` already treats it.
@@ -370,12 +370,12 @@ _SUMMARY_PNL = ("realized", "unrealized", "total")
 
 
 def summary_columns():
-    """The summary table's columns. "Open P&L" is the live figure on OPEN trades
-    only, "Realized" the booked figure on the closed ones; the ledger's own "P&L"
+    """The summary table's columns. "Open P/L" is the live figure on OPEN trades
+    only, "Realized" the booked figure on the closed ones; the ledger's own "P/L"
     column mixes the two by row, which is why it is not one of these names."""
     spec = [("account", "Account"), ("trades", "Trades"), ("open", "Open"),
-            ("closed", "Closed"), ("realized", "Realized P&L"),
-            ("unrealized", "Open P&L"), ("total", "Total P&L"),
+            ("closed", "Closed"), ("realized", "Realized P/L"),
+            ("unrealized", "Open P/L"), ("total", "Total P/L"),
             ("win_rate", "Win rate")]
     return [{"name": f, "label": lbl, "field": f, "sortable": False, "align": "left"}
             for f, lbl in spec]
@@ -414,7 +414,7 @@ def pnl_summary(trades):
     """One row per account (My trades, Trade idea, SPY condor, Shadow idea), in
     that order, plus a Total row when there is more than one. PURE. An account
     with no trade on the ledger has no row; no trade at all is an empty list.
-    Realized sums the closed (and expired) trades, Open P&L the open ones that
+    Realized sums the closed (and expired) trades, Open P/L the open ones that
     carry a live mark; an unpriced open trade is counted in ``unpriced``, never
     as zero. Win rate is the share of closed trades with a realized figure that
     made money."""
@@ -430,13 +430,13 @@ def pnl_summary(trades):
 
 def pnl_summary_note(rows):
     """The line under the summary when an open trade has no live mark yet: its
-    P&L is left out of Open P&L rather than read as zero. Blank otherwise."""
+    P/L is left out of Open P/L rather than read as zero. Blank otherwise."""
     rows = rows or []
     n = (rows[-1] if rows else {}).get("unpriced") or 0
     if not n:
         return ""
     return (f"{n} open trade{'s' if n != 1 else ''} not yet priced "
-            f"{'is' if n == 1 else 'are'} left out of Open P&L.")
+            f"{'is' if n == 1 else 'are'} left out of Open P/L.")
 
 
 def dte_from_expiration(exp):
@@ -545,7 +545,7 @@ def close_prompt_label(trade) -> str:
     ⚠ **The two directions close in opposite directions.** A credit spread pays a
     DEBIT to close; a long option or debit vertical RECEIVES a credit — so asking
     a long call for its "Exit debit" named the wrong side of the trade, on top of
-    an engine that then booked the P&L with the credit formula.
+    an engine that then booked the P/L with the credit formula.
 
     Both spell out "per spread", because the ledger stores per-SHARE prices: a
     200 typed where 2.00 belongs books a 100x result that nothing downstream
@@ -593,7 +593,7 @@ def _dress_ledger_table(table):
             {{ props.value == null ? '—' : Number(props.value).toFixed(2) }}
           </q-td>
         ''')
-    # P&L: 2 decimals, signed, green/red/grey (class from _pnl_class).
+    # P/L: 2 decimals, signed, green/red/grey (class from _pnl_class).
     table.add_slot('body-cell-pnl', r'''
       <q-td :props="props" class="text-right">
         <span v-if="props.value == null">—</span>
@@ -618,7 +618,7 @@ def render():
     # analyze_popup_for: the trade whose Analyze BUTTON result pops the dialog;
     # close_field: the exit-price field of the open Close dialog.
     # trades: the last ledger read, so a live-mark repaint needs no fetch.
-    # marks: the live P&L per open trade (``live_marks``), overlaid on ``trades``.
+    # marks: the live P/L per open trade (``live_marks``), overlaid on ``trades``.
     state = {"sel_id": None, "live": {}, "analyze_popup_for": None,
              "close_field": None, "trades": [], "marks": {}}
     # The WEBSITE's build (live.neuralstrike.co) is read-only: none of this
@@ -652,10 +652,10 @@ def render():
                         kit.section_title(title)
                         tables[key] = kit.table(paper_columns(), numeric=_NUMERIC,
                                                 decimals=exit_columns.DECIMALS)
-                # The P&L by account, under the rows it sums.
+                # The P/L by account, under the rows it sums.
                 summary_box = ui.column().classes(f"{CARD} w-full min-w-0 gap-1")
                 with summary_box:
-                    kit.section_title("P&L by account")
+                    kit.section_title("P/L by account")
                     summary_table = kit.table(summary_columns(),
                                               numeric=_SUMMARY_NUMERIC)
                     summary_note = ui.label("").classes(f"text-xs {MUTED}")
@@ -663,7 +663,7 @@ def render():
 
     for table in tables.values():
         _dress_ledger_table(table)
-    # Summary P&L cells: signed, 2 decimals, green/red/grey like the ledger's.
+    # Summary P/L cells: signed, 2 decimals, green/red/grey like the ledger's.
     for _f in _SUMMARY_PNL:
         summary_table.add_slot(f'body-cell-{_f}', r'''
           <q-td :props="props" class="text-right">

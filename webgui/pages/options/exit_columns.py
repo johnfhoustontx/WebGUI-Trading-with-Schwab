@@ -3,13 +3,13 @@ Captured Signals and the paper Account.
 
 The service puts the levels on each OPEN row (``services/options_svc/
 exit_levels.py``, read off the rule engine itself): ``stop_level`` and
-``target_level`` are POSITION P&L in dollars, on the same basis as the row's P&L
-column, so a trade closes when its P&L reaches either. ``stop_kind`` says which
+``target_level`` are POSITION P/L in dollars, on the same basis as the row's P/L
+column, so a trade closes when its P/L reaches either. ``stop_kind`` says which
 stop is in force; it moves as the trade gains (break-even, then the trail).
 
 A dash means no level: a closed row, a Ledger credit trade with no trail armed
 (it has no loss stop), or a position that rides past its target. The time and
-delta stops cannot be shown here: they fire on time and delta, not on P&L.
+delta stops cannot be shown here: they fire on time and delta, not on P/L.
 """
 from pages.fmt import round_or_none as _round
 
@@ -27,7 +27,7 @@ KIND_WORDS = {
 }
 
 
-#: A level is a P&L, so it carries its sign: ``+36.00`` is a stop that locks a
+#: A level is a P/L, so it carries its sign: ``+36.00`` is a stop that locks a
 #: profit, ``-200.00`` one that takes a loss. Two places, a dash for none.
 SIGNED_FORMAT = ("(val) => (val === null || val === undefined || val === '') ? '—' "
                  ": (val > 0 ? '+' : '') + Number(val).toFixed(2)")

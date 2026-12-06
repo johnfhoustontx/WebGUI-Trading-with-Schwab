@@ -29,7 +29,7 @@ def test_paper_columns_have_keys():
 
 
 def test_paper_columns_carry_no_currency_sign():
-    """The older rename this test was written for: Credit$/Risk$/P&L$ dropped
+    """The older rename this test was written for: Credit$/Risk$/P/L$ dropped
     the '$' because dollars are implied by the values. The three labels have
     moved on since (see the column tests at the foot of this file), but that
     point has not — a unit belongs in a header only when the cell would be
@@ -106,14 +106,14 @@ def test_analyze_popup_rows_builds_available_metrics():
                        "target_pct": 65.0, "breakeven": 510.0}}
     rows = paper.analyze_popup_rows(res)
     by_label = {r[0]: r[1] for r in rows}
-    assert by_label["Unrealized P&L"] == "+120.50"
+    assert by_label["Unrealized P/L"] == "+120.50"
     assert by_label["% of max profit"] == "+33.00%"
     assert by_label["Current price"] == "515.76"
     assert by_label["DTE remaining"] == "6"
     assert by_label["Profit target"] == "65.00%"
     assert by_label["Breakeven"] == "510.00"
-    # P&L row carries a green color for a profit.
-    pnl_row = next(r for r in rows if r[0] == "Unrealized P&L")
+    # P/L row carries a green color for a profit.
+    pnl_row = next(r for r in rows if r[0] == "Unrealized P/L")
     assert pnl_row[2] == f"{POS_HEX}"
 
 
@@ -405,7 +405,7 @@ def test_vega_sign_round_trips_through_storage():
 def test_column_labels_say_what_the_cell_holds():
     labels = [c["label"] for c in paper.paper_columns()]
     assert labels == ["Symbol", "Strategy", "Strikes", "Expiry", "Contracts",
-                      "Entry", "Max loss", "P&L", "Stop", "Stop rule", "Target",
+                      "Entry", "Max loss", "P/L", "Stop", "Stop rule", "Target",
                       "Status", "Opened"]
 
 
@@ -434,11 +434,11 @@ def test_max_loss_names_the_quantity_it_holds():
 
 
 def test_the_pnl_column_is_NOT_renamed_to_open_pnl():
-    """/desk renamed its UNREALIZED column to OPEN P&L, and copying that here
+    """/desk renamed its UNREALIZED column to OPEN P/L, and copying that here
     would be wrong: ``trade_pnl`` returns REALIZED for a closed trade, so half
     these rows are not open at all."""
     labels = {c["name"]: c["label"] for c in paper.paper_columns()}
-    assert labels["pnl"] == "P&L"
+    assert labels["pnl"] == "P/L"
 
 
 def test_strategy_and_contracts_are_spelled_out_here():
@@ -678,7 +678,7 @@ def test_delete_closed_confirm_names_the_condor_too():
     assert "condor" in paper.DELETE_CLOSED_BODY.lower()
 
 
-# ── the P&L summary under the ledger, one row per account ────────────────────
+# ── the P/L summary under the ledger, one row per account ────────────────────
 def _closed(base, tid, pnl, status="CLOSED"):
     return {**base, "trade_id": tid, "status": status, "realized_pnl": pnl}
 
@@ -698,7 +698,7 @@ def test_pnl_summary_one_row_per_account_in_a_fixed_order_and_a_total():
     assert (mine["trades"], mine["open"], mine["closed"]) == (2, 1, 1)
     assert mine["realized"] == 100.0 and mine["unrealized"] == -12.5
     assert mine["total"] == 87.5
-    # An EXPIRED trade is a closed one: its realized P&L counts.
+    # An EXPIRED trade is a closed one: its realized P/L counts.
     assert rows[2]["closed"] == 1 and rows[2]["realized"] == -30.0
     total = rows[-1]
     assert (total["trades"], total["open"], total["closed"]) == (5, 2, 3)
@@ -775,7 +775,7 @@ def test_a_live_mark_replaces_an_open_rows_pnl_only():
     rows = [TRADE, {**TRADE, "trade_id": "T2", "status": "CLOSED", "realized_pnl": 40.0}]
     out = paper.apply_live(rows, {"T1": 99.0, "T2": -5.0})
     assert out[0]["unrealized_pnl"] == 99.0
-    assert "unrealized_pnl" not in out[1]               # a closed row shows its realized P&L
+    assert "unrealized_pnl" not in out[1]               # a closed row shows its realized P/L
     assert "unrealized_pnl" not in TRADE                # the cached row is not changed
     assert paper.paper_rows(out)[0]["pnl"] == 99.0 or paper.paper_rows(out)[1]["pnl"] == 99.0
 

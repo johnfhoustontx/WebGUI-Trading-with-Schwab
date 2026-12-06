@@ -68,7 +68,7 @@ GROUP_HELP = {
         "the largest values, then the low colour for the smallest; the heat "
         "map grades between them. Put and Call are also the strike bars on "
         "every tab, the walls, the hedge panel, the gravity well, "
-        "the ridge plot and the contour lines, and the Flow and Net Prem tabs "
+        "the ridge plot and the contour lines, and the Flow and Net Premium tabs "
         "follow them. Restart now restarts the app and the live screens, "
         "which both show these colours.",
 }
@@ -336,7 +336,7 @@ def render():
                     ui.label("Strategy Finder").classes(
                         f"font-semibold text-[{p['title']}] text-[{size(ty['titles'])}]")
                     ui.space()
-                    ui.label("Updated 10:42 AM CT").classes(
+                    ui.label("Updated 10:42 CT").classes(
                         f"text-[{p['muted']}] text-[{size(ty['small'])}]")
                     kit.button("Refresh", kind="secondary", icon="refresh", tokens=tok)
                 with ui.row().classes(f"{tok['CARD']} w-full items-end gap-3 flex-wrap"):
@@ -359,7 +359,7 @@ def render():
                     with ui.element("div").classes(
                             f"{grid} bg-[{p['input_bg']}] text-[{p['icon']}] "
                             "text-[11px] font-semibold"):
-                        for head in ("Symbol", "Strategy", "P&L"):
+                        for head in ("Symbol", "Strategy", "P/L"):
                             ui.label(head)
                     for sym, strat, pnl, key, selected in (
                             ("SPY", "Put credit", "+42.00", "TXT_POS", False),

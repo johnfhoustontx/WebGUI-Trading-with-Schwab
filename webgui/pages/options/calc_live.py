@@ -1,7 +1,7 @@
 """The PUBLIC Calculator (``live.neuralstrike.co/calculator``).
 
 A visitor loads a symbol, builds a position in the leg table, and sees it
-priced against the live market: six metric cards and the P&L matrix, plus Rate
+priced against the live market: six metric cards and the P/L matrix, plus Rate
 my trade. Reached through ``calculator.render(public=True)``, which hands off
 here before the private page builds anything. Design:
 docs/plans/2026-09-21-public-calculator-simulator-design.md, section 3.
@@ -120,8 +120,8 @@ LOAD_PROMPT = "Load a symbol to build a position on its real strikes."
 TYPED_PRICE_NOTE = ("Price is what you paid (long) or received (short), per share. "
                     "Share legs left at 0 are priced at the current share price.")
 PICK_STRIKES = "Pick a strike for every option leg to see it priced."
-TYPE_PRICES_PROMPT = "Type a price for each leg to see the P&L."
-EDIT_PROMPT = "Change any leg or assumption to see the P&L."
+TYPE_PRICES_PROMPT = "Type a price for each leg to see the P/L."
+EDIT_PROMPT = "Change any leg or assumption to see the P/L."
 DEFAULT_WINDOW = {"start": "08:40", "end": "15:00"}
 
 #: The grid's columns with quotes on: exactly the four fields the published
@@ -132,7 +132,7 @@ GRID_COLUMNS = ("delta", "mark", "bid", "ask")
 TOOLS = visitor_limit.Limiter(pt.tools_per_hour)
 MATH = visitor_limit.Limiter(pt.math_per_hour)
 
-#: Rows either side of spot in the P&L matrix - the private page's default.
+#: Rows either side of spot in the P/L matrix - the private page's default.
 _NUM_STRIKES_DEFAULT = 24
 
 
@@ -144,7 +144,7 @@ def intro_text(window, after_hours=False) -> str:
             f"Loading and rating run {window['start']}–{window['end']} CT on "
             "trading days.")
     return ("Build an options position, price it against the market and see its "
-            f"P&L across prices and dates. Nothing is placed anywhere. {when}")
+            f"P/L across prices and dates. Nothing is placed anywhere. {when}")
 
 
 def limit_text(kind) -> str:
@@ -352,7 +352,7 @@ def render():
         matrix_card = ui.column().classes(f"{_t.CARD} w-full min-w-0 gap-2")
         with matrix_card:
             with ui.row().classes("w-full items-center gap-2 no-wrap"):
-                kit.section_title("P&L matrix")
+                kit.section_title("P/L matrix")
                 ui.space()
                 matrix_note = ui.label("").classes(
                     f"{_t.MUTED} text-[10px] tracking-[.14em] truncate min-w-0")

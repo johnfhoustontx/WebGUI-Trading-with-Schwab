@@ -133,7 +133,7 @@ def _credit_breakevens(raw):
 
 
 def _dollars(per_share):
-    return _DASH if per_share is None else f"{per_share * _CONTRACT:.2f}"
+    return _DASH if per_share is None else _fmt.price(per_share * _CONTRACT)   # the shared columns are bare figures (audit UI-08)
 
 
 def credit_rows(signals):

@@ -1704,7 +1704,7 @@ def test_render_gives_every_panel_its_own_placeholder_when_nothing_is_published(
 
 def test_render_with_nothing_published_prints_no_reading_it_did_not_read():
     """The failure this whole page is built to avoid. With every view cold there
-    must be no live-feed claim, no zeroed position count, and no $0.00 P&L —
+    must be no live-feed claim, no zeroed position count, and no $0.00 P/L —
     each of which is a statement a trader could act on."""
     texts = [t for t in _rendered_texts() if t]
     assert not any(t.startswith("Live") for t in texts)
@@ -3415,10 +3415,10 @@ def test_the_desk_help_calls_things_what_the_screen_calls_them():
         assert gone not in text, gone
     for want in ("ceiling", "floor"):
         assert want in text, want
-    # "status" and "open P&L" were the Positions panel's two renamed columns.
+    # "status" and "open P/L" were the Positions panel's two renamed columns.
     # The panel left the Desk, so its bullet and its spoken-alert wording must
     # be gone from the guide too, and the panel that replaced it must be there.
-    for gone in ("- **Positions** —", "open P&L", "newly-opened position",
+    for gone in ("- **Positions** —", "open P/L", "newly-opened position",
                  "what am I holding"):
         assert gone not in text, gone
     for want in ("- **Headlines** —", "All headlines",

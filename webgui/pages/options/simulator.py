@@ -93,7 +93,7 @@ _TILE_VALUE = "text-lg font-semibold tabular-nums leading-tight"
 _TONE_CLASS = {"pos": TXT_POS, "neg": TXT_NEG, "neutral": "text-[#eaf0fb]"}
 _TONE_REMOVE = " ".join(_TONE_CLASS.values())
 
-# Profit / loss payoff palette (What-if) — green profit zone above zero, red loss
+# P/L payoff palette (What-if) — green profit zone above zero, red loss
 # zone below, on the dark dashboard navy. The fills are vertical gradients
 # (strongest at the extremes, fading toward the zero/breakeven line); the faint
 # *_BAND colors wash the full profit/loss half-planes behind the curve.
@@ -107,7 +107,7 @@ _PNL_RED_FILL = {"linearGradient": {"x1": 0, "y1": 0, "x2": 0, "y2": 1},
 _WHATIF_TOOLTIP_JS = (
     "function(){var y=this.y;"
     "var m=Math.abs(y).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});"
-    "return 'Price <b>'+this.x.toFixed(2)+'</b><br/>Profit / loss <b>'"
+    "return 'Price <b>'+this.x.toFixed(2)+'</b><br/>P/L <b>'"
     "+(y<0?'-':'')+'$'+m+'</b>';}"
 )
 _BAND_GREEN = "rgba(52,211,153,0.06)"
@@ -191,7 +191,7 @@ def whatif_figure(df, spot, target_s=None, baseline=None):
         "accessibility": {"enabled": False},
         "legend": {"enabled": False},
         "xAxis": {**_DARK_AXIS, "title": {"text": "Underlying price"}, "plotLines": xplotlines},
-        "yAxis": {**_DARK_AXIS, "title": {"text": "Profit / loss"}, "plotLines": yplotlines,
+        "yAxis": {**_DARK_AXIS, "title": {"text": "P/L"}, "plotLines": yplotlines,
                   "plotBands": yplotbands},
         # Two decimals on both figures, and a loss reads "-$1,317.00" rather than
         # "$-1,317". A formatter is the only way to put the sign before the "$" —
@@ -205,7 +205,7 @@ def whatif_figure(df, spot, target_s=None, baseline=None):
         # crossings via color/negativeColor. Setting an explicit base ``color`` +
         # ``fillColor`` stops Highcharts painting a default-blue base path under the
         # zones.
-        "series": [{"name": "Profit / loss", "type": "area", "data": data,
+        "series": [{"name": "P/L", "type": "area", "data": data,
                     "threshold": 0, "lineWidth": 2, "marker": {"enabled": False},
                     "color": PNL_GREEN, "fillColor": _PNL_GREEN_FILL,
                     "negativeColor": PNL_RED, "negativeFillColor": _PNL_RED_FILL}],
@@ -216,7 +216,7 @@ def whatif_figure(df, spot, target_s=None, baseline=None):
 # question the tab exists to answer), then four Greeks in position units. Rho is
 # left out of the panels (it stays in the payload): it matters least at these
 # tenors, and a seventh panel in the same height crowded all six.
-_REPLAY_PANELS = [("price", "Price"), ("pnl", "Profit / loss"), ("delta", "Delta"),
+_REPLAY_PANELS = [("price", "Price"), ("pnl", "P/L"), ("delta", "Delta"),
                   ("gamma", "Gamma"), ("theta", "Theta per day"), ("vega", "Vega")]
 CURSOR_COLOR = NEG_HEX
 PRICE_COLOR = POS_HEX

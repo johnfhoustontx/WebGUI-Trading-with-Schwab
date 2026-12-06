@@ -1217,7 +1217,7 @@ _GAMMA_HEAT = ConfigFile(
                   "Every other symbol shows every expiration it has. These "
                   "have chains too large to ask for whole and show the "
                   "nearest few instead.", kind="symbols"),
-            Field("open_interest.expiries", "Expirations for those symbols",
+            Field("open_interest.expiries", "Expiries for those symbols",
                   "Nearest first.",
                   kind="int", unit="expirations", min=5, max=40, step=1),
             Field("open_interest.refresh_min", "Wider chain fetched every",
@@ -1778,7 +1778,7 @@ _LISTED_STOCKS = ConfigFile(
 # ─────────────────────────────────────────────────────────────────────────────
 _COMMISSIONS = ConfigFile(
     name="commissions.toml", title="Commissions", icon="payments",
-    summary="Schwab's rates, folded into every P&L and ranking.",
+    summary="Schwab's rates, folded into every P/L and ranking.",
     restart=(OPTIONS,),
     sections=(
         Section("Options", "Per contract, per leg, charged on open and on close.", (
@@ -2761,8 +2761,8 @@ _NOTIFY = ConfigFile(
                   "How often each open idea's result is recomputed from the stock "
                   "price during the session. One quote call per refresh.",
                   kind="int", unit="min", min=5, max=60, step=5),
-            Field("site.live_sec", "Open P&L update",
-                  "How often an open idea's P&L on the site is brought up to the "
+            Field("site.live_sec", "Open P/L update",
+                  "How often an open idea's P/L on the site is brought up to the "
                   "Paper Ledger's live figure in the regular session, and how often "
                   "an open page re-reads it. No Schwab call. The service checks "
                   "every 30 seconds, so less acts as 30. 0 turns it off.",

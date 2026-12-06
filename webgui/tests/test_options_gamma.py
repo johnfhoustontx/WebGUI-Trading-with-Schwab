@@ -359,8 +359,8 @@ def test_json_roundtrip_then_refloat_reproduces_bars():
 # ── Charts refresh (2026-06-16): dark theme, beveled bars, line labels,
 #    relabeled views, heatmap separators/contrast ──────────────────────────────
 def test_view_label_renames_gex_and_dex():
-    assert gamma._view_label("GEX") == "GAMMA"
-    assert gamma._view_label("DEX") == "DELTA"
+    assert gamma._view_label("GEX") == "Gamma"
+    assert gamma._view_label("DEX") == "Delta"
     assert gamma._view_label("Charm") == "Charm"
     assert gamma._view_label("Open Interest") == "Open Interest"
 
@@ -380,7 +380,7 @@ def test_bar_figure_is_transparent_and_beveled_with_friendly_title():
     pt = fig["series"][0]["data"][0]
     assert pt["borderWidth"] >= 1 and pt["borderColor"]        # beveled per-bar border
     assert pt["borderColor"] != pt["color"]                    # darker shade
-    assert "GAMMA" in fig["title"]["text"]                     # friendly label, not "GEX"
+    assert "Gamma" in fig["title"]["text"]                     # friendly label, not "GEX"
 
 
 def test_line_annotations_label_spot_flip_and_call_put_walls():
@@ -3295,8 +3295,8 @@ def test_heatmap_series_count_is_eleven_in_every_value(mode):
 def test_heatmap_title_and_tooltip_name_the_value():
     net = gamma.heatmap_figure(_sided_rows(), "GEX", yrange=[95.0, 105.0])
     size = gamma.heatmap_figure(_sided_rows(), "GEX", yrange=[95.0, 105.0], mode="size")
-    assert net["title"]["text"] == "GAMMA intraday (strike × time)"
-    assert size["title"]["text"] == "GAMMA intraday (strike × time) · Size"
+    assert net["title"]["text"] == "Gamma intraday (strike × time)"
+    assert size["title"]["text"] == "Gamma intraday (strike × time) · Size"
     assert "net {point.value" in net["series"][0]["tooltip"]["pointFormat"]
     assert "size {point.value" in size["series"][0]["tooltip"]["pointFormat"]
 
@@ -3356,9 +3356,9 @@ def test_bar_series_count_is_three_in_every_value(mode):
 
 
 def test_bar_title_names_the_value():
-    assert gamma.bar_figure(SIDED, 100.0)["title"]["text"] == "GAMMA by strike"
+    assert gamma.bar_figure(SIDED, 100.0)["title"]["text"] == "Gamma by strike"
     assert (gamma.bar_figure(SIDED, 100.0, mode="size")["title"]["text"]
-            == "GAMMA by strike · Size")
+            == "Gamma by strike · Size")
 
 
 def test_bars_do_not_write_to_the_grid():
@@ -3653,7 +3653,7 @@ def test_spot_frame_levels_sit_at_their_distance_from_the_current_spot():
 
 def test_spot_frame_title_and_tooltip_say_what_the_axis_is():
     fig = gamma.heatmap_figure(_frame_rows(), "GEX", yrange=_FRAME_YR, **_FRAME)
-    assert fig["title"]["text"] == "GAMMA intraday (distance from spot × time)"
+    assert fig["title"]["text"] == "Gamma intraday (distance from spot × time)"
     assert "from spot" in fig["series"][0]["tooltip"]["pointFormat"]
     assert "Strike" not in fig["series"][0]["tooltip"]["pointFormat"]
 
@@ -3789,7 +3789,7 @@ def test_heatmap_change_since_open():
     # cells are gaps, never drawn as a change from zero.
     assert _cells(fig) == {(0, 100.0): 0.0, (1, 100.0): 2.0, (2, 100.0): 4.0,
                            (3, 100.0): 9.0}
-    assert fig["title"]["text"] == "GAMMA intraday (strike × time) · change since open"
+    assert fig["title"]["text"] == "Gamma intraday (strike × time) · change since open"
     assert "net change {point.value" in fig["series"][0]["tooltip"]["pointFormat"]
     assert len(fig["series"]) == 11
 
@@ -3844,7 +3844,7 @@ def test_bars_show_the_change_the_heatmaps_last_column_shows():
     # 100: 15 - 6 = +9. 101: 0 - 0 = 0. 102: nothing at the open, so no bar.
     assert [(p["x"], p["y"]) for p in pos["data"]] == [(100.0, 9.0), (101.0, 0.0)]
     assert neg["data"] == [] and projected["data"] == []
-    assert fig["title"]["text"] == "GAMMA by strike · change since open"
+    assert fig["title"]["text"] == "Gamma by strike · change since open"
     assert "change" in pos["data"][0]["custom"]["hover"]
     heat = gamma.heatmap_figure(rows, "GEX", yrange=[95.0, 105.0], show="open")
     assert _cells(heat)[(3, 100.0)] == pos["data"][0]["y"]
@@ -3866,7 +3866,7 @@ def test_bars_with_no_basis_yet_draw_nothing_rather_than_the_level():
     data = {"spot": 100.0, "gex": rows[-1][6]}
     fig = gamma.bar_figure(data, 100.0, show="window", change_window_min=30, basis=None)
     assert [s["data"] for s in fig["series"]] == [[], [], []]
-    assert fig["title"]["text"] == "GAMMA by strike · change over 30 min"
+    assert fig["title"]["text"] == "Gamma by strike · change over 30 min"
 
 
 class _FakeEl:

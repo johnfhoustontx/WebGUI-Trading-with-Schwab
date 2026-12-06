@@ -188,7 +188,7 @@ were removed in September 2026 — nothing in the stack talks to those processes
 
 | Feature | Requirement |
 |---------|-------------|
-| **Push notifications** | Gitignored `shared/notifications.json` (template: `shared/notifications.example.json`). Telegram needs a bot token + chat id; Discord needs a channel webhook URL; Google Fi SMS needs your 10-digit Fi number plus a Gmail **App Password**. Each channel self-gates — missing creds are a silent no-op. Env vars override file values. **Per-category on/off** lives in `config/notify.toml` (`[channels.<category>] discord / telegram`, all on by default; Settings → General writes `config/local/notify.toml`), enforced in `shared/notify/channels.discord_target` / `telegram_target` and read at send time (mtime-cached, no restart). The trade idea's optional **Google Calendar event** (`channels.trade_idea.calendar`, `[calendar] calendar_id / lead_min / duration_min`) is created by `shared/notify/gcal.py` with the service-account key `shared/google_calendar_sa.json`; it uses the calendar's own default notification (`reminders.useDefault`). Each **posted** trade idea is also written into the public site by `services/options_svc/site_ideas.py` — `deploy/site/ideas/<day>/<HHMM>-<SYMBOL>.{png,webp}` plus the manifest `deploy/site/ideas.json` (gitignored), keeping the newest `[site] keep_days` posting days (default 6); `deploy/site/assets/ideas.js` draws the home page strip and `ideas.html` from it. Each idea's **result** is the **Paper Ledger row's own** wherever one exists (`idea_ledger.site_rows`, matched on symbol + post time; read every refresh, so it overrides an earlier modelled result): its status (`target`, `stop`, `closed` for a hand close, `expired`, or `open`), and its P&L per contract (`realized_pnl` ÷ quantity, or, while open, the Ledger's LIVE mark where there is a fresh one — `cache:options:paper_live`, the TOTAL ÷ quantity, its `:ts` at most `handlers.SITE_LIVE_MAX_AGE_SEC` (60 s) old, `site_ideas.with_live_marks` — and otherwise the last 5-minute mark), tagged `basis: "ledger"`. Between the full refreshes a LIGHT pass (`site_ideas.refresh_ledger`, `scheduler.site_live_due`) re-reads the Ledger and its live marks every `[site] live_sec` (default 30; 0 = off) in the regular session only, rewriting `ideas.json` and each open `t/<id>/trade.json` where a result moved; it fetches nothing, so the stock price beside the result keeps the full refresh's. It stamps `live_sec` on the manifest and on each trade.json, and `ideas.js` re-reads that file at that cadence (never under 15 s, not in a hidden tab) while a trade on the page is open, swapping each card's result line and badge in place. Only the displayed figure is live: the stop, target and closed result stay `idea_ledger.mark_cycle`'s. A single-option idea's figure is withheld while `config/finder_public.toml [display] show_leg_quotes` is off (status and exit only, `withheld: true`); a multi-leg net is shown. An idea with no Ledger row, or none marked yet, is **modelled** instead, under the app's exit rules (`trade_mgmt.structure_rules`): target = `tp_frac` × the debit (single long option; else max profit) or × the credit; stop = `debit_stop_frac` × the debit, or `stop_mult` × the credit where `loss_rules`. A backspread has no target and no stop and is held to expiry, as the app's tracked rows hold it (`structure_marks.open_ended` with a sold leg). The option is modelled — Black-Scholes (`options_calculator`) at the IV solved from the entry price at the post — on every 1-minute stock bar (`/pricehistory`, incremental from `checked_to`); stop before target, a stop gapped through fills at the bar's open, a target at the level. Unhit ideas settle at intrinsic on the expiry-day daily close. Fully refreshed every `[site] refresh_min` (default 15) inside 08:00–15:15 CT: one batched `/quotes` call plus one minute-history call per symbol with modelled open ideas (a Ledger-backed idea needs only its stock quote, for the move shown beside it). The model reads no option quote; the Ledger's figures come from its own option marks. % = result ÷ max loss. |
+| **Push notifications** | Gitignored `shared/notifications.json` (template: `shared/notifications.example.json`). Telegram needs a bot token + chat id; Discord needs a channel webhook URL; Google Fi SMS needs your 10-digit Fi number plus a Gmail **App Password**. Each channel self-gates — missing creds are a silent no-op. Env vars override file values. **Per-category on/off** lives in `config/notify.toml` (`[channels.<category>] discord / telegram`, all on by default; Settings → General writes `config/local/notify.toml`), enforced in `shared/notify/channels.discord_target` / `telegram_target` and read at send time (mtime-cached, no restart). The trade idea's optional **Google Calendar event** (`channels.trade_idea.calendar`, `[calendar] calendar_id / lead_min / duration_min`) is created by `shared/notify/gcal.py` with the service-account key `shared/google_calendar_sa.json`; it uses the calendar's own default notification (`reminders.useDefault`). Each **posted** trade idea is also written into the public site by `services/options_svc/site_ideas.py` — `deploy/site/ideas/<day>/<HHMM>-<SYMBOL>.{png,webp}` plus the manifest `deploy/site/ideas.json` (gitignored), keeping the newest `[site] keep_days` posting days (default 6); `deploy/site/assets/ideas.js` draws the home page strip and `ideas.html` from it. Each idea's **result** is the **Paper Ledger row's own** wherever one exists (`idea_ledger.site_rows`, matched on symbol + post time; read every refresh, so it overrides an earlier modelled result): its status (`target`, `stop`, `closed` for a hand close, `expired`, or `open`), and its P/L per contract (`realized_pnl` ÷ quantity, or, while open, the Ledger's LIVE mark where there is a fresh one — `cache:options:paper_live`, the TOTAL ÷ quantity, its `:ts` at most `handlers.SITE_LIVE_MAX_AGE_SEC` (60 s) old, `site_ideas.with_live_marks` — and otherwise the last 5-minute mark), tagged `basis: "ledger"`. Between the full refreshes a LIGHT pass (`site_ideas.refresh_ledger`, `scheduler.site_live_due`) re-reads the Ledger and its live marks every `[site] live_sec` (default 30; 0 = off) in the regular session only, rewriting `ideas.json` and each open `t/<id>/trade.json` where a result moved; it fetches nothing, so the stock price beside the result keeps the full refresh's. It stamps `live_sec` on the manifest and on each trade.json, and `ideas.js` re-reads that file at that cadence (never under 15 s, not in a hidden tab) while a trade on the page is open, swapping each card's result line and badge in place. Only the displayed figure is live: the stop, target and closed result stay `idea_ledger.mark_cycle`'s. A single-option idea's figure is withheld while `config/finder_public.toml [display] show_leg_quotes` is off (status and exit only, `withheld: true`); a multi-leg net is shown. An idea with no Ledger row, or none marked yet, is **modelled** instead, under the app's exit rules (`trade_mgmt.structure_rules`): target = `tp_frac` × the debit (single long option; else max profit) or × the credit; stop = `debit_stop_frac` × the debit, or `stop_mult` × the credit where `loss_rules`. A backspread has no target and no stop and is held to expiry, as the app's tracked rows hold it (`structure_marks.open_ended` with a sold leg). The option is modelled — Black-Scholes (`options_calculator`) at the IV solved from the entry price at the post — on every 1-minute stock bar (`/pricehistory`, incremental from `checked_to`); stop before target, a stop gapped through fills at the bar's open, a target at the level. Unhit ideas settle at intrinsic on the expiry-day daily close. Fully refreshed every `[site] refresh_min` (default 15) inside 08:00–15:15 CT: one batched `/quotes` call plus one minute-history call per symbol with modelled open ideas (a Ledger-backed idea needs only its stock quote, for the move shown beside it). The model reads no option quote; the Ledger's figures come from its own option marks. % = result ÷ max loss. |
 | **Facebook and Instagram** | Each **posted** trade idea and each published market report (the `x_post_report` command, after X, whether or not X posts it) also goes to the Facebook Page and the Instagram account (`shared/notify/meta_post.py`), only when it has its own site page (`/t/…`, `/r/…`): Facebook as a link post to the page, Instagram as the page's `card.jpg` (1200 wide) with the caption. **Hashtags** (`shared/meta_text.tags`): the symbol's own tag first (letters and digits only, uppercased: `$SPX` → `#SPX`, `BRK/B` → `#BRKB`), then `config/meta_post.toml [hashtags.<network>] <kind>`, without a repeat ignoring case, cut to `[<network>] max_tags` (Instagram 5, Facebook 2). **Instagram caption**: the body, a blank line, `[caption] link_line_idea` / `link_line_report` with the address written without `https://`, `bio_line`, a blank line, the tags; over `[instagram] max_chars` (2,200) the BODY is cut and ends `…`, never the address or the tags. **Caps**: `[<network>] daily_cap` (20 each) per Central day, counting posted and unknown posts. **Once each**: `cache:options:meta_ideas` / `meta_reports` hold the ids each network has posted or may have; a failed network is tried again only when the same report is enqueued again (market_svc does so on a restart), inside the 45-minute report age gate. An Instagram image is checked `[graph] ig_poll_tries` (5) times, `ig_poll_sec` (2) seconds apart, before it is published; one never ready is a failure and nothing is published. |
 | **Sign-in approval push** | `NTFY_TOPIC` (required) and `NTFY_TOKEN` (optional) in the stack `.env`; settings in `config/login_push.toml` (`enabled`, `server` ntfy.sh, `ttl_sec` 120, `max_pending` 5, `publish_timeout_sec` 5, `priority` 4). With a topic set, an empty code box at sign-in sends an ntfy push whose three numbers link to the gated `/approve-sign-in` page; approving there lets the waiting browser collect its session (`webgui/login_push.py`). No topic = the code is required as before. |
 | **Proxy hardening** | `PROXY_SHARED_SECRET` (**required** by the account routes `/accounts`, `/positions`, `/transactions`: with none set they refuse every caller. The two writes are `/orders/preview`, which only asks Schwab to check an order and is off unless `config/live_orders.toml mode` is `preview` or `live`, and `/orders/place`, which places one, once, and is off unless the mode is `live`) and `PROXY_CORS_ORIGINS` (overrides the local allowlist). See `docs/SECURITY.md`. |
@@ -299,7 +299,7 @@ Redis backbone. No two Tier-2 services talk to each other directly.
 | Redis | 6379 | Cache, pub/sub, command streams. |
 | sentiment_svc | 8210 | Sentiment composite, trend, market regime, rotation, nightly momentum cascade. |
 | options_svc | 8211 | Scans, paper trading, gamma collection, flow alerts, calculator, simulator, expected move, rescue. |
-| portfolio_svc | 8212 | Holdings, sectors, performance, live P&L stream. |
+| portfolio_svc | 8212 | Holdings, sectors, performance, live P/L stream. |
 | trade_svc | 8213 | On-demand single-symbol analysis + deep dive; the daily watchlist dividend pull. |
 | market_svc | 8215 | Live macro-ticker Macro Board (~3 s RTH poll), and its fund tiles' top holdings for the hover card (`cache:market:holdings`, one quote request every 15 s in the session, 300 s outside it). Its /ES, /NQ, /YM and /RTY tiles quote the front-month contract: quarterly (H, M, U, Z), expiring the third Friday of the month or the session before when that Friday is a closure, and switched `[futures] roll_days_before_expiry` days (8) before expiry — `shared/futures.py`. Each published tile also carries `chart_symbol` and `chart_embed` for the hover chart (see *Tile charts (Macro Board)*). |
 | news_svc | 8216 | Market News: polls free public RSS / Google News / Yahoo / SEC EDGAR feeds and the economic calendar (Fed, BLS, BEA, FRED, Nasdaq) into `news.db`. No Schwab, no Claude, no proxy. |
@@ -1467,7 +1467,7 @@ breakevens and PoP 100, and ranked first. Non-finite or absent prices are droppe
 
 ### Payoff: two valuation paths
 
-`payoff_metrics` evaluates P&L at payoff breakpoints (price 0, each strike, 2× the top
+`payoff_metrics` evaluates P/L at payoff breakpoints (price 0, each strike, 2× the top
 strike) and interpolates breakevens on a fine grid.
 
 - **Single-expiry option sets** (every structure that existed before 2026-09-13, plus
@@ -1488,7 +1488,7 @@ strike) and interpolates breakevens on a fine grid.
   structure's capital is the cash it ties up (below).
 
 PoP (`pop_from_payoff`) integrates a **zero-drift normal** over ±6σ,
-`σ = spot · atm_iv · √(max(dte, 0.5)/365)`, counting the prices where that same P&L is
+`σ = spot · atm_iv · √(max(dte, 0.5)/365)`, counting the prices where that same P/L is
 positive; `dte` is the **front** leg's.
 
 **Commission** is round-trip (open + close) **per option contract**:
@@ -1781,7 +1781,7 @@ whose legs share one expiration is valued at intrinsic against the price
 price it waits for the next cycle. A row on two expirations is not valued that
 way. If it is still open then, it is closed `UNMARKABLE` with no `realized_pnl`.
 
-**Results** (`tracked.stats`), per structure over closed rows with a P&L:
+**Results** (`tracked.stats`), per structure over closed rows with a P/L:
 
 ```
 win_pct = 100 x (rows with pnl > 0) / n
@@ -2092,7 +2092,7 @@ quadrant rule as the sentiment RRG.
 
 **Evaluation** (`evaluation.py`): a split-speed scorecard — slow **baselines**
 (relative-strength percentile, technical and fundamental scores) computed at load
-and refreshed on a cadence, plus a fast **live** P&L update per tick —
+and refreshed on a cadence, plus a fast **live** P/L update per tick —
 producing per-position letter grades (Return / Capital / Risk / Entry), a composite,
 annualized return, and drawdown, with advisory suggestions.
 
@@ -2183,7 +2183,7 @@ replay-guarded) gathers and answers on `cache:options:trade_review`:
 
 ```
 advisory    = compute_rescue_adhoc(spec)                 the rescue menu, mark, hold
-gain moves  = only while unrealized P&L > 0
+gain moves  = only while unrealized P/L > 0
   PCS / CCS        roll in k widths, k = 1..roll_steps; same expiry and width;
                    stop when the new short reaches the price; skip a debit roll
                    new max loss = width × 100 × qty − (entry × 100 × qty + roll cash)
@@ -2196,7 +2196,7 @@ gain moves  = only while unrealized P&L > 0
   each with rescue_outcome's worst / best / chance, validated as RescueCandidate
 menu        = gain moves, then the rescue menu in its order, numbered M1 … Mn
 facts       = code-written sentences: trade, market closed (when not
-              market_calendar.is_session_open), entry, mark, P&L before the
+              market_calendar.is_session_open), entry, mark, P/L before the
               commission to close, progress (its earnings line dropped when the
               dossier knows the date), rescue state, hold, spot, flip / walls / net
               gamma sign (dossier), IV, rank, HV, earnings, regime, headlines
@@ -2398,14 +2398,14 @@ assumption, and on multi-week swing structures it is the least accurate input in
 model. **`q = 0`**: no dividend yield, which matters most for SPY/SPX at roughly a 1.3%
 annual yield on longer-dated positions.
 
-## Spread metrics and P&L grid
+## Spread metrics and P/L grid
 
 `calc_summary(legs, strategy, spot, r, iv, T)` returns credit/debit, max
 profit/loss, break-even(s), strike width, and probability of profit — closed-form
 for `PCS`/`CCS`/`IC` and the four single-leg strategies.
 
 `calc_summary_generic(legs, spot, r, iv, T)` covers **any other structure**
-(butterfly, condor, calendar, diagonal, or a hand-edited set): it evaluates net P&L
+(butterfly, condor, calendar, diagonal, or a hand-edited set): it evaluates net P/L
 across a 601-point price grid at the **front (nearest) leg expiry** — calendars price
 the back leg via Black-Scholes at its remaining `T` — and reads **max profit/loss** as
 the curve's extremes, **break-evens** as its zero-crossings, and **PoP** as the
@@ -2416,7 +2416,7 @@ still match that template, else to the generic one (via `strategies.summary_code
 
 `calc_spread_pnl(legs, spot, iv, rate, eval_dates, price_range, expiry_date, iv_adjustment=0, per_leg_expiry=False)`
 re-prices every leg via Black-Scholes at each (price point × evaluation date) and
-sums P&L into the grid that drives the Calculator's P&L matrix. An `iv_adjustment`
+sums P/L into the grid that drives the Calculator's P/L matrix. An `iv_adjustment`
 shifts IV at every point for shock scenarios. With `per_leg_expiry=True` each leg is
 priced at **its own** time-to-expiry per column (`t_leg = leg_T0 − elapsed`), so a
 **calendar/diagonal** shows the back leg retaining value at the front-leg expiry;
@@ -4332,7 +4332,7 @@ The thresholds mirror the manage-cycle stops. Heat is driven by:
 - **Short-strike proximity** — how close the underlying is to the short strike
   (the dominant input; ITM short = high heat).
 - **Short delta** — the short leg's delta as an assignment-probability proxy.
-- **P&L vs credit** — current loss as a fraction of the credit originally taken in.
+- **P/L vs credit** — current loss as a fraction of the credit originally taken in.
 - **DTE** — less time to recover raises heat.
 - **GEX / regime modifiers** — sitting below the dealer **gamma flip** or pinned at a
   **put wall** adjusts heat; the market regime (from the sentiment bridge) nudges it.
@@ -4478,7 +4478,7 @@ rule 5   pnl >= tp_frac  x credit_total     ->   pnl >= -100    TAKE_PROFIT
 ```
 
 Measured on the real function with a $2.00 debit, a healthy long call returns
-**CUT/MONEY_STOP at every P&L from -$199 to +$399**. `recommend` dispatches on
+**CUT/MONEY_STOP at every P/L from -$199 to +$399**. `recommend` dispatches on
 `direction == "DEBIT"` (or a negative `entry_credit`) so no path reaches the
 credit rules with a negative credit.
 
@@ -4509,7 +4509,7 @@ On a $2.00 debit over a $5 width those are **+$150** and **+$100**. An unusable
 `max_profit` (absent, zero, negative, NaN, a string, a bool) falls back to the
 debit rather than making the target unreachable - or, at zero, firing it at
 break-even. `_ledger_exit_ctx` divides `max_profit_total` by quantity, since the
-row stores it already multiplied while the repricer's P&L is per contract.
+row stores it already multiplied while the repricer's P/L is per contract.
 
 **Rule 3 is profit-blind** (`TAKE_PROFIT` ahead, `CUT` behind, code `TIME_EXIT`
 either way - distinct from `TIME_STOP`, which means DTE <= `cut_dte` **and**
@@ -4540,10 +4540,10 @@ Credit rows in the ledger are **not** managed by this pass - giving them the
 credit rules would change how a second book exits, with its own measurement
 attached (the same reason the credit spreads have no `manage_dte`). Three
 absences are skips rather than actions: no mark (a zero would satisfy a
-zero-threshold rule and record a fabricated close price), a P&L with no value to
+zero-threshold rule and record a fabricated close price), a P/L with no value to
 write, and an expired row (`expire_ledger_trades` owns expiry).
 
-⚠ **`close_paper_trade` booked a debit's realized P&L with the credit formula
+⚠ **`close_paper_trade` booked a debit's realized P/L with the credit formula
 until 2026-09-12** - `(entry_credit - exit_debit) x qty x 100`, so a long call
 bought at $2.00 and sold at $3.00 recorded **-$500** against a true **+$100**.
 `exit_debit` is the debit PAID on a credit row and the credit RECEIVED on a debit
@@ -4569,17 +4569,17 @@ stop    =     max(best - trail_giveback x base, be_level)
 exit    when  pnl <= stop, and the mark is not inside a quiet window
 ```
 
-`best` is the highest per-contract P&L the position has marked, this mark
+`best` is the highest per-contract P/L the position has marked, this mark
 included; `base` is the credit x 100 for a credit position and
 `_debit_target_base` for a debit one (max profit, else the debit paid);
 `be_level` is the round-trip commission where the book supplies one, else 0.
 Shipped: `trail_start` 0.25, `trail_giveback` 0.10. The exit code is
 `TRAIL_STOP` (`TRAIL` on the Ledger's self-managed rows), with action
-TAKE_PROFIT when the P&L is positive and CUT otherwise.
+TAKE_PROFIT when the P/L is positive and CUT otherwise.
 
 **Where it sits.** In the credit rules it shares rule 3 with the break-even stop
 and the ladder's lock; the HIGHER of the two stops governs. In the debit rules it
-is rule 1b, after the optional debit stop and before the target. A missing P&L
+is rule 1b, after the optional debit stop and before the target. A missing P/L
 never reaches it as zero.
 
 **Quiet windows** (`quiet_windows`, shipped `08:30-08:45` and `14:45-15:00`
@@ -4608,7 +4608,7 @@ most of the gain; the trail adds about $1 a trade, all on 0-DTE, and nothing at
 end there.
 
 **The Stop and Target columns.** `signal_recommender.exit_levels(ctx)` returns the
-per-contract P&L at which the rules close a position now: `stop` is the highest
+per-contract P/L at which the rules close a position now: `stop` is the highest
 of the money stop (`-stop_mult x credit`, when the structure has loss rules), the
 break-even / ladder lock once `be_armed`, the trail once armed, and a debit's
 `debit_stop_frac` stop; `stop_kind` names it; `target` is `tp_frac x base`, or
@@ -4618,9 +4618,9 @@ builds each book's ctx as its manage cycle does and writes `stop_level`,
 `cache:options:paper_trades`, `cache:options:paper_account` and
 `cache:options:captured`. A self-managed Ledger row shows its own `stop_pnl` /
 `target_pnl` lines, with the trail as the stop once it is higher. A test walks a
-P&L grid and checks `recommend` closes on a P&L stop exactly at or below `stop`
+P/L grid and checks `recommend` closes on a P/L stop exactly at or below `stop`
 and takes the profit exactly at or above `target`. The time stop, the delta stop
-and manage-at-DTE are not P&L levels and are not shown.
+and manage-at-DTE are not P/L levels and are not shown.
 
 # Trade ideas in the Paper Ledger
 
@@ -4688,7 +4688,7 @@ followed. `idea_ledger.mark_cycle` then handles each OPEN idea row in order:
 A mark writes **no `trade_events` row** (about 78 a day per idea would drown the log);
 only a close or an expiry goes through `paper_trader.update_trade` (event + untrack). A
 row that raises is a degrade and counts as skipped; the pass goes on. The page shows the
-recorded mark as the row's P&L at any hour, with no chain fetch, and publishes with
+recorded mark as the row's P/L at any hour, with no chain fetch, and publishes with
 `refresh_paper_trades(reprice=False)` so five-minute publishes never chain-reprice the
 user's rows.
 
@@ -4705,7 +4705,7 @@ the debit **paid** to close a credit row and the value **received** for a debit 
 `structure_marks.pnl_of` x quantity, status `CLOSED` (or `EXPIRED`) with `exit_reason`
 `STOP` / `TARGET` / `EXPIRED`. **No closing commission is taken**: the entry cash already
 carries the round trip. A hand close from the Ledger page (`manual_close`) is `MANUAL` at
-the debit typed in, and its closing P&L lowers the worst point when it is worse;
+the debit typed in, and its closing P/L lowers the worst point when it is worse;
 `delete_closed` leaves idea rows alone, and the per-row Delete is the only way to remove
 one.
 
@@ -4738,9 +4738,9 @@ Rescue and Analyze still read them.
 - **Groups.** Totals and one table per dimension - grade, strategy, trade type, score band
   (`<60`, `60-69`, `70-79`, `80+`, `no score`), hour posted (Central) and symbol - for the
   week and for all time. Each group carries `n`, the target / stop / expired / by-hand
-  counts, win rate (% of rows with `realized_pnl > 0`), average and total P&L, average
+  counts, win rate (% of rows with `realized_pnl > 0`), average and total P/L, average
   `mae_pct`, average hours held and `thin` (`n < min_n`, default 5).
-- **One contract's figures.** Every money figure (realized and unrealized P&L, entry,
+- **One contract's figures.** Every money figure (realized and unrealized P/L, entry,
   exit) is the row's total divided by its `quantity`, so a group's average weighs each
   idea once however many contracts it booked (sizes vary since 2026-11-07); `mae_pnl`
   is per contract already.
@@ -4861,7 +4861,7 @@ day's state and the last decision's `reason`.
 
 `tools/idea_shadow_compare.py --db <trades.db>` opens the store read-only and
 immutable and prints each source's closed rows: n, distinct days, win rate, mean R
-(`realized_pnl / max_loss_total`) and P&L, then by grade.
+(`realized_pnl / max_loss_total`) and P/L, then by grade.
 
 # Market News
 

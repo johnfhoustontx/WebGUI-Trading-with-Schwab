@@ -72,7 +72,7 @@ _NUMERIC = ("credit", "current_value", "max_loss", "unrealized_pnl") + exit_colu
 
 
 def pnl_color(value):
-    """P&L -> text color: green when in profit (>0), red when in loss (<0).
+    """P/L -> text color: green when in profit (>0), red when in loss (<0).
 
     Returns '' for zero / missing / non-numeric so those render uncolored."""
     if isinstance(value, (int, float)):
@@ -84,7 +84,7 @@ def pnl_color(value):
 
 
 def pnl_class(value):
-    """P&L -> Tailwind ``text-[<hex>]`` class (green profit / red loss), or '' for
+    """P/L -> Tailwind ``text-[<hex>]`` class (green profit / red loss), or '' for
     zero / missing / non-numeric (uncolored). Mirrors ``pnl_color``."""
     color = pnl_color(value)
     return f"text-[{color}]" if color else ""
@@ -129,7 +129,7 @@ def captured_columns():
     # defect the Paper Ledger carried in its same-named column, fixed the same
     # way: the sign carries credit-vs-debit.
     #
-    # "Open P&L" is right HERE and wrong on the Paper Ledger, which is not a
+    # "Open P/L" is right HERE and wrong on the Paper Ledger, which is not a
     # drift. A closed signal LEAVES this table (the reason the Status column was
     # dropped above), so every visible row is open. That ledger keeps closed rows
     # and its ``trade_pnl`` returns REALIZED for them.
@@ -143,14 +143,14 @@ def captured_columns():
         ("opened", "Opened"), ("expiration", "Expiry"),
         ("dte", "DTE at entry"), ("credit", "Entry"),
         ("current_value", "Mark"), ("max_loss", "Max loss"),
-        ("unrealized_pnl", "Open P&L"), ("grade", "Entry grade"),
+        ("unrealized_pnl", "Open P/L"), ("grade", "Entry grade"),
     ]
     # No ``actions`` column: the selected signal's buttons live in the detail
     # panel's footer (the 2026-09-19 standard), so nothing acts on an unselected
     # row and the icon column's width goes back to the data.
     cols = [{"name": f, "label": lbl, "field": f, "sortable": True, "align": "left"}
             for f, lbl in spec]
-    # Stop, Stop rule and Target sit right after Open P&L, which they are levels of.
+    # Stop, Stop rule and Target sit right after Open P/L, which they are levels of.
     at = next(i for i, c in enumerate(cols) if c["name"] == "unrealized_pnl") + 1
     return cols[:at] + exit_columns.columns() + cols[at:]
 
@@ -220,10 +220,10 @@ def captured_rows(signals):
 
 # ── Day footer (the four figures under the table) ───────────────────────────
 def open_pnl(signals):
-    """Total unrealized P&L across the OPEN signals — the footer's open figure.
+    """Total unrealized P/L across the OPEN signals — the footer's open figure.
 
     Summed page-side off the very list the table renders, rather than published
-    as its own number, so the footer can never disagree with the P&L column
+    as its own number, so the footer can never disagree with the P/L column
     above it. A signal with no mark yet carries ``unrealized_pnl: None`` and
     contributes nothing.
     """
@@ -236,10 +236,9 @@ def open_pnl(signals):
 
 
 def _money(v):
-    """'+$61.50' / '-$120.00' / '$0.00' — signed except at exactly flat."""
-    amount = _float(v) or 0.0
-    sign = "+" if amount > 0 else ("-" if amount < 0 else "")
-    return f"{sign}${abs(amount):,.2f}"
+    """'+$61.50' / '-$120.00' / '$0.00' — signed except at flat; the em dash
+    for a figure never read, which is not a flat one (audit UI-08)."""
+    return _fmt.money(v, signed=True)
 
 
 def _count(v):
@@ -263,7 +262,7 @@ def footer_cells(day, signals):
     part-cold ``day`` degrades to zeros — a payload published before this
     shipped has no block at all, and the page must still build.
 
-    Only the two P&L figures are coloured: a count has no direction to signal.
+    Only the two P/L figures are coloured: a count has no direction to signal.
 
     **An unpriced book reads as an em dash, not as $0.00.** The persisted view
     carries no marks until a reprice runs (``signal_marks`` is only written by
@@ -290,9 +289,9 @@ def footer_cells(day, signals):
     return [
         {"label": "Opened today", "value": _count(d.get("opened")), "cls": "", "note": ""},
         {"label": "Closed today", "value": _count(d.get("closed")), "cls": "", "note": ""},
-        {"label": "P&L today (booked)", "value": _money(booked),
+        {"label": "P/L today (booked)", "value": _money(booked),
          "cls": pnl_class(booked), "note": ""},
-        {"label": "P&L today (open)", **open_cell},
+        {"label": "P/L today (open)", **open_cell},
     ]
 
 
@@ -477,7 +476,7 @@ def render():
         {{ props.value == null ? '' : Number(props.value).toFixed(2) }}
       </q-td>
     ''')
-    # P&L colored green in profit / red in loss (value stays numeric to sort).
+    # P/L colored green in profit / red in loss (value stays numeric to sort).
     table.add_slot('body-cell-unrealized_pnl', r'''
       <q-td :props="props">
         <span :class="props.row._pnl_class + ' font-semibold'">

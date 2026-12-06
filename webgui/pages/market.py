@@ -332,7 +332,7 @@ _NH_WINDOWS = (("52w", "52 wk"), ("13w", "13 wk"), ("4w", "4 wk"))
 _NH_LINES = (("highs", "New highs"), ("lows", "New lows"))
 _NH_TITLE = "All Stocks"
 _NH_EXCHANGE_NAMES = {"AMEX": "NYSE American"}
-_DASH = "–"
+from pages.fmt import NO_READING as _DASH  # the one missing mark (audit UI-08)  # noqa: E402
 
 
 def new_highs_visible(view, public) -> bool:
@@ -482,7 +482,7 @@ def new_highs_cells(view, today, ts=None, now=None) -> dict:
         stale_label = "AS OF THE CLOSE"
     else:
         aged = _nh_aged(view, ts, now)
-        stale_label = ("AS OF " + aged.strftime("%I:%M %p").lstrip("0") + " CT"
+        stale_label = ("AS OF " + fmt.clock(aged, zone=True)
                        if aged else "")
     return {"title": _NH_TITLE, "rows": rows,
             "labels": [label for _, label in _NH_WINDOWS],
@@ -527,7 +527,7 @@ def holding_text(row):
     change = fmt.pct(row.get("change_pct"), signed=True)
     if row.get("stale"):
         try:
-            change = "last " + _dt.date.fromisoformat(str(row.get("traded"))).strftime("%b %d")
+            change = "last " + fmt.day(_dt.date.fromisoformat(str(row.get("traded"))))
         except ValueError:
             change = "no trades"
     return {"symbol": str(row.get("symbol") or ""),
@@ -546,7 +546,7 @@ def card_footer(holdings):
         parts.append(f"Holdings as of {holdings['as_of']}")
     ts = fmt.num(holdings.get("ts"))
     if ts:
-        parts.append("prices " + _dt.datetime.fromtimestamp(ts, _CT).strftime("%H:%M CT"))
+        parts.append("prices " + fmt.clock(_dt.datetime.fromtimestamp(ts, _CT), zone=True))
     return " · ".join(parts)
 
 

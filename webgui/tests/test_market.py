@@ -628,7 +628,7 @@ def test_new_highs_cells_missing_count_is_dash():
     v = _nh_view()
     del v["counts"]["4w"]["lows"]
     cells = market.new_highs_cells(v, "2026-11-27")
-    assert cells["rows"][1][1] == ["10", "24", "–"]
+    assert cells["rows"][1][1] == ["10", "24", "—"]
     assert cells["rows"][0][1][2] == "266"
 
 
@@ -697,7 +697,7 @@ def test_new_highs_aged_in_the_session_greys_with_its_time():
     v = _nh_view(session="2026-11-24", stale_after_sec=300)
     cells = market.new_highs_cells(v, "2026-11-24", ts=_iso(_ct(10, 0)), now=_ct(10, 6))
     assert cells["stale"] is True
-    assert cells["stale_label"] == "AS OF 10:00 AM CT"
+    assert cells["stale_label"] == "AS OF 10:00 CT"
 
 
 def test_new_highs_fresh_in_the_session():

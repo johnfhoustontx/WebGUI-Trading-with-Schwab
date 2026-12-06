@@ -439,7 +439,7 @@ _COLUMNS = {
         "The date the model recorded this call. Positions are held for the "
         "model's own 20-trading-day horizon and closed on schedule, not on "
         "judgement."),
-    "p&l": (
+    "p/l": (
         "How this position has done since it opened, in percent.\n\n"
         "This is a paper record kept to score the model honestly over time. "
         "No order was ever sent, and there are no commissions or slippage in "

@@ -228,7 +228,7 @@ def test_candidate_card_rows_error_and_empty():
 
 
 def test_candidate_card_close_shows_realized_pnl_not_max_loss():
-    # A full close: show the P&L LOCKED IN, suppress the trivial "Max loss after: $0".
+    # A full close: show the P/L LOCKED IN, suppress the trivial "Max loss after: $0".
     close = _candidate(action="close", label="Sell to close", gross_cash=2150.0,
                        commission=13.0, net_cash=2137.0, realized_pnl=-850.0,
                        new_max_loss=0.0, new_breakeven=None, new_short_delta=None,
@@ -567,7 +567,7 @@ def test_an_applied_rescue_still_reads_as_done():
 def test_at_risk_column_labels_say_what_the_cell_holds():
     labels = [c["label"] for c in rescue.at_risk_columns()]
     assert labels == ["Symbol", "Strategy", "Strikes", "Expiry", "Short delta",
-                      "Open P&L", "Heat", "Risk state"]
+                      "Open P/L", "Heat", "Risk state"]
 
 
 def test_the_expiry_column_is_not_called_a_strike_date():

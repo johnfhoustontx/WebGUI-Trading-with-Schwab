@@ -7,7 +7,7 @@ trades every captured signal, and it had no track record on screen at all.
 
 ⚠ `by_exit_reason` is the new axis, and it is not decoration: replaying the
 profit-lock ladder turned up that `MANUAL_CLOSE` accounts for **+$50,102** of the
-captured book's reported P&L against +$11,664 for every other reason combined,
+captured book's reported P/L against +$11,664 for every other reason combined,
 and that 130 of its 388 rows book exactly the full credit. Split by symbol and
 strategy, that is invisible; split by how a trade ENDED, it is the first row.
 """

@@ -115,7 +115,7 @@ SCREENS = (
            "/options/rescue", kwargs={"public": True}),
     # The THIRD and FOURTH screens that write, and the two share their streams:
     # a visitor's chain and expiration loads go on cmd:tools_public, and the
-    # pricing (the Calculator's P&L and implied IV, the Simulator's sweep) on
+    # pricing (the Calculator's P/L and implied IV, the Simulator's sweep) on
     # cmd:tools_public_math (bus_client.request_public_tool / request_public_math;
     # the live ACL user's tools and math write selectors). ``public=True``
     # hands off to pages/options/calc_live.py / sim_live.py before the private

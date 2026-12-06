@@ -4,7 +4,36 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-06 (**Sixteenth batch of audit fixes: colours that ignored the theme, and small text under WCAG AA (UI-16, UI-07, UI-19).**)
+**Last updated:** 2026-12-06 (**Seventeenth batch of audit fixes: one clock, one money format, one word per idea (UI-06, UI-08, UI-14/15).**)
+
+- **UI-06, one 24-hour clock and one day order.** The owner chose 24-hour.
+  `fmt.clock` (`09:05`, `09:05:07`, `09:05 CT`) and `fmt.day` (`Dec 7`,
+  `Mon Dec 7`, `Dec 7, 2026`) replace the 12-hour clocks (Blog, Macro
+  Board, News, Option Signals, Dealer Positioning, every "Updated …" freshness
+  line) and the day-before-month orders (`Fri 2 Oct` on the Desk, End of Day,
+  Flow's previous session and its status pill, the X Feed, the idea review's
+  week, the trade-idea banner). The Calculator's date columns read `Jan 15`, not
+  `01/15`. ThinkorSwim's paste syntax (`21 NOV 26`) keeps its own order.
+  `test_fmt_clock.py` fails on a 12-hour format or a day-month order in a page.
+- **UI-08, one money formatter.** The private dollar helpers now go through
+  `fmt.money` / `fmt.money_short`: Flow's `$400.00k` reads `$400.00K`, a
+  captured signal never read is `—` rather than `$0.00`, and a figure that
+  rounds to nothing is never `-$0.00` (the sign is decided after rounding, in
+  `fmt` itself). The Macro Board's new highs / lows show the em dash for a
+  missing count, not an en dash. `test_fmt_money.py` fails on a money helper
+  that does not reach `fmt`.
+- **UI-14/15, one word per idea.** The owner's words, now `copy.PNL`,
+  `copy.EXPIRY` and `copy.CONTRACTS`: **P/L** everywhere (was P&L and
+  "Profit / loss"), **Expiry** (the Portfolio column, the detail caption),
+  **Contracts** (the Paper dialog's box and its refusal, which the service
+  sends too). Shortenings spelled out: Percentile, Acceleration,
+  Participation, Alignment (Momentum), Breakeven, Max profit, Max loss
+  (Strategy table). Dealer Positioning's tabs read Gamma, Charm, Delta, Vanna,
+  and Net Premium & Flow's first tab Net Premium; the `?tab=` addresses keep
+  their old slugs (`gamma`, `delta`, `net-prem`). `test_vocabulary.py` guards
+  the set.
+
+**Prior —** 2026-12-06 (**Sixteenth batch of audit fixes: colours that ignored the theme, and small text under WCAG AA (UI-16, UI-07, UI-19).**)
 
 - **UI-16, toasts and badges take the theme's colours.** Quasar's `positive`,
   `negative`, `warning` and `info` were never mapped, so every toast was stock

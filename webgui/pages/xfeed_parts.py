@@ -173,12 +173,13 @@ def compact(n) -> str:
 
 
 def posted_text(ms) -> str:
-    """"Posted Fri 13 Nov 14:05 CT" - the post's own time, Central."""
+    """"Posted Fri Nov 13 14:05 CT" - the post's own time, Central."""
     try:
         d = _dt.datetime.fromtimestamp(int(ms) / 1000, tz=_CT)
     except (TypeError, ValueError, OverflowError, OSError):
         return "Posted —"
-    return f"Posted {d.strftime('%a')} {d.day} {d.strftime('%b %H:%M')} CT"
+    from pages import fmt
+    return f"Posted {fmt.day(d, weekday=True)} {fmt.clock(d)} CT"
 
 
 def account_status(account, now) -> tuple:

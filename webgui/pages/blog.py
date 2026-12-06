@@ -133,12 +133,11 @@ def _moment(iso):
 
 
 def when_text(iso) -> str:
-    """A UTC stamp in Central time: ``Oct 6, 2:03 PM``. ``""`` on junk. PURE."""
+    """A UTC stamp in Central time: ``Oct 6, 14:03``. ``""`` on junk. PURE."""
     local = _moment(iso)
     if local is None:
         return ""
-    clock = local.strftime("%I:%M %p").lstrip("0")
-    return f"{local.strftime('%b')} {local.day}, {clock}"
+    return f"{fmt.day(local)}, {fmt.clock(local)}"
 
 
 def date_text(iso) -> str:

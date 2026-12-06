@@ -173,7 +173,8 @@ def _money(v):
     f = num(v)
     if f is None or f <= 0:
         return ""
-    return f"${f:,.2f}"
+    from ..fmt import money                       # the one money formatter (audit UI-08)
+    return money(f)
 
 
 def _plural(n, one, many=None):
@@ -235,7 +236,7 @@ WIDTH_SENTENCES = {
     # survives that floor to fail this one. Worded anyway - a margin change must
     # not be the thing that ships a raw counter name to the screen.
     "no_positive_ev":
-        "every width that cleared the floors carried a negative expected P&L.",
+        "every width that cleared the floors carried a negative expected P/L.",
 }
 WIDTH_UNRECORDED = "no width was found and the scan recorded no reason."
 

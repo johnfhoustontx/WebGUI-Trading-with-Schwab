@@ -116,7 +116,7 @@ def test_side_labels_read_directionally():
 
 
 def test_detail_cells_are_type_specific():
-    assert flow.alert_detail(_XO) == "$1.20M calls vs $400.00k puts"
+    assert flow.alert_detail(_XO) == "$1.20M calls vs $400.00K puts"
     assert flow.alert_detail(_UOA) == "0DTE 737.00C · 12,400 vol / 1,100 OI (11.27×) · $2.13M"
     assert flow.alert_detail(_GF) == "spot 6,412.00 vs flip 6,400.00"
 
@@ -356,7 +356,7 @@ def test_hiro_detail_treats_non_finite_numbers_as_missing():
 def test_hiro_money_signs_and_scales():
     assert flow._hiro_money(2.4e9) == "$2.40B"
     assert flow._hiro_money(-3.1e8) == "-$310.00M"
-    assert flow._hiro_money(-4_000) == "-$4.00k"
+    assert flow._hiro_money(-4_000) == "-$4.00K"
     assert flow._hiro_money(None) == ""
     assert flow._hiro_money(float("nan")) == ""
 
@@ -924,7 +924,7 @@ def test_followup_fields_cover_every_column():
 
 
 def test_followup_caption_names_the_session_in_words():
-    assert flow.followup_title(_followup([_fu()])) == "Previous session · Fri 2 Oct"
+    assert flow.followup_title(_followup([_fu()])) == "Previous session · Fri Oct 2"
     assert flow.followup_title({"rows": []}) == "Previous session"
 
 

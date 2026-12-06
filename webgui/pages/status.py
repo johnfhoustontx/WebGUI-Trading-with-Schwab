@@ -175,7 +175,7 @@ def component_targets():
     svc_labels = {
         "sentiment": "sentiment_svc (composite + rotation)",
         "options": "options_svc (scan / gamma / paper)",
-        "portfolio": "portfolio_svc (holdings + live P&L)",
+        "portfolio": "portfolio_svc (holdings + live P/L)",
         "trade": "trade_svc (on-demand analysis)",
         "market": "market_svc (macro-ticker dashboard)",
         "news": "news_svc (public news feeds)",

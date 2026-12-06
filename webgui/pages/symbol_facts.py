@@ -65,7 +65,7 @@ _EM_DAYS = {"day": 1, "week": 7}
 
 # ── the three books ──────────────────────────────────────────────────────────
 # (tag, view, list key). The ledger is included here where the Desk leaves it
-# out: the Desk totals a live P&L and the ledger carries no live mark, but a
+# out: the Desk totals a live P/L and the ledger carries no live mark, but a
 # dossier's question is "do I hold anything in this name" — and a Paper-button
 # trade lives only in the ledger.
 BOOK_VIEWS = (

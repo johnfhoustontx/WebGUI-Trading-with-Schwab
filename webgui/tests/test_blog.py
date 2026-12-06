@@ -185,24 +185,24 @@ def test_size_text():
 
 
 def test_when_text_is_central_time():
-    assert page.when_text("2026-10-06T19:03:00+00:00") == "Oct 6, 2:03 PM"
-    assert page.when_text("2026-10-06T19:03:00Z") == "Oct 6, 2:03 PM"
+    assert page.when_text("2026-10-06T19:03:00+00:00") == "Oct 6, 14:03"
+    assert page.when_text("2026-10-06T19:03:00Z") == "Oct 6, 14:03"
     # A naive stamp is UTC, as the bus writes one.
-    assert page.when_text("2026-10-06T19:03:00") == "Oct 6, 2:03 PM"
-    assert page.when_text("2026-01-05T06:00:00+00:00") == "Jan 5, 12:00 AM"
-    assert page.when_text("2026-01-05T18:00:00+00:00") == "Jan 5, 12:00 PM"
+    assert page.when_text("2026-10-06T19:03:00") == "Oct 6, 14:03"
+    assert page.when_text("2026-01-05T06:00:00+00:00") == "Jan 5, 00:00"
+    assert page.when_text("2026-01-05T18:00:00+00:00") == "Jan 5, 12:00"
 
 
 def test_when_text_across_both_clock_changes():
-    # Spring forward, 8 March 2026: 1:59 AM CST is followed by 3:00 AM CDT.
-    assert page.when_text("2026-03-08T07:59:00+00:00") == "Mar 8, 1:59 AM"
-    assert page.when_text("2026-03-08T08:00:00+00:00") == "Mar 8, 3:00 AM"
-    # Fall back, 1 November 2026: 1:30 AM happens twice, an hour apart.
-    assert page.when_text("2026-11-01T06:30:00+00:00") == "Nov 1, 1:30 AM"
-    assert page.when_text("2026-11-01T07:30:00+00:00") == "Nov 1, 1:30 AM"
-    assert page.when_text("2026-11-01T08:30:00+00:00") == "Nov 1, 2:30 AM"
+    # Spring forward, 8 March 2026: 01:59 CST is followed by 03:00 CDT.
+    assert page.when_text("2026-03-08T07:59:00+00:00") == "Mar 8, 01:59"
+    assert page.when_text("2026-03-08T08:00:00+00:00") == "Mar 8, 03:00"
+    # Fall back, 1 November 2026: 01:30 happens twice, an hour apart.
+    assert page.when_text("2026-11-01T06:30:00+00:00") == "Nov 1, 01:30"
+    assert page.when_text("2026-11-01T07:30:00+00:00") == "Nov 1, 01:30"
+    assert page.when_text("2026-11-01T08:30:00+00:00") == "Nov 1, 02:30"
     # The date is Central's too: 03:00 UTC is still the evening before.
-    assert page.when_text("2026-10-07T03:00:00+00:00") == "Oct 6, 10:00 PM"
+    assert page.when_text("2026-10-07T03:00:00+00:00") == "Oct 6, 22:00"
 
 
 @pytest.mark.parametrize("junk", [None, "", "garbage", 5, [], {}, "2026-13-45T00:00:00"])
@@ -745,7 +745,7 @@ def test_junk_views_render_as_an_empty_page(monkeypatch):
 def test_a_draft_card_says_where_it_came_from_and_what_was_removed(monkeypatch):
     p = _Page(monkeypatch, _views(TWO_DRAFTS, THREE_ENTRIES))
     text = " | ".join(p.labels())
-    assert "Uploaded file" in text and "35 KB" in text and "Oct 6, 2:03 PM" in text
+    assert "Uploaded file" in text and "35 KB" in text and "Oct 6, 14:03" in text
     assert "Removed 2 scripts and 1 form." in text
     assert "Removed 2 scripts and 3 event handlers." in text
     assert "One typeface could not be copied" in text

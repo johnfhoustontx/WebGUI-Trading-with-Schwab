@@ -140,7 +140,7 @@ def test_exit_too_few_days_and_none():
 
 def test_exit_columns_use_whole_words():
     labels = " ".join(c["label"] for c in page.exit_columns())
-    for short in ("DTE", "TP", "PnL", "P&L"):
+    for short in ("DTE", "TP", "PnL", "P/L"):
         assert short not in labels
 
 

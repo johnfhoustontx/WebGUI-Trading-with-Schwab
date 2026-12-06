@@ -48,7 +48,8 @@ def _expiry_words(raw) -> str:
         d = _dt.date.fromisoformat(str(raw)[:10])
     except ValueError:
         return ""
-    return f"{d.day} {d.strftime('%b %y')}"
+    from pages import fmt
+    return fmt.day(d, year=True)                 # the app's one day order (audit UI-06)
 
 
 def banner_for(payload, now: _dt.datetime, *, mode: str, prompt: dict,

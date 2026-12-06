@@ -132,7 +132,7 @@ BAD_QTYS = (0, -3, True, False, None, 2.9, "2.5", float("nan"), float("inf"),
 
 
 def test_the_quantity_rule_text_is_the_ledgers_word_for_word():
-    assert book_fit.BAD_QUANTITY == "Quantity must be a whole number of at least 1."
+    assert book_fit.BAD_QUANTITY == "Contracts must be a whole number of at least 1."
 
 
 

@@ -1108,7 +1108,7 @@ def fmt_gex(v):
 
 
 def fmt_money(v):
-    """'$110.00' / '-$40.00' — the shape a P&L wants."""
+    """'$110.00' / '-$40.00' — the shape a P/L wants."""
     f = _finite(v)
     if f is None:
         return _DASH
@@ -1313,7 +1313,7 @@ def flip_side_class(side):
 def signed_class(v):
     """Positive / negative / no-reading text colour for a signed number.
 
-    A missing value gets the MUTED class, not the zero colour — an absent P&L
+    A missing value gets the MUTED class, not the zero colour — an absent P/L
     must not read as a flat one."""
     f = _finite(v)
     if f is None:
@@ -1609,7 +1609,8 @@ def read_header(view, now):
     if view["date"] != now.astimezone(_CT).date().isoformat():
         try:
             day = datetime.strptime(view["date"], "%Y-%m-%d")
-            when = f"{day.strftime('%a')} {day.day} {day.strftime('%b')} · "
+            from pages import fmt as _fmt_day
+            when = f"{_fmt_day.day(day, weekday=True)} · "
         except (TypeError, ValueError):
             when = ""
         return {"state": "stale", "text": f"{when}{slot}",

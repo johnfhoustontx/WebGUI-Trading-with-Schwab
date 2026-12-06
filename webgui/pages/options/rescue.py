@@ -371,7 +371,7 @@ def candidate_card_rows(advisory, leg_prices=True):
     """One display dict per ranked candidate in the advisory (already ordered).
 
     Each: {title, apply_kind, gross_text, commission_text, net_text,
-    realized_text (cash_text or None — the P&L LOCKED IN for close/partial),
+    realized_text (cash_text or None — the P/L LOCKED IN for close/partial),
     metrics [list of 'Label: value' for non-None new_* fields; the trivial
     'Max loss after: $0' is suppressed on a full close], legs, rationale, context,
     warnings, score}. Defensive: advisory with error / no candidates → []."""
@@ -392,7 +392,7 @@ def candidate_card_rows(advisory, leg_prices=True):
             if key == "new_max_loss" and outcome:
                 continue
             # A full close leaves no position → "Max loss after: $0" is trivially
-            # true and reads as "no loss"; the locked-in P&L is shown instead.
+            # true and reads as "no loss"; the locked-in P/L is shown instead.
             if key == "new_max_loss" and action == "close":
                 continue
             try:
@@ -693,8 +693,8 @@ def at_risk_columns():
          "align": "right"},
         # Every row here is an at-risk OPEN position, so this is the Captured
         # Signals case rather than the Paper Ledger one, where closed rows make
-        # "Open P&L" wrong for half the book.
-        {"name": "pnl", "label": "Open P&L", "field": "pnl", "align": "right"},
+        # "Open P/L" wrong for half the book.
+        {"name": "pnl", "label": "Open P/L", "field": "pnl", "align": "right"},
         {"name": "heat", "label": "Heat", "field": "heat", "align": "right"},
         # "Risk state", not "Status": the Paper Ledger's Status column means
         # OPEN/CLOSED, and reusing the word for TESTED/CRITICAL would put one
@@ -781,7 +781,7 @@ def render_candidate_card(container, card, apply_factory=None, footer=None):
                     ui.label("Manual — you place this one yourself") \
                         .classes(f"{MUTED} text-sm")
             # Gross / commission / net cash line (cash_text colors); the
-            # locked-in P&L follows when the action realizes one (close/partial).
+            # locked-in P/L follows when the action realizes one (close/partial).
             with ui.row().classes("items-center gap-4"):
                 # Gross and Net stay: sitting either side of Commission in
                 # one money row makes the pairing self-evident. "Comm" was a
@@ -790,7 +790,7 @@ def render_candidate_card(container, card, apply_factory=None, footer=None):
                          ("Commission", "commission_text"),
                          ("Net", "net_text")]
                 if card.get("realized_text"):
-                    cells.append(("Realized P&L", "realized_text"))
+                    cells.append(("Realized P/L", "realized_text"))
                 for lbl, key in cells:
                     cell = card[key]
                     with ui.row().classes("items-center gap-1"):
@@ -979,7 +979,7 @@ def render(public=False):
                                      :label="props.value ?? '—'"/>
                           </q-td>
                         """)
-                        # P&L + Δ short shown with exactly 2 decimals (kill float tails).
+                        # P/L + Δ short shown with exactly 2 decimals (kill float tails).
                         at_risk_tbl.add_slot("body-cell-pnl", r"""
                           <q-td :props="props" class="text-right">
                             {{ props.value == null ? '—' : Number(props.value).toFixed(2) }}

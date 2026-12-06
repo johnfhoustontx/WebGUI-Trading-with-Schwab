@@ -693,7 +693,7 @@ def test_panel_covered_call_shows_shares_and_per_position_money():
     from pages.options import detail
     s = st.detail_signal(_covered_call())
     assert detail.contract_lines(s) == ["Buy 100 shares", "Sell 545.00 C"]
-    assert detail.expiry_caption(s) == "Exp 2026-10-16"
+    assert detail.expiry_caption(s) == "Expiry 2026-10-16"
     assert detail.cost_row(s) == ("Debit", "$53,616.00 per position")
     assert detail.money_for(s, s["max_loss"]) == "$53,616.00 per position"
 
@@ -711,7 +711,7 @@ def test_panel_butterfly_body_uses_the_tables_quantity_marker():
     from pages.options import detail
     s = st.detail_signal(_butterfly())
     assert detail.contract_lines(s) == ["Buy 95.00 C  /  Sell 2× 100.00 C  /  Buy 105.00 C"]
-    assert detail.expiry_caption(s) == "Exp 2026-10-16"
+    assert detail.expiry_caption(s) == "Expiry 2026-10-16"
     assert detail.breakeven_text(s["breakeven"]) == "$96.30 / $103.70"
 
 

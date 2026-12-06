@@ -30,7 +30,7 @@ from pages.ui_guard import guard
 # ⚠ Imported as a MODULE, not by name: this page already has its own ``_money``
 # (the unsigned account-card formatter — "Equity $24,184.20"), and a
 # ``money as _money`` import was silently shadowed by it, printing the track
-# record's realized P&L without its sign.
+# record's realized P/L without its sign.
 from pages import scorecard as _scorecard
 from . import exit_columns
 from .perf_charts import equity_curve_figure, excursion_text
@@ -48,7 +48,7 @@ from .theme import (BADGE_MUTED, BADGE_NEG, BADGE_POS, CARD, EYEBROW, LABEL,
 # paper-trades ledger / captured views, where the overlay is absent).
 
 def _money(v):
-    return f"${v:,.2f}" if isinstance(v, (int, float)) else "—"
+    return _fmt.money(v)                          # the one money formatter (audit UI-08)
 
 
 def account_cards(snapshot):
@@ -58,8 +58,8 @@ def account_cards(snapshot):
         ("Equity", _money(s.get("equity"))),
         ("Cash", _money(s.get("cash"))),
         ("BP Reserved", _money(s.get("buying_power_reserved"))),
-        ("Session P&L", _money(s.get("session_pnl"))),
-        ("Total P&L", _money(s.get("realized_pnl"))),
+        ("Session P/L", _money(s.get("session_pnl"))),
+        ("Total P/L", _money(s.get("realized_pnl"))),
         ("Open", str(s.get("open_count", 0))),
         ("Engine", "HALTED" if s.get("halted") else "RUNNING"),
     ]
@@ -73,19 +73,19 @@ def position_columns():
     # "Mark", not "CurVal": a casual shortening AND the wrong idea. It is the
     # live price, which is what /desk and Captured Signals call Mark.
     #
-    # "Open P&L": the field IS ``unrealized_pnl``, so these rows are open by
+    # "Open P/L": the field IS ``unrealized_pnl``, so these rows are open by
     # construction - the Captured Signals case, not the Paper Ledger one. The
     # "$" said nothing the number does not.
     spec = [
         ("position_id", "ID"), ("symbol", "Symbol"), ("strategy", "Strategy"),
         ("strikes", "Strikes"), ("expiration", "Expiry"),
         ("quantity", "Contracts"), ("entry_credit", "Entry"),
-        ("current_value", "Mark"), ("unrealized_pnl", "Open P&L"),
+        ("current_value", "Mark"), ("unrealized_pnl", "Open P/L"),
         ("status", "Status"),
     ]
     cols = [{"name": f, "label": lbl, "field": f, "sortable": True, "align": "left"}
             for f, lbl in spec]
-    # Stop, Stop rule and Target sit right after Open P&L, which they are levels of.
+    # Stop, Stop rule and Target sit right after Open P/L, which they are levels of.
     at = next(i for i, c in enumerate(cols) if c["name"] == "unrealized_pnl") + 1
     return cols[:at] + exit_columns.columns() + cols[at:]
 

@@ -70,7 +70,7 @@ class TestCoverage:
         assert missing == []
 
     def test_every_paper_book_column_is_explained(self):
-        missing = [h for h in ("SYMBOL", "SIDE", "AS", "OPENED", "P&L", "STATUS")
+        missing = [h for h in ("SYMBOL", "SIDE", "AS", "OPENED", "P/L", "STATUS")
                    if not th.column_help(h)]
         assert missing == []
 

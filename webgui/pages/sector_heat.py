@@ -16,7 +16,7 @@ month does not glow merely because a month drifts further than a day does.
 
 **Why the ramp is code and not ``config/theme.toml``.** It is a data-driven cell
 map, the category CLAUDE.md explicitly excludes from the config-driven palette
-(alongside the gauge face and the score/heat/P&L zone maps). What a restyle would
+(alongside the gauge face and the score/heat/P/L zone maps). What a restyle would
 actually want to reach — the page ground, the text greys, the amber — *is* in
 ``[sectors]``.
 
@@ -218,7 +218,8 @@ def eyebrow(sector_at):
     stamp = _eastern(sector_at)
     if stamp is None:
         return "MARKET STRUCTURE · AWAITING DATA"
-    return f"MARKET STRUCTURE · {stamp.strftime('%b %d, %Y').upper()}"
+    from pages import fmt
+    return f"MARKET STRUCTURE · {fmt.day(stamp, year=True).upper()}"
 
 
 def _eastern(iso):

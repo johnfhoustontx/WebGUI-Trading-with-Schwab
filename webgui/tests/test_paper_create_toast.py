@@ -77,8 +77,8 @@ def test_our_own_sentence_openers_are_lowered():
         "max_quantity": 0})
     assert text == "Paper ledger: not opened — open risk across the book would reach $5,080 of $5,000."
     assert handoff.paper_result_toast({
-        "status": "error", "message": "Quantity must be a whole number of at least 1."}) == (
-        "Paper ledger: not opened — quantity must be a whole number of at least 1.", "negative")
+        "status": "error", "message": "Contracts must be a whole number of at least 1."}) == (
+        "Paper ledger: not opened — contracts must be a whole number of at least 1.", "negative")
 
 
 def test_nothing_to_say_for_an_empty_payload():

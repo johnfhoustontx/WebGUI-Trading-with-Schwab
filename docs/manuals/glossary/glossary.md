@@ -136,7 +136,7 @@ The greeks measure how an option's price reacts to different things changing.
 
 **Gamma scalping** — Holding long gamma (long options) and repeatedly re-hedging delta as price swings: sell into rallies, buy into dips, bank the difference. You're trying to earn more from the scalps than you pay in theta. The whole trade is a bet that realized volatility beats implied.
 
-**Vega notional** — Dollar P&L per 1-point IV move for a whole position or book, rather than per contract.
+**Vega notional** — Dollar P/L per 1-point IV move for a whole position or book, rather than per contract.
 
 **Bucketed greeks** — Greeks broken out by expiration or strike range instead of summed into one number. A book can look delta-neutral overall while carrying big offsetting risks in the front week and the back month.
 
@@ -392,11 +392,11 @@ These describe what market makers are forced to do to stay hedged, and why that 
 
 **Quiet windows** — 08:30–08:45 and 14:45–15:00 Central, when the app's break-even stop and profit trail wait. Option quotes there are wide: on past data most break-even stops that fired there booked a loss while the stock had barely moved, and half of those drops had recovered by the next mark. The loss, time and delta stops still fire inside them.
 
-**Stop and Target (columns)** — On the Paper Ledger, Captured Signals and the paper Account: the P&L, for the whole position, at which the rules would close it right now. **Stop rule** says which stop is in force (Loss stop, Break-even, Trailing, or an idea's own stop), and the stop rises as the trade gains. Time and delta stops are not P&L levels, so they are not shown there.
+**Stop and Target (columns)** — On the Paper Ledger, Captured Signals and the paper Account: the P/L, for the whole position, at which the rules would close it right now. **Stop rule** says which stop is in force (Loss stop, Break-even, Trailing, or an idea's own stop), and the stop rises as the trade gains. Time and delta stops are not P/L levels, so they are not shown there.
 
 **ADR / OTC line** — An ADR (American depositary receipt) is a US-listed certificate for shares of a foreign company; an OTC line trades over the counter rather than on an exchange. The Macro Board's fund-holdings card uses one of these for a foreign holding. A thinly traded line can sit idle for days and still report a large "move", so a line that has not traded for four days (96 hours) shows its price with its last trade date, and one with no trade on record shows no price.
 
-**P&L attribution** — Breaking down a trade's gain or loss into how much came from direction (delta), from movement (gamma), from time (theta), and from vol (vega). Tells you whether you were right for the reason you thought.
+**P/L attribution** — Breaking down a trade's gain or loss into how much came from direction (delta), from movement (gamma), from time (theta), and from vol (vega). Tells you whether you were right for the reason you thought.
 
 **Payoff diagram** — The chart of profit against underlying price at expiration. Worth sketching before every unfamiliar structure.
 

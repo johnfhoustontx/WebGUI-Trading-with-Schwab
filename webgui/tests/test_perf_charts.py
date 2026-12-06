@@ -15,7 +15,7 @@ def test_equity_curve_figure_maps_series():
     assert fig["xAxis"]["categories"] == ["2026-07-08", "2026-07-09"]
     series = {s["name"]: s for s in fig["series"]}
     assert series["Equity"]["data"] == [24900.0, 24950.0]
-    assert series["Daily P&L"]["data"] == [-100.0, 50.0]
+    assert series["Daily P/L"]["data"] == [-100.0, 50.0]
 
 
 def test_equity_curve_figure_empty_is_valid():

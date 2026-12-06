@@ -1,4 +1,4 @@
-"""Portfolio page (Tier-3 reader) — sector breakdown, vs-sector perf, live P&L.
+"""Portfolio page (Tier-3 reader) — sector breakdown, vs-sector perf, live P/L.
 
 This page holds **no engine call**. The model build (sector breakdown, the four
 sector comparisons, per-symbol baselines), the live quote stream, and all display
@@ -36,7 +36,7 @@ to Schwab: the same Copy buttons as Rescue.
   rebuilds the model and restarts the stream on the fresh holdings.
 
 A version-poll on ``portfolio:positions`` repaints from the cache (the service
-re-publishes on each throttled stream tick, so P&L updates live); the state
+re-publishes on each throttled stream tick, so P/L updates live); the state
 persists across navigation (single-user). The pure display builders
 (``proxy_status``/``stream_status``/``suggestion_text``/``status_line``) are
 unit-tested.
@@ -93,7 +93,7 @@ REVIEW_MOVES_TITLE = "The moves ({n})"
 REVIEW_FACTS_TITLE = "What Claude was given ({n})"
 
 # The proxy up/down and stream live/manual indicators are a STATE reading, not
-# P&L — so they take the app's semantic state colours rather than a palette of
+# P/L — so they take the app's semantic state colours rather than a palette of
 # this page's own. Held as BOTH the hex and the matching Tailwind class because
 # ``proxy_status``/``stream_status`` return a colour and ``*_status_class`` maps
 # it back by comparing against the same constant; building both halves from one
@@ -133,7 +133,7 @@ HOLDINGS_COLS = [
 OPTION_COLS = [
     {"name": "name", "label": "Name", "field": "name", "align": "left"},
     {"name": "strikes", "label": "Strikes", "field": "strikes", "align": "left"},
-    {"name": "expiry", "label": "Expiration", "field": "expiry", "align": "left"},
+    {"name": "expiry", "label": "Expiry", "field": "expiry", "align": "left"},
     {"name": "contracts", "label": "Contracts", "field": "contracts"},
     {"name": "price", "label": "Current price", "field": "price"},
     {"name": "change_pct", "label": "Change %", "field": "change_pct"},

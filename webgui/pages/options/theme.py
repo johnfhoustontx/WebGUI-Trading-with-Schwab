@@ -920,7 +920,7 @@ def gamma_colors(theme):
 # These two views are built as ONE ``ui.html`` fragment each (SVG chart + chrome)
 # rather than from NiceGUI components, so they consume RAW HEXES, not Tailwind
 # token strings — a raw HTML-string fragment is the documented out-of-scope case
-# for the Tailwind-first rule (the same exemption the Calculator's P&L heatmap
+# for the Tailwind-first rule (the same exemption the Calculator's P/L heatmap
 # and the Gamma Explain block already use). Alphas are applied at the use site,
 # so this stays a plain hex vocabulary the Settings colour contract could accept.
 _FLOW_KEYS = ("call", "put", "spot", "call_line", "put_line", "call_deep",
@@ -1231,7 +1231,7 @@ def build_calc_tokens(theme):
 
 
 def build_matrix_tokens(theme):
-    """The P&L matrix's CHROME, as raw CSS colours rather than classes.
+    """The P/L matrix's CHROME, as raw CSS colours rather than classes.
 
     The matrix is ONE raw ``ui.html`` fragment — a few hundred cells built with
     ``.classes()`` would be a few hundred Vue elements — which is the repo's
@@ -1439,7 +1439,7 @@ CALC_EDGE_NEG = _CALC_TOKENS["CALC_EDGE_NEG"]
 CALC_EDGE_ACCENT = _CALC_TOKENS["CALC_EDGE_ACCENT"]
 CALC_EDGE_WARN = _CALC_TOKENS["CALC_EDGE_WARN"]
 
-# ── the P&L matrix's chrome — raw CSS values for a raw-HTML fragment ──────
+# ── the P/L matrix's chrome — raw CSS values for a raw-HTML fragment ──────
 _MATRIX_TOKENS = build_matrix_tokens(THEME)
 MATRIX_HEAD_BG = _MATRIX_TOKENS["MATRIX_HEAD_BG"]
 MATRIX_HEAD_RULE = _MATRIX_TOKENS["MATRIX_HEAD_RULE"]

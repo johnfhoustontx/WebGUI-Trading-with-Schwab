@@ -69,9 +69,9 @@ def freshness(ts, now, stale_after_sec=None):
     if now.tzinfo is None:          # read like a stamp: naive means UTC
         now = now.replace(tzinfo=_dt.timezone.utc)
     local = when.astimezone(CT)
-    clock = local.strftime("%I:%M %p").lstrip("0")
+    clock = _fmt.clock(local)
     if local.date() != now.astimezone(CT).date():
-        clock = f"{local.strftime('%b')} {local.day} {clock}"
+        clock = f"{_fmt.day(local)} {clock}"
     clock += " CT"
     if stale_after_sec is not None and (now - when).total_seconds() > stale_after_sec:
         return f"Stale · updated {clock}", "stale"

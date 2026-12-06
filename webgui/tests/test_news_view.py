@@ -17,9 +17,9 @@ def _it(i, *, tickers=(), source="MarketWatch", sources=None, hours_ago=0.5, pub
 
 def test_rows_are_shaped_for_display_in_ct():
     # Central time, the app's convention (2026-09-26 coordinator decision; the
-    # plan's value here was the ET "8:30 PM").
+    # plan's value here was the ET "20:30").
     r = nv.rows({"items": [_it(1, tickers=["NVDA"])]}, now=NOW)[0]
-    assert r["time"] == "7:30 PM"          # 00:30 UTC → 19:30 CDT
+    assert r["time"] == "19:30"          # 00:30 UTC → 19:30 CDT
     assert r["tickers"] == ["NVDA"] and r["sources"] == ["MarketWatch"]
 
 
@@ -48,14 +48,14 @@ def test_morning_time_has_no_leading_zero_and_carries_the_day():
     it = _it(1)
     it["published_at"] = "2026-09-25T13:05:00+00:00"      # 08:05 CT
     r = nv.rows({"items": [it]}, now=NOW)[0]
-    assert r["time"] == "8:05 AM" and r["day"] == "Sep 25"
+    assert r["time"] == "08:05" and r["day"] == "Sep 25"
 
 
 def test_naive_published_at_is_read_as_utc():
     it = _it(1)
     it["published_at"] = "2026-09-26T00:30:00"
     r = nv.rows({"items": [it]}, now=NOW)[0]
-    assert r["time"] == "7:30 PM"
+    assert r["time"] == "19:30"
     assert r["age_min"] == 30
 
 
@@ -229,12 +229,12 @@ def test_a_naive_now_is_central_time():
     it["published_at"] = "2026-09-26T00:30:00+00:00"
     r = nv.rows({"items": [it]}, now=naive_now)[0]
     assert r["age_min"] == 30
-    assert r["today"] is True and r["when"] == "7:30 PM"
+    assert r["today"] is True and r["when"] == "19:30"
 
 
 def test_today_item_shows_the_time_alone():
     r = nv.rows({"items": [_it(1)]}, now=NOW)[0]
-    assert r["today"] is True and r["when"] == "7:30 PM" and r["day"] == "Sep 25"
+    assert r["today"] is True and r["when"] == "19:30" and r["day"] == "Sep 25"
 
 
 def test_an_item_three_hours_old_can_be_yesterday_in_ct():
@@ -244,15 +244,15 @@ def test_an_item_three_hours_old_can_be_yesterday_in_ct():
     r = nv.rows({"items": [it]}, now=now)[0]
     assert r["age_min"] == 180
     assert r["today"] is False
-    assert r["time"] == "10:00 PM" and r["day"] == "Sep 25"
-    assert r["when"] == "Sep 25 10:00 PM"
+    assert r["time"] == "22:00" and r["day"] == "Sep 25"
+    assert r["when"] == "Sep 25 22:00"
 
 
 def test_day_is_not_zero_padded():
     it = _it(1)
     it["published_at"] = "2026-09-05T13:05:00+00:00"                # 08:05 CT Sep 5
     r = nv.rows({"items": [it]}, now=NOW)[0]
-    assert r["day"] == "Sep 5" and r["today"] is False and r["when"] == "Sep 5 8:05 AM"
+    assert r["day"] == "Sep 5" and r["today"] is False and r["when"] == "Sep 5 08:05"
 
 
 def test_undated_row_is_not_today_and_has_no_when():
@@ -298,7 +298,15 @@ def test_news_view_imports_only_stdlib_and_shared_symbols():
     # pinned by test_numeric_tier1.py); the page's _finite is bound to it.
     # shared.news_format joined it the same day (no imports at all, pinned by
     # test_news_format_tier1.py): the page's _money is the service's.
-    allowed = {"shared.symbols", "shared.numeric", "shared.news_format"}
+    # pages.fmt joined on 2026-12-06 (audit UI-06): the one 24-hour clock and
+    # day order. It imports only math, pinned below.
+    allowed = {"shared.symbols", "shared.numeric", "shared.news_format", "pages"}
+    fmt_src = (pathlib.Path(__file__).resolve().parents[1] / "pages" / "fmt.py").read_text(
+        encoding="utf-8")
+    fmt_imports = {a.name for n in ast.walk(ast.parse(fmt_src)) if isinstance(n, ast.Import)
+                   for a in n.names}
+    assert fmt_imports <= {"math", "datetime"} and "ImportFrom" not in {
+        type(n).__name__ for n in ast.walk(ast.parse(fmt_src))}
     bad = {m for m in found
            if m not in allowed and m.split(".")[0] not in sys.stdlib_module_names
            # CPython generates this one per platform at build time, so it is
@@ -331,11 +339,11 @@ def test_today_is_the_central_date_not_the_eastern_one():
     it = _it(1)
     it["published_at"] = "2026-09-26T04:30:00+00:00"                # 23:30 CT Sep 25
     r = nv.rows({"items": [it]}, now=now)[0]
-    assert r["today"] is True and r["when"] == "11:30 PM" and r["day"] == "Sep 25"
+    assert r["today"] is True and r["when"] == "23:30" and r["day"] == "Sep 25"
     # And the Central midnight, not the Eastern one, starts a new day.
     now = dt.datetime(2026, 9, 26, 5, 15, tzinfo=dt.timezone.utc)   # 00:15 CT Sep 26
     r = nv.rows({"items": [it]}, now=now)[0]
-    assert r["today"] is False and r["when"] == "Sep 25 11:30 PM"
+    assert r["today"] is False and r["when"] == "Sep 25 23:30"
 
 
 def test_trending_skips_yahoo_per_ticker_items():
@@ -496,21 +504,21 @@ def test_no_future_release_says_so():
 
 def test_next_release_renders_central_or_date_only():
     s = nv.indicator_state(IND, now=NOW, cfg=CALCFG)
-    assert s["next"] == "Wed Oct 14 · 7:30 AM CT"
+    assert s["next"] == "Wed Oct 14 · 07:30 CT"
     s = nv.indicator_state({**IND, "next_release_at": None, "next_date": "2026-10-05"}, now=NOW, cfg=CALCFG)
     assert s["next"] == "Mon Oct 5"
 
 
 def test_a_released_indicator_says_when_it_was_released():
     s = nv.indicator_state(IND_WITH_NEW_OBS, now=RELEASE_AT + dt.timedelta(minutes=9), cfg=CALCFG)
-    assert s["state"] == "released" and s["status"] == "Released 7:30 AM CT"
+    assert s["state"] == "released" and s["status"] == "Released 07:30 CT"
 
 
 def test_a_release_on_an_earlier_day_names_the_day():
-    # 7:30 AM CT on Wed Oct 14, read at 6:00 AM CT the next morning
+    # 07:30 CT on Wed Oct 14, read at 06:00 CT the next morning
     s = nv.indicator_state(IND_WITH_NEW_OBS, now=RELEASE_AT + dt.timedelta(hours=22, minutes=30),
                            cfg=CALCFG)
-    assert s["state"] == "released" and s["status"] == "Released Wed Oct 14 · 7:30 AM CT"
+    assert s["state"] == "released" and s["status"] == "Released Wed Oct 14 · 07:30 CT"
 
 
 def test_awaiting_and_upcoming_status_lines():
@@ -547,7 +555,7 @@ def test_calendar_group_headers_and_order():
 
 def test_calendar_times_render_central():
     t = nv.calendar_groups(CAL_PAYLOAD, now=NOW)[0]["tiles"][0]
-    assert t["when"] == "Wed Oct 28 · 1:00 PM CT"          # 2:00 p.m. ET
+    assert t["when"] == "Wed Oct 28 · 13:00 CT"          # 2:00 p.m. ET
     assert t["title"] == "FOMC statement"
 
 
@@ -578,7 +586,7 @@ def test_data_tiles_group_indicators_by_tile_in_order():
     assert [t["title"] for t in g["tiles"]] == ["CPI", "PPI"]
     cpi = g["tiles"][0]
     assert [i["label"] for i in cpi["indicators"]] == ["CPI", "Core CPI"]
-    assert cpi["when"] == "Wed Oct 14 · 7:30 AM CT"
+    assert cpi["when"] == "Wed Oct 14 · 07:30 CT"
     assert cpi["indicators"][0]["prior"] == "+0.2% m/m"
 
 
@@ -802,7 +810,7 @@ def test_rows_carry_a_compact_24_hour_stamp():
     rs = nv.rows({"items": [today, older, oldest, none]}, now=NOW)
     assert [r["stamp"] for r in rs] == ["19:30", "Tue 16:22", "Sep 10", ""]
     morning = {**_it(5), "published_at": "2026-09-25T14:05:00+00:00"}  # 9:05 CT
-    assert nv.rows({"items": [morning]}, now=NOW)[0]["stamp"] == "9:05"
+    assert nv.rows({"items": [morning]}, now=NOW)[0]["stamp"] == "09:05"
 
 
 def test_the_query_matches_the_headline_or_a_ticker_case_insensitively():
@@ -917,7 +925,7 @@ def test_next_up_is_the_earliest_timed_item_ahead():
         "data": [{"tile": "JOLTS", "next_release_at": "2026-09-29T14:00:00+00:00"}]}
     n = nv.next_up(cal, now=NOW)
     assert n["title"] == "Vice Chair for Supervision Michelle W. Bowman — speech"
-    assert (n["badge"], n["when"], n["countdown"]) == ("SPEECH", "Mon Sep 28 · 7:15 AM CT",
+    assert (n["badge"], n["when"], n["countdown"]) == ("SPEECH", "Mon Sep 28 · 07:15 CT",
                                                        "in 2d 11h")
     only_data = {"data": cal["data"]}
     assert nv.next_up(only_data, now=NOW)["title"] == "JOLTS"
@@ -949,13 +957,13 @@ def test_agenda_groups_every_kind_by_day_in_time_order():
     # date-only items (no time) lead the day, then by time
     assert [(i["time"], i["badge"], i["title"]) for i in mon] == [
         ("", "EVENT", "Beige Book"), ("", "DIVIDEND", "JPM dividend"),
-        ("7:15", "SPEECH", "Michelle W. Bowman — discussion"),
+        ("07:15", "SPEECH", "Michelle W. Bowman — discussion"),
         ("12:25", "SPEECH", "Lisa D. Cook")]
     assert mon[2]["sub"] == "Vice Chair for Supervision" and mon[3]["sub"] == "Governor"
     assert mon[1]["sub"] == "Ex-dividend · $1.40 a share · Pays Sat Oct 31"
     tue = a["days"][1]["items"]
     assert [(i["time"], i["badge"], i["title"]) for i in tue] == [
-        ("", "IPO", "NEWC · NewCo IPO"), ("9:00", "DATA", "JOLTS")]
+        ("", "IPO", "NEWC · NewCo IPO"), ("09:00", "DATA", "JOLTS")]
     assert tue[0]["sub"] == "$18-20" and tue[1]["sub"] == "Prior +0.2% m/m"
     assert a["days"][2]["items"][0]["high"] is True
     assert a["notes"] == ["Dividend / IPO: Source unavailable — showing the last good reading"]
@@ -968,8 +976,8 @@ def test_agenda_places_a_fresh_release_at_its_release_and_says_so():
     (day,) = a["days"]
     assert day["head"] == "TODAY · WED · OCT 14"
     (item,) = day["items"]
-    assert item["time"] == "7:30" and item["badge"] == "DATA"
-    assert item["sub"] == "Actual +0.4% m/m · Prior +0.2% m/m · Released 7:30 AM CT"
+    assert item["time"] == "07:30" and item["badge"] == "DATA"
+    assert item["sub"] == "Actual +0.4% m/m · Prior +0.2% m/m · Released 07:30 CT"
     waiting = {**IND, "last_release_at": RELEASE_AT.isoformat(), "next_release_at": None}
     a = nv.agenda({"data": [waiting], "settings": CALCFG},
                   now=RELEASE_AT + dt.timedelta(minutes=3))

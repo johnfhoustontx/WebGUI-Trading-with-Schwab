@@ -2,7 +2,7 @@
 
 The shared ENTRY PANEL on top (``entry_panel``: symbol bar, expiry strip, the
 chain grid beside the leg table), then a collapsed row of pricing assumptions,
-then six metric cards and the P&L matrix (``calc_spread_pnl``: price × eval-date
+then six metric cards and the P/L matrix (``calc_spread_pnl``: price × eval-date
 pairs of $ and %). The frame is ``pages/ui_kit.py``'s; the page keeps only the
 four ``[calc]`` SIGNAL colours its readings are encoded in (its near-black
 surface language retired 2026-09-20).
@@ -13,7 +13,7 @@ metric cards — is derived HERE by a pure function over payloads ``options_svc`
 already caches.
 
 This page holds **no engine call**: the symbol quote + option-chain fetch and the
-options-calculator math (the summary + the P&L grid) live in
+options-calculator math (the summary + the P/L grid) live in
 ``services/options_svc/compute`` (``calc_load_symbol``/``calc_compute``). The
 option chain is a plain JSON dict, so it round-trips through the bus cache; the
 PURE chain readers live in ``chain_grid`` and run LOCALLY on the cached chain.
@@ -26,7 +26,7 @@ Interaction model (2026-09-12 — no action buttons):
 * **Any edit** — a grid click, a leg toggle, a strike step, a typed price, an
   assumption — pokes a ~0.3 s debounce; ``_recalc_tick`` then enqueues
   ``calc_compute`` and a version-poll on ``options:calc_result`` repaints the
-  metric cards + P&L matrix.
+  metric cards + P/L matrix.
 
 Pure transforms (banding, grid mapping, formatting, chain extractors) are
 unit-tested; ``render()`` wires the form + visuals.
@@ -99,7 +99,7 @@ def _summary_strategy(strategy_code, legs, dirty):
 
 
 def grid_extremes(pnl_data):
-    """(global_max, global_min) over every P&L value in the grid."""
+    """(global_max, global_min) over every P/L value in the grid."""
     vals = [p for r in (pnl_data or []) for p in (r.get("pnl") or [])
             if isinstance(p, (int, float))]
     if not vals:
@@ -121,7 +121,8 @@ def grid_rows(pnl_data):
 
 
 def eval_date_labels(dates):
-    return [d.strftime("%m/%d") if hasattr(d, "strftime") else str(d) for d in dates or []]
+    from pages import fmt
+    return [fmt.day(d) if hasattr(d, "strftime") else str(d) for d in dates or []]
 
 
 def fmt_pct(v):
@@ -331,7 +332,7 @@ def usable_denominator(v):
 
 
 def matrix_pct_of(pnl, denominator):
-    """A matrix cell's P&L as a percentage of ``denominator``.
+    """A matrix cell's P/L as a percentage of ``denominator``.
 
     ``None`` — an em-dash, never a ``0.0%`` that would read like a measurement —
     when either side is unusable. Which denominator applies is ``matrix_basis``'s
@@ -397,7 +398,7 @@ def matrix_basis(summary, legs=None):
     return dict(MATRIX_BASIS_NONE)
 
 
-# ── the P&L matrix ───────────────────────────────────────────────────────────
+# ── the P/L matrix ───────────────────────────────────────────────────────────
 # The heat ramp is a DATA-DRIVEN colour map — the one category ``config/theme.toml``
 # deliberately keeps out of the palette (see the note in its ``[calc]`` header) —
 # so it lives here beside the renderer rather than in ``theme.py``. The two hues
@@ -571,7 +572,7 @@ def tag_tone(tag, first):
 
 
 def matrix_note_text(pnl_data, basis):
-    """The P&L MATRIX frame's right-hand note.
+    """The P/L MATRIX frame's right-hand note.
 
     Names the percentage basis in words, because ``% MAX`` fits a column heading
     and does not explain itself anywhere else on the screen."""
@@ -642,7 +643,8 @@ def _dollars(v):
     f = _finite(v)
     if f is None:
         return _EM_DASH
-    return f"-${abs(f):,.2f}" if f < 0 else f"${f:,.2f}"
+    from pages import fmt                         # the one money formatter (audit UI-08)
+    return fmt.money(f)
 
 
 def max_dte_from_legs(legs, today=None):
@@ -802,7 +804,7 @@ def _has_contracts(chain):
     return bool(chain and (chain.get("callExpDateMap") or chain.get("putExpDateMap")))
 
 
-# Scroll the P&L grid so the current-spot row sits in the MIDDLE of the scroll
+# Scroll the P/L grid so the current-spot row sits in the MIDDLE of the scroll
 # viewport (the grid is spot-centered but opens scrolled to the top, hiding spot).
 # Scrolls only the grid container, never the page.
 _CENTER_SPOT_JS = """
@@ -864,7 +866,7 @@ def _render_metrics(box, summary, legs, spot, max_dte):
 
 
 def matrix_html(eval_labels, pnl_data, spot, summary, legs=None):
-    """The P&L matrix as ONE raw HTML fragment ("" when there is nothing to draw).
+    """The P/L matrix as ONE raw HTML fragment ("" when there is nothing to draw).
 
     Raw HTML rather than NiceGUI components on purpose — a few hundred cells
     built with ``.classes()`` would be a few hundred Vue elements — which is the
@@ -945,7 +947,7 @@ def _render_grid(box, eval_labels, pnl_data, spot, summary=None, legs=None):
     html = matrix_html(eval_labels, pnl_data, spot, summary, legs)
     with box:
         if not html:
-            ui.label("No P&L data.").classes("opacity-60")
+            ui.label("No P/L data.").classes("opacity-60")
             return
         ui.html(html).classes("w-full")
         # Centre the spot row in the viewport once the DOM has painted.
@@ -953,7 +955,7 @@ def _render_grid(box, eval_labels, pnl_data, spot, summary=None, legs=None):
 
 
 def strikes_window(strikes, spot, n):
-    """The P&L grid's price rows: the ``n`` strikes ≤ spot plus the ``n`` strikes
+    """The P/L grid's price rows: the ``n`` strikes ≤ spot plus the ``n`` strikes
     > spot (strictly ±n around spot — far-OTM legs beyond it fall off the grid).
 
     Junk / non-numeric strikes are ignored and duplicates collapsed."""
@@ -967,7 +969,7 @@ def strikes_window(strikes, spot, n):
 
 def render(public=False):
     """Build the Calculator page: the shared entry panel, the pricing
-    assumptions, then the six metric cards and the P&L matrix.
+    assumptions, then the six metric cards and the P/L matrix.
 
     ``public=True`` is the PUBLIC site's Calculator, a different page
     (``calc_live``), answered through the public tools streams. It returns
@@ -1075,7 +1077,7 @@ def render(public=False):
     # TOP   = the shared entry panel: symbol bar, expiry strip, and the chain grid
     #         BESIDE the leg table. Clicking a Bid sells, an Ask buys.
     # BELOW = the pricing assumptions (collapsed), then the six metric cards and
-    #         the P&L matrix at full width.
+    #         the P/L matrix at full width.
     with kit.page():
         # ⚠ No ``view=``: options:calc_chain / calc_result / calc_iv / calc_rating
         # are REQUEST/RESPONSE views this page enqueues itself, so an "Updated"
@@ -1141,10 +1143,10 @@ def render(public=False):
                     contracts_in = ui.number(value=1, min=1, max=100,
                                              format="%.0f").classes("w-full")
                 with _cell("STRIKES", "flex-[1_1_88px] max-w-[132px]"):
-                    # The P&L grid spans ±N real chain strikes around spot.
+                    # The P/L grid spans ±N real chain strikes around spot.
                     nstrikes_in = ui.number(value=24, min=1, max=200,
                                             format="%.0f").classes("w-full") \
-                        .tooltip("Strikes shown either side of spot in the P&L grid")
+                        .tooltip("Strikes shown either side of spot in the P/L grid")
 
         # The dashed placeholder, and the two panels it stands in for. Dashed
         # rather than kit.empty: it names WHICH of the page's two waits this is
@@ -1163,7 +1165,7 @@ def render(public=False):
         matrix_box = ui.column().classes(f"{_t.CARD} w-full min-w-0 gap-2")
         with matrix_box:
             with ui.row().classes("w-full items-center gap-2 no-wrap"):
-                kit.section_title("P&L matrix")
+                kit.section_title("P/L matrix")
                 ui.space()
                 matrix_note = ui.label("").classes(
                     f"{_t.MUTED} text-[10px] tracking-[.14em] truncate min-w-0")
@@ -1592,7 +1594,7 @@ def render(public=False):
     @guard
     def do_calc():
         """Build the params dict and enqueue ``calc_compute``; the version-poll
-        paints the summary tiles + P&L grid from the cached result.
+        paints the summary tiles + P/L grid from the cached result.
 
         Each leg carries its OWN expiry + qty (so calendars/diagonals price each
         leg correctly and ``calc_compute`` derives the grid horizon from the front

@@ -12,15 +12,10 @@ Claude Trades page, and went with it on 2026-09-22.
 
 
 def money(v):
-    """Signed dollar string for a P&L cell; exactly-zero is unsigned (``$0.00``),
+    """Signed dollar string for a P/L cell; exactly-zero is unsigned (``$0.00``),
     and ``None`` → ``$0.00`` so a fresh-account scorecard reads cleanly."""
-    try:
-        v = float(v)
-    except (TypeError, ValueError):
-        v = 0.0
-    if v == 0:
-        return "$0.00"
-    return f"{'+' if v > 0 else '-'}${abs(v):,.2f}"
+    from pages import fmt                         # the one money formatter (audit UI-08)
+    return fmt.money(v if fmt.num(v) is not None else 0.0, signed=True)
 
 
 def percent(frac):

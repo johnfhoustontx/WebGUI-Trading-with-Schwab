@@ -342,7 +342,7 @@ def test_stamp_stale_dims_a_dropped_signal():
     rows = scanner.stamp_stale(scanner.signal_rows(sigs), sigs)
     assert rows[0]["_stale"] is True
     assert rows[0]["_row_class"] == scanner.STALE_ROW_CLASS
-    assert rows[0]["stale_since"] == "1:32 PM"
+    assert rows[0]["stale_since"] == "13:32"
 
 
 def test_stamp_stale_leaves_a_live_signal_undimmed():
@@ -583,7 +583,7 @@ def test_directional_rows_take_stale_and_new_marks():
     rows = scanner.stamp_stale(scanner.directional_rows(sigs), sigs)
     scanner.stamp_new(rows, {_DIR_SIG["id"]})
     assert rows[0]["_stale"] is True and rows[0]["_new"] is True
-    assert rows[0]["stale_since"] == "1:32 PM"
+    assert rows[0]["stale_since"] == "13:32"
 
 
 # ── bottom status line ───────────────────────────────────────────────────────

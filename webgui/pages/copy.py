@@ -53,3 +53,11 @@ AFTER_HOURS_PRICES = ("The market is closed. Bid, ask and mark prices after the 
                       "close may be stale or incorrect, so results built from "
                       "them may be off. Prices are live {start}–{end} CT on "
                       "trading days.")
+
+# ── column vocabulary (audit UI-14/15, the owner's words, 2026-12-06) ─────────
+# One word per idea in every header and label. "P&L", "Profit / loss",
+# "Expiration", "Exp", "Qty" and "Quantity" said the same three things six ways;
+# ``tests/test_vocabulary.py`` fails on a page that brings one back.
+PNL = "P/L"
+EXPIRY = "Expiry"
+CONTRACTS = "Contracts"

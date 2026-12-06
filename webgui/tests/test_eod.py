@@ -140,7 +140,7 @@ def test_pick_month_keeps_a_choice_that_still_exists():
 
 
 def test_day_label():
-    assert eod.day_label("2026-10-02") == "Fri 2 Oct"
+    assert eod.day_label("2026-10-02") == "Fri Oct 2"
 
 
 def test_write_archive_creates_both_files(tmp_path):
@@ -299,7 +299,7 @@ def test_performance_table_html_renders_periods():
 def test_a_debit_book_shows_no_negative_credit_column():
     """The "Credit collected" column summed ``entry_credit_total``, which stores
     a debit as a NEGATIVE credit, so a month of debit trade ideas printed about
-    -$15.7k: premium paid, read as a loss. The column is gone; only Realized P&L
+    -$15.7k: premium paid, read as a loss. The column is gone; only Realized P/L
     carries money in the period table."""
     import datetime as _dt
     snap = {"paper_trades": {"trades": [
@@ -1061,7 +1061,7 @@ def test_a_signed_tile_value_keeps_its_profit_or_loss_colour():
 
     A first draft of the recolour put ``color`` on ``.eod-report .tile .v`` -
     THREE classes, which out-specifies the two-class ``.eod-report .neg`` - so
-    the two P&L tiles rendered title white while the screenshot still read as
+    the two P/L tiles rendered title white while the screenshot still read as
     red to the eye (measured live: ``getComputedStyle(".v.neg").color`` was
     ``rgb(238,241,246)``). The colour sits on ``.tile`` instead: an unsigned
     value INHERITS it, and a signed one is claimed by the directly-matching
@@ -1279,7 +1279,7 @@ def test_open_unrealized_not_in_period_totals():
     opened = _open_idea(symbol="OPN", unrealized_pnl=-300.0)
     html = eod.idea_section({"trades": [closed, opened]}, _TODAY, now=_NOW)
     assert "Open trades, unrealized" in html and "-$300.00" in html
-    day = html.split("Closed P&amp;L", 1)[1].split("Open trades", 1)[0]
+    day = html.split("Closed P/L", 1)[1].split("Open trades", 1)[0]
     assert "$90.00" in day and "300.00" not in day
     norm = eod.normalize_trades([closed, opened], kind="ledger")
     assert eod.period_buckets(norm, _TODAY)["daily"]["realized"] == 90.0
@@ -1316,8 +1316,8 @@ def test_summary_has_idea_tile():
         _idea(realized_pnl=90.0), _idea(symbol="B", realized_pnl=-20.0),
         _open_idea(symbol="OPN", unrealized_pnl=500.0), _manual()]}}
     html = eod.summary_fragment(snap, "/eod/detail", today=_TODAY)
-    assert "Trade idea P&amp;L today" in html
-    tile = html.split("Trade idea P&amp;L today", 1)[1].split("</div></div>", 1)[0]
+    assert "Trade idea P/L today" in html
+    tile = html.split("Trade idea P/L today", 1)[1].split("</div></div>", 1)[0]
     assert "$70.00" in tile and "2 closed" in tile
     assert "Trade ideas" in html                      # the book is labelled
 
@@ -1373,9 +1373,9 @@ def test_summary_has_a_shadow_idea_tile_apart_from_the_posted_ideas():
         _idea(realized_pnl=90.0), _shadow(symbol="S1", realized_pnl=40.0),
         _shadow(symbol="S2", realized_pnl=-15.0), _manual()]}}
     html = eod.summary_fragment(snap, "/eod/detail", today=_TODAY)
-    shadow = html.split("Shadow idea P&amp;L today", 1)[1].split("</div></div>", 1)[0]
+    shadow = html.split("Shadow idea P/L today", 1)[1].split("</div></div>", 1)[0]
     assert "$25.00" in shadow and "2 closed" in shadow
-    posted = html.split("Trade idea P&amp;L today", 1)[1].split("</div></div>", 1)[0]
+    posted = html.split("Trade idea P/L today", 1)[1].split("</div></div>", 1)[0]
     assert "$90.00" in posted and "1 closed" in posted
     tile = html.split("Paper trades</div>", 1)[1].split("</div>", 1)[0]
     assert tile.endswith(">1"), tile

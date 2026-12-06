@@ -170,14 +170,14 @@ LEADERBOARD_COLUMNS = [
     {"name": "label", "label": "Name", "field": "label", "align": "left"},
     {"name": "symbol", "label": "Symbol", "field": "symbol", "align": "left"},
     {"name": "score", "label": "Score", "field": "score", "align": "right"},
-    {"name": "percentile", "label": "Pctl", "field": "percentile", "align": "right"},
+    {"name": "percentile", "label": "Percentile", "field": "percentile", "align": "right"},
     {"name": "trend", "label": "Trend", "field": "trend", "align": "right"},
     {"name": "rs", "label": "RS", "field": "rs", "align": "right"},
-    {"name": "accel", "label": "Accel", "field": "accel", "align": "right"},
+    {"name": "accel", "label": "Acceleration", "field": "accel", "align": "right"},
     {"name": "path", "label": "Path", "field": "path", "align": "right"},
-    {"name": "participation", "label": "Partic.", "field": "participation",
+    {"name": "participation", "label": "Participation", "field": "participation",
      "align": "right"},
-    {"name": "alignment", "label": "Align", "field": "alignment", "align": "left"},
+    {"name": "alignment", "label": "Alignment", "field": "alignment", "align": "left"},
     {"name": "quadrant", "label": "Quadrant", "field": "quadrant", "align": "left"},
 ]
 
@@ -647,7 +647,7 @@ def render(level="industry"):
                 "text-[22px] font-semibold leading-[1.1] tracking-[-0.02em]")
             with ui.row().classes("items-baseline flex-wrap gap-[18px]"):
                 for cap, val, tone in (("Score", ex["score"], None),
-                                       ("Pctl", ex["percentile"], None),
+                                       ("Percentile", ex["percentile"], None),
                                        ("Δ rank", ex["delta"],
                                         V.POS_TXT if ex["delta_positive"]
                                         else None)):

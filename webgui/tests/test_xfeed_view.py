@@ -65,7 +65,7 @@ def test_with_dividers_on_ct_date_change():
     g = {"kind": "gap", "id": 1, "account_handle": "x", "from_at": 0, "to_at": 0, "sort_at": ms(2026, 11, 13, 10, 0)}
     b = post(status_id="2", sort_at=ms(2026, 11, 12, 8, 0))
     out = xv.with_dividers([a, g, b])
-    assert out == [("day", "Fri 13 Nov"), ("row", a), ("gap", g), ("day", "Thu 12 Nov"), ("row", b)]
+    assert out == [("day", "Fri Nov 13"), ("row", a), ("gap", g), ("day", "Thu Nov 12"), ("row", b)]
     assert xv.with_dividers([]) == []
 
 

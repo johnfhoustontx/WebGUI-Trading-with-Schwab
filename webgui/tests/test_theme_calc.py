@@ -1,4 +1,4 @@
-"""The four DATA colours ``[calc]`` keeps, and the P&L matrix's chrome.
+"""The four DATA colours ``[calc]`` keeps, and the P/L matrix's chrome.
 
 ⚠ ``[calc]`` used to be a whole page-scoped SURFACE language — a near-black
 ground, a mono face, five frame/tile/button skins and an ``ui.add_css``
@@ -175,7 +175,7 @@ def test_module_exports_every_calc_token():
         assert getattr(T, key) == val, f"theme.{key} is stale"
 
 
-# ── the P&L matrix's chrome ─────────────────────────────────────────────────
+# ── the P/L matrix's chrome ─────────────────────────────────────────────────
 # The matrix is ONE raw-HTML fragment (a few hundred cells as NiceGUI
 # components would be a few hundred Vue elements), so it needs VALUES, not
 # Tailwind classes — which is why these are plain CSS colours rather than

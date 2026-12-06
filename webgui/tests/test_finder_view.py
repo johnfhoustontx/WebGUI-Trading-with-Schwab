@@ -279,7 +279,7 @@ def test_payoff_svg_changes_colour_exactly_at_break_even():
     svg = fv.payoff_svg(curve, spot=None, width=120, height=32)
     red, green = _segments(svg)
     assert red["stroke"] == fv.LOSS_STROKE and green["stroke"] == fv.PROFIT_STROKE
-    # P&L 0 at price 100 -> x = 2 + 0.5 * 116 = 60; zero line at y = 2 + 0.5 * 28 = 16
+    # P/L 0 at price 100 -> x = 2 + 0.5 * 116 = 60; zero line at y = 2 + 0.5 * 28 = 16
     assert (red["x2"], red["y2"]) == ("60", "16") == (green["x1"], green["y1"])
     assert (red["x1"], green["x2"]) == ("2", "118")
     _assert_dompurify_clean(svg)

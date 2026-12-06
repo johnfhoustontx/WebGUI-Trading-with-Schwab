@@ -251,7 +251,7 @@ class TestThePortfolioTablesAreTheKits:
 
 class TestThePortfolioStateColoursAreTheAppsSemantics:
     def test_the_indicator_colours_are_the_theme_state_tokens(self):
-        """Proxy up/down and stream live/manual are a STATE reading, not P&L —
+        """Proxy up/down and stream live/manual are a STATE reading, not P/L —
         so they take the app's semantic colours instead of three hexes of their
         own. The names survive, which is what the pure-builder tests above are
         written against."""
