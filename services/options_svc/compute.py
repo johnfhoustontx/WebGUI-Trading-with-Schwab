@@ -4394,10 +4394,13 @@ def _history_rows_incremental(gh, conn, symbol, vstr, session_date):
 
     Cold (or on a session-date change): full ``load_date_with_grid``. Warm: load
     only rows with ``ts > last-seen`` and append. Returns a shallow copy of the
-    accumulated row list (callers must not receive the memo's own list)."""
+    accumulated row list (callers must not receive the memo's own list).
+    ⚠ Idle symbols are dropped (``history_memo``, audit EF-01)."""
+    from services.options_svc import history_memo
     with _HIST_LOCK:
         if _HIST_MEMO["date"] != session_date:
             _HIST_MEMO.update(date=session_date, data={})
+        history_memo.touch_and_evict(_HIST_MEMO["data"], (symbol, vstr))
         ent = _HIST_MEMO["data"].get((symbol, vstr))
         since = ent["last_ts"] if ent else None
     new_rows = gh.load_date_with_grid(conn, symbol, vstr, date=session_date,

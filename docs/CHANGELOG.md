@@ -4,7 +4,25 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-05 (**Second batch of audit fixes.**)
+**Last updated:** 2026-12-05 (**Third batch of audit fixes.**)
+
+- **Two redirects at the edge.** `www.neuralstrike.co` served the site itself,
+  so every page had two addresses; it is now a 308 to the bare domain, path and
+  query kept. `live.neuralstrike.co/` answered a 404; it is now a 302 to `/desk`
+  (`generate_caddyfile.LIVE_LANDING`, checked against `webgui/live_screens.py`).
+  Applying them needs `generate_caddyfile.py --install` on the box, which a
+  promote does not run.
+- **EF-01, the gamma history memo.** `options_svc` kept every symbol's decoded
+  session of one-minute grids until the next session, so each symbol a visitor
+  picked stayed in memory all day (58 to 155 MB each by the close; the service
+  was at 922 MB on a Saturday). A symbol not rebuilt for
+  `config/services.toml [gamma_history] idle_min` minutes (20) is now dropped and
+  read back in full if asked for again (`services/options_svc/history_memo.py`).
+  The permanent three are rebuilt every minute and keep theirs, so their own
+  growth through the day (about 564 MB by the close) is unchanged: packing the
+  memo is the rest of EF-01.
+
+**Prior —** 2026-12-05 (**Second batch of audit fixes.**)
 
 - **DB-02 / DB-03, the X feed's queries.** The account index is now
   `(account_handle, origin)`, so the per-account counts read only the index, and

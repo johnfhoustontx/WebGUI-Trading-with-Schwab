@@ -57,6 +57,10 @@ DEFAULTS = {
     # Nothing writes that stream, so it has none; the same test file fails the
     # day something names it, and the cap must come back BEFORE anything writes.
     "stream_keep": {"default": 1000, "cmd:blog": 50},
+    # options_svc keeps each symbol's decoded session history in memory for
+    # the gamma snapshot. A symbol not snapshotted for ``idle_min`` minutes is
+    # dropped (0 = keep every symbol all day).
+    "gamma_history": {"idle_min": 20},
 }
 MAX_SEC = 7 * 24 * 3600        # past a week a "limit" is a typo
 # What a stream cap may be.
@@ -174,6 +178,16 @@ def pool_workers() -> int:
     raw = sec.get("workers") if isinstance(sec, dict) else None
     if isinstance(raw, bool) or not isinstance(raw, int) or not 2 <= raw <= 256:
         return DEFAULTS["pool"]["workers"]
+    return raw
+
+
+def gamma_history_idle_min() -> int:
+    """Minutes options_svc keeps a symbol's session history after its last
+    gamma snapshot (0 to 1440; 0 = all day), else the shipped value."""
+    sec = load().get("gamma_history")
+    raw = sec.get("idle_min") if isinstance(sec, dict) else None
+    if isinstance(raw, bool) or not isinstance(raw, int) or not 0 <= raw <= 1440:
+        return DEFAULTS["gamma_history"]["idle_min"]
     return raw
 
 

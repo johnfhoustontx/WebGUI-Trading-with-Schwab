@@ -3080,6 +3080,16 @@ _COMMANDS = ConfigFile(
                   "running this long without failing it gets all ten back.",
                   kind="int", unit="seconds", min=60, max=604800, step=60),
         )),
+        Section("Gamma history in memory", "The options service keeps each "
+                "symbol's session of one-minute gamma grids in memory, so a "
+                "Gamma snapshot reads only the newest minute.", (
+            Field("gamma_history.idle_min", "Drop a symbol not rebuilt for",
+                  "A symbol a visitor picked is dropped from memory this long "
+                  "after its last rebuild, and read back in full if it is "
+                  "asked for again. $SPX, SPY and QQQ are rebuilt every minute "
+                  "in the session. 0 keeps every symbol until the next session.",
+                  kind="int", unit="min", min=0, max=1440, step=5),
+        )),
     ),
 )
 

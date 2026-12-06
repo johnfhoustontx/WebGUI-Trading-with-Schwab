@@ -98,3 +98,13 @@ tick_stale_sec = 600
 # stopped for good. A scheduler that has run this many seconds without dying
 # gets the full ten back.
 restart_reset_sec = 3600
+
+[gamma_history]
+# The options service keeps each symbol's session of one-minute gamma grids in
+# memory, so the Gamma snapshot it rebuilds every minute reads only the newest
+# minute. Without a limit a symbol a visitor picked once stayed in memory until
+# the next session (58 to 155 MB each by the close; 922 MB in all on a
+# Saturday). A symbol not rebuilt for this many minutes is dropped, and read
+# back in full if it is asked for again. $SPX, SPY and QQQ are rebuilt every
+# minute in the session and kept. 0 keeps every symbol all day. Read on each rebuild.
+idle_min = 20
