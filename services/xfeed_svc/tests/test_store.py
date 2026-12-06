@@ -262,3 +262,63 @@ def test_default_path_resolves_repo_paths(tmp_path, monkeypatch):
     s.upsert_account("a", display_name="A", avatar_url=None, now=1)
     s.close()
     assert target.exists()
+
+
+# -- query plans (audit DB-02 / DB-03, 2026-12-05) -----------------------------
+
+def _plan_of(repo, call):
+    """The query plan of the SELECTs ``call`` runs on ``repo``'s connection."""
+    seen = []
+    repo._c.set_trace_callback(seen.append)
+    try:
+        call()
+    finally:
+        repo._c.set_trace_callback(None)
+    plans = []
+    for sql in seen:
+        if sql.lstrip().upper().startswith("SELECT"):
+            plans.append(" | ".join(r[-1] for r in repo._c.execute("EXPLAIN QUERY PLAN " + sql)))
+    return plans
+
+
+def _busy_repo():
+    s = Store(":memory:")
+    handles = [f"acct{i}" for i in range(30)]
+    for h in handles:
+        s.upsert_account(h, display_name=h, avatar_url=None, now=1)
+    s.insert_posts([make_post(account_handle=h, sort_at=1000 + n, created_at=1000 + n,
+                              origin="baseline" if n % 7 == 0 else "live")
+                    for n, h in enumerate(handles * 40)])
+    return s, handles
+
+
+def test_account_counts_reads_only_the_index():
+    """``origin`` is in the account index, so counting never reads a post."""
+    s, _ = _busy_repo()
+    try:
+        (plan,) = _plan_of(s, s.account_counts)
+        assert "COVERING INDEX posts_account_origin" in plan, plan
+    finally:
+        s.close()
+
+
+def test_the_old_account_index_is_dropped():
+    s = Store(":memory:")
+    try:
+        names = {r[0] for r in s._c.execute("SELECT name FROM sqlite_master WHERE type='index'")}
+        assert "posts_account_origin" in names and "posts_account" not in names
+    finally:
+        s.close()
+
+
+def test_the_public_feed_walks_the_sort_index_not_a_temp_sort():
+    s, handles = _busy_repo()
+    try:
+        plan = _plan_of(s, lambda: s.query_feed(handles=handles[:5], limit=20))[0]
+        assert "TEMP B-TREE" not in plan, plan
+        assert "posts_feed" in plan, plan
+        got = posts(s.query_feed(handles=handles[:5], limit=20))
+        assert len(got) == 20 and {p["account_handle"] for p in got} <= set(handles[:5])
+        assert [p["sort_at"] for p in got] == sorted((p["sort_at"] for p in got), reverse=True)
+    finally:
+        s.close()

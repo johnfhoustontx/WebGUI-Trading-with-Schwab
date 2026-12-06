@@ -57,8 +57,17 @@ CREATE TABLE IF NOT EXISTS posts (
   raw TEXT,
   PRIMARY KEY (account_handle, status_id)
 );
-CREATE INDEX IF NOT EXISTS posts_sort ON posts(sort_at);
-CREATE INDEX IF NOT EXISTS posts_account ON posts(account_handle);
+-- The feed's whole ORDER BY, so a feed walks it newest first and stops at its
+-- LIMIT. A sort_at-only index left a temp sort of every matching post (audit
+-- DB-03); this one still serves anything that reads sort_at alone.
+DROP INDEX IF EXISTS posts_sort;
+CREATE INDEX IF NOT EXISTS posts_feed ON posts(sort_at, status_id, account_handle);
+-- (account_handle, origin), not (account_handle): account_counts tests origin
+-- on every row, and with origin in the index it never reads a post (measured
+-- 160 -> 6.9 ms on prod's store, audit DB-02). The old single-column index was
+-- a prefix of the primary key as well.
+DROP INDEX IF EXISTS posts_account;
+CREATE INDEX IF NOT EXISTS posts_account_origin ON posts(account_handle, origin);
 CREATE TABLE IF NOT EXISTS gaps (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   account_handle TEXT NOT NULL,
@@ -336,9 +345,15 @@ class Store:
         elif before is not None:
             where.append("p.sort_at < ?")
             args.append(int(before))
+        # ⚠ With an account set (the public views) the join is written on
+        # ``+p.account_handle``: the unary plus keeps the planner off the account
+        # index, so it walks ``posts_feed`` newest first and stops at the LIMIT.
+        # Without it, it read every post of every listed account into a temp
+        # sort (192 -> 2.3 ms on prod's store, audit DB-03).
+        on = "+p.account_handle" if handles is not None else "p.account_handle"
         with self._lock:
             rows = [_to_feed_post(r) for r in self._c.execute(
-                f"""SELECT p.* FROM posts p JOIN accounts a ON a.handle = p.account_handle
+                f"""SELECT p.* FROM posts p JOIN accounts a ON a.handle = {on}
                 WHERE {' AND '.join(where)} ORDER BY p.sort_at DESC, p.status_id DESC, p.account_handle DESC LIMIT ?""",
                 (*args, int(limit))).fetchall()]
 
