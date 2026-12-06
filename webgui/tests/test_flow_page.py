@@ -925,3 +925,48 @@ def test_followup_fields_cover_every_column():
 def test_followup_caption_names_the_session_in_words():
     assert flow.followup_title(_followup([_fu()])) == "Previous session · Fri 2 Oct"
     assert flow.followup_title({"rows": []}) == "Previous session"
+
+
+# ── the 2 s tick sends the table only when it moved (audit IO-03) ────────────
+
+def test_the_age_tick_resends_the_table_only_when_a_row_changed(monkeypatch):
+    import asyncio
+
+    import bus_client
+    from nicegui import run, ui
+
+    view = {"date": "2026-08-09", "alerts": [_XO, _UOA]}
+    monkeypatch.setattr(bus_client, "read_full",
+                        lambda v: (view, 7) if v == flow.VIEW else (None, None))
+    monkeypatch.setattr(bus_client, "read_versions",
+                        lambda views: {flow.VIEW: 7})
+
+    async def _direct(fn, *a, **k):
+        return fn(*a, **k)
+    monkeypatch.setattr(run, "io_bound", _direct)
+    clock = {"now": dt.datetime(2026, 8, 9, 10, 0, 0, tzinfo=CT)}
+
+    class _DT(dt.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return clock["now"]
+    monkeypatch.setattr(flow._dt, "datetime", _DT)
+
+    before = set(ui.context.client.elements)
+    with ui.card():
+        flow.render()
+    made = [e for k, e in ui.context.client.elements.items() if k not in before]
+    table = next(e for e in made if isinstance(e, ui.table))
+    poll = next(e for e in made if isinstance(e, ui.timer) and e.interval == 2.0).callback
+    sends = []
+    monkeypatch.setattr(table, "update", lambda: sends.append(1))
+
+    clock["now"] += dt.timedelta(seconds=2)
+    asyncio.run(poll())
+    clock["now"] += dt.timedelta(seconds=2)
+    asyncio.run(poll())
+    assert sends == []                        # the ages read the same: nothing sent
+    clock["now"] += dt.timedelta(hours=3)
+    asyncio.run(poll())
+    assert len(sends) == 1                    # an age moved: the table goes out once
+    assert table.rows[0]["age"] == flow.age_text(table.rows[0]["ts"], clock["now"])

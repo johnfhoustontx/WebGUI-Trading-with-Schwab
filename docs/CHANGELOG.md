@@ -4,7 +4,26 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-05 (**Fourth batch of audit fixes.**)
+**Last updated:** 2026-12-05 (**Fifth batch of audit fixes.**)
+
+- **IO-07, the header clock counts in the browser.** The session countdown was
+  pushed from the server to every tab once a second, on both origins and in
+  hidden tabs. The server now sends the target instant with its own time
+  (`data-ns-clock-target` / `data-ns-clock-server`), one small script per page
+  counts the seconds, and the server checks the calendar every
+  `config/theme.toml [frame] clock_check_sec` (5) and sends again only when the
+  target moves (the bell).
+- **IO-03, the public Flow Alerts table.** The 2-second tick refreshes the ages
+  (which change once a minute) and re-sent every row each time, twice: the
+  `rows` setter already sends, and an explicit `update()` sent it again. The
+  table now goes out only when a row on screen changed, once.
+- **IO-04, the Paper Ledger.** Each live-mark repaint re-sent every table,
+  twice, mostly to the same figures, and the poll made three blocking Redis
+  reads on the event loop. A table now goes out once, only when its rows
+  changed, and the poll is one batched version probe with every read off the
+  loop.
+
+**Prior —** 2026-12-05 (**Fourth batch of audit fixes.**)
 
 - **EF-02, the gamma snapshot's per-minute work.** Each minute `gamma_snapshot`
   recomputed three things over the whole session's rows for every published

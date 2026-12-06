@@ -294,3 +294,8 @@ warn       = "#f5b841"         # caution — near a breakeven, a stale quote
 # drops the wordmark, the context crumbs and the session clock. 320..2000; any
 # other value is read as 960. Read at start: restart the web app after a change.
 phone_width = 960
+# How often (seconds) the header's session clock checks whether it should now
+# count to the close or to the open. The browser counts the seconds itself;
+# this bounds how long 0:00:00 can show after the bell. 1..60; any other value
+# is read as 5. Read at start: restart the web app after a change.
+clock_check_sec = 5

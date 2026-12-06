@@ -1300,6 +1300,35 @@ def load_frame_phone_px(path=None) -> int:
 
 FRAME_PHONE_PX = load_frame_phone_px()   # the drawer breakpoint + phone CSS
 
+# How often the header's session clock asks the calendar whether its target
+# moved ([frame] clock_check_sec): the browser counts the seconds itself, so
+# this only bounds how long "0:00:00" can show after the bell. 1..60, else 5.
+_CLOCK_CHECK_DEFAULT = 5
+
+
+def frame_clock_check_sec(section) -> int:
+    """``[frame].clock_check_sec``: an int in 1..60, else 5. Never raises."""
+    v = section.get("clock_check_sec") if isinstance(section, dict) else None
+    if isinstance(v, int) and not isinstance(v, bool) and 1 <= v <= 60:
+        return v
+    return _CLOCK_CHECK_DEFAULT
+
+
+def load_frame_clock_check_sec(path=None) -> int:
+    """The configured clock check, from ``config/theme.toml`` and its local
+    override; 5 for a missing or unreadable file. Never raises."""
+    try:
+        if path is None:
+            from repo_paths import THEME_TOML
+            path = THEME_TOML
+        from shared import config_toml
+        return frame_clock_check_sec(config_toml.read_layered(path).get("frame"))
+    except Exception:  # noqa: BLE001 - styling must never break app startup.
+        return _CLOCK_CHECK_DEFAULT
+
+
+FRAME_CLOCK_CHECK_SEC = load_frame_clock_check_sec()
+
 # ── Brand identity (header lockup) ──────────────────────────────────────────
 BRAND_NAME_A = THEME["brand"]["name_a"]        # "Neural" — the gold half
 BRAND_NAME_B = THEME["brand"]["name_b"]        # "Strike" — the blue half

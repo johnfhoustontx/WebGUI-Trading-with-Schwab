@@ -904,7 +904,7 @@ def render():
     # an alert fires.
     state = {"version": None, "rows": [], "symbol": None, "chips": None,
              "payload": None, "sides": None, "sides_ver": None,
-             "follow_ver": None, "follow_open": False,
+             "follow_ver": None, "follow_open": False, "sent": None,
              "status": _copy.WAITING_OPTIONS,
              "hidden": parse_hidden_kinds(app_settings.get(HIDDEN_KINDS_KEY))}
 
@@ -979,11 +979,20 @@ def render():
 
     def _apply_filters():
         _paint_chips()
-        table.rows = filter_rows(state["rows"], shown_kinds(state["hidden"]),
-                                 state["symbol"])
-        table.update()
-        status.text = filtered_status(state["status"], len(state["rows"]),
-                                      len(table.rows))
+        rows = filter_rows(state["rows"], shown_kinds(state["hidden"]),
+                           state["symbol"])
+        # Sent only when what the table shows moved (audit IO-03): the 2 s tick
+        # lands here to refresh ages that change once a minute, and re-sending
+        # every row each tick cost each visitor 13-80 KB/s. The ages are written
+        # into these dicts in place, so the comparison is with a COPY of what
+        # was sent.
+        shown = [dict(r) for r in rows]
+        if shown != state["sent"]:
+            state["sent"] = shown
+            table.rows = rows        # the setter sends it: no second update()
+        text = filtered_status(state["status"], len(state["rows"]), len(rows))
+        if status.text != text:
+            status.text = text
         region.busy.hide()
 
     def _tick_age():

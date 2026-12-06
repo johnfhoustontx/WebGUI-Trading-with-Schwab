@@ -792,5 +792,39 @@ def test_the_status_line_says_when_the_pnl_is_live():
 
 def test_the_page_watches_the_live_view_and_repaints_without_rebuilding_the_panel():
     src = inspect.getsource(paper.render)
-    assert "read_version(LIVE_VIEW)" in src
+    assert "read_versions, watched" in src and "LIVE_VIEW" in src
     assert "_paint(live_only=True)" in src
+
+
+def test_a_live_mark_that_changes_nothing_shown_sends_nothing(monkeypatch):
+    """Audit IO-04: the live view moves every few seconds, mostly to the same
+    figures, and every table went out again each time (twice). Now a table is
+    sent only when its rows changed, and the poll reads off the event loop."""
+    import asyncio
+
+    from nicegui import run, ui
+
+    async def _direct(fn, *a, **k):
+        return fn(*a, **k)
+    monkeypatch.setattr(run, "io_bound", _direct)
+    bus_client.reset()
+    b = bus_client.bus()
+    b.cache_set("cache:options:paper_trades", {"trades": [TRADE]})
+    b.cache_set(f"cache:{paper.LIVE_VIEW}", {"marks": {"T1": {"unrealized_pnl": 12.0}}})
+    before = set(ui.context.client.elements)
+    with ui.card():
+        paper.render()
+    made = [e for k, e in ui.context.client.elements.items() if k not in before]
+    poll = next(e for e in made if isinstance(e, ui.timer) and e.interval == 2.0).callback
+    sends = []
+    for t in (e for e in made if isinstance(e, ui.table)):
+        monkeypatch.setattr(t, "update", lambda t=t: sends.append(t.id))
+
+    b.cache_set(f"cache:{paper.LIVE_VIEW}", {"marks": {"T1": {"unrealized_pnl": 12.0}},
+                                             "ts": "later"})      # moved, same marks
+    asyncio.run(poll())
+    assert sends == []
+    b.cache_set(f"cache:{paper.LIVE_VIEW}", {"marks": {"T1": {"unrealized_pnl": 30.0}}})
+    asyncio.run(poll())
+    assert sends                                   # a figure moved: it goes out
+    assert len(sends) == len(set(sends))           # each table once, not twice

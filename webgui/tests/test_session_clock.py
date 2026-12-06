@@ -39,10 +39,54 @@ def test_mount_draws_a_caption_and_a_figure_that_are_already_filled_in():
     assert caption.text in SC.COUNTDOWN_LABELS.values()
     assert value.text != SC.DASH and value.text.count(":") == 2
     assert "tabular-nums" in SC.VALUE          # the digits must not jitter
-    # One timer, on a one-second tick.
+    # The browser counts the seconds: the server sends the target and its own
+    # time, and checks the calendar on the configured interval, not every second.
+    assert int(value.props["data-ns-clock-target"]) > int(value.props["data-ns-clock-server"])
     from nicegui import ui
+    from pages.options import theme
     timers = [e for e in made if isinstance(e, ui.timer)]
-    assert len(timers) == 1 and timers[0].interval == 1.0
+    assert len(timers) == 1 and timers[0].interval == float(theme.FRAME_CLOCK_CHECK_SEC)
+
+
+def _mount_at(monkeypatch, clock):
+    class _DT(datetime.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return clock["now"]
+    monkeypatch.setattr(SC, "datetime", _DT)
+    (caption, value), made = _labels(SC.mount)
+    from nicegui import ui
+    check = [e for e in made if isinstance(e, ui.timer)][0].callback
+    return caption, value, check
+
+
+def test_a_check_with_the_same_target_sends_nothing(monkeypatch):
+    clock = {"now": datetime.datetime(2026, 8, 19, 12, 0, 0, tzinfo=CT)}
+    caption, value, check = _mount_at(monkeypatch, clock)
+    target = value.props["data-ns-clock-target"]
+    sent = []
+    monkeypatch.setattr(type(value), "props", lambda self, *a, **k: sent.append(a))
+    clock["now"] = datetime.datetime(2026, 8, 19, 12, 0, 5, tzinfo=CT)
+    check()
+    assert sent == [] and value.text == "3:00:00"     # the browser counts on
+    assert target == str(int(datetime.datetime(2026, 8, 19, 15, 0, tzinfo=CT)
+                             .timestamp()) * 1000)
+
+
+def test_the_bell_moves_the_target_and_the_caption(monkeypatch):
+    clock = {"now": datetime.datetime(2026, 8, 19, 14, 59, 58, tzinfo=CT)}
+    caption, value, check = _mount_at(monkeypatch, clock)
+    assert caption.text == "TO CLOSE"
+    clock["now"] = datetime.datetime(2026, 8, 19, 15, 0, 3, tzinfo=CT)
+    check()
+    assert caption.text == "TO OPEN"
+    assert value.props["data-ns-clock-target"] == str(
+        int(datetime.datetime(2026, 8, 20, 8, 30, tzinfo=CT).timestamp()) * 1000)
+
+
+def test_the_browser_script_is_added_once_and_counts_from_the_target():
+    assert "setInterval" in SC.CLOCK_JS and "window.__nsClock ||" in SC.CLOCK_JS
+    assert "data-ns-clock-target" in SC.CLOCK_JS and "nsClockServer" in SC.CLOCK_JS
 
 
 def test_a_failed_first_read_leaves_a_dash_and_never_breaks_the_header(
@@ -50,7 +94,7 @@ def test_a_failed_first_read_leaves_a_dash_and_never_breaks_the_header(
     def _boom(_now):
         raise RuntimeError("calendar unreadable")
 
-    monkeypatch.setattr(SC, "countdown_facts", _boom)
+    monkeypatch.setattr(SC, "countdown_target", _boom)
     (caption, value), _made = _labels(SC.mount)
     assert value.text == SC.DASH
 

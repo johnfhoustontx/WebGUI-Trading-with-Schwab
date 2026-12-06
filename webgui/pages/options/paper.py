@@ -26,9 +26,9 @@ from shared.numeric import parsed_finite as _num
 from pages import fmt as _fmt
 from pages.fmt import round_or_none as _round  # the ONE copy (pages/fmt.py)
 from pages import ui_kit as kit
-from nicegui import ui
+from nicegui import run, ui
 
-from pages.ui_guard import guard
+from pages.ui_guard import guard, guard_async
 
 from . import detail, exit_columns, handoff
 from .rescue import rescue_highlight
@@ -739,6 +739,17 @@ def render():
         state["trades"] = on_ledger(pt.get("trades"))
         _paint()
 
+    sent = {}
+
+    def _moved(key, rows):
+        """Whether ``rows`` differ from what was last sent under ``key``; keeps a
+        COPY, because the row dicts are rebuilt and stamped in place."""
+        copy = [dict(r) for r in rows]
+        if sent.get(key) == copy:
+            return False
+        sent[key] = copy
+        return True
+
     def _paint(live_only=False):
         """Paint the rows held in ``state["trades"]`` with the live marks over
         them. ``live_only`` (a live-mark repaint) leaves the detail panel as it
@@ -751,9 +762,11 @@ def render():
         groups = frame_rows(paper_rows(trades))
         shown = shown_frames(groups)
         for key, table in tables.items():
-            table.rows = groups[key]
-            kit.mark_selected(table.rows, state.get("sel_id"))
-            table.update()
+            rows = kit.mark_selected(groups[key], state.get("sel_id"))
+            # Sent only when it moved (audit IO-04): the live marks repaint every
+            # few seconds, mostly to the same figures. The setter sends it.
+            if _moved(("table", key), rows):
+                table.rows = rows
             frames[key].set_visibility(key in shown)
         # Keep the open detail panel in sync with the freshly-cached trades
         # (preserving any live-analyze overlay for the selected trade).
@@ -762,11 +775,15 @@ def render():
             _render_detail(raw_by_id[sel])
         elif sel:
             detail_panel.clear()  # selected trade no longer present
-        status.text = ledger_status(trades, live=bool(state["marks"]))
+        text = ledger_status(trades, live=bool(state["marks"]))
+        if status.text != text:
+            status.text = text
         summary = pnl_summary(trades)
-        summary_table.rows = summary
-        summary_table.update()
-        summary_note.text = pnl_summary_note(summary)
+        if _moved("summary", summary):
+            summary_table.rows = summary
+        note = pnl_summary_note(summary)
+        if summary_note.text != note:
+            summary_note.text = note
         summary_note.set_visibility(bool(summary_note.text))
         summary_box.set_visibility(bool(summary))
 
@@ -776,9 +793,10 @@ def render():
         if t:
             state["sel_id"] = t.get("trade_id")
             # Every frame: the accent leaves a row in another frame too.
-            for table in tables.values():
+            for key, table in tables.items():
                 kit.mark_selected(table.rows, state["sel_id"])
                 table.update()
+                sent[("table", key)] = [dict(r) for r in table.rows]
             _render_detail(t)                     # instant stored-data view
             _request_analyze(t.get("trade_id"), t.get("symbol", ""))  # live overlay
 
@@ -902,31 +920,33 @@ def render():
     state["marks"] = live_marks(bus_client.read(LIVE_VIEW))
     _populate(bus_client.read("options:paper_trades") or {})
 
-    @guard
-    def _maybe_repaint():
+    @guard_async
+    async def _maybe_repaint():
         # Fetch-free: only re-read + repaint the ledger when its version changes
         # (the service bumps it after reload/close/delete/delete-all). The live
         # marks repaint the rows already held, with no Ledger read. Also watch
         # the analyze view and surface its result via notify when it lands.
-        version = bus_client.read_version("options:paper_trades")
-        lv = bus_client.read_version(LIVE_VIEW)
+        # ONE batched probe, and every read, off the event loop (audit IO-04).
+        # The live analysis answers the owner's own clicks: never read on the
+        # website, which asks for none.
+        watched = ("options:paper_trades", LIVE_VIEW) + (
+            ("options:paper_analyze",) if _may_enqueue else ())
+        vers = await run.io_bound(bus_client.read_versions, watched)
+        version, lv = vers.get("options:paper_trades"), vers.get(LIVE_VIEW)
         live_moved = lv != seen["live"]
         if live_moved:
             seen["live"] = lv
-            state["marks"] = live_marks(bus_client.read(LIVE_VIEW))
+            state["marks"] = live_marks(await run.io_bound(bus_client.read, LIVE_VIEW))
         if version != seen["trades"]:
             seen["trades"] = version
-            _populate(bus_client.read("options:paper_trades") or {})
+            _populate(await run.io_bound(bus_client.read, "options:paper_trades") or {})
         elif live_moved:
             _paint(live_only=True)
 
-        # The live analysis answers the owner's own clicks: never read on the
-        # website, which asks for none.
-        av = (bus_client.read_version("options:paper_analyze")
-              if _may_enqueue else None)
+        av = vers.get("options:paper_analyze")
         if _may_enqueue and av != seen["analyze"]:
             seen["analyze"] = av
-            res = bus_client.read("options:paper_analyze") or {}
+            res = await run.io_bound(bus_client.read, "options:paper_analyze") or {}
             tid, det = res.get("trade_id"), res.get("detail")
             if tid and det:
                 state["live"][tid] = det              # cache the live overlay

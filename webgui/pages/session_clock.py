@@ -21,7 +21,7 @@ _CT = ZoneInfo("America/Chicago")
 COUNTDOWN_LABELS = {"to_close": "TO CLOSE", "to_open": "TO OPEN"}
 
 # In a header row: the caption small and dim, the figure in tabular digits so
-# it does not jitter on the one-second tick. ``leading-none`` because an
+# it does not jitter on the browser's one-second tick. ``leading-none`` because an
 # arbitrary ``text-[Npx]`` leaves line-height to the app-wide rule.
 BOX = ("items-center gap-2 no-wrap h-[28px] px-3 rounded-full "
        "border border-[#2a3358] bg-[#0f1428]")
@@ -40,8 +40,8 @@ def hms(seconds):
     return f"{total // 3600}:{total % 3600 // 60:02d}:{total % 60:02d}"
 
 
-def countdown_facts(now):
-    """``{"label", "text", "state"}`` — time to the close, or to the next open.
+def countdown_target(now):
+    """``{"label", "state", "left"}``: the seconds to the close, or to the next open.
 
     **Every session bound comes from ``shared.market_calendar``** — this
     function contains no time literal and no holiday list, which is the whole
@@ -55,38 +55,79 @@ def countdown_facts(now):
     """
     mins = _cal.mins_to_close(now)
     if mins is not None:
-        return {"label": COUNTDOWN_LABELS["to_close"],
-                "text": hms(mins * 60.0), "state": "to_close"}
+        return {"label": COUNTDOWN_LABELS["to_close"], "state": "to_close",
+                "left": mins * 60.0}
     ct = now.astimezone(_CT) if now.tzinfo else now.replace(tzinfo=_CT)
-    return {"label": COUNTDOWN_LABELS["to_open"],
-            "text": hms((_cal.next_regular_open(ct) - ct).total_seconds()),
-            "state": "to_open"}
+    return {"label": COUNTDOWN_LABELS["to_open"], "state": "to_open",
+            "left": (_cal.next_regular_open(ct) - ct).total_seconds()}
+
+
+def countdown_facts(now):
+    """``{"label", "text", "state"}`` — time to the close, or to the next open
+    (``countdown_target`` as the figure shows it)."""
+    t = countdown_target(now)
+    return {"label": t["label"], "text": hms(t["left"]), "state": t["state"]}
+
+
+# The seconds are counted IN THE BROWSER (audit IO-07): the server pushed the
+# figure to every tab once a second, on both origins and in hidden tabs. It now
+# sends the target instant once, with its own time, and pushes again only when
+# the target moves (the bell). One interval per page, idempotent, for every
+# figure that carries ``data-ns-clock-target``; the server time corrects for a
+# browser clock that is off, measured when a target arrives.
+CLOCK_JS = """<script>
+window.__nsClock || (window.__nsClock = setInterval(function () {
+  document.querySelectorAll('[data-ns-clock-target]').forEach(function (el) {
+    var t = +el.dataset.nsClockTarget, s = +el.dataset.nsClockServer;
+    if (!t || !s) return;
+    if (el.__nsSeen !== t + ':' + s) { el.__nsSeen = t + ':' + s; el.__nsSkew = Date.now() - s; }
+    var left = Math.max(0, Math.floor((t - (Date.now() - el.__nsSkew)) / 1000));
+    var txt = Math.floor(left / 3600) + ':' + String(Math.floor(left % 3600 / 60)).padStart(2, '0')
+              + ':' + String(left % 60).padStart(2, '0');
+    if (el.textContent !== txt) el.textContent = txt;
+  });
+}, 1000));
+</script>"""
 
 
 def mount():
-    """Draw the countdown where the caller stands and keep it ticking.
+    """Draw the countdown where the caller stands and keep it current.
 
     Both the caption and the figure move: outside regular hours this counts to
     the next OPEN and inside them to the CLOSE, and a figure without its
     caption would be ambiguous by exactly the amount that matters. Returns
     ``(caption, value)`` labels. A chrome element must never break a page, so
     a failed first read leaves the dash.
+
+    The figure is filled in by the server for the first paint, then counted
+    down by ``CLOCK_JS``. Every ``[frame] clock_check_sec`` the server asks the
+    calendar for the target again and sends it only when it moved.
     """
     from nicegui import ui
+    from pages.options import theme as _theme
 
     with ui.row().classes(BOX):
         caption = ui.label(COUNTDOWN_LABELS["to_open"]).classes(CAPTION)
         value = ui.label(DASH).classes(VALUE)
+    ui.add_body_html(CLOCK_JS)
+    sent = {"target": None}
 
     @guard
-    def _tick():
-        facts = countdown_facts(datetime.now(_CT))
-        caption.text = facts["label"]
-        value.text = facts["text"]
+    def _check():
+        now = datetime.now(_CT)
+        t = countdown_target(now)
+        target = round(now.timestamp() + t["left"])
+        if target == sent["target"]:
+            return                      # nothing moved: send nothing
+        sent["target"] = target
+        caption.text = t["label"]
+        value.text = hms(t["left"])
+        value.props(f'data-ns-clock-target={target * 1000} '
+                    f'data-ns-clock-server={round(now.timestamp() * 1000)}')
 
     try:
-        _tick()
+        _check()
     except Exception:  # noqa: BLE001 — chrome must never break a page render.
         pass
-    ui.timer(1.0, _tick)
+    ui.timer(float(_theme.FRAME_CLOCK_CHECK_SEC), _check)
     return caption, value
