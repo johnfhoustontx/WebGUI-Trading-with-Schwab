@@ -73,9 +73,22 @@ def test_cached_health_memoizes_within_ttl(monkeypatch):
     assert calls["n"] == 1  # second read served from cache
 
     # Expire the TTL -> next call re-probes.
-    main._health_cache["ts"] -= main._HEALTH_TTL_SEC + 1
+    main._health_cache["ts"] -= main.health_ttl_sec() + 1
     main.cached_health()
     assert calls["n"] == 2
+
+
+def test_the_proxy_is_asked_every_15_seconds_by_default(monkeypatch):
+    """Audit API-05: every 4 s was 21,229 health requests a day. The interval is
+    ``config/services.toml [health] proxy_check_sec`` (5 to 300)."""
+    import main
+    assert main.health_ttl_sec() == 15.0
+    monkeypatch.setattr(main, "_services_load", lambda: {"health": {"proxy_check_sec": 30}})
+    assert main.health_ttl_sec() == 30.0
+    for bad in (2, 0, "15", True, None, 1000, float("nan")):
+        monkeypatch.setattr(main, "_services_load",
+                            lambda b=bad: {"health": {"proxy_check_sec": b}})
+        assert main.health_ttl_sec() == 15.0, bad
 
 
 def test_nav_css_carries_only_what_tailwind_cannot_express():

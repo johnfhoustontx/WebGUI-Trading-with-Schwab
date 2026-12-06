@@ -1592,11 +1592,11 @@ def test_reprice_captured_merges_marks_and_flags(monkeypatch):
     assert out["flags"] == [{"symbol": "QQQ", "code": "MONEY_STOP"}]
 
 
-def test_reprice_captured_clears_chain_cache_first(monkeypatch):
-    """reprice_captured must clear the repricer's per-(symbol,expiration) chain
-    cache before repricing — otherwise captured-signal marks (and the 3x/day
-    action-alert reprice that reuses this path) are priced off whichever chains
-    the last clearing caller fetched (up to ~5 min stale during RTH)."""
+def test_reprice_captured_prunes_chain_cache_first(monkeypatch):
+    """reprice_captured must prune the repricer's per-(symbol,expiration) chain
+    cache before repricing, so no captured-signal mark is priced off a chain
+    older than the mark's own age limit. Pruned, not wiped: a chain another
+    pass fetched inside that limit is shared (audit API-04)."""
     import sys as _sys
     import types as _types
 
@@ -1605,13 +1605,13 @@ def test_reprice_captured_clears_chain_cache_first(monkeypatch):
     monkeypatch.setitem(_sys.modules, "signal_db",
                         _types.SimpleNamespace(get_open_signals_with_latest_mark=lambda: sigs))
     monkeypatch.setitem(_sys.modules, "signal_repricer", _types.SimpleNamespace(
-        clear_chain_cache=lambda: order.append("clear"),
+        prune_chain_cache=lambda: order.append("prune"),
         reprice_swing=lambda r, c: order.append("reprice") or {"rep": 1}))
     monkeypatch.setitem(_sys.modules, "signal_recommender", _types.SimpleNamespace(
         protect_inputs=lambda *a: {}, build_mark=lambda r, rep, now, **kw: {"unrealized_pnl": 0.0, "recommendation": "HOLD",
                                         "recommendation_code": "HOLD"}))
     compute.reprice_captured()
-    assert order and order[0] == "clear"      # cleared BEFORE the first reprice
+    assert order and order[0] == "prune"      # pruned BEFORE the first reprice
     assert "reprice" in order
 
 

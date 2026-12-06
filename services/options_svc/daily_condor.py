@@ -193,7 +193,7 @@ def book(now, client=None) -> dict:
     if client is None:
         from services import _proxy               # lazy: it builds a client at import
         client = _proxy.schwab_py_client
-    _sr.clear_chain_cache()
+    _sr.prune_chain_cache()
     p = pick(_sr._fetch_chain(client, cfg["symbol"], day, max_age=0), day, cfg)
     if "skip" in p:
         log.warning("daily condor SKIPPED %s %s: %s", cfg["symbol"], day, p["skip"])

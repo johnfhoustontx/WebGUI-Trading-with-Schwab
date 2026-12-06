@@ -4,6 +4,8 @@ via the shared fill_model so the paper broker and re-pricer can never diverge.""
 import math
 import datetime
 import logging
+import threading
+import time
 import pathlib as _pathlib
 import sys as _sys
 
@@ -19,13 +21,32 @@ log = logging.getLogger("signal_repricer")
 
 MULTIPLIER = 100
 
-# Per-run cache keyed by (symbol, expiration) — avoids redundant API calls
+# Chains keyed by (symbol, expiration): ``{key: (chain, time.monotonic() read)}``.
+# Shared by every mark pass in the process (tracked, captured, idea, Ledger,
+# paper Account). A chain is reused while it is no older than the mark's own
+# age limit - the limit a mark already passes the proxy - so passes that run in
+# the same minute share their fetches (audit API-04). They used to clear this
+# at their start, wiping the chains another pass had just fetched.
 _chain_cache = {}
+_chain_lock = threading.Lock()
+#: The X-Caller the repricer's chain requests are counted under at the proxy.
+MARK_CALLER = "options_svc.marks"
 
 
 def clear_chain_cache():
-    """Call at the start of each EOD run to reset the cache."""
-    _chain_cache.clear()
+    """Forget every chain (a test's reset). A pass prunes instead."""
+    with _chain_lock:
+        _chain_cache.clear()
+
+
+def prune_chain_cache():
+    """Drop the chains older than a mark may use; keep the rest for this pass.
+    Called at the start of each mark pass."""
+    limit = _paper_limits.mark_chain_max_age_sec()
+    now = time.monotonic()
+    with _chain_lock:
+        for key in [k for k, (_c, t) in _chain_cache.items() if now - t > limit]:
+            del _chain_cache[key]
 
 
 def _is_expired(expiration, today=None):
@@ -268,8 +289,12 @@ def _fetch_chain(client, symbol, expiration, max_age=None):
     between the two (audit AC-141). ``None`` sends no limit.
     """
     key = (symbol, expiration)
-    if key in _chain_cache and max_age != 0:
-        return _chain_cache[key]
+    if max_age != 0:
+        limit = max_age if max_age is not None else _paper_limits.mark_chain_max_age_sec()
+        with _chain_lock:
+            hit = _chain_cache.get(key)
+        if hit is not None and time.monotonic() - hit[1] <= limit:
+            return hit[0]
     exp_date = (
         datetime.date.fromisoformat(expiration)
         if isinstance(expiration, str)
@@ -278,6 +303,10 @@ def _fetch_chain(client, symbol, expiration, max_age=None):
     kwargs = {}
     if max_age is not None and getattr(client, "supports_max_age", False) is True:
         kwargs["max_age"] = max_age
+    # Counted apart at the proxy, so what the mark passes cost Schwab shows in
+    # its per-day breakdown (audit API-04).
+    if getattr(client, "supports_caller", False) is True:
+        kwargs["caller"] = MARK_CALLER
     r = client.get_option_chain(
         symbol,
         from_date=exp_date,
@@ -286,7 +315,8 @@ def _fetch_chain(client, symbol, expiration, max_age=None):
         **kwargs,
     )
     result = r.json() if r.status_code == 200 else None
-    _chain_cache[key] = result
+    with _chain_lock:
+        _chain_cache[key] = (result, time.monotonic())
     return result
 
 

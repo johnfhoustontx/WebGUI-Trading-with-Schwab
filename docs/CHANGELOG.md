@@ -4,7 +4,36 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-06 (**Twelfth batch of audit fixes: views and commands nothing used, DC-402/403/405.**)
+**Last updated:** 2026-12-06 (**Thirteenth batch of audit fixes: timeouts, deadlines and repeated fetches, IO-05 and API-03..07.**)
+
+- **IO-05, Redis calls time out.** Every real bus connection waits at most 3 s
+  on the socket and 2 s to connect (`config/services.toml [redis]`). A Redis
+  stall used to freeze every caller, including the web tier's timers, for as
+  long as it lasted.
+- **API-05, the proxy's `/health` answers from its event loop**, not from the
+  pool the market-data fetches share, and the web tier asks it every 15 s
+  (`[health] proxy_check_sec`, was 2.5 s).
+- **API-06, the proxy stops working for a caller that has given up.** The two
+  proxy clients send `X-Deadline-Sec` (their 30 s timeout); the proxy starts no
+  retry after it, shortens the last attempt to fit, and jitters its backoff.
+  `config/marketdata.toml [retry]`.
+- **API-07, the Portfolio streams stay connected.** The 120 s rebuild restarted
+  both price streams every time (639 reconnects a day); now only when a
+  position opened or closed. The account list is read once an hour
+  (`config/portfolio.toml [refresh] accounts_sec`) instead of on every rebuild
+  (602 reads a day), and again at once after a failed read.
+- **API-04, the mark passes share their chains.** The tracked, captured, idea,
+  Ledger and paper Account passes each wiped the one chain cache when they
+  started. A chain now lives for the mark's own age limit (45 s) and a pass
+  drops only older ones (`signal_repricer.prune_chain_cache`). Their requests
+  are counted at the proxy as `options_svc.marks`.
+- **API-03, measured, and the evidence started.** The bar store already
+  answers about 60% of daily-series requests. The rest waits on
+  `today_bar = "quote"`, which needs `shadow_bar_*` verdicts nobody had
+  gathered; `on` mode now records them on the fetches it already makes. Read
+  them after about a week before switching.
+
+**Prior —** 2026-12-06 (**Twelfth batch of audit fixes: views and commands nothing used, DC-402/403/405.**)
 
 - **Three records nobody read are gone.** `options_svc` cached each action
   digest, end-of-day summary and market snapshot run (`cache:options:action_alert`,

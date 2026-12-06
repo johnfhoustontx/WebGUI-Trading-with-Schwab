@@ -2559,9 +2559,9 @@ def _reprice_open_pnl(trades) -> None:
     import signal_repricer
 
     try:
-        signal_repricer.clear_chain_cache()   # fresh marks each publish
+        signal_repricer.prune_chain_cache()   # fresh marks each publish
     except Exception:
-        log.exception("clear_chain_cache before reprice degraded")
+        log.exception("prune_chain_cache before reprice degraded")
     for t in trades or []:
         if (t.get("status") or "").upper() != "OPEN":
             continue
@@ -3073,9 +3073,9 @@ def manage_ledger_trades(now_ct=None) -> int:
         log.exception("manage_ledger_trades read degraded → no exits")
         return 0
     try:
-        signal_repricer.clear_chain_cache()      # fresh marks, as the view does
+        signal_repricer.prune_chain_cache()      # fresh marks, as the view does
     except Exception:
-        log.exception("clear_chain_cache before ledger manage degraded")
+        log.exception("prune_chain_cache before ledger manage degraded")
 
     closed = 0
     for t in trades or []:
@@ -3327,13 +3327,13 @@ def reprice_captured() -> dict:
     import signal_recommender
     import signal_repricer
 
-    # Fresh marks each run: clear the repricer's per-(symbol,expiration) chain
-    # cache so captured-signal marks (+ the 3x/day action-alert reprice that
-    # reuses this path) aren't priced off another caller's minutes-old chains.
+    # Fresh marks each run: prune the repricer's per-(symbol,expiration) chain
+    # cache so captured-signal marks are never priced off a chain older than
+    # the mark's own age limit (another pass's chain inside it is shared).
     try:
-        signal_repricer.clear_chain_cache()
+        signal_repricer.prune_chain_cache()
     except Exception:
-        log.exception("clear_chain_cache before reprice_captured degraded")
+        log.exception("prune_chain_cache before reprice_captured degraded")
 
     try:
         sigs = signal_db.get_open_signals_with_latest_mark()
@@ -3529,9 +3529,9 @@ def run_captured_manage_cycle(now_ct=None) -> dict:
     import signal_repricer
 
     try:
-        signal_repricer.clear_chain_cache()
+        signal_repricer.prune_chain_cache()
     except Exception:
-        log.exception("clear_chain_cache before captured manage degraded")
+        log.exception("prune_chain_cache before captured manage degraded")
 
     try:
         sigs = signal_db.get_open_signals_with_latest_mark()

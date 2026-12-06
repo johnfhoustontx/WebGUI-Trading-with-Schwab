@@ -10,10 +10,14 @@
 # How often the positions themselves are read again from Schwab (a new or
 # closed trade shows at the next read; the Refresh button reads at once).
 # Prices and marks do not wait for it: they arrive on the streams. Each read
-# is a few Schwab requests and restarts the two price streams on the fresh
-# holdings (services/portfolio_svc/scheduler.py).
+# is a few Schwab requests; the two price streams restart only when a position
+# opened or closed (services/portfolio_svc/scheduler.py).
 positions_sec = 120            # in the regular session
 offhours_sec = 3600            # outside it, on weekends and on holidays
+# The account list (each account's hash, which every read names) changes only
+# when an account is linked or unlinked, so it is reused this long. A read that
+# fails forgets it at once.
+accounts_sec = 3600
 
 [holdings]
 # Holdings shows one card per linked Schwab account, in Schwab's own order.

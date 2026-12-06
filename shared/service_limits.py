@@ -37,6 +37,9 @@ DEFAULTS = {
     # round for this long; and a scheduler that ran this long without dying
     # gets its restart budget back.
     "health": {"tick_stale_sec": 600, "restart_reset_sec": 3600},
+    # How long one Redis call may wait on the socket (audit IO-05). The read must
+    # stay above the longest blocking stream read (poll_block_ms, 1 s).
+    "redis": {"socket_timeout_sec": 3.0, "connect_timeout_sec": 2.0},
     # Commands a service could not run are kept on a list for a person to read.
     # Only the newest ``keep`` are kept, and of each one only the first
     # ``max_field_kb`` of any field: a command can carry a whole document, and a
@@ -190,6 +193,25 @@ def gamma_history_idle_min() -> int:
     if isinstance(raw, bool) or not isinstance(raw, int) or not 0 <= raw <= 1440:
         return DEFAULTS["gamma_history"]["idle_min"]
     return raw
+
+
+def _redis_sec(key, lo, hi) -> float:
+    sec = load().get("redis")
+    raw = sec.get(key) if isinstance(sec, dict) else None
+    if isinstance(raw, bool) or not isinstance(raw, (int, float)):
+        return DEFAULTS["redis"][key]
+    return float(raw) if math.isfinite(raw) and lo <= raw <= hi else DEFAULTS["redis"][key]
+
+
+def redis_socket_timeout_sec() -> float:
+    """Seconds a Redis call may wait for its reply (2 to 60: above the 1 s
+    blocking stream read), else the shipped value."""
+    return _redis_sec("socket_timeout_sec", 2, 60)
+
+
+def redis_connect_timeout_sec() -> float:
+    """Seconds a Redis connect may take (0.5 to 30), else the shipped value."""
+    return _redis_sec("connect_timeout_sec", 0.5, 30)
 
 
 def gamma_history_pack() -> bool:

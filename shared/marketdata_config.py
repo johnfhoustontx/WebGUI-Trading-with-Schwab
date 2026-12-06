@@ -47,6 +47,9 @@ DEFAULTS = {
     # the one-minute collection poll may send ahead of a waiting ordinary one
     # before an ordinary one goes. 0 = no lane, arrival order.
     "limiter": {"priority_run": 4},
+    # The proxy's retries (audit API-06): one attempt's timeout, and the longest
+    # deadline a caller's X-Deadline-Sec header may set.
+    "retry": {"attempt_timeout_sec": 30.0, "max_client_deadline_sec": 300.0},
     # The proxy's paper-trade tracker: the longest wait before it retries a
     # trade it could not start tracking.
     "tracker": {"retry_max_sec": 1800, "fetch_retry_max_sec": 300},

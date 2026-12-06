@@ -1303,6 +1303,19 @@ client classes in `proxy_client.py` set it from the service's folder name (or
 `-`, at most 40 characters; a request without it is counted as `unknown`; a dev
 checkout's label is prefixed `dev.`. One proxy process counts at most 64 distinct
 names — a new name past that is counted as `other`.
+`get_option_chain(caller=...)` sends a different name for one request: the
+repricer's mark chains are counted as `options_svc.marks`.
+
+**Request header: `X-Deadline-Sec`** — how many seconds the caller will wait.
+Both client classes send their own timeout (30). The proxy starts no Schwab
+attempt after that deadline, cuts an attempt's timeout to the time left, and
+answers 504 (`the caller's deadline passed`) when it ran out before the first
+attempt. Missing, non-numeric, zero or longer than `[retry]
+max_client_deadline_sec` (300) means no deadline. A retry waits a jittered
+0.5 to 1.5 times its backoff; one attempt waits `[retry] attempt_timeout_sec`
+(30). Applies to the market-data and account reads, the order reads included;
+never to the three brokerage writes (preview, place, cancel), which keep their
+own single attempt.
 
 **Response headers** on the four endpoints above, in every mode:
 

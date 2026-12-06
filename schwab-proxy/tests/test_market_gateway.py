@@ -748,6 +748,32 @@ def test_quote_mode_builds_todays_bar_and_makes_no_call():
     assert [c[0] for c in h.calls].count("/pricehistory") == 1
 
 
+def test_on_judges_the_quote_built_bar_on_every_fetch_it_makes():
+    """The evidence ``today_bar = "quote"`` waits for (audit API-03). It used
+    to be gathered in shadow mode only, and prod runs ``on``, so none was ever
+    recorded. Judged on the fetch already made, against the stored quote: no
+    extra call, and the answer is unchanged."""
+    h = Harness(responses=bars_for)
+    h.gw.quotes("SPY", "market_svc")
+    got = h.gw.pricehistory(BAR, "scan")
+    assert got.kind == "miss"
+    assert [c[0] for c in h.calls] == ["/quotes", "/pricehistory"]
+    assert bar_outcomes(h) == ["upstream", "shadow_bar_match", "shadow_bar_volume_match"]
+
+
+def test_on_records_no_verdict_without_a_quote_or_outside_the_session():
+    h = Harness(responses=bars_for)
+    h.gw.pricehistory(BAR, "scan")                    # no stored quote
+    assert bar_outcomes(h) == ["upstream"]
+
+
+def test_a_failed_verdict_never_costs_the_answer(monkeypatch):
+    h = Harness(responses=bars_for)
+    h.gw.quotes("SPY", "market_svc")
+    monkeypatch.setattr(ms, "compare_today_bar", boom)
+    assert h.gw.pricehistory(BAR, "scan").kind == "miss"
+
+
 def test_quote_mode_without_a_fresh_quote_fetches():
     h = Harness(Cfg(bars__today_bar="quote"), responses=bars_for)
     h.gw.pricehistory(BAR, "scan")

@@ -124,6 +124,17 @@ traded_premium_late_sec = 90
 # them in the minute after a quarter-hour scan started.
 priority_run = 4
 
+[retry]
+# A market-data or account read that times out or gets a 5xx from Schwab is
+# tried again, three attempts in all, with a jittered wait between them.
+# attempt_timeout_sec is how long one attempt waits for Schwab (1 to 120).
+# A caller sends X-Deadline-Sec, how long it will wait itself; the proxy starts
+# no attempt past that deadline and cuts an attempt's timeout to what is left.
+# max_client_deadline_sec is the longest deadline a caller may set (5 to 600);
+# a longer one is treated as no deadline. Read per request.
+attempt_timeout_sec = 30.0
+max_client_deadline_sec = 300.0
+
 [tracker]
 # The proxy's paper-trade tracker (/track and its 30-second reconcile). A trade
 # it could not start tracking is tried again after 30 seconds, then 60, 120 ...

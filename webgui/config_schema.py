@@ -2892,6 +2892,18 @@ _MARKETDATA = ConfigFile(
                   "scan or a page load. 0 sends calls in the order they arrive.",
                   kind="int", unit="calls", min=0, max=20),
         )),
+        Section("Retries",
+                "A read that times out or gets a server error from Schwab is "
+                "tried again, three attempts in all. The proxy starts no "
+                "attempt after the caller has stopped waiting.", (
+            Field("retry.attempt_timeout_sec", "Wait for one attempt",
+                  "How long one call to Schwab may take before it is tried again.",
+                  kind="float", unit="seconds", min=1, max=120),
+            Field("retry.max_client_deadline_sec", "Longest caller deadline",
+                  "A caller says how long it will wait. A longer wait than this "
+                  "is treated as no deadline.",
+                  kind="float", unit="seconds", min=5, max=600),
+        )),
         Section("Paper-trade tracker",
                 "The proxy streams the legs of open paper credit spreads. A "
                 "trade it could not start tracking is tried again after 30 "
@@ -3072,10 +3084,24 @@ _COMMANDS = ConfigFile(
                   "offline on System Status and counts on the status badge, even "
                   "though its process still answers. Keep it well above 120.",
                   kind="int", unit="seconds", min=150, max=86400, step=30),
+            Field("health.proxy_check_sec", "Ask the proxy whether it is up every",
+                  "The web app checks the proxy this often for the banner every "
+                  "page shows when it is down.",
+                  kind="int", unit="seconds", min=5, max=300, step=5),
             Field("health.restart_reset_sec", "Healthy run that restores the restart budget",
                   "A scheduler that fails is restarted up to ten times. After "
                   "running this long without failing it gets all ten back.",
                   kind="int", unit="seconds", min=60, max=604800, step=60),
+        )),
+        Section("Redis", "Every process talks to Redis; a call that waits past "
+                "these limits gives up instead of freezing its caller.", (
+            Field("redis.socket_timeout_sec", "Redis reply limit",
+                  "How long one call to Redis may wait for its answer before it "
+                  "gives up. Keep it above 1 second. Restart to apply.",
+                  kind="float", unit="s", min=2, max=60, step=0.5),
+            Field("redis.connect_timeout_sec", "Redis connect limit",
+                  "How long opening a connection to Redis may take. Restart to "
+                  "apply.", kind="float", unit="s", min=0.5, max=30, step=0.5),
         )),
         Section("Gamma history in memory", "The options service keeps each "
                 "symbol's session of one-minute gamma grids in memory, so a "
@@ -3860,11 +3886,16 @@ _PORTFOLIO = ConfigFile(
                 "page's Refresh button reads at once. Prices do not wait for "
                 "it: they arrive on the streams.", (
             Field("refresh.positions_sec", "In market hours, every",
-                  "Each read is a few Schwab requests and briefly restarts "
-                  "the price streams.",
+                  "Each read is a few Schwab requests. The price streams "
+                  "restart only when a position opens or closes.",
                   kind="int", unit="s", min=30, max=3600, step=30),
             Field("refresh.offhours_sec", "Outside market hours, every",
                   "Evenings, weekends and holidays, when little changes.",
+                  kind="int", unit="s", min=60, max=86400, step=60),
+            Field("refresh.accounts_sec", "Account list kept for",
+                  "The list of your linked accounts is read again after this "
+                  "long, or at once when a read fails. A newly linked account "
+                  "shows within this time.",
                   kind="int", unit="s", min=60, max=86400, step=60),
         )),
         Section("Holdings", "One card per account, in Schwab's own order.", (

@@ -93,11 +93,24 @@ workers = 16
 # above 120, the slowest loop's own interval.
 tick_stale_sec = 600
 
+# How often the web app asks the proxy whether it is up (the banner every page
+# shows when it is not). Every 4 seconds was 21,229 requests a day. 5 to 300.
+# Read on each check.
+proxy_check_sec = 15
+
 # A scheduler that dies is restarted, up to ten times. Until 2026-10-04 that was
 # ten for the life of the process, so ten unrelated faults a week apart left it
 # stopped for good. A scheduler that has run this many seconds without dying
 # gets the full ten back.
 restart_reset_sec = 3600
+
+[redis]
+# How long one call to Redis may wait. Without a limit a Redis stall froze
+# every caller for as long as it lasted, and the web app calls Redis from its
+# page timers. Keep the reply limit above 1 second: the services' command
+# readers wait that long for new commands. Read when a process starts.
+socket_timeout_sec = 3.0      # a reply (2 to 60)
+connect_timeout_sec = 2.0     # a new connection (0.5 to 30)
 
 [gamma_history]
 # The options service keeps each symbol's session of one-minute gamma grids in

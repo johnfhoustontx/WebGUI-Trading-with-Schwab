@@ -93,3 +93,14 @@ def _no_resting_symbols_between_tests():
     yield
     gex_collector.reset_nothing_listed()
 
+
+
+@pytest.fixture(autouse=True)
+def _empty_chain_cache():
+    """The repricer's chains are shared across mark passes for the mark's age
+    limit (audit API-04), so a chain one test fetched would otherwise reach the
+    next. Each test starts with none."""
+    import signal_repricer
+    signal_repricer.clear_chain_cache()
+    yield
+    signal_repricer.clear_chain_cache()

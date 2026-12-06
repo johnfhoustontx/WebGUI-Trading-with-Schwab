@@ -201,8 +201,13 @@ class Bus:
             # set AND Memurai is configured with `requirepass`, every service authenticates
             # with it. Unset → password=None → no AUTH, exactly as before.
             target = url or MEMURAI_URL
+            # Socket timeouts (audit IO-05): without them a Redis stall froze every
+            # caller, and the web process calls Redis from its event loop. Above
+            # the longest blocking stream read (``poll_block_ms``, 1 s).
             self._r = redis.Redis.from_url(
-                target, decode_responses=True, password=env_password(target))
+                target, decode_responses=True, password=env_password(target),
+                socket_timeout=_service_limits.redis_socket_timeout_sec(),
+                socket_connect_timeout=_service_limits.redis_connect_timeout_sec())
         self._groups: set = set()  # (stream, group) consumer groups already ensured
 
     # --- versioned cache -------------------------------------------------

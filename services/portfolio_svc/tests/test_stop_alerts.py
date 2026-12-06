@@ -457,6 +457,20 @@ def test_an_account_whose_orders_cannot_be_read_is_left_out_and_not_logged_by_ha
     assert "HASH-A" not in caplog.text and "RuntimeError" in caplog.text
 
 
+def test_a_failed_orders_read_forgets_the_account_list(labels):
+    """A hash Schwab no longer knows must not be asked about for an hour
+    (audit API-07: the list is now reused)."""
+    data = _Data({}, fail=["HASH-A"])
+    forgot = []
+    data.forget_accounts = lambda: forgot.append(1)
+    sa.fetch_stops(data, ["IRA"], 1_800_000_000, 60)
+    assert forgot == [1]
+    ok = _Data({"HASH-A": []})
+    ok.forget_accounts = lambda: forgot.append(2)
+    sa.fetch_stops(ok, ["IRA"], 1_800_000_000, 60)
+    assert forgot == [1]
+
+
 def _book(data, clock):
     return sa.OrderBook(make_data=lambda: data, clock=lambda: clock[0])
 

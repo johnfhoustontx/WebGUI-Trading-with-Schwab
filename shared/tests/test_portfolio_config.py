@@ -62,12 +62,15 @@ def test_the_order_uses_the_configured_words(monkeypatch):
 # ── [refresh] ────────────────────────────────────────────────────────────────
 
 def test_the_shipped_refresh_settings():
-    assert pc.refresh() == {"positions_sec": 120, "offhours_sec": 3600}
+    assert pc.refresh() == {"positions_sec": 120, "offhours_sec": 3600,
+                            "accounts_sec": 3600}
 
 
 def test_refresh_settings_are_read_from_the_file(monkeypatch):
-    _with(monkeypatch, {"refresh": {"positions_sec": 300, "offhours_sec": 7200.0}})
-    assert pc.refresh() == {"positions_sec": 300, "offhours_sec": 7200}
+    _with(monkeypatch, {"refresh": {"positions_sec": 300, "offhours_sec": 7200.0,
+                                    "accounts_sec": 900}})
+    assert pc.refresh() == {"positions_sec": 300, "offhours_sec": 7200,
+                            "accounts_sec": 900}
 
 
 def test_a_bad_refresh_value_is_that_keys_default(monkeypatch):

@@ -44,6 +44,7 @@ from logging.handlers import TimedRotatingFileHandler, RotatingFileHandler
 import sqlite3
 import threading
 import pathlib
+import random
 import collections
 import contextlib
 import contextvars
@@ -169,6 +170,93 @@ def _lane(request):
         yield
     finally:
         _PRIORITY_REQUEST.reset(token)
+
+
+# The caller's own deadline (audit API-06). A client waits ``X-Deadline-Sec``
+# seconds for its answer; the proxy used to go on for a gate wait plus three
+# 30-second attempts after the client had given up. The middleware below sets
+# this to a ``time.monotonic()`` instant for one request; None (no header, or a
+# header that is not a usable number) keeps the old behaviour.
+_DEADLINE = contextvars.ContextVar("client_deadline", default=None)
+# Both limits are config/marketdata.toml [retry], read per request; a value out
+# of its range is replaced by the default below.
+_ATTEMPT_TIMEOUT_DEFAULT, _ATTEMPT_TIMEOUT_RANGE = 30.0, (1.0, 120.0)
+_MAX_DEADLINE_DEFAULT, _MAX_DEADLINE_RANGE = 300.0, (5.0, 600.0)
+
+
+def _retry_setting(key, default, bounds):
+    value = _marketdata_config.section("retry").get(key, default)
+    lo, hi = bounds
+    return float(value) if lo <= value <= hi else default
+
+
+def _attempt_timeout_sec():
+    """One attempt's timeout when there is time enough."""
+    return _retry_setting("attempt_timeout_sec", _ATTEMPT_TIMEOUT_DEFAULT,
+                          _ATTEMPT_TIMEOUT_RANGE)
+
+
+def _max_client_deadline_sec():
+    """The longest deadline a header may set; anything longer is no deadline."""
+    return _retry_setting("max_client_deadline_sec", _MAX_DEADLINE_DEFAULT,
+                          _MAX_DEADLINE_RANGE)
+
+
+def _deadline_from(raw):
+    """The ``time.monotonic()`` instant ``raw`` seconds from now, or None when
+    ``raw`` is not a number in (0, the configured longest deadline]."""
+    secs = _parsed_finite(raw)
+    if secs is None or not 0 < secs <= _max_client_deadline_sec():
+        return None
+    return time.monotonic() + secs
+
+
+def _time_left():
+    """Seconds left before the caller gives up; None when it set no deadline."""
+    deadline = _DEADLINE.get()
+    return None if deadline is None else deadline - time.monotonic()
+
+
+def _attempt_timeout(left):
+    """One attempt's timeout: the usual 30 s, never past the caller's deadline
+    (and never under half a second, which ``requests`` could not honour)."""
+    full = _attempt_timeout_sec()
+    if left is None:
+        return full
+    return max(0.5, min(full, left))
+
+
+def _backoff(attempt):
+    """The wait before retry ``attempt + 1``: exponential, jittered by 0.5 to
+    1.5 so callers that failed together do not retry together."""
+    return RETRY_BACKOFF_BASE * (2 ** attempt) * (0.5 + random.random())
+
+
+_DEADLINE_PASSED = {"status_code": 504, "data": None,
+                    "error": "the caller's deadline passed"}
+
+
+class _DeadlineMiddleware:
+    """Pure ASGI: sets ``_DEADLINE`` from ``X-Deadline-Sec`` for one request.
+    Pure ASGI so the value reaches the handler's thread (each sync handler runs
+    in a copy of this context) and is reset when the request ends."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope.get("type") != "http":
+            return await self.app(scope, receive, send)
+        raw = None
+        for key, value in scope.get("headers") or ():
+            if key == b"x-deadline-sec":
+                raw = value.decode("latin-1")
+                break
+        token = _DEADLINE.set(_deadline_from(raw))
+        try:
+            return await self.app(scope, receive, send)
+        finally:
+            _DEADLINE.reset(token)
 
 
 def _priority_run():
@@ -459,15 +547,24 @@ class TokenManager:
         result: Dict = {"status_code": 502, "data": None, "error": "no attempt made"}
         for attempt in range(MAX_RETRIES):
             self._rate_limit()
+            # Start no attempt the caller will not wait for (audit API-06).
+            left = _time_left()
+            if left is not None and left <= 0:
+                return result if attempt else dict(_DEADLINE_PASSED)
             try:
-                resp = self.session.get(url, headers=headers, params=params, timeout=30)
+                resp = self.session.get(url, headers=headers, params=params,
+                                        timeout=_attempt_timeout(left))
                 if resp.status_code == 401:
                     logger.warning("401 — refreshing and retrying")
                     with self._lock:
                         self._refresh()
                     headers["Authorization"] = f'Bearer {self.tokens["AccessToken"]}'
                     self._rate_limit()
-                    resp = self.session.get(url, headers=headers, params=params, timeout=30)
+                    left = _time_left()
+                    if left is not None and left <= 0:
+                        return dict(_DEADLINE_PASSED)
+                    resp = self.session.get(url, headers=headers, params=params,
+                                            timeout=_attempt_timeout(left))
                 if resp.status_code == 200:
                     return {"status_code": 200, "error": None,
                             "data": schwab_symbols.inbound(resp.json(), spelled_back)}
@@ -482,7 +579,7 @@ class TokenManager:
             except requests.exceptions.RequestException as e:
                 result = {"status_code": 502, "data": None, "error": str(e)}
             if attempt < MAX_RETRIES - 1:
-                time.sleep(RETRY_BACKOFF_BASE * (2 ** attempt))
+                time.sleep(_backoff(attempt))
                 logger.info(f"Retrying {endpoint} (attempt {attempt + 2}/{MAX_RETRIES})")
         return result
 
@@ -594,6 +691,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.add_middleware(_DeadlineMiddleware)
 if PROXY_SHARED_SECRET is not None:
     logger.info("Proxy trading endpoints require an X-Proxy-Secret header (auth ENABLED)")
 
@@ -671,7 +769,6 @@ def api_call_stats(day: str | None = None):
                         **_track_attempts.counts()}}
 
 
-@app.get("/health")
 def health():
     has_token = bool(token_mgr.tokens.get("AccessToken"))
     # Schwab REJECTING the refresh token is the one failure that stops all
@@ -704,6 +801,16 @@ def health():
         "market_store": _store_state(),
         "timestamp": datetime.utcnow().isoformat() + "Z",
     }
+
+
+@app.get("/health")
+async def health_route():
+    """``health()`` on the event loop (audit API-05). A plain ``def`` route runs in
+    the same thread pool as the fetches, which can each hold a thread for up to
+    90 s, so a busy pool made a slow Schwab read as "proxy down". Everything
+    ``health()`` reads is in memory, a file stat or a short lock: nothing here
+    may block."""
+    return health()
 
 
 #############################################
@@ -1149,17 +1256,21 @@ def trader_request(method: str, endpoint: str, json_body: dict = None) -> dict:
     # path no longer pays a fresh TLS handshake per /accounts/positions/orders call.
     session = token_mgr.session
     for attempt in range(attempts):
+        left = _time_left()
+        if left is not None and left <= 0:
+            return result if attempt else dict(_DEADLINE_PASSED)
         try:
             # Trader calls bypass _rate_limit, so count each attempt here
             # (Settings "API usage" stats). record() never raises.
             api_call_counter.record()
-            resp = session.get(url, headers=headers, timeout=30)
+            resp = session.get(url, headers=headers, timeout=_attempt_timeout(left))
             if resp.status_code == 401:
                 logger.warning("Trader API 401 — refreshing token and retrying")
                 with token_mgr._lock:
                     token_mgr._refresh()
                 headers["Authorization"] = f'Bearer {token_mgr.tokens["AccessToken"]}'
-                resp = session.get(url, headers=headers, timeout=30)
+                resp = session.get(url, headers=headers,
+                                   timeout=_attempt_timeout(_time_left()))
             if resp.status_code in (200, 201):
                 return {"status_code": resp.status_code, "data": resp.json() if resp.text else {}, "error": None}
             logger.error(f"Trader API {resp.status_code}: {resp.text[:300]}")
@@ -1170,7 +1281,7 @@ def trader_request(method: str, endpoint: str, json_body: dict = None) -> dict:
         except requests.exceptions.RequestException as e:
             result = {"status_code": 502, "data": None, "error": str(e)}
         if attempt < attempts - 1:
-            time.sleep(RETRY_BACKOFF_BASE * (2 ** attempt))
+            time.sleep(_backoff(attempt))
             logger.info(f"Retrying trader {redact_endpoint(endpoint)} "
                         f"(attempt {attempt + 2}/{attempts})")
     return result

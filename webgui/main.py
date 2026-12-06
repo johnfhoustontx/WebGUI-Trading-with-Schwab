@@ -38,7 +38,8 @@ import proxy  # noqa: E402
 from pages.options import theme  # noqa: E402  (config/theme.toml typography + menu)
 from pages.ui_guard import guard_async  # noqa: E402
 from pages.ui_guard import install_deleted_slot_log_filter  # noqa: E402
-from repo_paths import APP_HOST, NICEGUI_PORT, SERVICE_URLS  # noqa: E402
+from repo_paths import APP_HOST, NICEGUI_PORT, SERVICE_URLS, SERVICES_TOML  # noqa: E402
+from shared.config_toml import toml_loader  # noqa: E402  (the proxy-check interval)
 
 # The page-to-shell seam now lives in shell.py so a page never imports main --
 # see that module's docstring. Re-exported here because pages and tests have
@@ -1175,14 +1176,28 @@ def _is_view_stale(ts, now_utc, view=None) -> bool:
 # blocking HTTP GET with a 3s timeout — without caching, every navigation paid it
 # before first paint (and stalled up to 3s if the proxy was unreachable). Memoize
 # it for a few seconds across pages; the 2s watcher tick re-warms it off-thread.
-_HEALTH_TTL_SEC = 4.0
+# The interval is config/services.toml [health] proxy_check_sec (audit API-05:
+# every 4 s was 21,229 requests a day, 15% of all the proxy's traffic).
+_HEALTH_TTL_DEFAULT = 15.0
 _health_cache: dict = {"data": None, "ts": 0.0}
+_services_load, _ = toml_loader(SERVICES_TOML,
+                                {"health": {"proxy_check_sec": _HEALTH_TTL_DEFAULT}},
+                                label="services.toml")
+
+
+def health_ttl_sec() -> float:
+    """Seconds between proxy health checks (5 to 300), else 15."""
+    sec = _services_load().get("health")
+    raw = sec.get("proxy_check_sec") if isinstance(sec, dict) else None
+    if isinstance(raw, bool) or not isinstance(raw, (int, float))             or not (5 <= raw <= 300):           # a NaN fails this comparison too
+        return _HEALTH_TTL_DEFAULT
+    return float(raw)
 
 
 def cached_health() -> dict:
-    """proxy.health() memoized for _HEALTH_TTL_SEC across page builds (never raises)."""
+    """proxy.health() memoized for ``health_ttl_sec()`` across page builds (never raises)."""
     now = _time.monotonic()
-    if _health_cache["data"] is None or now - _health_cache["ts"] >= _HEALTH_TTL_SEC:
+    if _health_cache["data"] is None or now - _health_cache["ts"] >= health_ttl_sec():
         _refresh_health()
     return _health_cache["data"]
 
@@ -1551,7 +1566,7 @@ def _layout(active: str):
         decision = await run.io_bound(_guarded_compute)
         # Re-warm the proxy-health memo through its TTL gate (cached_health), NOT
         # _refresh_health directly — the unconditional call made every open tab
-        # issue a proxy HTTP GET every 2s, defeating the _HEALTH_TTL_SEC memo.
+        # issue a proxy HTTP GET every 2s, defeating the memo.
         await run.io_bound(cached_health)
         if decision:
             scanner = decision.get("scanner")

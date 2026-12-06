@@ -18,6 +18,9 @@ DEFAULTS = {
         # Seconds between full re-reads of the positions from Schwab.
         "positions_sec": 120,     # in the regular session
         "offhours_sec": 3600,     # outside it
+        # Seconds the account list (/accounts: each account's hash) is reused
+        # before it is read again (audit API-07).
+        "accounts_sec": 3600,
     },
     "holdings": {
         # Account names holding one of these as a whole word go last.
@@ -128,7 +131,8 @@ REVIEW_ENGINES = ("claude_code", "api")
 _REVIEW_RANGES = {"max_picks": (1, 5), "news_days": (1, 14), "news_max": (0, 10),
                   "roll_steps": (1, 3)}
 
-_REFRESH_RANGES = {"positions_sec": (30, 3600), "offhours_sec": (60, 86400)}
+_REFRESH_RANGES = {"positions_sec": (30, 3600), "offhours_sec": (60, 86400),
+                   "accounts_sec": (60, 86400)}
 
 load_raw, reset_cache = toml_loader(PORTFOLIO_TOML, DEFAULTS, label="portfolio.toml")
 

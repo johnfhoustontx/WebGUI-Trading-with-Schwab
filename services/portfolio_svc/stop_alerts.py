@@ -475,6 +475,11 @@ def fetch_stops(data, skip_words, now_ts, lookback_days) -> dict:
                 _utc(now_ts + 86400), timeout=ORDERS_TIMEOUT_SEC)
             out[label] = working_stops(orders)
         except Exception as exc:  # noqa: BLE001 - one account must not hide the rest
+            # The account list is reused for an hour (audit API-07): a hash
+            # Schwab no longer knows must be read again, not asked about.
+            forget = getattr(data, "forget_accounts", None)
+            if callable(forget):
+                forget()
             # The type only: the request's text holds the account hash.
             log.warning("stop alerts: an account's orders could not be read (%s)",
                         type(exc).__name__)

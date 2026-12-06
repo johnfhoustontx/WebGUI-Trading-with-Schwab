@@ -116,6 +116,19 @@ def _apply_identity(session: "requests.Session") -> None:
 # What a priority request carries. The proxy reads it in ``_wants_priority``.
 PRIORITY_HEADERS = {"X-Priority": "1"}
 
+# How long this client waits for the proxy, and the header that tells the proxy
+# so: it then starts no Schwab attempt the caller would not wait for (audit
+# API-06). Set on the two clients' own sessions, whose every request waits
+# REQUEST_TIMEOUT_SEC; not in ``_apply_identity``, which other code shares with
+# timeouts of its own.
+REQUEST_TIMEOUT_SEC = 30
+DEADLINE_HEADER = "X-Deadline-Sec"
+
+
+def _apply_deadline(session: "requests.Session") -> None:
+    """Tell the proxy how long every request on ``session`` will be waited for."""
+    session.headers[DEADLINE_HEADER] = str(REQUEST_TIMEOUT_SEC)
+
 
 def _store_age(headers):
     """Seconds since the answer left Schwab, from ``X-Store-Age``; None when the
@@ -188,22 +201,30 @@ class SchwabPyProxyClient:
     # ``get_option_chain`` takes ``max_age``: how old a stored answer the proxy
     # may give. Callers check this before sending it, as with ``priority``.
     supports_max_age = True
+    # ``get_option_chain`` takes ``caller``: a name the proxy counts this one
+    # request under in place of the process's own (audit API-04: the mark
+    # passes, so their real Schwab cost shows). Checked like ``max_age``.
+    supports_caller = True
 
     def __init__(self, base_url: str = PROXY_BASE):
         self.base = base_url
         self.session = requests.Session()
         _apply_secret(self.session)
         _apply_identity(self.session)
+        _apply_deadline(self.session)
 
     def _get(self, path: str, params: Optional[Dict] = None,
-             priority: bool = False) -> FakeResponse:
+             priority: bool = False, caller: Optional[str] = None) -> FakeResponse:
         try:
             # The mark travels as a HEADER, never a parameter: it must not reach
             # Schwab and must not change which stored answer matches. An
             # ordinary request passes no ``headers`` at all.
-            extra = {"headers": PRIORITY_HEADERS} if priority else {}
+            headers = dict(PRIORITY_HEADERS) if priority else {}
+            if caller:
+                headers["X-Caller"] = caller_label(caller)
+            extra = {"headers": headers} if headers else {}
             resp = self.session.get(f"{self.base}{path}", params=params,
-                                    timeout=30, **extra)
+                                    timeout=REQUEST_TIMEOUT_SEC, **extra)
             if resp.status_code == 200:
                 headers = getattr(resp, "headers", None) or {}
                 return FakeResponse(status_code=200, _data=resp.json(),
@@ -243,6 +264,7 @@ class SchwabPyProxyClient:
         to_date=None,
         max_age=None,
         priority: bool = False,
+        caller: Optional[str] = None,
         **kwargs,
     ) -> FakeResponse:
         """Get option chain for a symbol. ``priority`` asks the proxy to send
@@ -266,7 +288,7 @@ class SchwabPyProxyClient:
             )
         if max_age is not None:
             params["maxAge"] = max_age
-        return self._get("/chains", params=params, priority=priority)
+        return self._get("/chains", params=params, priority=priority, caller=caller)
 
     def get_price_history_every_day(self, symbol: str) -> FakeResponse:
         """Get daily price history for ~1 year (matches schwab-py helper)."""
@@ -320,10 +342,12 @@ class SchwabProxyClient:
         self.session = requests.Session()
         _apply_secret(self.session)
         _apply_identity(self.session)
+        _apply_deadline(self.session)
 
     def _proxy_get(self, path: str, params: Optional[Dict] = None) -> Optional[Dict]:
         try:
-            resp = self.session.get(f"{self.base}{path}", params=params, timeout=30)
+            resp = self.session.get(f"{self.base}{path}", params=params,
+                                    timeout=REQUEST_TIMEOUT_SEC)
             if resp.status_code == 200:
                 return resp.json()
             logger.error(f"Proxy {resp.status_code}: {resp.text[:200]}")

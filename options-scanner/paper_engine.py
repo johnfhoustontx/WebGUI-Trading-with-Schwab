@@ -230,7 +230,7 @@ def run_entry_cycle(client, now_date, signals, broker=None, db_path=None):
     caller's responsibility; this opens nothing when the account is halted."""
     broker = broker or _default_broker
     # Fresh quotes: drop cached chains so fills reflect the current market.
-    signal_repricer.clear_chain_cache()
+    signal_repricer.prune_chain_cache()
     paper_account_db.roll_session_if_needed(db_path, now_date)
     if paper_account_db.get_account(db_path)["halted"]:
         return
@@ -925,7 +925,7 @@ def run_manage_cycle(client, now_date, broker=None, db_path=None, now_ct=None,
     $0.0 when ``lifecycle`` is True but no ``be_level_fn`` is supplied."""
     broker = broker or _default_broker
     now_ct = now_ct or datetime.now(TZ)
-    signal_repricer.clear_chain_cache()        # fresh quotes for every fill
+    signal_repricer.prune_chain_cache()        # fresh quotes for every fill
     paper_account_db.roll_session_if_needed(db_path, now_date)
 
     for pos in paper_account_db.fetch_open_positions(db_path):

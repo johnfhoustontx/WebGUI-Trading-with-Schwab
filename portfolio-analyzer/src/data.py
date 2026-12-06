@@ -3,6 +3,8 @@
 All Schwab access funnels through schwab-proxy — this client owns no tokens.
 """
 import sys, pathlib
+import threading
+import time
 import requests
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]))  # repo root
 from repo_paths import PROXY_URL, SCHWAB_PROXY
@@ -10,6 +12,24 @@ if str(SCHWAB_PROXY) not in sys.path:      # hyphenated folder: import by path
     sys.path.insert(0, str(SCHWAB_PROXY))
 import proxy_client as _proxy_client  # noqa: E402
 from shared.numeric import finite  # noqa: E402
+from shared import portfolio_config  # noqa: E402
+
+# The account list, shared by every PortfolioData in the process (audit
+# API-07): ``{base_url: (monotonic time read, [accounts])}``. A rebuild makes a
+# fresh PortfolioData every 120 seconds, and the stop monitor another, so an
+# instance attribute would have saved nothing.
+_ACCOUNTS = {}
+_ACCOUNTS_LOCK = threading.Lock()
+
+
+def reset_accounts_cache() -> None:
+    """Forget the account list (a failed read does this; so does a test)."""
+    with _ACCOUNTS_LOCK:
+        _ACCOUNTS.clear()
+
+
+def _accounts_ttl() -> float:
+    return portfolio_config.refresh()["accounts_sec"]
 
 
 def _checked(r):
@@ -80,6 +100,8 @@ class PortfolioData:
             except Exception as exc:  # noqa: BLE001 - one account must not hide the rest
                 failures += 1
                 last_exc = exc
+        if failures:
+            reset_accounts_cache()      # a hash may be stale: read the list again
         if accounts and failures == len(accounts):
             raise RuntimeError(f"every account's positions fetch failed: {last_exc}")
         return out
@@ -128,9 +150,27 @@ class PortfolioData:
         return out
 
     def get_accounts(self) -> list[dict]:
-        """Return the linked accounts (Schwab list of objects with hashValue)."""
+        """Return the linked accounts (Schwab list of objects with hashValue).
+
+        Reused for ``[refresh] accounts_sec`` (an hour) across every instance
+        in the process; an empty answer is not kept. Each caller gets its own
+        copy of the list."""
+        now = time.monotonic()
+        with _ACCOUNTS_LOCK:
+            hit = _ACCOUNTS.get(self.base)
+        if hit is not None and now - hit[0] < _accounts_ttl():
+            return [dict(a) for a in hit[1]]
         r = _checked(self.session.get(f"{self.base}/accounts", timeout=30))
-        return r.json()
+        accounts = r.json()
+        if isinstance(accounts, list) and accounts:
+            with _ACCOUNTS_LOCK:
+                _ACCOUNTS[self.base] = (now, [dict(a) for a in accounts
+                                              if isinstance(a, dict)])
+        return accounts
+
+    def forget_accounts(self) -> None:
+        """Read the account list again next time (after a failed read)."""
+        reset_accounts_cache()
 
     def first_account_hash(self) -> str | None:
         """First linked account's hashValue, or None if there are no accounts."""

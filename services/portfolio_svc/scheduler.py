@@ -127,6 +127,32 @@ def _stream_spec(kind):
     return compute.stream_symbols, "stream_quotes", compute.apply_tick, True
 
 
+STREAM_KINDS = ("quotes", "options")
+
+
+def stream_symbol_sets(state) -> dict:
+    """``{kind: frozenset of symbols}`` each stream would subscribe to on the
+    current model; ``None`` for a kind whose symbols cannot be read."""
+    out = {}
+    for kind in STREAM_KINDS:
+        symbols_fn = _stream_spec(kind)[0]
+        try:
+            out[kind] = frozenset(symbols_fn(state.raw_model) or ())
+        except Exception:  # noqa: BLE001 - unreadable reads as "changed"
+            out[kind] = None
+    return out
+
+
+def streams_need_restart(before, after) -> bool:
+    """Whether a rebuild changed what either stream should subscribe to (audit
+    API-07). The streams were torn down and reconnected on every 120-second
+    rebuild, 639 reconnects a day, while the holdings rarely change. A set that
+    could not be read is never "unchanged"."""
+    if any(after.get(k) is None or before.get(k) is None for k in STREAM_KINDS):
+        return True
+    return any(before[k] != after[k] for k in STREAM_KINDS)
+
+
 def _stream_worker(state, stop, kind="quotes") -> None:
     """Blocking SSE consumer: stream current holdings, apply each tick.
 
@@ -134,8 +160,9 @@ def _stream_worker(state, stop, kind="quotes") -> None:
     per-failure warning log — so a permanently-broken stream (e.g. auth-broken)
     backs off to a slow poll and is diagnosable, instead of silently retrying
     every few seconds all day. The symbol set is read from the current model once
-    per (re)connect; a rebuild that changes holdings restarts this worker (the
-    scheduler does that), so it always streams fresh symbols. Never raises out — a
+    per (re)connect; a rebuild that changes the symbols restarts this worker
+    (the scheduler does that, and keeps it when they did not change), so it
+    always streams fresh symbols. Never raises out — a
     connection/parse error is logged, then it pauses and reconnects.
     """
     symbols_fn, method, apply_fn, owns_badge = _stream_spec(kind)
@@ -186,7 +213,7 @@ async def loop(bus) -> None:
         # One stop for both threads: a rebuild restarts the stocks AND the
         # option legs on the fresh holdings.
         stop = threading.Event()
-        for kind in ("quotes", "options"):
+        for kind in STREAM_KINDS:
             threading.Thread(target=_stream_worker, args=(state, stop, kind),
                              daemon=True, name=f"portfolio-{kind}").start()
         return stop
@@ -209,9 +236,14 @@ async def loop(bus) -> None:
                 if rebuild_due(secs_since_rebuild, state.rebuild_requested):
                     state.rebuild_requested = False
                     secs_since_rebuild = 0
-                    stop.set()  # stop the stream on the old holdings
+                    # The streams run on through the rebuild (the model is
+                    # swapped under state.lock) and restart only when the
+                    # symbols changed (audit API-07).
+                    before = stream_symbol_sets(state)
                     await loop_.run_in_executor(None, handlers.rebuild, bus, state)
-                    stop = _start_stream()
+                    if streams_need_restart(before, stream_symbol_sets(state)):
+                        stop.set()  # stop the streams on the old holdings
+                        stop = _start_stream()
                 elif state.dirty:
                     with state.lock:
                         state.dirty = False

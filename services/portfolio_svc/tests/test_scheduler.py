@@ -222,3 +222,31 @@ def test_stop_check_due_on_its_interval():
     assert scheduler.stop_check_due(4, 5) is False
     assert scheduler.stop_check_due(6, 5) is True
     assert scheduler.stop_check_due(2, 2) is True
+
+
+# --- a rebuild keeps the streams when the symbols did not change (API-07) -----
+
+def test_the_stream_symbols_are_read_for_both_streams():
+    got = scheduler.stream_symbol_sets(_option_state())
+    assert got["options"] == frozenset({_PUT})
+    assert "AAPL" in got["quotes"] and _PUT not in got["quotes"]
+
+
+def test_a_rebuild_with_the_same_holdings_keeps_the_streams():
+    before = scheduler.stream_symbol_sets(_option_state())
+    assert not scheduler.streams_need_restart(before, dict(before))
+
+
+def test_a_new_position_restarts_the_streams():
+    before = scheduler.stream_symbol_sets(_option_state())
+    after = dict(before, quotes=before["quotes"] | {"MSFT"})
+    assert scheduler.streams_need_restart(before, after)
+
+
+def test_an_unreadable_model_restarts_the_streams():
+    """No answer is never 'unchanged'."""
+    state = PortfolioState()
+    state.raw_model = None
+    assert scheduler.streams_need_restart(
+        scheduler.stream_symbol_sets(_option_state()),
+        scheduler.stream_symbol_sets(state))

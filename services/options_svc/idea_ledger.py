@@ -376,7 +376,7 @@ def mark_cycle(now_ct, client=None, *, settle_only=False) -> dict:
     rows = [t for t in paper_trader.get_all_trades()
             if is_self_managed(t) and (t.get("status") or "").upper() == "OPEN"]
     if rows and not settle_only:
-        signal_repricer.clear_chain_cache()     # structure_marks fetches through it
+        signal_repricer.prune_chain_cache()     # structure_marks fetches through it
     for t in rows:
         try:
             if paper_engine.should_settle(t.get("expiration"), today, now_ct):

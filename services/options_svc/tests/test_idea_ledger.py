@@ -417,7 +417,8 @@ def cycle(ledger, monkeypatch):
     monkeypatch.setattr(structure_marks, "reprice", fake_reprice)
     monkeypatch.setattr(paper_engine, "settlement_underlying",
                         lambda client, symbol, expiration, today: state["sp"])
-    monkeypatch.setattr(signal_repricer, "clear_chain_cache", clear)
+    # Pruned (chains past the mark's age dropped), not wiped: audit API-04.
+    monkeypatch.setattr(signal_repricer, "prune_chain_cache", clear)
     return state
 
 

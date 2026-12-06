@@ -442,6 +442,11 @@ class QuoteStore:
             while len(self._quotes) > self._max:
                 self._quotes.popitem(last=False)
 
+    def holds(self, symbol) -> bool:
+        """Whether any quote, however old, is stored for ``symbol``."""
+        with self._lock:
+            return symbol in self._quotes
+
     def split(self, symbols, *, max_age: float, now: float):
         """``(fresh {symbol: block}, missing [symbol], oldest fresh age)``."""
         fresh, missing, oldest = {}, [], 0.0
@@ -1350,6 +1355,14 @@ class Gateway:
             except Exception:  # noqa: BLE001 — never costs the answer in hand.
                 self._degraded("pricehistory", answered=True)
             self._record("pricehistory", caller, "upstream")
+        # The same verdict shadow records, on the fetch on has just made (audit
+        # API-03): prod runs on, so shadow never gathered it. ttl only: quote
+        # mode builds the bar itself, and fetches only when it has no quote.
+        if live and self._cfg.today_bar() == "ttl":
+            try:
+                self._judge_today_bar(data, symbol, cfg, now_ct, caller)
+            except Exception:  # noqa: BLE001 — never costs the answer in hand.
+                self._degraded("pricehistory", answered=True)
         return Served("miss", 0.0, data=data)
 
     @staticmethod
@@ -1358,6 +1371,21 @@ class Gateway:
         if local is None or limit is None or local.age <= limit:
             return local
         return None
+
+    def _judge_today_bar(self, data, symbol, cfg, now_ct, caller):
+        """Record whether today's bar built from the stored quote agrees with
+        the one Schwab has just sent (``shadow_bar_*``, ``shadow_bar_volume_*``),
+        or nothing when there is no usable quote. Reads only the quote store:
+        no call. The evidence ``today_bar = "quote"`` must show first."""
+        if not self.quote_store.holds(symbol):
+            return
+        quote, _age = self._today_quote(symbol, cfg, now_ct)
+        verdict = compare_today_bar(data, quote, now_ct.date())
+        if verdict != "no_quote":
+            self._record("pricehistory", caller, f"shadow_bar_{verdict}")
+            volume = compare_today_volume(data, quote, now_ct.date())
+            if volume is not None:
+                self._record("pricehistory", caller, f"shadow_bar_volume_{volume}")
 
     def _shadow_bars(self, would, data, began, key, epoch, cfg, now_ct, caller):
         """Shadow's work on a daily series Schwab has just sent: what on would
@@ -1396,14 +1424,7 @@ class Gateway:
             # A composed bar's content verdict is shadow_bar_*, below.
             self._record("pricehistory", caller, f"shadow_{would.kind}")
         if live:
-            quote, _age = self._today_quote(symbol, cfg, now_ct)
-            verdict = compare_today_bar(data, quote, now_ct.date())
-            if verdict != "no_quote":
-                self._record("pricehistory", caller, f"shadow_bar_{verdict}")
-                volume = compare_today_volume(data, quote, now_ct.date())
-                if volume is not None:
-                    self._record("pricehistory", caller,
-                                 f"shadow_bar_volume_{volume}")
+            self._judge_today_bar(data, symbol, cfg, now_ct, caller)
         if would is None:
             # On would have fetched and stored this series. Otherwise the held
             # one keeps ageing, as it would under on.
