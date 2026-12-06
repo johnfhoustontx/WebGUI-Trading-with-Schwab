@@ -60,6 +60,7 @@ import math
 # page imports, so the image and the page can no longer drift. Only the palette
 # and the HTML below are this renderer's own.
 from shared import console_read as _cr
+from shared import site_nav  # the one disclaimer (audit UI-17/22)
 
 # ── palette ─────────────────────────────────────────────────────────────────
 # MIRRORS config/theme.toml [console]. Hard-coded rather than read, because this
@@ -914,8 +915,7 @@ def console_html(ctx):
         + share_table_html(points) + callouts_html(points)
         + '</div></div>')
     footer = (f'<div class="cn-footer"><span>{_e(footer_summary(points))}</span>'
-              f'<span>FOR INFORMATIONAL PURPOSES ONLY · NOT FINANCIAL ADVICE'
-              f'</span></div>')
+              f'<span>{_e(site_nav.DISCLAIMER_SHORT.upper())}</span></div>')
     return f'<div class="cn">{header}{cards}{block}{footer}</div>'
 
 

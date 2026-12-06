@@ -451,9 +451,9 @@ def test_the_tag_is_the_option_signals_new_badge():
     slot = re.search(r'<q-badge v-if="props.row._new" label="(\w+)"\s+class="([^"]*)"', scanner)
     assert slot, "the scanner's new badge moved; re-read it"
     assert slot.group(1) == site_nav.NEW_TEXT
-    assert "bg-[#1565c0]" in slot.group(2) and "text-[9px]" in slot.group(2)
+    assert "bg-[#1565c0]" in slot.group(2) and "text-[10px]" in slot.group(2)
     rule = _OURS[".ns-site-bar .ns-new"]
-    assert rule["background"] == "#1565c0" and rule["font-size"] == "9px"
+    assert rule["background"] == "#1565c0" and rule["font-size"] == "10px"
 
 
 def test_the_tag_slopes_down_to_the_right_and_glows():

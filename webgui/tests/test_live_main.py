@@ -562,6 +562,22 @@ def test_every_published_screen_carries_the_frame(monkeypatch, _published):
             f"{screen.route} renders no header"
 
 
+def test_every_published_screen_carries_the_one_disclaimer(monkeypatch, _published):
+    """Audit UI-17/22: 26 of 27 public screens said nothing about what they are.
+    Each now ends with the site's own sentence, ``site_nav.DISCLAIMER``, once,
+    after the page's content -- the same words as every site page's footer."""
+    import live_screens
+    from nicegui import ui
+
+    from shared import site_nav
+
+    for screen in live_screens.SCREENS:
+        made = _rendered(screen, monkeypatch)
+        said = [e for e in made if isinstance(e, ui.label)
+                and getattr(e, "text", "") == site_nav.DISCLAIMER]
+        assert len(said) == 1, f"{screen.route}: the disclaimer {len(said)} times"
+
+
 def test_the_header_names_the_screen_it_is(monkeypatch, _published):
     """WHICH screen, as the app's breadcrumb leaf for the page it publishes.
 

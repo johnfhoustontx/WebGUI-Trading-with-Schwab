@@ -256,7 +256,7 @@ a.ns-brand:hover { color: var(--color-accent); text-decoration: none; }
   display: inline-block;
   padding: 0 4px;
   min-height: 12px;
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 400;
   line-height: 12px;
   letter-spacing: normal;
@@ -668,7 +668,9 @@ a.ns-brand:hover { color: var(--color-accent); text-decoration: none; }
 .gl-table td { color: color-mix(in srgb, var(--color-text) 78%, transparent); }
 .gl-table tr:last-child td { border-bottom: 0; }
 
-.gl-foot {
+/* The one footer (ns-foot ns-live-foot) inside the glossary's column: a rule
+ * above it, and the column's own inline padding instead of the footer's. */
+.gl-wrap > .ns-live-foot {
   margin-top: clamp(40px, 6vw, 64px);
   padding-top: 22px;
   border-top: 1px solid var(--color-neutral-800);
@@ -732,6 +734,9 @@ a.ns-brand:hover { color: var(--color-accent); text-decoration: none; }
   color: color-mix(in srgb, var(--color-text) 60%, transparent);
 }
 .ns-live-foot { padding: 0 clamp(20px, 5vw, 72px) 40px; }
+/* Inside a .ns-wrap column (the home page, the glossary) the column already
+ * pads the sides. */
+.ns-wrap > .ns-live-foot { padding-inline: 0; padding-bottom: 48px; }
 
 /* ─── Market report ──────────────────────────────────────────────────────
  *

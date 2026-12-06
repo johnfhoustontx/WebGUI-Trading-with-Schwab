@@ -370,6 +370,9 @@ nicegui_app.storage.max_tab_storage_age = public_tools.handoff_keep_min() * 60
 # supply their own top-level wrap and background (``kit.page()``), so wrapping
 # them again would draw a second frame around each.
 _CONTENT = "ns-app w-full p-4 gap-3 pb-10"
+# The one disclaimer under every public screen (audit UI-17/22): the site's
+# own sentence, ``site_nav.DISCLAIMER``, small and muted below the content.
+_DISCLAIMER = f"text-[11px] {theme.MUTED} pt-2"
 
 
 def _render(screen, **query) -> None:
@@ -427,6 +430,7 @@ def _render(screen, **query) -> None:
         # ``query`` is the dossier's ``?symbol=`` (see ``_register``) and is
         # empty for every other screen.
         module.render(**screen.kwargs, **query)
+        ui.label(site_nav.DISCLAIMER).classes(_DISCLAIMER)
     # The market-summary marquee, as ``main._layout`` mounts it on every page.
     # A pure READER — the one view it polls (``ticker.VIEW``, the published
     # market report's summary) is never the owner's book, and it enqueues

@@ -4,7 +4,40 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-06 (**Eighteenth batch of audit fixes: a text scale, and the kit's headings, controls, links and panels (UI-09, UI-10, UI-11/12, UI-18/20/21).**)
+**Last updated:** 2026-12-06 (**Nineteenth batch of audit fixes, the last: one disclaimer, one footer, one head block (UI-17/22).**)
+
+- **One disclaimer, the owner's wording.** "Educational and simulation
+  software, not investment advice. This site places no orders." The old
+  "no orders are transmitted to any broker" stopped being true of the product
+  once the private app could send live orders, so the sentence is now about
+  the site. It lives once, in `shared/site_nav.py` (`DISCLAIMER`,
+  `DISCLAIMER_SHORT`, `FOOTER_TEXT`).
+- **One footer on every site page.** Home, Glossary, Trade ideas, Blog and
+  Market report carry the same `<footer class="ns-foot ns-live-foot">`, byte
+  for byte. The glossary's own `gl-foot` class and the home page's inline
+  padding became two `site.css` rules keyed on the column the footer sits in.
+  The Market report had no footer and has one now. The blog and idea pages the
+  services generate copy it from the templates as before, so they pick up the
+  new sentence the next time each is written.
+- **One head block.** The Open Graph and Twitter card tags that only the home
+  page and the glossary had are on all five pages, each with its own address,
+  title and description and the shared preview image. `live.html` is left out:
+  it is a forward to the app that nothing indexes.
+- **The public live screens say it too.** Every screen on
+  `live.neuralstrike.co` ends with the disclaimer, small and muted, under the
+  page (`live_main._render`); 26 of 27 said nothing before.
+- **The console's wording.** "For informational purposes only · not financial
+  advice" on the console page and its pushed image is now the short disclaimer
+  (without "this site", since neither is the site).
+- **A batch 18 slip fixed.** The site menu's "new" tag copies the size of the
+  app's Option Signals badge, and the shared test pinning that pair still said
+  9 px after batch 18 moved the badge to 10. The site's tag is 10 px now too.
+- **Guards.** `tests/test_one_disclaimer.py` fails on a retired wording
+  anywhere in the code or the site; `deploy/tests/test_site.py` pins the one
+  footer and the full head block on every page; `test_live_main.py` pins the
+  disclaimer on every public screen.
+
+**Prior —** 2026-12-06 (**Eighteenth batch of audit fixes: a text scale, and the kit's headings, controls, links and panels (UI-09, UI-10, UI-11/12, UI-18/20/21).**)
 
 - **UI-09, a five-step text scale.** Small text is 10, 11, 12, 13 or 14 px
   (`theme.TEXT_STEPS`); a heading takes the theme's title size and 17 px and up

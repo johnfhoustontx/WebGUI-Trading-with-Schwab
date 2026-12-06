@@ -37,6 +37,7 @@ from pages import console as K
 from pages import console_cards as CARDS
 from pages import console_regime as REG
 from shared import console_read as _cr  # the console's read, shared with the pushed image
+from shared import site_nav  # the one disclaimer (audit UI-17/22)
 
 CT = ZoneInfo("America/Chicago")
 
@@ -176,5 +177,5 @@ def _footer(points):
             f"pt-[14px] gap-4"):
         ui.label(footer_summary(points)).classes(
             f"text-[11px] tracking-[.2em] {K.MUTED}")
-        ui.label("FOR INFORMATIONAL PURPOSES ONLY · NOT FINANCIAL ADVICE").classes(
+        ui.label(site_nav.DISCLAIMER_SHORT.upper()).classes(
             f"text-[11px] tracking-[.2em] {K.DIM}")

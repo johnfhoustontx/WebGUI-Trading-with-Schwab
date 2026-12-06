@@ -414,7 +414,7 @@ def test_console_html_renders_every_section_in_the_pages_order():
     body = html[html.index('class="cn-cards"'):]
     order = ["MARKET SENTIMENT", "MARKET TREND", "SIGNALS", "REGIME IDENTIFIED",
              "DIAGNOSTIC TAGS", "REGIME SHARE", "DOMINANT",
-             "NOT FINANCIAL ADVICE"]
+             "NOT INVESTMENT ADVICE"]
     positions = [body.index(s) for s in order]
     assert positions == sorted(positions)
 

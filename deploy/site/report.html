@@ -9,6 +9,18 @@
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<!-- SOCIAL PREVIEW: the one head block every site page carries (index.html
+     explains it; deploy/tests/test_site.py pins the set). -->
+<meta property="og:type"        content="website">
+<meta property="og:site_name"   content="NeuralStrike">
+<meta property="og:url"         content="https://neuralstrike.co/report.html">
+<meta property="og:title"       content="NeuralStrike — Market report">
+<meta property="og:description" content="The latest NeuralStrike read on the market: the macro picture down to the ten largest names, with calls and the confidence behind them, rewritten five times each trading day.">
+<meta property="og:image"       content="https://neuralstrike.co/assets/social.png">
+<meta property="og:image:width"  content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt"   content="The NeuralStrike mark: two chevrons converging on a level line.">
+<meta name="twitter:card"       content="summary_large_image">
 <link rel="stylesheet" href="assets/fonts/fonts.css">
 <link rel="stylesheet" href="assets/tokens.css">
 <link rel="stylesheet" href="assets/nocturne.css">
@@ -85,6 +97,10 @@
     <iframe class="ns-report-frame" src="reports/latest.html#ns-framed"
             title="The latest NeuralStrike market report"></iframe>
   </main>
+
+  <footer class="ns-foot ns-live-foot">
+    NeuralStrike — dealer flow, measured. Educational and simulation software, not investment advice. This site places no orders.
+  </footer>
 
 </div>
 <!-- THE MARKET GLOW: the Go to App button lights green while the US session is open.

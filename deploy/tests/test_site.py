@@ -335,13 +335,18 @@ def test_the_landing_page_declares_a_social_preview():
     `og:image:alt` both contain it -- the guard's first draft passed with the
     image tag deleted, which mutation testing caught and reading it did not.
     """
-    page = _markup("index.html")
-    for tag in ("og:title", "og:description", "og:image", "og:url",
-                "og:image:alt", "twitter:card"):
-        attr = "name" if tag.startswith("twitter:") else "property"
-        assert f'{attr}="{tag}"' in page, f"index.html has no {tag}"
-    assert "https://neuralstrike.co/assets/social.png" in page, (
-        "og:image must be absolute -- a crawler resolves it against nothing")
+    for name in PAGES:      # every page since audit UI-17/22, not two of five
+        page = _markup(name)
+        for tag in ("og:type", "og:site_name", "og:title", "og:description",
+                    "og:image", "og:url", "og:image:width", "og:image:height",
+                    "og:image:alt", "twitter:card"):
+            attr = "name" if tag.startswith("twitter:") else "property"
+            assert page.count(f'{attr}="{tag}"') == 1, f"{name}: {tag} not exactly once"
+        assert "https://neuralstrike.co/assets/social.png" in page, (
+            "og:image must be absolute -- a crawler resolves it against nothing")
+        url = re.search(r'property="og:url"\s+content="([^"]+)"', page).group(1)
+        assert url in ("https://neuralstrike.co/", f"https://neuralstrike.co/{name}"), (
+            f"{name}: og:url {url} is not this page")
 
 
 def test_the_retired_tagline_is_gone():
@@ -543,8 +548,9 @@ def test_the_menu_button_goes_to_the_app():
         assert buttons == [(APP_URL, "Go to App")], f"{name}: {buttons}"
 
 
-DISCLAIMER = ("NeuralStrike — dealer flow, measured. Educational and simulation "
-              "software, not investment advice. No orders are transmitted to any broker.")
+from shared import site_nav  # noqa: E402 - the one disclaimer
+
+FOOTER = f'<footer class="ns-foot ns-live-foot"> {site_nav.FOOTER_TEXT} </footer>'
 
 
 def test_every_footer_carries_the_one_disclaimer_verbatim():
@@ -554,9 +560,24 @@ def test_every_footer_carries_the_one_disclaimer_verbatim():
     read as a defect, not a style. report.html frames a document that carries
     its own footer, and the glossary is a reference page; the pages that make
     the claim make it identically."""
-    for name in ("index.html", "ideas.html", "blog.html"):
+    for name in PAGES:      # all five since audit UI-17/22 (2026-12-06)
         markup = " ".join(_markup(name).split())
-        assert DISCLAIMER in markup, f"{name} does not carry the disclaimer verbatim"
+        assert markup.count("<footer") == 1, f"{name}: not exactly one footer"
+        assert FOOTER in markup, f"{name} does not carry the one footer verbatim"
+
+
+def test_the_footer_says_the_site_places_no_orders():
+    """The owner's wording (2026-12-06): the private app can send live orders
+    now, so the old "no orders are transmitted to any broker" would be false of
+    the product. The sentence is about the SITE, which places none."""
+    assert site_nav.DISCLAIMER == ("Educational and simulation software, not "
+                                   "investment advice. This site places no orders.")
+    for name in PAGES:
+        assert "transmitted to any broker" not in _text(name), name
+    css = _css("assets/site.css")
+    assert "gl-foot" not in css, "the glossary's own footer class came back"
+    for name in PAGES:      # the footer is styled by site.css alone
+        assert not re.search(r"<footer[^>]*style=", _markup(name)), name
 
 
 def test_the_app_is_the_primary_call_to_action():

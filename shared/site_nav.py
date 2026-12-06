@@ -69,6 +69,17 @@ _SITE_CSS = 'href="assets/site.css"'
 _PLAIN_HREF_RE = re.compile(r"[a-z0-9-]+\.html(#[a-z0-9-]+)?")
 _HOST_RE = re.compile(r"[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+")
 
+# THE ONE DISCLAIMER (audit UI-17/22, wording the owner's, 2026-12-06). Every
+# site page carries FOOTER_TEXT in the one footer above, byte for byte, and the
+# public live screens show DISCLAIMER under every screen. "This site" because
+# the private app can send live orders now; the site and its screens cannot.
+# DISCLAIMER_SHORT is for a surface that is not the site (the console's pushed
+# image), where "this site" would name the wrong thing.
+TAGLINE = "NeuralStrike — dealer flow, measured."
+DISCLAIMER_SHORT = "Educational and simulation software, not investment advice."
+DISCLAIMER = DISCLAIMER_SHORT + " This site places no orders."
+FOOTER_TEXT = f"{TAGLINE} {DISCLAIMER}"
+
 # A document names its own section (``current``) to have it marked as the page
 # you are on. A live screen names none: the Live Desk it belonged to is retired.
 BLOG, REPORT = "blog.html", "report.html"
@@ -404,7 +415,7 @@ SITE_NAV_CSS = """
   display: inline-block;
   padding: 0 4px;
   min-height: 12px;
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 400;
   line-height: 12px;
   letter-spacing: normal;

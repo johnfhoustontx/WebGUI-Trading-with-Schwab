@@ -43,7 +43,7 @@ CLASSES = ("ns-page-sub", "ns-live-page", "ns-live-main", "ns-report-main",
            "ns-live-head", "ns-report-head", "ns-eyebrow", "ns-blog-crumb",
            "ns-report-links", "ns-report-frame", "ns-foot", "ns-live-foot")
 DISCLAIMER = ("NeuralStrike " + EM_DASH + " dealer flow, measured. Educational and simulation "
-              "software, not investment advice. No orders are transmitted to any broker.")
+              "software, not investment advice. This site places no orders.")
 
 
 def at(day, hour=12, minute=0) -> str:

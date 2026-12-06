@@ -381,6 +381,10 @@ The old Live Desk wall (`neuralstrike.co/live.html`) was retired on 5 December
 idea** button to the right of Market report; it opens the site's Trade ideas
 page and glows for ten minutes after a new idea is posted.
 
+Every site page and every public screen ends with the same sentence:
+*Educational and simulation software, not investment advice. This site places
+no orders.* The private app is the only place an order can be sent from.
+
 The scrolling ticker along the bottom of the public screens is **off** by
 default. Turn it on in **Settings → Configuration → Website defaults → Show the
 ticker** (`config/live_site.toml`); the public process reads it at start, so
