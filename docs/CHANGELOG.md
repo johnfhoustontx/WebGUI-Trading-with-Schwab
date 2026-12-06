@@ -4,7 +4,28 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-06 (**Fifteenth batch of audit fixes: the strategy builders' CPU, EF-03 and EF-04.**)
+**Last updated:** 2026-12-06 (**Sixteenth batch of audit fixes: colours that ignored the theme, and small text under WCAG AA (UI-16, UI-07, UI-19).**)
+
+- **UI-16, toasts and badges take the theme's colours.** Quasar's `positive`,
+  `negative`, `warning` and `info` were never mapped, so every toast was stock
+  Material green, red, amber and blue; they are now `[semantic]` and the focus
+  blue, `primary` defaults to the palette's, and the three alert toasts and two
+  badges that named stock colours (`blue-8`, `orange-9`, `green-8`, `red-8`,
+  `red`) use the state names. A filled state colour now carries the page's dark
+  text: white on the theme's light green, red and amber was 1.8 to 2.6:1, dark
+  is 7.4 to 10.3:1.
+- **UI-07, News and the X Feed follow the palette.** Their 86 classes that
+  spelled out palette values now read `theme.THEME["palette"]`, so Settings →
+  Appearance reaches the two public pages. Every page's literal hex classes are
+  held at a shrink-only count (`test_no_literal_hex_classes.py`, 128 in 27
+  files today).
+- **UI-19, small text reaches AA.** The eyebrow / icon tone (`[palette] icon`)
+  is `#7a84ad`, at least 4.5:1 on every ground (was `#6d76a0`, 3.9 to 4.4:1 at
+  11 px); the rail's section caption and count are 6.1:1 and 5.3:1 (were 3.5:1
+  and 2.2:1), the breadcrumb carets 3.5:1; the Opening Scalp's discs draw a
+  dark glyph.
+
+**Prior —** 2026-12-06 (**Fifteenth batch of audit fixes: the strategy builders' CPU, EF-03 and EF-04.**)
 
 - **EF-03, a payoff is valued over its whole price grid at once.**
   `payoff_metrics` and `pop_from_payoff` valued a single-expiry position one

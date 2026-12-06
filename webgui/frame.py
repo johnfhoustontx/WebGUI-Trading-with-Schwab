@@ -679,7 +679,7 @@ _NAV_CSS = """
 .mkt-open .dot { background: #35c281; box-shadow: 0 0 8px rgba(53,194,129,0.8); }
 .mkt-open .lbl { color: #5fd6a2; }
 .mkt-closed { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.09); }
-.mkt-closed .dot { background: #6d76a0; }
+.mkt-closed .dot { background: #7a84ad; }
 .mkt-closed .lbl { color: #8891ab; }
 /* Overnight, pre-market and post-market: trading, but not the regular session. */
 .mkt-extended { background: rgba(245,181,66,0.12); border: 1px solid rgba(245,181,66,0.30); }
@@ -781,14 +781,14 @@ def _help_tooltip(path: str) -> None:
 
 
 def _count_badge(n: int) -> ui.badge:
-    """A red count badge floating on its parent's top-right corner, hidden at 0.
+    """A count badge (the theme's negative red) floating on its parent's top-right corner, hidden at 0.
 
     Since 2026-08-16 this serves the TAB STRIP only — the drawer shows a plain dot
     instead (``_alert_dot``), so the exact number lives on the tabs, which is
     where you go to act on it. The 2s watcher keeps it current via ``_set_badge``.
     ``floating`` is position:absolute, so the parent must be POSITIONED; the
     tab-strip call site relies on Quasar's ``.q-tab`` already being relative."""
-    badge = ui.badge(str(n) if n else "").props("color=red rounded floating")
+    badge = ui.badge(str(n) if n else "").props("color=negative rounded floating")
     badge.set_visibility(bool(n))
     return badge
 
@@ -973,9 +973,11 @@ def _nav_section_header(caption: str, count: int, first: bool = False) -> None:
                 "px-3 no-wrap"):
             ui.label(caption).classes(
                 "font-mono font-medium tracking-[.15em] text-[10px] "
-                "text-[#5d6a88] leading-none")
+                "text-[#8891ab] leading-none")
+            # Both at least 4.5:1 on the rail (audit UI-19): the caption was
+            # 3.5:1 and the count 2.2:1.
             ui.label(f"{count:02d}").classes(
-                "font-mono text-[10px] text-[#3f4a66] leading-none")
+                "font-mono text-[10px] text-[#7a84ad] leading-none")
 
 
 def _published(entries) -> list:
@@ -1239,7 +1241,7 @@ def build(active: str, *, owner: OwnerHooks | None,
                         # A phone keeps the leaf alone, so the caret before
                         # the leaf goes with the context crumbs before it.
                         ui.icon("chevron_right").classes(
-                            "ns-phone-hide text-[14px] text-[#3f4a66]")
+                            "ns-phone-hide text-[14px] text-[#5d6a88]")
                     # Only the last crumb is the thing you are looking at; the
                     # ancestors stay muted so the trail reads as context.
                     _last_crumb = ui.label(_crumb).classes(
@@ -1249,7 +1251,7 @@ def build(active: str, *, owner: OwnerHooks | None,
                 # function). Built here, always, so a page never has to reach
                 # into the header to create one.
                 _leaf_caret = ui.icon("chevron_right").classes(
-                    "text-[14px] text-[#3f4a66]")
+                    "text-[14px] text-[#5d6a88]")
                 _leaf_label = ui.label("").classes(_CRUMB_LEAF)
                 _leaf_caret.set_visibility(False)
                 _leaf_label.set_visibility(False)

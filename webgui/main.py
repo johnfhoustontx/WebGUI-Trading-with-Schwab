@@ -1574,21 +1574,19 @@ def _layout(active: str):
             if scanner:
                 sound, volume, desktop, n = scanner
                 play_alert(sound, volume)
-                # In-app toast styled to MATCH the scanner's blue "new" badge — same
-                # blue + a "new"-signal icon — so the notification and the in-row
-                # marker read as the same thing.
-                # blue-8 (#1565c0) == the scanner row "new" badge color (Quasar notify
-                # takes a palette NAME, not a hex).
-                ui.notify(alerts.new_signal_text(n), icon="fiber_new", color="blue-8")
+                # In-app toast in the theme's blue (Quasar's ``info``, mapped to
+                # the palette's focus colour by theme.build_quasar_colors, audit
+                # UI-16) with a "new"-signal icon.
+                ui.notify(alerts.new_signal_text(n), icon="fiber_new", color="info")
                 if desktop:
                     notify_desktop("New scanner signal",
                                    f"{n} new signal(s) meet your criteria.")
             if health:
                 sound, volume, desktop, n = health
                 play_alert(sound, volume)
-                # Amber warning toast — distinct from the blue scanner toast so a
+                # Amber warning toast ([semantic] warning) — distinct from the blue scanner toast so a
                 # service alert is not confused with a new trading signal.
-                ui.notify(alerts.health_alert_text(n), icon="warning", color="orange-9")
+                ui.notify(alerts.health_alert_text(n), icon="warning", color="warning")
                 if desktop:
                     notify_desktop("Service alert",
                                    f"{n} component(s) stale or down — see System Status.")
@@ -1600,7 +1598,7 @@ def _layout(active: str):
                     bullish = (a.get("type") == "crossover" and a.get("side") == "calls_over") \
                         or (a.get("type") == "uoa" and a.get("side") == "call")
                     ui.notify(a.get("text", ""), icon="insights",
-                              color="green-8" if bullish else "red-8")
+                              color="positive" if bullish else "negative")
                 if desktop and new_flow:
                     notify_desktop("Options-flow alert", new_flow[0].get("text", ""))
         for route, badge in _badge_refs.items():

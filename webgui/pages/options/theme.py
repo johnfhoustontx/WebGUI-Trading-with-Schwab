@@ -322,6 +322,19 @@ def hex_rgb(hexstr, default=(0, 0, 0)):
         return default
 
 
+def contrast_ratio(fg, bg):
+    """WCAG contrast ratio of two ``#rrggbb`` colours, 1.0 .. 21.0."""
+    def lum(hexstr):
+        out = []
+        for c in hex_rgb(hexstr):
+            c /= 255.0
+            out.append(c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4)
+        r, g, b = out
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+    hi, lo = sorted((lum(fg), lum(bg)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
 def build_tokens(theme):
     """The full Tailwind design-token vocabulary generated from a theme dict."""
     p, s = theme["palette"], theme["semantic"]
@@ -402,13 +415,15 @@ def build_tokens(theme):
         "BADGE_NEG": f"bg-[{s['negative']}]/15 text-[{s['negative']}] rounded-[6px]",
         "BADGE_ACCENT": "bg-[#a9b6ff]/15 text-[#a9b6ff] rounded-[6px]",
         "BADGE_MUTED": "bg-white/5 text-[#8891ab] rounded-[6px]",
-        # Solid state DISCS: a filled circle in the semantic colour with a white
+        # Solid state DISCS: a filled circle in the semantic colour with a dark
         # glyph on it (the Opening Scalp's running calls). MUTED is the grey disc a
         # call is drawn in once it is not live colour (another day, after hours).
-        "DISC_POS": f"bg-[{s['positive']}] text-white rounded-full",
-        "DISC_WARN": f"bg-[{s['warning']}] text-white rounded-full",
-        "DISC_NEG": f"bg-[{s['negative']}] text-white rounded-full",
-        "DISC_MUTED": f"bg-[{p['muted']}] text-white rounded-full",
+        # The glyph is the page's dark ground: white on these light fills was
+        # 1.8-2.6:1, under WCAG AA (audit UI-19).
+        "DISC_POS": f"bg-[{s['positive']}] text-[{p['page_bg2']}] rounded-full",
+        "DISC_WARN": f"bg-[{s['warning']}] text-[{p['page_bg2']}] rounded-full",
+        "DISC_NEG": f"bg-[{s['negative']}] text-[{p['page_bg2']}] rounded-full",
+        "DISC_MUTED": f"bg-[{p['muted']}] text-[{p['page_bg2']}] rounded-full",
         # The ring a disc wears when its call carried a measured edge: an outline
         # in the disc's own colour, offset so the page shows between them.
         "DISC_RING_POS": f"outline outline-[1.5px] outline-offset-[1.5px] outline-[{s['positive']}]",
@@ -534,7 +549,16 @@ def build_surface_css(theme):
         f".ns-app .kit-row-selected > td{{background:rgba({r},{g},{b},.08);}}\n"
         f".ns-app .kit-row-selected > td:first-child{{box-shadow:inset 3px 0 0 "
         f"{p['focus']};}}\n"
+        # Audit UI-16: Quasar writes white on a filled state colour (a toast, a
+        # badge); on the theme's light green, red, amber and blue that is under
+        # 3:1, so the page's dark ground is the ink. Not under .ns-app: a toast
+        # is teleported out of it.
+        + ",".join(f".bg-{k},.bg-{k}.text-white" for k in _STATE_FILLS)
+        + f"{{color:{p['page_bg2']} !important;}}\n"
     )
+
+
+_STATE_FILLS = ("positive", "negative", "warning", "info")
 
 
 def build_quasar_colors(theme):
@@ -543,9 +567,13 @@ def build_quasar_colors(theme):
     ``dark`` is Quasar's own card / menu / dark-table fill (#1d1d1d stock) and
     ``dark_page`` its page ground (#121212 stock); pointing them at the palette
     makes every default Quasar surface the app's card instead of a grey one.
-    ``primary`` is ``[menu].accent`` when set, exactly as before."""
-    p = theme["palette"]
-    out = {"dark": p["card_bg"], "dark_page": p["page_bg2"]}
+    The state colours are ``[semantic]`` and the focus blue (audit UI-16), or
+    toasts and badges are Quasar's stock green, red, amber and blue.
+    ``primary`` is ``[menu].accent`` when set, else the palette's primary."""
+    p, s = theme["palette"], theme["semantic"]
+    out = {"dark": p["card_bg"], "dark_page": p["page_bg2"],
+           "positive": s["positive"], "negative": s["negative"],
+           "warning": s["warning"], "info": p["focus"], "primary": p["primary"]}
     accent = str((theme.get("menu") or {}).get("accent") or "").strip()
     if accent:
         out["primary"] = accent

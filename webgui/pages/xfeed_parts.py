@@ -22,6 +22,9 @@ from pages import xfeed_view as xv
 from pages.news_view import safe_href
 from pages.options import theme as _t
 
+# The palette, so these classes follow Settings -> Appearance (audit UI-07).
+_P = _t.THEME["palette"]
+
 TOP_TICKERS = 10           # tickers counted for a merged list (the service's top_tickers)
 STALE_FACTOR = 3           # the accounts view older than 3 intervals = not answering
 DEFAULT_PAGE_CFG = {"new_highlight_s": 60, "answer_poll_s": 0.25, "answer_timeout_s": 20}
@@ -34,96 +37,96 @@ _CT = ZoneInfo("America/Chicago")
 # ⚠ ``max-sm:hidden``, never ``hidden sm:flex`` (Quasar's ``.hidden`` is
 # ``!important`` - see pages/news.py).
 _SM_ONLY = "max-sm:hidden"
-_CAPS = "text-[10.5px] font-semibold uppercase tracking-[.14em] text-[#6d76a0] whitespace-nowrap"
+_CAPS = f"text-[10.5px] font-semibold uppercase tracking-[.14em] text-[{_P['icon']}] whitespace-nowrap"
 
 # ── the post list ────────────────────────────────────────────────────────────
-LIST_CARD = ("w-full gap-0 flex-nowrap rounded-[12px] border border-[#1c2340] "
-              "bg-[#0f1428] overflow-hidden")
+LIST_CARD = (f"w-full gap-0 flex-nowrap rounded-[12px] border border-[{_P['card_border']}] "
+              f"bg-[{_P['card_bg']}] overflow-hidden")
 # A phone gets tighter gaps and narrower cells so the text keeps ~160px.
 _ROW = ("w-full items-center gap-2 sm:gap-3 flex-nowrap overflow-hidden pl-3 sm:pl-3.5 "
         "pr-3 sm:pr-4 py-2.5 "
-        "border-l-2 border-b border-b-[#1c2340] cursor-pointer hover:bg-white/[0.03]")
+        f"border-l-2 border-b border-b-[{_P['card_border']}] cursor-pointer hover:bg-white/[0.03]")
 # A NEW row's left accent and wash; every other row keeps a transparent border
 # so all rows' text starts at the same x (news.py's ROW_ACCENT).
 NEW_ACCENT = "border-l-emerald-400 bg-emerald-400/[0.07]"
 OLD_ACCENT = "border-l-transparent"
-_STAMP = "w-10 sm:w-11 shrink-0 text-[13px] tabular-nums text-[#8891ab] whitespace-nowrap"
+_STAMP = f"w-10 sm:w-11 shrink-0 text-[13px] tabular-nums text-[{_P['muted']}] whitespace-nowrap"
 _WORD = "w-9 sm:w-11 shrink-0 text-[10.5px] font-bold tracking-[.08em] whitespace-nowrap"
-WORD_TEXT = {"NEW": "text-emerald-300", "POST": "text-[#6d76a0]", "RT": "text-sky-300",
+WORD_TEXT = {"NEW": "text-emerald-300", "POST": f"text-[{_P['icon']}]", "RT": "text-sky-300",
              "REPLY": "text-violet-300"}
 # A repost's "↻ @author:" may shrink (it never pushes the handle off the row) and
 # is dropped on a phone, where the RT word says enough.
-_PREFIX = "shrink min-w-0 text-[13px] text-[#8891ab] whitespace-nowrap max-w-[40%] truncate"
+_PREFIX = f"shrink min-w-0 text-[13px] text-[{_P['muted']}] whitespace-nowrap max-w-[40%] truncate"
 _REPOST_PREFIX = f"{_PREFIX} {_SM_ONLY}"
-_HEADLINE = "text-[14px] font-medium text-[#eef1f6] truncate min-w-0 flex-1"
-_MARKS = f"shrink-0 flex items-center gap-1.5 flex-nowrap text-[#8891ab] {_SM_ONLY}"
+_HEADLINE = f"text-[14px] font-medium text-[{_P['title']}] truncate min-w-0 flex-1"
+_MARKS = f"shrink-0 flex items-center gap-1.5 flex-nowrap text-[{_P['muted']}] {_SM_ONLY}"
 _MARK_ICON = "text-[15px]"
 _MARK_N = "text-[11.5px] tabular-nums"
 _TICKERS = f"shrink-0 flex items-center gap-1.5 flex-nowrap {_SM_ONLY}"
-_TCHIP = ("text-[11px] font-semibold px-1.5 py-px rounded-[4px] border border-[#2a3358] "
-          "bg-[#141a30] text-[#a9b6ff] shrink-0 whitespace-nowrap")
+_TCHIP = (f"text-[11px] font-semibold px-1.5 py-px rounded-[4px] border border-[{_P['btn_border']}] "
+          f"bg-[{_P['input_bg']}] text-[#a9b6ff] shrink-0 whitespace-nowrap")
 _MORE_TICKERS = ("text-[11px] font-semibold px-1.5 py-px rounded-[4px] border "
-                 "border-[#2a3358] text-[#c7cee6] shrink-0 whitespace-nowrap cursor-default")
+                 f"border-[{_P['btn_border']}] text-[{_P['text']}] shrink-0 whitespace-nowrap cursor-default")
 _HANDLE = ("w-28 max-sm:w-[4.5rem] shrink-0 text-right text-[12.5px] max-sm:text-[11.5px] "
            "text-[#7d93ff] truncate")
-DAY = (f"{_CAPS} w-full px-3.5 pt-3 pb-1.5 border-b border-b-[#1c2340] "
+DAY = (f"{_CAPS} w-full px-3.5 pt-3 pb-1.5 border-b border-b-[{_P['card_border']}] "
         "bg-[#0c1124]")
-_GAP = (f"w-full items-center gap-2 flex-nowrap px-3.5 py-2 border-b border-b-[#1c2340] "
+_GAP = (f"w-full items-center gap-2 flex-nowrap px-3.5 py-2 border-b border-b-[{_P['card_border']}] "
         f"bg-amber-400/[0.06] {_t.TXT_WARN}")
 _GAP_TEXT = "text-[12.5px] min-w-0"
-DETAIL = ("w-full gap-3 flex-nowrap px-4 py-3.5 border-l-2 border-l-[#6b86ff] "
-           "border-b border-b-[#1c2340] bg-[#121937]")
-_WHO = "items-baseline gap-1.5 flex-wrap text-[13px] text-[#8891ab]"
-_WHO_NAME = "font-semibold text-[#eef1f6]"
+DETAIL = (f"w-full gap-3 flex-nowrap px-4 py-3.5 border-l-2 border-l-[{_P['focus']}] "
+           f"border-b border-b-[{_P['card_border']}] bg-[#121937]")
+_WHO = f"items-baseline gap-1.5 flex-wrap text-[13px] text-[{_P['muted']}]"
+_WHO_NAME = f"font-semibold text-[{_P['title']}]"
 _FULL = "w-full whitespace-pre-wrap break-words text-[14px] leading-relaxed text-[#dfe4f2]"
 _LINK = "inline text-[#7d93ff] no-underline hover:underline break-all"
 _CASHTAG = "inline font-semibold text-[#a9b6ff] cursor-pointer hover:underline"
 _CASHTAG_PLAIN = "inline font-semibold text-[#a9b6ff]"
 _MEDIA = "w-full items-start gap-2 flex-wrap"
-_PHOTO = "w-44 h-32 rounded-[8px] border border-[#252c46]"
-_QUOTE = ("w-full gap-1 flex-nowrap rounded-[10px] border border-[#2a3358] bg-[#0f1428] "
+_PHOTO = f"w-44 h-32 rounded-[8px] border border-[{_P['input_border']}]"
+_QUOTE = (f"w-full gap-1 flex-nowrap rounded-[10px] border border-[{_P['btn_border']}] bg-[{_P['card_bg']}] "
           "px-3 py-2.5 no-underline")
-_QUOTE_TEXT = "w-full whitespace-pre-wrap break-words text-[13px] text-[#c7cee6]"
-_STATS = "w-full items-center gap-x-4 gap-y-1 flex-wrap text-[12.5px] text-[#8891ab]"
+_QUOTE_TEXT = f"w-full whitespace-pre-wrap break-words text-[13px] text-[{_P['text']}]"
+_STATS = f"w-full items-center gap-x-4 gap-y-1 flex-wrap text-[12.5px] text-[{_P['muted']}]"
 _STAT = "items-center gap-1 flex-nowrap"
 _OPEN_X = "ml-auto text-[12.5px] font-semibold text-[#7d93ff] no-underline hover:underline"
 
 # ── the cards, the filters and MOST MENTIONED ────────────────────────────────
 CAPS = _CAPS
 _CARD_HEAD = "w-full items-center gap-2 flex-nowrap min-h-[28px]"
-_CARD_NOTE = "text-[11.5px] text-[#6d76a0] whitespace-nowrap"
-SEG = ("items-center gap-1 flex-wrap rounded-[10px] border border-[#252c46] "
-       "bg-[#141a30] p-1")
+_CARD_NOTE = f"text-[11.5px] text-[{_P['icon']}] whitespace-nowrap"
+SEG = (f"items-center gap-1 flex-wrap rounded-[10px] border border-[{_P['input_border']}] "
+       f"bg-[{_P['input_bg']}] p-1")
 _SEG_OPT = ("items-center gap-1.5 flex-nowrap rounded-[7px] px-3 py-1 text-[13px] "
             "cursor-pointer select-none")
-_SEG_ON = "bg-[#232b4d] text-[#eef1f6]"
-_SEG_OFF = "text-[#8891ab] hover:text-[#eef1f6]"
+_SEG_ON = f"bg-[#232b4d] text-[{_P['title']}]"
+_SEG_OFF = f"text-[{_P['muted']}] hover:text-[{_P['title']}]"
 _CHIP = ("items-center gap-1.5 flex-nowrap rounded-[8px] border px-2.5 py-1 "
          "cursor-pointer select-none text-[13px]")
-_CHIP_OFF = "border-[#252c46] bg-[#141a30] text-[#c7cee6] hover:border-[#3a4570]"
-_CHIP_ON = "border-[#6b86ff] bg-[#6b86ff]/15 text-[#eef1f6]"
-_CHIP_N = "text-[11px] text-[#6d76a0] tabular-nums"
-_SUMMARY_CHIP = ("text-[12px] rounded-[6px] border border-[#6b86ff] bg-[#6b86ff]/15 "
-                 "text-[#eef1f6] px-2 py-px whitespace-nowrap")
+_CHIP_OFF = f"border-[{_P['input_border']}] bg-[{_P['input_bg']}] text-[{_P['text']}] hover:border-[#3a4570]"
+_CHIP_ON = f"border-[{_P['focus']}] bg-[{_P['focus']}]/15 text-[{_P['title']}]"
+_CHIP_N = f"text-[11px] text-[{_P['icon']}] tabular-nums"
+_SUMMARY_CHIP = (f"text-[12px] rounded-[6px] border border-[{_P['focus']}] bg-[{_P['focus']}]/15 "
+                 f"text-[{_P['title']}] px-2 py-px whitespace-nowrap")
 _TREND = "items-center gap-1.5 flex-nowrap rounded-[6px] border px-2 py-0.5 select-none"
-_TREND_OFF = "border-[#2a3358] bg-[#141a30] hover:border-[#3a4570]"
-_TREND_ON = "border-[#6b86ff] bg-[#6b86ff]/15"
-_TREND_SYM = "text-[12px] font-bold text-[#eef1f6]"
+_TREND_OFF = f"border-[{_P['btn_border']}] bg-[{_P['input_bg']}] hover:border-[#3a4570]"
+_TREND_ON = f"border-[{_P['focus']}] bg-[{_P['focus']}]/15"
+_TREND_SYM = f"text-[12px] font-bold text-[{_P['title']}]"
 
 # ── the accounts panel ───────────────────────────────────────────────────────
 _GROUP_HEAD = ("w-full items-center gap-1.5 flex-nowrap pt-2.5 pb-1 cursor-pointer "
-               "select-none border-b border-b-[#1c2340]")
-_GROUP_NAME = "text-[11.5px] font-semibold uppercase tracking-[.1em] text-[#c7cee6] truncate"
+               f"select-none border-b border-b-[{_P['card_border']}]")
+_GROUP_NAME = f"text-[11.5px] font-semibold uppercase tracking-[.1em] text-[{_P['text']}] truncate"
 _ERR_DOT = "w-1.5 h-1.5 rounded-full bg-rose-400 shrink-0"
-_ACCT = ("w-full items-center gap-2.5 flex-nowrap py-2 border-b border-b-[#1c2340] "
+_ACCT = (f"w-full items-center gap-2.5 flex-nowrap py-2 border-b border-b-[{_P['card_border']}] "
          "last:border-b-0")
 _AVATAR = "w-8 h-8 rounded-full shrink-0"
-_INITIALS = ("w-8 h-8 rounded-full shrink-0 bg-[#232b4d] text-[#c7cee6] text-[11px] "
+_INITIALS = (f"w-8 h-8 rounded-full shrink-0 bg-[#232b4d] text-[{_P['text']}] text-[11px] "
              "font-bold flex items-center justify-center")
-_ACCT_NAME = "text-[13px] font-semibold text-[#eef1f6] truncate w-full"
+_ACCT_NAME = f"text-[13px] font-semibold text-[{_P['title']}] truncate w-full"
 _ACCT_LINE = "items-center gap-1 flex-nowrap min-w-0 w-full text-[12px]"
 _ACCT_HANDLE = "text-[#7d93ff] no-underline hover:underline shrink-0"
-STATUS_TEXT = {"ok": "text-[#6d76a0]", "error": _t.TXT_NEG}
+STATUS_TEXT = {"ok": f"text-[{_P['icon']}]", "error": _t.TXT_NEG}
 STATUS_DOT_BASE = "w-2 h-2 rounded-full shrink-0"
 STATUS_DOT = {"ok": "bg-emerald-400", "error": "bg-rose-400"}
 
@@ -364,7 +367,7 @@ def draw_group_head(title, members, collapsed, on_toggle):
     from pages.ui_guard import guard
     errors = sum(1 for a in members if a.get("last_error"))
     with ui.row().classes(_GROUP_HEAD) as head:
-        ui.icon("chevron_right" if collapsed else "expand_more").classes("text-[16px] text-[#6d76a0]")
+        ui.icon("chevron_right" if collapsed else "expand_more").classes(f"text-[16px] text-[{_P['icon']}]")
         ui.label(title).classes(_GROUP_NAME)
         ui.space()
         if collapsed and errors:
@@ -534,7 +537,7 @@ def draw_account(a, *, now, groups, on_group, on_new_group, on_remove):
             ui.label(a.get("display_name") or handle).classes(_ACCT_NAME)
             with ui.row().classes(_ACCT_LINE):
                 ui.link(f"@{handle}", f"https://x.com/{handle}", new_tab=True).classes(_ACCT_HANDLE)
-                ui.label("·").classes("text-[#6d76a0] shrink-0")
+                ui.label("·").classes(f"text-[{_P['icon']}] shrink-0")
                 text, kind = account_status(a, now)
                 status = ui.label(text).classes(f"truncate min-w-0 {STATUS_TEXT[kind]}")
                 if kind == "error":

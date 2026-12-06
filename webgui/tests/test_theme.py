@@ -457,9 +457,37 @@ def test_surface_css_paints_the_ground_and_the_selected_row():
 
 def test_quasar_colors_follow_the_palette_and_keep_the_accent():
     t = theme.load_theme("Z:/nope.toml")
-    assert theme.build_quasar_colors(t) == {"dark": "#101a30", "dark_page": "#0c1424"}
+    got = theme.build_quasar_colors(t)
+    assert {k: got[k] for k in ("dark", "dark_page")} == {"dark": "#101a30",
+                                                          "dark_page": "#0c1424"}
     t["menu"]["accent"] = "#6b86ff"
     assert theme.build_quasar_colors(t)["primary"] == "#6b86ff"
+
+
+def test_quasars_state_colours_are_the_themes_own():
+    """Audit UI-16: toasts and badges showed Quasar's stock green, red, amber
+    and blue. They take [semantic] and the focus blue."""
+    t = theme.load_theme("Z:/nope.toml")
+    got = theme.build_quasar_colors(t)
+    sem, pal = t["semantic"], t["palette"]
+    assert got["positive"] == sem["positive"] and got["negative"] == sem["negative"]
+    assert got["warning"] == sem["warning"] and got["info"] == pal["focus"]
+    assert got["primary"] == (t["menu"].get("accent") or pal["primary"])
+
+
+def test_a_filled_state_colour_carries_dark_text():
+    """White on the theme's light green, red and amber is under 3:1; the
+    page's dark ground on them clears AA (4.5:1). Toasts are teleported out of
+    .ns-app, so the rule is not scoped to it."""
+    t = theme.load_theme("Z:/nope.toml")
+    css = theme.build_surface_css(t)
+    ink = t["palette"]["page_bg2"]
+    for state in ("positive", "negative", "warning", "info"):
+        assert f".bg-{state}.text-white" in css
+    assert f"color:{ink} !important" in css
+    for state in ("positive", "negative", "warning"):
+        assert theme.contrast_ratio(ink, t["semantic"][state]) >= 4.5
+    assert theme.contrast_ratio(ink, t["palette"]["focus"]) >= 4.5
 
 
 def test_the_live_surface_constants_are_built_from_the_theme():

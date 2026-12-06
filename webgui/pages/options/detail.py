@@ -1220,7 +1220,7 @@ def render(width: int = 360, actions: bool = True):
                     # builds a NEW Tooltip per call, so calling it on every toggle
                     # piled up contradictory tooltips on the button.
                     toggle_tip = ui.tooltip("Collapse panel")
-                    flag_badge = ui.badge("", color="red").props("floating") \
+                    flag_badge = ui.badge("", color="negative").props("floating") \
                         .classes("text-xs")
                 flag_badge.set_visibility(False)
         # Persistent signal header (built once, updated in place per selection).
