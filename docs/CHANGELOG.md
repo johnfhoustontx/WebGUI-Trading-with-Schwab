@@ -16,6 +16,19 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
   (`services/options_svc/gamma_incremental.py`). Anything that is not a clean
   extension of what was kept (another date, fewer rows, a different first row)
   computes it all, as before. Kept results follow the history memo's idle rule.
+- **IO-02 / EF-05, one heatmap per process.** Every Dealer Positioning tab, on
+  the app and the public site, rebuilt the same heatmap on the event loop each
+  minute (32 ms a tab, 231 ms with contours). The tabs at one version already
+  share one parsed history list (`read_shared`), so that list now keys one
+  shared build per process and per set of settings
+  (`webgui/pages/options/gamma_shared_fig.py`). A kept figure is handed out with
+  its contour series numbered afresh (`gamma.renew_contour_builds`), as a
+  rebuild would have been, so a repaint cannot join the lines. The bytes sent to
+  each tab are unchanged. Checked in the page harness on prod's data: two tabs,
+  contours toggled through a cached repaint.
+- **IO-08, measured and deferred.** Rewriting the gamma history keys whole each
+  minute costs about 110 ms of CPU a minute, and prod's Redis has no AOF, so a
+  tail key is not worth changing both readers for (audit verification log).
 
 **Prior —** 2026-12-05 (**Third batch of audit fixes.**)
 

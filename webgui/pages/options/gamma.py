@@ -41,6 +41,7 @@ from . import gamma_heat as _heat
 from . import gamma_ridge as _ridge
 from . import gamma_timing as _timing
 from . import gamma_well as _well
+from . import gamma_shared_fig as _gfig  # one heatmap per process (IO-02)
 from .inputs import select_all_on_focus
 from . import theme as _theme
 from .theme import FLOW_KEYFRAMES_CSS, MUTED
@@ -1118,6 +1119,19 @@ def track_points(values):
     later point one column to the left, silently mis-dating the movement."""
     return [[i, v if isinstance(v, (int, float)) and not isinstance(v, bool) else None]
             for i, v in enumerate(values or [])]
+
+
+def renew_contour_builds(fig):
+    """A kept heatmap figure with its contour series numbered afresh.
+
+    ``heatmap_figure`` gives each contour series a ``pointStart`` that is new on
+    EVERY build (the comment there says why). A figure shared between tabs
+    (``gamma_shared_fig``) is built once, so each paint of it gets new numbers
+    here; the figure itself is shared and is not changed."""
+    series = [dict(s, pointStart=next(_CONTOUR_BUILD))
+              if s.get("type") == "scatter" and s.get("pointStart") else s
+              for s in fig.get("series") or []]
+    return {**fig, "series": series}
 
 
 def heatmap_figure(rows, view="GEX", height=680, yrange=None, forward=None,
@@ -3870,7 +3884,8 @@ def render(symbol: str | None = None, view: str | None = None,
 
         # History rows first (index-6 grid dict needs its keys re-floated too): the
         # intraday spot path (index 1) feeds the shared y-range below.
-        rows = refloat_rows((state.get("hist") or {}).get(view))
+        _raw = (state.get("hist") or {}).get(view)   # shared per version: one build
+        rows = _gfig.rows(_raw, refloat_rows)
         spot_path = [r[1] for r in rows if len(r) > 1 and isinstance(r[1], (int, float))]
 
         # One shared strike range so the bar chart and the intraday heatmap line up
@@ -3892,13 +3907,12 @@ def render(symbol: str | None = None, view: str | None = None,
             # The view's projected afternoon; the hedge panel below shares it.
             forward = (state.get("fwd") or {}).get(view)
             _legend = {}
-            _set_figure(heat_plot, clock.timed("heat", heatmap_figure)(
-                rows, view, yrange=yr, forward=forward, walls=walls, spot=view_spot,
+            _set_figure(heat_plot, clock.timed("heat", _gfig.figure)(
+                heatmap_figure, _raw, rows, view, _legend, renew_contour_builds, yrange=yr, forward=forward, walls=walls, spot=view_spot,
                 flip=flip, levels=entry.get("levels"),
                 show_tracks=bool(tracks_sw.value), spot_style=spot_style_sel.value,
                 spot_interval=spot_int_sel.value,
-                projected_flip=snap.get("projected_flip"),
-                legend=_legend, **_hk))
+                projected_flip=snap.get("projected_flip"), **_hk))
             heat.show_legend(view, _legend)
             # The hedge panel is its own element under the heatmap, so their
             # horizontal alignment is entirely this wiring's job: SAME categories

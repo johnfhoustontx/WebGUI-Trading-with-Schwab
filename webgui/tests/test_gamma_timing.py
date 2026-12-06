@@ -176,7 +176,9 @@ def test_render_times_every_read_paint_and_wait():
     for name in ("snap", "netprem", "hist"):
         assert f'clock.timed("{name}", bus_client.read_shared)' in src
     assert 'clock.timed("bar", bar_figure)(' in src
-    assert 'clock.timed("heat", heatmap_figure)(' in src
+    # The heatmap is built once per process through the shared figure (IO-02).
+    assert 'clock.timed("heat", _gfig.figure)(' in src
+    assert 'heatmap_figure, _raw, rows, view, _legend,' in src
     wrap = src.index('_render_view = clock.timed("figures", _render_view)')
     assert wrap < src.index("heat.on_change(_render_view")
     assert wrap < src.index('overlay_handler("gamma_level_tracks"')
