@@ -298,10 +298,20 @@ def test_the_published_static_tree_holds_only_bundled_assets():
     a new logo passes and a ``.json``, ``.env``, ``.db`` or ``.py`` does not."""
     import shell
 
-    allowed = {".wav", ".svg", ".png", ".jpg", ".jpeg", ".ico", ".webp"}
+    # .woff2 / .css: the self-hosted fonts and their @font-face sheet (audit
+    # UI-03). A licence text is allowed only as fonts/OFL-*.txt.
+    allowed = {".wav", ".svg", ".png", ".jpg", ".jpeg", ".ico", ".webp",
+               ".woff2", ".css"}
+
+    def _ok(p):
+        rel = p.relative_to(shell._STATIC_DIR).as_posix()
+        if rel.startswith("fonts/OFL-") and p.suffix == ".txt":
+            return True
+        return p.suffix.lower() in allowed
+
     offenders = [p.relative_to(shell._STATIC_DIR).as_posix()
                  for p in shell._STATIC_DIR.rglob("*")
-                 if p.is_file() and p.suffix.lower() not in allowed]
+                 if p.is_file() and not _ok(p)]
     assert offenders == [], (
         f"these files under webgui/static would be served unauthenticated on "
         f"live.neuralstrike.co: {offenders}")

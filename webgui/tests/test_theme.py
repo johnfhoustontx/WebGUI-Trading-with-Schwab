@@ -250,7 +250,9 @@ def test_font_url_head_html():
     t = theme.load_theme("Z:/nope.toml")
     t["typography"]["font_url"] = "https://fonts.example/css2?family=IBM+Plex+Sans"
     html = theme.build_font_head_html(t)
-    assert "preconnect" in html
+    # Google's preconnect only for Google's own URL (audit UI-03; the Google
+    # case is pinned in test_theme_fonts.py): another host gets none.
+    assert "preconnect" not in html
     assert 'href="https://fonts.example/css2?family=IBM+Plex+Sans"' in html
     assert 'rel="stylesheet"' in html
 

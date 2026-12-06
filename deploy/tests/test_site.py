@@ -11,7 +11,7 @@ Three failure modes motivate the file, all of them silent:
 * **a leaked reference to the app.** The public site must not name the app's
   hostname, its port, or a loopback address. The Caddy config is already pinned;
   the HTML was not.
-* **an off-origin request creeping back.** Inter is self-hosted precisely so the
+* **an off-origin request creeping back.** The fonts are self-hosted precisely so the
   site calls nobody. The design's stylesheet shipped its own Google Fonts
   ``@import``, which is exactly how such a thing returns.
 
@@ -600,7 +600,7 @@ def test_no_page_names_a_loopback_address_or_the_app_port():
 # --- E. nothing off-origin --------------------------------------------------
 
 def test_no_page_reaches_an_external_origin(pages):
-    """Inter is self-hosted so this site fetches nothing from anyone. An
+    """The fonts are self-hosted so this site fetches nothing from anyone. An
     outbound LINK a visitor chooses to click is a different thing from a
     resource the page loads on their behalf, and only the latter is banned."""
     for name, text in pages.items():
@@ -632,7 +632,7 @@ def test_no_stylesheet_imports_a_remote_font():
 def test_the_fonts_are_actually_present_and_are_woff2():
     """Self-hosting is only self-hosting if the files shipped. A woff2 whose
     bytes are an HTML error page renders as a silent fallback to system-ui."""
-    fonts = sorted((SITE / "assets").glob("*.woff2"))
+    fonts = sorted((SITE / "assets" / "fonts").glob("*.woff2"))
     assert fonts, "no self-hosted fonts, so the pages fall back to system-ui"
     for f in fonts:
         assert f.read_bytes()[:4] == b"wOF2", f"{f.name} is not a woff2 file"

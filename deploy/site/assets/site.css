@@ -1,9 +1,9 @@
 /* NeuralStrike public site — the thin layer over Nocturne.
  *
- * Nocturne (nocturne.css) owns colour, type, spacing and the component
- * classes. This file holds only what a static site needs on top:
+ * tokens.css (generated from the app's theme.toml) owns colour and type;
+ * Nocturne (nocturne.css) owns spacing and the component classes. This file holds only what a static site needs on top:
  *
- *   1. the self-hosted Inter faces, replacing the design's Google Fonts link
+ *   1. a note on the fonts (they load from assets/fonts/fonts.css)
  *   2. the hover states the design canvas carried as `style-hover=` attributes,
  *      which are not a real HTML feature and had to become CSS rules
  *
@@ -11,44 +11,15 @@
  * through var(--*).
  */
 
-/* ─── 1. Inter, self-hosted ──────────────────────────────────────────────
+/* ─── 1. Fonts ──────────────────────────────────────────────────────────
+ * Loaded by assets/fonts/fonts.css (linked first by every page): the app's
+ * own IBM Plex and Montserrat, self-hosted (audit UI-03). Inter, which lived
+ * here, was retired with the violet palette.
  *
- * Inter v20 is a VARIABLE font: one file covers the whole 400-600 range the
- * design uses, which is why there are two files here (two unicode subsets)
- * rather than six (three weights x two subsets).
- *
- * `font-display: swap` matches what the design asked Google for. Text paints
- * immediately in system-ui and reflows to Inter — on a page this text-heavy,
- * a flash of unstyled text beats a flash of no text.
- *
- * ⚠ DO NOT ADD `<link rel="preload">` FOR THESE. It was tried, and measured:
- * the pages fetched the face TWICE per load — once for the preload, once for
- * the @font-face — and every load logged "preloaded using link preload but not
- * used within a few seconds". Removing the tag took it to exactly one request.
- * The theoretical saving is one round trip on a stylesheet that is already
- * small, inline-free and first in the head; the measured cost was a duplicate
- * download of 48 KB and a console warning on every visit.
+ * ⚠ DO NOT ADD `<link rel="preload">` FOR THE FONTS. It was tried with Inter,
+ * and measured: the pages fetched the face TWICE per load and every load
+ * logged "preloaded using link preload but not used within a few seconds".
  */
-@font-face {
-  font-family: "Inter";
-  font-style: normal;
-  font-weight: 400 600;
-  font-display: swap;
-  src: url("inter-latin-ext.woff2") format("woff2");
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF,
-    U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020,
-    U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-@font-face {
-  font-family: "Inter";
-  font-style: normal;
-  font-weight: 400 600;
-  font-display: swap;
-  src: url("inter-latin.woff2") format("woff2");
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
-    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
-    U+2212, U+2215, U+FEFF, U+FFFD;
-}
 
 /* ─── 2. Page base ───────────────────────────────────────────────────────
  * The three-line base the design repeated in each page's <style> block.

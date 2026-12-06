@@ -88,7 +88,7 @@ call_low  = "#bf54bf"          # the smallest call values; call bars
 # defaults) — 16px screen title, 13px body/table cell, 11px captions. Bump any
 # value back up if a screen feels cramped.
 family    = "'IBM Plex Sans', system-ui, sans-serif"   # app-wide UI font
-font_url  = "https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap"
+font_url  = "/static/fonts/fonts.css"   # self-hosted Plex + Montserrat (webgui/static/fonts/, audit UI-03)
 numeric   = "tabular"          # tabular-nums app-wide (aligned numeric columns)
 titles    = "16px"             # page & card titles (Deep Slate screen title)
 subtitles = "14px"             # section headings
@@ -126,7 +126,7 @@ small     = "11px"             # eyebrows / captions / status lines
 name_a      = "Neural"
 name_b      = "Strike"
 font_family = "Montserrat"
-font_url    = "https://fonts.googleapis.com/css2?family=Montserrat:wght@800&display=swap"
+font_url    = "/static/fonts/fonts.css"   # the same self-hosted file
 font_weight = "800"
 # Letter-spacing for the wordmark. Uppercase capitals are drawn to sit inside
 # lowercase words, so set solid they read as cramped -- this is what makes the

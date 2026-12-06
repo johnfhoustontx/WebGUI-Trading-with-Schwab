@@ -140,8 +140,7 @@ _DEFAULTS = {
         "name_b": "Strike",       # second half (blue)
         "font_family": "Montserrat",   # "" = use the app font for the wordmark
         # Brand web font, loaded separately from [typography].font_url.
-        "font_url": ("https://fonts.googleapis.com/css2"
-                     "?family=Montserrat:wght@800&display=swap"),
+        "font_url": "/static/fonts/fonts.css",  # self-hosted (audit UI-03)
         "font_weight": "800",
         "a_from": "#eef1f6",      # "Neural" — the title tone, flat
         "a_to": "#eef1f6",
@@ -654,11 +653,27 @@ def build_typography_css(theme):
     return "\n".join(rules)
 
 
+_GOOGLE_FONTS = "https://fonts.googleapis.com/"
+_GOOGLE_PRECONNECT = (
+    '<link rel="preconnect" href="https://fonts.googleapis.com">'
+    '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
+)
+
+
+def _font_link(url):
+    """The stylesheet ``<link>`` for a web-font URL, with Google's preconnect
+    only when the URL IS Google's. The shipped fonts are self-hosted at
+    ``/static/fonts/fonts.css`` (audit UI-03); an operator may still type a
+    Google Fonts URL into Settings -> Appearance."""
+    head = _GOOGLE_PRECONNECT if url.startswith(_GOOGLE_FONTS) else ""
+    return f'{head}<link rel="stylesheet" href="{url}">'
+
+
 def build_font_head_html(theme):
     """A ``<link>`` preconnect + web-font stylesheet from ``[typography].font_url``.
 
-    Returns the head HTML that loads the configured web font (e.g. IBM Plex from
-    Google Fonts) so the ``[typography].family`` actually resolves, or ``""`` when
+    Returns the head HTML that loads the configured web font (IBM Plex, self-hosted
+    at /static/fonts/) so the ``[typography].family`` actually resolves, or ``""`` when
     no ``font_url`` is set (keeping the app default Roboto, no extra request).
     Injected app-wide by ``main._layout`` via ``ui.add_head_html``. Defensive: any
     problem yields ``""``."""
@@ -668,11 +683,7 @@ def build_font_head_html(theme):
         url = ""
     if not url:
         return ""
-    return (
-        '<link rel="preconnect" href="https://fonts.googleapis.com">'
-        '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
-        f'<link rel="stylesheet" href="{url}">'
-    )
+    return _font_link(url)
 
 
 def build_brand_font_head_html(theme):
@@ -688,11 +699,7 @@ def build_brand_font_head_html(theme):
         url = ""
     if not url:
         return ""
-    return (
-        '<link rel="preconnect" href="https://fonts.googleapis.com">'
-        '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
-        f'<link rel="stylesheet" href="{url}">'
-    )
+    return _font_link(url)
 
 
 def build_brand_css(theme):

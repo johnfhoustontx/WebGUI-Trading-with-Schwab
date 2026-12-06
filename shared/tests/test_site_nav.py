@@ -293,7 +293,9 @@ def test_the_documents_own_logo_is_hidden_and_the_bar_hides_when_framed():
 def test_the_bar_takes_the_sites_own_font_files_by_root_path():
     """A Blog entry's policy allows fonts from the site's origin only."""
     urls = re.findall(r'url\("([^"]+)"\)', site_nav.DOCUMENT_CSS)
-    assert urls and all(u.startswith("/assets/inter-") for u in urls), urls
+    assert urls and all(u.startswith("/assets/fonts/") for u in urls), urls
+    assert '"NS Site Plex"' in site_nav.DOCUMENT_CSS
+    assert '"NS Site Brand"' in site_nav.DOCUMENT_CSS
     for url in urls:
         assert (_SITE / url.lstrip("/")).is_file(), url
 

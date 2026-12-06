@@ -439,36 +439,43 @@ SITE_NAV_CSS = """
 # the body and hidden, so loading the fragment scrolls nowhere.
 FRAMED_ID = "ns-framed"
 
-# The site's own Inter files (site.css's @font-face), by root path: every
-# document this is put into is served from the site's origin, and a Blog
-# entry's policy allows fonts from that origin only. Under a family name of the
-# bar's own, so a document that declares an "Inter" of its own is not mixed in.
-_DOC_FONT = "NS Site Inter"
-_DOC_FONT_CSS = """
-@font-face {
-  font-family: "NS Site Inter";
-  font-style: normal;
-  font-weight: 400 600;
-  font-display: swap;
-  src: url("/assets/inter-latin-ext.woff2") format("woff2");
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF,
-    U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020,
-    U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-@font-face {
-  font-family: "NS Site Inter";
-  font-style: normal;
-  font-weight: 400 600;
-  font-display: swap;
-  src: url("/assets/inter-latin.woff2") format("woff2");
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
-    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
-    U+2212, U+2215, U+FEFF, U+FFFD;
-}
-"""
+# The site's own font files (assets/fonts/fonts.css, the app's IBM Plex and
+# Montserrat, audit UI-03), by root path: every document this is put into is
+# served from the site's origin, and a Blog entry's policy allows fonts from
+# that origin only. Under family names of the bar's own, so a document that
+# declares a "IBM Plex Sans" of its own is not mixed in. Read from the site's
+# fonts.css rather than copied, so the files and the faces cannot drift; the
+# monospace faces are left out (the bar sets no code).
+SITE_FONTS_CSS = pathlib.Path(repo_paths.SITE_ROOT) / "assets" / "fonts" / "fonts.css"
+_DOC_FONT = "NS Site Plex"
+_DOC_BRAND_FONT = "NS Site Brand"
+_DOC_FAMILIES = {"IBM Plex Sans": _DOC_FONT, "Montserrat": _DOC_BRAND_FONT}
+_FACE_RE = re.compile(r"@font-face\s*\{[^{}]*\}")
+_FAMILY_RE = re.compile(r"font-family:\s*'([^']+)'")
+_URL_RE = re.compile(r'url\("([^"/]+)"\)')
+
+
+def _doc_font_css(path=None):
+    """The bar's own ``@font-face`` rules, from the site's ``fonts.css``, or
+    ``""`` when it cannot be read (the bar then falls back to system-ui)."""
+    try:
+        text = pathlib.Path(path or SITE_FONTS_CSS).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return ""
+    rules = []
+    for face in _FACE_RE.findall(text):
+        m = _FAMILY_RE.search(face)
+        if not m or m.group(1) not in _DOC_FAMILIES:
+            continue
+        face = _FAMILY_RE.sub(f'font-family: "{_DOC_FAMILIES[m.group(1)]}"', face)
+        rules.append(_URL_RE.sub(r'url("/assets/fonts/\1")', face))
+    return "\n" + "\n".join(rules) + "\n" if rules else ""
+
+
+_DOC_FONT_CSS = _doc_font_css()
 
 # What a document adds to SITE_NAV_CSS:
-# * the face above in place of "Inter";
+# * the faces above in place of the site's own family names;
 # * the bar above anything the document positions (the report paints a fixed
 #   background as its first element);
 # * the document's own lockup HIDDEN, framed or not, so a page never shows two
@@ -479,6 +486,7 @@ DOCUMENT_CSS = _DOC_FONT_CSS + SITE_NAV_CSS + f"""
 .ns-site-bar.ns-doc-bar {{
   --font-heading: "{_DOC_FONT}", system-ui, sans-serif;
   --font-body: "{_DOC_FONT}", system-ui, sans-serif;
+  --font-brand: "{_DOC_BRAND_FONT}", "{_DOC_FONT}", system-ui, sans-serif;
   position: relative;
   z-index: 10;
   display: block;
