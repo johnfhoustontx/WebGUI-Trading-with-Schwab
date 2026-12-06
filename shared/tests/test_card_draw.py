@@ -44,6 +44,18 @@ def test_jpeg_from_png_bad_bytes_is_none():
     assert D.jpeg_from_png(b"not a png", 90) is None
 
 
+def test_the_cards_face_ships():
+    """The fallback below is silent, so a deleted face would turn every posted
+    card into Pillow's default with nothing failing (it nearly did in UI-03,
+    which retired Inter from the site's pages but not from the cards)."""
+    assert D._INTER.is_file(), D._INTER
+    D.font.cache_clear()
+    try:
+        assert D.font(20).getname()[0] == "Inter"
+    finally:
+        D.font.cache_clear()
+
+
 def test_font_falls_back_without_inter(monkeypatch, tmp_path):
     monkeypatch.setattr(D, "_INTER", tmp_path / "missing.woff2")
     D.font.cache_clear()

@@ -56,8 +56,12 @@ def test_every_page_loads_the_fonts_first():
         assert f != -1 and f < t, page
 
 
-def test_inter_is_gone():
-    assert not list((SITE / "assets").glob("inter-*.woff2"))
+def test_no_page_or_stylesheet_uses_inter():
+    """Inter left the site's pages in UI-03. Its two files STAY in assets/:
+    shared/card_draw.py draws every social card with it, and the market-report
+    documents already published under r/ name them in their own @font-face."""
+    assert (SITE / "assets" / "inter-latin.woff2").is_file()
+    assert (SITE / "assets" / "inter-latin-ext.woff2").is_file()
     for path in SITE.rglob("*"):
         if path.is_file() and path.suffix in {".css", ".html", ".js"}:
             text = path.read_text(encoding="utf-8")

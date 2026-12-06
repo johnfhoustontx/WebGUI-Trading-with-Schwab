@@ -23,7 +23,10 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
   800 (Google's own woff2, SIL OFL, 268 KB) ship in `webgui/static/fonts/` and
   `deploy/site/assets/fonts/`, kept identical by a test. The app and the live
   screens no longer call Google; Google's preconnect is emitted only if an
-  operator types a Google URL into Settings → Appearance. Inter is gone.
+  operator types a Google URL into Settings → Appearance. Inter left the
+  pages; its two files stay, because `shared/card_draw.py` draws every social
+  card with it and the report documents already under `r/` name them (a test
+  now fails if the card face goes missing: its fallback is silent).
   Framed documents (Blog entries, the report) take the faces from the site's
   `fonts.css` under names of their own, inside the entries' `font-src 'self'`.
 - **The wordmark and the mark.** The site's lockup is the app's (Montserrat
