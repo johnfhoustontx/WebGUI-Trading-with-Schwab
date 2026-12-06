@@ -507,7 +507,7 @@ def _ticket_page(view_id: str, source: dict, client: str) -> None:
     def _ask_send(_e=None):
         if not send_ready(st["ticket"], st["quote"], time.time())[0]:
             return
-        if live_unlock.needed():
+        if live_unlock.needed(session=live_unlock.session_of(ui.context.client.request)):
             code_in.value = ""
             code_error.text = ""
             code_dlg.open()
@@ -524,7 +524,8 @@ def _ticket_page(view_id: str, source: dict, client: str) -> None:
         send_dlg.open()
 
     def _check_code():
-        if not live_unlock.unlock(code_in.value, client):
+        if not live_unlock.unlock(code_in.value, client,
+                                  session=live_unlock.session_of(ui.context.client.request)):
             code_error.text = live_unlock.REFUSED
             return False
         ui.timer(0.1, _ask_confirm, once=True)

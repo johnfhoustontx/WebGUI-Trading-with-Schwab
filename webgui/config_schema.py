@@ -3339,26 +3339,33 @@ _LIVE_ORDERS = ConfigFile(
     caution="Live places real orders in your Schwab account. Each one still needs "
             "a preview, your authenticator code and a final confirm on the ticket.",
     sections=(
-        Section("Switch", "Off refuses every request.", (
+        # The switch, the code rule and the two hard ceilings are shown, never
+        # written (audit SE-201): the authenticator code guards the Send click,
+        # so anything a signed-in session could change here would walk round
+        # it. They are set by hand in config/local/live_orders.toml on the box.
+        Section("Switch and limits", "Set by hand in config/local/live_orders.toml "
+                "on the box; this page shows them and never changes them. Off "
+                "refuses every request.", (
             Field("mode", "Live orders",
                   "off: nothing is sent. preview: Schwab checks an order and "
                   "places nothing. live: the ticket's Send places it.",
                   kind="choice", choices=("off", "preview", "live")),
             Field("totp", "Ask for the authenticator code",
-                  "daily: before the first Send of each Central day. every_send: "
-                  "before every Send.", kind="choice", choices=("daily", "every_send")),
-        )),
-        Section("Size", "The Contracts box on the ticket.", (
-            Field("default_risk_usd", "Open the box at up to this much risk",
-                  "The most contracts whose max loss fits; 1 when one contract "
-                  "risks more. A larger size may still be typed, and shows in the "
-                  "warning colour.", kind="money", min=1, max=100000),
+                  "daily: before the first Send of each Central day in each "
+                  "browser. every_send: before every Send.",
+                  kind="choice", choices=("daily", "every_send")),
             Field("max_contracts", "Most contracts in one order",
                   "An order of more is refused, whatever was typed.",
                   kind="int", min=1, max=1000, step=1),
             Field("max_risk_usd", "Most risk in one order",
                   "An order whose max loss is more is refused.",
                   kind="money", min=1, max=1000000),
+        ), readonly=True),
+        Section("Size", "The Contracts box on the ticket.", (
+            Field("default_risk_usd", "Open the box at up to this much risk",
+                  "The most contracts whose max loss fits; 1 when one contract "
+                  "risks more. A larger size may still be typed, and shows in the "
+                  "warning colour.", kind="money", min=1, max=100000),
         )),
         Section("Ticket", "", (
             Field("max_drift_pct", "Warn when the price has moved",

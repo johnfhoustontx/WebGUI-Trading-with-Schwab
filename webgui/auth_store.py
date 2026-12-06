@@ -32,6 +32,10 @@ class Credentials:
     # live orders (``live_unlock.py``). Stored here, server-side, so a reload or a
     # second tab on the same sign-in stays unlocked for the rest of that day.
     live_unlock_date: str = ""
+    # Which browser session that unlock belongs to: a digest of its signed
+    # session cookie (``live_unlock.session_tag``), never the cookie itself.
+    # Another device or a new sign-in asks for its own code (audit SE-201).
+    live_unlock_session: str = ""
 
 
 def load(path: pathlib.Path | None = None) -> Credentials | None:
@@ -48,6 +52,7 @@ def load(path: pathlib.Path | None = None) -> Credentials | None:
             epoch=int(raw.get("epoch", 1)),
             last_totp_counter=int(raw.get("last_totp_counter", 0)),
             live_unlock_date=str(raw.get("live_unlock_date", "") or ""),
+            live_unlock_session=str(raw.get("live_unlock_session", "") or ""),
         )
     except (ValueError, KeyError, TypeError) as exc:
         raise CredentialsError(f"{p} is not a readable credentials file: {exc}") from exc

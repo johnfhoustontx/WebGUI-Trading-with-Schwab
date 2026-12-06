@@ -529,6 +529,26 @@ def test_overrides_to_save_drops_a_read_only_edit_and_keeps_the_existing_one():
     assert got["feeds"] == kept and got["feeds"] is not kept
 
 
+def test_a_save_never_writes_the_live_order_switch_or_its_ceilings():
+    """Audit SE-201: a signed-in session raising the ceilings or turning the
+    code off from Settings would walk round the code the Send click asks for.
+    An edit to them is dropped, and what the owner wrote by hand is kept."""
+    import tomllib
+    import pathlib
+    cfg = cs.BY_NAME["live_orders.toml"]
+    shipped = tomllib.loads((pathlib.Path(__file__).resolve().parents[2]
+                             / "config" / "live_orders.toml").read_text(encoding="utf-8"))
+    values = store.flatten(shipped)
+    values[("mode",)] = "live"
+    values[("totp",)] = "daily"
+    values[("max_contracts",)] = 1000
+    values[("max_risk_usd",)] = 1000000.0
+    values[("default_risk_usd",)] = 1500.0                   # this one may change
+    hand = {"mode": "preview", "max_contracts": 5}
+    got = ce.overrides_to_save(cfg, shipped, hand, values)
+    assert got == {"mode": "preview", "max_contracts": 5, "default_risk_usd": 1500.0}
+
+
 # ── Reset keeps the read-only part of an override (2026-09-26 decision) ──────
 def _shipped_news():
     import tomllib

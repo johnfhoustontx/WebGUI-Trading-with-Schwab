@@ -7,6 +7,7 @@ import pyotp
 import pytest
 
 import auth
+import auth_middleware
 import auth_store
 import live_unlock
 import login_page
@@ -41,11 +42,33 @@ def _code(at):
     return pyotp.TOTP(SECRET).at(at)
 
 
+SESSION = "signed.session.cookie.A"
+
+
 def test_asked_on_the_first_send_and_not_again_that_day(creds):
-    assert live_unlock.needed(T0)
-    assert live_unlock.unlock(_code(T0), CLIENT, T0)
-    assert not live_unlock.needed(T0 + 60)
-    assert not live_unlock.needed(_dt.datetime(2026, 11, 6, 23, 59, tzinfo=CT).timestamp())
+    assert live_unlock.needed(T0, session=SESSION)
+    assert live_unlock.unlock(_code(T0), CLIENT, T0, session=SESSION)
+    assert not live_unlock.needed(T0 + 60, session=SESSION)
+    assert not live_unlock.needed(_dt.datetime(2026, 11, 6, 23, 59, tzinfo=CT).timestamp(),
+                                  session=SESSION)
+
+
+def test_another_sign_in_asks_for_its_own_code(creds):
+    """Audit SE-201: the unlock was one date for every session, so a second
+    signed-in device rode the first one's code."""
+    assert live_unlock.unlock(_code(T0), CLIENT, T0, session=SESSION)
+    assert live_unlock.needed(T0 + 60, session="signed.session.cookie.B")
+    assert live_unlock.needed(T0 + 60, session=None)          # no session: always asked
+    stored = auth_store.load()
+    assert stored.live_unlock_session == live_unlock.session_tag(SESSION)
+    assert SESSION not in stored.live_unlock_session           # a digest, not the cookie
+
+
+def test_the_session_is_read_from_the_page_request():
+    class _Req:
+        cookies = {auth_middleware.SESSION_COOKIE: "tok"}
+    assert live_unlock.session_of(_Req()) == "tok"
+    assert live_unlock.session_of(None) is None
 
 
 def test_asked_again_after_midnight_central(creds):

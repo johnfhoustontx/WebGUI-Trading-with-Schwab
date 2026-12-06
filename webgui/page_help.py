@@ -399,8 +399,8 @@ directional trades on their own tab.
   the day you open. A covered call
   copies the opening order only; a protective put or a collar gets no button.
   The same button is on every page with this panel.
-- **Send Live Order** (under it, while Settings → Configuration → *Live orders*
-  is on) sends the same trade to your Schwab account as a REAL order, through a
+- **Send Live Order** (under it, while live orders are on: Settings →
+  Configuration → *Live orders* shows the switch) sends the same trade to your Schwab account as a REAL order, through a
   ticket (a window over the page) where you set the limit, the contracts and the account, and Schwab
   previews it before anything is placed. Options only: no shares.
 - **Probability vs Needs** (in the detail panel) — "Needs" is the win rate this
@@ -1557,12 +1557,14 @@ engine's positions live on **Paper Account**.
   that risk at most $1,000; more is allowed, in the warning colour, up to 50
   contracts and $5,000) and the **Account** by name. **Preview** asks Schwab to
   check the order and places nothing; **Send** then places it, in the regular
-  session only, after your authenticator code once a day and a last confirm. A
+  session only, after your authenticator code once a day in each browser and
+  a last confirm. A
   spread goes in without its stop (Schwab refuses one on a spread): set the stop
   in ThinkorSwim. While the opening order is still working the ticket offers
   **Cancel order**, and its *Today's live orders* button lists every order sent
   today with Schwab's status. The Ledger row is not changed by the real order.
-  Off until Settings -> Configuration -> *Live orders* is set to live.
+  Off until `mode` is set to live in config/local/live_orders.toml on the
+  box: Settings shows the switch and the two ceilings but does not change them.
 - Use it to test ideas from the Market Scanner without risk.
 """,
     "/options/captured": """

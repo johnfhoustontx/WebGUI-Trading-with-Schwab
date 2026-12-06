@@ -6,6 +6,19 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 **Last updated:** 2026-12-05 (**Sixth batch of audit fixes: security.**)
 
+- **SE-201, live orders (the owner's decision: hand-edit only).** The
+  authenticator code guarded the Send click, but the switch, the code rule and
+  both hard ceilings (to 1,000 contracts and $1M) were ordinary Settings fields,
+  so a signed-in browser could raise them after the day's first Send. They are
+  now a read-only section: Settings shows them and the save path never writes
+  them; they change only in `config/local/live_orders.toml` on the box, and a
+  hand-written value survives any save. The day's unlock now belongs to one
+  sign-in: it records a digest of that browser's signed session cookie
+  (`live_unlock.session_tag`), so another device or a new sign-in asks for its
+  own code. The service still does not check a signed unlock itself (the
+  audit's third suggestion); the code is checked in the app, as before. The User
+  Guide, the Reference Guide and the page help say so.
+
 - **SE-16, headers.** The site, the live screens and the app now send
   `X-Content-Type-Options: nosniff` and `Referrer-Policy:
   strict-origin-when-cross-origin` (`generate_caddyfile.NOSNIFF` /

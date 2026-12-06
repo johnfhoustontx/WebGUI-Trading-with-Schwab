@@ -284,8 +284,12 @@ def test_no_other_file_has_a_read_only_field():
     for cfg in cs.EDITABLE:
         if cfg is NEWS:
             continue
+        # live_orders.toml: the switch, the code rule and the two hard
+        # ceilings are hand-edit only (audit SE-201).
         allowed = {"scalp.toml": ("regime",),
-                   "standby.toml": ("boxes", "neighbours")}.get(cfg.name, ())
+                   "standby.toml": ("boxes", "neighbours"),
+                   "live_orders.toml": ("mode", "totp", "max_contracts",
+                                        "max_risk_usd")}.get(cfg.name, ())
         assert not [p for p in store.flatten(_shipped(cfg.name))
                     if cs.is_readonly(cfg, p) and p[0] not in allowed], cfg.name
 
@@ -1145,7 +1149,11 @@ def test_live_order_accounts_are_read_only_and_their_digits_uncatalogued():
                  ("accounts", 0, "last4"), ("accounts", 1, "anything")):
         assert cs.is_readonly(cfg, path), path
     assert cs.locate(cfg, ("accounts", 0, "last4"))[1] is None
-    assert not cs.is_readonly(cfg, ("mode",))
+    # The switch, the code rule and the two ceilings are shown, never saved
+    # (audit SE-201); the opening size stays editable.
+    for key in ("mode", "totp", "max_contracts", "max_risk_usd"):
+        assert cs.is_readonly(cfg, (key,)), key
+    assert not cs.is_readonly(cfg, ("default_risk_usd",))
     (mode,) = [f for s in cfg.sections for f in s.fields if f.key == "mode"]
     assert mode.choices == ("off", "preview", "live")
 

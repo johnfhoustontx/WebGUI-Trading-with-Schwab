@@ -2207,8 +2207,12 @@ a **calendar**, a **diagonal**, and other all-option combinations (sent as a
 custom order). It is not offered for a position that holds shares (a covered
 call), for one that sells more calls than it buys (its loss has no limit), for a
 calendar that sells the far month, or for an expired leg.
-It is off until you turn it on: **Settings → Configuration → Live orders → Live orders**
-(`off`, `preview` to let Schwab check orders without placing any, `live` to send).
+It is off until you turn it on by hand: set `mode` in
+`config/local/live_orders.toml` on the box (`off`, `preview` to let Schwab check
+orders without placing any, `live` to send). **Settings → Configuration → Live
+orders** shows the switch, when the code is asked and the two ceilings, but does
+not change them: anything a signed-in browser could change there would get
+round the authenticator code Send asks for.
 
 **Where it starts.**
 
@@ -2256,8 +2260,9 @@ depends on the far leg's volatility at the near expiry*: no fixed number exists.
    warnings) shows under *Schwab's answer*. A preview is good for **2 minutes**;
    changing the limit, the size or the account drops it.
 2. **Send**: lit only after a passed preview, in **live** mode, in the regular
-   session (08:30–15:00 CT). The first send of each day asks for your
-   **authenticator code**; then a last confirmation says *This places a real
+   session (08:30–15:00 CT). The first send of each day in each browser asks
+   for your **authenticator code** (another device, or a new sign-in, asks for
+   its own); then a last confirmation says *This places a real
    order*.
 3. The page follows the order (*Sent to Schwab: order …*, with Schwab's status)
    every 5 seconds until it is filled, cancelled or rejected.

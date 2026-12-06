@@ -3742,7 +3742,8 @@ a window over the page, with the trade still behind it (the same ticket is a pag
 `/send-order`). It works for a single option, a vertical, an iron condor, a straddle, a
 strangle, a butterfly, a condor, a calendar, a diagonal and other all-option
 combinations; not for shares, a sold call with no bought call to cover it, or /ES and
-/NQ. It shows only while **Settings → Configuration → Live orders** is on (it ships off).
+/NQ. It shows only while live orders are on (it ships off; the switch is set by hand in
+`config/local/live_orders.toml`, and **Settings → Configuration → Live orders** shows it).
 An idea row's ticket reads the idea from the Ledger; any other row's ticket carries its
 legs, which the service checks again and prices itself.
 

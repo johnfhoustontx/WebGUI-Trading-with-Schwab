@@ -2581,8 +2581,12 @@ a <strong>calendar</strong>, a <strong>diagonal</strong>, and other all-option c
 custom order). It is not offered for a position that holds shares (a covered
 call), for one that sells more calls than it buys (its loss has no limit), for a
 calendar that sells the far month, or for an expired leg.
-It is off until you turn it on: <strong>Settings → Configuration → Live orders → Live orders</strong>
-(<code>off</code>, <code>preview</code> to let Schwab check orders without placing any, <code>live</code> to send).</p>
+It is off until you turn it on by hand: set <code>mode</code> in
+<code>config/local/live_orders.toml</code> on the box (<code>off</code>, <code>preview</code> to let Schwab check
+orders without placing any, <code>live</code> to send). <strong>Settings → Configuration → Live
+orders</strong> shows the switch, when the code is asked and the two ceilings, but does
+not change them: anything a signed-in browser could change there would get
+round the authenticator code Send asks for.</p>
 <p><strong>Where it starts.</strong></p>
 <ul>
 <li>Every <strong>Trade detail</strong> panel (Market Scanner, Swing, Captured Signals, Paper
@@ -2628,8 +2632,9 @@ depends on the far leg's volatility at the near expiry</em>: no fixed number exi
    warnings) shows under <em>Schwab's answer</em>. A preview is good for <strong>2 minutes</strong>;
    changing the limit, the size or the account drops it.</li>
 <li><strong>Send</strong>: lit only after a passed preview, in <strong>live</strong> mode, in the regular
-   session (08:30–15:00 CT). The first send of each day asks for your
-   <strong>authenticator code</strong>; then a last confirmation says <em>This places a real
+   session (08:30–15:00 CT). The first send of each day in each browser asks
+   for your <strong>authenticator code</strong> (another device, or a new sign-in, asks for
+   its own); then a last confirmation says <em>This places a real
    order</em>.</li>
 <li>The page follows the order (<em>Sent to Schwab: order …</em>, with Schwab's status)
    every 5 seconds until it is filled, cancelled or rejected.</li>
