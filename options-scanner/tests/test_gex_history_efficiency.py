@@ -136,11 +136,14 @@ def test_purge_shrinks_the_file_not_just_the_freelist(tmp_path):
     assert deleted > 0
 
     after_pages = _page_count(conn)
-    assert after_pages < before_pages, (
-        f"file did not shrink ({before_pages} -> {after_pages} pages) - "
-        "incremental_vacuum did not run")
-    # And the freed pages were genuinely returned, not parked on the freelist.
-    assert _free_pages(conn) < 100
+    # ⚠ Assert the SIZE of the shrink, not just that there was one: the pragma
+    # run through ``Cursor.execute`` freed exactly one page and passed a bare
+    # ``after < before`` (audit DB-06, 2026-12-05).
+    assert before_pages - after_pages > 10, (
+        f"file shrank by only {before_pages - after_pages} pages "
+        f"({before_pages} -> {after_pages}) - incremental_vacuum did not run to completion")
+    # And every freed page was returned (the cap is far above this DB's size).
+    assert _free_pages(conn) == 0
 
 
 def test_purge_without_vacuum_would_not_shrink(tmp_path):

@@ -555,48 +555,67 @@ def test_strikes_text_falls_back_to_the_call_side_for_an_iron_condor():
 
 
 # ── freshness_facts ──────────────────────────────────────────────────────────
-def _status(**over):
+_NOW = 1_781_530_800.0          # the clock every freshness test reads against
+
+
+def _status(age=41, **over):
+    """The collector's status view, its last snapshot ``age`` seconds before
+    ``_NOW``. The view carries the instant (``last_ts``), never an age."""
     st = {"status_label": "Collecting", "status_color": "#22c55e",
           "last_scan": "9:31 AM", "next_scan": "9:32 AM",
-          "age_seconds": 41, "session": "Regular"}
+          "last_ts": _NOW - age, "session": "Regular"}
     st.update(over)
     return st
+
+
+def _fresh(view):
+    return d.freshness_facts(view, now=_NOW)
 
 
 def test_freshness_facts_with_no_probe_is_unknown_not_live():
     """The drawer's status card rule: no probe data reads 'unknown', never a
     confident 'live'. This is also what gates ``dealer_rows(stale=…)``, so a
     wrong guess here promotes off-hours walls to trustworthy."""
-    f = d.freshness_facts(None)
+    f = _fresh(None)
     assert f["stale"] is True and "unknown" in f["label"].lower()
 
 
-def test_freshness_facts_is_unknown_for_a_view_with_no_age():
-    for view in ({}, _status(age_seconds=None), _status(age_seconds="soon"),
-                 _status(age_seconds=float("nan")), "nonsense"):
-        f = d.freshness_facts(view)
+def test_freshness_facts_is_unknown_for_a_view_with_no_snapshot_time():
+    for view in ({}, _status(last_ts=None), _status(last_ts="soon"),
+                 _status(last_ts=float("nan")), "nonsense"):
+        f = _fresh(view)
         assert f["stale"] is True and "unknown" in f["label"].lower()
 
 
+def test_freshness_facts_ignores_a_published_age():
+    """An age in the view is not read (audit IO-06): only ``last_ts`` is."""
+    view = _status(last_ts=None, age_seconds=41)
+    assert "unknown" in _fresh(view)["label"].lower()
+
+
 def test_freshness_facts_is_live_during_collection():
-    f = d.freshness_facts(_status(age_seconds=41))
+    f = _fresh(_status(age=41))
     assert f["stale"] is False and "live" in f["label"].lower()
     assert f["age_seconds"] == 41
 
 
 def test_freshness_facts_is_stale_on_a_large_age():
-    f = d.freshness_facts(_status(age_seconds=3600))
+    f = _fresh(_status(age=3600))
     assert f["stale"] is True and "stale" in f["label"].lower()
 
 
 def test_freshness_facts_threshold_is_exactly_at_the_boundary():
-    assert d.freshness_facts(_status(age_seconds=d.STALE_AFTER_SEC))["stale"] is False
-    assert d.freshness_facts(
-        _status(age_seconds=d.STALE_AFTER_SEC + 1))["stale"] is True
+    assert _fresh(_status(age=d.STALE_AFTER_SEC))["stale"] is False
+    assert _fresh(_status(age=d.STALE_AFTER_SEC + 1))["stale"] is True
+
+
+def test_freshness_facts_reads_the_wall_clock_by_default():
+    view = _status(last_ts=__import__("time").time() - 30)
+    assert d.freshness_facts(view)["stale"] is False
 
 
 def test_freshness_facts_carries_the_collector_strip_fields_through():
-    f = d.freshness_facts(_status())
+    f = _fresh(_status())
     assert f["last_scan"] == "9:31 AM" and f["next_scan"] == "9:32 AM"
     assert f["session"] == "Regular"
     assert f["status_label"] == "Collecting"

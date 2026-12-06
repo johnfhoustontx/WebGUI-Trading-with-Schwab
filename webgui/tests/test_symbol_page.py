@@ -9,6 +9,7 @@ a refactor cannot quietly start fetching on the 2-second timer.
 import ast
 import inspect
 import pathlib
+import time
 
 import pytest
 
@@ -1163,15 +1164,15 @@ def test_an_unknown_collector_age_is_not_called_stopped():
 
 
 def test_the_walls_follow_the_collectors_own_freshness():
-    assert sp.gex_freshness({"age_seconds": 30}) == "live"
-    assert sp.gex_freshness({"age_seconds": 3600}) == "stopped"
+    assert sp.gex_freshness({"last_ts": time.time() - 30}) == "live"
+    assert sp.gex_freshness({"last_ts": time.time() - 3600}) == "stopped"
     assert sp.gex_freshness(None) == "unknown"     # never "live"
     assert sp.gex_freshness({}) == "unknown"
 
 
 def test_the_page_shows_fetched_walls_after_the_close(world):
     data, sent = world
-    data["options:gex_status"] = {"age_seconds": 7200}
+    data["options:gex_status"] = {"last_ts": time.time() - 7200}
     data["options:dossier:IREN"] = {
         "symbol": "IREN", "error": None, "fetched_at": "2026-09-18T19:00:05",
         "spot": 12.5, "flip": 12.0, "put_wall": 11.0, "call_wall": 14.0}
@@ -1198,10 +1199,10 @@ def test_gex_status_is_polled_and_repaints_the_structure_band():
 def test_the_page_draws_walls_only_while_the_collector_is_live(
         world, monkeypatch):
     data, _sent = world
-    data["options:gex_status"] = {"age_seconds": 20}
+    data["options:gex_status"] = {"last_ts": time.time() - 20}
     live = _texts(_render_page("mu"))
     assert "put wall 170.00" in live
-    data["options:gex_status"] = {"age_seconds": 7200}
+    data["options:gex_status"] = {"last_ts": time.time() - 7200}
     after = _texts(_render_page("mu"))
     assert "put wall 170.00" not in after
     assert sp.WALLS_STALE in after

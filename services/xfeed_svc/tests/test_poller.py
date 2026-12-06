@@ -270,6 +270,51 @@ def test_run_cycle_survives_a_throwing_on_change():
     poller.run_cycle(boom)  # must not raise
 
 
+def test_a_poll_that_found_nothing_new_does_not_call_on_change():
+    # The 2026-12-05 audit (DB-01): a publish after EVERY account cost ~0.5 s each,
+    # 33 times a cycle, around the clock. The scheduler publishes once when the
+    # cycle ends, which carries a quiet account's new check time.
+    repo = Store(":memory:")
+    for h in ("a", "b"):
+        take_baseline(repo, StubFx([[st(id=h, author=h)]]), h, now=0)
+    fx = StubFx([[st(id="a", author="a")], [st(id="b", author="b")]])
+    changes = []
+    make_poller(repo, fx, [MIN]).run_cycle(lambda: changes.append(1))
+    assert len(fx.calls) == 2      # both accounts were polled
+    assert changes == []           # neither changed what a reader sees
+
+
+def test_new_posts_call_on_change_once_per_account_that_has_them():
+    repo = Store(":memory:")
+    for h in ("a", "b"):
+        take_baseline(repo, StubFx([[st(id=h, author=h)]]), h, now=0)
+    fresh = st(id="a2", author="a", created=MIN - 1000)
+    fx = StubFx([[fresh, st(id="a", author="a")], [st(id="b", author="b")]])
+    changes = []
+    make_poller(repo, fx, [MIN]).run_cycle(lambda: changes.append(1))
+    assert changes == [1]          # only "a" had a new post
+
+
+def test_an_account_going_into_and_out_of_an_error_calls_on_change():
+    repo = Store(":memory:")
+    take_baseline(repo, StubFx([[st(id="1")]]), "acct", now=0)
+    failing = StubFx([[st(id="1")]], status=lambda n, cursor, wr: {"status": "error", "error": "HTTP 502"})
+    changes = []
+    make_poller(repo, failing, [MIN]).run_cycle(lambda: changes.append("fail"))
+    assert changes == ["fail"]     # ok -> error is news
+
+    repo.record_check("acct", now=MIN, ok=False, error="HTTP 502", next_check_at=0)
+    changes.clear()
+    make_poller(repo, failing, [2 * MIN]).run_cycle(lambda: changes.append("still"))
+    assert changes == []           # still failing: nothing new to show
+
+    repo.record_check("acct", now=2 * MIN, ok=False, error="HTTP 502", next_check_at=0)  # due again
+    assert repo.get_account("acct")["fail_count"] > 0
+    changes.clear()
+    make_poller(repo, StubFx([[st(id="1")]]), [3 * MIN]).run_cycle(lambda: changes.append("ok"))
+    assert changes == ["ok"]       # error -> ok is news
+
+
 def test_replies_to_others_and_context_tweets_are_not_stored_self_replies_are():
     repo = baselined([st(id="1", created=0)], 0)
     now = 2 * MIN

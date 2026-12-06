@@ -145,6 +145,23 @@ def live_window_ms(cfg, cycle_ms=0) -> int:
     return int(cfg["recent_factor"] * (_interval_s(cfg) * 1000 + cycle))
 
 
+def _changed(account, result) -> bool:
+    """Whether one account's poll changed what a reader of the views sees.
+
+    Publishing rebuilds every view over the whole posts table (about half a
+    second at 30,000 posts), and it ran after EVERY polled account: 33 rebuilds a
+    cycle, around the clock, with the market closed (the 2026-12-05 audit,
+    DB-01). A poll that found nothing changes only the account's check times,
+    which the publish at the end of the cycle carries. ``result`` is None when
+    the poll faulted (the fault was recorded as a failed check)."""
+    was_failing = (account.get("fail_count") or 0) > 0
+    if result is None:
+        return not was_failing
+    if result.get("new_posts") or result.get("gap"):
+        return True
+    return (result.get("status") != "ok") != was_failing
+
+
 def poll_account(store, fx, account, *, now, cfg, sleep=time.sleep, force_catchup=False, cycle_ms=0) -> dict:
     """Poll one account once. Returns the newly visible feed rows and any gap that was recorded."""
     handle = account["handle"]
@@ -315,7 +332,10 @@ class Poller:
             _degrade.degraded(AREA, detail=_trace.where("recording a poll fault", exc2), exc_info=False)
 
     def run_cycle(self, on_change, on_new=None) -> None:
-        """Poll every due account. ``on_change()`` follows each account;
+        """Poll every due account. ``on_change()`` follows each account whose poll
+        changed what a reader sees (``_changed``: new posts, a gap, or the account
+        going into or out of an error); an account polled with nothing new does not
+        call it, because the caller publishes once more when the cycle ends;
         ``on_new(account, posts)`` gets an account's newly visible posts (the
         Discord feed), and a fault in it is counted and never stops the cycle."""
         if not self._cycle_guard.acquire(blocking=False):
@@ -349,6 +369,8 @@ class Poller:
                         on_new(account, r["new_posts"])
                     except Exception as exc:
                         _degrade.degraded(AREA, detail=_trace.where("handing on new posts", exc), exc_info=False)
+                if not _changed(account, r):
+                    continue
                 try:
                     on_change()
                 except Exception:

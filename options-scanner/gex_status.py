@@ -107,7 +107,7 @@ def classify_collector_status(
             # growing age is a real fault and still reads as one.
             if has_data and age_seconds is not None and age_seconds <= STALE_AFTER_SEC:
                 # Leniency is not blindness: if rows ARE landing, say so.
-                return f"● Collector: {_fmt_age(age_seconds)} (GTH)", "green"
+                return "● Collector: running (GTH)", "green"
             return "Collector: awaiting GTH opens", "gray"
         # Formatted from the CONFIGURED open, never a hardcoded time.
         return f"Collector: starts {MARKET_OPEN.hour}:{MARKET_OPEN.minute:02d}", "gray"
@@ -121,4 +121,10 @@ def classify_collector_status(
     if age_seconds is not None and age_seconds > STALE_AFTER_SEC:
         return f"\u26a0 Collector stale: {_fmt_age(age_seconds)}", "#c48b00"
 
-    return f"\u25cf Collector: {_fmt_age(age_seconds or 0)}", "green"
+    # \u26a0 No age in a HEALTHY label (here or in the GTH branch above): the view
+    # is republished every tick under ``skip_unchanged``, and a label that
+    # counted seconds changed on every one (audit IO-06, 2026-12-05). Readers
+    # derive the age from the view's ``last_ts``. The stale label keeps its
+    # age: it is rare, and its change each minute keeps readers repainting
+    # while the collector is down.
+    return "\u25cf Collector: running", "green"

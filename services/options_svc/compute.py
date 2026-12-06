@@ -5013,7 +5013,8 @@ def gex_status_view(now=None) -> dict:
     """Build the GEX-collector status view the Gamma page's status bar reads.
 
     Returns ``{"status_label", "status_color", "last_scan", "next_scan",
-    "age_seconds", "session"}`` — all JSON-serializable.
+    "last_ts", "session"}`` — all JSON-serializable. ``last_ts`` is the epoch
+    second of the latest snapshot (None with no data today).
     ``status_label``/``status_color`` come from options-scanner's
     ``gex_status.classify_collector_status`` over the latest ``$SPX``/``gex``
     snapshot age (read-only DB open). ``last_scan`` is the last snapshot's local
@@ -5053,14 +5054,17 @@ def gex_status_view(now=None) -> dict:
         nxt = _gex_next_scan(now)
         next_scan = _fmt_clock(nxt) if nxt is not None else None
 
+        # ⚠ ``last_ts``, never an age: this view is published every tick with
+        # ``skip_unchanged``, and an age changes on every tick, so the skip never
+        # fired (audit IO-06, 2026-12-05). Each reader takes now - last_ts.
         return {"status_label": label, "status_color": color,
                 "last_scan": last_scan, "next_scan": next_scan,
-                "age_seconds": age, "session": gs.session_label(now)}
+                "last_ts": last_ts, "session": gs.session_label(now)}
     except Exception:
         _degrade.degraded("options.gex_status_view")
         return {"status_label": "Collector status unknown",
                 "status_color": "#666666", "last_scan": None,
-                "next_scan": None, "age_seconds": None, "session": ""}
+                "next_scan": None, "last_ts": None, "session": ""}
 
 
 # Index symbols the flow-skew view reports (the sentiment service reads this as an

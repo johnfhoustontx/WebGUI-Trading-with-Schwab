@@ -784,7 +784,7 @@ STALE_AFTER_SEC = 150
 _UNKNOWN_LABEL = "Data age unknown"
 
 
-def freshness_facts(gex_status_view):
+def freshness_facts(gex_status_view, now=None):
     """Is the GEX feed current? — the Desk's honest replacement for a green dot.
 
     The mockup this page came from painted a permanent "STREAMING" pill, which
@@ -797,9 +797,16 @@ def freshness_facts(gex_status_view):
     all-zero, OI-less grid) back to trustworthy. Note that a closed market reads
     stale, which is correct rather than pessimistic — nothing is collecting, so
     nothing on the screen is a current read of dealer positioning.
+
+    The view carries the last snapshot's instant (``last_ts``), not an age: an
+    age changed on every republish and defeated the view's ``skip_unchanged``
+    (audit IO-06). The age is taken here, against ``now`` (unix seconds; the
+    wall clock by default), at each repaint.
     """
     st = gex_status_view if isinstance(gex_status_view, dict) else {}
-    age = _finite(st.get("age_seconds"))
+    last = _finite(st.get("last_ts"))
+    age = None if last is None else max(
+        0.0, (time.time() if now is None else now) - last)
     facts = {
         "age_seconds": age,
         "last_scan": st.get("last_scan"),

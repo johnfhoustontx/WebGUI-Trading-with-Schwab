@@ -1596,7 +1596,7 @@ def test_publish_gex_status_caches_and_publishes(monkeypatch):
     bus = Bus(fake=True)
     sentinel = {"status_label": "OK", "status_color": "green",
                 "last_scan": "10:00 AM", "next_scan": "10:05 AM",
-                "age_seconds": 120}
+                "last_ts": 1781530800}
     monkeypatch.setattr(handlers.compute, "gex_status_view", lambda: sentinel)
 
     sub = bus.subscribe("events:options:gex_status")

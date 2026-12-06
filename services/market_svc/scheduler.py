@@ -159,13 +159,15 @@ def _read_inputs(bus, today, wall, cfg) -> dict:
         else:
             out[name] = payload
     status = out["gex_status"]
-    since = finite(status.get("age_seconds")) if status else None
-    if since is not None:
-        # ``age_seconds`` was true when the status was written. Add how long
-        # ago that was, so a status publisher that stops cannot leave the
-        # collector looking as fresh as the day it died.
-        out["gex_status"] = {**status,
-                             "age_seconds": since + max(0.0, ages["gex_status"])}
+    if status:
+        # The view carries the last snapshot's instant, not an age (an age
+        # defeated its ``skip_unchanged``, audit IO-06). The age is taken here,
+        # against this wall clock, so a status publisher that stops cannot leave
+        # the collector looking as fresh as the day it died. ``market_read``
+        # reads ``age_seconds``; no ``last_ts`` is no age, which it reads as stale.
+        last = finite(status.get("last_ts"))
+        out["gex_status"] = {**status, "age_seconds": (
+            None if last is None else max(0.0, wall - last))}
     return out
 
 

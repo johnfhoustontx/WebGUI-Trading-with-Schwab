@@ -6014,7 +6014,7 @@ counted under <em>Traded volume</em> below.</p>
 </tr>
 <tr>
 <td><code>structure</code></td>
-<td><code>options:matrix</code> rows for <code>structure.symbols</code> (SPY, QQQ): <code>spot</code>, <code>flip</code>, <code>call_wall</code>, <code>net_gex</code>, <code>gex_regime</code>; gated by <code>options:gex_status</code> <code>age_seconds</code></td>
+<td><code>options:matrix</code> rows for <code>structure.symbols</code> (SPY, QQQ): <code>spot</code>, <code>flip</code>, <code>call_wall</code>, <code>net_gex</code>, <code>gex_regime</code>; gated by the age of <code>options:gex_status</code> <code>last_ts</code></td>
 <td>every symbol above the flip with room ≥ <code>room_pct</code> (0.50)</td>
 <td>every symbol within <code>near_pct</code> (0.25) of the ceiling while above the flip, or below the flip</td>
 </tr>
@@ -6089,7 +6089,7 @@ when the <code>date</code> they carry is not today's.</p>
 minute whether or not the GEX collector ran, so its own age proves nothing about the
 levels in it. The row is <code>none</code> (<code>facts.stale: true</code>, no levels handed on) when the
 collector's age is unknown or above <code>structure.stale_after_sec</code> (150). That age is
-<code>options:gex_status</code> <code>age_seconds</code> plus the age of the status view itself, so a status
+now minus <code>options:gex_status</code> <code>last_ts</code> (the last snapshot's instant), so a status
 publisher that stops cannot leave the collector looking fresh. 150 is the limit the
 Desk's dealer panel greys its walls at (<code>desk.STALE_AFTER_SEC</code>); a mirror test pins
 the two.</p>

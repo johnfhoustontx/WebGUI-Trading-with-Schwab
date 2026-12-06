@@ -4,7 +4,29 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-05 (**The Desk's three button lines read alike.**)
+**Last updated:** 2026-12-05 (**First fixes from the 2026-12-05 audit.**)
+
+The audit itself is [docs/audits/2026-12-05-app-audit.md](audits/2026-12-05-app-audit.md).
+Three of its small fixes:
+
+- **DB-01, the X feed.** `xfeed_svc` rebuilt and republished its views after
+  every account's poll, 32 accounts a cycle, which kept a thread busy at 30-54%
+  of a core. `poller.run_cycle` now calls `on_change` only for an account whose
+  poll found new posts, a gap, or a move into or out of an error.
+- **DB-06, the gamma history file never shrank.** `PRAGMA incremental_vacuum(N)`
+  run through `Cursor.execute` frees ONE page, so the nightly purge reclaimed
+  almost nothing (577 MB free inside `gex_history.db` on prod). It now runs
+  through `executescript`, which runs it to completion. The test asserts the
+  size of the shrink, not only that there was one.
+- **IO-06, the collector status view.** `cache:options:gex_status` is
+  republished every tick with `skip_unchanged`, but it carried `age_seconds` and
+  a label that counted seconds, so the skip never fired and every tab repainted
+  on every tick, all night too. The view now carries `last_ts` (the last
+  snapshot's instant). The Desk, the Symbol page and the market read take the
+  age against their own clock. A healthy label reads "Collector: running";
+  the stale label still shows its age.
+
+**Prior —** 2026-12-05 (**The Desk's three button lines read alike.**)
 
 - The Market read button's second line no longer dims for a reading from an
   earlier day (every weekend and every morning before the first reading): the

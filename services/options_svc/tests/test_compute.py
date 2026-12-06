@@ -4086,10 +4086,13 @@ def test_gex_status_view_in_window(monkeypatch):
 
     out = compute.gex_status_view(now=now)
     assert set(out) == {"status_label", "status_color", "last_scan",
-                        "next_scan", "age_seconds", "session"}
+                        "next_scan", "last_ts", "session"}
     assert out["status_label"] == "OK"
     assert out["status_color"] == "green"
-    assert out["age_seconds"] == 120
+    # The instant, never the age: an age changes every tick and defeated the
+    # view's ``skip_unchanged`` (audit IO-06).
+    assert out["last_ts"] == 1781530800
+    assert "age_seconds" not in out
     # last_ts=1781530800 is 8:40 AM CT (formatted via _fmt_clock).
     assert out["last_scan"] == "8:40 AM"
     # Next 1-min boundary strictly after 10:02 within the window → 10:03.

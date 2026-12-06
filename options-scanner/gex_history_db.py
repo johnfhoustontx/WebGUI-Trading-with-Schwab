@@ -1231,9 +1231,14 @@ def purge_keep_sessions(conn: sqlite3.Connection, keep_sessions: int = 5) -> int
         # filesystem and releases the lock promptly. No-op when the DB was not
         # created with auto_vacuum=INCREMENTAL. Best-effort: a busy/locked DB must
         # never turn a successful purge into a failure.
+        #
+        # ⚠ executescript, never execute. The pragma frees ONE page per result
+        # row it steps, and ``Cursor.execute`` steps it once, so ``execute``
+        # freed a single page a night (``.fetchall()`` does not help); prod's
+        # file kept ~577 MB on its freelist until 2026-12-05 (audit DB-06).
+        # ``executescript`` runs the statement to completion.
         try:
-            conn.execute(f"PRAGMA incremental_vacuum({_VACUUM_MAX_PAGES})")
-            conn.commit()
+            conn.executescript(f"PRAGMA incremental_vacuum({_VACUUM_MAX_PAGES});")
         except sqlite3.Error:
             log.debug("purge_keep_sessions: incremental_vacuum skipped", exc_info=True)
 

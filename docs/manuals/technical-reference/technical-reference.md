@@ -3255,7 +3255,7 @@ counted under *Traded volume* below.
 |---|---|---|---|
 | `direction` | `market:dashboard` tiles `SPX`, `NDX` (`change_pct`) | both ≥ +`move_pct` (0.25) | both ≤ −`move_pct` |
 | `breadth` | `market:dashboard`, tiles of the four equity frames (`symbols.BREADTH_CATEGORIES`), by `color_state`; basket tiles skipped | advancing share ≥ `strong_share` (0.60) | ≤ `weak_share` (0.40) |
-| `structure` | `options:matrix` rows for `structure.symbols` (SPY, QQQ): `spot`, `flip`, `call_wall`, `net_gex`, `gex_regime`; gated by `options:gex_status` `age_seconds` | every symbol above the flip with room ≥ `room_pct` (0.50) | every symbol within `near_pct` (0.25) of the ceiling while above the flip, or below the flip |
+| `structure` | `options:matrix` rows for `structure.symbols` (SPY, QQQ): `spot`, `flip`, `call_wall`, `net_gex`, `gex_regime`; gated by the age of `options:gex_status` `last_ts` | every symbol above the flip with room ≥ `room_pct` (0.50) | every symbol within `near_pct` (0.25) of the ceiling while above the flip, or below the flip |
 | `volatility` | `market:dashboard` tiles `VIX`, `VIX1D`, `VIX3M`, `SPX` | VIX `change_pct` ≤ −`vix_move_pct` (1.0) and VIX < VIX3M | VIX `change_pct` ≥ +`vix_move_pct` with SPX up, or VIX1D > VIX |
 | `flow` | `options:flow_sides` alone (each entry names its `side` and `osi`) | call lean ≥ `lean_pts` (5.0) and put lean below it | put lean ≥ `lean_pts` and call lean below it |
 | `cross_asset` | `market:dashboard` tiles `TLT`, `$DXY`, `HYG`, by `color_state` | at least two risk-on | at least two risk-off |
@@ -3305,7 +3305,7 @@ when the `date` they carry is not today's.
 minute whether or not the GEX collector ran, so its own age proves nothing about the
 levels in it. The row is `none` (`facts.stale: true`, no levels handed on) when the
 collector's age is unknown or above `structure.stale_after_sec` (150). That age is
-`options:gex_status` `age_seconds` plus the age of the status view itself, so a status
+now minus `options:gex_status` `last_ts` (the last snapshot's instant), so a status
 publisher that stops cannot leave the collector looking fresh. 150 is the limit the
 Desk's dealer panel greys its walls at (`desk.STALE_AFTER_SEC`); a mirror test pins
 the two.

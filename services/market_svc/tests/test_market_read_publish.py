@@ -59,7 +59,10 @@ def _flow(date=MON, n=12, public=True):
 
 
 def _status(age=40.0):
-    return {"status_label": "Live", "age_seconds": age, "last_scan": "12:44:20 PM"}
+    """The collector's status view, its last snapshot ``age`` seconds before now.
+    The view carries the instant (``last_ts``); the service takes the age."""
+    return {"status_label": "Live", "last_ts": time.time() - age,
+            "last_scan": "12:44:20 PM"}
 
 
 def _volume(date=MON):
@@ -230,7 +233,7 @@ def test_a_stalled_collector_costs_structure_its_reading(bus):
 
 
 @pytest.mark.parametrize("status", [None, {"status_label": "Collector status unknown",
-                                           "age_seconds": None}])
+                                           "last_ts": None}])
 def test_an_unknown_collector_age_costs_structure_its_reading(status):
     bus = Bus()                 # not the fixture: the status may be absent
     bus.cache_set(scheduler.READ_INPUTS["dashboard"], _dashboard())
@@ -242,9 +245,10 @@ def test_an_unknown_collector_age_costs_structure_its_reading(status):
     assert got["structure"] == X and got["direction"] == T
 
 
-def test_the_collectors_age_includes_how_old_the_status_itself_is(bus):
-    """``age_seconds`` was true when the status was written. A status
-    publisher that stops must not leave the collector looking fresh."""
+def test_the_collectors_age_is_taken_against_the_wall_clock(bus):
+    """The view carries the last snapshot's instant, and the age is taken
+    against the service's own clock: a status publisher that stops must not
+    leave the collector looking fresh."""
     bus.cache_set(scheduler.READ_INPUTS["gex_status"], _status(age=100.0))
     scheduler.refresh_read(bus, {}, now=_at(12, 46), wall=time.time() + 40)
     assert _verdicts(bus)["structure"] == H            # 140 s: still current

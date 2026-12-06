@@ -11,8 +11,20 @@ def test_fresh_during_market_hours():
     text, color = classify_collector_status(
         age_seconds=120, now_ct=now, has_data=True, last_ts=None,
     )
-    assert "2m" in text
+    assert "running" in text
     assert color == "green"
+
+
+def test_a_healthy_label_does_not_change_as_the_age_grows():
+    """The status view is republished every tick under ``skip_unchanged``; a
+    healthy label that counted seconds changed on every tick, so the skip never
+    fired (audit IO-06). In session and in GTH alike."""
+    for hh, mm in ((10, 0), (7, 0)):
+        now = datetime(*ACTIVE, hh, mm, tzinfo=TZ)
+        labels = {classify_collector_status(age_seconds=a, now_ct=now,
+                                            has_data=True, last_ts=None)
+                  for a in (1, 30, 59, 61, 119)}
+        assert len(labels) == 1, labels
 
 
 def test_stale_during_market_hours():
