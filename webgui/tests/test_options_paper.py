@@ -7,6 +7,7 @@ from the Redis bus and enqueues lifecycle commands, so it must import NO engine 
 proxy / scoring code. The pure transforms (``paper_rows``/``synth_from_trade``/
 ``_strikes``) stay on the page and are unit-tested here.
 """
+from pages.options.theme import NEG_HEX, NEUTRAL_HEX, POS_HEX, WARN_HEX  # noqa: F401
 import inspect
 
 import bus_client
@@ -64,39 +65,39 @@ def test_paper_rows_pnl_none_when_open_unpriced():
 
 
 def test_pnl_color():
-    assert paper.pnl_color(10) == "#66bb6a"
-    assert paper.pnl_color(-10) == "#ef5350"
-    assert paper.pnl_color(0) == "#bdbdbd"
-    assert paper.pnl_color(None) == "#bdbdbd"
+    assert paper.pnl_color(10) == f"{POS_HEX}"
+    assert paper.pnl_color(-10) == f"{NEG_HEX}"
+    assert paper.pnl_color(0) == f"{NEUTRAL_HEX}"
+    assert paper.pnl_color(None) == f"{NEUTRAL_HEX}"
 
 
 def test_pnl_class():
-    # Paper's neutral is grey #bdbdbd (NOT '' like captured) for 0 / None.
-    assert paper.pnl_class(10) == "text-[#66bb6a]"
-    assert paper.pnl_class(-10) == "text-[#ef5350]"
-    assert paper.pnl_class(0) == "text-[#bdbdbd]"
-    assert paper.pnl_class(None) == "text-[#bdbdbd]"
+    # Paper's neutral is the theme's grey (NOT '' like captured) for 0 / None.
+    assert paper.pnl_class(10) == f"text-[{POS_HEX}]"
+    assert paper.pnl_class(-10) == f"text-[{NEG_HEX}]"
+    assert paper.pnl_class(0) == f"text-[{NEUTRAL_HEX}]"
+    assert paper.pnl_class(None) == f"text-[{NEUTRAL_HEX}]"
 
 
 def test_verdict_class():
-    assert paper.verdict_class("TAKE PROFIT") == "bg-[#66bb6a]"
-    assert paper.verdict_class("hold") == "bg-[#ffa726]"
-    assert paper.verdict_class("CLOSE") == "bg-[#ef5350]"
-    assert paper.verdict_class("—") == "bg-[#bdbdbd]"
+    assert paper.verdict_class("TAKE PROFIT") == f"bg-[{POS_HEX}]"
+    assert paper.verdict_class("hold") == f"bg-[{WARN_HEX}]"
+    assert paper.verdict_class("CLOSE") == f"bg-[{NEG_HEX}]"
+    assert paper.verdict_class("—") == f"bg-[{NEUTRAL_HEX}]"
 
 
 def test_paper_rows_stamp_pnl_class():
     t = {"trade_id": "o", "status": "OPEN", "unrealized_pnl": 12.0}
-    assert paper.paper_rows([t])[0]["_pnl_class"] == "text-[#66bb6a]"
+    assert paper.paper_rows([t])[0]["_pnl_class"] == f"text-[{POS_HEX}]"
 
 
 # ── Analyze popup helpers ────────────────────────────────────────────────────
 def test_verdict_color():
-    assert paper.verdict_color("TAKE PROFIT") == "#66bb6a"
-    assert paper.verdict_color("hold") == "#ffa726"
-    assert paper.verdict_color("CLOSE") == "#ef5350"
-    assert paper.verdict_color("—") == "#bdbdbd"
-    assert paper.verdict_color(None) == "#bdbdbd"
+    assert paper.verdict_color("TAKE PROFIT") == f"{POS_HEX}"
+    assert paper.verdict_color("hold") == f"{WARN_HEX}"
+    assert paper.verdict_color("CLOSE") == f"{NEG_HEX}"
+    assert paper.verdict_color("—") == f"{NEUTRAL_HEX}"
+    assert paper.verdict_color(None) == f"{NEUTRAL_HEX}"
 
 
 def test_analyze_popup_rows_builds_available_metrics():
@@ -113,7 +114,7 @@ def test_analyze_popup_rows_builds_available_metrics():
     assert by_label["Breakeven"] == "510.00"
     # P&L row carries a green color for a profit.
     pnl_row = next(r for r in rows if r[0] == "Unrealized P&L")
-    assert pnl_row[2] == "#66bb6a"
+    assert pnl_row[2] == f"{POS_HEX}"
 
 
 def test_analyze_popup_rows_skips_absent_metrics():

@@ -4,7 +4,32 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-06 (**Ninth batch of audit fixes: one name per screen, UI-01.**)
+**Last updated:** 2026-12-06 (**Tenth batch of audit fixes: one profit and loss green and red, UI-02.**)
+
+- **One green and one red for profit and loss**, the theme's `[semantic]`
+  pair, so Settings → Appearance now moves every one of them. Before, the
+  paper books, Captured Signals, Option Signals, Rescue, Expected Move and the
+  Simulator drew Material's `#66bb6a` / `#ef5350` (the theme's OLD built-in
+  default, copied into each page); the Strategy Finder, the Signal Desk and
+  the Simulator's payoff drew Tailwind's `#34d399` / `#f87171`; the
+  Opportunity Board, Flow Alerts, the checklist, Rate this trade, the Bull /
+  Bear Map and the Desk drew `emerald` / `rose`. The paper books' grey and
+  amber moved to the theme's `neutral` and `warning` with them.
+- `pages/options/theme.py` gains `POS_HEX` / `NEG_HEX` / `WARN_HEX` /
+  `NEUTRAL_HEX` and `POS_RGB` / `NEG_RGB` (for a chart, an SVG or an rgba),
+  `FILL_POS` / `FILL_NEG` (a solid chip or bar; its text is the page colour,
+  because white on the light semantic green fails contrast) and
+  `TXT_POS_SOFT` / `TXT_NEG_SOFT` (the board's weaker "up" / "down" step).
+  The undefined-risk badge on Option Signals and the Strategy Finder takes
+  `FILL_NEG` instead of a dark `#b71c1c`.
+- `webgui/tests/test_pnl_colours.py` reads every page module's string
+  literals (not its comments or docstrings) and fails on a green or red
+  written in place. Fifteen files keep greens and reds that mean something
+  else - the Dealer Positioning palette, the gauges' gradients, Rescue's
+  orange heat step, the news and X Feed category badges, and the two UI-04
+  files (entry panel, leg editor) - each at a count that may only fall.
+
+**Prior —** 2026-12-06 (**Ninth batch of audit fixes: one name per screen, UI-01.**)
 
 - **Every screen has one name**, held once in `webgui/screen_names.py` (pure
   data) and read by the rail (`frame._row`), the browser title, the page

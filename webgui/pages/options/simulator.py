@@ -57,6 +57,7 @@ from .inputs import should_load
 # chrome it needs are the SAME rules, shipped app-wide as ``theme.APP_FIELD_CSS``
 # under ``ns-app`` by both entrypoints (2026-09-20).
 from .theme import (CARD, EYEBROW, BTN, LABEL, MUTED, TXT_POS, TXT_NEG, TXT_WARN)
+from .theme import NEG_HEX, POS_HEX
 from . import page_state as _ps
 # The ONE position shared with the Calculator (replaces the copy buttons).
 from . import shared_position as _shared
@@ -93,8 +94,8 @@ _TONE_REMOVE = " ".join(_TONE_CLASS.values())
 # zone below, on the dark dashboard navy. The fills are vertical gradients
 # (strongest at the extremes, fading toward the zero/breakeven line); the faint
 # *_BAND colors wash the full profit/loss half-planes behind the curve.
-PNL_GREEN = "#34d399"
-PNL_RED = "#f87171"
+PNL_GREEN = POS_HEX   # the theme's one pair (audit UI-02)
+PNL_RED = NEG_HEX
 _PNL_GREEN_FILL = {"linearGradient": {"x1": 0, "y1": 0, "x2": 0, "y2": 1},
                    "stops": [[0, "rgba(52,211,153,0.45)"], [1, "rgba(52,211,153,0.04)"]]}
 _PNL_RED_FILL = {"linearGradient": {"x1": 0, "y1": 0, "x2": 0, "y2": 1},
@@ -214,8 +215,8 @@ def whatif_figure(df, spot, target_s=None, baseline=None):
 # tenors, and a seventh panel in the same height crowded all six.
 _REPLAY_PANELS = [("price", "Price"), ("pnl", "Profit / loss"), ("delta", "Delta"),
                   ("gamma", "Gamma"), ("theta", "Theta per day"), ("vega", "Vega")]
-CURSOR_COLOR = "#ef5350"
-PRICE_COLOR = "#66bb6a"
+CURSOR_COLOR = NEG_HEX
+PRICE_COLOR = POS_HEX
 GREEK_COLOR = "#42a5f5"
 
 # Replay look-back override menu (key → label). "auto" lets the service pick the

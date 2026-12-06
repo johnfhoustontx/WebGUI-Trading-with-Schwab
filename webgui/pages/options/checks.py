@@ -15,6 +15,7 @@ guard logs the FIRST failure of each (check, exception type) and counts the
 rest silently: the list is rebuilt on every repaint, so a field broken on every
 row would otherwise flood the log.
 """
+from .theme import TXT_NEG, TXT_POS
 import datetime as _dt
 import logging
 import math
@@ -33,8 +34,8 @@ FRICTION_WIDE_PCT = 25.0   # above this the words say "very wide" (still amber)
 EM_OK = 1.0                # short strike at least this many expected moves away
 ZERO_DTE_MAX = 4           # the 0-DTE bucket spans DTE 0..4
 
-TONE_CLASS = {"pos": "text-emerald-400", "warn": "text-amber-400",
-              "neg": "text-rose-400", "muted": "text-[#7f8db0]"}
+TONE_CLASS = {"pos": TXT_POS, "warn": "text-amber-400",   # the theme's pair (UI-02)
+              "neg": TXT_NEG, "muted": "text-[#7f8db0]"}
 
 ORDER = ("book", "earnings", "vol", "cost", "em", "wall", "gamma", "direction", "record")
 

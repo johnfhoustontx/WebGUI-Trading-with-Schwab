@@ -42,6 +42,7 @@ from pages.ui_guard import guard
 
 from . import detail, exit_columns, handoff, tracked_view
 from .rescue import rescue_highlight
+from .theme import NEG_HEX, POS_HEX
 from .theme import (BADGE_MUTED, BADGE_NEG, BADGE_POS, BADGE_WARN, EYEBROW,
                     LABEL, MUTED, THEME)
 
@@ -51,7 +52,7 @@ from .theme import (BADGE_MUTED, BADGE_NEG, BADGE_POS, BADGE_WARN, EYEBROW,
 # highlight is therefore a safe no-op here unless a signal is explicitly flagged.
 
 # Profit/loss cell colors (green in profit, red in loss).
-PNL_GREEN, PNL_RED = "#66bb6a", "#ef5350"
+PNL_GREEN, PNL_RED = POS_HEX, NEG_HEX   # the theme's one pair (audit UI-02)
 
 
 def rec_class(rec):

@@ -15,11 +15,12 @@ docs/plans/2026-09-16-calc-rate-my-trade-design.md, section 2.
 checklist the app already trusts, and no calibration bucket exists for hand-built
 trades. The dialog says so.
 """
+from .theme import TXT_NEG, TXT_POS
 from ..fmt import num
 
 #: The word -> its text colour. A finite map, never a runtime-built class.
-WORD_TONE = {"BUY": "text-emerald-400", "CAUTION": "text-amber-400",
-             "PASS": "text-rose-400"}
+WORD_TONE = {"BUY": TXT_POS, "CAUTION": "text-amber-400",
+             "PASS": TXT_NEG}   # the theme's pair (UI-02)
 
 _GOOD_GRADES = ("Strong", "Good")
 _MARGINAL = "Marginal"

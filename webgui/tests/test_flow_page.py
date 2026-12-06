@@ -3,6 +3,7 @@ import datetime as dt
 from zoneinfo import ZoneInfo
 
 from pages.options import flow
+from pages.options.theme import FILL_NEG, FILL_POS, TXT_NEG, TXT_POS
 
 CT = ZoneInfo("America/Chicago")
 
@@ -137,8 +138,8 @@ def test_detail_dated_expiry_when_not_zero_dte():
 def test_tone_class_maps_direction_to_a_fixed_palette_class():
     """Tailwind-first: a finite (type, side) set maps to static classes, never a
     computed color or an inline style."""
-    assert "emerald" in flow.tone_class(_XO)
-    assert "rose" in flow.tone_class(_GF)
+    assert flow.tone_class(_XO) == TXT_POS
+    assert flow.tone_class(_GF) == TXT_NEG
     assert flow.tone_class({}) == flow._TONE_NEUTRAL
     assert flow.tone_class(None) == flow._TONE_NEUTRAL
 
@@ -159,8 +160,8 @@ def test_tone_class_big_delta_is_a_distinct_hue():
     put_cls = flow.tone_class({**_BD, "side": "put"})
     assert call_cls != flow._TONE_NEUTRAL and put_cls != flow._TONE_NEUTRAL
     assert call_cls != put_cls
-    assert "emerald" not in call_cls and "rose" not in call_cls
-    assert "emerald" not in put_cls and "rose" not in put_cls
+    assert TXT_POS not in call_cls and TXT_NEG not in call_cls
+    assert TXT_POS not in put_cls and TXT_NEG not in put_cls
 
 
 def test_detail_big_delta_shows_notional_and_pct_of_gross():
@@ -304,15 +305,15 @@ def test_hiro_labels_and_tones():
     assert flow.alert_kind_label(_HF) == "Hedging reversal"
     assert flow.side_label(_HS) == "Dealers buying"
     assert flow.side_label(_HF) == "Now selling"
-    assert flow.tone_class(_HS) == "text-emerald-400"
-    assert flow.tone_class(_HF) == "text-rose-400"
+    assert flow.tone_class(_HS) == TXT_POS
+    assert flow.tone_class(_HF) == TXT_NEG
 
 
 def test_hiro_the_other_two_sides_label_and_tone_the_other_way():
     assert flow.side_label({**_HS, "side": "dealers_selling"}) == "Dealers selling"
     assert flow.side_label({**_HF, "side": "to_buying"}) == "Now buying"
-    assert flow.tone_class({**_HS, "side": "dealers_selling"}) == "text-rose-400"
-    assert flow.tone_class({**_HF, "side": "to_buying"}) == "text-emerald-400"
+    assert flow.tone_class({**_HS, "side": "dealers_selling"}) == TXT_NEG
+    assert flow.tone_class({**_HF, "side": "to_buying"}) == TXT_POS
 
 
 def test_hiro_detail_cells():
@@ -749,8 +750,8 @@ def test_a_narrower_bar_fits_less_text():
 def test_segment_widths_are_the_shares_and_tones_are_fixed_classes():
     bar = flow.sides_bar(flow.shares(_POLL))
     cls = {s["key"]: s["cls"] for s in bar["segs"]}
-    assert cls["bought"].endswith("w-[62.00%]") and "emerald" in cls["bought"]
-    assert cls["sold"].endswith("w-[30.00%]") and "rose" in cls["sold"]
+    assert cls["bought"].endswith("w-[62.00%]") and FILL_POS in cls["bought"]
+    assert cls["sold"].endswith("w-[30.00%]") and FILL_NEG in cls["sold"]
     assert cls["unlabelled"].endswith("w-[8.00%]") and "slate" in cls["unlabelled"]
     tones = {c.rsplit(" ", 1)[0] for c in cls.values()}
     assert tones == {tone for _key, _word, tone in flow._BAR_PARTS}

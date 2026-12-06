@@ -5,6 +5,7 @@ is a Tier-3 reader, so only its pure transforms (heat coloring, at-risk row
 filtering, cash text, candidate cards, summary line) are exercised here. The
 module must import without a NiceGUI app context.
 """
+from pages.options.theme import NEG_HEX, POS_HEX  # noqa: F401
 from pages.options import rescue
 
 
@@ -31,13 +32,13 @@ def test_heat_bg_and_border_classes():
     assert rescue.heat_bg_class(10) == theme.BADGE_POS
     assert rescue.heat_bg_class(None) == theme.BADGE_POS   # missing -> green
     # The row-border tint (separate helper) is unchanged.
-    assert rescue.heat_border_class(80) == "border-l-4 border-[#ef5350] bg-[#ef5350]/[.13]"
+    assert rescue.heat_border_class(80) == f"border-l-4 border-[{NEG_HEX}] bg-[{NEG_HEX}]/[.13]"
     assert rescue.heat_border_class(None) == ""   # missing -> no tint
 
 
 def test_cash_class_maps_sign():
-    assert rescue.cash_class(5) == "text-[#66bb6a]"
-    assert rescue.cash_class(-5) == "text-[#ef5350]"
+    assert rescue.cash_class(5) == f"text-[{POS_HEX}]"
+    assert rescue.cash_class(-5) == f"text-[{NEG_HEX}]"
     assert rescue.cash_class(0) == "text-[#9e9e9e]"
 
 

@@ -19,6 +19,7 @@ What replaced the surface half is the app's own palette, reached through
 so the columns these screens align were never depending on a monospaced FACE —
 only on tabular figures, which IBM Plex Sans has.
 """
+from pages.options.theme import NEG_HEX, POS_HEX  # noqa: F401
 import pathlib
 import re
 
@@ -43,17 +44,17 @@ RETIRED = ("FONT_HTML", "PAGE", "SHELL", "PANEL", "MONO", "EYEBROW",
 # read a reading through, and their hexes are the assertion: a data colour that
 # drifts is the one thing this migration must not do.
 KEPT = {
-    "POS": "text-[#34d399]",
-    "NEG": "text-[#f87171]",
+    "POS": f"text-[{POS_HEX}]",
+    "NEG": f"text-[{NEG_HEX}]",
     "WARN": "text-[#fbbf24]",
     "DIM": "text-[#7d8db0]",
     "OFF": "text-[#4a5b7d]",
-    "BAR_POS": "bg-[#34d399]",
-    "BAR_NEG": "bg-[#f87171]",
+    "BAR_POS": f"bg-[{POS_HEX}]",
+    "BAR_NEG": f"bg-[{NEG_HEX}]",
     "BAR_DIM": "bg-[#4a5b7d]",
-    "CHIP_POS": "border-[#1f6b52] bg-[rgba(52,211,153,0.08)] text-[#34d399]",
+    "CHIP_POS": f"border-[{POS_HEX}]/40 bg-[{POS_HEX}]/[0.08] text-[{POS_HEX}]",   # UI-02
     "CHIP_WARN": "border-[#4a3c17] bg-[rgba(251,191,36,0.08)] text-[#fbbf24]",
-    "CHIP_NEG": "border-[#5b2733] bg-[rgba(248,113,113,0.08)] text-[#f87171]",
+    "CHIP_NEG": f"border-[{NEG_HEX}]/40 bg-[{NEG_HEX}]/[0.08] text-[{NEG_HEX}]",
     "CHIP_OFF": "border-[#263353] bg-[rgba(15,23,40,0.6)] text-[#8b9bb4]",
     "SCROLL_X": "w-full overflow-x-auto min-w-0",
 }
@@ -231,8 +232,8 @@ class TestTheRankBoardAndTradePlanJoinTheAppLadder:
         restatements of ``T.WARN`` / ``T.BAR_POS``. The finite-set rule."""
         src = _src(screen)
         assert "#fbbf24" not in src, screen
-        assert "#34d399" not in src, screen
-        assert "#f87171" not in src, screen
+        assert f"{POS_HEX}" not in src, screen
+        assert f"{NEG_HEX}" not in src, screen
         assert re.search(r"\bT\.(WARN|BAR_WARN|CHIP_WARN)\b", src), screen
         assert re.search(r"\bT\.BAR_POS\b", src), screen
 

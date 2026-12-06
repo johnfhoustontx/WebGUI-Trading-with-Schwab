@@ -34,6 +34,7 @@ from pages.ui_guard import guard, guard_async
 from . import detail, exit_columns, handoff
 from .rescue import rescue_highlight
 from .theme import BADGE_ACCENT, BADGE_MUTED, CARD, MUTED
+from .theme import NEG_HEX, NEUTRAL_HEX, POS_HEX, WARN_HEX
 
 # rescue_state values that mark a trade at-risk (tested/critical). The manage-cycle
 # rescue overlay tags the paper *account* positions view; the paper-trades ledger
@@ -88,7 +89,8 @@ def paper_columns():
 
 
 # P&L cell colors (green profit / red loss / grey flat-or-unknown).
-PNL_GREEN, PNL_RED, PNL_NEUTRAL, PNL_AMBER = "#66bb6a", "#ef5350", "#bdbdbd", "#ffa726"
+# The theme's one pair (audit UI-02); these were Material's old defaults.
+PNL_GREEN, PNL_RED, PNL_NEUTRAL, PNL_AMBER = POS_HEX, NEG_HEX, NEUTRAL_HEX, WARN_HEX
 
 # Verdict action → chip color for the Analyze popup.
 _VERDICT_COLORS = {"TAKE PROFIT": PNL_GREEN, "HOLD": PNL_AMBER,
@@ -144,7 +146,7 @@ def pnl_color(v):
 def pnl_class(v):
     """Tailwind ``text-[<hex>]`` class for a P&L value (green / red / grey-neutral).
 
-    Note paper's neutral is grey ``#bdbdbd`` (NOT '' like captured) — so 0 / None
+    Note paper's neutral is the theme's grey ``NEUTRAL_HEX`` (NOT '' like captured) — so 0 / None
     always carries a class. Mirrors ``pnl_color``."""
     return f"text-[{pnl_color(v)}]"
 

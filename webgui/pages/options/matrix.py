@@ -25,7 +25,8 @@ from nicegui import run, ui
 from pages.ui_guard import guard, guard_async
 from shared.symbols import clean_symbol
 
-from .theme import EYEBROW
+from .theme import (EYEBROW, FILL_NEG, FILL_POS, TXT_NEG, TXT_NEG_SOFT, TXT_POS,
+                    TXT_POS_SOFT)   # the theme's one pair (audit UI-02)
 
 VIEW = "options:matrix"
 
@@ -51,25 +52,25 @@ def dossier_route(raw):
 
 
 _SIGNAL_CLASS = {
-    "buy": "bg-emerald-600/80 text-white",
+    "buy": FILL_POS,
     "neutral": "bg-slate-600/40 text-slate-200",
-    "sell": "bg-rose-600/80 text-white",
+    "sell": FILL_NEG,
 }
 _REGIME_CLASS = {
-    "above": "text-emerald-400",
-    "below": "text-rose-400",
+    "above": TXT_POS,
+    "below": TXT_NEG,
     "na": "text-slate-500",
 }
 _TREND_CLASS = {
-    "strong_up": "text-emerald-400", "up": "text-emerald-300",
+    "strong_up": TXT_POS, "up": TXT_POS_SOFT,
     "flat": "text-slate-400",
-    "down": "text-rose-300", "strong_down": "text-rose-400",
+    "down": TXT_NEG_SOFT, "strong_down": TXT_NEG,
 }
 _TREND_ARROW = {
     "strong_up": "▲▲", "up": "▲", "flat": "▬",
     "down": "▼", "strong_down": "▼▼",
 }
-_ACCEL_CLASS = {"hot": "text-emerald-400", "cool": "text-rose-400",
+_ACCEL_CLASS = {"hot": TXT_POS, "cool": TXT_NEG,
                 "steady": "text-slate-400", "flat": "text-slate-500"}
 _ACCEL_ARROW = {"hot": "▲", "cool": "▼", "steady": "▬", "flat": "·"}
 _SIGNAL_LABEL = {"buy": "Buy", "neutral": "Neutral", "sell": "Sell"}
@@ -90,14 +91,14 @@ def signal_class(s):
 def daypct_class(v):
     if not v:
         return "text-slate-400"
-    return "text-emerald-400" if v > 0 else "text-rose-400"
+    return TXT_POS if v > 0 else TXT_NEG
 
 
 # Summary-band stat chips (Buy / Neutral / Sell counts). Tailwind-first.
 _SUM_CHIP = "px-3 py-1.5 rounded-lg text-sm font-semibold"
-_SUM_BUY_CLASS = f"{_SUM_CHIP} bg-emerald-600/80 text-white"
+_SUM_BUY_CLASS = f"{_SUM_CHIP} {FILL_POS}"
 _SUM_NEUTRAL_CLASS = f"{_SUM_CHIP} bg-slate-600/40 text-slate-200"
-_SUM_SELL_CLASS = f"{_SUM_CHIP} bg-rose-600/80 text-white"
+_SUM_SELL_CLASS = f"{_SUM_CHIP} {FILL_NEG}"
 
 
 def signal_summary(payload):

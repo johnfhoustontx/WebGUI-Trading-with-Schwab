@@ -432,7 +432,7 @@ injected a SECOND time by the three pages that wore that class — measured on 2
   ring `#3b82f6` · input text `#e7edf8` · base text `#cdd8ee` · muted label `#7f8db0` ·
   icon + eyebrow `#8794b4` · title `#eaf0fb` · secondary btn `#15213b` (hover `#1b2950`)
   · primary btn `#2563eb` (hover `#1d4fd1`) · tab active `#e7edf8` / inactive `#8794b4`
-  / indicator `#3b82f6` · **P/L payoff** profit-green `#34d399` / loss-red `#f87171`
+  / indicator `#3b82f6` · **P/L payoff** the theme's `[semantic]` pair, `theme.POS_HEX` / `NEG_HEX` (since UI-02, 2026-12-06)
   (gradient fills + faint `rgba(...,.06)` washes — `simulator.whatif_figure`).
 
 **UI styling standard — Tailwind-first (mandatory for all NiceGUI UI).** All
@@ -450,7 +450,7 @@ inconsistencies as each screen is converted — no gratuitous redesign). The fiv
   class (`.classes(f"text-[{hex}]")`) *does* generate (verified) — but we deliberately do
   **NOT** do that. A data-driven color/size is mapped from its **known finite set** to a
   **static, semantic** Tailwind class via a small pure lookup — a regime/score *state* →
-  `text-emerald-400` / `text-amber-400` / `text-rose-400`; a collapsed/expanded width →
+  `theme.TXT_POS` / `TXT_WARN` / `TXT_NEG` (never a Tailwind green or red: `test_pnl_colours.py`); a collapsed/expanded width →
   `w-11` / `w-[360px]` — with a neutral-class fallback, so the vocabulary stays clean and
   deduped (no scattered magic hexes). Prefer mapping a semantic state the payload **already
   carries** (e.g. a `label`/`bias`) page-side; only when no clean state exists, refactor the

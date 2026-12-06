@@ -18,6 +18,7 @@ Everything here is pure so it can be pinned by ``tests/test_bullbear.py``
 without a browser; ``pages/sentiment_bullbear.py`` holds only widgets and wiring.
 See docs/plans/2026-08-19-bull-bear-map-design.md.
 """
+from pages.options import theme as _theme
 import math
 
 from pages.fmt import num as _num  # the ONE copy (pages/fmt.py)
@@ -60,11 +61,13 @@ _LABELS = {
 # deliberately the falling-but-leading state — the trap quadrant, the row a
 # relative-strength-only screen calls a buy. Unknown takes slate so a scoreless
 # row cannot borrow a direction it never earned.
+_POS, _NEG = _theme.POS_HEX, _theme.NEG_HEX
 _CLASSES = {
-    "rising_leading": "text-emerald-300 bg-emerald-400/15 border-emerald-400/30",
-    "rising_lagging": "text-emerald-200/80 bg-emerald-400/5 border-emerald-400/15",
+    # Green and red are the theme's one pair (audit UI-02).
+    "rising_leading": f"text-[{_POS}] bg-[{_POS}]/15 border-[{_POS}]/30",
+    "rising_lagging": f"text-[{_POS}]/80 bg-[{_POS}]/5 border-[{_POS}]/15",
     "falling_leading": "text-amber-300 bg-amber-400/10 border-amber-400/25",
-    "falling_lagging": "text-rose-300 bg-rose-400/15 border-rose-400/30",
+    "falling_lagging": f"text-[{_NEG}] bg-[{_NEG}]/15 border-[{_NEG}]/30",
     "unknown": "text-slate-400 bg-slate-400/10 border-slate-400/20",
 }
 

@@ -27,13 +27,14 @@ import math
 
 from pages import fmt as _fmt
 
-from .theme import MUTED
+from .theme import MUTED, NEG_HEX, POS_HEX
 
 UP_COLOR = "#26a69a"
-DOWN_COLOR = "#ef5350"
-EM_UP_COLOR = "#66bb6a"
-EM_DOWN_COLOR = "#ef5350"
-PUT_COLOR = "#ef9a9a"
+# The theme's one pair (audit UI-02).
+DOWN_COLOR = NEG_HEX
+EM_UP_COLOR = POS_HEX
+EM_DOWN_COLOR = NEG_HEX
+PUT_COLOR = NEG_HEX
 CALL_COLOR = "#90caf9"
 
 # Crosshair date readout note: this Highcharts build renders the datetime X-axis

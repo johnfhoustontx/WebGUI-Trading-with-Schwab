@@ -16,6 +16,7 @@ import page_help as _page_help
 from shared.numeric import parsed_finite as _parsed_finite
 from pages import copy as _copy  # the ONE copy (pages/copy.py)
 from pages import fmt as _fmt    # the ONE numeric vocabulary (pages/fmt.py)
+from .theme import NEG_HEX, POS_HEX, WARN_HEX
 from .theme import (BADGE_ACCENT, BADGE_MUTED, BADGE_NEG, BADGE_POS, BADGE_WARN,
                     CARD, MUTED)
 
@@ -23,14 +24,14 @@ from .theme import (BADGE_ACCENT, BADGE_MUTED, BADGE_NEG, BADGE_POS, BADGE_WARN,
 # red. Reuses the shared palette idiom from scanner.py / svg.py (#ef5350 red,
 # #ffa726 amber, #66bb6a green) so the UI stays consistent; orange bridges the
 # amber→red gap for the 50-75 zone.
-HEAT_GREEN = "#66bb6a"
-HEAT_AMBER = "#ffa726"
+HEAT_GREEN = POS_HEX   # the theme's pair (audit UI-02)
+HEAT_AMBER = WARN_HEX
 HEAT_ORANGE = "#ff7043"
-HEAT_RED = "#ef5350"
+HEAT_RED = NEG_HEX
 
 # Cash (credit/debit) text colors — same green/red as pnl_color in captured.py.
-CASH_GREEN = "#66bb6a"
-CASH_RED = "#ef5350"
+CASH_GREEN = POS_HEX
+CASH_RED = NEG_HEX
 CASH_NEUTRAL = "#9e9e9e"
 
 # rescue_state values that put a position on the at-risk board.

@@ -7,6 +7,7 @@ from the Redis bus and enqueues commands, so it must import NO engine / proxy /
 scoring code. The pure transforms (``captured_columns``/``captured_rows``/
 ``synth_from_captured``/``_round``) stay on the page and are unit-tested here.
 """
+from pages.options.theme import NEG_HEX, POS_HEX  # noqa: F401
 import inspect
 
 import pytest
@@ -136,8 +137,8 @@ def test_rec_class_maps_zones():
 
 
 def test_pnl_class_maps_sign():
-    assert captured.pnl_class(12.0) == "text-[#66bb6a]"
-    assert captured.pnl_class(-5.0) == "text-[#ef5350]"
+    assert captured.pnl_class(12.0) == f"text-[{POS_HEX}]"
+    assert captured.pnl_class(-5.0) == f"text-[{NEG_HEX}]"
     assert captured.pnl_class(0) == ""
     assert captured.pnl_class(None) == ""
 
@@ -146,7 +147,7 @@ def test_row_stamps_rec_and_pnl_class():
     from pages.options import theme
     row = captured.captured_rows([{"recommendation": "CUT", "unrealized_pnl": -3.0}])[0]
     assert row["_rec_class"] == theme.BADGE_NEG
-    assert row["_pnl_class"] == "text-[#ef5350]"
+    assert row["_pnl_class"] == f"text-[{NEG_HEX}]"
 
 
 def test_row_stamps_rescue_class_empty_for_normal():
@@ -168,8 +169,8 @@ def test_pnl_color_zero_or_missing_is_blank():
 
 
 def test_row_stamps_pnl_class():
-    assert captured.captured_rows([{"unrealized_pnl": 3.0}])[0]["_pnl_class"] == "text-[#66bb6a]"
-    assert captured.captured_rows([{"unrealized_pnl": -3.0}])[0]["_pnl_class"] == "text-[#ef5350]"
+    assert captured.captured_rows([{"unrealized_pnl": 3.0}])[0]["_pnl_class"] == f"text-[{POS_HEX}]"
+    assert captured.captured_rows([{"unrealized_pnl": -3.0}])[0]["_pnl_class"] == f"text-[{NEG_HEX}]"
 
 
 def test_fmt_opened_iso_to_date_and_hhmm():

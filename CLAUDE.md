@@ -313,7 +313,11 @@ glow keys on (`theme.tab_glow_css`; `test_active_tab_glow.py`).
 classes through `.classes()`. Banned: `.style(...)`, inline `style=`,
 `.props("style=…")`. A data-driven colour maps a finite state to a FIXED class;
 never a runtime-built colour class. Theme tokens are Python constants in
-`pages/options/theme.py`; `config/theme.toml` restyles without code. The Dealer
+`pages/options/theme.py`; `config/theme.toml` restyles without code. Profit
+and loss, up and down, take the ONE `[semantic]` pair: `TXT_POS` / `TXT_NEG`,
+`FILL_POS` / `FILL_NEG` and the badges for a class, `POS_HEX` / `NEG_HEX` /
+`POS_RGB` for a chart or an SVG; `test_pnl_colours.py` fails on a green or
+red a page writes itself. The Dealer
 Positioning colours are the operator's (`[gamma]`, Settings → Appearance): a
 new colour on that page comes from `gamma.palette`, never a hex literal. The one
 escape hatch is `ui.add_css` for Quasar-internal or teleported DOM. Out of scope:

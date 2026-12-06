@@ -63,6 +63,7 @@ from .checks_table import (  # re-exported: the scanner's names predate the move
     CHECKS_SLOT as _CHECKS_SLOT, ONLY_CLEAR_TIP as _ONLY_CLEAR_TIP,
     ONLY_CLEAR_TIP_PUBLIC as _ONLY_CLEAR_TIP_PUBLIC, filtered_tab_label,
     only_clear, only_clear_empty_label, restamp, stamp_checks)  # noqa: F401 - restamp: see above
+from .theme import FILL_NEG, NEG_HEX, POS_HEX, WARN_HEX
 from .theme import (BADGE_MUTED, BADGE_WARN, CARD, EYEBROW, LABEL, MUTED,
                     TXT_NEG, TXT_NEUTRAL, TXT_POS, TXT_WARN)
 
@@ -75,7 +76,7 @@ def iv_rank_value(value):
 
 # Quality zones for the composite score (match the speedometer in svg.py /
 # the colors in detail.py): <40 RED, <55 AMBER, <75 BLUE, else GREEN.
-RED, AMBER, BLUE, GREEN = "#ef5350", "#ffa726", "#42a5f5", "#66bb6a"
+RED, AMBER, BLUE, GREEN = NEG_HEX, WARN_HEX, "#42a5f5", POS_HEX   # UI-02: the theme's pair
 
 
 def score_zone_color(score):
@@ -1235,9 +1236,9 @@ def render():
           <q-td :props="props">
             {{ props.value }}
             <q-badge v-if="props.row._undefined_risk" label="undefined risk"
-                     class="q-ml-xs text-[9px] px-1 py-0 bg-[#b71c1c] text-white"/>
+                     class="q-ml-xs text-[9px] px-1 py-0 __FILL_NEG__"/>
           </q-td>
-        ''')
+        '''.replace("__FILL_NEG__", FILL_NEG))
         _n.add_slot('body-cell-grade', r'''
           <q-td :props="props">
             <span :class="props.row._grade_class">{{ props.value || '—' }}</span>

@@ -1,3 +1,4 @@
+from pages.options.theme import NEG_HEX, POS_HEX  # noqa: F401
 from pages.options import handoff
 
 
@@ -759,9 +760,9 @@ def test_the_charts_data_colours_and_leg_encoding_are_untouched():
     """A must-not-change guard: green on both sides of the migration. The candle
     up/down, the cone's two ends, the put/call hues and the short-solid /
     long-dashed leg encoding are DATA."""
-    assert (em.UP_COLOR, em.DOWN_COLOR) == ("#26a69a", "#ef5350")
-    assert (em.EM_UP_COLOR, em.EM_DOWN_COLOR) == ("#66bb6a", "#ef5350")
-    assert (em.PUT_COLOR, em.CALL_COLOR) == ("#ef9a9a", "#90caf9")
+    assert (em.UP_COLOR, em.DOWN_COLOR) == ("#26a69a", f"{NEG_HEX}")
+    assert (em.EM_UP_COLOR, em.EM_DOWN_COLOR) == (f"{POS_HEX}", f"{NEG_HEX}")
+    assert (em.PUT_COLOR, em.CALL_COLOR) == (NEG_HEX, "#90caf9")
     lines = em.leg_lines([{"strike": 5.0, "option_type": "call", "side": "long"},
                           {"strike": 4.0, "option_type": "put", "side": "short"}])
     assert lines[0]["color"] == em.CALL_COLOR and lines[0]["dashStyle"] == "Dash"

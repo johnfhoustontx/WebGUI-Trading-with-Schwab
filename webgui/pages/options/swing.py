@@ -59,6 +59,7 @@ from . import checks_table as ct
 from . import finder_view as fv
 from .inputs import bind_symbol_load, mark_symbol_loaded, select_all_on_focus
 from .scanner import score_zone_class
+from .theme import FILL_NEG, NEG_HEX, POS_HEX
 from .theme import (BADGE_ACCENT, BADGE_MUTED, BADGE_WARN, CARD, LABEL, MUTED,
                     THEME, TXT_NEG, TXT_POS)
 
@@ -109,8 +110,8 @@ _PALETTE = THEME["palette"]
 
 # The split bar's two fills - the app's P/L red and green (simulator payoff) -
 # and the tick marking its zero point, in the theme's muted text colour.
-_LOSS_FILL = "bg-[#f87171]"
-_PROFIT_FILL = "bg-[#34d399]"
+_LOSS_FILL = f"bg-[{NEG_HEX}]"     # the theme's one pair (audit UI-02)
+_PROFIT_FILL = f"bg-[{POS_HEX}]"
 SPLIT_TICK = f"w-[2px] h-3 shrink-0 bg-[{_PALETTE['muted']}]"
 _CHIP = "px-3 py-1 text-xs"
 _PILL = "px-2 py-0.5 text-xs"
@@ -375,9 +376,9 @@ _MAX_LOSS_SLOT = r'''
 <q-td :props="props">
   {{ props.row.max_loss }}
   <q-badge v-if="props.row._undefined_risk" label="undefined risk"
-           class="q-ml-xs text-[9px] px-1 py-0 bg-[#b71c1c] text-white"/>
+           class="q-ml-xs text-[9px] px-1 py-0 __FILL_NEG__"/>
 </q-td>
-'''
+'''.replace("__FILL_NEG__", FILL_NEG)
 
 _POP_SLOT = r'''
 <q-td :props="props">

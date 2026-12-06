@@ -415,6 +415,15 @@ def build_tokens(theme):
         "DISC_RING_WARN": f"outline outline-[1.5px] outline-offset-[1.5px] outline-[{s['warning']}]",
         "DISC_RING_NEG": f"outline outline-[1.5px] outline-offset-[1.5px] outline-[{s['negative']}]",
         "DISC_RING_MUTED": f"outline outline-[1.5px] outline-offset-[1.5px] outline-[{p['muted']}]",
+        # Solid profit / loss FILLS (audit UI-02): a bar or a chip that must read
+        # at a glance - the board's BUY / SELL, the flow tape's bought / sold.
+        # The text is the page colour, because the text-optimised semantic
+        # colours are light and white on them fails contrast.
+        "FILL_POS": f"bg-[{s['positive']}] text-[{p['page_bg2']}]",
+        "FILL_NEG": f"bg-[{s['negative']}] text-[{p['page_bg2']}]",
+        # The weaker step of a graded reading (the board's "up" beside "strong up").
+        "TXT_POS_SOFT": f"text-[{s['positive']}]/70",
+        "TXT_NEG_SOFT": f"text-[{s['negative']}]/70",
     }
 
 
@@ -1261,6 +1270,22 @@ DISC_RING_POS = _TOKENS["DISC_RING_POS"]
 DISC_RING_WARN = _TOKENS["DISC_RING_WARN"]
 DISC_RING_NEG = _TOKENS["DISC_RING_NEG"]
 DISC_RING_MUTED = _TOKENS["DISC_RING_MUTED"]
+FILL_POS = _TOKENS["FILL_POS"]
+FILL_NEG = _TOKENS["FILL_NEG"]
+TXT_POS_SOFT = _TOKENS["TXT_POS_SOFT"]
+TXT_NEG_SOFT = _TOKENS["TXT_NEG_SOFT"]
+
+# The ONE profit / loss pair as colours (audit UI-02), for what a class cannot
+# reach: a Highcharts option dict, an SVG attribute, an rgba(). Every page takes
+# its green and red from here or from the TXT_ / FILL_ / BADGE_ tokens above,
+# so Settings -> Appearance moves all of them; ``tests/test_pnl_colours.py``
+# fails on a green or red a page writes itself.
+POS_HEX = THEME["semantic"]["positive"]
+NEG_HEX = THEME["semantic"]["negative"]
+WARN_HEX = THEME["semantic"]["warning"]
+NEUTRAL_HEX = THEME["semantic"]["neutral"]
+POS_RGB = hex_rgb(POS_HEX)
+NEG_RGB = hex_rgb(NEG_HEX)
 
 # The same rules for EVERY page: both entrypoints put ``ns-app`` on their content
 # column and inject this, so a page needs neither a scope class nor an add_css of

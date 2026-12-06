@@ -20,6 +20,7 @@ calling that stale would report a working feed as broken.
 """
 from __future__ import annotations
 
+from .theme import FILL_NEG, FILL_POS, TXT_NEG, TXT_POS
 import screen_names
 import datetime as _dt
 from zoneinfo import ZoneInfo
@@ -103,8 +104,8 @@ _SIDE_LABEL = {"calls_over": "Calls over", "puts_over": "Puts over",
 
 # Direction → a FIXED Tailwind class (the finite-set mapping the UI standard
 # requires — never a computed color, never an inline style).
-_TONE_POS = "text-emerald-400"
-_TONE_NEG = "text-rose-400"
+_TONE_POS = TXT_POS   # the theme's one pair (audit UI-02)
+_TONE_NEG = TXT_NEG
 _TONE_NEUTRAL = "text-slate-300"
 # big_delta measures exposure changing hands, not a bullish/bearish claim (option
 # volume is unsigned) — it gets its own hue rather than reusing pos/neg.
@@ -561,8 +562,8 @@ def _bought_pct(share):
 # ⚠ Green and red here mean BOUGHT and SOLD, never bullish and bearish: a put
 # that was mostly bought is a red "Put" beside a green bar. That is why these
 # are filled blocks while the Side column's call / put tone is coloured text.
-_BAR_PARTS = (("bought", "Buy", "bg-emerald-700 text-emerald-50"),
-              ("sold", "Sell", "bg-rose-700 text-rose-50"),
+_BAR_PARTS = (("bought", "Buy", FILL_POS),
+              ("sold", "Sell", FILL_NEG),
               ("unlabelled", "Unknown", "bg-slate-600 text-slate-100"))
 # How many characters of the bar's own font fit across the WHOLE bar, and the
 # breathing room a segment's text needs. They follow the bar's pixel width and

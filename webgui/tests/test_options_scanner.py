@@ -5,6 +5,7 @@ matching the speedometer zones in pages/options/svg.py. ``signal_rows`` stamps
 each row with ``_score_color`` so the table body-cell slot can render a colored
 chip.
 """
+from pages.options.theme import NEG_HEX, POS_HEX, WARN_HEX  # noqa: F401
 import bus_client
 import pytest
 
@@ -115,10 +116,10 @@ def test_iv_rank_value_helper():
 
 
 def test_score_zone_class_maps_zones():
-    assert scanner.score_zone_class(80) == "bg-[#66bb6a]"
+    assert scanner.score_zone_class(80) == f"bg-[{POS_HEX}]"
     assert scanner.score_zone_class(60) == "bg-[#42a5f5]"
-    assert scanner.score_zone_class(50) == "bg-[#ffa726]"
-    assert scanner.score_zone_class(30) == "bg-[#ef5350]"
+    assert scanner.score_zone_class(50) == f"bg-[{WARN_HEX}]"
+    assert scanner.score_zone_class(30) == f"bg-[{NEG_HEX}]"
     assert scanner.score_zone_class(None) == "bg-[#666666]"
 
 
@@ -129,8 +130,8 @@ def test_signal_rows_stamp_score_class():
         {"symbol": "NA"},
     ])
     by_sym = {r["symbol"]: r for r in rows}
-    assert by_sym["HI"]["_score_class"] == "bg-[#66bb6a]"
-    assert by_sym["LO"]["_score_class"] == "bg-[#ef5350]"
+    assert by_sym["HI"]["_score_class"] == f"bg-[{POS_HEX}]"
+    assert by_sym["LO"]["_score_class"] == f"bg-[{NEG_HEX}]"
     assert by_sym["NA"]["_score_class"] == "bg-[#666666]"
 
 

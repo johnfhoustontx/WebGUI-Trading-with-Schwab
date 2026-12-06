@@ -110,6 +110,7 @@ from pages.options.matrix import signal_summary as _signal_summary
 # a page ground are SURFACE wherever they live. ``CONSOLE_COLORS`` stays for the
 # raw hexes the chips and SVG markers take, and ``CONSOLE_KEYFRAMES_CSS`` for
 # the one element on this page that pulses (the feed-freshness dot).
+from pages.options.theme import NEG_HEX, POS_HEX
 from pages.options.theme import (CARD, CON_ACCENT, CON_NEG, CON_POS, CON_WARN,
                                  CONSOLE_COLORS, CONSOLE_KEYFRAMES_CSS, LABEL,
                                  MUTED, THEME)
@@ -2926,10 +2927,10 @@ _BB_CHIP = ("flex-1 min-w-[124px] border border-l-[3px] rounded-[2px] "
 # specificity the later rule wins, so the stripe holds the left edge however the
 # two class strings are concatenated.
 _BB_STRIPE = {
-    "rising_leading": "border-l-emerald-400/70",
-    "rising_lagging": "border-l-emerald-400/40",
+    "rising_leading": f"border-l-[{POS_HEX}]/70",   # the theme's pair (UI-02)
+    "rising_lagging": f"border-l-[{POS_HEX}]/40",
     "falling_leading": "border-l-amber-400/70",
-    "falling_lagging": "border-l-rose-400/70",
+    "falling_lagging": f"border-l-[{NEG_HEX}]/70",
     "unknown": "border-l-slate-400/50",
 }
 

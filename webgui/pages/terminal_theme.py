@@ -30,11 +30,13 @@ face — and its JetBrains Mono stopped loading with ``FONT_HTML``, so every
 numeric it marked had been falling back to the system mono anyway.
 """
 
+from pages.options import theme as _t
 # ── semantic colour, as a FINITE set ────────────────────────────────────────
 # Data-driven colour maps to one of these, never to a runtime-built class: the
 # repo's rule is that a dynamic colour comes from a known finite palette.
-POS = "text-[#34d399]"
-NEG = "text-[#f87171]"
+# The theme's one profit / loss pair (audit UI-02); was Tailwind's own.
+POS = _t.TXT_POS
+NEG = _t.TXT_NEG
 WARN = "text-[#fbbf24]"
 DIM = "text-[#7d8db0]"
 # "No reading" — deliberately the dimmest thing on the screen, and measured at
@@ -43,17 +45,17 @@ DIM = "text-[#7d8db0]"
 OFF = "text-[#4a5b7d]"
 STATE_TEXT = f"{POS} {NEG} {WARN} {DIM} {OFF}"      # for .classes(remove=…)
 
-BAR_POS = "bg-[#34d399]"
-BAR_NEG = "bg-[#f87171]"
+BAR_POS = f"bg-[{_t.POS_HEX}]"
+BAR_NEG = f"bg-[{_t.NEG_HEX}]"
 # The Trade Plan's two card accents — a plan and a refusal — were the POS and
 # WARN hexes written out beside these. A bar is a bar; the set is finite.
 BAR_WARN = "bg-[#fbbf24]"
 BAR_DIM = "bg-[#4a5b7d]"
 
 # Chips: (border, background, text) as one class string per state.
-CHIP_POS = "border-[#1f6b52] bg-[rgba(52,211,153,0.08)] text-[#34d399]"
+CHIP_POS = f"border-[{_t.POS_HEX}]/40 bg-[{_t.POS_HEX}]/[0.08] text-[{_t.POS_HEX}]"
 CHIP_WARN = "border-[#4a3c17] bg-[rgba(251,191,36,0.08)] text-[#fbbf24]"
-CHIP_NEG = "border-[#5b2733] bg-[rgba(248,113,113,0.08)] text-[#f87171]"
+CHIP_NEG = f"border-[{_t.NEG_HEX}]/40 bg-[{_t.NEG_HEX}]/[0.08] text-[{_t.NEG_HEX}]"
 CHIP_OFF = "border-[#263353] bg-[rgba(15,23,40,0.6)] text-[#8b9bb4]"
 CHIP_BASE = ("inline-flex items-center gap-2 rounded-lg border px-[14px] py-2 "
              "text-[11.5px] font-bold tracking-[0.09em] whitespace-nowrap")

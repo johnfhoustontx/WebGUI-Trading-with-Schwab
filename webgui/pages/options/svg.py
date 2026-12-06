@@ -5,10 +5,11 @@ markers) as inline SVG strings so NiceGUI can render them via ``ui.html``. Pure
 functions — unit-tested, no NiceGUI dependency. (The composite-score speedometer
 is now the shared Highcharts solid-gauge in ``pages/gauge.py``.)
 """
-RED = (239, 83, 80)      # #ef5350
+from .theme import NEG_RGB, POS_RGB
+RED = NEG_RGB            # the theme's pair (audit UI-02)
 AMBER = (255, 167, 38)   # #ffa726
 BLUE = (66, 165, 245)    # #42a5f5
-GREEN = (102, 187, 106)  # #66bb6a
+GREEN = POS_RGB
 
 
 def _clamp(v, lo=0.0, hi=100.0):

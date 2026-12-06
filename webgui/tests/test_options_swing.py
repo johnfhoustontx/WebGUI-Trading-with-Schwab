@@ -7,6 +7,7 @@ now only converts the credit-% input to a fraction (``pct_to_fraction``),
 enqueues a ``swing_scan`` command, and reads the result from the Redis bus. So
 the page must import NO engine / proxy / scoring code.
 """
+from pages.options.theme import NEG_HEX, POS_HEX  # noqa: F401
 import datetime as dt
 import inspect
 
@@ -2189,8 +2190,8 @@ def test_the_split_bars_encodings_are_untouched():
     """MUST NOT CHANGE — green before and after. The risk/reward bar's two fills
     are the app's P/L red and green and the tick marks its zero point: all three
     encode a value, not a frame."""
-    assert swing._LOSS_FILL == "bg-[#f87171]"
-    assert swing._PROFIT_FILL == "bg-[#34d399]"
+    assert swing._LOSS_FILL == f"bg-[{NEG_HEX}]"
+    assert swing._PROFIT_FILL == f"bg-[{POS_HEX}]"
     assert swing.SPLIT_TICK.startswith("w-[2px] h-3 shrink-0 bg-[")
 
 

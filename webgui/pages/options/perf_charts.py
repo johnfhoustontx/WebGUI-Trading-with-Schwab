@@ -6,6 +6,7 @@ takes the ``perf_analytics``-shaped payload and returns a Highcharts option dict
 """
 
 
+from .theme import NEG_HEX, POS_HEX
 def signed_dollar(v):
     return (f"{'+' if v >= 0 else '-'}${abs(v):,.2f}"
             if isinstance(v, (int, float)) else "$0.00")
@@ -39,9 +40,9 @@ def equity_curve_figure(curve):
         "tooltip": {"shared": True, "valueDecimals": 2, "valuePrefix": "$"},
         "series": [
             {"type": "column", "name": "Daily P&L", "yAxis": 1, "data": daily,
-             "color": "#3b82f6", "negativeColor": "#f87171", "borderWidth": 0},
+             "color": "#3b82f6", "negativeColor": NEG_HEX, "borderWidth": 0},
             {"type": "line", "name": "Equity", "yAxis": 0, "data": equity,
-             "color": "#34d399", "lineWidth": 2, "marker": {"enabled": False}},
+             "color": POS_HEX, "lineWidth": 2, "marker": {"enabled": False}},
         ],
     }
 

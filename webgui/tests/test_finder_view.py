@@ -1,4 +1,5 @@
 """Pure view model for the redesigned Strategy Finder (``finder_view.py``)."""
+from pages.options.theme import NEG_HEX, POS_HEX  # noqa: F401
 import datetime
 
 import pytest
@@ -565,7 +566,7 @@ def test_pop_fill_is_a_fixed_class_per_tone():
 def test_pop_fill_neutral_is_the_theme_accent_not_grey():
     from pages.options import theme
     assert fv.POP_FILL["neutral"] == f"bg-[{theme.THEME['palette']['primary']}]"
-    assert fv.POP_FILL["warn"] == "bg-[#fbbf24]" and fv.POP_FILL["pos"] == "bg-[#34d399]"
+    assert fv.POP_FILL["warn"] == "bg-[#fbbf24]" and fv.POP_FILL["pos"] == f"bg-[{POS_HEX}]"
     assert len(set(fv.POP_FILL.values())) == 3
 
 

@@ -336,8 +336,8 @@ def _conf_chip(word):
     return _CONF_CHIP.get(word, T.CHIP_OFF)
 
 
-_MARK_BG = {"put_wall": "bg-[#f87171]", "flip": "bg-[#8b9bb4]",
-            "spot": "bg-white", "call_wall": "bg-[#34d399]"}
+_MARK_BG = {"put_wall": f"bg-[{theme.NEG_HEX}]", "flip": "bg-[#8b9bb4]",
+            "spot": "bg-white", "call_wall": f"bg-[{theme.POS_HEX}]"}
 
 
 def _mark_bg(kind):

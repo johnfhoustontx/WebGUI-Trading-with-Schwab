@@ -15,6 +15,7 @@ The data colours are the half that must NOT change: the band rail's
 red→neutral→green ground, the dealer ladder's mark colours, the contribution
 bars and every ``T.POS`` / ``T.NEG`` / ``T.WARN`` reading.
 """
+from pages.options.theme import NEG_HEX, POS_HEX  # noqa: F401
 import pathlib
 
 from nicegui import ui
@@ -252,7 +253,8 @@ class TestTheDataColoursAreUntouched:
 
     def test_the_dealer_ladder_keeps_its_mark_colours(self):
         src = _src("trade_overview")
-        for mark in ("#f87171", "#34d399", "bg-white", "#4a5b7d"):
+        # The walls take the theme's one pair since UI-02.
+        for mark in ("theme.NEG_HEX", "theme.POS_HEX", "bg-white", "#4a5b7d"):
             assert mark in src, mark
 
     def test_a_signed_reading_still_comes_from_the_finite_palette(self):
@@ -260,7 +262,7 @@ class TestTheDataColoursAreUntouched:
         assert "T.sign_text(" in src
         assert "T.BAR_POS" in src
         # The contribution figure used to restate T.POS / T.NEG as bare hexes.
-        assert "#34d399" not in src and "#f87171" not in src
+        assert f"{POS_HEX}" not in src and f"{NEG_HEX}" not in src
         assert "T.POS" in src and "T.NEG" in src
 
     def test_the_warning_glyph_uses_the_palette_rather_than_its_hex(self):

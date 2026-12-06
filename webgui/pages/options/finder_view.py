@@ -18,6 +18,7 @@ import math as _math
 
 from pages import fmt as _fmt    # the ONE numeric vocabulary (pages/fmt.py)
 
+from .theme import NEG_HEX, POS_HEX
 from .theme import THEME as _THEME   # config only - theme.py imports no widget code
 
 NO_READING = _fmt.NO_READING
@@ -872,7 +873,7 @@ def pop_bar(pop):
 # data"), the app's profit green above 60.
 POP_FILL = {"warn": "bg-[#fbbf24]",
             "neutral": f"bg-[{_THEME['palette']['primary']}]",
-            "pos": "bg-[#34d399]"}
+            "pos": f"bg-[{POS_HEX}]"}
 
 
 def _pop_fill(bar):
@@ -883,8 +884,8 @@ def _pop_fill(bar):
 
 # The app's existing P/L colours (simulator.whatif_figure). A hand-drawn chart's
 # stroke colours are chart config, outside the Tailwind class rule.
-PROFIT_STROKE = "#34d399"
-LOSS_STROKE = "#f87171"
+PROFIT_STROKE = POS_HEX   # the theme's one pair (audit UI-02)
+LOSS_STROKE = NEG_HEX
 ZERO_STROKE = "#3a4a6b"
 SPOT_STROKE = "#8794b4"
 _PAD = 2

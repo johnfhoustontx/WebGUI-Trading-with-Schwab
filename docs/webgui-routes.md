@@ -549,7 +549,7 @@ you hold. Option Signals and the Strategy Finder are the two callers.
 
 Nine checks in `checks.ORDER` — **book · earnings · vol · cost · em · wall ·
 gamma · direction · record** — each a label and a sentence, coloured by tone
-(`pos` emerald / `warn` amber / `neg` rose / `muted` grey), under the `summary`
+(`pos` the theme's green / `warn` amber / `neg` the theme's red / `muted` grey), under the `summary`
 headline capitalised page-side (the chip's own `unchecked` is lower case). A check
 that does not apply is **omitted**, never rendered as passing, and **only `book`
 can be `neg`**.
