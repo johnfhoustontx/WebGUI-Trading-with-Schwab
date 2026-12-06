@@ -4,7 +4,23 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-06 (**Eleventh batch of audit fixes: UI-04, DC-701, the rest of EF-01 and SE-201.**)
+**Last updated:** 2026-12-06 (**Twelfth batch of audit fixes: views and commands nothing used, DC-402/403/405.**)
+
+- **Three records nobody read are gone.** `options_svc` cached each action
+  digest, end-of-day summary and market snapshot run (`cache:options:action_alert`,
+  `:eod_summary`, `:market_snapshot`); nothing in the repo or on prod (the
+  cos-hub, the report collector) read them. Each run is now a log line saying
+  how many items and whether it pushed; the pushes themselves are unchanged.
+- **The `captured_manage` command is gone.** Nothing sent it and no manual named
+  it; the scheduler's five-minute tick still runs the captured auto-manage cycle.
+- **Kept on purpose:** `cache:options:hiro` (the handler tests observe the HIRO
+  model through it), `cache:news:calendar_status` (the runbook reads it after a
+  promote), and the `calibration_refresh`, `scalp_prob_refit` and
+  `dividends_refresh` commands, which the manuals document as sent by hand.
+  Stale copies of the three removed keys stay in Redis until it is flushed or
+  they are deleted by hand; nothing reads them.
+
+**Prior —** 2026-12-06 (**Eleventh batch of audit fixes: UI-04, DC-701, the rest of EF-01 and SE-201.**)
 
 - **UI-04, the entry panel and leg editor follow the theme.** The Calculator,
   Simulator and Expected Move (all three public) drew the pre-Deep-Slate navy,

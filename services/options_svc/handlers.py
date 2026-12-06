@@ -309,17 +309,12 @@ CACHE_MANUAL_PAPER_LIFECYCLE = "cache:options:manual_paper_lifecycle"
 CACHE_NOTIFIED_SCAN = "cache:options:notified_scan"
 CACHE_NOTIFIED_CAPTURED = "cache:options:notified_captured"
 
-CACHE_ACTION_ALERT = "cache:options:action_alert"
-
-CACHE_MARKET_SNAPSHOT = "cache:options:market_snapshot"
 #: What the hourly trade idea last did (posted / skipped + why) and today's posted
 #: set, which is what stops the same trade or symbol posting twice in a day.
 CACHE_TRADE_IDEA = "cache:options:trade_idea"
 #: The quality-triggered ideas in shadow (``idea_shadow.py``): today's state (the
 #: last scan's keys, the posts counted) and the last decision with its reason.
 CACHE_IDEA_SHADOW = "cache:options:idea_shadow"
-
-CACHE_EOD_SUMMARY = "cache:options:eod_summary"
 
 CACHE_GAMMA = "cache:options:gamma"
 
@@ -1742,8 +1737,8 @@ def run_captured_manage_and_publish(bus) -> None:
     (``compute.run_captured_manage_cycle`` — paper-only, writes outcomes, never a
     broker order), republishes the open-signals view (``refresh_captured`` — which
     also phone-pushes any NEW signal) and the closed-today view
-    (``publish_captured_closed``). Shared by the ``captured_manage`` command (manual
-    'run now') and the scheduler's 5-min captured-manage tick. Each close is logged
+    (``publish_captured_closed``). Run by the scheduler's 5-min captured-manage
+    tick (the ``captured_manage`` command, which nothing sent, went in audit DC-405). Each close is logged
     best-effort; a notify failure never blocks the publishes."""
     res = compute.run_captured_manage_cycle()
     refresh_captured(bus)
@@ -2836,12 +2831,10 @@ def run_action_alert(bus, slot=None) -> None:
     """Collect trades needing action + push a digest to Telegram/Discord (+ SMS).
 
     Driven by ``scheduler.action_alert_due`` at 10:00 / 13:00 / 15:00 CT on each
-    trading day. Caches the digest under ``cache:options:action_alert`` for
-    inspection (the run's items + whether it pushed). Fully defensive — a collect
+    trading day. Publishes no view: nothing read ``cache:options:action_alert``
+    (audit DC-402), so the run is a log line. Fully defensive — a collect
     or push hiccup never raises into the scheduler; an empty digest pushes nothing
     (see ``push_notify.send_action_digest``)."""
-    import datetime as _dt
-    from zoneinfo import ZoneInfo as _ZI
 
     slot_label = push_notify.action_slot_label(slot)
     try:
@@ -2854,21 +2847,15 @@ def run_action_alert(bus, slot=None) -> None:
         sent = push_notify.send_action_digest(items, slot_label=slot_label)
     except Exception:
         log.exception("send_action_digest degraded")
-    payload = {"slot": slot, "slot_label": slot_label, "items": items,
-               "total": push_notify.action_total(items), "sent": bool(sent),
-               "generated_at": _dt.datetime.now(_ZI("America/Chicago")).isoformat()}
-    try:
-        bus.cache_set(CACHE_ACTION_ALERT, payload)
-    except Exception:
-        log.exception("action_alert cache_set degraded")
+    log.info("action digest %s: %d item(s), sent=%s", slot,
+             push_notify.action_total(items), bool(sent))
 
 
 def run_market_snapshot(bus, slot):
     """Build + push the 30-min Market Snapshot PNG (Telegram + Discord).
 
     Reads six caches (market dashboard + sentiment composite/regime + the two
-    intraday histories), pushes via ``push_notify.send_market_snapshot``, and caches
-    the inputs at ``cache:options:market_snapshot`` for inspection. Best-effort —
+    intraday histories), pushes via ``push_notify.send_market_snapshot``. Best-effort —
     ANY failure logs and returns, never raises into the scheduler."""
     def _snap_payload(env):
         # Bus.cache_get returns a CacheEnvelope (or None), never the bare payload.
@@ -2897,12 +2884,7 @@ def run_market_snapshot(bus, slot):
                                          composite_at=comp.get("composite_at"))
     except Exception:  # noqa: BLE001 — the push primitives shouldn't raise, belt+braces.
         log.exception("market snapshot %s: push failed", slot)
-    try:
-        bus.cache_set(CACHE_MARKET_SNAPSHOT,
-                      {"slot": slot, "trend": trend, "sentiment": sentiment,
-                       "regime": regime})
-    except Exception:  # noqa: BLE001
-        log.exception("market snapshot %s: cache_set failed", slot)
+    # No ``cache:options:market_snapshot`` record: nothing read it (audit DC-402).
 
 
 def _after_session_close(now) -> bool:
@@ -3325,13 +3307,11 @@ def _post_trade_idea_meta(bus, idea, address, now) -> dict:
 def run_eod_summary(bus, slot=None) -> None:
     """Assemble the per-book end-of-day P&L summary + push it (Telegram/Discord/SMS).
 
-    Driven by ``scheduler.eod_summary_due`` at ~15:10 CT on each trading day. Caches the
-    summary under ``cache:options:eod_summary`` for inspection (the day's per-book stats +
-    whether it pushed). Fully defensive — a collect or push hiccup never raises into the
+    Driven by ``scheduler.eod_summary_due`` at ~15:10 CT on each trading day. Publishes no
+    view: nothing read ``cache:options:eod_summary`` (audit DC-402), so the run is a log
+    line. Fully defensive — a collect or push hiccup never raises into the
     scheduler; the push sends nothing when no paper book is seeded (see
     ``push_notify.send_eod_summary``)."""
-    import datetime as _dt
-    from zoneinfo import ZoneInfo as _ZI
 
     try:
         summary = compute.collect_eod_summary()
@@ -3343,13 +3323,8 @@ def run_eod_summary(bus, slot=None) -> None:
         sent = push_notify.send_eod_summary(summary)
     except Exception:
         log.exception("send_eod_summary degraded")
-    payload = {"slot": slot, "summary": summary,
-               "books": push_notify.eod_book_count(summary), "sent": bool(sent),
-               "generated_at": _dt.datetime.now(_ZI("America/Chicago")).isoformat()}
-    try:
-        bus.cache_set(CACHE_EOD_SUMMARY, payload)
-    except Exception:
-        log.exception("eod_summary cache_set degraded")
+    log.info("eod summary %s: %d book(s), sent=%s", slot,
+             push_notify.eod_book_count(summary), bool(sent))
 
 
 def publish_gamma_symbols(bus) -> None:
@@ -4108,14 +4083,6 @@ def _cmd_captured_close(bus, command):
     remove_closed_from_captured(bus, sid)
 
 
-@_command("captured_manage")
-def _cmd_captured_manage(bus, command):
-    # Manual 'run now' of the captured auto-manage cycle (reprice → arm → close);
-    # runs regardless of the auto-close toggle (the toggle only gates the
-    # scheduled tick — an explicit click should always work).
-    run_captured_manage_and_publish(bus)
-
-
 @_command("set_autoclose")
 def _cmd_set_autoclose(bus, command):
     # Settings toggle write-through: gate the SCHEDULED captured-manage cycle.
@@ -4417,9 +4384,7 @@ def handle_command(bus, command) -> None:
     trade, cache the result + publish; ``captured_reload`` → re-read open signals;
     ``captured_reprice`` → reprice all open signals, cache the repriced list +
     flags (two views) + publish both; ``captured_close`` → manually close a signal
-    then refresh; ``captured_manage`` → run the captured auto-manage cycle (reprice
-    → arm break-even → auto-close) then republish the open + closed views;
-    ``set_autoclose`` (args enabled) → write the auto-close master toggle;
+    then refresh; ``set_autoclose`` (args enabled) → write the auto-close master toggle;
     ``set_manual_paper_lifecycle`` (args enabled) → write the MANUAL paper
     account's opt-in break-even-lifecycle toggle (default OFF);
     ``gamma_refresh`` (args symbol, default ``$SPX``) → recompute the

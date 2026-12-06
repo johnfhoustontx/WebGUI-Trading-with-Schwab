@@ -356,8 +356,9 @@ def test_run_paper_entry_and_manage_entry_failure_still_manages(monkeypatch):
     assert order == ["entry", "manage"]
 
 
-def test_run_action_alert_pushes_and_caches(monkeypatch):
-    """run_action_alert collects items, pushes the digest, and caches the run."""
+def test_run_action_alert_pushes_and_publishes_no_view(monkeypatch):
+    """run_action_alert collects items and pushes the digest. Nothing read the
+    record it cached, so it writes none (audit DC-402)."""
     bus = Bus(fake=True)
     items = {"captured_action": [{"symbol": "MU", "strategy": "PCS", "recommendation": "CUT"}],
              "expiring_today": [], "at_risk": [], "account_near": []}
@@ -368,10 +369,8 @@ def test_run_action_alert_pushes_and_caches(monkeypatch):
 
     handlers.run_action_alert(bus, "morning")
 
-    env = bus.cache_get("cache:options:action_alert")
-    assert env is not None
-    assert env.payload["slot"] == "morning" and env.payload["total"] == 1
-    assert env.payload["sent"] is True and env.payload["items"] == items
+    assert bus.cache_get("cache:options:action_alert") is None
+    assert calls["sent"][0] == items
     # digest was pushed with the human slot label
     assert calls["sent"][1] == handlers.push_notify.action_slot_label("morning")
 
@@ -384,13 +383,16 @@ def test_run_action_alert_defensive_on_collect_failure(monkeypatch):
     monkeypatch.setattr(handlers.compute, "collect_action_items", _boom)
     monkeypatch.setattr(handlers.push_notify, "send_action_digest", lambda it, **k: False)
 
+    pushed = []
+    monkeypatch.setattr(handlers.push_notify, "send_action_digest",
+                        lambda it, **k: pushed.append(it) or False)
     handlers.run_action_alert(bus, "midday")   # must not raise
-    env = bus.cache_get("cache:options:action_alert")
-    assert env.payload["total"] == 0 and env.payload["sent"] is False
+    assert pushed == [{}]                      # an empty digest, which pushes nothing
 
 
-def test_run_eod_summary_pushes_and_caches(monkeypatch):
-    """run_eod_summary collects the per-book summary, pushes it, and caches the run."""
+def test_run_eod_summary_pushes_and_publishes_no_view(monkeypatch):
+    """run_eod_summary collects the per-book summary and pushes it; it writes no
+    record (audit DC-402)."""
     bus = Bus(fake=True)
     summary = {"date": "2026-07-13",
                "books": {"manual": {"has_account": True, "day_pnl": 120.0}}}
@@ -401,10 +403,7 @@ def test_run_eod_summary_pushes_and_caches(monkeypatch):
 
     handlers.run_eod_summary(bus, "close")
 
-    env = bus.cache_get("cache:options:eod_summary")
-    assert env is not None
-    assert env.payload["slot"] == "close" and env.payload["books"] == 1
-    assert env.payload["sent"] is True and env.payload["summary"] == summary
+    assert bus.cache_get("cache:options:eod_summary") is None
     assert calls["sent"] == summary
 
 
@@ -418,9 +417,11 @@ def test_run_eod_summary_defensive_on_collect_failure(monkeypatch):
     monkeypatch.setattr(handlers.compute, "collect_eod_summary", _boom)
     monkeypatch.setattr(handlers.push_notify, "send_eod_summary", lambda s, **k: False)
 
+    pushed = []
+    monkeypatch.setattr(handlers.push_notify, "send_eod_summary",
+                        lambda s, **k: pushed.append(s) or False)
     handlers.run_eod_summary(bus, "close")   # must not raise
-    env = bus.cache_get("cache:options:eod_summary")
-    assert env.payload["books"] == 0 and env.payload["sent"] is False
+    assert pushed == [{}]                    # an empty summary, which pushes nothing
 
 
 def test_run_manage_and_refresh_settles_ledger_then_refreshes(monkeypatch):
@@ -821,13 +822,9 @@ def test_run_captured_manage_and_publish_publishes_both_views(monkeypatch):
     assert closed.payload["closed"][0]["signal_id"] == "M1"
 
 
-def test_captured_manage_command_dispatch(monkeypatch):
-    bus = Bus(fake=True)
-    calls = {"n": 0}
-    monkeypatch.setattr(handlers, "run_captured_manage_and_publish",
-                        lambda b: calls.__setitem__("n", calls["n"] + 1))
-    handlers.handle_command(bus, Command(type="captured_manage"))
-    assert calls["n"] == 1
+def test_captured_manage_is_no_longer_a_command():
+    """Audit DC-405: nothing sent it; the scheduler's tick runs the cycle."""
+    assert "captured_manage" not in handlers._COMMANDS
 
 
 def test_set_autoclose_command_writes_flag():
@@ -2234,7 +2231,7 @@ def test_run_market_snapshot_reads_caches_and_pushes(monkeypatch):
     assert k["slot"] == "09:00"
     assert a[1]["label"] == "Bull"                 # trend passed
     assert a[2]["total_score"] == 7.1              # sentiment passed
-    assert "cache:options:market_snapshot" in bus.sets
+    assert "cache:options:market_snapshot" not in bus.sets     # audit DC-402
 
 
 def test_run_market_snapshot_never_raises_on_bad_bus(monkeypatch):

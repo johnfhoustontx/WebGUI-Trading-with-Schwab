@@ -91,7 +91,7 @@ def test_captured_manage_e2e_arm_then_breakeven_close(tmp_path, monkeypatch):
     bus = Bus(fake=True)
 
     # ── Cycle 1: crosses +50% → ARMS break-even, does NOT close.
-    handlers.handle_command(bus, Command(type="captured_manage"))
+    handlers.run_captured_manage_and_publish(bus)      # the scheduler's 5-min tick
     sig = signal_db.get_signal("CAP1", db_path=db)
     assert sig["be_armed"] == 1 and sig["status"] == "OPEN"
     # Still on the open view; nothing closed yet.
@@ -101,7 +101,7 @@ def test_captured_manage_e2e_arm_then_breakeven_close(tmp_path, monkeypatch):
     assert closed_env.payload["closed"] == []
 
     # ── Cycle 2: retrace to <= break-even → BREAKEVEN_STOP auto-close.
-    handlers.handle_command(bus, Command(type="captured_manage"))
+    handlers.run_captured_manage_and_publish(bus)      # the scheduler's 5-min tick
     sig = signal_db.get_signal("CAP1", db_path=db)
     assert sig["status"] == "CLOSED"
 
