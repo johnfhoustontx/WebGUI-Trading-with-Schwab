@@ -323,6 +323,32 @@ PCR_TTL_SEC = 900  # 15 min — the P/C is a slow-moving cumulative volume ratio
 _PCR_CACHE = {"ts": 0.0, "pcr": None}
 
 
+# Daily history, kept for the local day (audit API-01, 2026-12-05). A daily
+# series with no endDate ends at the PREVIOUS session's close (root CLAUDE.md),
+# so it cannot change during the day; refetching $VIX and the 11 sector ETFs
+# every 120 s refresh was 2,748 requests a day. A failed fetch (None) is not
+# kept, so the next refresh tries again.
+_DAILY_MEMO = {}
+
+
+def _daily_history(schwab, symbol, months):
+    from datetime import date
+    today = date.today().isoformat()
+    key = (symbol, months)
+    hit = _DAILY_MEMO.get(key)
+    if hit is not None and hit[0] == today:
+        return hit[1]
+    df = schwab.get_daily_history(symbol, months=months)
+    if df is not None:
+        _DAILY_MEMO[key] = (today, df)
+    return df
+
+
+def reset_daily_memo():
+    """Drop the kept daily history so the next compute_live refetches (test helper)."""
+    _DAILY_MEMO.clear()
+
+
 def reset_pcr_cache():
     """Drop the cached sector P/C so the next compute_live refetches (test helper)."""
     _PCR_CACHE.update(ts=0.0, pcr=None)
@@ -341,30 +367,26 @@ def compute_live(schwab, sector_data, prior_vix1d=0.0, prior_sector_trends=None,
     sp_weights = {r["etf"]: r.get("sp_weight", 0.0)
                   for r in sector_data if r.get("kind") == "sector" and r.get("etf")}
 
-    # --- quotes (batched) ---
-    def _q(syms):
-        try:
-            return schwab.get_quotes(list(syms)) or {}
-        except Exception:
-            return {}
-    vix_q = {}
+    # --- quotes: ONE batch (audit API-02, 2026-12-05) ---
+    # Was six calls a refresh ($VIX alone, $VIX1D + $VIX9D, breadth, sectors,
+    # $IRX): 1,374 requests a day where 229 do. Each reader below takes its
+    # symbols out of the one mapping, so a symbol Schwab refuses is absent to
+    # its own reader only.
+    syms = ["$VIX", *_VIX_SYMS, *(s for v in _BREADTH.values() for s in v),
+            *sectors, "$IRX"]
     try:
-        vix_q = {"$VIX": schwab.get_quote("$VIX") or {}}
+        allq = schwab.get_quotes(list(dict.fromkeys(syms))) or {}
     except Exception:
-        pass
-    vq = _q(_VIX_SYMS)
-    bq = _q([s for v in _BREADTH.values() for s in v])
-    sector_q = _q(sectors)
-    try:
-        irx = _last(schwab.get_quote("$IRX"))
-    except Exception:
-        irx = None
+        allq = {}
+    vix_q = {"$VIX": allq.get("$VIX") or {}}
+    vq = bq = sector_q = allq
+    irx = _last(allq.get("$IRX"))
 
     vix = _last(vix_q.get("$VIX")) or 0.0
     # VIX 10d MA
     vix_ma = 0.0
     try:
-        df = schwab.get_daily_history("$VIX", months=1)
+        df = _daily_history(schwab, "$VIX", 1)
         if df is not None:
             cl = [float(c) for c in df["close"].tolist()][-10:]
             vix_ma = sum(cl) / len(cl) if cl else 0.0
@@ -430,7 +452,7 @@ def compute_live(schwab, sector_data, prior_vix1d=0.0, prior_sector_trends=None,
     # --- sector close history -> dual momentum (rotation) + sector_perf ---
     def _hist(etf):
         try:
-            return etf, schwab.get_daily_history(etf, months=12)
+            return etf, _daily_history(schwab, etf, 12)
         except Exception:
             return etf, None
 

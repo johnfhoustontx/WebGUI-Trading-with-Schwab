@@ -305,7 +305,7 @@ There is no Tk UI here to verify manually; check webgui behaviour on
 | File | Role |
 |---|---|
 | `bridge.py` | Bridge writer + schema version + path (via `repo_paths`). |
-| `live_composite.py` | **Live intraday composite** (`compute_live`) + `signal_band` + `build_bridge_payload` + `publish_bridge`. Shared by the sentiment service and the GEX collector. No tk. The per-sector Put/Call chain fan-out (11 NTM `/chains`) is TTL-cached 15 min (`PCR_TTL_SEC` / `reset_pcr_cache`); an empty off-hours result is NOT cached, so the first post-open refresh still picks up real volume. |
+| `live_composite.py` | **Live intraday composite** (`compute_live`) + `signal_band` + `build_bridge_payload` + `publish_bridge`. Shared by the sentiment service and the GEX collector. No tk. The per-sector Put/Call chain fan-out (11 NTM `/chains`) is TTL-cached 15 min (`PCR_TTL_SEC` / `reset_pcr_cache`); an empty off-hours result is NOT cached, so the first post-open refresh still picks up real volume. Daily history ($VIX, the sector ETFs) is kept for the local day (`_daily_history` / `reset_daily_memo`; a daily series ends at the previous close, so it cannot change intraday), and every quote comes from ONE `get_quotes` batch per refresh. |
 | `publish_bridge.py` | Standalone headless entry: `compute_live` -> write the bridge. Run by the GEX collector each cycle in a subprocess (this dir on `sys.path[0]` so `import scoring` resolves HERE, not to options-scanner's `scoring.py`). |
 | `history_backfill.py` | Historical daily scoring (`_score_one_day`). |
 | `sectors_ref.py` | `Sectors_Industries_ETFs.xlsx` loader - sector/industry ETF map, S&P cap weights, the Stocks tab. mtime-cached. |

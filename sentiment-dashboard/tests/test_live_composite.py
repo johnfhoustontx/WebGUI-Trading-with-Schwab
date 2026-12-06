@@ -6,6 +6,15 @@ import pytest
 import live_composite as L
 
 
+@pytest.fixture(autouse=True)
+def _fresh_daily_memo():
+    """``compute_live`` keeps daily history for the day; each test's fake
+    client must be asked again, not answered from the test before."""
+    L.reset_daily_memo()
+    yield
+    L.reset_daily_memo()
+
+
 def _snap(total, **comp):
     base = {"vix_complex": 4, "put_call": 8, "breadth": 7, "rotation": 5, "sector_perf": 8}
     base.update(comp)
@@ -527,3 +536,62 @@ def test_a_bad_bridge_number_reads_as_a_missing_one(where, bad):
     # 2026-11-28: ``_safe_float`` passed NaN, the infinities and True, so a
     # True total reached regime_filter as strong_bearish at 0.70x size.
     assert _bridged(*where, bad) == _bridged(*where, None)
+
+
+# -- fetch counts (audit API-01 / API-02, 2026-12-05) --------------------------
+
+class _FetchCountingClient:
+    """Answers every call with something usable, and counts them."""
+
+    def __init__(self):
+        self.quote_calls = []
+        self.history = []
+
+    def get_quotes(self, syms):
+        self.quote_calls.append(list(syms))
+        return {s: {"last": 20.0, "change_pct": 0.5} for s in syms}
+
+    def get_quote(self, sym):
+        self.quote_calls.append([sym])
+        return {"last": 20.0}
+
+    def get_daily_history(self, sym, months=12):
+        import pandas as pd
+        self.history.append((sym, months))
+        return pd.DataFrame({"close": [100.0 + i for i in range(80)]})
+
+    def _request(self, *a, **k):
+        return None
+
+
+def test_one_refresh_makes_one_quote_call_with_every_symbol():
+    c = _FetchCountingClient()
+    L.reset_pcr_cache()
+    L.compute_live(c, _SD)
+    assert len(c.quote_calls) == 1
+    (asked,) = c.quote_calls
+    assert len(asked) == len(set(asked))
+    for sym in ("$VIX", "$VIX1D", "$VIX9D", "$ADVN", "$DECN", "$IRX"):
+        assert sym in asked
+
+
+def test_daily_history_is_fetched_once_a_day():
+    c = _FetchCountingClient()
+    L.reset_pcr_cache()
+    L.compute_live(c, _SD)
+    first = len(c.history)
+    assert first > 0
+    L.compute_live(c, _SD)
+    assert len(c.history) == first            # the second refresh asked for none
+
+
+def test_a_failed_history_fetch_is_asked_again():
+    c = _FetchCountingClient()
+    real = c.get_daily_history
+    c.get_daily_history = lambda sym, months=12: (c.history.append((sym, months)), None)[1]
+    L.reset_pcr_cache()
+    L.compute_live(c, _SD)
+    failed = len(c.history)
+    c.get_daily_history = real
+    L.compute_live(c, _SD)
+    assert len(c.history) == 2 * failed       # nothing was kept from the failure
