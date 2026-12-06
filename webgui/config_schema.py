@@ -319,6 +319,12 @@ _SCANNER = ConfigFile(
                   "minutes, so this is what bounds the cost. 0 turns the cap "
                   "off.", kind="int", min=0, max=500, step=1),
         )),
+        Section("Chain parsing", "", (
+            Field("parse.chains_kept", "Chains kept parsed",
+                  "Every strategy builder reads the same option chain; the last "
+                  "this many are parsed once and shared. 0 parses every time.",
+                  kind="int", min=0, max=64, step=1),
+        )),
     ),
 )
 

@@ -101,6 +101,9 @@ def _empty_chain_cache():
     limit (audit API-04), so a chain one test fetched would otherwise reach the
     next. Each test starts with none."""
     import signal_repricer
+    import strategy_scanner
     signal_repricer.clear_chain_cache()
+    strategy_scanner.clear_parse_cache()      # audit EF-04, the same reason
     yield
     signal_repricer.clear_chain_cache()
+    strategy_scanner.clear_parse_cache()

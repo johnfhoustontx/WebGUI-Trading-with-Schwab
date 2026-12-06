@@ -245,3 +245,10 @@ max_open_per_symbol_tracked = 1
 # rows. Within a family the slots go to the kind with the fewest open rows first
 # (a long straddle before a third short strangle), then to the best score.
 max_open_per_family_tracked = 10
+
+[parse]
+# How many recent option chains' parses the strategy builders keep (audit
+# EF-04). Every builder used to parse the same chain again: 22 times per symbol
+# per autoscan, 386 per Strategy Finder scan. Each kept chain stays in memory
+# until a newer one pushes it out. 0 parses every time.
+chains_kept = 4

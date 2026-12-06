@@ -20,6 +20,10 @@ produced by ``scanner_engine`` and only normalized here
 """
 import datetime as _dt
 import math
+import threading as _threading
+from collections import OrderedDict as _OrderedDict
+
+import numpy as _np
 import pathlib as _pathlib
 import sys as _sys
 
@@ -33,6 +37,7 @@ from shared.numeric import positive_finite as _positive_finite  # noqa: E402
 from shared.numeric import finite as _finite  # noqa: E402
 from shared import expected_move as _em  # noqa: E402 - the ONE expected move
 from shared import structures as _structures  # noqa: E402
+from shared import scanner_config as _scfg  # noqa: E402
 
 _GRID_LO, _GRID_HI, _GRID_N = 0.5, 1.5, 401   # ±50% of spot payoff grid
 
@@ -69,8 +74,50 @@ def chain_div_yield(chain):
     return v / 100.0 if math.isfinite(v) and v > 0 else 0.0
 
 
+# The last few chains' parses (audit EF-04). Each builder asked for the same
+# chain again: 22 parses per symbol per autoscan, 386 per Finder scan. Keyed by
+# the chain's id, holding the chain itself so a new chain that reuses a freed
+# id is never served the old answer.
+_PARSED: "_OrderedDict[tuple, tuple]" = _OrderedDict()
+_PARSED_LOCK = _threading.Lock()
+
+
+def clear_parse_cache():
+    with _PARSED_LOCK:
+        _PARSED.clear()
+
+
 def extract_options(chain, kind, dte_min, dte_max):
-    """{exp_str: {dte, strikes: {strike: leg_data}}} for one option kind."""
+    """{exp_str: {dte, strikes: {strike: leg_data}}} for one option kind.
+
+    The answer for one of the last ``[parse] chains_kept`` chains is the SAME
+    object each time it is asked for: treat it as read-only."""
+    keep = _scfg.parse_chains_kept()
+    if keep <= 0:
+        return _parse_options(chain, kind, dte_min, dte_max)
+    key = (id(chain), kind, dte_min, dte_max)
+    with _PARSED_LOCK:
+        hit = _PARSED.get(key)
+        if hit is not None and hit[0] is chain:
+            _PARSED.move_to_end(key)
+            return hit[1]
+    parsed = _parse_options(chain, kind, dte_min, dte_max)
+    with _PARSED_LOCK:
+        _PARSED[key] = (chain, parsed)
+        _PARSED.move_to_end(key)
+        chains = []
+        for held, _p in reversed(_PARSED.values()):
+            if not any(held is c for c in chains):
+                chains.append(held)
+        kept = chains[:keep]
+        for k in [k for k, (held, _p) in _PARSED.items()
+                  if not any(held is c for c in kept)]:
+            del _PARSED[k]
+    return parsed
+
+
+def _parse_options(chain, kind, dte_min, dte_max):
+    """The parse itself, uncached."""
     key = "callExpDateMap" if kind == "call" else "putExpDateMap"
     div_yield = chain_div_yield(chain)
     out = {}
@@ -301,6 +348,28 @@ def _pl_at(legs, entry_cost, S, front=None, sigmas=None):
     return v - entry_cost
 
 
+def _pl_grid(legs, entry_cost, prices):
+    """``_pl_at`` with no front expiry, over every price at once (audit EF-03).
+
+    The SAME floats as valuing one price at a time: each leg is added in leg
+    order, as ``sum`` adds them, and ``max(0.0, x)`` and ``np.maximum`` agree.
+    Only the intrinsic path: a later leg is priced by the model, per price."""
+    S = _np.asarray(prices, dtype=float)
+    v = _np.zeros_like(S)
+    for leg in legs:
+        k = leg["strike"]
+        intr = _np.maximum(0.0, S - k) if leg["kind"] == "call" else _np.maximum(0.0, k - S)
+        v = v + _sign(leg) * intr * leg.get("qty", 1)
+    return (v - entry_cost).tolist()
+
+
+def _pls(legs, entry_cost, prices, front, sigmas):
+    """The P/L at each price: on the grid when no leg needs the model."""
+    if front is None:
+        return _pl_grid(legs, entry_cost, prices)
+    return [_pl_at(legs, entry_cost, S, front, sigmas) for S in prices]
+
+
 def payoff_metrics(legs, spot, symbol=None, now=None):
     entry_cost = sum(_sign(l) * l["mark"] * l.get("qty", 1) for l in legs)   # +debit
     net = round(entry_cost, 4)
@@ -336,7 +405,7 @@ def payoff_metrics(legs, spot, symbol=None, now=None):
         # and the whole debit is lost) sits out there. Measured at IV 150 on a
         # 7/35-DTE ladder, stopping at far_high understated max loss by ~$117.
         points |= {far_high * 2 ** j for j in range(1, 5)}      # out to 32x the top strike
-    pls = [_pl_at(legs, entry_cost, S, front, sigmas) for S in sorted(points)]
+    pls = _pls(legs, entry_cost, sorted(points), front, sigmas)
     bounded_max = max(pls)
     bounded_min = min(pls)
 
@@ -374,7 +443,7 @@ def payoff_metrics(legs, spot, symbol=None, now=None):
     # --- Breakevens: scan a fine grid for sign changes + interpolate ---
     grid = [spot * (_GRID_LO + (_GRID_HI - _GRID_LO) * i / (_GRID_N - 1))
             for i in range(_GRID_N)]
-    gpls = [_pl_at(legs, entry_cost, S, front, sigmas) for S in grid]
+    gpls = _pls(legs, entry_cost, grid, front, sigmas)
     breakevens = []
     for i in range(1, len(grid)):
         if (gpls[i - 1] <= 0 < gpls[i]) or (gpls[i - 1] >= 0 > gpls[i]):
@@ -406,6 +475,10 @@ _norm_cdf = _oc.norm_cdf
 _POP_FALLBACK_DAYS = 0.5
 _POP_Z = 6.0            # the distribution is integrated over +/- this many sigmas
 _POP_STEPS = 801
+# The grid in standard deviations and its normal CDF: the same for every
+# position, so found once (audit EF-03).
+_POP_ZS = tuple(-_POP_Z + 2.0 * _POP_Z * i / (_POP_STEPS - 1) for i in range(_POP_STEPS))
+_POP_CDFS = tuple(_norm_cdf(z) for z in _POP_ZS)
 
 
 def _years_to_expiry(exp_str, now=None):
@@ -451,23 +524,20 @@ def pop_from_payoff(legs, spot, atm_iv, dte, now=None, years=None):
         return 100.0 if _pl_at(legs, 0.0, spot, front, vols) - entry_cost > 0 else 0.0
     q = next((_leg_yield(l) for l in _option_legs(legs)), 0.0)
     centre = (_oc.RISK_FREE_RATE - q - 0.5 * vol * vol) * years
+    # Every price is found first and valued in one pass (audit EF-03); the
+    # probability is then added up in the same order as before.
+    zs, cdfs = _POP_ZS, _POP_CDFS
+    edges = [spot * math.exp(centre + spread * z) for z in zs]
+    mids = [(edges[i] + edges[i - 1]) / 2 for i in range(1, _POP_STEPS)]
+    vals = _pls(legs, 0.0, [edges[0], *mids, edges[-1]], front, vols)
     prob = 0.0
-    prev_z = -_POP_Z
-    prev_S = spot * math.exp(centre + spread * prev_z)
-    prev_cdf = _norm_cdf(prev_z)
-    if _pl_at(legs, 0.0, prev_S, front, vols) - entry_cost > 0:
-        prob += prev_cdf                         # the tail below the grid
+    if vals[0] - entry_cost > 0:
+        prob += cdfs[0]                          # the tail below the grid
     for i in range(1, _POP_STEPS):
-        z = -_POP_Z + 2.0 * _POP_Z * i / (_POP_STEPS - 1)
-        S = spot * math.exp(centre + spread * z)
-        cdf = _norm_cdf(z)
-        mid = (S + prev_S) / 2
-        v = _pl_at(legs, 0.0, mid, front, vols)
-        if v - entry_cost > 0:
-            prob += (cdf - prev_cdf)
-        prev_S, prev_cdf = S, cdf
-    if _pl_at(legs, 0.0, prev_S, front, vols) - entry_cost > 0:
-        prob += 1.0 - prev_cdf                   # ... and above it
+        if vals[i] - entry_cost > 0:
+            prob += (cdfs[i] - cdfs[i - 1])
+    if vals[-1] - entry_cost > 0:
+        prob += 1.0 - cdfs[-1]                   # ... and above it
     return round(min(prob, 1.0) * 100, 1)
 
 

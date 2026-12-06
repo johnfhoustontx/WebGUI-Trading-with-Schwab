@@ -92,6 +92,10 @@ DEFAULTS = {
         "directional_min_mult": 0.0,
         "directional_max_mult": 0.618,
     },
+    # How many chains' parses the strategy builders keep (audit EF-04): each
+    # builder asks for the same chain again, so the last few are kept. 0 parses
+    # every time.
+    "parse": {"chains_kept": 4},
 }
 
 load, reset_cache = toml_loader(SCANNER_TOML, DEFAULTS, label="scanner.toml")
@@ -243,6 +247,16 @@ def capture_max_open_per_symbol() -> int:
     default = DEFAULTS["capture"]["max_open_per_symbol"]
     v = _section("capture").get("max_open_per_symbol", default)
     if isinstance(v, bool) or not isinstance(v, int) or v < 0:
+        return default
+    return v
+
+
+def parse_chains_kept() -> int:
+    """How many recent chains' parses the strategy builders keep, 0..64; a bad
+    value is the default."""
+    default = DEFAULTS["parse"]["chains_kept"]
+    v = _section("parse").get("chains_kept", default)
+    if isinstance(v, bool) or not isinstance(v, int) or not 0 <= v <= 64:
         return default
     return v
 

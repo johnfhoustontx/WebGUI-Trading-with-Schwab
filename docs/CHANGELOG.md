@@ -4,7 +4,22 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-06 (**Fourteenth batch of audit fixes: two stores that grew forever, DB-04 and DB-05.**)
+**Last updated:** 2026-12-06 (**Fifteenth batch of audit fixes: the strategy builders' CPU, EF-03 and EF-04.**)
+
+- **EF-03, a payoff is valued over its whole price grid at once.**
+  `payoff_metrics` and `pop_from_payoff` valued a single-expiry position one
+  price at a time in Python (about 1,450 calls per candidate); numpy now values
+  the grid in one pass, and the probability's normal CDF grid is found once at
+  import. 2.23 → 0.38 ms per candidate on an iron condor, the SAME floats (pinned
+  against the old loops). A position with a later leg or a share lot keeps the
+  model's per-price path.
+- **EF-04, a chain is parsed once per scan.** Each builder parsed the same
+  chain again (22 times per symbol per autoscan, 386 per Finder scan, about
+  6 ms each on a 28-expiration chain). `extract_options` keeps the last
+  `config/scanner.toml [parse] chains_kept` (4) chains' parses and hands back
+  the same object, which every caller already treats as read-only.
+
+**Prior —** 2026-12-06 (**Fourteenth batch of audit fixes: two stores that grew forever, DB-04 and DB-05.**)
 
 - **DB-04, the X Feed keeps 45 days.** Each post stored FxEmbed's whole answer in
   `raw`, which nothing read: 90 of the store's 146 MB. New posts are stored
