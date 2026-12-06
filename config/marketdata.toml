@@ -131,3 +131,11 @@ priority_run = 4
 # strike or credit) is not tried again at all, and costs no Schwab call.
 retry_max_sec = 1800              # a strike not in the chain, or an unexpected fault
 fetch_retry_max_sec = 300         # Schwab did not send the chain: resume soon after
+
+[access_log]
+# The proxy's journal line per request it answered. Off keeps only the requests
+# that did not succeed: a 429 from Schwab passed on, a 401, a 5xx. Logging every
+# request wrote about 130,000 lines (29 MB) a day, most of the journal.
+# Turn it on to see every request's minute, for example before moving a
+# scheduled slot. Read on every line, so it applies without a restart.
+successes = false

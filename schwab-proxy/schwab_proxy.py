@@ -2530,6 +2530,10 @@ if __name__ == "__main__":
     # same file make the weekly rollover's os.rename fail on Windows with
     # "[WinError 32] file in use". The object form (valid since reload=False and
     # no workers) loads the module once → one handler → rollover succeeds.
+    # Only the requests that failed reach the journal unless
+    # [access_log] successes is on (audit IO-09).
+    import access_log_filter
+    access_log_filter.install()
     uvicorn.run(
         app,
         host="127.0.0.1",

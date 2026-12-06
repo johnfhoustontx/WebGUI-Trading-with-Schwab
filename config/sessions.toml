@@ -204,7 +204,8 @@ morning = "08:52"     # 09:52 ET
 # scalp symbol's 0DTE chain cut to the strikes near the money and kept in scalp.db,
 # then the call built and published to cache:options:scalp.
 # 08:36, not 08:35 - the autoscan fetches :32-:35 and Schwab refuses the first
-# minute after the half hour. Check the proxy access log before moving it.
+# minute after the half hour. Check the proxy access log before moving it (it
+# logs every request only while marketdata.toml [access_log] successes is on).
 grace_min = 20
 call = "08:36"        # 09:36 ET
 

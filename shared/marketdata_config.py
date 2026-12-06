@@ -50,6 +50,9 @@ DEFAULTS = {
     # The proxy's paper-trade tracker: the longest wait before it retries a
     # trade it could not start tracking.
     "tracker": {"retry_max_sec": 1800, "fetch_retry_max_sec": 300},
+    # The proxy's access log (schwab-proxy/access_log_filter.py): off keeps
+    # only the requests that did not succeed (a 429, a 401, a 5xx).
+    "access_log": {"successes": False},
 }
 
 # The most each store AGE limit may be, whatever the file says. Only a caller's

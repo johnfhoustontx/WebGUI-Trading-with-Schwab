@@ -7,7 +7,7 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 **Last updated:** 2026-12-05 (**First fixes from the 2026-12-05 audit.**)
 
 The audit itself is [docs/audits/2026-12-05-app-audit.md](audits/2026-12-05-app-audit.md).
-Three of its small fixes:
+Four of its small fixes:
 
 - **DB-01, the X feed.** `xfeed_svc` rebuilt and republished its views after
   every account's poll, 32 accounts a cycle, which kept a thread busy at 30-54%
@@ -25,6 +25,12 @@ Three of its small fixes:
   snapshot's instant). The Desk, the Symbol page and the market read take the
   age against their own clock. A healthy label reads "Collector: running";
   the stale label still shows its age.
+- **IO-09, the proxy's access log.** One journal line per request was about
+  132,000 lines and 29 MB a day, 85% of the journal. The access log now keeps
+  only the requests that did not succeed (a 429, a 401, a 5xx). To see every
+  request, for example before moving a scheduled slot, turn on
+  `config/marketdata.toml [access_log] successes` (Settings → Configuration →
+  Local market data → Access log). It is read per line, so no restart is needed.
 
 **Prior —** 2026-12-05 (**The Desk's three button lines read alike.**)
 

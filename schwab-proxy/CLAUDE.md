@@ -235,6 +235,11 @@ contracts, for the bought / sold estimate). Both refcounts support multiple conc
 purge. Both handlers plus the console are wired in the `logging.basicConfig`
 block at the top of `schwab_proxy.py`.
 
+uvicorn's access log (the journal) keeps only requests that did not succeed:
+`access_log_filter.py`, installed just before `uvicorn.run`. Every request is
+logged again while `config/marketdata.toml [access_log] successes` is on (read
+per line). Logging every request was ~130,000 lines a day (audit IO-09).
+
 ## Configuration & secrets
 
 Reads `shared/appsettings.json` (Schwab API keys) and `shared/tokens.json`

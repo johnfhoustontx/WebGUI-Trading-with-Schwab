@@ -2900,6 +2900,14 @@ _MARKETDATA = ConfigFile(
                   "Schwab re-authorization.",
                   **{**_SEC, "min": 30}, max=3600),
         )),
+        Section("Access log",
+                "The proxy writes one log line per request it answers.", (
+            Field("access_log.successes", "Log successful requests",
+                  "Off logs only the requests that failed, such as a 429 or "
+                  "a 401. On logs every request, about 130,000 lines a day. "
+                  "Turn it on to see when each call was made, for example "
+                  "before moving a scheduled slot.", kind="bool"),
+        )),
         Section("Collector", "", (
             Field("collection.tail_interval_min",
                   "Minutes between real fetches for watchlist symbols",

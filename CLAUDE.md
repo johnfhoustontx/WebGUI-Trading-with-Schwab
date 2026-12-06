@@ -897,7 +897,8 @@ Detail: [observability and performance](docs/reference/observability-and-perform
   about two minutes, so a scheduled chain burst stays out of :02-:05, :17-:20,
   :32-:35 and :47-:50, and out of the first minute after the hour and half
   hour, where Schwab refuses calls (429) whatever the rate; read the
-  proxy's access log before scheduling a new fan-out. The one-minute poll's
+  proxy's access log before scheduling a new fan-out. It logs only failed
+  requests unless `config/marketdata.toml [access_log] successes` is on. The one-minute poll's
   requests go first (`X-Priority`, a header, never a parameter); that lane is the
   poll's alone.
 - **The proxy can answer from memory** (`schwab-proxy/market_store.py`,

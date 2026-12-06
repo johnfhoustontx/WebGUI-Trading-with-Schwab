@@ -182,7 +182,10 @@ each quarter hour (2 as shipped: :02/:17/:32/:47, about two minutes of fetches
 each), so sentiment's hourly sector P/C burst runs at **:38**
 (`sentiment_svc.scheduler.SECTORS_MINUTE`) and the Income board at **08:52**.
 Before scheduling a new chain fan-out, read the proxy's access log
-(`journalctl --user -u trading-prod-proxy`) for that minute. The skip warning is
+(`journalctl --user -u trading-prod-proxy`) for that minute. ⚠ Since 2026-12-05 it
+holds only the requests that did NOT succeed (429s, 401s, 5xx; audit IO-09): set
+`config/marketdata.toml [access_log] successes = true` (read per line, no restart)
+for a session to see every request's minute, then set it back. The skip warning is
 `scheduler branch 'gex' still running`. Other services' load never shows in
 options_svc's own log. With `config/marketdata.toml` `scan.wide_fetch` on (it
 ships off) the autoscan makes ONE chain request per symbol in place of three,
