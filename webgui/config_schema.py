@@ -736,6 +736,16 @@ _SESSIONS = ConfigFile(
                   "Overnight runs to this time.", kind="time"),
             Field("day_phases.postmarket_end", "Post-market ends",
                   "Market closed from here to the overnight start.", kind="time"),
+            Field("day_phases.show_next", "Show what starts next",
+                  "After its word the pill names the next part of the day and "
+                  "when it starts (Overnight 20:00, Ends 19:00). It stays quiet "
+                  "in pre-market and the regular session, where the countdown "
+                  "beside it already counts to that open or close.",
+                  kind="bool"),
+            Field("day_phases.weekday_after_h", "Add the weekday after",
+                  "A next time that is not today and further away than this "
+                  "carries its weekday: Sun 20:00 on a Friday evening.",
+                  kind="float", unit="hours", min=1, max=96, step=1),
         ), restart=(WEBGUI,)),
         _window("scan", "Auto-scan window",
                 "When the options service runs its 15-minute rescans.",

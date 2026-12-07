@@ -482,6 +482,9 @@ _FRAME_IMPORTS = {
     "pages.session_clock", "pages.options.theme", "pages.ui_guard",
     "shared.market_calendar",
     "screen_names",   # every screen's one name (audit UI-01): pure data, no imports
+    # The pill's next time (2026-12-06): the one clock format. Already loaded
+    # through pages.session_clock, so it costs the public process nothing.
+    "pages.fmt",
 }
 
 

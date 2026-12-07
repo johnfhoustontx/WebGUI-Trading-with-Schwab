@@ -112,3 +112,16 @@ def test_the_tick_is_guarded_against_a_deleted_client():
     """A header timer outlives a tab that navigated away."""
     src = inspect.getsource(SC.mount)
     assert "@guard" in src
+
+
+def test_a_half_day_counts_to_its_early_close_and_then_to_the_next_open():
+    """2026-12-24 closes at 12:00 CT: the countdown and the header pill must
+    name the same close."""
+    assert SC.countdown_facts(datetime.datetime(2026, 12, 24, 11, 0,
+                                                tzinfo=CT)) == {
+        "label": "TO CLOSE", "text": "1:00:00", "state": "to_close"}
+    after = SC.countdown_target(datetime.datetime(2026, 12, 24, 12, 30, tzinfo=CT))
+    assert after["state"] == "to_open"
+    assert after["left"] == (datetime.datetime(2026, 12, 28, 8, 30, tzinfo=CT)
+                             - datetime.datetime(2026, 12, 24, 12, 30,
+                                                 tzinfo=CT)).total_seconds()

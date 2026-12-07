@@ -392,7 +392,8 @@ _DEFAULTS = {
     # Pre-market ends at the regular open and post-market starts at the day's
     # close, so those two bounds are [sessions.regular]'s and are not repeated.
     "day_phases": {"from": "2026-12-06", "overnight_start": "20:00",
-                   "premarket_start": "03:00", "postmarket_end": "19:00"},
+                   "premarket_start": "03:00", "postmarket_end": "19:00",
+                   "show_next": True, "weekday_after_h": 12},
 }
 
 _TOML_PATH = SESSIONS_TOML
@@ -787,6 +788,60 @@ def day_phase(now) -> DayPhase:
     if t >= night and is_trading_day(d + timedelta(days=1)):
         return DayPhase.OVERNIGHT
     return DayPhase.CLOSED
+
+
+# How many days ahead ``next_day_phase`` looks. The longest stretch with no
+# change of phase is a long holiday weekend (four days); this is only a bound
+# on the loop, never a reading.
+_NEXT_PHASE_SCAN_DAYS = 10
+
+
+def next_day_phase(now):
+    """``(DayPhase, datetime)``: the phase that follows the current one and the
+    aware Central instant it starts, or ``None`` past ``_NEXT_PHASE_SCAN_DAYS``.
+
+    It asks ``day_phase`` at every candidate boundary (midnight, the
+    pre-market start, the open, the day's close, the post-market end, the
+    overnight start) in order and returns the first that changes the phase,
+    so it can never disagree with the pill's own word. REGULAR includes its
+    close instant, so the phase after it is read just past the close and the
+    instant returned is the close itself (15:00, or a half day's early close).
+    A naive ``now`` is Central."""
+    ct = _ct_of(now)
+    current = day_phase(ct)
+    pre, post, night = day_phase_bounds()
+    nudge = timedelta(microseconds=1)
+    for i in range(_NEXT_PHASE_SCAN_DAYS):
+        d = ct.date() + timedelta(days=i)
+        close = session_close_on(d)
+        marks = [(datetime.combine(d, t, tzinfo=CT),) * 2
+                 for t in (time(0, 0), pre, post, night)]
+        marks += [(regular_open_on(d),) * 2, (close + nudge, close)]
+        for probe, at in sorted(marks):
+            if probe <= ct:
+                continue
+            phase = day_phase(probe)
+            if phase is not current:
+                return phase, at
+    return None
+
+
+def day_phase_next_shown() -> bool:
+    """Whether the pill adds the next phase's start time (``[day_phases]
+    show_next``). Anything but a boolean is the default."""
+    val = load_config().get("day_phases", {}).get("show_next")
+    return val if isinstance(val, bool) else bool(_DEFAULTS["day_phases"]["show_next"])
+
+
+def day_phase_weekday_after_h() -> float:
+    """Past this many hours away the pill's next time carries its weekday
+    (``[day_phases] weekday_after_h``): ``SUN 20:00`` on a Friday evening, a
+    bare ``03:00`` overnight. A value that is not a positive number is the
+    default."""
+    val = load_config().get("day_phases", {}).get("weekday_after_h")
+    if isinstance(val, (int, float)) and not isinstance(val, bool) and val > 0:
+        return float(val)
+    return float(_DEFAULTS["day_phases"]["weekday_after_h"])
 
 
 def regular_open_on(d) -> datetime:

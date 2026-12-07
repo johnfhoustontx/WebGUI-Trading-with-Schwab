@@ -45,19 +45,20 @@ def countdown_target(now):
 
     **Every session bound comes from ``shared.market_calendar``** — this
     function contains no time literal and no holiday list, which is the whole
-    point of that module. ``mins_to_close`` is what decides which branch runs
-    (it returns None outside the regular session, so the two states cannot
-    disagree with ``is_regular_hours``), and ``next_regular_open`` rolls weekends
-    and holidays forward through the shared NYSE calendar.
+    point of that module. ``is_session_open`` decides which branch runs and
+    ``session_close_on`` is the close it counts to, so a half day counts to
+    its early close and then to the next open: the same close the
+    header's market pill turns to Post-market at (2026-12-06; before that the
+    countdown ran on to the regular close). ``next_regular_open`` rolls
+    weekends and holidays forward through the shared NYSE calendar.
 
     ``now`` may be naive; it is then read as CT, the app's trading clock and the
     same rule ``market_calendar`` applies to its own inputs.
     """
-    mins = _cal.mins_to_close(now)
-    if mins is not None:
-        return {"label": COUNTDOWN_LABELS["to_close"], "state": "to_close",
-                "left": mins * 60.0}
     ct = now.astimezone(_CT) if now.tzinfo else now.replace(tzinfo=_CT)
+    if _cal.is_session_open(ct):
+        return {"label": COUNTDOWN_LABELS["to_close"], "state": "to_close",
+                "left": (_cal.session_close_on(ct.date()) - ct).total_seconds()}
     return {"label": COUNTDOWN_LABELS["to_open"], "state": "to_open",
             "left": (_cal.next_regular_open(ct) - ct).total_seconds()}
 

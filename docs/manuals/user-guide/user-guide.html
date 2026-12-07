@@ -604,7 +604,11 @@ writes nothing: a visitor cannot make the service fetch anything. The public
   is down and your own screens are unaffected.</li>
 <li><strong>To stop publishing</strong>, use <strong>Stop All Services</strong> — it stops both web apps —
   or, if you want to keep working, <code>systemctl --user stop trading-prod-webgui_live</code>
-  on the machine, which leaves the rest of the stack alone.</li>
+  on the machine, which leaves the rest of the stack alone. Once the website runs
+  under its own user (a system unit; see the runbook's "The public site's own
+  user"), that command is <code>sudo systemctl stop trading-prod-webgui_live</code>, and
+  after <strong>Stop All Services</strong> it comes back with
+  <code>sudo systemctl start trading-prod-webgui_live</code>.</li>
 </ul>
 <p>The thumbnails on the menu page are refreshed on a <strong>15-minute timer</strong>, on trading
 days between 15:25 and 15:50 Central, so each tile shows the end of the session
@@ -863,7 +867,7 @@ structure · what should I act on · what is being said.</em></p>
 <tbody>
 <tr>
 <td><strong>Top strip</strong></td>
-<td>Three gauges, each a half dial of five coloured segments with a needle: <strong>Sentiment</strong> (Bearish … Bullish), <strong>Trend</strong> (Strong Down … Strong Up) and <strong>Momentum</strong> (Falling Fast … Rising Fast). Then <strong>Regime</strong>: five panels (Balanced, Whipsaw, Trending, Breakout, Stressed) with the current one lit; the light sweeps across all five when the page opens and when the regime changes, then settles. The W and M pointers on Sentiment and Trend are the week and month readings; hover a tile for the reading in words and numbers. The countdown to the close or the next open is at the very top right of every page, beside the Market open / closed pill</td>
+<td>Three gauges, each a half dial of five coloured segments with a needle: <strong>Sentiment</strong> (Bearish … Bullish), <strong>Trend</strong> (Strong Down … Strong Up) and <strong>Momentum</strong> (Falling Fast … Rising Fast). Then <strong>Regime</strong>: five panels (Balanced, Whipsaw, Trending, Breakout, Stressed) with the current one lit; the light sweeps across all five when the page opens and when the regime changes, then settles. The W and M pointers on Sentiment and Trend are the week and month readings; hover a tile for the reading in words and numbers. The countdown to the close (a half day's early close on a half day) or the next open is at the very top right of every page, beside the market pill: Overnight, Pre-market, Market open, Post-market or Market closed. After Overnight, Post-market and Market closed the pill adds what starts next and when (<em>Overnight 20:00</em>, <em>Pre-market 03:00</em>, <em>Ends 19:00</em>); in Pre-market and Market open it adds nothing, because the countdown already counts to that open or close</td>
 </tr>
 <tr>
 <td><strong>Dealer Positioning</strong></td>
@@ -5330,7 +5334,7 @@ notifications (Discord and Telegram, both ticked as shipped):</p>
 </tr>
 <tr>
 <td><strong>The standby is not in step with prod</strong></td>
-<td>Checked every day at 07:40 CT, weekends included, from the main box. The first line says why: <em>standby did not answer</em> (it is switched off, suspended or unreachable), <em>standby status unreadable</em>, <em>the standby has not run since <time></em> (its status file is more than 26 hours old: the nightly sync itself has stopped), <em>last good sync N h ago</em> (more than 80 hours), or <em>last run failed</em> / <em>last run refused</em> with the reason. A second title, <em>The standby check is unusable</em>, means the standby's addresses in <code>config/standby.toml</code> are wrong.</td>
+<td>Checked every day at 07:40 CT, weekends included, from the main box. The first line says why: <em>standby did not answer</em> (it is switched off, suspended or unreachable), <em>standby status unreadable</em>, <em>the standby has not run since <time></em> (its status file is more than 26 hours old: the nightly sync itself has stopped), <em>last good sync N h ago</em> (more than 80 hours), or <em>last run failed</em> / <em>last run refused</em> with the reason. A second title, <em>The standby check is unusable</em>, means the standby's addresses are wrong; a third, <em>The box addresses are missing</em>, names the ones absent. Each box keeps its addresses in its own <code>config/local/standby.toml</code>, which is not in the repository.</td>
 </tr>
 <tr>
 <td><strong>This box is still marked as taking over</strong></td>

@@ -59,11 +59,19 @@ time = "12:00"   # 13:00 ET
 # the pill is as it was: open 08:00 to 15:00 on a trading day, closed otherwise.
 # The three times must run in order around the regular session, or all three
 # read as the shipped values. The pill only names the time; it gates nothing.
+# After its word the pill names what starts next and when (Central), but only
+# where the countdown beside it does not already: OVERNIGHT 20:00 while closed,
+# PRE-MARKET 03:00 overnight, ENDS 19:00 in post-market. In pre-market and the
+# regular session the countdown counts to that same open or close, so the pill
+# adds nothing. The weekday joins the time when it is not today and more than
+# `weekday_after_h` hours away (OVERNIGHT SUN 20:00 on a Friday evening).
 [day_phases]
 from            = "2026-12-06"
 overnight_start = "20:00"   # 21:00 ET
 premarket_start = "03:00"   # 04:00 ET
 postmarket_end  = "19:00"   # 20:00 ET
+show_next       = true      # false = the pill shows only its word
+weekday_after_h = 12        # hours; a positive number
 
 # -- Named operating windows (service cadence windows, NOT market sessions) --
 # These legitimately differ from each other and are kept distinct, not merged.

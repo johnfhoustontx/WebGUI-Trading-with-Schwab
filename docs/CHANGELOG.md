@@ -4,7 +4,29 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-06 (**The audit's three owner decisions: the public site's own user (SE-09), the box addresses out of the repo (SE-202), a memory cap on `options_svc` (EF-01).**)
+**Last updated:** 2026-12-06 (**The market pill names what starts next; the countdown ends at a half day's early close.**)
+
+- **The pill's second word.** After OVERNIGHT, POST-MARKET or MARKET CLOSED the
+  header pill now says what starts next and when, Central: `MARKET CLOSED ·
+  OVERNIGHT 20:00` this Sunday evening, `OVERNIGHT · PRE-MARKET 03:00`,
+  `POST-MARKET · ENDS 19:00`, and `OVERNIGHT SUN 20:00` from a Friday evening
+  (the weekday joins once the time is not today and over 12 hours away).
+- **No time said twice.** The countdown beside it counts to the regular open
+  and to the close, so the pill adds nothing in pre-market (its next start IS
+  the open) or the regular session (its next start IS the close):
+  `frame.market_pill_next` drops any next start within a minute of the
+  countdown's own target. On a phone the second word hides with the countdown.
+- **The countdown ends at a half day's early close.** It counted to 15:00 on
+  a half day (`mins_to_close`), while the pill turned Post-market at 12:00:
+  the two would have disagreed on 2026-12-24. `session_clock.countdown_target`
+  now asks `is_session_open` / `session_close_on`, so it reads TO CLOSE to
+  12:00 and then TO OPEN.
+- The next phase is `shared/market_calendar.next_day_phase`, which asks
+  `day_phase` at each boundary, so it cannot disagree with the pill's word.
+  Settings: `config/sessions.toml [day_phases] show_next` and
+  `weekday_after_h` (Settings → Configuration → Market pill).
+
+**Prior —** 2026-12-06 (**The audit's three owner decisions: the public site's own user (SE-09), the box addresses out of the repo (SE-202), a memory cap on `options_svc` (EF-01).**)
 
 - **The public website can run under its own user (SE-09).** A `--user` unit
   cannot hide files from its own process here, so `webgui_live` could read the

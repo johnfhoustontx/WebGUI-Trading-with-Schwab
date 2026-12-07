@@ -950,3 +950,47 @@ def test_a_malformed_day_phases_table_degrades_to_the_defaults(monkeypatch, tmp_
     _write_cfg(monkeypatch, tmp_path, 'day_phases = "oops"')
     assert mc.day_phases_from() == date(2026, 12, 6)
     assert mc.day_phase(_ct(2026, 12, 7, 4, 0)) is P.PREMARKET
+
+
+# --- the next phase (the pill's "what starts next, and when") ------------------
+@pytest.mark.parametrize("now, phase, at", [
+    ((2026, 12, 6, 19, 27), P.OVERNIGHT, (2026, 12, 6, 20, 0)),    # Sunday's gap
+    ((2026, 12, 6, 12, 0), P.OVERNIGHT, (2026, 12, 6, 20, 0)),
+    ((2026, 12, 6, 20, 0), P.PREMARKET, (2026, 12, 7, 3, 0)),
+    ((2026, 12, 7, 1, 0), P.PREMARKET, (2026, 12, 7, 3, 0)),
+    ((2026, 12, 7, 3, 0), P.REGULAR, (2026, 12, 7, 8, 30)),
+    ((2026, 12, 7, 8, 30), P.POSTMARKET, (2026, 12, 7, 15, 0)),
+    ((2026, 12, 7, 15, 0), P.POSTMARKET, (2026, 12, 7, 15, 0)),    # the close instant
+    ((2026, 12, 7, 15, 1), P.CLOSED, (2026, 12, 7, 19, 0)),
+    ((2026, 12, 7, 19, 0), P.OVERNIGHT, (2026, 12, 7, 20, 0)),
+    ((2026, 12, 11, 16, 0), P.CLOSED, (2026, 12, 11, 19, 0)),      # Friday
+    ((2026, 12, 11, 19, 30), P.OVERNIGHT, (2026, 12, 13, 20, 0)),  # to Sunday evening
+    ((2026, 12, 12, 10, 0), P.OVERNIGHT, (2026, 12, 13, 20, 0)),   # Saturday
+    ((2026, 12, 24, 10, 0), P.POSTMARKET, (2026, 12, 24, 12, 0)),  # a half day
+    ((2026, 12, 24, 19, 30), P.OVERNIGHT, (2026, 12, 27, 20, 0)),  # over Christmas
+])
+def test_the_next_phase_and_when_it_starts(now, phase, at):
+    assert mc.next_day_phase(_ct(*now)) == (phase, _ct(*at))
+
+
+def test_the_next_phase_follows_the_configured_times(monkeypatch):
+    _sessions(monkeypatch, {"day_phases": {
+        "premarket_start": "06:00", "postmarket_end": "17:00",
+        "overnight_start": "18:00"}})
+    assert mc.next_day_phase(_ct(2026, 12, 7, 15, 30)) == (
+        P.CLOSED, _ct(2026, 12, 7, 17, 0))
+    assert mc.next_day_phase(_ct(2026, 12, 7, 17, 30)) == (
+        P.OVERNIGHT, _ct(2026, 12, 7, 18, 0))
+
+
+def test_the_pill_s_next_time_settings_ship_on_and_degrade(monkeypatch):
+    assert mc.day_phase_next_shown() is True
+    assert mc.day_phase_weekday_after_h() == 12.0
+    _sessions(monkeypatch, {"day_phases": {"show_next": False,
+                                           "weekday_after_h": 6}})
+    assert mc.day_phase_next_shown() is False
+    assert mc.day_phase_weekday_after_h() == 6.0
+    _sessions(monkeypatch, {"day_phases": {"show_next": "yes",
+                                           "weekday_after_h": -1}})
+    assert mc.day_phase_next_shown() is True
+    assert mc.day_phase_weekday_after_h() == 12.0

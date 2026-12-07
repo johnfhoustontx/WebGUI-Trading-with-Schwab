@@ -56,7 +56,10 @@ on · what is being said.*
   top right of every page, beside the **market pill**. The pill is green for
   **Market open** (08:30 to 15:00 CT), amber for **Overnight** (20:00 to 03:00),
   **Pre-market** (03:00 to 08:30) and **Post-market** (15:00 to 19:00), and grey
-  for **Market closed** (19:00 to 20:00, weekends and holidays).
+  for **Market closed** (19:00 to 20:00, weekends and holidays). After its word
+  the pill names what starts next where the countdown does not already:
+  *Overnight 20:00* while closed, *Pre-market 03:00* overnight, *Ends 19:00* in
+  post-market, with the weekday when it is days away (*Overnight Sun 20:00*).
 - **Freshness dot** — beside the **Updated** stamp: green when the dealer data
   is live, amber when it is stale or its age is unknown; hover it for the age.
 - **Top strip** — three **gauges**, each a half dial of five coloured

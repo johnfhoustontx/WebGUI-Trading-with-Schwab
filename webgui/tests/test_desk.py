@@ -1591,7 +1591,7 @@ def test_countdown_takes_every_session_bound_from_the_shared_calendar():
     configured regular session and the countdown moves with it."""
     pages = pathlib.Path(__file__).resolve().parents[1] / "pages"
     clock = (pages / "session_clock.py").read_text(encoding="utf-8")
-    assert "_cal.mins_to_close" in clock
+    assert "_cal.is_session_open" in clock and "_cal.session_close_on" in clock
     assert "_cal.next_regular_open" in clock
     for name in ("session_clock.py", "desk.py"):
         src = (pages / name).read_text(encoding="utf-8")

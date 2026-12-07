@@ -618,6 +618,60 @@ def test_the_pill_names_the_phase_from_the_start_date():
         assert main.market_pill_parts(_pill_ct(*when)) == parts, when
 
 
+def test_the_pill_names_what_starts_next_only_where_the_countdown_does_not():
+    """The countdown beside the pill counts to the regular open and the close.
+    The pill adds the next start time only when it is a DIFFERENT instant, so
+    the header never says the same time twice."""
+    import main
+    want = [
+        ((2026, 12, 6, 19, 27), "OVERNIGHT 20:00"),       # countdown: Mon open
+        ((2026, 12, 6, 20, 0), "PRE-MARKET 03:00"),
+        ((2026, 12, 7, 3, 0), ""),                        # = the countdown's open
+        ((2026, 12, 7, 8, 10), ""),
+        ((2026, 12, 7, 10, 0), ""),                       # = the countdown's close
+        ((2026, 12, 7, 15, 0), ""),
+        ((2026, 12, 7, 16, 0), "ENDS 19:00"),
+        ((2026, 12, 7, 19, 30), "OVERNIGHT 20:00"),
+        ((2026, 12, 11, 19, 30), "OVERNIGHT SUN 20:00"),  # Friday: two days on
+        ((2026, 12, 12, 10, 0), "OVERNIGHT SUN 20:00"),   # Saturday
+        ((2026, 12, 24, 10, 0), ""),                      # half day: both say 12:00
+        ((2026, 12, 24, 12, 30), "ENDS 19:00"),
+    ]
+    for when, text in want:
+        assert main.market_pill_next(_pill_ct(*when)) == text, when
+
+
+def test_the_pill_names_no_next_time_before_the_phases_begin():
+    import main
+    assert main.market_pill_next(_pill_ct(2026, 12, 4, 21)) == ""
+    assert main.market_pill_next(_pill_ct(2026, 11, 29, 19)) == ""
+
+
+def test_the_pill_s_next_time_can_be_switched_off(monkeypatch):
+    import main
+    monkeypatch.setattr(frame._market_calendar, "day_phase_next_shown",
+                        lambda: False)
+    assert main.market_pill_next(_pill_ct(2026, 12, 6, 19, 27)) == ""
+
+
+def test_the_weekday_appears_past_the_configured_hours(monkeypatch):
+    import main
+    # Saturday 10:00 to Sunday 20:00 is 34 hours.
+    monkeypatch.setattr(frame._market_calendar, "day_phase_weekday_after_h",
+                        lambda: 48.0)
+    assert main.market_pill_next(_pill_ct(2026, 12, 12, 10)) == "OVERNIGHT 20:00"
+
+
+def test_a_failed_read_leaves_no_next_time(monkeypatch):
+    import main
+
+    def _boom(_now):
+        raise RuntimeError("calendar unreadable")
+
+    monkeypatch.setattr(frame._market_calendar, "next_day_phase", _boom)
+    assert main.market_pill_next(_pill_ct(2026, 12, 6, 19, 27)) == ""
+
+
 def test_every_phase_has_a_pill_and_every_pill_class_is_styled():
     import main
     from shared import market_calendar as mc
@@ -651,19 +705,24 @@ def test_an_open_page_s_pill_follows_the_clock(monkeypatch):
     pre-market would say so all session."""
     import main
     from nicegui import ui
-    now = {"parts": ("PRE-MARKET", "mkt-extended")}
+    now = {"parts": ("POST-MARKET", "mkt-extended"), "next": "ENDS 19:00"}
     monkeypatch.setattr(frame, "market_pill_parts", lambda: now["parts"])
+    monkeypatch.setattr(frame, "market_pill_next", lambda: now["next"])
     before = set(ui.context.client.elements)
     with ui.card():
-        pill, text = main.mount_market_pill()
+        pill, text, nxt = main.mount_market_pill()
     made = [e for k, e in ui.context.client.elements.items() if k not in before]
     timers = [e for e in made if isinstance(e, ui.timer)]
     assert len(timers) == 1 and timers[0].interval == main._PILL_REFRESH_SEC
-    assert text.text == "PRE-MARKET" and "mkt-extended" in pill.classes
-    now["parts"] = ("MARKET OPEN", "mkt-open")
+    assert text.text == "POST-MARKET" and "mkt-extended" in pill.classes
+    assert nxt.text == "ENDS 19:00" and nxt.visible
+    now["parts"], now["next"] = ("MARKET CLOSED", "mkt-closed"), "OVERNIGHT 20:00"
     timers[0].callback()
-    assert text.text == "MARKET OPEN"
-    assert "mkt-open" in pill.classes and "mkt-extended" not in pill.classes
+    assert text.text == "MARKET CLOSED" and nxt.text == "OVERNIGHT 20:00"
+    assert "mkt-closed" in pill.classes and "mkt-extended" not in pill.classes
+    now["parts"], now["next"] = ("PRE-MARKET", "mkt-extended"), ""
+    timers[0].callback()
+    assert not nxt.visible            # the countdown already names the open
 
 
 def test_the_ticker_resync_is_gone():

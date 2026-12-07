@@ -285,6 +285,13 @@ def clock(when, seconds=False, zone=False):
     return text + " CT" if zone else text
 
 
+def weekday(when):
+    """``Mon``; ``""`` for no day. Fixed English, like ``day``."""
+    if when is None:
+        return ""
+    return _WEEKDAYS[when.weekday()]
+
+
 def day(when, weekday=False, year=False):
     """``Dec 7`` / ``Mon Dec 7`` / ``Dec 7, 2026``; ``""`` for no day."""
     if when is None:

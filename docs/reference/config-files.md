@@ -350,7 +350,12 @@ Market closed). Pre-market ends at `[sessions.regular] start` and Post-market st
 `session_close_on`, so a half day's post-market starts at its early close. An evening is
 Overnight only when the next day trades. The three times are read together: a set out of
 order around the regular session is the shipped values whole. It names the time and gates
-nothing; `Session` (GTH, Curb) is still what gates collection and alerts. Loaded by
+nothing; `Session` (GTH, Curb) is still what gates collection and alerts. Since
+2026-12-06 two more keys: **`show_next`** (default true) puts the next phase's start
+after the pill's word (`market_calendar.next_day_phase`; `OVERNIGHT 20:00`, `ENDS 19:00`),
+except where it is the same instant the header countdown counts to (the open, the
+close), and **`weekday_after_h`** (default 12) is how many hours away a next time that
+is not today must be before it carries its weekday (`OVERNIGHT SUN 20:00`). Loaded by
 **`shared/market_calendar.py:load_config()`** (mtime-cached, mirroring
 `flow_alerts.load_thresholds`; a malformed file degrades to built-in defaults for
 bad **values and bad shapes** and never raises). **Edit + restart the affected

@@ -81,7 +81,8 @@ from frame import (  # noqa: F401,E402 -- re-exports, read by tests/test_shell.p
     _NAV_CSS, _NAV_GROUPS, _NAV_LABEL, _PILL_BY_PHASE, _PILL_REFRESH_SEC, _alert_dot,
     _count_badge, _group_children, _help_tooltip, _nav_danger_link, _nav_icon,
     _nav_section_header, _sec_group, _sec_page, _set_alert, _set_badge,
-    breadcrumb_trail, drawer_width, market_pill_parts, market_status_parts,
+    breadcrumb_trail, drawer_width, market_pill_next, market_pill_parts,
+    market_status_parts,
     mount_market_pill, nav_pin_tooltip, window_title)
 
 # Persist our own log the way the six services already do. Without this the

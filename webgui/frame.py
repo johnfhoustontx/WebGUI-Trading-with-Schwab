@@ -21,6 +21,7 @@ import page_help
 import screen_names
 from frame_geometry import (HEADER_PX, NAV_WIDTH_OPEN,  # noqa: F401 - main, the harness
                             NAV_WIDTH_RAIL)
+from pages import fmt as _fmt
 from pages import session_clock
 from pages.options import theme
 from pages.ui_guard import guard
@@ -457,15 +458,72 @@ def market_pill_parts(now=None):
         return _PILL_BY_PHASE["closed"]
 
 
+# What the pill calls the phase that starts next, ahead of its time. The phase
+# after Post-market is Market closed, which reads better as the end of the
+# current one. Market open never shows: the countdown already counts to it.
+_PILL_NEXT_WORD = {
+    "overnight": "OVERNIGHT",
+    "premarket": "PRE-MARKET",
+    "regular": "OPEN",
+    "postmarket": "POST-MARKET",
+    "closed": "ENDS",
+}
+# Two instants this close are the same time on a clock that shows minutes.
+_SAME_INSTANT_SEC = 60.0
+
+
+def market_pill_next(now=None):
+    """``"OVERNIGHT 20:00"``, ``"ENDS 19:00"``, ``"OVERNIGHT SUN 20:00"`` or ``""``:
+    the phase that starts next and when, Central, for the pill's second word.
+
+    The countdown beside the pill (``pages.session_clock``) already counts to
+    the regular open and to the day's close, so the pill names the next start
+    only when it is a DIFFERENT instant: never in pre-market (next is the open)
+    or the regular session (next is the close), always overnight, post-market
+    and closed. The weekday joins the time once it is more than
+    ``[day_phases] weekday_after_h`` hours away and not today. Off with
+    ``[day_phases] show_next``, and empty before the phases begin."""
+    from datetime import datetime, timedelta
+    try:
+        if not _market_calendar.day_phase_next_shown():
+            return ""
+        n = now if now is not None else datetime.now(market_hours.CT)
+        n = n.astimezone(market_hours.CT)
+        if not _market_calendar.day_phases_active(n.date()):
+            return ""
+        nxt = _market_calendar.next_day_phase(n)
+        if nxt is None:
+            return ""
+        phase, at = nxt
+        at = at.astimezone(market_hours.CT)
+        counted = n + timedelta(seconds=session_clock.countdown_target(n)["left"])
+        if abs((at - counted).total_seconds()) < _SAME_INSTANT_SEC:
+            return ""
+        when = _fmt.clock(at)
+        far = (at - n).total_seconds() / 3600.0
+        if at.date() != n.date() and far > _market_calendar.day_phase_weekday_after_h():
+            when = f"{_fmt.weekday(at).upper()} {when}"
+        return f"{_PILL_NEXT_WORD[phase.value]} {when}"
+    except Exception:  # noqa: BLE001 — chrome must never break a page render.
+        return ""
+
+
 def mount_market_pill():
     """Draw the header pill and keep it current: a page left open across the
-    open, the close or 19:00 changes its word and colour without a reload."""
+    open, the close or 19:00 changes its word and colour without a reload.
+    Returns ``(pill, label, next_label)``; the next label is hidden when
+    ``market_pill_next`` has nothing to add."""
     label, cls = market_pill_parts()
+    nxt_text = market_pill_next()
     with ui.row().classes(f"mkt-pill {cls} no-wrap") as pill:
         ui.element("div").classes("dot")
         text = ui.label(label).classes(
             "lbl text-[12px] font-medium tracking-[.03em]")
-    shown = {"label": label, "cls": cls}
+        nxt = ui.label(nxt_text).classes(
+            "lbl ns-phone-hide text-[12px] font-medium tracking-[.03em] "
+            "opacity-75 pl-[7px] border-l border-current")
+        nxt.set_visibility(bool(nxt_text))
+    shown = {"label": label, "cls": cls, "next": nxt_text}
 
     @guard
     def _tick():
@@ -476,9 +534,14 @@ def mount_market_pill():
         if new_label != shown["label"]:
             text.text = new_label
             shown["label"] = new_label
+        new_next = market_pill_next()
+        if new_next != shown["next"]:
+            nxt.text = new_next
+            nxt.set_visibility(bool(new_next))
+            shown["next"] = new_next
 
     ui.timer(_PILL_REFRESH_SEC, _tick)
-    return pill, text
+    return pill, text, nxt
 
 
 # ── Nav rail geometry ───────────────────────────────────────────────────────
