@@ -734,7 +734,7 @@ def render():
                         "gap-[9px]"):
                     with ui.row().classes("items-center gap-[9px] w-full pl-[9px]"):
                         ui.label(name.upper()).classes(
-                            f"{_SYM_TXT} text-[10px] tracking-[.24em]")
+                            f"{_SYM_TXT} text-[10px] font-bold tracking-[.24em]")
                         # The category's own hue, off the finite _ACCENT map.
                         # It used to paint a clip-path-era bar down the frame's
                         # left edge; that chrome went with the notches, and the
