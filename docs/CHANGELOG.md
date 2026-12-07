@@ -4,7 +4,22 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-06 (**The market pill names what starts next; the countdown ends at a half day's early close.**)
+**Last updated:** 2026-12-07 (**`options_svc`'s memory cap raised to 3 G / 3.5 G: the 1.5 G throttle stalled it at the open.**)
+
+- **What happened.** The first morning under the EF-01 cap, `options_svc` peaked
+  at 1.69 GB and the kernel throttled it 177,523 times. The box has no swap, so
+  the throttle reclaimed nothing and only slowed every allocation: `/health` went
+  unanswered 08:48-08:55 (the app showed the service down), scheduler branches
+  piled up on the shared pool, the 08:51 Opening Scalp 15-minute read was queued
+  behind them and lost to the restart, and the restart itself took 44 s to stop.
+- **The fix.** `config/services.toml [memory]` `options_svc_high_mb = 3072`,
+  `options_svc_max_mb = 3584` (and the same defaults in `shared/service_limits`).
+  Applied to the running unit the same morning with `systemctl --user
+  set-property --runtime`; the promote rewrites the unit to match.
+- **Still owed.** What holds 1.2 GB after the gamma memo was packed (75 MB for
+  three symbols) is not known: read it with `py-spy` / `tracemalloc` in a session.
+
+**Prior —** 2026-12-06 (**The market pill names what starts next; the countdown ends at a half day's early close.**)
 
 - **The pill's second word.** After OVERNIGHT, POST-MARKET or MARKET CLOSED the
   header pill now says what starts next and when, Central: `MARKET CLOSED ·

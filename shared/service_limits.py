@@ -67,11 +67,12 @@ DEFAULTS = {
     "gamma_history": {"idle_min": 20, "pack": True},
     # Memory caps, in MB, on the only units allowed one: the two web apps a
     # stranger can reach, and options_svc (the owner's decision, 2026-12-06,
-    # after its gamma memo reached 922 MB). ``high`` throttles, ``max`` kills
+    # after its gamma memo reached 922 MB; raised 2026-12-07 when 1.5 GB
+    # throttled it at the open, see config/services.toml). ``high`` throttles, ``max`` kills
     # and systemd restarts the unit. Read by deploy/systemd/generate_units.py,
     # so a change takes effect at the next promote (the units are rewritten).
     "memory": {
-        "options_svc_high_mb": 1536, "options_svc_max_mb": 2048,
+        "options_svc_high_mb": 3072, "options_svc_max_mb": 3584,
         "webgui_high_mb": 1536, "webgui_max_mb": 2048,
         "webgui_live_high_mb": 768, "webgui_live_max_mb": 1024,
     },

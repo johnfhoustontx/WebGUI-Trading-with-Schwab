@@ -273,7 +273,7 @@ def test_the_cap_is_read_through_the_real_loader_from_a_file(tmp_path, monkeypat
 # ── memory caps (audit EF-01 / the owner's MemoryMax decision, 2026-12-06) ──
 
 def test_the_three_capped_units_and_their_shipped_caps():
-    assert cl.memory_caps("options_svc") == ("1536M", "2048M")
+    assert cl.memory_caps("options_svc") == ("3072M", "3584M")
     assert cl.memory_caps("webgui") == ("1536M", "2048M")
     assert cl.memory_caps("webgui_live") == ("768M", "1024M")
 
@@ -303,7 +303,7 @@ def test_a_usable_cap_is_used(monkeypatch):
 def test_an_unusable_pair_reads_as_the_shipped_pair(monkeypatch, high, cap):
     monkeypatch.setattr(cl, "load", lambda: {"memory": {"options_svc_high_mb": high,
                                                         "options_svc_max_mb": cap}})
-    assert cl.memory_caps("options_svc") == ("1536M", "2048M")
+    assert cl.memory_caps("options_svc") == ("3072M", "3584M")
 
 
 def test_the_shipped_memory_table_says_what_the_defaults_say():

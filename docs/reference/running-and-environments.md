@@ -76,9 +76,12 @@ pinned by its own test.
 
 ⚠ **Three units carry a memory cap**, sized in `config/services.toml [memory]`
 (read through `shared/service_limits.memory_caps`): `webgui_live` (768M / 1G),
-`options_svc` (1536M / 2G since 2026-12-06, audit EF-01: the largest service,
-which peaked near 1.2G; the throttle comes first and the kill only past it, so a
-runaway scan dies alone rather than taking Redis with it) and the private web app
+`options_svc` (3G / 3.5G since 2026-12-07, audit EF-01: the largest service,
+which peaked at 1.69G at the open. The first pair, 1.5G / 2G, throttled it
+there: with no swap a throttle under the working set reclaims nothing and only
+stalls the process, and `/health`, the scheduler and the stop all stalled with
+it. Keep the throttle well above the measured peak. The throttle comes first
+and the kill only past it, so a runaway scan dies alone rather than taking Redis with it) and the private web app
 (1536M / 2G; it parses the one unauthenticated body, `POST /login`, which
 is also limited to 16 KB at the edge and in the handler). `webgui_live` is the one
 internet-facing, unauthenticated, **unthrottled** process — no Caddy `rate_limit` (it needs an `xcaddy` build), and

@@ -628,9 +628,9 @@ def test_the_private_web_app_is_capped_too(rendered):
 
 
 def test_the_options_service_is_capped(rendered):
-    """The owner's cap: throttle 1.5 GB, kill 2 GB, in [Service]."""
+    """The owner's cap: throttle 3 GB, kill 3.5 GB, in [Service]."""
     svc = rendered[units.unit_name("options_svc")]["Service"]
-    assert (svc["MemoryHigh"], svc["MemoryMax"]) == ("1536M", "2048M")
+    assert (svc["MemoryHigh"], svc["MemoryMax"]) == ("3072M", "3584M")
     assert svc["MemoryHigh"] == units.OPTIONS_MEMORY_HIGH
     assert _bytes(units.OPTIONS_MEMORY_MAX) - _bytes(units.OPTIONS_MEMORY_HIGH) >= 128 * 1024 ** 2
     text = units.render_all()[units.unit_name("options_svc")]

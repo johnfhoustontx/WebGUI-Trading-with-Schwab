@@ -133,8 +133,13 @@ pack = true
 # least 128 MB under the kill, and both between 256 and 4096; anything else
 # reads as the shipped pair. Takes effect at the next promote, which rewrites
 # the units.
-options_svc_high_mb = 1536    # the options service; 922 MB seen before its gamma memory was packed
-options_svc_max_mb = 2048
+# The options service peaked at 1.69 GB at the open on 2026-12-07 with its gamma
+# memory packed. The box has no swap, so a throttle under the working set does
+# not reclaim anything: it only stalls the process (177,523 throttle events in
+# ten minutes stalled /health and the scheduler for seven). Keep the throttle
+# well above the peak; the kill is the runaway guard.
+options_svc_high_mb = 3072
+options_svc_max_mb = 3584
 webgui_high_mb = 1536         # the private app; about 90 MB in use
 webgui_max_mb = 2048
 webgui_live_high_mb = 768     # the public website; see generate_units.py
