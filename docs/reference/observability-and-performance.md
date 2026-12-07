@@ -59,6 +59,20 @@ allow-list has no `services.*`, and that helper drags in FastAPI and the Bus.
 Before it, the `webgui` logger had **no handler at all**: output went to the console
 and died with the Windows Terminal tab.
 
+## A frozen web process says where (`webgui/loop_watch.py`)
+
+Each NiceGUI process runs every page build, timer and click on one event-loop
+thread, so one slow callback stalls every tab. A heartbeat on the loop and a
+watchdog thread catch a freeze longer than `config/services.toml [loop_watch]
+stall_ms` and log the loop thread's stack plus each busy thread's innermost
+frame (a worker parsing a large payload holds the interpreter lock and stalls
+the loop without being on its stack). The app writes it to `logs/webgui.log`,
+not the journal; the public process to the journal. A single long C call
+(`json.loads` of a big string) is seen only after it returns, so the sample
+shows its CALLER: that is the function to fix. Added 2026-12-07, when the app
+froze for up to 2.7 s every few seconds with no memory pressure and nothing
+logged, and a profiler could not attach without sudo.
+
 ## Performance characteristics & known hotspots
 
 Single-user, localhost Redis — so most of these are *tolerable today* but are the

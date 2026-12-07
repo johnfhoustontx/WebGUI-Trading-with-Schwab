@@ -4,7 +4,23 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-07 (**`options_svc`'s memory cap raised to 3 G / 3.5 G: the 1.5 G throttle stalled it at the open.**)
+**Last updated:** 2026-12-07 (**A freeze log for the web app: a stuck event loop now says where it is stuck.**)
+
+- **Why.** From about 11:05 the app lagged. It was not memory (no unit throttled,
+  4.3 GB free): the app's event-loop thread froze 0.3-2.7 s every few seconds
+  (measured once a second, 11:15-11:22), `/desk` and `/news/x` took about 10 s
+  and the browser gave up. The freezes did not follow the quarter-hour scan. No
+  profiler could attach (ptrace needs sudo on the box) and the app logged nothing.
+- **What.** `webgui/loop_watch.py`: a heartbeat on the loop and a watchdog thread.
+  A freeze over `stall_ms` logs the loop thread's stack and every other busy
+  thread's innermost frame, sampled up to `samples` times, then the freeze's
+  length when it ends. Started by both `main.py` (to `logs/webgui.log`) and
+  `live_main.py` (to the journal). `config/services.toml [loop_watch]`, read at
+  start; Settings → Configuration → Services → Freeze log.
+- **Owed.** After the promote, read the samples during a session and fix the
+  callback they name.
+
+**Prior —** 2026-12-07 (**`options_svc`'s memory cap raised to 3 G / 3.5 G: the 1.5 G throttle stalled it at the open.**)
 
 - **What happened.** The first morning under the EF-01 cap, `options_svc` peaked
   at 1.69 GB and the kernel throttled it 177,523 times. The box has no swap, so

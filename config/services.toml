@@ -144,3 +144,16 @@ webgui_high_mb = 1536         # the private app; about 90 MB in use
 webgui_max_mb = 2048
 webgui_live_high_mb = 768     # the public website; see generate_units.py
 webgui_live_max_mb = 1024
+
+[loop_watch]
+# The web app and the public website each run every page, timer and click on
+# one thread. When something holds that thread, every open tab waits. With this
+# on, a freeze longer than stall_ms writes where the thread is stuck to the log
+# (logs/webgui.log for the app, the journal for the website), and how long the
+# freeze lasted when it ends. Added 2026-12-07, when the app froze for up to
+# 2.7 s every few seconds and nothing said why. Read when the process starts.
+enabled = true
+stall_ms = 500     # a freeze at least this long is logged (100 to 60000)
+beat_ms = 100      # how often the thread is checked (20 to 1000)
+samples = 3        # a long freeze is sampled every stall_ms, this many times (1 to 20)
+frames = 25        # how many calls of the stuck thread's stack to write (5 to 200)

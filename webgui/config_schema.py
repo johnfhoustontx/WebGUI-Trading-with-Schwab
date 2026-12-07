@@ -3133,6 +3133,24 @@ _COMMANDS = ConfigFile(
                   "dictionary, about a tenth of the memory. The Gamma page is the "
                   "same either way.", kind="bool"),
         )),
+        Section("Freeze log", "This app and the public website each run every "
+                "page, timer and click on one thread. When something holds it, "
+                "every tab waits; with this on, the log says where it was stuck.", (
+            Field("loop_watch.enabled", "Log where a freeze is stuck",
+                  "A freeze longer than the limit below writes the stuck "
+                  "thread's calls to logs/webgui.log (the website's go to the "
+                  "journal).", kind="bool"),
+            Field("loop_watch.stall_ms", "Log a freeze of at least", "",
+                  kind="int", unit="ms", min=100, max=60000, step=100),
+            Field("loop_watch.beat_ms", "Check the thread every", "",
+                  kind="int", unit="ms", min=20, max=1000, step=10),
+            Field("loop_watch.samples", "Samples of one long freeze",
+                  "A long freeze is sampled again each time it lasts another "
+                  "limit's worth, up to this many times.",
+                  kind="int", min=1, max=20, step=1),
+            Field("loop_watch.frames", "Calls written per sample", "",
+                  kind="int", min=5, max=200, step=5),
+        ), restart=(WEBGUI,)),
         # Shown, not edited: the caps are written into the systemd units, so a
         # change takes effect only when a promote rewrites them, never on the
         # restart this page offers. Bounds mirror shared.service_limits

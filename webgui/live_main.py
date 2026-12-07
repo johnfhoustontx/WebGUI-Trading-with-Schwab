@@ -535,6 +535,9 @@ if __name__ in {"__main__", "__mp_main__"}:
     _isolation = isolation_warning()
     if _isolation:
         log.warning(_isolation)
+    # A freeze of the event loop logs where the loop is stuck (the journal).
+    import loop_watch
+    nicegui_app.on_startup(lambda: loop_watch.start("webgui_live"))
     # 127.0.0.1 only. Caddy terminates TLS for LIVE_HOST and is the only thing
     # that should ever talk to this port — the same rule the app follows, and
     # for the same reason. ⚠ Never widen this to 0.0.0.0.

@@ -2027,6 +2027,9 @@ if __name__ in {"__main__", "__mp_main__"}:
     # Inside this guard it runs once, before ui.run().
     app.on_startup(sync_captured_autoclose_setting)
     app.on_startup(sync_manual_paper_lifecycle_setting)
+    # A freeze of the event loop logs where the loop is stuck (logs/webgui.log).
+    import loop_watch
+    app.on_startup(lambda: loop_watch.start("webgui"))
 
     # Bind to localhost only (single-user, localhost-first app): reachable at
     # http://localhost:8500 from this PC. This avoids listening on every network
