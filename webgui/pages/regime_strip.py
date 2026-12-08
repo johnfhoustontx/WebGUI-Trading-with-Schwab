@@ -28,7 +28,9 @@ The lit Trending slab wears its direction (by request, 2026-12-08): its own
 green when the trend is up, and the theme's loss red with a falling line when
 it is down. Its rising-line picture was the same in a selloff, so a down trend
 read as an up one at a glance. A trend the service names no direction for
-(``Trending · mixed``) keeps the green; the hover still says "mixed".
+(``Trending · mixed``) is the theme's neutral with a flat line, also by
+request: once the colour carries the direction, green would claim an up trend
+the service refused to name.
 """
 import colorsys
 
@@ -78,14 +80,15 @@ _GLOW = {
 }
 _SHADOW = "drop-shadow-[0_6px_6px_rgba(0,0,0,0.7)]"   # a dim slab on the floor
 
-# The Trending slab's two tones. DOWN is drawn from the theme's ONE loss red
-# (``theme.NEG_RGB``, audit UI-02), so Settings -> Appearance moves it with
-# every other red. That red is tuned for TEXT (pale: lightness ~0.72), and a
-# face drawn from it read pink in the harness, so the face keeps the red's hue
-# and saturation and takes the green face's own three lightnesses (#8ff09a,
-# #35b83d, #125a18: 0.75, 0.46, 0.21). Built once at import, so each tone is
-# still a fixed class.
-UP, DOWN = "up", "down"
+# The Trending slab's three tones. UP is the slab's own green. DOWN is the
+# theme's ONE loss red (``theme.NEG_RGB``, audit UI-02) and MIXED its "flat /
+# no signal" neutral (``theme.NEUTRAL_HEX``), so Settings -> Appearance moves
+# them with every other red and grey. Both are tuned for TEXT (pale: lightness
+# ~0.7), and a face drawn from the red itself read pink in the harness, so each
+# face keeps its colour's hue and saturation and takes the green face's own
+# three lightnesses (#8ff09a, #35b83d, #125a18: 0.75, 0.46, 0.21). Built once
+# at import, so each tone is still a fixed class.
+UP, DOWN, MIXED = "up", "down", "mixed"
 _DOWN_ARROW = _RM.ARROW_DOWN
 _FACE_LIGHTNESS = (0.75, 0.46, 0.21)
 
@@ -100,22 +103,31 @@ def _at_lightness(c, light):
     return tuple(round(v * 255) for v in colorsys.hls_to_rgb(h, light, s))
 
 
-_NEG = tuple(_theme.NEG_RGB)
-_NEG_RGBA = f"{_NEG[0]},{_NEG[1]},{_NEG[2]}"
-_DOWN_LIT = " ".join(
-    f"{stop}-[{_rgb(_at_lightness(_NEG, light))}]"
-    for stop, light in zip(("from", "via", "to"), _FACE_LIGHTNESS))
-_DOWN_GLOW = f"drop-shadow-[0_0_14px_rgba({_NEG_RGBA},0.95)]"
-_DOWN_FLOOR = f"from-[rgba({_NEG_RGBA},0.55)]"
-_DOWN_ICON = "trending_down"
+def _tone_from(c, icon):
+    """(lit face, glow, floor, icon) for a slab drawn in the colour ``c``."""
+    c = tuple(c)
+    rgba = f"{c[0]},{c[1]},{c[2]}"
+    face = " ".join(f"{stop}-[{_rgb(_at_lightness(c, light))}]"
+                    for stop, light in zip(("from", "via", "to"),
+                                           _FACE_LIGHTNESS))
+    return (face, f"drop-shadow-[0_0_14px_rgba({rgba},0.95)]",
+            f"from-[rgba({rgba},0.55)]", icon)
+
+
+_TRENDING_TONES = {
+    DOWN: _tone_from(_theme.NEG_RGB, "trending_down"),
+    MIXED: _tone_from(_theme.hex_rgb(_theme.NEUTRAL_HEX), "trending_flat"),
+}
 
 
 def _tones(key, tone):
     """(lit face, glow, floor, icon) for a slab. Only the Trending slab has a
     direction; every other slab, Breakout's Breakdown included, keeps its own."""
-    if key == "trending" and tone == DOWN:
-        return _DOWN_LIT, _DOWN_GLOW, _DOWN_FLOOR, _DOWN_ICON
+    if key == "trending" and tone in _TRENDING_TONES:
+        return _TRENDING_TONES[tone]
     return _LIT[key], _GLOW[key], _FLOOR[key], ICONS[key]
+
+
 # The lit slab's colour on the floor beneath it.
 _FLOOR = {
     "mean_reversion": "from-[rgba(70,130,255,0.55)]",
@@ -148,12 +160,14 @@ _SHAPE_MID = "rounded-[3px]"
 
 _ALL_SLAB = " ".join(sorted(
     {c for v in _GLOW.values() for c in v.split()} | set(_SHADOW.split())
-    | set(_DOWN_GLOW.split())
+    | {c for t in _TRENDING_TONES.values() for c in t[1].split()}
     | set(_RAISE_LIT.split()) | set(_RAISE_DIM.split())))
-# The Trending slab's lit face and floor in either tone, removed before one is
+# The Trending slab's lit face and floor in every tone, removed before one is
 # put back.
-_TRENDING_FACES = f"{_LIT['trending']} {_DOWN_LIT}"
-_TRENDING_FLOORS = f"{_FLOOR['trending']} {_DOWN_FLOOR}"
+_TRENDING_FACES = " ".join(
+    [_LIT["trending"]] + [t[0] for t in _TRENDING_TONES.values()])
+_TRENDING_FLOORS = " ".join(
+    [_FLOOR["trending"]] + [t[2] for t in _TRENDING_TONES.values()])
 _ALL_TEXT = " ".join(sorted({c for v in _TEXT_DIM.values() for c in v.split()}
                             | set(_TEXT_LIT.split())))
 
@@ -207,15 +221,22 @@ def _tip(*parts):
 def regime_strip(reg):
     """``reg`` is ``desk.regime_display``'s dict. ``lit`` is the COMMITTED
     regime's key, or None with no commit; ``tip`` is the tile's hover;
-    ``tone`` is DOWN when the displayed word is a downward trend (▼), else UP."""
+    ``tone`` is DOWN for a downward trend (▼), MIXED for a trend with no named
+    direction, else UP."""
     r = reg if isinstance(reg, dict) else {}
     key = r.get("committed_label")
     line = str(r.get("line") or r.get("word") or "").strip()
-    down = _RM.regime_arrow(r.get("word")) == _DOWN_ARROW
+    word = r.get("word")
+    if _RM.regime_arrow(word) == _DOWN_ARROW:
+        tone = DOWN
+    elif _RM.regime_mixed(word):
+        tone = MIXED
+    else:
+        tone = UP
     return {"lit": key if key in ORDER else None,
             "tip": (_tip(line, str(r.get("tip") or "")) if line else "")
             or NO_READING,
-            "tone": DOWN if down else UP}
+            "tone": tone}
 
 
 def sweep(lit):

@@ -15,10 +15,12 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
   with a falling-line picture. The red is the theme's ONE loss red's hue
   (`theme.NEG_RGB`) at the green slab's own three lightnesses, so Settings ->
   Appearance moves it. A trend with no named direction (`Trending · mixed`)
-  stays green; Breakout's Breakdown keeps Breakout's gold. A turn from up to
-  down recolours the lit slab in place, without a sweep.
-- **Verified** in the page harness with a seeded `Softening` regime; nothing
-  else on the page changes.
+  is the theme's `[semantic] neutral` drawn the same way, with a flat line:
+  once the colour carries the direction, green would claim an up trend the
+  service refused to name. Breakout's Breakdown keeps Breakout's gold. A turn
+  in direction recolours the lit slab in place, without a sweep.
+- **Verified** in the page harness with seeded `Softening`, `Firming` and bare
+  `Trending` regimes; nothing else on the page changes.
 
 **Prior —** 2026-12-07 (**A freeze log for the web app: a stuck event loop now says where it is stuck.**)
 

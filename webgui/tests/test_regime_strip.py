@@ -42,12 +42,15 @@ def test_the_committed_regime_is_lit_and_the_direction_is_in_the_hover():
 @pytest.mark.parametrize("word, tone", [
     ("Rallying", "up"), ("Firming", "up"),
     ("Retreating", "down"), ("Softening", "down"),
-    ("Trending", "up"),          # mixed: the slab keeps its own green
+    ("Trending", "mixed"),
 ])
 def test_the_trending_slab_takes_its_directions_colour(word, tone):
     """By request (2026-12-08): the lit Trending slab is green when the trend
     is up and red when it is down. The rising-line picture was the same in a
-    selloff, so a down trend read as an up one at a glance."""
+    selloff, so a down trend read as an up one at a glance. A trend with no
+    named direction ("Trending · mixed") is neutral, also by request: once the
+    colour carries the direction, a green slab would claim an up trend the
+    service refused to name."""
     f = RS.regime_strip({"word": word, "line": word,
                          "committed_label": "trending"})
     assert f["tone"] == tone
@@ -82,8 +85,40 @@ def test_the_down_slab_is_the_themes_loss_red():
     assert f"rgba({r},{g},{b},0.55)" in floor
     assert icon == "trending_down"
     up = RS._tones("trending", RS.UP)
+    assert RS._tones("trending", "junk") == up
     assert up == (RS._LIT["trending"], RS._GLOW["trending"],
                   RS._FLOOR["trending"], "trending_up")
+
+
+def test_the_mixed_slab_is_the_themes_neutral_with_a_flat_line():
+    """Neutral is the theme's ``[semantic] neutral`` ("flat / no signal"),
+    shaded like the red: its hue at the green face's three lightnesses."""
+    import colorsys
+    import re
+    from pages.options import theme
+    r, g, b = theme.hex_rgb(theme.NEUTRAL_HEX)
+    lit, glow, floor, icon = RS._tones("trending", RS.MIXED)
+    want_hue = colorsys.rgb_to_hls(r / 255, g / 255, b / 255)[0]
+    stops = re.findall(r"(from|via|to)-\[rgb\((\d+),(\d+),(\d+)\)\]", lit)
+    assert [s[0] for s in stops] == ["from", "via", "to"]
+    for (_stop, *rgb), want in zip(stops, RS._FACE_LIGHTNESS):
+        h, light, _s = colorsys.rgb_to_hls(*(int(v) / 255 for v in rgb))
+        assert abs(light - want) < 0.01
+        assert min(abs(h - want_hue), 1 - abs(h - want_hue)) < 0.01
+    assert f"rgba({r},{g},{b}," in glow and f"rgba({r},{g},{b}," in floor
+    assert icon == "trending_flat"
+    # Distinct from both directions, and only the Trending slab has it.
+    assert lit not in (RS._tones("trending", RS.UP)[0],
+                       RS._tones("trending", RS.DOWN)[0])
+    assert RS._tones("choppy", RS.MIXED) == RS._tones("choppy", RS.UP)
+
+
+def test_a_mixed_trend_from_the_desks_own_display_is_neutral():
+    from pages import desk
+    reg = desk.regime_display({"label": "Trending",
+                               "committed_label": "trending",
+                               "confidence": 0.6, "direction": 0})
+    assert RS.regime_strip(reg)["tone"] == RS.MIXED
 
 
 def test_a_down_trend_from_the_desks_own_display_is_red():
