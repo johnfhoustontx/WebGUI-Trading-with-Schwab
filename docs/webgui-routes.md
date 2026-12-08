@@ -1516,7 +1516,10 @@ a dark lip along the bottom for the slab's thickness, inset side shading,
 chamfered outer ends (`clip-path`), and on the lit slab a `drop-shadow` glow
 (a filter, so it follows the chamfer) and a blurred reflection on the floor.
 Each slab stacks its dim and lit faces and the sweep fades the lit face's
-opacity, because a gradient cannot be transitioned. The lit panel is the service's COMMITTED regime, even
+opacity, because a gradient cannot be transitioned. Since 2026-12-08 the lit
+Trending slab wears its direction (`regime_strip._tones`): green up, and down
+(the displayed word's arrow is ▼) the theme's loss-red hue at the green's own
+lightnesses with a `trending_down` icon; a turn recolours in place, no sweep. The lit panel is the service's COMMITTED regime, even
 when `unclear` is set; the unclear shell, with no commit, lights none. Each
 regime's lit and dim tones are fixed classes. The highlight SWEEPS: a
 `ui.timer` steps it across all five every `SWEEP_STEP_SEC` (0.3 s), then

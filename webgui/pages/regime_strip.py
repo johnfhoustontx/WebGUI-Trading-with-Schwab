@@ -23,10 +23,20 @@ lit face's opacity (a gradient itself cannot be transitioned).
 Which regime is lit follows the COMMITTED regime even when ``unclear`` is set,
 for the reason ``console_regime.regime_name`` states: ``unclear`` withholds a
 weak sample's confidence, never a regime still in force.
+
+The lit Trending slab wears its direction (by request, 2026-12-08): its own
+green when the trend is up, and the theme's loss red with a falling line when
+it is down. Its rising-line picture was the same in a selloff, so a down trend
+read as an up one at a glance. A trend the service names no direction for
+(``Trending · mixed``) keeps the green; the hover still says "mixed".
 """
+import colorsys
+
 from nicegui import ui
 
+from pages import regime_mix as _RM
 from pages import ui_guard
+from pages.options import theme as _theme
 from shared import console_read as _cr
 
 # The reference's order, left to right. It is not ``console_read.REGIME_ORDER``
@@ -67,6 +77,45 @@ _GLOW = {
     "crisis": "drop-shadow-[0_0_14px_rgba(255,140,60,0.95)]",
 }
 _SHADOW = "drop-shadow-[0_6px_6px_rgba(0,0,0,0.7)]"   # a dim slab on the floor
+
+# The Trending slab's two tones. DOWN is drawn from the theme's ONE loss red
+# (``theme.NEG_RGB``, audit UI-02), so Settings -> Appearance moves it with
+# every other red. That red is tuned for TEXT (pale: lightness ~0.72), and a
+# face drawn from it read pink in the harness, so the face keeps the red's hue
+# and saturation and takes the green face's own three lightnesses (#8ff09a,
+# #35b83d, #125a18: 0.75, 0.46, 0.21). Built once at import, so each tone is
+# still a fixed class.
+UP, DOWN = "up", "down"
+_DOWN_ARROW = _RM.ARROW_DOWN
+_FACE_LIGHTNESS = (0.75, 0.46, 0.21)
+
+
+def _rgb(c):
+    return f"rgb({c[0]},{c[1]},{c[2]})"
+
+
+def _at_lightness(c, light):
+    """``c`` with its hue and saturation kept and its HLS lightness set."""
+    h, _l, s = colorsys.rgb_to_hls(*(v / 255 for v in c))
+    return tuple(round(v * 255) for v in colorsys.hls_to_rgb(h, light, s))
+
+
+_NEG = tuple(_theme.NEG_RGB)
+_NEG_RGBA = f"{_NEG[0]},{_NEG[1]},{_NEG[2]}"
+_DOWN_LIT = " ".join(
+    f"{stop}-[{_rgb(_at_lightness(_NEG, light))}]"
+    for stop, light in zip(("from", "via", "to"), _FACE_LIGHTNESS))
+_DOWN_GLOW = f"drop-shadow-[0_0_14px_rgba({_NEG_RGBA},0.95)]"
+_DOWN_FLOOR = f"from-[rgba({_NEG_RGBA},0.55)]"
+_DOWN_ICON = "trending_down"
+
+
+def _tones(key, tone):
+    """(lit face, glow, floor, icon) for a slab. Only the Trending slab has a
+    direction; every other slab, Breakout's Breakdown included, keeps its own."""
+    if key == "trending" and tone == DOWN:
+        return _DOWN_LIT, _DOWN_GLOW, _DOWN_FLOOR, _DOWN_ICON
+    return _LIT[key], _GLOW[key], _FLOOR[key], ICONS[key]
 # The lit slab's colour on the floor beneath it.
 _FLOOR = {
     "mean_reversion": "from-[rgba(70,130,255,0.55)]",
@@ -99,7 +148,12 @@ _SHAPE_MID = "rounded-[3px]"
 
 _ALL_SLAB = " ".join(sorted(
     {c for v in _GLOW.values() for c in v.split()} | set(_SHADOW.split())
+    | set(_DOWN_GLOW.split())
     | set(_RAISE_LIT.split()) | set(_RAISE_DIM.split())))
+# The Trending slab's lit face and floor in either tone, removed before one is
+# put back.
+_TRENDING_FACES = f"{_LIT['trending']} {_DOWN_LIT}"
+_TRENDING_FLOORS = f"{_FLOOR['trending']} {_DOWN_FLOOR}"
 _ALL_TEXT = " ".join(sorted({c for v in _TEXT_DIM.values() for c in v.split()}
                             | set(_TEXT_LIT.split())))
 
@@ -152,13 +206,16 @@ def _tip(*parts):
 
 def regime_strip(reg):
     """``reg`` is ``desk.regime_display``'s dict. ``lit`` is the COMMITTED
-    regime's key, or None with no commit; ``tip`` is the tile's hover."""
+    regime's key, or None with no commit; ``tip`` is the tile's hover;
+    ``tone`` is DOWN when the displayed word is a downward trend (▼), else UP."""
     r = reg if isinstance(reg, dict) else {}
     key = r.get("committed_label")
     line = str(r.get("line") or r.get("word") or "").strip()
+    down = _RM.regime_arrow(r.get("word")) == _DOWN_ARROW
     return {"lit": key if key in ORDER else None,
             "tip": (_tip(line, str(r.get("tip") or "")) if line else "")
-            or NO_READING}
+            or NO_READING,
+            "tone": DOWN if down else UP}
 
 
 def sweep(lit):
@@ -201,7 +258,7 @@ def mount(tile_classes, title_classes, title, tip_props, on_click):
         tip = ui.tooltip(NO_READING).props(tip_props)
     tile.on("click", on_click)
     handle = {"slabs": slabs, "tip": tip, "lit": None, "shown": None,
-              "queue": [], "painted": False}
+              "queue": [], "painted": False, "tone": UP}
 
     @ui_guard.guard
     def _step():
@@ -221,26 +278,43 @@ def _light(handle, key):
     if handle["shown"] == key:
         return
     for k in {handle["shown"], key} - {None}:
-        slab, lit, floor, words = handle["slabs"][k]
-        on = k == key
-        slab.classes(remove=_ALL_SLAB,
-                     add=f"{_GLOW[k] if on else _SHADOW} "
-                         f"{_RAISE_LIT if on else _RAISE_DIM}")
-        for layer in (lit, floor):
-            layer.classes(remove="opacity-0 opacity-100",
-                          add="opacity-100" if on else "opacity-0")
-        for w in words:
-            w.classes(remove=_ALL_TEXT,
-                      add=_TEXT_LIT if on else _TEXT_DIM[k])
+        _style(handle, k, k == key)
     handle["shown"] = key
+
+
+def _style(handle, k, on):
+    """One slab, lit or dim, in the handle's current tone."""
+    slab, lit, floor, (icon, *words) = handle["slabs"][k]
+    face, glow, glow_floor, picture = _tones(k, handle.get("tone", UP))
+    slab.classes(remove=_ALL_SLAB,
+                 add=f"{glow if on else _SHADOW} "
+                     f"{_RAISE_LIT if on else _RAISE_DIM}")
+    if k == "trending":
+        # Only this slab changes colour; the others keep their one face.
+        lit.classes(remove=_TRENDING_FACES, add=face)
+        floor.classes(remove=_TRENDING_FLOORS, add=glow_floor)
+    for layer in (lit, floor):
+        layer.classes(remove="opacity-0 opacity-100",
+                      add="opacity-100" if on else "opacity-0")
+    # A dim slab wears its own picture; only a lit down trend's line falls.
+    icon.name = picture if on else ICONS[k]
+    for w in (icon, *words):
+        w.classes(remove=_ALL_TEXT,
+                  add=_TEXT_LIT if on else _TEXT_DIM[k])
 
 
 def paint(handle, facts):
     """Repaint from ``regime_strip``'s facts. A first paint, or a changed
-    commit, runs the sweep; any other repaint changes only the hover."""
+    commit, runs the sweep; a turn in the trend's direction recolours the lit
+    slab in place; any other repaint changes only the hover."""
     handle["tip"].text = facts["tip"]
     lit = facts["lit"]
+    tone = facts.get("tone", UP)
+    turned = tone != handle.get("tone", UP)
+    handle["tone"] = tone
     if handle["painted"] and lit == handle["lit"]:
+        if turned and handle["shown"] is not None:
+            _style(handle, handle["shown"], True)
         return
     handle["painted"] = True
     handle["lit"] = lit

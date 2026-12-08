@@ -35,7 +35,63 @@ def test_the_committed_regime_is_lit_and_the_direction_is_in_the_hover():
     f = RS.regime_strip({"word": "Rallying", "line": "▲ Rallying",
                          "tip": "Follow it.", "committed_label": "trending",
                          "unclear": False})
-    assert f == {"lit": "trending", "tip": "▲ Rallying. Follow it."}
+    assert f == {"lit": "trending", "tip": "▲ Rallying. Follow it.",
+                 "tone": RS.UP}
+
+
+@pytest.mark.parametrize("word, tone", [
+    ("Rallying", "up"), ("Firming", "up"),
+    ("Retreating", "down"), ("Softening", "down"),
+    ("Trending", "up"),          # mixed: the slab keeps its own green
+])
+def test_the_trending_slab_takes_its_directions_colour(word, tone):
+    """By request (2026-12-08): the lit Trending slab is green when the trend
+    is up and red when it is down. The rising-line picture was the same in a
+    selloff, so a down trend read as an up one at a glance."""
+    f = RS.regime_strip({"word": word, "line": word,
+                         "committed_label": "trending"})
+    assert f["tone"] == tone
+
+
+def test_only_the_trending_slab_has_a_direction_colour():
+    """Breakdown is the Breakout slab's down word; it keeps Breakout's gold."""
+    f = RS.regime_strip({"word": "Breakdown", "line": "Breakdown",
+                         "committed_label": "breakout"})
+    assert f["tone"] == RS.UP
+    assert RS._tones("breakout", RS.DOWN) == RS._tones("breakout", RS.UP)
+
+
+def test_the_down_slab_is_the_themes_loss_red():
+    """Profit / loss and up / down take the ONE semantic pair (audit UI-02),
+    so Settings -> Appearance moves this red with every other one."""
+    import colorsys
+    import re
+    from pages.options import theme
+    r, g, b = theme.NEG_RGB
+    lit, glow, floor, icon = RS._tones("trending", RS.DOWN)
+    # The face keeps the red's hue, at the green face's three lightnesses
+    # (the text-tuned red itself read pink as a face).
+    neg_hue = colorsys.rgb_to_hls(r / 255, g / 255, b / 255)[0]
+    stops = re.findall(r"(from|via|to)-\[rgb\((\d+),(\d+),(\d+)\)\]", lit)
+    assert [s[0] for s in stops] == ["from", "via", "to"]
+    for (_stop, *rgb), want in zip(stops, RS._FACE_LIGHTNESS):
+        h, light, _s = colorsys.rgb_to_hls(*(int(v) / 255 for v in rgb))
+        assert abs(light - want) < 0.01
+        assert min(abs(h - neg_hue), 1 - abs(h - neg_hue)) < 0.01
+    assert f"rgba({r},{g},{b},0.95)" in glow
+    assert f"rgba({r},{g},{b},0.55)" in floor
+    assert icon == "trending_down"
+    up = RS._tones("trending", RS.UP)
+    assert up == (RS._LIT["trending"], RS._GLOW["trending"],
+                  RS._FLOOR["trending"], "trending_up")
+
+
+def test_a_down_trend_from_the_desks_own_display_is_red():
+    from pages import desk
+    reg = desk.regime_display({"label": "Softening",
+                               "committed_label": "trending",
+                               "confidence": 0.6, "direction": -1})
+    assert RS.regime_strip(reg)["tone"] == RS.DOWN
 
 
 def test_a_weak_sample_keeps_the_committed_regime_lit():
@@ -101,7 +157,63 @@ class _Timer:
 
 def _handle():
     return {"slabs": {}, "tip": _Words(), "lit": None, "shown": None,
-            "queue": [], "painted": False, "timer": _Timer()}
+            "queue": [], "painted": False, "timer": _Timer(), "tone": RS.UP}
+
+
+class _Part:
+    """A stand-in element: its class set and, for the icon, its name."""
+    def __init__(self, classes=""):
+        self.cls = set(classes.split())
+        self.name = ""
+
+    def classes(self, add=None, remove=None):
+        self.cls -= set((remove or "").split())
+        self.cls |= set((add or "").split())
+        return self
+
+
+def _slabs():
+    return {k: (_Part(), _Part(), _Part(), (_Part(), _Part(), _Part()))
+            for k in RS.ORDER}
+
+
+def test_a_turn_in_direction_recolours_the_lit_slab_without_a_sweep():
+    """Firming to Softening keeps the committed regime: no sweep, but the lit
+    slab must turn red at once, not at the next change of regime."""
+    h = _handle()
+    h["slabs"] = _slabs()
+    RS.paint(h, {"lit": "trending", "tip": "Firming.", "tone": RS.UP})
+    RS._light(h, "trending")
+    slab, lit, floor, (icon, _n, _g) = h["slabs"]["trending"]
+    assert RS._LIT["trending"].split()[0] in lit.cls
+    assert icon.name == "trending_up"
+
+    h["queue"], h["timer"].on = [], False
+    RS.paint(h, {"lit": "trending", "tip": "Softening.", "tone": RS.DOWN})
+    assert not h["timer"].on and h["queue"] == []
+    down_lit, down_glow, down_floor, _i = RS._tones("trending", RS.DOWN)
+    assert set(down_lit.split()) <= lit.cls
+    assert not set(RS._LIT["trending"].split()) & lit.cls
+    assert set(down_glow.split()) <= slab.cls
+    assert set(down_floor.split()) <= floor.cls
+    assert icon.name == "trending_down"
+    assert "opacity-100" in lit.cls
+
+    # Back up: green again, and the red is gone.
+    RS.paint(h, {"lit": "trending", "tip": "Firming.", "tone": RS.UP})
+    assert not set(down_lit.split()) & lit.cls
+    assert icon.name == "trending_up"
+
+
+def test_a_dim_trending_slab_wears_its_own_picture():
+    h = _handle()
+    h["slabs"] = _slabs()
+    h["tone"] = RS.DOWN
+    RS._light(h, "trending")
+    RS._light(h, "crisis")
+    _s, lit, _f, (icon, _n, _g) = h["slabs"]["trending"]
+    assert "opacity-0" in lit.cls
+    assert icon.name == "trending_up"
 
 
 def test_a_first_paint_and_a_changed_commit_sweep_and_a_repeat_does_not():

@@ -71,7 +71,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 <div class="titleblock">
   <div class="lockup"><svg class="mark" viewBox="0 0 64 64" width="34" height="34" aria-hidden="true"><rect x="5" y="30.75" width="54" height="2.5" rx="1.25" fill="#5d5294"/><path d="M20 11 L32 23 L44 11" fill="none" stroke="#5d5294" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 53 L32 41 L44 53" fill="none" stroke="#5d5294" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="word">NeuralStrike</span></div>
   <h1>Reference Guide</h1>
-  <div class="meta">NeuralStrike · Generated 2026-12-06</div>
+  <div class="meta">NeuralStrike · Generated 2026-12-08</div>
 </div>
 <div class="toc"><span class="toctitle">Contents</span><ul>
 <li><a href="#the-app-in-one-page">The app in one page</a><ul>
@@ -781,7 +781,11 @@ top-left corner and nothing else is printed on it.</p>
 what the market does in it: <strong>Balanced</strong> (two-sided flow), <strong>Whipsaw</strong> (chop, no
 edge), <strong>Trending</strong> (directional persist), <strong>Breakout</strong> (range expansion) and
 <strong>Stressed</strong> (forced selling). The current regime's panel is lit in its own
-colour and the other four are dim. When the page opens, and whenever the regime
+colour and the other four are dim. The Trending panel also shows the
+direction: <strong>green</strong> with a rising line when the trend is up (Rallying,
+Firming), <strong>red</strong> with a falling line when it is down (Retreating, Softening).
+A trend the app names no direction for (<em>Trending · mixed</em> in the hover) stays
+green. When the page opens, and whenever the regime
 changes, the light runs across all five once and then stays on the current one.
 With no regime committed, all five stay dim. Hover the tile for the regime in
 words, with its direction (Rallying, Retreating).</p>
@@ -7429,7 +7433,9 @@ merely running but actually <em>publishing</em>.</p>
 </tbody>
 </table>
 <p>Each card shows online/offline, a health message, and a <strong>Restart</strong> button
-(<code>systemctl --user restart</code>) that stops the component and starts it again. <strong>Every
+(<code>systemctl --user restart</code>; for the public website once it runs as a system unit,
+<code>sudo -n systemctl restart</code> through its one sudoers grant) that stops the component
+and starts it again. <strong>Every
 Restart is confirm-gated</strong>, and the dialog's wording depends on which one: restarting
 <strong>the web app itself</strong> disconnects the page you clicked from, and restarting the
 <strong>Schwab gateway during market hours</strong> takes market data away from the whole stack for

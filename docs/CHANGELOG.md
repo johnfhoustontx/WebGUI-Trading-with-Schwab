@@ -4,7 +4,23 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-07 (**A freeze log for the web app: a stuck event loop now says where it is stuck.**)
+**Last updated:** 2026-12-08 (**The Desk's Trending slab is green when the trend is up and red when it is down.**)
+
+- **Why.** The Regime strip lit the same green slab, with the same rising-line
+  picture, whichever way the market trended: a selloff read as a rally at a
+  glance, and the direction was only in the hover.
+- **What.** `webgui/pages/regime_strip.py`: the lit Trending slab takes its
+  colour from the displayed word's arrow (`regime_mix.regime_arrow`). Up
+  (Rallying, Firming) keeps its green; down (Retreating, Softening) turns red
+  with a falling-line picture. The red is the theme's ONE loss red's hue
+  (`theme.NEG_RGB`) at the green slab's own three lightnesses, so Settings ->
+  Appearance moves it. A trend with no named direction (`Trending · mixed`)
+  stays green; Breakout's Breakdown keeps Breakout's gold. A turn from up to
+  down recolours the lit slab in place, without a sweep.
+- **Verified** in the page harness with a seeded `Softening` regime; nothing
+  else on the page changes.
+
+**Prior —** 2026-12-07 (**A freeze log for the web app: a stuck event loop now says where it is stuck.**)
 
 - **Why.** From about 11:05 the app lagged. It was not memory (no unit throttled,
   4.3 GB free): the app's event-loop thread froze 0.3-2.7 s every few seconds

@@ -231,7 +231,11 @@ The **Regime** tile is five panels in a row, each with its picture, its name and
 what the market does in it: **Balanced** (two-sided flow), **Whipsaw** (chop, no
 edge), **Trending** (directional persist), **Breakout** (range expansion) and
 **Stressed** (forced selling). The current regime's panel is lit in its own
-colour and the other four are dim. When the page opens, and whenever the regime
+colour and the other four are dim. The Trending panel also shows the
+direction: **green** with a rising line when the trend is up (Rallying,
+Firming), **red** with a falling line when it is down (Retreating, Softening).
+A trend the app names no direction for (*Trending · mixed* in the hover) stays
+green. When the page opens, and whenever the regime
 changes, the light runs across all five once and then stays on the current one.
 With no regime committed, all five stay dim. Hover the tile for the regime in
 words, with its direction (Rallying, Retreating).
