@@ -1666,8 +1666,11 @@ def test_a_long_butterfly_priced_for_a_credit_is_not_emitted():
 
 def test_a_long_condor_priced_for_a_credit_is_not_emitted():
     chain = _ladder_chain()
-    # 90P/95P long-short and 105P/110P short-long: 1.0 - 3.0 - 7.0 + 8.0 = -1.0
-    _marks(chain, "putExpDateMap", {"90.0": 1.0, "95.0": 3.0, "105.0": 7.0, "110.0": 8.0})
+    # 90P/95P long-short and 105P/110P short-long: 1.0 - 3.0 - 8.0 + 9.7 = -0.3.
+    # Each put is over its no-arbitrage floor (110P: ~9.59 at 100 with 30 days),
+    # so it is the CONVEXITY that is broken, not one impossible leg; a 110P at 8.0
+    # is now left out of the parse (config/scanner.toml [quote_floor]).
+    _marks(chain, "putExpDateMap", {"90.0": 1.0, "95.0": 3.0, "105.0": 8.0, "110.0": 9.7})
     out = _by_type(ss.build_butterflies_condors(chain, "XYZ", 100.0, 0.28, 5, 90))
     assert "CONDOR_PUT" not in out
     assert out["CONDOR_CALL"]["net_debit"] > 0

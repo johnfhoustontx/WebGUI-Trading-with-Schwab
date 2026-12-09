@@ -96,6 +96,11 @@ DEFAULTS = {
     # builder asks for the same chain again, so the last few are kept. 0 parses
     # every time.
     "parse": {"chains_kept": 4},
+    # A contract priced under its no-arbitrage floor (shared.quotes.below_floor)
+    # by more than the larger of ``tolerance`` dollars a share and
+    # ``tolerance_pct`` percent of the floor is left out of the strategy
+    # builders' parse: no structure is priced off it (SOFI, 2026-12-09).
+    "quote_floor": {"enabled": True, "tolerance": 0.05, "tolerance_pct": 2.0},
 }
 
 load, reset_cache = toml_loader(SCANNER_TOML, DEFAULTS, label="scanner.toml")
@@ -314,4 +319,18 @@ def selection() -> dict:
         usable = (isinstance(value, (int, float)) and not isinstance(value, bool)
                   and math.isfinite(value) and value >= 0)
         out[key] = value if usable else default
+    return out
+
+
+def quote_floor() -> dict:
+    """``{"enabled", "tolerance", "tolerance_pct"}`` for the strategy builders'
+    floor check. A non-boolean switch, or a negative, NaN, infinite or
+    non-number tolerance, reads as the shipped default, each on its own."""
+    sec, default = _section("quote_floor"), DEFAULTS["quote_floor"]
+    on = sec.get("enabled", default["enabled"])
+    out = {"enabled": on if isinstance(on, bool) else default["enabled"]}
+    for key in ("tolerance", "tolerance_pct"):
+        raw = sec.get(key, default[key])
+        ok = not isinstance(raw, bool) and isinstance(raw, (int, float))             and math.isfinite(raw) and raw >= 0
+        out[key] = float(raw) if ok else default[key]
     return out

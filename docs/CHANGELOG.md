@@ -4,7 +4,39 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-08 (**The Desk's Trending slab is green when the trend is up and red when it is down.**)
+**Last updated:** 2026-12-09 (**A price under its no-arbitrage floor is not a market: no idea is priced off it and no Ledger stop fires on it.**)
+
+- **Why.** The 08:40 hourly idea, a SOFI Dec 11 12/12.5/13.5/14 call condor, was
+  booked into the Paper Ledger (50 contracts, $0.142 debit) and stopped at 08:51
+  for -$760, then hidden by a Delete all closed. SOFI only moved 13.21 -> 13.41,
+  inside the condor's body. The deep in-the-money 12 call was priced near
+  1.12-1.19 with its intrinsic value at 1.23-1.41, while OPRA printed it at
+  1.27-1.40 (three trades in 30 minutes); the other three legs traded where the
+  app had them. So the idea posted at less than half the condor's ~0.33 value
+  (86% POP, $36 on $14 risk), and the 08:51 mark said -0.01, which a long condor
+  can never be worth. Repriced the same afternoon on a fresh chain, the Ledger's
+  own code marked it at 0.355.
+- **What.** `shared/quotes.floor_value` / `below_floor`: the European
+  no-arbitrage bound (`S e^(-qT) - K e^(-rT)` for a call, the mirror for a put),
+  which an American option also respects, with an allowance of the larger of a
+  dollar amount and a percent of the floor. The strategy builders' parse
+  (`strategy_scanner._parse_options`) leaves such a contract out, so no Scanner
+  structure, Strategy Finder result or trade idea is built on it
+  (`config/scanner.toml [quote_floor]`: on, $0.05, 2%). A tracked or Ledger mark
+  (`structure_marks.value_from_chains`, also the live Ledger marks) answers
+  `"leg under its floor"`, so the row keeps its last mark and no stop or target
+  fires on it (`config/paper.toml [marks] floor_tolerance` 0.05 /
+  `floor_tolerance_pct` 2.0). A chain with no spot skips both. Settings ->
+  Configuration lists the four values.
+- **Tests.** `options-scanner/tests/test_quote_floor.py` replays the SOFI quotes
+  (the entry and the stop refused, the traded prices kept, a deep $SPX put under
+  intrinsic but over its discounted floor kept). Two fixtures priced a leg under
+  its own floor and now say so: the quarter-point strike test's chain sat at 501
+  with 100 strikes, and the credit-condor test's 110 put was 8.00 at 100 with 30
+  days (floor ~9.59); it now breaks convexity with every leg over its floor.
+  Suites: shared + root, options-scanner, options_svc and webgui all green.
+
+**Prior —** 2026-12-08 (**The Desk's Trending slab is green when the trend is up and red when it is down.**)
 
 - **Why.** The Regime strip lit the same green slab, with the same rising-line
   picture, whichever way the market trended: a selloff read as a rally at a

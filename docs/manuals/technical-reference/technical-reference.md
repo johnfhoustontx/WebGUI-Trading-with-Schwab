@@ -4681,7 +4681,13 @@ followed. `idea_ledger.mark_cycle` then handles each OPEN idea row in order:
    function in `settle_only` mode.
 2. Otherwise **mark** it from real option quotes (`structure_marks.reprice`, the
    tracked structures' per-leg pricer). A mark that cannot be made is **skipped and
-   the row left exactly as it was** - never written as zero.
+   the row left exactly as it was** - never written as zero. That includes a leg
+   priced **under its no-arbitrage floor** (about its intrinsic value: the European
+   bound `S e^(-qT) - K e^(-rT)` for a call, the mirror for a put) by more than the
+   larger of `[marks] floor_tolerance` ($0.05 a share) and `floor_tolerance_pct` (2%
+   of the floor): a stale quote, not a market. The strategy builders drop such a
+   contract before pricing anything (`config/scanner.toml [quote_floor]`, same
+   allowances), so no idea is built on one. A chain with no spot skips the check.
 3. `apply_mark` records `last_mark_pnl` / `last_mark_at`, lowers the worst point, and
    checks the stop (`pnl <= -stop_pnl`) **first**, then the target (`pnl >= target_pnl`);
    each line is inclusive and an unset line never fires.

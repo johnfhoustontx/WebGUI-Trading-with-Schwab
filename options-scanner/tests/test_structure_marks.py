@@ -179,8 +179,10 @@ def test_a_calendar_reads_each_leg_on_its_own_expiration():
 def test_a_quarter_point_strike_is_found():
     """``signal_repricer._leg_mid`` formats the strike to one decimal."""
     legs = [_leg("call", "long", 99.75), _leg("call", "short", 100.25)]
+    # The spot sits by the strikes: under the default 501, a 99.75 call at 1.10
+    # is under its no-arbitrage floor and refused.
     client = _Client({FRONT: _chain(FRONT, calls={"99.75": _c(1.0, 1.2),
-                                                  "100.25": _c(0.7, 0.9)})})
+                                                  "100.25": _c(0.7, 0.9)}, spot=100.0)})
     rep = sm.reprice(_row(legs, -0.25, "BULL_CALL"), client, today=TODAY)
     assert rep["error"] is None and rep["current_value"] == pytest.approx(-0.30)
 

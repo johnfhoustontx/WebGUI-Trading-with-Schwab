@@ -29,9 +29,13 @@ import json
 import pathlib as _pathlib
 import sys as _sys
 
+import options_calculator as _oc
 import signal_repricer as _sr
+from strategy_scanner import chain_div_yield as _chain_div_yield
 
 _sys.path.insert(0, str(_pathlib.Path(__file__).resolve().parents[1]))  # repo root
+from shared import paper_limits as _paper_limits  # noqa: E402
+from shared import quotes as _quotes  # noqa: E402 - the no-arbitrage floor
 from shared import trade_mgmt as _trade_mgmt  # noqa: E402
 from shared.numeric import finite as _real  # noqa: E402 - one shared definition (audit CQ-07)
 
@@ -159,10 +163,31 @@ def reprice(row, client, today=None):
         return _failed("repricing failed")
 
 
-def value_from_chains(row, chains, legs=None):
+def _under_floor(leg, price, chain, now):
+    """Is ``price`` under ``leg``'s no-arbitrage floor (``[marks] floor_tolerance``)?
+    False when the chain has no spot or the expiration cannot be read."""
+    try:
+        years = _oc.expiry_time_to_years(
+            now, datetime.date.fromisoformat(str(leg["expiration"])))
+    except (TypeError, ValueError):
+        return False
+    tolerance, tolerance_pct = _paper_limits.mark_floor_tolerance()
+    return _quotes.below_floor(price, leg["kind"], _sr._chain_spot(chain), leg["strike"],
+                               years, rate=_oc.RISK_FREE_RATE,
+                               div_yield=_chain_div_yield(chain), tolerance=tolerance,
+                               tolerance_pct=tolerance_pct)
+
+
+def value_from_chains(row, chains, legs=None, now=None):
     """``reprice``' mark of ``row`` on chains already in hand, ``{expiration:
-    chain}``, one per leg expiration. PURE. A leg whose chain or quote is
-    missing means no mark (``error`` set), never a partial one.
+    chain}``, one per leg expiration. No fetch; reads the clock (``now``, naive
+    Central, for the floor's time to expiry) and ``[marks]``. A leg whose chain
+    or quote is missing means no mark (``error`` set), never a partial one.
+
+    So does a leg priced under its no-arbitrage floor (``"leg under its
+    floor"``): a stale or broken quote, not a market. On 2026-12-09 one on
+    SOFI's deep in-the-money 12 call marked a call condor at -0.01 while it was
+    worth about 0.30, and the Ledger stopped it out on that mark.
 
     The live Ledger marks (``services/options_svc/ledger_live``) call this with
     chains built from streamed quotes, so a live mark is this arithmetic and not
@@ -178,6 +203,10 @@ def value_from_chains(row, chains, legs=None):
         key = "callExpDateMap" if leg["kind"] == "call" else "putExpDateMap"
         return _quote(chain.get(key), leg["strike"])
 
+    now = now if now is not None else datetime.datetime.now()
+    if any(_under_floor(leg, price_of(leg), chains[leg["expiration"]], now)
+           for leg in legs):
+        return _failed("leg under its floor")
     value = cost_to_close(legs, price_of)
     if value is None:
         return _failed("missing leg quote")

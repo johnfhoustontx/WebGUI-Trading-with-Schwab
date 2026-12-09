@@ -811,7 +811,9 @@ Detail: [options engine invariants](docs/reference/options-engine-invariants.md)
 - A single-leg mark is the OPTION LEG only (`realistic_single_fill`); a covered
   call's `unrealized_pnl` is not the position's economics.
 - A quote or Greek that is not usable is ABSENT: `shared/greeks.py` refuses
-  Schwab's `-999`; a zero bid under a small offer is still a market.
+  Schwab's `-999`; a zero bid under a small offer is still a market. A price
+  under its no-arbitrage floor (`shared.quotes.below_floor`) is not one: the
+  strategy builders' parse drops the contract and a Ledger mark is skipped.
 - Book Greeks are net per position and signed by side; `None` is "not computed",
   never zero; a cross-symbol delta total is a direction, not a hedge ratio.
 - The profit-lock ladder can only RAISE a stop; the peak passed is this cycle's.

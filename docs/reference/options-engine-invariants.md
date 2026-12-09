@@ -1183,6 +1183,22 @@ through it. **A leg with no bid is still a market when its offer is at or under
 spread that has won, and without a mark the position gets no target and no
 profit lock. A zero bid under a larger offer stays unmarked.
 
+**A price under its no-arbitrage floor is not a market either**
+(`shared.quotes.below_floor`; the floor is the European bound, `S e^(-qT) - K e^(-rT)`
+for a call and the mirror for a put, which an American option also respects, so a
+deep $SPX put rightly under its intrinsic value is kept). Two readers ask it: the
+strategy builders' parse (`strategy_scanner._parse_options`, `config/scanner.toml
+[quote_floor]`) leaves the contract out, so no Scanner structure, Finder result or
+trade idea is priced off it; and a tracked or Ledger mark
+(`structure_marks.value_from_chains`, `config/paper.toml [marks] floor_tolerance /
+floor_tolerance_pct`) answers `"leg under its floor"`, so the row keeps its last
+mark and no stop fires. A chain with no spot skips both. The incident: on
+2026-12-09 SOFI's Dec 11 12 call was priced near 1.12-1.19 with its intrinsic value
+at 1.23-1.41, while OPRA printed it at 1.27-1.40 and the other three legs traded
+where the app had them. A 12/12.5/13.5/14 call condor posted at a 0.142 debit
+against a fair ~0.33, was marked at -0.01 eleven minutes later (a long condor is
+never worth less than nothing) and stopped for -$760.
+
 ## Book Greeks are NET per position, and delta is a direction not a hedge ratio
 
 **`signal_repricer.position_greeks(trade, chain)`** returns

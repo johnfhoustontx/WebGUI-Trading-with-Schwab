@@ -29,6 +29,7 @@ import sys as _sys
 
 import commissions as _cm
 import options_calculator as _oc
+import signal_repricer as _sr  # _chain_spot: the ONE read of a chain's spot
 
 _sys.path.insert(0, str(_pathlib.Path(__file__).resolve().parents[1]))  # repo root
 from shared import greeks as _greeks  # noqa: E402
@@ -117,14 +118,23 @@ def extract_options(chain, kind, dte_min, dte_max):
 
 
 def _parse_options(chain, kind, dte_min, dte_max):
-    """The parse itself, uncached."""
+    """The parse itself, uncached.
+
+    A contract whose price is under its no-arbitrage floor is left out
+    (``config/scanner.toml [quote_floor]``): that price is a stale or broken
+    quote, and every structure priced off it is fiction. On 2026-12-09 a stale
+    mark on SOFI's deep in-the-money 12 call posted a call condor at less than
+    half its value. A chain with no spot skips the check."""
     key = "callExpDateMap" if kind == "call" else "putExpDateMap"
     div_yield = chain_div_yield(chain)
+    floor_cfg = _scfg.quote_floor()
+    spot = _sr._chain_spot(chain) if floor_cfg["enabled"] else None
     out = {}
     for exp_key, strikes in (chain.get(key) or {}).items():
         exp_str, dte = exp_key.split(":")[0], int(float(exp_key.split(":")[1]))
         if not (dte_min <= dte <= dte_max):
             continue
+        years = _years_to_expiry(exp_str) if spot is not None else None
         sd = {}
         for sk, contracts in strikes.items():
             if not contracts:
@@ -132,9 +142,15 @@ def _parse_options(chain, kind, dte_min, dte_max):
             c = contracts[0]
             if c.get("delta") is None:
                 continue
+            mark = _norm_mark(c)
+            if spot is not None and _quotes.below_floor(
+                    mark, kind, spot, float(sk), years, rate=_oc.RISK_FREE_RATE,
+                    div_yield=div_yield, tolerance=floor_cfg["tolerance"],
+                    tolerance_pct=floor_cfg["tolerance_pct"]):
+                continue
             sd[float(sk)] = {
                 "strike": float(sk), "delta": c.get("delta"),
-                "mark": _norm_mark(c), "bid": c.get("bid") or 0, "ask": c.get("ask") or 0,
+                "mark": mark, "bid": c.get("bid") or 0, "ask": c.get("ask") or 0,
                 "theta": c.get("theta") or 0, "vega": c.get("vega") or 0,
                 "gamma": c.get("gamma") or 0, "iv": c.get("volatility") or 0,
                 "volume": c.get("totalVolume") or 0, "oi": c.get("openInterest") or 0,

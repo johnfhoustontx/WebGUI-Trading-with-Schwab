@@ -49,6 +49,15 @@ zero_bid_max_ask = 0.25
 # answers from its own store (config/marketdata.toml). An entry or a close is
 # always priced from a chain fetched at that moment, whatever this says.
 chain_max_age_sec = 45
+# A leg priced UNDER what it must be worth whatever its volatility (its
+# no-arbitrage floor: about its intrinsic value) is a stale or broken quote, not
+# a market, and the position is left unmarked for that cycle rather than stopped
+# on it. On 2026-12-09 a stale quote on SOFI's deep in-the-money 12 call marked
+# a call condor at -0.01 and stopped it out while it was worth about 0.30. A
+# price may sit under the floor by the larger of these before it is refused:
+# dollars a share, and percent of the floor. Read at each mark.
+floor_tolerance = 0.05
+floor_tolerance_pct = 2.0
 
 [live_marks]
 # The Paper Ledger's open trades marked from the option stream every few seconds

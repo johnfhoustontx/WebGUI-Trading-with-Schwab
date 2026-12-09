@@ -325,6 +325,23 @@ _SCANNER = ConfigFile(
                   "this many are parsed once and shared. 0 parses every time.",
                   kind="int", min=0, max=64, step=1),
         )),
+        Section("Prices under their floor",
+                "An option can never be worth less than about its intrinsic value. "
+                "A contract priced under that is a stale or broken quote, and the "
+                "strategy builders leave it out, so no trade, idea or Finder "
+                "result is priced off it.", (
+            Field("quote_floor.enabled", "Leave out contracts priced under their floor",
+                  "Off: every quote is used as it comes.", kind="bool"),
+            Field("quote_floor.tolerance", "How far under, in dollars",
+                  "A price may sit this many dollars a share under its floor "
+                  "before the contract is left out, or the percent below if that "
+                  "is more.",
+                  kind="float", unit="$ per share", min=0.0, max=5.0, step=0.01),
+            Field("quote_floor.tolerance_pct", "How far under, in percent",
+                  "A price may sit this percent of its floor under it before the "
+                  "contract is left out, or the dollars above if that is more.",
+                  kind="float", unit="%", min=0.0, max=50.0, step=0.5),
+        )),
     ),
 )
 
@@ -2017,6 +2034,18 @@ _PAPER = ConfigFile(
                   "priced that cycle. 0 never prices a leg with no bid. Applies "
                   "at once.",
                   kind="money", min=0, max=5, step=0.05, restart=()),
+            Field("marks.floor_tolerance", "Leg under its floor: dollars allowed",
+                  "A leg priced under what it must be worth (about its intrinsic "
+                  "value) is a stale quote, and the position is not priced that "
+                  "cycle rather than stopped on it. A price may sit this many "
+                  "dollars a share under, or the percent below if that is more. "
+                  "Applies at once.",
+                  kind="float", unit="$ per share", min=0.0, max=5.0, step=0.01,
+                  restart=()),
+            Field("marks.floor_tolerance_pct", "Leg under its floor: percent allowed",
+                  "The same allowance as a percent of the floor; the larger of "
+                  "the two is used. Applies at once.",
+                  kind="float", unit="%", min=0.0, max=50.0, step=0.5, restart=()),
         )),
         Section("Live Paper Ledger marks",
                 "In the regular session the Ledger's open trades are priced from "

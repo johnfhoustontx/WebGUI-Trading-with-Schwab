@@ -263,3 +263,31 @@ def test_live_marks_keeps_the_good_keys_beside_a_bad_one(monkeypatch):
 def test_live_marks_with_no_section_is_the_defaults(monkeypatch):
     monkeypatch.setattr(pl, "load", lambda: {})
     assert pl.live_marks() == pl.DEFAULTS["live_marks"]
+
+
+# --- the no-arbitrage floor on a mark (SOFI condor, 2026-12-09) --------------
+
+def test_the_mark_floor_tolerance_ships_at_five_cents_or_two_percent():
+    from shared import paper_limits
+    assert paper_limits.mark_floor_tolerance() == (0.05, 2.0)
+
+
+def test_the_shipped_marks_table_matches_the_defaults():
+    import tomllib
+
+    from repo_paths import PAPER_TOML
+    shipped = tomllib.loads(PAPER_TOML.read_text(encoding="utf-8"))["marks"]
+    assert shipped == pl.DEFAULTS["marks"]
+
+
+def test_an_unusable_mark_floor_tolerance_reads_as_the_default(monkeypatch):
+    from shared import paper_limits
+    for bad in (-1, float("nan"), float("inf"), "0.1", True, None):
+        monkeypatch.setattr(paper_limits, "load", lambda b=bad: {
+            "marks": {"floor_tolerance": b, "floor_tolerance_pct": b}})
+        assert paper_limits.mark_floor_tolerance() == (0.05, 2.0), bad
+    monkeypatch.setattr(paper_limits, "load", lambda: {
+        "marks": {"floor_tolerance": 0, "floor_tolerance_pct": 10}})
+    assert paper_limits.mark_floor_tolerance() == (0.0, 10.0)
+    monkeypatch.setattr(paper_limits, "load", lambda: {"marks": "oops"})
+    assert paper_limits.mark_floor_tolerance() == (0.05, 2.0)

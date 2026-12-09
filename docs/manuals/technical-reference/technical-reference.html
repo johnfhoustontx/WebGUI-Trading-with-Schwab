@@ -71,7 +71,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 <div class="titleblock">
   <div class="lockup"><svg class="mark" viewBox="0 0 64 64" width="34" height="34" aria-hidden="true"><rect x="5" y="30.75" width="54" height="2.5" rx="1.25" fill="#5d5294"/><path d="M20 11 L32 23 L44 11" fill="none" stroke="#5d5294" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 53 L32 41 L44 53" fill="none" stroke="#5d5294" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="word">NeuralStrike</span></div>
   <h1>Technical Reference</h1>
-  <div class="meta">NeuralStrike · Generated 2026-12-06</div>
+  <div class="meta">NeuralStrike · Generated 2026-12-09</div>
 </div>
 <div class="toc"><span class="toctitle">Contents</span><ul>
 <li><a href="#about-this-document">About this document</a><ul>
@@ -972,6 +972,10 @@ GEX collection and the raw feed</em> below).</p>
 <tr>
 <td><code>systemctl --user restart trading-prod-options_svc</code></td>
 <td>One component. This is exactly what the Status page's Restart button runs.</td>
+</tr>
+<tr>
+<td><code>sudo systemctl restart trading-prod-webgui_live</code></td>
+<td>The public website once the owner has installed it as a system unit under its own user: it is then outside the target above, and promote, Restart and Stop All Services reach it through one sudoers grant.</td>
 </tr>
 <tr>
 <td><code>journalctl --user -u trading-prod-webgui -f</code></td>
@@ -7826,7 +7830,13 @@ followed. <code>idea_ledger.mark_cycle</code> then handles each OPEN idea row in
    function in <code>settle_only</code> mode.</li>
 <li>Otherwise <strong>mark</strong> it from real option quotes (<code>structure_marks.reprice</code>, the
    tracked structures' per-leg pricer). A mark that cannot be made is <strong>skipped and
-   the row left exactly as it was</strong> - never written as zero.</li>
+   the row left exactly as it was</strong> - never written as zero. That includes a leg
+   priced <strong>under its no-arbitrage floor</strong> (about its intrinsic value: the European
+   bound <code>S e^(-qT) - K e^(-rT)</code> for a call, the mirror for a put) by more than the
+   larger of <code>[marks] floor_tolerance</code> ($0.05 a share) and <code>floor_tolerance_pct</code> (2%
+   of the floor): a stale quote, not a market. The strategy builders drop such a
+   contract before pricing anything (<code>config/scanner.toml [quote_floor]</code>, same
+   allowances), so no idea is built on one. A chain with no spot skips the check.</li>
 <li><code>apply_mark</code> records <code>last_mark_pnl</code> / <code>last_mark_at</code>, lowers the worst point, and
    checks the stop (<code>pnl &lt;= -stop_pnl</code>) <strong>first</strong>, then the target (<code>pnl &gt;= target_pnl</code>);
    each line is inclusive and an unset line never fires.</li>

@@ -252,3 +252,16 @@ max_open_per_family_tracked = 10
 # per autoscan, 386 per Strategy Finder scan. Each kept chain stays in memory
 # until a newer one pushes it out. 0 parses every time.
 chains_kept = 4
+
+[quote_floor]
+# The strategy builders (the Scanner's other structures and directional tab, the
+# Strategy Finder, the hourly trade idea) leave out a contract priced UNDER what
+# it must be worth whatever its volatility: its no-arbitrage floor, about its
+# intrinsic value. Such a price is a stale or broken quote. On 2026-12-09 one on
+# SOFI's deep in-the-money 12 call posted a call condor at less than half its
+# value. Edit + restart options_svc.
+enabled = true
+# A price may sit under the floor by the larger of these before the contract is
+# left out: dollars a share, and percent of the floor.
+tolerance = 0.05
+tolerance_pct = 2.0

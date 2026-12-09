@@ -46,7 +46,11 @@ DEFAULTS = {
     # this many dollars a share: the option is nearly worthless, which is what
     # the long leg of a winning spread looks like near expiry. Above it, a zero
     # bid is a broken quote and the position is left unmarked for that cycle.
-    "marks": {"zero_bid_max_ask": 0.25, "chain_max_age_sec": 45},
+    # A leg priced under its no-arbitrage floor (shared.quotes.below_floor) by
+    # more than the larger of floor_tolerance dollars a share and
+    # floor_tolerance_pct percent of the floor is not a market for a mark.
+    "marks": {"zero_bid_max_ask": 0.25, "chain_max_age_sec": 45,
+              "floor_tolerance": 0.05, "floor_tolerance_pct": 2.0},
     # The Paper Ledger marked live from the option stream (options_svc/ledger_live).
     "live_marks": {
         "enabled": True,
@@ -118,6 +122,20 @@ def zero_bid_max_ask() -> float:
         return DEFAULTS["marks"]["zero_bid_max_ask"]
     val = float(raw)
     return val if math.isfinite(val) and val >= 0 else DEFAULTS["marks"]["zero_bid_max_ask"]
+
+
+def mark_floor_tolerance() -> tuple:
+    """``(dollars, percent)``: how far under its no-arbitrage floor a leg's price
+    may sit and still be marked (``shared.quotes.below_floor``). A negative, NaN,
+    infinite or non-number value reads as the shipped default, each on its own."""
+    sec = load().get("marks")
+    sec = sec if isinstance(sec, dict) else {}
+    out = []
+    for key in ("floor_tolerance", "floor_tolerance_pct"):
+        raw, default = sec.get(key), DEFAULTS["marks"][key]
+        ok = not isinstance(raw, bool) and isinstance(raw, (int, float))             and math.isfinite(raw) and raw >= 0
+        out.append(float(raw) if ok else default)
+    return tuple(out)
 
 
 def mark_chain_max_age_sec() -> int:

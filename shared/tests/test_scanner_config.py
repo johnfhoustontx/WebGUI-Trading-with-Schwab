@@ -297,3 +297,30 @@ def test_the_long_grades_list_is_a_fresh_one_each_call():
 def test_only_a_real_boolean_switches_tracking(monkeypatch, bad):
     monkeypatch.setattr(sc, "load", lambda: {"capture": {"tracked": bad}})
     assert sc.capture_tracked_enabled() is True
+
+
+# --- [quote_floor]: a contract priced under its no-arbitrage floor ------------
+
+def test_the_quote_floor_ships_on_at_five_cents_or_two_percent():
+    assert sc.quote_floor() == {"enabled": True, "tolerance": 0.05,
+                                "tolerance_pct": 2.0}
+
+
+def test_the_shipped_quote_floor_table_matches_the_defaults():
+    import tomllib
+
+    from repo_paths import SCANNER_TOML
+    shipped = tomllib.loads(SCANNER_TOML.read_text(encoding="utf-8"))["quote_floor"]
+    assert shipped == sc.DEFAULTS["quote_floor"]
+
+
+def test_an_unusable_quote_floor_value_reads_as_the_default(monkeypatch):
+    for bad in (-1, float("nan"), float("inf"), "0.1", None):
+        monkeypatch.setattr(sc, "load", lambda b=bad: {"quote_floor": {
+            "enabled": b, "tolerance": b, "tolerance_pct": b}})
+        assert sc.quote_floor() == sc.DEFAULTS["quote_floor"], bad
+    monkeypatch.setattr(sc, "load", lambda: {"quote_floor": {
+        "enabled": False, "tolerance": 0, "tolerance_pct": 5}})
+    assert sc.quote_floor() == {"enabled": False, "tolerance": 0.0, "tolerance_pct": 5.0}
+    monkeypatch.setattr(sc, "load", lambda: {"quote_floor": 5})
+    assert sc.quote_floor() == sc.DEFAULTS["quote_floor"]
