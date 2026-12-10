@@ -37,6 +37,7 @@ from nicegui import ui
 from pages import regime_mix as _RM
 from pages import ui_guard
 from pages.fmt import num as _finite  # the ONE copy (pages/fmt.py)
+from pages.fmt import plain as _plain
 from pages.options import theme as _theme
 from shared import console_read as _cr
 from shared import regime_slabs as _SL
@@ -59,7 +60,8 @@ def _stops(colours):
 
 
 def _rgba(c):
-    return f"rgba({c[0]},{c[1]},{c[2]},{c[3]:g})"
+    # The alpha is a setting printed as it is (0.95, not 0.950000).
+    return f"rgba({c[0]},{c[1]},{c[2]},{_plain(c[3])})"
 
 
 def _glow(c):

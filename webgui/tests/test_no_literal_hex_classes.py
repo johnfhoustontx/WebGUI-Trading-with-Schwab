@@ -37,7 +37,6 @@ CEILING = {
     "pages/options/simulator.py": 2,
     "pages/options/swing.py": 3,
     "pages/options/theme.py": 4,
-    "pages/regime_strip.py": 35,
     "pages/session_clock.py": 4,
     "pages/structure.py": 4,
     "pages/terminal_theme.py": 16,
