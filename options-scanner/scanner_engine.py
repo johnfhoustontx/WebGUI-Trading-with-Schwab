@@ -2489,6 +2489,18 @@ def run_full_scan(client, symbols=None, account_size=100000, max_risk_pct=0.05,
                              f"{len(_scored) - len(_kept)} single-leg candidates "
                              f"removed for {symbol} (IV Rank "
                              f"{iv_data.get('iv_rank')})")
+                # Earnings: FLAG, never drop. The same two questions the
+                # structures pass asks below (``_spans``), on this window's name
+                # and the row's own DTE. Without the flag a single option held
+                # through a report reached the trade idea with nothing for its
+                # earnings check (``trade_idea._spans_earnings``) to read.
+                _e = earnings_by_symbol.get(symbol)
+                if _e:
+                    for s in _kept:
+                        if (earnings_gate_applies(_win_type, s.get("dte"))
+                                and check_earnings_conflict(
+                                    _e, _ssn.latest_expiration(s))):
+                            s["spans_earnings"], s["earnings_date"] = True, _e
                 if bucket_d is not None:
                     # `built` counts what reached the gates, i.e. the SCORED
                     # rows: `score_all` returns one row per candidate (it

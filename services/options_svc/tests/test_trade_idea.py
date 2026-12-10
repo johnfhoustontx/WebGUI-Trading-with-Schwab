@@ -124,6 +124,15 @@ def test_candidates_keep_only_eligible_grades_and_bounded_known_trades():
     assert ids == {pcs()["id"], long_call()["id"]}
 
 
+def test_a_single_option_the_scanner_flags_through_a_report_never_posts():
+    """The scanner's single-leg pass stamps ``spans_earnings`` and the report
+    date on a row held through a report (options-scanner
+    ``test_directional_earnings.py``); the flag alone keeps it off the feed."""
+    flagged = long_call(id="FLAG", spans_earnings=True)
+    scan = {"signals_directional": [flagged, long_put()]}
+    assert {i["id"] for i in T.candidates(scan)} == {long_put()["id"]}
+
+
 def test_a_report_after_expiration_does_not_block_a_trade():
     assert [i["id"] for i in T.candidates({"signals_directional": [long_put()]})] == [
         long_put()["id"]]

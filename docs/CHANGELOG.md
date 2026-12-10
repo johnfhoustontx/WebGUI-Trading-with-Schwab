@@ -4,7 +4,25 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-09 (**A price under its no-arbitrage floor is not a market: no idea is priced off it and no Ledger stop fires on it.**)
+**Last updated:** 2026-12-10 (**A single option held through an earnings report is flagged, so it never becomes a trade idea.**)
+
+- **Why.** The credit lists drop an expiration that spans a report and the
+  structures lists flag or drop one, but the Directional list's single options
+  (long call / put, short put / call) were built with no earnings read at all.
+  The trade idea refuses a row that spans a report by reading `spans_earnings` /
+  `earnings_date` off it, so a long call held through a report could be posted.
+  Found while checking an MU idea (Dec 14 put debit spread; MU reports Dec 17,
+  so that one was correctly allowed).
+- **What.** `scanner_engine.run_full_scan`'s single-leg pass stamps
+  `spans_earnings = True` and `earnings_date` on a row whose expiry spans the
+  symbol's next report, asking the same two questions as the structures pass
+  (`earnings_gate_applies` on the window and the row's DTE, then
+  `check_earnings_conflict`). Rows are flagged and kept, never dropped: the list
+  is tracked, and `record_tracked` stores the flag as `entry_spans_earnings`.
+  Tests: `options-scanner/tests/test_directional_earnings.py`, and one in
+  `services/options_svc/tests/test_trade_idea.py`.
+
+**Prior —** 2026-12-09 (**A price under its no-arbitrage floor is not a market: no idea is priced off it and no Ledger stop fires on it.**)
 
 - **Why.** The 08:40 hourly idea, a SOFI Dec 11 12/12.5/13.5/14 call condor, was
   booked into the Paper Ledger (50 contracts, $0.142 debit) and stopped at 08:51
