@@ -1,12 +1,18 @@
-"""Assembly of the Market Regime Console — the three cards, the regime block,
+"""Assembly of the Market Regime Console — the three cards, the regime tile,
 and the footer.
 
 Design: docs/design/2026-08-14-market-regime-console/README.md.
 
 The console is the TOP of ``/sentiment``; everything the page had before (the
 intraday graphs, the components popup, the status bar, Refresh) survives below
-it untouched. ``render()`` returns one container that ``apply()`` rebuilds — see
-``console_cards`` for why a rebuild rather than element-level updates.
+it untouched. ``render()`` returns a handle ``apply()`` repaints: the three
+cards and the footer are rebuilt (see ``console_cards`` for why a rebuild
+rather than element-level updates), and the regime tile is painted in place,
+because it carries state a rebuild would lose (``console_regime``).
+
+Since 2026-12-10 the cards draw the Desk's gauges and the regime block is the
+Desk's slab tile with the share table collapsed under it, by request
+(docs/plans/2026-12-10-sentiment-dial-tiles-design.md).
 
 Width: the handoff is a fixed 1440px canvas, which this app has no room for
 (icon rail + tab strip + ticker). The proportions are kept and capped instead,
@@ -107,58 +113,50 @@ footer_summary = _cr.footer_summary
 
 # --- render -----------------------------------------------------------------
 def render():
-    """Build the console shell and return the container ``apply`` repaints."""
+    """Build the console shell. Returns the handle ``apply`` repaints:
+    ``cards`` (the three cards' row, rebuilt), ``regime`` (the regime tile,
+    mounted once — see ``console_regime.mount_regime_tile``) and ``footer``."""
+    from types import SimpleNamespace
+
     from nicegui import ui
-    return ui.column().classes(SHELL)
+    with ui.column().classes(SHELL):
+        # 1fr 1fr 1.05fr, stretched so the three cards share a baseline.
+        cards = ui.element("div").classes(
+            "grid grid-cols-[1fr_1fr_1.05fr] gap-5 w-full items-stretch")
+        regime = REG.mount_regime_tile()
+        footer = ui.column().classes("w-full gap-0")
+    return SimpleNamespace(cards=cards, regime=regime, footer=footer)
 
 
-def apply(container, ctx):
-    """Repaint the console from ``ctx`` (see ``sentiment._apply``)."""
-    from nicegui import ui
+def apply(handle, ctx):
+    """Repaint the console from ``ctx`` (see ``sentiment._apply``). The cards
+    and the footer are rebuilt; the regime tile is painted in place, so its
+    sweep and its expander's open/closed state survive a repaint."""
     ctx = ctx or {}
-    container.clear()
-    with container:
+    handle.cards.clear()
+    with handle.cards:
         # No header: the page kit's header line carries the name and the
         # Updated stamp (see the module docstring).
-        # 1fr 1fr 1.05fr, stretched so the three cards share a baseline.
-        with ui.element("div").classes(
-                "grid grid-cols-[1fr_1fr_1.05fr] gap-5 w-full items-stretch"):
-            CARDS.render_sentiment_card(
-                ctx.get("sent_arcs"), ctx.get("bias"), ctx.get("total"),
-                ctx.get("confidence"), ctx.get("bias_picture"),
-                close=ctx.get("sentiment_close"))
-            CARDS.render_trend_card(
-                ctx.get("trend_arcs"), ctx.get("trend_short"),
-                ctx.get("trend_verdict"), ctx.get("trend_guidance"),
-                ctx.get("trend_picture"), close=ctx.get("trend_close"))
-            CARDS.render_signals_card(
-                ctx.get("signal_rows"), ctx.get("velocity_values"),
-                ctx.get("divergence_detail"),
-                close=ctx.get("sentiment_close"))
-        points = ctx.get("regime_points")
-        with ui.element("div").classes(
-                "grid grid-cols-[minmax(340px,396px)_1fr] gap-[22px] w-full "
-                "items-start"):
-            with ui.column().classes("gap-[22px] w-full"):
-                REG.render_dial_card(ctx.get("regime"), points,
-                                     close=ctx.get("regime_close"))
-                REG.render_tags_card(_evidence(ctx.get("regime")))
-            with ui.column().classes("gap-[22px] w-full"):
-                REG.render_share_table(points)
-                REG.render_callouts(points)
+        CARDS.render_sentiment_card(
+            ctx.get("sent_arcs"), ctx.get("bias"), ctx.get("total"),
+            ctx.get("confidence"), ctx.get("bias_picture"),
+            close=ctx.get("sentiment_close"), size=ctx.get("size"))
+        CARDS.render_trend_card(
+            ctx.get("trend_arcs"), ctx.get("trend_short"),
+            ctx.get("trend_verdict"), ctx.get("trend_guidance"),
+            ctx.get("trend_picture"), close=ctx.get("trend_close"))
+        CARDS.render_signals_card(
+            ctx.get("signal_rows"), ctx.get("velocity_values"),
+            ctx.get("divergence_detail"),
+            close=ctx.get("sentiment_close"),
+            derived=ctx.get("momentum_derived"),
+            momentum_picture=ctx.get("momentum_picture"))
+    points = ctx.get("regime_points")
+    REG.paint_regime_tile(handle.regime, ctx.get("regime"), points,
+                          close=ctx.get("regime_close"))
+    handle.footer.clear()
+    with handle.footer:
         _footer(points)
-
-
-def _evidence(regime):
-    """Tier 2's structured evidence, with a graceful fall back to the flat list
-    for a payload published before ``evidence_detail`` existed (the regime view
-    is RTH-gated, so a stale overnight snapshot really can lack it)."""
-    r = regime if isinstance(regime, dict) else {}
-    detail = r.get("evidence_detail")
-    if isinstance(detail, list) and detail:
-        return detail
-    return [{"text": str(t), "regime": "", "severity": "info"}
-            for t in (r.get("evidence") or [])]
 
 
 def _footer(points):

@@ -67,12 +67,9 @@ from nicegui import run, ui
 from pages import bullbear as _bb
 from pages import console_cards as _CC
 from pages import console_page as _CP
-from pages import console_regime as _CR
 from pages import desk_gauges as _DG
 from pages import regime_strip as _RS
 from pages import session_clock as _clock
-from pages import regime_mix as _RM
-from pages.regime_mix import regime_picture as _regime_picture
 # The map page, for its ONE sentence. ``headline_line`` is the count line
 # /sentiment/bullbear prints, pluralisation and empty-payload rule included —
 # imported rather than restated, for the reason at the top of this file.
@@ -830,39 +827,11 @@ def _age_text(age):
 
 
 # ── market regime ────────────────────────────────────────────────────────────
-def regime_display(regime_view):
-    """The Market Regime word plus the reads that qualify it.
-
-    The word itself comes from ``console_regime.regime_name`` — the SAME
-    derivation the Market Regime Console prints, called rather than copied. The
-    Desk links to that page; a Desk that named a different regime than the page
-    one click away would be worse than showing nothing.
-
-    ``confidence`` is filtered through ``_finite``: a non-finite confidence must
-    read as absent, not as a maximal one. That is the documented app-wide trap
-    in its most expensive form — an all-NaN price read once scored 92.50 at
-    confidence 1.0, a data outage rendering as a confident buy signal.
-
-    ``tip`` is the word's hover sentence, off ``regime_mix.regime_picture`` — the
-    same table the Market Regime Console's dial hangs its own hover from.
-
-    ``word`` stays the service's word; ``arrow`` (▲ / ▼) and ``mixed`` are the
-    mark drawn beside it, and ``line`` is the two together on one line.
-    """
-    r = regime_view if isinstance(regime_view, dict) else {}
-    word = _CR.regime_name(r)
-    return {
-        "word": word,
-        "arrow": _RM.regime_arrow(word),
-        "mixed": _RM.regime_mixed(word),
-        "line": _RM.regime_text(word),
-        "tip": _regime_picture(word),
-        "committed_label": r.get("committed_label") or "",
-        "confidence": _finite(r.get("confidence")),
-        "direction": r.get("direction", 0),
-        "direction_strong": bool(r.get("direction_strong")),
-        "unclear": bool(r.get("unclear")),
-    }
+# The regime display dict is derived ONCE, in ``regime_strip.display`` (moved
+# there 2026-12-10, when /sentiment took the slab tile too and could not
+# import this module). The name stays here for its readers: the strip below,
+# ``symbol.py`` / ``symbol_facts`` and the Desk's tests.
+regime_display = _RS.display
 
 
 def regime_tone(reg):

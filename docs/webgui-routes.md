@@ -50,7 +50,7 @@ owning page already set to that symbol, reusing the one-shot `handoff.send_to_ga
 stash.
 **Hover Bias, Signal or the Market Regime word** and a sentence explains it —
 `regime_mix.REGIME_PICTURE` for the regime word (the same table `/sentiment`'s
-dial hangs its hover from), `sentiment.BAND_WORD_PICTURE` for Bias/Signal.
+regime tile hangs its hover from), `sentiment.BAND_WORD_PICTURE` for Bias/Signal.
 
 Tier-1 reader of **eleven** views on **ONE batched 2 s `read_versions`** (cheap `:ver`
 probes in a single pipelined round-trip; payloads deserialize only for views that
@@ -312,15 +312,15 @@ The public live Desk renders them too.
   contract with the report renderer outside this repo: `div.slotchip`, `h1`,
   one `h2` per section.
 - **The Regime popup.** Hovering the Market Regime word — here and on
-  `/sentiment`'s regime dial — shows one sentence per word from
+  `/sentiment`'s regime tile — shows one sentence per word from
   `regime_mix.REGIME_PICTURE`, keyed by the DISPLAYED word (11 entries: Balanced,
   Trending, Rallying, Firming, Retreating, Softening, Breakout, Breakdown,
   Whipsaw, Stressed, Unclear). `shared/tests/test_cross_tier_mirrors.py` pins that
   every word the sentiment service can print has one.
 - **The regime word's mark** (2026-10-15). ▲ / ▼ beside the four trending
   direction words and "mixed" beside a bare Trending, on this tile (arrow before
-  the word at 16px, "mixed" after it at 11px, so RETREATING still fits 180px), on
-  the `/sentiment` dial (its own line above the word) and on `/symbol`
+  the word at 16px, "mixed" after it at 11px, so RETREATING still fits 180px), in
+  the regime tile's hover and on `/symbol`
   (`regime_mix.regime_text`). Display only: `word` is still the service's word,
   and the hover keys off it.
 
@@ -1472,12 +1472,39 @@ Design: [app-ui-consistency](plans/2026-09-19-app-ui-consistency-design.md); pla
 
 ## `/sentiment`
 
+**The Desk's tiles (2026-12-10, by request).** The three cards draw the Desk's
+gauges and the regime block is the Desk's slab tile
+([design](plans/2026-12-10-sentiment-dial-tiles-design.md)).
+`console_cards`: Market Sentiment is `desk_gauges.sentiment_gauge` (needle =
+Day, W / M rim marks), the Bias pill and score, `horizons_text`
+("Day 35 · Week 42 · Month 47"), then POSITION SIZE (`t["modifier"]`, moved
+from the Bias tile), MODEL CONFIDENCE and COMPONENTS →. Market Trend is
+`trend_gauge`, its pill and horizons, the verdict and TREND DETAIL →. Signals is
+`momentum_gauge(derived, picture)` with its pill and "3-SESSION CHANGE", then
+Yesterday / Change, the ROC/z meters and the divergence box; `signal_tile_rows`
+still carries the BIAS row but the card does not draw it (Bias is the Sentiment
+needle's own word; a Bias dial was dropped). Gauge SVG ids are prefixed `sg-`
+(`GAUGE_UID`) so they never collide with a Desk mounted in another tab.
+`console_regime.mount_regime_tile` builds the tile (`regime_strip.mount`) and a
+`kit.expansion` "Regime share, lead and diagnostic tags", closed, holding the
+LEAD / TIGHTEST TODAY pair, the diagnostic tags, the share table and the
+callouts. ⚠ The tile is MOUNTED ONCE by `console_page.render()` and painted in
+place by `paint_regime_tile` on every `apply`: the cards and the footer are
+rebuilt, but a rebuilt tile would replay the sweep and close the expander on
+each 2-minute repaint. Clicking the slabs toggles the expander. The display
+derivation is `regime_strip.display` (`desk.regime_display` is that function),
+so the console imports no `pages.desk`. A cold page (no composite yet) still
+passes the regime, so a regime published first lights its slab. The round
+confidence dial (`render_dial_card`, `regime_mark`) is gone from this page;
+`console_dial` stays for the rings' arc helpers and the phone image.
+
 **After the close (2026-11-30).** When `cache:sentiment:composite` carries
 `held: true` the Market Sentiment and Signals cards wear the reading's own time
 ("AS OF MON 14:58 CT", `console_page.close_note(as_of=composite_at)`) and the
 status line reads "Closing read 14:58 CT" instead of "Next ~". The "Next ~" time
-is `composite_at + refresh_sec`, the service's own interval. The Bias tile's
-footer is the band's size ("POSITION SIZE 0.85x", `signal_tile_rows`). The
+is `composite_at + refresh_sec`, the service's own interval. The band's size
+("POSITION SIZE 0.85x", `signal_tile_rows`) was the Bias tile's footer; since
+2026-12-10 it is a row on the Sentiment card. The
 Components popup's Sector Performance value is `derived.sector_value`, the move
 the score was read from, and no longer the hourly sectors view's figure.
 

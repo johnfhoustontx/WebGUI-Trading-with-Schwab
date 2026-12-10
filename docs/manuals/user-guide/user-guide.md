@@ -1664,37 +1664,48 @@ The **Market Regime Console** — market mood and market character on one screen
 updates on its own about every two minutes whether or not the page is open; press
 **Refresh** to force it.
 
-- **Market Sentiment ring** — a 0–10 composite of market conditions (higher =
+The three cards and the Regime tile use the Desk's own graphics: half dials of
+five coloured segments with a needle, and five lit regime panels.
+
+- **Market Sentiment** — a 0–10 composite of market conditions (higher =
   calmer and more supportive: quieter volatility, more call buying, broader gains;
-  lower = stress). It is **not** a fear gauge. Drawn as three arcs on one
-  dial: **Day**, **Week** (the last 5 sessions' average) and **Month** (the full
-  history's average). A **Model confidence** figure sits beneath it.
-- **Market Trend ring** — the same three horizons for direction, 0–100, where 50 is
-  neutral. The Day reading carries a five-state label — **Climbing / Stalling /
-  Circling / Gliding / Diving** — and a plain-English suggestion. Hover the word
-  to see what it means.
-- **Signals** — four tiles (Bias / Signal / Yesterday / Change) with rate-of-change
-  readings and a divergence line beneath. Yesterday, Change and the rate-of-change
-  readings compare today's live reading with earlier sessions' live readings; they
-  show a dash until a few sessions have been recorded, and when the data feed is
-  down the score itself shows a dash rather than 0.00. Hover the Bias or Signal word to see which
-  band of the sentiment composite it covers. A high composite means calm, supportive
-  conditions, so *Bullish* describes a supportive backdrop — not fear, and not a
-  promise that price will rise.
-- **Regime block** — which of five regimes the tape is in (**Balanced**,
-  **Trending**, **Breakout**, **Whipsaw**, **Stressed**), a confidence figure,
-  diagnostic tags, and a table ranking all five by share with their change since
-  the open. Trending and Breakout also carry a direction word (*Rallying*,
-  *Retreating*, *Breakdown* and so on); the four Trending words show an arrow
-  (▲ up, ▼ down), and a plain *Trending* says *mixed* when the two direction
-  reads disagree. **Hover the regime word on the dial** and
-  a sentence explains what it means and what tends to work in it — the same
-  hover the Desk's regime tile uses.
+  lower = stress). It is **not** a fear gauge. A dial from **Bearish** to
+  **Bullish**: the needle is the **Day** reading, and the **W** and **M** marks on
+  the rim are the **Week** (the last 5 sessions' average) and **Month** (the full
+  history's average). Under the dial, the **Bias** word with its score and the
+  three numbers (*Day 35 · Week 42 · Month 47*); at the foot, the **Position
+  size** that goes with the Bias word and a **Model confidence** figure.
+- **Market Trend** — the same dial and three horizons for direction, 0–100, where
+  50 is neutral. The Day reading carries a five-state label — **Climbing /
+  Stalling / Circling / Gliding / Diving** — and a plain-English suggestion.
+  Hover the word to see what it means.
+- **Signals** — a **Momentum** dial (Falling Fast … Rising Fast: which way the
+  score has moved over three sessions, with the change it came from), then
+  **Yesterday** and **Change**, the rate-of-change readings and a divergence line.
+  Yesterday, Change and the rate-of-change readings compare today's live reading
+  with earlier sessions' live readings; they show a dash until a few sessions
+  have been recorded, and when the data feed is down the score itself shows a
+  dash rather than 0.00. Bias has no dial of its own: it is the Sentiment dial's
+  word, and a second dial would always point the same way. A high composite
+  means calm, supportive conditions, so *Bullish* describes a supportive
+  backdrop — not fear, and not a promise that price will rise.
+- **Hover any dial** for its reading in words. A dial with no reading draws no
+  needle.
+- **Regime** — five panels, one per regime (**Balanced**, **Whipsaw**,
+  **Trending**, **Breakout**, **Stressed**), with the one the tape is in lit; the
+  light sweeps across all five when the page opens and when the regime changes.
+  A lit Trending panel is green when the trend is up, red when it is down and
+  grey when no direction is named; the hover gives the direction word
+  (*Rallying*, *Retreating*, *Breakdown* and so on, with ▲ or ▼) and a sentence
+  on what tends to work in it. **Click the panels** (or the bar under them) to
+  open **Regime share, lead and diagnostic tags**, closed by default: the lead
+  over the runner-up, the diagnostic tags, and a table ranking all five by share
+  with their change since the open. It stays open or closed as you left it.
 - **Components** and **Trend Detail** — press and hold either for a full breakdown.
 - **Daily Sentiment & Trend** — two intraday graphs over the last five trading days.
 
 > **Before the open and overnight, read the console as partly yesterday's.** The
-> Market Trend card and the Regime dial are built from regular-hours data, so
+> Market Trend card and the Regime tile are built from regular-hours data, so
 > outside 08:30–15:00 CT they describe the last session, and each says so in its
 > corner (for example **AT WED CLOSE**, or **AS OF WED 14:56 CT** on the regime).
 > The sentiment score keeps updating, but on fewer inputs: breadth and put/call

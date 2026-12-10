@@ -127,8 +127,11 @@ def test_the_size_does_not_leak_into_the_shared_tile_definitions():
 
 
 def test_the_size_is_on_the_page():
+    """Under the Sentiment gauge since the Bias tile went (2026-12-10)."""
     _publish()
-    assert "POSITION SIZE 0.85x" in _labels(_render_card())
+    labels = _labels(_render_card())
+    i = labels.index("POSITION SIZE")
+    assert labels[i + 1] == "0.85x"
 
 
 # --- the Components popup's sector figure --------------------------------------

@@ -266,9 +266,9 @@ direction, not the composite's — which is why it sits at the far end.
 numbers (the score and the Day, Week and Month values, or the three-session
 change), and a sentence on what it means. The Trend hover names the flight word
 (Climbing, Stalling, Circling, Gliding, Diving) and the Regime hover names the
-direction (Rallying, Retreating…). The regime sentence is the same table the
-Market Regime Console's dial uses on `/sentiment`, so the two screens never
-explain the same word two different ways.
+direction (Rallying, Retreating…). Since 2026-12-10 `/sentiment` draws these
+same gauges and this same Regime tile, from the same code, so the two screens
+never show or explain one reading two different ways.
 
 Note the strip shows *no price at all*, and that is deliberate. SPX and QQQ appear
 in Dealer Positioning immediately below with more context, and the two panels read
@@ -1733,10 +1733,10 @@ convention: 50 is neutral, 100 is strongly bullish.
 | Cache keys | `cache:sentiment:composite`, `:regime`, `:regime_history`, `:intraday_history`, `:sectors` |
 | Composite refresh | **Every 2 minutes** during market hours. From the close until midnight Central before the next session the closing reading is kept; before the open it is read every 15 minutes |
 | Trend refresh | **Every 15 minutes** during market hours; kept at the close outside them |
-| Regime refresh | **Every 5 minutes** during market hours; holds the last read outside them, and the dial says when it was read |
+| Regime refresh | **Every 5 minutes** during market hours; holds the last read outside them, and the Regime tile says when it was read |
 | Intraday graphs | Recorded every 2 minutes, rolling last 5 trading days |
 
-**Outside regular hours.** The Market Trend card and the Regime dial describe the
+**Outside regular hours.** The Market Trend card and the Regime tile describe the
 last session and say so in their corner (**AT WED CLOSE**, **AS OF WED 14:56 CT**).
 The sentiment score leaves out what has no live reading yet: breadth (Schwab's
 advancing / declining counters read 4 and 0 before the open, and the new highs and
@@ -1748,9 +1748,14 @@ could lift a falling premarket into the Bullish band.
 
 ### Reading the screen
 
-**The two rings.** Each ring carries three arcs on one dial:
+**The dials.** Since 2026-12-10 the console draws the Desk's own gauges (see the
+Desk's **Top strip**): a half dial of five coloured segments with a needle. On
+Market Sentiment and Market Trend the needle is the **Day** reading and the
+**W** and **M** pointers on the rim are the **Week** and **Month**; the three
+numbers are printed under the dial too (*Day 35 · Week 42 · Month 47*). Hover a
+dial for its reading in words — the same sentence the Desk carries.
 
-| | Sentiment ring | Trend ring (0–100) |
+| | Sentiment dial | Trend dial (0–100) |
 |---|---|---|
 | **Day** | The live composite right now | Today's directional read |
 | **Week** | The last **5 sessions'** average | The 7-day trend |
@@ -1759,17 +1764,17 @@ could lift a falling premarket into the Bullish band.
 Week and Month exist so you can see today against its own recent normal. A reading of
 75 means something different when the month sits at 53 than when it sits at 72.
 
-> **An arc drawn as a track with an em-dash means "no usable reading"** — not zero.
-> This is deliberate, and it is one of the app's better design decisions. A missing
-> input used to render as a confident number, which is the single most dangerous thing
-> a dashboard can do.
+> **A dash means "no usable reading"** — not zero — and a dial with no reading
+> at all draws **no needle**, never one parked at an end. This is deliberate: a
+> missing input used to render as a confident number, which is the single most
+> dangerous thing a dashboard can do.
 
-**Model confidence** (under the sentiment ring) tells you how much of the model's input
+**Model confidence** (at the foot of the Sentiment card) tells you how much of the model's input
 set actually reported. Low confidence with a strong-looking score is a reason to
 discount it.
 
-**Day read labels.** The sentiment ring shows a word (e.g. *LONG*) and the trend ring
-shows a five-state label from the direction-and-aggression vocabulary. The labels
+**Day read labels.** The Sentiment dial shows the Bias word with its score
+(e.g. *LEANS BEARISH 3.47*) and the Trend dial shows a five-state label from the direction-and-aggression vocabulary. The labels
 are flight words: each one names the direction *and* whether there is force behind
 it (engine on or off), which are the two things the classifier measures. **Hover
 the word** and it shows its picture:
@@ -1785,15 +1790,18 @@ the word** and it shows its picture:
 The panel also prints a plain-English gloss — for example *"Lack of Bullishness —
 Buyers exhausted at highs — favor CCS, trim longs."*
 
-**The Signals column** is four tiles: **BIAS** (where the score sits, with the
-position size that goes with it), **MOMENTUM** (which way the score has moved
-against its close three sessions ago: Rising Fast, Rising, Flat, Falling or Falling
-Fast, with the change), **YESTERDAY** (previous close) and **CHANGE**. Bias and
-Momentum can disagree: a low score that is climbing reads Leans Bearish and Rising.
-A move smaller than 0.5 points reads Flat and 1.5 or more reads Fast (Settings →
-Configuration → Sentiment inputs → Momentum). **Hover BIAS or MOMENTUM** and the
-word explains itself — including the same Bias word on the Sentiment card's
-pill. Both words are bands of the one sentiment composite, where high means calm,
+**Bias and Momentum.** **Bias** is where the score sits: the word on the
+Sentiment dial's pill, with the **Position size** that goes with it at the foot
+of that card. It has no dial of its own, because a Bias dial would always point
+where the Sentiment needle points (it was dropped on 2026-12-10, as the Desk had
+dropped it). **Momentum** is the dial on the **Signals** card: which way the
+score has moved against its close three sessions ago — Rising Fast, Rising,
+Flat, Falling or Falling Fast — with the change printed under it
+(*3-SESSION CHANGE +1.23*). Under it sit **YESTERDAY** (previous close) and
+**CHANGE**. Bias and Momentum can disagree: a low score that is climbing reads
+Leans Bearish and Rising. A move smaller than 0.5 points reads Flat and 1.5 or
+more reads Fast (Settings → Configuration → Sentiment inputs → Momentum).
+**Hover the Bias pill or the Momentum dial** and the word explains itself. Both words are bands of the one sentiment composite, where high means calm,
 supportive conditions: a *Bullish* signal describes a supportive backdrop — not fear,
 and not a promise that price will rise.
 
@@ -1826,12 +1834,20 @@ disagree, the plain regime name shows instead, so this panel can never contradic
 gauge above it. Balanced, Whipsaw and Stressed have no direction by nature.
 
 The four direction words also carry an arrow — **▲** for Rallying and Firming, **▼**
-for Retreating and Softening — on the dial, the Desk's regime tile and the Symbol
-page. A plain **Trending** says **mixed** beside it instead: the tape is trending,
+for Retreating and Softening — in the regime tile's hover (on this page and the
+Desk) and on the Symbol page. A plain **Trending** says **mixed** beside it instead: the tape is trending,
 but the two direction reads don't agree on which way. It never gets an arrow, because
 an arrow would have to pick one of the two reads that disagree.
 
-**Hover the regime word on the dial** and a sentence explains what it means and what
+**The Regime tile** is the Desk's: five panels — Balanced, Whipsaw, Trending,
+Breakout, Stressed — with the committed regime lit and the other four dim. A lit
+Trending panel is green with a rising line when the trend is up, red with a
+falling line when it is down, and grey when no direction is named. The light
+sweeps across all five once when the page opens and when the regime changes,
+and not on the page's two-minute refresh. With no regime committed all five
+stay dim.
+
+**Hover the tile** and a sentence explains what it means and what
 tends to work in it — every word the console can print, including the direction
 adornments and *Unclear*:
 
@@ -1852,8 +1868,9 @@ adornments and *Unclear*:
 This is the same table the Desk's regime tile hovers from, so the two screens
 never explain one word two different ways.
 
-**Confidence and the share table.** The console shows the leading regime with a
-confidence percentage, then ranks all five by **share** — how much of today's tape each
+**Regime share, lead and diagnostic tags** — **click the panels** (or the bar
+under them) to open it; it is closed by default and stays as you left it across
+refreshes. It ranks all five by **share** — how much of today's tape each
 one holds — with a bar against the leader, a change-since-open column, and a footer
 naming:
 

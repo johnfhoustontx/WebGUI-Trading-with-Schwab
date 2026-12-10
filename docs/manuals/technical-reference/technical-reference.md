@@ -1043,8 +1043,8 @@ flipping. Confidence: 0.0 below 50 bars, 0.5 from 50–200, 1.0 at ≥200 bars.
 
 **File:** `sentiment-dashboard/scoring/market_regime.py`. Published to
 `cache:sentiment:regime` + `:regime_history` every **5 min** in market hours.
-Outside them the last read persists, and the console's dial and the Desk's regime
-tile print its `as_of` (`console_page.close_note`: "AS OF WED 14:56 CT").
+Outside them the last read persists, and the regime tile (on /sentiment and the Desk)
+prints its `as_of` (`console_page.close_note`: "AS OF WED 14:56 CT").
 
 This is a **different** classifier from the daily state machine above. It is a
 five-member simplex — every regime holds a *share* of the current tape, and the

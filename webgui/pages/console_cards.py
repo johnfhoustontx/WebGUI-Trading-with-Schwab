@@ -15,6 +15,7 @@ This module must NOT import ``pages.sentiment`` — that module imports this one
 Everything it needs arrives as plain data.
 """
 from pages import console as K
+from pages import desk_gauges as DG
 from shared import console_read as _cr  # the console's read, shared with the pushed image
 from pages.options import theme
 from pages.options.theme import CON_ACCENT
@@ -33,8 +34,17 @@ HEAD_META = f"text-[10px] tracking-[.18em] {K.DIM}"
 # The head note that says a reading is the LAST session's: the console's
 # "previous close" colour, so it does not read as boilerplate.
 CLOSE_META = f"text-[10px] tracking-[.18em] text-[{_C['warning']}]"
-HERO_VALUE = "text-[76px] font-semibold leading-[.85] tracking-[-.02em]"
-KICKER = f"text-[10px] tracking-[.28em] {K.MUTED}"
+# The Desk's gauges (``desk_gauges`` decides, ``gauge3d`` draws), drawn here
+# since 2026-12-10 in place of the hero number and the Day/Week/Month meters.
+# ``GAUGE_UID`` prefixes every gradient id the SVG carries, so the three
+# gauges on this page cannot collide with each other or with a Desk gauge.
+GAUGE_UID = "sg"
+GAUGE = "w-full max-w-[400px] self-center"
+# The numbers the meters carried, on one line under the gauge.
+HORIZONS = f"text-[13px] tracking-[.06em] {K.TXT}"
+# The size the Bias word turns into, under that word since the Bias tile went.
+SIZE_LABEL = "POSITION SIZE"
+EYEBROW = f"text-[10px] tracking-[.22em] {K.DIM}"
 LINK = f"text-[11px] tracking-[.22em] {CON_ACCENT}"
 
 
@@ -45,16 +55,6 @@ def hero_parts(value):
     bearish' rather than 'no reading'."""
     text, band = _cr.hero_text(value)
     return text, K.band_hex(band)
-
-
-def delta_parts(day, other, label):
-    """``(arrow, text, hex)`` for "▲ +13 vs WEEK", or None when either side is
-    missing. Sign drives both glyph and colour."""
-    d = _cr.delta(day, other, label)
-    if d is None:
-        return None
-    arrow, text, tone = d
-    return arrow, text, _C["positive"] if tone == "pos" else _C["warning"]
 
 
 def pill_classes(hexv):
@@ -114,33 +114,38 @@ def pill_tooltip(el, text):
             ui.tooltip(text).props(PILL_TIP_PROPS)
 
 
-def _hero(value, pill_text, pill_hex, kicker, delta, pill_tip=""):
-    """The big number + its pill and delta line. ``pill_tip`` is the pill's
-    hover sentence."""
-    from nicegui import ui
-    text, hexv = hero_parts(value)
-    with ui.row().classes("items-end gap-4 w-full"):
-        ui.label(text).classes(f"{HERO_VALUE} text-[{hexv}]")
-        with ui.column().classes("gap-[6px]"):
-            ui.label(kicker).classes(KICKER)
-            with ui.row().classes("items-center gap-2"):
-                if pill_text:
-                    pill_tooltip(ui.label(pill_text).classes(
-                        pill_classes(pill_hex or hexv)), pill_tip)
-                if delta:
-                    arrow, dtext, dhex = delta
-                    ui.label(f"{arrow} {dtext}").classes(
-                        f"text-[12px] text-[{dhex}]")
+def horizons_text(arcs):
+    """"Day 72 · Week 30 · Month 30" — the three readings the meters drew, one
+    line under the gauge. A horizon with no usable reading is a dash, never a
+    0 (which on this scale is a maximally bearish reading). Pure."""
+    parts = []
+    for arc in arcs or []:
+        if not isinstance(arc, dict):
+            continue
+        v = _cr.reading(arc.get("value"))
+        name = str(arc.get("caption") or "").title()
+        parts.append(f"{name} {'—' if v is None else f'{v:.0f}'}")
+    return " · ".join(parts)
 
 
-def _meters(arcs):
-    """The Day/Week/Month meter stack + its shared ruler."""
+def _gauge(facts):
+    """One Desk gauge for ``desk_gauges``' facts, its hover the Desk's
+    sentence (or "No reading yet.")."""
     from nicegui import ui
-    with ui.column().classes("gap-3 w-full"):
-        for arc in arcs or []:
-            K.mount_timeframe_meter(K.meter_row(arc.get("caption", ""),
-                                                arc.get("value")))
-        K.mount_ruler()
+    pill_tooltip(ui.html(DG.svg(facts, GAUGE_UID)).classes(GAUGE),
+                 facts.get("tip"))
+
+
+def _reading_line(pill, pill_hex, pill_tip, line):
+    """The gauge's word as a pill (its hover the word's picture) and, beside it,
+    the numbers behind the needle."""
+    from nicegui import ui
+    with ui.row().classes("items-center justify-center gap-3 w-full"):
+        if pill:
+            pill_tooltip(ui.label(pill).classes(pill_classes(pill_hex)),
+                         pill_tip)
+        if line:
+            ui.label(line).classes(HORIZONS)
 
 
 def _link(text):
@@ -149,26 +154,31 @@ def _link(text):
 
 
 # --- 4.1 Sentiment ----------------------------------------------------------
-def render_sentiment_card(arcs, bias, total, confidence, picture="", close=""):
-    """Hero + bias pill + Day/Week/Month meters + model-confidence footer.
-    ``picture`` is the Bias word's hover sentence; ``close`` says when a HELD
-    reading was taken ("AS OF MON 14:58 CT"), empty for a live one."""
+def render_sentiment_card(arcs, bias, total, confidence, picture="", close="",
+                          size=""):
+    """The Desk's Sentiment gauge (needle at Day, W / M on the rim), the Bias
+    pill and the three horizons, then position size, model confidence and the
+    Components link. ``picture`` is the Bias word's hover sentence; ``close``
+    says when a HELD reading was taken ("AS OF MON 14:58 CT"), empty for a
+    live one; ``size`` is the band's position size ("0.85x") or a dash."""
     from nicegui import ui
     day = (arcs[0].get("value") if arcs else None)
-    week = (arcs[1].get("value") if arcs and len(arcs) > 1 else None)
     _, hero_hex = hero_parts(day)
     conf = K._safe(confidence)
+    pill = f"{str(bias or '').upper()} {total}".strip() if bias else ""
+    size = str(size or "").strip()
     with ui.column().classes(CARD_SHELL):
         _card_head("MARKET SENTIMENT", card_meta(close),
                    CLOSE_META if close else None)
-        pill = f"{str(bias or '').upper()} {total}".strip() if bias else ""
-        _hero(day, pill, hero_hex, "DAY READ",
-              delta_parts(day, week, "WEEK"), pill_tip=picture)
-        _meters(arcs)
+        _gauge(DG.sentiment_gauge(arcs, pill, picture))
+        _reading_line(pill, hero_hex, picture, horizons_text(arcs))
         with ui.column().classes("mt-auto gap-[9px] w-full"):
+            if size and size != "—":
+                with ui.row().classes("items-baseline justify-between w-full"):
+                    ui.label(SIZE_LABEL).classes(EYEBROW)
+                    ui.label(size).classes(f"text-[13px] {K.TXT}")
             with ui.row().classes("items-baseline justify-between w-full"):
-                ui.label("MODEL CONFIDENCE").classes(
-                    f"text-[10px] tracking-[.22em] {K.DIM}")
+                ui.label("MODEL CONFIDENCE").classes(EYEBROW)
                 ui.label("—" if conf is None else f"{conf * 100:.2f}%").classes(
                     f"text-[13px] text-[{hero_hex}]")
             K.mount_segmented(conf, hero_hex)
@@ -178,20 +188,19 @@ def render_sentiment_card(arcs, bias, total, confidence, picture="", close=""):
 # --- 4.2 Trend --------------------------------------------------------------
 def render_trend_card(arcs, short_state, verdict, guidance, picture="",
                       close=""):
-    """Hero + state pill + meters (incl. the NO READ horizon) + verdict block.
-    ``picture`` is the state word's hover sentence; ``close`` is
+    """The Desk's Trend gauge, the state pill and the three horizons, then the
+    verdict block. ``picture`` is the state word's hover sentence; ``close`` is
     ``console_page.close_note`` (regular-hours bars only, so off-hours this is
     the last session's read)."""
     from nicegui import ui
     day = (arcs[0].get("value") if arcs else None)
-    month = (arcs[2].get("value") if arcs and len(arcs) > 2 else None)
     _, hero_hex = hero_parts(day)
+    word = str(short_state or "").upper()
     with ui.column().classes(CARD_SHELL):
         _card_head("MARKET TREND", card_meta(close),
                    CLOSE_META if close else None)
-        _hero(day, str(short_state or "").upper(), hero_hex, "DAY READ",
-              delta_parts(day, month, "MONTH"), pill_tip=picture)
-        _meters(arcs)
+        _gauge(DG.trend_gauge(arcs, word, picture))
+        _reading_line(word, hero_hex, picture, horizons_text(arcs))
         with ui.column().classes("mt-auto gap-[9px] w-full"):
             if verdict or guidance:
                 with ui.column().classes(
@@ -218,26 +227,39 @@ def signals_meta(reads, close=""):
     return f"{reads} READS · {close or 'LIVE'}"
 
 
-def render_signals_card(rows, velocity_values, divergence_detail, close=""):
-    """Readout matrix (two columns; a ``wide`` row takes both) + the three
-    signed ROC/z meters + divergence alert.
+def render_signals_card(rows, velocity_values, divergence_detail, close="",
+                        derived=None, momentum_picture=""):
+    """The Desk's Momentum gauge with its word and three-session change, then
+    the Yesterday / Change readouts, the three signed ROC/z meters and the
+    divergence alert.
 
-    The 2x2 restores the handoff's layout. The page's own 1x4 stack exists
-    because a 2x2 left a void beside the 460px-tall rings — and the console
-    replaces those rings with short meter stacks, so that reason is gone.
+    ``rows`` are ``sentiment.signal_tile_rows``. Its BIAS row is not drawn
+    here: Bias is where the score sits, which is the Sentiment gauge's needle
+    and pill, so a Bias dial (or tile) beside it always said the same thing -
+    dropped by request on 2026-12-10, as the Desk dropped it on 2026-11-30.
+    ``derived`` is the composite view's (``momentum``, ``momentum_pos``,
+    ``velocity``) and ``momentum_picture`` the Momentum word's hover.
     """
     from nicegui import ui
-    rows = list(rows or [])
-    reads = sum(1 for r in rows if str(r.get("value", "—")) != "—")
+    rows = [r for r in (rows or []) if isinstance(r, dict)]
+    mom = next((r for r in rows if r.get("key") == "momentum"), {})
+    cells = [r for r in rows if r.get("key") not in ("bias", "momentum")]
+    shown = ([mom] if mom else []) + cells
+    reads = sum(1 for r in shown if str(r.get("value", "—")) != "—")
+    word = str(mom.get("value") or "—").strip()
     with ui.column().classes(f"{CARD_SHELL} gap-4"):
         _card_head("SIGNALS", signals_meta(reads, close),
                    CLOSE_META if close
                    else f"text-[10px] tracking-[.18em] {CON_ACCENT}")
+        _gauge(DG.momentum_gauge(derived, momentum_picture))
+        if word != "—":
+            _reading_line(word.upper(), tone_hex(mom.get("tone")),
+                          mom.get("tip"), str(mom.get("descriptor") or ""))
         # The 1px gap IS the hairline grid — the handoff's own technique.
         with ui.element("div").classes(
                 f"grid grid-cols-2 gap-px w-full {K.HAIRLINE} "
                 f"border {K.RULE}"):
-            for r in rows:
+            for r in cells:
                 hexv = tone_hex(r.get("tone"))
                 with ui.column().classes(
                         f"gap-[6px] px-4 pt-4 pb-[14px] "

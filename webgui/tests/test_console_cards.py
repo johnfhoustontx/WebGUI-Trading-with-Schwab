@@ -19,27 +19,6 @@ def test_missing_hero_is_a_dash_not_a_zero():
     assert text == "—" and hexv != "#35d68a"
 
 
-# ------------------------------------------------------------------ delta
-def test_delta_matches_the_handoffs_two_examples():
-    assert CC.delta_parts(73, 60, "WEEK")[:2] == ("▲", "+13 vs WEEK")
-    assert CC.delta_parts(68, 83, "MONTH")[:2] == ("▼", "−15 vs MONTH")
-
-
-def test_delta_colours_follow_the_sign():
-    up = CC.delta_parts(73, 60, "WEEK")
-    down = CC.delta_parts(68, 83, "MONTH")
-    assert up[2] != down[2]
-
-
-@pytest.mark.parametrize("a,b", [(None, 60), (73, None), (None, None)])
-def test_delta_is_absent_when_either_side_is(a, b):
-    assert CC.delta_parts(a, b, "WEEK") is None
-
-
-def test_zero_delta_reads_as_up_not_down():
-    assert CC.delta_parts(70, 70, "WEEK")[:2] == ("▲", "+0 vs WEEK")
-
-
 # ------------------------------------------------------------------ tones
 def test_tone_colours_are_distinct_per_state():
     hexes = {CC.tone_hex(t) for t in ("pos", "neg", "warn", "flat")}
@@ -117,8 +96,9 @@ def test_the_card_text_ladder_is_the_apps_three_steps():
     from pages import console as K
     assert K.TXT in CC.HEAD_TITLE
     assert K.DIM in CC.HEAD_META
-    assert K.MUTED in CC.KICKER
-    for cls in (CC.HEAD_TITLE, CC.HEAD_META, CC.KICKER):
+    assert K.DIM in CC.EYEBROW
+    assert K.TXT in CC.HORIZONS
+    for cls in (CC.HEAD_TITLE, CC.HEAD_META, CC.EYEBROW, CC.HORIZONS):
         assert "font-[" not in cls, "the condensed display face is retired"
 
 
@@ -135,10 +115,8 @@ def test_the_cell_tint_lifts_the_apps_card_ground_not_a_near_black():
 
 def test_the_card_data_colours_are_untouched():
     """Must-not-change, and it passes before and after by design: the hero
-    bands, the delta arrows and the three chromatic tones are READINGS."""
+    bands and the three chromatic tones are READINGS."""
     assert CC.hero_parts(73)[1] == "#35d68a"
-    assert CC.delta_parts(80, 60, "WEEK")[2] == "#35d68a"
-    assert CC.delta_parts(60, 80, "WEEK")[2] == "#e0b74e"
     assert CC.tone_hex("pos") == "#35d68a"
     assert CC.tone_hex("neg") == "#f2646b"
     assert CC.tone_hex("warn") == "#e0b74e"

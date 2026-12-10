@@ -272,3 +272,22 @@ def test_a_first_paint_with_no_reading_still_sweeps_and_settles_on_nothing():
     h = _handle()
     RS.paint(h, {"lit": None, "tip": RS.NO_READING})
     assert h["timer"].on and h["queue"][-1] is None
+
+
+def test_display_is_the_one_regime_display():
+    """The Desk and /sentiment both draw this tile, so the dict it reads is
+    derived ONCE, here, and the Desk's name is that function."""
+    from pages import desk
+    assert desk.regime_display is RS.display
+    d = RS.display({"label": "Softening", "committed_label": "trending",
+                    "confidence": 0.6, "direction": -1})
+    assert d["word"] == "Softening" and d["committed_label"] == "trending"
+    assert d["line"].startswith(d["arrow"]) and d["arrow"]
+    assert RS.regime_strip(d)["tone"] == RS.DOWN
+
+
+def test_display_of_nothing_reads_unclear_and_lights_nothing():
+    for view in (None, {}, "junk"):
+        d = RS.display(view)
+        assert d["word"] == "Unclear" and d["committed_label"] == ""
+        assert RS.regime_strip(d)["lit"] is None

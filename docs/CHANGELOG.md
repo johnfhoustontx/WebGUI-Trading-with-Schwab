@@ -4,7 +4,31 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-10 (**New scanner signals post to Discord and Telegram as the trade idea's card, not as text.**)
+**Last updated:** 2026-12-10 (**`/sentiment` draws the Desk's dials and Regime tile; the Regime share folds under the tile.**)
+
+- **Why.** The operator asked for the Sentiment, Trend and Regime tiles to look
+  like the Desk's. After a preview they added a Momentum dial in Signals and the
+  Regime share collapsed under the Regime tile; a Bias dial was previewed and
+  dropped, because it always points where the Sentiment needle points.
+- **What.** `console_cards`: the hero numbers and the Day / Week / Month meters
+  are replaced by `desk_gauges` gauges (`sg-` SVG ids), each with its pill and a
+  "Day · Week · Month" line; POSITION SIZE moves to the Sentiment card; Signals
+  leads with the Momentum gauge and no longer draws the Bias tile. The round
+  regime dial is replaced by `regime_strip`'s five slabs, with the lead pair,
+  diagnostic tags, share table and callouts in a closed `kit.expansion` under
+  them. `console_page.render()` now returns a handle and mounts the regime tile
+  ONCE (`console_regime.mount_regime_tile` / `paint_regime_tile`), so the
+  2-minute repaint neither replays the sweep nor closes the expander. The
+  regime display derivation moved to `regime_strip.display`
+  (`desk.regime_display` is it). A page with no composite yet still lights the
+  regime's slab (the cold branch used to pass an empty context). Hover guide,
+  User Guide, Reference Guide, Technical Reference and routes updated. Tests:
+  `test_sentiment.py`, `test_sentiment_regime_tile.py` (new),
+  `test_regime_strip.py`, `test_console_cards.py`,
+  `test_sentiment_close_hold.py`, `test_sentiment_strength_momentum.py`.
+  Design and plan: `docs/plans/2026-12-10-sentiment-dial-tiles-{design,plan}.md`.
+
+**Prior —** 2026-12-10 (**New scanner signals post to Discord and Telegram as the trade idea's card, not as text.**)
 
 - **Why.** The operator asked for the credit spreads to arrive in the same image
   format as the trade idea. They were a Telegram HTML message and a Discord embed.

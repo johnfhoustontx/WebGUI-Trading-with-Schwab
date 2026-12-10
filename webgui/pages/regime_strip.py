@@ -38,6 +38,7 @@ from nicegui import ui
 
 from pages import regime_mix as _RM
 from pages import ui_guard
+from pages.fmt import num as _finite  # the ONE copy (pages/fmt.py)
 from pages.options import theme as _theme
 from shared import console_read as _cr
 
@@ -218,8 +219,49 @@ def _tip(*parts):
                     else p.strip() + "." for p in parts if p and p.strip())
 
 
+def display(regime_view):
+    """The Market Regime word plus the reads that qualify it, for a
+    ``cache:sentiment:regime`` payload.
+
+    The ONE derivation of this dict, read by the Desk (as
+    ``desk.regime_display``), by ``/sentiment``'s regime tile and by the Symbol
+    page. It moved here from ``desk.py`` on 2026-12-10, when ``/sentiment``
+    took this tile too and could not import the Desk.
+
+    The word itself comes from ``console_read.regime_name`` — the SAME
+    derivation the Market Regime Console prints, called rather than copied. A
+    Desk that named a different regime than the page one click away would be
+    worse than showing nothing.
+
+    ``confidence`` is filtered through ``_finite``: a non-finite confidence must
+    read as absent, not as a maximal one. That is the documented app-wide trap
+    in its most expensive form — an all-NaN price read once scored 92.50 at
+    confidence 1.0, a data outage rendering as a confident buy signal.
+
+    ``tip`` is the word's hover sentence, off ``regime_mix.regime_picture`` — the
+    same table the Market Regime Console hangs its own hovers from.
+
+    ``word`` stays the service's word; ``arrow`` (▲ / ▼) and ``mixed`` are the
+    mark drawn beside it, and ``line`` is the two together on one line.
+    """
+    r = regime_view if isinstance(regime_view, dict) else {}
+    word = _cr.regime_name(r)
+    return {
+        "word": word,
+        "arrow": _RM.regime_arrow(word),
+        "mixed": _RM.regime_mixed(word),
+        "line": _RM.regime_text(word),
+        "tip": _RM.regime_picture(word),
+        "committed_label": r.get("committed_label") or "",
+        "confidence": _finite(r.get("confidence")),
+        "direction": r.get("direction", 0),
+        "direction_strong": bool(r.get("direction_strong")),
+        "unclear": bool(r.get("unclear")),
+    }
+
+
 def regime_strip(reg):
-    """``reg`` is ``desk.regime_display``'s dict. ``lit`` is the COMMITTED
+    """``reg`` is ``display``'s dict. ``lit`` is the COMMITTED
     regime's key, or None with no commit; ``tip`` is the tile's hover;
     ``tone`` is DOWN for a downward trend (▼), MIXED for a trend with no named
     direction, else UP."""

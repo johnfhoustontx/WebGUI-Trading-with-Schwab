@@ -117,18 +117,22 @@ def test_the_page_draws_bias_and_momentum_and_no_strength():
     _publish(momentum="Rising",
              velocity={"values": {"roc_3d": 1.15, "roc_5d": 3.66, "z_20d": 0.8}})
     labels = _labels(_render_card())
-    for text in ("BIAS", "Leans Bearish", "POSITION SIZE 0.85x",
-                 "MOMENTUM", "Rising", "3-SESSION CHANGE +1.15",
-                 "4 READS · LIVE"):
+    # Momentum is a gauge since 2026-12-10, its word a pill under it; Bias is
+    # the Sentiment gauge's own pill, and its size sits in that card.
+    for text in ("RISING", "3-SESSION CHANGE +1.15", "POSITION SIZE", "0.85x",
+                 "3 READS · LIVE"):
         assert text in labels, text
-    for gone in ("STRENGTH", "SIGNAL", "STRENGTH & MOMENTUM", "SCORE LEVEL"):
+    for gone in ("STRENGTH", "SIGNAL", "STRENGTH & MOMENTUM", "SCORE LEVEL",
+                 "BIAS"):
         assert gone not in labels, gone
 
 
 def test_a_payload_from_before_the_momentum_word_shows_a_dash():
     _publish()
     labels = _labels(_render_card())
-    assert "MOMENTUM" in labels and "3 READS · LIVE" in labels
+    # No word: the gauge draws no needle and no pill; Yesterday and Change read.
+    assert "2 READS · LIVE" in labels
+    assert not [t for t in labels if t in ("RISING", "FLAT", "FALLING")]
 
 
 def test_a_payload_still_carrying_the_old_strength_word_does_not_draw_it():
@@ -136,4 +140,3 @@ def test_a_payload_still_carrying_the_old_strength_word_does_not_draw_it():
     _publish(signal="Strong Bear", bias="Cautious")
     labels = _labels(_render_card())
     assert "Strong Bear" not in labels
-    assert "Cautious" in labels          # the old Bias word still renders

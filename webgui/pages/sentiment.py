@@ -976,10 +976,18 @@ def render():
         console_region.busy.hide()
         live = state.get("live")
         snaps = state["snaps"]
+        _regime_ctx = {
+            "regime": state.get("regime") or {},
+            "regime_points": state.get("regime_points") or [],
+            # A regular-hours read; off-hours it says when it was taken.
+            "regime_close": console_page.close_note(
+                as_of=(state.get("regime") or {}).get("as_of")),
+        }
         if not live and not snaps:
-            # Nothing published yet — the console renders its own waiting state
-            # rather than an empty frame.
-            console_page.apply(console_root, {})
+            # No composite yet — the cards render their own waiting state
+            # rather than an empty frame. The regime publishes on its own
+            # cadence, so a regime that is already in still lights its slab.
+            console_page.apply(console_root, _regime_ctx)
             return
         latest = live or snaps[-1]
         comp = latest.get("composite") or {}
@@ -1011,14 +1019,17 @@ def render():
             "trend_verdict": _trend.get("label"),
             "trend_guidance": _trend.get("description"),
             "signal_rows": signal_tile_rows(t, prev_total),
+            # The Bias band's position size, under the Sentiment gauge since
+            # the Bias tile went (2026-12-10), and the Momentum gauge's facts.
+            "size": t.get("modifier"),
+            "momentum_derived": derived,
+            "momentum_picture": band_word_picture("momentum",
+                                                  derived.get("momentum")),
             "velocity_values": (derived.get("velocity") or {}).get("values"),
             "divergence_detail": derived.get("divergence_detail"),
-            "regime": state.get("regime") or {},
-            "regime_points": state.get("regime_points") or [],
-            # Both are regular-hours reads; off-hours each says when it was taken.
+            # A regular-hours read; off-hours it says when it was taken.
             "trend_close": console_page.close_note(),
-            "regime_close": console_page.close_note(
-                as_of=(state.get("regime") or {}).get("as_of")),
+            **_regime_ctx,
         })
         rotation_value, sector_value = _comp_context()
         _render_components(latest, rotation_value, sector_value)

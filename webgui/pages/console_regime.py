@@ -1,17 +1,28 @@
-"""The console's regime block — confidence dial, diagnostic tags, the regime
-share table and the 3-up callout strip.
+"""The console's regime block — the Desk's five regime slabs, and under them,
+collapsed, the lead pair, the diagnostic tags, the regime share table and the
+3-up callout strip.
 
 Design: docs/design/2026-08-14-market-regime-console/README.md.
 
 Most of the logic already existed: ``regime_mix.rank_rows`` (ranking, share bars
 normalised to the leader, self-scaled sparklines, change-vs-open, the dormant
-state) and ``regime_mix.lead_margin`` (which returns exactly the dial card's
+state) and ``regime_mix.lead_margin`` (which returns exactly the
 LEAD / TIGHTEST TODAY pair). This module is the console's presentation of it.
+
+The round confidence dial (``render_dial_card``) was replaced on 2026-12-10, by
+request, by the Desk's Regime tile (``pages.regime_strip``): five slabs with
+the committed regime lit. The share table and everything that read it went
+into an expander under the slabs, closed by default. The tile and the expander
+are MOUNTED ONCE (``mount_regime_tile``) and painted in place
+(``paint_regime_tile``): the console rebuilds its cards on every version bump,
+and a rebuilt tile would replay its sweep and close what the operator opened.
 """
 from pages import console as K
-from pages import console_dial
 from pages import regime_mix as RM
-from pages.console_cards import CLOSE_META, pill_tooltip
+from pages import regime_strip as RS
+from pages import ui_kit as kit
+from pages.ui_guard import guard
+from pages.console_cards import CLOSE_META, PILL_TIP_PROPS
 from pages.options import theme
 from shared import console_read as _cr  # the console's read, shared with the pushed image
 
@@ -59,17 +70,6 @@ def regime_name(regime):
     Never raises; a missing / malformed payload reads "Unclear".
     """
     return _cr.regime_name(regime)
-
-
-def regime_mark(name):
-    """``(mark, fill)`` for the dial: the word's ▲ in the console's positive
-    colour, ▼ in its negative, "mixed" muted, or ``("", None)``."""
-    arrow = RM.regime_arrow(name)
-    if arrow:
-        return arrow, _C["positive" if arrow == RM.ARROW_UP else "negative"]
-    if RM.regime_mixed(name):
-        return RM.MIXED, K._ABSENT
-    return "", None
 
 
 def regime_hex(key, share):
@@ -120,34 +120,90 @@ def change_text(row):
     return text, {"pos": _C["positive"], "neg": _C["negative"]}.get(tone, K._ABSENT)
 
 
-# --- 5.3 dial card ----------------------------------------------------------
-def render_dial_card(regime, points, close=""):
-    """REGIME IDENTIFIED — the dial plus the LEAD / TIGHTEST stat pair.
-    ``close`` is ``console_page.close_note`` for the regime's ``as_of``: the
-    regime is recomputed in regular hours only and persists overnight."""
+# --- 5.3 the regime tile ----------------------------------------------------
+# The Desk's slab tile, in the app's card: its ground and border and its 12px
+# radius taken directly, NOT ``K.CARD``, whose ``px-4 py-3.5`` would tie with
+# this tile's own padding at equal specificity (the Desk's ``_TILE`` note).
+TILE = (f"{K.CELL} border {K.RULE} rounded-[12px] relative w-full gap-0 "
+        f"overflow-hidden px-[4px] pt-[2px] pb-[6px]")
+STRIP = "relative w-full min-h-[170px] gap-0 cursor-pointer"
+TILE_TITLE = (f"absolute top-[8px] left-[12px] text-[12px] leading-none "
+              f"font-bold tracking-[.16em] {K.TXT}")
+# Above the lit slab: Stressed, at the right end, rises into this line and
+# its glow would wash the note out (seen on the harness, 2026-12-10).
+TILE_META = f"absolute top-[4px] right-[12px] z-10 {CLOSE_META}"
+EXPANDER_TITLE = "Regime share, lead and diagnostic tags"
+BODY = ("grid grid-cols-[minmax(340px,396px)_1fr] gap-[22px] w-full "
+        "items-start pb-3")
+
+
+def mount_regime_tile():
+    """The tile, all five slabs dim, and the closed expander under them.
+    Returns the handle ``paint_regime_tile`` updates: ``strip`` (the
+    ``regime_strip`` handle), ``meta`` (the as-of note), ``expansion``,
+    ``body`` (the expander's rebuilt inside) and ``toggle``."""
     from nicegui import ui
+    handle = {}
+
+    @guard
+    def _toggle(_e=None):
+        exp = handle["expansion"]
+        exp.value = not exp.value
+
+    with ui.column().classes(TILE):
+        handle["strip"] = RS.mount(STRIP, TILE_TITLE, "REGIME",
+                                   PILL_TIP_PROPS, _toggle)
+        handle["meta"] = ui.label("").classes(TILE_META)
+        with kit.expansion(EXPANDER_TITLE, icon="leaderboard").classes(
+                "px-3") as exp:
+            handle["body"] = ui.column().classes("w-full gap-0")
+    handle["expansion"] = exp
+    handle["toggle"] = _toggle
+    return handle
+
+
+def paint_regime_tile(handle, regime, points, close=""):
+    """Light the committed regime (``regime_strip.paint`` runs the sweep only
+    on a first paint or a changed commit), set the as-of note, and rebuild the
+    expander's inside: the lead pair and the tags on the left, the share table
+    and its callouts on the right. The expander keeps its open/closed state."""
+    from nicegui import ui
+    RS.paint(handle["strip"], RS.regime_strip(RS.display(regime)))
+    handle["meta"].text = close or ""
+    body = handle["body"]
+    body.clear()
+    with body:
+        with ui.element("div").classes(BODY):
+            with ui.column().classes("gap-[22px] w-full"):
+                render_lead_card(points)
+                render_tags_card(_evidence(regime))
+            with ui.column().classes("gap-[22px] w-full"):
+                render_share_table(points)
+                render_callouts(points)
+
+
+def _evidence(regime):
+    """Tier 2's structured evidence, with a graceful fall back to the flat list
+    for a payload published before ``evidence_detail`` existed (the regime view
+    is RTH-gated, so a stale overnight snapshot really can lack it)."""
     r = regime if isinstance(regime, dict) else {}
+    detail = r.get("evidence_detail")
+    if isinstance(detail, list) and detail:
+        return detail
+    return [{"text": str(t), "regime": "", "severity": "info"}
+            for t in (r.get("evidence") or [])]
+
+
+def render_lead_card(points):
+    """LEAD / TIGHTEST TODAY — how far the leader is ahead of the runner-up,
+    and the closest the two came today. The pair the dial card carried."""
+    from nicegui import ui
     rows = RM.rank_rows(points)
     _key, margin, tightest = RM.lead_margin(points)
-    name = regime_name(r)
-    mark, mark_fill = regime_mark(name)
     runner = rows[1]["label"] if len(rows) > 1 else "—"
-    with ui.column().classes(f"{_CARD} gap-4"):
-        with ui.row().classes("items-baseline justify-between w-full"):
-            ui.label("REGIME IDENTIFIED").classes(
-                f"text-[10px] tracking-[.26em] {K.DIM}")
-            if close:
-                ui.label(close).classes(CLOSE_META)
-        dial = ui.html(console_dial.dial_svg(
-            None if r.get("unclear") else r.get("confidence"), name,
-            uid="regime", mark=mark, mark_fill=mark_fill)).classes(
-                "w-full max-w-[244px] self-center")
-        # The dial's centre IS the regime word, so hovering it explains the word.
-        # No swap-only-when-changed logic needed here (unlike the Desk): the
-        # console rebuilds this whole regime block from scratch on every
-        # version bump, so there is no persistent element that could be left
-        # holding an open tooltip across a repaint.
-        pill_tooltip(dial, RM.regime_picture(name))
+    with ui.column().classes(f"{_CARD} gap-3"):
+        ui.label("REGIME LEAD").classes(
+            f"text-[10px] tracking-[.26em] {K.DIM}")
         with ui.element("div").classes(
                 f"grid grid-cols-2 gap-px w-full {K.HAIRLINE} "
                 f"border {K.RULE}"):

@@ -3306,8 +3306,8 @@ flipping. Confidence: 0.0 below 50 bars, 0.5 from 50–200, 1.0 at ≥200 bars.<
 <h2 id="blended-market-regime-the-market-regime-console">Blended market regime (the Market Regime Console)</h2>
 <p><strong>File:</strong> <code>sentiment-dashboard/scoring/market_regime.py</code>. Published to
 <code>cache:sentiment:regime</code> + <code>:regime_history</code> every <strong>5 min</strong> in market hours.
-Outside them the last read persists, and the console's dial and the Desk's regime
-tile print its <code>as_of</code> (<code>console_page.close_note</code>: "AS OF WED 14:56 CT").</p>
+Outside them the last read persists, and the regime tile (on /sentiment and the Desk)
+prints its <code>as_of</code> (<code>console_page.close_note</code>: "AS OF WED 14:56 CT").</p>
 <p>This is a <strong>different</strong> classifier from the daily state machine above. It is a
 five-member simplex — every regime holds a <em>share</em> of the current tape, and the
 "label" is simply the largest share.</p>

@@ -280,12 +280,25 @@ def _html_svgs(card):
             if isinstance(e, ui.html) and "<svg" in (e.content or "")]
 
 
-def _dial(card):
-    """The regime confidence dial, by DOM id rather than by position."""
-    found = [e for e in _html_svgs(card)
-             if 'id="regime-dial-' in (e.content or "")]
-    assert len(found) == 1, f"expected exactly one dial, found {len(found)}"
+def _gauge(card, key):
+    """One of the console's three Desk gauges, by its DOM id prefix."""
+    from pages import console_cards
+    uid = f"{console_cards.GAUGE_UID}-{key}"
+    found = [e for e in _html_svgs(card) if f'id="{uid}-bezel"' in e.content]
+    assert len(found) == 1, f"expected one {key} gauge, found {len(found)}"
     return found[0]
+
+
+def _has_needle(gauge, key):
+    from pages import console_cards
+    return f"url(#{console_cards.GAUGE_UID}-{key}-needle)" in gauge.content
+
+
+def _gauge_tip(gauge):
+    from nicegui import ui
+    tips = [e.text for e in gauge.descendants() if isinstance(e, ui.tooltip)]
+    assert len(tips) == 1, tips
+    return tips[0]
 
 
 def _label_texts(card):
@@ -309,24 +322,6 @@ def _trend_detail_texts(card):
     return [e.text for e in btns[0].descendants() if isinstance(e, ui.label)]
 
 
-def _hero_values(card):
-    """The console's two hero numbers, located by the hero TYPE SIZE rather than
-    by position, so a layout nudge cannot redden these."""
-    from nicegui import ui
-    from pages import console_cards
-    size = console_cards.HERO_VALUE.split("text-[")[1].split("]")[0]
-    return [e.text for e in card.descendants()
-            if isinstance(e, ui.label) and f"text-[{size}]" in e._classes]
-
-
-def _dial_center(svg):
-    """The dial's confidence reading, by its size constant."""
-    from pages import console_dial
-    chunk = [c for c in svg.split("<text ")
-             if f'font-size="{console_dial.VALUE_SIZE}"' in c][0]
-    return chunk.split(">", 1)[1].split("<", 1)[0]
-
-
 def _seed_cache():
     """A composite + history payload rich enough to drive both rings and the
     Trend Detail popup. Distinct values per horizon so a ring wired to the wrong
@@ -345,17 +340,32 @@ def _seed_cache():
                                {"snaps": _snaps(*([3.0] * 5))})
 
 
-def test_the_old_rings_are_gone_and_the_dial_has_a_unique_id():
-    """The console replaced the two Day/Week/Month rings with meters, so a page
-    still mounting them would be rendering every horizon twice. A shared DOM id
-    remains the documented SVG collision failure, so the dial's is pinned too."""
+def test_the_three_desk_gauges_each_mount_once_and_the_old_dials_are_gone():
+    """The Desk's Sentiment, Trend and Momentum gauges replaced the hero
+    numbers, the meters and the regime confidence dial (2026-12-10). A shared
+    DOM id is the documented SVG collision failure, so each gauge's is pinned,
+    and neither the old rings nor the regime dial may come back beside them."""
     for seed in (False, True):
         bus_client.reset()
         if seed:
             _seed_cache()
         card = _render_card()
-        assert not [e for e in _html_svgs(card) if 'id="ring-' in e.content], seed
-        assert 'id="regime-dial-regime"' in _dial(card).content, seed
+        for key in ("sentiment", "trend", "momentum"):
+            _gauge(card, key)
+        svgs = [e.content for e in _html_svgs(card)]
+        assert not [s for s in svgs if 'id="ring-' in s], seed
+        assert not [s for s in svgs if 'id="regime-dial-' in s], seed
+
+
+def test_the_bias_dial_was_dropped_from_signals():
+    """By request (2026-12-10): a Bias dial always points where the Sentiment
+    needle points — one score, the same five bands — so Signals carries the
+    Momentum dial alone and the Bias word is the Sentiment dial's own."""
+    bus_client.reset()
+    _seed_cache()
+    card = _render_card()
+    assert not [e for e in _html_svgs(card) if "-bias-bezel" in e.content]
+    assert "BIAS" not in _label_texts(card)
 
 
 def test_console_svgs_mount_with_sanitizing_on():
@@ -370,25 +380,30 @@ def test_console_svgs_mount_with_sanitizing_on():
         assert s._props["sanitize"] is True
 
 
-def test_the_dial_marks_a_direction_word_and_a_bare_trending():
-    for label, mark in (("Softening", "▼"), ("Rallying", "▲"),
-                        ("Trending", "MIXED")):
-        bus_client.reset()
-        _seed_cache()                    # the console paints only with a composite
-        bus_client.bus().cache_set("cache:sentiment:regime", {
-            "label": label, "committed_label": "trending", "confidence": 0.6})
-        svg = _dial(_render_card()).content
-        assert f">{mark}<" in svg, label
-        assert f">{label.upper()}<" in svg, label
-
-
 def test_render_with_an_empty_cache_shows_the_waiting_state():
-    """The cold-start read: no fabricated numbers anywhere — the dial dashes and
-    the console says it is waiting rather than rendering an empty frame."""
+    """The cold-start read: no fabricated numbers anywhere — no gauge draws a
+    needle (a needle parked at an end would read as the most extreme value),
+    each says it has no reading, and the regime block says it is waiting."""
+    from pages import desk_gauges
     bus_client.reset()
     card = _render_card()
-    assert _dial_center(_dial(card).content) == "—"
+    for key in ("sentiment", "trend", "momentum"):
+        g = _gauge(card, key)
+        assert not _has_needle(g, key), key
+        assert _gauge_tip(g) == desk_gauges.NO_READING, key
     assert any("Waiting for regime" in (t or "") for t in _label_texts(card))
+
+
+def test_a_seeded_gauge_draws_its_needle_and_the_desks_hover():
+    from pages import desk_gauges
+    bus_client.reset()
+    _seed_cache()
+    card = _render_card()
+    for key in ("sentiment", "trend"):
+        g = _gauge(card, key)
+        assert _has_needle(g, key), key
+        assert _gauge_tip(g) != desk_gauges.NO_READING, key
+    assert "Day 72 · Week 30 · Month 30" in _gauge_tip(_gauge(card, "sentiment"))
 
 
 def test_the_console_trend_card_carries_the_verdict_and_guidance():
@@ -450,14 +465,39 @@ def test_a_repaint_that_loses_the_trend_drops_the_stale_verdict():
     assert _trend_detail_texts(card) == ["—"]
 
 
-def test_each_console_hero_reads_from_its_own_payload():
-    """Distinct values per card, so a hero wired to the wrong payload (or both
-    wired to the same one) fails rather than coincides."""
+def test_each_card_reads_its_horizons_from_its_own_payload():
+    """Distinct values per card, so a card wired to the wrong payload (or both
+    wired to the same one) fails rather than coincides. The numbers the hero
+    and the meters carried now sit on one line under each gauge."""
     bus_client.reset()
     _seed_cache()
-    heroes = _hero_values(_render_card())
-    assert "72" in heroes    # live composite 7.20 -> 0-100
-    assert "64" in heroes    # derived.trend.smoothed_score
+    texts = _label_texts(_render_card())
+    # live composite 7.20 -> 72; the five 3.00 snapshots -> 30 for week and month
+    assert "Day 72 · Week 30 · Month 30" in texts
+    # derived.trend.smoothed_score, trend_7d, trend_30d_ago
+    assert "Day 64 · Week 58 · Month 41" in texts
+
+
+def test_horizons_text_dashes_a_horizon_with_no_reading():
+    from pages import console_cards as CARDS
+    arcs = [{"caption": "DAY", "value": 64.4}, {"caption": "WEEK", "value": None},
+            {"caption": "MONTH", "value": float("nan")}]
+    assert CARDS.horizons_text(arcs) == "Day 64 · Week — · Month —"
+    assert CARDS.horizons_text(None) == ""
+
+
+def test_the_position_size_moved_to_the_sentiment_card():
+    """It was the Bias tile's footer; the Bias tile went with the Bias dial, and
+    the size is what the Bias word turns into, so it sits under that word."""
+    bus_client.reset()
+    bus_client.bus().cache_set("cache:sentiment:composite", {
+        "live": _snap("2026-08-14", 3.6),
+        "derived": {"size": "0.85x", "bias": "Leans Bearish"}})
+    texts = _label_texts(_render_card())
+    assert "POSITION SIZE" in texts and "0.85x" in texts
+    bus_client.reset()
+    _seed_cache()                     # no band published -> no size line
+    assert "POSITION SIZE" not in _label_texts(_render_card())
 
 
 def test_trend_detail_names_the_state_of_all_three_horizons():
@@ -571,9 +611,8 @@ def test_hovering_the_bias_and_momentum_words_describes_them():
                     "momentum": "Rising",
                     "trend": {"score": 64.0, "state": "bullish"}}})
     tips = _label_tooltips(_render_card())
-    assert ("Leans Bearish", S.band_word_picture("bias", "Leans Bearish")) in tips
-    assert ("Rising", S.band_word_picture("momentum", "Rising")) in tips
-    # The Sentiment card's pill names the live composite's Bias word too.
+    assert ("RISING", S.band_word_picture("momentum", "Rising")) in tips
+    # The Bias word is the Sentiment card's pill: the live composite's word.
     neutral = S.band_word_picture("bias", "Neutral")
     assert any(w.startswith("NEUTRAL") and t == neutral for w, t in tips)
 
@@ -582,21 +621,6 @@ def test_a_dashed_tile_carries_no_hover():
     bus_client.reset()
     _seed_cache()          # no size/bias/signal published -> both tiles dash
     assert not [t for w, t in _label_tooltips(_render_card()) if w == "—"]
-
-
-def test_hovering_the_regime_dial_describes_the_regime():
-    from nicegui import ui
-    from pages import regime_mix as RM
-    bus_client.reset()
-    _seed_cache()
-    bus_client.bus().cache_set("cache:sentiment:regime", {
-        "label": "Whipsaw", "committed_label": "choppy", "confidence": 0.62})
-    card = _render_card()
-    tips = [e.text for e in card.descendants()
-            if isinstance(e, ui.tooltip)
-            and isinstance(e.parent_slot.parent, ui.html)
-            and 'id="regime-dial-' in (e.parent_slot.parent.content or "")]
-    assert tips == [RM.regime_picture("Whipsaw")]
 
 
 def test_sentiment_avg_or_none_is_none_with_no_snaps():

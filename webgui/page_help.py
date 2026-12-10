@@ -1745,21 +1745,28 @@ conditions** — quieter volatility, more call buying, broader gains — and a l
 score means stress. It is not a fear gauge: a VIX spike or heavy put buying
 pulls it *down*.
 
-- **Sentiment ring** — three arcs on one dial: **Day** (right now), **Week** (the
-  last 5 sessions' average) and **Month** (the full history's average), so you can
-  see today against its own recent normal.
-- **Market Trend ring** — the same three horizons for direction, 0–100
-  (50 = neutral, 100 = strong bull).
-- A horizon with **no usable reading** draws its track and an em-dash rather than
-  a number. That is deliberate: a missing input used to render as a confident
-  value, and an empty arc is the one thing a needle cannot say.
+- **Sentiment dial** — the Desk's gauge, red (Bearish) to green (Bullish). The
+  needle is **Day** (right now); the **W** and **M** marks on the rim are
+  **Week** (the last 5 sessions' average) and **Month** (the full history's
+  average), so you can see today against its own recent normal. Under it, the
+  **Bias** word and score and the three numbers (**Day 35 · Week 42 · Month 47**).
+- **Market Trend dial** — the same three horizons for direction, 0–100
+  (50 = neutral, 100 = strong bull), with the trend word and its verdict.
+- **Hover any dial** for its reading in words — the same sentence the Desk's
+  dials carry.
+- A horizon with **no usable reading** prints a dash rather than a number, and a
+  dial with no reading at all draws **no needle**. That is deliberate: a needle
+  parked at an end would read as the most extreme value there is.
 - **Components** — press and hold to see what's driving the score.
 - **Market Regime** — the *character* of the tape: **Balanced** (quiet, price
   pinned near its mean), **Trending**, **Breakout**, **Whipsaw** (plenty of
   movement, no progress) or **Stressed** (fear — high VIX, inverted term
-  structure). **Hover the regime word on the dial** and a sentence explains
-  what it means and what tends to work in it — the same hover the Desk's
-  regime tile uses. The panel below **ranks** the five by how much of today's tape each
+  structure). The **Regime** tile is the Desk's: five slabs with the current
+  regime **lit** (a highlight sweeps across them when the page opens and when
+  the regime changes). **Hover the slabs** and a sentence explains what it
+  means and what tends to work in it. **Click the slabs** (or the bar under
+  them) to open **Regime share, lead and diagnostic tags**, closed by default:
+  it **ranks** the five by how much of today's tape each
   one holds — a bar against the leader, a sparkline of its own session, and how
   far it has moved since the open. The footer names the leader's **margin over the
   runner-up**, which is the number that says whether the headline was nearly a
@@ -1770,30 +1777,32 @@ pulls it *down*.
   **Breakdown** for a break to the downside. That word appears only when the
   tape's own slope and the Market Trend gauge agree — when they don't it stays
   the plain name, so this panel can never contradict the gauge above it. The
-  four direction words carry an arrow too (**▲** up, **▼** down), and a plain
-  Trending says **mixed** beside it: the tape is trending, but the two reads
-  don't agree on which way. Balanced, Whipsaw and Stressed have no direction by
-  nature. Recomputes every
-  5 minutes during market hours; outside them it holds the last read and says
-  when it was taken (**AS OF WED 14:56 CT**). Says
-  "Unclear" when the evidence is genuinely weak rather than guessing.
+  four direction words carry an arrow in the hover too (**▲** up, **▼** down),
+  and a plain Trending says **mixed**: the tape is trending, but the two reads
+  don't agree on which way. A lit **Trending** slab wears the direction: green
+  when up, red with a falling line when down, grey when mixed. Balanced,
+  Whipsaw and Stressed have no direction by nature. Recomputes every 5 minutes
+  during market hours; outside them it holds the last read and the tile says
+  when it was taken (**AS OF WED 14:56 CT**). With no regime at all ("Unclear",
+  when the evidence is genuinely weak) every slab stays dim rather than
+  guessing.
 - **Bias and Momentum** — two separate reads. **Bias** is where the score
-  sits: **Bullish** (9 or higher), **Leans Bullish** (7 to 9), **Neutral**
-  (5 to 7), **Leans Bearish** (3 to 5) or **Bearish** (below 3). **Momentum**
+  sits (the Sentiment dial's own word, so it has no dial of its own):
+  **Bullish** (9 or higher), **Leans Bullish** (7 to 9), **Neutral** (5 to 7), **Leans Bearish** (3 to 5) or **Bearish** (below 3). **Momentum**
   is which way it has moved against its close three sessions ago (Rising Fast,
   Rising, Flat, Falling, Falling Fast) and prints that change. They can
   disagree: a low score that is climbing reads **Leans Bearish** and
-  **Rising**.
-- **After the close** — the score, the Bias and Momentum tiles and the Market
-  Trend card all stay at the session's last reading, and each card says when
+  **Rising**. Momentum is the dial on the **Signals** card.
+- **After the close** — the score, the Bias word, the Momentum dial and the
+  Market Trend card all stay at the session's last reading, and each card says when
   it was taken (**AS OF MON 14:58 CT**, **AT MON CLOSE**). Nothing is scored on
   after-hours quotes. On a half day the session ends at the early close.
 - **Before the open** — from midnight Central on a trading day the score is
   live again, on fewer inputs: breadth, put/call, VIX1D and VIX9D have no live
   reading then, so they are left out rather than scored. The Market Trend card
   keeps the last session's close until the open.
-- **Position size** — the line under the Bias word (**POSITION SIZE 0.85x**) is
-  the size that goes with it: 1.25x when Bullish, 1.10x when Leans Bullish,
+- **Position size** — the **POSITION SIZE** line on the Sentiment card is
+  the size that goes with the Bias word: 1.25x when Bullish, 1.10x when Leans Bullish,
   1.00x when Neutral, 0.85x when Leans Bearish, 0.70x when Bearish.
 - **Daily Sentiment & Trend** — the two color-coded intraday graphs (last 5 days).
 - **Sector & Industry**, **Sector Rotation** and **RRG** now have their own tabs
