@@ -12,7 +12,7 @@ A missing or malformed value reads as the DEFAULT - ON for discord/telegram, OFF
 for calendar - because a typo must never silently mute a feed, and must never
 start writing to someone's calendar either.
 """
-from repo_paths import NOTIFY_TOML
+from repo_paths import APP_HOST, NOTIFY_TOML
 from shared.config_toml import toml_loader
 
 _DEFAULT_ON = ("discord", "telegram")
@@ -39,6 +39,8 @@ _SEND_RANGES = {"retry_max_wait_sec": (0, 30)}
 # [signals]: a new scanner signal is posted as the trade idea's card (image = true)
 # or as the older text message (false). A signal the card cannot draw goes as text.
 _SIGNALS_DEFAULTS = {"image": True}
+# [market_snapshot]: the caption's link to the Sentiment page. "" = the app's.
+_SNAPSHOT_DEFAULTS = {"page_url": ""}
 
 
 def _make_loader(path):
@@ -46,7 +48,8 @@ def _make_loader(path):
                               "site": dict(_SITE_DEFAULTS),
                               "system": dict(_SYSTEM_DEFAULTS),
                               "send": dict(_SEND_DEFAULTS),
-                              "signals": dict(_SIGNALS_DEFAULTS)},
+                              "signals": dict(_SIGNALS_DEFAULTS),
+                              "market_snapshot": dict(_SNAPSHOT_DEFAULTS)},
                        label="notify.toml")
 
 
@@ -129,6 +132,22 @@ def signals_settings() -> dict:
     if isinstance(block, dict) and isinstance(block.get("image"), bool):
         out["image"] = block["image"]
     return out
+
+
+def snapshot_page_url() -> str:
+    """The Market Snapshot caption's link to the Sentiment page: the
+    configured ``[market_snapshot] page_url`` when it is an https address,
+    else the app's own page. Never raises."""
+    default = f"https://{APP_HOST}/sentiment"
+    try:
+        block = _load().get("market_snapshot")
+    except Exception:  # noqa: BLE001
+        return default
+    url = block.get("page_url") if isinstance(block, dict) else None
+    if isinstance(url, str) and url.strip().startswith("https://") \
+            and not any(c.isspace() for c in url.strip()):
+        return url.strip()
+    return default
 
 
 def site_settings() -> dict:

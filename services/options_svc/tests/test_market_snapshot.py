@@ -177,17 +177,23 @@ def test_market_snapshot_doc_renders_the_three_console_sections():
         {"categories": []},
         {"score": 58, "confidence": 0.7, "label": "Neutral"},
         {"total_score": "5.04", "bias": "Neutral", "aggregate_confidence": 0.9},
-        {"label": "Trending", "confidence": 0.62},
+        {"label": "Trending", "committed_label": "trending", "confidence": 0.62},
         {"points": []},
         {"points": [{"ts": 1, "memberships": {"trending": 0.4, "crisis": 0.2}},
                     {"ts": 2, "memberships": {"trending": 0.5, "crisis": 0.1}}]},
         subtitle="09:00 CT",
         derived={"trend": {"score": 58, "confidence": 0.7, "label": "Neutral",
-                           "state": "neutral"}})
+                           "state": "neutral"}, "size": "1.00x"},
+        page_url="https://app.neuralstrike.co/sentiment")
+    # Since 2026-12-10: the page's gauges and the five regime slabs, with the
+    # page named where the share, lead and tags are.
     for section in ("MARKET SENTIMENT", "MARKET TREND", "SIGNALS",
-                    "REGIME IDENTIFIED", "REGIME SHARE", "DIAGNOSTIC TAGS",
-                    "DOMINANT"):
+                    "cn-gauge", "cn-slabs", "POSITION SIZE",
+                    "app.neuralstrike.co/sentiment"):
         assert section in doc, section
+    assert doc.count('<div class="cn-slab cn-slab-lit"') == 1
+    for gone in ("REGIME IDENTIFIED", "cn-sharecard", "cn-tagcard"):
+        assert gone not in doc, gone
     # …and the panels it replaced are gone.
     assert "ms-panel" not in doc and "Daily Market Sentiment" not in doc
 

@@ -11,7 +11,7 @@ import math
 import pytest
 
 from pages import desk as d
-from pages import desk_gauges as DG
+from shared import desk_gauges as DG
 from pages import regime_strip as RS
 from pages import sentiment as S
 from shared import console_read as cr

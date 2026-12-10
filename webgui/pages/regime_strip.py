@@ -32,8 +32,6 @@ read as an up one at a glance. A trend the service names no direction for
 request: once the colour carries the direction, green would claim an up trend
 the service refused to name.
 """
-import colorsys
-
 from nicegui import ui
 
 from pages import regime_mix as _RM
@@ -41,83 +39,57 @@ from pages import ui_guard
 from pages.fmt import num as _finite  # the ONE copy (pages/fmt.py)
 from pages.options import theme as _theme
 from shared import console_read as _cr
+from shared import regime_slabs as _SL
 
-# The reference's order, left to right. It is not ``console_read.REGIME_ORDER``
-# (which a test pins for the console's ranking), only the order this tile draws.
-ORDER = ("mean_reversion", "choppy", "trending", "breakout", "crisis")
-
-# Material icon names (Quasar's bundled set), each the reference's own picture:
-# scales, a jagged wave, a rising line, a break out of a box, a falling line.
-ICONS = {"mean_reversion": "balance", "choppy": "ssid_chart",
-         "trending": "trending_up", "breakout": "open_in_new",
-         "crisis": "trending_down"}
-
-# A data-driven colour map: each regime has its own FIXED tone, so no class is
-# ever built from a runtime value. The reference's colours: blue, silver,
-# green, gold, copper. Each face is a top-to-bottom gradient, lighter above, so
-# the slab reads as lit from overhead.
-_LIT = {
-    "mean_reversion": "from-[#6f9bff] via-[#2a5ce0] to-[#112f86]",
-    "choppy": "from-[#f1f4f7] via-[#a9b0b9] to-[#575e67]",
-    "trending": "from-[#8ff09a] via-[#35b83d] to-[#125a18]",
-    "breakout": "from-[#ffe98a] via-[#e0ae18] to-[#7a5806]",
-    "crisis": "from-[#ffbf8c] via-[#d06c2c] to-[#6e3010]",
-}
-_DIM = {
-    "mean_reversion": "from-[#182746] via-[#0d182f] to-[#070e1f]",
-    "choppy": "from-[#2c2f35] via-[#1c1e22] to-[#111215]",
-    "trending": "from-[#163519] via-[#0c220f] to-[#061308]",
-    "breakout": "from-[#372c12] via-[#221b08] to-[#140f03]",
-    "crisis": "from-[#372012] via-[#221207] to-[#140a03]",
-}
-# The lit slab's glow. A drop-shadow FILTER, not a box-shadow: it follows the
-# chamfered outline of an end slab, where a box-shadow would draw a rectangle.
-_GLOW = {
-    "mean_reversion": "drop-shadow-[0_0_14px_rgba(70,130,255,0.95)]",
-    "choppy": "drop-shadow-[0_0_14px_rgba(225,232,240,0.8)]",
-    "trending": "drop-shadow-[0_0_14px_rgba(80,230,95,0.95)]",
-    "breakout": "drop-shadow-[0_0_14px_rgba(255,210,40,0.95)]",
-    "crisis": "drop-shadow-[0_0_14px_rgba(255,140,60,0.95)]",
-}
-_SHADOW = "drop-shadow-[0_6px_6px_rgba(0,0,0,0.7)]"   # a dim slab on the floor
-
-# The Trending slab's three tones. UP is the slab's own green. DOWN is the
-# theme's ONE loss red (``theme.NEG_RGB``, audit UI-02) and MIXED its "flat /
-# no signal" neutral (``theme.NEUTRAL_HEX``), so Settings -> Appearance moves
-# them with every other red and grey. Both are tuned for TEXT (pale: lightness
-# ~0.7), and a face drawn from the red itself read pink in the harness, so each
-# face keeps its colour's hue and saturation and takes the green face's own
-# three lightnesses (#8ff09a, #35b83d, #125a18: 0.75, 0.46, 0.21). Built once
-# at import, so each tone is still a fixed class.
-UP, DOWN, MIXED = "up", "down", "mixed"
-_DOWN_ARROW = _RM.ARROW_DOWN
-_FACE_LIGHTNESS = (0.75, 0.46, 0.21)
+# The slabs' order, icons, colours and shapes are ``shared.regime_slabs``
+# (2026-12-10): the pushed Market Snapshot image draws the same slabs from the
+# same values. Here they become Tailwind classes, built ONCE at import, so
+# each regime's lit and dim tones are still fixed classes.
+ORDER = _SL.ORDER
+ICONS = _SL.ICONS
 
 
 def _rgb(c):
     return f"rgb({c[0]},{c[1]},{c[2]})"
 
 
-def _at_lightness(c, light):
-    """``c`` with its hue and saturation kept and its HLS lightness set."""
-    h, _l, s = colorsys.rgb_to_hls(*(v / 255 for v in c))
-    return tuple(round(v * 255) for v in colorsys.hls_to_rgb(h, light, s))
+def _stops(colours):
+    return " ".join(f"{stop}-[{c}]" for stop, c in
+                    zip(("from", "via", "to"), colours))
+
+
+def _rgba(c):
+    return f"rgba({c[0]},{c[1]},{c[2]},{c[3]:g})"
+
+
+def _glow(c):
+    # A drop-shadow FILTER, not a box-shadow: it follows the chamfered outline
+    # of an end slab, where a box-shadow would draw a rectangle.
+    return f"drop-shadow-[0_0_{_SL.GLOW_PX}px_{_rgba(c)}]"
+
+
+_LIT = {k: _stops(v) for k, v in _SL.LIT.items()}
+_DIM = {k: _stops(v) for k, v in _SL.DIM.items()}
+_GLOW = {k: _glow(v) for k, v in _SL.GLOW.items()}
+_SHADOW = "drop-shadow-[0_6px_6px_rgba(0,0,0,0.7)]"   # a dim slab on the floor
+
+# The Trending slab's tones (``regime_slabs``): DOWN in the theme's ONE loss
+# red (``theme.NEG_RGB``, audit UI-02) and MIXED in its "flat / no signal"
+# neutral (``theme.NEUTRAL_HEX``), so Settings -> Appearance moves them with
+# every other red and grey.
+UP, DOWN, MIXED = _SL.UP, _SL.DOWN, _SL.MIXED
 
 
 def _tone_from(c, icon):
     """(lit face, glow, floor, icon) for a slab drawn in the colour ``c``."""
     c = tuple(c)
-    rgba = f"{c[0]},{c[1]},{c[2]}"
-    face = " ".join(f"{stop}-[{_rgb(_at_lightness(c, light))}]"
-                    for stop, light in zip(("from", "via", "to"),
-                                           _FACE_LIGHTNESS))
-    return (face, f"drop-shadow-[0_0_14px_rgba({rgba},0.95)]",
-            f"from-[rgba({rgba},0.55)]", icon)
+    face = _stops([_rgb(x) for x in _SL.tone_face(c)])
+    return (face, _glow((*c, 0.95)), f"from-[{_rgba((*c, 0.55))}]", icon)
 
 
 _TRENDING_TONES = {
-    DOWN: _tone_from(_theme.NEG_RGB, "trending_down"),
-    MIXED: _tone_from(_theme.hex_rgb(_theme.NEUTRAL_HEX), "trending_flat"),
+    DOWN: _tone_from(_theme.NEG_RGB, _SL.TONE_ICONS[DOWN]),
+    MIXED: _tone_from(_theme.hex_rgb(_theme.NEUTRAL_HEX), _SL.TONE_ICONS[MIXED]),
 }
 
 
@@ -130,33 +102,19 @@ def _tones(key, tone):
 
 
 # The lit slab's colour on the floor beneath it.
-_FLOOR = {
-    "mean_reversion": "from-[rgba(70,130,255,0.55)]",
-    "choppy": "from-[rgba(225,232,240,0.4)]",
-    "trending": "from-[rgba(80,230,95,0.55)]",
-    "breakout": "from-[rgba(255,210,40,0.55)]",
-    "crisis": "from-[rgba(255,140,60,0.55)]",
-}
+_FLOOR = {k: f"from-[{_rgba(v)}]" for k, v in _SL.FLOOR.items()}
 # The words: white on a lit slab, the regime's own colour, faded, on a dim one.
 _TEXT_LIT = "text-white opacity-100 [text-shadow:0_1px_3px_rgba(0,0,0,0.75)]"
-_TEXT_DIM = {
-    "mean_reversion": "text-[#6f9be8] opacity-60",
-    "choppy": "text-[#a7adb5] opacity-60",
-    "trending": "text-[#6fd27a] opacity-60",
-    "breakout": "text-[#e6c04a] opacity-60",
-    "crisis": "text-[#e89a62] opacity-60",
-}
+_TEXT_DIM = {k: f"text-[{v}] opacity-{round(_SL.TEXT_DIM_OPACITY * 100)}"
+             for k, v in _SL.TEXT_DIM.items()}
 # The lit slab stands proud of its neighbours, as in the reference.
 _RAISE_LIT = "scale-[1.08] -translate-y-[3px] z-10"
 _RAISE_DIM = "scale-100 translate-y-0 z-0"
 
 # The outer two slabs are chamfered like the reference's ends; the middle three
 # have square, slightly rounded corners. Percentages, so no ``calc``.
-_SHAPE = {
-    "mean_reversion": ("[clip-path:polygon(9%_0,100%_0,100%_100%,9%_100%,"
-                       "0_80%,0_20%)]"),
-    "crisis": "[clip-path:polygon(0_0,91%_0,100%_20%,100%_80%,91%_100%,0_100%)]",
-}
+_SHAPE = {k: f"[clip-path:polygon({v.replace(' ', '_')})]"
+          for k, v in _SL.CHAMFER.items()}
 _SHAPE_MID = "rounded-[3px]"
 
 _ALL_SLAB = " ".join(sorted(
@@ -268,14 +226,8 @@ def regime_strip(reg):
     r = reg if isinstance(reg, dict) else {}
     key = r.get("committed_label")
     line = str(r.get("line") or r.get("word") or "").strip()
-    word = r.get("word")
-    if _RM.regime_arrow(word) == _DOWN_ARROW:
-        tone = DOWN
-    elif _RM.regime_mixed(word):
-        tone = MIXED
-    else:
-        tone = UP
-    return {"lit": key if key in ORDER else None,
+    tone = _SL.tone(r.get("word"))
+    return {"lit": _SL.lit_key(key),
             "tip": (_tip(line, str(r.get("tip") or "")) if line else "")
             or NO_READING,
             "tone": tone}

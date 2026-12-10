@@ -1,16 +1,21 @@
 """Tests for the pushed Market Regime Console (``market_console``).
 
-The module is a MIRROR of ``webgui/pages/console*.py``; these tests pin the
-decisions that would silently drift or silently lie — the score bands, the
-"no reading" path, the scale, the ranked share maths, and the two SVG builders.
+The module draws what ``/sentiment`` draws: since 2026-12-10 its gauges are
+``shared.desk_gauges``'s and its regime slabs ``shared.regime_slabs``'s, the
+page's own code. These tests pin the decisions that would silently drift or
+silently lie — the score bands, the "no reading" path, the scale, the gauges
+being the page's, and the slab lit for the committed regime.
 Cosmetic coordinates are deliberately NOT pinned (a nudge should not turn the
 suite red).
 """
 import datetime as dt
+import re
 
 import pytest
 
 from services.options_svc import market_console as mc
+from shared import desk_gauges as DG
+from shared import regime_slabs as SL
 
 
 # --- score bands (MIRRORS console.score_band) --------------------------------
@@ -30,7 +35,7 @@ def test_band_hex_never_returns_none():
         assert mc.band_hex(key).startswith("#")
 
 
-# --- hero / delta ------------------------------------------------------------
+# --- hero colour -------------------------------------------------------------
 
 def test_hero_parts_missing_reads_an_em_dash_not_a_zero():
     """A 0 on a 0-100 score means 'maximally bearish', not 'no reading'."""
@@ -39,36 +44,43 @@ def test_hero_parts_missing_reads_an_em_dash_not_a_zero():
     assert mc.hero_parts(57.93)[0] == "58"
 
 
-def test_delta_parts_sign_drives_glyph_and_colour():
-    assert mc.delta_parts(73, 60, "WEEK") == ("▲", "+13 vs WEEK",
-                                              mc.PALETTE["positive"])
-    assert mc.delta_parts(50, 56, "WEEK") == ("▼", "−6 vs WEEK",
-                                              mc.PALETTE["warning"])
-    assert mc.delta_parts(50, None, "WEEK") is None
-    assert mc.delta_parts(None, 50, "WEEK") is None
+# --- the gauges are the page's ----------------------------------------------
+
+ARCS = [{"caption": "DAY", "value": 35.2}, {"caption": "WEEK", "value": 42.0},
+        {"caption": "MONTH", "value": 47.0}]
 
 
-# --- meters ------------------------------------------------------------------
-
-def test_meter_row_no_read_is_hatched_never_a_fabricated_neutral():
-    row = mc.meter_row("WEEK", None)
-    assert row["no_read"] and row["text"] == "—" and row["pct"] == 0.0
-    html = mc._meter_html(row)
-    assert "NO READ" in html and "cn-hatch" in html
-    assert "cn-fill" not in html          # no bar at all, not a zero-width one
+def test_the_sentiment_card_draws_the_pages_own_gauge():
+    """The picture's dial is ``shared.desk_gauges``'s SVG for the same reading,
+    byte for byte: the code ``/sentiment``'s card calls."""
+    html = mc.sentiment_card_html(ARCS, "Leans Bearish", "3.47", 0.5)
+    want = DG.svg(DG.sentiment_gauge(ARCS, "LEANS BEARISH 3.47"), mc.GAUGE_UID)
+    assert want in html
 
 
-def test_meter_row_clamps_and_bands():
-    assert mc.meter_row("DAY", 140)["pct"] == 100.0
-    assert mc.meter_row("DAY", -5)["pct"] == 0.0
-    assert mc.meter_row("DAY", 80)["band"] == "positive"
+def test_the_trend_and_momentum_cards_draw_the_pages_own_gauges():
+    html = mc.trend_card_html(ARCS, "Gliding", "", "")
+    assert DG.svg(DG.trend_gauge(ARCS, "GLIDING"), mc.GAUGE_UID) in html
+    derived = {"momentum": "Rising", "momentum_pos": 0.7,
+               "velocity": {"values": {"roc_3d": 1.23}}}
+    sig = mc.signals_card_html(mc.signal_rows("Neutral", "Rising", 5.0, 4.0),
+                               {"roc_3d": 1.23}, None, derived=derived)
+    assert DG.svg(DG.momentum_gauge(derived), mc.GAUGE_UID) in sig
 
 
-def test_meters_html_carries_the_shared_ruler():
-    html = mc._meters_html([{"caption": "DAY", "value": 50},
-                            {"caption": "WEEK", "value": None}])
-    for mark in mc.RULER_MARKS:
-        assert f">{mark}</span>" in html
+def test_the_page_hover_sentence_does_not_change_the_drawing():
+    """The page passes each word's hover sentence and the image passes none;
+    the needle and the rim must not depend on it, or the two would differ."""
+    a = DG.svg(DG.sentiment_gauge(ARCS, "NEUTRAL 5.04"), "ms")
+    b = DG.svg(DG.sentiment_gauge(ARCS, "NEUTRAL 5.04", "A sentence."), "ms")
+    assert a == b
+
+
+def test_horizons_line_dashes_a_missing_reading_never_zero():
+    line = mc.horizons_line([{"caption": "DAY", "value": 35.2},
+                             {"caption": "WEEK", "value": None},
+                             {"caption": "MONTH", "value": float("nan")}])
+    assert line == "Day 35 · Week — · Month —"
 
 
 # --- segmented + bipolar meters ---------------------------------------------
@@ -126,9 +138,21 @@ def test_signal_rows_without_a_prior_session_are_dashes_not_a_band():
 def test_signals_card_counts_only_the_cells_that_actually_read():
     html = mc.signals_card_html(
         mc.signal_rows("Neutral", "Flat", 5.04, None), {}, None)
-    assert "2 READS" in html
+    # Momentum reads; Yesterday and Change have no prior session.
+    assert "1 READS" in html
     # No LIVE claim in a still frame — freshness is the header's job.
     assert "READS · LIVE" not in html
+
+
+def test_signals_card_drops_the_bias_cell_and_names_the_momentum_change():
+    """Bias is the Sentiment gauge's own pill since 2026-12-10, as on the page."""
+    html = mc.signals_card_html(
+        mc.signal_rows("Leans Bearish", "Rising", 3.47, 3.63),
+        {"roc_3d": 1.234}, None, derived={"momentum": "Rising"})
+    assert "LEANS BEARISH" not in html and ">BIAS<" not in html
+    assert "RISING" in html and "3-SESSION CHANGE +1.23" in html
+    assert "YESTERDAY" in html and "3.63" in html
+    assert mc.momentum_change({}) == "" and mc.momentum_change(None) == ""
 
 
 def test_signals_card_renders_the_three_signed_meters_and_the_divergence():
@@ -152,20 +176,25 @@ def test_divergence_bars_are_proportional_and_all_or_nothing():
     assert mc.divergence_bars(None) == [] and mc.divergence_text(None) == ""
 
 
-# --- the sentiment card's scale ---------------------------------------------
+# --- the sentiment and trend cards -----------------------------------------
 
-def test_sentiment_card_hero_and_meters_share_one_scale():
-    """The bug this rebuild fixes: the old ring's centre read the 0-10 composite
-    while its own WEEK/MONTH legend read 0-100. Here the hero is 0-100 and the
-    0-10 number appears ONLY inside the pill, labelled by the word beside it."""
+def test_sentiment_card_keeps_the_0_10_composite_inside_the_pill():
+    """The gauge and the horizons are 0-100; the 0-10 composite appears ONLY
+    inside the pill, labelled by the word beside it."""
     html = mc.sentiment_card_html(
         [{"caption": "DAY", "value": 50.4}, {"caption": "WEEK", "value": 57.0},
-         {"caption": "MONTH", "value": 53.0}], "Neutral", "5.04", 0.9)
-    assert ">50</span>" in html                 # hero, 0-100
-    assert ">57</span>" in html and ">53</span>" in html
-    assert "NEUTRAL 5.04" in html               # the 0-10 composite, labelled
-    assert ">5.0</span>" not in html            # never bare on the 0-100 face
-    assert "SCALE 0—100" in html and "90%" in html
+         {"caption": "MONTH", "value": 53.0}], "Neutral", "5.04", 0.9,
+        size="0.85x")
+    assert "NEUTRAL 5.04" in html
+    assert "Day 50 · Week 57 · Month 53" in html
+    assert "SCALE 0—100" in html and "90.00%" in html
+    assert "POSITION SIZE" in html and "0.85x" in html
+
+
+def test_sentiment_card_without_a_size_or_confidence_says_so_quietly():
+    html = mc.sentiment_card_html(ARCS, None, "—", None)
+    assert "POSITION SIZE" not in html          # no row, not a fake "1.00x"
+    assert "MODEL CONFIDENCE" in html and ">—</span>" in html
 
 
 def test_trend_card_carries_the_verdict_and_guidance():
@@ -173,133 +202,97 @@ def test_trend_card_carries_the_verdict_and_guidance():
         [{"caption": "DAY", "value": 58}, {"caption": "WEEK", "value": 80},
          {"caption": "MONTH", "value": 89}], "Neutral", "Neutral",
         "Balance — sell premium (iron condors/straddles), fade extremes.")
-    assert ">58</span>" in html and "NEUTRAL" in html
-    assert "sell premium" in html
-    assert "−31 vs MONTH" in html               # day vs the structural horizon
+    assert "NEUTRAL" in html and "sell premium" in html
+    assert "Day 58 · Week 80 · Month 89" in html
 
 
-# --- ranked regime share -----------------------------------------------------
+# --- the regime tile (shared.regime_slabs) ----------------------------------
 
-def test_rank_rows_rank_by_share_and_report_change_since_open():
-    pts = [{"memberships": {"trending": 0.5, "choppy": 0.3, "crisis": 0.2}},
-           {"memberships": {"trending": 0.2, "choppy": 0.5, "crisis": 0.3}}]
-    rows = mc.rank_rows(pts)
-    assert [r["key"] for r in rows][:3] == ["choppy", "crisis", "trending"]
-    assert rows[0]["now"] == 0.5 and abs(rows[0]["change"] - 0.2) < 1e-9
+def _lit(html):
+    """The display names of the slabs drawn lit."""
+    return re.findall(r'<div class="cn-slab cn-slab-lit".*?'
+                      r'class="cn-slab-n">([^<]*)<', html, re.S)
 
 
-def test_rank_rows_break_ties_on_the_fixed_order_so_repaints_cannot_jitter():
-    pts = [{"memberships": {k: 0.2 for k in mc.REGIME_ORDER}}]
-    assert [r["key"] for r in mc.rank_rows(pts)] == list(mc.REGIME_ORDER)
+def test_the_tile_lights_the_committed_regime_and_only_it():
+    html = mc.regime_tile_html({"committed_label": "crisis", "label": "Stressed"})
+    assert _lit(html) == ["Stressed"]
+    assert (html.count('<div class="cn-slab"')
+            + html.count('<div class="cn-slab cn-slab-lit"')) == 5
 
 
-def test_session_points_measure_change_from_THIS_sessions_open():
-    """A 4h gap is a session boundary; deltas taken across it would compare
-    today against whatever yesterday happened to close on."""
-    pts = [{"ts": 0, "memberships": {"trending": 0.9}},
-           {"ts": 100000, "memberships": {"trending": 0.4}},
-           {"ts": 100060, "memberships": {"trending": 0.5}}]
-    assert len(mc.session_points(pts)) == 2
-    assert abs(mc.rank_rows(pts)[0]["change"] - 0.1) < 1e-9
+def test_the_tile_lights_nothing_without_a_commit():
+    """The page shows no lit slab while the classifier has committed to none."""
+    for regime in (None, {}, {"committed_label": None, "label": "Unclear"},
+                   {"committed_label": "nonsense"}):
+        assert _lit(mc.regime_tile_html(regime)) == []
 
 
-def test_lead_margin_reports_now_and_the_tightest_of_the_session():
-    """`unclear` measures evidence strength, not how close the top two are — so
-    without this the headline can be a coin toss and nothing says so."""
-    pts = [{"memberships": {"trending": 0.40, "crisis": 0.39}},   # 1pp tightest
-           {"memberships": {"trending": 0.50, "crisis": 0.30}}]   # 20pp now
-    key, now, tightest = mc.lead_margin(pts)
-    assert key == "trending"
-    assert abs(now - 0.20) < 1e-9 and abs(tightest - 0.01) < 1e-9
-    assert mc.lead_margin([]) == (None, None, None)
+def test_the_slab_colours_are_the_shared_ones():
+    face, glow, floor, icon = mc.slab_style("breakout")
+    assert face == SL.LIT["breakout"] and glow == SL.GLOW["breakout"]
+    assert floor == SL.FLOOR["breakout"] and icon == SL.ICONS["breakout"]
+    html = mc.regime_tile_html({"committed_label": "breakout"})
+    assert SL.LIT["breakout"][0] in html and SL.DIM["crisis"][0] in html
 
 
-def test_callouts_pick_dominant_biggest_and_a_band_waking_from_zero():
-    pts = [{"memberships": {"trending": 0.6, "choppy": 0.4, "crisis": 0.0}},
-           {"memberships": {"trending": 0.3, "choppy": 0.4, "crisis": 0.1}}]
-    c = mc.callouts(pts)
-    assert c["dominant"]["key"] == "choppy"
-    assert c["biggest_move"]["key"] == "trending"      # −30pp, largest |change|
-    assert c["emerging"]["key"] == "crisis"            # 0 -> 10pp
-    empty = mc.callouts([])
-    assert empty == {"dominant": None, "biggest_move": None, "emerging": None}
+def test_trending_down_is_red_and_trending_without_a_direction_is_grey():
+    """The page's rule: a falling Trending wears the loss red, a Trending with
+    no named direction the neutral grey, a rising one its own green."""
+    down, _g, _f, icon_down = mc.slab_style("trending", SL.DOWN)
+    mixed, _g, _f, icon_mixed = mc.slab_style("trending", SL.MIXED)
+    up = mc.slab_style("trending", SL.UP)[0]
+    assert up == SL.LIT["trending"]
+    assert len({down, mixed, up}) == 3
+    assert (icon_down, icon_mixed) == ("trending_down", "trending_flat")
+    want = tuple("#%02x%02x%02x" % c for c in SL.tone_face(
+        mc._hex_rgb(mc.PALETTE["trend_down"])))
+    assert down == want
 
 
-def test_a_dormant_band_is_muted_and_says_so():
-    """At 0.0% there is no bar length left to carry the meaning, so the state
-    rides on the colour, the note and a dashed sparkline instead."""
-    assert mc.regime_hex("breakout", 0.0) == mc.PALETTE["regime_breakout_zero"]
-    assert mc.regime_hex("breakout", 0.3) == mc.PALETTE["regime_breakout"]
-    assert mc.regime_note({"key": "breakout", "now": 0.0}) == mc.ZERO_NOTE
-    assert mc.regime_note({"key": "breakout", "now": 0.3}) == "RANGE EXPANSION"
+def test_the_trending_tones_mirror_the_themes_semantic_colours():
+    """PALETTE carries its own hex (Tier 2 cannot read the page's theme
+    module); this pins it to config/theme.toml [semantic]."""
+    import tomllib
+    from repo_paths import REPO_ROOT
+    theme = tomllib.loads((REPO_ROOT / "config" / "theme.toml")
+                          .read_text(encoding="utf-8"))["semantic"]
+    assert mc.PALETTE["trend_down"].lower() == theme["negative"].lower()
+    assert mc.PALETTE["trend_mixed"].lower() == theme["neutral"].lower()
 
 
-def test_share_table_never_prints_a_raw_contract_key():
-    html = mc.share_table_html(
-        [{"ts": 1, "memberships": {"choppy": 0.4, "mean_reversion": 0.3,
-                                   "trending": 0.3}}])
-    assert "WHIPSAW" in html and "BALANCED" in html
-    for raw in ("mean_reversion", "choppy", "crisis", "breakout"):
-        assert raw not in html
+def test_the_tile_takes_its_tone_from_the_regime_word():
+    """The service's label carries the direction word, as on the page."""
+    def face(word):
+        return mc.regime_tile_html({"committed_label": "trending",
+                                    "label": word})
+    assert mc.slab_style("trending", SL.DOWN)[0][0] in face("Retreating")
+    assert mc.slab_style("trending", SL.MIXED)[0][0] in face("Trending")
+    assert SL.LIT["trending"][0] in face("Rallying")
 
 
-def test_share_table_bars_are_normalised_to_the_leader():
-    html = mc.share_table_html(
-        [{"ts": 1, "memberships": {"trending": 0.4, "crisis": 0.2}}])
-    assert "width:100.0%" in html and "width:50.0%" in html
+def test_the_tile_names_the_page_link_and_no_share_table():
+    """By request (2026-12-10) the share, lead and tags stay on the page and
+    the image names where they are."""
+    html = mc.regime_tile_html({"committed_label": "crisis"},
+                               "https://app.neuralstrike.co/sentiment")
+    assert "app.neuralstrike.co/sentiment" in html
+    assert "https://" not in html
+    assert "REGIME SHARE" in html            # the line naming the link
+    plain = mc.regime_tile_html({"committed_label": "crisis"})
+    assert "REGIME SHARE" not in plain
 
 
-def test_share_table_waits_rather_than_showing_an_empty_frame():
-    assert "Waiting for regime" in mc.share_table_html([])
-
-
-def test_sparkline_draws_a_dashed_rule_for_a_dead_flat_series():
-    """Auto-scaling a constant would amplify floating-point dust into a
-    convincing squiggle."""
-    flat = mc.sparkline_svg([0.0, 0.0, 0.0], "#fff")
-    assert "stroke-dasharray" in flat and "<polyline" not in flat
-    live = mc.sparkline_svg([0.1, 0.3, 0.2], "#fff")
-    assert "<polyline" in live and "stroke-dasharray" not in live
-    assert mc.sparkline_svg([], "#fff").startswith("<svg")
-
-
-# --- the confidence dial -----------------------------------------------------
-
-def test_dial_full_confidence_draws_a_circle_not_an_empty_arc():
-    """A 360-degree arc's endpoints coincide and an SVG arc between identical
-    points draws NOTHING — a confidence of 1.0 would render an EMPTY ring."""
-    svg = mc.dial_svg(1.0, "Trending")
-    assert svg.count("<path") == 0 and "100%" in svg
-    assert mc.dial_svg(0.62, "Trending").count("<path") == 2   # halo + value
-
-
-def test_dial_missing_confidence_is_an_em_dash_not_a_zero():
-    for bad in (None, "junk", float("nan"), float("inf")):
-        svg = mc.dial_svg(bad, "Unclear")
-        assert ">—</text>" in svg and ">0%</text>" not in svg
-    assert ">0%</text>" in mc.dial_svg(0.0, "Unclear")   # a real zero says zero
-
-
-def test_dial_font_family_attribute_is_not_broken_by_quotes():
-    """The stack is interpolated into an SVG font-family ATTRIBUTE; a double
-    quote inside would terminate it early — which it silently did."""
-    assert '"' not in mc.DISPLAY_FONT
-    assert f'font-family="{mc.DISPLAY_FONT}"' in mc.dial_svg(0.5, "Trending")
-
-
-def test_dial_card_reports_the_lead_and_the_intraday_minimum():
-    html = mc.dial_card_html(
-        {"label": "Trending", "confidence": 0.62},
-        [{"ts": 1, "memberships": {"trending": 0.40, "crisis": 0.39}},
-         {"ts": 2, "memberships": {"trending": 0.50, "crisis": 0.30}}])
-    assert "+20.0 pp" in html and "over Stressed" in html
-    assert "1.0 pp" in html and "TRENDING" in html
-
-
-def test_dial_card_unclear_shows_no_confidence_number():
-    html = mc.dial_card_html({"label": "Whipsaw", "confidence": 0.6,
-                              "unclear": True}, [])
-    assert "—" in html and "60%" not in html
+def test_the_icon_font_is_found_or_the_pictures_are_left_out(monkeypatch):
+    """Never the icon's NAME printed where its picture should be."""
+    monkeypatch.setattr(mc, "_ICON_FONT", "")
+    html = mc.regime_tile_html({"committed_label": "crisis"})
+    assert "cn-slab-ico" not in html and "trending_down" not in html
+    assert "@font-face" not in html
+    monkeypatch.setattr(mc, "_ICON_FONT", "file:///x/icons.woff2")
+    html = mc.regime_tile_html({"committed_label": "crisis"})
+    assert html.count('class="cn-slab-ico"') == 5
+    assert "file:///x/icons.woff2" in html
 
 
 # --- transition line (the one deliberate addition to the mirror) ------------
@@ -330,33 +323,6 @@ def test_transition_absent_renders_nothing():
 def test_transition_unknown_key_still_renders():
     assert "nonsense" in mc.transition_line(
         {"transition": {"from": "nonsense", "to": "trending"}})
-
-
-# --- diagnostic tags ---------------------------------------------------------
-
-def test_split_tag_lifts_the_number_from_either_end():
-    assert mc.split_tag("Balanced profile 0.53") == ("BALANCED PROFILE", "0.53")
-    assert mc.split_tag("3 failed OR breaks") == ("FAILED OR BREAKS", "3")
-    assert mc.split_tag("EMA flat") == ("EMA FLAT", "")
-    assert mc.split_tag("") == ("", "")
-
-
-def test_tags_card_falls_back_to_the_flat_evidence_list():
-    """The regime view is RTH-gated, so a stale overnight snapshot really can
-    lack ``evidence_detail``."""
-    detail = mc.evidence_detail({"evidence": ["EMA flat", "ADX 50 rising"]})
-    assert [d["severity"] for d in detail] == ["info", "info"]
-    html = mc.tags_card_html(detail)
-    assert "2 ACTIVE" in html and "EMA FLAT" in html
-
-
-def test_tags_card_uses_tier2_severity_not_a_guess_from_the_wording():
-    html = mc.tags_card_html([{"text": "9 EMA whipsaws", "severity": "warn"}])
-    assert mc.PALETTE["negative"].lstrip("#") in html.lower()
-
-
-def test_tags_card_with_no_tags_says_so():
-    assert "No active tags" in mc.tags_card_html([])
 
 
 # --- header chips + footer ---------------------------------------------------
@@ -399,24 +365,29 @@ def test_console_html_renders_every_section_in_the_pages_order():
     html = mc.console_html({
         "sent_arcs": [{"caption": "DAY", "value": 50}],
         "trend_arcs": [{"caption": "DAY", "value": 58}],
-        "bias": "Neutral", "total": "5.04", "confidence": 0.9,
+        "bias": "Neutral", "total": "5.04", "confidence": 0.9, "size": "1.00x",
         "trend_short": "Neutral", "trend_verdict": "Neutral",
         "trend_guidance": "Balance.",
         "signal_rows": mc.signal_rows("Neutral", "Flat", 5.04, 5.16),
         "velocity_values": {"roc_3d": -0.69},
+        "momentum_derived": {"momentum": "Flat"},
         "divergence_detail": None,
-        "regime": {"label": "Trending", "confidence": 0.62},
+        "regime": {"label": "Trending", "committed_label": "trending"},
         "regime_points": [{"ts": 1, "memberships": {"trending": 0.4}}],
+        "page_url": "https://app.neuralstrike.co/sentiment",
         "as_of": None, "session": "US EQUITIES · RTH",
     })
     assert html.index("MARKET READ") < html.index("</div><div class=\"cn-cards\">")
-    # Search past the header: its eyebrow lists the same four section words.
+    # Search past the header: its eyebrow lists the same section words.
     body = html[html.index('class="cn-cards"'):]
-    order = ["MARKET SENTIMENT", "MARKET TREND", "SIGNALS", "REGIME IDENTIFIED",
-             "DIAGNOSTIC TAGS", "REGIME SHARE", "DOMINANT",
-             "NOT INVESTMENT ADVICE"]
+    order = ["MARKET SENTIMENT", "MARKET TREND", "SIGNALS", ">REGIME<",
+             "app.neuralstrike.co/sentiment", "NOT INVESTMENT ADVICE"]
     positions = [body.index(s) for s in order]
     assert positions == sorted(positions)
+    # The retired regime block does not come back.
+    for gone in ("REGIME IDENTIFIED", "cn-tagcard", "cn-sharecard", "DOMINANT",
+                 "cn-dial"):
+        assert gone not in html, gone
 
 
 def test_console_html_never_raises_on_an_empty_ctx():

@@ -384,7 +384,7 @@ def test_render_with_an_empty_cache_shows_the_waiting_state():
     """The cold-start read: no fabricated numbers anywhere — no gauge draws a
     needle (a needle parked at an end would read as the most extreme value),
     each says it has no reading, and the regime block says it is waiting."""
-    from pages import desk_gauges
+    from shared import desk_gauges
     bus_client.reset()
     card = _render_card()
     for key in ("sentiment", "trend", "momentum"):
@@ -395,7 +395,7 @@ def test_render_with_an_empty_cache_shows_the_waiting_state():
 
 
 def test_a_seeded_gauge_draws_its_needle_and_the_desks_hover():
-    from pages import desk_gauges
+    from shared import desk_gauges
     bus_client.reset()
     _seed_cache()
     card = _render_card()

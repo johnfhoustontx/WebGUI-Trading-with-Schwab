@@ -127,7 +127,7 @@ def test_an_unknown_tile_state_falls_back_rather_than_raising():
 #############################################
 
 def test_committed_regime_mirrors_the_html_renderer():
-    """market_console.dial_card_html: label -> REGIME_LABELS[committed_label]
+    """console_read.regime_name, the HTML image's word: label -> REGIME_LABELS[committed_label]
     -> "Unclear". The five display words are already mirrored across four tiers
     with a test guarding a fifth copy; this card reuses them."""
     from services.options_svc import market_console as mc

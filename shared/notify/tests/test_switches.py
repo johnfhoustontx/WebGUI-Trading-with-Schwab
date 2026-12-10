@@ -133,3 +133,26 @@ def test_signals_image_reads_off_and_refuses_a_non_bool(tmp_path, monkeypatch):
     assert sw.signals_settings() == {"image": True}
     _use(monkeypatch, tmp_path / "missing.toml")
     assert sw.signals_settings() == {"image": True}
+
+
+# [market_snapshot]: the caption's link to the Sentiment page.
+def test_the_shipped_file_links_the_apps_own_sentiment_page():
+    from repo_paths import APP_HOST
+    assert sw.snapshot_page_url() == f"https://{APP_HOST}/sentiment"
+
+
+def test_snapshot_page_url_takes_an_https_address_and_refuses_the_rest(
+        tmp_path, monkeypatch):
+    from repo_paths import APP_HOST
+    default = f"https://{APP_HOST}/sentiment"
+    f = tmp_path / "notify.toml"
+    f.write_text('[market_snapshot]\npage_url = "https://live.example.co/sentiment"\n')
+    _use(monkeypatch, f)
+    assert sw.snapshot_page_url() == "https://live.example.co/sentiment"
+    for bad in ('"http://x.co/sentiment"', '"javascript:alert(1)"',
+                '"https://a b"', '""', "3"):
+        f.write_text(f"[market_snapshot]\npage_url = {bad}\n")
+        _use(monkeypatch, f)
+        assert sw.snapshot_page_url() == default, bad
+    _use(monkeypatch, tmp_path / "missing.toml")
+    assert sw.snapshot_page_url() == default

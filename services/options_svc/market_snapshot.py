@@ -150,7 +150,7 @@ _TREND_SHORT = {
 
 
 def console_context(trend, sentiment, regime, regime_hist, derived, snaps, *,
-                    composite_at=None, now_utc=None, now_ct=None):
+                    composite_at=None, now_utc=None, now_ct=None, page_url=""):
     """The ``ctx`` dict :func:`market_console.console_html` consumes.
 
     Deliberately the SAME SHAPE ``console_page.apply`` takes on Tier 1 (see the
@@ -179,8 +179,14 @@ def console_context(trend, sentiment, regime, regime_hist, derived, snaps, *,
                                       prev_total(snaps, d)),
         "velocity_values": (d.get("velocity") or {}).get("values"),
         "divergence_detail": d.get("divergence_detail"),
+        # The Bias band's position size, on the Sentiment card since the Bias
+        # tile went (2026-12-10), and the Momentum gauge's facts.
+        "size": d.get("size"),
+        "momentum_derived": d,
         "regime": regime or {},
         "regime_points": (regime_hist or {}).get("points") or [],
+        # Under the slabs: where the regime share, lead and tags are.
+        "page_url": page_url or "",
         "as_of": composite_at,
         "now_utc": now_utc,
         "now_ct": now_ct,
@@ -323,18 +329,20 @@ _MS_CSS = """
 
 def market_snapshot_doc(dashboard, trend, sentiment, regime, intraday, regime_hist,
                         *, subtitle="", derived=None, snaps=None,
-                        composite_at=None, now_utc=None, now_ct=None):
+                        composite_at=None, now_utc=None, now_ct=None,
+                        page_url=""):
     """The whole pushed document: Macro Board, then the Market Read console.
 
     ``intraday`` is accepted (and cached by the handler) but the console does not
     draw it: on ``/sentiment`` the intraday series lives BELOW the console in its
-    own charts, and the Day/Week/Month meters plus the vs-WEEK / vs-MONTH deltas
-    carry that story in the image. Kept in the signature because the caller
+    own charts, and the gauges' Day / Week / Month carry that story in the
+    image. Kept in the signature because the caller
     passes it positionally and it is the natural home for it if the console ever
     grows one.
 
     ``composite_at`` feeds the DATA AS OF chip; ``now_utc`` / ``now_ct`` exist so
-    tests can pin the chips without freezing the clock.
+    tests can pin the chips without freezing the clock. ``page_url`` is the
+    Sentiment page's address, printed under the regime slabs.
     """
     # Reuse the gamma-briefing dark aesthetic (_ANALYZE_CSS + .ga* structure) but
     # wrap it locally so the doc is titled "Market Snapshot", NOT "Gamma Analysis"
@@ -342,7 +350,7 @@ def market_snapshot_doc(dashboard, trend, sentiment, regime, intraday, regime_hi
     from services.options_svc import compute  # lazy: reuse the dark doc CSS
     ctx = console_context(trend, sentiment, regime, regime_hist, derived, snaps,
                           composite_at=composite_at, now_utc=now_utc,
-                          now_ct=now_ct)
+                          now_ct=now_ct, page_url=page_url)
     body = (
         f'<style>{_MS_CSS}{MC.CONSOLE_CSS}</style>'
         + dashboard_grid_html((dashboard or {}).get("categories") or [])

@@ -547,7 +547,17 @@ def send_gamma_briefing(res: dict, *, slot: str, config: dict | None = None) -> 
 _MS_MAX_BYTES = _BRIEFING_MAX_BYTES   # reuse the same size ceiling
 
 
-def market_snapshot_caption(trend, sentiment, regime) -> str:
+def snapshot_page_url() -> str:
+    """The caption's link to the Sentiment page (``config/notify.toml
+    [market_snapshot] page_url``, read on each send). Never raises."""
+    try:
+        from shared.notify import switches
+        return switches.snapshot_page_url()
+    except Exception:  # noqa: BLE001 -- a link must never cost the push
+        return ""
+
+
+def market_snapshot_caption(trend, sentiment, regime, page_url="") -> str:
     t = (trend or {}).get("label") or "—"
     raw = (sentiment or {}).get("total_score")
     # sentiment_svc publishes total_score as a formatted string (e.g. "7.80");
@@ -557,7 +567,10 @@ def market_snapshot_caption(trend, sentiment, regime) -> str:
     except (TypeError, ValueError):
         s = "—"
     r = (regime or {}).get("label") or "—"
-    return f"📊 Market Snapshot — Trend: {t} · Sentiment: {s}/10 · Regime: {r}"
+    line = f"📊 Market Snapshot — Trend: {t} · Sentiment: {s}/10 · Regime: {r}"
+    # Since 2026-12-10 the image stops at the regime slabs; the share, lead and
+    # diagnostic tags are one tap away. A bare URL: both apps link it.
+    return f"{line}\nRegime share and tags: {page_url}" if page_url else line
 
 
 def market_snapshot_as_of(composite_at):
@@ -592,7 +605,8 @@ def send_market_snapshot(dashboard, trend, sentiment, regime, intraday, regime_h
     block = cfg.get("market_snapshot") or {}
     if not block.get("enabled", True):
         return False
-    caption = market_snapshot_caption(trend, sentiment, regime)
+    page_url = snapshot_page_url()
+    caption = market_snapshot_caption(trend, sentiment, regime, page_url)
     # route -> the legacy `discord.market_snapshot_webhook_url` -> global.
     tok, chat = telegram_target(cfg, "market_snapshot")
     webhook = discord_target(cfg, "market_snapshot")
@@ -601,7 +615,8 @@ def send_market_snapshot(dashboard, trend, sentiment, regime, intraday, regime_h
     doc = market_snapshot.market_snapshot_doc(dashboard, trend, sentiment, regime,
                                               intraday, regime_hist, subtitle=f"{slot} CT",
                                               derived=derived, snaps=snaps,
-                                              composite_at=composite_at)
+                                              composite_at=composite_at,
+                                              page_url=page_url)
     # Browser first, drawn card second -- the same order as the gamma briefing,
     # so a host WITH Chrome keeps shipping the 1450px infographic and installing
     # one is never a silent change of what lands on the phone. Where there is no

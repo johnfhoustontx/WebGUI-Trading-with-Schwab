@@ -67,7 +67,7 @@ from nicegui import run, ui
 from pages import bullbear as _bb
 from pages import console_cards as _CC
 from pages import console_page as _CP
-from pages import desk_gauges as _DG
+from shared import desk_gauges as _DG
 from pages import regime_strip as _RS
 from pages import session_clock as _clock
 # The map page, for its ONE sentence. ``headline_line`` is the count line
@@ -2985,8 +2985,8 @@ _TILE = (f"bg-[{_P['card_bg']}] border border-[{_P['card_border']}] "
          f"rounded-none px-[10px] py-[6px] gap-[5px]")
 
 
-# A strip gauge tile (``pages.desk_gauges`` decides what it shows,
-# ``pages.gauge3d`` draws it). The tile is as tight as it goes (by request,
+# A strip gauge tile (``shared.desk_gauges`` decides what it shows,
+# ``shared.gauge3d`` draws it). The tile is as tight as it goes (by request,
 # 2026-11-30): 2px above and below the dial, and the title is laid OVER the
 # tile's top-left corner, where a half dial leaves the tile empty, instead of
 # taking a row of its own. That room went to the dial: 285px wide and about
@@ -3608,7 +3608,7 @@ def render():
         # The strip is a plain row, not a card of its own: four cards inside
         # a fifth would be a frame around frames.
         with ui.row().classes("w-full items-stretch gap-4 flex-wrap"):
-            # Three gauges (``pages.desk_gauges``): Sentiment, Trend and
+            # Three gauges (``shared.desk_gauges``): Sentiment, Trend and
             # Momentum, all the same size, then the Regime panels
             # (``pages.regime_strip``). Built with NO READING, which is what
             # the painter draws for a view that has not published - so a

@@ -71,7 +71,8 @@ card goes. The footer line stays under everything.
   the Desk's behaviour, already tested in `desk_gauges` / `regime_strip`.
 - The public site publishes `/sentiment`; both modules already render there on
   the public Desk.
-- The pushed phone image is a separate renderer and is not changed.
+- The pushed phone image is a separate renderer and is not changed (see the
+  follow-up below, which changed it).
 - Remove what no longer has a caller (`_hero`, `_meters`, `render_dial_card`, …);
   keep anything another page or the service still imports (`console_dial` is
   used by `options_svc/market_console.py`).
@@ -83,3 +84,34 @@ card goes. The footer line stays under everything.
 
 Gauge widths inside the cards, the expander's exact label styling, and test
 shape — following `test_sentiment.py`, `test_console*.py`, `test_desk.py`.
+
+## Follow-up (same day): the pushed Market Snapshot image
+
+**Asked.** "The push to Discord and Telegram should also display the same
+graphic"; then, instead of the share table and tags, "just include the http link
+to the page".
+
+**Approaches considered.**
+1. *Draw the dials and slabs again in the service* (the old mirror pattern).
+   Cheap to start, and it drifts: the image had already fallen a design behind
+   once.
+2. *Move the drawing code to `shared/` and have both tiers call it* (chosen).
+   `gauge3d` and `desk_gauges` were already pure (no NiceGUI); only the slabs
+   needed splitting into values (`shared/regime_slabs.py`) and each tier's
+   styling (Tailwind classes on the page, CSS in the image).
+3. *Screenshot the live page.* Needs a signed-in browser on the server and ties
+   the push to the page being up; rejected.
+
+**Decisions.**
+- The image shows the three cards and the five slabs, committed regime lit, no
+  sweep. The share table, lead, tags and callouts are not drawn; the caption
+  links the page (`config/notify.toml [market_snapshot] page_url`, blank = the
+  app's own `/sentiment`, https only) and a line under the slabs names it.
+- The Trending tones use the image palette's `trend_down` / `trend_mixed`,
+  pinned to `config/theme.toml [semantic]` by a test (Tier 2 cannot import the
+  page's theme module).
+- Icons: the Material Icons font is read from the installed NiceGUI package's
+  `static/fonts.css` (hashed file names are looked up, not written down); with
+  no font the slabs have no pictures, never the icon's name as text.
+- The Pillow fallback card (`snapshot_card.py`, used with no browser) is
+  unchanged.

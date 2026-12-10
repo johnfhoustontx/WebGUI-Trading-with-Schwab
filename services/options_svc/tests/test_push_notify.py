@@ -1016,6 +1016,35 @@ def test_market_snapshot_caption_bad_score_is_placeholder():
     assert "Sentiment: —/10" in pn.market_snapshot_caption({}, {"total_score": True}, {})
 
 
+def test_market_snapshot_caption_carries_the_page_link():
+    """Since 2026-12-10 the image stops at the regime slabs; the share, lead
+    and tags are one tap away, as a bare URL both apps link."""
+    url = "https://app.neuralstrike.co/sentiment"
+    cap = pn.market_snapshot_caption({}, {"total_score": "5.04"}, {}, url)
+    first, second = cap.split("\n")
+    assert first.startswith("📊 Market Snapshot") and second.endswith(url)
+    assert "\n" not in pn.market_snapshot_caption({}, {}, {})
+
+
+def test_send_market_snapshot_puts_the_link_in_caption_and_picture(monkeypatch):
+    got = {}
+    url = "https://live.example.co/sentiment"
+    monkeypatch.setattr(pn, "snapshot_page_url", lambda: url)
+    monkeypatch.setattr(pn.market_snapshot, "market_snapshot_doc",
+                        lambda *a, **k: got.setdefault("doc_url", k.get("page_url")) and "<html></html>")
+    monkeypatch.setattr(pn.briefing_image, "render_html_png", lambda h, **k: b"PNG")
+    monkeypatch.setattr(pn, "send_telegram_photo",
+                        lambda tok, cid, fn, png, cap: got.setdefault("t", cap))
+    monkeypatch.setattr(pn, "send_discord_file",
+                        lambda wh, fn, png, cap, content_type=None: got.setdefault("d", cap))
+    cfg = {"enabled": True, "market_snapshot": {"enabled": True},
+           "telegram": {"bot_token": "b", "chat_id": 1},
+           "discord": {"webhook_url": "GEN"}}
+    assert pn.send_market_snapshot({}, {}, {}, {}, {}, {}, slot="09:00", config=cfg)
+    assert got["doc_url"] == url
+    assert got["t"].endswith(url) and got["d"].endswith(url)
+
+
 # ── Per-category routing (routes.<category> → legacy key → global) ────────────
 # Every push category can target its own Discord webhook + Telegram chat via the
 # `routes` config block. These tests pin BOTH halves of the contract: a route wins

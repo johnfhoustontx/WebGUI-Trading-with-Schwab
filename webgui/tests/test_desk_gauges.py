@@ -9,8 +9,8 @@ import re
 
 import pytest
 
-from pages import desk_gauges as DG
-from pages import gauge3d as G
+from shared import desk_gauges as DG
+from shared import gauge3d as G
 from shared import console_read as CR
 from test_flow_panels import _dompurify_allowlist
 

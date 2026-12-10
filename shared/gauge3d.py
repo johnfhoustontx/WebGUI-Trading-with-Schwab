@@ -1,8 +1,8 @@
 """A half-circle gauge drawn as one SVG: five labelled segments, a chrome
 bezel, a needle, and optional rim markers.
 
-The Desk's top strip draws four of them (Sentiment, Trend, Momentum, Regime;
-``pages.desk_gauges``). PURE: ``gauge_svg`` returns a string and decides
+The Desk's top strip, ``/sentiment``'s cards and the pushed Market Snapshot
+image draw them (``shared.desk_gauges``; in ``shared/`` since 2026-12-10). PURE: ``gauge_svg`` returns a string and decides
 nothing - where the needle points and what each segment is called are the
 caller's, so this module knows no market vocabulary.
 

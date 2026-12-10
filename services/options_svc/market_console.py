@@ -17,14 +17,18 @@ counterpart to look for. That pattern already existed for the old ring geometry
 with the rings themselves); this widens it from three numbers to the whole
 console, because the whole console is what drifted.
 
-The Tier-1 modules mirrored here, and what each contributes:
+SINCE 2026-12-10 MOST OF IT IS NO LONGER A MIRROR. ``/sentiment`` took the
+Desk's gauges and Regime tile, and so did this image, by request. The gauges
+are ``shared.desk_gauges`` / ``shared.gauge3d`` and the slabs' colours, icons
+and shapes ``shared.regime_slabs``: the SAME code the page draws from, so they
+cannot drift. Every decision is ``shared.console_read``'s. What is still this
+renderer's own is the HTML and CSS around them and the palette.
 
-  ``pages/console.py``        score bands, meter rows, segmented + bipolar meters,
-                              diagnostic-tag splitting
-  ``pages/console_cards.py``  hero/delta/pill parts, tone colours, divergence bars
-  ``pages/console_regime.py`` regime colours, per-row sparkline, change text
-  ``pages/regime_mix.py``     session slicing, ranked rows, callouts, lead margin
-  ``pages/console_dial.py``   the confidence dial
+What each Tier-1 module still contributes as a stated counterpart:
+
+  ``pages/console.py``        segmented + bipolar meters
+  ``pages/console_cards.py``  the three cards' order, pills, tone colours
+  ``pages/regime_strip.py``   the slab tile's layout (its values are shared)
   ``pages/console_page.py``   header chips, assembly order, footer summary
   ``config/theme.toml`` ``[console]``   the palette (``PALETTE`` below)
 
@@ -35,14 +39,14 @@ INTERACTION is dropped rather than faked:
 
   * the "COMPONENTS →" and "TREND DETAIL →" links (they open press-and-hold
     popups that a PNG has no way to offer);
+  * the gauges' and the slabs' hover sentences, and the slabs' sweep (a still
+    frame shows where it settles);
+  * the expander under the slabs (the regime share table, the lead and the
+    diagnostic tags): by request, the image prints the page's address there
+    instead, and the caption carries it as a link;
   * the header dot's ``con-pulse`` animation (a still frame of a pulse is just a
     dot, so it is drawn as a static dot with the same glow);
   * the busy/refresh overlay and the waiting states tied to a live cache poll.
-
-The console's own numbers are all present. The intraday sparkline the OLD push
-carried is gone with them: it was never part of the console (on ``/sentiment`` it
-lives further down the page, in the "Daily Sentiment & Trend" charts), and the
-Day/Week/Month meters plus the vs-WEEK / vs-MONTH deltas carry that story here.
 
 The ONE thing here that the console does NOT have is :func:`transition_line` —
 see its docstring for why a still image earns it and a live page does not.
@@ -53,13 +57,14 @@ it is — the same single source of truth Tier 1 asks, guarded so it can never
 raise, and injectable for tests.
 """
 import html as _html
-import math
 
 # Every pure DECISION (bands, tones, meters, the regime ranking, the share-change
 # and footer text) is shared.console_read since 2026-11-28, the same module the
 # page imports, so the image and the page can no longer drift. Only the palette
 # and the HTML below are this renderer's own.
 from shared import console_read as _cr
+from shared import desk_gauges as _DG
+from shared import regime_slabs as _SL
 from shared import site_nav  # the one disclaimer (audit UI-17/22)
 
 # ── palette ─────────────────────────────────────────────────────────────────
@@ -92,6 +97,11 @@ PALETTE = {
     "regime_breakout_zero": "#6a5c33",
     "regime_choppy": "#c3ccd6",
     "regime_crisis": "#f2646b",
+    # The Trending slab's down and mixed tones: MIRRORS config/theme.toml
+    # [semantic] negative and neutral (the page's theme.NEG_RGB / NEUTRAL_HEX),
+    # pinned by tests/test_market_console.py.
+    "trend_down": "#f08183",
+    "trend_mixed": "#9ba4c4",
 }
 _P = PALETTE
 
@@ -132,7 +142,6 @@ def _glow(value, px=16, alpha=0.45):
 
 
 _safe = _cr.reading
-_clamp = _cr.clamp
 
 
 def _e(v):
@@ -150,80 +159,41 @@ def band_hex(key):
                 key, _P["text_dim"])
 
 
-def marker_hex(value):
-    """MIRRORS console.marker_hex — a near-white tint of the series colour."""
-    return _mix(value, "#ffffff", 0.8)
-
-
-# ── hero / delta (shared.console_read.hero_text / delta) ────────────────────
+# ── hero colour (shared.console_read.hero_text) ─────────────────────────────
 def hero_parts(value):
+    """``(text, hex)`` for a 0-100 reading: the band colour the pill and the
+    confidence wear. MIRRORS console_cards.hero_parts."""
     text, band = _cr.hero_text(value)
     return text, band_hex(band)
 
 
-def delta_parts(day, other, label):
-    """``(arrow, text, hex)`` for "▲ +13 vs WEEK", or None when either side is
-    missing."""
-    d = _cr.delta(day, other, label)
-    if d is None:
-        return None
-    arrow, text, tone = d
-    return arrow, text, _P["positive"] if tone == "pos" else _P["warning"]
+# ── the Desk's gauges (shared.desk_gauges, the page's own code) ─────────────
+# Since 2026-12-10 the cards draw the SAME gauge SVG ``/sentiment`` draws:
+# ``shared.desk_gauges`` decides the needle and ``shared.gauge3d`` draws it,
+# for both tiers. Only the id prefix is this renderer's.
+GAUGE_UID = "ms"
+horizons_line = _DG.horizons_line
 
 
-# ── timeframe meter (MIRRORS console.meter_row + mount_timeframe_meter) ─────
-RULER_MARKS = (0, 25, 50, 75, 100)
-_FILL_ALPHA = 0.22
+def _gauge_html(facts):
+    return f'<div class="cn-gauge">{_DG.svg(facts, GAUGE_UID)}</div>'
 
 
-def meter_row(label, value):
-    """Everything one Day/Week/Month row needs.
-
-    ``value is None`` yields ``no_read``, drawn as a hatched track reading
-    "NO READ" — never a fabricated neutral. That is the same honesty rule the
-    rings this replaces followed, and it is why ``_trend_arc_value`` keys on
-    confidence rather than key presence."""
-    v = _safe(value)
-    if v is None:
-        return {"label": str(label), "value": None, "text": "—",
-                "no_read": True, "band": "muted", "hex": _P["text_dim"],
-                "pct": 0.0}
-    v = _clamp(v, 0.0, 100.0)
-    band = score_band(v)
-    return {"label": str(label), "value": v, "text": f"{v:.0f}",
-            "no_read": False, "band": band, "hex": band_hex(band), "pct": v}
+def _pill_html(text, hexv):
+    return (f'<span class="cn-pill" style="border-color:{_alpha_hex(hexv, 0.45)};'
+            f'background:{_alpha_hex(hexv, 0.16)};color:{hexv}">'
+            f'{_e(text)}</span>')
 
 
-def _meter_html(row):
-    if row["no_read"]:
-        inner = ('<i class="cn-hatch"></i>'
-                 '<span class="cn-noread">NO READ</span>')
-    else:
-        hexv = row["hex"]
-        glow = (f";{_glow(hexv, px=16, alpha=0.45)}"
-                if row["band"] == "positive" else "")
-        inner = (
-            f'<i class="cn-fill" style="width:{row["pct"]:.1f}%;'
-            f'background:linear-gradient(90deg,{_alpha_hex(hexv, _FILL_ALPHA)},'
-            f'{hexv}){glow}"></i>'
-            f'<i class="cn-mark" style="left:{row["pct"]:.1f}%;'
-            f'background:{marker_hex(hexv)}"></i>')
-    return (f'<div class="cn-meter">'
-            f'<span class="cn-meter-l">{_e(row["label"])}</span>'
-            f'<span class="cn-track">{inner}</span>'
-            f'<span class="cn-meter-v" style="color:{row["hex"]}">'
-            f'{_e(row["text"])}</span></div>')
-
-
-def _meters_html(arcs):
-    rows = [meter_row((a or {}).get("caption", ""), (a or {}).get("value"))
-            for a in (arcs or [])]
-    ticks = "".join(f"<span>{m}</span>" for m in RULER_MARKS)
-    return ('<div class="cn-meters">'
-            + "".join(_meter_html(r) for r in rows)
-            + f'<div class="cn-ruler"><span class="cn-meter-l"></span>'
-              f'<span class="cn-ruler-b">{ticks}</span>'
-              f'<span class="cn-meter-v"></span></div></div>')
+def _reading_html(pill, hexv, line):
+    """The gauge's word as a pill and, beside it, the numbers behind the
+    needle. MIRRORS console_cards._reading_line."""
+    if not pill and not line:
+        return ""
+    return ('<div class="cn-reading">'
+            + (_pill_html(pill, hexv) if pill else "")
+            + (f'<span class="cn-horizons">{_e(line)}</span>' if line else "")
+            + '</div>')
 
 
 # ── segmented confidence meter (shared.console_read) ────────────────────────
@@ -349,176 +319,6 @@ def regime_label(key, direction=0, strong=False):
     return words.get((direction, bool(strong)), base)
 
 
-def regime_hex(key, share=None):
-    """MIRRORS console_regime.regime_hex — muted when the band holds nothing."""
-    s = _safe(share)
-    if s is not None and s <= 0.0:
-        return _P["regime_breakout_zero"]
-    return _P.get(f"regime_{key}", _P["text_muted"])
-
-
-_frac = _cr.frac
-_memberships = _cr.memberships
-session_points = _cr.session_points
-rank_rows = _cr.rank_rows
-regime_note = _cr.regime_note
-lead_margin = _cr.lead_margin
-callouts = _cr.callouts
-
-
-def change_text(row):
-    """``(text, hex)`` from shared.console_read.change_pp: two decimals since
-    2026-11-28, as the page prints it (the image printed one)."""
-    text, tone = _cr.change_pp(row)
-    return text, {"pos": _P["positive"], "neg": _P["negative"]}.get(tone, _P["text_dim"])
-
-
-SPARK_W, SPARK_H = 132, 34
-
-
-def sparkline_svg(series, color, dashed=False, width=SPARK_W, height=SPARK_H):
-    """One share row's sparkline, scaled to its OWN range. MIRRORS
-    console_regime.sparkline_svg — a dead-flat series draws a dashed rule rather
-    than amplifying floating-point dust into a convincing squiggle."""
-    pts = [_safe(v) or 0.0 for v in (series or [])]
-    head = (f'<svg xmlns="http://www.w3.org/2000/svg" '
-            f'viewBox="0 0 {width} {height}" width="100%" height="{height}" '
-            f'preserveAspectRatio="none">')
-    lo, hi = (min(pts), max(pts)) if pts else (0.0, 0.0)
-    if dashed or len(pts) < 2 or (hi - lo) < 1e-9:
-        mid = height / 2.0
-        return (head + f'<path d="M 0 {mid} L {width} {mid}" fill="none" '
-                f'stroke="{color}" stroke-width="1.6" opacity="0.45" '
-                f'stroke-dasharray="3 4"/></svg>')
-    dx = width / (len(pts) - 1)
-    coords = " ".join(
-        f"{i * dx:.1f},{height - (v - lo) / (hi - lo) * height:.1f}"
-        for i, v in enumerate(pts))
-    return (head + f'<polyline points="{coords}" fill="none" '
-            f'stroke="{color}" stroke-width="1.6" stroke-linejoin="round"/>'
-            f'</svg>')
-
-
-# ── the confidence dial (MIRRORS console_dial.py) ───────────────────────────
-DIAL_VIEWBOX = 244
-DIAL_CX = DIAL_CY = 122.0
-DIAL_R_OUTER, DIAL_R_TRACK, DIAL_R_INNER = 104.0, 92.0, 74.0
-DIAL_STROKE = 16.0
-DIAL_HALO_EXTRA, DIAL_HALO_OPACITY = 9.0, 0.22
-BASELINE_DY = "0.35em"
-# A 360-degree arc's endpoints COINCIDE and an SVG arc between identical points
-# draws NOTHING, so a confidence of 1.0 would render an EMPTY ring — the single
-# most misleading thing this dial could do. Past this it becomes a <circle>.
-FULL_CIRCLE_EPS = 0.999
-
-# See webgui/pages/console_dial.py for why 21/track-2 — sized so the widest
-# regime word (BREAKDOWN) clears the neon arc. MIRRORED: change both.
-DIAL_NAME_TRACK = 2
-DIAL_NAME_Y, DIAL_NAME_SIZE = 99.0, 21
-DIAL_VALUE_Y, DIAL_VALUE_SIZE = 127.0, 26
-DIAL_CAPTION_Y, DIAL_CAPTION_SIZE = 149.0, 9.5
-
-
-def _dial_point(cx, cy, r, deg):
-    rad = math.radians(deg - 90.0)
-    return cx + r * math.cos(rad), cy + r * math.sin(rad)
-
-
-def _dial_arc(cx, cy, r, d0, d1):
-    sweep = d1 - d0
-    if sweep < 0.5:
-        return ""
-    x0, y0 = _dial_point(cx, cy, r, d0)
-    x1, y1 = _dial_point(cx, cy, r, d1)
-    large = 1 if sweep > 180.0 else 0
-    return f"M {x0:.2f} {y0:.2f} A {r:.2f} {r:.2f} 0 {large} 1 {x1:.2f} {y1:.2f}"
-
-
-_dial_conf = _cr.dial_confidence
-
-
-def _dial_ring(r, stroke, width, opacity=None):
-    op = f' opacity="{opacity}"' if opacity is not None else ""
-    return (f'<circle cx="{DIAL_CX}" cy="{DIAL_CY}" r="{r}" fill="none" '
-            f'stroke="{stroke}" stroke-width="{width}"{op}/>')
-
-
-def _dial_text(x, y, body, size, fill, weight=None, spacing=None, family=None):
-    extra = ((f' font-weight="{weight}"' if weight else "")
-             + (f' letter-spacing="{spacing}"' if spacing else "")
-             + (f' font-family="{family}"' if family else ""))
-    return (f'<text x="{x:.1f}" y="{y:.1f}" text-anchor="middle" '
-            f'dy="{BASELINE_DY}" font-size="{size}"{extra} '
-            f'fill="{fill}">{body}</text>')
-
-
-def dial_svg(confidence, name, accent=None):
-    """The regime confidence dial. MIRRORS console_dial.dial_svg.
-
-    A missing/junk confidence draws the track and an em-dash rather than a zero
-    — "no reading" and "zero confidence" are different statements."""
-    conf = _dial_conf(confidence)
-    accent = accent or _P["accent"]
-    parts = [f'<svg xmlns="http://www.w3.org/2000/svg" '
-             f'viewBox="0 0 {DIAL_VIEWBOX} {DIAL_VIEWBOX}" width="100%">',
-             _dial_ring(DIAL_R_OUTER, _alpha_hex(_P["line"], 0.14), 2),
-             _dial_ring(DIAL_R_TRACK, _alpha_hex(_P["line"], 0.10), DIAL_STROKE)]
-    if conf is not None and conf > 0:
-        if conf >= FULL_CIRCLE_EPS:
-            parts.append(_dial_ring(DIAL_R_TRACK, accent,
-                                    DIAL_STROKE + DIAL_HALO_EXTRA,
-                                    DIAL_HALO_OPACITY))
-            parts.append(_dial_ring(DIAL_R_TRACK, accent, DIAL_STROKE))
-        else:
-            d = _dial_arc(DIAL_CX, DIAL_CY, DIAL_R_TRACK, 0.0, 360.0 * conf)
-            if d:
-                parts.append(f'<path d="{d}" fill="none" stroke="{accent}" '
-                             f'stroke-width="{DIAL_STROKE + DIAL_HALO_EXTRA}" '
-                             f'opacity="{DIAL_HALO_OPACITY}"/>')
-                parts.append(f'<path d="{d}" fill="none" stroke="{accent}" '
-                             f'stroke-width="{DIAL_STROKE}"/>')
-    parts.append(_dial_ring(DIAL_R_INNER, _alpha_hex(_P["line"], 0.12), 1))
-    parts.append(_dial_text(DIAL_CX, DIAL_NAME_Y, _e(str(name or "").upper()),
-                            DIAL_NAME_SIZE, _P["text_primary"], weight=700,
-                            spacing=DIAL_NAME_TRACK, family=DISPLAY_FONT))
-    parts.append(_dial_text(DIAL_CX, DIAL_VALUE_Y,
-                            "—" if conf is None else f"{conf * 100:.0f}%",
-                            DIAL_VALUE_SIZE,
-                            accent if conf is not None else _P["text_dim"],
-                            weight=600))
-    parts.append(_dial_text(DIAL_CX, DIAL_CAPTION_Y, "CONFIDENCE",
-                            DIAL_CAPTION_SIZE, _P["text_label"], spacing=2))
-    parts.append("</svg>")
-    return "".join(parts)
-
-
-# ── diagnostic tags (shared.console_read; the chip HTML is this renderer's) ─
-split_tag = _cr.split_tag
-_looks_numeric = _cr.looks_numeric
-
-
-def _chip_html(text, severity="info"):
-    hexv = _P["negative"] if severity == "warn" else _P["accent"]
-    label, value = split_tag(text)
-    body = f'<span>{_e(label)}</span>'
-    if value:
-        body += f'<b style="color:{hexv}">{_e(value)}</b>'
-    return (f'<span class="cn-chip" style="border-color:{_alpha_hex(hexv, 0.34)};'
-            f'background:{_alpha_hex(hexv, 0.12)};'
-            f'color:{_mix(hexv, "#ffffff", 0.72)}">{body}</span>')
-
-
-def evidence_detail(regime):
-    """MIRRORS console_page._evidence — Tier 2's structured evidence, falling
-    back to the flat list for a payload published before it existed."""
-    r = regime if isinstance(regime, dict) else {}
-    detail = r.get("evidence_detail")
-    if isinstance(detail, list) and detail:
-        return [d for d in detail if isinstance(d, dict)]
-    return [{"text": str(t), "regime": "", "severity": "info"}
-            for t in (r.get("evidence") or [])]
-
-
 # ── header chips + footer (MIRRORS console_page) ────────────────────────────
 STALE_AFTER_SEC = 420
 
@@ -599,58 +399,47 @@ def _card_head(title, meta, meta_color=None):
             f'{meta_html}</div>')
 
 
-def _hero(value, pill_text, pill_hex, kicker, delta):
-    text, hexv = hero_parts(value)
-    pill = ""
-    if pill_text:
-        ph = pill_hex or hexv
-        pill = (f'<span class="cn-pill" style="border-color:{_alpha_hex(ph, 0.45)};'
-                f'background:{_alpha_hex(ph, 0.16)};color:{ph}">'
-                f'{_e(pill_text)}</span>')
-    dtxt = ""
-    if delta:
-        arrow, body, dhex = delta
-        dtxt = (f'<span class="cn-delta" style="color:{dhex}">'
-                f'{_e(arrow)} {_e(body)}</span>')
-    return (f'<div class="cn-hero">'
-            f'<span class="cn-hero-v" style="color:{hexv}">{_e(text)}</span>'
-            f'<span class="cn-hero-r"><span class="cn-kicker">{_e(kicker)}</span>'
-            f'<span class="cn-hero-row">{pill}{dtxt}</span></span></div>')
+def _size_row(size):
+    size = str(size or "").strip()
+    if not size or size == "—":
+        return ""
+    return ('<div class="cn-foot-h"><span>POSITION SIZE</span>'
+            f'<span style="color:{_P["text_primary"]}">{_e(size)}</span></div>')
 
 
-def sentiment_card_html(arcs, bias, total, confidence):
-    """MIRRORS console_cards.render_sentiment_card.
+def sentiment_card_html(arcs, bias, total, confidence, size=""):
+    """MIRRORS console_cards.render_sentiment_card: the Desk's Sentiment gauge
+    (needle at Day, W / M on the rim), the Bias pill and the three horizons,
+    then position size and model confidence.
 
-    The scale bug this fixes: the old push put the 0-10 composite ("5.0") in the
-    ring centre while its own WEEK/MONTH legend read 0-100 (57 / 53). Here the
-    hero, the meters and the ruler are all 0-100, and the 0-10 composite appears
-    ONLY inside the bias pill ("NEUTRAL 5.04") — exactly as the console does it,
-    so the two scales are never mistaken for one."""
+    The 0-10 composite appears ONLY inside the bias pill ("NEUTRAL 5.04"); the
+    gauge and the horizons are 0-100, as on the page."""
     arcs = list(arcs or [])
-    day = arcs[0].get("value") if arcs else None
-    week = arcs[1].get("value") if len(arcs) > 1 else None
+    day = arcs[0].get("value") if arcs and isinstance(arcs[0], dict) else None
     _t, hero_hex = hero_parts(day)
     conf = _safe(confidence)
     pill = f"{str(bias or '').upper()} {total}".strip() if bias else ""
     return (
         '<div class="cn-card">'
         + _card_head("MARKET SENTIMENT", "SCALE 0—100")
-        + _hero(day, pill, hero_hex, "DAY READ", delta_parts(day, week, "WEEK"))
-        + _meters_html(arcs)
+        + _gauge_html(_DG.sentiment_gauge(arcs, pill))
+        + _reading_html(pill, hero_hex, horizons_line(arcs))
         + '<div class="cn-foot">'
-          '<div class="cn-foot-h"><span>MODEL CONFIDENCE</span>'
+        + _size_row(size)
+        + '<div class="cn-foot-h"><span>MODEL CONFIDENCE</span>'
           f'<span style="color:{hero_hex}">'
-          f'{"—" if conf is None else f"{conf * 100:.0f}%"}</span></div>'
+          f'{"—" if conf is None else f"{conf * 100:.2f}%"}</span></div>'
         + _segmented_html(conf, hero_hex)
         + '</div></div>')
 
 
 def trend_card_html(arcs, short_state, verdict, guidance):
-    """MIRRORS console_cards.render_trend_card."""
+    """MIRRORS console_cards.render_trend_card: the Desk's Trend gauge, the
+    state pill and the three horizons, then the verdict block."""
     arcs = list(arcs or [])
-    day = arcs[0].get("value") if arcs else None
-    month = arcs[2].get("value") if len(arcs) > 2 else None
+    day = arcs[0].get("value") if arcs and isinstance(arcs[0], dict) else None
     _t, hero_hex = hero_parts(day)
+    word = str(short_state or "").upper()
     block = ""
     if verdict or guidance:
         inner = ""
@@ -665,22 +454,42 @@ def trend_card_html(arcs, short_state, verdict, guidance):
     return (
         '<div class="cn-card">'
         + _card_head("MARKET TREND", "SCALE 0—100")
-        + _hero(day, str(short_state or "").upper(), hero_hex, "DAY READ",
-                delta_parts(day, month, "MONTH"))
-        + _meters_html(arcs)
+        + _gauge_html(_DG.trend_gauge(arcs, word))
+        + _reading_html(word, hero_hex, horizons_line(arcs))
         + f'<div class="cn-foot">{block}</div></div>')
 
 
-def signals_card_html(rows, velocity_values, divergence_detail):
-    """MIRRORS console_cards.render_signals_card — the 2x2 matrix, the three
-    signed ROC/z meters, and the divergence alert.
+def momentum_change(velocity_values):
+    """"3-SESSION CHANGE +1.23" under the Momentum gauge, or "" with none."""
+    vals = velocity_values if isinstance(velocity_values, dict) else {}
+    roc = _cr.reading(vals.get("roc_3d"))
+    return "" if roc is None else f"3-SESSION CHANGE {roc:+.2f}"
 
-    The page's meta reads "N READS · LIVE"; a still frame drops the LIVE (the
-    DATA AS OF chip in the header is where freshness belongs in an image)."""
-    rows = list(rows or [])
-    reads = sum(1 for r in rows if str(r.get("value", "—")) != "—")
+
+def signals_card_html(rows, velocity_values, divergence_detail, derived=None):
+    """MIRRORS console_cards.render_signals_card: the Desk's Momentum gauge with
+    its word and three-session change, then Yesterday / Change, the three
+    signed ROC/z meters and the divergence alert.
+
+    ``rows`` are :func:`signal_rows`. Its BIAS row is not drawn: Bias is the
+    Sentiment gauge's own word and pill, as on the page (2026-12-10).
+    ``derived`` is the composite view's (``momentum``, ``momentum_pos``,
+    ``velocity``). A still frame drops the page's "· LIVE" (the DATA AS OF chip
+    in the header is where freshness belongs in an image)."""
+    rows = [r for r in (rows or []) if isinstance(r, dict)]
+    mom = next((r for r in rows if r.get("key") == "momentum"), {})
+    shown_cells = [r for r in rows if r.get("key") not in ("bias", "momentum")]
+    reads = sum(1 for r in ([mom] if mom else []) + shown_cells
+                if str(r.get("value", "—")) != "—")
+    word = str(mom.get("value") or "—").strip()
+    d = derived if isinstance(derived, dict) else {}
+    if not d.get("velocity") and isinstance(velocity_values, dict):
+        d = dict(d, velocity={"values": velocity_values})
+    reading = (_reading_html(word.upper(), tone_hex(mom.get("tone")),
+                             momentum_change(velocity_values))
+               if word != "—" else "")
     cells = []
-    for r in rows:
+    for r in shown_cells:
         hexv = tone_hex(r.get("tone"))
         cells.append(
             f'<div class="cn-sig" style="background:{cell_tint(hexv)}">'
@@ -712,6 +521,8 @@ def signals_card_html(rows, velocity_values, divergence_detail):
     return (
         '<div class="cn-card cn-card-sig">'
         + _card_head("SIGNALS", f"{reads} READS", _P["accent"])
+        + _gauge_html(_DG.momentum_gauge(d))
+        + reading
         + f'<div class="cn-siggrid">{"".join(cells)}</div>'
         + '<div class="cn-roc"><span class="cn-roc-h">'
           'RATE OF CHANGE · Z-SCORE</span>'
@@ -744,139 +555,135 @@ def transition_line(regime):
             f'{regime_label(tr.get("to", ""), d, strong)}{tail}')
 
 
-def dial_card_html(regime, points):
-    """MIRRORS console_regime.render_dial_card (+ the transition line above)."""
+# ── the Regime tile (shared.regime_slabs; MIRRORS pages/regime_strip.py) ───
+# The five slabs, drawn still: the committed regime lit, raised and glowing,
+# the other four dim. The colours, icons and shapes are shared.regime_slabs,
+# which the page builds its classes from. The page's sweep is an animation and
+# a still frame shows where it settles. The Trending slab's down and mixed
+# tones take this renderer's loss red and neutral (PALETTE ``trend_down`` /
+# ``trend_mixed``), each the theme's [semantic] colour.
+def _rgba(c):
+    return f"rgba({c[0]},{c[1]},{c[2]},{c[3]:g})"
+
+
+def slab_style(key, tone=_SL.UP):
+    """``(face, glow, floor, icon)`` for a LIT slab: three face colours, the
+    glow and floor ``(r, g, b, a)``, the icon name. Only Trending has a tone."""
+    if key == "trending" and tone in (_SL.DOWN, _SL.MIXED):
+        c = _hex_rgb(_P["trend_down" if tone == _SL.DOWN else "trend_mixed"])
+        face = tuple("#%02x%02x%02x" % rgb for rgb in _SL.tone_face(c))
+        return face, (*c, 0.95), (*c, 0.55), _SL.TONE_ICONS[tone]
+    return _SL.LIT[key], _SL.GLOW[key], _SL.FLOOR[key], _SL.ICONS[key]
+
+
+def _icon_font_url():
+    """The Material Icons font the page's slabs use, as a ``file:`` URL, read
+    from the installed NiceGUI package's own ``fonts.css`` (its file names are
+    hashed, so they are looked up, never written down). "" when it cannot be
+    found: the slabs are then drawn without their pictures, never with the
+    icon's NAME printed in their place. No import of NiceGUI: ``find_spec``
+    only locates the package."""
+    global _ICON_FONT
+    if _ICON_FONT is not None:
+        return _ICON_FONT
+    _ICON_FONT = ""
+    try:
+        import importlib.util
+        import pathlib
+        import re
+        spec = importlib.util.find_spec("nicegui")
+        if spec and spec.origin:
+            static = pathlib.Path(spec.origin).parent / "static"
+            css = (static / "fonts.css").read_text(encoding="utf-8")
+            m = re.search(r'font-family:\s*"Material Icons";[^}]*?'
+                          r'src:\s*url\(([^)]+\.woff2)\)', css)
+            if m:
+                font = (static / m.group(1).strip("'\"")).resolve()
+                if font.is_file():
+                    _ICON_FONT = font.as_uri()
+    except Exception:  # noqa: BLE001 -- the slabs draw without pictures
+        _ICON_FONT = ""
+    return _ICON_FONT
+
+
+_ICON_FONT = None
+
+
+def _slab_html(key, lit, tone, icons):
+    face, glow, floor, icon = slab_style(key, tone)
+    if not lit:
+        face, icon = _SL.DIM[key], _SL.ICONS[key]
+    grad = f"linear-gradient(180deg,{face[0]},{face[1]},{face[2]})"
+    chamfer = _SL.CHAMFER.get(key)
+    shape = (f"clip-path:polygon({chamfer})" if chamfer
+             else "border-radius:3px")
+    if lit:
+        slab_style_attr = (f"filter:drop-shadow(0 0 {_SL.GLOW_PX}px "
+                           f"{_rgba(glow)});transform:scale(1.08) "
+                           f"translateY(-3px);z-index:2")
+        words = "color:#ffffff;text-shadow:0 1px 3px rgba(0,0,0,0.75)"
+        floor_html = (f'<i class="cn-slab-floor" style="background:'
+                      f'linear-gradient(180deg,{_rgba(floor)},transparent)"></i>')
+    else:
+        slab_style_attr = "filter:drop-shadow(0 6px 6px rgba(0,0,0,0.7))"
+        words = (f"color:{_SL.TEXT_DIM[key]};"
+                 f"opacity:{_SL.TEXT_DIM_OPACITY:g}")
+        floor_html = ""
+    pic = (f'<span class="cn-slab-ico">{_e(icon)}</span>' if icons else "")
+    return (f'<div class="cn-slab{" cn-slab-lit" if lit else ""}" '
+            f'style="{slab_style_attr}">'
+            f'<div class="cn-slab-b" style="{shape}">'
+            f'<i class="cn-slab-face" style="background:{grad}"></i>'
+            '<i class="cn-slab-sheen"></i><i class="cn-slab-bevel"></i>'
+            '<i class="cn-slab-edge"></i><i class="cn-slab-lip"></i>'
+            '<i class="cn-slab-sides"></i></div>'
+            + floor_html
+            + f'<div class="cn-slab-w" style="{words}">{pic}'
+            f'<span class="cn-slab-n">{_e(REGIME_LABELS.get(key, key))}</span>'
+            f'<span class="cn-slab-g">{_e(REGIME_NOTES.get(key, ""))}</span>'
+            '</div></div>')
+
+
+def regime_tile_html(regime, link=""):
+    """The Regime tile: the five slabs with the COMMITTED regime lit (none with
+    no commit), then the transition line when a flip is in progress and the
+    link to the page, where the regime share, lead and diagnostic tags are.
+
+    Those three are not drawn here (by request, 2026-12-10): the page keeps
+    them under the slabs, and the caption carries the link."""
     r = regime if isinstance(regime, dict) else {}
-    rows = rank_rows(points)
-    _key, margin, tightest = lead_margin(points)
-    name = r.get("label") or REGIME_LABELS.get(r.get("committed_label")) or "Unclear"
-    runner = rows[1]["label"] if len(rows) > 1 else "—"
-    conf = None if r.get("unclear") else r.get("confidence")
+    lit = _SL.lit_key(r.get("committed_label"))
+    tone = _SL.tone(_cr.regime_name(r))
+    icons = bool(_icon_font_url())
+    slabs = "".join(_slab_html(k, k == lit, tone, icons) for k in _SL.ORDER)
+    notes = []
     trans = transition_line(r)
-    trans_html = (f'<span class="cn-trans">TRANSITION · {_e(trans)}</span>'
-                  if trans else "")
-    return (
-        '<div class="cn-card cn-dialcard">'
-        '<span class="cn-eyebrow">REGIME IDENTIFIED</span>'
-        f'<div class="cn-dial">{dial_svg(conf, name)}</div>'
-        '<div class="cn-statgrid">'
-        + _stat_html("LEAD",
-                     "—" if margin is None else f"+{margin * 100:.1f} pp",
-                     f"over {runner}")
-        + _stat_html("TIGHTEST TODAY",
-                     "—" if tightest is None else f"{tightest * 100:.1f} pp",
-                     "intraday minimum")
-        + '</div>' + trans_html + '</div>')
-
-
-def _stat_html(label, value, note):
-    return (f'<div class="cn-stat"><span class="cn-stat-l">{_e(label)}</span>'
-            f'<span class="cn-stat-v">{_e(value)}</span>'
-            f'<span class="cn-stat-n">{_e(note)}</span></div>')
-
-
-def tags_card_html(tags):
-    """MIRRORS console_regime.render_tags_card."""
-    tags = [t for t in (tags or []) if isinstance(t, dict)]
-    body = ('<span class="cn-empty">No active tags</span>' if not tags
-            else '<div class="cn-chips">'
-                 + "".join(_chip_html(t.get("text"), t.get("severity", "info"))
-                           for t in tags) + '</div>')
-    return ('<div class="cn-card cn-tagcard">'
-            '<div class="cn-card-h"><span class="cn-eyebrow">DIAGNOSTIC TAGS</span>'
-            f'<span class="cn-active" style="color:{_P["accent"]}">'
-            f'{len(tags)} ACTIVE</span></div>' + body + '</div>')
-
-
-def share_table_html(points):
-    """MIRRORS console_regime.render_share_table — one ranked row per regime with
-    its share bar (normalised to the LEADER, so the rows read as the contest),
-    its own-range sparkline, and change vs the session open."""
-    rows = rank_rows(points) if session_points(points) else []
-    head = ('<div class="cn-share-h">'
-            '<span class="cn-share-t">REGIME SHARE</span>'
-            '<span class="cn-share-m">BY SHARE · CHANGE VS OPEN</span></div>'
-            '<div class="cn-srow cn-srow-head"><span></span>'
-            '<span class="cn-col">SHARE</span><span class="cn-col">TODAY</span>'
-            '<span class="cn-col cn-right">CHANGE</span></div>')
-    if not rows:
-        return ('<div class="cn-card cn-sharecard">' + head
-                + '<span class="cn-empty">Waiting for regime…</span></div>')
-    lead = rows[0]["now"]
-    body = []
-    for row in rows:
-        hexv = regime_hex(row["key"], row["now"])
-        zero = row["now"] <= 0.0
-        glow = "" if zero else f";{_glow(hexv, px=10, alpha=0.45)}"
-        bar = ""
-        if not zero and lead > 0:
-            bar = (f'<i style="width:{row["now"] / lead * 100:.1f}%;'
-                   f'background:{hexv};{_glow(hexv, px=14, alpha=0.45)}"></i>')
-        ctext, chex = change_text(row)
-        body.append(
-            '<div class="cn-srow">'
-            f'<span class="cn-sname">'
-            f'<i class="cn-swatch" style="background:{hexv}{glow}"></i>'
-            f'<span class="cn-sname-t"><b>{_e(row["label"].upper())}</b>'
-            f'<em>{_e(regime_note(row))}</em></span></span>'
-            f'<span class="cn-sshare">'
-            f'<b style="color:{hexv}">{row["now"] * 100:.1f}%</b>'
-            f'<i class="cn-sbar">{bar}</i></span>'
-            f'<span class="cn-sspark">'
-            f'{sparkline_svg(row["series"], hexv, dashed=row["flat"] or zero)}'
-            f'</span>'
-            f'<span class="cn-schange" style="color:{chex}">{_e(ctext)}</span>'
-            '</div>')
-    return ('<div class="cn-card cn-sharecard">' + head + "".join(body)
+    if trans:
+        notes.append(f'<span class="cn-trans">TRANSITION · {_e(trans)}</span>')
+    if link:
+        shown = str(link).split("://", 1)[-1]
+        notes.append('<span class="cn-trans">REGIME SHARE, LEAD AND DIAGNOSTIC '
+                     f'TAGS · <b>{_e(shown)}</b></span>')
+    # The icon font rides with the tile, and only when it was found.
+    font = (f"<style>@font-face{{font-family:'Material Icons';"
+            f"font-style:normal;font-weight:400;"
+            f"src:url('{_icon_font_url()}') format('woff2')}}</style>"
+            if icons else "")
+    return (font + '<div class="cn-regimetile">'
+            '<span class="cn-regime-t">REGIME</span>'
+            f'<div class="cn-slabs">{slabs}</div>'
+            + (f'<div class="cn-regime-notes">{"".join(notes)}</div>'
+               if notes else "")
             + '</div>')
-
-
-def callouts_html(points):
-    """MIRRORS console_regime.render_callouts — the day's regime story in three."""
-    c = callouts(points)
-    _key, margin, _t = lead_margin(points)
-    lead_txt = "" if margin is None else f" · leads by {margin * 100:.1f} pp"
-    items = [
-        ("DOMINANT", c["dominant"],
-         "no reading yet" if not c["dominant"]
-         else f"{c['dominant']['now'] * 100:.1f}% share{lead_txt}"),
-        ("BIGGEST MOVE", c["biggest_move"], _move_note(c["biggest_move"])),
-        ("EMERGING", c["emerging"], _emerging_note(c["emerging"])),
-    ]
-    cells = []
-    for kicker, row, note in items:
-        col = (regime_hex(row["key"], row["now"]) if row else _P["text_muted"])
-        cells.append(
-            f'<div class="cn-callout"><span class="cn-co-k">{_e(kicker)}</span>'
-            f'<span class="cn-co-v" style="color:{col}">'
-            f'{_e((row["label"] if row else "—").upper())}</span>'
-            f'<span class="cn-co-n">{_e(note)}</span></div>')
-    return f'<div class="cn-callouts">{"".join(cells)}</div>'
-
-
-def _move_note(row):
-    if not row:
-        return "—"
-    text, _hex = change_text(row)
-    return (f"{text} · share rotating out" if row["change"] < 0
-            else f"{text} · share building")
-
-
-def _emerging_note(row):
-    if not row:
-        return "nothing rising"
-    text, _hex = change_text(row)
-    opened = row["series"][0] if row["series"] else 0.0
-    return (f"{text} from zero · watch" if opened <= _EMERGING_FLOOR
-            else f"{text} · building")
 
 
 # ── assembly (MIRRORS console_page.apply) ───────────────────────────────────
 def console_html(ctx):
     """The whole Market Read section, from the same ``ctx`` shape
-    ``console_page.apply`` consumes (see ``sentiment._apply``).
+    ``console_page.apply`` consumes (see ``sentiment._apply``), plus
+    ``page_url``, the Sentiment page's address under the slabs.
 
-    Order is the console's: header · three cards · regime block · footer."""
+    Order is the console's: header · three cards · regime tile · footer."""
     ctx = ctx or {}
     as_of_text, stale = as_of_parts(ctx.get("as_of"), ctx.get("now_utc"))
     warn = _P["warning"] if stale else _P["accent"]
@@ -891,7 +698,7 @@ def console_html(ctx):
         # find the same numbers in the app.
         '<span class="cn-title">MARKET READ</span>'
         '<span class="cn-sub">MARKET REGIME CONSOLE · SENTIMENT · TREND · '
-        'SIGNALS · REGIME SHARE</span>'
+        'SIGNALS · REGIME</span>'
         '</div><div class="cn-head-r">'
         + _chip_box("SESSION", ctx.get("session") or session_chip(ctx.get("now_ct")),
                     _P["line"], accent=False)
@@ -900,20 +707,15 @@ def console_html(ctx):
     cards = (
         '<div class="cn-cards">'
         + sentiment_card_html(ctx.get("sent_arcs"), ctx.get("bias"),
-                              ctx.get("total"), ctx.get("confidence"))
+                              ctx.get("total"), ctx.get("confidence"),
+                              size=ctx.get("size"))
         + trend_card_html(ctx.get("trend_arcs"), ctx.get("trend_short"),
                           ctx.get("trend_verdict"), ctx.get("trend_guidance"))
         + signals_card_html(ctx.get("signal_rows"), ctx.get("velocity_values"),
-                            ctx.get("divergence_detail"))
+                            ctx.get("divergence_detail"),
+                            derived=ctx.get("momentum_derived"))
         + '</div>')
-    block = (
-        '<div class="cn-regime">'
-        '<div class="cn-regime-l">'
-        + dial_card_html(ctx.get("regime"), points)
-        + tags_card_html(evidence_detail(ctx.get("regime")))
-        + '</div><div class="cn-regime-r">'
-        + share_table_html(points) + callouts_html(points)
-        + '</div></div>')
+    block = regime_tile_html(ctx.get("regime"), ctx.get("page_url") or "")
     footer = (f'<div class="cn-footer"><span>{_e(footer_summary(points))}</span>'
               f'<span>{_e(site_nav.DISCLAIMER_SHORT.upper())}</span></div>')
     return f'<div class="cn">{header}{cards}{block}{footer}</div>'
@@ -961,32 +763,13 @@ CONSOLE_CSS = f"""
 .cn-card-t{{font-family:{DISPLAY_FONT};font-size:19px;font-weight:700;
   letter-spacing:.16em;color:{_P['text_primary']}}}
 .cn-card-meta{{font-size:10px;letter-spacing:.18em;color:{_P['text_dim']}}}
-/* hero */
-.cn-hero{{display:flex;align-items:flex-end;gap:16px}}
-.cn-hero-v{{font-size:76px;font-weight:600;line-height:.85;letter-spacing:-.02em}}
-.cn-hero-r{{display:flex;flex-direction:column;gap:6px;min-width:0}}
-.cn-kicker{{font-size:10px;letter-spacing:.28em;color:{_P['text_muted']}}}
-.cn-hero-row{{display:flex;align-items:center;gap:8px;flex-wrap:wrap}}
+/* the Desk's gauge and the reading line under it (MIRRORS console_cards) */
+.cn-gauge{{width:100%;max-width:400px;align-self:center}}
+.cn-gauge svg{{display:block;width:100%;height:auto}}
+.cn-reading{{display:flex;align-items:center;justify-content:center;gap:12px;
+  flex-wrap:wrap}}
 .cn-pill{{border:1px solid;padding:4px 10px;font-size:12px;letter-spacing:.16em}}
-.cn-delta{{font-size:12px;white-space:nowrap}}
-/* timeframe meters */
-.cn-meters{{display:flex;flex-direction:column;gap:12px}}
-.cn-meter,.cn-ruler{{display:flex;align-items:center;gap:12px}}
-.cn-meter-l{{width:52px;flex:0 0 52px;font-size:10px;letter-spacing:.2em;
-  color:{_P['text_muted']}}}
-.cn-meter-v{{width:34px;flex:0 0 34px;text-align:right;font-size:17px;font-weight:500}}
-.cn-track{{position:relative;display:block;flex:1 1 auto;height:18px;
-  background:{_alpha_hex(_L, ALPHA['track'])};
-  border:1px solid {_alpha_hex(_L, ALPHA['track_border'])}}}
-.cn-fill{{position:absolute;left:0;top:0;bottom:0}}
-.cn-mark{{position:absolute;width:2px;top:-3px;bottom:-3px}}
-.cn-hatch{{position:absolute;inset:0;background:repeating-linear-gradient(135deg,
-  {_alpha_hex(_L, 0.10)} 0 6px,transparent 6px 12px)}}
-.cn-noread{{position:absolute;inset:0;display:flex!important;align-items:center;
-  justify-content:center;font-size:9.5px;letter-spacing:.22em;color:{_P['text_dim']}}}
-.cn-ruler-b{{flex:1 1 auto;display:flex;justify-content:space-between;
-  border-top:1px solid {_alpha_hex(_L, ALPHA['border'])};padding-top:5px;
-  font-size:9.5px;color:{_P['text_faint']}}}
+.cn-horizons{{font-size:13px;letter-spacing:.06em;color:{_P['text_primary']}}}
 /* card footers — mt:auto keeps the three cards' baselines aligned */
 .cn-foot{{margin-top:auto;display:flex;flex-direction:column;gap:9px}}
 .cn-foot-h{{display:flex;align-items:baseline;justify-content:space-between;
@@ -1030,67 +813,43 @@ CONSOLE_CSS = f"""
 .cn-diverge-b{{font-size:11.5px}}
 .cn-diverge-bars{{display:flex;align-items:flex-end;gap:4px;height:30px;flex:0 0 auto}}
 .cn-diverge-bars i{{width:9px}}
-/* regime block */
-.cn-regime{{display:flex;gap:22px;align-items:flex-start}}
-.cn-regime-l{{flex:0 0 396px;display:flex;flex-direction:column;gap:22px}}
-.cn-regime-r{{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:22px}}
-.cn-eyebrow{{font-size:10px;letter-spacing:.26em;color:{_P['text_dim']}}}
-.cn-dialcard{{padding:22px 24px 24px;gap:16px}}
-.cn-dial{{width:100%;max-width:244px;align-self:center}}
-.cn-statgrid{{display:grid;grid-template-columns:1fr 1fr;gap:1px;
-  background:{_alpha_hex(_L, ALPHA['hairline'])};
+/* the Regime tile (MIRRORS pages/regime_strip.py; values shared.regime_slabs) */
+.cn-regimetile{{position:relative;display:flex;flex-direction:column;gap:0;
+  padding:2px 4px 8px;
+  background:linear-gradient(160deg,{_alpha_hex(_P['card_from'], ALPHA['card'])},
+    {_alpha_hex(_P['card_to'], ALPHA['card'])});
   border:1px solid {_alpha_hex(_L, ALPHA['border'])}}}
-.cn-stat{{display:flex;flex-direction:column;gap:4px;padding:10px 12px;
-  background:{_P['cell_bg']}}}
-.cn-stat-l{{font-size:9.5px;letter-spacing:.2em;color:{_P['text_dim']}}}
-.cn-stat-v{{font-size:17px;color:{_P['text_primary']}}}
-.cn-stat-n{{font-size:10px;color:{_P['text_muted']}}}
-.cn-trans{{font-size:10px;letter-spacing:.18em;color:{_P['text_muted']};
-  padding-top:2px}}
-.cn-tagcard{{padding:18px 20px 20px;gap:12px}}
-.cn-active{{font-size:10px}}
-.cn-chips{{display:flex;flex-wrap:wrap;gap:8px}}
-.cn-chip{{display:flex;align-items:center;gap:8px;border:1px solid;padding:7px 11px;
-  font-size:11.5px;letter-spacing:.08em}}
-.cn-empty{{font-size:11.5px;color:{_P['text_muted']}}}
-/* regime share table */
-.cn-sharecard{{padding:20px 24px 8px;gap:0}}
-.cn-share-h{{display:flex;align-items:baseline;justify-content:space-between;gap:12px}}
-.cn-share-t{{font-family:{DISPLAY_FONT};font-size:20px;font-weight:700;
-  letter-spacing:.16em}}
-.cn-share-m{{font-size:10px;letter-spacing:.2em;color:{_P['text_dim']};
-  white-space:nowrap}}
-.cn-srow{{display:grid;grid-template-columns:190px 1fr 132px 74px;gap:26px;
-  align-items:center;padding:15px 0;
-  border-bottom:1px solid {_alpha_hex(_L, ALPHA['border'])}}}
-.cn-srow-head{{padding:12px 0 10px}}
-.cn-col{{font-size:10px;letter-spacing:.2em;color:{_P['text_dim']}}}
-.cn-right{{text-align:right}}
-.cn-sname{{display:flex;align-items:center;gap:12px;min-width:0}}
-.cn-swatch{{width:8px;height:26px;flex:0 0 8px}}
-.cn-sname-t{{display:flex;flex-direction:column;gap:2px;min-width:0}}
-.cn-sname-t b{{font-family:{DISPLAY_FONT};font-size:19px;font-weight:600;
-  letter-spacing:.1em;color:{_P['text_primary']}}}
-.cn-sname-t em{{font-style:normal;font-size:9.5px;letter-spacing:.16em;
-  color:{_P['text_dim']}}}
-.cn-sshare{{display:flex;align-items:center;gap:12px;min-width:0}}
-.cn-sshare b{{width:74px;flex:0 0 74px;font-size:20px;font-weight:500}}
-.cn-sbar{{position:relative;display:block;flex:1 1 auto;height:12px;
-  background:{_alpha_hex(_L, ALPHA['track'])};
-  border:1px solid {_alpha_hex(_L, ALPHA['track_border'])}}}
-.cn-sbar i{{position:absolute;left:0;top:0;bottom:0}}
-.cn-sspark{{display:block;width:100%}}
-.cn-schange{{font-size:15px;text-align:right}}
-/* callouts */
-.cn-callouts{{display:grid;grid-template-columns:1fr 1fr 1fr;gap:1px;
-  background:{_alpha_hex(_L, ALPHA['hairline'])};
-  border:1px solid {_alpha_hex(_L, ALPHA['border'])}}}
-.cn-callout{{display:flex;flex-direction:column;gap:4px;padding:16px 18px;
-  background:{_P['cell_bg']};min-width:0}}
-.cn-co-k{{font-size:9.5px;letter-spacing:.22em;color:{_P['text_dim']}}}
-.cn-co-v{{font-family:{DISPLAY_FONT};font-size:22px;font-weight:700;
-  letter-spacing:.12em}}
-.cn-co-n{{font-size:11px;color:{_P['text_muted']}}}
+.cn-regime-t{{position:absolute;top:8px;left:12px;font-size:12px;line-height:1;
+  font-weight:700;letter-spacing:.16em;color:{_P['text_primary']}}}
+.cn-slabs{{display:flex;gap:4px;align-items:stretch;height:150px;
+  padding:24px 8px 18px}}
+.cn-slab{{position:relative;flex:1 1 0;min-width:0;height:100%}}
+.cn-slab-b{{position:absolute;inset:0;overflow:hidden}}
+.cn-slab-b i{{position:absolute;display:block}}
+.cn-slab-face{{inset:0}}
+.cn-slab-bevel{{left:0;right:0;top:0;height:9px;background:linear-gradient(180deg,
+  rgba(255,255,255,.35),rgba(255,255,255,.05))}}
+.cn-slab-edge{{left:0;right:0;top:0;height:1px;background:rgba(255,255,255,.55)}}
+.cn-slab-sheen{{left:0;right:0;top:9px;height:38%;background:linear-gradient(180deg,
+  rgba(255,255,255,.15),transparent)}}
+.cn-slab-lip{{left:0;right:0;bottom:0;height:8px;background:linear-gradient(180deg,
+  rgba(0,0,0,.3),rgba(0,0,0,.65));border-top:1px solid rgba(255,255,255,.1)}}
+.cn-slab-sides{{inset:0;box-shadow:inset 2px 0 2px rgba(255,255,255,.18),
+  inset -2px 0 3px rgba(0,0,0,.5)}}
+.cn-slab-floor{{position:absolute;display:block;left:6%;right:6%;top:100%;
+  margin-top:4px;height:20px;filter:blur(5px)}}
+.cn-slab-w{{position:relative;height:100%;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:4px;padding:10px 5px 9px}}
+.cn-slab-ico{{font-family:'Material Icons';font-size:24px;line-height:1;
+  font-weight:normal;font-style:normal;letter-spacing:normal;
+  font-feature-settings:'liga';-webkit-font-feature-settings:'liga'}}
+.cn-slab-n{{font-size:17px;line-height:1;font-weight:700;letter-spacing:.03em;
+  text-transform:uppercase;text-align:center}}
+.cn-slab-g{{font-size:11px;line-height:1.15;font-weight:600;letter-spacing:.03em;
+  text-transform:uppercase;text-align:center}}
+.cn-regime-notes{{display:flex;flex-direction:column;gap:4px;padding:6px 12px 4px}}
+.cn-trans{{font-size:10px;letter-spacing:.18em;color:{_P['text_muted']}}}
+.cn-trans b{{font-weight:600;letter-spacing:.06em;color:{_P['accent']}}}
 /* footer */
 .cn-footer{{display:flex;align-items:center;justify-content:space-between;gap:16px;
   border-top:1px solid {_alpha_hex(_P['accent'], ALPHA['rule'])};padding-top:14px;

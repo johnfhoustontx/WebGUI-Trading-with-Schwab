@@ -100,6 +100,13 @@ image = true                   # post each one as the trade idea's card (an imag
                                # false = the older text message. A signal the card
                                # cannot draw is still sent as text.
 
+# The 30-minute Market Snapshot image ([channels.market_snapshot]). Read on each send.
+[market_snapshot]
+page_url = ""                  # the link in the caption to the Sentiment page, where the
+                               # regime share, lead and diagnostic tags are. "" = the
+                               # app's own page (https://<app host>/sentiment); set
+                               # https://live.neuralstrike.co/sentiment for the public copy
+
 # The trade idea's Google Calendar event (shared/notify/gcal.py). Needs the
 # service-account key at shared/google_calendar_sa.json on the server and a
 # calendar shared with that account; with either missing it does nothing. The

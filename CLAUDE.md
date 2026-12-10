@@ -151,6 +151,11 @@ and the console pages; each tier keeps its own palette; and `desk_strip`, the
 Desk strip's readings as words, which the market reports' collector on the box
 quotes, so a report never names a reading of its own:
 `test_desk_strip_parity.py`) ·
+`shared.gauge3d` + `shared.desk_gauges` + `shared.regime_slabs` (since
+2026-12-10; `math` / `colorsys` + `shared.console_read` / `shared.numeric`,
+pinned by `webgui/tests/test_gauges_tier1.py`: the Desk's dials and the
+regime slabs' colours, icons and shapes, which `/sentiment`, the Desk and the
+pushed Market Snapshot image all draw from) ·
 `shared.news_format` (since 2026-11-28; no imports, pinned by
 `webgui/tests/test_news_format_tier1.py`: the news feed's `$136.4M` money
 figure, one formatter for a Form 4 reason and the page's detail line) ·

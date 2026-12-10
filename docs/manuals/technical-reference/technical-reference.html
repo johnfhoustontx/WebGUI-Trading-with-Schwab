@@ -131,6 +131,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 <li><a href="#daily-trend-regime-state-machine">Daily trend-regime state machine</a></li>
 <li><a href="#blended-market-regime-the-market-regime-console">Blended market regime (the Market Regime Console)</a><ul>
 <li><a href="#the-direction-axis">The direction axis</a></li>
+<li><a href="#the-market-snapshot-image-draws-the-same-dials-and-slabs">The Market Snapshot image draws the same dials and slabs</a></li>
 </ul>
 </li>
 </ul>
@@ -3389,6 +3390,29 @@ backing.</p>
 <li>The headline <strong>colour follows the direction</strong> for the two directional regimes,
    because a fixed green would paint "Retreating" as though it were bullish.</li>
 </ol>
+<h3 id="the-market-snapshot-image-draws-the-same-dials-and-slabs">The Market Snapshot image draws the same dials and slabs</h3>
+<p>The 30-minute <strong>Market Snapshot</strong> posted to Discord and Telegram
+(<code>options_svc/market_console.py</code>, HTML drawn by headless Chrome) shows the
+same three cards and Regime tile as <code>/sentiment</code>, from the <strong>same code</strong>
+since 2026-12-10:</p>
+<ul>
+<li>the Sentiment, Trend and Momentum gauges are <code>shared/desk_gauges.py</code> (needle
+  and rim, the "Day · Week · Month" line) and <code>shared/gauge3d.py</code> (the drawing),
+  which the page also calls: for one reading the two SVGs are identical;</li>
+<li>the five slabs' colours, icons, shapes and the Trending tone rule are
+  <code>shared/regime_slabs.py</code>; the page turns them into Tailwind classes, the image
+  into CSS. The lit slab is the service's <strong>committed</strong> regime (none without a
+  commit). A Trending slab is green with an up direction word, the loss red
+  with a down one (Retreating, Softening) and grey with none. The icons come
+  from the Material Icons font inside the installed NiceGUI package; without
+  it the slabs are drawn with no pictures.</li>
+</ul>
+<p>The image stops at the slabs. The regime share table, the lead and the
+diagnostic tags stay on the page; the caption's second line links it, from
+<code>config/notify.toml [market_snapshot] page_url</code> (blank = the app's own
+<code>/sentiment</code>; Settings → Configuration → Push notifications). With no browser
+on the server the push falls back to the Pillow card (<code>snapshot_card.py</code>),
+which is unchanged.</p>
 <hr />
 <h1 id="options-scoring">Options Scoring</h1>
 <p><strong>File:</strong> <code>options-scanner/scoring.py</code></p>

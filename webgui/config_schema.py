@@ -2851,6 +2851,17 @@ _NOTIFY = ConfigFile(
                   "the older text message. A signal the card cannot draw is "
                   "always sent as text.", kind="bool"),
         )),
+        Section("Market snapshot", "The image posted to Discord and Telegram "
+                "every 30 minutes in the session. Switch the category on or off "
+                "under Channels above.", (
+            Field("market_snapshot.page_url", "Link to the Sentiment page",
+                  "The address in the caption, where the regime share, lead "
+                  "and diagnostic tags are (the image shows the dials and the "
+                  "five regime slabs). Blank uses the app's own Sentiment page; "
+                  "https://live.neuralstrike.co/sentiment is the public copy. "
+                  "Anything that is not an https address reads as blank.",
+                  kind="text", blank_ok=True),
+        )),
     ),
 )
 

@@ -4,7 +4,31 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-10 (**`/sentiment` draws the Desk's dials and Regime tile; the Regime share folds under the tile.**)
+**Last updated:** 2026-12-10 (**The Market Snapshot push draws `/sentiment`'s dials and regime slabs, and links the page.**)
+
+- **Why.** The operator asked for the Discord and Telegram image to show the same
+  graphic as the redesigned `/sentiment`, and, in place of the regime share and
+  tags, a link to the page.
+- **What.** `webgui/pages/gauge3d.py` and `desk_gauges.py` moved to `shared/`
+  (pure; pinned by `webgui/tests/test_gauges_tier1.py`), and the slabs'
+  colours, icons, shapes and the Trending tone rule became `shared/regime_slabs.py`
+  (`regime_strip` builds its classes from it, byte-identical to before;
+  `regime_mix`'s arrow words alias it). `options_svc/market_console.py`: the
+  three cards draw the shared gauges with their pills and "Day · Week · Month"
+  lines (Position size on the Sentiment card, the Bias cell gone from Signals),
+  and the regime block is the five slabs drawn still, the committed one lit,
+  with the Material Icons font read from the NiceGUI package. The confidence
+  dial, the tags, the share table, the callouts and the sparkline are gone from
+  the image. The caption gains a second line linking the page,
+  `config/notify.toml [market_snapshot] page_url` (blank = the app's
+  `/sentiment`; https only), in Settings → Configuration. The Pillow fallback
+  card is unchanged. Tests: `test_market_console.py` (gauges equal the page's,
+  the lit slab, the Trending tones against `theme.toml [semantic]`, the icon
+  font's absence), `test_market_snapshot.py`, `test_push_notify.py`,
+  `shared/notify/tests/test_switches.py`, `test_regime_strip.py`,
+  `test_cross_tier_mirrors.py`. Technical Reference and User Guide updated.
+
+**Prior —** 2026-12-10 (**`/sentiment` draws the Desk's dials and Regime tile; the Regime share folds under the tile.**)
 
 - **Why.** The operator asked for the Sentiment, Trend and Regime tiles to look
   like the Desk's. After a preview they added a Momentum dial in Signals and the

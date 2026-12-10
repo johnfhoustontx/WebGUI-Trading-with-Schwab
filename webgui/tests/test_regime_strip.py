@@ -9,6 +9,7 @@ import pytest
 
 from pages import regime_strip as RS
 from shared import console_read as CR
+from shared import regime_slabs as SL
 
 
 def test_five_panels_one_per_regime_in_the_references_order():
@@ -77,7 +78,7 @@ def test_the_down_slab_is_the_themes_loss_red():
     neg_hue = colorsys.rgb_to_hls(r / 255, g / 255, b / 255)[0]
     stops = re.findall(r"(from|via|to)-\[rgb\((\d+),(\d+),(\d+)\)\]", lit)
     assert [s[0] for s in stops] == ["from", "via", "to"]
-    for (_stop, *rgb), want in zip(stops, RS._FACE_LIGHTNESS):
+    for (_stop, *rgb), want in zip(stops, SL.FACE_LIGHTNESS):
         h, light, _s = colorsys.rgb_to_hls(*(int(v) / 255 for v in rgb))
         assert abs(light - want) < 0.01
         assert min(abs(h - neg_hue), 1 - abs(h - neg_hue)) < 0.01
@@ -101,7 +102,7 @@ def test_the_mixed_slab_is_the_themes_neutral_with_a_flat_line():
     want_hue = colorsys.rgb_to_hls(r / 255, g / 255, b / 255)[0]
     stops = re.findall(r"(from|via|to)-\[rgb\((\d+),(\d+),(\d+)\)\]", lit)
     assert [s[0] for s in stops] == ["from", "via", "to"]
-    for (_stop, *rgb), want in zip(stops, RS._FACE_LIGHTNESS):
+    for (_stop, *rgb), want in zip(stops, SL.FACE_LIGHTNESS):
         h, light, _s = colorsys.rgb_to_hls(*(int(v) / 255 for v in rgb))
         assert abs(light - want) < 0.01
         assert min(abs(h - want_hue), 1 - abs(h - want_hue)) < 0.01
@@ -168,13 +169,21 @@ def test_the_sweep_visits_every_panel_then_settles():
 
 
 def test_every_tone_is_a_fixed_class_never_built_at_runtime():
-    """CLAUDE.md: a data-driven colour maps a finite state to a FIXED class."""
+    """CLAUDE.md: a data-driven colour maps a finite state to a FIXED class.
+    Since 2026-12-10 the classes are built ONCE at import from
+    ``shared.regime_slabs`` (which the pushed image draws from too): every
+    colour in them must be one of that module's constants, never a reading."""
     import inspect
-    src = inspect.getsource(RS)
+    import re
+    src = inspect.getsource(SL)
     for table in (RS._LIT, RS._DIM, RS._GLOW, RS._FLOOR, RS._TEXT_DIM):
         for classes in table.values():
-            for c in classes.split():
-                assert c in src, c
+            for hexv in re.findall(r"#[0-9a-f]{6}", classes):
+                assert f'"{hexv}"' in src, hexv
+            for rgba in re.findall(r"rgba\((\d+),(\d+),(\d+),([\d.]+)\)",
+                                   classes):
+                r, g, b, a = rgba
+                assert f"({r}, {g}, {b}, {a})" in src, rgba
 
 
 class _Words:

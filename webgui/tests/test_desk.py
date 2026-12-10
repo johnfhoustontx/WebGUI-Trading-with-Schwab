@@ -1484,7 +1484,7 @@ def test_the_strip_still_fits_one_row_at_the_pages_documented_minimum():
     that on the three gauge tiles and the Regime panels, with a 16px gap
     between each (the clock tile left for the app header). Cross it and the
     row wraps — at a width the page claims to support."""
-    from pages import desk_gauges as DG
+    from shared import desk_gauges as DG
     CONTENT_AT_MIN_PX = 1698 - 15   # browser-measured at innerWidth 1877
     GAP_PX = 16
     floor = _cls_px(d._STRIP_GAUGE_MIN, "min-w")

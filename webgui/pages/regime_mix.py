@@ -36,6 +36,7 @@ from pages.options.theme import THEME
 # shared.console_read since 2026-11-28 (the pushed image imports it too);
 # only REGIME_COLORS and the hover tables are this tier's own.
 from shared import console_read as _cr
+from shared import regime_slabs as _SL
 
 # Same 5-color value palette as the rest of /sentiment (config/theme.toml
 # [charts]) — imported here rather than from ``sentiment`` because that module
@@ -112,21 +113,14 @@ def regime_picture(word):
 # shared/tests/test_cross_tier_mirrors.py pins both to the service's tables.
 # The service's word itself is untouched — the hover, the Trade filter's
 # reasons and every test key off it.
-ARROW_UP, ARROW_DOWN = "▲", "▼"
-REGIME_ARROWS = {"Rallying": "▲", "Firming": "▲",
-                 "Retreating": "▼", "Softening": "▼"}
-MIXED_WORD = "Trending"
+# The words, arrows and the two tests are ``shared.regime_slabs``'s since
+# 2026-12-10, where the pushed image's Trending slab reads them too.
+ARROW_UP, ARROW_DOWN = _SL.ARROW_UP, _SL.ARROW_DOWN
+REGIME_ARROWS = _SL.REGIME_ARROWS
+MIXED_WORD = _SL.MIXED_WORD
 MIXED = "mixed"
-
-
-def regime_arrow(word):
-    """▲ / ▼ for a direction word, or "" for anything else."""
-    return REGIME_ARROWS.get(str(word or "").strip(), "")
-
-
-def regime_mixed(word):
-    """True for the trending word printed WITHOUT a direction."""
-    return str(word or "").strip() == MIXED_WORD
+regime_arrow = _SL.regime_arrow
+regime_mixed = _SL.regime_mixed
 
 
 def regime_text(word):

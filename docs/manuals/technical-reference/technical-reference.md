@@ -1110,6 +1110,31 @@ Two rendering rules follow from this and are easy to get wrong:
 2. The headline **colour follows the direction** for the two directional regimes,
    because a fixed green would paint "Retreating" as though it were bullish.
 
+### The Market Snapshot image draws the same dials and slabs
+
+The 30-minute **Market Snapshot** posted to Discord and Telegram
+(`options_svc/market_console.py`, HTML drawn by headless Chrome) shows the
+same three cards and Regime tile as `/sentiment`, from the **same code**
+since 2026-12-10:
+
+- the Sentiment, Trend and Momentum gauges are `shared/desk_gauges.py` (needle
+  and rim, the "Day · Week · Month" line) and `shared/gauge3d.py` (the drawing),
+  which the page also calls: for one reading the two SVGs are identical;
+- the five slabs' colours, icons, shapes and the Trending tone rule are
+  `shared/regime_slabs.py`; the page turns them into Tailwind classes, the image
+  into CSS. The lit slab is the service's **committed** regime (none without a
+  commit). A Trending slab is green with an up direction word, the loss red
+  with a down one (Retreating, Softening) and grey with none. The icons come
+  from the Material Icons font inside the installed NiceGUI package; without
+  it the slabs are drawn with no pictures.
+
+The image stops at the slabs. The regime share table, the lead and the
+diagnostic tags stay on the page; the caption's second line links it, from
+`config/notify.toml [market_snapshot] page_url` (blank = the app's own
+`/sentiment`; Settings → Configuration → Push notifications). With no browser
+on the server the push falls back to the Pillow card (`snapshot_card.py`),
+which is unchanged.
+
 ---
 
 # Options Scoring

@@ -88,8 +88,8 @@ def score_of(sentiment):
 def committed_regime(regime):
     """``(key, display_label, share)`` for the regime the app is COMMITTED to.
 
-    MIRRORS ``market_console.dial_card_html``: ``label`` -> ``REGIME_LABELS``
-    keyed on ``committed_label`` -> "Unclear".
+    MIRRORS ``shared.console_read.regime_name`` (the HTML image's regime word):
+    ``label`` -> ``REGIME_LABELS`` keyed on ``committed_label`` -> "Unclear".
 
     ⚠ NOT the argmax of ``memberships``, which is what the first draft used and
     which is a different regime. The committed label carries hysteresis; the raw

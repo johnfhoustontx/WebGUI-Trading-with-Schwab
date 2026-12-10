@@ -100,6 +100,9 @@ def test_sentiment_svc_delegates_rather_than_copying():
 # hover per word. A word the service can print with no hover would render bare.
 
 REGIME_PICTURE_PAGE = "webgui/pages/regime_mix.py"
+# The arrows and the mixed word, read by the page AND the pushed image
+# (regime_mix re-exports them) since 2026-12-10.
+REGIME_SLABS = "shared/regime_slabs.py"
 
 
 def _regime_words():
@@ -128,13 +131,13 @@ def test_the_regime_arrows_follow_the_services_own_direction_words():
     expected = {word: ("▲" if sign > 0 else "▼")
                 for (sign, _strong), word in trending.items()}
     assert len(expected) == 4, expected
-    assert _const(REGIME_PICTURE_PAGE, "REGIME_ARROWS") == expected
+    assert _const(REGIME_SLABS, "REGIME_ARROWS") == expected
 
 
 def test_the_mixed_word_is_the_services_bare_trending():
     """'mixed' qualifies the trending word printed WITHOUT a direction."""
     display = _const(REGIME_SOURCE, "REGIME_DISPLAY")
-    assert _const(REGIME_PICTURE_PAGE, "MIXED_WORD") == display["trending"]
+    assert _const(REGIME_SLABS, "MIXED_WORD") == display["trending"]
 
 
 # --- the market-trend pill words --------------------------------------------

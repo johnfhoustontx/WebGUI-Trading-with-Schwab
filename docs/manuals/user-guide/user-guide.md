@@ -88,7 +88,12 @@ The app reads market data and your positions from Schwab, so you need:
   as the trade idea below, headed *Scanner signal*, with a one-line caption. A signal
   the card cannot draw is sent as the older text message, and
   Settings → Configuration → Push notifications → *New scanner signals* → *Post as an
-  image* switched off sends them all as text. Once they are set, the app also posts a **trade idea**
+  image* switched off sends them all as text. Every 30 minutes in the session the
+  **Market Snapshot** image shows the Macro Board and the Sentiment page's three
+  dials and five regime slabs, drawn by the same code as the page; its caption's
+  second line links the Sentiment page, where the regime share and tags are
+  (Settings → Configuration → Push notifications → *Market snapshot* sets the
+  address, for example the public `live.` copy). Once they are set, the app also posts a **trade idea**
   ten times a session — every 30 minutes from 08:40 to 11:40 CT, then hourly at
   12:40, 13:40 and 14:40: the best Strong or Good trade
   on the Option Signals screen, drawn as an image with its legs, grade, risk, profit,

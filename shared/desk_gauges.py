@@ -4,7 +4,12 @@ Each ``*_gauge`` function turns readings the Desk already holds into one
 gauge's FACTS: its segments, where the needle points, its rim markers and its
 hover sentence. Nothing here decides a reading - the words and the bands are
 ``shared.console_read``'s and the service's - and nothing here draws:
-``pages.gauge3d.gauge_svg`` does.
+``shared.gauge3d.gauge_svg`` does.
+
+In ``shared/`` since 2026-12-10 so ``/sentiment``, the Desk and the pushed
+Market Snapshot image (``services/options_svc/market_console.py``) draw one
+gauge from one copy; pure (``shared.gauge3d`` + ``shared.console_read``),
+pinned by ``webgui/tests/test_gauges_tier1.py``.
 
 They replaced two score cards and three word tiles on 2026-11-30, by request.
 What moved where:
@@ -18,7 +23,7 @@ What moved where:
 A fourth, Regime, was a gauge here until 2026-12-02, when it became five lit
 panels in a row (``pages.regime_strip``), by request.
 """
-from pages import gauge3d as G
+from shared import gauge3d as G
 from shared import console_read as _cr
 
 # Left to right, every gauge runs red to green, so the three read alike: the
@@ -49,6 +54,21 @@ def _horizons(day, week, month):
     """"Day 48 · Week 52 · Month 46", leaving out a horizon with no reading."""
     parts = [f"{name} {v:.0f}" for name, v in
              (("Day", day), ("Week", week), ("Month", month)) if v is not None]
+    return " · ".join(parts)
+
+
+def horizons_line(arcs):
+    """"Day 72 · Week 30 · Month 30" under ``/sentiment``'s gauges and the
+    pushed image's: every horizon the arcs carry, a dash for one with no usable
+    reading - never a 0, which on this scale is a maximally bearish reading.
+    (The Desk's hover, ``_horizons``, leaves a missing one out instead.)"""
+    parts = []
+    for arc in arcs or []:
+        if not isinstance(arc, dict):
+            continue
+        v = _cr.reading(arc.get("value"))
+        name = str(arc.get("caption") or "").title()
+        parts.append(f"{name} {'—' if v is None else f'{v:.0f}'}")
     return " · ".join(parts)
 
 

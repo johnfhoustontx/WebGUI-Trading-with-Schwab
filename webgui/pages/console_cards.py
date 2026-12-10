@@ -15,7 +15,7 @@ This module must NOT import ``pages.sentiment`` — that module imports this one
 Everything it needs arrives as plain data.
 """
 from pages import console as K
-from pages import desk_gauges as DG
+from shared import desk_gauges as DG
 from shared import console_read as _cr  # the console's read, shared with the pushed image
 from pages.options import theme
 from pages.options.theme import CON_ACCENT
@@ -114,18 +114,9 @@ def pill_tooltip(el, text):
             ui.tooltip(text).props(PILL_TIP_PROPS)
 
 
-def horizons_text(arcs):
-    """"Day 72 · Week 30 · Month 30" — the three readings the meters drew, one
-    line under the gauge. A horizon with no usable reading is a dash, never a
-    0 (which on this scale is a maximally bearish reading). Pure."""
-    parts = []
-    for arc in arcs or []:
-        if not isinstance(arc, dict):
-            continue
-        v = _cr.reading(arc.get("value"))
-        name = str(arc.get("caption") or "").title()
-        parts.append(f"{name} {'—' if v is None else f'{v:.0f}'}")
-    return " · ".join(parts)
+# "Day 72 · Week 30 · Month 30" under each gauge: ``shared.desk_gauges``'s,
+# which the pushed Market Snapshot image prints too.
+horizons_text = DG.horizons_line
 
 
 def _gauge(facts):

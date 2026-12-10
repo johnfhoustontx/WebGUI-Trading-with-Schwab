@@ -33,9 +33,10 @@ CEILING = {
     # The Dealer Positioning page draws from its own palette (gamma.palette)
     # plus a per-symbol colour key; neither is a profit or a loss.
     "pages/options/gamma.py": 11,
-    # The 3D gauges' and the regime strip's lit-segment gradients.
-    "pages/gauge3d.py": 5,
-    "pages/regime_strip.py": 3,
+    # The 3D gauges' and the regime strip's lit-segment gradients left this
+    # scan on 2026-12-10: they are shared/gauge3d.py and shared/regime_slabs.py,
+    # which the pushed Market Snapshot image draws from too. Neither is a
+    # profit or a loss.
     # The Calculator family's call / put teal and pink (its CALC tokens' twin),
     # and the Calculator matrix's light profit text.
     "pages/structure.py": 2,
