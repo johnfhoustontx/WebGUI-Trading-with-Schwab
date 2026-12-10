@@ -270,10 +270,12 @@ def _chart(c, idea, x0, y0, x1, y1):
     c.text(px0 + 2, zero - 16, "$0", 10, "semibold", K.MUTED)
 
 
-def layout(idea, now, footer="neuralstrike.co"):
-    """Draw the card and return the canvas, so a test reads ``drawn``."""
+def layout(idea, now, footer="neuralstrike.co", label="TRADE IDEA"):
+    """Draw the card and return the canvas, so a test reads ``drawn``. ``label``
+    is the header's centred word: a new scanner signal's push draws the same card
+    under "SCANNER SIGNAL"."""
     c = Canvas(D.new_image(K.BG, WIDTH, HEIGHT))
-    _header(c, now)
+    _header(c, now, label)
     _middle_head(c, idea)
     _chart(c, idea, MID[0], 268, MID[1], 448)
     _grade(c, idea)
@@ -287,15 +289,15 @@ def layout(idea, now, footer="neuralstrike.co"):
     return c
 
 
-def _render(idea, now, footer):
-    return D.png_bytes(layout(idea, now, footer).im)
+def _render(idea, now, footer, label="TRADE IDEA"):
+    return D.png_bytes(layout(idea, now, footer, label).im)
 
 
-def render_trade_idea_png(idea, *, now=None, footer="neuralstrike.co"):
+def render_trade_idea_png(idea, *, now=None, footer="neuralstrike.co", label="TRADE IDEA"):
     """PNG bytes for one normalized idea, or None. Never raises."""
     try:
         now = now or _dt.datetime.now()
-        return _render(idea, now, footer)
+        return _render(idea, now, footer, label)
     except Exception as exc:  # noqa: BLE001 -- best-effort on the hourly tick
         log.warning("trade idea card render failed: %s", exc, exc_info=True)
         return None

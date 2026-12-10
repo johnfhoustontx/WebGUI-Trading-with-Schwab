@@ -299,6 +299,7 @@ def test_notify_signals_sends_per_channel_and_updates_seen(monkeypatch):
            "discord": {"webhook_url": "https://h"},
            "sms": {"fi_number": "555", "smtp_user": "u", "smtp_app_password": "p"}}
     monkeypatch.setattr(pn, "load_config", lambda: cfg)
+    monkeypatch.setattr(pn, "_signals_as_image", lambda: False)   # the text format
     tg, dc, sms = [], [], []
     monkeypatch.setattr(pn, "send_telegram", lambda *a: tg.append(a))
     monkeypatch.setattr(pn, "send_discord", lambda *a: dc.append(a))
@@ -313,6 +314,92 @@ def test_notify_signals_sends_per_channel_and_updates_seen(monkeypatch):
     pn.notify_signals(bus, sigs, kind="scanner",
                       seen_key="cache:options:notified_scan", today="2026-07-05")
     assert len(tg) == 2
+
+
+# --- A new credit-spread signal goes out as the trade idea's card ---
+
+def _card_cfg():
+    return {"enabled": True, "market_hours_only": False, "min_score": 0,
+            "telegram": {"bot_token": "T", "chat_id": 1},
+            "discord": {"webhook_url": "https://h"}, "sms": {},
+            "trade_idea": {"footer": "example.test"}}
+
+
+def _capture_sends(monkeypatch):
+    got = {"photo": [], "file": [], "text": [], "embed": []}
+    monkeypatch.setattr(pn, "send_telegram_photo", lambda *a: got["photo"].append(a))
+    monkeypatch.setattr(pn, "send_discord_file", lambda *a, **k: got["file"].append((a, k)))
+    monkeypatch.setattr(pn, "send_telegram", lambda *a: got["text"].append(a))
+    monkeypatch.setattr(pn, "send_discord", lambda *a: got["embed"].append(a))
+    monkeypatch.setattr(pn, "send_sms", lambda *a, **k: None)
+    return got
+
+
+@pytest.mark.parametrize("over, label", [
+    ({}, "Put Credit Spread"),
+    ({"type": "CCS", "short_strike": 505, "long_strike": 510}, "Call Credit Spread"),
+    ({"type": "IC", "call_short": 510, "call_long": 515}, "Iron Condor"),
+])
+def test_signal_posts_as_the_trade_idea_card(monkeypatch, over, label):
+    pytest.importorskip("PIL.Image")
+    from shared.bus import Bus
+    monkeypatch.setattr(pn, "load_config", _card_cfg)
+    got = _capture_sends(monkeypatch)
+    footers = []
+    real = pn.trade_idea_card.render_trade_idea_png
+    monkeypatch.setattr(pn.trade_idea_card, "render_trade_idea_png",
+                        lambda idea, **k: footers.append(k) or real(idea, **k))
+    pn.notify_signals(Bus(fake=True), [dict(_sig(), **over)], kind="scanner",
+                      seen_key="cache:options:notified_scan", today="2026-07-05")
+    assert got["text"] == [] and got["embed"] == []     # no text message beside it
+    assert len(got["photo"]) == 1 and len(got["file"]) == 1
+    _tok, _chat, name, png, caption = got["photo"][0]
+    assert png[:8] == b"\x89PNG\r\n\x1a\n"
+    assert name.startswith("scanner-signal-") and name.endswith("-SPY.png")
+    assert caption.startswith(f"Scanner signal: SPY {label} · ")
+    (_wh, f_name, f_png, f_caption), f_kw = got["file"][0]
+    assert (f_name, f_png, f_caption) == (name, png, caption)
+    assert f_kw == {"content_type": "image/png"}
+    assert footers[0]["label"] == "SCANNER SIGNAL"
+    assert footers[0]["footer"] == "example.test"
+
+
+def test_signal_image_switch_off_sends_text(monkeypatch):
+    from shared.bus import Bus
+    monkeypatch.setattr(pn, "load_config", _card_cfg)
+    monkeypatch.setattr(pn, "_signals_as_image", lambda: False)
+    got = _capture_sends(monkeypatch)
+    pn.notify_signals(Bus(fake=True), [_sig()], kind="scanner",
+                      seen_key="cache:options:notified_scan", today="2026-07-05")
+    assert got["photo"] == [] and got["file"] == []
+    assert len(got["text"]) == 1 and len(got["embed"]) == 1
+
+
+def test_signal_the_card_cannot_draw_falls_back_to_text(monkeypatch):
+    """No credit (so no payoff) -> the old text message, never silence."""
+    from shared.bus import Bus
+    monkeypatch.setattr(pn, "load_config", _card_cfg)
+    got = _capture_sends(monkeypatch)
+    sig = {k: v for k, v in _sig().items() if k != "credit"}
+    pn.notify_signals(Bus(fake=True), [sig], kind="scanner",
+                      seen_key="cache:options:notified_scan", today="2026-07-05")
+    assert got["photo"] == [] and got["file"] == []
+    assert len(got["text"]) == 1 and len(got["embed"]) == 1
+
+
+def test_signal_render_failure_falls_back_to_text(monkeypatch):
+    from shared.bus import Bus
+    monkeypatch.setattr(pn, "load_config", _card_cfg)
+    monkeypatch.setattr(pn.trade_idea_card, "render_trade_idea_png", lambda *a, **k: None)
+    got = _capture_sends(monkeypatch)
+    pn.notify_signals(Bus(fake=True), [_sig()], kind="scanner",
+                      seen_key="cache:options:notified_scan", today="2026-07-05")
+    assert got["photo"] == [] and len(got["text"]) == 1
+
+
+def test_signal_card_never_raises():
+    assert pn.signal_card({"symbol": "SPY", "type": "PCS"}) is None
+    assert pn.signal_card({"type": "IC", "short_strike": "x"}) is None
 
 
 def test_min_score_gate_scanner(monkeypatch):
@@ -423,8 +510,8 @@ def test_duplicate_key_signals_notify_once(monkeypatch):
            "telegram": {"bot_token": "T", "chat_id": 1}, "discord": {}, "sms": {}}
     monkeypatch.setattr(pn, "load_config", lambda: cfg)
     tg = []
-    monkeypatch.setattr(pn, "send_telegram", lambda *a: tg.append(a))
-    monkeypatch.setattr(pn, "send_discord", lambda *a: None)
+    monkeypatch.setattr(pn, "send_telegram_photo", lambda *a: tg.append(a))
+    monkeypatch.setattr(pn, "send_discord_file", lambda *a, **k: None)
     monkeypatch.setattr(pn, "send_sms", lambda *a, **k: None)
     sigs = [_sig(), _sig()]  # identical → same key
     pn.notify_signals(bus, sigs, kind="scanner",
@@ -952,8 +1039,8 @@ def test_notify_signals_uses_signals_route(monkeypatch):
     bus = Bus(fake=True)
     got = {"d": [], "t": []}
     monkeypatch.setattr(pn, "load_config", lambda: _route_cfg("signals"))
-    monkeypatch.setattr(pn, "send_discord", lambda wh, e: got["d"].append(wh))
-    monkeypatch.setattr(pn, "send_telegram", lambda tok, cid, t: got["t"].append((tok, cid)))
+    monkeypatch.setattr(pn, "send_discord_file", lambda wh, *a, **k: got["d"].append(wh))
+    monkeypatch.setattr(pn, "send_telegram_photo", lambda tok, cid, *a: got["t"].append((tok, cid)))
     monkeypatch.setattr(pn, "send_sms", lambda *a, **k: None)
     pn.notify_signals(bus, [_sig()], kind="scanner",
                       seen_key="cache:options:notified_scan", today="2026-07-25")
@@ -967,8 +1054,8 @@ def test_notify_signals_captured_also_uses_signals_route(monkeypatch):
     bus = Bus(fake=True)
     got = {"d": [], "t": []}
     monkeypatch.setattr(pn, "load_config", lambda: {**_route_cfg("signals"), "notify_captured": True})
-    monkeypatch.setattr(pn, "send_discord", lambda wh, e: got["d"].append(wh))
-    monkeypatch.setattr(pn, "send_telegram", lambda tok, cid, t: got["t"].append((tok, cid)))
+    monkeypatch.setattr(pn, "send_discord_file", lambda wh, *a, **k: got["d"].append(wh))
+    monkeypatch.setattr(pn, "send_telegram_photo", lambda tok, cid, *a: got["t"].append((tok, cid)))
     monkeypatch.setattr(pn, "send_sms", lambda *a, **k: None)
     pn.notify_signals(bus, [_sig()], kind="captured",
                       seen_key="cache:options:notified_captured", today="2026-07-25")

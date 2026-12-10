@@ -83,7 +83,12 @@ The app reads market data and your positions from Schwab, so you need:
   quiet — nothing else is affected, and the auto-trader safely stands down.
 - **Push notifications** (Telegram / Discord / text message) — configured in
   `shared/notifications.json` if you want alerts on your phone. Skip it and the app
-  is silent on those channels. Once they are set, the app also posts a **trade idea**
+  is silent on those channels. Each **new scanner signal** (a put or call credit
+  spread, or an iron condor) goes to Discord and Telegram as an image: the same card
+  as the trade idea below, headed *Scanner signal*, with a one-line caption. A signal
+  the card cannot draw is sent as the older text message, and
+  Settings → Configuration → Push notifications → *New scanner signals* → *Post as an
+  image* switched off sends them all as text. Once they are set, the app also posts a **trade idea**
   ten times a session — every 30 minutes from 08:40 to 11:40 CT, then hourly at
   12:40, 13:40 and 14:40: the best Strong or Good trade
   on the Option Signals screen, drawn as an image with its legs, grade, risk, profit,

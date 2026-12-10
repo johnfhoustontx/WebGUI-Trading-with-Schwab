@@ -708,6 +708,52 @@ def send_trade_idea(idea: dict, *, now, config: dict | None = None,
     return True
 
 
+SIGNAL_CARD_LABEL = "SCANNER SIGNAL"
+SIGNAL_CAPTION_LEAD = "Scanner signal"
+
+
+def _signals_as_image() -> bool:
+    """``[signals] image`` in config/notify.toml, read on each send. On when the
+    switch cannot be read: the card is the format this push ships with."""
+    try:
+        from shared.notify import switches
+        return bool(switches.signals_settings().get("image", True))
+    except Exception:  # noqa: BLE001 - a switch read must never cost the post
+        return True
+
+
+def signal_card(s: dict, *, now=None, footer: str = "neuralstrike.co"):
+    """``(png, caption, filename)`` for one scanner signal drawn as the trade
+    idea's card, or None when the card cannot draw it (an unknown type, a
+    missing strike, no credit) or the render fails. Never raises."""
+    try:
+        idea = trade_idea.normalize(s)
+        if not idea:
+            return None
+        now = now or datetime.now(_TZ)
+        png = trade_idea_card.render_trade_idea_png(
+            idea, now=now, footer=footer, label=SIGNAL_CARD_LABEL)
+        if not png or len(png) > _MS_MAX_BYTES:
+            return None
+        return (png, trade_idea.caption(idea, lead=SIGNAL_CAPTION_LEAD),
+                trade_idea.filename(idea, now, prefix="scanner-signal"))
+    except Exception as exc:  # noqa: BLE001 - the text message is the fallback
+        log.warning("scanner signal card failed for %s: %s", s.get("symbol"), exc)
+        return None
+
+
+def _send_signal_card(tok, chat, webhook, s: dict, *, footer: str) -> bool:
+    """Post one signal's card to Telegram and Discord. False (nothing sent) when
+    the card cannot be drawn, so the caller sends the text message instead."""
+    card = signal_card(s, footer=footer)
+    if card is None:
+        return False
+    png, caption, name = card
+    send_telegram_photo(tok, chat, name, png, caption)
+    send_discord_file(webhook, name, png, caption, content_type="image/png")
+    return True
+
+
 def new_keys(current: list, prev: dict | None, today: str):
     """Return (new_keys_in_order, next_state).
 
@@ -801,7 +847,14 @@ def notify_signals(bus, signals: list, *, kind: str, seen_key: str,
     # Both kinds (scanner + captured) share the one `signals` category.
     tok, chat = telegram_target(cfg, "signals")
     webhook = discord_target(cfg, "signals")
+    image = _signals_as_image()
+    # The card's footer is the trade idea's (notifications.json trade_idea.footer).
+    idea_block = cfg.get("trade_idea")
+    footer = str((idea_block if isinstance(idea_block, dict) else {}).get("footer")
+                 or "neuralstrike.co")
     for s in fresh:
+        if image and _send_signal_card(tok, chat, webhook, s, footer=footer):
+            continue
         send_telegram(tok, chat, telegram_signal_text(s))
         send_discord(webhook, discord_signal_embed(s))
     send_sms(sms.get("fi_number"), sms.get("smtp_user"), sms.get("smtp_app_password"),

@@ -116,3 +116,20 @@ def test_site_live_sec_reads_zero_as_off_and_refuses_past_its_range(tmp_path, mo
     f.write_text("[site]\nlive_sec = 301\n")
     _use(monkeypatch, f)
     assert sw.site_settings()["live_sec"] == 30
+
+
+# [signals]: a new scanner signal goes out as the trade idea's card unless off.
+def test_the_shipped_file_posts_signals_as_an_image():
+    assert sw.signals_settings() == {"image": True}
+
+
+def test_signals_image_reads_off_and_refuses_a_non_bool(tmp_path, monkeypatch):
+    f = tmp_path / "notify.toml"
+    f.write_text("[signals]\nimage = false\n")
+    _use(monkeypatch, f)
+    assert sw.signals_settings() == {"image": False}
+    f.write_text("[signals]\nimage = \"no\"\n")
+    _use(monkeypatch, f)
+    assert sw.signals_settings() == {"image": True}
+    _use(monkeypatch, tmp_path / "missing.toml")
+    assert sw.signals_settings() == {"image": True}

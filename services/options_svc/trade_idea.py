@@ -374,15 +374,17 @@ def leg_text(leg):
     return f"{text} x{leg['qty']}" if leg["qty"] > 1 else text
 
 
-def caption(idea):
-    """One plain-text line for Telegram and Discord beside the image."""
+def caption(idea, lead="Trade idea"):
+    """One plain-text line for Telegram and Discord beside the image. ``lead``
+    names what is posted: a new scanner signal's card says "Scanner signal"."""
     legs = " / ".join(leg_text(lg) for lg in idea["legs"])
     bits = [f"{idea['symbol']} {idea['label']}", f"{expiry_text(idea['expiration'])} {legs}",
-            f"Grade {idea['grade']}"]
+            f"Grade {idea.get('grade') or '-'}"]
     bits.append(f"Risk {money(idea['max_loss'])}")
     bits.append(f"Profit {money(idea['max_profit'])}")
-    bits.append(f"POP {idea['pop_pct']:.0f}%")
-    return "Trade idea: " + " · ".join(bits)
+    pop = idea.get("pop_pct")
+    bits.append(f"POP {pop:.0f}%" if pop is not None else "POP -")
+    return f"{lead}: " + " · ".join(bits)
 
 
 def x_text(idea, x_cfg, *, today, link=None):
@@ -403,9 +405,9 @@ def x_text(idea, x_cfg, *, today, link=None):
     return xt.fit_text(caption(idea), link or x_cfg.get("link") or "", tags)
 
 
-def filename(idea, now):
+def filename(idea, now, prefix="trade-idea"):
     safe = "".join(c if c.isalnum() else "-" for c in str(idea.get("symbol") or "trade"))
-    return f"trade-idea-{now:%Y-%m-%d-%H%M}-{safe}.png"
+    return f"{prefix}-{now:%Y-%m-%d-%H%M}-{safe}.png"
 
 
 def archive(root, idea, png, caption_text, now):

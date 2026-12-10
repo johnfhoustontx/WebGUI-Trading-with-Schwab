@@ -2842,6 +2842,15 @@ _NOTIFY = ConfigFile(
                   "again. Every refusal is logged.",
                   kind="int", unit="s", min=0, max=30, step=1),
         )),
+        Section("New scanner signals", "How a new credit spread or iron "
+                "condor from the scanner is posted to Discord and Telegram. "
+                "Switch the category on or off under Channels above.", (
+            Field("signals.image", "Post as an image",
+                  "On posts each new signal as the same card the trade idea "
+                  "uses: legs, payoff chart, risk, profit and grade. Off posts "
+                  "the older text message. A signal the card cannot draw is "
+                  "always sent as text.", kind="bool"),
+        )),
     ),
 )
 

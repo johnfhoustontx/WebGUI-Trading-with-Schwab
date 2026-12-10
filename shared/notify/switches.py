@@ -36,13 +36,17 @@ _SYSTEM_RANGES = {"token_warn_hours": (1, 168), "failure_repeat_hours": (1, 168)
 # more after the wait the service asks for, if that is no longer than this.
 _SEND_DEFAULTS = {"retry_max_wait_sec": 5}
 _SEND_RANGES = {"retry_max_wait_sec": (0, 30)}
+# [signals]: a new scanner signal is posted as the trade idea's card (image = true)
+# or as the older text message (false). A signal the card cannot draw goes as text.
+_SIGNALS_DEFAULTS = {"image": True}
 
 
 def _make_loader(path):
     return toml_loader(path, {"channels": {}, "calendar": dict(_CAL_DEFAULTS),
                               "site": dict(_SITE_DEFAULTS),
                               "system": dict(_SYSTEM_DEFAULTS),
-                              "send": dict(_SEND_DEFAULTS)},
+                              "send": dict(_SEND_DEFAULTS),
+                              "signals": dict(_SIGNALS_DEFAULTS)},
                        label="notify.toml")
 
 
@@ -111,6 +115,19 @@ def send_settings() -> dict:
         v = block.get(key)
         if isinstance(v, int) and not isinstance(v, bool) and lo <= v <= hi:
             out[key] = v
+    return out
+
+
+def signals_settings() -> dict:
+    """``{"image"}`` for the new-scanner-signal push. A value that is not a
+    true/false reads as the default; never raises."""
+    out = dict(_SIGNALS_DEFAULTS)
+    try:
+        block = _load().get("signals")
+    except Exception:  # noqa: BLE001
+        return out
+    if isinstance(block, dict) and isinstance(block.get("image"), bool):
+        out["image"] = block["image"]
     return out
 
 

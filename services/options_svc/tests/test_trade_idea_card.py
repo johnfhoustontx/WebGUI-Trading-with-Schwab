@@ -47,6 +47,14 @@ def test_essentials_inside_the_strip():
             assert D.in_strip(x0, x1), (text, x0, x1)
 
 
+def test_header_label_defaults_to_trade_idea_and_can_be_named():
+    """The scanner-signal push draws this same card under its own header word."""
+    pytest.importorskip("PIL.Image")
+    assert _entries(C.layout(ic_idea(), NOW), "TRADE IDEA")
+    c = C.layout(ic_idea(), NOW, label="Scanner signal")
+    assert _entries(c, "SCANNER SIGNAL") and not _entries(c, "TRADE IDEA")
+
+
 def test_wings_hold_the_rest():
     pytest.importorskip("PIL.Image")
     c = C.layout(ic_idea(), NOW)

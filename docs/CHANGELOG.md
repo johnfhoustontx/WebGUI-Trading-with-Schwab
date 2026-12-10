@@ -4,7 +4,27 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-10 (**A single option held through an earnings report is flagged, so it never becomes a trade idea.**)
+**Last updated:** 2026-12-10 (**New scanner signals post to Discord and Telegram as the trade idea's card, not as text.**)
+
+- **Why.** The operator asked for the credit spreads to arrive in the same image
+  format as the trade idea. They were a Telegram HTML message and a Discord embed.
+- **What.** `push_notify.notify_signals` draws each new signal with
+  `trade_idea.normalize` and `trade_idea_card.render_trade_idea_png` (header
+  `SCANNER SIGNAL`, footer from `notifications.json` `trade_idea.footer`) and
+  sends it with `send_telegram_photo` / `send_discord_file` to the same `signals`
+  route; the caption is `trade_idea.caption(idea, lead="Scanner signal")`. A
+  signal the card cannot draw (no credit, a missing strike, a captured row), a
+  failed render or an oversized PNG falls back to the old text message. SMS is
+  unchanged. The switch is `config/notify.toml [signals] image` (default on,
+  read on each send; `switches.signals_settings`, Settings → Configuration →
+  Push notifications → *New scanner signals*). `trade_idea_card.layout` and
+  `render_trade_idea_png` take a `label`, `trade_idea.caption` a `lead` and
+  `trade_idea.filename` a `prefix`; the trade idea's own defaults are unchanged.
+  `caption` now prints `POP -` for a missing probability instead of raising.
+  Tests: `test_push_notify.py` (card per PCS / CCS / IC, switch off, undrawable,
+  render failure), `test_trade_idea_card.py`, `shared/notify/tests/test_switches.py`.
+
+**Prior —** 2026-12-10 (**A single option held through an earnings report is flagged, so it never becomes a trade idea.**)
 
 - **Why.** The credit lists drop an expiration that spans a report and the
   structures lists flag or drop one, but the Directional list's single options
