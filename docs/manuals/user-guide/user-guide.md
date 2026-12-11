@@ -918,6 +918,11 @@ ten mega-caps, sectors, thematic ETFs, credit, crypto, metals and countries.
   themselves, 8 days before the old one expires. To change the 8 days, open
   Settings → Configuration → Symbols & watchlists → *Index futures*; it takes
   effect on the next refresh, with no restart.
+- A futures tile's change is measured from the **last session's close**. From the
+  17:00 CT reopen, Schwab keeps reporting the previous day's close for a while, so
+  the board measures from the last price it saw during the 16:00–17:00 halt until
+  Schwab catches up. If the board was not running during that halt, it shows
+  Schwab's figure, which can be a whole day out until Schwab updates.
 - Tiles **flash** when their value changes.
 - A **sector tile** is headed by the sector's name (Energy, Technology) and shows
   the fund's symbol (XLE, XLK) under the price.

@@ -2110,6 +2110,23 @@ Net Prem, BIG10, $ADVN-$DECN, DSPX, MGTN and $DECN show text only. Public `/macr
 too. Config: `config/market_charts.toml` (Settings → Configuration → Tile charts), read per
 poll. Design: [tile charts](plans/2026-12-04-macro-tile-charts-design.md).
 
+**Futures change across the reopen (2026-12-10).** Schwab's quote for an index future
+starts the new session at 17:00 CT (open, high, low) but keeps the OLD `closePrice` and
+`netChange` for hours: measured 12-10 17:50 CT, /ESH27 read 7107.50 −228.25 against the
+12-09 settle while the 12-10 session had closed at 7116.50, and /ESZ26 was stale the same
+way. `market_svc/futures_ref.py` records each contract's `lastPrice` during the halt
+(16:00–17:00 CT; the weekend from Friday 16:00 to Sunday 17:00), with the `closePrice` seen
+at the START of that halt, in `cache:market:futures_ref` (survives a restart). After the
+reopen, while the quote still carries that reference, `compute.correct_futures` rewrites
+`closePrice`/`netChange`/`futurePercentChange` from the recorded price; once Schwab rolls
+its reference, Schwab's numbers stand. No record for the session that just ended →
+Schwab's figure, reported once per contract per session as `market.futures_prior_close`.
+⚠ Schwab's daily bars are NOT a substitute: `/pricehistory` ignores the contract month
+(`/ESH27` and `/ESZ26` return identical daily and minute candles), so a deferred month
+measured against them reads the calendar spread, here the wrong sign. ⚠ TradingView stamps
+a futures daily bar 23:00 CT the evening BEFORE its trade date; read naively it puts every
+close one session early.
+
 ## `/social` · `/social/card/{key}/{fmt}`
 
 Social Cards (2026-11-08; `webgui/pages/social_cards.py`, absorbing Post to X) — a tab in the **More** group, between Blog and User Manuals. One row per card, newest first, blog entries and trade ideas together: the card image, a *Blog* or *Trade idea* chip, the publish time (Central) and the title, with **Download** (the JPEG), **Copy caption** and **Post to X**. **Post to X fills the composer below with the card's image, caption and link and scrolls to it; nothing is sent** until the composer's own Post and confirm. **Reads two views** through `watch_view`: `blog:social_cards` (written by `blog_svc`) and `options:social_cards` (written by `options_svc` from the site manifest, with `site_enabled`; with trade ideas not published to the site that view is empty, and the page shows a site-switch sentence whenever the switch is off, even while blog cards are listed). Both are merged by `shared.social_cards.merged`, which keeps only rows with `listed` true: a card whose post predates `[cards] listed_from` is drawn for the site and never offered here. Image bytes come from `GET /social/card/{key}/{fmt}` (`fmt` is `png` or `jpg`), a **private** route in `main.py` that calls `social_cards.serve`: it accepts only a key the card list names and reads only the file that row names under the site folder (`shared.social_cards.read_card`), so a stranger-chosen key cannot read another path. The Copy caption button writes through the browser clipboard and says so when the browser refuses. The composer and **Recent posts** table are Post to X's (`x_post.build` / `Composer`), unchanged: one `x_post` command on `cmd:options` behind a confirm dialog, reading `options:x_log`; the count and preview are `shared.x_text`, with the same `max_tags` = 4 and page-literal link/tag defaults caveats (the page reads neither `x.link` nor `x.hashtags.marketing`). **Private only**: neither the page nor the card route is registered in `live_main`.

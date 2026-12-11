@@ -4,7 +4,38 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-10 (**The Market Snapshot push draws `/sentiment`'s dials and regime slabs, and links the page.**)
+**Last updated:** 2026-12-10 (**The Index Futures tiles measure their change from the right close after the 17:00 CT reopen.**)
+
+- **Why.** On the evening of 2026-12-10 the Macro Board showed /ES[H27] 7107.50
+  −222.75 (−3.04%), /NQ −974.25, /YM −1642, /RTY −86.90, for a session down about
+  0.1%. Measured on prod at 17:50 CT: Schwab's quote had already started the new
+  session (open/high/low) but kept the 12-09 settle as `closePrice` (7330.25) and
+  its `netChange`, while the 12-10 session had closed at 7116.50. /ESZ26 was stale
+  the same way, so the contract roll that day was a coincidence, not the cause.
+- **Why not daily bars.** Schwab's `/pricehistory` ignores the contract month:
+  `/ESH27` and `/ESZ26` return identical daily and minute candles (the front
+  contract's). H27 measured against them read +67 points, the wrong sign. Also,
+  TradingView stamps a futures daily bar 23:00 CT the evening before its trade
+  date, which put every close one session early in the first diagnosis.
+- **What.** `services/market_svc/futures_ref.py` (pure): during the halt
+  (16:00–17:00 CT; Friday 16:00 → Sunday 17:00) each contract's last price is
+  recorded with the `closePrice` seen at the start of that halt. After the
+  reopen, while the quote still carries that reference, `compute.correct_futures`
+  rewrites `closePrice`/`netChange`/`futurePercentChange` from the recorded price;
+  once Schwab rolls its reference, Schwab's numbers stand. The record lives in
+  `cache:market:futures_ref`, so a restart after the reopen keeps it. No record
+  for the session that just ended → Schwab's figure and one
+  `market.futures_prior_close` degrade per contract per session. The recorded
+  price is the session's last trade, not its settlement (a few ticks apart).
+- **Tests.** `services/market_svc/tests/test_futures_ref.py` (20): the 12-10
+  evening reads −9.00 (−0.13%), the halt and weekend clock, Sunday's reopen
+  measured from Friday's close, Schwab's rolled reference winning, a stale
+  record ignored, a flat session reading 0 rather than falling back to the stale
+  close, the Redis record surviving a restart, the degrade reported once.
+  market_svc 614 → 634 passed. User Guide, Technical Reference, `page_help.py`
+  and `docs/webgui-routes.md` updated.
+
+**Prior —** 2026-12-10 (**The Market Snapshot push draws `/sentiment`'s dials and regime slabs, and links the page.**)
 
 - **Why.** The operator asked for the Discord and Telegram image to show the same
   graphic as the redesigned `/sentiment`, and, in place of the regime share and

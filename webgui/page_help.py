@@ -2216,6 +2216,9 @@ A live grid of macro tickers, grouped into framed panels by category.
   (`/ES[Z26]` is December 2026). They move to the next quarterly contract by
   themselves, 8 days before the old one expires; the price steps by the gap
   between the two contracts on that day.
+- **Futures change** is measured from the last session's close. Schwab keeps the
+  day-before close for a while after the 17:00 CT reopen, so the board uses the
+  last price it saw during the 16:00–17:00 halt until Schwab catches up.
 - **Auto-updates** every ~3 seconds during market hours, ~15 outside them —
   futures trade nearly around the clock, so off-hours stays live.
 """,

@@ -18,3 +18,12 @@ def site_root(tmp_path, monkeypatch):
     root.mkdir()
     monkeypatch.setattr(site_weather, "SITE_ROOT", root)
     return root
+
+
+@pytest.fixture(autouse=True)
+def _fresh_futures_ref():
+    """The futures reference store is per-process; no test may see another's."""
+    from services.market_svc import compute
+    compute.reset_futures_ref()
+    yield
+    compute.reset_futures_ref()

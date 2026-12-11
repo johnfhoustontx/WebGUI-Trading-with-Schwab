@@ -7,12 +7,14 @@ the coverage. All defensive — a fetch/parse failure degrades to no-data tiles.
 import logging
 import re
 import time
+from datetime import datetime
 
 import requests
 
 from repo_paths import PROXY_URL
+from services import _degrade
 from services import _proxy  # noqa: F401 — also puts schwab-proxy on sys.path
-from services.market_svc import classify, symbols
+from services.market_svc import classify, futures_ref, symbols
 from shared import market_charts_config
 
 import proxy_client  # noqa: E402 — importable once services._proxy has loaded
@@ -21,6 +23,9 @@ log = logging.getLogger("market_svc.compute")
 
 CACHE_SENTIMENT = "cache:sentiment:composite"
 CACHE_MATRIX = "cache:options:matrix"
+# Each futures contract's final price from the last halt (futures_ref). In
+# Redis so a restart after the 17:00 CT reopen still corrects the tiles.
+CACHE_FUTURES_REF = "cache:market:futures_ref"
 
 # Baseline for the cap-weighted put/call tile: pcr>1 = more puts = risk-off.
 _PCR_BASELINE = 1.0
@@ -407,12 +412,69 @@ def build_dashboard(raw, *, sector_pcr, proxy_up, net_prem=None, symbol_prem=Non
             "chart": chart}
 
 
+# The futures_ref store, loaded from Redis on first use, and the
+# (symbol, session) pairs already reported as uncorrected - once each, not
+# every three seconds.
+_FUT_REF = {"store": None}
+_FUT_REF_REPORTED = set()
+
+
+def reset_futures_ref():
+    """Drop the in-memory futures reference store (test helper)."""
+    _FUT_REF["store"] = None
+    _FUT_REF_REPORTED.clear()
+
+
+def _futures_store(bus):
+    if _FUT_REF["store"] is None:
+        store = {}
+        try:
+            env = bus.cache_get(CACHE_FUTURES_REF)
+            payload = (env.payload or {}) if env else {}
+            store = {k: dict(v) for k, v in (payload.get("contracts") or {}).items()
+                     if isinstance(v, dict)}
+        except Exception:  # noqa: BLE001
+            _degrade.degraded("market.futures_ref", detail="load")
+        _FUT_REF["store"] = store
+    return _FUT_REF["store"]
+
+
+def correct_futures(bus, raw, entries, now=None):
+    """Correct the futures quotes in ``raw`` for Schwab's stale reference
+    after the 17:00 CT reopen (see ``futures_ref``). Never raises: on any
+    failure the quotes go through as Schwab sent them."""
+    syms = [e["quote_symbol"] for e in entries
+            if e.get("future_root") and e.get("quote_symbol")]
+    if not syms or not raw:
+        return raw
+    if now is None:
+        now = datetime.now(futures_ref.CT)
+    try:
+        store = _futures_store(bus)
+        before = {k: dict(v) for k, v in store.items()}
+        out, missing = futures_ref.apply(raw, syms, store, now)
+        if store != before:
+            bus.cache_set(CACHE_FUTURES_REF, {"contracts": store}, skip_unchanged=True)
+        session = futures_ref.last_ended_session(now).isoformat()
+        for sym in missing:
+            if (sym, session) not in _FUT_REF_REPORTED:
+                _FUT_REF_REPORTED.add((sym, session))
+                _degrade.degraded("market.futures_prior_close", exc_info=False,
+                                  detail=f"{sym}: no close captured for {session}; "
+                                         "showing Schwab's change")
+        return out
+    except Exception:  # noqa: BLE001
+        _degrade.degraded("market.futures_prior_close")
+        return raw
+
+
 def collect(bus):
     """Fetch + build the full dashboard payload (the scheduler's per-tick call)."""
     # Resolved ONCE per poll: the futures tiles follow the front-month contract,
     # and the fetch and the build must agree on which one that is.
     entries = symbols.symbol_map()
     raw = fetch_raw_quotes(symbols.quote_symbols(entries))
+    raw = correct_futures(bus, raw, entries)
     pcr = read_sector_pcr(bus)
     net_prem = read_net_prem(bus)
     symbol_prem = read_symbol_premiums(bus)
