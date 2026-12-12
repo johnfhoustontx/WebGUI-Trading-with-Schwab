@@ -30,6 +30,7 @@ DEFAULTS = {
                   "tight_bars": 3, "cooldown_bars": 10},
     "pullback": {"rsi_period": 2, "rsi_max": 10.0, "hold_bars": 5, "quiet_bars": 5,
                  "exit_ma": 5, "exit_ma_limit": 10},
+    "double": {"swing_atr": 1.5, "tolerance_pct": 1.5, "min_apart": 22, "max_apart": 126},
     "entry": {"max_gap_atr": 1.0},
     "stop": {"mode": "atr", "atr_mult": 2.0},
     "target": {"mode": "r_multiple", "r_mult": 2.0},
@@ -46,7 +47,9 @@ DEFAULTS = {
 load, reset = toml_loader(PATTERN_LAB_TOML, DEFAULTS, label="pattern_lab.toml")
 
 
-PATTERN_TABLES = ("bull_flag", "pullback")         # each read by its own pattern alone
+# Each pattern's own table, read by no other pattern.
+PATTERN_TABLES = {"bull_flag": "bull_flag", "pullback": "pullback",
+                  "double_bottom": "double", "double_top": "double"}
 
 
 def _plain(value):
@@ -63,6 +66,7 @@ def config_hash(cfg, pattern=None) -> str:
     ``pattern``, the other patterns' tables are left out: adding one must not make an
     earlier result look like a run on other settings."""
     if pattern is not None:
-        cfg = {k: v for k, v in cfg.items() if k == pattern or k not in PATTERN_TABLES}
+        others = set(PATTERN_TABLES.values()) - {PATTERN_TABLES[pattern]}
+        cfg = {k: v for k, v in cfg.items() if k not in others}
     blob = json.dumps(_plain(cfg), sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(blob.encode("utf-8")).hexdigest()[:16]

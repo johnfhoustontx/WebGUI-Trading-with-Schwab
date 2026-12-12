@@ -1823,6 +1823,18 @@ _PATTERN_LAB = ConfigFile(
             Field("pullback.exit_ma_limit", "Other exit: longest hold", "",
                   kind="int", unit="days", min=1, max=250, step=1),
         )),
+        Section("Double bottom", "A falling stock that turns up twice from about the "
+                "same price.", (
+            Field("double.swing_atr", "A low counts once price rises by",
+                  "In average daily ranges, measured on closing prices.",
+                  min=0.25, max=10, step=0.25),
+            Field("double.tolerance_pct", "The two lows are within",
+                  "Of their average.", unit="%", min=0.1, max=10, step=0.1),
+            Field("double.min_apart", "More than this far apart", "", kind="int",
+                  unit="days", min=0, max=250, step=1),
+            Field("double.max_apart", "At most this far apart", "", kind="int",
+                  unit="days", min=1, max=500, step=1),
+        )),
         Section("Entry and exits", "Entries fill at the next day's open.", (
             Field("entry.max_gap_atr", "Skip an open this far above the signal",
                   "In average true ranges.", min=0, max=20, step=0.1),

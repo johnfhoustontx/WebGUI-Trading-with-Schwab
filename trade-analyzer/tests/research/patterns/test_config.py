@@ -52,8 +52,17 @@ def test_a_whole_number_hashes_the_same_however_it_is_written():
 
 
 def test_every_pattern_has_its_own_table():
-    from research.patterns import bull_flag, pullback, signals  # noqa: F401  (register)
-    assert set(config.PATTERN_TABLES) == set(signals.REGISTRY) <= set(config.DEFAULTS)
+    from research.patterns import bull_flag, double, pullback, signals  # noqa: F401
+    assert set(signals.REGISTRY) <= set(config.PATTERN_TABLES)
+    assert set(config.PATTERN_TABLES.values()) <= set(config.DEFAULTS)
+
+
+def test_the_double_s_settings_move_only_its_own_hash(cfg):
+    names = ("bull_flag", "pullback", "double_bottom", "double_top")
+    was = {n: config.config_hash(cfg, n) for n in names}
+    cfg["double"]["swing_atr"] = 2.0
+    moved = {n for n in names if config.config_hash(cfg, n) != was[n]}
+    assert moved == {"double_bottom", "double_top"}
 
 
 def test_trial_2_s_fail_is_still_found_by_its_hash():

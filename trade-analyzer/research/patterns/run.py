@@ -23,7 +23,7 @@ for _p in (str(_ROOT / "trade-analyzer"), str(_ROOT)):
 import pandas as pd                                                     # noqa: E402
 
 from repo_paths import PATTERN_LAB_DATA                                  # noqa: E402
-from research.patterns import (bars, bull_flag, config, pullback,       # noqa: E402,F401
+from research.patterns import (bars, bull_flag, config, double, pullback,  # noqa: E402,F401
                                regime, report, rules, seal, signals,     # (patterns register)
                                trend, variants)
 from research.patterns.simulate import simulate                          # noqa: E402

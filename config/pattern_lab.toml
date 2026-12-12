@@ -52,6 +52,12 @@ quiet_bars = 5             # days after a signal in which the stock is no contro
 exit_ma = 5                # the other exit that is reported: a close above this average ...
 exit_ma_limit = 10         # ... or this many days, whichever is first
 
+[double]                   # double bottom (and, later, double top)
+swing_atr = 1.5            # a low counts once the close is this many ATRs above it
+tolerance_pct = 1.5        # both lows within this of their average
+min_apart = 22             # more sessions apart than this ...
+max_apart = 126            # ... and at most this many
+
 [entry]
 max_gap_atr = 1.0
 
