@@ -108,14 +108,15 @@ def ablation(snap, cfg, out_dir, universe):
         if name in PATTERN_VARIANTS:
             for title, modes in SECONDARY.items():
                 secondary[f"{name}, {title}"] = _cell(*trades(entries, **modes))
-    controls = variants.control_sets(ledgers["all_three"], stocks, trends, labels, found,
-                                     index_frame, cfg)
-    verdict = report.verdict(cells["all_three"]["primary"], controls, cfg["verdict"])
+    controls, matched = variants.control_sets(ledgers["all_three"], stocks, trends, labels,
+                                              found, index_frame, cfg)
+    matched = report.metrics(ledgers["all_three"][matched])
+    verdict = report.verdict(cells["all_three"]["primary"], matched, controls, cfg["verdict"])
 
     log = out_dir / "trials.jsonl"
     run = {"meta": snap.meta, "config_hash": config.config_hash(cfg),
            "git_commit": _git_commit(), "trials_before": report.count_trials(log),
-           "variants": cells, "secondary": secondary, "controls": controls,
+           "variants": cells, "secondary": secondary, "controls": controls, "matched": matched,
            "verdict": verdict,
            "ledger_hashes": {k: report.ledger_hash(v) for k, v in ledgers.items()}}
     for name, ledger in ledgers.items():

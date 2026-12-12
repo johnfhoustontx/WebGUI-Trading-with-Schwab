@@ -1,9 +1,10 @@
 """Who gets to trade: the four ablation variants, and the matched control.
 
 The control answers the study's key question. For each real "all three" trade it
-takes a random day in the same stock when the trend and the regime were just as
-favourable and no pattern fired. Many sets are drawn, so the verdict compares the
-real result with a distribution and not with one lucky or unlucky seed.
+takes another stock on the same date, also in an uptrend and about as volatile,
+with no recent pattern. The same date matters: flags cluster on the same market
+days, and controls from other days would hide that. Many sets are drawn, so the
+verdict compares the real result with a distribution and not with one seed.
 """
 import numpy as np
 import pandas as pd
@@ -47,48 +48,59 @@ def entries_for(variant, signals_by_symbol, trend_by_symbol, regime, bars, cfg):
     return out
 
 
-def eligible_control_days(trade, trend_frame, regime, signal_dates, frame, cfg):
-    """The days a control for ``trade`` may be drawn from, in date order: the same
-    calendar year, else the years either side, else none."""
-    dates = frame.index
-    ok = (trend_frame["aligned_long"].reindex(dates, fill_value=False).to_numpy(dtype=bool)
-          & regime.reindex(dates).isin(cfg["regime"]["allowed_long"]).to_numpy())
-    ok[-1] = False                                     # no next open to fill on
-    ok &= ~((dates >= trade["signal_date"]) & (dates <= trade["exit_date"]))
-    band = cfg["bull_flag"]["cooldown_bars"]
-    for pos in dates.get_indexer(signal_dates):
-        ok[max(pos - band, 0):pos + band + 1] = False
-    year = trade["signal_date"].year
-    for years in ((year,), (year - 1, year + 1)):
-        days = list(dates[ok & dates.year.isin(years)])
-        if days:
-            return days
-    return []
+def control_table(bars, trend_by_symbol, signals_by_symbol, cfg):
+    """ATR as a percent of price, dates by symbols, on the days a stock could serve
+    as a control: aligned, and no trigger that day or in the cooldown before it. A
+    trigger still to come is not known yet, so it rules nothing out."""
+    band, columns = cfg["bull_flag"]["cooldown_bars"], {}
+    for symbol in sorted(bars):
+        trend = trend_by_symbol[symbol]
+        quiet = np.ones(len(trend), dtype=bool)
+        for pos in trend.index.get_indexer([s.date for s in signals_by_symbol[symbol]]):
+            quiet[pos:pos + band + 1] = False
+        columns[symbol] = _atr_pct(trend, bars[symbol]).where(trend["aligned_long"] & quiet)
+    return pd.DataFrame(columns)
+
+
+def _atr_pct(trend, frame):
+    return trend["atr"] / frame["close"] * 100
+
+
+def control_pool(symbol, date, table, trend_by_symbol, bars, cfg):
+    """The stocks a control for this trade is drawn from, nearest in volatility
+    first. Only what was known at ``date`` decides it."""
+    own = trend_by_symbol[symbol].at[date, "atr"] / bars[symbol].at[date, "close"] * 100
+    distance = (table.loc[date].drop(symbol).dropna() - own).abs()
+    return list(distance.sort_values(kind="stable").index[:cfg["control"]["nearest"]])
 
 
 def control_sets(ledger, bars, trend_by_symbol, regime, signals_by_symbol, index_frame, cfg):
-    """One row per drawn set. ``dropped`` counts the real trades with no eligible
-    day and the drawn days that could not be filled."""
-    pools = [(t["symbol"], eligible_control_days(
-        t, trend_by_symbol[t["symbol"]], regime,
-        [s.date for s in signals_by_symbol[t["symbol"]]], bars[t["symbol"]], cfg))
-        for _, t in ledger.iterrows()]
-    # A control trade stands alone, so each eligible day has one outcome: simulate
-    # every such day once, then each set is only a lookup.
-    days = sorted({(symbol, d) for symbol, pool in pools for d in pool})
+    """``(controls, matched)``: one row per drawn set, and which of the ledger's
+    trades had enough matches to be compared at all."""
+    ccfg = cfg["control"]
+    table = control_table(bars, trend_by_symbol, signals_by_symbol, cfg)
+    pools = [(date, control_pool(symbol, date, table, trend_by_symbol, bars, cfg))
+             for symbol, date in zip(ledger["symbol"], ledger["signal_date"])]
+    # A control trade stands alone, so each stock and date has one outcome: simulate
+    # every one once, then each set is only a lookup.
+    wanted = sorted({(s, date) for date, pool in pools for s in pool})
     results, _ = simulate(
-        [_plain_entry("control", s, d, bars[s], trend_by_symbol[s]) for s, d in days],
+        [_plain_entry("control", s, d, bars[s], trend_by_symbol[s]) for s, d in wanted],
         bars, trend_by_symbol, regime, index_frame, cfg,
         stop_mode="atr", one_per_symbol=False)
     outcome = {(s, d): (r, x) for s, d, r, x in zip(
         results["symbol"], results["signal_date"], results["r_net"], results["excess_ret"])}
 
-    rng = np.random.default_rng(cfg["control"]["seed"])
-    rows = []
-    for draw in range(cfg["control"]["draws"]):
-        picks = [(s, pool[rng.integers(len(pool))]) for s, pool in pools if pool]
-        got = [outcome[p] for p in picks if p in outcome]
-        r, x = np.mean(got, axis=0) if got else (np.nan, np.nan)
-        rows.append((draw, len(got), r, x, len(pools) - len(got)))
-    return pd.DataFrame(rows, columns=["draw", "n", "mean_r_net", "mean_excess_ret",
-                                       "dropped"])
+    rng = np.random.default_rng(ccfg["seed"])
+    total, matched = np.zeros((ccfg["draws"], 2)), []
+    for date, pool in pools:
+        filled = np.array([outcome[s, date] for s in pool if (s, date) in outcome])
+        matched.append(len(filled) >= ccfg["min_matches"])
+        if matched[-1]:
+            total += filled[rng.integers(len(filled), size=ccfg["draws"])]
+    n = sum(matched)
+    mean = total / n if n else np.full_like(total, np.nan)
+    controls = pd.DataFrame({"draw": range(ccfg["draws"]), "n": n,
+                             "mean_r_net": mean[:, 0], "mean_excess_ret": mean[:, 1],
+                             "unmatched": len(pools) - n})
+    return controls, pd.Series(matched, index=ledger.index, dtype=bool)

@@ -16,8 +16,8 @@ UPPER_BOUND = ("These figures are an upper bound: the universe holds only stocks
 CHECK_WORDS = {
     "positive_expectancy": "Positive expectancy after costs",
     "positive_excess": "Positive mean excess return over the index",
-    "beats_control": "Expectancy above the control threshold",
-    "enough_trades": "Enough trades",
+    "beats_control": "Matched trades beat the control threshold",
+    "enough_trades": "Enough matched trades",
 }
 COLOURS = {"trend_up_quiet": "#2e9e6b", "trend_up_volatile": "#d9a21b",
            "range": "#8a94a6", "trend_down": "#c8503c"}
@@ -43,16 +43,19 @@ def by_group(ledger, key):
     return {str(k): metrics(g) for k, g in ledger.groupby(key)}
 
 
-def verdict(all_three, controls, vcfg):
-    """The four checks, all of which must hold. No reading is a failed check."""
+def verdict(all_three, matched, controls, vcfg):
+    """The four checks, all of which must hold. No reading is a failed check.
+    ``matched`` is the metrics of the trades the control could be drawn for; the
+    comparison and the trade count read only those."""
     draws = controls["mean_r_net"].dropna()
     bar = float(np.percentile(draws, vcfg["control_percentile"])) if len(draws) else None
     exp, excess = all_three["expectancy_r"], all_three["mean_excess_ret"]
+    like = matched["expectancy_r"]
     checks = {
         "positive_expectancy": exp is not None and exp > 0,
         "positive_excess": excess is not None and excess > 0,
-        "beats_control": exp is not None and bar is not None and exp > bar,
-        "enough_trades": all_three["n"] >= vcfg["min_trades"],
+        "beats_control": like is not None and bar is not None and like > bar,
+        "enough_trades": matched["n"] >= vcfg["min_trades"],
     }
     return {"checks": checks, "control_threshold": bar, "adds_edge": all(checks.values())}
 
@@ -112,13 +115,15 @@ def render_report(run):
             "## The variants on the primary run", "",
             *_table("Variant", [(k, c["primary"]) for k, c in run["variants"].items()]),
             "## The matched control", "",
-            f"{len(controls)} random sets of no-pattern days in the same stocks. Their "
-            f"mean net R: median {_num(draws.median() if len(draws) else None)}, "
+            f"{len(controls)} random sets of similar stocks with no recent flag, each on "
+            "its trade's own date. Their mean net R: median "
+            f"{_num(draws.median() if len(draws) else None)}, "
             f"lowest {_num(draws.min() if len(draws) else None)}, highest "
             f"{_num(draws.max() if len(draws) else None)}. The pattern must beat "
-            f"{_num(v['control_threshold'])}. Trades per set: "
-            f"{_num(controls['n'].mean())} on average, {_num(controls['dropped'].mean())} "
-            "left out.", "",
+            f"{_num(v['control_threshold'])}; its {run['matched']['n']} matched trades "
+            f"made {_num(run['matched']['expectancy_r'])}. "
+            f"{run['variants']['all_three']['primary']['n'] - run['matched']['n']} trades "
+            "had too few similar stocks and are left out of both sides.", "",
             "## Other exits (the verdict does not read these)", "",
             *_table("Variant", [(k, c["primary"]) for k, c in run["secondary"].items()])]
     for name, cell in run["variants"].items():

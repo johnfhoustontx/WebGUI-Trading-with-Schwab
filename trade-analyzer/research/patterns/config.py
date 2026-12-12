@@ -36,7 +36,7 @@ DEFAULTS = {
     "size": {"equity": 100000.0, "risk_pct": 0.5},
     "costs": {"commission_per_share": 0.0, "slippage_bps": 5.0,
               "breakout_entry_slippage_bps": 15.0},
-    "control": {"draws": 200, "seed": 20261212},
+    "control": {"draws": 200, "seed": 20261212, "nearest": 20, "min_matches": 5},
     "verdict": {"min_trades": 100, "control_percentile": 95.0},
 }
 

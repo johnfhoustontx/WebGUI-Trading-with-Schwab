@@ -73,67 +73,106 @@ def test_entry_features_carry_both_prefixes(cfg):
                             "trend_aligned_long": True, "pat_retrace": 0.3}
 
 
-def trade(f, i, j):
-    return pd.Series({"symbol": "AAA", "signal_date": f.index[i], "exit_date": f.index[j]})
+STOCKS = ("AAA", "BBB", "CCC", "DDD", "EEE")
 
 
-def test_eligible_days_exclude_the_holding_window_and_the_cooldown_band(cfg):
-    cfg["bull_flag"]["cooldown_bars"] = 3
+@pytest.fixture
+def market(cfg):
+    """Five aligned stocks; AAA's flag fires on bar 20. ATRs of 2, 3, 2.1, 9, 2.5
+    on a price of 100, so the nearest to AAA are CCC, EEE, BBB, then DDD."""
     f = tape(60)
-    days = variants.eligible_control_days(
-        trade(f, 20, 30), trend_frame(f, [1] * 60), labels(f), [f.index[20], f.index[40]], f, cfg)
-    got = [f.index.get_loc(d) for d in days]
-    # Out: 17-23 and 37-43 (three bars either side of a signal), 20-30 (the real
-    # trade's own window) and 59 (the last bar, which has no next open).
-    assert got == [*range(0, 17), *range(31, 37), *range(44, 59)]
+    trends = {s: trend_frame(f, [1] * 60).assign(atr=a)
+              for s, a in zip(STOCKS, (2.0, 3.0, 2.1, 9.0, 2.5))}
+    return dict(bars={s: f for s in STOCKS}, trend_by_symbol=trends,
+                signals_by_symbol={s: [] for s in STOCKS} | {"AAA": [signal(f, 20)]},
+                cfg=cfg)
 
 
-def test_eligible_days_need_the_trend_and_the_regime(cfg):
-    f = tape(60)
-    aligned = np.ones(60, bool)
-    aligned[:50] = False
-    r = labels(f)
-    r.iloc[55:] = RANGE
-    days = variants.eligible_control_days(trade(f, 20, 30), trend_frame(f, aligned), r,
-                                          [f.index[20]], f, cfg)
-    assert [f.index.get_loc(d) for d in days] == [50, 51, 52, 53, 54]
+def pool(market, pos=20, symbol="AAA"):
+    table = variants.control_table(**market)
+    return variants.control_pool(symbol, market["bars"][symbol].index[pos], table,
+                                 market["trend_by_symbol"], market["bars"], market["cfg"])
 
 
-def test_eligible_days_widen_to_adjacent_years_then_drop(cfg):
-    f = tape(900, start="2022-01-03")
-    years = f.index.year
-    real = trade(f, int(np.argmax(years == 2023)) + 50, int(np.argmax(years == 2023)) + 60)
-    sig = [real["signal_date"]]
-    both = variants.eligible_control_days(real, trend_frame(f, years != 2023), labels(f),
-                                          sig, f, cfg)
-    assert {d.year for d in both} == {2022, 2024}
-    none = variants.eligible_control_days(real, trend_frame(f, years == 2025), labels(f),
-                                          sig, f, cfg)
-    assert none == []
+def test_the_pool_is_other_stocks_nearest_in_atr_percent(market):
+    assert pool(market) == ["CCC", "EEE", "BBB", "DDD"]
+    market["cfg"]["control"]["nearest"] = 2
+    assert pool(market) == ["CCC", "EEE"]
+
+
+def test_the_pool_compares_atr_as_a_percent_of_price(market):
+    market["bars"]["DDD"] = tape(60, price=450.0)          # 9 on 450 is 2%, like AAA
+    assert pool(market)[0] == "DDD"
+
+
+def test_the_pool_needs_the_trend_and_a_bar_on_the_date(market):
+    f = market["bars"]["AAA"]
+    market["trend_by_symbol"]["CCC"].loc[f.index[20], "aligned_long"] = False
+    market["bars"]["EEE"] = f.drop(f.index[20])
+    market["trend_by_symbol"]["EEE"] = market["trend_by_symbol"]["EEE"].drop(f.index[20])
+    assert pool(market) == ["BBB", "DDD"]
+
+
+@pytest.mark.parametrize("fired, left_in", [(9, True), (10, False), (19, False),
+                                            (20, False), (21, True), (25, True)])
+def test_only_a_trigger_that_day_or_in_the_cooldown_before_it_rules_a_stock_out(
+        market, fired, left_in):
+    # cooldown_bars is 10. A trigger still to come is not known yet, so it stays in.
+    market["signals_by_symbol"]["CCC"] = [signal(market["bars"]["CCC"], fired, "CCC")]
+    assert ("CCC" in pool(market)) is left_in
+
+
+def test_the_pool_uses_nothing_after_the_signal_date(cfg):
+    """The same pool from data that ends on the date as from the whole history."""
+    from research.patterns import bull_flag, trend
+    from tests.research.patterns.conftest import bars_frame
+    cfg["bull_flag"].update(pole_min_pct=5.0, max_retrace=0.9)
+    full = {f"S{i}": bars_frame(700, seed=i, drift=0.002, vol=0.02) for i in range(8)}
+    index = bars_frame(700, seed=99)["close"]
+
+    def pools(end, at):
+        bars = {s: f.loc[:end] for s, f in full.items()}
+        trends = {s: trend.features(f, index.loc[:end], None, cfg["trend"])
+                  for s, f in bars.items()}
+        found = {s: bull_flag.detect(s, f, cfg) for s, f in bars.items()}
+        table = variants.control_table(bars, trends, found, cfg)
+        return {s: variants.control_pool(s, at, table, trends, bars, cfg) for s in bars}
+    dates = full["S0"].index
+    seen = [pools(dates[i], dates[i]) for i in range(300, 690, 30)]
+    assert seen == [pools(dates[-1], dates[i]) for i in range(300, 690, 30)]
+    assert any(p for day in seen for p in day.values()), "some pools must not be empty"
+
+
+def trade(f, i, j, symbol="AAA"):
+    return pd.Series({"symbol": symbol, "signal_date": f.index[i], "exit_date": f.index[j]})
 
 
 @pytest.fixture
 def control_inputs(make_bars, cfg):
-    f = make_bars(400, seed=4, vol=0.02)
-    ledger = pd.DataFrame([trade(f, 100, 110), trade(f, 200, 205), trade(f, 300, 312)])
+    bars = {f"S{i}": make_bars(400, seed=i, vol=0.02) for i in range(8)}
+    f = bars["S0"]
+    trends = {s: trend_frame(b, [1] * 400) for s, b in bars.items()}
     cfg["control"]["draws"] = 25
-    return dict(ledger=ledger, bars={"AAA": f},
-                trend_by_symbol={"AAA": trend_frame(f, [1] * 400)}, regime=labels(f),
-                signals_by_symbol={"AAA": [signal(f, i) for i in (100, 200, 300)]},
+    return dict(ledger=pd.DataFrame([trade(f, p, p + 9, "S0") for p in (100, 200, 300)]),
+                bars=bars, trend_by_symbol=trends, regime=labels(f),
+                signals_by_symbol={s: [] for s in bars} | {
+                    "S0": [signal(f, p, "S0") for p in (100, 200, 300)]},
                 index_frame=f, cfg=cfg)
 
 
 def test_control_sets_are_reproducible_and_sized(control_inputs):
-    one = variants.control_sets(**control_inputs)
-    pd.testing.assert_frame_equal(one, variants.control_sets(**control_inputs))
-    assert list(one.columns) == ["draw", "n", "mean_r_net", "mean_excess_ret", "dropped"]
-    assert len(one) == 25 and (one["n"] + one["dropped"] == 3).all()
+    one, matched = variants.control_sets(**control_inputs)
+    again, _ = variants.control_sets(**control_inputs)
+    pd.testing.assert_frame_equal(one, again)
+    assert list(one.columns) == ["draw", "n", "mean_r_net", "mean_excess_ret", "unmatched"]
+    assert len(one) == 25 and (one["n"] == 3).all() and (one["unmatched"] == 0).all()
+    assert matched.tolist() == [True] * 3
     assert one["mean_r_net"].nunique() > 20, "the draws must differ from each other"
     control_inputs["cfg"]["control"]["seed"] = 1
-    assert not one.equals(variants.control_sets(**control_inputs))
+    assert not one.equals(variants.control_sets(**control_inputs)[0])
 
 
-def test_control_trades_use_the_atr_stop_and_no_pattern_slippage(control_inputs, monkeypatch):
+def spied(control_inputs, monkeypatch):
     seen = {}
     real = variants.simulate
 
@@ -142,17 +181,42 @@ def test_control_trades_use_the_atr_stop_and_no_pattern_slippage(control_inputs,
         seen.update(ledger=ledger, kw=kw)
         return ledger, skipped
     monkeypatch.setattr(variants, "simulate", spy)
+    return variants.control_sets(**control_inputs), seen
+
+
+def test_control_trades_share_the_date_the_atr_stop_and_the_plain_slippage(
+        control_inputs, monkeypatch):
     control_inputs["cfg"]["stop"]["mode"] = "pattern"
-    variants.control_sets(**control_inputs)
-    led, f = seen["ledger"], control_inputs["bars"]["AAA"]
+    _, seen = spied(control_inputs, monkeypatch)
+    led = seen["ledger"]
     assert (led["stop_mode"] == "atr").all() and seen["kw"]["one_per_symbol"] is False
-    opens = f["open"].reindex(led["entry_date"]).to_numpy()
-    assert led["entry_price"].to_numpy() == pytest.approx(opens * 1.0005)
+    assert set(led["signal_date"]) == set(control_inputs["ledger"]["signal_date"])
+    assert set(led["symbol"]) == set(control_inputs["bars"]) - {"S0"}
+    opens = [control_inputs["bars"][s].at[d, "open"]
+             for s, d in zip(led["symbol"], led["entry_date"])]
+    assert led["entry_price"].to_numpy() == pytest.approx(np.array(opens) * 1.0005)
 
 
-def test_a_trade_with_no_eligible_day_is_dropped_and_counted(control_inputs):
-    f = control_inputs["bars"]["AAA"]
-    control_inputs["trend_by_symbol"] = {"AAA": trend_frame(f, [0] * 400)}
-    out = variants.control_sets(**control_inputs)
-    assert (out["n"] == 0).all() and (out["dropped"] == 3).all()
-    assert out["mean_r_net"].isna().all()
+def test_a_trade_with_too_few_matches_is_left_out_of_both_sides(control_inputs):
+    f = control_inputs["bars"]["S0"]
+    for s in ("S1", "S2", "S3"):                          # 7 others, less 3, is under 5
+        control_inputs["trend_by_symbol"][s].loc[f.index[200], "aligned_long"] = False
+    out, matched = variants.control_sets(**control_inputs)
+    assert matched.tolist() == [True, False, True]
+    assert (out["n"] == 2).all() and (out["unmatched"] == 1).all()
+
+
+def test_a_stock_that_cannot_fill_is_not_a_match(control_inputs):
+    f = control_inputs["bars"]["S0"]
+    for s in ("S1", "S2", "S3"):                          # opens far above the close
+        control_inputs["bars"][s].loc[f.index[201], ["open", "high"]] *= 2.0
+    _, matched = variants.control_sets(**control_inputs)
+    assert matched.tolist() == [True, False, True]
+
+
+def test_no_matches_at_all_gives_no_reading(control_inputs):
+    for t in control_inputs["trend_by_symbol"].values():
+        t["aligned_long"] = False
+    out, matched = variants.control_sets(**control_inputs)
+    assert not matched.any() and len(out) == 25
+    assert (out["n"] == 0).all() and out["mean_r_net"].isna().all()

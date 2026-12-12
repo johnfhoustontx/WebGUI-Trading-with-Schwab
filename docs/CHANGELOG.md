@@ -12,7 +12,8 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 - **What.** `trade-analyzer/research/patterns/`, offline and run by hand: a frozen
   daily-bar snapshot behind a swappable source (Schwab first), a four-state market
   regime, per-stock trend features, the bull flag detector, one trade simulator
-  with costs, four ablation variants, 200 matched random control sets, a verdict
+  with costs, four ablation variants, 200 control sets of similar stocks with no
+  flag on the same dates, a verdict
   fixed before the first run, and a trial log. Settings in `config/pattern_lab.toml`
   (Settings → Configuration). `shared/ml/walkforward.purge` drops training items
   whose outcome overlaps the test window, for the later slices.

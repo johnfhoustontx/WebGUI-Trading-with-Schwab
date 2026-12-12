@@ -71,6 +71,8 @@ breakout_entry_slippage_bps = 15.0
 [control]
 draws = 200
 seed = 20261212
+nearest = 20
+min_matches = 5
 
 [verdict]
 min_trades = 100

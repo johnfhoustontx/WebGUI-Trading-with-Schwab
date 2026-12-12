@@ -599,6 +599,10 @@ Every test asserts exact values with `pytest.approx`, and that `skipped` and `le
 
 ### Task 8: Variants and the matched control
 
+> **Superseded in part (2026-12-12):** the control rules below were replaced after
+> the branch review. The design's "Validation" section is current: other stocks on
+> the same date, not other days in the same stock.
+
 **Files:**
 - Create: `trade-analyzer/research/patterns/variants.py`
 - Test: `trade-analyzer/tests/research/patterns/test_variants.py`

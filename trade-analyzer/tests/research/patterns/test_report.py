@@ -8,7 +8,7 @@ from research.patterns import regime, report
 GOOD = {"n": 150, "win_rate": 0.5, "avg_r": 0.5, "expectancy_r": 0.40,
         "max_drawdown_r": 5.0, "mean_ret": 0.02, "mean_excess_ret": 0.01}
 CONTROLS = pd.DataFrame({"draw": range(200), "n": 150, "mean_r_net": np.linspace(0.0, 0.2, 200),
-                         "mean_excess_ret": 0.001, "dropped": 0})
+                         "mean_excess_ret": 0.001, "unmatched": 0})
 VCFG = {"min_trades": 100, "control_percentile": 95.0}
 
 
@@ -48,7 +48,7 @@ def test_by_group_splits_by_regime_and_by_exit_year():
 
 
 def test_the_verdict_passes_only_when_all_four_hold():
-    v = report.verdict(GOOD, CONTROLS, VCFG)
+    v = report.verdict(GOOD, GOOD, CONTROLS, VCFG)
     assert v["adds_edge"] is True and all(v["checks"].values())
     assert v["control_threshold"] == pytest.approx(0.19)
 
@@ -59,15 +59,21 @@ def test_the_verdict_passes_only_when_all_four_hold():
     ({"n": 99}, {"enough_trades"}),
     ({"expectancy_r": 0.10}, {"beats_control"})])
 def test_each_check_can_fail_the_verdict(change, failed):
-    v = report.verdict({**GOOD, **change}, CONTROLS, VCFG)
+    v = report.verdict({**GOOD, **change}, {**GOOD, **change}, CONTROLS, VCFG)
     assert {k for k, ok in v["checks"].items() if not ok} == failed
     assert v["adds_edge"] is False
 
 
+def test_the_control_check_and_the_count_read_only_matched_trades():
+    v = report.verdict(GOOD, {**GOOD, "expectancy_r": 0.1, "n": 40}, CONTROLS, VCFG)
+    assert v["checks"] == {"positive_expectancy": True, "positive_excess": True,
+                           "beats_control": False, "enough_trades": False}
+
+
 def test_no_trades_or_no_controls_is_no_edge():
     empty = report.metrics(ledger([], [], [], []))
-    assert report.verdict(empty, CONTROLS, VCFG)["adds_edge"] is False
-    v = report.verdict(GOOD, CONTROLS.assign(mean_r_net=np.nan), VCFG)
+    assert report.verdict(empty, empty, CONTROLS, VCFG)["adds_edge"] is False
+    v = report.verdict(GOOD, GOOD, CONTROLS.assign(mean_r_net=np.nan), VCFG)
     assert v["checks"]["beats_control"] is False and v["control_threshold"] is None
 
 
@@ -101,8 +107,8 @@ def a_run(survivorship_free=False, **change):
                  "first": {"AAA": "2021-12-13"}, "last": {"AAA": "2026-12-11"}},
         "config_hash": "cfg1", "git_commit": "deadbeef", "trials_before": 2,
         "variants": {"all_three": cell, "trend_only": {**cell, "primary": empty}},
-        "secondary": {"all_three, pattern stop": cell}, "controls": CONTROLS,
-        "verdict": report.verdict(primary, CONTROLS, VCFG),
+        "secondary": {"all_three, pattern stop": cell}, "controls": CONTROLS, "matched": primary,
+        "verdict": report.verdict(primary, primary, CONTROLS, VCFG),
         "ledger_hashes": {"all_three": "h1"}}
 
 

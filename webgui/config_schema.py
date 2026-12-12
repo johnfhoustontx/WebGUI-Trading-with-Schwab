@@ -1837,14 +1837,19 @@ _PATTERN_LAB = ConfigFile(
             Field("costs.breakout_entry_slippage_bps", "Slippage on a pattern entry",
                   "In hundredths of a percent.", min=0, max=500, step=1),
         )),
-        Section("Control and verdict", "Each real trade is compared with random days "
-                "in the same stock when the trend and the market were as favourable "
-                "and no pattern fired.", (
+        Section("Control and verdict", "Each real trade is compared with other "
+                "stocks on the same date that were also in an uptrend and had no "
+                "recent pattern.", (
             Field("control.draws", "Control sets drawn", "", kind="int",
                   min=1, max=10000, step=10),
             Field("control.seed", "Random seed", "The same seed gives the same "
                   "result.", kind="int", min=0, max=2147483647, step=1),
-            Field("verdict.min_trades", "Fewest trades for a verdict", "",
+            Field("control.nearest", "Stocks to draw from", "The closest in "
+                  "volatility on that date.", kind="int", min=1, max=1000, step=1),
+            Field("control.min_matches", "Fewest stocks for a match", "A trade with "
+                  "fewer is left out of the comparison.", kind="int", min=1,
+                  max=1000, step=1),
+            Field("verdict.min_trades", "Fewest matched trades for a verdict", "",
                   kind="int", min=1, max=100000, step=10),
             Field("verdict.control_percentile", "Must beat this share of control "
                   "sets", "", unit="%", min=50, max=100, step=1),

@@ -338,17 +338,31 @@ list is in config.
 spec's key test)*. "All three" against its control answers: on a day the trend
 and regime already favour, does waiting for the flag add anything?
 
-- **Eligible control days** for a real trade: the same stock, the same
-  calendar year, `aligned_long` true and the regime allowed, no flag trigger
-  within `cooldown_bars` either side, and outside the real trade's own holding
-  window. If a stock has none that year, the window widens to the adjacent
-  years; if still none, the pair is dropped and counted.
-- **A control set** is one eligible day drawn at random per real trade, each
+- **The candidates** for a real trade are *other* stocks on the *same signal
+  date*, with `aligned_long` true and no flag trigger on that day or in the
+  `cooldown_bars` before it. The regime is the market's, so it is the same for
+  both. Everything used is known on the date.
+- **The pool** is the `nearest` (default 20) candidates by ATR as a percent of
+  price, so a quiet stock is not compared with a wild one. Candidates that
+  cannot fill at the next open are left out.
+- A real trade with fewer than `min_matches` (default 5) left is **unmatched**:
+  it is counted and reported, and neither side of the comparison uses it.
+- **A control set** is one stock drawn at random per matched trade, each
   simulated on its own with the ATR stop and the same target, time and flip
   rules. Control trades may overlap each other.
 - **`control_draws` sets are drawn** (default 200), from one seed. The report
   gives the spread of the control sets' mean R. One draw would make the verdict
   depend on the seed; many draws make it a distribution to compare against.
+
+**Why the same date and not the same stock.** The first version of this design
+drew random days from the same stock and calendar year, away from any trigger.
+The branch review showed that was unfair in two ways. Keeping away from triggers
+*ahead* uses the future, and those days are mostly just before a rally (+0.80 R
+on simulated stocks with no edge). And real flags cluster on the same market days
+while the random days were spread over the year, so the control sets varied too
+little: the 95th percentile check passed 12.7% of the time with no edge present.
+With same-date matching it passes 5.0% of the time (300 simulated markets of 170
+stocks, zero costs; real minus control -0.002 R, standard error 0.004).
 
 **The primary run** *(my call; this is the one configuration the decision rule
 judges, fixed here so it is not chosen after seeing results)*:
@@ -384,8 +398,9 @@ only if all hold:
 
 1. "All three" has positive expectancy net of costs.
 2. Its mean excess return over SPY is positive.
-3. Its mean R is above the 95th percentile of the control sets' mean R.
-4. At least `min_trades` (default 100) trades overall.
+3. The mean R of its matched trades is above the 95th percentile of the control
+   sets' mean R.
+4. At least `min_trades` (default 100) matched trades.
 
 Anything less is reported as "no measured edge".
 
@@ -472,7 +487,8 @@ earlier result is rerun on it, and the upper-bound note comes off.
 5. The flag's boundary as a level line.
 6. Fixed, non-compounding risk per trade; drawdown on cumulative R.
 7. Slippage split into a normal and a breakout-entry figure; both assumed.
-8. The matched control as a fifth variant, drawn 200 times.
+8. The matched control as a fifth variant, drawn 200 times. *(The operator
+   approved same-date matching on 2026-12-12, before any run on real data.)*
 9. The primary run: ATR stop at 2 ATRs, target at 2R, 20 bars (10 in range),
    hold through a regime flip.
 10. The four-part decision rule, fixed in advance and read on the primary run.
