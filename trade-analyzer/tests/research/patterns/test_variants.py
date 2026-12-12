@@ -37,7 +37,14 @@ def labels(f, value=UP):
 
 def build(variant, f, aligned, sigs, regime, cfg):
     return variants.entries_for(variant, {"AAA": sigs}, {"AAA": trend_frame(f, aligned)},
-                                regime, {"AAA": f}, cfg)
+                                regime, {"AAA": f}, cfg, for_pattern("bull_flag", cfg))
+
+
+def falling(f, days):
+    """Trend features of a stock that is in the falling trend on ``days`` (1 or 0)."""
+    days = np.asarray(days, dtype=float)
+    return trend_frame(f, 1 - days).assign(above_50=1 - days, stack_up=1 - days,
+                                           rs_spy=np.where(days == 1, -0.1, 0.1))
 
 
 def test_trend_only_enters_on_the_flip_to_aligned_not_every_aligned_day(cfg):
@@ -93,7 +100,7 @@ def market(cfg):
 
 
 def pool(market, pos=20, symbol="AAA"):
-    table = variants.control_table(**{k: v for k, v in market.items() if k != "cfg"})
+    table = variants.control_table(**market)
     return variants.control_pool(symbol, market["bars"][symbol].index[pos], table,
                                  market["trend_by_symbol"], market["bars"], market["cfg"])
 
@@ -142,7 +149,7 @@ def test_the_pool_uses_nothing_after_the_signal_date(cfg):
         trends = {s: trend.features(f, index.loc[:end], None, cfg["trend"])
                   for s, f in bars.items()}
         found = {s: bull_flag.detect(s, f, cfg) for s, f in bars.items()}
-        table = variants.control_table(bars, trends, found, for_pattern("bull_flag", cfg))
+        table = variants.control_table(bars, trends, found, for_pattern("bull_flag", cfg), cfg)
         return {s: variants.control_pool(s, at, table, trends, bars, cfg) for s in bars}
     dates = full["S0"].index
     seen = [pools(dates[i], dates[i]) for i in range(300, 690, 30)]
@@ -245,8 +252,8 @@ def test_a_dipping_stock_is_never_a_control(cfg):
     index = bars_frame(700, seed=99)["close"]
     trends = {s: trend.features(f, index, None, cfg["trend"]) for s, f in bars.items()}
     found = {s: pullback.detect(s, f, cfg) for s, f in bars.items()}
-    table = variants.control_table(bars, trends, found, how)
-    everyone = variants.control_table(bars, trends, {s: [] for s in bars}, how)
+    table = variants.control_table(bars, trends, found, how, cfg)
+    everyone = variants.control_table(bars, trends, {s: [] for s in bars}, how, cfg)
     dates, left_out = bars["S0"].index, 0
     fired = {s: {dates.get_loc(x.date) for x in sigs} for s, sigs in found.items()}
     for pos in range(260, 690):
@@ -262,8 +269,89 @@ def test_a_second_dip_while_held_is_skipped_but_still_bars_the_stock(market):
     sigs = [signal(f, 20, "CCC"), signal(f, 22, "CCC")]
     market["signals_by_symbol"] = {s: [] for s in STOCKS} | {"CCC": sigs}
     entries = variants.entries_for("all_three", {"CCC": sigs}, {
-        "CCC": market["trend_by_symbol"]["CCC"]}, labels(f), {"CCC": f}, cfg)
+        "CCC": market["trend_by_symbol"]["CCC"]}, labels(f), {"CCC": f}, cfg, market["rules"])
     ledger, skipped = variants.simulate(entries, market["bars"], market["trend_by_symbol"],
                                         labels(f), f, cfg, rules=market["rules"])
     assert len(ledger) == 1 and skipped["reason"].tolist() == ["already_open"]
     assert "CCC" not in pool(market, 27) and "CCC" in pool(market, 28)
+
+
+# ── the double bottom: a falling trend, any market label, and a control that turned ──
+def built(variant, f, days, sigs, regime, cfg):
+    return variants.entries_for(variant, {"AAA": sigs}, {"AAA": falling(f, days)}, regime,
+                                {"AAA": f}, cfg, for_pattern("double_bottom", cfg))
+
+
+def test_a_double_bottom_trades_only_in_the_falling_trend_and_under_any_label(cfg):
+    f = tape(8)
+    r = pd.Series([UP, RANGE, "trend_down", "trend_up_volatile"] * 2, index=f.index, dtype=object)
+    sigs = [signal(f, i) for i in range(8)]
+    got = built("all_three", f, [0, 0, 1, 1, 1, 1, 0, 0], sigs, r, cfg)
+    assert [e.date for e in got] == list(f.index[2:6])
+
+
+def test_trend_only_enters_when_the_pattern_s_own_trend_begins(cfg):
+    f = tape(8)
+    for variant in ("trend_only", "regime_trend"):
+        got = built(variant, f, [0, 0, 1, 1, 0, 1, 1, 0], [], labels(f, RANGE), cfg)
+        assert [e.date for e in got] == [f.index[2], f.index[5]]
+
+
+@pytest.fixture
+def turned(market):
+    """The same market, falling, under the double bottom's rules. Every stock turned on
+    bar 20, and AAA's turn was a double bottom."""
+    f = market["bars"]["AAA"]
+    market["rules"] = for_pattern("double_bottom", market["cfg"])
+    for s, t in market["trend_by_symbol"].items():
+        market["trend_by_symbol"][s] = falling(f, [1] * 60).assign(atr=t["atr"])
+    market["turns"] = {s: [f.index[20]] for s in STOCKS}
+    return market
+
+
+@pytest.mark.parametrize("ago, left_in", [(0, True), (5, True), (6, False), (-1, False)])
+def test_a_control_must_have_turned_in_the_last_five_sessions(turned, ago, left_in):
+    f = turned["bars"]["AAA"]
+    assert pool(turned) == ["CCC", "EEE", "BBB", "DDD"]
+    turned["turns"]["CCC"] = [f.index[20 - ago]]
+    assert ("CCC" in pool(turned)) is left_in
+    turned["turns"]["CCC"] = []
+    assert "CCC" not in pool(turned)
+
+
+@pytest.mark.parametrize("ago, left_in", [(0, False), (5, False), (6, True)])
+def test_a_stock_with_its_own_double_bottom_is_never_a_control(turned, ago, left_in):
+    turned["signals_by_symbol"]["CCC"] = [signal(turned["bars"]["CCC"], 20 - ago, "CCC")]
+    assert ("CCC" in pool(turned)) is left_in
+
+
+def test_a_control_must_be_in_the_falling_trend_that_day(turned):
+    f = turned["bars"]["AAA"]
+    turned["trend_by_symbol"]["CCC"].loc[f.index[20], "above_50"] = 1.0
+    assert "CCC" not in pool(turned)
+
+
+def test_a_missing_turn_list_is_an_error_not_an_empty_pool(turned):
+    del turned["turns"]
+    with pytest.raises(ValueError, match="turn"):
+        pool(turned)
+
+
+def test_the_turn_pool_uses_nothing_after_the_signal_date(cfg):
+    from research.patterns import double, signals, trend  # noqa: F401  (registers)
+    from tests.research.patterns.conftest import bars_frame
+    full = {f"S{i}": bars_frame(700, seed=i, drift=-0.001, vol=0.02) for i in range(12)}
+    index, how = bars_frame(700, seed=99)["close"], for_pattern("double_bottom", cfg)
+
+    def pools(end, at):
+        bars = {s: f.loc[:end] for s, f in full.items()}
+        trends = {s: trend.features(f, index.loc[:end], None, cfg["trend"])
+                  for s, f in bars.items()}
+        found = {s: signals.detect("double_bottom", s, f, cfg) for s, f in bars.items()}
+        turns = {s: signals.turns("double_bottom", f, cfg) for s, f in bars.items()}
+        table = variants.control_table(bars, trends, found, how, cfg, turns)
+        return {s: variants.control_pool(s, at, table, trends, bars, cfg) for s in bars}
+    dates = full["S0"].index
+    seen = [pools(dates[i], dates[i]) for i in range(300, 690, 30)]
+    assert seen == [pools(dates[-1], dates[i]) for i in range(300, 690, 30)]
+    assert any(p for day in seen for p in day.values()), "some pools must not be empty"

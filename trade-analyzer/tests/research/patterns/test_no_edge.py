@@ -14,8 +14,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from research.patterns import (bull_flag, config, pullback, regime, report,  # noqa: F401
-                               rules, signals, trend, variants)     # (patterns register)
+from research.patterns import (bull_flag, config, double, pullback,  # noqa: F401
+                               regime, report, rules, signals, trend, variants)     # (patterns register)
 from research.patterns.simulate import simulate
 
 STEPS = 8                                    # price steps inside one day
@@ -44,13 +44,15 @@ def one_market(seed, stocks, days, cfg, pattern="bull_flag"):
     trends = {s: trend.features(f, index["close"], None, cfg["trend"])
               for s, f in bars.items()}
     found = {s: signals.detect(pattern, s, f, cfg) for s, f in bars.items()}
+    turns = {s: signals.turns(pattern, f, cfg) for s, f in bars.items()}
     how = rules.for_pattern(pattern, cfg)
-    ledger, _ = simulate(variants.entries_for("all_three", found, trends, labels, bars, cfg),
+    ledger, _ = simulate(variants.entries_for("all_three", found, trends, labels, bars, cfg,
+                                              how),
                          bars, trends, labels, index, cfg, rules=how)
     if len(ledger) == 0:
         return None
     controls, matched = variants.control_sets(ledger, bars, trends, labels, found, index, cfg,
-                                             how)
+                                              how, turns)
     if not matched.any():
         return None
     real = report.metrics(ledger[matched])

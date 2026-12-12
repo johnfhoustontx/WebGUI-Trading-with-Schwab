@@ -1834,6 +1834,12 @@ _PATTERN_LAB = ConfigFile(
                   unit="days", min=0, max=250, step=1),
             Field("double.max_apart", "At most this far apart", "", kind="int",
                   unit="days", min=1, max=500, step=1),
+            Field("double.hold_bars", "Closed at the end of day",
+                  "Counting the day it was bought as the first.", kind="int",
+                  unit="days", min=1, max=250, step=1),
+            Field("double.quiet_bars", "A comparison stock turned within",
+                  "From an ordinary low, with no double bottom of its own.",
+                  kind="int", unit="days", min=0, max=250, step=1),
         )),
         Section("Entry and exits", "Entries fill at the next day's open.", (
             Field("entry.max_gap_atr", "Skip an open this far above the signal",

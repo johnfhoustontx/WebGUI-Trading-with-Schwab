@@ -1,14 +1,15 @@
 """Who gets to trade: the four ablation variants, and the matched control.
 
 The control answers the study's key question. For each real "all three" trade it
-takes another stock on the same date, also in an uptrend and about as volatile,
-with no recent pattern. The same date matters: flags cluster on the same market
+takes another stock on the same date, in the same trend and about as volatile, with no
+recent pattern. For a pattern built on a turn it must also have just turned. The same date matters: flags cluster on the same market
 days, and controls from other days would hide that. Many sets are drawn, so the
 verdict compares the real result with a distribution and not with one seed.
 """
 import numpy as np
 import pandas as pd
 
+from research.patterns import trend as trends
 from research.patterns.simulate import Entry, simulate
 
 VARIANTS = ("pattern_only", "trend_only", "regime_trend", "all_three")
@@ -25,11 +26,12 @@ def _trend_features(trend, date):
     return {f"trend_{k}": v for k, v in trend.loc[date].to_dict().items()}
 
 
-def entries_for(variant, signals_by_symbol, trend_by_symbol, regime, bars, cfg):
-    allowed = set(regime.index[regime.isin(cfg["regime"]["allowed_long"])])
+def entries_for(variant, signals_by_symbol, trend_by_symbol, regime, bars, cfg, rules):
+    allowed = set(regime.index[regime.isin(cfg["regime"]["allowed_long"])]
+                  if rules.market_filter else regime.index)
     out = []
     for symbol, trend in trend_by_symbol.items():
-        aligned = trend["aligned_long"]
+        aligned = trends.gate(rules.trend, trend, cfg["trend"])
         if variant in ("trend_only", "regime_trend"):
             before = aligned.shift(1, fill_value=True)     # bar 0 is never a flip
             for date in trend.index[aligned & ~before]:
@@ -48,17 +50,29 @@ def entries_for(variant, signals_by_symbol, trend_by_symbol, regime, bars, cfg):
     return out
 
 
-def control_table(bars, trend_by_symbol, signals_by_symbol, rules):
+def _recent(index, dates, bars):
+    """True on each of ``dates`` and the ``bars`` sessions after it."""
+    out = np.zeros(len(index), dtype=bool)
+    for pos in index.get_indexer(dates):
+        out[pos:pos + bars + 1] = True
+    return out
+
+
+def control_table(bars, trend_by_symbol, signals_by_symbol, rules, cfg, turns=None):
     """ATR as a percent of price, dates by symbols, on the days a stock could serve
-    as a control: aligned, and no trigger that day or in the quiet bars before it. A
-    trigger still to come is not known yet, so it rules nothing out."""
+    as a control: in the pattern's trend, and no trigger that day or in the quiet bars
+    before it. A trigger still to come is not known yet, so it rules nothing out. With
+    ``control_turned`` the stock must also have turned in those same bars."""
+    if rules.control_turned and turns is None:
+        raise ValueError("these rules need every stock's turn dates")
     columns = {}
     for symbol in sorted(bars):
         trend = trend_by_symbol[symbol]
-        quiet = np.ones(len(trend), dtype=bool)
-        for pos in trend.index.get_indexer([s.date for s in signals_by_symbol[symbol]]):
-            quiet[pos:pos + rules.quiet_bars + 1] = False
-        columns[symbol] = _atr_pct(trend, bars[symbol]).where(trend["aligned_long"] & quiet)
+        fits = trends.gate(rules.trend, trend, cfg["trend"]) & ~_recent(
+            trend.index, [s.date for s in signals_by_symbol[symbol]], rules.quiet_bars)
+        if rules.control_turned:
+            fits &= _recent(trend.index, turns[symbol], rules.quiet_bars)
+        columns[symbol] = _atr_pct(trend, bars[symbol]).where(fits)
     return pd.DataFrame(columns)
 
 
@@ -75,12 +89,12 @@ def control_pool(symbol, date, table, trend_by_symbol, bars, cfg):
 
 
 def control_sets(ledger, bars, trend_by_symbol, regime, signals_by_symbol, index_frame, cfg,
-                 rules):
+                 rules, turns=None):
     """``(controls, matched)``: one row per drawn set, and which of the ledger's
     trades had enough matches to be compared at all. Controls trade by the same
     ``rules`` as the pattern."""
     ccfg = cfg["control"]
-    table = control_table(bars, trend_by_symbol, signals_by_symbol, rules)
+    table = control_table(bars, trend_by_symbol, signals_by_symbol, rules, cfg, turns)
     pools = [(date, control_pool(symbol, date, table, trend_by_symbol, bars, cfg))
              for symbol, date in zip(ledger["symbol"], ledger["signal_date"])]
     # A control trade stands alone, so each stock and date has one outcome: simulate

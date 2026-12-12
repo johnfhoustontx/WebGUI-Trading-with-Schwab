@@ -23,3 +23,16 @@ def test_the_pullback_is_held_five_sessions_at_plain_cost(cfg):
 def test_a_pullback_and_its_control_always_pay_the_same_to_enter(cfg):
     cfg["costs"]["slippage_bps"] = 8.0                    # what a plain entry pays
     assert rules.for_pattern("pullback", cfg).entry_slippage_bps == 8.0
+
+
+def test_the_double_bottom_is_held_twenty_sessions_in_a_falling_trend(cfg):
+    cfg["costs"]["slippage_bps"] = 8.0
+    assert rules.for_pattern("double_bottom", cfg) == rules.TradeRules(
+        hold_bars=20, target=False, entry_slippage_bps=8.0, quiet_bars=5,
+        trend="aligned_short", market_filter=False, control_turned=True)
+
+
+def test_the_first_two_patterns_ask_for_no_turn_and_keep_the_market_filter(cfg):
+    for name in ("bull_flag", "pullback"):
+        r = rules.for_pattern(name, cfg)
+        assert (r.trend, r.market_filter, r.control_turned) == ("aligned_long", True, False)

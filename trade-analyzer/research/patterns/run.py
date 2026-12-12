@@ -112,12 +112,13 @@ def ablation(snap, cfg, out_dir, universe, pattern):
     index_frame, stocks, labels = _layers(snap, cfg, universe)
     start = pd.Timestamp(snap.meta["trade_start"])
     plain = rules.for_pattern(pattern, cfg)
-    trends, found = {}, {}
+    trends, found, turns = {}, {}, {}
     for s, frame in stocks.items():
         sector = snap.bars.get(universe[s])
         trends[s] = trend.features(frame, index_frame["close"],
                                    None if sector is None else sector["close"], cfg["trend"])
         found[s] = signals.detect(pattern, s, frame, cfg)
+        turns[s] = signals.turns(pattern, frame, cfg)
 
     def trades(entries, **modes):
         """Signals from the warm-up are left out here, for every variant alike."""
@@ -126,14 +127,14 @@ def ablation(snap, cfg, out_dir, universe, pattern):
 
     cells, secondary, ledgers = {}, {}, {}
     for name in variants.VARIANTS:
-        entries = variants.entries_for(name, found, trends, labels, stocks, cfg)
+        entries = variants.entries_for(name, found, trends, labels, stocks, cfg, plain)
         ledgers[name], skipped = trades(entries)
         cells[name] = _cell(ledgers[name], skipped)
         if name in PATTERN_VARIANTS:
             for title, modes in rules.secondary(pattern, cfg).items():
                 secondary[f"{name}, {title}"] = _cell(*trades(entries, **modes))
     controls, matched = variants.control_sets(ledgers["all_three"], stocks, trends, labels,
-                                              found, index_frame, cfg, plain)
+                                              found, index_frame, cfg, plain, turns=turns)
     matched = report.metrics(ledgers["all_three"][matched])
     verdict = report.verdict(cells["all_three"]["primary"], matched, controls, cfg["verdict"])
 

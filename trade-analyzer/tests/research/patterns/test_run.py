@@ -282,8 +282,8 @@ def test_the_run_trades_the_control_by_the_pattern_s_own_rules(out, loose, monke
     seen, real = {}, variants.control_sets
     traded, simulate = [], run.simulate
 
-    def control_spy(*args):
-        seen["rules"], seen["out"] = args[-1], real(*args)
+    def control_spy(*args, **kw):
+        seen["rules"], seen["out"] = args[-1], real(*args, **kw)
         return seen["out"]
 
     def simulate_spy(*args, **kw):
