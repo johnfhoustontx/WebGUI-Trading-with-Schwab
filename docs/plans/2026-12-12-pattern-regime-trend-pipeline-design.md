@@ -177,6 +177,18 @@ universe. A longer window is deferred to slice 4 and to bought data that
 includes delisted stocks; the check above still records how much history Schwab
 returns, for that later decision.
 
+**Older bars warm up, and never trade (changed 2026-12-12, before trial 1).** The
+first real fetch held five years and nothing before them. The market label needs
+272 sessions (a 20-day volatility ranked in its last 252 values) plus its
+confirming close, so it was blank until 2023-01-12: 2022 could not be traded and
+its bear market never tested the regime filter. The fetch now asks for longer
+(Schwab serves 1, 2, 3, 5, 10, 15 or 20 years, so ten) and keeps, for each stock,
+`warmup_bars` (300) before the five-year start. Every variant's signals before
+that start are left out, so the argument above still holds: no older year
+produces a trade. Bars older than the warm-up are cut before the split check, so
+an old price jump cannot remove a stock. A run warns if any session in the traded
+years has no label.
+
 **Universe:** `research/universe.py`'s expanded map, about 170 names
 *(my call)*. **Index:** SPY. **VIX:** not used in slice 1 *(my call)*; its
 history through the proxy is unverified, and realised volatility does the job.

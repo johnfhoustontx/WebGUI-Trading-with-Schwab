@@ -101,7 +101,9 @@ def render_report(run):
            f"Source: {meta['source']}, fetched {meta['fetched']}, adjusted: "
            f"{meta['adjusted']}. {meta['symbols_returned']} of "
            f"{meta['symbols_requested']} symbols, {min(first, default='-')} to "
-           f"{max(last, default='-')}.", ""]
+           f"{max(last, default='-')}. Trades are taken from "
+           f"{meta['trade_start']}; earlier bars only warm up the averages and the "
+           "market label.", ""]
     if not meta["survivorship_free"]:
         out += [UPPER_BOUND, ""]
     if "dividend" not in meta["adjusted"]:

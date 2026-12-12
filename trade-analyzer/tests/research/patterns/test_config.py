@@ -18,6 +18,7 @@ def test_load_returns_the_primary_run():
     assert cfg["flip"]["action"] == "hold"
     assert cfg["regime"]["allowed_long"] == ["trend_up_quiet", "trend_up_volatile"]
     assert cfg["data"]["years"] == 5
+    assert cfg["data"]["warmup_bars"] == 300
 
 
 def test_config_hash_is_stable_and_order_free():

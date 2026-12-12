@@ -19,6 +19,10 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
   whose outcome overlaps the test window, for the later slices.
 - **Not done.** No real data has been fetched and no real run made: those need the
   box. No service, page or order path changed.
+- **Warm-up bars, before trial 1.** The first real fetch left the market label blank
+  until January 2023, so 2022 could not be traded. The fetch now also keeps
+  `data.warmup_bars` (300) older bars per stock; they feed the averages and the label
+  and never produce a trade.
 - **Docs.** `docs/plans/2026-12-12-pattern-regime-trend-pipeline-design.md` and its plan.
 
 **Prior —** 2026-12-10 (**The Index Futures tiles measure their change from the right close after the 17:00 CT reopen.**)

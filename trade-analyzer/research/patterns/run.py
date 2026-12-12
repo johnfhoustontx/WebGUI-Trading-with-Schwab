@@ -19,6 +19,8 @@ for _p in (str(_ROOT / "trade-analyzer"), str(_ROOT)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
+import pandas as pd                                                     # noqa: E402
+
 from repo_paths import PATTERN_LAB_DATA                                  # noqa: E402
 from research.patterns import (bars, bull_flag, config, regime, report,  # noqa: E402,F401
                                signals, trend, variants)                 # (bull_flag registers)
@@ -51,13 +53,14 @@ def _write_csv(path, frame):
     _write(path, frame.to_csv(index=False, float_format="%.10g", lineterminator="\n"))
 
 
-def fetch(cfg, source, out_dir, universe):
+def fetch(cfg, source, out_dir, universe, today):
     index = cfg["data"]["index_symbol"]
     symbols = sorted({*universe, *universe.values(), index})
-    snap = bars.build_snapshot(source, symbols, cfg, datetime.date.today())
+    snap = bars.build_snapshot(source, symbols, cfg, today)
     meta = snap.meta
     print(f"{meta['symbols_returned']} of {meta['symbols_requested']} symbols from "
-          f"{meta['source']}, {meta['years']} years asked for")
+          f"{meta['source']}; trades from {meta['trade_start']}, after up to "
+          f"{meta['warmup_bars']} bars of warm-up")
     for symbol, why in sorted(meta["dropped"].items()):
         print(f"  left out {symbol}: {why}")
     if index not in snap.bars:
@@ -71,12 +74,18 @@ def fetch(cfg, source, out_dir, universe):
 def _layers(snap, cfg, universe):
     index_frame = snap.bars[cfg["data"]["index_symbol"]]
     stocks = {s: snap.bars[s] for s in sorted(universe) if s in snap.bars}
-    return index_frame, stocks, regime.classify(index_frame, stocks, cfg["regime"])
+    labels = regime.classify(index_frame, stocks, cfg["regime"])
+    blank = int(labels[snap.meta["trade_start"]:].isna().sum())
+    if blank:
+        print(f"WARNING: {blank} sessions since {snap.meta['trade_start']} have no market "
+              "label, so nothing trades on them. Raise data.warmup_bars and fetch again.")
+    return index_frame, stocks, labels
 
 
 def regime_plot(snap, cfg, out_dir, universe):
     index_frame, _, labels = _layers(snap, cfg, universe)
-    _write(out_dir / "regime.html", report.regime_plot_html(index_frame["close"], labels))
+    _write(out_dir / "regime.html", report.regime_plot_html(
+        index_frame["close"][snap.meta["trade_start"]:], labels))
     return 0
 
 
@@ -90,6 +99,7 @@ def _cell(ledger, skipped):
 
 def ablation(snap, cfg, out_dir, universe):
     index_frame, stocks, labels = _layers(snap, cfg, universe)
+    start = pd.Timestamp(snap.meta["trade_start"])
     trends, found = {}, {}
     for s, frame in stocks.items():
         sector = snap.bars.get(universe[s])
@@ -98,7 +108,9 @@ def ablation(snap, cfg, out_dir, universe):
         found[s] = signals.detect(PATTERN, s, frame, cfg)
 
     def trades(entries, **modes):
-        return simulate(entries, stocks, trends, labels, index_frame, cfg, **modes)
+        """Signals from the warm-up are left out here, for every variant alike."""
+        return simulate([e for e in entries if e.date >= start], stocks, trends,
+                        labels, index_frame, cfg, **modes)
 
     cells, secondary, ledgers = {}, {}, {}
     for name in variants.VARIANTS:
@@ -135,7 +147,7 @@ def ablation(snap, cfg, out_dir, universe):
     return 0
 
 
-def main(argv=None, *, source=None, out_dir=None, universe=None):
+def main(argv=None, *, source=None, out_dir=None, universe=None, today=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("fetch")
@@ -148,14 +160,19 @@ def main(argv=None, *, source=None, out_dir=None, universe=None):
     if universe is None:
         from research.universe import EXPANDED as universe
     if args.command == "fetch":
-        return fetch(cfg, source or bars.SchwabBars(), out_dir, universe)
+        return fetch(cfg, source or bars.SchwabBars(), out_dir, universe,
+                     today or datetime.date.today())
     path = args.snapshot or bars.latest_snapshot(out_dir)
     if path is None:
         print(f"No snapshot in {out_dir}: run the fetch command first.")
         return 1
     print(f"reading {path}")
+    snap = bars.load_snapshot(path)
+    if "trade_start" not in snap.meta:
+        print("This snapshot has no warm-up bars: fetch again.")
+        return 1
     command = regime_plot if args.command == "regime-plot" else ablation
-    return command(bars.load_snapshot(path), cfg, out_dir, universe)
+    return command(snap, cfg, out_dir, universe)
 
 
 if __name__ == "__main__":

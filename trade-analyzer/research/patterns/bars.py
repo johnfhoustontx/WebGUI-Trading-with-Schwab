@@ -7,6 +7,7 @@ figure by 44%: two runs are comparable only on the same snapshot.
 """
 import datetime
 import hashlib
+import math
 import pathlib
 import pickle
 from concurrent.futures import ThreadPoolExecutor
@@ -20,6 +21,8 @@ from research.patterns import config  # noqa: F401  (puts the repo root on sys.p
 from repo_paths import PROXY_URL
 
 COLUMNS = ("open", "high", "low", "close", "volume")
+SCHWAB_YEARS = (1, 2, 3, 5, 10, 15, 20)      # the only lengths Schwab accepts
+BARS_PER_YEAR = 250                          # a little under a real year, so never short
 FETCH_THREADS = 8      # the proxy fan-out limit (root CLAUDE.md)
 
 
@@ -34,7 +37,9 @@ class BarSource(Protocol):
     SURVIVORSHIP_FREE: bool
     ADJUSTED: str      # "split" | "split_and_dividend" | "none" | "unknown"
 
-    def fetch(self, symbol: str, years: int) -> list | None: ...
+    def fetch(self, symbol: str, years: int) -> list | None:
+        """At least ``years`` years of daily candles, or all there are."""
+        ...
 
 
 class SchwabBars:
@@ -56,9 +61,10 @@ class SchwabBars:
         if get is None:
             import requests
             get = requests.get
+        period = next((p for p in SCHWAB_YEARS if p >= years), SCHWAB_YEARS[-1])
         try:
             body = get(f"{PROXY_URL}/pricehistory", params={
-                "symbol": symbol, "periodType": "year", "period": years,
+                "symbol": symbol, "periodType": "year", "period": period,
                 "frequencyType": "daily", "frequency": 1}, timeout=30).json()
             data = body.get("data", body)
             return data.get("candles") or None
@@ -85,19 +91,24 @@ def suspect_splits(frame, pct):
     return list(frame.index[move > pct])
 
 
-def snapshot_key(symbols, years, source):
-    blob = "|".join([",".join(sorted(symbols)), f"y={years}", source])
+def snapshot_key(symbols, years, warmup_bars, source):
+    blob = "|".join([",".join(sorted(symbols)), f"y={years}", f"w={warmup_bars}", source])
     return hashlib.sha256(blob.encode("utf-8")).hexdigest()[:16]
 
 
 def build_snapshot(source, symbols, cfg, today: datetime.date) -> BarSet:
     """Fetch every symbol and say what was dropped and why.
 
-    A bar dated ``today`` is left out: it may still be forming."""
+    Trades are taken from ``trade_start``, ``years`` before ``today``. Each stock
+    also keeps the ``warmup_bars`` before it, which feed the averages and the market
+    label and never trade; anything older is dropped before the checks. A bar dated
+    ``today`` is left out: it may still be forming."""
     dcfg = cfg["data"]
-    years = dcfg["years"]
+    years, warmup = dcfg["years"], dcfg["warmup_bars"]
+    ask = years + math.ceil(warmup / BARS_PER_YEAR)
+    start = pd.Timestamp(today) - pd.DateOffset(years=years)
     with ThreadPoolExecutor(max_workers=FETCH_THREADS) as ex:
-        raw = dict(zip(symbols, ex.map(lambda s: source.fetch(s, years), symbols)))
+        raw = dict(zip(symbols, ex.map(lambda s: source.fetch(s, ask), symbols)))
     bars, dropped = {}, {}
     for symbol in symbols:
         if not raw[symbol]:
@@ -108,6 +119,7 @@ def build_snapshot(source, symbols, cfg, today: datetime.date) -> BarSet:
             dropped[symbol] = "bad_columns"
             continue
         frame = frame[frame.index < pd.Timestamp(today)]
+        frame = frame.iloc[max(frame.index.searchsorted(start) - warmup, 0):]
         if len(frame) < dcfg["min_bars"]:
             dropped[symbol] = "too_short"
         elif suspect_splits(frame, dcfg["split_suspect_pct"]):
@@ -117,11 +129,12 @@ def build_snapshot(source, symbols, cfg, today: datetime.date) -> BarSet:
     return BarSet(bars, {
         "source": source.NAME, "survivorship_free": source.SURVIVORSHIP_FREE,
         "adjusted": source.ADJUSTED, "fetched": today.isoformat(), "years": years,
+        "warmup_bars": warmup, "trade_start": start.date().isoformat(),
         "symbols_requested": len(symbols), "symbols_returned": len(bars),
         "dropped": dropped,
         "first": {s: f.index[0].date().isoformat() for s, f in bars.items()},
         "last": {s: f.index[-1].date().isoformat() for s, f in bars.items()},
-        "key": snapshot_key(symbols, years, source.NAME)})
+        "key": snapshot_key(symbols, years, warmup, source.NAME)})
 
 
 def save_snapshot(barset, directory) -> pathlib.Path:
@@ -142,6 +155,6 @@ def load_snapshot(path) -> BarSet:
 
 
 def latest_snapshot(directory):
-    """The newest by fetch date, then by name; None when there is none."""
+    """The newest by fetch date, then by when it was saved; None when there is none."""
     paths = list(pathlib.Path(directory).glob("bars-*.pkl"))
-    return max(paths, key=lambda p: (p.stem[-10:], p.name)) if paths else None
+    return max(paths, key=lambda p: (p.stem[-10:], p.stat().st_mtime)) if paths else None

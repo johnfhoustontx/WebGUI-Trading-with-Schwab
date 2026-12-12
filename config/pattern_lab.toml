@@ -5,7 +5,8 @@
 # one and running again is a new trial, and the trial log records it as one.
 
 [data]
-years = 5
+years = 5                  # trades are taken from this many years
+warmup_bars = 300          # older bars kept only so the labels are ready; they never trade
 min_bars = 300
 split_suspect_pct = 45.0
 index_symbol = "SPY"

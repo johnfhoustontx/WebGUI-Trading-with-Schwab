@@ -1,7 +1,9 @@
 """The bar source and the frozen snapshot every run is measured on."""
 import datetime
+import os
 
 import pandas as pd
+import pytest
 
 from research.patterns import bars
 
@@ -91,6 +93,33 @@ def test_todays_unfinished_bar_is_not_kept(make_bars, cfg):
     assert bs.bars["AAA"].index[-1] == f.index[-2]
 
 
+def test_older_bars_are_kept_only_as_warm_up(make_bars, cfg):
+    f = make_bars(1800)                                   # from 2021-01-04
+    today = f.index[-1].date() + datetime.timedelta(days=1)
+    asked = []
+
+    class Source(FakeSource):
+        def fetch(self, symbol, years):
+            asked.append(years)
+            return super().fetch(symbol, years)
+
+    bs = bars.build_snapshot(Source({"AAA": f}), ["AAA"], cfg, today)
+    start = pd.Timestamp(today) - pd.DateOffset(years=cfg["data"]["years"])
+    assert bs.meta["trade_start"] == start.date().isoformat()
+    kept = bs.bars["AAA"].index
+    assert (kept < start).sum() == cfg["data"]["warmup_bars"]
+    assert (kept >= start).sum() == (f.index >= start).sum()
+    assert asked == [7], "five traded years and 300 bars do not fit in six"
+
+
+def test_a_jump_older_than_the_warm_up_does_not_drop_a_stock(make_bars, cfg):
+    f = make_bars(1800)
+    f.iloc[:50, :4] *= 10
+    today = f.index[-1].date() + datetime.timedelta(days=1)
+    bs = bars.build_snapshot(FakeSource({"AAA": f}), ["AAA"], cfg, today)
+    assert bs.meta["dropped"] == {}
+
+
 def test_snapshot_round_trips_and_key_ignores_order(tmp_path, make_bars, cfg):
     bs = bars.build_snapshot(FakeSource({"AAA": make_bars(400)}), ["AAA"], cfg, TODAY)
     path = bars.save_snapshot(bs, tmp_path / "made")
@@ -99,8 +128,17 @@ def test_snapshot_round_trips_and_key_ignores_order(tmp_path, make_bars, cfg):
     assert back.meta == bs.meta
     assert bars.latest_snapshot(tmp_path / "made") == path
     assert bars.latest_snapshot(tmp_path / "nowhere") is None
-    assert bars.snapshot_key(["A", "B"], 5, "x") == bars.snapshot_key(["B", "A"], 5, "x")
-    assert bars.snapshot_key(["A", "B"], 5, "x") != bars.snapshot_key(["A", "B"], 6, "x")
+    key = bars.snapshot_key
+    assert key(["A", "B"], 5, 300, "x") == key(["B", "A"], 5, 300, "x")
+    assert key(["A", "B"], 5, 300, "x") != key(["A", "B"], 6, 300, "x")
+    assert key(["A", "B"], 5, 300, "x") != key(["A", "B"], 5, 301, "x")
+
+
+def test_the_later_of_two_fetches_on_one_day_is_the_latest(tmp_path):
+    for name, when in (("bars-ff-2026-12-12.pkl", 1000), ("bars-aa-2026-12-12.pkl", 2000)):
+        (tmp_path / name).write_bytes(b"")
+        os.utime(tmp_path / name, (when, when))
+    assert bars.latest_snapshot(tmp_path).name == "bars-aa-2026-12-12.pkl"
 
 
 def test_a_refetch_on_another_day_does_not_overwrite_the_snapshot(tmp_path, make_bars, cfg):
@@ -124,6 +162,17 @@ def test_schwab_source_makes_the_documented_request():
     assert seen["params"] == {"symbol": "SPY", "periodType": "year", "period": 5,
                               "frequencyType": "daily", "frequency": 1}
     assert len(out) == 2
+
+
+@pytest.mark.parametrize("years, period", [(1, 1), (4, 5), (5, 5), (7, 10), (20, 20), (25, 20)])
+def test_schwab_is_asked_for_a_length_it_serves(years, period):
+    seen = {}
+
+    def get(url, params, timeout):
+        seen.update(params)
+        return FakeResponse({"candles": [candle(JAN3)]})
+    bars.SchwabBars(get=get).fetch("SPY", years)
+    assert seen["period"] == period
 
 
 def test_schwab_source_answers_none_when_the_proxy_fails():

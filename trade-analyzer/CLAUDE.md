@@ -101,7 +101,8 @@ python trade-analyzer/research/patterns/run.py ablation      # each run is a log
 
 Output goes to the gitignored `trade-analyzer/data/research/patterns/`; settings are
 `config/pattern_lab.toml`. Rules to keep: every layer reads only bars up to its own
-date (`causal.assert_causal` tests it), entries fill at the next open, the verdict's
+date (`causal.assert_causal` tests it), bars before `trade_start` are warm-up and
+never trade, entries fill at the next open, the verdict's
 four checks are fixed in config, and `trials.jsonl` is never trimmed. The figures are
 an upper bound while the universe holds only surviving stocks.
 [Design](../docs/plans/2026-12-12-pattern-regime-trend-pipeline-design.md) ·

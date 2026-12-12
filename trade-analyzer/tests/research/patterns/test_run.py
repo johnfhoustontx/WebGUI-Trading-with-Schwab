@@ -1,4 +1,5 @@
 """The whole pipeline from the command line, on made-up stocks."""
+import datetime
 import json
 import pathlib
 import re
@@ -13,6 +14,8 @@ from tests.research.patterns.test_bars import FakeSource
 
 UNI = {s: "XLK" for s in ("AAA", "BBB", "CCC", "DDD", "EEE", "FFF")}
 ROOT = pathlib.Path(run.__file__).parent
+TODAY = datetime.date(2025, 10, 20)           # the day after the made-up bars end
+START = "2023-10-20"                          # two traded years, so there is a warm-up
 VARIANT_LEDGERS = [f"ledger-{v}.csv" for v in (
     "pattern_only", "trend_only", "regime_trend", "all_three")]
 
@@ -29,7 +32,8 @@ def loose(monkeypatch):
     """Pattern thresholds a random walk can meet, and few draws, so the run has
     trades to report and stays quick."""
     cfg = config.load()
-    cfg = {**cfg, "bull_flag": {**cfg["bull_flag"], "pole_min_pct": 5.0, "max_retrace": 0.9},
+    cfg = {**cfg, "data": {**cfg["data"], "years": 2},
+           "bull_flag": {**cfg["bull_flag"], "pole_min_pct": 5.0, "max_retrace": 0.9},
            "control": {**cfg["control"], "draws": 20},
            "regime": {**cfg["regime"], "breadth_min": 20.0}}
     monkeypatch.setattr(config, "load", lambda: cfg)
@@ -38,7 +42,8 @@ def loose(monkeypatch):
 
 @pytest.fixture
 def out(tmp_path, loose):
-    assert run.main(["fetch"], source=FakeSource(frames()), out_dir=tmp_path, universe=UNI) == 0
+    assert run.main(["fetch"], source=FakeSource(frames()), out_dir=tmp_path, universe=UNI,
+                    today=TODAY) == 0
     assert run.main(["ablation"], out_dir=tmp_path, universe=UNI) == 0
     return tmp_path
 
@@ -76,6 +81,43 @@ def test_the_ledger_holds_only_gated_trades(out, loose):
     led = pd.read_csv(out / "ledger-all_three.csv")
     assert led["trend_aligned_long"].all()
     assert set(led["regime_at_entry"]) <= set(loose["regime"]["allowed_long"])
+
+
+def test_no_variant_trades_before_the_start_and_the_labels_are_ready_by_then(out):
+    for name in VARIANT_LEDGERS:
+        led = pd.read_csv(out / name)
+        assert len(led) > 0 and led["signal_date"].min() >= START, name
+    snap = bars.load_snapshot(bars.latest_snapshot(out))
+    assert snap.bars["SPY"].index[0] < pd.Timestamp(START)
+    labels = run._layers(snap, config.load(), UNI)[2]
+    assert labels[START:].notna().all()
+    text = (out / "report.md").read_text(encoding="utf-8")
+    assert f"Trades are taken from {START}" in text
+    assert "no_regime" not in text
+
+
+def test_an_early_signal_exists_and_is_left_out(out):
+    """Without this the test above could pass on a stretch that had no signals."""
+    snap, cfg = bars.load_snapshot(bars.latest_snapshot(out)), config.load()
+    dates = [s.date for sym in UNI
+             for s in run.signals.detect(run.PATTERN, sym, snap.bars[sym], cfg)]
+    assert min(dates) < pd.Timestamp(START) < max(dates)
+
+
+def test_a_warm_up_too_short_for_the_labels_is_said(out, loose, capsys):
+    loose["regime"]["vol_ref_window"] = 400
+    assert run.main(["regime-plot"], out_dir=out, universe=UNI) == 0
+    assert "no market label" in capsys.readouterr().out
+
+
+def test_a_snapshot_from_before_the_warm_up_is_refused(out, capsys):
+    path = bars.latest_snapshot(out)
+    old = bars.load_snapshot(path)
+    del old.meta["trade_start"]
+    bars.save_snapshot(old, out)
+    assert run.main(["ablation"], out_dir=out, universe=UNI) == 1
+    assert "fetch again" in capsys.readouterr().out
+    assert report.count_trials(out / "trials.jsonl") == 1
 
 
 def test_fetch_fails_when_the_index_is_missing(tmp_path, capsys):

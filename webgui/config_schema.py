@@ -1728,8 +1728,12 @@ _PATTERN_LAB = ConfigFile(
             "log.",
     sections=(
         Section("Price data", "The daily bars the study fetches once and keeps.", (
-            Field("data.years", "Years of history", "", kind="int", unit="years",
-                  min=1, max=20, step=1),
+            Field("data.years", "Years of trades", "", kind="int", unit="years",
+                  min=1, max=15, step=1),
+            Field("data.warmup_bars", "Warm-up before the first trade",
+                  "Older bars kept only so the averages and the market label are "
+                  "ready on the first day. They never produce a trade.",
+                  kind="int", unit="bars", min=0, max=1500, step=10),
             Field("data.min_bars", "Shortest history kept",
                   "A stock with fewer daily bars is left out.",
                   kind="int", unit="bars", min=50, max=5000, step=10),
