@@ -10,7 +10,8 @@ import pytest
 
 from research.patterns import run
 from tests.research.patterns.test_bars import FakeSource
-from tests.research.patterns.test_run import TODAY, UNI, frames, loose  # noqa: F401  (a fixture)
+from tests.research.patterns.test_run import (FIRST, TODAY, UNI, frames,  # noqa: F401
+                                              loose)           # (a fixture)
 
 GOLDEN = pathlib.Path(__file__).parent / "golden"
 
@@ -25,7 +26,7 @@ def golden_run(tmp_path, loose):  # noqa: F811
 
 @pytest.mark.parametrize("name", ["ledger-all_three.csv", "controls.csv"])
 def test_the_bull_flag_is_what_it_was_before_the_second_pattern(golden_run, name):
-    got, want = pd.read_csv(golden_run / name), pd.read_csv(GOLDEN / name)
+    got, want = pd.read_csv(golden_run / FIRST / name), pd.read_csv(GOLDEN / name)
     assert len(want) > 0 and want.notna().any(axis=None)
     if name == "controls.csv":
         assert (want["n"] > 5).all() and want["mean_r_net"].notna().all()

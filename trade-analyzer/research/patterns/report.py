@@ -13,6 +13,8 @@ from research.patterns.regime import LABELS
 
 UPPER_BOUND = ("These figures are an upper bound: the universe holds only stocks "
                "that survived.")
+DIP_BOUND = ("A dip that never recovered is the kind of stock most likely to be missing, "
+             "and the control shares only part of that bias.")
 CHECK_WORDS = {
     "positive_expectancy": "Positive expectancy after costs",
     "positive_excess": "Positive mean excess return over the index",
@@ -94,10 +96,25 @@ def _table(first, rows):
     return [*out, ""]
 
 
+def headline(run):
+    """The result in one sentence. One window alone never confirms an edge."""
+    name, passed = run["pattern"].replace("_", " "), run["verdict"]["adds_edge"]
+    if run["window"] == "sealed":
+        if not passed:
+            return f"Not confirmed: the {name} failed on the sealed years."
+        bound = "" if run["meta"]["survivorship_free"] else ", as an upper bound"
+        return f"Edge measured for the {name} on both windows{bound}."
+    if not passed:
+        return f"No measured edge for the {name}."
+    return (f"The {name} passed on the recent years. Not confirmed until the sealed "
+            "years are run.")
+
+
 def render_report(run):
     meta, v, controls = run["meta"], run["verdict"], run["controls"]
     first, last = meta["first"].values(), meta["last"].values()
-    out = ["# Bull flag ablation", "",
+    name = run["pattern"].replace("_", " ")
+    out = [f"# {name.capitalize()} ablation", "",
            f"Source: {meta['source']}, fetched {meta['fetched']}, adjusted: "
            f"{meta['adjusted']}. {meta['symbols_returned']} of "
            f"{meta['symbols_requested']} symbols, {min(first, default='-')} to "
@@ -106,10 +123,11 @@ def render_report(run):
            "market label.", ""]
     if not meta["survivorship_free"]:
         out += [UPPER_BOUND, ""]
+        if run["pattern"] == "pullback":
+            out += [DIP_BOUND, ""]
     if "dividend" not in meta["adjusted"]:
         out += ["Returns leave out dividends, for the stocks and the index alike.", ""]
-    out += [f"**{'The bull flag adds edge' if v['adds_edge'] else 'No measured edge'} "
-            "on the primary run.**", ""]
+    out += [f"**{headline(run)}**", ""]
     out += [f"- {CHECK_WORDS[k]}: {'yes' if ok else 'no'}" for k, ok in v["checks"].items()]
     draws = controls["mean_r_net"].dropna()
     out += ["", f"This run follows {run['trials_before']} earlier trials. The more "
@@ -117,7 +135,7 @@ def render_report(run):
             "## The variants on the primary run", "",
             *_table("Variant", [(k, c["primary"]) for k, c in run["variants"].items()]),
             "## The matched control", "",
-            f"{len(controls)} random sets of similar stocks with no recent flag, each on "
+            f"{len(controls)} random sets of similar stocks with no recent {name}, each on "
             "its trade's own date. Their mean net R: median "
             f"{_num(draws.median() if len(draws) else None)}, "
             f"lowest {_num(draws.min() if len(draws) else None)}, highest "
@@ -128,8 +146,8 @@ def render_report(run):
             "had too few similar stocks and are left out of both sides.", "",
             "## Other exits (the verdict does not read these)", "",
             *_table("Variant", [(k, c["primary"]) for k, c in run["secondary"].items()])]
-    for name, cell in run["variants"].items():
-        out += [f"## {name}: by regime at entry and by exit year", "",
+    for variant, cell in run["variants"].items():
+        out += [f"## {variant}: by regime at entry and by exit year", "",
                 *_table("Regime", cell["by_regime"].items()),
                 *_table("Year", cell["by_year"].items())]
         if cell["skipped"]:

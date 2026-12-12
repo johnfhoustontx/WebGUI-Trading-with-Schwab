@@ -2,11 +2,12 @@
 
     python trade-analyzer/research/patterns/run.py fetch         # needs the proxy
     python trade-analyzer/research/patterns/run.py regime-plot
-    python trade-analyzer/research/patterns/run.py ablation
+    python trade-analyzer/research/patterns/run.py ablation --pattern pullback
 
 ``fetch`` freezes one snapshot of daily bars; the other two read the newest one
-(or ``--snapshot PATH``) and need no network. Every ``ablation`` is a trial and
-is logged as one.
+(or ``--snapshot PATH``) and need no network. Every ``ablation`` is a trial, is
+logged as one, and writes to a folder of its own. ``--window sealed`` is the older
+years, which open once per pattern and only after it passes (``seal.py``).
 """
 import argparse
 import datetime
@@ -22,11 +23,12 @@ for _p in (str(_ROOT / "trade-analyzer"), str(_ROOT)):
 import pandas as pd                                                     # noqa: E402
 
 from repo_paths import PATTERN_LAB_DATA                                  # noqa: E402
-from research.patterns import (bars, bull_flag, config, regime, report,  # noqa: E402,F401
-                               rules, signals, trend, variants)                 # (bull_flag registers)
+from research.patterns import (bars, bull_flag, config, pullback,       # noqa: E402,F401
+                               regime, report, rules, seal, signals,     # (patterns register)
+                               trend, variants)
 from research.patterns.simulate import simulate                          # noqa: E402
 
-PATTERN = "bull_flag"
+LOG = "trials.jsonl"
 PATTERN_VARIANTS = ("pattern_only", "all_three")
 
 
@@ -51,10 +53,10 @@ def _write_csv(path, frame):
     _write(path, frame.to_csv(index=False, float_format="%.10g", lineterminator="\n"))
 
 
-def fetch(cfg, source, out_dir, universe, today):
+def fetch(cfg, source, out_dir, universe, today, window):
     index = cfg["data"]["index_symbol"]
     symbols = sorted({*universe, *universe.values(), index})
-    snap = bars.build_snapshot(source, symbols, cfg, today)
+    snap = bars.build_snapshot(source, symbols, cfg, today, window)
     meta = snap.meta
     print(f"{meta['symbols_returned']} of {meta['symbols_requested']} symbols from "
           f"{meta['source']}; trades from {meta['trade_start']}, after up to "
@@ -95,16 +97,16 @@ def _cell(ledger, skipped):
             "skipped": skipped["reason"].value_counts().to_dict()}
 
 
-def ablation(snap, cfg, out_dir, universe):
+def ablation(snap, cfg, out_dir, universe, pattern):
     index_frame, stocks, labels = _layers(snap, cfg, universe)
     start = pd.Timestamp(snap.meta["trade_start"])
-    plain = rules.for_pattern(PATTERN, cfg)
+    plain = rules.for_pattern(pattern, cfg)
     trends, found = {}, {}
     for s, frame in stocks.items():
         sector = snap.bars.get(universe[s])
         trends[s] = trend.features(frame, index_frame["close"],
                                    None if sector is None else sector["close"], cfg["trend"])
-        found[s] = signals.detect(PATTERN, s, frame, cfg)
+        found[s] = signals.detect(pattern, s, frame, cfg)
 
     def trades(entries, **modes):
         """Signals from the warm-up are left out here, for every variant alike."""
@@ -117,61 +119,77 @@ def ablation(snap, cfg, out_dir, universe):
         ledgers[name], skipped = trades(entries)
         cells[name] = _cell(ledgers[name], skipped)
         if name in PATTERN_VARIANTS:
-            for title, modes in rules.secondary(PATTERN, cfg).items():
+            for title, modes in rules.secondary(pattern, cfg).items():
                 secondary[f"{name}, {title}"] = _cell(*trades(entries, **modes))
     controls, matched = variants.control_sets(ledgers["all_three"], stocks, trends, labels,
                                               found, index_frame, cfg, plain)
     matched = report.metrics(ledgers["all_three"][matched])
     verdict = report.verdict(cells["all_three"]["primary"], matched, controls, cfg["verdict"])
 
-    log = out_dir / "trials.jsonl"
-    run = {"meta": snap.meta, "config_hash": config.config_hash(cfg),
-           "git_commit": _git_commit(), "trials_before": report.count_trials(log),
+    log, window = out_dir / LOG, snap.meta.get("window", "recent")
+    before = report.count_trials(log)
+    folder = out_dir / f"trial-{before + 1:03d}-{pattern}-{window}"
+    folder.mkdir(exist_ok=True)          # left by a run that broke before it was logged
+    run = {"pattern": pattern, "window": window, "meta": snap.meta, "config_hash": config.config_hash(cfg),
+           "git_commit": _git_commit(), "trials_before": before,
            "variants": cells, "secondary": secondary, "controls": controls, "matched": matched,
            "verdict": verdict,
            "ledger_hashes": {k: report.ledger_hash(v) for k, v in ledgers.items()}}
     for name, ledger in ledgers.items():
-        _write_csv(out_dir / f"ledger-{name}.csv", ledger)
-    _write_csv(out_dir / "controls.csv", controls)
-    _write(out_dir / "report.md", report.render_report(run))
+        _write_csv(folder / f"ledger-{name}.csv", ledger)
+    _write_csv(folder / "controls.csv", controls)
+    _write(folder / "report.md", report.render_report(run))
     report.append_trial(log, {
         "time": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
+        "pattern": pattern, "window": window,
         "git_commit": run["git_commit"], "config_hash": run["config_hash"],
         "snapshot": f"{snap.meta['key']}-{snap.meta['fetched']}",
         "adds_edge": verdict["adds_edge"],
         "variants": {k: {f: c["primary"][f] for f in ("n", "expectancy_r", "mean_excess_ret")}
                      for k, c in cells.items()}})
-    print("The bull flag adds edge on the primary run." if verdict["adds_edge"]
-          else "No measured edge on the primary run.")
+    print(report.headline(run))
     return 0
 
 
 def main(argv=None, *, source=None, out_dir=None, universe=None, today=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
-    sub.add_parser("fetch")
-    for name in ("regime-plot", "ablation"):
-        sub.add_parser(name).add_argument("--snapshot", type=pathlib.Path)
+    for name in ("fetch", "regime-plot", "ablation"):
+        command = sub.add_parser(name)
+        command.add_argument("--pattern", choices=sorted(signals.REGISTRY), default="bull_flag")
+        command.add_argument("--window", choices=("recent", "sealed"), default="recent")
+        if name != "fetch":
+            command.add_argument("--snapshot", type=pathlib.Path)
     args = parser.parse_args(argv)
 
     cfg = config.load()
     out_dir = pathlib.Path(out_dir or PATTERN_LAB_DATA)
     if universe is None:
         from research.universe import EXPANDED as universe
+    if args.window == "sealed":
+        why = seal.refusal(out_dir / LOG, args.pattern, config.config_hash(cfg))
+        if why:
+            print(why)
+            return 1
     if args.command == "fetch":
         return fetch(cfg, source or bars.SchwabBars(), out_dir, universe,
-                     today or datetime.date.today())
-    path = args.snapshot or bars.latest_snapshot(out_dir)
+                     today or datetime.date.today(), args.window)
+    path = args.snapshot or bars.latest_snapshot(out_dir, args.window)
     if path is None:
-        print(f"No snapshot in {out_dir}: run the fetch command first.")
+        print(f"No {args.window} snapshot in {out_dir}: run the fetch command first.")
         return 1
     print(f"reading {path}")
     snap = bars.load_snapshot(path)
     if "trade_start" not in snap.meta:
         print("This snapshot has no warm-up bars: fetch again.")
         return 1
-    command = regime_plot if args.command == "regime-plot" else ablation
-    return command(snap, cfg, out_dir, universe)
+    held = snap.meta.get("window", "recent")
+    if held != args.window:
+        print(f"This snapshot holds the {held} years, not the {args.window} ones.")
+        return 1
+    if args.command == "regime-plot":
+        return regime_plot(snap, cfg, out_dir, universe)
+    return ablation(snap, cfg, out_dir, universe, args.pattern)
 
 
 if __name__ == "__main__":

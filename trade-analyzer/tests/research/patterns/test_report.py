@@ -94,12 +94,13 @@ def test_trial_log_appends_and_counts(tmp_path):
     assert path.read_text(encoding="utf-8").splitlines()[0] == '{"a": null, "b": 1}'
 
 
-def a_run(survivorship_free=False, **change):
+def a_run(survivorship_free=False, pattern="bull_flag", window="recent", **change):
     primary = {**GOOD, **change}
     cell = {"primary": primary, "by_regime": {"range": GOOD}, "by_year": {"2025": GOOD},
             "skipped": {"gap_too_large": 3}}
     empty = {k: None for k in GOOD} | {"n": 0}
     return {
+        "pattern": pattern, "window": window,
         "meta": {"source": "schwab", "fetched": "2026-12-12", "adjusted": "split",
                  "survivorship_free": survivorship_free, "years": 5, "key": "abc",
                  "symbols_requested": 180, "symbols_returned": 171,
@@ -117,8 +118,7 @@ def test_report_states_the_upper_bound_and_the_verdict():
     text = report.render_report(a_run(expectancy_r=0.1))
     assert ("These figures are an upper bound: the universe holds only stocks that "
             "survived.") in text
-    assert "No measured edge on the primary run." in text
-    assert "adds edge on the primary run." not in text
+    assert "**No measured edge for the bull flag.**" in text
     for fact in ("171 of 180", "split", "2026-12-12", "CTVA", "cfg1", "h1",
                  "gap_too_large", "2 earlier trials"):
         assert fact in text, fact
@@ -127,7 +127,35 @@ def test_report_states_the_upper_bound_and_the_verdict():
 def test_report_drops_the_note_on_survivorship_free_data_and_can_pass():
     text = report.render_report(a_run(survivorship_free=True))
     assert "upper bound" not in text
-    assert "The bull flag adds edge on the primary run." in text
+    assert "upper bound" not in text
+
+
+SAID = {
+    ("recent", False): "No measured edge for the pullback.",
+    ("recent", True): "The pullback passed on the recent years. Not confirmed until the "
+                      "sealed years are run.",
+    ("sealed", False): "Not confirmed: the pullback failed on the sealed years.",
+    ("sealed", True): "Edge measured for the pullback on both windows",
+}
+
+
+@pytest.mark.parametrize("window, passed", SAID)
+def test_the_headline_names_the_pattern_and_the_window(window, passed):
+    for free, bound in ((False, ", as an upper bound."), (True, ".")):
+        a = a_run(pattern="pullback", window=window, survivorship_free=free)
+        a["verdict"] = {**a["verdict"], "adds_edge": passed}
+        want = SAID[window, passed] + (bound if (window, passed) == ("sealed", True) else "")
+        text = report.render_report(a)
+        assert f"**{want}**" in text and text.startswith("# Pullback ablation")
+        assert "flag" not in text
+        assert [x for k, x in SAID.items() if x in text] == [SAID[window, passed]]
+
+
+def test_a_pullback_report_says_its_survivor_bias_is_the_larger_kind():
+    note = "A dip that never recovered"
+    assert note in report.render_report(a_run(pattern="pullback"))
+    assert note not in report.render_report(a_run())
+    assert note not in report.render_report(a_run(pattern="pullback", survivorship_free=True))
 
 
 def test_report_says_when_returns_leave_out_dividends():

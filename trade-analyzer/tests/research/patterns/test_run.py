@@ -16,6 +16,7 @@ UNI = {s: "XLK" for s in ("AAA", "BBB", "CCC", "DDD", "EEE", "FFF")}
 ROOT = pathlib.Path(run.__file__).parent
 TODAY = datetime.date(2025, 10, 20)           # the day after the made-up bars end
 START = "2023-10-20"                          # two traded years, so there is a warm-up
+FIRST = "trial-001-bull_flag-recent"
 VARIANT_LEDGERS = [f"ledger-{v}.csv" for v in (
     "pattern_only", "trend_only", "regime_trend", "all_three")]
 
@@ -49,27 +50,30 @@ def out(tmp_path, loose):
 
 
 def test_fetch_then_ablation_writes_everything(out):
-    for name in ("report.md", "controls.csv", "trials.jsonl", *VARIANT_LEDGERS):
-        assert (out / name).exists(), name
-    text = (out / "report.md").read_text(encoding="utf-8")
-    assert "upper bound" in text and "on the primary run." in text
+    for name in ("report.md", "controls.csv", *VARIANT_LEDGERS):
+        assert (out / FIRST / name).exists(), name
+    assert (out / "trials.jsonl").exists()
+    text = (out / FIRST / "report.md").read_text(encoding="utf-8")
+    assert "upper bound" in text and "No measured edge for the bull flag." in text
     assert "pattern stop" in text and "measured move" in text
 
 
 def test_two_runs_give_the_same_ledger_and_log_two_trials(out):
     names = [*VARIANT_LEDGERS, "controls.csv"]
-    first = {n: (out / n).read_bytes() for n in names}
+    first = {n: (out / FIRST / n).read_bytes() for n in names}
     assert run.main(["ablation"], out_dir=out, universe=UNI) == 0
-    assert {n: (out / n).read_bytes() for n in names} == first
+    second = out / "trial-002-bull_flag-recent"
+    assert {n: (second / n).read_bytes() for n in names} == first
     assert report.count_trials(out / "trials.jsonl") == 2
     trial = json.loads((out / "trials.jsonl").read_text(encoding="utf-8").splitlines()[1])
-    assert {"time", "git_commit", "config_hash", "snapshot", "variants", "adds_edge"} <= set(trial)
+    assert {"time", "git_commit", "config_hash", "snapshot", "variants", "adds_edge", "pattern",
+            "window"} <= set(trial)
     assert set(trial["variants"]["all_three"]) == {"n", "expectancy_r", "mean_excess_ret"}
-    assert "1 earlier trials" in (out / "report.md").read_text(encoding="utf-8")
+    assert "1 earlier trials" in (second / "report.md").read_text(encoding="utf-8")
 
 
 def test_every_ledger_row_has_regime_features_and_index_return(out):
-    led = pd.read_csv(out / "ledger-all_three.csv")
+    led = pd.read_csv(out / FIRST / "ledger-all_three.csv")
     assert len(led) > 0, "the walks must give gated trades for this to mean anything"
     assert led[["regime_at_entry", "index_ret", "excess_ret"]].notna().all().all()
     assert {"trend_rs_spy", "trend_rs_sector", "pat_retrace"} <= set(led.columns)
@@ -78,20 +82,20 @@ def test_every_ledger_row_has_regime_features_and_index_return(out):
 
 
 def test_the_ledger_holds_only_gated_trades(out, loose):
-    led = pd.read_csv(out / "ledger-all_three.csv")
+    led = pd.read_csv(out / FIRST / "ledger-all_three.csv")
     assert led["trend_aligned_long"].all()
     assert set(led["regime_at_entry"]) <= set(loose["regime"]["allowed_long"])
 
 
 def test_no_variant_trades_before_the_start_and_the_labels_are_ready_by_then(out):
     for name in VARIANT_LEDGERS:
-        led = pd.read_csv(out / name)
+        led = pd.read_csv(out / FIRST / name)
         assert len(led) > 0 and led["signal_date"].min() >= START, name
     snap = bars.load_snapshot(bars.latest_snapshot(out))
     assert snap.bars["SPY"].index[0] < pd.Timestamp(START)
     labels = run._layers(snap, config.load(), UNI)[2]
     assert labels[START:].notna().all()
-    text = (out / "report.md").read_text(encoding="utf-8")
+    text = (out / FIRST / "report.md").read_text(encoding="utf-8")
     assert f"Trades are taken from {START}" in text
     assert "no_regime" not in text
 
@@ -100,7 +104,7 @@ def test_an_early_signal_exists_and_is_left_out(out):
     """Without this the test above could pass on a stretch that had no signals."""
     snap, cfg = bars.load_snapshot(bars.latest_snapshot(out)), config.load()
     dates = [s.date for sym in UNI
-             for s in run.signals.detect(run.PATTERN, sym, snap.bars[sym], cfg)]
+             for s in run.signals.detect("bull_flag", sym, snap.bars[sym], cfg)]
     assert min(dates) < pd.Timestamp(START) < max(dates)
 
 
@@ -164,3 +168,88 @@ def test_every_setting_is_read_by_the_code():
             continue
         for key in keys:
             assert f'"{key}"' in src, f"{table}.{key} is never read"
+
+
+def test_each_run_writes_its_own_folder(out):
+    before = {p.name: p.read_bytes() for p in (out / FIRST).iterdir()}
+    assert run.main(["ablation", "--pattern", "pullback"], out_dir=out, universe=UNI) == 0
+    second = out / "trial-002-pullback-recent"
+    assert {p.name for p in second.iterdir()} == set(before) == {
+        "report.md", "controls.csv", *VARIANT_LEDGERS}
+    assert {p.name: p.read_bytes() for p in (out / FIRST).iterdir()} == before
+    trials = [json.loads(x) for x in
+              (out / "trials.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert [(t["pattern"], t["window"]) for t in trials] == [
+        ("bull_flag", "recent"), ("pullback", "recent")]
+
+
+def test_the_pullback_runs_end_to_end(out):
+    assert run.main(["ablation", "--pattern", "pullback"], out_dir=out, universe=UNI) == 0
+    folder = out / "trial-002-pullback-recent"
+    for name in VARIANT_LEDGERS:
+        led = pd.read_csv(folder / name)
+        assert len(led) > 0 and led["bars_held"].max() == 5, name
+        assert set(led["target_mode"]) == {"none"}
+    text = (folder / "report.md").read_text(encoding="utf-8")
+    assert "all_three, first close above the 5-day average" in text
+    assert "bull flag" not in text.lower() and "pullback" in text
+
+
+class NeverAsked(FakeSource):
+    def fetch(self, symbol, years):
+        raise AssertionError("the sealed years must not be asked for")
+
+
+def test_sealed_fetch_and_run_are_refused_without_a_pass(out, capsys):
+    sealed = ["--pattern", "pullback", "--window", "sealed"]
+    files = sorted(p.name for p in out.iterdir())
+    for command in ("fetch", "ablation", "regime-plot"):
+        assert run.main([command, *sealed], source=NeverAsked({}), out_dir=out,
+                        universe=UNI, today=TODAY) == 1, command
+        assert "sealed" in capsys.readouterr().out
+    assert sorted(p.name for p in out.iterdir()) == files
+    assert report.count_trials(out / "trials.jsonl") == 1
+
+
+@pytest.fixture
+def opened(out, loose):
+    """A log that says the pullback passed, and a sealed file made for it."""
+    loose["sealed"] = {"start": "2022-06-01", "end": "2023-10-19"}
+    report.append_trial(out / "trials.jsonl", {
+        "pattern": "pullback", "window": "recent", "adds_edge": True,
+        "config_hash": config.config_hash(loose)})
+    assert run.main(["fetch", "--pattern", "pullback", "--window", "sealed"],
+                    source=FakeSource(frames()), out_dir=out, universe=UNI, today=TODAY) == 0
+    return out
+
+
+SEALED = ["ablation", "--pattern", "pullback", "--window", "sealed"]
+
+
+def test_the_sealed_years_run_once(opened, capsys):
+    assert run.main(SEALED, out_dir=opened, universe=UNI) == 0
+    led = pd.read_csv(opened / "trial-003-pullback-sealed" / "ledger-trend_only.csv")
+    assert len(led) > 0 and led["exit_date"].max() <= "2023-10-19"
+    assert led["signal_date"].min() >= "2022-06-01"
+    capsys.readouterr()
+    assert run.main(SEALED, out_dir=opened, universe=UNI) == 1
+    assert "once" in capsys.readouterr().out
+    assert report.count_trials(opened / "trials.jsonl") == 3
+
+
+def test_a_sealed_run_that_fails_partway_is_not_logged(opened, monkeypatch):
+    with monkeypatch.context() as m:
+        m.setattr(report, "render_report", lambda r: 1 / 0)
+        with pytest.raises(ZeroDivisionError):
+            run.main(SEALED, out_dir=opened, universe=UNI)
+    assert report.count_trials(opened / "trials.jsonl") == 2
+    assert run.main(SEALED, out_dir=opened, universe=UNI) == 0
+
+
+def test_a_snapshot_of_the_wrong_window_is_refused(opened, capsys):
+    sealed, recent = (str(bars.latest_snapshot(opened, w)) for w in ("sealed", "recent"))
+    for command in ("ablation", "regime-plot"):
+        assert run.main([command, "--snapshot", sealed], out_dir=opened, universe=UNI) == 1
+        assert "sealed" in capsys.readouterr().out
+    assert run.main([*SEALED, "--snapshot", recent], out_dir=opened, universe=UNI) == 1
+    assert report.count_trials(opened / "trials.jsonl") == 2
