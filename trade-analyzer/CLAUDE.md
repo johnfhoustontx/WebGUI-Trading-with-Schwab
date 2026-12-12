@@ -87,6 +87,26 @@ cross-sectional factor model**, not the hand-weighted `recommendation.PositionVe
   list, current-fit results, and caveats live in the repo-root `CLAUDE.md` "Validated
   swing evaluation" section + `docs/plans/2026-06-22-swing-validated-evaluation*.md`.
 
+## Pattern research pipeline (offline)
+
+`research/patterns/` asks whether a chart pattern adds anything over the trend and
+the market regime alone. Slice 1 tests one pattern, the bull flag, long only. It is
+**run by hand and never imported by a service or a page**, and it places no orders.
+
+```powershell
+python trade-analyzer/research/patterns/run.py fetch         # proxy must be up
+python trade-analyzer/research/patterns/run.py regime-plot
+python trade-analyzer/research/patterns/run.py ablation      # each run is a logged trial
+```
+
+Output goes to the gitignored `trade-analyzer/data/research/patterns/`; settings are
+`config/pattern_lab.toml`. Rules to keep: every layer reads only bars up to its own
+date (`causal.assert_causal` tests it), entries fill at the next open, the verdict's
+four checks are fixed in config, and `trials.jsonl` is never trimmed. The figures are
+an upper bound while the universe holds only surviving stocks.
+[Design](../docs/plans/2026-12-12-pattern-regime-trend-pipeline-design.md) ·
+[plan](../docs/plans/2026-12-12-pattern-regime-trend-pipeline-plan.md).
+
 ## Tests
 
 ```powershell

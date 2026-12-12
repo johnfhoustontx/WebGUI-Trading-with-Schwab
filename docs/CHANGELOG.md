@@ -4,7 +4,23 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-10 (**The Index Futures tiles measure their change from the right close after the 17:00 CT reopen.**)
+**Last updated:** 2026-12-12 (**A research pipeline that tests whether a chart pattern adds edge; slice 1, the bull flag.**)
+
+- **Why.** The operator's pattern, regime and trend spec, assessed and then cut to
+  one question first: does the bull flag add anything over the same stock in the
+  same favourable trend and regime on a day with no pattern?
+- **What.** `trade-analyzer/research/patterns/`, offline and run by hand: a frozen
+  daily-bar snapshot behind a swappable source (Schwab first), a four-state market
+  regime, per-stock trend features, the bull flag detector, one trade simulator
+  with costs, four ablation variants, 200 matched random control sets, a verdict
+  fixed before the first run, and a trial log. Settings in `config/pattern_lab.toml`
+  (Settings → Configuration). `shared/ml/walkforward.purge` drops training items
+  whose outcome overlaps the test window, for the later slices.
+- **Not done.** No real data has been fetched and no real run made: those need the
+  box. No service, page or order path changed.
+- **Docs.** `docs/plans/2026-12-12-pattern-regime-trend-pipeline-design.md` and its plan.
+
+**Prior —** 2026-12-10 (**The Index Futures tiles measure their change from the right close after the 17:00 CT reopen.**)
 
 - **Why.** On the evening of 2026-12-10 the Macro Board showed /ES[H27] 7107.50
   −222.75 (−3.04%), /NQ −974.25, /YM −1642, /RTY −86.90, for a session down about
