@@ -1,4 +1,4 @@
-"""Per-stock trend features and ``aligned_long``, from daily bars.
+"""Per-stock trend features and ``aligned_long``, from daily bars, and its mirror.
 
 The names say 50 and 200; the lengths come from ``[trend]``. A yes/no feature is
 1.0 / 0.0, and NaN while its average does not exist yet.
@@ -36,3 +36,15 @@ def features(frame, index_close, sector_close, tcfg):
     out["aligned_long"] = ((out["above_50"] == 1) & (out["stack_up"] == 1)
                            & (out["rs_spy"] > tcfg["rs_min"]))
     return out
+
+
+def gate(name, feats, tcfg):
+    """The days the trend ``name`` holds. ``aligned_short`` is the mirror of
+    ``aligned_long``; it is no column of ``features``, because every column there is
+    written to every ledger and the earlier patterns' ledgers are pinned."""
+    if name == "aligned_long":
+        return feats["aligned_long"]
+    if name == "aligned_short":
+        return ((feats["above_50"] == 0) & (feats["stack_up"] == 0)
+                & (feats["rs_spy"] < -tcfg["rs_min"]))
+    raise ValueError(f"no trend called {name}")
