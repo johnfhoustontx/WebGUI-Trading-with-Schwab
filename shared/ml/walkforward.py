@@ -32,4 +32,12 @@ def walk_forward(n, period_of, min_train, fit_fn, predict_fn, keep=None):
     return scored, n_periods
 
 
-__all__ = ["walk_forward"]
+def purge(train, test_start, end_of):
+    """``train`` without the items still open when the test window begins.
+
+    ``end_of(i)`` is when item ``i``'s outcome was known (a trade's exit date). An
+    item ending on or after ``test_start`` would leak the window into the fit."""
+    return [i for i in train if end_of(i) < test_start]
+
+
+__all__ = ["purge", "walk_forward"]
