@@ -20,6 +20,7 @@ import pandas as pd
 from research.patterns import config  # noqa: F401  (puts the repo root on sys.path)
 from repo_paths import PROXY_URL
 
+SEALED = "bars-sealed-"                      # the start of a sealed snapshot's file name
 COLUMNS = ("open", "high", "low", "close", "volume")
 SCHWAB_YEARS = (1, 2, 3, 5, 10, 15, 20)      # the only lengths Schwab accepts
 BARS_PER_YEAR = 250                          # a little under a real year, so never short
@@ -96,17 +97,26 @@ def snapshot_key(symbols, years, warmup_bars, source):
     return hashlib.sha256(blob.encode("utf-8")).hexdigest()[:16]
 
 
-def build_snapshot(source, symbols, cfg, today: datetime.date) -> BarSet:
+def _window(name, cfg, today):
+    """``(first trade date, last bar date or None)``."""
+    if name == "sealed":
+        return pd.Timestamp(cfg["sealed"]["start"]), pd.Timestamp(cfg["sealed"]["end"])
+    return pd.Timestamp(today) - pd.DateOffset(years=cfg["data"]["years"]), None
+
+
+def build_snapshot(source, symbols, cfg, today: datetime.date, window="recent") -> BarSet:
     """Fetch every symbol and say what was dropped and why.
 
-    Trades are taken from ``trade_start``, ``years`` before ``today``. Each stock
+    Trades are taken from ``trade_start``: ``years`` before ``today``, or the start of
+    the sealed window, which also keeps no bar after its end. Each stock
     also keeps the ``warmup_bars`` before it, which feed the averages and the market
     label and never trade; anything older is dropped before the checks. A bar dated
     ``today`` is left out: it may still be forming."""
     dcfg = cfg["data"]
     years, warmup = dcfg["years"], dcfg["warmup_bars"]
-    ask = years + math.ceil(warmup / BARS_PER_YEAR)
-    start = pd.Timestamp(today) - pd.DateOffset(years=years)
+    start, end = _window(window, cfg, today)
+    back = today.year - start.year + ((today.month, today.day) > (start.month, start.day))
+    ask = back + math.ceil(warmup / BARS_PER_YEAR)
     with ThreadPoolExecutor(max_workers=FETCH_THREADS) as ex:
         raw = dict(zip(symbols, ex.map(lambda s: source.fetch(s, ask), symbols)))
     bars, dropped = {}, {}
@@ -119,6 +129,8 @@ def build_snapshot(source, symbols, cfg, today: datetime.date) -> BarSet:
             dropped[symbol] = "bad_columns"
             continue
         frame = frame[frame.index < pd.Timestamp(today)]
+        if end is not None:
+            frame = frame[frame.index <= end]
         frame = frame.iloc[max(frame.index.searchsorted(start) - warmup, 0):]
         if len(frame) < dcfg["min_bars"]:
             dropped[symbol] = "too_short"
@@ -130,11 +142,13 @@ def build_snapshot(source, symbols, cfg, today: datetime.date) -> BarSet:
         "source": source.NAME, "survivorship_free": source.SURVIVORSHIP_FREE,
         "adjusted": source.ADJUSTED, "fetched": today.isoformat(), "years": years,
         "warmup_bars": warmup, "trade_start": start.date().isoformat(),
+        "window": window, "trade_end": None if end is None else end.date().isoformat(),
         "symbols_requested": len(symbols), "symbols_returned": len(bars),
         "dropped": dropped,
         "first": {s: f.index[0].date().isoformat() for s, f in bars.items()},
         "last": {s: f.index[-1].date().isoformat() for s, f in bars.items()},
-        "key": snapshot_key(symbols, years, warmup, source.NAME)})
+        "key": snapshot_key(symbols, years if end is None else
+                            f"{start.date()}:{end.date()}", warmup, source.NAME)})
 
 
 def save_snapshot(barset, directory) -> pathlib.Path:
@@ -142,7 +156,8 @@ def save_snapshot(barset, directory) -> pathlib.Path:
     earlier report was measured on."""
     directory = pathlib.Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
-    path = directory / f"bars-{barset.meta['key']}-{barset.meta['fetched']}.pkl"
+    mark = SEALED if barset.meta.get("window") == "sealed" else "bars-"
+    path = directory / f"{mark}{barset.meta['key']}-{barset.meta['fetched']}.pkl"
     with open(path, "wb") as fh:
         pickle.dump({"bars": barset.bars, "meta": barset.meta}, fh)
     return path
@@ -154,7 +169,9 @@ def load_snapshot(path) -> BarSet:
     return BarSet(blob["bars"], blob["meta"])
 
 
-def latest_snapshot(directory):
-    """The newest by fetch date, then by when it was saved; None when there is none."""
-    paths = list(pathlib.Path(directory).glob("bars-*.pkl"))
+def latest_snapshot(directory, window="recent"):
+    """The window's newest by fetch date, then by when it was saved; None when there is
+    none. An ordinary run never picks the sealed file."""
+    paths = [p for p in pathlib.Path(directory).glob("bars-*.pkl")
+             if p.name.startswith(SEALED) == (window == "sealed")]
     return max(paths, key=lambda p: (p.stem[-10:], p.stat().st_mtime)) if paths else None

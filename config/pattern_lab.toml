@@ -11,6 +11,11 @@ min_bars = 300
 split_suspect_pct = 45.0
 index_symbol = "SPY"
 
+[sealed]
+# Older years, opened once per pattern and only after it passes on the recent ones.
+start = "2016-12-12"
+end = "2021-12-11"
+
 [regime]
 fast_ma = 50
 slow_ma = 200

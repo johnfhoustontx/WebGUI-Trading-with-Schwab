@@ -120,6 +120,51 @@ def test_a_jump_older_than_the_warm_up_does_not_drop_a_stock(make_bars, cfg):
     assert bs.meta["dropped"] == {}
 
 
+def long_stock(make_bars):
+    return make_bars(3400, start="2014-01-01")             # to January 2027
+
+
+def test_the_sealed_window_holds_nothing_after_its_end(make_bars, cfg):
+    f, asked = long_stock(make_bars), []
+
+    class Source(FakeSource):
+        def fetch(self, symbol, years):
+            asked.append(years)
+            return super().fetch(symbol, years)
+    bs = bars.build_snapshot(Source({"AAA": f}), ["AAA"], cfg, TODAY, window="sealed")
+    kept, start = bs.bars["AAA"].index, pd.Timestamp("2016-12-12")
+    assert kept[-1] == pd.Timestamp("2021-12-10"), "the last session on or before the end"
+    assert (kept < start).sum() == cfg["data"]["warmup_bars"]
+    assert (bs.meta["window"], bs.meta["trade_start"], bs.meta["trade_end"]) == (
+        "sealed", "2016-12-12", "2021-12-11")
+    assert asked == [12], "ten years back to the start, and two for the warm-up"
+
+
+def test_the_recent_window_is_marked_and_has_its_own_key(make_bars, cfg):
+    f = long_stock(make_bars)
+    recent, sealed = (bars.build_snapshot(FakeSource({"AAA": f}), ["AAA"], cfg, TODAY, window=w)
+                      for w in ("recent", "sealed"))
+    assert recent.meta["window"] == "recent" and recent.meta["trade_end"] is None
+    assert recent.meta["key"] != sealed.meta["key"]
+    assert recent.bars["AAA"].index[-1] == pd.Timestamp("2026-12-11")
+
+
+def test_an_ordinary_run_never_picks_the_sealed_file(tmp_path, make_bars, cfg):
+    src = FakeSource({"AAA": long_stock(make_bars)})
+    recent = bars.save_snapshot(bars.build_snapshot(src, ["AAA"], cfg, TODAY), tmp_path)
+    assert bars.latest_snapshot(tmp_path, "sealed") is None
+    sealed = bars.save_snapshot(bars.build_snapshot(
+        src, ["AAA"], cfg, TODAY + datetime.timedelta(days=9), window="sealed"), tmp_path)
+    assert bars.latest_snapshot(tmp_path) == recent
+    assert bars.latest_snapshot(tmp_path, "sealed") == sealed
+
+
+def test_a_snapshot_from_trial_1_is_a_recent_one(tmp_path):
+    (tmp_path / "bars-93ee00a6b40d510a-2026-12-12.pkl").write_bytes(b"")
+    assert bars.latest_snapshot(tmp_path).name == "bars-93ee00a6b40d510a-2026-12-12.pkl"
+    assert bars.latest_snapshot(tmp_path, "sealed") is None
+
+
 def test_snapshot_round_trips_and_key_ignores_order(tmp_path, make_bars, cfg):
     bs = bars.build_snapshot(FakeSource({"AAA": make_bars(400)}), ["AAA"], cfg, TODAY)
     path = bars.save_snapshot(bs, tmp_path / "made")

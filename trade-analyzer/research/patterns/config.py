@@ -19,6 +19,7 @@ from shared.config_toml import toml_loader                  # noqa: E402
 DEFAULTS = {
     "data": {"years": 5, "warmup_bars": 300, "min_bars": 300,
              "split_suspect_pct": 45.0, "index_symbol": "SPY"},
+    "sealed": {"start": "2016-12-12", "end": "2021-12-11"},
     "regime": {"fast_ma": 50, "slow_ma": 200, "slope_lookback": 20,
                "vol_window": 20, "vol_ref_window": 252, "vol_hi_q": 0.80,
                "breadth_ma": 50, "breadth_min": 50.0, "confirm_days": 2,

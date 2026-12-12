@@ -1744,6 +1744,11 @@ _PATTERN_LAB = ConfigFile(
             Field("data.index_symbol", "Index", "The market every trade is "
                   "compared with.", kind="text"),
         )),
+        Section("Sealed years", "Older years kept aside. They are opened once for a "
+                "pattern, and only after it passes on the recent years.", (
+            Field("sealed.start", "First trade date", "", kind="date"),
+            Field("sealed.end", "Last date", "", kind="date"),
+        )),
         Section("Market condition", "The four labels: rising and quiet, rising and "
                 "volatile, range, falling.", (
             Field("regime.fast_ma", "Short average", "", kind="int", unit="days",
