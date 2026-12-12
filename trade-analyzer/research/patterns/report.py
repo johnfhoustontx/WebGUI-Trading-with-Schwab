@@ -110,6 +110,13 @@ def headline(run):
             "years are run.")
 
 
+def _compared_with(run, name):
+    if run["rules"].control_turned:
+        return (f"stocks that turned up from an ordinary low in the "
+                f"{run['rules'].quiet_bars} sessions to that date, with no {name} of their own")
+    return f"stocks with no recent {name}"
+
+
 def render_report(run):
     meta, v, controls = run["meta"], run["verdict"], run["controls"]
     first, last = meta["first"].values(), meta["last"].values()
@@ -129,13 +136,19 @@ def render_report(run):
         out += ["Returns leave out dividends, for the stocks and the index alike.", ""]
     out += [f"**{headline(run)}**", ""]
     out += [f"- {CHECK_WORDS[k]}: {'yes' if ok else 'no'}" for k, ok in v["checks"].items()]
-    draws = controls["mean_r_net"].dropna()
+    draws, luck = controls["mean_r_net"].dropna(), run["chance"]["shuffled"]
     out += ["", f"This run follows {run['trials_before']} earlier trials. The more "
             "trials, the more likely one passes by chance.", "",
             "## The variants on the primary run", "",
             *_table("Variant", [(k, c["primary"]) for k, c in run["variants"].items()]),
+            *([] if run["rules"].market_filter else [
+                "The market label is not a filter for this pattern, so regime_trend repeats "
+                "trend_only.", ""]),
+            f"Signals found: {run['chance']['found']}. With each stock's days shuffled: "
+            f"lowest {min(luck)}, average {np.mean(luck):.0f}, highest {max(luck)} of "
+            f"{len(luck)}.", "",
             "## The matched control", "",
-            f"{len(controls)} random sets of similar stocks with no recent {name}, each on "
+            f"{len(controls)} random sets of similar {_compared_with(run, name)}, each on "
             "its trade's own date. Their mean net R: median "
             f"{_num(draws.median() if len(draws) else None)}, "
             f"lowest {_num(draws.min() if len(draws) else None)}, highest "
@@ -144,7 +157,7 @@ def render_report(run):
             f"made {_num(run['matched']['expectancy_r'])}. "
             f"{run['variants']['all_three']['primary']['n'] - run['matched']['n']} trades "
             "had too few similar stocks and are left out of both sides.", "",
-            "## Other exits (the verdict does not read these)", "",
+            "## Other rules (the verdict does not read these)", "",
             *_table("Variant", [(k, c["primary"]) for k, c in run["secondary"].items()])]
     for variant, cell in run["variants"].items():
         out += [f"## {variant}: by regime at entry and by exit year", "",

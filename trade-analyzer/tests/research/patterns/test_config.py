@@ -69,3 +69,10 @@ def test_trial_2_s_fail_is_still_found_by_its_hash():
     """The seal knows the fail by this hash. A setting added to a shared table moves it,
     and the sealed years could then open after a lucky rerun."""
     assert config.config_hash(config.DEFAULTS, "pullback") == "1d9499b44b25d9ef"
+
+
+def test_the_number_of_shuffles_is_in_no_pattern_s_hash(cfg):
+    """It changes what a report says and no trade."""
+    was = {n: config.config_hash(cfg, n) for n in config.PATTERN_TABLES}
+    cfg["chance"]["shuffles"] = 3
+    assert was == {n: config.config_hash(cfg, n) for n in config.PATTERN_TABLES}

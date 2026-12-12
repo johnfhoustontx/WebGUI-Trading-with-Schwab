@@ -296,3 +296,47 @@ def test_the_run_trades_the_control_by_the_pattern_s_own_rules(out, loose, monke
     assert seen["rules"] == own and (seen["out"][0]["n"] > 0).all()
     other = rules.secondary("pullback", loose)["first close above the 5-day average"]["rules"]
     assert traded.count(own) == 4 and traded.count(other) == 2 and len(traded) == 6
+
+
+def test_the_double_bottom_runs_end_to_end(out, loose, monkeypatch):
+    loose["double"] = {**loose["double"], "tolerance_pct": 8.0}      # six stocks, few shapes
+    loose["control"]["min_matches"] = 1
+    seen, real = {}, variants.control_sets
+
+    def spy(*args, **kw):
+        seen["turns"], seen["out"] = kw["turns"], real(*args, **kw)
+        return seen["out"]
+    monkeypatch.setattr(run.variants, "control_sets", spy)
+    assert run.main(["ablation", "--pattern", "double_bottom"], out_dir=out, universe=UNI) == 0
+    folder = out / "trial-002-double_bottom-recent"
+    led = {n: pd.read_csv(folder / n) for n in VARIANT_LEDGERS}
+    assert len(led["ledger-all_three.csv"]) > 0 and len(led["ledger-pattern_only.csv"]) > 0
+    for name, rows in led.items():
+        assert (rows["bars_held"] <= 20).all() and set(rows["target_mode"]) <= {"none"}, name
+    gated = led["ledger-all_three.csv"]
+    assert ((gated["trend_above_50"] == 0) & (gated["trend_stack_up"] == 0)
+            & (gated["trend_rs_spy"] < 0)).all()
+    drop = {"variant"}
+    pd.testing.assert_frame_equal(led["ledger-trend_only.csv"].drop(columns=drop),
+                                  led["ledger-regime_trend.csv"].drop(columns=drop))
+    assert set(seen["turns"]) == set(UNI) and all(seen["turns"].values())
+    text = (folder / "report.md").read_text(encoding="utf-8")
+    assert "pattern_only, after the break of the middle peak" in text
+    assert re.search(r"Signals found: [1-9]\d*\. With each stock's days shuffled", text)
+    assert json.loads((out / "trials.jsonl").read_text().splitlines()[-1])[
+        "pattern"] == "double_bottom"
+
+
+def test_the_other_row_really_enters_at_the_break(out, loose, monkeypatch):
+    loose["double"] = {**loose["double"], "tolerance_pct": 8.0}
+    entered, simulate = [], run.simulate
+
+    def spy(entries, *args, **kw):
+        assert "move" not in kw
+        entered.append([(e.symbol, e.date) for e in entries])
+        return simulate(entries, *args, **kw)
+    monkeypatch.setattr(run, "simulate", spy)
+    run.main(["ablation", "--pattern", "double_bottom"], out_dir=out, universe=UNI)
+    # pattern_only, its other row, trend_only, regime_trend, all_three, its other row
+    assert len(entered) == 6
+    assert 0 < len(entered[1]) <= len(entered[0]) and set(entered[1]) != set(entered[0])

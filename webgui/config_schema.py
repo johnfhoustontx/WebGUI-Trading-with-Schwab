@@ -1840,6 +1840,10 @@ _PATTERN_LAB = ConfigFile(
             Field("double.quiet_bars", "A comparison stock turned within",
                   "From an ordinary low, with no double bottom of its own.",
                   kind="int", unit="days", min=0, max=250, step=1),
+            Field("double.break_limit", "Other entry: wait for the break up to",
+                  "A close above the peak between the lows. Reported beside the main "
+                  "result, which does not use it.", kind="int", unit="days", min=0,
+                  max=250, step=1),
         )),
         Section("Entry and exits", "Entries fill at the next day's open.", (
             Field("entry.max_gap_atr", "Skip an open this far above the signal",
@@ -1897,6 +1901,9 @@ _PATTERN_LAB = ConfigFile(
             Field("control.min_matches", "Fewest stocks for a match", "A trade with "
                   "fewer is left out of the comparison.", kind="int", min=1,
                   max=1000, step=1),
+            Field("chance.shuffles", "Shuffled counts in the report",
+                  "Each stock's days are put in random order this many times, to show how "
+                  "many signals luck alone makes.", kind="int", min=1, max=1000, step=1),
             Field("verdict.min_trades", "Fewest matched trades for a verdict", "",
                   kind="int", min=1, max=100000, step=10),
             Field("verdict.control_percentile", "Must beat this share of control "

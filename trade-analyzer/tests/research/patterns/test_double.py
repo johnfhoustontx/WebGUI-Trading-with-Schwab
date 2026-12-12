@@ -6,6 +6,7 @@ import pytest
 from research.patterns import double, run, signals, swings
 from research.patterns import indicators as ind
 from research.patterns.causal import assert_causal, truncate_frame
+from research.patterns.simulate import Entry
 
 
 def drawn(*points):
@@ -120,3 +121,26 @@ def test_a_double_top_cannot_be_run_yet(tmp_path, capsys):
         run.main(["ablation", "--pattern", "double_top"], out_dir=tmp_path, universe={})
     assert "invalid choice" in capsys.readouterr().err
     assert "double_top" not in signals.REGISTRY
+
+
+# ── the other row: wait for the close above the middle peak ─────────────────────────
+def entry(f, pos, peak):
+    return Entry(date=f.index[pos], symbol="AAA", variant="all_three", pattern="double_bottom",
+                 entry_ref=float(f["close"].iloc[pos]), invalidation=99.0, measured_move=None,
+                 features={"pat_peak": peak, "trend_atr": 2.0})
+
+
+@pytest.mark.parametrize("days, kept", [(0, True), (1, True), (20, True), (21, False)])
+def test_a_break_counts_from_the_signal_s_own_close_for_twenty_sessions(cfg, days, kept):
+    close = np.full(60, 105.0)
+    close[10 + days:] = 110.5
+    f = frame(close)
+    got = double.after_break([entry(f, 10, 110.0)], {"AAA": f}, cfg)
+    assert [(e.date, e.entry_ref) for e in got] == (
+        [(f.index[10 + days], 110.5)] if kept else [])
+    assert all(e.features["trend_atr"] == 2.0 for e in got)
+
+
+def test_a_close_at_the_peak_is_no_break(cfg):
+    f = frame(np.full(60, 110.0))
+    assert double.after_break([entry(f, 10, 110.0)], {"AAA": f}, cfg) == []

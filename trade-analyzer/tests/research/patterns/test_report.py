@@ -3,7 +3,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from research.patterns import regime, report
+from research.patterns import config, regime, report, rules
 
 GOOD = {"n": 150, "win_rate": 0.5, "avg_r": 0.5, "expectancy_r": 0.40,
         "max_drawdown_r": 5.0, "mean_ret": 0.02, "mean_excess_ret": 0.01}
@@ -101,6 +101,8 @@ def a_run(survivorship_free=False, pattern="bull_flag", window="recent", **chang
     empty = {k: None for k in GOOD} | {"n": 0}
     return {
         "pattern": pattern, "window": window,
+        "rules": rules.for_pattern(pattern, config.DEFAULTS),
+        "chance": {"found": 2392, "shuffled": [2300, 2360, 2440]},
         "meta": {"source": "schwab", "fetched": "2026-12-12", "adjusted": "split",
                  "survivorship_free": survivorship_free, "years": 5, "key": "abc",
                  "symbols_requested": 180, "symbols_returned": 171,
@@ -175,3 +177,26 @@ def test_regime_plot_is_self_contained():
     for label in regime.LABELS:
         assert label in page
     assert page.count("<rect") >= 4 and "2024" in page
+
+
+def test_a_double_bottom_report_says_what_it_was_compared_with():
+    text = report.render_report(a_run(pattern="double_bottom"))
+    assert text.startswith("# Double bottom ablation")
+    assert ("similar stocks that turned up from an ordinary low in the 5 sessions to that "
+            "date, with no double bottom of their own") in text
+    assert ("The market label is not a filter for this pattern, so regime_trend repeats "
+            "trend_only.") in text
+    assert "flag" not in text and "dip" not in text.lower()
+
+
+def test_the_first_two_reports_keep_their_comparison_and_their_filter():
+    for pattern, name in (("bull_flag", "bull flag"), ("pullback", "pullback")):
+        text = report.render_report(a_run(pattern=pattern))
+        assert f"similar stocks with no recent {name}, each on" in text
+        assert "not a filter" not in text and "ordinary" not in text
+
+
+def test_every_report_says_how_many_shapes_luck_makes():
+    for pattern in ("bull_flag", "pullback", "double_bottom"):
+        assert ("Signals found: 2392. With each stock's days shuffled: lowest 2300, average "
+                "2367, highest 2440 of 3.") in report.render_report(a_run(pattern=pattern))

@@ -59,6 +59,7 @@ min_apart = 22             # more sessions apart than this ...
 max_apart = 126            # ... and at most this many
 hold_bars = 20             # sold at this close, counting the entry day as the first
 quiet_bars = 5             # a control turned from an ordinary low within this many days
+break_limit = 20           # the other row: days to wait for a close above the middle peak
 
 [entry]
 max_gap_atr = 1.0
@@ -95,6 +96,9 @@ draws = 200
 seed = 20261212
 nearest = 20
 min_matches = 5
+
+[chance]
+shuffles = 10              # the report also counts signals with each stock's days shuffled
 
 [verdict]
 min_trades = 100

@@ -23,9 +23,9 @@ for _p in (str(_ROOT / "trade-analyzer"), str(_ROOT)):
 import pandas as pd                                                     # noqa: E402
 
 from repo_paths import PATTERN_LAB_DATA                                  # noqa: E402
-from research.patterns import (bars, bull_flag, config, double, pullback,  # noqa: E402,F401
-                               regime, report, rules, seal, signals,     # (patterns register)
-                               trend, variants)
+from research.patterns import (bars, bull_flag, chance,          # noqa: E402,F401
+                               config, double, pullback,         # (patterns register)
+                               regime, report, rules, seal, signals, trend, variants)
 from research.patterns.simulate import simulate                          # noqa: E402
 
 LOG = "trials.jsonl"
@@ -122,8 +122,11 @@ def ablation(snap, cfg, out_dir, universe, pattern):
 
     def trades(entries, **modes):
         """Signals from the warm-up are left out here, for every variant alike."""
-        return simulate([e for e in entries if e.date >= start], stocks, trends,
-                        labels, index_frame, cfg, **{"rules": plain, **modes})
+        entries = [e for e in entries if e.date >= start]
+        if move := modes.pop("move", None):
+            entries = move(entries, stocks, cfg)
+        return simulate(entries, stocks, trends, labels, index_frame, cfg,
+                        **{"rules": plain, **modes})
 
     cells, secondary, ledgers = {}, {}, {}
     for name in variants.VARIANTS:
@@ -142,10 +145,13 @@ def ablation(snap, cfg, out_dir, universe, pattern):
     before = report.count_trials(log)
     folder = out_dir / f"trial-{before + 1:03d}-{pattern}-{window}"
     folder.mkdir(exist_ok=True)          # left by a run that broke before it was logged
-    run = {"pattern": pattern, "window": window, "meta": snap.meta, "config_hash": config.config_hash(cfg, pattern),
+    run = {"pattern": pattern, "window": window, "rules": plain,
+           "meta": snap.meta, "config_hash": config.config_hash(cfg, pattern),
            "git_commit": _git_commit(), "trials_before": before,
            "variants": cells, "secondary": secondary, "controls": controls, "matched": matched,
            "verdict": verdict,
+           "chance": {"found": sum(s.date >= start for sigs in found.values() for s in sigs),
+                      "shuffled": chance.counts(pattern, stocks, start, cfg)},
            "ledger_hashes": {k: report.ledger_hash(v) for k, v in ledgers.items()}}
     for name, ledger in ledgers.items():
         _write_csv(folder / f"ledger-{name}.csv", ledger)

@@ -5,6 +5,8 @@ the only planned difference between the two sides.
 """
 from dataclasses import dataclass, replace
 
+from research.patterns import double
+
 
 @dataclass(frozen=True)
 class TradeRules:
@@ -33,12 +35,13 @@ def for_pattern(name, cfg):
 
 
 def secondary(name, cfg):
-    """Rows the verdict does not read: title to keyword arguments for ``simulate``."""
+    """Rows the verdict does not read: title to keyword arguments for ``simulate``,
+    and under ``move`` a function that first moves or drops the entries."""
     if name == "pullback":
         p = cfg["pullback"]
         return {f"first close above the {p['exit_ma']}-day average": {"rules": replace(
             for_pattern(name, cfg), hold_bars=p["exit_ma_limit"], exit_ma=p["exit_ma"])}}
     if name == "double_bottom":
-        return {}
+        return {"after the break of the middle peak": {"move": double.after_break}}
     return {"pattern stop": {"stop_mode": "pattern"},
             "measured move": {"target_mode": "measured_move"}}

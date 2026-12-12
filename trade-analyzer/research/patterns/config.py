@@ -31,7 +31,7 @@ DEFAULTS = {
     "pullback": {"rsi_period": 2, "rsi_max": 10.0, "hold_bars": 5, "quiet_bars": 5,
                  "exit_ma": 5, "exit_ma_limit": 10},
     "double": {"swing_atr": 1.5, "tolerance_pct": 1.5, "min_apart": 22, "max_apart": 126,
-               "hold_bars": 20, "quiet_bars": 5},
+               "hold_bars": 20, "quiet_bars": 5, "break_limit": 20},
     "entry": {"max_gap_atr": 1.0},
     "stop": {"mode": "atr", "atr_mult": 2.0},
     "target": {"mode": "r_multiple", "r_mult": 2.0},
@@ -42,6 +42,7 @@ DEFAULTS = {
     "costs": {"commission_per_share": 0.0, "slippage_bps": 5.0,
               "breakout_entry_slippage_bps": 15.0},
     "control": {"draws": 200, "seed": 20261212, "nearest": 20, "min_matches": 5},
+    "chance": {"shuffles": 10},
     "verdict": {"min_trades": 100, "control_percentile": 95.0},
 }
 
@@ -51,6 +52,7 @@ load, reset = toml_loader(PATTERN_LAB_TOML, DEFAULTS, label="pattern_lab.toml")
 # Each pattern's own table, read by no other pattern.
 PATTERN_TABLES = {"bull_flag": "bull_flag", "pullback": "pullback",
                   "double_bottom": "double", "double_top": "double"}
+REPORT_TABLES = ("chance",)           # change what a report says, and no trade
 
 
 def _plain(value):
@@ -64,10 +66,10 @@ def _plain(value):
 
 def config_hash(cfg, pattern=None) -> str:
     """A short digest of every value, whatever order the tables came in. With a
-    ``pattern``, the other patterns' tables are left out: adding one must not make an
+    ``pattern``, the other patterns' tables and the report's are left out: adding one must not make an
     earlier result look like a run on other settings."""
     if pattern is not None:
-        others = set(PATTERN_TABLES.values()) - {PATTERN_TABLES[pattern]}
+        others = {*PATTERN_TABLES.values(), *REPORT_TABLES} - {PATTERN_TABLES[pattern]}
         cfg = {k: v for k, v in cfg.items() if k not in others}
     blob = json.dumps(_plain(cfg), sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(blob.encode("utf-8")).hexdigest()[:16]

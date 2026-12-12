@@ -3,6 +3,8 @@
 ``shapes`` finds it either way up. Only the bottom is registered: the simulator can only
 buy, so a double top would be traded the wrong way round.
 """
+from dataclasses import replace
+
 from research.patterns import indicators as ind
 from research.patterns import swings
 from research.patterns.signals import Signal, register
@@ -56,4 +58,19 @@ def detect(symbol, frame, cfg):
                       "gap_pct": float((close[second] / close[first] - 1) * 100),
                       "depth_atr": float((peak - low) / atr[known]),
                       "peak": float(peak)}))
+    return out
+
+
+def after_break(entries, bars, cfg):
+    """The textbook's later entry: each signal moved to the first close above the middle
+    peak, from its own close to ``break_limit`` sessions on, or dropped. The trend was
+    judged on the signal's date and is not judged again."""
+    out = []
+    for entry in entries:
+        close = bars[entry.symbol]["close"]
+        pos = close.index.get_loc(entry.date)
+        near = close.iloc[pos:pos + cfg["double"]["break_limit"] + 1]
+        above = near[near > entry.features["pat_peak"]]
+        if len(above):
+            out.append(replace(entry, date=above.index[0], entry_ref=float(above.iloc[0])))
     return out
