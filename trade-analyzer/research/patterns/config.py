@@ -29,7 +29,7 @@ DEFAULTS = {
                   "flag_min_bars": 3, "flag_max_bars": 15, "volume_ma": 20,
                   "tight_bars": 3, "cooldown_bars": 10},
     "pullback": {"rsi_period": 2, "rsi_max": 10.0, "hold_bars": 5, "quiet_bars": 5,
-                 "exit_ma": 5, "exit_ma_limit": 10, "entry_slippage_bps": 5.0},
+                 "exit_ma": 5, "exit_ma_limit": 10},
     "entry": {"max_gap_atr": 1.0},
     "stop": {"mode": "atr", "atr_mult": 2.0},
     "target": {"mode": "r_multiple", "r_mult": 2.0},
@@ -46,7 +46,23 @@ DEFAULTS = {
 load, reset = toml_loader(PATTERN_LAB_TOML, DEFAULTS, label="pattern_lab.toml")
 
 
-def config_hash(cfg) -> str:
-    """A short digest of every value, whatever order the tables came in."""
-    blob = json.dumps(cfg, sort_keys=True, separators=(",", ":"))
+PATTERN_TABLES = ("bull_flag", "pullback")         # each read by its own pattern alone
+
+
+def _plain(value):
+    """45 and 45.0 are the same setting; True is not 1."""
+    if isinstance(value, dict):
+        return {k: _plain(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_plain(v) for v in value]
+    return float(value) if isinstance(value, int) and not isinstance(value, bool) else value
+
+
+def config_hash(cfg, pattern=None) -> str:
+    """A short digest of every value, whatever order the tables came in. With a
+    ``pattern``, the other patterns' tables are left out: adding one must not make an
+    earlier result look like a run on other settings."""
+    if pattern is not None:
+        cfg = {k: v for k, v in cfg.items() if k == pattern or k not in PATTERN_TABLES}
+    blob = json.dumps(_plain(cfg), sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(blob.encode("utf-8")).hexdigest()[:16]

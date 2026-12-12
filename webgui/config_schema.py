@@ -1728,7 +1728,8 @@ _PATTERN_LAB = ConfigFile(
             "log.",
     sections=(
         Section("Price data", "The daily bars the study fetches once and keeps.", (
-            Field("data.years", "Years of trades", "", kind="int", unit="years",
+            Field("data.years", "Years of trades", "May not reach back into the "
+                  "sealed years.", kind="int", unit="years",
                   min=1, max=15, step=1),
             Field("data.warmup_bars", "Warm-up before the first trade",
                   "Older bars kept only so the averages and the market label are "
@@ -1821,8 +1822,6 @@ _PATTERN_LAB = ConfigFile(
                   kind="int", unit="days", min=2, max=200, step=1),
             Field("pullback.exit_ma_limit", "Other exit: longest hold", "",
                   kind="int", unit="days", min=1, max=250, step=1),
-            Field("pullback.entry_slippage_bps", "Slippage on entry",
-                  "In hundredths of a percent.", min=0, max=500, step=1),
         )),
         Section("Entry and exits", "Entries fill at the next day's open.", (
             Field("entry.max_gap_atr", "Skip an open this far above the signal",
@@ -1833,7 +1832,7 @@ _PATTERN_LAB = ConfigFile(
             Field("stop.atr_mult", "Stop distance", "In average true ranges.",
                   min=0.1, max=20, step=0.1),
             Field("target.mode", "Target", "r_multiple: a multiple of the risk. "
-                  "measured_move: the pole's height.",
+                  "measured_move: the pole's height. A pullback has no target.",
                   kind="choice", choices=("r_multiple", "measured_move")),
             Field("target.r_mult", "Target distance", "In multiples of the risk.",
                   min=0.1, max=50, step=0.1),
@@ -1844,7 +1843,8 @@ _PATTERN_LAB = ConfigFile(
                   "In average true ranges below the close.",
                   min=0.1, max=20, step=0.1),
         )),
-        Section("Longest hold", "By the market's condition at entry.", (
+        Section("Longest hold", "By the market's condition at entry. A pullback is "
+                "held for its own number of days instead.", (
             Field("time_limit_bars.trend_up_quiet", "Rising and quiet", "",
                   kind="int", unit="bars", min=1, max=250, step=1),
             Field("time_limit_bars.trend_up_volatile", "Rising and volatile", "",
@@ -1864,8 +1864,8 @@ _PATTERN_LAB = ConfigFile(
                   kind="money", unit="$", min=0, max=1, step=0.001),
             Field("costs.slippage_bps", "Slippage per side",
                   "In hundredths of a percent.", min=0, max=500, step=1),
-            Field("costs.breakout_entry_slippage_bps", "Slippage on a pattern entry",
-                  "In hundredths of a percent.", min=0, max=500, step=1),
+            Field("costs.breakout_entry_slippage_bps", "Slippage on a bull flag entry",
+                  "In hundredths of a percent. A pullback pays the normal slippage.", min=0, max=500, step=1),
         )),
         Section("Control and verdict", "Each real trade is compared with other "
                 "stocks on the same date that were also in an uptrend and had no "

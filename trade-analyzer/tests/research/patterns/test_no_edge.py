@@ -61,7 +61,6 @@ def one_market(seed, stocks, days, cfg, pattern="bull_flag"):
 
 def no_cost(cfg):
     cfg["costs"].update(slippage_bps=0.0, breakout_entry_slippage_bps=0.0)
-    cfg["pullback"]["entry_slippage_bps"] = 0.0
     return cfg
 
 

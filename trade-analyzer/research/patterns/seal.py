@@ -1,7 +1,7 @@
 """The gate on the sealed years: opened once per pattern, after a pass on the recent ones.
 
 The trial log decides, so nothing here can be switched. It guards against a mistake,
-not against someone editing the log.
+not against someone editing the log or the sealed dates.
 """
 import json
 import pathlib
@@ -10,9 +10,11 @@ import pathlib
 def _trials(path, pattern):
     path = pathlib.Path(path)
     lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
-    # Trial 1 was written before a trial named its pattern and its window.
-    records = [{"pattern": "bull_flag", "window": "recent", **json.loads(x)}
-               for x in lines if x.strip()]
+    # Trial 1 was written before a trial named its pattern and its window, and its
+    # hash covered the whole file, so it can match no later one: see ``refusal``.
+    records = [json.loads(x) for x in lines if x.strip()]
+    records = [{"pattern": "bull_flag", "window": "recent", "old": "pattern" not in r, **r}
+               for r in records]
     return [r for r in records if r["pattern"] == pattern]
 
 
@@ -24,7 +26,7 @@ def refusal(log_path, pattern, config_hash):
     mine = _trials(log_path, pattern)
     if any(r["window"] == "sealed" for r in mine):
         return f"The sealed years were already opened for {pattern}, and they open only once."
-    same = [r for r in mine if r["config_hash"] == config_hash]
+    same = [r for r in mine if r["old"] or r["config_hash"] == config_hash]
     if not same:
         return (f"The sealed years stay shut: {pattern} has not been run on the recent "
                 "years with these settings.")

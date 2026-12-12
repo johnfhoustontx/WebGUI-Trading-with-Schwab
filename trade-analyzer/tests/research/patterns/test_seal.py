@@ -49,3 +49,10 @@ def test_opened_by_a_pass_with_these_settings(tmp_path, others):
 def test_trial_1_counts_as_a_recent_bull_flag_run(tmp_path):
     path = write(tmp_path, [{**TRIAL_1, "adds_edge": True}])
     assert seal.refusal(path, "bull_flag", "h0") is None
+
+
+def test_trial_1_s_fail_counts_whatever_the_settings_hash_to_now(tmp_path):
+    """It was logged before the hash was per pattern, so its hash matches nothing."""
+    path = write(tmp_path, [TRIAL_1, rec(pattern="bull_flag")])
+    assert seal.refusal(path, "bull_flag", "h1")
+    assert seal.refusal(write(tmp_path, [TRIAL_1, rec()]), "pullback", "h1") is None

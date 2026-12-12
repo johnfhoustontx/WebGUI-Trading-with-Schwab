@@ -27,3 +27,30 @@ def test_config_hash_is_stable_and_order_free():
     assert config.config_hash(a) == config.config_hash(b)
     assert config.config_hash(a) != config.config_hash({"x": 2, "y": {"b": 2, "a": 3}})
     assert len(config.config_hash(a)) == 16
+
+
+def test_the_hash_for_a_pattern_leaves_out_the_other_patterns(cfg):
+    """Adding a pattern must not make the gate forget how an earlier one did."""
+    was = config.config_hash(cfg, "bull_flag")
+    cfg["pullback"]["rsi_max"] = 7.0
+    assert config.config_hash(cfg, "bull_flag") == was
+    del cfg["pullback"]
+    assert config.config_hash(cfg, "bull_flag") == was
+    cfg["bull_flag"]["max_retrace"] = 0.4
+    assert config.config_hash(cfg, "bull_flag") != was
+
+
+def test_the_hash_for_a_pattern_still_covers_the_shared_settings(cfg):
+    was = config.config_hash(cfg, "pullback")
+    cfg["regime"]["breadth_min"] = 40.0
+    assert config.config_hash(cfg, "pullback") != was
+
+
+def test_a_whole_number_hashes_the_same_however_it_is_written():
+    assert config.config_hash({"a": {"b": 45}}) == config.config_hash({"a": {"b": 45.0}})
+    assert config.config_hash({"a": [1, True]}) != config.config_hash({"a": [1, 1]})
+
+
+def test_every_pattern_has_its_own_table():
+    from research.patterns import bull_flag, pullback, signals  # noqa: F401  (register)
+    assert set(config.PATTERN_TABLES) == set(signals.REGISTRY) <= set(config.DEFAULTS)

@@ -82,7 +82,8 @@ trades as a secondary row. The verdict does not read it.
 ### Why costs are now equal
 
 Trial 1 charged the flag 15 basis points to enter, because a breakout is bought into
-a rush, and its control 5. A dip is bought at an ordinary open, so both sides pay 5.
+a rush, and its control 5. A dip is bought at an ordinary open, so both sides pay 5. Both read
+the one setting, `costs.slippage_bps`, so they cannot drift apart.
 
 ### Which stocks may be a control
 
@@ -111,6 +112,10 @@ The same four checks and thresholds as trial 1, on each window separately:
 | Recent passes, sealed fails | Not confirmed. Treated as no edge |
 | Both pass | Edge measured, as an upper bound |
 
+A recent run whose trades would reach the sealed years is refused, so raising the
+years of trades cannot open them. A pattern's settings are compared without the
+other patterns' tables, so adding a pattern does not make an earlier fail forgotten.
+
 Requiring both makes a lucky pass much rarer. It also makes it easier to miss a small
 real edge, which is the side to err on here.
 
@@ -128,6 +133,11 @@ late for a full one, which only blanks a sector figure the uptrend test does not
 - **Earnings.** A dip caused by a bad report may behave differently. There are no past
   earnings dates in the study, so the two kinds are mixed.
 - **Dividends** are left out of returns, as in trial 1.
+- **The 5% bar is nearer 7%.** On about 1,500 made-up markets with no edge the pullback
+  beat its control 7% of the time, with no lean either way. Read a narrow pass so.
+- **To settle before the sealed years are fetched:** a stock whose close moves more
+  than 45% in a day is left out as a suspected split. March 2020 may have real falls
+  that large, and leaving those stocks out would flatter a dip rule.
 
 A pass leads only to step 2 of the parent design's Trade Ideas decision (tag ideas
 and compare them). It does not change how ideas are picked.
@@ -144,7 +154,7 @@ and compare them). It does not change how ideas are picked.
 | `run.py` | `fetch --window sealed`, `ablation --pattern pullback --window recent`. The sealed window is refused unless the trial log holds a recent-window pass for the same pattern and settings, and refused a second time once it has been run |
 | `report.py` | Title and wording from the pattern's name; the trial log records the pattern and the window |
 | Output | Each run writes to its own folder, `trial-002-pullback-recent/`, so it cannot overwrite an earlier report. Trial 1's files stay where they are |
-| `config/pattern_lab.toml` | A `[pullback]` table: `rsi_period` 2, `rsi_max` 10, `hold_bars` 5, `quiet_bars` 5, `exit_ma` 5, `exit_ma_limit` 10, `entry_slippage_bps` 5; `[sealed] start` and `end` |
+| `config/pattern_lab.toml` | A `[pullback]` table: `rsi_period` 2, `rsi_max` 10, `hold_bars` 5, `quiet_bars` 5, `exit_ma` 5, `exit_ma_limit` 10; `[sealed] start` and `end` |
 | Settings → Configuration | The new values under "Pattern research" |
 
 ## Tests that matter

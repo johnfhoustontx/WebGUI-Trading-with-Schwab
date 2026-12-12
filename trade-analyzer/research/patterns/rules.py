@@ -20,8 +20,8 @@ def for_pattern(name, cfg):
         return TradeRules(None, True, cfg["costs"]["breakout_entry_slippage_bps"],
                           cfg["bull_flag"]["cooldown_bars"])
     if name == "pullback":
-        p = cfg["pullback"]
-        return TradeRules(p["hold_bars"], False, p["entry_slippage_bps"], p["quiet_bars"])
+        p = cfg["pullback"]              # bought at an ordinary open, like its control
+        return TradeRules(p["hold_bars"], False, cfg["costs"]["slippage_bps"], p["quiet_bars"])
     raise ValueError(f"no trade rules for {name}")
 
 

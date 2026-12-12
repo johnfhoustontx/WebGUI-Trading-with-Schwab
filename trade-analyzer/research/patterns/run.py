@@ -53,6 +53,17 @@ def _write_csv(path, frame):
     _write(path, frame.to_csv(index=False, float_format="%.10g", lineterminator="\n"))
 
 
+def _reaches_sealed(trade_start, cfg):
+    """Say so when a recent window would trade in the sealed years. Warm-up bars from
+    them are fine: they never trade."""
+    end = cfg["sealed"]["end"]
+    if pd.Timestamp(trade_start) > pd.Timestamp(end):
+        return False
+    print(f"Trades from {pd.Timestamp(trade_start).date()} would reach the sealed years, which "
+          f"end on {end}. Lower data.years, and fetch again if this file was made with more.")
+    return True
+
+
 def fetch(cfg, source, out_dir, universe, today, window):
     index = cfg["data"]["index_symbol"]
     symbols = sorted({*universe, *universe.values(), index})
@@ -130,7 +141,7 @@ def ablation(snap, cfg, out_dir, universe, pattern):
     before = report.count_trials(log)
     folder = out_dir / f"trial-{before + 1:03d}-{pattern}-{window}"
     folder.mkdir(exist_ok=True)          # left by a run that broke before it was logged
-    run = {"pattern": pattern, "window": window, "meta": snap.meta, "config_hash": config.config_hash(cfg),
+    run = {"pattern": pattern, "window": window, "meta": snap.meta, "config_hash": config.config_hash(cfg, pattern),
            "git_commit": _git_commit(), "trials_before": before,
            "variants": cells, "secondary": secondary, "controls": controls, "matched": matched,
            "verdict": verdict,
@@ -167,13 +178,17 @@ def main(argv=None, *, source=None, out_dir=None, universe=None, today=None):
     if universe is None:
         from research.universe import EXPANDED as universe
     if args.window == "sealed":
-        why = seal.refusal(out_dir / LOG, args.pattern, config.config_hash(cfg))
+        why = seal.refusal(out_dir / LOG, args.pattern,
+                           config.config_hash(cfg, args.pattern))
         if why:
             print(why)
             return 1
     if args.command == "fetch":
-        return fetch(cfg, source or bars.SchwabBars(), out_dir, universe,
-                     today or datetime.date.today(), args.window)
+        today = today or datetime.date.today()
+        start, _ = bars.trade_window(args.window, cfg, today)
+        if args.window == "recent" and _reaches_sealed(start, cfg):
+            return 1
+        return fetch(cfg, source or bars.SchwabBars(), out_dir, universe, today, args.window)
     path = args.snapshot or bars.latest_snapshot(out_dir, args.window)
     if path is None:
         print(f"No {args.window} snapshot in {out_dir}: run the fetch command first.")
@@ -186,6 +201,8 @@ def main(argv=None, *, source=None, out_dir=None, universe=None, today=None):
     held = snap.meta.get("window", "recent")
     if held != args.window:
         print(f"This snapshot holds the {held} years, not the {args.window} ones.")
+        return 1
+    if held == "recent" and _reaches_sealed(snap.meta["trade_start"], cfg):
         return 1
     if args.command == "regime-plot":
         return regime_plot(snap, cfg, out_dir, universe)

@@ -97,7 +97,7 @@ def snapshot_key(symbols, years, warmup_bars, source):
     return hashlib.sha256(blob.encode("utf-8")).hexdigest()[:16]
 
 
-def _window(name, cfg, today):
+def trade_window(name, cfg, today):
     """``(first trade date, last bar date or None)``."""
     if name == "sealed":
         return pd.Timestamp(cfg["sealed"]["start"]), pd.Timestamp(cfg["sealed"]["end"])
@@ -114,7 +114,7 @@ def build_snapshot(source, symbols, cfg, today: datetime.date, window="recent") 
     ``today`` is left out: it may still be forming."""
     dcfg = cfg["data"]
     years, warmup = dcfg["years"], dcfg["warmup_bars"]
-    start, end = _window(window, cfg, today)
+    start, end = trade_window(window, cfg, today)
     back = today.year - start.year + ((today.month, today.day) > (start.month, start.day))
     ask = back + math.ceil(warmup / BARS_PER_YEAR)
     with ThreadPoolExecutor(max_workers=FETCH_THREADS) as ex:

@@ -8,7 +8,7 @@ import subprocess
 import pandas as pd
 import pytest
 
-from research.patterns import bars, config, report, run
+from research.patterns import bars, config, report, rules, run, variants
 from tests.research.patterns.conftest import bars_frame
 from tests.research.patterns.test_bars import FakeSource
 
@@ -217,7 +217,7 @@ def opened(out, loose):
     loose["sealed"] = {"start": "2022-06-01", "end": "2023-10-19"}
     report.append_trial(out / "trials.jsonl", {
         "pattern": "pullback", "window": "recent", "adds_edge": True,
-        "config_hash": config.config_hash(loose)})
+        "config_hash": config.config_hash(loose, "pullback")})
     assert run.main(["fetch", "--pattern", "pullback", "--window", "sealed"],
                     source=FakeSource(frames()), out_dir=out, universe=UNI, today=TODAY) == 0
     return out
@@ -253,3 +253,46 @@ def test_a_snapshot_of_the_wrong_window_is_refused(opened, capsys):
         assert "sealed" in capsys.readouterr().out
     assert run.main([*SEALED, "--snapshot", recent], out_dir=opened, universe=UNI) == 1
     assert report.count_trials(opened / "trials.jsonl") == 2
+
+
+def test_a_recent_window_that_reaches_the_sealed_years_is_refused(out, loose, capsys):
+    """More years of trades, from Settings, must not open the sealed ones by the back door."""
+    files = sorted(p.name for p in out.iterdir())
+    loose["sealed"]["end"] = START                        # the first recent trade date
+    assert run.main(["fetch"], source=NeverAsked({}), out_dir=out, universe=UNI,
+                    today=TODAY) == 1
+    assert "sealed" in capsys.readouterr().out
+    # A file fetched with other settings is refused too, whatever the settings say now.
+    for command in ("ablation", "regime-plot"):
+        assert run.main([command], out_dir=out, universe=UNI) == 1
+        assert "sealed" in capsys.readouterr().out
+    assert sorted(p.name for p in out.iterdir()) == files
+    loose["sealed"]["end"] = "2023-10-19"                 # the day before is fine
+    assert run.main(["ablation"], out_dir=out, universe=UNI) == 0
+
+
+def test_the_shipped_windows_do_not_touch():
+    cfg = config.DEFAULTS
+    start = bars.trade_window("recent", cfg, datetime.date(2026, 12, 12))[0]
+    assert start > bars.trade_window("sealed", cfg, datetime.date(2026, 12, 12))[1]
+
+
+def test_the_run_trades_the_control_by_the_pattern_s_own_rules(out, loose, monkeypatch):
+    loose["control"]["min_matches"] = 1                   # six stocks never give five
+    seen, real = {}, variants.control_sets
+    traded, simulate = [], run.simulate
+
+    def control_spy(*args):
+        seen["rules"], seen["out"] = args[-1], real(*args)
+        return seen["out"]
+
+    def simulate_spy(*args, **kw):
+        traded.append(kw["rules"])
+        return simulate(*args, **kw)
+    monkeypatch.setattr(run.variants, "control_sets", control_spy)
+    monkeypatch.setattr(run, "simulate", simulate_spy)
+    assert run.main(["ablation", "--pattern", "pullback"], out_dir=out, universe=UNI) == 0
+    own = rules.for_pattern("pullback", loose)
+    assert seen["rules"] == own and (seen["out"][0]["n"] > 0).all()
+    other = rules.secondary("pullback", loose)["first close above the 5-day average"]["rules"]
+    assert traded.count(own) == 4 and traded.count(other) == 2 and len(traded) == 6
