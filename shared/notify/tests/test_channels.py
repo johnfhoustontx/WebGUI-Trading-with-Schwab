@@ -869,3 +869,15 @@ def test_a_second_refusal_is_logged(monkeypatch, caplog):
 def test_send_settings_reads_its_range():
     from shared.notify import switches
     assert switches.send_settings() == {"retry_max_wait_sec": 5}
+
+
+def test_a_retry_decision_that_fails_is_logged_and_does_not_retry(caplog):
+    class Broken:
+        status_code = 429
+        headers = 5                                       # not a mapping
+
+        def json(self):
+            return {}
+    with caplog.at_level("WARNING"):
+        assert ch._retry_wait(Broken()) is None
+    assert "Retry decision failed" in caplog.text and "AttributeError" in caplog.text

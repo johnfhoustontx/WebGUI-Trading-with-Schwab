@@ -409,7 +409,8 @@ def _retry_wait(resp):
         if not 0 <= wait <= cap:
             return None
         return wait
-    except Exception:  # noqa: BLE001 — a retry decision must never break a send
+    except Exception as exc:  # noqa: BLE001 — a retry decision must never break a send
+        log.warning("Retry decision failed, so the send is not retried (%s)", _why(exc))
         return None
 
 
