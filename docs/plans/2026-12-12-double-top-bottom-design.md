@@ -1,7 +1,8 @@
 # Double bottom and double top: design for the third and fourth pattern tests
 
-**Date:** 2026-12-12 · **Status:** PROPOSED, waiting for the operator's approval. Nothing is
-built and no result has been seen.
+**Date:** 2026-12-12 · **Status:** APPROVED by the operator on 2026-12-12, the
+double bottom first ([plan](2026-12-12-double-bottom-plan.md)). Nothing is built and no
+result has been seen.
 **Builds on:** the [pattern pipeline design](2026-12-12-pattern-regime-trend-pipeline-design.md)
 and the [pullback design](2026-12-12-pullback-pattern-design.md). Trials 1 and 2 found
 no measured edge.
