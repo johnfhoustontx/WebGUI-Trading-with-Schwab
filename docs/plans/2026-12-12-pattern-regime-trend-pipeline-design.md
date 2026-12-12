@@ -1,6 +1,7 @@
 # Pattern, regime and trend pipeline: design
 
-**Date:** 2026-12-12 · **Status:** APPROVED by the operator on 2026-12-12. Nothing is built.
+**Date:** 2026-12-12 · **Status:** slice 1 built and run on 2026-12-12. Trial 1: **no measured
+edge for the bull flag** ([result](#result-of-trial-1-2026-12-12)).
 **Source:** the operator's spec "Pattern, regime and trend strategy pipeline:
 implementation spec" (kept outside the repo; its rules are restated here so this
 document stands alone).
@@ -513,7 +514,49 @@ It is reconsidered in this order, each step only if the one before it holds:
    trades (call debit spreads, put credit spreads), as a tie-breaker or a small
    addition to the score.
 
-If step 1 fails, the bull flag stays out. Another pattern starts again at step 1.
+Step 1 failed on 2026-12-12 (below), so the bull flag stays out. Another pattern
+starts again at step 1.
+
+## Result of trial 1 (2026-12-12)
+
+**No measured edge.** The primary run, with the shipped settings (config
+`fbeb32c26559b806`, code `b314d65`, snapshot `93ee00a6b40d510a`): 182 of 186
+symbols, trades from 2021-12-12 to 2026-12-11.
+
+| Check, fixed before the run | Result | Passed |
+|---|---|---|
+| Positive expectancy after costs | -0.08 R per trade | no |
+| Positive mean excess over the index | -0.23% per trade | no |
+| Beats the matched control | -0.08 R; the bar was 0.03 R, the control's median -0.07 R | no |
+| At least 100 matched trades | 296 | yes |
+
+| Variant | Trades | Win rate | Net R | Excess over index |
+|---|---:|---:|---:|---:|
+| pattern_only | 823 | 43% | -0.03 | -0.24% |
+| trend_only | 3,021 | 45% | 0.01 | -0.30% |
+| regime_trend | 1,629 | 41% | -0.01 | -0.39% |
+| all_three | 296 | 39% | -0.08 | -0.23% |
+
+Checked outside the study's code, the same day:
+
+- All 296 trades were replayed independently and agree.
+- 62 of about 228,000 traded-window bars have an open outside their own high and
+  low, nearly all on 2023-01-24 and 2023-06-05. None of the 296 was bought then.
+- The flag pays 10 bps more to enter than the control. With equal costs it makes
+  about -0.06 R, ahead of 58% of the control sets: still no pass.
+- Resampling whole months puts the mean between -0.23 and 0.07 R. That rules out a
+  large edge, not a tiny one.
+
+**What follows.**
+
+- Do not tune the flag's settings on this data until a version passes. Each try is
+  a trial, and enough of them pass by chance.
+- Flags in a falling market made 0.18 R over 140 trades. That is the best of many
+  cells, its interval spans zero (-0.12 to 0.42 R), most of it is the second half
+  of 2022, and trend_only made 0.11 R there too, so it may only be rebounds. It is
+  a hypothesis for new data, not a finding.
+- A different pattern may be tested on the same setup, with its rules written down
+  before its first run.
 
 ## Calls made here, for the operator to check
 

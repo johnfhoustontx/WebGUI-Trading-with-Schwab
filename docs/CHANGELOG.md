@@ -17,8 +17,10 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
   fixed before the first run, and a trial log. Settings in `config/pattern_lab.toml`
   (Settings → Configuration). `shared/ml/walkforward.purge` drops training items
   whose outcome overlaps the test window, for the later slices.
-- **Not done.** No real data has been fetched and no real run made: those need the
-  box. No service, page or order path changed.
+- **Result: no measured edge.** Trial 1 on five years of Schwab bars: 296 trades,
+  -0.08 R each after costs, behind SPY and no better than similar stocks with no flag
+  on the same dates. The bull flag stays out of Trade Ideas. Figures and checks are in
+  the design doc. No service, page or order path changed.
 - **Warm-up bars, before trial 1.** The first real fetch left the market label blank
   until January 2023, so 2022 could not be traded. The fetch now also keeps
   `data.warmup_bars` (300) older bars per stock; they feed the averages and the label
