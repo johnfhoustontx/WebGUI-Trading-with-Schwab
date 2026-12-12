@@ -1,0 +1,171 @@
+"""What a run says: metrics, the verdict fixed before the first run, the trial log,
+the Markdown report and the regime sanity plot."""
+import hashlib
+import html
+import itertools
+import json
+import pathlib
+
+import numpy as np
+import pandas as pd
+
+from research.patterns.regime import LABELS
+
+UPPER_BOUND = ("These figures are an upper bound: the universe holds only stocks "
+               "that survived.")
+CHECK_WORDS = {
+    "positive_expectancy": "Positive expectancy after costs",
+    "positive_excess": "Positive mean excess return over the index",
+    "beats_control": "Expectancy above the control threshold",
+    "enough_trades": "Enough trades",
+}
+COLOURS = {"trend_up_quiet": "#2e9e6b", "trend_up_volatile": "#d9a21b",
+           "range": "#8a94a6", "trend_down": "#c8503c"}
+
+
+def metrics(ledger):
+    """One variant's figures. A win is a trade that made money after costs; the
+    drawdown is on cumulative net R in exit order, starting from zero."""
+    if len(ledger) == 0:
+        return {"n": 0, **dict.fromkeys(("win_rate", "avg_r", "expectancy_r",
+                                         "max_drawdown_r", "mean_ret", "mean_excess_ret"))}
+    r = ledger["r_net"]
+    curve = np.concatenate([[0.0], ledger.sort_values(["exit_date", "symbol"])["r_net"].cumsum()])
+    return {"n": len(ledger), "win_rate": float((r > 0).mean()),
+            "avg_r": float(ledger["r_gross"].mean()), "expectancy_r": float(r.mean()),
+            "max_drawdown_r": float((np.maximum.accumulate(curve) - curve).max()),
+            "mean_ret": float(ledger["ret"].mean()),
+            "mean_excess_ret": float(ledger["excess_ret"].mean())}
+
+
+def by_group(ledger, key):
+    """``metrics`` per value of a column name, or of a Series lined up to it."""
+    return {str(k): metrics(g) for k, g in ledger.groupby(key)}
+
+
+def verdict(all_three, controls, vcfg):
+    """The four checks, all of which must hold. No reading is a failed check."""
+    draws = controls["mean_r_net"].dropna()
+    bar = float(np.percentile(draws, vcfg["control_percentile"])) if len(draws) else None
+    exp, excess = all_three["expectancy_r"], all_three["mean_excess_ret"]
+    checks = {
+        "positive_expectancy": exp is not None and exp > 0,
+        "positive_excess": excess is not None and excess > 0,
+        "beats_control": exp is not None and bar is not None and exp > bar,
+        "enough_trades": all_three["n"] >= vcfg["min_trades"],
+    }
+    return {"checks": checks, "control_threshold": bar, "adds_edge": all(checks.values())}
+
+
+def ledger_hash(ledger):
+    text = ledger.to_csv(index=False, float_format="%.10g", lineterminator="\n")
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def append_trial(path, record):
+    with open(path, "a", encoding="utf-8", newline="\n") as fh:
+        fh.write(json.dumps(record, sort_keys=True) + "\n")
+
+
+def count_trials(path):
+    path = pathlib.Path(path)
+    if not path.exists():
+        return 0
+    return sum(1 for line in path.read_text(encoding="utf-8").splitlines() if line.strip())
+
+
+# ── the Markdown report ──────────────────────────────────────────────────────
+def _num(v, scale=1.0, unit=""):
+    return "-" if v is None or not np.isfinite(v) else f"{v * scale:.2f}{unit}"
+
+
+def _table(first, rows):
+    out = [f"| {first} | Trades | Win rate | Average R | Expectancy (net R) | "
+           "Max drawdown (R) | Mean return | Mean excess over index |",
+           "|---|---:|---:|---:|---:|---:|---:|---:|"]
+    for name, m in rows:
+        out.append(
+            f"| {name} | {m['n']} | {_num(m['win_rate'], 100, '%')} | {_num(m['avg_r'])} | "
+            f"{_num(m['expectancy_r'])} | {_num(m['max_drawdown_r'])} | "
+            f"{_num(m['mean_ret'], 100, '%')} | {_num(m['mean_excess_ret'], 100, '%')} |")
+    return [*out, ""]
+
+
+def render_report(run):
+    meta, v, controls = run["meta"], run["verdict"], run["controls"]
+    first, last = meta["first"].values(), meta["last"].values()
+    out = ["# Bull flag ablation", "",
+           f"Source: {meta['source']}, fetched {meta['fetched']}, adjusted: "
+           f"{meta['adjusted']}. {meta['symbols_returned']} of "
+           f"{meta['symbols_requested']} symbols, {min(first, default='-')} to "
+           f"{max(last, default='-')}.", ""]
+    if not meta["survivorship_free"]:
+        out += [UPPER_BOUND, ""]
+    out += [f"**{'The bull flag adds edge' if v['adds_edge'] else 'No measured edge'} "
+            "on the primary run.**", ""]
+    out += [f"- {CHECK_WORDS[k]}: {'yes' if ok else 'no'}" for k, ok in v["checks"].items()]
+    draws = controls["mean_r_net"].dropna()
+    out += ["", f"This run follows {run['trials_before']} earlier trials. The more "
+            "trials, the more likely one passes by chance.", "",
+            "## The variants on the primary run", "",
+            *_table("Variant", [(k, c["primary"]) for k, c in run["variants"].items()]),
+            "## The matched control", "",
+            f"{len(controls)} random sets of no-pattern days in the same stocks. Their "
+            f"mean net R: median {_num(draws.median() if len(draws) else None)}, "
+            f"lowest {_num(draws.min() if len(draws) else None)}, highest "
+            f"{_num(draws.max() if len(draws) else None)}. The pattern must beat "
+            f"{_num(v['control_threshold'])}. Trades per set: "
+            f"{_num(controls['n'].mean())} on average, {_num(controls['dropped'].mean())} "
+            "left out.", "",
+            "## Other exits (the verdict does not read these)", "",
+            *_table("Variant", [(k, c["primary"]) for k, c in run["secondary"].items()])]
+    for name, cell in run["variants"].items():
+        out += [f"## {name}: by regime at entry and by exit year", "",
+                *_table("Regime", cell["by_regime"].items()),
+                *_table("Year", cell["by_year"].items())]
+        if cell["skipped"]:
+            out += ["Signals not traded: " + ", ".join(
+                f"{k} {n}" for k, n in sorted(cell["skipped"].items())) + ".", ""]
+    out += ["## Reproducing this run", "",
+            f"- Config {run['config_hash']}, code {run['git_commit']}, snapshot "
+            f"{meta['key']} of {meta['fetched']}"]
+    out += [f"- Ledger {k}: {h}" for k, h in run["ledger_hashes"].items()]
+    if meta["dropped"]:
+        out += ["- Symbols left out: " + ", ".join(
+            f"{s} ({why})" for s, why in sorted(meta["dropped"].items()))]
+    return "\n".join(out) + "\n"
+
+
+# ── the regime sanity plot ───────────────────────────────────────────────────
+def regime_plot_html(index_close, regime):
+    """One self-contained page: the index over bands coloured by regime, and the
+    days each label held per year."""
+    width, height = 1200, 420
+    labels = regime.reindex(index_close.index)
+    lo, hi = float(index_close.min()), float(index_close.max())
+    step, span = width / max(len(index_close), 1), (hi - lo) or 1.0
+
+    bands, pos = [], 0
+    for label, group in itertools.groupby(labels.where(labels.notna(), "")):
+        n = len(list(group))
+        if label:
+            bands.append(f'<rect x="{pos * step:.2f}" y="0" width="{n * step:.2f}" '
+                         f'height="{height}" fill="{COLOURS[label]}" fill-opacity="0.3"/>')
+        pos += n
+    points = " ".join(f"{(i + 0.5) * step:.2f},{height - (p - lo) / span * height:.2f}"
+                      for i, p in enumerate(index_close))
+    legend = " ".join(f'<span style="border-left:1em solid {COLOURS[x]};padding:0 1em 0 .4em">'
+                      f"{html.escape(x)}</span>" for x in LABELS)
+    days = pd.crosstab(labels.index.year, labels.to_numpy()).reindex(columns=LABELS, fill_value=0)
+    head = "".join(f"<th>{x}</th>" for x in LABELS)
+    body = "".join(f"<tr><td>{year}</td>" + "".join(f"<td>{n}</td>" for n in row) + "</tr>"
+                   for year, row in zip(days.index, days.to_numpy()))
+    return ("<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>Market regime</title>"
+            "<style>body{font-family:sans-serif;margin:2em}td,th{padding:.3em 1em;"
+            "text-align:right}</style></head><body><h1>Index by market regime</h1>"
+            f"<p>{legend}</p><svg viewBox=\"0 0 {width} {height}\" width=\"100%\">"
+            f"{''.join(bands)}<polyline points=\"{points}\" fill=\"none\" stroke=\"#111\" "
+            f"stroke-width=\"1.5\"/></svg><p>{index_close.index[0].date()} to "
+            f"{index_close.index[-1].date()}, {lo:.2f} to {hi:.2f}</p>"
+            f"<h2>Days per regime</h2><table><tr><th>Year</th>{head}</tr>{body}</table>"
+            "</body></html>")

@@ -1,0 +1,134 @@
+"""Metrics, the fixed verdict, the trial log, the report's words, the regime plot."""
+import numpy as np
+import pandas as pd
+import pytest
+
+from research.patterns import regime, report
+
+GOOD = {"n": 150, "win_rate": 0.5, "avg_r": 0.5, "expectancy_r": 0.40,
+        "max_drawdown_r": 5.0, "mean_ret": 0.02, "mean_excess_ret": 0.01}
+CONTROLS = pd.DataFrame({"draw": range(200), "n": 150, "mean_r_net": np.linspace(0.0, 0.2, 200),
+                         "mean_excess_ret": 0.001, "dropped": 0})
+VCFG = {"min_trades": 100, "control_percentile": 95.0}
+
+
+def ledger(r_net, r_gross, excess, exit, symbol=None, regime_at_entry="range"):
+    return pd.DataFrame({
+        "symbol": symbol or ["AAA"] * len(r_net), "r_net": r_net, "r_gross": r_gross,
+        "ret": excess, "excess_ret": excess, "exit_date": pd.to_datetime(exit),
+        "regime_at_entry": regime_at_entry}).astype({"r_net": float, "r_gross": float})
+
+
+def test_metrics_on_a_known_ledger():
+    led = ledger([1.0, -1.0, 2.0, -0.5], [1.1, -0.9, 2.1, -0.4], [0.02, -0.01, 0.03, 0.0],
+                 ["2026-01-05", "2026-01-06", "2026-01-07", "2026-01-08"])
+    m = report.metrics(led)
+    assert m["n"] == 4 and m["win_rate"] == 0.5
+    assert m["expectancy_r"] == pytest.approx(0.375) and m["avg_r"] == pytest.approx(0.475)
+    assert m["max_drawdown_r"] == pytest.approx(1.0)
+    assert m["mean_excess_ret"] == pytest.approx(0.01)
+
+
+def test_drawdown_counts_losses_from_the_start_and_follows_exit_order():
+    led = ledger([3.0, -1.0, -1.0], [0.0] * 3, [0.0] * 3,
+                 ["2026-01-09", "2026-01-05", "2026-01-06"])
+    assert report.metrics(led)["max_drawdown_r"] == pytest.approx(2.0)
+
+
+def test_metrics_of_an_empty_ledger():
+    m = report.metrics(ledger([], [], [], []))
+    assert m["n"] == 0 and m["expectancy_r"] is None and m["max_drawdown_r"] is None
+
+
+def test_by_group_splits_by_regime_and_by_exit_year():
+    led = ledger([1.0, 2.0], [1.0, 2.0], [0.0, 0.0], ["2025-12-30", "2026-01-02"])
+    assert report.by_group(led, "regime_at_entry")["range"]["n"] == 2
+    years = report.by_group(led, led["exit_date"].dt.year)
+    assert {k: v["expectancy_r"] for k, v in years.items()} == {"2025": 1.0, "2026": 2.0}
+
+
+def test_the_verdict_passes_only_when_all_four_hold():
+    v = report.verdict(GOOD, CONTROLS, VCFG)
+    assert v["adds_edge"] is True and all(v["checks"].values())
+    assert v["control_threshold"] == pytest.approx(0.19)
+
+
+@pytest.mark.parametrize("change, failed", [
+    ({"expectancy_r": -0.01}, {"positive_expectancy", "beats_control"}),
+    ({"mean_excess_ret": -0.001}, {"positive_excess"}),
+    ({"n": 99}, {"enough_trades"}),
+    ({"expectancy_r": 0.10}, {"beats_control"})])
+def test_each_check_can_fail_the_verdict(change, failed):
+    v = report.verdict({**GOOD, **change}, CONTROLS, VCFG)
+    assert {k for k, ok in v["checks"].items() if not ok} == failed
+    assert v["adds_edge"] is False
+
+
+def test_no_trades_or_no_controls_is_no_edge():
+    empty = report.metrics(ledger([], [], [], []))
+    assert report.verdict(empty, CONTROLS, VCFG)["adds_edge"] is False
+    v = report.verdict(GOOD, CONTROLS.assign(mean_r_net=np.nan), VCFG)
+    assert v["checks"]["beats_control"] is False and v["control_threshold"] is None
+
+
+def test_ledger_hash_changes_with_one_value_and_not_with_a_reload(tmp_path):
+    led = ledger([1.0, -1.0], [1.1, -0.9], [0.02, -0.01], ["2026-01-05", "2026-01-06"])
+    led.to_pickle(tmp_path / "x.pkl")
+    assert report.ledger_hash(pd.read_pickle(tmp_path / "x.pkl")) == report.ledger_hash(led)
+    led.loc[0, "r_net"] = 1.001
+    assert report.ledger_hash(pd.read_pickle(tmp_path / "x.pkl")) != report.ledger_hash(led)
+
+
+def test_trial_log_appends_and_counts(tmp_path):
+    path = tmp_path / "trials.jsonl"
+    assert report.count_trials(path) == 0
+    report.append_trial(path, {"b": 1, "a": None})
+    report.append_trial(path, {"a": 2})
+    assert report.count_trials(path) == 2
+    assert path.read_text(encoding="utf-8").splitlines()[0] == '{"a": null, "b": 1}'
+
+
+def a_run(survivorship_free=False, **change):
+    primary = {**GOOD, **change}
+    cell = {"primary": primary, "by_regime": {"range": GOOD}, "by_year": {"2025": GOOD},
+            "skipped": {"gap_too_large": 3}}
+    empty = {k: None for k in GOOD} | {"n": 0}
+    return {
+        "meta": {"source": "schwab", "fetched": "2026-12-12", "adjusted": "split",
+                 "survivorship_free": survivorship_free, "years": 5, "key": "abc",
+                 "symbols_requested": 180, "symbols_returned": 171,
+                 "dropped": {"CTVA": "suspect_split"},
+                 "first": {"AAA": "2021-12-13"}, "last": {"AAA": "2026-12-11"}},
+        "config_hash": "cfg1", "git_commit": "deadbeef", "trials_before": 2,
+        "variants": {"all_three": cell, "trend_only": {**cell, "primary": empty}},
+        "secondary": {"all_three, pattern stop": cell}, "controls": CONTROLS,
+        "verdict": report.verdict(primary, CONTROLS, VCFG),
+        "ledger_hashes": {"all_three": "h1"}}
+
+
+def test_report_states_the_upper_bound_and_the_verdict():
+    text = report.render_report(a_run(expectancy_r=0.1))
+    assert ("These figures are an upper bound: the universe holds only stocks that "
+            "survived.") in text
+    assert "No measured edge on the primary run." in text
+    assert "adds edge on the primary run." not in text
+    for fact in ("171 of 180", "split", "2026-12-12", "CTVA", "cfg1", "h1",
+                 "gap_too_large", "2 earlier trials"):
+        assert fact in text, fact
+
+
+def test_report_drops_the_note_on_survivorship_free_data_and_can_pass():
+    text = report.render_report(a_run(survivorship_free=True))
+    assert "upper bound" not in text
+    assert "The bull flag adds edge on the primary run." in text
+
+
+def test_regime_plot_is_self_contained():
+    days = pd.bdate_range("2024-01-01", periods=40)
+    labels = pd.Series([np.nan] * 4 + [x for x in regime.LABELS for _ in range(9)],
+                       index=days, dtype=object)
+    page = report.regime_plot_html(pd.Series(np.linspace(100, 120, 40), index=days), labels)
+    assert "<svg" in page and "http" not in page and "<script" not in page
+    for label in regime.LABELS:
+        assert label in page
+    assert page.count("<rect") >= 4 and "2024" in page
