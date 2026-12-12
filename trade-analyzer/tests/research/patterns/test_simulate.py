@@ -8,10 +8,13 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from research.patterns import rules as trade_rules
+from research.patterns.rules import TradeRules
 from research.patterns.simulate import LEDGER_COLUMNS, Entry, simulate
 
 FLAT = (100.0, 101.0, 99.0, 100.0)                 # open, high, low, close
 UP = "trend_up_quiet"
+HOLD5 = TradeRules(5, False, 5.0, 5)               # fill 100.05, stop 96.05, risk 4.00
 
 
 def tape(rows):
@@ -28,13 +31,14 @@ def entry(f, pos=0, pattern="bull_flag", entry_ref=100.0, invalidation=97.0,
                  measured_move=measured_move, features=features or {})
 
 
-def run(f, cfg, entries=None, atr=2.0, regime=None, index=None, **kw):
+def run(f, cfg, entries=None, atr=2.0, regime=None, index=None, rules=None, **kw):
+    rules = rules or trade_rules.for_pattern("bull_flag", cfg)
     entries = [entry(f)] if entries is None else entries
     atr = pd.Series(atr, index=f.index, dtype=float)
     regime = pd.Series(UP, index=f.index, dtype=object) if regime is None else regime
     ledger, skipped = simulate(entries, {"AAA": f, "BBB": f},
                                {s: pd.DataFrame({"atr": atr}) for s in ("AAA", "BBB")},
-                               regime, f if index is None else index, cfg, **kw)
+                               regime, f if index is None else index, cfg, rules=rules, **kw)
     assert len(ledger) + len(skipped) == len(entries), "every entry is accounted for"
     return ledger, skipped
 
@@ -134,6 +138,39 @@ def test_measured_move_target_mode(cfg):
     f = tape([FLAT] * 5)
     t = one(f, cfg, target_mode="measured_move")
     assert t["target"] == pytest.approx(106.15) and t["target_mode"] == "measured_move"
+
+
+def test_a_fixed_hold_sells_at_the_fifth_close(cfg):
+    f = tape([FLAT] * 9)
+    t = one(f, cfg, rules=HOLD5)
+    assert (t["exit_reason"], t["bars_held"]) == ("time", 5)
+    assert t["exit_date"] == f.index[5]
+    assert t["r_net"] == pytest.approx((99.95 - 100.05) / 4)
+    assert t["target_mode"] == "none" and np.isnan(t["target"])
+
+
+def test_without_a_target_a_high_price_sells_nothing(cfg):
+    spike = (100.0, 500.0, 99.0, 100.0)
+    assert one(tape([FLAT, FLAT, spike] + [FLAT] * 6), cfg, rules=HOLD5)["bars_held"] == 5
+
+
+@pytest.mark.parametrize("bar, out", [((99.0, 99.5, 95.0, 98.0), 96.05),
+                                      ((90.0, 91.0, 89.0, 90.0), 90.0)])
+def test_a_fixed_hold_still_stops_and_a_gap_fills_at_the_open(cfg, bar, out):
+    t = one(tape([FLAT, FLAT, bar] + [FLAT] * 6), cfg, rules=HOLD5)
+    assert t["exit_reason"] == "stop" and t["exit_price"] == pytest.approx(out * 0.9995)
+
+
+def test_the_average_exit_leaves_at_the_first_close_above_it(cfg):
+    f = tape([(c, c + 1, c - 1, c) for c in (100.0, 98.0, 97.0, 99.0, 99.0, 99.0)])
+    t = one(f, cfg, rules=TradeRules(10, False, 5.0, 5, exit_ma=2))
+    assert (t["exit_reason"], t["bars_held"]) == ("average", 3)     # 99 against 98
+    assert t["exit_price"] == pytest.approx(99.0 * 0.9995)
+
+
+def test_a_close_equal_to_the_average_is_not_above_it(cfg):
+    t = one(tape([FLAT] * 15), cfg, rules=TradeRules(10, False, 5.0, 5, exit_ma=2))
+    assert (t["exit_reason"], t["bars_held"]) == ("time", 10)
 
 
 def flipped(f):

@@ -1,12 +1,16 @@
 """The four ablation variants and the matched control."""
+from dataclasses import replace
+
 import numpy as np
 import pandas as pd
 import pytest
 
 from research.patterns import variants
+from research.patterns.rules import TradeRules, for_pattern
 from research.patterns.signals import Signal
 
 UP, RANGE = "trend_up_quiet", "range"
+HOLD5 = TradeRules(5, False, 5.0, 5)
 
 
 def tape(n, start="2024-01-01", price=100.0):
@@ -85,11 +89,11 @@ def market(cfg):
               for s, a in zip(STOCKS, (2.0, 3.0, 2.1, 9.0, 2.5))}
     return dict(bars={s: f for s in STOCKS}, trend_by_symbol=trends,
                 signals_by_symbol={s: [] for s in STOCKS} | {"AAA": [signal(f, 20)]},
-                cfg=cfg)
+                cfg=cfg, rules=for_pattern("bull_flag", cfg))
 
 
 def pool(market, pos=20, symbol="AAA"):
-    table = variants.control_table(**market)
+    table = variants.control_table(**{k: v for k, v in market.items() if k != "cfg"})
     return variants.control_pool(symbol, market["bars"][symbol].index[pos], table,
                                  market["trend_by_symbol"], market["bars"], market["cfg"])
 
@@ -113,11 +117,14 @@ def test_the_pool_needs_the_trend_and_a_bar_on_the_date(market):
     assert pool(market) == ["BBB", "DDD"]
 
 
-@pytest.mark.parametrize("fired, left_in", [(9, True), (10, False), (19, False),
-                                            (20, False), (21, True), (25, True)])
-def test_only_a_trigger_that_day_or_in_the_cooldown_before_it_rules_a_stock_out(
-        market, fired, left_in):
-    # cooldown_bars is 10. A trigger still to come is not known yet, so it stays in.
+@pytest.mark.parametrize("quiet", [10, 5])
+@pytest.mark.parametrize("ago, left_in", [("quiet", False), (1, False), (0, False),
+                                          ("quiet+1", True), (-1, True), (-5, True)])
+def test_only_a_trigger_that_day_or_in_the_quiet_bars_before_it_rules_a_stock_out(
+        market, quiet, ago, left_in):
+    # A trigger still to come is not known yet, so it stays in.
+    market["rules"] = replace(market["rules"], quiet_bars=quiet)
+    fired = 20 - {"quiet": quiet, "quiet+1": quiet + 1}.get(ago, ago)
     market["signals_by_symbol"]["CCC"] = [signal(market["bars"]["CCC"], fired, "CCC")]
     assert ("CCC" in pool(market)) is left_in
 
@@ -135,7 +142,7 @@ def test_the_pool_uses_nothing_after_the_signal_date(cfg):
         trends = {s: trend.features(f, index.loc[:end], None, cfg["trend"])
                   for s, f in bars.items()}
         found = {s: bull_flag.detect(s, f, cfg) for s, f in bars.items()}
-        table = variants.control_table(bars, trends, found, cfg)
+        table = variants.control_table(bars, trends, found, for_pattern("bull_flag", cfg))
         return {s: variants.control_pool(s, at, table, trends, bars, cfg) for s in bars}
     dates = full["S0"].index
     seen = [pools(dates[i], dates[i]) for i in range(300, 690, 30)]
@@ -157,7 +164,7 @@ def control_inputs(make_bars, cfg):
                 bars=bars, trend_by_symbol=trends, regime=labels(f),
                 signals_by_symbol={s: [] for s in bars} | {
                     "S0": [signal(f, p, "S0") for p in (100, 200, 300)]},
-                index_frame=f, cfg=cfg)
+                index_frame=f, cfg=cfg, rules=for_pattern("bull_flag", cfg))
 
 
 def test_control_sets_are_reproducible_and_sized(control_inputs):
@@ -195,6 +202,13 @@ def test_control_trades_share_the_date_the_atr_stop_and_the_plain_slippage(
     opens = [control_inputs["bars"][s].at[d, "open"]
              for s, d in zip(led["symbol"], led["entry_date"])]
     assert led["entry_price"].to_numpy() == pytest.approx(np.array(opens) * 1.0005)
+
+
+def test_control_trades_are_held_like_the_pattern(control_inputs, monkeypatch):
+    control_inputs["rules"] = HOLD5
+    _, seen = spied(control_inputs, monkeypatch)
+    assert seen["ledger"]["bars_held"].max() == 5
+    assert set(seen["ledger"]["exit_reason"]) <= {"time", "stop"}
 
 
 def test_a_trade_with_too_few_matches_is_left_out_of_both_sides(control_inputs):

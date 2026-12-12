@@ -39,6 +39,13 @@ volume_ma = 20
 tight_bars = 3
 cooldown_bars = 10
 
+[pullback]
+hold_bars = 5              # sold at this close, counting the entry day as the first
+quiet_bars = 5             # days after a signal in which the stock is no control
+exit_ma = 5                # the other exit that is reported: a close above this average ...
+exit_ma_limit = 10         # ... or this many days, whichever is first
+entry_slippage_bps = 5.0   # the same as slippage_bps, so both sides pay alike
+
 [entry]
 max_gap_atr = 1.0
 

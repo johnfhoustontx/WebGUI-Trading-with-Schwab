@@ -23,13 +23,11 @@ import pandas as pd                                                     # noqa: 
 
 from repo_paths import PATTERN_LAB_DATA                                  # noqa: E402
 from research.patterns import (bars, bull_flag, config, regime, report,  # noqa: E402,F401
-                               signals, trend, variants)                 # (bull_flag registers)
+                               rules, signals, trend, variants)                 # (bull_flag registers)
 from research.patterns.simulate import simulate                          # noqa: E402
 
 PATTERN = "bull_flag"
 PATTERN_VARIANTS = ("pattern_only", "all_three")
-SECONDARY = {"pattern stop": {"stop_mode": "pattern"},
-             "measured move": {"target_mode": "measured_move"}}
 
 
 def _git_commit():
@@ -100,6 +98,7 @@ def _cell(ledger, skipped):
 def ablation(snap, cfg, out_dir, universe):
     index_frame, stocks, labels = _layers(snap, cfg, universe)
     start = pd.Timestamp(snap.meta["trade_start"])
+    plain = rules.for_pattern(PATTERN, cfg)
     trends, found = {}, {}
     for s, frame in stocks.items():
         sector = snap.bars.get(universe[s])
@@ -110,7 +109,7 @@ def ablation(snap, cfg, out_dir, universe):
     def trades(entries, **modes):
         """Signals from the warm-up are left out here, for every variant alike."""
         return simulate([e for e in entries if e.date >= start], stocks, trends,
-                        labels, index_frame, cfg, **modes)
+                        labels, index_frame, cfg, **{"rules": plain, **modes})
 
     cells, secondary, ledgers = {}, {}, {}
     for name in variants.VARIANTS:
@@ -118,10 +117,10 @@ def ablation(snap, cfg, out_dir, universe):
         ledgers[name], skipped = trades(entries)
         cells[name] = _cell(ledgers[name], skipped)
         if name in PATTERN_VARIANTS:
-            for title, modes in SECONDARY.items():
+            for title, modes in rules.secondary(PATTERN, cfg).items():
                 secondary[f"{name}, {title}"] = _cell(*trades(entries, **modes))
     controls, matched = variants.control_sets(ledgers["all_three"], stocks, trends, labels,
-                                              found, index_frame, cfg)
+                                              found, index_frame, cfg, plain)
     matched = report.metrics(ledgers["all_three"][matched])
     verdict = report.verdict(cells["all_three"]["primary"], matched, controls, cfg["verdict"])
 

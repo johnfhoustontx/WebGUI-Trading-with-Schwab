@@ -1,0 +1,35 @@
+"""How each pattern's trades are entered, held and left.
+
+The control is traded by the same rules as the pattern under test, so the signal is
+the only planned difference between the two sides.
+"""
+from dataclasses import dataclass, replace
+
+
+@dataclass(frozen=True)
+class TradeRules:
+    hold_bars: int | None        # None: ``time_limit_bars``, by the regime at entry
+    target: bool                 # False: no profit target
+    entry_slippage_bps: float    # an entry with a pattern; a plain one pays ``slippage_bps``
+    quiet_bars: int              # bars after a signal in which the stock is no control
+    exit_ma: int | None = None   # leave at the first close above this average
+
+
+def for_pattern(name, cfg):
+    if name == "bull_flag":
+        return TradeRules(None, True, cfg["costs"]["breakout_entry_slippage_bps"],
+                          cfg["bull_flag"]["cooldown_bars"])
+    if name == "pullback":
+        p = cfg["pullback"]
+        return TradeRules(p["hold_bars"], False, p["entry_slippage_bps"], p["quiet_bars"])
+    raise ValueError(f"no trade rules for {name}")
+
+
+def secondary(name, cfg):
+    """Rows the verdict does not read: title to keyword arguments for ``simulate``."""
+    if name == "pullback":
+        p = cfg["pullback"]
+        return {f"first close above the {p['exit_ma']}-day average": {"rules": replace(
+            for_pattern(name, cfg), hold_bars=p["exit_ma_limit"], exit_ma=p["exit_ma"])}}
+    return {"pattern stop": {"stop_mode": "pattern"},
+            "measured move": {"target_mode": "measured_move"}}

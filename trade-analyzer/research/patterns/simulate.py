@@ -2,12 +2,15 @@
 
 A signal known at a close fills at the next open. Inside one bar the order is:
 an open through the stop, then the stop, then the target, so a bar that touches
-both is a loss. Risk per trade is a fixed dollar amount; nothing compounds.
+both is a loss; a close above the exit average and the time limit come last. How
+long a trade is held, and its target, come from the pattern's ``TradeRules``. Risk per trade is a fixed dollar amount; nothing compounds.
 """
 from dataclasses import dataclass
 
 import numpy as np
 import pandas as pd
+
+from research.patterns import indicators as ind
 
 LEDGER_COLUMNS = (
     "variant", "symbol", "pattern", "signal_date", "entry_date", "entry_price",
@@ -32,12 +35,14 @@ class Entry:
 class _Stock:
     """One stock's bars as arrays, with the regime and ATR lined up to them."""
 
-    def __init__(self, frame, atr, regime):
+    def __init__(self, frame, atr, regime, exit_ma):
         self.dates = frame.index
         self.open, self.high, self.low, self.close = (
             frame[c].to_numpy() for c in ("open", "high", "low", "close"))
         self.atr = atr.reindex(frame.index).to_numpy(dtype="float64")
         self.regime = regime.reindex(frame.index).to_numpy(dtype=object)
+        self.above = (None if exit_ma is None else
+                      (frame["close"] > ind.sma(frame["close"], exit_ma)).to_numpy())
 
 
 def _walk(s, e, stop, target, limit, entry_regime, fcfg):
@@ -52,6 +57,8 @@ def _walk(s, e, stop, target, limit, entry_regime, fcfg):
             return i, stop, "stop", False
         if s.high[i] >= target:
             return i, target, "target", False
+        if s.above is not None and s.above[i]:
+            return i, s.close[i], "average", False
         if i - e + 1 >= limit:
             return i, s.close[i], "time", False
         if not flipped and not pd.isna(s.regime[i]) and s.regime[i] != entry_regime:
@@ -64,7 +71,7 @@ def _walk(s, e, stop, target, limit, entry_regime, fcfg):
     return last, s.close[last], "end_of_data", False
 
 
-def _trade(entry, s, index_frame, cfg, stop_mode, target_mode):
+def _trade(entry, s, index_frame, cfg, rules, stop_mode, target_mode):
     """A ledger row, or the reason there is no trade."""
     e = int(s.dates.searchsorted(entry.date, side="right"))
     if e >= len(s.dates):
@@ -76,7 +83,7 @@ def _trade(entry, s, index_frame, cfg, stop_mode, target_mode):
         return "no_atr"
     costs, risk_dollars = cfg["costs"], cfg["size"]["equity"] * cfg["size"]["risk_pct"] / 100
     opened = s.open[e]
-    bps = costs["breakout_entry_slippage_bps"] if entry.pattern else costs["slippage_bps"]
+    bps = rules.entry_slippage_bps if entry.pattern else costs["slippage_bps"]
     fill = opened * (1 + bps / 10000)
 
     stop_mode = "atr" if entry.invalidation is None else stop_mode
@@ -87,13 +94,16 @@ def _trade(entry, s, index_frame, cfg, stop_mode, target_mode):
     if opened - entry.entry_ref > cfg["entry"]["max_gap_atr"] * atr:
         return "gap_too_large"
     risk = fill - stop
-    target_mode = "r_multiple" if entry.measured_move is None else target_mode
-    target = fill + (entry.measured_move if target_mode == "measured_move"
-                     else cfg["target"]["r_mult"] * risk)
+    if not rules.target:
+        target_mode, target = "none", np.nan           # no high reaches NaN
+    else:
+        target_mode = "r_multiple" if entry.measured_move is None else target_mode
+        target = fill + (entry.measured_move if target_mode == "measured_move"
+                         else cfg["target"]["r_mult"] * risk)
     shares = risk_dollars / risk
 
-    x, raw, reason, at_open = _walk(s, e, stop, target, cfg["time_limit_bars"][regime],
-                                    regime, cfg["flip"])
+    limit = rules.hold_bars or cfg["time_limit_bars"][regime]
+    x, raw, reason, at_open = _walk(s, e, stop, target, limit, regime, cfg["flip"])
     out = raw * (1 - costs["slippage_bps"] / 10000)
     ret = out / fill - 1
     index_in = index_frame["open"].get(s.dates[e], np.nan)
@@ -112,7 +122,7 @@ def _trade(entry, s, index_frame, cfg, stop_mode, target_mode):
         **entry.features}
 
 
-def simulate(entries, bars, trend_by_symbol, regime, index_frame, cfg, *,
+def simulate(entries, bars, trend_by_symbol, regime, index_frame, cfg, *, rules,
              stop_mode=None, target_mode=None, one_per_symbol=True):
     """``(ledger, skipped)``; together they account for every entry."""
     stop_mode = stop_mode or cfg["stop"]["mode"]
@@ -121,11 +131,13 @@ def simulate(entries, bars, trend_by_symbol, regime, index_frame, cfg, *,
     for entry in sorted(entries, key=lambda en: (en.date, en.symbol)):
         sym = entry.symbol
         if sym not in stocks:
-            stocks[sym] = _Stock(bars[sym], trend_by_symbol[sym]["atr"], regime)
+            stocks[sym] = _Stock(bars[sym], trend_by_symbol[sym]["atr"], regime,
+                                 rules.exit_ma)
         if one_per_symbol and sym in busy_until and entry.date <= busy_until[sym]:
             trade = "already_open"
         else:
-            trade = _trade(entry, stocks[sym], index_frame, cfg, stop_mode, target_mode)
+            trade = _trade(entry, stocks[sym], index_frame, cfg, rules, stop_mode,
+                           target_mode)
         if isinstance(trade, str):
             skipped.append((entry.variant, sym, entry.date, trade))
             continue

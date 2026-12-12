@@ -1798,6 +1798,22 @@ _PATTERN_LAB = ConfigFile(
             Field("bull_flag.cooldown_bars", "Wait before the same stock again", "",
                   kind="int", unit="bars", min=0, max=250, step=1),
         )),
+        Section("Pullback", "A sharp dip of a few days in a stock that is in an "
+                "uptrend.", (
+            Field("pullback.hold_bars", "Sold at the close of day",
+                  "Counting the day it was bought as the first.", kind="int",
+                  unit="days", min=1, max=250, step=1),
+            Field("pullback.quiet_bars", "Not a comparison stock for",
+                  "A stock that dipped this recently is not compared with.",
+                  kind="int", unit="days", min=0, max=250, step=1),
+            Field("pullback.exit_ma", "Other exit: a close above the average of",
+                  "Reported beside the main result, which does not use it.",
+                  kind="int", unit="days", min=2, max=200, step=1),
+            Field("pullback.exit_ma_limit", "Other exit: longest hold", "",
+                  kind="int", unit="days", min=1, max=250, step=1),
+            Field("pullback.entry_slippage_bps", "Slippage on entry",
+                  "In hundredths of a percent.", min=0, max=500, step=1),
+        )),
         Section("Entry and exits", "Entries fill at the next day's open.", (
             Field("entry.max_gap_atr", "Skip an open this far above the signal",
                   "In average true ranges.", min=0, max=20, step=0.1),

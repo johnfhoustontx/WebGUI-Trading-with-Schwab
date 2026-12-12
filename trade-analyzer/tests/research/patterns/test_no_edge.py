@@ -13,7 +13,7 @@ import copy
 import numpy as np
 import pandas as pd
 
-from research.patterns import (bull_flag, config, regime, report, signals,  # noqa: F401
+from research.patterns import (bull_flag, config, regime, report, rules, signals,  # noqa: F401
                                trend, variants)                 # (bull_flag registers)
 from research.patterns.simulate import simulate
 
@@ -43,11 +43,13 @@ def one_market(seed, stocks, days, cfg):
     trends = {s: trend.features(f, index["close"], None, cfg["trend"])
               for s, f in bars.items()}
     found = {s: signals.detect("bull_flag", s, f, cfg) for s, f in bars.items()}
+    how = rules.for_pattern("bull_flag", cfg)
     ledger, _ = simulate(variants.entries_for("all_three", found, trends, labels, bars, cfg),
-                         bars, trends, labels, index, cfg)
+                         bars, trends, labels, index, cfg, rules=how)
     if len(ledger) == 0:
         return None
-    controls, matched = variants.control_sets(ledger, bars, trends, labels, found, index, cfg)
+    controls, matched = variants.control_sets(ledger, bars, trends, labels, found, index, cfg,
+                                             how)
     if not matched.any():
         return None
     real = report.metrics(ledger[matched])
