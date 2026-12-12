@@ -35,3 +35,19 @@ def test_windows_are_absent_until_full(make_bars):
 def test_every_indicator_is_causal(make_bars, fn):
     f = make_bars(400)
     causal.assert_causal(fn, f, causal.truncate_frame, f.index[150:], cuts=6)
+
+
+def test_rsi_by_hand():
+    got = indicators.rsi(pd.Series([10.0, 11.0, 10.5, 10.0]), 2)
+    assert got[:2].isna().all()
+    assert got[2] == pytest.approx(66.6667, abs=1e-4)     # mean gain 0.5, mean loss 0.25
+    assert got[3] == pytest.approx(40.0)                  # 0.25 against 0.375
+
+
+def test_rsi_has_no_reading_when_nothing_moved():
+    assert indicators.rsi(pd.Series([10.0] * 6), 2).isna().all()
+
+
+def test_rsi_is_100_with_only_gains_and_0_with_only_losses():
+    assert indicators.rsi(pd.Series([1.0, 2.0, 3.0, 4.0]), 2)[3] == 100.0
+    assert indicators.rsi(pd.Series([4.0, 3.0, 2.0, 1.0]), 2)[3] == 0.0

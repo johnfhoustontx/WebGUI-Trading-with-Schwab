@@ -1800,6 +1800,11 @@ _PATTERN_LAB = ConfigFile(
         )),
         Section("Pullback", "A sharp dip of a few days in a stock that is in an "
                 "uptrend.", (
+            Field("pullback.rsi_period", "Relative strength index (RSI) measured over",
+                  "", kind="int", unit="days", min=2, max=50, step=1),
+            Field("pullback.rsi_max", "A dip is an RSI below",
+                  "The signal is the first close below it.",
+                  min=1, max=50, step=1),
             Field("pullback.hold_bars", "Sold at the close of day",
                   "Counting the day it was bought as the first.", kind="int",
                   unit="days", min=1, max=250, step=1),

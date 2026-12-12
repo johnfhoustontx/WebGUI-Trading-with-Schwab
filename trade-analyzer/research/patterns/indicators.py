@@ -30,6 +30,22 @@ def atr(frame, n):
     return pd.Series(out, index=frame.index)
 
 
+def rsi(close, n):
+    """Wilder's relative strength index, seeded with the mean of the first ``n``
+    changes. No reading while nothing has moved."""
+    change = close.diff().to_numpy(dtype="float64")
+    up, down = np.maximum(change, 0.0), np.maximum(-change, 0.0)
+    out = np.full(len(change), np.nan)
+    if len(change) > n:
+        gain, loss = up[1:n + 1].mean(), down[1:n + 1].mean()
+        for i in range(n, len(change)):
+            if i > n:
+                gain, loss = (gain * (n - 1) + up[i]) / n, (loss * (n - 1) + down[i]) / n
+            if gain + loss > 0:
+                out[i] = 100.0 * gain / (gain + loss)
+    return pd.Series(out, index=close.index)
+
+
 def realized_vol(close, n):
     return close.pct_change().rolling(n, min_periods=n).std()
 
