@@ -1,0 +1,147 @@
+"""Daily bars: the swappable source and the frozen snapshot.
+
+Everything downstream reads a ``BarSet`` and nothing else, so bought data is a
+second class with a ``fetch`` method and three facts about itself. One fetch is
+frozen to one file because a refetch alone moved the swing study's headline
+figure by 44%: two runs are comparable only on the same snapshot.
+"""
+import datetime
+import hashlib
+import pathlib
+import pickle
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+from typing import Protocol
+
+import numpy as np
+import pandas as pd
+
+from research.patterns import config  # noqa: F401  (puts the repo root on sys.path)
+from repo_paths import PROXY_URL
+
+COLUMNS = ("open", "high", "low", "close", "volume")
+FETCH_THREADS = 8      # the proxy fan-out limit (root CLAUDE.md)
+
+
+@dataclass(frozen=True)
+class BarSet:
+    bars: dict         # symbol -> frame indexed by ``date``, columns COLUMNS
+    meta: dict
+
+
+class BarSource(Protocol):
+    NAME: str
+    SURVIVORSHIP_FREE: bool
+    ADJUSTED: str      # "split" | "split_and_dividend" | "none" | "unknown"
+
+    def fetch(self, symbol: str, years: int) -> list | None: ...
+
+
+class SchwabBars:
+    """Schwab daily history through the proxy.
+
+    ``ADJUSTED`` was measured on 2026-12-12 from stored Schwab bars: NFLX (10 for
+    1, 2025-11-17) and NOW (5 for 1, 2025-12-18) are continuous in price and
+    volume across their splits. A spin-off is NOT adjusted (CTVA, 2026-09-28);
+    ``suspect_splits`` drops one that large. Dividend adjustment is unverified."""
+    NAME = "schwab"
+    SURVIVORSHIP_FREE = False
+    ADJUSTED = "split"
+
+    def __init__(self, get=None):
+        self._get = get
+
+    def fetch(self, symbol, years):
+        get = self._get
+        if get is None:
+            import requests
+            get = requests.get
+        try:
+            body = get(f"{PROXY_URL}/pricehistory", params={
+                "symbol": symbol, "periodType": "year", "period": years,
+                "frequencyType": "daily", "frequency": 1}, timeout=30).json()
+            data = body.get("data", body)
+            return data.get("candles") or None
+        except Exception:
+            return None            # recorded in the snapshot as ``no_data``
+
+
+def to_frame(candles):
+    """Candles as a bar frame, or None when a needed column is missing."""
+    df = pd.DataFrame(candles)
+    if not {"datetime", *COLUMNS} <= set(df.columns):
+        return None
+    df["date"] = pd.to_datetime(df["datetime"], unit="ms").dt.normalize()
+    df = df.drop_duplicates("date", keep="last").set_index("date").sort_index()
+    df = df[list(COLUMNS)].apply(pd.to_numeric, errors="coerce").astype("float64")
+    prices = df[["open", "high", "low", "close"]]
+    usable = np.isfinite(df).all(axis=1) & (prices > 0).all(axis=1)
+    return df[usable]
+
+
+def suspect_splits(frame, pct):
+    """Dates whose close moved more than ``pct`` percent from the one before."""
+    move = frame["close"].pct_change().abs() * 100
+    return list(frame.index[move > pct])
+
+
+def snapshot_key(symbols, years, source):
+    blob = "|".join([",".join(sorted(symbols)), f"y={years}", source])
+    return hashlib.sha256(blob.encode("utf-8")).hexdigest()[:16]
+
+
+def build_snapshot(source, symbols, cfg, today: datetime.date) -> BarSet:
+    """Fetch every symbol and say what was dropped and why.
+
+    A bar dated ``today`` is left out: it may still be forming."""
+    dcfg = cfg["data"]
+    years = dcfg["years"]
+    with ThreadPoolExecutor(max_workers=FETCH_THREADS) as ex:
+        raw = dict(zip(symbols, ex.map(lambda s: source.fetch(s, years), symbols)))
+    bars, dropped = {}, {}
+    for symbol in symbols:
+        if not raw[symbol]:
+            dropped[symbol] = "no_data"
+            continue
+        frame = to_frame(raw[symbol])
+        if frame is None:
+            dropped[symbol] = "bad_columns"
+            continue
+        frame = frame[frame.index < pd.Timestamp(today)]
+        if len(frame) < dcfg["min_bars"]:
+            dropped[symbol] = "too_short"
+        elif suspect_splits(frame, dcfg["split_suspect_pct"]):
+            dropped[symbol] = "suspect_split"
+        else:
+            bars[symbol] = frame
+    return BarSet(bars, {
+        "source": source.NAME, "survivorship_free": source.SURVIVORSHIP_FREE,
+        "adjusted": source.ADJUSTED, "fetched": today.isoformat(), "years": years,
+        "symbols_requested": len(symbols), "symbols_returned": len(bars),
+        "dropped": dropped,
+        "first": {s: f.index[0].date().isoformat() for s, f in bars.items()},
+        "last": {s: f.index[-1].date().isoformat() for s, f in bars.items()},
+        "key": snapshot_key(symbols, years, source.NAME)})
+
+
+def save_snapshot(barset, directory) -> pathlib.Path:
+    """One file per key and fetch date, so a refetch never replaces the bars an
+    earlier report was measured on."""
+    directory = pathlib.Path(directory)
+    directory.mkdir(parents=True, exist_ok=True)
+    path = directory / f"bars-{barset.meta['key']}-{barset.meta['fetched']}.pkl"
+    with open(path, "wb") as fh:
+        pickle.dump({"bars": barset.bars, "meta": barset.meta}, fh)
+    return path
+
+
+def load_snapshot(path) -> BarSet:
+    with open(path, "rb") as fh:
+        blob = pickle.load(fh)
+    return BarSet(blob["bars"], blob["meta"])
+
+
+def latest_snapshot(directory):
+    """The newest by fetch date, then by name; None when there is none."""
+    paths = list(pathlib.Path(directory).glob("bars-*.pkl"))
+    return max(paths, key=lambda p: (p.stem[-10:], p.name)) if paths else None
