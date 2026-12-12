@@ -355,3 +355,20 @@ def test_the_turn_pool_uses_nothing_after_the_signal_date(cfg):
     seen = [pools(dates[i], dates[i]) for i in range(300, 690, 30)]
     assert seen == [pools(dates[-1], dates[i]) for i in range(300, 690, 30)]
     assert any(p for day in seen for p in day.values()), "some pools must not be empty"
+
+
+def test_the_draws_can_pick_the_trade_itself_only_where_the_rules_say_so(control_inputs):
+    """With few comparison stocks the sets vary less than the real result does. Letting a
+    draw pick the trade itself, as a shuffle test does, puts that right."""
+    led = control_inputs["ledger"].assign(r_net=1000.0, excess_ret=1000.0)
+    control_inputs["ledger"], control_inputs["cfg"]["control"]["draws"] = led, 400
+    plain, _ = variants.control_sets(**control_inputs)
+    assert plain["mean_r_net"].max() < 100
+    control_inputs["rules"] = replace(control_inputs["rules"], draw_the_trade=True)
+    own, matched = variants.control_sets(**control_inputs)
+    # Three trades, each picked one time in eight (itself and seven others).
+    assert own["mean_r_net"].mean() == pytest.approx(1000 / 8, rel=0.25)
+    assert own["mean_excess_ret"].mean() == pytest.approx(1000 / 8, rel=0.25)
+    # It is no match for itself: seven others are not eight.
+    control_inputs["cfg"]["control"]["min_matches"] = 8
+    assert matched.all() and not variants.control_sets(**control_inputs)[1].any()

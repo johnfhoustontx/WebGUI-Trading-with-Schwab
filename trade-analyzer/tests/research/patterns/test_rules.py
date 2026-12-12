@@ -29,13 +29,15 @@ def test_the_double_bottom_is_held_twenty_sessions_in_a_falling_trend(cfg):
     cfg["costs"]["slippage_bps"] = 8.0
     assert rules.for_pattern("double_bottom", cfg) == rules.TradeRules(
         hold_bars=20, target=False, entry_slippage_bps=8.0, quiet_bars=5,
-        trend="aligned_short", market_filter=False, control_turned=True)
+        trend="aligned_short", market_filter=False, control_turned=True,
+        draw_the_trade=True)
 
 
 def test_the_first_two_patterns_ask_for_no_turn_and_keep_the_market_filter(cfg):
     for name in ("bull_flag", "pullback"):
         r = rules.for_pattern(name, cfg)
-        assert (r.trend, r.market_filter, r.control_turned) == ("aligned_long", True, False)
+        assert (r.trend, r.market_filter, r.control_turned, r.draw_the_trade) == (
+            "aligned_long", True, False, False)
 
 
 def test_the_double_bottom_s_other_row_waits_for_the_break(cfg):

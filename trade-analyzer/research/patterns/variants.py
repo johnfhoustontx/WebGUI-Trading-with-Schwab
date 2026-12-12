@@ -92,7 +92,9 @@ def control_sets(ledger, bars, trend_by_symbol, regime, signals_by_symbol, index
                  rules, turns=None):
     """``(controls, matched)``: one row per drawn set, and which of the ledger's
     trades had enough matches to be compared at all. Controls trade by the same
-    ``rules`` as the pattern."""
+    ``rules`` as the pattern. With ``draw_the_trade`` a set picks from the trade and its
+    matches alike, as a shuffle test does: from a handful of matches alone the sets vary
+    too little, and luck passes the check too often."""
     ccfg = cfg["control"]
     table = control_table(bars, trend_by_symbol, signals_by_symbol, rules, cfg, turns)
     pools = [(date, control_pool(symbol, date, table, trend_by_symbol, bars, cfg))
@@ -109,10 +111,14 @@ def control_sets(ledger, bars, trend_by_symbol, regime, signals_by_symbol, index
 
     rng = np.random.default_rng(ccfg["seed"])
     total, matched = np.zeros((ccfg["draws"], 2)), []
-    for date, pool in pools:
+    own = (ledger[["r_net", "excess_ret"]].to_numpy() if rules.draw_the_trade
+           else [None] * len(pools))
+    for (date, pool), itself in zip(pools, own):
         filled = np.array([outcome[s, date] for s in pool if (s, date) in outcome])
         matched.append(len(filled) >= ccfg["min_matches"])
         if matched[-1]:
+            if itself is not None:
+                filled = np.vstack([filled, itself])
             total += filled[rng.integers(len(filled), size=ccfg["draws"])]
     n = sum(matched)
     mean = total / n if n else np.full_like(total, np.nan)

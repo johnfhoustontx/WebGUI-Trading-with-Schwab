@@ -1,8 +1,8 @@
 # Double bottom and double top: design for the third and fourth pattern tests
 
 **Date:** 2026-12-12 · **Status:** APPROVED by the operator on 2026-12-12, the
-double bottom first ([plan](2026-12-12-double-bottom-plan.md)). Nothing is built and no
-result has been seen.
+double bottom first ([plan](2026-12-12-double-bottom-plan.md)). The double
+bottom was built on 2026-12-12; no result on real data has been seen.
 **Builds on:** the [pattern pipeline design](2026-12-12-pattern-regime-trend-pipeline-design.md)
 and the [pullback design](2026-12-12-pullback-pattern-design.md). Trials 1 and 2 found
 no measured edge.
@@ -111,7 +111,11 @@ So a control must, on the same date:
 - have had no double bottom of its own in those sessions.
 
 The rest is unchanged: the 20 nearest by volatility, at least 5 or the trade is
-unmatched, 200 random sets, same exit, stop and costs. The controls turned up to five
+unmatched, 200 random sets, same exit, stop and costs. One thing was corrected while
+building, before any result: **a set may also pick the trade itself**, as a shuffle test
+does. With so few comparison stocks the sets varied too little, and a pattern with no
+edge passed this check 12% of the time (300 made-up markets). With the correction it is
+8.2% (1,600 markets), and the pattern's average lead is 0.008 R, standard error 0.004. The controls turned up to five
 sessions earlier than the signal; requiring the same day would leave too few.
 
 ## The verdict
@@ -133,7 +137,7 @@ each is held four times as long, so the uncertainty will be wider than trial 2's
 I expect only a large edge to show; a small real one would probably be missed.
 
 **Two more tries.** With no edge at all, a pattern beats its control about 7% of the
-time, so about 14% for at least one of the two. The sealed years guard against that.
+time (8% here), so about 15% for at least one of the two. The sealed years guard against that.
 
 ## What would still limit a pass
 

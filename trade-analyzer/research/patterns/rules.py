@@ -18,6 +18,7 @@ class TradeRules:
     trend: str = "aligned_long"  # the trend a trade and its control must be in
     market_filter: bool = True   # only under the allowed market labels
     control_turned: bool = False     # a control must have made the pattern's kind of turn
+    draw_the_trade: bool = False     # a control set may also pick the trade itself
 
 
 def for_pattern(name, cfg):
@@ -30,7 +31,8 @@ def for_pattern(name, cfg):
     if name == "double_bottom":
         p = cfg["double"]
         return TradeRules(p["hold_bars"], False, cfg["costs"]["slippage_bps"], p["quiet_bars"],
-                          trend="aligned_short", market_filter=False, control_turned=True)
+                          trend="aligned_short", market_filter=False, control_turned=True,
+                          draw_the_trade=True)
     raise ValueError(f"no trade rules for {name}")
 
 

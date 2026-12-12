@@ -156,7 +156,10 @@ def render_report(run):
             f"{_num(v['control_threshold'])}; its {run['matched']['n']} matched trades "
             f"made {_num(run['matched']['expectancy_r'])}. "
             f"{run['variants']['all_three']['primary']['n'] - run['matched']['n']} trades "
-            "had too few similar stocks and are left out of both sides.", "",
+            "had too few similar stocks and are left out of both sides."
+            + (" A set may also pick the trade itself, because with so few similar stocks "
+               "the sets would otherwise vary too little."
+               if run["rules"].draw_the_trade else ""), "",
             "## Other rules (the verdict does not read these)", "",
             *_table("Variant", [(k, c["primary"]) for k, c in run["secondary"].items()])]
     for variant, cell in run["variants"].items():

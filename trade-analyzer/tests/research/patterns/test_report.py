@@ -186,6 +186,7 @@ def test_a_double_bottom_report_says_what_it_was_compared_with():
             "date, with no double bottom of their own") in text
     assert ("The market label is not a filter for this pattern, so regime_trend repeats "
             "trend_only.") in text
+    assert "A set may also pick the trade itself" in text
     assert "flag" not in text and "dip" not in text.lower()
 
 
@@ -194,6 +195,7 @@ def test_the_first_two_reports_keep_their_comparison_and_their_filter():
         text = report.render_report(a_run(pattern=pattern))
         assert f"similar stocks with no recent {name}, each on" in text
         assert "not a filter" not in text and "ordinary" not in text
+        assert "the trade itself" not in text
 
 
 def test_every_report_says_how_many_shapes_luck_makes():

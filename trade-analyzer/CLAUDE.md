@@ -92,7 +92,8 @@ cross-sectional factor model**, not the hand-weighted `recommendation.PositionVe
 `research/patterns/` asks whether a chart pattern adds anything over the trend and
 the market regime alone, long only: the bull flag (trial 1) and the pullback, a
 sharp dip in an uptrend (trial 2). **Neither has a measured edge**: do not tune either on
-the same years, and keep both out of Trade Ideas. It is
+the same years, and keep both out of Trade Ideas. The double bottom is built and not yet
+run on real data; the double top is refused until the simulator can sell short. It is
 **run by hand and never imported by a service or a page**, and it places no orders.
 
 ```powershell
@@ -110,10 +111,13 @@ control trades by the same `rules.TradeRules` as the pattern (same hold, same ta
 or the comparison measures the exit and not the signal. **The sealed years
 (`--window sealed`, 2016-12-12 to 2021-12-11) open once per pattern, after a pass on
 the recent ones; never fetch or read them any other way** (`seal.py`). Never
-regenerate `tests/research/patterns/golden/`. The figures are an upper bound while the universe holds only surviving stocks.
+regenerate `tests/research/patterns/golden/`. **Add no column to `trend.features` and no
+key to a shared settings table**: the first changes every old ledger, the second changes
+the hash by which the seal finds an earlier fail. The figures are an upper bound while the universe holds only surviving stocks.
 [Design](../docs/plans/2026-12-12-pattern-regime-trend-pipeline-design.md) ·
 [plan](../docs/plans/2026-12-12-pattern-regime-trend-pipeline-plan.md) ·
-[the pullback](../docs/plans/2026-12-12-pullback-pattern-design.md).
+[the pullback](../docs/plans/2026-12-12-pullback-pattern-design.md) ·
+[double bottom and top](../docs/plans/2026-12-12-double-top-bottom-design.md).
 
 ## Tests
 
