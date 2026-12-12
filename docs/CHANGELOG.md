@@ -25,7 +25,9 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
   until January 2023, so 2022 could not be traded. The fetch now also keeps
   `data.warmup_bars` (300) older bars per stock; they feed the averages and the label
   and never produce a trade.
-- **A second pattern, the pullback: built, not yet run on real data.** A 2-day RSI
+- **A second pattern, the pullback: no measured edge either.** Trial 2, same bars:
+  1,201 trades, +0.04 R each after costs, but similar stocks that had not dipped made
+  0.03 R and the bar was 0.07. It stays out of Trade Ideas. The rule: a 2-day RSI
   closing below 10 in an uptrend, bought at the next open and sold at the fifth
   close. `rules.TradeRules` gives each pattern its own hold, target and entry cost,
   and its control trades the same way. Older years (2016-12-12 to 2021-12-11) are

@@ -1,7 +1,8 @@
 # Pullback in an uptrend: design for the second pattern test
 
 **Date:** 2026-12-12 · **Status:** APPROVED by the operator on 2026-12-12 ([plan](2026-12-12-pullback-pattern-plan.md)).
-Built on 2026-12-12; no result on real data has been seen.
+Built and run on 2026-12-12. Trial 2: **no measured edge for the pullback**
+([result](#result-of-trial-2-2026-12-12)).
 **Builds on:** the [pattern pipeline design](2026-12-12-pattern-regime-trend-pipeline-design.md),
 whose trial 1 found no measured edge for the bull flag.
 
@@ -189,3 +190,36 @@ and compare them). It does not change how ideas are picked.
 - Function signatures, and how the per-pattern settings are carried.
 - The wording of the refusals.
 - The layout of the trial folders beyond their names.
+
+## Result of trial 2 (2026-12-12)
+
+**No measured edge.** The primary run, with the shipped settings (config
+`1d9499b44b25d9ef`, code `e58a626`, snapshot `93ee00a6b40d510a`, the one trial 1
+used): 182 of 186 symbols, trades from 2021-12-12 to 2026-12-11. Of 1,327 signals,
+1,201 traded; 106 came while the stock was already held and 20 opened too far up.
+
+| Check, fixed before the run | Measured | Passed |
+|---|---|---|
+| Positive expectancy after costs | +0.037 R a trade | yes |
+| Positive mean excess return over SPY | +0.02% a trade | yes |
+| Beats the 95th percentile of the matched control | 0.037 R against 0.067 | **no** |
+| At least 100 trades | 1,201 | yes |
+
+- **The dip adds almost nothing to the uptrend.** The middle control set made 0.032 R,
+  and the pullback beat 60.5% of the 200 sets.
+- **The profit is within noise.** Resampling the 420 entry dates gives a 95% range of
+  -0.035 to +0.111 R for the mean.
+- **The other exit is no better.** Selling at the first close above the 5-day average
+  won 65.3% of 1,219 trades and made 0.01 R each. The verdict does not read it.
+- **By exit year,** net R: 2021 +0.69 (9 trades), 2022 -0.70 (43), 2023 +0.12 (201),
+  2024 +0.04 (455), 2025 +0.01 (228), 2026 +0.09 (265). Reported, not tested.
+- These figures are an upper bound: stocks that failed are missing.
+
+**Checks.** Before the run, the bull flag on the same snapshot gave trial 1's four
+ledgers and its control file byte for byte, and the signal count matched the 1,327
+counted while building. After it, a separate replay of all 1,201 trades, with its own
+RSI, ATR and exits, matched every one.
+
+**What follows.** The sealed years stay shut for the pullback, and the gate was checked
+to refuse it. The pullback stays out of Trade Ideas. Its settings are not to be tuned
+on these years: repeated tries on the same data pass by chance in the end.
