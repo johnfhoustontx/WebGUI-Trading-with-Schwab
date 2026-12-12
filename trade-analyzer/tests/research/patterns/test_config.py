@@ -54,3 +54,9 @@ def test_a_whole_number_hashes_the_same_however_it_is_written():
 def test_every_pattern_has_its_own_table():
     from research.patterns import bull_flag, pullback, signals  # noqa: F401  (register)
     assert set(config.PATTERN_TABLES) == set(signals.REGISTRY) <= set(config.DEFAULTS)
+
+
+def test_trial_2_s_fail_is_still_found_by_its_hash():
+    """The seal knows the fail by this hash. A setting added to a shared table moves it,
+    and the sealed years could then open after a lucky rerun."""
+    assert config.config_hash(config.DEFAULTS, "pullback") == "1d9499b44b25d9ef"

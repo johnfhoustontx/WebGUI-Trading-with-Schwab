@@ -1,7 +1,7 @@
-"""The bull flag's trades on made-up data, pinned before a second pattern was added.
+"""The earlier patterns' trades on made-up data, each pinned before the next was added.
 
-Never regenerate these files to make a change pass: trial 1 was measured on the code
-that wrote them. Compared with a tolerance because the last digit of ``exp`` differs
+Never regenerate these files to make a change pass: trials 1 and 2 were measured on the
+code that wrote them. Compared with a tolerance because the last digit of ``exp`` differs
 between Windows and Linux."""
 import pathlib
 
@@ -16,18 +16,29 @@ from tests.research.patterns.test_run import (FIRST, TODAY, UNI, frames,  # noqa
 GOLDEN = pathlib.Path(__file__).parent / "golden"
 
 
+FOLDERS = {"bull_flag": (FIRST, GOLDEN),
+           "pullback": ("trial-001-pullback-recent", GOLDEN / "pullback")}
+
+
 @pytest.fixture
 def golden_run(tmp_path, loose):  # noqa: F811
     loose["control"]["min_matches"] = 1        # six stocks never give five matches
-    run.main(["fetch"], source=FakeSource(frames()), out_dir=tmp_path, universe=UNI, today=TODAY)
-    run.main(["ablation"], out_dir=tmp_path, universe=UNI)
-    return tmp_path
+
+    def go(pattern):
+        run.main(["fetch"], source=FakeSource(frames()), out_dir=tmp_path, universe=UNI,
+                 today=TODAY)
+        run.main(["ablation", "--pattern", pattern], out_dir=tmp_path, universe=UNI)
+        return tmp_path / FOLDERS[pattern][0]
+    return go
 
 
 @pytest.mark.parametrize("name", ["ledger-all_three.csv", "controls.csv"])
-def test_the_bull_flag_is_what_it_was_before_the_second_pattern(golden_run, name):
-    got, want = pd.read_csv(golden_run / FIRST / name), pd.read_csv(GOLDEN / name)
+@pytest.mark.parametrize("pattern", FOLDERS)
+def test_an_earlier_pattern_is_what_it_was_before_the_next_one(golden_run, pattern, name):
+    got = pd.read_csv(golden_run(pattern) / name)
+    want = pd.read_csv(FOLDERS[pattern][1] / name)
     assert len(want) > 0 and want.notna().any(axis=None)
     if name == "controls.csv":
         assert (want["n"] > 5).all() and want["mean_r_net"].notna().all()
+    assert list(got.columns) == list(want.columns)
     pd.testing.assert_frame_equal(got, want, check_exact=False, rtol=1e-9)
