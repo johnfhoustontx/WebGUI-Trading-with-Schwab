@@ -166,6 +166,11 @@ EDGE_TOML = REPO_ROOT / "config" / "edge.toml"
 BLOG_TOML = REPO_ROOT / "config" / "blog.toml"
 # The swing model refit's ship gate (trade-analyzer/fit_swing_model.py).
 SWING_MODEL_TOML = REPO_ROOT / "config" / "swing_model.toml"
+# The pattern, regime and trend research pipeline
+# (trade-analyzer/research/patterns): its settings, and the folder its snapshots,
+# ledgers, reports and trial log go in. Research only; no service reads either.
+PATTERN_LAB_TOML = REPO_ROOT / "config" / "pattern_lab.toml"
+PATTERN_LAB_DATA = TRADE_ANALYZER / "data" / "research" / "patterns"
 # The listed-stocks classification file and its weekly popularity re-rank
 # (tools/rank_listed_stocks.py). The CSV is a hand-curated roster: the tool
 # rewrites only its own rank columns.

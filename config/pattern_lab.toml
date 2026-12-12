@@ -1,0 +1,77 @@
+# Pattern, regime and trend research pipeline (trade-analyzer/research/patterns).
+# Read at run time by run.py: nothing to restart. Research only: no service reads it.
+#
+# These values ARE the pre-registered primary run the verdict is read on. Changing
+# one and running again is a new trial, and the trial log records it as one.
+
+[data]
+years = 5
+min_bars = 300
+split_suspect_pct = 45.0
+index_symbol = "SPY"
+
+[regime]
+fast_ma = 50
+slow_ma = 200
+slope_lookback = 20
+vol_window = 20
+vol_ref_window = 252
+vol_hi_q = 0.80
+breadth_ma = 50
+breadth_min = 50.0
+confirm_days = 2
+allowed_long = ["trend_up_quiet", "trend_up_volatile"]
+
+[trend]
+fast_ma = 50
+slow_ma = 200
+atr_period = 14
+rs_min = 0.0
+
+[bull_flag]
+pole_min_pct = 10.0
+pole_max_bars = 15
+max_retrace = 0.5
+flag_min_bars = 3
+flag_max_bars = 15
+volume_ma = 20
+tight_bars = 3
+cooldown_bars = 10
+
+[entry]
+max_gap_atr = 1.0
+
+[stop]
+mode = "atr"
+atr_mult = 2.0
+
+[target]
+mode = "r_multiple"
+r_mult = 2.0
+
+[time_limit_bars]
+trend_up_quiet = 20
+trend_up_volatile = 20
+range = 10
+trend_down = 10
+
+[flip]
+action = "hold"
+tighten_atr = 1.5
+
+[size]
+equity = 100000.0
+risk_pct = 0.5
+
+[costs]
+commission_per_share = 0.0
+slippage_bps = 5.0
+breakout_entry_slippage_bps = 15.0
+
+[control]
+draws = 200
+seed = 20261212
+
+[verdict]
+min_trades = 100
+control_percentile = 95.0

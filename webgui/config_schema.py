@@ -1715,6 +1715,144 @@ _EDGE = ConfigFile(
 )
 
 # ─────────────────────────────────────────────────────────────────────────────
+# Pattern research — config/pattern_lab.toml
+# ─────────────────────────────────────────────────────────────────────────────
+# Read by trade-analyzer/research/patterns/run.py at run time: nothing to restart.
+_PATTERN_LAB = ConfigFile(
+    name="pattern_lab.toml", title="Pattern research", icon="science",
+    summary="The offline study of whether a chart pattern adds an edge over the "
+            "trend and the market's condition. It places no trades.",
+    restart=(),
+    caution="These values are the test that was fixed before the first result. "
+            "Changing one and running again counts as a new trial in the study's "
+            "log.",
+    sections=(
+        Section("Price data", "The daily bars the study fetches once and keeps.", (
+            Field("data.years", "Years of history", "", kind="int", unit="years",
+                  min=1, max=20, step=1),
+            Field("data.min_bars", "Shortest history kept",
+                  "A stock with fewer daily bars is left out.",
+                  kind="int", unit="bars", min=50, max=5000, step=10),
+            Field("data.split_suspect_pct", "Suspected split at a one-day move of",
+                  "A stock whose close jumps or falls by more than this in one day "
+                  "is left out, in case the history is not adjusted for a split.",
+                  unit="%", min=10, max=95, step=1),
+            Field("data.index_symbol", "Index", "The market every trade is "
+                  "compared with.", kind="text"),
+        )),
+        Section("Market condition", "The four labels: rising and quiet, rising and "
+                "volatile, range, falling.", (
+            Field("regime.fast_ma", "Short average", "", kind="int", unit="days",
+                  min=5, max=400, step=5),
+            Field("regime.slow_ma", "Long average", "", kind="int", unit="days",
+                  min=5, max=400, step=5),
+            Field("regime.slope_lookback", "Slope measured over",
+                  "The short average is rising when it is above its value this many "
+                  "days ago.", kind="int", unit="days", min=1, max=120, step=1),
+            Field("regime.vol_window", "Volatility window", "", kind="int",
+                  unit="days", min=5, max=120, step=1),
+            Field("regime.vol_ref_window", "Volatility compared with the last", "",
+                  kind="int", unit="days", min=60, max=1000, step=1),
+            _pct("regime.vol_hi_q", "Volatile above this percentile", ""),
+            Field("regime.breadth_ma", "Breadth average",
+                  "Breadth is the share of stocks above this average.",
+                  kind="int", unit="days", min=5, max=400, step=5),
+            Field("regime.breadth_min", "Least breadth for a rising market", "",
+                  unit="%", min=0, max=100, step=1),
+            Field("regime.confirm_days", "Closes before a label changes", "",
+                  kind="int", unit="closes", min=1, max=20, step=1),
+            Field("regime.allowed_long", "Conditions a long trade is allowed in",
+                  "Any of trend_up_quiet, trend_up_volatile, range, trend_down.",
+                  kind="phrases"),
+        )),
+        Section("Stock trend", "", (
+            Field("trend.fast_ma", "Short average", "", kind="int", unit="days",
+                  min=5, max=400, step=5),
+            Field("trend.slow_ma", "Long average", "", kind="int", unit="days",
+                  min=5, max=400, step=5),
+            Field("trend.atr_period", "Average true range period", "", kind="int",
+                  unit="days", min=2, max=100, step=1),
+            Field("trend.rs_min", "Least relative strength",
+                  "The stock's three-month return less the index's must be above "
+                  "this (0.05 is 5 points).", min=-1, max=1, step=0.01),
+        )),
+        Section("Bull flag", "A sharp rise (the pole), a shallow pause (the flag), "
+                "then a close above the pause on heavier volume.", (
+            Field("bull_flag.pole_min_pct", "Smallest pole", "", unit="%",
+                  min=1, max=100, step=0.5),
+            Field("bull_flag.pole_max_bars", "Longest pole", "", kind="int",
+                  unit="bars", min=2, max=100, step=1),
+            _pct("bull_flag.max_retrace", "Most of the pole given back", ""),
+            Field("bull_flag.flag_min_bars", "Shortest flag", "", kind="int",
+                  unit="bars", min=1, max=100, step=1),
+            Field("bull_flag.flag_max_bars", "Longest flag", "", kind="int",
+                  unit="bars", min=1, max=100, step=1),
+            Field("bull_flag.volume_ma", "Volume compared with the last", "",
+                  kind="int", unit="bars", min=2, max=200, step=1),
+            Field("bull_flag.tight_bars", "Tightness measured over the last", "",
+                  kind="int", unit="flag bars", min=1, max=50, step=1),
+            Field("bull_flag.cooldown_bars", "Wait before the same stock again", "",
+                  kind="int", unit="bars", min=0, max=250, step=1),
+        )),
+        Section("Entry and exits", "Entries fill at the next day's open.", (
+            Field("entry.max_gap_atr", "Skip an open this far above the signal",
+                  "In average true ranges.", min=0, max=20, step=0.1),
+            Field("stop.mode", "Stop", "atr: a multiple of the average true range. "
+                  "pattern: the level that proves the pattern wrong.",
+                  kind="choice", choices=("atr", "pattern")),
+            Field("stop.atr_mult", "Stop distance", "In average true ranges.",
+                  min=0.1, max=20, step=0.1),
+            Field("target.mode", "Target", "r_multiple: a multiple of the risk. "
+                  "measured_move: the pole's height.",
+                  kind="choice", choices=("r_multiple", "measured_move")),
+            Field("target.r_mult", "Target distance", "In multiples of the risk.",
+                  min=0.1, max=50, step=0.1),
+            Field("flip.action", "When the market's condition changes",
+                  "While a trade is open.", kind="choice",
+                  choices=("hold", "tighten_stop", "exit")),
+            Field("flip.tighten_atr", "Tightened stop distance",
+                  "In average true ranges below the close.",
+                  min=0.1, max=20, step=0.1),
+        )),
+        Section("Longest hold", "By the market's condition at entry.", (
+            Field("time_limit_bars.trend_up_quiet", "Rising and quiet", "",
+                  kind="int", unit="bars", min=1, max=250, step=1),
+            Field("time_limit_bars.trend_up_volatile", "Rising and volatile", "",
+                  kind="int", unit="bars", min=1, max=250, step=1),
+            Field("time_limit_bars.range", "Range", "",
+                  kind="int", unit="bars", min=1, max=250, step=1),
+            Field("time_limit_bars.trend_down", "Falling", "",
+                  kind="int", unit="bars", min=1, max=250, step=1),
+        )),
+        Section("Size and costs", "The slippage figures are assumptions: the app "
+                "has no measured stock slippage.", (
+            Field("size.equity", "Account size", "Fixed: results do not compound.",
+                  kind="money", unit="$", min=1000, max=100000000, step=1000),
+            Field("size.risk_pct", "Risk per trade", "", unit="%",
+                  min=0.01, max=100, step=0.05),
+            Field("costs.commission_per_share", "Commission per share", "",
+                  kind="money", unit="$", min=0, max=1, step=0.001),
+            Field("costs.slippage_bps", "Slippage per side",
+                  "In hundredths of a percent.", min=0, max=500, step=1),
+            Field("costs.breakout_entry_slippage_bps", "Slippage on a pattern entry",
+                  "In hundredths of a percent.", min=0, max=500, step=1),
+        )),
+        Section("Control and verdict", "Each real trade is compared with random days "
+                "in the same stock when the trend and the market were as favourable "
+                "and no pattern fired.", (
+            Field("control.draws", "Control sets drawn", "", kind="int",
+                  min=1, max=10000, step=10),
+            Field("control.seed", "Random seed", "The same seed gives the same "
+                  "result.", kind="int", min=0, max=2147483647, step=1),
+            Field("verdict.min_trades", "Fewest trades for a verdict", "",
+                  kind="int", min=1, max=100000, step=10),
+            Field("verdict.control_percentile", "Must beat this share of control "
+                  "sets", "", unit="%", min=50, max=100, step=1),
+        )),
+    ),
+)
+
+# ─────────────────────────────────────────────────────────────────────────────
 # Swing model refit — config/swing_model.toml
 # ─────────────────────────────────────────────────────────────────────────────
 # Read by trade-analyzer/fit_swing_model.py at fit time: nothing to restart.
@@ -4450,7 +4588,7 @@ _XFEED = ConfigFile(
 )
 
 FILES = (_COMMANDS, _SCANNER, _PAPER, _TRADE_MGMT, _FLOW, _NOTIFY, _LOGIN_PUSH, _TOS_ORDER, _LIVE_ORDERS, _SESSIONS, _SYMBOLS, _NEWS, _BLOG, _XFEED, _SECTORS, _MOMENTUM, _SENTIMENT,
-         _FINDER_PUBLIC, _LIVE_SITE, _RESCUE_PUBLIC, _TOOLS_PUBLIC, _GAMMA_PUBLIC, _GAMMA_HEAT, _GEX_ARCHIVE, _MODEL_HEALTH, _BACKUP, _STANDBY, _SOCIAL_CARDS, _META_POST, _FEED, _SCALP, _EDGE, _SWING_MODEL, _LISTED_STOCKS, _COMMISSIONS, _MARKETDATA,
+         _FINDER_PUBLIC, _LIVE_SITE, _RESCUE_PUBLIC, _TOOLS_PUBLIC, _GAMMA_PUBLIC, _GAMMA_HEAT, _GEX_ARCHIVE, _MODEL_HEALTH, _BACKUP, _STANDBY, _SOCIAL_CARDS, _META_POST, _FEED, _SCALP, _EDGE, _SWING_MODEL, _PATTERN_LAB, _LISTED_STOCKS, _COMMISSIONS, _MARKETDATA,
          _MARKET_READ, _ETF_HOLDINGS, _NEW_HIGHS, _MARKET_CHARTS, _PORTFOLIO, _BREADTH, _PORTS, _ENVS)
 EDITABLE = tuple(f for f in FILES if f.editable)
 BY_NAME = {f.name: f for f in FILES}
