@@ -102,6 +102,7 @@ def a_run(survivorship_free=False, pattern="bull_flag", window="recent", **chang
     return {
         "pattern": pattern, "window": window,
         "rules": rules.for_pattern(pattern, config.DEFAULTS),
+        "likeness": {"pattern_atr_pct": 2.28, "pool_atr_pct": 2.76, "pool_size": 11},
         "chance": {"found": 2392, "shuffled": [2300, 2360, 2440]},
         "meta": {"source": "schwab", "fetched": "2026-12-12", "adjusted": "split",
                  "survivorship_free": survivorship_free, "years": 5, "key": "abc",
@@ -182,8 +183,8 @@ def test_regime_plot_is_self_contained():
 def test_a_double_bottom_report_says_what_it_was_compared_with():
     text = report.render_report(a_run(pattern="double_bottom"))
     assert text.startswith("# Double bottom ablation")
-    assert ("similar stocks that turned up from an ordinary low in the 5 sessions to that "
-            "date, with no double bottom of their own") in text
+    assert ("similar stocks that turned up from an ordinary low on that day or in the "
+            "5 sessions before it, with no double bottom of their own") in text
     assert ("The market label is not a filter for this pattern, so regime_trend repeats "
             "trend_only.") in text
     assert "A set may also pick the trade itself" in text
@@ -202,3 +203,17 @@ def test_every_report_says_how_many_shapes_luck_makes():
     for pattern in ("bull_flag", "pullback", "double_bottom"):
         assert ("Signals found: 2392. With each stock's days shuffled: lowest 2300, average "
                 "2367, highest 2440 of 3.") in report.render_report(a_run(pattern=pattern))
+
+
+def test_the_report_says_how_alike_the_two_sides_were():
+    assert ("Average daily range as a percent of price: 2.28 for the matched trades, 2.76 for "
+            "the stocks they were compared with, a typical 11 for each trade.") in (
+        report.render_report(a_run()))
+
+
+def test_a_report_without_shuffles_or_matches_still_renders():
+    a = a_run()
+    a["chance"] = {"found": 7, "shuffled": []}
+    a["likeness"] = dict.fromkeys(a["likeness"])
+    text = report.render_report(a)
+    assert "Signals found: 7." in text and "shuffled" not in text

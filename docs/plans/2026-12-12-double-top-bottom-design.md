@@ -106,8 +106,8 @@ up by 1.5 ATR. Compared with any falling stock, a gap could come from that turn 
 So a control must, on the same date:
 
 - be in the same trend;
-- have confirmed an **ordinary** low in the last five sessions, the signal's date
-  included; and
+- have confirmed an **ordinary** low on the signal's date or in the five sessions
+  before it; and
 - have had no double bottom of its own in those sessions.
 
 The rest is unchanged: the 20 nearest by volatility, at least 5 or the trade is
@@ -151,6 +151,14 @@ time (8% here), so about 15% for at least one of the two. The sealed years guard
 - **Splits:** the 45% rule must be settled before any sealed years are fetched, as the
   pullback design records.
 
+**The two sides are not equally volatile.** Few stocks qualify on a given day, so the
+"nearest 20" is usually every one that qualifies, and the 1.5% tolerance favours calm
+stocks. R is measured in ATRs, so a calm stock earns more R in a rising market with no
+edge at all. On made-up markets with a wide range of volatility that came to about
+0.02 R. The report prints both sides' average daily range and the typical number of
+comparison stocks; a narrow pass with the two far apart is not to be trusted. On the real
+data (volatility only, no result): 2.73% against 2.93%, and typically 9 stocks.
+
 ## What gets built, in two steps
 
 **Step 1, the double bottom.** It is a buy, so it needs no short selling.
@@ -166,7 +174,9 @@ time (8% here), so about 15% for at least one of the two. The sealed years guard
 | `config/pattern_lab.toml` | `[double]`: `swing_atr` 1.5, `tolerance_pct` 1.5, `min_apart` 22, `max_apart` 126, `hold_bars` 20, `quiet_bars` 5, `break_limit` 20; shown under "Pattern research" |
 
 **Step 2, the double top.** Adds selling short to `simulate.py`: the stop above, the
-open-gap rule, costs and returns reversed, and the report's note on borrowing.
+open-gap rule, costs and returns reversed, and the report's note on borrowing. Any new
+setting goes in a table of its own, never in `[double]` or a shared one: either would
+change the hash by which the seal finds a double bottom that failed.
 
 Both are designed now so neither can be adjusted after seeing the other's result. **I
 recommend running step 1 before building step 2.** If the double bottom fails, the

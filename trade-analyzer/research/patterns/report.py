@@ -112,9 +112,27 @@ def headline(run):
 
 def _compared_with(run, name):
     if run["rules"].control_turned:
-        return (f"stocks that turned up from an ordinary low in the "
-                f"{run['rules'].quiet_bars} sessions to that date, with no {name} of their own")
+        return (f"stocks that turned up from an ordinary low on that day or in the "
+                f"{run['rules'].quiet_bars} sessions before it, with no {name} of their own")
     return f"stocks with no recent {name}"
+
+
+def _luck(chance):
+    counts = chance["shuffled"]
+    said = f"Signals found: {chance['found']}."
+    if counts:
+        said += (f" With each stock's days shuffled: lowest {min(counts)}, average "
+                 f"{np.mean(counts):.0f}, highest {max(counts)} of {len(counts)}.")
+    return said
+
+
+def _alike(like):
+    if like["pool_size"] is None:
+        return []
+    return [f"Average daily range as a percent of price: {like['pattern_atr_pct']:.2f} for "
+            f"the matched trades, {like['pool_atr_pct']:.2f} for the stocks they were "
+            f"compared with, a typical {like['pool_size']:g} for each trade. The further "
+            "apart the two figures, the less a narrow result means.", ""]
 
 
 def render_report(run):
@@ -136,7 +154,7 @@ def render_report(run):
         out += ["Returns leave out dividends, for the stocks and the index alike.", ""]
     out += [f"**{headline(run)}**", ""]
     out += [f"- {CHECK_WORDS[k]}: {'yes' if ok else 'no'}" for k, ok in v["checks"].items()]
-    draws, luck = controls["mean_r_net"].dropna(), run["chance"]["shuffled"]
+    draws = controls["mean_r_net"].dropna()
     out += ["", f"This run follows {run['trials_before']} earlier trials. The more "
             "trials, the more likely one passes by chance.", "",
             "## The variants on the primary run", "",
@@ -144,9 +162,7 @@ def render_report(run):
             *([] if run["rules"].market_filter else [
                 "The market label is not a filter for this pattern, so regime_trend repeats "
                 "trend_only.", ""]),
-            f"Signals found: {run['chance']['found']}. With each stock's days shuffled: "
-            f"lowest {min(luck)}, average {np.mean(luck):.0f}, highest {max(luck)} of "
-            f"{len(luck)}.", "",
+            _luck(run["chance"]), "",
             "## The matched control", "",
             f"{len(controls)} random sets of similar {_compared_with(run, name)}, each on "
             "its trade's own date. Their mean net R: median "
@@ -160,6 +176,7 @@ def render_report(run):
             + (" A set may also pick the trade itself, because with so few similar stocks "
                "the sets would otherwise vary too little."
                if run["rules"].draw_the_trade else ""), "",
+            *_alike(run["likeness"]),
             "## Other rules (the verdict does not read these)", "",
             *_table("Variant", [(k, c["primary"]) for k, c in run["secondary"].items()])]
     for variant, cell in run["variants"].items():

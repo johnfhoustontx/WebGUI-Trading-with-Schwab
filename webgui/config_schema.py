@@ -1772,7 +1772,8 @@ _PATTERN_LAB = ConfigFile(
             Field("regime.confirm_days", "Closes before a label changes", "",
                   kind="int", unit="closes", min=1, max=20, step=1),
             Field("regime.allowed_long", "Conditions a long trade is allowed in",
-                  "Any of trend_up_quiet, trend_up_volatile, range, trend_down.",
+                  "Any of trend_up_quiet, trend_up_volatile, range, trend_down. A "
+                  "double bottom is traded in all of them.",
                   kind="phrases"),
         )),
         Section("Stock trend", "", (
@@ -1784,7 +1785,8 @@ _PATTERN_LAB = ConfigFile(
                   unit="days", min=2, max=100, step=1),
             Field("trend.rs_min", "Least relative strength",
                   "The stock's three-month return less the index's must be above "
-                  "this (0.05 is 5 points).", min=-1, max=1, step=0.01),
+                  "this (0.05 is 5 points), or, for a double bottom, below "
+                  "minus this.", min=-1, max=1, step=0.01),
         )),
         Section("Bull flag", "A sharp rise (the pole), a shallow pause (the flag), "
                 "then a close above the pause on heavier volume.", (
@@ -1854,7 +1856,7 @@ _PATTERN_LAB = ConfigFile(
             Field("stop.atr_mult", "Stop distance", "In average true ranges.",
                   min=0.1, max=20, step=0.1),
             Field("target.mode", "Target", "r_multiple: a multiple of the risk. "
-                  "measured_move: the pole's height. A pullback has no target.",
+                  "measured_move: the pole's height. Only a bull flag has a target.",
                   kind="choice", choices=("r_multiple", "measured_move")),
             Field("target.r_mult", "Target distance", "In multiples of the risk.",
                   min=0.1, max=50, step=0.1),
@@ -1865,8 +1867,8 @@ _PATTERN_LAB = ConfigFile(
                   "In average true ranges below the close.",
                   min=0.1, max=20, step=0.1),
         )),
-        Section("Longest hold", "By the market's condition at entry. A pullback is "
-                "held for its own number of days instead.", (
+        Section("Longest hold", "By the market's condition at entry. For a bull "
+                "flag. The other patterns are held for their own number of days.", (
             Field("time_limit_bars.trend_up_quiet", "Rising and quiet", "",
                   kind="int", unit="bars", min=1, max=250, step=1),
             Field("time_limit_bars.trend_up_volatile", "Rising and volatile", "",
@@ -1887,11 +1889,12 @@ _PATTERN_LAB = ConfigFile(
             Field("costs.slippage_bps", "Slippage per side",
                   "In hundredths of a percent.", min=0, max=500, step=1),
             Field("costs.breakout_entry_slippage_bps", "Slippage on a bull flag entry",
-                  "In hundredths of a percent. A pullback pays the normal slippage.", min=0, max=500, step=1),
+                  "In hundredths of a percent. The other patterns pay the normal slippage.", min=0, max=500, step=1),
         )),
         Section("Control and verdict", "Each real trade is compared with other "
-                "stocks on the same date that were also in an uptrend and had no "
-                "recent pattern.", (
+                "stocks on the same date, in the same trend and with no recent "
+                "pattern. For a double bottom they had also just turned up from an "
+                "ordinary low, and a set may pick the trade itself.", (
             Field("control.draws", "Control sets drawn", "", kind="int",
                   min=1, max=10000, step=10),
             Field("control.seed", "Random seed", "The same seed gives the same "

@@ -88,6 +88,23 @@ def control_pool(symbol, date, table, trend_by_symbol, bars, cfg):
     return list(distance.sort_values(kind="stable").index[:cfg["control"]["nearest"]])
 
 
+def likeness(ledger, bars, trend_by_symbol, signals_by_symbol, rules, cfg, turns=None):
+    """How alike these trades and the stocks they are compared with were. R is measured in
+    ATRs, so a calmer side can lead in a rising market with no edge at all."""
+    table = control_table(bars, trend_by_symbol, signals_by_symbol, rules, cfg, turns)
+    own, theirs, sizes = [], [], []
+    for symbol, date in zip(ledger["symbol"], ledger["signal_date"]):
+        pool = control_pool(symbol, date, table, trend_by_symbol, bars, cfg)
+        if pool:
+            own.append(_atr_pct(trend_by_symbol[symbol], bars[symbol]).at[date])
+            theirs.append(table.loc[date, pool].mean())
+            sizes.append(len(pool))
+    if not sizes:
+        return {"pattern_atr_pct": None, "pool_atr_pct": None, "pool_size": None}
+    return {"pattern_atr_pct": float(np.mean(own)), "pool_atr_pct": float(np.mean(theirs)),
+            "pool_size": float(np.median(sizes))}
+
+
 def control_sets(ledger, bars, trend_by_symbol, regime, signals_by_symbol, index_frame, cfg,
                  rules, turns=None):
     """``(controls, matched)``: one row per drawn set, and which of the ledger's

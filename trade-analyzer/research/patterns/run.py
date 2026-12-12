@@ -138,7 +138,8 @@ def ablation(snap, cfg, out_dir, universe, pattern):
                 secondary[f"{name}, {title}"] = _cell(*trades(entries, **modes))
     controls, matched = variants.control_sets(ledgers["all_three"], stocks, trends, labels,
                                               found, index_frame, cfg, plain, turns=turns)
-    matched = report.metrics(ledgers["all_three"][matched])
+    compared = ledgers["all_three"][matched]
+    matched = report.metrics(compared)
     verdict = report.verdict(cells["all_three"]["primary"], matched, controls, cfg["verdict"])
 
     log, window = out_dir / LOG, snap.meta.get("window", "recent")
@@ -150,13 +151,17 @@ def ablation(snap, cfg, out_dir, universe, pattern):
            "git_commit": _git_commit(), "trials_before": before,
            "variants": cells, "secondary": secondary, "controls": controls, "matched": matched,
            "verdict": verdict,
+           "likeness": variants.likeness(compared, stocks, trends, found, plain, cfg, turns),
            "chance": {"found": sum(s.date >= start for sigs in found.values() for s in sigs),
                       "shuffled": chance.counts(pattern, stocks, start, cfg)},
            "ledger_hashes": {k: report.ledger_hash(v) for k, v in ledgers.items()}}
+    # Rendered before anything is written: a sealed run that breaks here is not logged, so
+    # it must leave no result behind to read.
+    text = report.render_report(run)
     for name, ledger in ledgers.items():
         _write_csv(folder / f"ledger-{name}.csv", ledger)
     _write_csv(folder / "controls.csv", controls)
-    _write(folder / "report.md", report.render_report(run))
+    _write(folder / "report.md", text)
     report.append_trial(log, {
         "time": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
         "pattern": pattern, "window": window,

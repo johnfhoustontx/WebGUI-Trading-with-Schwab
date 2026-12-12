@@ -360,7 +360,7 @@ def test_the_turn_pool_uses_nothing_after_the_signal_date(cfg):
 def test_the_draws_can_pick_the_trade_itself_only_where_the_rules_say_so(control_inputs):
     """With few comparison stocks the sets vary less than the real result does. Letting a
     draw pick the trade itself, as a shuffle test does, puts that right."""
-    led = control_inputs["ledger"].assign(r_net=1000.0, excess_ret=1000.0)
+    led = control_inputs["ledger"].assign(r_net=1000.0, excess_ret=4000.0)
     control_inputs["ledger"], control_inputs["cfg"]["control"]["draws"] = led, 400
     plain, _ = variants.control_sets(**control_inputs)
     assert plain["mean_r_net"].max() < 100
@@ -368,7 +368,27 @@ def test_the_draws_can_pick_the_trade_itself_only_where_the_rules_say_so(control
     own, matched = variants.control_sets(**control_inputs)
     # Three trades, each picked one time in eight (itself and seven others).
     assert own["mean_r_net"].mean() == pytest.approx(1000 / 8, rel=0.25)
-    assert own["mean_excess_ret"].mean() == pytest.approx(1000 / 8, rel=0.25)
+    assert own["mean_excess_ret"].mean() == pytest.approx(4000 / 8, rel=0.25)
     # It is no match for itself: seven others are not eight.
     control_inputs["cfg"]["control"]["min_matches"] = 8
     assert matched.all() and not variants.control_sets(**control_inputs)[1].any()
+
+
+def test_likeness_compares_the_volatility_of_both_sides(market):
+    """AAA has 2% a day; its four comparison stocks have their own."""
+    f = market["bars"]["AAA"]
+    ledger = pd.DataFrame([trade(f, 20, 25)])
+    got = variants.likeness(ledger, **market)
+    table = variants.control_table(**market)
+    assert got["pattern_atr_pct"] == pytest.approx(2.0)
+    assert got["pool_atr_pct"] == pytest.approx(
+        table.loc[f.index[20], ["BBB", "CCC", "DDD", "EEE"]].mean())
+    assert got["pool_size"] == 4
+    market["cfg"]["control"]["nearest"] = 1                # CCC alone
+    assert variants.likeness(ledger, **market)["pool_size"] == 1
+
+
+def test_likeness_of_no_trades_is_no_reading(market):
+    none = pd.DataFrame(columns=["symbol", "signal_date"])
+    assert variants.likeness(none, **market) == {
+        "pattern_atr_pct": None, "pool_atr_pct": None, "pool_size": None}

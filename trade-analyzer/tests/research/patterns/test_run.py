@@ -301,11 +301,18 @@ def test_the_run_trades_the_control_by_the_pattern_s_own_rules(out, loose, monke
 def test_the_double_bottom_runs_end_to_end(out, loose, monkeypatch):
     loose["double"] = {**loose["double"], "tolerance_pct": 8.0}      # six stocks, few shapes
     loose["control"]["min_matches"] = 1
-    seen, real = {}, variants.control_sets
+    seen, real, real_verdict = {}, variants.control_sets, report.verdict
 
     def spy(*args, **kw):
-        seen["turns"], seen["out"] = kw["turns"], real(*args, **kw)
+        controls, kept = real(*args, **kw)
+        kept[:] = [i % 2 == 0 for i in range(len(kept))]   # six stocks rarely match
+        seen.update(ledger=args[0], found=args[4], turns=kw["turns"], out=(controls, kept))
         return seen["out"]
+
+    def verdict_spy(everyone, matched, *args):
+        seen.update(everyone=everyone, matched=matched)
+        return real_verdict(everyone, matched, *args)
+    monkeypatch.setattr(run.report, "verdict", verdict_spy)
     monkeypatch.setattr(run.variants, "control_sets", spy)
     assert run.main(["ablation", "--pattern", "double_bottom"], out_dir=out, universe=UNI) == 0
     folder = out / "trial-002-double_bottom-recent"
@@ -319,7 +326,24 @@ def test_the_double_bottom_runs_end_to_end(out, loose, monkeypatch):
     drop = {"variant"}
     pd.testing.assert_frame_equal(led["ledger-trend_only.csv"].drop(columns=drop),
                                   led["ledger-regime_trend.csv"].drop(columns=drop))
-    assert set(seen["turns"]) == set(UNI) and all(seen["turns"].values())
+    # What the comparison was given, worked out again from the snapshot.
+    snap = bars.load_snapshot(bars.latest_snapshot(out))
+    _, stocks, _ = run._layers(snap, loose, UNI)
+    found = {s: run.signals.detect("double_bottom", s, f, loose) for s, f in stocks.items()}
+    assert seen["found"] == found
+    assert seen["turns"] == {s: run.signals.turns("double_bottom", f, loose)
+                             for s, f in stocks.items()}
+    start = pd.Timestamp(START)
+    late = sum(s.date >= start for sigs in found.values() for s in sigs)
+    luck = run.chance.counts("double_bottom", stocks, start, loose)
+    assert 0 < late < sum(map(len, found.values()))
+    assert (f"Signals found: {late}. With each stock's days shuffled: lowest {min(luck)}, "
+            ) in (folder / "report.md").read_text(encoding="utf-8")
+    # The verdict reads every trade for two checks and the matched ones for the others.
+    kept = seen["out"][1]
+    assert 0 < kept.sum() < len(kept)
+    assert seen["everyone"] == report.metrics(seen["ledger"])
+    assert seen["matched"] == report.metrics(seen["ledger"][kept])
     text = (folder / "report.md").read_text(encoding="utf-8")
     assert "pattern_only, after the break of the middle peak" in text
     assert re.search(r"Signals found: [1-9]\d*\. With each stock's days shuffled", text)
@@ -340,3 +364,17 @@ def test_the_other_row_really_enters_at_the_break(out, loose, monkeypatch):
     # pattern_only, its other row, trend_only, regime_trend, all_three, its other row
     assert len(entered) == 6
     assert 0 < len(entered[1]) <= len(entered[0]) and set(entered[1]) != set(entered[0])
+
+
+def test_a_sealed_run_whose_report_breaks_leaves_no_result_to_read(opened, monkeypatch):
+    """Not logged means the sealed years open again, so nothing of them may be on disk."""
+    monkeypatch.setattr(report, "render_report", lambda r: 1 / 0)
+    with pytest.raises(ZeroDivisionError):
+        run.main(SEALED, out_dir=opened, universe=UNI)
+    assert not [p for p in opened.rglob("*") if p.is_file() and "-sealed" in p.parent.name]
+
+
+def test_a_run_with_the_shuffled_count_turned_off_is_still_logged(out, loose):
+    loose["chance"] = {"shuffles": 0}
+    assert run.main(["ablation"], out_dir=out, universe=UNI) == 0
+    assert report.count_trials(out / "trials.jsonl") == 2
