@@ -1,6 +1,6 @@
 # Pullback in an uptrend: design for the second pattern test
 
-**Date:** 2026-12-12 · **Status:** PROPOSED, waiting for the operator's approval.
+**Date:** 2026-12-12 · **Status:** APPROVED by the operator on 2026-12-12 ([plan](2026-12-12-pullback-pattern-plan.md)).
 Nothing is built and no result has been seen.
 **Builds on:** the [pattern pipeline design](2026-12-12-pattern-regime-trend-pipeline-design.md),
 whose trial 1 found no measured edge for the bull flag.
