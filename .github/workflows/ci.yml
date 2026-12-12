@@ -130,7 +130,15 @@ jobs:
           pip install -r requirements.lock
           pip install pip-audit
       - name: pip-audit (dependency CVE scan)
-        run: pip-audit
+        # The three IDs are orjson's and nothing else's (NiceGUI requires orjson).
+        # As of 2026-12-12 EVERY release is affected, the newest (3.13.0) included,
+        # so no pin clears them. The operator accepted them until a fix is out:
+        # then bump orjson in requirements.lock and DELETE these three lines.
+        run: >-
+          pip-audit
+          --ignore-vuln PYSEC-2026-4403
+          --ignore-vuln PYSEC-2026-4405
+          --ignore-vuln PYSEC-2026-4406
 
   # ---------------------------------------------------------------------------
   # Tests — one isolated job per suite (see the header note on module collisions).
