@@ -12,6 +12,8 @@ several patterns. Which ones is an open decision (see the end). Volume
 profiles (volume by price: point of control, value area, high and low volume
 nodes) are in scope too, as inputs to the layers and to the stops and targets.
 
+**See also:** [how the pipeline differs from Lo, Mamaysky and Wang (2000)](2026-12-12-pattern-pipeline-vs-lo-mamaysky-wang.md).
+
 ## Summary
 
 About half of the pipeline's plumbing already exists in the swing-model research
