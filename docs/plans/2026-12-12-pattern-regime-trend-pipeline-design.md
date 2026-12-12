@@ -477,6 +477,32 @@ earlier result is rerun on it, and the upper-bound note comes off.
 - Whether `indicators.py` can import an existing ATR. The repo has three, each
   inside a hyphenated app folder; a private one here is acceptable, with a note.
 
+## Decision: Trade Ideas does not use this yet (2026-12-12)
+
+Trade Ideas posts the best-scoring Strong or Good trade from the Market Scanner.
+Nothing in it, or anywhere else in the app, reads this study, and that stays so for
+now:
+
+- The bull flag is unproven, and the ideas are public (X, Discord, Telegram, the
+  website).
+- The study measures a stock held for up to 20 trading days. An idea is an options
+  trade, where volatility, time decay and the strikes matter too, so a pass here is
+  not evidence for options.
+- The universe holds only survivors, so even a pass is an upper bound.
+- Changing how ideas are picked breaks the weekly review's comparison with earlier
+  weeks.
+
+It is reconsidered in this order, each step only if the one before it holds:
+
+1. The first real run passes all four checks of the decision rule.
+2. A "bull flag present" tag is recorded beside each idea without changing which
+   are picked, and tagged ideas are compared with untagged ones in the Paper Ledger.
+3. Only if tagged ideas do better, the flag may influence the pick, for bullish
+   trades (call debit spreads, put credit spreads), as a tie-breaker or a small
+   addition to the score.
+
+If step 1 fails, the bull flag stays out. Another pattern starts again at step 1.
+
 ## Calls made here, for the operator to check
 
 1. Home and name: `trade-analyzer/research/patterns/`, `config/pattern_lab.toml`.
