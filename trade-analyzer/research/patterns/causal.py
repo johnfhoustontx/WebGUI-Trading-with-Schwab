@@ -26,10 +26,11 @@ def assert_causal(fn, data, truncate, dates, cuts=5, seed=0):
     for cut in sorted(rng.choice(np.asarray(dates), size=cuts, replace=False)):
         cut = pd.Timestamp(cut)
         want, got = _upto(full, cut), _upto(fn(truncate(data, cut)), cut)
+        if len(want) == 0 and len(got) == 0:
+            continue
         check = (pd.testing.assert_frame_equal if isinstance(want, pd.DataFrame)
                  else pd.testing.assert_series_equal)
         try:
-            check(got, want, check_exact=True, check_freq=False,
-                  check_dtype=len(want) > 0)
+            check(got, want, check_exact=True, check_freq=False)
         except AssertionError as e:
             raise AssertionError(f"not causal at {cut.date()}: {e}") from None

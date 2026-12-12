@@ -34,3 +34,13 @@ def test_assert_causal_reads_a_date_column(make_bars):
 
 def test_assert_causal_accepts_an_empty_result(make_bars):
     check(lambda d: pd.DataFrame({"date": pd.DatetimeIndex([]), "v": []}), make_bars(300))
+
+
+def test_no_rows_before_the_cut_agree_whatever_their_columns(make_bars):
+    """A cut before the first event: the full run has columns and no rows yet, the
+    truncated run never found any to name."""
+    def late_event(d):
+        if len(d) < 299:
+            return pd.DataFrame({"date": pd.DatetimeIndex([])})
+        return pd.DataFrame({"date": [d.index[298]], "extra": [1.0]})
+    check(late_event, make_bars(300))
