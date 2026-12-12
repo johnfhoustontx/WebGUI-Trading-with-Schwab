@@ -234,3 +234,36 @@ def test_no_matches_at_all_gives_no_reading(control_inputs):
     out, matched = variants.control_sets(**control_inputs)
     assert not matched.any() and len(out) == 25
     assert (out["n"] == 0).all() and out["mean_r_net"].isna().all()
+
+
+def test_a_dipping_stock_is_never_a_control(cfg):
+    """On walks with real signals: quiet that day and for the five sessions before."""
+    from research.patterns import pullback, trend
+    from tests.research.patterns.conftest import bars_frame
+    how = for_pattern("pullback", cfg)
+    bars = {f"S{i}": bars_frame(700, seed=i, drift=0.002, vol=0.015) for i in range(8)}
+    index = bars_frame(700, seed=99)["close"]
+    trends = {s: trend.features(f, index, None, cfg["trend"]) for s, f in bars.items()}
+    found = {s: pullback.detect(s, f, cfg) for s, f in bars.items()}
+    table = variants.control_table(bars, trends, found, how)
+    everyone = variants.control_table(bars, trends, {s: [] for s in bars}, how)
+    dates, left_out = bars["S0"].index, 0
+    fired = {s: {dates.get_loc(x.date) for x in sigs} for s, sigs in found.items()}
+    for pos in range(260, 690):
+        for s in table.columns[table.loc[dates[pos]].notna()]:
+            assert not fired[s] & set(range(pos - 5, pos + 1)), (s, pos)
+        left_out += int(everyone.iloc[pos].notna().sum() - table.iloc[pos].notna().sum())
+    assert left_out > 50 and table.iloc[260:690].notna().any(axis=1).sum() > 200
+
+
+def test_a_second_dip_while_held_is_skipped_but_still_bars_the_stock(market):
+    cfg, f = market["cfg"], market["bars"]["CCC"]
+    market["rules"] = for_pattern("pullback", cfg)
+    sigs = [signal(f, 20, "CCC"), signal(f, 22, "CCC")]
+    market["signals_by_symbol"] = {s: [] for s in STOCKS} | {"CCC": sigs}
+    entries = variants.entries_for("all_three", {"CCC": sigs}, {
+        "CCC": market["trend_by_symbol"]["CCC"]}, labels(f), {"CCC": f}, cfg)
+    ledger, skipped = variants.simulate(entries, market["bars"], market["trend_by_symbol"],
+                                        labels(f), f, cfg, rules=market["rules"])
+    assert len(ledger) == 1 and skipped["reason"].tolist() == ["already_open"]
+    assert "CCC" not in pool(market, 27) and "CCC" in pool(market, 28)
