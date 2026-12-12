@@ -33,9 +33,10 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
   and its control trades the same way. Older years (2016-12-12 to 2021-12-11) are
   sealed: they open once per pattern, after a pass on the recent years. Each run now
   writes to its own folder. Settings under Pattern research in Configuration.
-- **A third pattern, the double bottom: built, not yet run on real data.** Two lows at
-  about one price in a falling stock, compared with stocks that turned up from an
-  ordinary low. Reports now also count signals with each stock's days shuffled: double
+- **A third pattern, the double bottom: no measured edge.** Two lows at about one price
+  in a falling stock, compared with stocks that turned up from an ordinary low. Trial 3,
+  same bars: 475 trades, +0.12 R each after costs, but the 295 that could be compared
+  made 0.06 R, the comparison sets 0.11 and the bar was 0.21. Reports now also count signals with each stock's days shuffled: double
   bottoms are as common by chance (2,366) as in life (2,392). The double top needs
   short selling and is refused until that is built.
 - **Docs.** `docs/plans/2026-12-12-pattern-regime-trend-pipeline-design.md`,

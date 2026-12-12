@@ -90,10 +90,9 @@ cross-sectional factor model**, not the hand-weighted `recommendation.PositionVe
 ## Pattern research pipeline (offline)
 
 `research/patterns/` asks whether a chart pattern adds anything over the trend and
-the market regime alone, long only: the bull flag (trial 1) and the pullback, a
-sharp dip in an uptrend (trial 2). **Neither has a measured edge**: do not tune either on
-the same years, and keep both out of Trade Ideas. The double bottom is built and not yet
-run on real data; the double top is refused until the simulator can sell short. It is
+the market regime alone, long only: the bull flag (trial 1), the pullback, a sharp dip
+in an uptrend (trial 2), and the double bottom (trial 3). **None has a measured edge**: do
+not tune any of them on the same years, and keep them out of Trade Ideas. The double top is refused until the simulator can sell short. It is
 **run by hand and never imported by a service or a page**, and it places no orders.
 
 ```powershell

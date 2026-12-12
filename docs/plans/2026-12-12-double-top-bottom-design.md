@@ -2,7 +2,8 @@
 
 **Date:** 2026-12-12 · **Status:** APPROVED by the operator on 2026-12-12, the
 double bottom first ([plan](2026-12-12-double-bottom-plan.md)). The double
-bottom was built on 2026-12-12; no result on real data has been seen.
+bottom was built and run on 2026-12-12: **trial 3, no measured edge** (below). The double
+top moves to the [pattern pairs design](2026-12-12-pattern-pairs-plugins-design.md).
 **Builds on:** the [pattern pipeline design](2026-12-12-pattern-regime-trend-pipeline-design.md)
 and the [pullback design](2026-12-12-pullback-pattern-design.md). Trials 1 and 2 found
 no measured edge.
@@ -196,6 +197,15 @@ mirrored shape is unlikely to do better, and the short-selling work could be sav
 - **No false edge:** on made-up markets with no edge, neither pattern beats its control
   more often than the earlier ones did.
 - The signal counts match the table above.
+
+## Trial 3: the double bottom, recent years
+
+475 trades, +0.12 R each after costs and +0.16% over the index. 295 had enough similar
+stocks; those made +0.06 R. The 200 comparison sets had a median of 0.11 R and a 95th
+percentile of 0.21, so the pattern beat only about 20% of them. Three of the four checks passed;
+the comparison failed. A separate replay of all 475 trades agreed on every one. Waiting
+for the break of the middle peak did no better (+0.12 R, 125 trades). **The sealed years
+stay shut for it, and it must not be tuned on these years.**
 
 ## Calls made here, for the operator to check
 
