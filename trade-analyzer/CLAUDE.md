@@ -90,23 +90,29 @@ cross-sectional factor model**, not the hand-weighted `recommendation.PositionVe
 ## Pattern research pipeline (offline)
 
 `research/patterns/` asks whether a chart pattern adds anything over the trend and
-the market regime alone. Slice 1 tests one pattern, the bull flag, long only. It is
+the market regime alone, long only: the bull flag (trial 1, no measured edge) and the
+pullback, a sharp dip in an uptrend (built, not yet run on real data). It is
 **run by hand and never imported by a service or a page**, and it places no orders.
 
 ```powershell
 python trade-analyzer/research/patterns/run.py fetch         # proxy must be up
 python trade-analyzer/research/patterns/run.py regime-plot
-python trade-analyzer/research/patterns/run.py ablation      # each run is a logged trial
+python trade-analyzer/research/patterns/run.py ablation --pattern pullback   # each run is a logged trial
 ```
 
 Output goes to the gitignored `trade-analyzer/data/research/patterns/`; settings are
 `config/pattern_lab.toml`. Rules to keep: every layer reads only bars up to its own
 date (`causal.assert_causal` tests it), bars before `trade_start` are warm-up and
 never trade, entries fill at the next open, the verdict's
-four checks are fixed in config, and `trials.jsonl` is never trimmed. The figures are
-an upper bound while the universe holds only surviving stocks.
+four checks are fixed in config, and `trials.jsonl` is never trimmed. A pattern's
+control trades by the same `rules.TradeRules` as the pattern (same hold, same target),
+or the comparison measures the exit and not the signal. **The sealed years
+(`--window sealed`, 2016-12-12 to 2021-12-11) open once per pattern, after a pass on
+the recent ones; never fetch or read them any other way** (`seal.py`). Never
+regenerate `tests/research/patterns/golden/`. The figures are an upper bound while the universe holds only surviving stocks.
 [Design](../docs/plans/2026-12-12-pattern-regime-trend-pipeline-design.md) ·
-[plan](../docs/plans/2026-12-12-pattern-regime-trend-pipeline-plan.md).
+[plan](../docs/plans/2026-12-12-pattern-regime-trend-pipeline-plan.md) ·
+[the pullback](../docs/plans/2026-12-12-pullback-pattern-design.md).
 
 ## Tests
 

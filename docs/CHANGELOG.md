@@ -25,7 +25,14 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
   until January 2023, so 2022 could not be traded. The fetch now also keeps
   `data.warmup_bars` (300) older bars per stock; they feed the averages and the label
   and never produce a trade.
-- **Docs.** `docs/plans/2026-12-12-pattern-regime-trend-pipeline-design.md` and its plan.
+- **A second pattern, the pullback: built, not yet run on real data.** A 2-day RSI
+  closing below 10 in an uptrend, bought at the next open and sold at the fifth
+  close. `rules.TradeRules` gives each pattern its own hold, target and entry cost,
+  and its control trades the same way. Older years (2016-12-12 to 2021-12-11) are
+  sealed: they open once per pattern, after a pass on the recent years. Each run now
+  writes to its own folder. Settings under Pattern research in Configuration.
+- **Docs.** `docs/plans/2026-12-12-pattern-regime-trend-pipeline-design.md` and
+  `2026-12-12-pullback-pattern-design.md`, each with its plan.
 
 **Prior —** 2026-12-10 (**The Index Futures tiles measure their change from the right close after the 17:00 CT reopen.**)
 
