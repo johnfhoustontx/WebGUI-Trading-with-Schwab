@@ -31,9 +31,13 @@ SECONDARY = {"pattern stop": {"stop_mode": "pattern"},
 
 
 def _git_commit():
-    try:
-        return subprocess.run(["git", "rev-parse", "HEAD"], cwd=_ROOT, check=True,
+    """The code's commit, marked ``-dirty`` when tracked files differ from it."""
+    def git(*args):
+        return subprocess.run(["git", *args], cwd=_ROOT, check=True,
                               capture_output=True, text=True).stdout.strip()
+    try:
+        commit = git("rev-parse", "HEAD")
+        return commit + ("-dirty" if git("status", "--porcelain", "-uno") else "")
     except (OSError, subprocess.CalledProcessError):
         return "unknown"
 

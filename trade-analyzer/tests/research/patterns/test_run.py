@@ -2,6 +2,7 @@
 import json
 import pathlib
 import re
+import subprocess
 
 import pandas as pd
 import pytest
@@ -95,6 +96,15 @@ def test_regime_plot_writes_a_page_and_logs_no_trial(out):
     assert run.main(["regime-plot"], out_dir=out, universe=UNI) == 0
     assert "<svg" in (out / "regime.html").read_text(encoding="utf-8")
     assert report.count_trials(out / "trials.jsonl") == before
+
+
+@pytest.mark.parametrize("status, want", [("", "abc"), (" M x.py\n", "abc-dirty")])
+def test_the_commit_shows_uncommitted_code(monkeypatch, status, want):
+    def git(args, **kw):
+        out = "abc\n" if "rev-parse" in args else status
+        return subprocess.CompletedProcess(args, 0, stdout=out)
+    monkeypatch.setattr(run.subprocess, "run", git)
+    assert run._git_commit() == want
 
 
 def test_the_package_imports_nothing_from_services_or_webgui():

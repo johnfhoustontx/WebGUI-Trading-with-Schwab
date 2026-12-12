@@ -123,6 +123,14 @@ def test_report_drops_the_note_on_survivorship_free_data_and_can_pass():
     assert "The bull flag adds edge on the primary run." in text
 
 
+def test_report_says_when_returns_leave_out_dividends():
+    note = "Returns leave out dividends"
+    assert note in report.render_report(a_run())
+    full = a_run()
+    full["meta"]["adjusted"] = "split_and_dividend"
+    assert note not in report.render_report(full)
+
+
 def test_regime_plot_is_self_contained():
     days = pd.bdate_range("2024-01-01", periods=40)
     labels = pd.Series([np.nan] * 4 + [x for x in regime.LABELS for _ in range(9)],

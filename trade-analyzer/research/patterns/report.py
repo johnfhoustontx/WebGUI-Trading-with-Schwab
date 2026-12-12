@@ -101,6 +101,8 @@ def render_report(run):
            f"{max(last, default='-')}.", ""]
     if not meta["survivorship_free"]:
         out += [UPPER_BOUND, ""]
+    if "dividend" not in meta["adjusted"]:
+        out += ["Returns leave out dividends, for the stocks and the index alike.", ""]
     out += [f"**{'The bull flag adds edge' if v['adds_edge'] else 'No measured edge'} "
             "on the primary run.**", ""]
     out += [f"- {CHECK_WORDS[k]}: {'yes' if ok else 'no'}" for k, ok in v["checks"].items()]
