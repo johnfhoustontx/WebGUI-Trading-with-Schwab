@@ -1,0 +1,7 @@
+[pullback]
+rsi_period = 2
+rsi_max = 10.0             # a signal is the first close below this
+hold_bars = 5              # sold at this close, counting the entry day as the first
+quiet_bars = 5             # days after a signal in which the stock is no control
+exit_ma = 5                # the other exit that is reported: a close above this average ...
+exit_ma_limit = 10         # ... or this many days, whichever is first

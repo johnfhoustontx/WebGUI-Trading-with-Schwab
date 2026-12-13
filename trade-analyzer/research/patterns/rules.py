@@ -5,7 +5,7 @@ the only planned difference between the two sides.
 """
 from dataclasses import dataclass, replace
 
-from research.patterns import double
+from research.patterns import pairs
 
 
 @dataclass(frozen=True)
@@ -22,28 +22,57 @@ class TradeRules:
 
 
 def for_pattern(name, cfg):
-    if name == "bull_flag":
-        return TradeRules(None, True, cfg["costs"]["breakout_entry_slippage_bps"],
-                          cfg["bull_flag"]["cooldown_bars"])
-    if name == "pullback":
-        p = cfg["pullback"]              # bought at an ordinary open, like its control
-        return TradeRules(p["hold_bars"], False, cfg["costs"]["slippage_bps"], p["quiet_bars"])
-    if name == "double_bottom":
-        p = cfg["double"]
-        return TradeRules(p["hold_bars"], False, cfg["costs"]["slippage_bps"], p["quiet_bars"],
-                          trend="aligned_short", market_filter=False, control_turned=True,
-                          draw_the_trade=True)
-    raise ValueError(f"no trade rules for {name}")
+    half = pairs.halves()[name]
+    said, own, costs = half.pair.rules, cfg[half.table], cfg["costs"]
+    event = half.pair.ordinary is not None       # compared with the same event, no shape
+    return TradeRules(
+        hold_bars=None if said.hold is None else own[said.hold], target=said.hold is None,
+        entry_slippage_bps=costs["breakout_entry_slippage_bps" if said.entry == "breakout"
+                                 else "slippage_bps"],
+        quiet_bars=own[said.quiet],
+        trend="aligned_long" if said.trend == "with" else "aligned_short",
+        market_filter=said.market_filter, control_turned=event, draw_the_trade=event)
+
+
+@dataclass(frozen=True)
+class AfterBreak:
+    """Each entry moved to the first close above its ``feature``, from its own close to
+    ``wait`` sessions on, or dropped. The trend was judged on the signal's date and is not
+    judged again."""
+    feature: str
+    wait: int
+
+    def __call__(self, entries, bars, cfg):
+        out = []
+        for entry in entries:
+            close = bars[entry.symbol]["close"]
+            pos = close.index.get_loc(entry.date)
+            near = close.iloc[pos:pos + self.wait + 1]
+            above = near[near > entry.features[f"pat_{self.feature}"]]
+            if len(above):
+                out.append(replace(entry, date=above.index[0],
+                                   entry_ref=float(above.iloc[0])))
+        return out
 
 
 def secondary(name, cfg):
     """Rows the verdict does not read: title to keyword arguments for ``simulate``,
     and under ``move`` a function that first moves or drops the entries."""
-    if name == "pullback":
-        p = cfg["pullback"]
-        return {f"first close above the {p['exit_ma']}-day average": {"rules": replace(
-            for_pattern(name, cfg), hold_bars=p["exit_ma_limit"], exit_ma=p["exit_ma"])}}
-    if name == "double_bottom":
-        return {"after the break of the middle peak": {"move": double.after_break}}
-    return {"pattern stop": {"stop_mode": "pattern"},
-            "measured move": {"target_mode": "measured_move"}}
+    half, plain = pairs.halves()[name], for_pattern(name, cfg)
+    own, out = cfg[half.table], {}
+    for other in half.pair.other:
+        modes, changed = {}, {}
+        if other.stop == "pattern":
+            modes["stop_mode"] = "pattern"
+        if other.target == "height":
+            modes["target_mode"], changed["target"] = "measured_move", True
+        if other.hold:
+            changed["hold_bars"] = own[other.hold]
+        if other.exit_ma:
+            changed["exit_ma"] = own[other.exit_ma]
+        if other.above:
+            modes["move"] = AfterBreak(other.above, own[other.wait])
+        if (new := replace(plain, **changed)) != plain:
+            modes["rules"] = new
+        out[other.title.format(**own)] = modes
+    return out

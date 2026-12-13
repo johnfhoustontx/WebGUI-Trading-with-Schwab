@@ -1,7 +1,7 @@
 """What each pattern's trades are allowed to do."""
 from dataclasses import replace
 
-from research.patterns import double, rules
+from research.patterns import rules
 
 
 def test_the_bull_flag_keeps_its_rules(cfg):
@@ -42,4 +42,4 @@ def test_the_first_two_patterns_ask_for_no_turn_and_keep_the_market_filter(cfg):
 
 def test_the_double_bottom_s_other_row_waits_for_the_break(cfg):
     assert rules.secondary("double_bottom", cfg) == {
-        "after the break of the middle peak": {"move": double.after_break}}
+        "after the break of the middle peak": {"move": rules.AfterBreak("peak", 20)}}

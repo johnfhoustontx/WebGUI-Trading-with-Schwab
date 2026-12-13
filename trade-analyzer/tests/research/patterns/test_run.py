@@ -8,7 +8,7 @@ import subprocess
 import pandas as pd
 import pytest
 
-from research.patterns import bars, config, report, rules, run, variants
+from research.patterns import bars, config, pairs, report, rules, run, variants
 from tests.research.patterns.conftest import bars_frame
 from tests.research.patterns.test_bars import FakeSource
 
@@ -154,7 +154,7 @@ def test_the_commit_shows_uncommitted_code(monkeypatch, status, want):
 
 
 def test_the_package_imports_nothing_from_services_or_webgui():
-    for p in ROOT.glob("*.py"):
+    for p in ROOT.rglob("*.py"):
         assert not re.search(r"^\s*(from|import)\s+(services|webgui)\b",
                              p.read_text(encoding="utf-8"), re.M), p.name
 
@@ -168,6 +168,14 @@ def test_every_setting_is_read_by_the_code():
             continue
         for key in keys:
             assert f'"{key}"' in src, f"{table}.{key} is never read"
+
+
+def test_every_pattern_s_setting_is_read_by_its_own_plug_in():
+    for half in pairs.halves().values():
+        src = (ROOT / "plugins" / f"{half.table}.py").read_text(encoding="utf-8")
+        named = {half.pair.rules.hold, half.pair.rules.quiet}
+        for key in config.load()[half.table]:
+            assert f'"{key}"' in src or key in named, f"{half.table}.{key} is never read"
 
 
 def test_each_run_writes_its_own_folder(out):

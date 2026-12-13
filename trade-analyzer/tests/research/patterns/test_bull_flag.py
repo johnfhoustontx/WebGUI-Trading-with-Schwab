@@ -3,7 +3,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from research.patterns import bull_flag, causal, signals
+from research.patterns import causal, signals
 
 QUIET = (100.0, 100.5, 99.5, 100.0, 1000.0)            # open, high, low, close, volume
 POLE = [(100.0, 103.0, 99.5, 102.5, 2000.0), (102.5, 106.0, 102.0, 105.5, 2000.0),
@@ -15,6 +15,10 @@ FLAG = [(113.5, 114.0, 112.0, 112.5, 500.0), (112.5, 113.5, 111.0, 111.5, 500.0)
 TRIGGER = (112.5, 117.0, 112.0, 116.0, 3000.0)
 AFTER = (116.0, 116.5, 115.5, 116.0, 1000.0)
 T = 70                                                 # the trigger's position
+
+
+def detect(symbol, f, cfg):
+    return signals.detect("bull_flag", symbol, f, cfg)
 
 
 def frame(rows):
@@ -39,7 +43,7 @@ def at(f, pos, col, value):
 
 def test_the_hand_built_flag_fires_once_on_the_trigger_bar(cfg):
     f = flag_frame()
-    sigs = bull_flag.detect("AAA", f, cfg)
+    sigs = detect("AAA", f, cfg)
     assert len(sigs) == 1
     s = sigs[0]
     assert s.date == f.index[T] and s.symbol == "AAA"
@@ -49,7 +53,7 @@ def test_the_hand_built_flag_fires_once_on_the_trigger_bar(cfg):
 
 
 def test_the_quality_features_are_the_charts_own_numbers(cfg):
-    x = bull_flag.detect("AAA", flag_frame(), cfg)[0].features
+    x = detect("AAA", flag_frame(), cfg)[0].features
     assert set(x) == {"pole_pct", "pole_bars", "retrace", "flag_bars",
                       "vol_contraction", "tightness", "gap_pct"}
     assert x["pole_pct"] == pytest.approx((115 / 99.5 - 1) * 100)
@@ -62,39 +66,39 @@ def test_the_quality_features_are_the_charts_own_numbers(cfg):
 
 
 def test_no_signal_without_the_volume(cfg):
-    assert bull_flag.detect("AAA", at(flag_frame(), T, "volume", 400.0), cfg) == []
+    assert detect("AAA", at(flag_frame(), T, "volume", 400.0), cfg) == []
 
 
 def test_no_signal_when_the_close_stays_inside_the_flag(cfg):
-    assert bull_flag.detect("AAA", at(flag_frame(), T, "close", 113.9), cfg) == []
+    assert detect("AAA", at(flag_frame(), T, "close", 113.9), cfg) == []
 
 
 def test_no_signal_when_the_flag_retraces_too_far(cfg):
-    assert bull_flag.detect("AAA", at(flag_frame(), 67, "low", 105.0), cfg) == []
+    assert detect("AAA", at(flag_frame(), 67, "low", 105.0), cfg) == []
 
 
 def test_no_signal_when_the_pole_is_too_small(cfg):
     cfg["bull_flag"]["pole_min_pct"] = 25.0
-    assert bull_flag.detect("AAA", flag_frame(), cfg) == []
+    assert detect("AAA", flag_frame(), cfg) == []
 
 
 def test_cooldown_blocks_a_second_trigger(cfg):
     f = double_flag_frame()
-    assert [s.date for s in bull_flag.detect("AAA", f, cfg)] == [f.index[T], f.index[T + 15]]
+    assert [s.date for s in detect("AAA", f, cfg)] == [f.index[T], f.index[T + 15]]
     cfg["bull_flag"]["cooldown_bars"] = 14
-    assert len(bull_flag.detect("AAA", f, cfg)) == 2
+    assert len(detect("AAA", f, cfg)) == 2
     cfg["bull_flag"]["cooldown_bars"] = 15
-    assert len(bull_flag.detect("AAA", f, cfg)) == 1
+    assert len(detect("AAA", f, cfg)) == 1
 
 
 def test_a_flat_halted_stretch_yields_nothing_and_does_not_raise(cfg):
     f = flag_frame()
     f.iloc[:] = [100.0, 100.0, 100.0, 100.0, 0.0]
-    assert bull_flag.detect("AAA", f, cfg) == []
+    assert detect("AAA", f, cfg) == []
 
 
 def test_too_short_a_frame_yields_nothing(cfg, make_bars):
-    assert bull_flag.detect("AAA", make_bars(10), cfg) == []
+    assert detect("AAA", make_bars(10), cfg) == []
 
 
 def test_the_detector_is_causal(cfg, make_bars):
@@ -102,14 +106,9 @@ def test_the_detector_is_causal(cfg, make_bars):
     cfg["bull_flag"].update(pole_min_pct=4.0, max_retrace=0.9, cooldown_bars=2)
 
     def rows(d):
-        return signals.signals_frame(bull_flag.detect("AAA", d, cfg))
+        return signals.signals_frame(detect("AAA", d, cfg))
     assert len(rows(f)) >= 5, "the walk must trigger for this test to mean anything"
     causal.assert_causal(rows, f, causal.truncate_frame, f.index[100:], cuts=40)
-
-
-def test_the_registry_finds_it(cfg):
-    assert signals.REGISTRY["bull_flag"].family == "continuation"
-    assert signals.detect("bull_flag", "AAA", flag_frame(), cfg)[0].symbol == "AAA"
 
 
 def test_an_empty_signals_frame_still_has_its_columns():

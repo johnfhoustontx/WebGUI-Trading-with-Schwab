@@ -2,7 +2,7 @@
 import numpy as np
 import pandas as pd
 
-from research.patterns import chance, double, signals  # noqa: F401  (registers)
+from research.patterns import chance, signals
 
 
 def test_shuffled_days_keep_their_shape_change_and_volume(make_bars):

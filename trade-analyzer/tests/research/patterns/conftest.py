@@ -30,4 +30,4 @@ def make_bars():
 
 @pytest.fixture
 def cfg():
-    return copy.deepcopy(config.DEFAULTS)
+    return copy.deepcopy(config.load())

@@ -101,7 +101,7 @@ def a_run(survivorship_free=False, pattern="bull_flag", window="recent", **chang
     empty = {k: None for k in GOOD} | {"n": 0}
     return {
         "pattern": pattern, "window": window,
-        "rules": rules.for_pattern(pattern, config.DEFAULTS),
+        "rules": rules.for_pattern(pattern, config.load()),
         "likeness": {"pattern_atr_pct": 2.28, "pool_atr_pct": 2.76, "pool_size": 11},
         "chance": {"found": 2392, "shuffled": [2300, 2360, 2440]},
         "meta": {"source": "schwab", "fetched": "2026-12-12", "adjusted": "split",

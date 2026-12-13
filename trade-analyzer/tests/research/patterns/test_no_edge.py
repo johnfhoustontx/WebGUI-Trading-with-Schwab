@@ -14,8 +14,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from research.patterns import (bull_flag, config, double, pullback,  # noqa: F401
-                               regime, report, rules, signals, trend, variants)     # (patterns register)
+from research.patterns import config, regime, report, rules, signals, trend, variants
 from research.patterns.simulate import simulate
 
 STEPS = 8                                    # price steps inside one day
@@ -70,7 +69,7 @@ def no_cost(cfg):
 @pytest.mark.parametrize("pattern, stocks, days", [
     ("bull_flag", 40, 500), ("pullback", 40, 500), ("double_bottom", 80, 600)])
 def test_a_pattern_does_not_beat_its_control_when_there_is_no_edge(pattern, stocks, days):
-    cfg = no_cost(copy.deepcopy(config.DEFAULTS))
+    cfg = no_cost(copy.deepcopy(config.load()))
     cfg["bull_flag"].update(pole_min_pct=6.0, max_retrace=0.7)   # more trades per market
     cfg["regime"]["breadth_min"] = 20.0
     runs = [r for seed in range(30) if (r := one_market(seed, stocks, days, cfg, pattern))]

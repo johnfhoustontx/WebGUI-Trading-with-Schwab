@@ -23,9 +23,8 @@ for _p in (str(_ROOT / "trade-analyzer"), str(_ROOT)):
 import pandas as pd                                                     # noqa: E402
 
 from repo_paths import PATTERN_LAB_DATA                                  # noqa: E402
-from research.patterns import (bars, bull_flag, chance,          # noqa: E402,F401
-                               config, double, pullback,         # (patterns register)
-                               regime, report, rules, seal, signals, trend, variants)
+from research.patterns import (bars, chance, config, pairs, regime,      # noqa: E402
+                               report, rules, seal, signals, trend, variants)
 from research.patterns.simulate import simulate                          # noqa: E402
 
 LOG = "trials.jsonl"
@@ -179,7 +178,7 @@ def main(argv=None, *, source=None, out_dir=None, universe=None, today=None):
     sub = parser.add_subparsers(dest="command", required=True)
     for name in ("fetch", "regime-plot", "ablation"):
         command = sub.add_parser(name)
-        command.add_argument("--pattern", choices=sorted(signals.REGISTRY), default="bull_flag")
+        command.add_argument("--pattern", choices=list(pairs.halves()), default="bull_flag")
         command.add_argument("--window", choices=("recent", "sealed"), default="recent")
         if name != "fetch":
             command.add_argument("--snapshot", type=pathlib.Path)

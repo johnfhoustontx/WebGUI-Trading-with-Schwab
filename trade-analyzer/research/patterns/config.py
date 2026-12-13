@@ -1,8 +1,9 @@
-"""``config/pattern_lab.toml`` for the pattern research pipeline.
+"""``config/pattern_lab.toml``, and each pattern's own ``config/patterns/<name>.toml``.
 
-``DEFAULTS`` mirrors the shipped file (a test pins it). Read at run time, so an
-edit needs no restart; a changed value is a new trial in the trial log, because
-the log stores ``config_hash``.
+``DEFAULTS`` mirrors the shipped shared file (a test pins it). A pattern's file has no
+such copy: without it the pattern is refused, not run on values nobody chose. Read at
+run time, so an edit needs no restart; a changed value is a new trial in the trial log,
+because the log stores ``config_hash``.
 """
 import hashlib
 import json
@@ -13,8 +14,8 @@ _ROOT = str(pathlib.Path(__file__).resolve().parents[3])
 if _ROOT not in sys.path:
     sys.path.insert(0, _ROOT)
 
-from repo_paths import PATTERN_LAB_TOML                     # noqa: E402
-from shared.config_toml import toml_loader                  # noqa: E402
+from repo_paths import PATTERN_LAB_TOML, PATTERN_SETTINGS_DIR    # noqa: E402
+from shared.config_toml import read_layered, toml_loader        # noqa: E402
 
 DEFAULTS = {
     "data": {"years": 5, "warmup_bars": 300, "min_bars": 300,
@@ -25,13 +26,6 @@ DEFAULTS = {
                "breadth_ma": 50, "breadth_min": 50.0, "confirm_days": 2,
                "allowed_long": ["trend_up_quiet", "trend_up_volatile"]},
     "trend": {"fast_ma": 50, "slow_ma": 200, "atr_period": 14, "rs_min": 0.0},
-    "bull_flag": {"pole_min_pct": 10.0, "pole_max_bars": 15, "max_retrace": 0.5,
-                  "flag_min_bars": 3, "flag_max_bars": 15, "volume_ma": 20,
-                  "tight_bars": 3, "cooldown_bars": 10},
-    "pullback": {"rsi_period": 2, "rsi_max": 10.0, "hold_bars": 5, "quiet_bars": 5,
-                 "exit_ma": 5, "exit_ma_limit": 10},
-    "double": {"swing_atr": 1.5, "tolerance_pct": 1.5, "min_apart": 22, "max_apart": 126,
-               "hold_bars": 20, "quiet_bars": 5, "break_limit": 20},
     "entry": {"max_gap_atr": 1.0},
     "stop": {"mode": "atr", "atr_mult": 2.0},
     "target": {"mode": "r_multiple", "r_mult": 2.0},
@@ -46,12 +40,24 @@ DEFAULTS = {
     "verdict": {"min_trades": 100, "control_percentile": 95.0},
 }
 
-load, reset = toml_loader(PATTERN_LAB_TOML, DEFAULTS, label="pattern_lab.toml")
+_shared, reset = toml_loader(PATTERN_LAB_TOML, DEFAULTS, label="pattern_lab.toml")
 
 
-# Each pattern's own table, read by no other pattern.
-PATTERN_TABLES = {"bull_flag": "bull_flag", "pullback": "pullback",
-                  "double_bottom": "double", "double_top": "double"}
+def pattern_settings(table):
+    """One pattern file's table of the same name; its ``[about]`` is for Settings only."""
+    return read_layered(PATTERN_SETTINGS_DIR / f"{table}.toml")[table]
+
+
+def _tables():
+    from research.patterns import pairs                  # it reads this module
+    return {half.name: half.table for half in pairs.halves().values()}
+
+
+def load():
+    """The shared settings with every pattern's table beside them."""
+    return {**_shared(), **{t: pattern_settings(t) for t in set(_tables().values())}}
+
+
 REPORT_TABLES = ("chance",)           # change what a report says, and no trade
 
 
@@ -66,10 +72,11 @@ def _plain(value):
 
 def config_hash(cfg, pattern=None) -> str:
     """A short digest of every value, whatever order the tables came in. With a
-    ``pattern``, the other patterns' tables and the report's are left out: adding one must not make an
-    earlier result look like a run on other settings."""
+    ``pattern``, the other patterns' tables and the report's are left out: adding one must
+    not make an earlier result look like a run on other settings."""
     if pattern is not None:
-        others = {*PATTERN_TABLES.values(), *REPORT_TABLES} - {PATTERN_TABLES[pattern]}
+        tables = _tables()
+        others = {*tables.values(), *REPORT_TABLES} - {tables[pattern]}
         cfg = {k: v for k, v in cfg.items() if k not in others}
     blob = json.dumps(_plain(cfg), sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(blob.encode("utf-8")).hexdigest()[:16]

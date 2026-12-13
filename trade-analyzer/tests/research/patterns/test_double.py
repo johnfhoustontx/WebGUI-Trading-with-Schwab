@@ -1,11 +1,13 @@
-"""The double bottom, and the same shape upside down."""
+"""The double bottom."""
 import numpy as np
 import pandas as pd
 import pytest
 
-from research.patterns import double, run, signals, swings
+from research.patterns import run, signals, swings
 from research.patterns import indicators as ind
 from research.patterns.causal import assert_causal, truncate_frame
+from research.patterns.plugins import double
+from research.patterns.rules import AfterBreak
 from research.patterns.simulate import Entry
 
 
@@ -21,8 +23,9 @@ def w(gap=40, second=100.0, peak=110.0, first=100.0):
     return drawn((0, 120), (20, first), (20 + gap // 2, peak), (b, second), (b + 10, 115))
 
 
-def shapes(close, cfg, kind=-1, atr=1.0):
-    return double.shapes(close, np.full(len(close), atr), kind, cfg["double"])
+def shapes(close, cfg):
+    p = cfg["double"]
+    return double.shapes(close, swings.find(close, np.ones(len(close)), p["swing_atr"]), p)
 
 
 def frame(close):
@@ -63,12 +66,6 @@ def test_a_third_touch_signals_again_and_pairs_with_the_nearest(cfg):
 def test_a_near_miss_does_not_hide_an_earlier_match(cfg):
     v = drawn((0, 120), (20, 100), (35, 110), (50, 105), (65, 110), (80, 100), (90, 115))
     assert [(a, b) for a, b, _ in shapes(v, cfg)] == [(20, 80)]
-
-
-def test_upside_down_prices_give_a_double_top(cfg):
-    cfg["double"]["tolerance_pct"] = 1.5
-    assert shapes(220 - w(), cfg, kind=1) == shapes(w(), cfg)
-    assert shapes(w(), cfg, kind=1) == []
 
 
 def test_the_signal_by_hand(cfg):
@@ -120,7 +117,6 @@ def test_a_double_top_cannot_be_run_yet(tmp_path, capsys):
     with pytest.raises(SystemExit):
         run.main(["ablation", "--pattern", "double_top"], out_dir=tmp_path, universe={})
     assert "invalid choice" in capsys.readouterr().err
-    assert "double_top" not in signals.REGISTRY
 
 
 # ── the other row: wait for the close above the middle peak ─────────────────────────
@@ -135,7 +131,7 @@ def test_a_break_counts_from_the_signal_s_own_close_for_twenty_sessions(cfg, day
     close = np.full(60, 105.0)
     close[10 + days:] = 110.5
     f = frame(close)
-    got = double.after_break([entry(f, 10, 110.0)], {"AAA": f}, cfg)
+    got = AfterBreak("peak", 20)([entry(f, 10, 110.0)], {"AAA": f}, cfg)
     assert [(e.date, e.entry_ref) for e in got] == (
         [(f.index[10 + days], 110.5)] if kept else [])
     assert all(e.features["trend_atr"] == 2.0 for e in got)
@@ -143,4 +139,4 @@ def test_a_break_counts_from_the_signal_s_own_close_for_twenty_sessions(cfg, day
 
 def test_a_close_at_the_peak_is_no_break(cfg):
     f = frame(np.full(60, 110.0))
-    assert double.after_break([entry(f, 10, 110.0)], {"AAA": f}, cfg) == []
+    assert AfterBreak("peak", 20)([entry(f, 10, 110.0)], {"AAA": f}, cfg) == []

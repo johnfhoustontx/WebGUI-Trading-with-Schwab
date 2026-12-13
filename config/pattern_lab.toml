@@ -3,6 +3,7 @@
 #
 # These values ARE the pre-registered primary run the verdict is read on. Changing
 # one and running again is a new trial, and the trial log records it as one.
+# Each pattern's own settings are in config/patterns/.
 
 [data]
 years = 5                  # trades are taken from this many years
@@ -33,33 +34,6 @@ fast_ma = 50
 slow_ma = 200
 atr_period = 14
 rs_min = 0.0
-
-[bull_flag]
-pole_min_pct = 10.0
-pole_max_bars = 15
-max_retrace = 0.5
-flag_min_bars = 3
-flag_max_bars = 15
-volume_ma = 20
-tight_bars = 3
-cooldown_bars = 10
-
-[pullback]
-rsi_period = 2
-rsi_max = 10.0             # a signal is the first close below this
-hold_bars = 5              # sold at this close, counting the entry day as the first
-quiet_bars = 5             # days after a signal in which the stock is no control
-exit_ma = 5                # the other exit that is reported: a close above this average ...
-exit_ma_limit = 10         # ... or this many days, whichever is first
-
-[double]                   # double bottom (and, later, double top)
-swing_atr = 1.5            # a low counts once the close is this many ATRs above it
-tolerance_pct = 1.5        # both lows within this of their average
-min_apart = 22             # more sessions apart than this ...
-max_apart = 126            # ... and at most this many
-hold_bars = 20             # sold at this close, counting the entry day as the first
-quiet_bars = 5             # a control turned from an ordinary low within this many days
-break_limit = 20           # the other row: days to wait for a close above the middle peak
 
 [entry]
 max_gap_atr = 1.0

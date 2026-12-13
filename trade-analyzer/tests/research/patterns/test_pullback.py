@@ -4,7 +4,7 @@ import pandas as pd
 import pytest
 
 from research.patterns import indicators as ind
-from research.patterns import pullback, signals
+from research.patterns import signals
 from research.patterns.causal import assert_causal, truncate_frame
 
 
@@ -19,7 +19,7 @@ DIP = RISE + [117.0, 114.0, 110.0, 105.0, 100.0]
 
 
 def found(f, cfg):
-    return pullback.detect("AAA", f, cfg)
+    return signals.detect("pullback", "AAA", f, cfg)
 
 
 def test_a_signal_is_the_first_close_below_ten(make_bars, cfg):
@@ -71,7 +71,3 @@ def test_the_detector_is_causal(make_bars, cfg):
     fn = lambda d: signals.signals_frame(found(d, cfg))   # noqa: E731
     assert len(fn(f)) > 5
     assert_causal(fn, f, truncate_frame, f.index[60:])
-
-
-def test_it_is_registered():
-    assert signals.REGISTRY["pullback"].fn is pullback.detect

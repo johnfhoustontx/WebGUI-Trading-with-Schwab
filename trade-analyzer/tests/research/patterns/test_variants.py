@@ -138,7 +138,7 @@ def test_only_a_trigger_that_day_or_in_the_quiet_bars_before_it_rules_a_stock_ou
 
 def test_the_pool_uses_nothing_after_the_signal_date(cfg):
     """The same pool from data that ends on the date as from the whole history."""
-    from research.patterns import bull_flag, trend
+    from research.patterns import signals, trend
     from tests.research.patterns.conftest import bars_frame
     cfg["bull_flag"].update(pole_min_pct=5.0, max_retrace=0.9)
     full = {f"S{i}": bars_frame(700, seed=i, drift=0.002, vol=0.02) for i in range(8)}
@@ -148,7 +148,7 @@ def test_the_pool_uses_nothing_after_the_signal_date(cfg):
         bars = {s: f.loc[:end] for s, f in full.items()}
         trends = {s: trend.features(f, index.loc[:end], None, cfg["trend"])
                   for s, f in bars.items()}
-        found = {s: bull_flag.detect(s, f, cfg) for s, f in bars.items()}
+        found = {s: signals.detect("bull_flag", s, f, cfg) for s, f in bars.items()}
         table = variants.control_table(bars, trends, found, for_pattern("bull_flag", cfg), cfg)
         return {s: variants.control_pool(s, at, table, trends, bars, cfg) for s in bars}
     dates = full["S0"].index
@@ -245,13 +245,13 @@ def test_no_matches_at_all_gives_no_reading(control_inputs):
 
 def test_a_dipping_stock_is_never_a_control(cfg):
     """On walks with real signals: quiet that day and for the five sessions before."""
-    from research.patterns import pullback, trend
+    from research.patterns import signals, trend
     from tests.research.patterns.conftest import bars_frame
     how = for_pattern("pullback", cfg)
     bars = {f"S{i}": bars_frame(700, seed=i, drift=0.002, vol=0.015) for i in range(8)}
     index = bars_frame(700, seed=99)["close"]
     trends = {s: trend.features(f, index, None, cfg["trend"]) for s, f in bars.items()}
-    found = {s: pullback.detect(s, f, cfg) for s, f in bars.items()}
+    found = {s: signals.detect("pullback", s, f, cfg) for s, f in bars.items()}
     table = variants.control_table(bars, trends, found, how, cfg)
     everyone = variants.control_table(bars, trends, {s: [] for s in bars}, how, cfg)
     dates, left_out = bars["S0"].index, 0
@@ -338,7 +338,7 @@ def test_a_missing_turn_list_is_an_error_not_an_empty_pool(turned):
 
 
 def test_the_turn_pool_uses_nothing_after_the_signal_date(cfg):
-    from research.patterns import double, signals, trend  # noqa: F401  (registers)
+    from research.patterns import signals, trend
     from tests.research.patterns.conftest import bars_frame
     full = {f"S{i}": bars_frame(700, seed=i, drift=-0.001, vol=0.02) for i in range(12)}
     index, how = bars_frame(700, seed=99)["close"], for_pattern("double_bottom", cfg)

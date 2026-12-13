@@ -5,7 +5,7 @@ import tomllib
 import pytest
 
 from repo_paths import PATTERN_LAB_TOML
-from research.patterns import config
+from research.patterns import config, pairs
 
 
 def test_defaults_equal_the_shipped_file():
@@ -53,18 +53,12 @@ def test_a_whole_number_hashes_the_same_however_it_is_written():
     assert config.config_hash({"a": [1, True]}) != config.config_hash({"a": [1, 1]})
 
 
-def test_every_pattern_has_its_own_table():
-    from research.patterns import bull_flag, double, pullback, signals  # noqa: F401
-    assert set(signals.REGISTRY) <= set(config.PATTERN_TABLES)
-    assert set(config.PATTERN_TABLES.values()) <= set(config.DEFAULTS)
-
-
 def test_the_double_s_settings_move_only_its_own_hash(cfg):
-    names = ("bull_flag", "pullback", "double_bottom", "double_top")
-    was = {n: config.config_hash(cfg, n) for n in names}
+    was = {n: config.config_hash(cfg, n) for n in pairs.halves()}
     cfg["double"]["swing_atr"] = 2.0
-    moved = {n for n in names if config.config_hash(cfg, n) != was[n]}
-    assert moved == {"double_bottom", "double_top"}
+    moved = {n for n in was if config.config_hash(cfg, n) != was[n]}
+    assert moved == {n for n, half in pairs.halves().items() if half.table == "double"}
+    assert "double_bottom" in moved
 
 
 @pytest.mark.parametrize("pattern, was", [
@@ -73,11 +67,11 @@ def test_the_double_s_settings_move_only_its_own_hash(cfg):
 def test_an_earlier_trial_s_fail_is_still_found_by_its_hash(pattern, was):
     """The seal knows the fail by this hash. A setting added to a shared table moves it,
     and the sealed years could then open after a lucky rerun."""
-    assert config.config_hash(config.DEFAULTS, pattern) == was
+    assert config.config_hash(config.load(), pattern) == was
 
 
 def test_the_number_of_shuffles_is_in_no_pattern_s_hash(cfg):
     """It changes what a report says and no trade."""
-    was = {n: config.config_hash(cfg, n) for n in config.PATTERN_TABLES}
+    was = {n: config.config_hash(cfg, n) for n in pairs.halves()}
     cfg["chance"]["shuffles"] = 3
-    assert was == {n: config.config_hash(cfg, n) for n in config.PATTERN_TABLES}
+    assert was == {n: config.config_hash(cfg, n) for n in pairs.halves()}

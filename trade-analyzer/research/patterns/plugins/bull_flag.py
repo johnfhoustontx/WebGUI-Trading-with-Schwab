@@ -6,7 +6,7 @@ the bar before them, for every ``f`` in the configured range. When several
 lengths qualify, the largest pole wins, then the longest flag.
 """
 from research.patterns.indicators import true_range
-from research.patterns.signals import Signal, register
+from research.patterns.pairs import Example, Other, Pair, Rules, Shape
 
 
 def _candidate(t, f, high, low, b):
@@ -33,15 +33,13 @@ def _candidate(t, f, high, low, b):
     return gain, f, top, pole_high, pole_low, pole_low_pos, flag_low
 
 
-@register("bull_flag", family="continuation", side="long")
-def detect(symbol, frame, cfg):
-    b = cfg["bull_flag"]
-    open_, high, low, close, volume = (
-        frame[c].to_numpy() for c in ("open", "high", "low", "close", "volume"))
-    tr = true_range(frame).to_numpy()
+def find(chart, b):
+    open_, high, low, close, volume = (chart.open, chart.high, chart.low, chart.close,
+                                       chart.volume)
+    tr = true_range(chart.frame).to_numpy()
     lengths = range(b["flag_min_bars"], b["flag_max_bars"] + 1)
     out, t = [], b["volume_ma"]
-    while t < len(frame):
+    while t < len(chart):
         usual = volume[t - b["volume_ma"]:t].mean()
         best = None
         if usual > 0 and volume[t] > usual:
@@ -56,10 +54,8 @@ def detect(symbol, frame, cfg):
         pole, flag = slice(pole_low_pos, top + 1), slice(t - f, t)
         tight = slice(t - min(f, b["tight_bars"]), t)
         pole_volume, pole_range = volume[pole].mean(), tr[pole].mean()
-        out.append(Signal(
-            date=frame.index[t], symbol=symbol, pattern="bull_flag",
-            family="continuation", side="long", entry_ref=float(close[t]),
-            invalidation=float(flag_low), measured_move=float(pole_high - pole_low),
+        out.append(Shape(
+            at=t, stop=float(flag_low), move=float(pole_high - pole_low),
             features={
                 "pole_pct": float(gain * 100),
                 "pole_bars": top - pole_low_pos + 1,
@@ -72,3 +68,21 @@ def detect(symbol, frame, cfg):
                 "gap_pct": float((open_[t] / close[t - 1] - 1) * 100)}))
         t += b["cooldown_bars"] + 1
     return out
+
+
+_POLE = ((0, 100), (30, 100), (35, 115), (40, 111))
+
+PAIR = Pair(
+    bullish="bull_flag", bearish="bear_flag", family="continuation", find=find,
+    # No ``hold``: a 2 R target, and a time limit by the market's label at entry.
+    rules=Rules(trend="with", hold=None, entry="breakout", quiet="cooldown_bars"),
+    other=(Other("pattern stop", stop="pattern"), Other("measured move", target="height")),
+    found=(Example("a rise of 15%, a five-day pause, then a close above it on volume",
+                   (*_POLE, (41, 118)), at=41, volume=((41, 3e6),)),),
+    not_found=(
+        Example("no extra volume on the break", (*_POLE, (41, 118)), volume=((41, 9e5),)),
+        Example("the pause gives back most of the rise",
+                ((0, 100), (30, 100), (35, 115), (40, 104), (41, 118)), volume=((41, 3e6),)),
+        Example("the rise is too small",
+                ((0, 100), (30, 100), (35, 106), (40, 104), (41, 108)), volume=((41, 3e6),))),
+    loosened={"pole_min_pct": 6.0, "max_retrace": 0.7})
