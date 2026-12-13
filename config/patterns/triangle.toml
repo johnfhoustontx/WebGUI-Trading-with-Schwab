@@ -1,0 +1,72 @@
+[triangle]
+swing_atr = 1.5            # a high or a low counts once price turns this many ATRs
+tolerance_pct = 1.5        # the two highs within this of their average; the lows rise by more
+min_bars = 15              # sessions from the first point to the break, at least ...
+max_bars = 126             # ... and at most
+break_limit = 20           # sessions after the last low is confirmed to wait for the break
+hold_bars = 20             # closed at this close, counting the entry day as the first
+quiet_bars = 5             # a comparison stock broke an ordinary high within this many days
+
+# What Settings -> Configuration shows.
+[about]
+title = "Bullish and bearish triangle"
+summary = "A flat top over rising lows, then a close above the top. The bearish triangle is the same upside down, sold short."
+
+[about.swing_atr]
+label = "A high or low counts once price turns by"
+help = "In average daily ranges, measured on closing prices."
+min = 0.25
+max = 10
+step = 0.25
+
+[about.tolerance_pct]
+label = "The two highs are within"
+help = "Of their average. The lows must rise by more than this."
+unit = "%"
+min = 0.1
+max = 10
+step = 0.1
+
+[about.min_bars]
+label = "Shortest triangle"
+help = "From its first point to the break."
+kind = "int"
+unit = "days"
+min = 1
+max = 250
+step = 1
+
+[about.max_bars]
+label = "Longest triangle"
+kind = "int"
+unit = "days"
+min = 1
+max = 500
+step = 1
+
+[about.break_limit]
+label = "Wait for the break up to"
+help = "After the last low is confirmed."
+kind = "int"
+unit = "days"
+min = 0
+max = 250
+step = 1
+
+[about.hold_bars]
+label = "Closed at the end of day"
+help = "Counting the day it was entered as the first."
+kind = "int"
+unit = "days"
+min = 1
+max = 250
+step = 1
+
+[about.quiet_bars]
+label = "A comparison stock broke out within"
+help = "Above an ordinary recent high, with no triangle of its own."
+kind = "int"
+unit = "days"
+min = 0
+max = 250
+step = 1
