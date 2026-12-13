@@ -4,7 +4,23 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-13 (**Trials 4 to 12: no chart or candlestick pattern has a confirmed edge.**)
+**Last updated:** 2026-12-13 (**Portfolio stop notices: Schwab's own trailing level, filled orders, and the faults of the first session.**)
+
+- **Trailing stops are read at Schwab's level**, the order's `activationPrice`. It
+  was estimated, 7.80 against a real 8.25 on one trade, and one trade was told it was
+  through a stop that was still working.
+- **A filled order ends the trade.** A trade already sold is no longer judged on the
+  computed stop, and the summary, the progress push and the coming-up warnings leave it
+  out. A stop order that fills pushes one "Stop filled" notice.
+- **The orders are read again before a notice goes out**, and a read that fails is tried
+  again at the next check.
+- **A trade first seen At risk is now pushed**, titled "when first seen".
+- **After the close the Holdings tab keeps Schwab's stop** instead of turning every row
+  to the computed one.
+- Only reads were added; nothing is placed, changed or cancelled. Not yet seen in a
+  live session ([design](plans/2026-11-29-portfolio-stop-notices-design.md)).
+
+**Prior —** 2026-12-13 (**Trials 4 to 12: no chart or candlestick pattern has a confirmed edge.**)
 
 - **Results.** On the recent years the bearish triangle (-0.10 R a trade), bear flag (-0.17)
   and rally (-0.04) failed. The bullish triangle (+0.17) and double top (+0.08) passed, so

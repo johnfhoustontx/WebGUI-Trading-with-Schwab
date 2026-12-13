@@ -201,7 +201,8 @@ class Digest:
         stop_settings = portfolio_config.stop_alerts()
         monitor = self._monitor or stop_alerts.MONITOR
         tos = tos_order_config.settings()
-        trades = stop_alerts.watched_trades(accounts, stop_settings["skip"], today)
+        trades = [t for t in stop_alerts.watched_trades(
+            accounts, stop_settings["skip"], today) if not monitor.ended(t)]
         coming = progress.coming_up(trades, prices, now)
         return [{"trade": trade, "events": coming.get(trade["key"], []),
                  **progress.read_trade(trade, today, settings, tos,

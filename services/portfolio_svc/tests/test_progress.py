@@ -112,7 +112,10 @@ def _spread(cost):
 
 class _Monitor:
     def __init__(self, answer):
-        self.answer, self.asked = answer, []
+        self.answer, self.asked, self.sold = answer, [], False
+
+    def ended(self, trade):
+        return self.sold
 
     def stop_of(self, trade, settings):
         self.asked.append(trade["key"])
@@ -278,3 +281,15 @@ def test_the_monitor_answers_with_the_stop_its_notices_use(tmp_path, monkeypatch
     assert mon.stop_of(trade, {**settings, "stop": "schwab"}) is None
     assert mon.stop_of(trade, {**settings, "stop": "schwab", "fallback": "fixed"})[0] \
         == pytest.approx(2.00)
+
+
+def test_a_trade_that_was_sold_gets_no_progress(config):
+    """Its order filled and the next read of the positions will drop it: until
+    then its row keeps the dash, not a reading against a computed stop."""
+    model = {"accounts": [{"label": "Trading", "positions": _spread(1.30)}]}
+    monitor = _Monitor(None)
+    for sold, rows in ((True, 0), (False, 1)):
+        monitor.sold = sold
+        payload = _payload(model)
+        pg.attach(payload, model, today=_DAY, monitor=monitor)
+        assert len(payload["account_groups"][0]["progress_rows"]) == rows

@@ -16,6 +16,8 @@ Each publish validates the payload against ``PortfolioModel`` as a gate against
 gross drift BEFORE caching, then publishes a change event so the GUI version-poll
 repaints. Kept synchronous — the scaffold's consumer/scheduler loops drive them.
 """
+import time
+
 from services.portfolio_svc import compute, progress
 from services.portfolio_svc.state import STATE
 from shared.contracts.portfolio import PortfolioModel
@@ -58,6 +60,7 @@ def rebuild(bus, state) -> None:
         return
 
     trades = compute.load_trades(data)
+    positions_at = time.time()      # before the read: see PortfolioState
     model, errs = compute.build_raw_model(data, trades)
     # Baselines are the slow per-symbol history pass (~2N proxy calls). Recompute
     # them only when the holdings/trades/day signature changed — otherwise reuse
@@ -73,6 +76,7 @@ def rebuild(bus, state) -> None:
         baselines = compute.compute_baselines(data, model, trades)
     with state.lock:
         state.raw_model = model
+        state.positions_at = positions_at
         state.baselines = baselines
         state.baseline_sig = sig
         state.trades = trades

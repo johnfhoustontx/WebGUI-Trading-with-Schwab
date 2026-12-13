@@ -18,12 +18,19 @@ Rules it keeps:
   shipped): each watched account's orders are READ through the proxy every
   ``orders_sec`` (``GET /orders/{hash}``, never a write), and a live order
   carrying a stop whose legs are exactly a trade's contracts is that trade's
-  stop. A trailing order that states no price is followed from its own offset
-  and the best mark seen, which is an estimate. A trade with no such order is
+  stop. A trailing order's live level is its ``activationPrice``; one that
+  states no level is followed from its own offset and the best mark seen,
+  which is an estimate. A trade with no such order is
   judged against ``fallback``, a computed stop (the opening price moved by
   ``config/tos_order.toml``'s percentages, fixed or trailing), or not at all
   with ``fallback = "none"``. While
   the orders cannot be read, no trade is judged: unknown is not "no stop".
+* **A filled order ends the trade.** The positions are read every two minutes,
+  so a trade that was sold stays listed for a while. A closing order that
+  filled since they were read says so: the trade is judged no more (never on
+  the computed stop), and when the order was a stop, one notice says it filled.
+* **Outside the session nothing is judged**, but the orders are still read, at
+  ``[refresh] offhours_sec``, so the page keeps showing Schwab's stop.
 * **No reading is not a breach.** A leg with no market value, or a trade whose
   mark comes out at zero or below, has no mark: its timers reset and nothing
   is sent.
@@ -68,6 +75,9 @@ DEAD_STATUSES = frozenset({"FILLED", "CANCELED", "REJECTED", "EXPIRED", "REPLACE
 #: stops are unknown and no trade is judged.
 ORDERS_STALE_FACTOR = 5
 ORDERS_TIMEOUT_SEC = 20
+#: A fill this long before the positions were read may still be missing from
+#: them (two clocks, and Schwab's own delay).
+FILL_GRACE_SEC = 30
 
 _IO_LOCK = threading.Lock()
 
@@ -165,7 +175,8 @@ def working_stops(orders) -> list:
     ``[{"symbols", "price", "trail"}]``. PURE.
 
     ``symbols`` are the order's contracts, sorted. ``price`` is its
-    ``stopPrice`` when it states one above zero. ``trail`` is ``{"unit":
+    ``stopPrice`` (a trailing order's ``activationPrice``) when it states one
+    above zero. ``trail`` is ``{"unit":
     "percent" | "value", "offset"}`` for a trailing order. An order that is
     finished (:data:`DEAD_STATUSES`), is not a stop, or states neither a price
     nor a usable trail, is left out.
@@ -180,8 +191,10 @@ def working_stops(orders) -> list:
         if str(order.get("status") or "").upper() in DEAD_STATUSES:
             return
         kind = str(order.get("orderType") or "").upper()
-        price = _num(order.get("stopPrice"))
-        price = price if price is not None and price > 0 else None
+        price = _positive(order.get("stopPrice"))
+        if "TRAILING" in kind:
+            # Where the trail stands now; Schwab sends no stopPrice with it.
+            price = _positive(order.get("activationPrice")) or price
         if "STOP" not in kind and price is None:
             return
         symbols = tuple(sorted(
@@ -202,6 +215,71 @@ def working_stops(orders) -> list:
     for order in orders if isinstance(orders, list) else ():
         walk(order)
     return out
+
+
+def closing_fills(orders) -> list:
+    """The FILLED orders in Schwab's order list that closed contracts, children
+    included: ``[{"symbols", "contracts", "at", "stop"}]``. PURE.
+
+    ``symbols`` are the contracts it closed, sorted (a roll's opening legs are
+    not among them), ``contracts`` how many of the trade it filled (None when
+    it does not say), ``at`` the epoch second it filled, ``stop`` whether it
+    was a stop order. An order with no readable fill time is left out: it could
+    be about an earlier trade in the same contracts.
+    """
+    out = []
+
+    def walk(order):
+        if not isinstance(order, dict):
+            return
+        for child in order.get("childOrderStrategies") or ():
+            walk(child)
+        at = _epoch(order.get("closeTime"))
+        symbols = tuple(sorted(
+            str((leg.get("instrument") or {}).get("symbol"))
+            for leg in order.get("orderLegCollection") or () if isinstance(leg, dict)
+            and str(leg.get("instruction") or "").upper().endswith("_TO_CLOSE")))
+        if str(order.get("status") or "").upper() == "FILLED" and symbols and at is not None:
+            out.append({"symbols": symbols, "at": at,
+                        "contracts": _positive(order.get("filledQuantity"))
+                        or _positive(order.get("quantity")),
+                        "stop": "STOP" in str(order.get("orderType") or "").upper()})
+
+    for order in orders if isinstance(orders, list) else ():
+        walk(order)
+    return out
+
+
+def _positive(value):
+    got = _num(value)
+    return got if got is not None and got > 0 else None
+
+
+def _epoch(text):
+    """Schwab's ``2026-11-30T20:50:02+0000`` as epoch seconds, else None. A
+    time with no offset is not guessed at."""
+    try:
+        when = _dt.datetime.fromisoformat(text)
+    except (TypeError, ValueError):
+        return None
+    return when.timestamp() if when.tzinfo is not None else None
+
+
+def fills_since(trade, fills, positions_at) -> list:
+    """The ``fills`` that closed ``trade``'s contracts and that positions read
+    at ``positions_at`` (epoch seconds) need not show yet. An older fill is
+    already in them, so it is about an earlier trade in the same contracts."""
+    if positions_at is None:
+        return []
+    return [f for f in fills or () if f["at"] > positions_at - FILL_GRACE_SEC
+            and set(trade["symbols"]) <= set(f["symbols"])]
+
+
+def is_closed(trade, fills, positions_at) -> bool:
+    """Whether those fills closed ALL of ``trade``."""
+    mine = fills_since(trade, fills, positions_at)
+    return bool(mine) and sum(
+        f["contracts"] or trade["contracts"] for f in mine) >= trade["contracts"]
 
 
 def computed_rules(kind, tos):
@@ -225,10 +303,12 @@ def order_rule(trade, stops):
     no order's contracts are exactly the trade's. With several, the one the
     mark reaches first is taken; a stated price is preferred to a trail."""
     mine = [s for s in stops or () if s["symbols"] == trade["symbols"]]
-    priced = [s["price"] for s in mine if s["price"] is not None]
+    priced = [s for s in mine if s["price"] is not None]
     if priced:
-        price = min(priced) if trade["side"] == "credit" else max(priced)
-        return {"kind": "order", "source": "schwab", "price": price}
+        first = (min if trade["side"] == "credit" else max)(
+            priced, key=lambda s: s["price"])
+        rule = {"kind": "order", "source": "schwab", "price": first["price"]}
+        return {**rule, "trail": first["trail"]} if first["trail"] else rule
     for s in mine:
         return {"kind": "trailing", "source": "schwab", **s["trail"]}
     return None
@@ -243,13 +323,14 @@ def best_mark(side, entry, mark, previous):
 
 def stop_level(side, entry, best, rule):
     """``(stop, reference)`` for one trade's ``rule``. A working order's stop
-    is its own price, measured from the opening price. A computed fixed stop
+    is its own price, measured from the opening price, or for a trailing order
+    from the mark that level trails. A computed fixed stop
     sits ``pct`` from the opening price. A trailing stop sits its offset (a
     percentage, or a price distance) from the best mark: ABOVE it for a credit
     trade, below for a debit one."""
     up = side == "credit"
     if rule["kind"] == "order":
-        return rule["price"], entry
+        return rule["price"], _trailed_mark(up, entry, rule)
     if rule["kind"] == "fixed":
         pct = rule["pct"] / 100.0
         return entry * (1 + pct if up else 1 - pct), entry
@@ -257,6 +338,18 @@ def stop_level(side, entry, best, rule):
         return (best + rule["offset"] if up else best - rule["offset"]), best
     pct = rule["offset"] / 100.0
     return best * (1 + pct if up else 1 - pct), best
+
+
+def _trailed_mark(up, entry, rule):
+    """The mark a trailing order's stated level was set from, worked back from
+    its own offset; the opening price for an order that does not trail."""
+    trail, price = rule.get("trail"), rule["price"]
+    if not trail:
+        return entry
+    if trail["unit"] == "value":
+        return price - trail["offset"] if up else price + trail["offset"]
+    factor = 1 + trail["offset"] / 100.0 * (1 if up else -1)
+    return price / factor if factor > 0 else entry
 
 
 def status(side, mark, stop, ref, near_pct) -> str:
@@ -325,6 +418,26 @@ def step(memory, trades, now_ts, today, settings, rule_of):
     return alerts, out
 
 
+def stops_filled(memory, known, fills_of, today):
+    """``(alerts, memory)``: one ``"filled"`` notice per stop order that filled
+    on a trade in ``known`` (``{key: (trade, positions_at)}``, each trade as it
+    was last listed), and the memory to carry (a new dict). ``fills_of`` gives
+    an account's :func:`closing_fills`. Told once per fill, kept in ``sent``.
+    """
+    alerts, out = [], dict(memory)
+    for key, (trade, positions_at) in known.items():
+        for fill in fills_since(trade, fills_of(trade["account"]), positions_at):
+            mem = out.get(key) or {"best": trade["entry"]}
+            told = f"filled {fill['at']:.0f}"
+            if not fill["stop"] or told in (mem.get("sent") or {}):
+                continue
+            out[key] = {**mem, "seen": today,
+                        "sent": {**(mem.get("sent") or {}), told: today}}
+            alerts.append({**trade, "level": "filled", "at": fill["at"],
+                           "closed": fill["contracts"] or trade["contracts"]})
+    return alerts, out
+
+
 def _days_between(day, today) -> int:
     try:
         return (_dt.date.fromisoformat(today) - _dt.date.fromisoformat(day)).days
@@ -338,28 +451,39 @@ def message(alert) -> tuple:
     """``(title, lines)`` for one notice. No account number: the alias only."""
     credit = alert["side"] == "credit"
     name = f"{alert['underlying']} {alert['label']}"
-    title = (f"Stop reached: {name}" if alert["level"] == "breached"
-             else f"Close to the stop: {name}")
-    count = alert["contracts"]
-    count = f"{count:.0f}" if count == int(count) else f"{count:.2f}"
+    title = {"breached": f"Stop reached: {name}", "filled": f"Stop filled: {name}"
+             }.get(alert["level"], f"Close to the stop: {name}")
+    count = _count(alert["contracts"])
     now_words = "to buy back" if credit else "to sell"
     opened = (f"opened for a {_px(alert['entry'])} credit" if credit
               else f"opened for a {_px(alert['entry'])} debit")
-    kind = stop_words(alert["rule"])
+    if alert["level"] == "filled":
+        at = _dt.datetime.fromtimestamp(alert["at"], _mc.CT).strftime("%H:%M:%S")
+        part = (f" for {_count(alert['closed'])} of the {count} contracts"
+                if alert["closed"] < alert["contracts"] else "")
+        says = f"Your stop order at Schwab filled at {at} Central{part}. The trade {opened}."
+    else:
+        says = (f"Now {_px(alert['mark'])} {now_words}. Stop {_px(alert['stop'])} "
+                f"({stop_words(alert['rule'])}), {opened}.")
     return title, [
         f"{alert['account']}: {alert['underlying']} {alert['expiry']} "
         f"{alert['strikes']} {alert['label']}, {count} "
         f"{'contract' if count == '1' else 'contracts'}",
-        f"Now {_px(alert['mark'])} {now_words}. Stop {_px(alert['stop'])} ({kind}), {opened}.",
+        says,
         "A notice only: nothing was sent to Schwab.",
     ]
+
+
+def _count(contracts) -> str:
+    return f"{contracts:.0f}" if contracts == int(contracts) else f"{contracts:.2f}"
 
 
 def stop_words(rule) -> str:
     """What kind of stop a notice is about, in the reader's words."""
     at_schwab = rule.get("source") == "schwab"
     if rule["kind"] == "order":
-        return "your working stop at Schwab"
+        return ("your trailing stop at Schwab" if rule.get("trail")
+                else "your working stop at Schwab")
     if rule["kind"] == "trailing":
         return ("your trailing stop at Schwab, level estimated" if at_schwab
                 else "computed trailing stop, estimated")
@@ -371,7 +495,7 @@ def send(alert, *, config=None) -> list:
     channels a send was made on. Never raises."""
     title, lines = message(alert)
     return push(CATEGORY, title, lines,
-                _DISCORD_RED if alert["level"] == "breached" else _DISCORD_AMBER,
+                _DISCORD_AMBER if alert["level"] == "near" else _DISCORD_RED,
                 config=config)
 
 
@@ -458,11 +582,11 @@ def _utc(epoch) -> str:
         .strftime("%Y-%m-%dT%H:%M:%S.000Z")
 
 
-def fetch_stops(data, skip_words, now_ts, lookback_days) -> dict:
-    """``{account alias: [working stops]}`` for every watched account whose
-    orders could be read. A READ through the proxy, one request per account.
-    An account whose read fails is left out (its stops are then unknown);
-    raises only when the account list itself cannot be read."""
+def fetch_orders(data, skip_words, now_ts, lookback_days) -> dict:
+    """``{account alias: {"stops": working_stops, "fills": closing_fills}}`` for
+    every watched account. A READ through the proxy, one request per account.
+    An account whose read fails is None (its stops are then unknown); raises
+    only when the account list itself cannot be read."""
     out = {}
     accounts = [a for a in data.get_accounts() if a.get("hashValue")]
     for i, acct in enumerate(accounts):
@@ -473,8 +597,9 @@ def fetch_stops(data, skip_words, now_ts, lookback_days) -> dict:
             orders = data.get_orders(
                 acct["hashValue"], _utc(now_ts - lookback_days * 86400),
                 _utc(now_ts + 86400), timeout=ORDERS_TIMEOUT_SEC)
-            out[label] = working_stops(orders)
+            out[label] = {"stops": working_stops(orders), "fills": closing_fills(orders)}
         except Exception as exc:  # noqa: BLE001 - one account must not hide the rest
+            out[label] = None
             # The account list is reused for an hour (audit API-07): a hash
             # Schwab no longer knows must be read again, not asked about.
             forget = getattr(data, "forget_accounts", None)
@@ -487,42 +612,63 @@ def fetch_stops(data, skip_words, now_ts, lookback_days) -> dict:
 
 
 class OrderBook:
-    """Each watched account's working stops, re-read every ``orders_sec``."""
+    """Each watched account's working stops and closing fills, re-read every
+    ``orders_sec`` in the session and every ``[refresh] offhours_sec`` outside
+    it. A read that fails is tried again once, at the next check."""
 
-    def __init__(self, fetch=fetch_stops, make_data=None, clock=time.monotonic):
+    def __init__(self, fetch=fetch_orders, make_data=None, clock=time.monotonic):
         self._fetch = fetch
         self._make_data = make_data or compute.make_data
         self._clock = clock
-        self._stops = {}        # alias -> (monotonic time read, [stops])
+        self._read = {}         # alias -> (monotonic time read, {"stops", "fills"})
         self._tried = None
+        self._retry = False
+        #: Set by the monitor: which interval, and so which age limit, applies.
+        self.in_session = True
 
-    def refresh(self, settings, now_ts) -> None:
-        """Read the orders again when ``orders_sec`` has passed. Never raises;
-        an account that could not be read keeps what it had, with its age."""
+    def _every(self, settings):
+        return (settings["orders_sec"] if self.in_session
+                else portfolio_config.refresh()["offhours_sec"])
+
+    def refresh(self, settings, now_ts, force=False) -> bool:
+        """Read the orders again when the interval has passed, the last read
+        failed, or ``force``; whether a read was made. Never raises; an account
+        that could not be read keeps what it had, with its age."""
         mono = self._clock()
-        if self._tried is not None and mono - self._tried < settings["orders_sec"]:
-            return
+        due = self._tried is None or mono - self._tried >= self._every(settings)
+        if not due and not force and not self._retry:
+            return False
         self._tried = mono
+        retrying, self._retry = self._retry and not due, False
         try:
             fresh = self._fetch(self._make_data(), settings["skip"], now_ts,
                                 settings["orders_lookback_days"])
         except Exception as exc:  # noqa: BLE001
             log.warning("stop alerts: the account list could not be read (%s)",
                         type(exc).__name__)
-            return
-        for label, stops in fresh.items():
-            self._stops[label] = (mono, stops)
+            self._retry = not retrying
+            return True
+        for label, got in fresh.items():
+            if got is not None:
+                self._read[label] = (mono, got)
+        self._retry = not retrying and any(got is None for got in fresh.values())
+        return True
 
     def stops(self, label, settings):
         """``label``'s working stops, or None when they are unknown: never
         read, or last read too long ago."""
-        got = self._stops.get(label)
+        got = self._read.get(label)
         if got is None:
             return None
-        read_at, stops = got
-        if self._clock() - read_at > settings["orders_sec"] * ORDERS_STALE_FACTOR:
+        read_at, orders = got
+        if self._clock() - read_at > self._every(settings) * ORDERS_STALE_FACTOR:
             return None
-        return stops
+        return orders["stops"]
+
+    def fills(self, label) -> list:
+        """``label``'s closing fills as last read. A fill does not go stale."""
+        got = self._read.get(label)
+        return got[1]["fills"] if got is not None else []
 
 
 class Monitor:
@@ -534,6 +680,9 @@ class Monitor:
         self._orders = orders or OrderBook()
         self._memory = None      # loaded on the first check
         self._stored = None      # what the file holds, to skip an unchanged write
+        self._known = {}         # key -> (trade, positions_at), as last listed today
+        self._ended = frozenset()    # keys still listed whose closing order filled
+        self._was_open = False
 
     def cycle(self, state, now=None) -> list:
         """One check of ``state``'s accounts; the notices sent. Never raises."""
@@ -546,26 +695,44 @@ class Monitor:
     def _cycle(self, state, now):
         settings = portfolio_config.stop_alerts()
         now = now or _dt.datetime.now(_mc.CT)
-        if not settings["enabled"] or not _mc.is_session_open(now):
+        in_session, reads_orders = _mc.is_session_open(now), settings["stop"] == "schwab"
+        if not settings["enabled"] or not (in_session or reads_orders):
             return []
         with state.lock:
             model = state.raw_model
             live = state.proxy_up
+            positions_at = state.positions_at
         # No per-account fetch, or the proxy down: nothing to judge. The
         # memory is left alone.
         if not live or "accounts" not in model:
             return []
-        today = now.date().isoformat()
+        today, now_ts = now.date().isoformat(), now.timestamp()
         trades = watched_trades(model["accounts"], settings["skip"], today)
-        rule_of = self._rules(settings, now.timestamp())
+        fresh = True
+        if reads_orders:
+            self._orders.in_session = in_session
+            # One read as the session ends: a stop filled in its last minute.
+            fresh = self._orders.refresh(settings, now_ts,
+                                         force=self._was_open and not in_session)
+        self._was_open = in_session
         with _IO_LOCK:
             if self._memory is None:
                 self._memory = load_memory(self._path)
-            alerts, self._memory = step(self._memory, trades, now.timestamp(),
-                                        today, settings, rule_of)
+            self._known = {
+                **{k: v for k, v in self._known.items() if v[0]["day"] == today},
+                **{t["key"]: ({**t, "day": today}, positions_at) for t in trades}}
+            alerts, memory = self._judge(trades, positions_at, now_ts, today,
+                                         settings, in_session)
+            if alerts and not fresh:
+                # About to say something about a stop read up to a minute ago:
+                # the order may have filled or moved since.
+                self._orders.refresh(settings, now_ts, force=True)
+                alerts, memory = self._judge(trades, positions_at, now_ts, today,
+                                             settings, in_session)
+            self._memory = memory
             kept = {k: (m.get("best"), m.get("seen"), tuple(sorted((m.get("sent") or {}).items())))
                     for k, m in self._memory.items()}
-            if kept != self._stored:
+            if (in_session or alerts) and kept != self._stored:
                 # Written BEFORE the sends: a crash between the two loses one
                 # notice rather than sending it on every restart.
                 save_memory(self._memory, self._path)
@@ -573,6 +740,28 @@ class Monitor:
         for alert in alerts:
             self._sender(alert)
         return alerts
+
+    def _judge(self, trades, positions_at, now_ts, today, settings, in_session):
+        """``(alerts, memory)`` on the orders as last read. A trade whose
+        closing order filled is not judged; outside the session none is."""
+        alerts, memory = [], self._memory
+        if settings["stop"] == "schwab":
+            self._ended = frozenset(
+                t["key"] for t in trades
+                if is_closed(t, self._orders.fills(t["account"]), positions_at))
+            alerts, memory = stops_filled(memory, self._known, self._orders.fills, today)
+        else:
+            self._ended = frozenset()
+        if in_session:
+            more, memory = step(memory, [t for t in trades if not self.ended(t)],
+                                now_ts, today, settings, self._rules(settings))
+            alerts = alerts + more
+        return alerts, memory
+
+    def ended(self, trade) -> bool:
+        """Whether ``trade`` is already sold: still listed, but an order that
+        closes it has filled since the positions were read."""
+        return trade["key"] in self._ended
 
     def stops_known(self, trade, settings) -> bool:
         """Whether ``trade``'s stop can be told at all right now: False while
@@ -599,13 +788,12 @@ class Monitor:
                          _num(((self._memory or {}).get(trade["key"]) or {}).get("best")))
         return stop_level(trade["side"], trade["entry"], best, rule)[0], rule
 
-    def _rules(self, settings, now_ts):
+    def _rules(self, settings):
         """``rule_of(trade)`` for this check."""
         tos = tos_order_config.settings()
         if settings["stop"] != "schwab":
             computed = computed_rules(settings["stop"], tos)
             return lambda trade: computed[trade["side"]]
-        self._orders.refresh(settings, now_ts)
         fallback = computed_rules(settings["fallback"], tos)
 
         def rule_of(trade):

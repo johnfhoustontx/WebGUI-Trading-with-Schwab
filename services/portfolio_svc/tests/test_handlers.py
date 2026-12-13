@@ -135,3 +135,21 @@ def test_handle_command_refresh_sets_flag():
     state_mod.STATE.rebuild_requested = False
     handlers.handle_command(bus, Command(type="bogus"))  # unknown -> no-op
     assert state_mod.STATE.rebuild_requested is False
+
+
+def test_rebuild_records_when_the_positions_were_read(monkeypatch):
+    """The stop monitor compares an order's fill with it: a fill after it is
+    one the positions do not show yet. Taken BEFORE the read, not after."""
+    state, seen = PortfolioState(), []
+    monkeypatch.setattr(handlers.compute, "make_data", lambda: object())
+    monkeypatch.setattr(handlers.compute, "proxy_up", lambda: True)
+    monkeypatch.setattr(handlers.compute, "load_trades", lambda data: [])
+    monkeypatch.setattr(handlers.compute, "compute_baselines", lambda *a: {})
+    monkeypatch.setattr(handlers.time, "time", lambda: 1000.0 + len(seen))
+
+    def build(data, trades):
+        seen.append(1)
+        return _model(), []
+    monkeypatch.setattr(handlers.compute, "build_raw_model", build)
+    handlers.rebuild(Bus(fake=True), state)
+    assert state.positions_at == 1000.0

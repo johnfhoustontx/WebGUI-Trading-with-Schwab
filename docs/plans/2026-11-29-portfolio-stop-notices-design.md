@@ -55,14 +55,35 @@ been breached."
 - **A push category of its own** (`portfolio_stop`), so it can be routed to a
   channel that is not the signal feed and switched off on Settings → General.
 
+## What the first session changed (fixed 2026-12-13)
+
+- **A trailing order's level is its `activationPrice`.** A ThinkorSwim trailing
+  stop comes back as `TRAILING_STOP` / `MARK` / `PERCENT`, under an OCO, in
+  `AWAITING_STOP_CONDITION`, with no `stopPrice`. It had been estimated from the
+  best mark: 7.80 shown against a real 8.25, and one "reached" notice for an
+  order still working. "Close to it" is measured from the mark that level
+  trails (worked back from the order's own offset), because the level of a
+  winning trade can sit on the opening price.
+- **A filled closing order ends the trade.** The positions are re-read every two
+  minutes, so a sold trade stays listed, and with its stop no longer working it
+  fell to the computed stop: two "close to the stop" notices after the sale. A
+  fill counts only when it is newer than the positions (less 30 seconds), so an
+  old fill in contracts that were opened again ends nothing, and only when it
+  covers the whole trade.
+- **A filled stop gets its own notice**, also when the trade has already left
+  the positions: the hold time meant a fast stop-out was never reported.
+- **The orders are read once more before any notice goes out**, and a failed
+  read is tried again at the next check, once.
+- **A trade first seen At risk is pushed** after the hold time, instead of
+  becoming a silent baseline.
+- **After the close the orders are still read**, at `[refresh] offhours_sec`.
+  The last read used to go stale after five minutes, which turned every row's
+  stop to the computed one. A day order that expires at the close does drop to
+  the computed stop: it is no longer working.
+
 ## Not built
 
-- ⚠ Not yet confirmed on prod: the JSON of a ThinkorSwim-placed stop on a
-  spread. The API refuses to accept one, so none has been captured; the reader
-  takes any live order that states a `stopPrice`. If the first session shows a
-  spread's stop is not found, capture one order's JSON and widen
-  `working_stops`.
-- A notice that a trade has NO stop order, and one when the stop order fills.
+- A notice that a trade has NO stop order.
 - A Stop column on the Holdings cards.
 - Notices for shares.
 

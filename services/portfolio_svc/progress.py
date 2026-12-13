@@ -27,7 +27,8 @@ In the regular session, a trade in a watched account whose verdict has moved
 to one of ``notify_verdicts`` and stayed there ``notify_hold_sec`` gets ONE
 push naming the old and the new verdict. Once per verdict per trade per
 session, so a mark sitting on a line cannot send twice; the first sight of a
-trade sets its baseline and sends nothing; "No price" is no verdict and
+trade sets its baseline and sends nothing, unless it is already *At risk* and
+stays so (a trade can be in trouble before the service first reads it); "No price" is no verdict and
 changes nothing, and neither does a trade whose account's orders are unread
 (its stop is then unknown). What was last confirmed and sent is kept on disk, so a
 restart sends nothing again. *Past its stop* is left out as shipped: the stop
@@ -73,6 +74,11 @@ def target_level(side, entry, tos) -> float:
     """The take-profit price: BELOW the opening credit, ABOVE the opening debit."""
     pct = tos[side]["target_pct"] / 100.0
     return entry * (1 - pct) if side == "credit" else entry * (1 + pct)
+
+
+#: Verdicts worth a push even on a trade's first sight, when there is no
+#: earlier one to have changed from.
+FIRST_SIGHT = frozenset({"At risk", "Past its stop"})
 
 
 def days_left(expiry, today):
@@ -265,7 +271,8 @@ def attach(payload, model, today=None, monitor=None, prices=None, now=None) -> N
             watched = [
                 (i, trade) for i, trade in enumerate(
                     stop_alerts._trade(acct.get("label"), g) for g in option_groups)
-                if trade is not None and trade["expiry"] >= today]
+                if trade is not None and trade["expiry"] >= today
+                and not monitor.ended(trade)]
             trades = [trade for _i, trade in watched]
             rows = rows_for(
                 f"a{n}", trades, today, settings, tos,
@@ -292,7 +299,9 @@ def step_changes(memory, readings, now_ts, today, settings):
     ``readings`` are ``[{"trade", "verdict", "detail", "tone"}]``. Per trade
     the memory holds ``verdict`` (the last one confirmed), ``pending`` and
     ``since`` (a different verdict and the epoch second it has held from),
-    ``sent`` (``{verdict: day}``) and ``seen`` (the last day it was open).
+    ``sent`` (``{verdict: day}``) and ``seen`` (the last day it was open). An
+    alert's ``was`` is None for a trade first seen in a :data:`FIRST_SIGHT`
+    verdict.
     """
     alerts, out = [], {}
     wanted = set(settings["notify_verdicts"])
@@ -303,7 +312,7 @@ def step_changes(memory, readings, now_ts, today, settings):
         known, pending, since = mem.get("verdict"), mem.get("pending"), mem.get("since")
         if verdict == "No price":
             pending = since = None                      # no reading: nothing moves
-        elif known is None:
+        elif known is None and not (verdict in FIRST_SIGHT and verdict in wanted):
             known, pending, since = verdict, None, None  # first sight: the baseline
         elif verdict == known:
             pending = since = None
@@ -329,8 +338,8 @@ def change_message(alert) -> tuple:
     trade = alert["trade"]
     count = trade["contracts"]
     count = f"{count:.0f}" if count == int(count) else f"{count:.2f}"
-    return (f"{trade['underlying']} {trade['label']}: {alert['verdict']} "
-            f"(was {alert['was']})", [
+    was = "when first seen" if alert["was"] is None else f"was {alert['was']}"
+    return (f"{trade['underlying']} {trade['label']}: {alert['verdict']} ({was})", [
                 f"{trade['account']}: {trade['underlying']} {trade['expiry']} "
                 f"{trade['strikes']} {trade['label']}, {count} "
                 f"{'contract' if count == '1' else 'contracts'}",
@@ -387,6 +396,8 @@ class Notifier:
         readings = []
         for trade in stop_alerts.watched_trades(model["accounts"],
                                                 stop_settings["skip"], today):
+            if monitor.ended(trade):
+                continue     # sold: only the next read of the positions will say so
             if not monitor.stops_known(trade, stop_settings):
                 continue     # its stop would be a guess: a change could be the guess's
             verdict = read_trade(trade, today, settings, tos,

@@ -365,8 +365,9 @@ class Notifier:
         if not live or "accounts" not in model:
             return []
         today = now.date().isoformat()
-        trades = stop_alerts.watched_trades(
+        trades = [t for t in stop_alerts.watched_trades(
             model["accounts"], portfolio_config.stop_alerts()["skip"], today)
+            if not stop_alerts.MONITOR.ended(t)]
         found = lines_for(trades, prices, now, settings, self._calendars)
         warnings = [(t, line) for t in trades for line in found.get(t["key"], ())
                     if line["warn"]]

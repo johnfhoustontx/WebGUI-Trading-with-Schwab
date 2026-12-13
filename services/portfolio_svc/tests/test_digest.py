@@ -164,6 +164,11 @@ def _state(label="Trading", proxy_up=True, positions=None):
 
 
 class _NoStops:
+    sold = False
+
+    def ended(self, trade):
+        return self.sold
+
     def stop_of(self, trade, settings):
         return None
 
@@ -221,3 +226,9 @@ def test_cycle_never_raises(tmp_path, config):
     state = PortfolioState()
     state.proxy_up, state.raw_model = True, {"accounts": "not a list"}
     assert d.cycle(state, _at(9, 0)) == []
+
+
+def test_a_trade_that_was_sold_is_not_in_the_summary(tmp_path, config):
+    d, sent = _digest(tmp_path)
+    d._monitor.sold = True
+    assert d.cycle(_state(), _at(9, 0)) == [] and sent == []

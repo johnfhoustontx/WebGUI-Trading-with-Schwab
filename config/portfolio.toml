@@ -51,9 +51,13 @@ lots_lookback_days = 90
 #
 # stop = "schwab": the stop is your WORKING STOP ORDER at Schwab. Each watched
 # account's orders are read every orders_sec, and a live stop order whose legs
-# are exactly a trade's contracts is that trade's stop. A trailing order that
-# states no price is followed from its own offset and the best mark the monitor
-# has seen, which is an estimate. A trade with no working stop order is judged
+# are exactly a trade's contracts is that trade's stop. A trailing order is
+# judged at the level Schwab says it stands at now; one that states no level is
+# followed from its own offset and the best mark the monitor has seen, which is
+# an estimate. When a closing order has FILLED the trade is judged no more, and
+# a stop order that filled gets one notice of its own. Outside the session
+# nothing is judged; the orders are read every [refresh] offhours_sec, so the
+# Holdings tab keeps showing Schwab's stop. A trade with no working stop order is judged
 # against `fallback`, a computed stop (the operator's choice, 2026-11-29), or
 # not at all with fallback = "none". The notice says which stop it is about.
 #
@@ -69,7 +73,7 @@ fallback = "thinkorswim"       # with stop = "schwab", a trade with no working s
 near_pct = 20.0                # "close to the stop": this % or less of the way from the opening (or best) price to the stop is left
 interval_sec = 5               # how often the marks are checked (they arrive on the option stream; no Schwab call)
 confirm_sec = 15               # the mark must stay near, or through, the stop this long before a notice goes out
-orders_sec = 60                # how often each watched account's orders are read from Schwab (one request per account)
+orders_sec = 60                # how often each watched account's orders are read from Schwab in the session (one request per account); also once before a notice goes out
 orders_lookback_days = 60      # a stop order entered longer ago than this is not found (Schwab limits how far back the list goes)
 
 [progress]
@@ -86,7 +90,7 @@ at_risk_pct = 50.0             # "At risk" from this % of the way from the openi
 late_dte = 2                   # a losing trade with this many days or fewer left is "At risk" whatever the distance
 
 # A push when a trade's verdict CHANGES to one of notify_verdicts and stays
-# there notify_hold_sec. Regular session only, once per verdict per trade per
+# there notify_hold_sec. A trade first seen already At risk is pushed too. Regular session only, once per verdict per trade per
 # session, in the accounts the stop notice watches ([stop_alerts] skip). The
 # "Portfolio trade progress" push category (Settings -> General). "Past its
 # stop" is left out because the stop notice already says it; the full list is

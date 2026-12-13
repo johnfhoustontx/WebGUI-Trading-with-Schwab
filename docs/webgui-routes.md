@@ -2035,7 +2035,12 @@ then Shares / Options / Other tables inside it. The rows are the service's
   category when an option row's mark is close to, then through, its working
   stop order at Schwab (each watched account's orders read every `orders_sec`
   through the proxy's `GET /orders/{hash}`; a trade with none is judged against
-  `fallback`, a computed stop) (`services/portfolio_svc/stop_alerts.py`). It writes
+  `fallback`, a computed stop) (`services/portfolio_svc/stop_alerts.py`). A
+  trailing order's level is its `activationPrice` (Schwab sends no `stopPrice`
+  with one). A closing order filled since the positions were read
+  (`PortfolioState.positions_at`) ends the trade: it is not judged, its row's
+  Progress keeps the dash, and a filled STOP pushes once. Outside the session
+  the orders are read every `[refresh] offhours_sec` and nothing is judged. It writes
   no cache view; its memory is `portfolio-analyzer/data/stop_alerts.json`, and
   an account's hash stays in the service's memory.
 

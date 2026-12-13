@@ -438,22 +438,24 @@ def labels(monkeypatch):
     monkeypatch.setattr(sa.compute, "account_label", lambda number, i: names[number])
 
 
-def test_fetch_stops_reads_each_watched_account_once(labels):
+def test_fetch_orders_reads_each_watched_account_once(labels):
     data = _Data({"HASH-A": [_stop_order(2.0)], "HASH-B": [_stop_order(9.0)]})
-    got = sa.fetch_stops(data, ["IRA"], 1_800_000_000, 60)
-    assert got == {"Trading": [{"symbols": (_LONG, _SHORT), "price": 2.0, "trail": None}]}
+    got = sa.fetch_orders(data, ["IRA"], 1_800_000_000, 60)
+    assert got == {"Trading": {
+        "stops": [{"symbols": (_LONG, _SHORT), "price": 2.0, "trail": None}], "fills": []}}
     ((asked, start, end),) = data.asked                # the IRA was not asked for
     assert asked == "HASH-A"
     # 60 days back from 2027-01-15 08:00 UTC, one day ahead.
     assert (start, end) == ("2026-11-16T08:00:00.000Z", "2027-01-16T08:00:00.000Z")
-    assert set(sa.fetch_stops(data, [], 1_800_000_000, 60)) == {"Trading", "Roth IRA"}
+    assert set(sa.fetch_orders(data, [], 1_800_000_000, 60)) == {"Trading", "Roth IRA"}
 
 
-def test_an_account_whose_orders_cannot_be_read_is_left_out_and_not_logged_by_hash(
+def test_an_account_whose_orders_cannot_be_read_is_unknown_and_not_logged_by_hash(
         labels, caplog):
     data = _Data({}, fail=["HASH-A"])
     with caplog.at_level("WARNING"):
-        assert sa.fetch_stops(data, ["IRA"], 1_800_000_000, 60) == {}
+        # None, not "no orders": the book must not take it for an empty list.
+        assert sa.fetch_orders(data, ["IRA"], 1_800_000_000, 60) == {"Trading": None}
     assert "HASH-A" not in caplog.text and "RuntimeError" in caplog.text
 
 
@@ -463,11 +465,11 @@ def test_a_failed_orders_read_forgets_the_account_list(labels):
     data = _Data({}, fail=["HASH-A"])
     forgot = []
     data.forget_accounts = lambda: forgot.append(1)
-    sa.fetch_stops(data, ["IRA"], 1_800_000_000, 60)
+    sa.fetch_orders(data, ["IRA"], 1_800_000_000, 60)
     assert forgot == [1]
     ok = _Data({"HASH-A": []})
     ok.forget_accounts = lambda: forgot.append(2)
-    sa.fetch_stops(ok, ["IRA"], 1_800_000_000, 60)
+    sa.fetch_orders(ok, ["IRA"], 1_800_000_000, 60)
     assert forgot == [1]
 
 
@@ -551,3 +553,212 @@ def test_a_computed_stop_setting_reads_no_orders(tmp_path, settings, labels):
     mon, _sent = _schwab_monitor(tmp_path, data, [0.0])
     assert len(mon.cycle(_state(_credit_spread(3.20, 1.0)), _OPEN)) == 1
     assert data.asked == []
+
+
+# ── a trailing stop's own level (2026-11-30: 7.80 shown against a real 8.25) ──
+
+def _trailing_order(level, percent=50, **more):
+    """As Schwab returned one: the live level in ``activationPrice`` and no
+    ``stopPrice``, under an OCO, waiting for its condition."""
+    return {"orderStrategyType": "OCO", "childOrderStrategies": [_stop_order(
+        None, kind="TRAILING_STOP", status="AWAITING_STOP_CONDITION",
+        stopPriceLinkBasis="MARK", stopPriceLinkType="PERCENT",
+        stopPriceOffset=percent, activationPrice=level, **more)]}
+
+
+def test_a_trailing_orders_level_is_its_activation_price():
+    (stop,) = sa.working_stops([_trailing_order(8.25)])
+    assert stop["price"] == 8.25 and stop["trail"] == {"unit": "percent", "offset": 50.0}
+    # On any other order an activation price is not a stop level.
+    limit = {"orderType": "LIMIT", "status": "WORKING", "activationPrice": 3.0,
+             "orderLegCollection": [{"instrument": {"symbol": _SHORT}}]}
+    assert sa.working_stops([limit, _stop_order(None, activationPrice=3.0)]) == []
+
+
+def test_a_stated_trailing_level_is_measured_from_the_mark_it_trails():
+    """The stop of a trade well in profit can sit ON the opening price, where
+    "close to it" measured from the opening price would never be true."""
+    trade = {"side": "debit", "symbols": (_LONG, _SHORT)}
+    rule = sa.order_rule(trade, sa.working_stops([_trailing_order(2.00)]))
+    assert sa.stop_level("debit", 2.00, 3.10, rule) == (2.00, pytest.approx(4.00))
+    by_value = {"kind": "order", "source": "schwab", "price": 1.10,
+                "trail": {"unit": "value", "offset": 0.50}}
+    assert sa.stop_level("credit", 1.00, 0.90, by_value) == (1.10, pytest.approx(0.60))
+    assert sa.stop_words(rule) == "your trailing stop at Schwab"
+
+
+def test_cycle_judges_a_trailing_stop_at_schwabs_level_not_an_estimate(
+        tmp_path, settings, labels):
+    settings.update(stop="schwab", fallback="none")
+    data = _Data({"HASH-A": [_trailing_order(1.60, percent=50)]})
+    mon, sent = _schwab_monitor(tmp_path, data, [0.0])
+    # An estimate from the best mark seen (1.00) would put the stop at 1.50,
+    # and 1.52 to close would be "through" it. Schwab's own level is 1.60.
+    (alert,) = mon.cycle(_state(_credit_spread(2.52, 1.0)), _OPEN)
+    assert (alert["level"], alert["stop"]) == ("near", 1.60)
+
+
+# ── a filled order ends the trade ────────────────────────────────────────────
+
+def _filled(when, *, kind="TRAILING_STOP", quantity=2, **more):
+    return _stop_order(None, kind=kind, status="FILLED", quantity=quantity,
+                       filledQuantity=quantity, activationPrice=1.60,
+                       closeTime=when.astimezone(dt.timezone.utc).strftime(
+                           "%Y-%m-%dT%H:%M:%S+0000"), **more)
+
+
+def _held(positions, read_at=_OPEN):
+    state = _state(positions)
+    state.positions_at = read_at.timestamp()
+    return state
+
+
+def _sec(n):
+    return _OPEN + dt.timedelta(seconds=n)
+
+
+_THROUGH = _credit_spread(3.20, 1.0)           # 2.20: through the computed 2.00
+
+
+def test_closing_fills_are_the_filled_orders_that_close():
+    opening = _filled(_OPEN, kind="NET_CREDIT")
+    for leg in opening["orderLegCollection"]:
+        leg["instruction"] = leg["instruction"].replace("_CLOSE", "_OPEN")
+    undated = {**_filled(_OPEN), "closeTime": None}
+    got = sa.closing_fills([
+        {"orderStrategyType": "OCO", "childOrderStrategies": [_filled(_OPEN)]},
+        _filled(_OPEN, kind="NET_DEBIT", quantity=1), opening, undated,
+        _stop_order(2.0), "not an order"])
+    assert [(f["symbols"], f["contracts"], f["at"], f["stop"]) for f in got] == [
+        ((_LONG, _SHORT), 2.0, _OPEN.timestamp(), True),
+        ((_LONG, _SHORT), 1.0, _OPEN.timestamp(), False)]
+    assert sa.closing_fills(None) == []
+
+
+def test_a_sold_trade_still_listed_is_not_judged_on_the_computed_stop(
+        tmp_path, settings, labels):
+    """2026-11-30: two trades got "close to the stop" after they were sold."""
+    settings.update(stop="schwab", fallback="fixed")
+    data = _Data({"HASH-A": [_filled(_sec(5), kind="NET_DEBIT")]})
+    mon, sent = _schwab_monitor(tmp_path, data, [0.0])
+    state = _held(_THROUGH)
+    assert mon.cycle(state, _sec(10)) == [] and sent == []
+    trade = sa.watched_trades(state.raw_model["accounts"], ["IRA"], _DAY)[0]
+    assert mon.ended(trade)
+    # The partners: part of the trade sold, or sold BEFORE the positions that
+    # still hold these contracts were read (opened again), leaves it open.
+    for order, read_at in ((_filled(_sec(5), kind="NET_DEBIT", quantity=1), _OPEN),
+                           (_filled(_sec(-600), kind="NET_DEBIT"), _OPEN)):
+        mon, sent = _schwab_monitor(tmp_path / "p", _Data({"HASH-A": [order]}), [0.0])
+        (tmp_path / "p" / "stop_alerts.json").unlink(missing_ok=True)
+        assert [a["level"] for a in mon.cycle(_held(_THROUGH, read_at), _sec(10))] \
+            == ["breached"]
+
+
+def test_a_filled_stop_is_told_once_whether_or_not_the_trade_is_still_listed(
+        tmp_path, settings, labels):
+    settings.update(stop="schwab", fallback="fixed")
+    quiet = _credit_spread(2.20, 1.0)
+    for listed in (True, False):
+        path = tmp_path / str(listed)
+        data, clock = _Data({"HASH-A": [_trailing_order(1.60)]}), [0.0]
+        mon, sent = _schwab_monitor(path, data, clock)
+        assert mon.cycle(_held(quiet), _sec(0)) == []
+        data.orders = {"HASH-A": [_filled(_sec(30))]}
+        clock[0] += 60
+        after = _held(quiet if listed else [], _sec(0) if listed else _sec(50))
+        (alert,) = mon.cycle(after, _sec(60))
+        assert alert["level"] == "filled"
+        title, lines = sa.message(alert)
+        assert title == "Stop filled: SPY Put Credit Spread"
+        assert "filled at 10:00:30 Central" in lines[1]
+        assert mon.cycle(after, _sec(65)) == []
+        fresh, _ = _schwab_monitor(path, data, [0.0])          # a restart
+        assert fresh.cycle(after, _sec(70)) == []
+
+
+def test_a_target_that_filled_ends_the_trade_without_a_stop_notice(
+        tmp_path, settings, labels):
+    settings.update(stop="schwab", fallback="fixed")
+    data = _Data({"HASH-A": [_filled(_sec(5), kind="NET_DEBIT")]})
+    mon, sent = _schwab_monitor(tmp_path, data, [0.0])
+    mon.cycle(_held(_credit_spread(1.40, 1.0)), _sec(10))
+    assert sent == []
+
+
+def test_the_orders_are_read_again_before_a_notice_goes_out(tmp_path, settings, labels):
+    """Sold since the last read: the stop it was judged on is already gone."""
+    settings.update(stop="schwab", fallback="fixed")
+    data, clock = _Data({"HASH-A": [_stop_order(2.0)]}), [0.0]
+    mon, sent = _schwab_monitor(tmp_path, data, clock)
+    assert mon.cycle(_held(_credit_spread(2.20, 1.0)), _sec(0)) == []
+    data.orders = {"HASH-A": [_filled(_sec(3), kind="NET_DEBIT")]}
+    clock[0] += 5                                   # far short of orders_sec
+    assert mon.cycle(_held(_THROUGH), _sec(5)) == [] and len(data.asked) == 2
+    assert next(iter(mon._memory.values()))["sent"] == {}
+
+
+def test_a_failed_read_is_tried_again_at_the_next_check_once(labels):
+    """The first read of 2026-11-30 timed out and a minute went unjudged."""
+    data, clock = _Data({"HASH-A": [_stop_order(2.0)]}, fail=["HASH-A"]), [100.0]
+    book = _book(data, clock)
+    for expected in (1, 2, 2, 2):
+        book.refresh(_SETTINGS, 1_800_000_000)
+        assert len(data.asked) == expected
+        clock[0] += 5
+    data.fail = set()
+    clock[0] += 60
+    book.refresh(_SETTINGS, 1_800_000_000)
+    assert len(book.stops("Trading", _SETTINGS)) == 1
+
+
+# ── after the close ──────────────────────────────────────────────────────────
+
+def test_after_the_close_a_trades_stop_is_still_the_one_at_schwab(
+        tmp_path, settings, labels):
+    settings.update(stop="schwab", fallback="fixed")
+    data, clock = _Data({"HASH-A": [_trailing_order(1.60)]}), [0.0]
+    mon, sent = _schwab_monitor(tmp_path, data, clock)
+    state = _held(_credit_spread(2.20, 1.0))
+    trade = sa.watched_trades(state.raw_model["accounts"], ["IRA"], _DAY)[0]
+    mon.cycle(state, _OPEN)
+    evening = _CLOSED
+    for _ in range(3):
+        clock[0] += 1800
+        evening += dt.timedelta(seconds=1800)
+        assert mon.cycle(state, evening) == []
+        stop, rule = mon.stop_of(trade, settings)
+        assert (stop, rule["source"]) == (1.60, "schwab")
+    asked = len(data.asked)
+    clock[0] += 5
+    mon.cycle(state, evening)
+    assert len(data.asked) == asked                 # not once a minute all night
+    # A service started in the evening reads them too, and judges nothing.
+    late, late_sent = _schwab_monitor(tmp_path / "late", data, [0.0])
+    assert late.cycle(_held(_THROUGH), _CLOSED) == [] and late_sent == []
+    assert late.stop_of(trade, settings)[1]["source"] == "schwab"
+
+
+def test_a_read_from_before_the_open_is_too_old_to_judge_on(tmp_path, settings, labels):
+    settings.update(stop="schwab", fallback="fixed")
+    data, clock = _Data({"HASH-A": [_stop_order(2.0)]}), [0.0]
+    mon, sent = _schwab_monitor(tmp_path, data, clock)
+    before = _OPEN.replace(hour=7, minute=45)
+    mon.cycle(_held(_THROUGH, before), before)
+    data.fail = {"HASH-A"}
+    clock[0] += 2760
+    assert mon.cycle(_held(_THROUGH), _OPEN.replace(hour=8, minute=31)) == []
+
+
+def test_a_stop_filled_in_the_last_minute_is_told_at_the_close(
+        tmp_path, settings, labels):
+    settings.update(stop="schwab", fallback="fixed")
+    last = _OPEN.replace(hour=14, minute=59, second=30)
+    data, clock = _Data({"HASH-A": [_trailing_order(1.60)]}), [0.0]
+    mon, sent = _schwab_monitor(tmp_path, data, clock)
+    state = _held(_credit_spread(2.20, 1.0), last)
+    mon.cycle(state, last)
+    data.orders = {"HASH-A": [_filled(last + dt.timedelta(seconds=20))]}
+    clock[0] += 35
+    (alert,) = mon.cycle(state, last + dt.timedelta(seconds=35))
+    assert alert["level"] == "filled"

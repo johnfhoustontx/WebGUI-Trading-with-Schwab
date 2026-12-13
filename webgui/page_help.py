@@ -2138,8 +2138,9 @@ Your **real** Schwab holdings, with context.
   it says the prices are the last close. Same Copy buttons; nothing is sent to
   Schwab. Up to two minutes. Rescue, in faded red, sits at the far right.
 - **Stop notices** — in market hours you get one push when an open option trade
-  is close to its stop and one when it reaches it. The stop is your working
-  stop order at Schwab, re-read every minute; a trade with no stop order is
+  is close to its stop, one when it reaches it, and one when a stop order
+  fills. The stop is your working stop order at Schwab, re-read every minute
+  (a trailing stop at the level Schwab has it); a trade with no stop order is
   judged against a stop worked out from your ThinkorSwim stop percentages, and
   the notice says which. It only tells you; nothing is sent to Schwab (Settings →
   Configuration → Portfolio).

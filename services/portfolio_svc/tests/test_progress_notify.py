@@ -43,10 +43,25 @@ def _flat(sent):
     return [x for check in sent for x in check]
 
 
-def test_first_sight_is_the_baseline_and_sends_nothing():
-    sent, mem = _run(["At risk"] * 5)
+def test_first_sight_is_the_baseline_and_sends_nothing_unless_at_risk():
+    sent, mem = _run(["Behind"] * 5)
     assert _flat(sent) == []
+    assert mem[_TRADE["key"]]["verdict"] == "Behind"
+
+
+def test_a_trade_first_seen_at_risk_is_pushed_once_it_has_held():
+    """2026-11-30: it was taken as the baseline, so nothing was ever said."""
+    sent, mem = _run(["At risk"] * 5)
+    assert sent == [[], [], [(None, "At risk")], [], []]          # 60 s at the third check
     assert mem[_TRADE["key"]]["verdict"] == "At risk"
+    assert _flat(_run(["At risk"] * 5, memory=mem, day="2026-12-02")[0]) == []
+    # One that recovers first has only its baseline; a list without it is quiet.
+    sent, mem = _run(["At risk", "Behind", "Behind", "Behind"])
+    assert _flat(sent) == [] and mem[_TRADE["key"]]["verdict"] == "Behind"
+    quiet = {**_SETTINGS, "notify_verdicts": ["Behind"]}
+    assert _flat(_run(["At risk"] * 5, settings=quiet)[0]) == []
+    title, _lines = pg.change_message({**_reading("At risk"), "was": None})
+    assert title == "SPY Put Credit Spread: At risk (when first seen)"
 
 
 def test_a_change_is_pushed_once_after_it_has_held():
@@ -140,6 +155,10 @@ def _state(cost, label="Trading", proxy_up=True):
 
 class _NoStops:
     known = True
+    sold = False
+
+    def ended(self, trade):
+        return self.sold
 
     def stops_known(self, trade, settings):
         return self.known
@@ -203,6 +222,15 @@ def test_a_trade_whose_orders_are_unread_changes_nothing(tmp_path, config):
     note._monitor.known = False
     assert note.cycle(_state(1.60), _OPEN) == []
     note._monitor.known = True
+    assert len(note.cycle(_state(1.60), _OPEN)) == 1              # the partner
+
+
+def test_a_trade_that_was_sold_is_not_read(tmp_path, config):
+    note, sent = _notifier(tmp_path)
+    note.cycle(_state(0.80), _OPEN)
+    note._monitor.sold = True
+    assert note.cycle(_state(1.60), _OPEN) == []
+    note._monitor.sold = False
     assert len(note.cycle(_state(1.60), _OPEN)) == 1              # the partner
 
 

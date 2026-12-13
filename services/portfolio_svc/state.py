@@ -17,6 +17,9 @@ import threading
 class PortfolioState:
     def __init__(self):
         self.raw_model = {"holdings": [], "sectors": []}
+        # Epoch seconds just before the positions in raw_model were asked for:
+        # an order filled after it may not show in them yet (stop_alerts).
+        self.positions_at = None
         self.baselines = {}
         self.baseline_sig = None        # signature of the inputs baselines were built from
         self.trades = []

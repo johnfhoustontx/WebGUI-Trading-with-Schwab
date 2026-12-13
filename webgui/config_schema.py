@@ -4191,8 +4191,9 @@ _PORTFOLIO = ConfigFile(
                   kind="int", unit="days", min=1, max=365, step=1),
         )),
         Section("Stop notices", "A push when an open option trade in a Schwab "
-                "account is close to its stop, and a second when it is through "
-                "it. It only tells you: nothing is sent to Schwab. The stop is "
+                "account is close to its stop, a second when it is through "
+                "it, and one when a stop order fills. It only tells you: "
+                "nothing is sent to Schwab. The stop is "
                 "your working stop order at Schwab, read from the account. "
                 "Regular session only. The channels are the Portfolio stop row on Settings → "
                 "General.", (
@@ -4224,15 +4225,17 @@ _PORTFOLIO = ConfigFile(
                   kind="float", unit="%", min=1, max=90, step=1),
             Field("stop_alerts.interval_sec", "Check every",
                   "The marks arrive on the option stream; a check makes no "
-                  "Schwab call.", kind="int", unit="s", min=2, max=300, step=1),
+                  "Schwab call, except that the orders are read once more "
+                  "before a notice goes out.", kind="int", unit="s", min=2, max=300, step=1),
             Field("stop_alerts.confirm_sec", "Hold before a notice",
                   "The mark must stay close to, or through, the stop this "
                   "long. 0 sends on the first check.",
                   kind="int", unit="s", min=0, max=600, step=5),
             Field("stop_alerts.orders_sec", "Read the orders every",
                   "How often each watched account's orders are read from "
-                  "Schwab: one request per account. A stop you place or move "
-                  "is picked up at the next read.",
+                  "Schwab in the session: one request per account. A stop you "
+                  "place or move is picked up at the next read. Outside the "
+                  "session they are read as often as the positions are.",
                   kind="int", unit="s", min=15, max=900, step=5),
             Field("stop_alerts.orders_lookback_days", "Orders entered within",
                   "A stop order entered longer ago than this is not found. "
@@ -4263,7 +4266,8 @@ _PORTFOLIO = ConfigFile(
             Field("progress.notify", "Push when the progress changes",
                   "One push when a trade's progress changes to one of the "
                   "words below, in the regular session, for the accounts the "
-                  "stop notice watches. The channels are the Portfolio trade "
+                  "stop notice watches. A trade first seen already At risk "
+                  "is pushed too. The channels are the Portfolio trade "
                   "progress row on Settings → General.", kind="bool"),
             Field("progress.notify_verdicts", "Push for these",
                   "Any of: Target reached, Near target, On track, Little "

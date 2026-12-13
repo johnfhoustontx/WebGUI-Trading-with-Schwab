@@ -353,3 +353,9 @@ def test_cycle_never_raises(tmp_path, config):
     state = _state()
     state.raw_model = {"accounts": "not a list"}
     assert n.cycle(state, _OPEN) == []
+
+
+def test_a_trade_that_was_sold_gets_no_warning(tmp_path, config, monkeypatch):
+    n, sent = _notifier(tmp_path)
+    monkeypatch.setattr(stop_alerts.MONITOR, "ended", lambda trade: True)
+    assert n.cycle(_state(), _OPEN) == [] and sent == []
