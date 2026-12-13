@@ -34,3 +34,11 @@ def refusal(log_path, pattern, config_hash):
         return (f"The sealed years stay shut: {pattern} did not pass on the recent years "
                 "with these settings.")
     return None
+
+
+def recent_support(log_path, pattern, config_hash):
+    """Did the pattern's supporting feature hold on the recent years, in every run of these
+    settings? The sealed report needs it: support must hold on both windows."""
+    said = [r.get("support", False) for r in trials(log_path)
+            if (r["pattern"], r["window"], r["config_hash"]) == (pattern, "recent", config_hash)]
+    return bool(said) and all(said)

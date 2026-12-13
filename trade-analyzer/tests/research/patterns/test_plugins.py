@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from research.patterns import config, draw, pairs, run, signals
+from research.patterns import config, draw, pairs, run, seal, signals
 from research.patterns.causal import assert_causal, truncate_frame
 from tests.research.patterns.conftest import bars_frame
 from tests.research.patterns.test_bars import FakeSource
@@ -182,6 +182,8 @@ def test_support_moves_no_trade_and_no_verdict(name, snapshot, tmp_path, monkeyp
         folder = out / f"trial-001-{name}-recent"
         files.append({f.name: f.read_bytes() for f in folder.glob("*.csv")})
         texts.append((folder / "report.md").read_text("utf-8"))
+        (record,) = seal.trials(out / "trials.jsonl")
+        assert isinstance(record["support"], bool)
     assert files[0] == files[1] and len(files[0]) == 5
     head = [t.split("## What supports a signal")[0] for t in texts]
     assert head[0] == head[1] and len(head[0]) < len(texts[0])

@@ -3,7 +3,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from research.patterns import config, regime, report, rules
+from research.patterns import config, pairs, regime, report, rules
 
 GOOD = {"n": 150, "win_rate": 0.5, "avg_r": 0.5, "expectancy_r": 0.40,
         "max_drawdown_r": 5.0, "mean_ret": 0.02, "mean_excess_ret": 0.01}
@@ -95,7 +95,7 @@ def test_trial_log_appends_and_counts(tmp_path):
 
 
 def a_run(survivorship_free=False, pattern="bull_flag", window="recent", **change):
-    primary = {**GOOD, **change}
+    primary, table = {**GOOD, **change}, pairs.halves()[pattern].table
     cell = {"primary": primary, "by_regime": {"range": GOOD}, "by_year": {"2025": GOOD},
             "skipped": {"gap_too_large": 3}}
     empty = {k: None for k in GOOD} | {"n": 0}
@@ -111,7 +111,7 @@ def a_run(survivorship_free=False, pattern="bull_flag", window="recent", **chang
                  "trade_start": "2021-12-12",
                  "first": {"AAA": "2020-10-01"}, "last": {"AAA": "2026-12-11"}},
         "config_hash": "cfg1", "git_commit": "deadbeef", "trials_before": 2, "tests": 3,
-        "lucky_pass_pct": 8.0, "support": None,
+        "lucky_pass_pct": 8.0, "support": None, "settings": config.load()[table],
         "variants": {"all_three": cell, "trend_only": {**cell, "primary": empty}},
         "secondary": {"all_three, pattern stop": cell}, "controls": CONTROLS, "matched": primary,
         "verdict": report.verdict(primary, primary, CONTROLS, VCFG),
@@ -298,7 +298,7 @@ def test_support_with_one_side_empty_says_nothing(ratio):
     assert got["more"] is False and got["beats_random_pct"] is None
 
 
-SUPPORT = {"words": "volume, as a multiple of usual", "at": 1.0, "more": True,
+SUPPORT = {"words": "volume, as a multiple of usual", "at": 1.0, "more": True, "recent": None,
            "beats_random_pct": 97.0, "needed_pct": 95.0,
            "strong": {"n": 90, "r": 0.3, "versus": 0.1, "lead": 0.2},
            "weak": {"n": 60, "r": 0.1, "versus": 0.1, "lead": 0.0}}
@@ -314,3 +314,26 @@ def test_the_report_gives_support_only_to_a_pattern_that_passed():
     weak = report.render_report({**a_run(), "support": {**SUPPORT, "more": False}})
     assert "does not count as support" in weak
     assert "What supports a signal" not in report.render_report(a_run())
+
+
+@pytest.mark.parametrize("here, recent, said", [
+    (True, True, "counts as support: it held on the recent years and on these"),
+    (True, False, "does not count as support: it did not hold on the recent years"),
+    (False, True, "does not count as support"), (False, False, "does not count as support")])
+def test_support_must_hold_on_both_windows(here, recent, said):
+    text = report.render_report({**a_run(window="sealed"),
+                                 "support": {**SUPPORT, "more": here, "recent": recent}})
+    assert said in text and "must agree" not in text
+    assert ("Volume counts as support" in text) is (here and recent)
+
+
+def test_a_share_just_short_is_not_rounded_up_to_enough():
+    near = {**SUPPORT, "more": False, "beats_random_pct": 94.95}
+    text = report.render_report({**a_run(), "support": near})
+    assert "94.95% of random splits" in text and "95% is needed" in text
+
+
+def test_the_words_follow_the_settings():
+    run = a_run(pattern="bullish_candle")
+    run["settings"] = {**run["settings"], "dip_bars": 8}
+    assert "a strong up day off a low of 8 sessions" in report.render_report(run)

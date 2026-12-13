@@ -56,3 +56,20 @@ def test_trial_1_s_fail_counts_whatever_the_settings_hash_to_now(tmp_path):
     path = write(tmp_path, [TRIAL_1, rec(pattern="bull_flag")])
     assert seal.refusal(path, "bull_flag", "h1")
     assert seal.refusal(write(tmp_path, [TRIAL_1, rec()]), "pullback", "h1") is None
+
+
+def test_support_on_the_recent_years_is_read_from_every_run_of_those_settings(tmp_path):
+    log = tmp_path / "trials.jsonl"
+    assert seal.recent_support(log, "x", "h") is False
+
+    def add(**r):
+        with open(log, "a", encoding="utf-8") as fh:
+            fh.write(json.dumps({"pattern": "x", "window": "recent", "config_hash": "h",
+                                 "support": True, **r}) + "\n")
+    add(config_hash="other")
+    add(window="sealed")
+    assert seal.recent_support(log, "x", "h") is False
+    add()
+    assert seal.recent_support(log, "x", "h") is True
+    add(support=False)                                  # one no is enough
+    assert seal.recent_support(log, "x", "h") is False

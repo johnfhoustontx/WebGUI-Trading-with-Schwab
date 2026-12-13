@@ -156,7 +156,7 @@ def headline(run):
 def _compared_with(run, name):
     if run["rules"].control_turned:
         half = pairs.halves()[run["pattern"]]
-        what = half.pair.ordinary_words[0 if half.side > 0 else 1]
+        what = half.pair.ordinary_words[0 if half.side > 0 else 1].format(**run["settings"])
         return (f"stocks that {what} on that day or in the "
                 f"{run['rules'].quiet_bars} sessions before it, with no {name} of their own")
     return f"stocks with no recent {name}"
@@ -205,16 +205,19 @@ def _support(run):
     name = s["words"].split(",")[0].capitalize()
     if not run["verdict"]["adds_edge"]:
         said = "The pattern failed, so this counts for nothing, however good it looks."
+    elif s["more"] and run["window"] == "recent":
+        said = f"{name} counts as support on these years. The sealed years must agree."
+    elif s["more"] and s["recent"]:
+        said = f"{name} counts as support: it held on the recent years and on these."
     elif s["more"]:
-        said = (f"{name} counts as support on these years."
-                + ("" if run["window"] == "sealed" else " The sealed years must agree."))
+        said = f"{name} does not count as support: it did not hold on the recent years."
     else:
         said = f"{name} does not count as support."
     share = ("One side is empty, so there is nothing to compare."
              if s["beats_random_pct"] is None else
              "The difference between the two leads is larger than in "
-             f"{s['beats_random_pct']:.0f}% of random splits of the same trades; "
-             f"{s['needed_pct']:.0f}% is needed.")
+             f"{s['beats_random_pct']:.2f}% of random splits of the same trades; "
+             f"{s['needed_pct']:g}% is needed.")
     rows = [f"| {label} | {g['n']} | {_num(g['r'])} | {_num(g['versus'])} | {_num(g['lead'])} |"
             for label, g in ((f"{s['at']:.2f} or more", s["strong"]),
                              (f"under {s['at']:.2f}", s["weak"]))]

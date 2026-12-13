@@ -85,3 +85,17 @@ def test_a_shooting_star_is_the_hammer_upside_down(cfg):
     f = pairs.turn_over(stock(HAMMER))
     (s,) = found(f, "bearish_candle")
     assert s.side == "short" and s.invalidation == pytest.approx(f["high"].iloc[-1])
+
+
+@pytest.mark.parametrize("ago, off_the_low", [(5, True), (4, False)])
+def test_the_dip_is_the_low_of_five_sessions_its_own_with_them(ago, off_the_low, cfg):
+    f = stock(ENGULFING)
+    f.iloc[-1 - ago, f.columns.get_loc("low")] = 95.0
+    assert bool(found(f)) is off_the_low
+    assert bool(signals.turns("bullish_candle", f, cfg)) is off_the_low
+
+
+def test_a_hammer_must_make_the_low_itself(cfg):
+    f = stock(HAMMER)
+    f.iloc[-2, f.columns.get_loc("low")] = 97.0               # the day before went lower
+    assert found(f) == [] and len(signals.turns("bullish_candle", f, cfg)) == 1

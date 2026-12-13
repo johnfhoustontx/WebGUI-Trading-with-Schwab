@@ -420,3 +420,11 @@ def test_each_trade_is_set_against_the_mean_of_its_own_pool(control_inputs):
     versus = variants.pool_means(**control_inputs)
     assert list(versus.index) == list(control_inputs["ledger"].index)
     assert list(versus.notna()) == list(matched) and matched.any()
+    # By hand: every other stock bought on the first trade's date, by the same rules.
+    given = {k: control_inputs[k] for k in ("bars", "trend_by_symbol", "regime", "index_frame",
+                                            "cfg", "rules")}
+    date = control_inputs["ledger"]["signal_date"].iloc[0]
+    alone, _ = variants.simulate(
+        [variants._plain_entry("x", s, date, given["bars"][s], given["trend_by_symbol"][s])
+         for s in given["bars"] if s != "S0"], **given)
+    assert len(alone) == 7 and versus.iloc[0] == pytest.approx(alone["r_net"].mean())

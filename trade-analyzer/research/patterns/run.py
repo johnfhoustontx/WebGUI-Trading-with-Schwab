@@ -147,16 +147,18 @@ def ablation(snap, cfg, out_dir, universe, pattern):
                                      plain, turns=turns)
         ratio = (compared[f"pat_{said.feature}"] if len(compared)
                  else pd.Series(dtype=float))            # no trade, no feature column
-        supported = {"words": said.words, **report.support(
+        supported = {"words": said.words.format(**cfg[half.table]), **report.support(
             compared["r_net"], versus, ratio, cfg[half.table][said.at],
             cfg["chance"]["support_splits"], cfg["verdict"]["control_percentile"])}
 
     log, window = out_dir / LOG, snap.meta.get("window", "recent")
     before, own_hash = report.count_trials(log), config.config_hash(cfg, pattern)
+    if supported:
+        supported["recent"] = seal.recent_support(log, pattern, own_hash)
     tests = report.tests_so_far(log) | ({(pattern, own_hash)} if window == "recent" else set())
     folder = out_dir / f"trial-{before + 1:03d}-{pattern}-{window}"
     folder.mkdir(exist_ok=True)          # left by a run that broke before it was logged
-    run = {"pattern": pattern, "window": window, "rules": plain,
+    run = {"pattern": pattern, "window": window, "rules": plain, "settings": cfg[half.table],
            "meta": snap.meta, "config_hash": own_hash,
            "git_commit": _git_commit(), "trials_before": before,
            "tests": len(tests), "lucky_pass_pct": cfg["chance"]["lucky_pass_pct"],
@@ -179,6 +181,7 @@ def ablation(snap, cfg, out_dir, universe, pattern):
         "git_commit": run["git_commit"], "config_hash": run["config_hash"],
         "snapshot": f"{snap.meta['key']}-{snap.meta['fetched']}",
         "adds_edge": verdict["adds_edge"],
+        **({"support": supported["more"]} if supported else {}),
         "variants": {k: {f: c["primary"][f] for f in ("n", "expectancy_r", "mean_excess_ret")}
                      for k, c in cells.items()}})
     print(report.headline(run))

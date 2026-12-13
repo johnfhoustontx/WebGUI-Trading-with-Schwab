@@ -76,7 +76,7 @@ day that must look otherwise is drawn in full in `candles`, as `(bar, open, high
 | `rules.market_filter` | whether the market's label must suit the side |
 | `ordinary`, `ordinary_words` | the same event without the shape (a plain break above a recent high), so that the pattern is compared with that and not with any day |
 | `other` | extra rows in the report. The verdict does not read them. Give a `bearish_title` when the title is wrong upside down |
-| `support` | a feature that may add weight to a signal, the setting it is split at, and its name in words. The report compares the trades on each side. No trade and no verdict depends on it |
+| `support` | a feature that may add weight to a signal, the setting it is split at, and its name in words. The report compares the trades on each side. No trade and no verdict depends on it. It must hold on the recent years and on the sealed ones. Like the titles and `ordinary_words`, the words may use `{setting}` |
 | `note` | a sentence for the bullish half's report |
 | `loosened` | settings that let the pattern show on made-up test stocks, when the real ones are too strict |
 | `found`, `not_found` | the drawn examples |
