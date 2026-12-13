@@ -39,6 +39,8 @@ PAIR = Pair(
     rules=Rules(trend="with"),       # bought at an ordinary open, like its comparison
     other=(Other("first close above the {exit_ma}-day average", hold="exit_ma_limit",
                  exit_ma="exit_ma"),),
+    note="A dip that never recovered is the kind of stock most likely to be missing, and the "
+         "control shares only part of that bias.",
     found=(Example("three sharp falls after a long rise", (*_RISE, (33, 115)), at=32),),
     not_found=(Example("a rise with no dip", ((0, 100), (40, 140))),
                Example("one small down day", (*_RISE, (31, 129.5), (35, 134)))))

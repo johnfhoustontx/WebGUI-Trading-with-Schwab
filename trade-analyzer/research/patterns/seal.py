@@ -7,15 +7,15 @@ import json
 import pathlib
 
 
-def _trials(path, pattern):
+def trials(path):
+    """Every record of the log, trial 1's filled in."""
     path = pathlib.Path(path)
     lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
     # Trial 1 was written before a trial named its pattern and its window, and its
     # hash covered the whole file, so it can match no later one: see ``refusal``.
     records = [json.loads(x) for x in lines if x.strip()]
-    records = [{"pattern": "bull_flag", "window": "recent", "old": "pattern" not in r, **r}
-               for r in records]
-    return [r for r in records if r["pattern"] == pattern]
+    return [{"pattern": "bull_flag", "window": "recent", "old": "pattern" not in r, **r}
+            for r in records]
 
 
 def refusal(log_path, pattern, config_hash):
@@ -23,7 +23,7 @@ def refusal(log_path, pattern, config_hash):
 
     A fail on the same settings keeps them shut even after a later pass: fetching the
     bars again must not turn a no into a yes."""
-    mine = _trials(log_path, pattern)
+    mine = [r for r in trials(log_path) if r["pattern"] == pattern]
     if any(r["window"] == "sealed" for r in mine):
         return f"The sealed years were already opened for {pattern}, and they open only once."
     same = [r for r in mine if r["old"] or r["config_hash"] == config_hash]

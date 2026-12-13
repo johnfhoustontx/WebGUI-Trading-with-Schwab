@@ -76,6 +76,7 @@ min_matches = 5
 
 [chance]
 shuffles = 10              # the report also counts signals with each stock's days shuffled
+lucky_pass_pct = 8.0       # how often a pattern with no edge passes; measured on made-up markets
 
 [verdict]
 min_trades = 100

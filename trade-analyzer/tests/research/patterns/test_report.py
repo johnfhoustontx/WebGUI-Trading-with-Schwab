@@ -110,7 +110,8 @@ def a_run(survivorship_free=False, pattern="bull_flag", window="recent", **chang
                  "dropped": {"CTVA": "suspect_split"},
                  "trade_start": "2021-12-12",
                  "first": {"AAA": "2020-10-01"}, "last": {"AAA": "2026-12-11"}},
-        "config_hash": "cfg1", "git_commit": "deadbeef", "trials_before": 2,
+        "config_hash": "cfg1", "git_commit": "deadbeef", "trials_before": 2, "tests": 3,
+        "lucky_pass_pct": 8.0,
         "variants": {"all_three": cell, "trend_only": {**cell, "primary": empty}},
         "secondary": {"all_three, pattern stop": cell}, "controls": CONTROLS, "matched": primary,
         "verdict": report.verdict(primary, primary, CONTROLS, VCFG),
@@ -217,3 +218,51 @@ def test_a_report_without_shuffles_or_matches_still_renders():
     a["likeness"] = dict.fromkeys(a["likeness"])
     text = report.render_report(a)
     assert "Signals found: 7." in text and "shuffled" not in text
+
+
+def test_a_short_report_speaks_of_selling():
+    text = report.render_report(a_run(pattern="double_top"))
+    assert text.startswith("# Double top ablation")
+    for said in ("sold short", "measured against shorting the index",
+                 "fee to borrow the shares and the dividends a short seller owes are not "
+                 "charged, so the profit shown is overstated",
+                 "Companies that failed are missing", "works the other way",
+                 "similar stocks that turned down from an ordinary high on that day"):
+        assert said in text, said
+    assert "upper bound" not in text and "turned up" not in text
+    assert "A dip that never" not in report.render_report(a_run(pattern="rally"))
+    text = report.render_report(a_run(pattern="bear_flag", survivorship_free=True))
+    assert "overstated" in text and "Companies that failed" not in text
+
+
+def test_no_bullish_report_speaks_of_selling_short():
+    for pattern in ("bull_flag", "pullback", "double_bottom"):
+        text = report.render_report(a_run(pattern=pattern))
+        assert "short seller" not in text and "sold short" not in text
+
+
+def test_a_short_confirmed_on_both_windows_is_said_without_its_borrowing_costs():
+    a = a_run(pattern="rally", window="sealed")
+    a["verdict"] = {**a["verdict"], "adds_edge": True}
+    assert report.headline(a) == ("Edge measured for the rally on both windows, with "
+                                  "borrowing costs left out.")
+
+
+def test_the_report_says_how_many_passes_luck_would_give():
+    text = report.render_report({**a_run(), "tests": 8, "lucky_pass_pct": 8.0})
+    assert ("8 different tests have now been run on the recent years. Luck alone would be "
+            "expected to pass about 0.6 of them, so a pass counts only if the sealed years "
+            "agree.") in text
+    assert "1 test has now been run on" in report.render_report({**a_run(), "tests": 1})
+
+
+def test_a_rerun_on_the_same_settings_is_not_a_new_test(tmp_path):
+    log = tmp_path / "trials.jsonl"
+    assert report.tests_so_far(log) == set()
+    for record in ({"config_hash": "old"},                         # trial 1's short record
+                   {"pattern": "rally", "window": "recent", "config_hash": "a"},
+                   {"pattern": "rally", "window": "recent", "config_hash": "a"},
+                   {"pattern": "rally", "window": "recent", "config_hash": "b"},
+                   {"pattern": "rally", "window": "sealed", "config_hash": "c"}):
+        report.append_trial(log, record)
+    assert report.tests_so_far(log) == {("bull_flag", "old"), ("rally", "a"), ("rally", "b")}

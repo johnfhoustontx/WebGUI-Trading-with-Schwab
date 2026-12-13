@@ -374,6 +374,16 @@ def test_the_other_row_really_enters_at_the_break(out, loose, monkeypatch):
     assert 0 < len(entered[1]) <= len(entered[0]) and set(entered[1]) != set(entered[0])
 
 
+def test_a_run_counts_itself_among_the_tests_once(out):
+    """The fixture has run the bull flag."""
+    def said(number, *command):
+        assert run.main(["ablation", *command], out_dir=out, universe=UNI) == 0
+        (folder,) = out.glob(f"trial-{number:03d}-*")
+        return (folder / "report.md").read_text(encoding="utf-8")
+    assert "1 test has now been run on the recent years" in said(2)
+    assert "2 different tests have now been run" in said(3, "--pattern", "rally")
+
+
 def test_a_sealed_run_whose_report_breaks_leaves_no_result_to_read(opened, monkeypatch):
     """Not logged means the sealed years open again, so nothing of them may be on disk."""
     monkeypatch.setattr(report, "render_report", lambda r: 1 / 0)
@@ -383,6 +393,6 @@ def test_a_sealed_run_whose_report_breaks_leaves_no_result_to_read(opened, monke
 
 
 def test_a_run_with_the_shuffled_count_turned_off_is_still_logged(out, loose):
-    loose["chance"] = {"shuffles": 0}
+    loose["chance"] = {**loose["chance"], "shuffles": 0}
     assert run.main(["ablation"], out_dir=out, universe=UNI) == 0
     assert report.count_trials(out / "trials.jsonl") == 2

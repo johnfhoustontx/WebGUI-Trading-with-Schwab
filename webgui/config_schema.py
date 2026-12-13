@@ -1856,6 +1856,10 @@ _PATTERN_LAB = ConfigFile(
             Field("chance.shuffles", "Shuffled counts in the report",
                   "Each stock's days are put in random order this many times, to show how "
                   "many signals luck alone makes.", kind="int", min=1, max=1000, step=1),
+            Field("chance.lucky_pass_pct", "Share of tests luck alone passes",
+                  "Measured on made-up markets with no edge. The report uses it to say how "
+                  "many passes luck would have given by now.", unit="%", min=0, max=100,
+                  step=0.5),
             Field("verdict.min_trades", "Fewest matched trades for a verdict", "",
                   kind="int", min=1, max=100000, step=10),
             Field("verdict.control_percentile", "Must beat this share of control "

@@ -142,12 +142,14 @@ def ablation(snap, cfg, out_dir, universe, pattern):
     verdict = report.verdict(cells["all_three"]["primary"], matched, controls, cfg["verdict"])
 
     log, window = out_dir / LOG, snap.meta.get("window", "recent")
-    before = report.count_trials(log)
+    before, own_hash = report.count_trials(log), config.config_hash(cfg, pattern)
+    tests = report.tests_so_far(log) | ({(pattern, own_hash)} if window == "recent" else set())
     folder = out_dir / f"trial-{before + 1:03d}-{pattern}-{window}"
     folder.mkdir(exist_ok=True)          # left by a run that broke before it was logged
     run = {"pattern": pattern, "window": window, "rules": plain,
-           "meta": snap.meta, "config_hash": config.config_hash(cfg, pattern),
+           "meta": snap.meta, "config_hash": own_hash,
            "git_commit": _git_commit(), "trials_before": before,
+           "tests": len(tests), "lucky_pass_pct": cfg["chance"]["lucky_pass_pct"],
            "variants": cells, "secondary": secondary, "controls": controls, "matched": matched,
            "verdict": verdict,
            "likeness": variants.likeness(compared, stocks, trends, found, plain, cfg, turns),

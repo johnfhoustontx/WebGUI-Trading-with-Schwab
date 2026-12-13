@@ -9,12 +9,16 @@ import pathlib
 import numpy as np
 import pandas as pd
 
+from research.patterns import pairs, seal
 from research.patterns.regime import LABELS
 
 UPPER_BOUND = ("These figures are an upper bound: the universe holds only stocks "
                "that survived.")
-DIP_BOUND = ("A dip that never recovered is the kind of stock most likely to be missing, "
-             "and the control shares only part of that bias.")
+SHORT_COSTS = ("The trades are sold short, and each is measured against shorting the index over "
+               "the same days. The fee to borrow the shares and the dividends a short seller "
+               "owes are not charged, so the profit shown is overstated.")
+SHORT_MISSING = ("Companies that failed are missing from the universe. A short would have gained "
+                 "on them, so this works the other way.")
 CHECK_WORDS = {
     "positive_expectancy": "Positive expectancy after costs",
     "positive_excess": "Positive mean excess return over the index",
@@ -79,6 +83,13 @@ def count_trials(path):
     return sum(1 for line in path.read_text(encoding="utf-8").splitlines() if line.strip())
 
 
+def tests_so_far(path):
+    """Every pattern and settings run on the recent years. The same pair run again is the
+    same test."""
+    return {(r["pattern"], r["config_hash"]) for r in seal.trials(path)
+            if r["window"] == "recent"}
+
+
 # ── the Markdown report ──────────────────────────────────────────────────────
 def _num(v, scale=1.0, unit=""):
     return "-" if v is None or not np.isfinite(v) else f"{v * scale:.2f}{unit}"
@@ -102,7 +113,10 @@ def headline(run):
     if run["window"] == "sealed":
         if not passed:
             return f"Not confirmed: the {name} failed on the sealed years."
-        bound = "" if run["meta"]["survivorship_free"] else ", as an upper bound"
+        if pairs.halves()[run["pattern"]].side < 0:
+            bound = ", with borrowing costs left out"
+        else:
+            bound = "" if run["meta"]["survivorship_free"] else ", as an upper bound"
         return f"Edge measured for the {name} on both windows{bound}."
     if not passed:
         return f"No measured edge for the {name}."
@@ -112,9 +126,29 @@ def headline(run):
 
 def _compared_with(run, name):
     if run["rules"].control_turned:
-        return (f"stocks that turned up from an ordinary low on that day or in the "
+        half = pairs.halves()[run["pattern"]]
+        what = half.pair.ordinary_words[0 if half.side > 0 else 1]
+        return (f"stocks that {what} on that day or in the "
                 f"{run['rules'].quiet_bars} sessions before it, with no {name} of their own")
     return f"stocks with no recent {name}"
+
+
+def _biases(run):
+    """What is wrong with the figures by construction, and which way it leans."""
+    half, free = pairs.halves()[run["pattern"]], run["meta"]["survivorship_free"]
+    if half.side < 0:
+        return [SHORT_COSTS + ("" if free else " " + SHORT_MISSING), ""]
+    if free:
+        return []
+    return [UPPER_BOUND, "", *([half.pair.note, ""] if half.pair.note else [])]
+
+
+def _lucky_passes(run):
+    n = run["tests"]
+    said = "1 test has" if n == 1 else f"{n} different tests have"
+    return (f"{said} now been run on the recent years. Luck alone would be expected to pass "
+            f"about {n * run['lucky_pass_pct'] / 100:.1f} of them, so a pass counts only if "
+            "the sealed years agree.")
 
 
 def _luck(chance):
@@ -146,17 +180,14 @@ def render_report(run):
            f"{max(last, default='-')}. Trades are taken from "
            f"{meta['trade_start']}; earlier bars only warm up the averages and the "
            "market label.", ""]
-    if not meta["survivorship_free"]:
-        out += [UPPER_BOUND, ""]
-        if run["pattern"] == "pullback":
-            out += [DIP_BOUND, ""]
+    out += _biases(run)
     if "dividend" not in meta["adjusted"]:
         out += ["Returns leave out dividends, for the stocks and the index alike.", ""]
     out += [f"**{headline(run)}**", ""]
     out += [f"- {CHECK_WORDS[k]}: {'yes' if ok else 'no'}" for k, ok in v["checks"].items()]
     draws = controls["mean_r_net"].dropna()
     out += ["", f"This run follows {run['trials_before']} earlier trials. The more "
-            "trials, the more likely one passes by chance.", "",
+            "trials, the more likely one passes by chance. " + _lucky_passes(run), "",
             "## The variants on the primary run", "",
             *_table("Variant", [(k, c["primary"]) for k, c in run["variants"].items()]),
             *([] if run["rules"].market_filter else [
