@@ -2,6 +2,8 @@
 primary run is the one the design fixed before the first result."""
 import tomllib
 
+import pytest
+
 from repo_paths import PATTERN_LAB_TOML
 from research.patterns import config
 
@@ -65,10 +67,13 @@ def test_the_double_s_settings_move_only_its_own_hash(cfg):
     assert moved == {"double_bottom", "double_top"}
 
 
-def test_trial_2_s_fail_is_still_found_by_its_hash():
+@pytest.mark.parametrize("pattern, was", [
+    ("bull_flag", "6d2f2b290217a020"), ("pullback", "1d9499b44b25d9ef"),
+    ("double_bottom", "5e44c83ea677fd5d")])
+def test_an_earlier_trial_s_fail_is_still_found_by_its_hash(pattern, was):
     """The seal knows the fail by this hash. A setting added to a shared table moves it,
     and the sealed years could then open after a lucky rerun."""
-    assert config.config_hash(config.DEFAULTS, "pullback") == "1d9499b44b25d9ef"
+    assert config.config_hash(config.DEFAULTS, pattern) == was
 
 
 def test_the_number_of_shuffles_is_in_no_pattern_s_hash(cfg):
