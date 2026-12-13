@@ -37,9 +37,16 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
   in a falling stock, compared with stocks that turned up from an ordinary low. Trial 3,
   same bars: 475 trades, +0.12 R each after costs, but the 295 that could be compared
   made 0.06 R, the comparison sets 0.11 and the bar was 0.21. Reports now also count signals with each stock's days shuffled: double
-  bottoms are as common by chance (2,366) as in life (2,392). The double top needs
-  short selling and is refused until that is built.
+  bottoms are as common by chance (2,366) as in life (2,392).
+- **Patterns in pairs, as plug-ins.** Every pattern now has a bearish half, sold short: the
+  same code on the chart turned upside down, traded on real prices. New this time: the
+  bullish and bearish triangle. A new pair is two files, a plug-in and its settings
+  ([guide](reference/pattern-plugins.md)), and one set of tests holds every plug-in to the
+  same rules. Trials 1 to 3 repeat byte for byte, with the same settings marks. Reports
+  now also say how many passes luck alone would have given. Settings → Configuration shows
+  one file per pattern under Chart patterns. **The five new halves have not been run.**
 - **Docs.** `docs/plans/2026-12-12-pattern-regime-trend-pipeline-design.md`,
+  `2026-12-12-pattern-pairs-plugins-design.md`,
   `2026-12-12-double-top-bottom-design.md` and
   `2026-12-12-pullback-pattern-design.md`, each with its plan.
 

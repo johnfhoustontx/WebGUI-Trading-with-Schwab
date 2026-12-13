@@ -90,9 +90,11 @@ cross-sectional factor model**, not the hand-weighted `recommendation.PositionVe
 ## Pattern research pipeline (offline)
 
 `research/patterns/` asks whether a chart pattern adds anything over the trend and
-the market regime alone, long only: the bull flag (trial 1), the pullback, a sharp dip
-in an uptrend (trial 2), and the double bottom (trial 3). **None has a measured edge**: do
-not tune any of them on the same years, and keep them out of Trade Ideas. The double top is refused until the simulator can sell short. It is
+the market regime alone. Patterns come in pairs, and the bearish half is sold short: bull
+and bear flag, pullback and rally, double bottom and top, bullish and bearish triangle.
+Trials 1 to 3 ran the first three bullish halves. **None has a measured edge**: do not tune
+any of them on the same years, and keep them out of Trade Ideas. The other five are built
+and not yet run. It is
 **run by hand and never imported by a service or a page**, and it places no orders.
 
 ```powershell
@@ -102,7 +104,14 @@ python trade-analyzer/research/patterns/run.py ablation --pattern pullback   # e
 ```
 
 Output goes to the gitignored `trade-analyzer/data/research/patterns/`; settings are
-`config/pattern_lab.toml`. Rules to keep: every layer reads only bars up to its own
+`config/pattern_lab.toml`, and each pattern's own `config/patterns/<name>.toml`.
+
+**A new pair is two files**, a plug-in and its settings
+([how to write one](../docs/reference/pattern-plugins.md)). You write the bullish half; the
+bearish one is the same code on the chart turned over (`pairs.turn_over`), and entry, stop
+and target always go back to real prices. No other code may name a pattern.
+
+Rules to keep: every layer reads only bars up to its own
 date (`causal.assert_causal` tests it), bars before `trade_start` are warm-up and
 never trade, entries fill at the next open, the verdict's
 four checks are fixed in config, and `trials.jsonl` is never trimmed. A pattern's
@@ -112,11 +121,14 @@ or the comparison measures the exit and not the signal. **The sealed years
 the recent ones; never fetch or read them any other way** (`seal.py`). Never
 regenerate `tests/research/patterns/golden/`. **Add no column to `trend.features` and no
 key to a shared settings table**: the first changes every old ledger, the second changes
-the hash by which the seal finds an earlier fail. The figures are an upper bound while the universe holds only surviving stocks.
+the hash by which the seal finds an earlier fail. The figures of a bullish half are
+an upper bound while the universe holds only surviving stocks; a short's leave out borrowing
+fees and dividends owed.
 [Design](../docs/plans/2026-12-12-pattern-regime-trend-pipeline-design.md) ·
 [plan](../docs/plans/2026-12-12-pattern-regime-trend-pipeline-plan.md) ·
 [the pullback](../docs/plans/2026-12-12-pullback-pattern-design.md) ·
-[double bottom and top](../docs/plans/2026-12-12-double-top-bottom-design.md).
+[double bottom and top](../docs/plans/2026-12-12-double-top-bottom-design.md) ·
+[pairs and plug-ins](../docs/plans/2026-12-12-pattern-pairs-plugins-design.md).
 
 ## Tests
 
