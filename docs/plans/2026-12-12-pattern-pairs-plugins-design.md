@@ -1,6 +1,6 @@
 # Chart patterns in pairs, as plug-ins
 
-**Date:** 2026-12-12 · **Status:** PROPOSED, waiting for the operator's approval.
+**Date:** 2026-12-12 · **Status:** APPROVED 2026-12-12 · [plan](2026-12-12-pattern-pairs-plugins-plan.md).
 **Builds on:** the [pattern pipeline](2026-12-12-pattern-regime-trend-pipeline-design.md),
 the [pullback](2026-12-12-pullback-pattern-design.md) and the
 [double bottom and top](2026-12-12-double-top-bottom-design.md). Trials 1 to 3 found no
