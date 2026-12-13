@@ -151,6 +151,19 @@ pinned settings marks prove it.
   verdict.
 - The signal counts match the chosen row of the table above.
 
+## Trials 11 and 12: the recent years
+
+Run 2026-12-13. **Neither half has a measured edge, and the sealed years stay shut for both.**
+
+| | Trades | Net R a trade | Over SPY | Matched | Matched net R | Bar |
+|---|---:|---:|---:|---:|---:|---:|
+| Bullish candle | 559 | 0.00 | -0.14% | 509 | 0.01 | 0.10 |
+| Bearish candle (short) | 416 | -0.09 | -0.06% | 328 | -0.11 | -0.07 |
+
+Volume did not support either half. The lead above usual volume was -0.08 R against +0.06
+below it (bullish), and -0.03 against +0.08 (bearish). By call 5 below, no second set of
+candle rules is tried on these years.
+
 ## Calls made here, for the operator to check
 
 1. The earlier low is dropped, because too few trades are left. Volume is support, not a rule.

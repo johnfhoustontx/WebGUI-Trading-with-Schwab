@@ -4,7 +4,7 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-13 (**Trials 4 to 10: no chart pattern has a confirmed edge. A candlestick pair is built, not run.**)
+**Last updated:** 2026-12-13 (**Trials 4 to 12: no chart or candlestick pattern has a confirmed edge.**)
 
 - **Results.** On the recent years the bearish triangle (-0.10 R a trade), bear flag (-0.17)
   and rally (-0.04) failed. The bullish triangle (+0.17) and double top (+0.08) passed, so
@@ -20,6 +20,10 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
   weight to a signal. The report splits the matched trades by it and asks whether the split
   does better than random ones. No trade and no verdict reads it.
 - Drawn examples may give a day's open, high and low.
+- **Trials 11 and 12, the candles: no measured edge.** Bullish: 559 trades, 0.00 R each
+  after costs; the 509 matched made 0.01 against a bar of 0.10. Bearish: 416 trades,
+  -0.09 R; the 328 matched made -0.11 against -0.07. Volume did not support either: both
+  did worse above usual volume than below. The sealed years stay shut for both.
 
 **Prior —** 2026-12-12 (**A research pipeline that tests whether a chart pattern adds edge; slice 1, the bull flag.**)
 
