@@ -81,6 +81,12 @@ been breached."
   stop to the computed one. A day order that expires at the close does drop to
   the computed stop: it is no longer working.
 
+- **Legs pair as the orders name them** (`ordered_pairs`, carried on the
+  positions as `pairs`). Two spreads in one expiration can overlap (639/618 and
+  651/632), and pairing the closest strikes made two other spreads that no
+  order matched. Working closing orders go first, then filled opening orders,
+  newest first, each for the contracts it names.
+
 ## Not built
 
 - A notice that a trade has NO stop order.

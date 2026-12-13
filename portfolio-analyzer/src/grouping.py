@@ -12,8 +12,11 @@ account on its own, and inside an account:
   position is ever dropped from the page.
 
 **How legs pair.** Schwab reports each contract as its own position and says
-nothing about which legs were opened together, so the pairing is inferred, the
-way a broker's own position view does it: within one account, underlying,
+nothing about which legs were opened together. The account's ORDERS do, so legs
+one order names pair first, for as many contracts as it names, when the
+positions carry that (``pairs``, put there by ``services/portfolio_svc/
+stop_alerts.py``). What is left is inferred, the way a broker's own position
+view does it: within one account, underlying,
 expiration and right, the long/short pair with the CLOSEST strikes pairs first,
 then the next closest, until one side runs out. Contracts pair one for one; a
 leg with more contracts than its partner pairs the partner's count and the rest
@@ -353,6 +356,17 @@ def combine_spreads(groups: list) -> list:
     return out
 
 
+def _ordered(legs, shorts, longs) -> list:
+    """``[(short index, long index, contracts)]`` for the held legs the
+    account's orders name together, first to pair first. Read from the short
+    legs' ``pairs`` (``[{"with", "contracts", "rank"}]``)."""
+    at = {legs[i][0].get("symbol"): i for i in longs}
+    found = [(pair["rank"], s, at[pair["with"]], pair["contracts"])
+             for s in shorts for pair in legs[s][0].get("pairs") or ()
+             if pair["with"] in at]
+    return [row[1:] for row in sorted(found)]
+
+
 def pair_options(options: list, combine: bool = False) -> list:
     """Pair one account's option positions into spreads and single options;
     with ``combine``, two spreads that are one trade are then made one group
@@ -386,21 +400,30 @@ def pair_options(options: list, combine: bool = False) -> list:
                         else [[abs(_num(lot.get("qty"))), lot] for lot in lots])
         shorts = [i for i, (p, _o) in enumerate(legs) if _num(p.get("quantity")) < 0]
         longs = [i for i, (p, _o) in enumerate(legs) if _num(p.get("quantity")) > 0]
+        # (short, long) -> contracts, in the order the pairs were made.
+        plan: dict = {}
+
+        def pair_up(s, l_, most):
+            n = min(left[s], left[l_], most)
+            if n > 0:
+                plan[(s, l_)] = plan.get((s, l_), 0.0) + n
+                left[s] -= n
+                left[l_] -= n
+
+        for s, l_, contracts in _ordered(legs, shorts, longs):
+            pair_up(s, l_, contracts - plan.get((s, l_), 0.0))
         pairs = sorted(
             ((abs(legs[s][1]["strike"] - legs[l_][1]["strike"]),
               legs[s][1]["strike"], legs[l_][1]["strike"], s, l_)
              for s in shorts for l_ in longs))
         for _dist, _ks, _kl, s, l_ in pairs:
-            n = min(left[s], left[l_])
-            if n <= 0:
-                continue
+            pair_up(s, l_, left[s])
+        for (s, l_), n in plan.items():
             short_pos, occ_s = legs[s]
             long_pos, occ_l = legs[l_]
             taken_s, taken_l = _match(avail[s], avail[l_], n)
             groups.append(_spread(_part(short_pos, -n, taken_s), _part(long_pos, n, taken_l),
                                   n, occ_s, occ_l))
-            left[s] -= n
-            left[l_] -= n
         for i, (pos, occ) in enumerate(legs):
             if left[i] > 0:
                 sign = 1 if _num(pos.get("quantity")) > 0 else -1

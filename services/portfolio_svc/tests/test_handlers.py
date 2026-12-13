@@ -153,3 +153,16 @@ def test_rebuild_records_when_the_positions_were_read(monkeypatch):
     monkeypatch.setattr(handlers.compute, "build_raw_model", build)
     handlers.rebuild(Bus(fake=True), state)
     assert state.positions_at == 1000.0
+
+
+def test_rebuild_pairs_the_fresh_positions_by_the_orders(monkeypatch):
+    state = PortfolioState()
+    monkeypatch.setattr(handlers.compute, "make_data", lambda: object())
+    monkeypatch.setattr(handlers.compute, "proxy_up", lambda: True)
+    monkeypatch.setattr(handlers.compute, "load_trades", lambda data: [])
+    monkeypatch.setattr(handlers.compute, "compute_baselines", lambda *a: {})
+    monkeypatch.setattr(handlers.compute, "build_raw_model", lambda d, t: (_model(), []))
+    monkeypatch.setattr(handlers.stop_alerts.MONITOR, "with_pairs",
+                        lambda model: {**model, "paired": True})
+    handlers.rebuild(Bus(fake=True), state)
+    assert state.raw_model["paired"] is True

@@ -4,7 +4,16 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-13 (**Portfolio stop notices: Schwab's own trailing level, filled orders, and the faults of the first session.**)
+**Last updated:** 2026-12-13 (**Holdings pairs option legs the way your orders do.**)
+
+- Two put debit spreads on one symbol and expiration, opened as 639/618 and 651/632,
+  were shown as 639/632 and 651/618: legs paired by the closest strikes. The trailing
+  stop on one of them then matched no trade, and it was judged on a computed stop.
+- Legs that a working closing order or a filled opening order names together now pair
+  first, for the contracts it names. The rest still pair by the closest strikes, and so
+  do accounts whose orders are not read (an IRA, as shipped).
+
+**Prior —** 2026-12-13 (**Portfolio stop notices: Schwab's own trailing level, filled orders, and the faults of the first session.**)
 
 - **Trailing stops are read at Schwab's level**, the order's `activationPrice`. It
   was estimated, 7.80 against a real 8.25 on one trade, and one trade was told it was

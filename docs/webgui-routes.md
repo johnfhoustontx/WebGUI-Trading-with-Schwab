@@ -1877,7 +1877,8 @@ then Shares / Options / Other tables inside it. The rows are the service's
   case) comes after the others (`shared/portfolio_config.order_accounts`, in
   `fetch_accounts`). An IRA with no alias is *Account N* and does not move.
 - **Spreads.** Within one account, underlying, expiration and right, the
-  long/short pair with the closest strikes pairs first, one contract for one;
+  legs the account's own orders name together pair first (`stop_alerts.ordered_pairs`), then the
+  long/short pair with the closest strikes, one contract for one;
   a remainder stays a single option, its money split by contract count. Credit
   or debit by the strikes. No calendars.
 - **Combined spreads (2026-12-01).** `grouping.combine_spreads` then makes two

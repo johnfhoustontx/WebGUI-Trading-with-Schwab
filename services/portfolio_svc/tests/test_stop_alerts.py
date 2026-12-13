@@ -442,7 +442,8 @@ def test_fetch_orders_reads_each_watched_account_once(labels):
     data = _Data({"HASH-A": [_stop_order(2.0)], "HASH-B": [_stop_order(9.0)]})
     got = sa.fetch_orders(data, ["IRA"], 1_800_000_000, 60)
     assert got == {"Trading": {
-        "stops": [{"symbols": (_LONG, _SHORT), "price": 2.0, "trail": None}], "fills": []}}
+        "stops": [{"symbols": (_LONG, _SHORT), "price": 2.0, "trail": None}], "fills": [],
+        "pairs": [{"symbols": (_LONG, _SHORT), "contracts": 2.0}]}}
     ((asked, start, end),) = data.asked                # the IRA was not asked for
     assert asked == "HASH-A"
     # 60 days back from 2027-01-15 08:00 UTC, one day ahead.
@@ -762,3 +763,58 @@ def test_a_stop_filled_in_the_last_minute_is_told_at_the_close(
     clock[0] += 35
     (alert,) = mon.cycle(state, last + dt.timedelta(seconds=35))
     assert alert["level"] == "filled"
+
+
+# ── which legs were ordered together ─────────────────────────────────────────
+
+def _occ(strike):
+    return f"SPY   261218P{int(strike * 1000):08d}"
+
+
+def _order(sell, buy, *, action="CLOSE", status="PENDING_ACTIVATION", quantity=1, at=None):
+    return {"orderType": "NET_CREDIT", "status": status, "quantity": quantity,
+            "closeTime": at, "orderLegCollection": [
+                {"instruction": f"SELL_TO_{action}", "quantity": quantity,
+                 "instrument": {"symbol": _occ(sell)}},
+                {"instruction": f"BUY_TO_{action}", "quantity": quantity,
+                 "instrument": {"symbol": _occ(buy)}}]}
+
+
+def test_ordered_pairs_reads_working_closes_then_the_newest_opens():
+    opened = {"action": "OPEN", "status": "FILLED"}
+    orders = [
+        _order(610, 600, at="2026-11-01T15:00:00+0000", **opened),
+        _order(620, 605, at="2026-11-05T15:00:00+0000", quantity=2, **opened),
+        _order(620, 605, at="2026-11-06T15:00:00+0000", quantity=3, **opened),
+        # a target and a stop on one spread are one pair, not two
+        {"orderStrategyType": "OCO", "childOrderStrategies": [
+            _order(595, 600), _stop_order(2.0, symbols=(_occ(595), _occ(600)))]},
+        _order(1, 2, status="CANCELED"), _order(3, 4, status="FILLED"),
+        _stop_order(2.0, symbols=(_SHORT,)), "not an order"]
+    assert [(p["symbols"], p["contracts"]) for p in sa.ordered_pairs(orders)] == [
+        ((_occ(595), _occ(600)), 2.0), ((_occ(605), _occ(620)), 5.0),
+        ((_occ(600), _occ(610)), 1.0)]
+    assert sa.ordered_pairs(None) == []
+
+
+def test_a_stop_on_a_spread_that_shares_its_strikes_range_finds_its_trade(
+        tmp_path, settings, labels):
+    settings.update(stop="schwab", fallback="fixed")
+    legs = [_leg(639, 1, 11.41, 9.00), _leg(618, -1, 4.07, 2.50),
+            _leg(651, 1, 13.24, 12.00), _leg(632, -1, 5.24, 4.50)]
+    stop = _trailing_order(6.40)
+    stop["childOrderStrategies"][0]["orderLegCollection"] = _order(639, 618)["orderLegCollection"]
+    mon, sent = _schwab_monitor(tmp_path, _Data({"HASH-A": [stop]}), [0.0])
+    state = _held(legs)
+    # 639/618 is worth 6.50: close to its own stop at 6.40.
+    (alert,) = mon.cycle(state, _OPEN)
+    assert (alert["strikes"], alert["level"], alert["stop"]) == ("618.00/639.00", "near", 6.40)
+    assert state.dirty                              # the page is redrawn with the new pairs
+    # Positions read again arrive without the orders' pairs: put back at once.
+    rebuilt = mon.with_pairs({"accounts": _accounts(legs)})
+    assert {t["strikes"] for t in sa.watched_trades(rebuilt["accounts"], [], _DAY)} == {
+        "618.00/639.00", "632.00/651.00"}
+    assert "pairs" not in legs[0]                   # what it was given is not changed
+    state.dirty = False
+    mon.cycle(state, _sec(5))
+    assert not state.dirty

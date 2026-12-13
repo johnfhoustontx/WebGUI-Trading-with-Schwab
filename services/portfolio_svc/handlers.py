@@ -18,7 +18,7 @@ repaints. Kept synchronous — the scaffold's consumer/scheduler loops drive the
 """
 import time
 
-from services.portfolio_svc import compute, progress
+from services.portfolio_svc import compute, progress, stop_alerts
 from services.portfolio_svc.state import STATE
 from shared.contracts.portfolio import PortfolioModel
 
@@ -62,6 +62,7 @@ def rebuild(bus, state) -> None:
     trades = compute.load_trades(data)
     positions_at = time.time()      # before the read: see PortfolioState
     model, errs = compute.build_raw_model(data, trades)
+    model = stop_alerts.MONITOR.with_pairs(model)   # the legs its orders name together
     # Baselines are the slow per-symbol history pass (~2N proxy calls). Recompute
     # them only when the holdings/trades/day signature changed — otherwise reuse
     # the cached ones, so the periodic rebuild does not re-fetch unchanged

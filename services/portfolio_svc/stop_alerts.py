@@ -250,6 +250,84 @@ def closing_fills(orders) -> list:
     return out
 
 
+def ordered_pairs(orders) -> list:
+    """The option legs Schwab's orders name TOGETHER, children included:
+    ``[{"symbols": (a, b), "contracts"}]``, the first to pair first. PURE.
+
+    The working closing orders come first (a target and a stop on one spread
+    are one pair), then the filled opening orders, newest first, one pair's
+    fills added up. An order of more than two legs is split by expiration and
+    right, so a condor is its two spreads; a side with anything but one leg
+    bought and one sold, in equal numbers, names no pair.
+    """
+    working, opened = {}, {}
+
+    def walk(order):
+        if not isinstance(order, dict):
+            return
+        for child in order.get("childOrderStrategies") or ():
+            walk(child)
+        state = str(order.get("status") or "").upper()
+        if state and state not in DEAD_STATUSES:
+            for symbols, contracts in _leg_pairs(order, "_TO_CLOSE"):
+                working[symbols] = max(contracts, working.get(symbols, 0.0))
+        elif state == "FILLED":
+            at = _epoch(order.get("closeTime"))
+            for symbols, contracts in _leg_pairs(order, "_TO_OPEN") if at else ():
+                was_at, was = opened.get(symbols, (0.0, 0.0))
+                opened[symbols] = (max(at, was_at), was + contracts)
+
+    for order in orders if isinstance(orders, list) else ():
+        walk(order)
+    newest = sorted(opened.items(), key=lambda kv: -kv[1][0])
+    return ([{"symbols": s, "contracts": n} for s, n in working.items()]
+            + [{"symbols": s, "contracts": n} for s, (_at, n) in newest])
+
+
+def _leg_pairs(order, action) -> list:
+    """``[((a, b), contracts)]``: ``order``'s legs whose instruction ends in
+    ``action``, one bought with one sold of the same expiration and right."""
+    sides = {}
+    for leg in order.get("orderLegCollection") or ():
+        if not isinstance(leg, dict):
+            continue
+        symbol = (leg.get("instrument") or {}).get("symbol")
+        occ = grouping.parse_option_symbol(symbol)
+        what = str(leg.get("instruction") or "").upper()
+        if occ and what.endswith(action):
+            sides.setdefault((occ["root"], occ["expiry"], occ["right"]), []).append(
+                (symbol, what.split("_")[0], _positive(leg.get("quantity"))))
+    return [(tuple(sorted((a[0], b[0]))), a[2])
+            for a, b in (legs for legs in sides.values() if len(legs) == 2)
+            if a[1] != b[1] and a[2] is not None and a[2] == b[2]]
+
+
+def with_pairs(model, pairs_of) -> dict:
+    """``model`` with each account's option legs told which other legs its
+    orders name with them (``pairs``, which ``grouping`` pairs by).
+    ``pairs_of(alias)`` is that account's :func:`ordered_pairs`. Returns a new
+    model, or the same object when nothing would change."""
+    accounts, changed = [], False
+    for acct in (model or {}).get("accounts") or ():
+        found = {}
+        for rank, pair in enumerate(pairs_of(acct.get("label"))):
+            a, b = pair["symbols"]
+            for mine, other in ((a, b), (b, a)):
+                found.setdefault(mine, []).append(
+                    {"with": other, "contracts": pair["contracts"], "rank": rank})
+        positions = []
+        for pos in acct.get("positions") or ():
+            want = found.get(pos.get("symbol"))
+            if pos.get("pairs") != want:
+                changed = True
+                pos = {k: v for k, v in pos.items() if k != "pairs"}
+                if want:
+                    pos["pairs"] = want
+            positions.append(pos)
+        accounts.append({**acct, "positions": positions})
+    return {**model, "accounts": accounts} if changed else model
+
+
 def _positive(value):
     got = _num(value)
     return got if got is not None and got > 0 else None
@@ -583,8 +661,8 @@ def _utc(epoch) -> str:
 
 
 def fetch_orders(data, skip_words, now_ts, lookback_days) -> dict:
-    """``{account alias: {"stops": working_stops, "fills": closing_fills}}`` for
-    every watched account. A READ through the proxy, one request per account.
+    """``{account alias: {"stops": working_stops, "fills": closing_fills,
+    "pairs": ordered_pairs}}`` for every watched account. A READ through the proxy, one request per account.
     An account whose read fails is None (its stops are then unknown); raises
     only when the account list itself cannot be read."""
     out = {}
@@ -597,7 +675,8 @@ def fetch_orders(data, skip_words, now_ts, lookback_days) -> dict:
             orders = data.get_orders(
                 acct["hashValue"], _utc(now_ts - lookback_days * 86400),
                 _utc(now_ts + 86400), timeout=ORDERS_TIMEOUT_SEC)
-            out[label] = {"stops": working_stops(orders), "fills": closing_fills(orders)}
+            out[label] = {"stops": working_stops(orders), "fills": closing_fills(orders),
+                          "pairs": ordered_pairs(orders)}
         except Exception as exc:  # noqa: BLE001 - one account must not hide the rest
             out[label] = None
             # The account list is reused for an hour (audit API-07): a hash
@@ -620,7 +699,7 @@ class OrderBook:
         self._fetch = fetch
         self._make_data = make_data or compute.make_data
         self._clock = clock
-        self._read = {}         # alias -> (monotonic time read, {"stops", "fills"})
+        self._read = {}         # alias -> (monotonic time read, fetch_orders' entry)
         self._tried = None
         self._retry = False
         #: Set by the monitor: which interval, and so which age limit, applies.
@@ -670,6 +749,11 @@ class OrderBook:
         got = self._read.get(label)
         return got[1]["fills"] if got is not None else []
 
+    def pairs(self, label) -> list:
+        """``label``'s :func:`ordered_pairs` as last read."""
+        got = self._read.get(label)
+        return got[1]["pairs"] if got is not None else []
+
 
 class Monitor:
     """The memory between checks, and the one function the scheduler calls."""
@@ -707,13 +791,18 @@ class Monitor:
         if not live or "accounts" not in model:
             return []
         today, now_ts = now.date().isoformat(), now.timestamp()
-        trades = watched_trades(model["accounts"], settings["skip"], today)
         fresh = True
         if reads_orders:
             self._orders.in_session = in_session
             # One read as the session ends: a stop filled in its last minute.
             fresh = self._orders.refresh(settings, now_ts,
                                          force=self._was_open and not in_session)
+            if fresh:
+                with state.lock:
+                    model = self.with_pairs(state.raw_model)
+                    if model is not state.raw_model:
+                        state.raw_model, state.dirty = model, True
+        trades = watched_trades(model["accounts"], settings["skip"], today)
         self._was_open = in_session
         with _IO_LOCK:
             if self._memory is None:
@@ -757,6 +846,16 @@ class Monitor:
                                 now_ts, today, settings, self._rules(settings))
             alerts = alerts + more
         return alerts, memory
+
+    def with_pairs(self, model) -> dict:
+        """``model`` with its option legs paired as the last read orders name
+        them (:func:`with_pairs`). Never raises: without them the legs pair by
+        the closest strikes."""
+        try:
+            return with_pairs(model, self._orders.pairs)
+        except Exception:  # noqa: BLE001
+            _degrade.degraded("portfolio.order_pairs")
+            return model
 
     def ended(self, trade) -> bool:
         """Whether ``trade`` is already sold: still listed, but an order that

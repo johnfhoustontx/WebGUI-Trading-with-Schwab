@@ -295,3 +295,42 @@ def test_group_positions_reads_the_switch_once_for_every_caller(monkeypatch):
     monkeypatch.setattr(grouping._portfolio_config, "holdings_combine", lambda: False)
     assert len(group_positions(positions)["options"]) == 2
     assert len(group_positions(positions, combine=True)["options"]) == 1
+
+
+# ── legs that were ordered together pair first ───────────────────────────────
+
+def _put(strike, qty, pairs=None):
+    pos = {"symbol": f"QQQ   261216P{int(strike * 1000):08d}", "underlying": "QQQ",
+           "asset_type": "OPTION", "quantity": qty, "avg_price": 5.0,
+           "market_value": qty * 500.0, "day_pl": 0.0, "total_pl": 0.0}
+    if pairs:
+        pos["pairs"] = [{"with": f"QQQ   261216P{int(k * 1000):08d}", "contracts": n,
+                         "rank": r} for k, n, r in pairs]
+    return pos
+
+
+def _spreads(positions):
+    return sorted((g["strikes"], abs(g["contracts"])) for g in pair_options(positions))
+
+
+def test_an_orders_legs_pair_before_the_closest_strikes():
+    """2026-12-13: 639/618 and 651/632 were read as 639/632 and 651/618, so
+    the stop order on 639/618 matched no trade."""
+    plain = [_put(651, 1), _put(632, -1), _put(618, -1), _put(639, 1)]
+    assert _spreads(plain) == [((618.0, 651.0), 1), ((632.0, 639.0), 1)]
+    told = [_put(651, 1), _put(632, -1), _put(618, -1, [(639, 1, 0)]), _put(639, 1)]
+    assert _spreads(told) == [((618.0, 639.0), 1), ((632.0, 651.0), 1)]
+
+
+def test_an_order_on_part_of_a_spread_leaves_it_one_row():
+    assert _spreads([_put(600, -5, [(595, 2, 0)]), _put(595, 5)]) == [((595.0, 600.0), 5)]
+
+
+def test_an_order_pairs_no_more_contracts_than_it_names():
+    # 5 of the 10 shorts were ordered with each long; the 595 has 5 more alone.
+    got = _spreads([_put(600, -10, [(595, 5, 0), (580, 5, 1)]), _put(595, 10), _put(580, 5)])
+    assert got == [((580.0, 600.0), 5), ((595.0,), 5), ((595.0, 600.0), 5)]
+
+
+def test_an_order_naming_a_contract_that_is_not_held_changes_nothing():
+    assert _spreads([_put(600, -1, [(500, 1, 0)]), _put(595, 1)]) == [((595.0, 600.0), 1)]
