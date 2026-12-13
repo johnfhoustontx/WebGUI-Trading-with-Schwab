@@ -20,12 +20,16 @@ CONFIG = pathlib.Path(__file__).resolve().parents[2] / "config"
 
 def _shipped(name):
     with open(CONFIG / name, "rb") as fh:
-        return tomllib.load(fh)
+        shipped = tomllib.load(fh)
+    if name.startswith("patterns/"):
+        del shipped["about"]            # its words for the page, not settings
+    return shipped
 
 
 # ── coverage ─────────────────────────────────────────────────────────────────
 def test_every_config_file_is_either_catalogued_or_explained():
-    on_disk = {p.name for p in CONFIG.glob("*.toml")}
+    on_disk = {p.name for p in CONFIG.glob("*.toml")} | {
+        f"patterns/{p.name}" for p in (CONFIG / "patterns").glob("*.toml")}
     known = set(cs.BY_NAME) | set(cs.NOT_HERE)
     assert on_disk - known == set(), f"uncatalogued config files: {on_disk - known}"
     assert set(cs.BY_NAME) - on_disk == set(), "catalogue names a missing file"

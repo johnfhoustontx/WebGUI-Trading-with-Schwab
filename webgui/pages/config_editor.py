@@ -388,7 +388,7 @@ def render():
                 f"grow min-w-0 text-sm break-all {MUTED}")
             with ui.row().classes("w-64 shrink-0 items-center justify-end gap-1"):
                 if v != f["base"].get(path):
-                    ui.label(f"Set in config/local/{cfg.name}").classes(_CHIP_CHANGED)
+                    ui.label(f"Set in {store.override_label(cfg.name)}").classes(_CHIP_CHANGED)
 
     def _field_row(cfg, fld, path, label):
         if cs.is_readonly(cfg, path):
@@ -599,7 +599,8 @@ def render():
     def _paint_nav():
         nav.clear()
         with nav:
-            groups = (("Settings", [c for c in cs.FILES if c.editable]),
+            groups = (("Settings", [c for c in cs.EDITABLE if c not in cs.PATTERNS]),
+                      ("Chart patterns", cs.PATTERNS),
                       ("System (read-only)", [c for c in cs.FILES if not c.editable]))
             for caption, cfgs in groups:
                 ui.label(caption).classes(f"{EYEBROW} pt-2")

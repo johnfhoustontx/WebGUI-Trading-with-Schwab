@@ -5,3 +5,58 @@ hold_bars = 5              # sold at this close, counting the entry day as the f
 quiet_bars = 5             # days after a signal in which the stock is no control
 exit_ma = 5                # the other exit that is reported: a close above this average ...
 exit_ma_limit = 10         # ... or this many days, whichever is first
+
+# What Settings -> Configuration shows.
+[about]
+title = "Pullback"
+summary = "A sharp dip of a few days in a stock that is in an uptrend."
+
+[about.rsi_period]
+label = "Relative strength index (RSI) measured over"
+kind = "int"
+unit = "days"
+min = 2
+max = 50
+step = 1
+
+[about.rsi_max]
+label = "A dip is an RSI below"
+help = "The signal is the first close below it."
+min = 1
+max = 50
+step = 1
+
+[about.hold_bars]
+label = "Sold at the close of day"
+help = "Counting the day it was bought as the first."
+kind = "int"
+unit = "days"
+min = 1
+max = 250
+step = 1
+
+[about.quiet_bars]
+label = "Not a comparison stock for"
+help = "A stock that dipped this recently is not compared with."
+kind = "int"
+unit = "days"
+min = 0
+max = 250
+step = 1
+
+[about.exit_ma]
+label = "Other exit: a close above the average of"
+help = "Reported beside the main result, which does not use it."
+kind = "int"
+unit = "days"
+min = 2
+max = 200
+step = 1
+
+[about.exit_ma_limit]
+label = "Other exit: longest hold"
+kind = "int"
+unit = "days"
+min = 1
+max = 250
+step = 1

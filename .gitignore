@@ -37,6 +37,7 @@ config/env.local.toml
 # on purpose: the tracked config/*.toml files are the SHIPPED values, and an edit
 # to a tracked file would dirty the prod checkout, which tools/promote.sh refuses.
 config/local/
+config/patterns/local/
 
 # Per-checkout secrets, read by the systemd units' EnvironmentFile=.
 # ANTHROPIC_API_KEY + MEMURAI_PASSWORD. Never committed -- same rule as

@@ -35,6 +35,11 @@ def config_path(name):
     return CONFIG_DIR / name
 
 
+def override_label(name):
+    """Where this file's changes are kept, as the page says it."""
+    return f"config/{config_toml.overlay_path(name)}".replace("\\", "/")
+
+
 # ── pure ─────────────────────────────────────────────────────────────────────
 def _is_table_array(v):
     return isinstance(v, list) and bool(v) and all(isinstance(x, dict) for x in v)
@@ -116,6 +121,7 @@ def load(name):
             shipped = tomllib.load(fh)
     except Exception:  # noqa: BLE001 - the page renders "could not be read"
         shipped = {}
+    shipped.pop("about", None)      # a chart pattern's words for the page, not a setting
     return shipped, config_toml.read_overrides(path)
 
 

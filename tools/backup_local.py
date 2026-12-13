@@ -220,6 +220,7 @@ DATA_TREES = (
     # The operator's Settings -> Configuration overrides (gitignored). Losing
     # them silently reverts every tuned threshold to the shipped value.
     "config/local",
+    "config/patterns/local",
 )
 
 # Excluded from the sweep, each for a stated reason -- never "it looked big".

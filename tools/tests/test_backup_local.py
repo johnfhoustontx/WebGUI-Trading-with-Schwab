@@ -61,6 +61,10 @@ def test_the_three_files_the_first_version_lost_would_now_be_swept():
         assert any(rel.startswith(t + "/") for t in bl.DATA_TREES), rel
 
 
+def test_the_operators_saved_settings_are_swept_patterns_included():
+    assert {"config/local", "config/patterns/local"} <= set(bl.DATA_TREES)
+
+
 def test_a_file_nested_deep_in_a_tree_is_picked_up(tmp_path, monkeypatch):
     """The exact failure mode: a *.db-less file several directories down.
 

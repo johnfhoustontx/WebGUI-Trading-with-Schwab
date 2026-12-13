@@ -8,7 +8,9 @@ setting means adding its TOML key AND an entry here -- ``tests/test_config_schem
 fails on a key that has no entry, which is how the standing "configurable by
 default" rule (CLAUDE.md) stays visible in the app rather than only in a file.
 
-PURE DATA + pure helpers. No NiceGUI, no I/O. Tier 1 allow-list: nothing new.
+PURE DATA + pure helpers. No NiceGUI. The one thing read from disk is each chart
+pattern's own settings file, whose words sit beside its values
+(``pattern_catalogue``). Tier 1 allow-list: nothing new.
 
 Kinds
     int / float     a plain number (``unit`` is only a suffix)
@@ -32,6 +34,9 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+
+from pattern_catalogue import files as _pattern_files
+from repo_paths import PATTERN_SETTINGS_DIR
 
 # Unit names of the systemd user units a change needs restarted, as the Status
 # page spells them (``trading-<env>-<name>``). "timers" is not a unit: it means
@@ -1787,65 +1792,6 @@ _PATTERN_LAB = ConfigFile(
                   "The stock's three-month return less the index's must be above "
                   "this (0.05 is 5 points), or, for a double bottom, below "
                   "minus this.", min=-1, max=1, step=0.01),
-        )),
-        Section("Bull flag", "A sharp rise (the pole), a shallow pause (the flag), "
-                "then a close above the pause on heavier volume.", (
-            Field("bull_flag.pole_min_pct", "Smallest pole", "", unit="%",
-                  min=1, max=100, step=0.5),
-            Field("bull_flag.pole_max_bars", "Longest pole", "", kind="int",
-                  unit="bars", min=2, max=100, step=1),
-            _pct("bull_flag.max_retrace", "Most of the pole given back", ""),
-            Field("bull_flag.flag_min_bars", "Shortest flag", "", kind="int",
-                  unit="bars", min=1, max=100, step=1),
-            Field("bull_flag.flag_max_bars", "Longest flag", "", kind="int",
-                  unit="bars", min=1, max=100, step=1),
-            Field("bull_flag.volume_ma", "Volume compared with the last", "",
-                  kind="int", unit="bars", min=2, max=200, step=1),
-            Field("bull_flag.tight_bars", "Tightness measured over the last", "",
-                  kind="int", unit="flag bars", min=1, max=50, step=1),
-            Field("bull_flag.cooldown_bars", "Wait before the same stock again", "",
-                  kind="int", unit="bars", min=0, max=250, step=1),
-        )),
-        Section("Pullback", "A sharp dip of a few days in a stock that is in an "
-                "uptrend.", (
-            Field("pullback.rsi_period", "Relative strength index (RSI) measured over",
-                  "", kind="int", unit="days", min=2, max=50, step=1),
-            Field("pullback.rsi_max", "A dip is an RSI below",
-                  "The signal is the first close below it.",
-                  min=1, max=50, step=1),
-            Field("pullback.hold_bars", "Sold at the close of day",
-                  "Counting the day it was bought as the first.", kind="int",
-                  unit="days", min=1, max=250, step=1),
-            Field("pullback.quiet_bars", "Not a comparison stock for",
-                  "A stock that dipped this recently is not compared with.",
-                  kind="int", unit="days", min=0, max=250, step=1),
-            Field("pullback.exit_ma", "Other exit: a close above the average of",
-                  "Reported beside the main result, which does not use it.",
-                  kind="int", unit="days", min=2, max=200, step=1),
-            Field("pullback.exit_ma_limit", "Other exit: longest hold", "",
-                  kind="int", unit="days", min=1, max=250, step=1),
-        )),
-        Section("Double bottom", "A falling stock that turns up twice from about the "
-                "same price.", (
-            Field("double.swing_atr", "A low counts once price rises by",
-                  "In average daily ranges, measured on closing prices.",
-                  min=0.25, max=10, step=0.25),
-            Field("double.tolerance_pct", "The two lows are within",
-                  "Of their average.", unit="%", min=0.1, max=10, step=0.1),
-            Field("double.min_apart", "More than this far apart", "", kind="int",
-                  unit="days", min=0, max=250, step=1),
-            Field("double.max_apart", "At most this far apart", "", kind="int",
-                  unit="days", min=1, max=500, step=1),
-            Field("double.hold_bars", "Closed at the end of day",
-                  "Counting the day it was bought as the first.", kind="int",
-                  unit="days", min=1, max=250, step=1),
-            Field("double.quiet_bars", "A comparison stock turned within",
-                  "From an ordinary low, with no double bottom of its own.",
-                  kind="int", unit="days", min=0, max=250, step=1),
-            Field("double.break_limit", "Other entry: wait for the break up to",
-                  "A close above the peak between the lows. Reported beside the main "
-                  "result, which does not use it.", kind="int", unit="days", min=0,
-                  max=250, step=1),
         )),
         Section("Entry and exits", "Entries fill at the next day's open.", (
             Field("entry.max_gap_atr", "Skip an open this far above the signal",
@@ -4650,8 +4596,11 @@ _XFEED = ConfigFile(
     ),
 )
 
+# Each chart pattern's own file, found by its folder (``pattern_catalogue``).
+PATTERNS = _pattern_files(PATTERN_SETTINGS_DIR, ConfigFile, Section, Field)
+
 FILES = (_COMMANDS, _SCANNER, _PAPER, _TRADE_MGMT, _FLOW, _NOTIFY, _LOGIN_PUSH, _TOS_ORDER, _LIVE_ORDERS, _SESSIONS, _SYMBOLS, _NEWS, _BLOG, _XFEED, _SECTORS, _MOMENTUM, _SENTIMENT,
-         _FINDER_PUBLIC, _LIVE_SITE, _RESCUE_PUBLIC, _TOOLS_PUBLIC, _GAMMA_PUBLIC, _GAMMA_HEAT, _GEX_ARCHIVE, _MODEL_HEALTH, _BACKUP, _STANDBY, _SOCIAL_CARDS, _META_POST, _FEED, _SCALP, _EDGE, _SWING_MODEL, _PATTERN_LAB, _LISTED_STOCKS, _COMMISSIONS, _MARKETDATA,
+         _FINDER_PUBLIC, _LIVE_SITE, _RESCUE_PUBLIC, _TOOLS_PUBLIC, _GAMMA_PUBLIC, _GAMMA_HEAT, _GEX_ARCHIVE, _MODEL_HEALTH, _BACKUP, _STANDBY, _SOCIAL_CARDS, _META_POST, _FEED, _SCALP, _EDGE, _SWING_MODEL, _PATTERN_LAB, *PATTERNS, _LISTED_STOCKS, _COMMISSIONS, _MARKETDATA,
          _MARKET_READ, _ETF_HOLDINGS, _NEW_HIGHS, _MARKET_CHARTS, _PORTFOLIO, _BREADTH, _PORTS, _ENVS)
 EDITABLE = tuple(f for f in FILES if f.editable)
 BY_NAME = {f.name: f for f in FILES}

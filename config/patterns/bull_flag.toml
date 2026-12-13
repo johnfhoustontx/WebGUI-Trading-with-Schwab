@@ -7,3 +7,71 @@ flag_max_bars = 15
 volume_ma = 20
 tight_bars = 3
 cooldown_bars = 10
+
+# What Settings -> Configuration shows.
+[about]
+title = "Bull flag"
+summary = "A sharp rise (the pole), a shallow pause (the flag), then a close above the pause on heavier volume."
+
+[about.pole_min_pct]
+label = "Smallest pole"
+unit = "%"
+min = 1
+max = 100
+step = 0.5
+
+[about.pole_max_bars]
+label = "Longest pole"
+kind = "int"
+unit = "bars"
+min = 2
+max = 100
+step = 1
+
+[about.max_retrace]
+label = "Most of the pole given back"
+kind = "fraction"
+unit = "%"
+min = 0.0
+max = 100.0
+step = 0.5
+
+[about.flag_min_bars]
+label = "Shortest flag"
+kind = "int"
+unit = "bars"
+min = 1
+max = 100
+step = 1
+
+[about.flag_max_bars]
+label = "Longest flag"
+kind = "int"
+unit = "bars"
+min = 1
+max = 100
+step = 1
+
+[about.volume_ma]
+label = "Volume compared with the last"
+kind = "int"
+unit = "bars"
+min = 2
+max = 200
+step = 1
+
+[about.tight_bars]
+label = "Tightness measured over the last"
+kind = "int"
+unit = "flag bars"
+min = 1
+max = 50
+step = 1
+
+[about.cooldown_bars]
+label = "Wait before the same stock again"
+kind = "int"
+unit = "bars"
+min = 0
+max = 250
+step = 1
