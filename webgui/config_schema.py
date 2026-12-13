@@ -1864,6 +1864,10 @@ _PATTERN_LAB = ConfigFile(
                   "Measured on made-up markets with no edge. The report uses it to say how "
                   "many passes luck would have given by now.", unit="%", min=0, max=100,
                   step=0.5),
+            Field("chance.support_splits", "Random splits for a supporting feature",
+                  "A feature such as volume counts as support only when it separates the "
+                  "trades better than most random splits do. No verdict reads it.",
+                  kind="int", min=100, max=100000, step=100),
             Field("verdict.min_trades", "Fewest matched trades for a verdict", "",
                   kind="int", min=1, max=100000, step=10),
             Field("verdict.control_percentile", "Must beat this share of control "

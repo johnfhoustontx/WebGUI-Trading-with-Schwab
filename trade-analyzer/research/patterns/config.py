@@ -37,7 +37,7 @@ DEFAULTS = {
     "costs": {"commission_per_share": 0.0, "slippage_bps": 5.0,
               "breakout_entry_slippage_bps": 15.0},
     "control": {"draws": 200, "seed": 20261212, "nearest": 20, "min_matches": 5},
-    "chance": {"shuffles": 10, "lucky_pass_pct": 8.0},
+    "chance": {"shuffles": 10, "lucky_pass_pct": 8.0, "support_splits": 2000},
     "verdict": {"min_trades": 100, "control_percentile": 95.0},
 }
 

@@ -66,6 +66,31 @@ def verdict(all_three, matched, controls, vcfg):
     return {"checks": checks, "control_threshold": bar, "adds_edge": all(checks.values())}
 
 
+def support(r_net, versus, values, at, splits, needed_pct):
+    """Does a feature add weight to a signal? Trades at or above ``at`` against the rest, each
+    set against the stocks it was compared with. ``more`` is yes when their lead is larger by
+    more than in ``needed_pct`` percent of random splits of the same sizes."""
+    r_net, versus, values = (np.asarray(a, dtype=float) for a in (r_net, versus, values))
+    known = np.isfinite(versus) & np.isfinite(values)
+    r_net, versus, strong = r_net[known], versus[known], values[known] >= at
+    lead = r_net - versus
+
+    def side(mask):
+        if not mask.any():
+            return {"n": 0, "r": None, "versus": None, "lead": None}
+        return {"n": int(mask.sum()), "r": float(r_net[mask].mean()),
+                "versus": float(versus[mask].mean()), "lead": float(lead[mask].mean())}
+    out = {"at": at, "needed_pct": needed_pct, "strong": side(strong), "weak": side(~strong),
+           "beats_random_pct": None, "more": False}
+    if strong.any() and not strong.all():
+        gap, rng = out["strong"]["lead"] - out["weak"]["lead"], np.random.default_rng(0)
+        drawn = (rng.permutation(strong) for _ in range(splits))
+        out["beats_random_pct"] = float(np.mean(
+            [gap > lead[s].mean() - lead[~s].mean() for s in drawn]) * 100)
+        out["more"] = bool(gap > 0 and out["beats_random_pct"] >= needed_pct)
+    return out
+
+
 def ledger_hash(ledger):
     text = ledger.to_csv(index=False, float_format="%.10g", lineterminator="\n")
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
@@ -173,6 +198,33 @@ def _alike(like):
             "apart the two figures, the less a narrow result means.", ""]
 
 
+def _support(run):
+    s = run["support"]
+    if s is None:
+        return []
+    name = s["words"].split(",")[0].capitalize()
+    if not run["verdict"]["adds_edge"]:
+        said = "The pattern failed, so this counts for nothing, however good it looks."
+    elif s["more"]:
+        said = (f"{name} counts as support on these years."
+                + ("" if run["window"] == "sealed" else " The sealed years must agree."))
+    else:
+        said = f"{name} does not count as support."
+    share = ("One side is empty, so there is nothing to compare."
+             if s["beats_random_pct"] is None else
+             "The difference between the two leads is larger than in "
+             f"{s['beats_random_pct']:.0f}% of random splits of the same trades; "
+             f"{s['needed_pct']:.0f}% is needed.")
+    rows = [f"| {label} | {g['n']} | {_num(g['r'])} | {_num(g['versus'])} | {_num(g['lead'])} |"
+            for label, g in ((f"{s['at']:.2f} or more", s["strong"]),
+                             (f"under {s['at']:.2f}", s["weak"]))]
+    return ["## What supports a signal (the verdict does not read this)", "",
+            f"The matched trades, split by {s['words']}. No trade was taken or left out because "
+            "of it. The lead is their net R less that of the stocks they were compared with.", "",
+            f"| {name} | Trades | Expectancy (net R) | Compared stocks (net R) | Lead |",
+            "|---|---:|---:|---:|---:|", *rows, "", f"{share} {said}", ""]
+
+
 def render_report(run):
     meta, v, controls = run["meta"], run["verdict"], run["controls"]
     first, last = meta["first"].values(), meta["last"].values()
@@ -212,6 +264,7 @@ def render_report(run):
                "the sets would otherwise vary too little."
                if run["rules"].draw_the_trade else ""), "",
             *_alike(run["likeness"]),
+            *_support(run),
             "## Other rules (the verdict does not read these)", "",
             *_table("Variant", [(k, c["primary"]) for k, c in run["secondary"].items()])]
     for variant, cell in run["variants"].items():

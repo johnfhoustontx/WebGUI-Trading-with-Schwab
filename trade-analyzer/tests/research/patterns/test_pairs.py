@@ -60,6 +60,9 @@ def test_two_files_are_all_a_new_pattern_takes(drop_in):
     ("zz_c", None, "[other]\na = 1\n", "needs config/patterns/zz_c.toml"),
     ("zz_d", None, "not toml", "needs config/patterns/zz_d.toml"),
     ("zz_e", PLUGIN.format("zz_e", 'hold="nope"'), None, "zz_e.py names nope"),
+    ("zz_h", PLUGIN.format("zz_h", "").replace("found=(),", "found=(), support=Support("
+     "'x', 'nope', 'y'),", 1).replace("import Example", "import Support, Example"), None,
+     "zz_h.py names nope"),
     ("zz_f", PLUGIN.format("zz_f", 'trend="up"'), None, "zz_f.py: 'up' is not one of"),
     ("zz_g", PLUGIN.format("zz_g", "").replace("zz_g_up", "pullback"), None,
      "zz_g.py: the name pullback is taken by plugins/pullback.py"),
@@ -78,6 +81,14 @@ def test_a_drawn_chart_runs_through_its_points():
     assert list(f["close"]) == [100, 105, 110, 115, 120, 90]
     assert f["open"].iloc[5] == 120 and f["high"].iloc[5] == pytest.approx(120.6)
     assert f["low"].iloc[5] == pytest.approx(89.55) and f["volume"].iloc[5] == 7.0
+
+
+def test_a_drawn_chart_may_give_a_day_of_its_own():
+    f = draw.frame(pairs.Example("", ((0, 100), (4, 96), (6, 98)),
+                                 candles=((4, 97.2, 97.5, 93.0, 97.4),)))
+    assert list(f.iloc[4][["open", "high", "low", "close"]]) == [97.2, 97.5, 93.0, 97.4]
+    assert f["open"].iloc[5] == 97.4 and f["close"].iloc[5] == 97.0   # the next day opens there
+    assert f["close"].iloc[3] == 97.0
 
 
 # ── the bearish half: the same code on the chart turned upside down ──────────────────

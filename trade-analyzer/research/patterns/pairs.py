@@ -84,6 +84,16 @@ class Example:
     points: tuple                # ((bar, close), ...)
     at: int | None = None        # the bar of the signal, when there is one
     volume: tuple = ()           # ((bar, volume), ...), one million elsewhere
+    candles: tuple = ()          # ((bar, open, high, low, close), ...): days drawn in full
+
+
+@dataclass(frozen=True)
+class Support:
+    """A feature that may add weight to a signal. The report splits the trades by it; no
+    trade is taken or left out because of it, and the verdict does not read it."""
+    feature: str
+    at: str                      # the setting that holds where the split is
+    words: str                   # what the feature is, for the report
 
 
 @dataclass(frozen=True)
@@ -99,6 +109,7 @@ class Pair:
     ordinary: Callable | None = None     # (chart, settings) -> list[int]
     ordinary_words: tuple = ()   # ("turned up from an ordinary low", "turned down ...")
     other: tuple = ()
+    support: Support | None = None
     note: str = ""               # for the bullish half's report
     loosened: dict = field(default_factory=dict)   # settings a made-up test market can meet
 
@@ -125,6 +136,7 @@ def _check(stem, pair):
                          f"table: {e}") from e
     named = {pair.rules.hold, pair.rules.quiet}
     named |= {getattr(o, f) for o in pair.other for f in ("hold", "exit_ma", "wait")}
+    named |= {pair.support.at} if pair.support else set()
     for key in sorted((named - {None}) | set(pair.loosened)):
         if key not in keys:
             raise ValueError(f"{where} names {key}, which is not in config/patterns/{stem}.toml")

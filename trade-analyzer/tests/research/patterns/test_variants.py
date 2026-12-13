@@ -413,3 +413,10 @@ def test_a_bearish_half_trades_when_the_market_is_not_rising(cfg, name, label, t
     out = variants.entries_for("all_three", {"AAA": [signal(f, 10)]}, {"AAA": t}, regime,
                                {"AAA": f}, cfg, for_pattern(name, cfg))
     assert len(out) == taken
+
+
+def test_each_trade_is_set_against_the_mean_of_its_own_pool(control_inputs):
+    _, matched = variants.control_sets(**control_inputs)
+    versus = variants.pool_means(**control_inputs)
+    assert list(versus.index) == list(control_inputs["ledger"].index)
+    assert list(versus.notna()) == list(matched) and matched.any()

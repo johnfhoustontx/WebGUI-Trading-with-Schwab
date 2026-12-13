@@ -4,7 +4,24 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-12 (**A research pipeline that tests whether a chart pattern adds edge; slice 1, the bull flag.**)
+**Last updated:** 2026-12-13 (**Trials 4 to 10: no chart pattern has a confirmed edge. A candlestick pair is built, not run.**)
+
+- **Results.** On the recent years the bearish triangle (-0.10 R a trade), bear flag (-0.17)
+  and rally (-0.04) failed. The bullish triangle (+0.17) and double top (+0.08) passed, so
+  the sealed years were opened once for each, and **both failed**. The triangle made +0.32 R
+  there, but its matched trades made 0.25 against a bar of 0.33: ordinary breakouts in
+  rising stocks did about as well. The double top lost 0.23 R a trade. None of the eight
+  goes into Trade Ideas. AMD, DVN and OXY were missing from the sealed bars, because a day
+  of more than 45% reads as a split.
+- **A candlestick pair** ([design](plans/2026-12-13-candlestick-pair-design.md)): an
+  engulfing candle or a hammer on a strong up day off a five-day low in a rising stock, and
+  the mirror image sold short, compared with the same day without the candle.
+- **Volume supports, it does not decide.** A plug-in may now name one feature that adds
+  weight to a signal. The report splits the matched trades by it and asks whether the split
+  does better than random ones. No trade and no verdict reads it.
+- Drawn examples may give a day's open, high and low.
+
+**Prior —** 2026-12-12 (**A research pipeline that tests whether a chart pattern adds edge; slice 1, the bull flag.**)
 
 - **Why.** The operator's pattern, regime and trend spec, assessed and then cut to
   one question first: does the bull flag add anything over the same stock in the

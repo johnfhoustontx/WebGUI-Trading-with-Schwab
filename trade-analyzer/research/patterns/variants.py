@@ -105,14 +105,10 @@ def likeness(ledger, bars, trend_by_symbol, signals_by_symbol, rules, cfg, turns
             "pool_size": float(np.median(sizes))}
 
 
-def control_sets(ledger, bars, trend_by_symbol, regime, signals_by_symbol, index_frame, cfg,
-                 rules, turns=None):
-    """``(controls, matched)``: one row per drawn set, and which of the ledger's
-    trades had enough matches to be compared at all. Controls trade by the same
-    ``rules`` as the pattern. With ``draw_the_trade`` a set picks from the trade and its
-    matches alike, as a shuffle test does: from a handful of matches alone the sets vary
-    too little, and luck passes the check too often."""
-    ccfg = cfg["control"]
+def _pools(ledger, bars, trend_by_symbol, regime, signals_by_symbol, index_frame, cfg, rules,
+           turns):
+    """For each of the ledger's trades, one ``(r_net, excess_ret)`` row per stock it is
+    compared with."""
     table = control_table(bars, trend_by_symbol, signals_by_symbol, rules, cfg, turns)
     pools = [(date, control_pool(symbol, date, table, trend_by_symbol, bars, cfg))
              for symbol, date in zip(ledger["symbol"], ledger["signal_date"])]
@@ -125,13 +121,34 @@ def control_sets(ledger, bars, trend_by_symbol, regime, signals_by_symbol, index
         rules=rules, stop_mode="atr", one_per_symbol=False)
     outcome = {(s, d): (r, x) for s, d, r, x in zip(
         results["symbol"], results["signal_date"], results["r_net"], results["excess_ret"])}
+    return [np.array([outcome[s, date] for s in pool if (s, date) in outcome])
+            for date, pool in pools]
 
+
+def pool_means(ledger, bars, trend_by_symbol, regime, signals_by_symbol, index_frame, cfg,
+               rules, turns=None):
+    """The mean net R of the stocks each trade is compared with; NaN where there are too few."""
+    pools = _pools(ledger, bars, trend_by_symbol, regime, signals_by_symbol, index_frame, cfg,
+                   rules, turns)
+    return pd.Series([p[:, 0].mean() if len(p) >= cfg["control"]["min_matches"] else np.nan
+                      for p in pools], index=ledger.index, dtype=float)
+
+
+def control_sets(ledger, bars, trend_by_symbol, regime, signals_by_symbol, index_frame, cfg,
+                 rules, turns=None):
+    """``(controls, matched)``: one row per drawn set, and which of the ledger's
+    trades had enough matches to be compared at all. Controls trade by the same
+    ``rules`` as the pattern. With ``draw_the_trade`` a set picks from the trade and its
+    matches alike, as a shuffle test does: from a handful of matches alone the sets vary
+    too little, and luck passes the check too often."""
+    ccfg = cfg["control"]
+    pools = _pools(ledger, bars, trend_by_symbol, regime, signals_by_symbol, index_frame, cfg,
+                   rules, turns)
     rng = np.random.default_rng(ccfg["seed"])
     total, matched = np.zeros((ccfg["draws"], 2)), []
     own = (ledger[["r_net", "excess_ret"]].to_numpy() if rules.draw_the_trade
            else [None] * len(pools))
-    for (date, pool), itself in zip(pools, own):
-        filled = np.array([outcome[s, date] for s in pool if (s, date) in outcome])
+    for filled, itself in zip(pools, own):
         matched.append(len(filled) >= ccfg["min_matches"])
         if matched[-1]:
             if itself is not None:

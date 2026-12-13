@@ -111,7 +111,7 @@ def a_run(survivorship_free=False, pattern="bull_flag", window="recent", **chang
                  "trade_start": "2021-12-12",
                  "first": {"AAA": "2020-10-01"}, "last": {"AAA": "2026-12-11"}},
         "config_hash": "cfg1", "git_commit": "deadbeef", "trials_before": 2, "tests": 3,
-        "lucky_pass_pct": 8.0,
+        "lucky_pass_pct": 8.0, "support": None,
         "variants": {"all_three": cell, "trend_only": {**cell, "primary": empty}},
         "secondary": {"all_three, pattern stop": cell}, "controls": CONTROLS, "matched": primary,
         "verdict": report.verdict(primary, primary, CONTROLS, VCFG),
@@ -269,3 +269,48 @@ def test_a_rerun_on_the_same_settings_is_not_a_new_test(tmp_path):
         report.append_trial(log, record)
     assert report.tests_so_far(log) == {
         ("bull_flag", "6d2f2b290217a020"), ("rally", "a"), ("rally", "b")}
+
+
+# ── support: read beside the verdict, never by it ────────────────────────────────────
+def test_a_made_up_support_is_found_and_a_random_one_is_not():
+    rng = np.random.default_rng(3)
+    r, versus = rng.normal(0.0, 1.0, 400), np.full(400, 0.1)
+    ratio = rng.uniform(0.5, 1.5, 400)
+    got = report.support(r, versus, ratio, 1.0, 500, 95.0)
+    assert got["more"] is False and got["strong"]["n"] + got["weak"]["n"] == 400
+    got = report.support(r + (ratio >= 1.0), versus, ratio, 1.0, 500, 95.0)
+    assert got["more"] is True and got["beats_random_pct"] >= 95
+    assert got["strong"]["lead"] == pytest.approx(got["strong"]["r"] - 0.1)
+    # The wrong way round is no support, however clear.
+    assert report.support(r - 2 * (ratio >= 1.0), versus, ratio, 1.0, 500, 95.0)["more"] is False
+
+
+def test_support_leaves_out_what_has_no_reading_and_splits_at_the_setting():
+    got = report.support(np.array([1.0, 2.0, 3.0, 9.0, 9.0]), np.array([0.0, 0.0, 0.0, 0.0, np.nan]),
+                         np.array([0.99, 1.0, 1.4, np.nan, 2.0]), 1.0, 50, 95.0)
+    assert (got["weak"]["n"], got["strong"]["n"]) == (1, 2)
+    assert got["strong"]["lead"] == 2.5 and got["weak"]["lead"] == 1.0
+
+
+@pytest.mark.parametrize("ratio", [[2.0, 2.0], [0.5, 0.5], [np.nan, np.nan]])
+def test_support_with_one_side_empty_says_nothing(ratio):
+    got = report.support(np.ones(2), np.zeros(2), np.array(ratio), 1.0, 50, 95.0)
+    assert got["more"] is False and got["beats_random_pct"] is None
+
+
+SUPPORT = {"words": "volume, as a multiple of usual", "at": 1.0, "more": True,
+           "beats_random_pct": 97.0, "needed_pct": 95.0,
+           "strong": {"n": 90, "r": 0.3, "versus": 0.1, "lead": 0.2},
+           "weak": {"n": 60, "r": 0.1, "versus": 0.1, "lead": 0.0}}
+
+
+def test_the_report_gives_support_only_to_a_pattern_that_passed():
+    good = report.render_report({**a_run(), "support": SUPPORT})
+    assert "## What supports a signal (the verdict does not read this)" in good
+    assert "| 1.00 or more | 90 | 0.30 | 0.10 | 0.20 |" in good
+    assert "counts as support on these years" in good
+    bad = report.render_report({**a_run(expectancy_r=-0.1), "support": SUPPORT})
+    assert "The pattern failed, so this counts for nothing" in bad
+    weak = report.render_report({**a_run(), "support": {**SUPPORT, "more": False}})
+    assert "does not count as support" in weak
+    assert "What supports a signal" not in report.render_report(a_run())

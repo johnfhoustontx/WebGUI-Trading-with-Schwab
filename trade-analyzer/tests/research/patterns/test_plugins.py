@@ -164,3 +164,25 @@ def test_it_runs_from_the_command_line(name, snapshot, tmp_path, monkeypatch):
         assert (side * (led["exit_price"] - led["entry_price"]) * led["r_net"] >= 0).all()
     title = name.replace("_", " ")
     assert f"# {title.capitalize()} ablation" in (folder / "report.md").read_text("utf-8")
+
+
+@pytest.mark.parametrize("name", [n for n, h in HALVES.items() if h.pair.support])
+def test_support_moves_no_trade_and_no_verdict(name, snapshot, tmp_path, monkeypatch):
+    texts, files = [], []
+    for at in (0.8, 1.2):
+        cfg = loosened(name)
+        cfg["control"].update(draws=10, min_matches=1)
+        cfg["chance"].update(shuffles=1, support_splits=20)
+        cfg[HALVES[name].table][HALVES[name].pair.support.at] = at
+        monkeypatch.setattr(config, "load", lambda cfg=cfg: cfg)
+        out = tmp_path / str(at)
+        out.mkdir()
+        assert run.main(["ablation", "--pattern", name, "--snapshot", str(snapshot)],
+                        out_dir=out, universe=TWELVE) == 0
+        folder = out / f"trial-001-{name}-recent"
+        files.append({f.name: f.read_bytes() for f in folder.glob("*.csv")})
+        texts.append((folder / "report.md").read_text("utf-8"))
+    assert files[0] == files[1] and len(files[0]) == 5
+    head = [t.split("## What supports a signal")[0] for t in texts]
+    assert head[0] == head[1] and len(head[0]) < len(texts[0])
+    assert "| 0.80 or more |" in texts[0] and "| 1.20 or more |" in texts[1]

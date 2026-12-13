@@ -1,0 +1,78 @@
+[candle]
+dip_bars = 5               # the low is the lowest of this many sessions, its own with them
+min_range_atr = 1.0        # the day's high less its low is at least this many ATRs
+shadow_to_body = 2.0       # a hammer's lower shadow is at least this many times its body
+max_upper_shadow = 0.1     # a hammer's upper shadow is at most this share of the day's range
+volume_ma = 20             # volume is compared with the average of this many sessions before
+strong_volume = 1.0        # the report splits the trades here; no trade depends on it
+hold_bars = 10             # closed at this close, counting the entry day as the first
+quiet_bars = 5             # a comparison stock had a strong day, and no candle, this recently
+
+# What Settings -> Configuration shows.
+[about]
+title = "Bullish and bearish candle"
+summary = "An engulfing candle or a hammer on a strong up day off a five-day low, in a rising stock. The bearish candle is the same upside down, sold short."
+
+[about.dip_bars]
+label = "The low is the lowest of"
+kind = "int"
+unit = "days"
+min = 2
+max = 60
+step = 1
+
+[about.min_range_atr]
+label = "Smallest day"
+help = "High less low, in average daily ranges."
+min = 0
+max = 5
+step = 0.1
+
+[about.shadow_to_body]
+label = "Hammer: lower shadow at least"
+help = "Times the body."
+min = 0.5
+max = 10
+step = 0.1
+
+[about.max_upper_shadow]
+label = "Hammer: upper shadow at most"
+help = "Share of the day's range."
+kind = "fraction"
+unit = "%"
+min = 0.0
+max = 100.0
+step = 1
+
+[about.volume_ma]
+label = "Volume compared with the last"
+kind = "int"
+unit = "days"
+min = 2
+max = 250
+step = 1
+
+[about.strong_volume]
+label = "Volume supports a signal from"
+help = "Times the usual volume. The report compares trades on each side of it. No trade is taken or skipped because of it."
+min = 0.1
+max = 10
+step = 0.1
+
+[about.hold_bars]
+label = "Closed at the end of day"
+help = "Counting the day it was entered as the first."
+kind = "int"
+unit = "days"
+min = 1
+max = 250
+step = 1
+
+[about.quiet_bars]
+label = "Comparison stocks had a strong day in the last"
+help = "And no candle of their own in that time."
+kind = "int"
+unit = "days"
+min = 0
+max = 250
+step = 1

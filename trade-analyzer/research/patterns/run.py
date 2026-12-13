@@ -141,6 +141,16 @@ def ablation(snap, cfg, out_dir, universe, pattern):
     matched = report.metrics(compared)
     verdict = report.verdict(cells["all_three"]["primary"], matched, controls, cfg["verdict"])
 
+    half, supported = pairs.halves()[pattern], None
+    if said := half.pair.support:
+        versus = variants.pool_means(compared, stocks, trends, labels, found, index_frame, cfg,
+                                     plain, turns=turns)
+        ratio = (compared[f"pat_{said.feature}"] if len(compared)
+                 else pd.Series(dtype=float))            # no trade, no feature column
+        supported = {"words": said.words, **report.support(
+            compared["r_net"], versus, ratio, cfg[half.table][said.at],
+            cfg["chance"]["support_splits"], cfg["verdict"]["control_percentile"])}
+
     log, window = out_dir / LOG, snap.meta.get("window", "recent")
     before, own_hash = report.count_trials(log), config.config_hash(cfg, pattern)
     tests = report.tests_so_far(log) | ({(pattern, own_hash)} if window == "recent" else set())
@@ -151,7 +161,7 @@ def ablation(snap, cfg, out_dir, universe, pattern):
            "git_commit": _git_commit(), "trials_before": before,
            "tests": len(tests), "lucky_pass_pct": cfg["chance"]["lucky_pass_pct"],
            "variants": cells, "secondary": secondary, "controls": controls, "matched": matched,
-           "verdict": verdict,
+           "verdict": verdict, "support": supported,
            "likeness": variants.likeness(compared, stocks, trends, found, plain, cfg, turns),
            "chance": {"found": sum(s.date >= start for sigs in found.values() for s in sigs),
                       "shuffled": chance.counts(pattern, stocks, start, cfg)},
