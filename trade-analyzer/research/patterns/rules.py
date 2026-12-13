@@ -81,5 +81,6 @@ def secondary(name, cfg):
             modes["move"] = AfterBreak(other.above, own[other.wait], half.side)
         if (new := replace(plain, **changed)) != plain:
             modes["rules"] = new
-        out[other.title.format(**own)] = modes
+        title = other.title if half.side > 0 else other.bearish_title or other.title
+        out[title.format(**own)] = modes
     return out

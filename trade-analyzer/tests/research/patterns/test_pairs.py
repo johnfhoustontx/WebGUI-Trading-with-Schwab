@@ -125,3 +125,16 @@ def test_every_pair_has_two_halves_on_one_table():
         other = {half.pair.bullish, half.pair.bearish} - {half.name}
         twin = pairs.halves()[other.pop()]
         assert (twin.table, twin.side) == (half.table, -half.side)
+
+
+def test_a_plug_in_may_not_take_the_name_of_a_shared_table():
+    pair = pairs.halves()["bull_flag"].pair
+    with pytest.raises(ValueError, match=r"plugins/trend\.py.*shared"):
+        pairs._check("trend", pair)
+
+
+def test_a_settings_file_without_a_table_is_named(monkeypatch, tmp_path):
+    (tmp_path / "zz.toml").write_text("zz = 5")
+    monkeypatch.setattr(config, "PATTERN_SETTINGS_DIR", tmp_path)
+    with pytest.raises(ValueError, match=r"plugins/zz\.py needs config/patterns/zz\.toml"):
+        pairs._check("zz", pairs.halves()["bull_flag"].pair)

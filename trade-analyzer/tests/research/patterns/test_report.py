@@ -260,9 +260,12 @@ def test_a_rerun_on_the_same_settings_is_not_a_new_test(tmp_path):
     log = tmp_path / "trials.jsonl"
     assert report.tests_so_far(log) == set()
     for record in ({"config_hash": "old"},                         # trial 1's short record
+                   {"pattern": "bull_flag", "window": "recent",
+                    "config_hash": "6d2f2b290217a020"},            # and its repeat
                    {"pattern": "rally", "window": "recent", "config_hash": "a"},
                    {"pattern": "rally", "window": "recent", "config_hash": "a"},
                    {"pattern": "rally", "window": "recent", "config_hash": "b"},
                    {"pattern": "rally", "window": "sealed", "config_hash": "c"}):
         report.append_trial(log, record)
-    assert report.tests_so_far(log) == {("bull_flag", "old"), ("rally", "a"), ("rally", "b")}
+    assert report.tests_so_far(log) == {
+        ("bull_flag", "6d2f2b290217a020"), ("rally", "a"), ("rally", "b")}

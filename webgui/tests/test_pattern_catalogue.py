@@ -38,9 +38,17 @@ def test_a_new_file_appears_with_its_own_words(tmp_path):
 @pytest.mark.parametrize("bad", [
     "not toml", GOOD.replace("over = 5", "over = 5\nmore = 1"), GOOD.replace("[zz]", "[other]"),
     GOOD.replace('label = "Over"', 'label = ""'), GOOD.replace('unit = "days"', 'colour = "x"'),
-    GOOD.replace("min = 1", 'min = "one"'), GOOD.split("[about]")[0]])
+    GOOD.replace("min = 1", 'min = "one"'),
+    GOOD.replace('"A new one"', "3"), GOOD.replace('"What it is."', "3"),
+    GOOD.replace('"days"', "3"), GOOD.replace('"days"', '"days"\nhelp = 3'),
+    GOOD.replace('"int"', '"integer"'), GOOD.replace('"int"', '"choice"'),
+    GOOD.replace('"int"', '"bool"'), GOOD.replace("over = 5", 'over = "abc"'),
+    GOOD.replace("over = 5", "over = 5.5"), GOOD.replace("over = 5", "over = true"),
+    "zz = 5\n" + GOOD.split("over = 5\n")[1], GOOD.split("[about]")[0]])
 def test_a_file_with_a_mistake_is_left_out_and_the_others_still_show(tmp_path, bad, caplog):
-    (tmp_path / "aa.toml").write_text(bad)
+    (tmp_path / "aa.toml").write_text(GOOD.replace("zz", "aa"))
+    assert len(files(tmp_path)) == 1                    # only the mistake keeps it out
+    (tmp_path / "aa.toml").write_text(bad.replace("zz", "aa"))
     (tmp_path / "zz.toml").write_text(GOOD)
     assert [c.name for c in files(tmp_path)] == ["patterns/zz.toml"]
     assert "config/patterns/aa.toml is left out" in caplog.text

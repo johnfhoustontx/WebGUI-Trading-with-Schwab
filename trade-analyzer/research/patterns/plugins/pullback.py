@@ -38,7 +38,8 @@ PAIR = Pair(
     bullish="pullback", bearish="rally", family="reversal", find=find,
     rules=Rules(trend="with"),       # bought at an ordinary open, like its comparison
     other=(Other("first close above the {exit_ma}-day average", hold="exit_ma_limit",
-                 exit_ma="exit_ma"),),
+                 exit_ma="exit_ma",
+                 bearish_title="first close below the {exit_ma}-day average"),),
     note="A dip that never recovered is the kind of stock most likely to be missing, and the "
          "control shares only part of that bias.",
     found=(Example("three sharp falls after a long rise", (*_RISE, (33, 115)), at=32),),

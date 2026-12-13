@@ -61,7 +61,7 @@ def test_a_bearish_half_is_sold_short_in_the_other_trend(cfg, name, trend, filte
 def test_a_double_top_s_other_row_waits_for_a_close_below_the_middle_low(make_bars, cfg):
     cfg["double"]["tolerance_pct"] = 6.0
     f = make_bars(1200, seed=4, vol=0.025)
-    move = rules.secondary("double_top", cfg)["after the break of the middle peak"]["move"]
+    move = rules.secondary("double_top", cfg)["after the break of the middle low"]["move"]
     k, kept, dropped = f["close"].iloc[0] ** 2, 0, 0
     for s in signals.detect("double_top", "AAA", f, cfg):
         line = k / s.features["peak"]                    # the low between the two highs
@@ -73,3 +73,10 @@ def test_a_double_top_s_other_row_waits_for_a_close_below_the_middle_low(make_ba
             [(below.index[0], below.iloc[0])] if len(below) else [])
         kept, dropped = kept + len(got), dropped + (not got)
     assert kept and dropped
+
+
+def test_the_other_rows_of_a_bearish_half_are_named_for_what_they_do(cfg):
+    assert list(rules.secondary("rally", cfg)) == ["first close below the 5-day average"]
+    assert list(rules.secondary("double_top", cfg)) == ["after the break of the middle low"]
+    assert list(rules.secondary("pullback", cfg)) == ["first close above the 5-day average"]
+    assert list(rules.secondary("double_bottom", cfg)) == ["after the break of the middle peak"]

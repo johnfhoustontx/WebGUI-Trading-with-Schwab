@@ -52,7 +52,8 @@ PAIR = Pair(
     rules=Rules(trend="against", market_filter=False),
     ordinary=ordinary,
     ordinary_words=("turned up from an ordinary low", "turned down from an ordinary high"),
-    other=(Other("after the break of the middle peak", above="peak", wait="break_limit"),),
+    other=(Other("after the break of the middle peak", above="peak", wait="break_limit",
+                 bearish_title="after the break of the middle low"),),
     found=(Example("two lows at the same price, 40 sessions apart",
                    (*_FIRST, (60, 100), (65, 115)), at=61),),
     not_found=(

@@ -74,6 +74,7 @@ class Other:
     exit_ma: str | None = None   # leave at the first close beyond this average
     above: str | None = None     # a feature: enter at the first close above it ...
     wait: str | None = None      # ... within this many sessions
+    bearish_title: str = ""      # when ``title`` is wrong for a chart turned over
 
 
 @dataclass(frozen=True)
@@ -113,11 +114,13 @@ class Half:
 def _check(stem, pair):
     """A mistake in a plug-in is said here, with its file, and not deep in a run."""
     where = f"plugins/{stem}.py"
+    if stem in config.DEFAULTS:
+        raise ValueError(f"{where}: {stem} is the name of a shared settings table")
     if not isinstance(pair, Pair):
         raise ValueError(f"{where} has no PAIR")
     try:
         keys = set(config.pattern_settings(stem))
-    except (OSError, ValueError, KeyError) as e:
+    except (OSError, ValueError, KeyError, TypeError) as e:
         raise ValueError(f"{where} needs config/patterns/{stem}.toml with a [{stem}] "
                          f"table: {e}") from e
     named = {pair.rules.hold, pair.rules.quiet}

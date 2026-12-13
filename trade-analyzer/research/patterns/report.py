@@ -83,10 +83,14 @@ def count_trials(path):
     return sum(1 for line in path.read_text(encoding="utf-8").splitlines() if line.strip())
 
 
+# The settings mark trial 1 has today. Its own record holds a mark of the whole file.
+TRIAL_1 = "6d2f2b290217a020"
+
+
 def tests_so_far(path):
     """Every pattern and settings run on the recent years. The same pair run again is the
     same test."""
-    return {(r["pattern"], r["config_hash"]) for r in seal.trials(path)
+    return {(r["pattern"], TRIAL_1 if r["old"] else r["config_hash"]) for r in seal.trials(path)
             if r["window"] == "recent"}
 
 

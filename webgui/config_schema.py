@@ -1797,15 +1797,16 @@ _PATTERN_LAB = ConfigFile(
                   "stock, below minus this.", min=-1, max=1, step=0.01),
         )),
         Section("Entry and exits", "Entries fill at the next day's open.", (
-            Field("entry.max_gap_atr", "Skip an open this far above the signal",
-                  "In average true ranges.", min=0, max=20, step=0.1),
+            Field("entry.max_gap_atr", "Skip an open this far past the signal",
+                  "In average true ranges: above it for a long, below it for a short.", min=0, max=20, step=0.1),
             Field("stop.mode", "Stop", "atr: a multiple of the average true range. "
                   "pattern: the level that proves the pattern wrong.",
                   kind="choice", choices=("atr", "pattern")),
             Field("stop.atr_mult", "Stop distance", "In average true ranges.",
                   min=0.1, max=20, step=0.1),
             Field("target.mode", "Target", "r_multiple: a multiple of the risk. "
-                  "measured_move: the pole's height. Only a bull flag has a target.",
+                  "measured_move: the pattern's own height. Used by a pattern with no "
+                  "hold of its own, such as a flag.",
                   kind="choice", choices=("r_multiple", "measured_move")),
             Field("target.r_mult", "Target distance", "In multiples of the risk.",
                   min=0.1, max=50, step=0.1),
@@ -1813,11 +1814,11 @@ _PATTERN_LAB = ConfigFile(
                   "While a trade is open.", kind="choice",
                   choices=("hold", "tighten_stop", "exit")),
             Field("flip.tighten_atr", "Tightened stop distance",
-                  "In average true ranges below the close.",
+                  "In average true ranges from the close.",
                   min=0.1, max=20, step=0.1),
         )),
-        Section("Longest hold", "By the market's condition at entry. For a bull "
-                "flag. The other patterns are held for their own number of days.", (
+        Section("Longest hold", "By the market's condition at entry. For a "
+                "pattern with no hold of its own, such as a flag.", (
             Field("time_limit_bars.trend_up_quiet", "Rising and quiet", "",
                   kind="int", unit="bars", min=1, max=250, step=1),
             Field("time_limit_bars.trend_up_volatile", "Rising and volatile", "",
@@ -1837,13 +1838,16 @@ _PATTERN_LAB = ConfigFile(
                   kind="money", unit="$", min=0, max=1, step=0.001),
             Field("costs.slippage_bps", "Slippage per side",
                   "In hundredths of a percent.", min=0, max=500, step=1),
-            Field("costs.breakout_entry_slippage_bps", "Slippage on a bull flag entry",
-                  "In hundredths of a percent. The other patterns pay the normal slippage.", min=0, max=500, step=1),
+            Field("costs.breakout_entry_slippage_bps", "Slippage on a breakout entry",
+                  "In hundredths of a percent. For patterns entered on a break, such as "
+                  "flags and triangles. The others pay the normal slippage.",
+                  min=0, max=500, step=1),
         )),
         Section("Control and verdict", "Each real trade is compared with other "
                 "stocks on the same date, in the same trend and with no recent "
-                "pattern. For a double bottom they had also just turned up from an "
-                "ordinary low, and a set may pick the trade itself.", (
+                "pattern. Some patterns, such as the double bottom and the triangle, are "
+                "compared with stocks that had the same event without the shape, and "
+                "then a set may pick the trade itself.", (
             Field("control.draws", "Control sets drawn", "", kind="int",
                   min=1, max=10000, step=10),
             Field("control.seed", "Random seed", "The same seed gives the same "

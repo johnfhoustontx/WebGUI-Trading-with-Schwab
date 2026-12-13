@@ -18,7 +18,7 @@ upside down, sold short on the real prices.
 ## Steps
 
 1. Write the settings file: each number with a comment, and its `[about.<key>]` with a label,
-   `min`, `max` and `step`.
+   `min`, `max` and `step`. `kind` is `"int"`, `"bool"`, `"fraction"` (0.5 shown as 50%) or, left out, any number.
 2. Write the plug-in with the examples first: at least one chart that is the pattern
    (`found`, with the bar of the signal in `at`), and two that nearly are (`not_found`), each
    wrong in one way. `find` returns `[]` for now.
@@ -29,7 +29,14 @@ upside down, sold short on the real prices.
    ```
 4. Write `find(chart, settings)`. It returns a `Shape` for each find.
 5. Run the shared tests again, then `tests/research/patterns/test_no_edge.py -k triangle`
-   (about two minutes).
+   (about two minutes), and, for the words Settings shows:
+
+   ```powershell
+   cd webgui; python -m pytest tests/test_pattern_catalogue.py
+   ```
+
+   A settings file with a mistake in `[about]` is left out of Settings with only a line in
+   the log.
 6. Commit the two files. Only then run it on real bars:
 
    ```powershell
@@ -48,7 +55,8 @@ known.
 
 A `Shape` is `at` (the bar whose close completes the pattern), `stop` (the price that proves
 it wrong, below that close), `move` (the pattern's own target distance, or `None`) and
-`features` (numbers kept in the ledger).
+`features` (numbers kept in the ledger). Features are kept as `find` saw them, so a price
+among a bearish half's features is one from the chart turned over, not a real price.
 
 ## What `PAIR` says
 
@@ -63,7 +71,7 @@ it wrong, below that close), `move` (the pattern's own target distance, or `None
 | `rules.quiet` | the setting that says for how many sessions after a signal the stock is no comparison |
 | `rules.market_filter` | whether the market's label must suit the side |
 | `ordinary`, `ordinary_words` | the same event without the shape (a plain break above a recent high), so that the pattern is compared with that and not with any day |
-| `other` | extra rows in the report. The verdict does not read them |
+| `other` | extra rows in the report. The verdict does not read them. Give a `bearish_title` when the title is wrong upside down |
 | `note` | a sentence for the bullish half's report |
 | `loosened` | settings that let the pattern show on made-up test stocks, when the real ones are too strict |
 | `found`, `not_found` | the drawn examples |
