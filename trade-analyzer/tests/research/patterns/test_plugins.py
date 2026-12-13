@@ -84,6 +84,11 @@ def test_it_sees_nothing_after_its_own_date(name):
         at = f.index.get_loc(s.date)
         assert signals.detect(name, "AAA", f[:at + 1], cfg)[-1].date == s.date
         assert s.date not in [x.date for x in signals.detect(name, "AAA", f[:at], cfg)]
+        # Later days made wild instead of missing show even a small glance ahead.
+        wild = f.copy()
+        wild.iloc[at + 1:] *= 100.0
+        twin = [x for x in signals.detect(name, "AAA", wild, cfg) if x.date == s.date]
+        assert repr(twin) == repr([s])                  # repr: a missing figure is NaN
     if signals.turns(name, f, cfg) is not None:
         assert_causal(lambda d: pd.DataFrame({"date": signals.turns(name, d, cfg)}),
                       f, truncate_frame, f.index[100:], cuts=15)
