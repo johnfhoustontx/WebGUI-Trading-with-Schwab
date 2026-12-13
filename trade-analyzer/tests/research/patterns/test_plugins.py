@@ -90,7 +90,8 @@ def test_it_sees_nothing_after_its_own_date(name):
         twin = [x for x in signals.detect(name, "AAA", wild, cfg) if x.date == s.date]
         assert repr(twin) == repr([s])                  # repr: a missing figure is NaN
     if signals.turns(name, f, cfg) is not None:
-        assert_causal(lambda d: pd.DataFrame({"date": signals.turns(name, d, cfg)}),
+        assert_causal(lambda d: pd.DataFrame(
+            {"date": pd.to_datetime(signals.turns(name, d, cfg))}),
                       f, truncate_frame, f.index[100:], cuts=15)
         assert len(signals.turns(name, f, cfg)) > len(signals.detect(name, "AAA", f, cfg))
 
