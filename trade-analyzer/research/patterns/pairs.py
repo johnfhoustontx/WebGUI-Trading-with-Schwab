@@ -1,7 +1,9 @@
 """What a pattern plug-in may say, and the finding of every plug-in.
 
-A plug-in describes the bullish half of a pair, on a chart the right way up. The verdict,
-the comparison, the stop and the costs are the pipeline's, and no plug-in can set them.
+A plug-in describes the bullish half of a pair, on a chart the right way up; the
+bearish half is the same code on the chart turned over, sold short on the real prices. The
+verdict, the comparison, the stop and the costs are the pipeline's, and no plug-in can set
+them.
 """
 import functools
 import importlib
@@ -11,6 +13,15 @@ from typing import Callable
 
 from research.patterns import config, plugins, swings
 from research.patterns import indicators as ind
+
+
+def turn_over(frame):
+    """The chart upside down: each price ``p`` becomes ``k / p``, so a 5% rise is about a 5%
+    fall. ``k`` only keeps the prices near where they were, and is the first bar's, so
+    later bars change nothing."""
+    k = frame["close"].iloc[0] ** 2 if len(frame) else 1.0
+    return frame.assign(open=k / frame["open"], high=k / frame["low"],
+                        low=k / frame["high"], close=k / frame["close"])
 
 
 @dataclass(frozen=True)
@@ -130,7 +141,7 @@ def halves():
     for stem in sorted(m.name for m in pkgutil.iter_modules(plugins.__path__)):
         pair = getattr(importlib.import_module(f"{plugins.__name__}.{stem}"), "PAIR", None)
         _check(stem, pair)
-        for name, side in ((pair.bullish, 1),):          # the bearish half comes later
+        for name, side in ((pair.bullish, 1), (pair.bearish, -1)):
             if name in out:
                 raise ValueError(f"plugins/{stem}.py: the name {name} is taken by "
                                  f"plugins/{out[name].table}.py")

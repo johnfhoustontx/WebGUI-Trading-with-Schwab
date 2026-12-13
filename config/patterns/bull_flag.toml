@@ -10,8 +10,8 @@ cooldown_bars = 10
 
 # What Settings -> Configuration shows.
 [about]
-title = "Bull flag"
-summary = "A sharp rise (the pole), a shallow pause (the flag), then a close above the pause on heavier volume."
+title = "Bull flag and bear flag"
+summary = "A sharp rise (the pole), a shallow pause (the flag), then a close above the pause on heavier volume. The bear flag is the same upside down, sold short."
 
 [about.pole_min_pct]
 label = "Smallest pole"

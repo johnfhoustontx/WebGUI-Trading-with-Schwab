@@ -3,7 +3,12 @@
 A signal known at a close fills at the next open. Inside one bar the order is:
 an open through the stop, then the stop, then the target, so a bar that touches
 both is a loss; a close above the exit average and the time limit come last. How
-long a trade is held, and its target, come from the pattern's ``TradeRules``. Risk per trade is a fixed dollar amount; nothing compounds.
+long a trade is held, and its target, come from the pattern's ``TradeRules``. Risk per
+trade is a fixed dollar amount; nothing compounds.
+
+A short is worked on negated prices, where a fall is a rise and the stop above is a stop
+below, so one set of rules serves both sides. Only the percent steps know the side, and
+the ledger holds real prices. Its return is measured against shorting the index.
 """
 from dataclasses import dataclass
 
@@ -35,7 +40,10 @@ class Entry:
 class _Stock:
     """One stock's bars as arrays, with the regime and ATR lined up to them."""
 
-    def __init__(self, frame, atr, regime, exit_ma):
+    def __init__(self, frame, atr, regime, exit_ma, side):
+        if side < 0:
+            frame = pd.DataFrame({"open": -frame["open"], "high": -frame["low"],
+                                  "low": -frame["high"], "close": -frame["close"]})
         self.dates = frame.index
         self.open, self.high, self.low, self.close = (
             frame[c].to_numpy() for c in ("open", "high", "low", "close"))
@@ -82,16 +90,18 @@ def _trade(entry, s, index_frame, cfg, rules, stop_mode, target_mode):
     if not atr > 0:
         return "no_atr"
     costs, risk_dollars = cfg["costs"], cfg["size"]["equity"] * cfg["size"]["risk_pct"] / 100
-    opened = s.open[e]
-    bps = rules.entry_slippage_bps if entry.pattern else costs["slippage_bps"]
-    fill = opened * (1 + bps / 10000)
+    opened, side = s.open[e], rules.side
+    plain = (costs["slippage_bps"] if rules.control_slippage_bps is None
+             else rules.control_slippage_bps)
+    bps = rules.entry_slippage_bps if entry.pattern else plain
+    fill = opened * (1 + side * bps / 10000)
 
     stop_mode = "atr" if entry.invalidation is None else stop_mode
-    stop = (entry.invalidation if stop_mode == "pattern"
+    stop = (side * entry.invalidation if stop_mode == "pattern"
             else fill - cfg["stop"]["atr_mult"] * atr)
     if opened <= stop:
-        return "open_below_stop"
-    if opened - entry.entry_ref > cfg["entry"]["max_gap_atr"] * atr:
+        return "open_below_stop" if side > 0 else "open_above_stop"
+    if opened - side * entry.entry_ref > cfg["entry"]["max_gap_atr"] * atr:
         return "gap_too_large"
     risk = fill - stop
     if not rules.target:
@@ -104,16 +114,16 @@ def _trade(entry, s, index_frame, cfg, rules, stop_mode, target_mode):
 
     limit = rules.hold_bars or cfg["time_limit_bars"][regime]
     x, raw, reason, at_open = _walk(s, e, stop, target, limit, regime, cfg["flip"])
-    out = raw * (1 - costs["slippage_bps"] / 10000)
-    ret = out / fill - 1
+    out = raw * (1 - side * costs["slippage_bps"] / 10000)
+    ret = side * (out / fill - 1)
     index_in = index_frame["open"].get(s.dates[e], np.nan)
     index_out = index_frame["open" if at_open else "close"].get(s.dates[x], np.nan)
-    index_ret = index_out / index_in - 1
+    index_ret = side * (index_out / index_in - 1)
     commission = 2 * costs["commission_per_share"] * shares
     return {
         "variant": entry.variant, "symbol": entry.symbol, "pattern": entry.pattern,
-        "signal_date": entry.date, "entry_date": s.dates[e], "entry_price": fill,
-        "stop": stop, "target": target, "exit_date": s.dates[x], "exit_price": out,
+        "signal_date": entry.date, "entry_date": s.dates[e], "entry_price": side * fill,
+        "stop": side * stop, "target": side * target, "exit_date": s.dates[x], "exit_price": side * out,
         "exit_reason": reason, "bars_held": x - e + 1, "shares": shares,
         "r_gross": (raw - opened) / risk,
         "r_net": ((out - fill) * shares - commission) / risk_dollars,
@@ -132,7 +142,7 @@ def simulate(entries, bars, trend_by_symbol, regime, index_frame, cfg, *, rules,
         sym = entry.symbol
         if sym not in stocks:
             stocks[sym] = _Stock(bars[sym], trend_by_symbol[sym]["atr"], regime,
-                                 rules.exit_ma)
+                                 rules.exit_ma, rules.side)
         if one_per_symbol and sym in busy_until and entry.date <= busy_until[sym]:
             trade = "already_open"
         else:

@@ -8,8 +8,8 @@ exit_ma_limit = 10         # ... or this many days, whichever is first
 
 # What Settings -> Configuration shows.
 [about]
-title = "Pullback"
-summary = "A sharp dip of a few days in a stock that is in an uptrend."
+title = "Pullback and rally"
+summary = "A sharp dip of a few days in a stock that is in an uptrend. The rally is the same upside down, sold short."
 
 [about.rsi_period]
 label = "Relative strength index (RSI) measured over"
@@ -27,8 +27,8 @@ max = 50
 step = 1
 
 [about.hold_bars]
-label = "Sold at the close of day"
-help = "Counting the day it was bought as the first."
+label = "Closed at the end of day"
+help = "Counting the day it was entered as the first."
 kind = "int"
 unit = "days"
 min = 1

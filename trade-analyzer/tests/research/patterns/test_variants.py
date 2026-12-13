@@ -218,6 +218,13 @@ def test_control_trades_are_held_like_the_pattern(control_inputs, monkeypatch):
     assert set(seen["ledger"]["exit_reason"]) <= {"time", "stop"}
 
 
+def test_control_trades_are_sold_short_when_the_pattern_is(control_inputs, monkeypatch):
+    control_inputs["rules"] = replace(HOLD5, side=-1)
+    _, seen = spied(control_inputs, monkeypatch)
+    assert len(seen["ledger"]) > 0
+    assert (seen["ledger"]["stop"] > seen["ledger"]["entry_price"]).all()
+
+
 def test_a_trade_with_too_few_matches_is_left_out_of_both_sides(control_inputs):
     f = control_inputs["bars"]["S0"]
     for s in ("S1", "S2", "S3"):                          # 7 others, less 3, is under 5
@@ -392,3 +399,17 @@ def test_likeness_of_no_trades_is_no_reading(market):
     none = pd.DataFrame(columns=["symbol", "signal_date"])
     assert variants.likeness(none, **market) == {
         "pattern_atr_pct": None, "pool_atr_pct": None, "pool_size": None}
+
+
+@pytest.mark.parametrize("name, label, taken", [
+    ("bear_flag", "trend_down", 1), ("bear_flag", "range", 1), ("rally", "range", 1),
+    ("bear_flag", "trend_up_quiet", 0), ("rally", "trend_up_volatile", 0),
+    ("double_top", "trend_up_quiet", 1), ("double_top", "trend_down", 1)])
+def test_a_bearish_half_trades_when_the_market_is_not_rising(cfg, name, label, taken):
+    f = tape(30)
+    rising = name == "double_top"                          # its trend is the rising one
+    t = trend_frame(f, [1] * 30) if rising else falling(f, [1] * 30)
+    regime = pd.Series(label, index=f.index, dtype=object)
+    out = variants.entries_for("all_three", {"AAA": [signal(f, 10)]}, {"AAA": t}, regime,
+                               {"AAA": f}, cfg, for_pattern(name, cfg))
+    assert len(out) == taken

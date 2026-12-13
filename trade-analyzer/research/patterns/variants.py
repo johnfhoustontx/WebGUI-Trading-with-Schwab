@@ -27,8 +27,8 @@ def _trend_features(trend, date):
 
 
 def entries_for(variant, signals_by_symbol, trend_by_symbol, regime, bars, cfg, rules):
-    allowed = set(regime.index[regime.isin(cfg["regime"]["allowed_long"])]
-                  if rules.market_filter else regime.index)
+    suits = cfg["regime"]["allowed_long"] if rules.side > 0 else cfg["short"]["allowed"]
+    allowed = set(regime.index[regime.isin(suits)] if rules.market_filter else regime.index)
     out = []
     for symbol, trend in trend_by_symbol.items():
         aligned = trends.gate(rules.trend, trend, cfg["trend"])

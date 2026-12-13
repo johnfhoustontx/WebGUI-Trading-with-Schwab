@@ -272,3 +272,120 @@ def test_skips_are_recorded_with_a_reason(cfg, case):
     assert skipped.iloc[0].to_dict() == {"variant": "v", "symbol": "AAA",
                                          "signal_date": f.index[ekw.get("pos", 0)],
                                          "reason": reason}
+
+
+# ── selling short ───────────────────────────────────────────────────────────────────
+# Sold at 100 less 5 basis points: fill 99.95, stop 103.95 (2 x 2 above), risk 4.00.
+SHORT3 = TradeRules(3, False, 5.0, 5, side=-1)
+
+
+def short(rows, cfg, rules=SHORT3, invalidation=103.0, **kw):
+    f = tape(rows)
+    return one(f, cfg, [entry(f, invalidation=invalidation)], rules=rules, **kw)
+
+
+def down_to(price):
+    return [FLAT, FLAT, (99.0, 100.0, 96.0, 97.0), (96.0, 97.0, 94.0, price), FLAT]
+
+
+def test_a_short_by_hand(cfg):
+    f = tape(down_to(95.0))
+    index = f.assign(open=50.0, close=51.0)
+    t = one(f, cfg, [entry(f, invalidation=103.0)], rules=SHORT3, index=index)
+    assert t["entry_price"] == pytest.approx(99.95) and t["stop"] == pytest.approx(103.95)
+    assert t["exit_price"] == pytest.approx(95.0475)
+    assert (t["exit_reason"], t["bars_held"], t["shares"]) == ("time", 3, pytest.approx(125))
+    assert t["r_net"] == pytest.approx(1.225625) and t["r_gross"] == pytest.approx(1.25)
+    assert t["ret"] == pytest.approx(0.0490495248)
+    assert t["index_ret"] == pytest.approx(-0.02)
+    assert t["excess_ret"] == pytest.approx(0.0690495248)
+
+
+def test_a_short_is_stopped_by_a_high_and_by_no_low(cfg):
+    t = short([FLAT, FLAT, (100.0, 104.0, 99.0, 100.0), FLAT], cfg)
+    assert (t["exit_reason"], t["bars_held"]) == ("stop", 2)
+    assert t["exit_price"] == pytest.approx(103.95 * 1.0005) and t["r_net"] < -1
+    assert short([FLAT, FLAT, (100.0, 103.9, 60.0, 100.0), FLAT], cfg)["exit_reason"] == "time"
+
+
+def test_a_gap_up_through_a_short_s_stop_loses_more_than_one_r(cfg):
+    t = short([FLAT, FLAT, (108.0, 109.0, 107.0, 108.0), FLAT], cfg)
+    assert t["exit_price"] == pytest.approx(108.0 * 1.0005)
+    assert t["r_net"] == pytest.approx((99.95 - 108.054) / 4)
+
+
+def test_a_short_skips_an_open_past_its_stop_or_a_chase_too_far_down(cfg):
+    cfg["stop"]["mode"] = "pattern"
+    f = tape([FLAT, (103.5, 104.0, 103.0, 103.5), FLAT])
+    assert run(f, cfg, [entry(f, invalidation=103.0)], rules=SHORT3)[1]["reason"].tolist() == [
+        "open_above_stop"]
+    cfg["stop"]["mode"] = "atr"
+    for opened, taken in ((97.9, 0), (98.1, 1)):           # one ATR below the close is 98
+        f = tape([FLAT, (opened, 99.0, 97.0, 98.0), FLAT])
+        ledger, skipped = run(f, cfg, [entry(f)], rules=SHORT3)
+        assert len(ledger) == taken
+        assert skipped["reason"].tolist() == ([] if taken else ["gap_too_large"])
+
+
+def test_a_short_s_target_is_below_and_the_stop_comes_first(cfg):
+    two_r = TradeRules(None, True, 5.0, 5, side=-1)
+    t = short([FLAT, FLAT, (99.0, 100.0, 91.0, 92.0), FLAT], cfg, two_r)
+    assert (t["exit_reason"], t["target"]) == ("target", pytest.approx(91.95))
+    assert t["exit_price"] == pytest.approx(91.95 * 1.0005)
+    assert short([FLAT, FLAT, (99.0, 110.0, 80.0, 92.0)], cfg, two_r)["exit_reason"] == "stop"
+    t = short([FLAT, FLAT, (99.0, 100.0, 93.0, 94.0)], cfg, two_r, target_mode="measured_move")
+    assert t["target"] == pytest.approx(99.95 - 6)
+
+
+def test_a_short_leaves_at_the_first_close_below_its_average(cfg):
+    rules = TradeRules(10, False, 5.0, 5, exit_ma=2, side=-1)
+    t = short([(c, c + 1, c - 1, c) for c in (100.0, 102.0, 103.0, 101.0, 101.0)], cfg, rules)
+    assert (t["exit_reason"], t["bars_held"]) == ("average", 3)
+
+
+def test_a_short_s_tightened_stop_only_comes_down(cfg):
+    cfg["flip"]["action"] = "tighten_stop"
+    rules = TradeRules(20, False, 5.0, 5, side=-1)
+    # A close of 96 puts it at 96 + 1.5 x 2 = 99; the next bar's 99.5 is through it.
+    f = tape([FLAT] * 3 + [(98.0, 100.9, 95.5, 96.0), (97.0, 99.5, 96.0, 98.0)] + [FLAT] * 3)
+    t = one(f, cfg, [entry(f)], rules=rules, regime=flipped(f))
+    assert t["exit_date"] == f.index[4] and t["exit_price"] == pytest.approx(99.0 * 1.0005)
+    cfg["flip"]["tighten_atr"] = 3.0                       # 106 would loosen it
+    f = tape([FLAT] * 4 + [(100.0, 104.5, 100.0, 101.0)] + [FLAT] * 3)
+    t = one(f, cfg, [entry(f)], rules=rules, regime=flipped(f))
+    assert t["exit_price"] == pytest.approx(103.95 * 1.0005)
+
+
+def test_commission_is_charged_on_both_sides_of_a_short(cfg):
+    free = short(down_to(95.0), cfg)["r_net"]
+    cfg["costs"]["commission_per_share"] = 0.02
+    assert short(down_to(95.0), cfg)["r_net"] == pytest.approx(free - 0.04 / 4)
+
+
+@pytest.mark.parametrize("target", [True, False])
+def test_a_short_is_the_mirror_of_a_long(make_bars, cfg, target):
+    """The same tape bought, and the tape reflected about 100 sold short, end alike."""
+    cfg["costs"].update(slippage_bps=0.0)
+    f = make_bars(900, seed=3, vol=0.004, drift=0.0)
+    g = f.assign(open=200 - f["open"], close=200 - f["close"],
+                 high=200 - f["low"], low=200 - f["high"])
+    out = []
+    for frame, side in ((f, 1), (g, -1)):
+        out.append(run(frame, cfg, [
+            entry(frame, p, entry_ref=frame["close"].iloc[p]) for p in range(0, 800, 4)],
+            atr=0.8, one_per_symbol=False,
+            rules=TradeRules(None if target else 8, target, 0.0, 5, side=side))[0])
+    long, sold = out
+    assert len(long) > 150 and long["exit_reason"].nunique() >= 2
+    for same in ("entry_date", "exit_date", "exit_reason", "bars_held"):
+        assert long[same].tolist() == sold[same].tolist()
+    assert sold["r_gross"].to_numpy() == pytest.approx(long["r_gross"].to_numpy())
+
+
+@pytest.mark.parametrize("asked, paid", [(None, 5.0), (15.0, 15.0)])
+def test_a_comparison_trade_pays_what_its_rules_say(cfg, asked, paid):
+    f = tape([FLAT] * 5)
+    rules = TradeRules(3, False, 15.0, 5, control_slippage_bps=asked)
+    t = one(f, cfg, [entry(f, pattern=None, invalidation=None, measured_move=None)],
+            rules=rules)
+    assert t["entry_price"] == pytest.approx(100 * (1 + paid / 10000))

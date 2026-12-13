@@ -35,6 +35,9 @@ slow_ma = 200
 atr_period = 14
 rs_min = 0.0
 
+[short]
+allowed = ["range", "trend_down"]     # markets in which bear flags and rallies may trade
+
 [entry]
 max_gap_atr = 1.0
 

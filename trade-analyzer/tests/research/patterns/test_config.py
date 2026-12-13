@@ -70,6 +70,14 @@ def test_an_earlier_trial_s_fail_is_still_found_by_its_hash(pattern, was):
     assert config.config_hash(config.load(), pattern) == was
 
 
+def test_the_short_settings_move_every_bearish_hash_and_no_bullish_one(cfg):
+    was = {n: config.config_hash(cfg, n) for n in pairs.halves()}
+    cfg["short"]["allowed"] = ["trend_down"]
+    moved = {n for n in was if config.config_hash(cfg, n) != was[n]}
+    assert moved == {n for n, half in pairs.halves().items() if half.side < 0}
+    assert len(moved) >= 3
+
+
 def test_the_number_of_shuffles_is_in_no_pattern_s_hash(cfg):
     """It changes what a report says and no trade."""
     was = {n: config.config_hash(cfg, n) for n in pairs.halves()}

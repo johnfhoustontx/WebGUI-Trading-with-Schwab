@@ -26,6 +26,7 @@ DEFAULTS = {
                "breadth_ma": 50, "breadth_min": 50.0, "confirm_days": 2,
                "allowed_long": ["trend_up_quiet", "trend_up_volatile"]},
     "trend": {"fast_ma": 50, "slow_ma": 200, "atr_period": 14, "rs_min": 0.0},
+    "short": {"allowed": ["range", "trend_down"]},
     "entry": {"max_gap_atr": 1.0},
     "stop": {"mode": "atr", "atr_mult": 2.0},
     "target": {"mode": "r_multiple", "r_mult": 2.0},
@@ -48,14 +49,14 @@ def pattern_settings(table):
     return read_layered(PATTERN_SETTINGS_DIR / f"{table}.toml")[table]
 
 
-def _tables():
+def _halves():
     from research.patterns import pairs                  # it reads this module
-    return {half.name: half.table for half in pairs.halves().values()}
+    return pairs.halves()
 
 
 def load():
     """The shared settings with every pattern's table beside them."""
-    return {**_shared(), **{t: pattern_settings(t) for t in set(_tables().values())}}
+    return {**_shared(), **{t: pattern_settings(t) for t in {h.table for h in _halves().values()}}}
 
 
 REPORT_TABLES = ("chance",)           # change what a report says, and no trade
@@ -72,11 +73,14 @@ def _plain(value):
 
 def config_hash(cfg, pattern=None) -> str:
     """A short digest of every value, whatever order the tables came in. With a
-    ``pattern``, the other patterns' tables and the report's are left out: adding one must
-    not make an earlier result look like a run on other settings."""
+    ``pattern``, the other patterns' tables and the report's are left out, and ``[short]``
+    unless it is sold short: adding one must not make an earlier result look like a run on
+    other settings."""
     if pattern is not None:
-        tables = _tables()
-        others = {*tables.values(), *REPORT_TABLES} - {tables[pattern]}
+        mine = _halves()[pattern]
+        others = {h.table for h in _halves().values()} - {mine.table} | {*REPORT_TABLES}
+        if mine.side > 0:
+            others.add("short")
         cfg = {k: v for k, v in cfg.items() if k not in others}
     blob = json.dumps(_plain(cfg), sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(blob.encode("utf-8")).hexdigest()[:16]

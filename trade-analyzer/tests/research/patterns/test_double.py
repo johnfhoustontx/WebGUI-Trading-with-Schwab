@@ -3,7 +3,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from research.patterns import run, signals, swings
+from research.patterns import signals, swings
 from research.patterns import indicators as ind
 from research.patterns.causal import assert_causal, truncate_frame
 from research.patterns.plugins import double
@@ -110,13 +110,6 @@ def test_a_flat_or_short_stock_gives_nothing(cfg):
     for f in (flat, frame(w())[:5]):
         assert signals.detect("double_bottom", "AAA", f, cfg) == []
         assert signals.turns("double_bottom", f, cfg) == []
-
-
-def test_a_double_top_cannot_be_run_yet(tmp_path, capsys):
-    """The simulator can only buy, so it would be traded the wrong way round."""
-    with pytest.raises(SystemExit):
-        run.main(["ablation", "--pattern", "double_top"], out_dir=tmp_path, universe={})
-    assert "invalid choice" in capsys.readouterr().err
 
 
 # ── the other row: wait for the close above the middle peak ─────────────────────────

@@ -1777,9 +1777,12 @@ _PATTERN_LAB = ConfigFile(
             Field("regime.confirm_days", "Closes before a label changes", "",
                   kind="int", unit="closes", min=1, max=20, step=1),
             Field("regime.allowed_long", "Conditions a long trade is allowed in",
-                  "Any of trend_up_quiet, trend_up_volatile, range, trend_down. A "
-                  "double bottom is traded in all of them.",
+                  "Any of trend_up_quiet, trend_up_volatile, range, trend_down. Some "
+                  "patterns, such as the double bottom, are traded in all of them.",
                   kind="phrases"),
+            Field("short.allowed", "Conditions a short trade is allowed in",
+                  "The same names. Used by the bearish half of a pattern that looks at "
+                  "the market's condition.", kind="phrases"),
         )),
         Section("Stock trend", "", (
             Field("trend.fast_ma", "Short average", "", kind="int", unit="days",
@@ -1790,8 +1793,8 @@ _PATTERN_LAB = ConfigFile(
                   unit="days", min=2, max=100, step=1),
             Field("trend.rs_min", "Least relative strength",
                   "The stock's three-month return less the index's must be above "
-                  "this (0.05 is 5 points), or, for a double bottom, below "
-                  "minus this.", min=-1, max=1, step=0.01),
+                  "this (0.05 is 5 points), or, for a pattern in a falling "
+                  "stock, below minus this.", min=-1, max=1, step=0.01),
         )),
         Section("Entry and exits", "Entries fill at the next day's open.", (
             Field("entry.max_gap_atr", "Skip an open this far above the signal",

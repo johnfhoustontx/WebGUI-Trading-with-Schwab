@@ -1,4 +1,5 @@
 """A plug-in is found because its file is there, and its mistakes are said by name."""
+import pandas as pd
 import pytest
 
 from research.patterns import config, draw, pairs, plugins, signals
@@ -77,3 +78,50 @@ def test_a_drawn_chart_runs_through_its_points():
     assert list(f["close"]) == [100, 105, 110, 115, 120, 90]
     assert f["open"].iloc[5] == 120 and f["high"].iloc[5] == pytest.approx(120.6)
     assert f["low"].iloc[5] == pytest.approx(89.55) and f["volume"].iloc[5] == 7.0
+
+
+# ── the bearish half: the same code on the chart turned upside down ──────────────────
+def test_turning_a_chart_over(make_bars):
+    f = make_bars(300, vol=0.03)
+    g = pairs.turn_over(f)
+    assert (g["high"] >= g[["open", "close", "low"]].max(axis=1)).all()
+    assert (g["low"] <= g[["open", "close"]].min(axis=1)).all()
+    assert g["close"].iloc[0] == pytest.approx(f["close"].iloc[0])
+    assert (g["close"] * f["close"]).to_numpy() == pytest.approx(f["close"].iloc[0] ** 2)
+    assert (g["volume"] == f["volume"]).all()
+    pd.testing.assert_frame_equal(pairs.turn_over(g), f, rtol=1e-12, check_freq=False)
+    pd.testing.assert_frame_equal(pairs.turn_over(f[:100]), g[:100], check_exact=True)
+
+
+@pytest.mark.parametrize("name", ["bear_flag", "double_top", "rally"])
+def test_a_bearish_signal_is_given_in_real_prices(name, make_bars, cfg):
+    cfg["bull_flag"].update(pole_min_pct=5.0, max_retrace=0.9)
+    f = make_bars(1200, seed=4, vol=0.025)
+    half = pairs.halves()[name]
+    over = pairs.turn_over(f)
+    found = signals.detect(name, "AAA", f, cfg)
+    twins = signals.detect(half.pair.bullish, "AAA", over, cfg)
+    assert len(found) == len(twins) > 3
+    k = f["close"].iloc[0] ** 2
+    for s, twin in zip(found, twins):
+        close = f.at[s.date, "close"]
+        assert (s.date, s.side, s.pattern) == (twin.date, "short", name)
+        assert s.entry_ref == close and s.invalidation > close
+        assert s.invalidation == pytest.approx(k / twin.invalidation)
+        if twin.measured_move is not None:
+            target = k / (over.at[s.date, "close"] + twin.measured_move)
+            assert 0 < target < close and s.measured_move == pytest.approx(close - target)
+
+
+def test_ordinary_events_of_the_bearish_half_are_highs(make_bars, cfg):
+    f = make_bars(900, seed=4, vol=0.02)
+    tops = signals.turns("double_top", f, cfg)
+    assert tops == signals.turns("double_bottom", pairs.turn_over(f), cfg)
+    assert len(tops) > 5 and tops != signals.turns("double_bottom", f, cfg)
+
+
+def test_every_pair_has_two_halves_on_one_table():
+    for half in pairs.halves().values():
+        other = {half.pair.bullish, half.pair.bearish} - {half.name}
+        twin = pairs.halves()[other.pop()]
+        assert (twin.table, twin.side) == (half.table, -half.side)

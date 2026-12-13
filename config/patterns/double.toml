@@ -9,8 +9,8 @@ break_limit = 20           # the other row: days to wait for a close above the m
 
 # What Settings -> Configuration shows.
 [about]
-title = "Double bottom"
-summary = "A falling stock that turns up twice from about the same price."
+title = "Double bottom and double top"
+summary = "A falling stock that turns up twice from about the same price. The double top is the same upside down, sold short."
 
 [about.swing_atr]
 label = "A low counts once price rises by"
@@ -45,7 +45,7 @@ step = 1
 
 [about.hold_bars]
 label = "Closed at the end of day"
-help = "Counting the day it was bought as the first."
+help = "Counting the day it was entered as the first."
 kind = "int"
 unit = "days"
 min = 1
