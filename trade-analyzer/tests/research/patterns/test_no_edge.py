@@ -14,7 +14,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from research.patterns import config, regime, report, rules, signals, trend, variants
+from research.patterns import config, pairs, regime, report, rules, signals, trend, variants
 from research.patterns.simulate import simulate
 
 STEPS = 8                                    # price steps inside one day
@@ -65,12 +65,14 @@ def no_cost(cfg):
     return cfg
 
 
-# A double bottom needs many falling stocks that turned on one day, so larger markets.
-@pytest.mark.parametrize("pattern, stocks, days", [
-    ("bull_flag", 40, 500), ("pullback", 40, 500), ("double_bottom", 80, 600)])
-def test_a_pattern_does_not_beat_its_control_when_there_is_no_edge(pattern, stocks, days):
+# A pattern compared with its own kind of event needs many stocks that had one on the same
+# days, so larger markets.
+@pytest.mark.parametrize("pattern", pairs.halves())
+def test_a_pattern_does_not_beat_its_control_when_there_is_no_edge(pattern):
+    pair, table = pairs.halves()[pattern].pair, pairs.halves()[pattern].table
+    stocks, days = (40, 500) if pair.ordinary is None else (80, 600)
     cfg = no_cost(copy.deepcopy(config.load()))
-    cfg["bull_flag"].update(pole_min_pct=6.0, max_retrace=0.7)   # more trades per market
+    cfg[table].update(pair.loosened)                             # more trades per market
     cfg["regime"]["breadth_min"] = 20.0
     runs = [r for seed in range(30) if (r := one_market(seed, stocks, days, cfg, pattern))]
     real, control, spread, beats, _ = map(np.array, zip(*runs))
