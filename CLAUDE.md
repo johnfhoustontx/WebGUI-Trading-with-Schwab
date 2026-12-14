@@ -521,7 +521,7 @@ maps, and anything whose change needs code to follow it.
 - The files: `ports`, `environments`, `sessions` (windows, `[slots]`, activation),
   `scanner` (selection floors and, since 2026-10-04, `[selection]` strike rules),
   `trade_mgmt`, `paper`, `symbols`, `sectors`, `marketdata`, `services`,
-  `flow_alerts`, `notify`, `commissions`, `theme` (`[frame] phone_width` too), `news`, `edge`, `market_read`, `breadth`,
+  `overnight`, `flow_alerts`, `notify`, `commissions`, `theme` (`[frame] phone_width` too), `news`, `edge`, `market_read`, `breadth`,
   `blog`, `pattern_lab` (and one file per chart pattern in `config/patterns/`, overridden in
   `config/patterns/local/`; [writing one](docs/reference/pattern-plugins.md)), `social_cards`, `meta_post`, `gamma_heat`, `gex_archive`, `listed_stocks`, `login_push`, `scalp`, `model_health`, `tos_order`, `live_orders`, `portfolio`,
   `sentiment` (when the live composite refuses a pre-open input),
@@ -662,6 +662,10 @@ is in git; `--install` also arms the timers). Start order: Redis (a system unit)
 - ⚠ An option quote's `closePrice` is the PRIOR close only until some time after
   the close, then today's: after the close use a close read during the session
   (`services/portfolio_svc/prior_closes.py`).
+- ⚠ Schwab's `/ES` bars ignore the contract month and STEP to the next contract
+  over the weekend into expiry week (about 1%, not a market move): a figure
+  measured across that weekend uses `market_svc/overnight.rolled`. The overnight
+  line (`cache:market:overnight`) feeds nothing: no score, regime, alert or trade.
 - ⚠ Schwab price history with no `endDate` ENDS AT THE PREVIOUS BUSINESS DAY'S
   CLOSE. The proxy's `/pricehistory` adds `endDate` = now to a MINUTE series once
   today's session has opened (`_minute_end_ms`); before the open, on a closed

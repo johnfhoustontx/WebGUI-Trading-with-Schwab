@@ -71,7 +71,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 <div class="titleblock">
   <div class="lockup"><svg class="mark" viewBox="0 0 64 64" width="34" height="34" aria-hidden="true"><rect x="5" y="30.75" width="54" height="2.5" rx="1.25" fill="#5d5294"/><path d="M20 11 L32 23 L44 11" fill="none" stroke="#5d5294" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 53 L32 41 L44 53" fill="none" stroke="#5d5294" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="word">NeuralStrike</span></div>
   <h1>Technical Reference</h1>
-  <div class="meta">NeuralStrike · Generated 2026-12-10</div>
+  <div class="meta">NeuralStrike · Generated 2026-12-14</div>
 </div>
 <div class="toc"><span class="toctitle">Contents</span><ul>
 <li><a href="#about-this-document">About this document</a><ul>
@@ -180,6 +180,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 <li><a href="#directional-walls">Directional walls</a></li>
 <li><a href="#intraday-collection">Intraday collection</a></li>
 <li><a href="#hedging-flow-model-hiro">Hedging-flow model (HIRO)</a></li>
+<li><a href="#the-overnight-reading">The overnight reading</a></li>
 <li><a href="#traded-volume">Traded volume</a></li>
 <li><a href="#tile-charts-macro-board">Tile charts (Macro Board)</a></li>
 <li><a href="#new-highs-new-lows-macro-board">New highs / new lows (Macro Board)</a></li>
@@ -5743,6 +5744,65 @@ any stored day can be re-run: <code>--date YYYY-MM-DD</code> (default: the newes
 session), <code>--force</code> (a weekend or holiday), <code>--out DIR</code>, <code>--k 2,3,4</code>,
 <code>--horizons 5,15</code>. It exits <strong>1</strong> when nothing was measured (every symbol failed, or a
 trading day with no stored minute for any symbol — a dead collector).</p>
+<h2 id="the-overnight-reading">The overnight reading</h2>
+<p><strong>Files:</strong> <code>services/market_svc/overnight.py</code> (the readings and the refresh),
+<code>compute.fetch_window</code> / <code>compute.fetch_full_quote</code>, <code>config/overnight.toml</code>,
+<code>webgui/pages/overnight_strip.py</code>, <code>tools/overnight_study.py</code>. Design:
+<code>docs/plans/2026-12-13-overnight-read-design.md</code>. Publishes <code>cache:market:overnight</code>,
+read by the Desk and the Sentiment page and by nothing else.</p>
+<table>
+<thead>
+<tr>
+<th>Figure</th>
+<th>Formula</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/ES</code> move</td>
+<td>last finished bar's close ÷ the close of the bar ending at the previous session's own close − 1</td>
+<td><code>/ES</code> five-minute bars, extended hours</td>
+</tr>
+<tr>
+<td>Stock move</td>
+<td>the newer of the quote's two last trades (<code>quote</code>, <code>extended</code>) ÷ the stock's last session bar − 1</td>
+<td><code>/passthrough</code> → <code>/quotes</code>; <code>/pricehistory</code> once a night</td>
+</tr>
+<tr>
+<td><code>range_pct</code></td>
+<td>(highest high − lowest low since the 17:00 reopen) ÷ the reopen's first price</td>
+<td>the <code>/ES</code> bars</td>
+</tr>
+<tr>
+<td><code>range_word</code></td>
+<td>the share of the last <code>nights</code> (20) nights, each read to the same clock time, that were narrower: below <code>quiet_below</code> (0.333) Quiet, above <code>wide_above</code> (0.667) Wide, else Usual; none with fewer than <code>min_nights</code> (10)</td>
+<td></td>
+</tr>
+<tr>
+<td><code>path</code></td>
+<td>Rising or Falling when the net move since the reopen is at least <code>share</code> (0.5) of <code>range_pct</code> and <code>min_move_pct</code> (0.10), else Sideways</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Why two trades.</strong> <code>lastPrice</code> stays at the evening's last trade until about 02:30,
+  while <code>extended</code> is live; after 02:59 <code>extended</code> stops and <code>lastPrice</code> moves.</li>
+<li><strong>The contract roll.</strong> Schwab's <code>/ES</code> bars ignore the contract month and step to the
+  next contract <code>bars_roll_days</code> (4) days before expiry. Into that session there is no
+  <code>/ES</code> move.</li>
+<li><strong>Why 17:00.</strong> Every night's range and path start at the evening's reopen, so all are
+  the same length and on one contract. From the previous close, a night after a weekday
+  holiday would hold the holiday's own futures trading and read Wide for being longer.</li>
+<li><strong>Holes.</strong> A night missing its first or last 30 minutes is not one of the 20. With
+  tonight's bars more than 30 minutes behind there is no word, and <code>as_of</code> is the last
+  bar's end, so the page greys it.</li>
+<li><strong>Cadence.</strong> Every <code>refresh_min</code> (5) minutes, <code>settle_sec</code> (90) after the mark: one
+  bars request and one quote per stock, plus the 25 sessions before and each stock's
+  close once a night. A refresh with no bars publishes nothing. At the open the view is
+  replaced by <code>active: false</code>.</li>
+</ul>
 <h2 id="traded-volume">Traded volume</h2>
 <p><strong>Files:</strong> <code>services/market_svc/volume_read.py</code> (pure: the figures, the sentences, when
 a fetch is due), <code>scheduler.refresh_volume</code>, <code>compute.fetch_bars</code>, <code>[volume]</code> in
@@ -8945,7 +9005,7 @@ the source; this table is a summary of them.</p>
 <tbody>
 <tr>
 <td>sentiment_svc</td>
-<td>Composite refresh every <strong>120 s</strong> (<code>REFRESH_INTERVAL_SEC</code>) in session, one per <strong>15 min</strong> off-hours (<code>_OFFHOURS_INTERVAL_MIN</code>); from the session close until midnight Central before the next session that refresh republishes the closing reading instead of scoring a new one (<code>config/sentiment.toml [after_close] hold</code>); directional trend recompute every <strong>900 s</strong> (<code>TREND_INTERVAL_SEC</code>), in session only while the hold is on; market-regime recompute every <strong>5 min</strong> (<code>REGIME_INTERVAL_MIN</code>); order-flow publish every <strong>30 s</strong> (<code>ORDER_FLOW_PUBLISH_SEC</code>); <strong>momentum cascade once nightly at 16:20</strong> (<code>momentum_due</code>); rotation at startup / on demand.</td>
+<td>Composite refresh every <strong>120 s</strong> (<code>REFRESH_INTERVAL_SEC</code>) in session, one per <strong>15 min</strong> off-hours (<code>_OFFHOURS_INTERVAL_MIN</code>); from the session close until the next trading day's pre-market start (03:00 Central, <code>config/sessions.toml [day_phases] premarket_start</code>) that refresh republishes the closing reading instead of scoring a new one (<code>config/sentiment.toml [after_close] hold</code>); directional trend recompute every <strong>900 s</strong> (<code>TREND_INTERVAL_SEC</code>), in session only while the hold is on; market-regime recompute every <strong>5 min</strong> (<code>REGIME_INTERVAL_MIN</code>); order-flow publish every <strong>30 s</strong> (<code>ORDER_FLOW_PUBLISH_SEC</code>); <strong>momentum cascade once nightly at 16:20</strong> (<code>momentum_due</code>); rotation at startup / on demand.</td>
 </tr>
 <tr>
 <td>options_svc</td>

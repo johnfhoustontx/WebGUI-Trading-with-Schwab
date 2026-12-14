@@ -262,6 +262,23 @@ never with a needle parked at one end.
 **Market Regime** is a separate and independent read — the tape's own committed
 direction, not the composite's — which is why it sits at the far end.
 
+**The overnight line.** From 20:00 to the open (Central) the private app shows one
+line under the gauges, here and on the Sentiment page. The gauges and the regime stay
+at the last close; this line says what has happened since.
+
+| Reading | What it says | What it has meant for the day |
+|---|---|---|
+| **Move** | /ES, SPY and QQQ against their price at the close | About where stocks would open. Nothing after that |
+| **Night's range** | /ES high to low since 17:00, **Quiet**, **Usual** or **Wide** against the 20 nights before, each read to the same hour | How far the day may travel, not which way: the middle day ranged 0.72% after a quiet night, 0.87% after a usual one and 1.03% after a wide one |
+| **Path** | **Rising**, **Falling** or **Sideways**: whether /ES has kept at least half of that range in one direction | Nothing. After a move of 0.25% or more the session went the same way 37 times in 67 |
+
+Those figures are from 140 sessions, 26 May to 11 December 2026, read at 03:00. They
+are in-sample and nearly all from before stocks traded overnight. Into the Monday of
+the futures' expiry week there is no /ES move, because its prices step to the next
+contract that evening. A reading older than 20 minutes is greyed and says **Not
+current**. Nothing in the app is scored, alerted or traded from this line. Settings:
+**Settings → Configuration → Overnight reading**.
+
 **Hover a gauge** for what the tile no longer prints: the reading in words, its
 numbers (the score and the Day, Week and Month values, or the three-session
 change), and a sentence on what it means. The Trend hover names the flight word

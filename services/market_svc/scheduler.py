@@ -23,6 +23,7 @@ The new highs / lows counts (``new_highs.refresh``, TradingView's screener) run
 beside the poll like the volume and holdings fetches, on their own cadence.
 So does the daily breadth row (``breadth_daily.refresh``): written once after
 the close from the closing quotes, corrected next morning from Schwab's bar.
+And the overnight reading (``overnight.refresh``), from 20:00 to the open.
 """
 import asyncio
 import datetime as _dt
@@ -33,7 +34,7 @@ from zoneinfo import ZoneInfo
 
 from services import _degrade, _heartbeat
 from services.market_svc import (breadth_daily, compute, handlers, holdings, market_read, new_highs,
-                                 report_summary, site_weather, volume_read)
+                                 overnight, report_summary, site_weather, volume_read)
 from shared import market_calendar as mc
 from shared import market_read_config
 from shared.numeric import finite
@@ -322,6 +323,8 @@ async def loop(bus) -> None:
     new_highs_fetch = None
     breadth_state: dict = {}
     breadth_fetch = None
+    overnight_state: dict = {}
+    overnight_fetch = None
     while True:
         _heartbeat.tick()
         interval = poll_interval()
@@ -344,6 +347,11 @@ async def loop(bus) -> None:
         if breadth_fetch is None or breadth_fetch.done():
             breadth_fetch = loop_.run_in_executor(None, breadth_daily.refresh, bus,
                                                   breadth_state)
+        # The overnight reading: one to seven requests a refresh, so beside the
+        # poll (never raises, and returns at once when nothing is due).
+        if overnight_fetch is None or overnight_fetch.done():
+            overnight_fetch = loop_.run_in_executor(None, overnight.refresh, bus,
+                                                    overnight_state)
         try:
             payload = await loop_.run_in_executor(None, compute.collect, bus)
             await loop_.run_in_executor(None, handlers.publish, bus, payload)

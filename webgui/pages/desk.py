@@ -67,6 +67,7 @@ from nicegui import run, ui
 from pages import bullbear as _bb
 from pages import console_cards as _CC
 from pages import console_page as _CP
+from pages import overnight_strip
 from shared import desk_gauges as _DG
 from pages import regime_strip as _RS
 from pages import session_clock as _clock
@@ -3617,6 +3618,7 @@ def render():
             regime_tile = _RS.mount(
                 _REGIME_TILE, _GAUGE_TITLE, "REGIME", _CC.PILL_TIP_PROPS,
                 lambda _e: _shell.navigate_to(SENTIMENT_ROUTE))
+        overnight_strip.mount()     # 20:00 to the open; nothing on the website
 
         # ── the Bull / Bear sector strip ─────────────────────────────────────
         # It sits between the TOP STRIP and the panels, and that position is

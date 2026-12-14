@@ -4468,6 +4468,61 @@ _MARKET_CHARTS = ConfigFile(
 )
 
 # ─────────────────────────────────────────────────────────────────────────────
+# The overnight reading — config/overnight.toml
+# ─────────────────────────────────────────────────────────────────────────────
+_OVERNIGHT = ConfigFile(
+    name="overnight.toml", title="Overnight reading", icon="nights_stay",
+    summary="The line the Desk and the Sentiment page show from the overnight "
+            "start to the open: the move since the close, how wide the night has "
+            "been, and which way it went.",
+    # The market service reads this file at each refresh.
+    restart=(),
+    sections=(
+        Section("The reading", "It feeds nothing: not the sentiment score, the "
+                "trend, the regime, an alert or a paper trade. When the night starts "
+                "is the pre-market and overnight times under Sessions.", (
+            Field("enabled", "Overnight reading on",
+                  "Off takes the line down within a minute.", kind="bool"),
+            Field("stocks", "Shown beside /ES", "", kind="symbols"),
+            Field("refresh_min", "New reading every", "",
+                  kind="int", unit="min", min=1, max=60, step=1),
+            Field("settle_sec", "Wait after the clock mark",
+                  "So the last bar is complete, and past the first minute of the "
+                  "hour, when Schwab refuses calls.",
+                  kind="int", unit="sec", min=0, max=240, step=10),
+            Field("retry_sec", "Try a failed refresh again after", "",
+                  kind="int", unit="sec", min=15, max=3600, step=15),
+            Field("stale_after_min", "Grey a reading older than", "",
+                  kind="int", unit="min", min=5, max=240, step=5),
+            Field("stock_max_age_min", "Leave out a stock not traded for",
+                  "Many funds do not trade overnight and still quote their evening price.",
+                  kind="int", unit="min", min=5, max=720, step=5),
+            Field("futures.bars_roll_days", "Futures bars change contract",
+                  "Days before expiry that Schwab's /ES bars move to the next "
+                  "contract. No /ES move is shown that night.",
+                  kind="int", unit="days", min=0, max=30, step=1),
+        )),
+        Section("Night's range", "Quiet, Usual or Wide against the nights before, "
+                "read to the same hour.", (
+            Field("range.nights", "Compare with this many nights", "",
+                  kind="int", unit="nights", min=5, max=60, step=1),
+            Field("range.min_nights", "No word with fewer than", "",
+                  kind="int", unit="nights", min=3, max=60, step=1),
+            _pct("range.quiet_below", "Quiet when wider than less than",
+                 "Of the nights compared with. Must be below Wide."),
+            _pct("range.wide_above", "Wide when wider than more than",
+                 "Of the nights compared with."),
+        )),
+        Section("Path", "Rising, Falling or Sideways.", (
+            _pct("path.share", "Net move at least this share of the range",
+                 "Less than this is Sideways."),
+            Field("path.min_move_pct", "And at least", "A smaller move is Sideways.",
+                  kind="float", unit="%", min=0, max=5, step=0.05),
+        )),
+    ),
+)
+
+# ─────────────────────────────────────────────────────────────────────────────
 # The daily breadth history — config/breadth.toml
 # ─────────────────────────────────────────────────────────────────────────────
 _BREADTH = ConfigFile(
@@ -4620,7 +4675,7 @@ PATTERNS = _pattern_files(PATTERN_SETTINGS_DIR, ConfigFile, Section, Field)
 
 FILES = (_COMMANDS, _SCANNER, _PAPER, _TRADE_MGMT, _FLOW, _NOTIFY, _LOGIN_PUSH, _TOS_ORDER, _LIVE_ORDERS, _SESSIONS, _SYMBOLS, _NEWS, _BLOG, _XFEED, _SECTORS, _MOMENTUM, _SENTIMENT,
          _FINDER_PUBLIC, _LIVE_SITE, _RESCUE_PUBLIC, _TOOLS_PUBLIC, _GAMMA_PUBLIC, _GAMMA_HEAT, _GEX_ARCHIVE, _MODEL_HEALTH, _BACKUP, _STANDBY, _SOCIAL_CARDS, _META_POST, _FEED, _SCALP, _EDGE, _SWING_MODEL, _PATTERN_LAB, *PATTERNS, _LISTED_STOCKS, _COMMISSIONS, _MARKETDATA,
-         _MARKET_READ, _ETF_HOLDINGS, _NEW_HIGHS, _MARKET_CHARTS, _PORTFOLIO, _BREADTH, _PORTS, _ENVS)
+         _MARKET_READ, _ETF_HOLDINGS, _NEW_HIGHS, _MARKET_CHARTS, _OVERNIGHT, _PORTFOLIO, _BREADTH, _PORTS, _ENVS)
 EDITABLE = tuple(f for f in FILES if f.editable)
 BY_NAME = {f.name: f for f in FILES}
 

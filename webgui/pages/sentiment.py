@@ -47,6 +47,7 @@ import bus_client
 from pages.fmt import num as _reading  # the ONE copy (pages/fmt.py)
 from pages.fmt import clamp as _clamp  # the ONE copy (pages/fmt.py)
 from pages import console_page
+from pages import overnight_strip
 from pages import ui_kit as kit
 from pages.options.theme import THEME
 from pages.ui_guard import guard
@@ -847,6 +848,7 @@ def render():
         # proxy. This page's own freshness is the stamp's job and appears here
         # no longer — see ``_render_status``.
         status_lbl = kit.status_line(_copy.WAITING_SENTIMENT)
+        overnight_strip.mount()     # 20:00 to the open; nothing on the website
 
         # ── Market Regime Console ───────────────────────────────────────────
         # The redesigned top of the page. Everything below it is unchanged and

@@ -583,3 +583,54 @@ def test_chart_embed_false_for_link_only_and_unchartable():
     assert tiles["Put/Call"]["chart_embed"] is False
     es = [t for t in tiles.values() if t["display"].startswith("/ES")]
     assert es and es[0]["chart_symbol"] == "CME_MINI:ES1!" and es[0]["chart_embed"] is False
+
+
+# ── one window of bars, one full quote (the overnight reading) ───────────────
+class _Answer:
+    def __init__(self, body, status=200):
+        self._body, self.status_code = body, status
+
+    def json(self):
+        return self._body
+
+
+def _asking(monkeypatch, answer):
+    asked = []
+
+    def get(url, params=None, timeout=None):
+        asked.append(params)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+    monkeypatch.setattr(compute._SESSION, "get", get)
+    return asked
+
+
+def test_fetch_window_asks_for_extended_hours_between_two_instants(monkeypatch):
+    import datetime as dt
+    asked = _asking(monkeypatch, _Answer({"candles": [{"close": 1}]}))
+    a = dt.datetime(2026, 12, 9, 21, 0, tzinfo=dt.timezone.utc)
+    got = compute.fetch_window("/ES", a, a + dt.timedelta(hours=1))
+    assert got == [{"close": 1}]
+    assert asked[0]["endpoint"] == "/pricehistory"
+    ms = int(a.timestamp() * 1000)
+    assert asked[0]["params"] == (
+        f"symbol=/ES,frequencyType=minute,frequency=5,startDate={ms},"
+        f"endDate={ms + 3600_000},needExtendedHoursData=true")
+
+
+def test_fetch_full_quote_keeps_the_extended_block(monkeypatch):
+    block = {"quote": {"lastPrice": 1}, "extended": {"lastPrice": 2}}
+    asked = _asking(monkeypatch, _Answer({"SPY": block}))
+    assert compute.fetch_full_quote("SPY") == block
+    # No ``fields`` and one symbol: /passthrough splits its parameters on commas.
+    assert asked == [{"endpoint": "/quotes", "params": "symbols=SPY"}]
+
+
+def test_both_answer_none_when_the_proxy_does_not(monkeypatch):
+    import datetime as dt
+    a = dt.datetime(2026, 12, 9, 21, 0, tzinfo=dt.timezone.utc)
+    for answer in (_Answer(None, 502), OSError("down"), _Answer({})):
+        _asking(monkeypatch, answer)
+        assert compute.fetch_window("/ES", a, a) is None
+        assert compute.fetch_full_quote("SPY") is None

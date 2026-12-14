@@ -185,6 +185,8 @@ MARKET_READ_TOML = REPO_ROOT / "config" / "market_read.toml"
 ETF_HOLDINGS_TOML = REPO_ROOT / "config" / "etf_holdings.toml"
 NEW_HIGHS_TOML = REPO_ROOT / "config" / "new_highs.toml"
 MARKET_CHARTS_TOML = REPO_ROOT / "config" / "market_charts.toml"
+# The overnight reading (shared/overnight_config.py, market_svc/overnight.py).
+OVERNIGHT_TOML = REPO_ROOT / "config" / "overnight.toml"
 # The Portfolio page (shared/portfolio_config.py): which accounts Holdings
 # shows last. Read by portfolio_svc on every account fetch.
 PORTFOLIO_TOML = REPO_ROOT / "config" / "portfolio.toml"

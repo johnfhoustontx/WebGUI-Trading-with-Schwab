@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic import NonNegativeInt, field_validator, model_validator
 
 from .envelope import _Base
@@ -222,3 +224,27 @@ class MarketNewHighsDetail(_Base):
                         raise ValueError("a sector carries its stocks")
                     _whole_number(group.get("count"), "a sector count")
         return lists
+
+
+class MarketOvernight(_Base):
+    """The overnight reading (cache:market:overnight), 20:00 to the open.
+
+    Built by ``services/market_svc/overnight.py`` from ``/ES`` 5-minute bars and
+    the stocks' newest trades. ``active`` False is a reading taken down: the open,
+    or the operator's switch. It is shown beside the closing readings and feeds
+    nothing. Every instant is unix seconds.
+    """
+
+    active: bool = False
+    session: str = ""              # the session ahead, YYYY-MM-DD
+    as_of: NonNegativeInt = 0      # the last complete bar's end
+    since: NonNegativeInt = 0      # the close the moves are measured from
+    until: NonNegativeInt = 0      # the open: not shown from here on
+    stale_after_sec: NonNegativeInt = 0
+    # The futures changed contract tonight, so there is no futures move.
+    rolled: bool = False
+    moves: list[dict] = []         # [{symbol, pct, at}]
+    range_pct: float | None = None
+    range_word: Literal["Quiet", "Usual", "Wide"] | None = None
+    nights: NonNegativeInt = 0     # nights it was compared with
+    path: Literal["Rising", "Falling", "Sideways"] | None = None

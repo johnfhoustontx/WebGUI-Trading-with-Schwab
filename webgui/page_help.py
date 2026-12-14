@@ -84,6 +84,12 @@ on · what is being said.*
   Desk never computes its own. **Hover a gauge** for the reading in words,
   its numbers, and a sentence on what it means; the Regime hover also names
   the direction (Rallying, Retreating…).
+- **Overnight** — one line from 20:00 to the open, Central, in the private app
+  only. **Move** is how far /ES, SPY and QQQ have gone since the close.
+  **Night's range** is Quiet, Usual or Wide against the 20 nights before, read to
+  the same hour; wide nights have tended to go before wider days. **Path** is
+  Rising, Falling or Sideways, and has not told which way the day went. The gauges
+  and the regime stay at the close; nothing else in the app reads this line.
 - **Bull / Bear sectors** — a chip for each of the eleven sectors, and every chip
   shows **two different time frames at once**. The **colour, and the order left to
   right, are today**: whichever sector is doing best on the session sits first.
@@ -1801,6 +1807,11 @@ pulls it *down*.
   live again, on fewer inputs: breadth, put/call, VIX1D and VIX9D have no live
   reading then, so they are left out rather than scored. The Market Trend card
   keeps the last session's close until the open.
+- **Overnight** — from 20:00 to the open the private app adds one line above the
+  cards: how far /ES, SPY and QQQ have moved since the close, how wide the night
+  has been against the 20 before it, and which way it went. Hover each for what it
+  has and has not said about the day. The score, the trend and the regime do not
+  read it.
 - **Position size** — the **POSITION SIZE** line on the Sentiment card is
   the size that goes with the Bias word: 1.25x when Bullish, 1.10x when Leans Bullish,
   1.00x when Neutral, 0.85x when Leans Bearish, 0.70x when Bearish.

@@ -1,0 +1,37 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# config/overnight.toml — THE OVERNIGHT READING
+#
+#   From the overnight start (20:00) to the open (08:30), Central, the Desk and the
+#   Sentiment page show a line beside the closing readings: how far /ES, SPY and QQQ
+#   have moved since the close, how wide the night has been against the nights before
+#   it, and which way it went. The two times are sessions.toml [day_phases].
+#
+#   It feeds nothing: not the sentiment score, the trend, the regime, an alert or a
+#   paper trade. Read by the market service at each refresh, so no restart.
+#   Design: docs/plans/2026-12-13-overnight-read-design.md.
+# ─────────────────────────────────────────────────────────────────────────────
+
+enabled = true
+refresh_min = 5          # a new reading on every clock multiple of this
+settle_sec = 90          # ...this long after it, so the last bar is complete and the first
+                         # minute of the hour, when Schwab refuses calls, is avoided
+retry_sec = 60           # after a refresh that got no futures bars
+stale_after_min = 20     # the pages grey a reading older than this (at least two refreshes)
+stock_max_age_min = 60   # a stock whose last trade is older than this is left out
+stocks = ["SPY", "QQQ"]  # shown beside /ES
+
+[futures]
+bars_roll_days = 4       # Schwab's /ES bars change to the next contract this many days before
+                         # expiry: the Monday of expiry week (seen 2026-09-14 and 2026-12-14).
+                         # Into that session no /ES move is shown: the step is the contract.
+
+[range]
+nights = 20              # compared with this many nights before, read to the same hour
+min_nights = 10          # fewer than this is no word
+quiet_below = 0.333      # Quiet when it is wider than less than this share of them
+wide_above = 0.667       # Wide when it is wider than more than this share
+
+[path]
+share = 0.5              # Rising or Falling when the net move is at least this share of the
+                         # night's whole range; otherwise Sideways
+min_move_pct = 0.10      # ...and at least this, in percent

@@ -1486,6 +1486,23 @@ outside it, with ONE proxy `/quotes` request for every holding at once:
 - Switched off (`enabled = false`), the view is published once as `{enabled: false,
   funds: {}}` and the cards go.
 
+## The overnight view
+
+**`cache:market:overnight`** (`MarketOvernight`) is built by
+`services/market_svc/overnight.py`, every 5 minutes from 20:00 to the open:
+
+```
+{active, session, as_of, since, until, stale_after_sec, rolled,
+ moves: [{symbol, pct, at}], range_pct, range_word, nights, path}
+```
+
+- `active: false` is a reading taken down (the open, or the switch). A reader also
+  stops at `until`, so a service that died in the night leaves nothing up.
+- Instants are unix seconds: `as_of` the last finished bar, `since` the close the
+  moves are measured from, `until` the open.
+- `rolled` nights carry no `/ES` entry in `moves`. `range_word` is null with too few
+  nights to compare.
+
 ## The traded volume view
 
 **`cache:market:volume`** (`MarketVolume`) is built by
@@ -1687,6 +1704,7 @@ cache:market:dashboard                                        (MarketDashboard)
 cache:market:summary           events:market:summary          (MarketSummary)
 cache:market:read                                             (MarketRead - the Desk's seven readings)
 cache:market:volume                                           (MarketVolume - traded volume, also read by the market reports)
+cache:market:overnight                                        (MarketOvernight - the overnight line)
 cache:market:holdings                                         (MarketHoldings - the Macro Board's fund hover card)
 cache:news:feed                                               (headlines - every kind but the SEC ones)
 cache:news:feed_public                                        (public feeds only - a live-origin key)

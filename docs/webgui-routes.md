@@ -78,6 +78,15 @@ module.
   a scaled `viewBox` would need `vector-effect: non-scaling-stroke`, which DOMPurify
   strips, smearing strokes while the server-side string stays perfectly correct.
 
+**The overnight line (2026-12-14; `pages/overnight_strip.py`, also on `/sentiment`).**
+One row under the gauges from 20:00 to the open, reading `cache:market:overnight`. It
+is a module of its own with its own 5 s version probe, so `render` carries one call.
+Mounted by day too, hidden, so a page left open shows it in the evening; it repaints
+when the view moves, at `until` (the open), and when a reading goes stale. The service
+decides every word. Path takes no gain or loss colour on purpose: it has not said which
+way the day goes. The hovers print `MEASURED`, from `tools/overnight_study.py`. On the
+website `mount()` builds nothing (`shell.is_public`).
+
 **The Bull / Bear sector strip — two horizons on one chip (re-keyed 2026-09-05).**
 A row of chips under the top strip, one per scored sector, reading the same
 `cache:sentiment:bullbear` view `/sentiment/bullbear` does and clicking through to

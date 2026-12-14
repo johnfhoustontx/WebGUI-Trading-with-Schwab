@@ -184,3 +184,12 @@ def test_an_x_enqueue_failure_still_publishes_the_summary(tmp_path, monkeypatch)
     stamp = sch.refresh_summary(bus, None, reports_dir=tmp_path)
     assert stamp is not None
     assert bus.cache_get(handlers.CACHE_SUMMARY).payload["headline"] == "A rotation, not a rout"
+
+
+def test_the_overnight_reading_runs_beside_the_poll():
+    """In the loop, off the event loop, one at a time: a source check, as the loop
+    itself never ends."""
+    import inspect
+    src = inspect.getsource(sch.loop)
+    assert "run_in_executor(None, overnight.refresh, bus," in src
+    assert "overnight_fetch is None or overnight_fetch.done()" in src

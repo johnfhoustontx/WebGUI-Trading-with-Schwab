@@ -4,7 +4,23 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-13 (**Holdings pairs option legs the way your orders do.**)
+**Last updated:** 2026-12-14 (**An overnight line on the Desk and the Sentiment page, and the closing score held until 03:00.**)
+
+- **The sentiment score keeps the closing reading until 03:00**, not midnight. Until about
+  02:30 Schwab's last price for a stock is the evening's last trade, so the sector funds
+  were being scored on frozen prices as if they were live.
+- **The overnight line**, 20:00 to the open: the move of /ES, SPY and QQQ since the close;
+  the night's range, Quiet, Usual or Wide against the 20 nights before; and the path,
+  Rising, Falling or Sideways. It sits beside the closing trend and regime and feeds
+  nothing. It is not on the website.
+- **What was measured** (`tools/overnight_study.py`, 140 sessions, read at 03:00). Range:
+  the middle day ranged 0.72% after a quiet night and 1.03% after a wide one. Direction:
+  none, the day went the same way 37 times in 67. Both hovers say so.
+- **The futures roll.** On the evening of 2026-12-13 Schwab's /ES bars stepped 1.1% to the
+  March contract. That night shows no /ES move; range and path run from the 17:00 reopen every night
+  ([design](plans/2026-12-13-overnight-read-design.md)).
+
+**Prior —** 2026-12-13 (**Holdings pairs option legs the way your orders do.**)
 
 - Two put debit spreads on one symbol and expiration, opened as 639/618 and 651/632,
   were shown as 639/632 and 651/618: legs paired by the closest strikes. The trailing

@@ -656,6 +656,7 @@ structure · what should I act on · what is being said.*
 | Panel | What it gives you |
 |-------|-------------------|
 | **Top strip** | Three gauges, each a half dial of five coloured segments with a needle: **Sentiment** (Bearish … Bullish), **Trend** (Strong Down … Strong Up) and **Momentum** (Falling Fast … Rising Fast). Then **Regime**: five panels (Balanced, Whipsaw, Trending, Breakout, Stressed) with the current one lit, and a lit Trending panel green when the trend is up, red when it is down and grey when no direction is named; the light sweeps across all five when the page opens and when the regime changes, then settles. The W and M pointers on Sentiment and Trend are the week and month readings; hover a tile for the reading in words and numbers. The countdown to the close (a half day's early close on a half day) or the next open is at the very top right of every page, beside the market pill: Overnight, Pre-market, Market open, Post-market or Market closed. After Overnight, Post-market and Market closed the pill adds what starts next and when (*Overnight 20:00*, *Pre-market 03:00*, *Ends 19:00*); in Pre-market and Market open it adds nothing, because the countdown already counts to that open or close |
+| **Overnight** | Shown from 20:00 to the open (Central), in the private app only: how far /ES, SPY and QQQ have moved since the close; whether the night's range is Quiet, Usual or Wide against the 20 nights before; and whether /ES has been Rising, Falling or Sideways. A wide night has tended to go before a wider day. Which way it moved has not told which way the day went |
 | **Dealer Positioning** | One row each for **$SPX, SPY, QQQ, $NDX** — price, gamma flip and distance to it, call and put walls, net gamma, and a pins-or-runs chip |
 | **Opportunity Board** | The six hottest names, with implied volatility and whether it is rising or falling, and a setup tag |
 | **Live Flow Alerts** | The newest unusual-options events. A row that names one contract can carry a bar under it: the estimated share of its volume that was bought (green), sold (red), or could not be told (grey) |
@@ -1718,7 +1719,8 @@ five coloured segments with a needle, and five lit regime panels.
 > Market Trend card and the Regime tile are built from regular-hours data, so
 > outside 08:30–15:00 CT they describe the last session, and each says so in its
 > corner (for example **AT WED CLOSE**, or **AS OF WED 14:56 CT** on the regime).
-> The sentiment score keeps updating, but on fewer inputs: breadth and put/call
+> The sentiment score keeps its closing reading until 03:00 CT, then updates again on
+> fewer inputs: breadth and put/call
 > have no live reading before the open, and VIX1D / VIX9D stop at 15:15 CT, so
 > they are left out rather than scored. Until the open it rests mostly on the
 > sector moves (thin extended-hours trading), rotation and VIX against its

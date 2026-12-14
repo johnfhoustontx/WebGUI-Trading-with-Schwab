@@ -98,6 +98,42 @@ def fetch_bars(symbol, *, period_days, frequency, end_ms=None, timeout=15.0):
         return None
 
 
+def _ask_schwab(endpoint, query, timeout):
+    """One ``/passthrough`` request's JSON object, or None. Never raises."""
+    try:
+        resp = _SESSION.get(f"{PROXY_URL}/passthrough",
+                            params={"endpoint": endpoint, "params": query}, timeout=timeout)
+        body = resp.json() if resp.status_code == 200 else None
+        return body if isinstance(body, dict) else None
+    except Exception:  # noqa: BLE001
+        log.warning("market %s fetch failed (%s)", endpoint, query, exc_info=True)
+        return None
+
+
+def fetch_window(symbol, start, end, *, timeout=20.0):
+    """Schwab's 5-minute candles for ``symbol`` between two aware instants,
+    extended hours included, or None when the fetch failed. Never raises.
+
+    For ``/ES`` this runs all night, with volume; a stock has none between 19:00
+    and 06:00 Central (measured 2026-12-13)."""
+    body = _ask_schwab("/pricehistory", (
+        f"symbol={symbol},frequencyType=minute,frequency=5,"
+        f"startDate={int(start.timestamp() * 1000)},endDate={int(end.timestamp() * 1000)},"
+        f"needExtendedHoursData=true"), timeout)
+    candles = (body or {}).get("candles")
+    return candles if isinstance(candles, list) else None
+
+
+def fetch_full_quote(symbol, *, timeout=8.0):
+    """Every block of Schwab's quote for ``symbol``, or None. Never raises.
+
+    The proxy's ``/quotes`` route asks for the ``quote`` block alone; the live
+    overnight price is in ``extended``. One symbol, no ``fields``: ``/passthrough``
+    splits its parameters on commas."""
+    block = (_ask_schwab("/quotes", f"symbols={symbol}", timeout) or {}).get(symbol)
+    return block if isinstance(block, dict) else None
+
+
 def fetch_daily(symbol, *, period_type="year", period=20, timeout=20.0):
     """Schwab's DAILY candles for ``symbol`` through the proxy's ``/pricehistory``,
     or None when the fetch failed. Never raises.

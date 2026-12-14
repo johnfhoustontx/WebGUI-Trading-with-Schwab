@@ -71,7 +71,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 <div class="titleblock">
   <div class="lockup"><svg class="mark" viewBox="0 0 64 64" width="34" height="34" aria-hidden="true"><rect x="5" y="30.75" width="54" height="2.5" rx="1.25" fill="#5d5294"/><path d="M20 11 L32 23 L44 11" fill="none" stroke="#5d5294" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 53 L32 41 L44 53" fill="none" stroke="#5d5294" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="word">NeuralStrike</span></div>
   <h1>User Guide</h1>
-  <div class="meta">NeuralStrike · Generated 2026-12-10</div>
+  <div class="meta">NeuralStrike · Generated 2026-12-14</div>
 </div>
 <div class="toc"><span class="toctitle">Contents</span><ul>
 <li><a href="#introduction">Introduction</a></li>
@@ -878,6 +878,10 @@ structure · what should I act on · what is being said.</em></p>
 <tr>
 <td><strong>Top strip</strong></td>
 <td>Three gauges, each a half dial of five coloured segments with a needle: <strong>Sentiment</strong> (Bearish … Bullish), <strong>Trend</strong> (Strong Down … Strong Up) and <strong>Momentum</strong> (Falling Fast … Rising Fast). Then <strong>Regime</strong>: five panels (Balanced, Whipsaw, Trending, Breakout, Stressed) with the current one lit, and a lit Trending panel green when the trend is up, red when it is down and grey when no direction is named; the light sweeps across all five when the page opens and when the regime changes, then settles. The W and M pointers on Sentiment and Trend are the week and month readings; hover a tile for the reading in words and numbers. The countdown to the close (a half day's early close on a half day) or the next open is at the very top right of every page, beside the market pill: Overnight, Pre-market, Market open, Post-market or Market closed. After Overnight, Post-market and Market closed the pill adds what starts next and when (<em>Overnight 20:00</em>, <em>Pre-market 03:00</em>, <em>Ends 19:00</em>); in Pre-market and Market open it adds nothing, because the countdown already counts to that open or close</td>
+</tr>
+<tr>
+<td><strong>Overnight</strong></td>
+<td>Shown from 20:00 to the open (Central), in the private app only: how far /ES, SPY and QQQ have moved since the close; whether the night's range is Quiet, Usual or Wide against the 20 nights before; and whether /ES has been Rising, Falling or Sideways. A wide night has tended to go before a wider day. Which way it moved has not told which way the day went</td>
 </tr>
 <tr>
 <td><strong>Dealer Positioning</strong></td>
@@ -2137,7 +2141,8 @@ five coloured segments with a needle, and five lit regime panels.</p>
 Market Trend card and the Regime tile are built from regular-hours data, so
 outside 08:30–15:00 CT they describe the last session, and each says so in its
 corner (for example <strong>AT WED CLOSE</strong>, or <strong>AS OF WED 14:56 CT</strong> on the regime).
-The sentiment score keeps updating, but on fewer inputs: breadth and put/call
+The sentiment score keeps its closing reading until 03:00 CT, then updates again on
+fewer inputs: breadth and put/call
 have no live reading before the open, and VIX1D / VIX9D stop at 15:15 CT, so
 they are left out rather than scored. Until the open it rests mostly on the
 sector moves (thin extended-hours trading), rotation and VIX against its

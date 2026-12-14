@@ -71,7 +71,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 <div class="titleblock">
   <div class="lockup"><svg class="mark" viewBox="0 0 64 64" width="34" height="34" aria-hidden="true"><rect x="5" y="30.75" width="54" height="2.5" rx="1.25" fill="#5d5294"/><path d="M20 11 L32 23 L44 11" fill="none" stroke="#5d5294" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 53 L32 41 L44 53" fill="none" stroke="#5d5294" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="word">NeuralStrike</span></div>
   <h1>Reference Guide</h1>
-  <div class="meta">NeuralStrike · Generated 2026-12-10</div>
+  <div class="meta">NeuralStrike · Generated 2026-12-14</div>
 </div>
 <div class="toc"><span class="toctitle">Contents</span><ul>
 <li><a href="#the-app-in-one-page">The app in one page</a><ul>
@@ -828,6 +828,41 @@ Bearish and at Rising. A gauge with <strong>no reading</strong> is drawn dimmed 
 never with a needle parked at one end.</p>
 <p><strong>Market Regime</strong> is a separate and independent read — the tape's own committed
 direction, not the composite's — which is why it sits at the far end.</p>
+<p><strong>The overnight line.</strong> From 20:00 to the open (Central) the private app shows one
+line under the gauges, here and on the Sentiment page. The gauges and the regime stay
+at the last close; this line says what has happened since.</p>
+<table>
+<thead>
+<tr>
+<th>Reading</th>
+<th>What it says</th>
+<th>What it has meant for the day</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Move</strong></td>
+<td>/ES, SPY and QQQ against their price at the close</td>
+<td>About where stocks would open. Nothing after that</td>
+</tr>
+<tr>
+<td><strong>Night's range</strong></td>
+<td>/ES high to low since 17:00, <strong>Quiet</strong>, <strong>Usual</strong> or <strong>Wide</strong> against the 20 nights before, each read to the same hour</td>
+<td>How far the day may travel, not which way: the middle day ranged 0.72% after a quiet night, 0.87% after a usual one and 1.03% after a wide one</td>
+</tr>
+<tr>
+<td><strong>Path</strong></td>
+<td><strong>Rising</strong>, <strong>Falling</strong> or <strong>Sideways</strong>: whether /ES has kept at least half of that range in one direction</td>
+<td>Nothing. After a move of 0.25% or more the session went the same way 37 times in 67</td>
+</tr>
+</tbody>
+</table>
+<p>Those figures are from 140 sessions, 26 May to 11 December 2026, read at 03:00. They
+are in-sample and nearly all from before stocks traded overnight. Into the Monday of
+the futures' expiry week there is no /ES move, because its prices step to the next
+contract that evening. A reading older than 20 minutes is greyed and says <strong>Not
+current</strong>. Nothing in the app is scored, alerted or traded from this line. Settings:
+<strong>Settings → Configuration → Overnight reading</strong>.</p>
 <p><strong>Hover a gauge</strong> for what the tile no longer prints: the reading in words, its
 numbers (the score and the Day, Week and Month values, or the three-session
 change), and a sentence on what it means. The Trend hover names the flight word
@@ -2529,7 +2564,7 @@ convention: 50 is neutral, 100 is strongly bullish.</p>
 </tr>
 <tr>
 <td>Composite refresh</td>
-<td><strong>Every 2 minutes</strong> during market hours. From the close until midnight Central before the next session the closing reading is kept; before the open it is read every 15 minutes</td>
+<td><strong>Every 2 minutes</strong> during market hours. From the close until 03:00 Central on the next trading day the closing reading is kept; before the open it is read every 15 minutes</td>
 </tr>
 <tr>
 <td>Trend refresh</td>

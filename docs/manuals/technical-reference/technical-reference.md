@@ -3042,6 +3042,38 @@ session), `--force` (a weekend or holiday), `--out DIR`, `--k 2,3,4`,
 `--horizons 5,15`. It exits **1** when nothing was measured (every symbol failed, or a
 trading day with no stored minute for any symbol — a dead collector).
 
+## The overnight reading
+
+**Files:** `services/market_svc/overnight.py` (the readings and the refresh),
+`compute.fetch_window` / `compute.fetch_full_quote`, `config/overnight.toml`,
+`webgui/pages/overnight_strip.py`, `tools/overnight_study.py`. Design:
+`docs/plans/2026-12-13-overnight-read-design.md`. Publishes `cache:market:overnight`,
+read by the Desk and the Sentiment page and by nothing else.
+
+| Figure | Formula | Source |
+|---|---|---|
+| `/ES` move | last finished bar's close ÷ the close of the bar ending at the previous session's own close − 1 | `/ES` five-minute bars, extended hours |
+| Stock move | the newer of the quote's two last trades (`quote`, `extended`) ÷ the stock's last session bar − 1 | `/passthrough` → `/quotes`; `/pricehistory` once a night |
+| `range_pct` | (highest high − lowest low since the 17:00 reopen) ÷ the reopen's first price | the `/ES` bars |
+| `range_word` | the share of the last `nights` (20) nights, each read to the same clock time, that were narrower: below `quiet_below` (0.333) Quiet, above `wide_above` (0.667) Wide, else Usual; none with fewer than `min_nights` (10) | |
+| `path` | Rising or Falling when the net move since the reopen is at least `share` (0.5) of `range_pct` and `min_move_pct` (0.10), else Sideways | |
+
+- **Why two trades.** `lastPrice` stays at the evening's last trade until about 02:30,
+  while `extended` is live; after 02:59 `extended` stops and `lastPrice` moves.
+- **The contract roll.** Schwab's `/ES` bars ignore the contract month and step to the
+  next contract `bars_roll_days` (4) days before expiry. Into that session there is no
+  `/ES` move.
+- **Why 17:00.** Every night's range and path start at the evening's reopen, so all are
+  the same length and on one contract. From the previous close, a night after a weekday
+  holiday would hold the holiday's own futures trading and read Wide for being longer.
+- **Holes.** A night missing its first or last 30 minutes is not one of the 20. With
+  tonight's bars more than 30 minutes behind there is no word, and `as_of` is the last
+  bar's end, so the page greys it.
+- **Cadence.** Every `refresh_min` (5) minutes, `settle_sec` (90) after the mark: one
+  bars request and one quote per stock, plus the 25 sessions before and each stock's
+  close once a night. A refresh with no bars publishes nothing. At the open the view is
+  replaced by `active: false`.
+
 ## Traded volume
 
 **Files:** `services/market_svc/volume_read.py` (pure: the figures, the sentences, when

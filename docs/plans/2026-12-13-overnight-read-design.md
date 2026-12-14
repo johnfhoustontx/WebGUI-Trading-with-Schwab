@@ -1,6 +1,8 @@
 # Overnight trend and regime: proposed scope
 
-**Status: proposed, 2026-12-13. Nothing is built.** All times are Central.
+**Status: approved 2026-12-14; slices 1 and 2 built the same day. Slice 3 is not
+started.** All times are Central. The figures below are the proposal's; "As built" at the
+end has the ones the app shows.
 
 ## What was asked
 
@@ -113,3 +115,35 @@ overnight, so no option is repriced from it.
 
 The `/ES` study was a one-off script. Slice 2 would keep it under `tools/`, so the table can
 be rerun once more nights with overnight stock trading exist.
+
+## As built, 2026-12-14
+
+**The night of 2026-12-13** (66 samples, 21:36 to 08:26) settled point 1 as far as one more
+Sunday night can. `lastPrice` came alive between 02:26 and 02:36; `$VIX` between 02:06 and
+02:16; `$VIX9D` and `$VIX3M` never before 08:26. XLI, XLY, XLP, XLB and XLC had no overnight
+price at all, so there is no sector line. An ordinary weeknight is still unseen, so the code
+does not use the clock: it takes the newer of the quote's two last trades.
+
+**Points 2 and 3** went as proposed: the Desk and the Sentiment page, and not the website.
+
+**The contract roll was worse than expected.** Over the weekend into expiry week Schwab's
+`/ES` bars step to the next contract: 7082.75 to 7163.50 on 2026-12-13, with SPY up about
+0.6%. The same step is in the bars on 2026-09-14. That night has no `/ES` move.
+
+**Range and path run from the 17:00 reopen, not the close.** The review found that a night
+measured from the close held all of a weekday holiday's futures trading, and so read Wide
+30 times in 30 on simulated Labor Day evenings. From the reopen every night is the same
+length and on one contract.
+
+**The study again**, with the service's own code (140 sessions, 2026-05-26 to 2026-12-11,
+read at 03:00):
+
+| The night was | Nights | Middle day's range | Wider than its 20-day median |
+|---|---:|---:|---:|
+| Quiet | 41 | 0.72% | 29% |
+| Usual | 38 | 0.87% | 45% |
+| Wide | 41 | 1.03% | 73% |
+
+Range against range is 0.44, and 0.29 with yesterday's held equal. Direction is 0.05, and
+after a move of 0.25% or more the day went the same way 37 times in 67 (55%). With 140
+sessions, anything within 0.17 of zero is what chance gives.

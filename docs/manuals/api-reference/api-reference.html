@@ -71,7 +71,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 <div class="titleblock">
   <div class="lockup"><svg class="mark" viewBox="0 0 64 64" width="34" height="34" aria-hidden="true"><rect x="5" y="30.75" width="54" height="2.5" rx="1.25" fill="#5d5294"/><path d="M20 11 L32 23 L44 11" fill="none" stroke="#5d5294" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 53 L32 41 L44 53" fill="none" stroke="#5d5294" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="word">NeuralStrike</span></div>
   <h1>API / Developer Reference</h1>
-  <div class="meta">NeuralStrike · Generated 2026-12-06</div>
+  <div class="meta">NeuralStrike · Generated 2026-12-14</div>
 </div>
 <div class="toc"><span class="toctitle">Contents</span><ul>
 <li><a href="#about-this-document">About this document</a><ul>
@@ -124,6 +124,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 <li><a href="#streaming-server-sent-events">Streaming (server-sent events)</a></li>
 <li><a href="#the-market-read-view">The Market read view</a></li>
 <li><a href="#the-fund-holdings-view">The fund holdings view</a></li>
+<li><a href="#the-overnight-view">The overnight view</a></li>
 <li><a href="#the-traded-volume-view">The traded volume view</a></li>
 </ul>
 </li>
@@ -1101,7 +1102,7 @@ side-effect commands older than <code>side_effect_max_sec</code> (180 s). A drop
 composite-only every 120 s, trend recompute gated to 15 min, rotation at startup.
 After the session close (<code>config/sentiment.toml [after_close] hold</code>, on by
 default) the composite view is republished unchanged with <code>held: true</code> until
-midnight Central before the next session, and the trend is not recomputed
+the next trading day's pre-market start (03:00 Central), and the trend is not recomputed
 outside the session.</p>
 <p><strong>Commands (<code>cmd:sentiment</code>):</strong></p>
 <table>
@@ -3513,6 +3514,20 @@ outside it, with ONE proxy <code>/quotes</code> request for every holding at onc
 <li>Switched off (<code>enabled = false</code>), the view is published once as <code>{enabled: false,
   funds: {}}</code> and the cards go.</li>
 </ul>
+<h2 id="the-overnight-view">The overnight view</h2>
+<p><strong><code>cache:market:overnight</code></strong> (<code>MarketOvernight</code>) is built by
+<code>services/market_svc/overnight.py</code>, every 5 minutes from 20:00 to the open:</p>
+<pre><code>{active, session, as_of, since, until, stale_after_sec, rolled,
+ moves: [{symbol, pct, at}], range_pct, range_word, nights, path}
+</code></pre>
+<ul>
+<li><code>active: false</code> is a reading taken down (the open, or the switch). A reader also
+  stops at <code>until</code>, so a service that died in the night leaves nothing up.</li>
+<li>Instants are unix seconds: <code>as_of</code> the last finished bar, <code>since</code> the close the
+  moves are measured from, <code>until</code> the open.</li>
+<li><code>rolled</code> nights carry no <code>/ES</code> entry in <code>moves</code>. <code>range_word</code> is null with too few
+  nights to compare.</li>
+</ul>
 <h2 id="the-traded-volume-view">The traded volume view</h2>
 <p><strong><code>cache:market:volume</code></strong> (<code>MarketVolume</code>) is built by
 <code>services/market_svc/volume_read.py</code>, every 5 minutes in the session and once for each
@@ -3696,6 +3711,7 @@ cache:market:dashboard                                        (MarketDashboard)
 cache:market:summary           events:market:summary          (MarketSummary)
 cache:market:read                                             (MarketRead - the Desk's seven readings)
 cache:market:volume                                           (MarketVolume - traded volume, also read by the market reports)
+cache:market:overnight                                        (MarketOvernight - the overnight line)
 cache:market:holdings                                         (MarketHoldings - the Macro Board's fund hover card)
 cache:news:feed                                               (headlines - every kind but the SEC ones)
 cache:news:feed_public                                        (public feeds only - a live-origin key)
