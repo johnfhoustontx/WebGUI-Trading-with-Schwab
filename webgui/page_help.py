@@ -1797,7 +1797,7 @@ pulls it *down*.
   Market Trend card all stay at the session's last reading, and each card says when
   it was taken (**AS OF MON 14:58 CT**, **AT MON CLOSE**). Nothing is scored on
   after-hours quotes. On a half day the session ends at the early close.
-- **Before the open** — from midnight Central on a trading day the score is
+- **Before the open** — from 3:00 Central on a trading day the score is
   live again, on fewer inputs: breadth, put/call, VIX1D and VIX9D have no live
   reading then, so they are left out rather than scored. The Market Trend card
   keeps the last session's close until the open.

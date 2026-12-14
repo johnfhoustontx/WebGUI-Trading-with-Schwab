@@ -268,7 +268,7 @@ side-effect commands older than `side_effect_max_sec` (180 s). A dropped
 composite-only every 120 s, trend recompute gated to 15 min, rotation at startup.
 After the session close (`config/sentiment.toml [after_close] hold`, on by
 default) the composite view is republished unchanged with `held: true` until
-midnight Central before the next session, and the trend is not recomputed
+the next trading day's pre-market start (03:00 Central), and the trend is not recomputed
 outside the session.
 
 **Commands (`cmd:sentiment`):**

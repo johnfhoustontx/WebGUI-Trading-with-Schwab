@@ -1731,7 +1731,7 @@ convention: 50 is neutral, 100 is strongly bullish.
 |---|---|
 | Service | `sentiment_svc` (:8210) |
 | Cache keys | `cache:sentiment:composite`, `:regime`, `:regime_history`, `:intraday_history`, `:sectors` |
-| Composite refresh | **Every 2 minutes** during market hours. From the close until midnight Central before the next session the closing reading is kept; before the open it is read every 15 minutes |
+| Composite refresh | **Every 2 minutes** during market hours. From the close until 03:00 Central on the next trading day the closing reading is kept; before the open it is read every 15 minutes |
 | Trend refresh | **Every 15 minutes** during market hours; kept at the close outside them |
 | Regime refresh | **Every 5 minutes** during market hours; holds the last read outside them, and the Regime tile says when it was read |
 | Intraday graphs | Recorded every 2 minutes, rolling last 5 trading days |

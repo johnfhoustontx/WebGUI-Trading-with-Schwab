@@ -87,12 +87,19 @@ def _session_close(ct):
 
 
 def live_window(now) -> bool:
-    """True from midnight Central on a trading day until that session's close:
-    the hours in which the composite is scored from live quotes (the premarket
-    read included). Outside it the closing reading is held - see
-    ``handlers._held_composite``."""
+    """True from the pre-market start (03:00 Central, ``[day_phases]
+    premarket_start`` in ``config/sessions.toml``) on a trading day until that
+    session's close: the hours in which the composite is scored from live
+    quotes. Outside it the closing reading is held - see
+    ``handlers._held_composite``.
+
+    Not from midnight, as it was until 2026-12-14: overnight Schwab leaves a
+    stock's ``lastPrice`` at the evening's last trade until about 02:30, so the
+    sector funds were scored on frozen prices as if they were live (measured on
+    the nights of 2026-12-06 and 2026-12-13)."""
     ct = _ct(now)
-    return mc.is_trading_day(ct.date()) and ct < _session_close(ct)
+    return (mc.is_trading_day(ct.date()) and ct.time() >= mc.day_phase_bounds()[0]
+            and ct < _session_close(ct))
 
 
 def last_session(now) -> str:

@@ -470,7 +470,8 @@ Detail: [development notes](docs/reference/webgui-dev-notes.md) (the NaN section
 - After the session close the composite and the trend are HELD at the last
   in-session reading (`handlers._held_composite`, `_trend_is_held`;
   `config/sentiment.toml [after_close]`), and the composite is live again from
-  midnight Central on a trading day. The sentiment gates end at
+  the pre-market start (03:00): until about 02:30 Schwab's `lastPrice` is the
+  evening's last trade, and the overnight price is in the `extended` block. The sentiment gates end at
   `session_close_on`, so a half day stops at its early close.
 - A session-scoped scorer gets ONE session (`_session_frame`);
   `calculate_ema_alignment` raises on a timeframe name it does not know.

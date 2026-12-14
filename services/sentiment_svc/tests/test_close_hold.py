@@ -1,6 +1,6 @@
 """The after-close hold: once a session has closed, the composite and the trend
-stay at its last reading until midnight Central before the next session
-(``config/sentiment.toml [after_close] hold``).
+stay at its last reading until the next trading day's pre-market start, 03:00
+Central (``config/sentiment.toml [after_close] hold``).
 
 Found 2026-11-30: forty-five minutes after the close the composite had moved
 4.76 to 4.67 and the trend 65 to 59, the trend under a label that read "AT MON
@@ -43,14 +43,28 @@ def test_rth_reads_a_naive_clock_as_central():
     assert scheduler._is_rth(dt.datetime(2026, 11, 30, 10, 0)) is True
 
 
-def test_live_window_runs_from_midnight_to_the_close_of_a_trading_day():
-    assert scheduler.live_window(_ct(2026, 11, 30, 0, 0)) is True      # premarket
+def test_live_window_runs_from_the_premarket_start_to_the_close_of_a_trading_day():
+    assert scheduler.live_window(_ct(2026, 11, 30, 3, 0)) is True      # premarket
     assert scheduler.live_window(_ct(2026, 11, 30, 14, 59)) is True
     assert scheduler.live_window(_ct(2026, 11, 30, 15, 0)) is False
     assert scheduler.live_window(_ct(2026, 11, 30, 23, 59)) is False
     assert scheduler.live_window(_ct(2026, 11, 28, 10, 0)) is False    # Saturday
     assert scheduler.live_window(_ct(2026, 11, 26, 10, 0)) is False    # Thanksgiving
     assert scheduler.live_window(_ct(2026, 11, 27, 12, 0)) is False    # half day
+
+
+def test_live_window_is_shut_overnight_while_stock_quotes_are_frozen():
+    # Schwab's lastPrice stays at the evening's last trade until about 02:30.
+    assert scheduler.live_window(_ct(2026, 12, 14, 0, 0)) is False
+    assert scheduler.live_window(_ct(2026, 12, 14, 2, 59)) is False
+
+
+def test_live_window_start_is_the_configured_premarket_start(monkeypatch):
+    import datetime as dt
+    monkeypatch.setattr(scheduler.mc, "day_phase_bounds",
+                        lambda: (dt.time(4, 0), dt.time(19, 0), dt.time(20, 0)))
+    assert scheduler.live_window(_ct(2026, 12, 14, 3, 30)) is False
+    assert scheduler.live_window(_ct(2026, 12, 14, 4, 0)) is True
 
 
 def test_last_session_names_the_session_that_last_closed():
