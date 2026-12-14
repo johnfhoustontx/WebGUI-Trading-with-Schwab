@@ -764,6 +764,31 @@ def daily_condor_due(now, ran_slots):
 # ── Scheduler loop ─────────────────────────────────────────────────────────
 POLL_INTERVAL_SEC = 30  # check the slot every 30s (mirrors the page's autoscan loop cadence)
 
+# A sleep shorter than this is stretched by one interval: the tick that asked
+# for it already stands for that boundary (a sleep can end a hair early).
+_MIN_TICK_SLEEP_SEC = 1.0
+
+
+def tick_sleep_sec(now, start_sec=None, interval=POLL_INTERVAL_SEC):
+    """Seconds to sleep so the next tick lands on ``start_sec`` of the minute
+    (or ``interval`` seconds after it).
+
+    The one-minute collection poll starts on the first tick of each minute, so
+    the tick's phase is the second the poll starts on. Sleeping a flat interval
+    left that phase wherever the last restart put it, and it drifted later all
+    day; on the days it fell in the first seconds of the minute Schwab refused
+    about twice as many chain requests (measured 2026-12-14). ``start_sec`` is
+    ``[collection] start_sec`` in config/marketdata.toml when not given, read on
+    every tick, so a saved change applies within a minute."""
+    if start_sec is None:
+        from shared import marketdata_config
+        start_sec = marketdata_config.poll_start_sec()
+    into = (now.second + now.microsecond / 1e6 - start_sec) % interval
+    wait = interval - into
+    if wait < _MIN_TICK_SLEEP_SEC:
+        wait += interval
+    return wait
+
 
 def launch_branches(running, branches, create_task):
     """Launch the tick's due (key, coro) branches as BACKGROUND tasks.
@@ -1621,4 +1646,4 @@ async def loop(bus):
         # Launch all DUE branches as keyed background tasks (bounded by the fixed
         # key set). The tick does NOT wait for them — see launch_branches.
         launch_branches(running, branches, asyncio.create_task)
-        await asyncio.sleep(POLL_INTERVAL_SEC)
+        await asyncio.sleep(tick_sleep_sec(_market_now()))

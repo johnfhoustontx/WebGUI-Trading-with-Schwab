@@ -942,7 +942,9 @@ Detail: [observability and performance](docs/reference/observability-and-perform
   proxy's access log before scheduling a new fan-out. It logs only failed
   requests unless `config/marketdata.toml [access_log] successes` is on. The one-minute poll's
   requests go first (`X-Priority`, a header, never a parameter); that lane is the
-  poll's alone.
+  poll's alone. The options scheduler ticks on a fixed second of the minute
+  (`[collection] start_sec`, `scheduler.tick_sleep_sec`), never a flat sleep: a
+  poll that starts in the minute's first seconds is refused about twice as often.
 - **The proxy can answer from memory** (`schwab-proxy/market_store.py`,
   `config/marketdata.toml`, shipped `mode = "shadow"`). A local answer is not a
   Schwab call. A chain is cut to a narrower window only between PLAIN requests. An

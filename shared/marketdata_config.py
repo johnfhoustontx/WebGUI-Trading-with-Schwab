@@ -42,7 +42,8 @@ DEFAULTS = {
     "collection": {"tail_interval_min": 1, "fresh_max_age_sec": 20,
                    "max_gamma_ratio": 10.0, "carry_slack_sec": 30,
                    "cap_refetch_max": 8, "empty_retry_min": 60,
-                   "traded_premium": False, "traded_premium_late_sec": 90},
+                   "traded_premium": False, "traded_premium_late_sec": 90,
+                   "start_sec": 15},
     # The proxy's request gate (schwab-proxy/rate_gate.py): how many requests
     # the one-minute collection poll may send ahead of a waiting ordinary one
     # before an ordinary one goes. 0 = no lane, arrival order.
@@ -132,6 +133,24 @@ def store_on(name: str) -> bool:
         return False
     got = load().get(name)
     return isinstance(got, dict) and got.get("enabled") is True
+
+
+#: The options scheduler looks twice a minute, so a start second names one
+#: start a minute only below this.
+POLL_START_SEC_LIMIT = 30
+
+
+def poll_start_sec() -> int:
+    """The second of each minute the options scheduler's tick, and so the
+    one-minute collection poll, starts on. A whole number from 0 to 29; anything
+    else is the built-in value."""
+    default = DEFAULTS["collection"]["start_sec"]
+    v = section("collection")["start_sec"]
+    if isinstance(v, float):
+        if not v.is_integer():
+            return default
+        v = int(v)
+    return v if 0 <= v < POLL_START_SEC_LIMIT else default
 
 
 def today_bar() -> str:

@@ -3212,6 +3212,15 @@ _MARKETDATA = ConfigFile(
                   "log. New volume first seen more than this long after the "
                   "symbol's previous reading is counted as priced late.",
                   **{**_SEC, "min": 30}, max=600),
+            Field("collection.start_sec",
+                  "Second of the minute the collector starts on",
+                  "The options service looks at its schedule on this second of "
+                  "every minute, and again 30 seconds later, so this is when "
+                  "the one-minute collection starts. Keep it clear of the "
+                  "first seconds of the minute: on days it started at second "
+                  "2, Schwab refused about twice as many chain requests. "
+                  "Applies within a minute.",
+                  kind="int", unit="seconds", min=0, max=29),
         )),
     ),
 )

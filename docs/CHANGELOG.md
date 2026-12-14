@@ -4,7 +4,21 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-14 (**An overnight line on the Desk and the Sentiment page, and the closing score held until 03:00.**)
+**Last updated:** 2026-12-14 (**The one-minute collection starts on a fixed second of the minute.**)
+
+- **What was seen.** Broken lines on Net Premium: SPY, QQQ and $SPX were each missing 4 or
+  5 one-minute readings by 10:27. Schwab had refused those chain requests (429), and the
+  chart does not draw across a minute it has no reading for.
+- **Why.** The options scheduler slept a flat 30 seconds, so the second the poll started on
+  was wherever the last restart left it. On the three sessions it started at second 2
+  (Dec 7, 11, 14) Schwab refused 198, 223 and 148-by-10:27 requests; on the five it started
+  at second 12 or later, 54 to 98.
+- **The change.** Each tick now sleeps to `[collection] start_sec` in
+  `config/marketdata.toml` (15 as shipped, 0 to 29; Settings → Configuration → Local market data),
+  read on every tick. Not yet seen running on prod
+  ([the measurement](reference/observability-and-performance.md)).
+
+**Prior —** 2026-12-14 (**An overnight line on the Desk and the Sentiment page, and the closing score held until 03:00.**)
 
 - **The sentiment score keeps the closing reading until 03:00**, not midnight. Until about
   02:30 Schwab's last price for a stock is the evening's last trade, so the sector funds

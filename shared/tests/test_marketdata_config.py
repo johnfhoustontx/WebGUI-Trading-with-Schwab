@@ -323,3 +323,20 @@ def test_the_late_step_is_a_setting(monkeypatch):
     for bad in ("90", True, float("nan"), -1, _MISSING):
         _with(monkeypatch, "collection", "traded_premium_late_sec", bad)
         assert mc.section("collection")["traded_premium_late_sec"] == 90
+
+
+# ---- the second of the minute the poll starts on --------------------------------
+
+def test_the_poll_start_second_is_a_setting(monkeypatch):
+    assert mc.poll_start_sec() == 15
+    _with(monkeypatch, "collection", "start_sec", 20)
+    assert mc.poll_start_sec() == 20
+    _with(monkeypatch, "collection", "start_sec", 0)
+    assert mc.poll_start_sec() == 0
+
+
+def test_a_start_second_the_scheduler_cannot_keep_reads_as_the_default(monkeypatch):
+    # The scheduler looks twice a minute, so only 0..29 names one start a minute.
+    for bad in (30, 45, 60, -1, "15", True, float("nan"), 12.5, _MISSING):
+        _with(monkeypatch, "collection", "start_sec", bad)
+        assert mc.poll_start_sec() == 15, bad

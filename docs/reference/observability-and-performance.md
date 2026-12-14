@@ -187,6 +187,33 @@ every poll. The news feed views are built that way and take "updated at" from
 the `{key}:ts` side key (`bus_client.read_meta`, what `ui_kit.header(view=)`
 draws); the payload envelope's own `ts` means "last changed".
 
+**The one-minute poll starts on a fixed second of the minute (2026-12-14).** The
+options scheduler used to sleep a flat 30 seconds, so the second its tick fell on,
+and with it the second the poll started on, was wherever the last restart left it,
+drifting about 10 seconds later through a session. Measured on prod from the
+proxy's journal (refusals 08:30 to 15:00 CT) against the collector's own
+`Polling GEX history` line at 09:35:
+
+| Session | Poll starts at second | Schwab 429s |
+|---|---|---|
+| Dec 3 | 12 | 71 |
+| Dec 4 | 17 | 54 |
+| Dec 7 | 02 | 198 |
+| Dec 8 | 26 | 83 |
+| Dec 9 | 13 | 84 |
+| Dec 10 | 13 | 98 |
+| Dec 11 | 02 | 223 |
+| Dec 14 | 02 | 148 by 10:27 |
+
+On the three second-02 days most refusals fell in the first 10 seconds of the
+minute and on five-minute marks; on the others, 10 to 30 seconds in. Request
+volume was flat (about 56,000 calls a day) and no deploy or setting explained it.
+What the poll collides with on the minute was NOT identified: the proxy logs only
+failed requests. Each refusal is one symbol's minute lost, which the Net Premium
+chart draws as a break in that line. The fix is `scheduler.tick_sleep_sec`: each
+tick sleeps to `[collection] start_sec` (15 as shipped, 0 to 29) or 30 seconds
+after it. The remaining 50 to 100 refusals a session are not addressed by it.
+
 **Every service shares the proxy's 5 req/s, so a scheduled chain burst must stay
 off the quarter hours (2026-09-16).** The 1-min GEX poll fetches ~92 chains in
 ~30 s on a quiet minute, and anything else fetching chains in the same minute

@@ -914,3 +914,67 @@ def test_the_intraday_branch_records_in_its_own_try():
     assert "run_in_executor(None, scalp_intraday_call.run_scheduled, bus, slot, at)" in seg
     assert "except Exception" in seg
     assert 'branches.append(("scalp_intraday"' in src
+
+
+# ── The tick lands on a fixed second of the minute ──────────────────────────
+# The one-minute poll starts on the first tick of each minute. The tick's phase
+# used to be whatever second the service was restarted on, and on the days it
+# fell in the first seconds of the minute Schwab refused twice as many chain
+# requests (measured 2026-12-14: 198 / 223 refusals on the days it started at
+# second 2, 54 to 98 on the days it started at second 12 or later).
+
+def _second(second, micro=0):
+    return dt.datetime(2026, 12, 14, 9, 40, second, micro, tzinfo=_CT)
+
+
+def _lands_on(now, wait):
+    """Second of the minute (to the microsecond) that a sleep of ``wait`` ends on."""
+    end = now + dt.timedelta(seconds=wait)
+    return round(end.second + end.microsecond / 1e6, 3)
+
+
+def test_the_next_tick_lands_on_the_start_second_whatever_second_it_is_now():
+    for second in (0, 2, 14, 16, 29, 31, 44, 46, 59):
+        now = _second(second, 250000)
+        wait = scheduler.tick_sleep_sec(now, start_sec=15)
+        assert _lands_on(now, wait) in (15.0, 45.0), second
+        assert 0 < wait <= scheduler.POLL_INTERVAL_SEC + 1, second
+
+
+def test_a_tick_on_the_start_second_waits_one_whole_interval():
+    assert scheduler.tick_sleep_sec(_second(15), start_sec=15) == 30
+    assert scheduler.tick_sleep_sec(_second(45), start_sec=15) == 30
+
+
+def test_a_tick_a_moment_early_does_not_tick_again_at_once():
+    # A sleep that ends a hair before its second must not be followed by a
+    # near-zero sleep: that tick already did the work of this boundary.
+    now = _second(14, 999500)
+    wait = scheduler.tick_sleep_sec(now, start_sec=15)
+    assert _lands_on(now, wait) == 45.0
+
+
+def test_the_first_tick_of_every_minute_is_the_start_second():
+    # Walk the loop's own arithmetic for five minutes from a restart at second 2:
+    # after the first sleep, the first tick inside each minute is at second 15.
+    now = _second(2)
+    now += dt.timedelta(seconds=scheduler.tick_sleep_sec(now, start_sec=15))
+    firsts = {}
+    for _ in range(10):
+        firsts.setdefault(now.minute, now.second)
+        now += dt.timedelta(seconds=scheduler.tick_sleep_sec(now, start_sec=15))
+    assert set(firsts.values()) == {15}
+
+
+def test_the_start_second_comes_from_the_setting(monkeypatch):
+    from shared import marketdata_config
+    monkeypatch.setattr(marketdata_config, "poll_start_sec", lambda: 20)
+    now = _second(3)
+    assert _lands_on(now, scheduler.tick_sleep_sec(now)) == 20.0
+
+
+def test_the_loop_sleeps_to_the_start_second():
+    import inspect
+    src = inspect.getsource(scheduler.loop)
+    assert "asyncio.sleep(tick_sleep_sec(_market_now()))" in src
+    assert "asyncio.sleep(POLL_INTERVAL_SEC)" not in src

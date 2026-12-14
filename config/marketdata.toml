@@ -108,6 +108,14 @@ traded_premium = false
 # seen more than this many seconds after the symbol's previous reading is
 # counted as priced late. 90 = more than one poll minute.
 traded_premium_late_sec = 90
+# The second of each minute the options service's scheduler looks at its slots,
+# and so the second the one-minute poll starts on (it looks again 30 seconds
+# later). Before this the second was wherever the last restart left it. On the
+# days it fell at second 2, Schwab refused about twice as many chain requests
+# (198 and 223 a session against 54 to 98 on days it started at second 12 or
+# later, measured 2026-12-14). A whole number from 0 to 29; anything else is
+# read as 15. Applies within a minute, no restart.
+start_sec = 15
 
 [limiter]
 # Every Schwab market-data call the proxy sends is spaced 0.2 seconds apart, 5 a
