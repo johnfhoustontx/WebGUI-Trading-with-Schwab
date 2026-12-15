@@ -70,6 +70,46 @@ def test_send_lights_only_on_a_live_passed_preview(ticket, quote, now, ready, sa
     assert got is ready and said in why
 
 
+# ── a passed Preview opens the confirm itself (2026-12-15) ──────────────────
+_PASSED = {"ticket_id": "t1", "status": "previewed", "expires_epoch": 100,
+           "contracts": 2, "limit": 1.5, "alias": "Individual", "symbol": "SPY",
+           "messages": ["Order may be filled at a different price", "  "]}
+
+
+def test_a_passed_live_preview_offers_the_send_once():
+    assert so.offers_send(_PASSED, QUOTE, 50, offered=None)
+    # Cancelled once: the Send button is left to reopen it, never a second pop-up.
+    assert not so.offers_send(_PASSED, QUOTE, 50, offered="t1")
+    # A new preview is a new ticket and is offered again.
+    assert so.offers_send({**_PASSED, "ticket_id": "t2"}, QUOTE, 50, offered="t1")
+
+
+@pytest.mark.parametrize("ticket, quote, now", [
+    ({**_PASSED, "status": "refused"}, QUOTE, 50),          # Schwab refused it
+    ({**_PASSED, "status": "sending"}, QUOTE, 50),          # already on its way
+    (_PASSED, {**QUOTE, "mode": "preview"}, 50),             # live orders are off
+    (_PASSED, {**QUOTE, "in_session": False}, 50),           # the market is shut
+    (_PASSED, QUOTE, 100),                                   # the preview expired
+    (None, QUOTE, 50),
+])
+def test_nothing_pops_up_unless_the_order_could_be_sent(ticket, quote, now):
+    assert not so.offers_send(ticket, quote, now, offered=None)
+
+
+def test_the_confirm_names_the_order_and_carries_schwabs_warnings():
+    body, warnings = so.confirm_lines(_PASSED, {**QUOTE, "idea_label": "Bull Call Spread"})
+    assert body == ("2 x SPY Bull Call Spread at 1.50 limit, to the Individual. "
+                    "This places a real order.")
+    assert warnings == ["Order may be filled at a different price"]   # blanks dropped
+    assert so.confirm_lines({**_PASSED, "messages": None}, QUOTE)[1] == []
+
+
+def test_the_page_offers_the_send_when_the_preview_lands():
+    """The ticket watcher, not a click, opens the confirm after a passed preview."""
+    tick = SRC[SRC.index("def _tick"):SRC.index("limit_in.on_value_change")]
+    assert "offers_send(" in tick and "_ask_send(" in tick
+
+
 def test_a_sent_ticket_locks_the_page_and_is_followed_until_final():
     assert so.locked({"status": "sent"}) and so.locked({"status": "unknown"})
     assert not so.locked({"status": "previewed"}) and not so.locked(None)

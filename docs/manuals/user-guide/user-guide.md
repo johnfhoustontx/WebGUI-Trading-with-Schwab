@@ -2295,11 +2295,14 @@ depends on the far leg's volatility at the near expiry*: no fixed number exists.
 1. **Preview**: Schwab checks the order and places nothing. Its answer (and any
    warnings) shows under *Schwab's answer*. A preview is good for **2 minutes**;
    changing the limit, the size or the account drops it.
-2. **Send**: lit only after a passed preview, in **live** mode, in the regular
-   session (08:30–15:00 CT). The first send of each day in each browser asks
-   for your **authenticator code** (another device, or a new sign-in, asks for
-   its own); then a last confirmation says *This places a real
-   order*.
+2. **Send order**: when the preview passes, in **live** mode, in the regular
+   session (08:30–15:00 CT), the last confirmation opens **by itself**: the size,
+   the trade, the limit and the account, Schwab's preview warnings, and *This
+   places a real order*. **Send order** places it; **Cancel** closes it without
+   sending, and the ticket's **Send** button opens it again while the preview is
+   still good. The first send of each day in each browser asks for your
+   **authenticator code** first (another device, or a new sign-in, asks for its
+   own). Outside live mode or the session nothing opens, and the page says why.
 3. The page follows the order (*Sent to Schwab: order …*, with Schwab's status)
    every 5 seconds until it is filled, cancelled or rejected.
 

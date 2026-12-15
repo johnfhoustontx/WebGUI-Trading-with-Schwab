@@ -20,8 +20,10 @@ will send is worked out here with the SAME pure builder it uses
 3. **Send**: lit only while a passed preview is younger than its time limit,
    live orders are on and the regular session is open. It asks for the
    authenticator code when ``live_unlock.needed()`` says so, then a final
-   confirm that names the size, the account and the limit, and only then
-   enqueues ``place``. The service sends the order it STORED at the preview,
+   confirm that names the size, the account and the limit and carries Schwab's
+   preview messages, and only then enqueues ``place``. A passed preview opens
+   that step BY ITSELF, once per ticket (``offers_send``), so Preview then
+   *Send order* is the whole path; cancelled, the Send button reopens it. The service sends the order it STORED at the preview,
    never one from this page.
 4. **Cancel** (Phase 3): while Schwab has not said the sent order is done, a
    confirm enqueues ``cancel``; the service asks Schwab first and cancels only
@@ -171,6 +173,27 @@ def send_ready(ticket, quote, now):
     return True, ""
 
 
+def offers_send(ticket, quote, now, offered) -> bool:
+    """True when a preview that has just passed should open the Send step by
+    itself: the order could be sent now (``send_ready``) and this ticket has not
+    been offered already. ``offered`` is the ticket id last offered; a cancelled
+    offer is never pushed again, the Send button reopens it."""
+    return (send_ready(ticket, quote, now)[0]
+            and ticket.get("ticket_id") is not None
+            and ticket.get("ticket_id") != offered)
+
+
+def confirm_lines(ticket, quote):
+    """``(sentence, warnings)`` for the final confirm: what is sent, and Schwab's
+    messages from the preview, so a warning is read before the click that sends."""
+    q = quote or {}
+    name = trade_name(q.get("idea_label"), q.get("symbol") or ticket.get("symbol"))
+    body = (f"{ticket['contracts']} x {name} at {fmt.price(ticket['limit'])} limit, "
+            f"to the {ticket['alias']}. This places a real order.")
+    warnings = [str(m).strip() for m in ticket.get("messages") or () if str(m).strip()]
+    return body, warnings
+
+
 def status_text(ticket) -> str:
     if not isinstance(ticket, dict):
         return ""
@@ -274,7 +297,7 @@ def _ticket_page(view_id: str, source: dict, client: str) -> None:
     quote_view = _view(live_order.quote_key(view_id))
     st = {"quote": None, "ticket": None, "ticket_view": None, "quote_ver": None,
           "ticket_ver": None, "risk_cls": RISK_CLASS["ok"], "last_status": 0.0,
-          "seeded": False}
+          "seeded": False, "offered": None}
     aliases = live_orders_config.aliases()
 
     with ui.column().classes(f"{_t.CARD} w-full gap-2"):
@@ -337,6 +360,8 @@ def _ticket_page(view_id: str, source: dict, client: str) -> None:
         code_error = ui.label("").classes(f"text-sm {_t.TXT_NEG}")
     send_dlg = kit.confirm("Send this order?", "", confirm_text="Send order",
                            on_confirm=lambda: _place(), danger=True)
+    with send_dlg.content:
+        send_warnings = ui.column().classes("w-full gap-0")
     cancel_dlg = kit.confirm("Cancel this order?", "Schwab is asked to cancel the "
                              "opening order. If it has already filled, nothing changes: "
                              "its exits are then managed in ThinkorSwim.",
@@ -515,12 +540,14 @@ def _ticket_page(view_id: str, source: dict, client: str) -> None:
         _ask_confirm()
 
     def _ask_confirm():
-        t = st["ticket"]
-        q = st["quote"] or {}
-        name = trade_name(q.get("idea_label"), q.get("symbol") or t.get("symbol"))
-        send_dlg.body.text = (f"{t['contracts']} x {name} "
-                              f"at {fmt.price(t['limit'])} limit, to the {t['alias']}. "
-                              "This places a real order.")
+        body, warnings = confirm_lines(st["ticket"], st["quote"])
+        send_dlg.body.text = body
+        send_warnings.clear()
+        with send_warnings:
+            if warnings:
+                ui.label("Schwab's preview said:").classes(f"text-sm {_t.LABEL}")
+            for m in warnings:
+                ui.label(m).classes(f"text-sm {_t.TXT_WARN}")
         send_dlg.open()
 
     def _check_code():
@@ -576,6 +603,11 @@ def _ticket_page(view_id: str, source: dict, client: str) -> None:
                     _release(preview_btn)
                     _release(cancel_btn)
                     _paint_ticket()
+                    # A passed preview opens the Send step itself: the code (once
+                    # a day), then the confirm. Once per ticket.
+                    if offers_send(got, st["quote"], time.time(), st["offered"]):
+                        st["offered"] = got["ticket_id"]
+                        _ask_send()
             t = st["ticket"]
             now = time.time()
             if still_working(t) and now - st["last_status"] >= live_orders_config.status_poll_sec():

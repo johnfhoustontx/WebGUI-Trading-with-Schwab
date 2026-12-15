@@ -1572,9 +1572,10 @@ engine's positions live on **Paper Account**.
   outside does not): the live price, a **Limit**, **Contracts** (opens at the most
   that risk at most $1,000; more is allowed, in the warning colour, up to 50
   contracts and $5,000) and the **Account** by name. **Preview** asks Schwab to
-  check the order and places nothing; **Send** then places it, in the regular
-  session only, after your authenticator code once a day in each browser and
-  a last confirm. A
+  check the order and places nothing; when it passes, the last confirm opens
+  by itself (after your authenticator code, once a day in each browser) with
+  Schwab's warnings, and **Send order** places it, in the regular session only.
+  **Cancel** there leaves **Send** on the ticket to reopen it. A
   spread goes in without its stop (Schwab refuses one on a spread): set the stop
   in ThinkorSwim. While the opening order is still working the ticket offers
   **Cancel order**, and its *Today's live orders* button lists every order sent

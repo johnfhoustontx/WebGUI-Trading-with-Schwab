@@ -4,7 +4,21 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-15 (**The trade idea never posts a trade that can lose more than $1,500 a contract.**)
+**Last updated:** 2026-12-15 (**Send Live Order: a passed Preview opens the confirm by itself, one click fewer.**)
+
+- **Why.** Sending took Preview, Send (which only opened the confirm) and Send order.
+- **What.** When this ticket's preview passes and the order could be sent (live
+  mode, regular session, preview not expired), the page opens the Send step itself
+  (the authenticator code once a day, then the confirm), once per ticket
+  (`send_order.offers_send`). The confirm now carries Schwab's preview messages
+  (`confirm_lines`), so a warning is read before the sending click. Cancel leaves
+  the Send button to reopen it. The service's checks are unchanged: it sends only
+  the stored, previewed ticket, once, with the signed unlock proof.
+- Checked on the local page harness with a fake service: Preview → confirm opened
+  with the warning; Cancel did not reopen it; Send reopened it; Send order sent one
+  `place`. User Guide and the Paper Ledger's page help updated.
+
+**Prior —** 2026-12-15 (**The trade idea never posts a trade that can lose more than $1,500 a contract.**)
 
 - **Why.** The hourly idea picked from the scan with no cost limit; long calls and puts
   often cost $15-$33 a share, over the operator's $1,500 per-trade limit, and each
