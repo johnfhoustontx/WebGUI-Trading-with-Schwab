@@ -156,3 +156,31 @@ def test_snapshot_page_url_takes_an_https_address_and_refuses_the_rest(
         assert sw.snapshot_page_url() == default, bad
     _use(monkeypatch, tmp_path / "missing.toml")
     assert sw.snapshot_page_url() == default
+
+
+# ── [trade_idea]: the posted idea's risk cap ────────────────────────────────
+def test_the_shipped_trade_idea_cap_is_1500():
+    assert sw.trade_idea_settings() == {"max_risk": 1500.0}
+
+
+def test_trade_idea_cap_defaults_when_the_section_is_missing(tmp_path, monkeypatch):
+    _use(monkeypatch, tmp_path / "missing.toml")
+    assert sw.trade_idea_settings() == {"max_risk": 1500.0}
+
+
+def test_trade_idea_cap_reads_the_file_and_zero_is_off(tmp_path, monkeypatch):
+    f = tmp_path / "notify.toml"
+    f.write_text("[trade_idea]\nmax_risk = 900\n")
+    _use(monkeypatch, f)
+    assert sw.trade_idea_settings() == {"max_risk": 900.0}
+    f.write_text("[trade_idea]\nmax_risk = 0\n")
+    _use(monkeypatch, f)
+    assert sw.trade_idea_settings() == {"max_risk": 0.0}
+
+
+def test_trade_idea_cap_refuses_bad_values(tmp_path, monkeypatch):
+    f = tmp_path / "notify.toml"
+    for bad in ('"1500"', "true", "-5", "nan", "100001"):
+        f.write_text(f"[trade_idea]\nmax_risk = {bad}\n")
+        _use(monkeypatch, f)
+        assert sw.trade_idea_settings() == {"max_risk": 1500.0}, bad

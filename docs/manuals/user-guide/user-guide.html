@@ -71,7 +71,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 <div class="titleblock">
   <div class="lockup"><svg class="mark" viewBox="0 0 64 64" width="34" height="34" aria-hidden="true"><rect x="5" y="30.75" width="54" height="2.5" rx="1.25" fill="#5d5294"/><path d="M20 11 L32 23 L44 11" fill="none" stroke="#5d5294" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 53 L32 41 L44 53" fill="none" stroke="#5d5294" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="word">NeuralStrike</span></div>
   <h1>User Guide</h1>
-  <div class="meta">NeuralStrike · Generated 2026-12-14</div>
+  <div class="meta">NeuralStrike · Generated 2026-12-15</div>
 </div>
 <div class="toc"><span class="toctitle">Contents</span><ul>
 <li><a href="#introduction">Introduction</a></li>
@@ -3336,7 +3336,13 @@ something to measure.</p>
 Telegram and the public site). While <strong>Book the posted ideas</strong> is on (Settings →
 Configuration → <em>Trade ideas in the Paper Ledger</em>; it ships on), each idea that is
 posted is also booked here as a row tagged <strong>Trade idea</strong>, so the ideas are measured
-by the same books as everything else. These rows behave differently from yours:</p>
+by the same books as everything else. No idea that could lose more than <strong>$1,500 a
+contract</strong> is posted (Settings → Configuration → <em>Push notifications</em> → <em>Most an idea
+may lose</em>; 0 turns it off). When the best idea is over that, the app posts the
+best graded trade under it on the same stock and in the same direction instead,
+or failing that the next-best idea under it on any stock; with none, nothing posts
+that hour and the reason says <em>nothing under the $1,500 risk cap</em>. The shadow ideas
+are held to the same limit. These rows behave differently from yours:</p>
 <ul>
 <li><strong>Booked as posted.</strong> One contract (the <em>Contracts per idea</em> setting), at the
   idea's own entry price, which already includes the commission for opening and

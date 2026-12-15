@@ -1529,7 +1529,11 @@ engine's positions live on **Paper Account**.
   these limits allow when that is fewer.
 - **Trade ideas live here too.** While **Book the posted ideas** is on (Settings
   -> Configuration), each trade idea is booked into this ledger as it is
-  posted, tagged **Trade idea** beside the symbol. It books the number of
+  posted, tagged **Trade idea** beside the symbol. No idea that could lose
+  more than $1,500 a contract is posted or booked (*Most an idea may lose*,
+  Settings -> Configuration; shadow ideas too): one over it is swapped for the
+  best graded trade under it on the same stock and direction, else the
+  next-best idea under it. It books the number of
   contracts **Send Live Order** would open at for the same trade (the most whose
   max loss is $1,000 or less; 1 when one contract risks more), so this book and
   your live trades match. They sit in the **Trade ideas** frame. Idea rows are

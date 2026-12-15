@@ -86,6 +86,14 @@ status_clock_warn_hours = 6    # the Status page's sign-in clock turns yellow un
 failure_repeat_hours = 6       # one alert per failing unit per this many hours (a job on a
                                # 15-minute timer would otherwise alert four times an hour)
 
+# The trade idea ([channels.trade_idea]) and the shadow ideas. Read on each run.
+[trade_idea]
+max_risk = 1500.0              # the most an idea may lose per contract, commission included
+                               # (a debit trade's cost; a credit spread's width less its
+                               # credit). An idea over it is swapped for a graded trade
+                               # under it on the same stock and direction, else the
+                               # next-best idea under it; none = no post. 0 = off.
+
 # A Telegram or Discord message the service refuses with 429 (too many messages)
 # or a 5xx is sent once more, after the wait the service asks for, when that wait
 # is no longer than this. A longer wait, or 0 here, means no second try; either

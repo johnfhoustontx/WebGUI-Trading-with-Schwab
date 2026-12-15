@@ -41,6 +41,11 @@ _SEND_RANGES = {"retry_max_wait_sec": (0, 30)}
 _SIGNALS_DEFAULTS = {"image": True}
 # [market_snapshot]: the caption's link to the Sentiment page. "" = the app's.
 _SNAPSHOT_DEFAULTS = {"page_url": ""}
+# [trade_idea]: the most a posted (or shadow) trade idea may lose per contract;
+# an idea over it is swapped within the scan (services/options_svc/trade_idea.py
+# pick_within_risk). 0 = off. Mirrors trade_idea.DEFAULT_MAX_RISK.
+_TRADE_IDEA_DEFAULTS = {"max_risk": 1500.0}
+_MAX_RISK_CEILING = 100000.0
 
 
 def _make_loader(path):
@@ -49,7 +54,8 @@ def _make_loader(path):
                               "system": dict(_SYSTEM_DEFAULTS),
                               "send": dict(_SEND_DEFAULTS),
                               "signals": dict(_SIGNALS_DEFAULTS),
-                              "market_snapshot": dict(_SNAPSHOT_DEFAULTS)},
+                              "market_snapshot": dict(_SNAPSHOT_DEFAULTS),
+                              "trade_idea": dict(_TRADE_IDEA_DEFAULTS)},
                        label="notify.toml")
 
 
@@ -166,4 +172,20 @@ def site_settings() -> dict:
         v = block.get(key)
         if isinstance(v, int) and not isinstance(v, bool) and lo <= v <= hi:
             out[key] = v
+    return out
+
+
+def trade_idea_settings() -> dict:
+    """``{"max_risk"}``: the trade idea's risk cap in dollars per contract, 0 =
+    off. A value that is not a number from 0 to 100,000 reads as the default;
+    never raises. Read at run time, so a change applies from the next idea."""
+    out = dict(_TRADE_IDEA_DEFAULTS)
+    try:
+        block = _load().get("trade_idea")
+    except Exception:  # noqa: BLE001
+        return out
+    v = block.get("max_risk") if isinstance(block, dict) else None
+    if isinstance(v, (int, float)) and not isinstance(v, bool) \
+            and 0 <= v <= _MAX_RISK_CEILING:     # NaN fails both comparisons
+        out["max_risk"] = float(v)
     return out

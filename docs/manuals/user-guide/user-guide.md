@@ -2869,7 +2869,13 @@ Paper Account.
 Telegram and the public site). While **Book the posted ideas** is on (Settings →
 Configuration → *Trade ideas in the Paper Ledger*; it ships on), each idea that is
 posted is also booked here as a row tagged **Trade idea**, so the ideas are measured
-by the same books as everything else. These rows behave differently from yours:
+by the same books as everything else. No idea that could lose more than **$1,500 a
+contract** is posted (Settings → Configuration → *Push notifications* → *Most an idea
+may lose*; 0 turns it off). When the best idea is over that, the app posts the
+best graded trade under it on the same stock and in the same direction instead,
+or failing that the next-best idea under it on any stock; with none, nothing posts
+that hour and the reason says *nothing under the $1,500 risk cap*. The shadow ideas
+are held to the same limit. These rows behave differently from yours:
 
 - **Booked as posted.** One contract (the *Contracts per idea* setting), at the
   idea's own entry price, which already includes the commission for opening and

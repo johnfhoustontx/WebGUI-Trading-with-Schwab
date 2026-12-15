@@ -196,3 +196,13 @@ def test_due_when_the_scan_version_moves():
     assert scheduler.idea_shadow_due(8, 7)
     assert not scheduler.idea_shadow_due(7, 7)
     assert not scheduler.idea_shadow_due(None, None)
+
+
+def test_the_shadow_reads_the_trade_ideas_risk_cap_from_config(ledger, monkeypatch):
+    from shared.notify import switches
+    monkeypatch.setattr(switches, "trade_idea_settings", lambda: {"max_risk": 400.0})
+    bus = _bus_after_one_scan()
+    bus.caches["cache:options:scan"] = scan(directional=[_HOURLY, call()])
+    res = handlers.run_idea_shadow(bus, now=NOW)
+    # NVDA's call risks $410.65: over a $400 cap, so nothing is booked.
+    assert res["reason"] == "over the $400 risk cap" and _shadow_rows(ledger) == []

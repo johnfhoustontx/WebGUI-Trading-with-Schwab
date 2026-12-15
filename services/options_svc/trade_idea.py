@@ -50,6 +50,11 @@ DEFAULT_MAX_AGE_MIN = 45
 #: were scanned, and gone before a reader of the post could act on them.
 DEFAULT_MIN_DTE = 1
 
+#: The most a posted idea may lose per contract, commission included: the
+#: operator's own per-trade limit (config/paper.toml max_risk_per_trade). The
+#: running value is config/notify.toml [trade_idea] max_risk; this is its default.
+DEFAULT_MAX_RISK = 1500.0
+
 _SCAN_LISTS = ("signals_0dte", "signals_swing", "signals_directional")
 #: The Market Scanner's "Other structures" tables. Read as well unless the
 #: ``trade_idea`` block's ``other_structures`` switch is off.
@@ -326,6 +331,37 @@ def pick(ideas, posted=None, *, grades=DEFAULT_GRADES):
         i["type"] == last_type,
         str(i["id"]),
     ))
+
+
+def within_risk(idea, max_risk) -> bool:
+    """True when the idea's maximum loss per contract is at or under ``max_risk``.
+
+    ``max_risk`` of 0 or None is the cap switched off. The maximum loss is the
+    card's figure, commission included: what a long option or debit spread costs,
+    and a credit spread's width less its credit."""
+    if not max_risk:
+        return True
+    return idea.get("max_loss") is not None and idea["max_loss"] <= max_risk
+
+
+def pick_within_risk(ideas, posted=None, *, grades=DEFAULT_GRADES,
+                     max_risk=DEFAULT_MAX_RISK):
+    """``(idea, passed_over)``: ``pick`` held to the operator's risk cap.
+
+    When the ordinary pick costs more than ``max_risk``, the best idea on the SAME
+    stock in the SAME direction that fits goes out instead; failing that, the
+    best idea under the cap on any stock; failing that, None. ``passed_over`` is
+    the over-cap pick that was set aside, or None when the first pick fit.
+    Every idea returned is a graded scan row that passed ``candidates`` -- never
+    a trade built here (design: docs/plans/2026-12-15-trade-idea-risk-cap-design.md)."""
+    first = pick(ideas, posted, grades=grades)
+    if first is None or within_risk(first, max_risk):
+        return first, None
+    fits = [i for i in ideas if within_risk(i, max_risk)]
+    same = [i for i in fits
+            if i["symbol"] == first["symbol"] and i["bias"] == first["bias"]]
+    return (pick(same, posted, grades=grades) or pick(fits, posted, grades=grades),
+            first)
 
 
 def next_posted(posted, idea, today):

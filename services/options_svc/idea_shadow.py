@@ -124,14 +124,17 @@ def limit_reason(posts, now, cfg):
     return None
 
 
-def hourly_next_key(scan, idea_cfg, clock, today):
+def hourly_next_key(scan, idea_cfg, clock, today, *,
+                    max_risk=trade_idea.DEFAULT_MAX_RISK):
     """The trade key the hourly idea would post off ``scan``, or None.
 
     ``trade_idea.pick`` with the hourly's own grades and today's posted state, the
     same call ``handlers.run_trade_idea`` makes. The shadow runs on the scan the
     next hourly post reads, so without this it picks the hourly's trade minutes
     before the hourly posts it (2026-11-10: two of five picks were the identical
-    trade). ``idea_cfg`` empty means the hourly is off and will post nothing."""
+    trade). ``idea_cfg`` empty means the hourly is off and will post nothing.
+    ``max_risk`` is the hourly's risk cap: the hourly posts its capped pick (a
+    same-stock swap, or the next-best under the cap), so that is the trade kept."""
     if not idea_cfg:
         return None
     grades = tuple(idea_cfg.get("grades") or trade_idea.DEFAULT_GRADES)
@@ -142,16 +145,20 @@ def hourly_next_key(scan, idea_cfg, clock, today):
         other_structures=idea_cfg.get("other_structures", True) is not False)
     posted = trade_idea.todays_posted(
         clock.get("posted") if isinstance(clock, dict) else None, today)
-    idea = trade_idea.pick(ideas, posted, grades=grades)
+    idea, _passed = trade_idea.pick_within_risk(ideas, posted, grades=grades,
+                                                max_risk=max_risk)
     return trade_key(idea) if idea is not None else None
 
 
-def decide(scan, state, now, cfg, idea_cfg, clock=None, *, in_session=True) -> dict:
+def decide(scan, state, now, cfg, idea_cfg, clock=None, *, in_session=True,
+           max_risk=trade_idea.DEFAULT_MAX_RISK) -> dict:
     """``{"state", "idea", "reason"}`` for one published scan.
 
     ``cfg`` is ``paper_limits.idea_shadow()``; ``idea_cfg`` the hourly idea's
     ``trade_idea`` block (its age, expiry, score and structure knobs are shared).
-    ``reason`` is ``"picked"`` when ``idea`` is set, else what stopped it."""
+    ``reason`` is ``"picked"`` when ``idea`` is set, else what stopped it.
+    ``max_risk`` is the trade idea's risk cap (0 = off): a shadow pick is held to
+    the same limit as a posted one."""
     today = now.date().isoformat()
     state = note_clock(day_state(state, today), clock)
 
@@ -187,7 +194,7 @@ def decide(scan, state, now, cfg, idea_cfg, clock=None, *, in_session=True) -> d
         return out("nothing new", new_state=checked)
     posts = state["posts"]
     hourly = {p.get("key") for p in posts if p.get("kind") == "clock"}
-    hourly.add(hourly_next_key(scan, idea_cfg, clock, today))
+    hourly.add(hourly_next_key(scan, idea_cfg, clock, today, max_risk=max_risk))
     hourly.discard(None)
     pool = [(k, i) for k, i in pool if k not in hourly]
     if not pool:
@@ -198,6 +205,9 @@ def decide(scan, state, now, cfg, idea_cfg, clock=None, *, in_session=True) -> d
     pool = [(k, i) for k, i in pool if k not in done_keys and i["symbol"] not in done_syms]
     if not pool:
         return out("already picked today", new_state=checked)
+    pool = [(k, i) for k, i in pool if trade_idea.within_risk(i, max_risk)]
+    if not pool:
+        return out(f"over the {trade_idea.money(max_risk)} risk cap", new_state=checked)
     floor = cfg["min_vol_rank"]
     pool = [(k, i) for k, i in pool if not vol_blocked(i, scan, floor)]
     if not pool:

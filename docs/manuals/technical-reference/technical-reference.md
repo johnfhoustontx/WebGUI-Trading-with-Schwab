@@ -4694,6 +4694,16 @@ book and the Trade ideas section), `webgui/pages/idea_review.py` (the archive pa
 `config/paper.toml` `[idea_trades]`, `config/sessions.toml` `[slots.idea_review]`.
 Design: `docs/plans/2026-10-20-trade-idea-paper-tracking-design.md`.
 
+**The risk cap.** `run_trade_idea` picks with `trade_idea.pick_within_risk`: the
+ordinary `pick` (a symbol not posted today, then score, then grade), and when that
+idea's `max_loss` per contract (commission included: a debit trade's cost, a credit
+spread's width less its credit) is over `config/notify.toml [trade_idea] max_risk`
+($1,500, read each run; 0 = off), the best candidate on the same symbol with the same
+`bias` at or under the cap, else the best candidate under the cap on any symbol, else
+nothing (reason `nothing under the $1,500 risk cap`). The set-aside pick is recorded in
+`cache:options:trade_idea` as `swapped_from` (`id`, `symbol`, `label`, `max_loss`).
+Design: `docs/plans/2026-12-15-trade-idea-risk-cap-design.md`.
+
 Every trade idea that is **posted** (`handlers.run_trade_idea`, after every
 send) is also booked as an OPEN row of the Paper Ledger (`trades.db`). The row is the
 card as posted - nothing is re-priced - and is identified by `source = "trade_idea"`
@@ -4914,6 +4924,7 @@ result (`cache:options:trade_idea`) and makes no Schwab or Claude call.
 | Session | outside the regular session the keys move and nothing is booked |
 | New | the trade key (symbol, type, expiry, sorted legs) was not a candidate in the previous scan; a row `id` holds a list index and is never used |
 | Not repeated | the key, and with `one_per_symbol` the symbol, is not among today's posts |
+| Risk cap | `trade_idea.within_risk`: the idea's `max_loss` per contract (commission included) is at most `config/notify.toml [trade_idea] max_risk` ($1,500; 0 = off); the hourly's next trade, which the shadow leaves alone, is its capped pick (`pick_within_risk`) |
 | Vol Rank | `vol_gate.blocks(iv_rank, position_vega, floor=min_vol_rank)`; the row's `iv_rank`, else the scan's `iv_data[symbol]`; the vega is position-signed (`structures.position_greek` on a credit row) |
 | Limits | today's posts, scheduled (seen through `note_clock`) and shadow together: `max_per_day` (10), `max_per_hour` (2, rolling 60 minutes), `min_gap_min` (20) |
 | Pick | `trade_idea.pick` among the rest (score, then grade); one per scan |

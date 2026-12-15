@@ -299,3 +299,31 @@ def test_no_scan_books_nothing_and_keeps_the_state():
     out = S.decide(None, state, NOW, CFG, IDEA_CFG)
     assert out["idea"] is None and out["reason"] == "no scan"
     assert out["state"]["keys"] == state["keys"]
+
+
+# ── the risk cap (2026-12-15): the shadow holds to the hourly's $1,500 ───────
+def test_a_new_trade_over_the_risk_cap_is_not_picked():
+    dear = call(net_debit=2400.0)
+    out = S.decide(scan(directional=[dear]), seeded(), NOW, CFG, IDEA_CFG)
+    assert out["idea"] is None and out["reason"] == "over the $1,500 risk cap"
+
+
+def test_the_risk_cap_is_the_callers_and_zero_is_off():
+    dear = call(net_debit=2400.0)
+    out = S.decide(scan(directional=[dear]), seeded(), NOW, CFG, IDEA_CFG, max_risk=0)
+    assert out["idea"]["symbol"] == "NVDA"
+    out = S.decide(scan(directional=[call()]), seeded(), NOW, CFG, IDEA_CFG, max_risk=400)
+    assert out["idea"] is None                         # $410.65 is over $400
+
+
+def test_the_hourly_pick_the_shadow_steps_around_is_the_capped_one():
+    """The hourly would pick AMD's $2,400 call, find it over the cap and post
+    AMD's cheaper call instead: so THAT is the trade the shadow leaves alone."""
+    rows = [call(symbol="AMD", strike=150.0, score=90.0, net_debit=2400.0,
+                 id="AMD_DEAR"),
+            call(symbol="AMD", strike=160.0, score=75.0, id="AMD_CHEAP"),
+            call(symbol="NVDA", score=60.0)]
+    key = S.hourly_next_key(scan(directional=rows), HOURLY_CFG, None, TODAY)
+    assert key == S.trade_key(T.normalize(rows[1]))
+    out = S.decide(scan(directional=rows), seeded(), NOW, CFG, HOURLY_CFG)
+    assert out["idea"]["symbol"] == "NVDA"

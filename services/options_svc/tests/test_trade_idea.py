@@ -187,6 +187,86 @@ def test_variety_only_splits_an_equal_score_and_grade():
     assert T.pick([a, c], {"last_type": "LONG_CALL"})["id"] == "A"
 
 
+# ── the risk cap: an idea over it is swapped within the scan ────────────────
+#: MU's long put costs $2,516.30 a contract: over the operator's $1,500 limit.
+def _dear():
+    return T.normalize(long_put(composite_score=95, earnings_date=None))
+
+
+def _cheap_mu(**over):
+    """A cheaper bearish MU trade, graded lower than the dear one."""
+    row = long_put(id="MU_LONG_PUT_900", net_debit=840.0, composite_score=70,
+                   earnings_date=None,
+                   legs=[{"kind": "put", "side": "long", "strike": 900.0,
+                          "expiration": "2026-09-21", "qty": 1}])
+    row.update(over)
+    return T.normalize(row)
+
+
+def test_the_cap_ships_at_1500():
+    assert T.DEFAULT_MAX_RISK == 1500.0
+
+
+def test_an_idea_under_the_cap_is_picked_as_before():
+    cheap = T.normalize(long_call(composite_score=90))
+    idea, passed = T.pick_within_risk([cheap, T.normalize(pcs())], max_risk=1500)
+    assert idea["id"] == cheap["id"] and passed is None
+
+
+def test_an_idea_over_the_cap_is_swapped_for_the_same_stock_and_direction():
+    dear, cheap = _dear(), _cheap_mu()
+    # A higher-scoring trade on another stock loses to the same-stock swap.
+    other = T.normalize(long_call(composite_score=90))
+    idea, passed = T.pick_within_risk([dear, other, cheap], max_risk=1500)
+    assert idea["id"] == cheap["id"]
+    assert passed["id"] == dear["id"]
+
+
+def test_the_swap_never_crosses_direction():
+    bullish_mu = _cheap_mu(id="MU_BULL", bias="bullish", composite_score=60)
+    idea, passed = T.pick_within_risk([_dear(), bullish_mu], max_risk=1500)
+    # The bullish MU trade is not a swap: it is the next-best idea under the cap.
+    assert idea["id"] == "MU_BULL" and passed["id"] == _dear()["id"]
+    assert idea["bias"] == "bullish"
+
+
+def test_with_no_same_stock_swap_the_next_best_idea_under_the_cap_posts():
+    low = T.normalize(pcs(id="S", symbol="IWM", composite_score=60))
+    high = T.normalize(long_call(composite_score=80))
+    idea, passed = T.pick_within_risk([_dear(), low, high], max_risk=1500)
+    assert idea["id"] == high["id"] and passed["id"] == _dear()["id"]
+
+
+def test_nothing_under_the_cap_posts_nothing_and_names_what_was_passed_over():
+    idea, passed = T.pick_within_risk([_dear()], max_risk=1500)
+    assert idea is None and passed["id"] == _dear()["id"]
+
+
+def test_an_idea_exactly_at_the_cap_is_inside_it():
+    at_cap = _dear()
+    idea, passed = T.pick_within_risk([at_cap], max_risk=at_cap["max_loss"])
+    assert idea["id"] == at_cap["id"] and passed is None
+
+
+def test_a_cap_of_zero_or_none_is_off():
+    for cap in (0, 0.0, None):
+        idea, passed = T.pick_within_risk([_dear(), _cheap_mu()], max_risk=cap)
+        assert idea["id"] == _dear()["id"] and passed is None
+
+
+def test_the_swap_never_reposts_a_trade_already_posted_today():
+    cheap = _cheap_mu()
+    idea, passed = T.pick_within_risk([_dear(), cheap], {"ids": [cheap["id"]]},
+                                      max_risk=1500)
+    assert idea is None and passed["id"] == _dear()["id"]
+
+
+def test_within_risk_reads_the_maximum_loss():
+    assert T.within_risk(T.normalize(pcs()), 1500)          # $377.60
+    assert not T.within_risk(_dear(), 1500)                 # $2,516.30
+    assert T.within_risk(_dear(), 0)                        # 0 = off
+
+
 def test_posted_state_accumulates_within_a_day_and_resets_the_next():
     idea = T.normalize(pcs())
     first = T.next_posted({}, idea, "2026-09-17")
@@ -535,6 +615,46 @@ def test_run_skips_when_nothing_is_eligible(pushes):
                                             signals_directional=[])})
     out = handlers.run_trade_idea(bus, "h1035", now=NOW)
     assert out["reason"] == "nothing eligible" and pushes == []
+
+
+def test_run_swaps_an_idea_over_the_risk_cap_and_records_it(pushes):
+    """2026-12-15, the operator: an idea over $1,500 is more than they will risk."""
+    dear = long_put(composite_score=95, earnings_date=None, expiration="2026-09-25",
+                    legs=[{"kind": "put", "side": "long", "strike": 940.0,
+                           "expiration": "2026-09-25", "qty": 1}])
+    cheap = long_put(id="MU_CHEAP", net_debit=840.0, composite_score=70,
+                     earnings_date=None, expiration="2026-09-25",
+                     legs=[{"kind": "put", "side": "long", "strike": 900.0,
+                            "expiration": "2026-09-25", "qty": 1}])
+    bus = _Bus({"cache:options:scan": _scan(signals_swing=[],
+                                            signals_directional=[dear, cheap])})
+    out = handlers.run_trade_idea(bus, "h1035", now=NOW)
+    assert out["status"] == "posted" and pushes == ["MU_CHEAP"]
+    assert out["swapped_from"] == {"id": dear["id"], "symbol": "MU",
+                                   "label": "Long Put", "max_loss": 2516.3}
+
+
+def test_run_posts_nothing_when_nothing_is_under_the_cap(pushes):
+    dear = long_put(earnings_date=None, expiration="2026-09-25",
+                    legs=[{"kind": "put", "side": "long", "strike": 940.0,
+                           "expiration": "2026-09-25", "qty": 1}])
+    bus = _Bus({"cache:options:scan": _scan(signals_swing=[], signals_directional=[dear])})
+    out = handlers.run_trade_idea(bus, "h1035", now=NOW)
+    assert out["status"] == "skipped" and pushes == []
+    assert out["reason"] == "nothing under the $1,500 risk cap"
+    assert out["swapped_from"]["id"] == dear["id"]
+
+
+def test_run_reads_the_cap_from_config(pushes, monkeypatch):
+    from shared.notify import switches
+    monkeypatch.setattr(switches, "trade_idea_settings", lambda: {"max_risk": 0.0})
+    dear = long_put(earnings_date=None, expiration="2026-09-25",
+                    legs=[{"kind": "put", "side": "long", "strike": 940.0,
+                           "expiration": "2026-09-25", "qty": 1}])
+    bus = _Bus({"cache:options:scan": _scan(signals_swing=[], signals_directional=[dear])})
+    out = handlers.run_trade_idea(bus, "h1035", now=NOW)
+    assert out["status"] == "posted" and pushes == [dear["id"]]
+    assert out["swapped_from"] is None
 
 
 def _structures_only():

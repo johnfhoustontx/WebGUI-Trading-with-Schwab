@@ -2916,7 +2916,8 @@ def run_trade_idea(bus, slot, now=None) -> dict:
         log.exception("trade idea %s: state read failed", slot)
     posted = trade_idea.todays_posted((prev or {}).get("posted"), today)
     result = {"slot": slot, "at": now.isoformat(), "status": "skipped",
-              "reason": None, "candidates": 0, "idea": None, "posted": posted}
+              "reason": None, "candidates": 0, "idea": None, "posted": posted,
+              "swapped_from": None}
 
     def _finish():
         try:
@@ -2956,9 +2957,23 @@ def run_trade_idea(bus, slot, now=None) -> dict:
         today=now.date(), min_dte=block.get("min_dte", trade_idea.DEFAULT_MIN_DTE),
         other_structures=block.get("other_structures", True) is not False)
     result["candidates"] = len(ideas)
-    idea = trade_idea.pick(ideas, posted, grades=grades)
+    from shared.notify import switches as _switches
+    max_risk = _switches.trade_idea_settings()["max_risk"]
+    idea, passed = trade_idea.pick_within_risk(ideas, posted, grades=grades,
+                                               max_risk=max_risk)
+    # The over-cap pick set aside, if any: recorded so a swapped or skipped hour
+    # says what it passed over (the card shows only the trade that posts).
+    result["swapped_from"] = None if passed is None else {
+        "id": passed["id"], "symbol": passed["symbol"], "label": passed["label"],
+        "max_loss": passed["max_loss"]}
+    if passed is not None:
+        log.info("trade idea %s: %s %s risks %s, over the %s cap; %s",
+                 slot, passed["symbol"], passed["label"],
+                 trade_idea.money(passed["max_loss"]), trade_idea.money(max_risk),
+                 f"swapped for {idea['id']}" if idea else "nothing under it")
     if idea is None:
-        result["reason"] = "nothing eligible"
+        result["reason"] = ("nothing eligible" if passed is None else
+                            f"nothing under the {trade_idea.money(max_risk)} risk cap")
         return _finish()
     result["idea"] = idea
     png = None
@@ -3020,10 +3035,12 @@ def run_idea_shadow(bus, now=None) -> dict:
 
     prev = _payload(CACHE_IDEA_SHADOW)
     try:
+        from shared.notify import switches as _switches
         out = idea_shadow.decide(
             _payload("cache:options:scan"), (prev or {}).get("state"), now, cfg,
             push_notify.trade_idea_config() or {}, _payload(CACHE_TRADE_IDEA),
-            in_session=mc.is_session_open(now))
+            in_session=mc.is_session_open(now),
+            max_risk=_switches.trade_idea_settings()["max_risk"])
     except Exception:  # noqa: BLE001
         _degrade.degraded("options.run_idea_shadow.decide")
         result["reason"] = "decide failed"

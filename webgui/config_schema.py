@@ -2948,6 +2948,17 @@ _NOTIFY = ConfigFile(
             Field("calendar.duration_min", "Event length", "",
                   kind="int", unit="min", min=1, max=120, step=1),
         )),
+        Section("Trade idea risk", "The hourly trade idea and the shadow "
+                "ideas never post a trade that could lose more than this.", (
+            Field("trade_idea.max_risk", "Most an idea may lose",
+                  "Per contract, commission included: what a long option or "
+                  "debit spread costs, or a credit spread's width less its "
+                  "credit. An idea over it is swapped for a graded trade under "
+                  "it on the same stock and in the same direction, else the "
+                  "next-best idea under it; with none, nothing posts that hour. "
+                  "Applies from the next idea. 0 turns the cap off.",
+                  kind="float", unit="$", min=0, max=100000, step=100),
+        )),
         Section("Public site", "Each posted trade idea also appears on "
                 "neuralstrike.co: the home page shows the newest three, and "
                 "ideas.html shows every card of the days kept.", (

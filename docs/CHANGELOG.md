@@ -4,7 +4,23 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-15 (**Fewer chain minutes lost to Schwab's 429s: a later start on the 5-minute marks, one retry, and a stored chain for a refused watchlist symbol.**)
+**Last updated:** 2026-12-15 (**The trade idea never posts a trade that can lose more than $1,500 a contract.**)
+
+- **Why.** The hourly idea picked from the scan with no cost limit; long calls and puts
+  often cost $15-$33 a share, over the operator's $1,500 per-trade limit, and each
+  posted idea is booked into the Paper Ledger with no cap.
+- **What.** `trade_idea.pick_within_risk`: when the ordinary pick's maximum loss is over
+  the cap, the best graded trade under it on the same stock and direction posts instead,
+  else the next-best idea under it, else nothing (`nothing under the $1,500 risk cap`).
+  The set-aside trade is recorded as `swapped_from` in `cache:options:trade_idea`. The
+  shadow ideas are held to the same cap and step around the hourly's capped pick.
+- **Setting.** `config/notify.toml [trade_idea] max_risk = 1500.0` (0 = off), read each
+  run through `switches.trade_idea_settings`; Settings → Configuration → Push
+  notifications → *Trade idea risk*.
+- Design and plan: `docs/plans/2026-12-15-trade-idea-risk-cap-{design,plan}.md`. User
+  Guide, Technical Reference and the Paper Ledger's page help updated.
+
+**Prior —** 2026-12-15 (**Fewer chain minutes lost to Schwab's 429s: a later start on the 5-minute marks, one retry, and a stored chain for a refused watchlist symbol.**)
 
 - **What was measured.** 1,454 Schwab 429s from 2026-11-15 to 2026-12-14 (about 0.1% of
   calls), almost all on `/chains`. About three quarters fell on a 5-minute mark (:00/:01
