@@ -172,8 +172,10 @@ COLUMN_WIDTHS = {
 # On the q-table, for the <table> inside it (Quasar's ``table-class`` prop
 # lands on the scroll wrapper, not the table). The fixed layout squeezes
 # rather than scrolls, so below the minimum the card scrolls sideways
-# instead of wrapping every cell.
-ACCOUNT_TABLE_CLASS = "[&_table]:table-fixed [&_table]:min-w-[1200px]"
+# instead of wrapping every cell. The body cells are tighter than the kit's
+# dense table (2 px above and below, rows 24 px), matching the short buttons.
+ACCOUNT_TABLE_CLASS = ("[&_table]:table-fixed [&_table]:min-w-[1200px] "
+                       "[&_tbody_td]:!py-0.5 [&_tbody_td]:!h-[24px] [&_tbody_tr]:!h-[24px]")
 
 
 # Every figure on this page reaches the browser as TEXT the service formatted
@@ -413,16 +415,20 @@ _VERDICT_SLOT = rf'''
 # kit's ghost danger, only on a row it gave a ``rescue_spec`` (its Progress is
 # one of ``[rescue] verdicts`` and the rescue engine can read the trade). The
 # whole row goes back with the click; the page reads its spec.
+# Both are short and wide (2026-12-15, the operator): ``ROW_BUTTON`` drops the
+# kit's 34 px button height to 20 px and lets each button share the cell's width,
+# so a row with buttons is no taller than one without.
+ROW_BUTTON = "!min-h-[20px] !py-0 !px-3 flex-1 text-xs"
 _RESCUE_SLOT = rf'''
   <q-td :props="props">
     <div class="flex flex-row flex-nowrap items-center justify-between gap-1">
       <q-btn v-if="props.row.review_spec" dense no-caps unelevated label="Review"
-             class="{kit.button_classes("secondary")} text-xs"
+             class="{kit.button_classes("secondary")} {ROW_BUTTON}"
              @click.stop="() => $parent.$emit('{REVIEW_EVENT}', props.row)">
         <q-tooltip>Ask Claude for ways to keep more of the gain or cut the loss</q-tooltip>
       </q-btn>
       <q-btn v-if="props.row.rescue_spec" dense no-caps unelevated label="Rescue"
-             class="{kit.button_classes("danger")} text-xs"
+             class="{kit.button_classes("danger")} {ROW_BUTTON}"
              @click.stop="() => $parent.$emit('{RESCUE_EVENT}', props.row)">
         <q-tooltip>See the rescue choices for this trade</q-tooltip>
       </q-btn>
