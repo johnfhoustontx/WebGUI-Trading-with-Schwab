@@ -4137,6 +4137,13 @@ sold for a 1.00 credit with its stop order at 2.00 is "close" from 1.80; a
 trade bought for 2.00 with its stop order at 1.00 is "close" from 1.20.
 
 - A stop you place, move or cancel is picked up within a minute.
+- **A stop on part of a trade** still sets the trade's stop, and the notice and
+  the Progress hover say how much it covers: *your trailing stop at Schwab, on
+  20 of 45 contracts*. That happens when you add to a trade and only one lot
+  has a stop.
+- **A stop attached to an order that has not filled yet** is not counted. When
+  you add to a trade, the new lot's stop waits for its opening order, so until
+  that fills the contracts you already hold keep their own stop.
 - A **trailing** stop order that does not state its current level is followed
   from its own trail amount and the best price the app has seen, and the
   notice says the level is estimated.

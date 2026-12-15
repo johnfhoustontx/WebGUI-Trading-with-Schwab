@@ -87,6 +87,20 @@ been breached."
   order matched. Working closing orders go first, then filled opening orders,
   newest first, each for the contracts it names.
 
+## What the 2026-12-14 session check changed
+
+The first session after those fixes showed no fault. It found two gaps:
+
+- **A stop on part of a trade.** SOFI held 45 contracts in two lots, one row,
+  and its only stop order closed 20. The level still marks the trade's stop
+  (quantity is not used to match), but the words now say *on 20 of 45
+  contracts*, in the notice and the Progress hover.
+- **A stop that is not live yet.** The exits of an opening order are nested
+  under it, and the order list was walked whole, so adding to a position could
+  lend the contracts already held the new lot's stop before it existed. A stop
+  in `AWAITING_PARENT_ORDER`, and anything under a `TRIGGER` order that has not
+  filled, is no longer counted. This one was read in the code, not seen live.
+
 ## Not built
 
 - A notice that a trade has NO stop order.

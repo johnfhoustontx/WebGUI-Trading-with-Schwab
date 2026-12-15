@@ -71,6 +71,8 @@ FORGET_DAYS = 5
 
 #: An order in one of these states is finished: it is no working stop.
 DEAD_STATUSES = frozenset({"FILLED", "CANCELED", "REJECTED", "EXPIRED", "REPLACED"})
+#: An order in this state waits for its opening order to fill: not live yet.
+WAITING_STATUSES = frozenset({"AWAITING_PARENT_ORDER"})
 #: The orders read is trusted for this many times ``orders_sec``; past that the
 #: stops are unknown and no trade is judged.
 ORDERS_STALE_FACTOR = 5
@@ -172,23 +174,32 @@ def watched_trades(accounts, skip_words, today) -> list:
 
 def working_stops(orders) -> list:
     """The live stop orders in Schwab's order list, children included:
-    ``[{"symbols", "price", "trail"}]``. PURE.
+    ``[{"symbols", "price", "trail", "contracts"}]``. PURE.
 
-    ``symbols`` are the order's contracts, sorted. ``price`` is its
+    ``symbols`` are the order's contracts, sorted. ``contracts`` is how many it
+    would close (the order's quantity, else its largest leg; None when it says
+    neither). ``price`` is its
     ``stopPrice`` (a trailing order's ``activationPrice``) when it states one
     above zero. ``trail`` is ``{"unit":
     "percent" | "value", "offset"}`` for a trailing order. An order that is
     finished (:data:`DEAD_STATUSES`), is not a stop, or states neither a price
-    nor a usable trail, is left out.
+    nor a usable trail, is left out. So is a stop that is not live yet: one
+    waiting on its parent (:data:`WAITING_STATUSES`), and anything under an
+    opening (``TRIGGER``) order that has not filled, which is how the exits of
+    a lot still being bought are nested. Adding to a position must not lend the
+    contracts already held a stop that does not exist yet.
     """
     out = []
 
     def walk(order):
         if not isinstance(order, dict):
             return
-        for child in order.get("childOrderStrategies") or ():
-            walk(child)
-        if str(order.get("status") or "").upper() in DEAD_STATUSES:
+        state = str(order.get("status") or "").upper()
+        if str(order.get("orderStrategyType") or "").upper() != "TRIGGER" \
+                or state == "FILLED":
+            for child in order.get("childOrderStrategies") or ():
+                walk(child)
+        if state in DEAD_STATUSES or state in WAITING_STATUSES:
             return
         kind = str(order.get("orderType") or "").upper()
         price = _positive(order.get("stopPrice"))
@@ -210,7 +221,12 @@ def working_stops(orders) -> list:
                 trail = {"unit": unit.lower(), "offset": offset}
         if price is None and trail is None:
             return
-        out.append({"symbols": symbols, "price": price, "trail": trail})
+        sizes = [_positive(leg.get("quantity"))
+                 for leg in order.get("orderLegCollection") or () if isinstance(leg, dict)]
+        contracts = _positive(order.get("quantity")) or max(
+            (q for q in sizes if q is not None), default=None)
+        out.append({"symbols": symbols, "price": price, "trail": trail,
+                    "contracts": contracts})
 
     for order in orders if isinstance(orders, list) else ():
         walk(order)
@@ -379,17 +395,31 @@ def computed_rules(kind, tos):
 def order_rule(trade, stops):
     """``trade``'s stop from the working ``stops`` of its account, or None when
     no order's contracts are exactly the trade's. With several, the one the
-    mark reaches first is taken; a stated price is preferred to a trail."""
+    mark reaches first is taken; a stated price is preferred to a trail.
+
+    A stop that closes fewer contracts than the trade holds carries
+    ``covers`` and ``of``, so the words can say it covers part of the trade.
+    Its level still marks the trade's stop."""
     mine = [s for s in stops or () if s["symbols"] == trade["symbols"]]
     priced = [s for s in mine if s["price"] is not None]
     if priced:
         first = (min if trade["side"] == "credit" else max)(
             priced, key=lambda s: s["price"])
         rule = {"kind": "order", "source": "schwab", "price": first["price"]}
-        return {**rule, "trail": first["trail"]} if first["trail"] else rule
+        if first["trail"]:
+            rule["trail"] = first["trail"]
+        return {**rule, **_coverage(trade, first)}
     for s in mine:
-        return {"kind": "trailing", "source": "schwab", **s["trail"]}
+        return {"kind": "trailing", "source": "schwab", **s["trail"], **_coverage(trade, s)}
     return None
+
+
+def _coverage(trade, stop) -> dict:
+    """``{"covers", "of"}`` when ``stop`` closes only part of ``trade``, else {}."""
+    covers, held = stop.get("contracts"), trade.get("contracts")
+    if covers is None or not held or covers >= held:
+        return {}
+    return {"covers": covers, "of": held}
 
 
 def best_mark(side, entry, mark, previous):
@@ -559,11 +589,13 @@ def _count(contracts) -> str:
 def stop_words(rule) -> str:
     """What kind of stop a notice is about, in the reader's words."""
     at_schwab = rule.get("source") == "schwab"
+    part = (f", on {_count(rule['covers'])} of {_count(rule['of'])} contracts"
+            if rule.get("covers") and rule.get("of") else "")
     if rule["kind"] == "order":
         return ("your trailing stop at Schwab" if rule.get("trail")
-                else "your working stop at Schwab")
+                else "your working stop at Schwab") + part
     if rule["kind"] == "trailing":
-        return ("your trailing stop at Schwab, level estimated" if at_schwab
+        return ("your trailing stop at Schwab, level estimated" + part if at_schwab
                 else "computed trailing stop, estimated")
     return "computed fixed stop"
 

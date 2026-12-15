@@ -171,9 +171,9 @@ def test_working_stops_finds_live_stop_orders_children_included():
         "not an order",
     ]
     assert sa.working_stops(orders) == [
-        {"symbols": (_LONG, _SHORT), "price": 2.00, "trail": None},
+        {"symbols": (_LONG, _SHORT), "price": 2.00, "trail": None, "contracts": 2.0},
         {"symbols": ("AAPL  261218C00200000",), "price": None,
-         "trail": {"unit": "percent", "offset": 30.0}},
+         "trail": {"unit": "percent", "offset": 30.0}, "contracts": 2.0},
     ]
     assert sa.working_stops(None) == [] and sa.working_stops({"error": "x"}) == []
 
@@ -442,7 +442,8 @@ def test_fetch_orders_reads_each_watched_account_once(labels):
     data = _Data({"HASH-A": [_stop_order(2.0)], "HASH-B": [_stop_order(9.0)]})
     got = sa.fetch_orders(data, ["IRA"], 1_800_000_000, 60)
     assert got == {"Trading": {
-        "stops": [{"symbols": (_LONG, _SHORT), "price": 2.0, "trail": None}], "fills": [],
+        "stops": [{"symbols": (_LONG, _SHORT), "price": 2.0, "trail": None,
+                        "contracts": 2.0}], "fills": [],
         "pairs": [{"symbols": (_LONG, _SHORT), "contracts": 2.0}]}}
     ((asked, start, end),) = data.asked                # the IRA was not asked for
     assert asked == "HASH-A"
@@ -818,3 +819,62 @@ def test_a_stop_on_a_spread_that_shares_its_strikes_range_finds_its_trade(
     state.dirty = False
     mon.cycle(state, _sec(5))
     assert not state.dirty
+
+
+# ── a stop not live yet, and a stop on part of a trade (2026-12-14 check) ────
+
+def _opener(status, *children):
+    """An opening order with its exits under it, as Schwab nests a TRIGGER."""
+    return {"orderType": "NET_DEBIT", "status": status, "orderStrategyType": "TRIGGER",
+            "orderLegCollection": [
+                {"instruction": "BUY_TO_OPEN", "quantity": 2,
+                 "instrument": {"symbol": _LONG}},
+                {"instruction": "SELL_TO_OPEN", "quantity": 2,
+                 "instrument": {"symbol": _SHORT}}],
+            "childOrderStrategies": [{"orderStrategyType": "OCO",
+                                      "childOrderStrategies": list(children)}]}
+
+
+@pytest.mark.parametrize("status", ["WORKING", "PENDING_ACTIVATION", "QUEUED", "ACCEPTED"])
+def test_the_stop_of_an_opening_order_that_has_not_filled_is_not_live(status):
+    """Adding to a position: the new lot's stop waits on its opening order, so
+    it must not become the stop of the contracts already held."""
+    waiting = _stop_order(1.50, status="AWAITING_PARENT_ORDER")
+    assert sa.working_stops([_opener(status, waiting)]) == []
+    # Once the opening order fills, the same stop is live.
+    assert [s["price"] for s in sa.working_stops([_opener("FILLED", _stop_order(1.50))])] \
+        == [1.50]
+
+
+def test_a_stop_awaiting_its_parent_is_not_live_wherever_it_sits():
+    assert sa.working_stops([_stop_order(1.50, status="AWAITING_PARENT_ORDER")]) == []
+
+
+def test_a_stop_records_how_many_contracts_it_covers():
+    (stop,) = sa.working_stops([_stop_order(1.50)])
+    assert stop["contracts"] == 2.0                      # from its legs
+    (stop,) = sa.working_stops([_stop_order(1.50, quantity=5)])
+    assert stop["contracts"] == 5.0                      # the order's own count wins
+
+
+def test_a_stop_on_part_of_a_trade_says_how_much_it_covers():
+    trade = _one(_credit_spread(2.50, 1.0, qty=5))
+    rule = sa.order_rule(trade, sa.working_stops([_stop_order(1.90)]))    # covers 2
+    assert rule == {"kind": "order", "source": "schwab", "price": 1.90,
+                    "covers": 2.0, "of": 5.0}
+    assert sa.stop_words(rule) == "your working stop at Schwab, on 2 of 5 contracts"
+    trailing = sa.order_rule(trade, sa.working_stops([_trailing_order(2.00)]))
+    assert sa.stop_words(trailing) == "your trailing stop at Schwab, on 2 of 5 contracts"
+    # A stop covering the whole trade, or saying nothing of its size, says nothing.
+    whole = sa.order_rule(trade, sa.working_stops([_stop_order(1.90, quantity=5)]))
+    assert "covers" not in whole and sa.stop_words(whole) == "your working stop at Schwab"
+    unsized = sa.working_stops([_stop_order(1.90)])
+    unsized[0]["contracts"] = None
+    assert "covers" not in sa.order_rule(trade, unsized)
+
+
+def test_a_stop_notice_on_part_of_a_trade_says_so():
+    trade = _one(_credit_spread(2.50, 1.0, qty=5))
+    rule = sa.order_rule(trade, sa.working_stops([_stop_order(1.90)]))
+    _title, lines = sa.message({**trade, "level": "near", "stop": 1.90, "rule": rule})
+    assert "(your working stop at Schwab, on 2 of 5 contracts)" in lines[1]

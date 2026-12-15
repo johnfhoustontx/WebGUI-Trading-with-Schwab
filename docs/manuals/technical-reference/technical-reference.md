@@ -2372,7 +2372,11 @@ account's orders are read every `orders_sec` (60) through the proxy's
 child order that is not `FILLED`, `CANCELED`, `REJECTED`, `EXPIRED` or
 `REPLACED`, and that is a stop (its `orderType` holds `STOP`, or it states a
 `stopPrice`), is a working stop; it belongs to the trade whose contracts are
-exactly its legs' symbols. A stated `stopPrice` gives the *order* rule (with
+exactly its legs' symbols. Not live, so not counted: a stop in
+`AWAITING_PARENT_ORDER`, and anything under a `TRIGGER` (opening) order that
+has not `FILLED`. A stop closing fewer contracts than the trade holds (the
+order's `quantity`, else its largest leg) still gives the trade's stop, and the
+words add "on *n* of *m* contracts". A stated `stopPrice` gives the *order* rule (with
 several, the one the mark reaches first). A `TRAILING_STOP` with no price gives
 the *trailing* rule from its own `stopPriceOffset` (`stopPriceLinkType`
 `PERCENT` or `VALUE`). A trade with no working stop gets `fallback`'s computed

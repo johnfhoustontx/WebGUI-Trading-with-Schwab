@@ -4,7 +4,21 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-14 (**The one-minute collection starts on a fixed second of the minute.**)
+**Last updated:** 2026-12-14 (**Portfolio stop notices: a stop on part of a trade says so, and a stop not live yet is not counted.**)
+
+- **From the first session check after the 2026-12-13 fixes**, which showed no fault
+  (both Sunday trailing stops filled, each with a "filled" notice recorded).
+- **Part of a trade.** A stop order that closes fewer contracts than the trade holds
+  still sets its stop; the notice and the Progress hover now add "on 20 of 45
+  contracts". Seen live: SOFI, two lots in one row, one stop.
+- **Not live yet.** The stop of an opening order that has not filled (Schwab nests it
+  under a `TRIGGER`, as `AWAITING_PARENT_ORDER`) is no longer counted, so adding to a
+  position cannot lend the held contracts a stop that does not exist yet. Read in the
+  code, not seen live.
+- `services/portfolio_svc/stop_alerts.py` (`working_stops`, `order_rule`, `stop_words`);
+  User Guide and Technical Reference updated.
+
+**Prior —** 2026-12-14 (**The one-minute collection starts on a fixed second of the minute.**)
 
 - **What was seen.** Broken lines on Net Premium: SPY, QQQ and $SPX were each missing 4 or
   5 one-minute readings by 10:27. Schwab had refused those chain requests (429), and the
