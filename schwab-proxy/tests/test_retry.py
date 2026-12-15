@@ -104,6 +104,73 @@ def test_api_request_no_retry_on_4xx(monkeypatch):
         assert sess.calls == 1, f"{status} should not retry"
 
 
+def _refusals(monkeypatch, retries=1, wait=5.0):
+    """Pin the 429 settings and record each sleep."""
+    slept = []
+    monkeypatch.setattr(schwab_proxy.time, "sleep", lambda s: slept.append(s))
+    monkeypatch.setattr(schwab_proxy._marketdata_config, "rate_limited_retry",
+                        lambda: (retries, wait))
+    return slept
+
+
+def test_a_429_is_tried_once_more_after_a_wait(monkeypatch):
+    slept = _refusals(monkeypatch)
+    sess = _FakeSession([_FakeResp(429, text="busy"), _FakeResp(200, data={"ok": 1})])
+    res = schwab_proxy.TokenManager.api_request(_FakeTokenMgr(sess), "/chains")
+    assert res["status_code"] == 200
+    assert sess.calls == 2
+    assert len(slept) == 1 and 3.75 <= slept[0] <= 6.25
+
+
+def test_a_second_429_is_answered_not_retried_again(monkeypatch):
+    slept = _refusals(monkeypatch)
+    sess = _FakeSession([_FakeResp(429, text="busy")])
+    res = schwab_proxy.TokenManager.api_request(_FakeTokenMgr(sess), "/chains")
+    assert res["status_code"] == 429
+    assert "busy" in res["error"]
+    assert sess.calls == 2
+    assert len(slept) == 1
+
+
+def test_no_429_retry_when_the_setting_is_zero(monkeypatch):
+    slept = _refusals(monkeypatch, retries=0)
+    sess = _FakeSession([_FakeResp(429, text="busy")])
+    res = schwab_proxy.TokenManager.api_request(_FakeTokenMgr(sess), "/chains")
+    assert res["status_code"] == 429
+    assert sess.calls == 1 and slept == []
+
+
+def test_no_429_retry_the_caller_would_not_wait_for(monkeypatch):
+    slept = _refusals(monkeypatch, wait=5.0)
+    monkeypatch.setattr(schwab_proxy, "_time_left", lambda: 4.0)
+    sess = _FakeSession([_FakeResp(429, text="busy")])
+    res = schwab_proxy.TokenManager.api_request(_FakeTokenMgr(sess), "/chains")
+    assert res["status_code"] == 429
+    assert sess.calls == 1 and slept == []
+
+
+def test_a_429_retry_does_not_use_up_a_transient_attempt(monkeypatch):
+    _refusals(monkeypatch)
+    sess = _FakeSession([_FakeResp(429, text="busy"),
+                         _FakeResp(502, text="bad"), _FakeResp(502, text="bad"),
+                         _FakeResp(200, data={"ok": 1})])
+    res = schwab_proxy.TokenManager.api_request(_FakeTokenMgr(sess), "/chains")
+    assert res["status_code"] == 200
+    assert sess.calls == 4
+
+
+def test_the_429_settings_are_read_from_config(monkeypatch):
+    from shared import marketdata_config as mc
+    monkeypatch.setattr(mc, "section", lambda name: {
+        "rate_limited_retries": 2, "rate_limited_wait_sec": 8.0})
+    assert mc.rate_limited_retry() == (2, 8.0)
+    for bad_n, bad_w in ((9, 8.0), (2, 0.1), (2, 99.0), (1.5, 8.0)):
+        monkeypatch.setattr(mc, "section", lambda name, n=bad_n, w=bad_w: {
+            "rate_limited_retries": n, "rate_limited_wait_sec": w})
+        n, w = mc.rate_limited_retry()
+        assert (n, w) != (bad_n, bad_w)
+
+
 def test_api_request_retries_5xx_then_succeeds(monkeypatch):
     """A 503 retries and can then recover on a later attempt."""
     _no_sleep(monkeypatch)

@@ -1237,3 +1237,103 @@ def test_without_tiers_no_row_is_marked_carried(tmp_path, monkeypatch):
     assert {r[0] for r in conn.execute(
         "SELECT carried_age_sec FROM snapshots")} == {None}
     conn.close()
+
+
+#############################################
+# A REFUSED TAIL SYMBOL FALLS BACK TO ITS STORED CHAIN
+#############################################
+
+def _refusing_client(refused, stored_age=150.0, quotes=None):
+    """Schwab refuses ``refused`` (429) when asked fresh; asked with the carry
+    limit, the proxy answers from its store at ``stored_age``."""
+    client = MagicMock()
+    client.Options.ContractType.ALL = "ALL"
+    client.calls = []
+
+    def get_chain(symbol, **kw):
+        limit = kw.get("max_age")
+        client.calls.append((symbol, limit))
+        resp = MagicMock()
+        if symbol in refused and limit is not None and limit <= 20:
+            resp.status_code = 429
+            resp.json.return_value = None
+            resp.store_age = None
+        else:
+            resp.status_code = 200
+            resp.json.return_value = _chain(symbol)
+            resp.store_age = stored_age if symbol in refused else None
+        return resp
+
+    def get_quotes(symbols, **kw):
+        resp = MagicMock()
+        resp.status_code = 200
+        resp.json.return_value = {s: {"quote": {"lastPrice": (quotes or {}).get(s, 0)}}
+                                  for s in symbols}
+        return resp
+
+    client.get_option_chain.side_effect = get_chain
+    client.get_quotes.side_effect = get_quotes
+    return client
+
+
+def test_a_refused_tail_symbol_is_asked_again_with_the_carry_limit():
+    now = _due("AAPL")
+    c = _refusing_client({"AAPL"})
+    _poll(c, ["AAPL"], now=now)
+    assert c.calls == [("AAPL", 20), ("AAPL", 210)]
+
+
+def test_the_stored_answer_for_a_refused_symbol_is_carried_not_detected():
+    now = _due("AAPL")
+    seen = []
+    engine = _engine()
+    c = _refusing_client({"AAPL"}, quotes={"AAPL": 104.0})
+    _poll(c, ["AAPL"], now=now, engine=engine,
+          on_chain=lambda s, ch: seen.append(s))
+    assert seen == []                     # kept from the volume detectors
+    chain = engine.calc_all_from_chain.call_args.args[0]
+    assert chain["underlyingPrice"] == 104.0    # re-priced at the live quote
+
+
+def test_a_refused_core_symbol_is_not_given_a_stored_chain():
+    # SPY is not in the tail: the flip alert and the hedging-flow rows must
+    # never read a carried chain, so its minute is left out as before.
+    c = _refusing_client({"SPY"})
+    engine = _engine()
+    _poll(c, ["SPY"], engine=engine)
+    assert c.calls == [("SPY", 20)]
+    engine.calc_all_from_chain.assert_not_called()
+
+
+def test_the_fallback_can_be_switched_off():
+    now = _due("AAPL")
+    c = _refusing_client({"AAPL"})
+    _poll(c, ["AAPL"], now=now, tiers={**TIERS, "refused_carry": False})
+    assert c.calls == [("AAPL", 20)]
+
+
+def test_without_tiers_a_refusal_is_not_followed_up():
+    c = _refusing_client({"AAPL"})
+    # No tiers: no age limit is sent, and nothing is asked of the store.
+    c.get_option_chain.side_effect = None
+    resp = MagicMock(status_code=429, store_age=None)
+    c.get_option_chain.return_value = resp
+    _poll(c, ["AAPL"], tiers=None)
+    assert c.get_option_chain.call_count == 1
+
+
+def test_a_refusal_with_nothing_stored_writes_nothing():
+    now = _due("AAPL")
+    c = _refusing_client({"AAPL"})
+    c.get_option_chain.side_effect = None
+    c.get_option_chain.return_value = MagicMock(status_code=429, store_age=None)
+    engine = _engine()
+    _poll(c, ["AAPL"], now=now, engine=engine)
+    assert c.get_option_chain.call_count == 2
+    engine.calc_all_from_chain.assert_not_called()
+
+
+def test_the_switch_rides_in_with_the_tiers():
+    assert gc._usable_tiers(TIERS)["refused_carry"] is True
+    assert gc._usable_tiers({**TIERS, "refused_carry": False})["refused_carry"] is False
+    assert gc._usable_tiers({**TIERS, "refused_carry": "false"})["refused_carry"] is True

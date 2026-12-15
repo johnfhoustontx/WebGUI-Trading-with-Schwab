@@ -116,6 +116,23 @@ traded_premium_late_sec = 90
 # later, measured 2026-12-14). A whole number from 0 to 29; anything else is
 # read as 15. Applies within a minute, no restart.
 start_sec = 15
+# On the 5-minute marks (:00, :05, :10 ...) the poll starts later, on
+# mark_start_sec, instead of start_sec. Three quarters of Schwab's refusals
+# (429) from 2026-11-15 to 2026-12-14 fell on those minutes, nearly all in
+# their first twenty seconds, when everyone else's scheduled jobs land; within
+# the minute they stopped by about second 22. mark_every_min 0 = no marks.
+# Whole numbers: mark_every_min 0 to 30, mark_start_sec 0 to 29; anything else
+# is read as its value here. Applies within a minute, no restart.
+mark_every_min = 5
+mark_start_sec = 20
+# When Schwab refuses a watchlist-only (tail) symbol's chain and the proxy's
+# own retry is refused too, the collector asks the proxy for the chain it holds,
+# within the carry's limit (tail_interval_min minutes + carry_slack_sec). It is
+# then carried like any between-fetch minute: re-priced at the live quote and
+# kept from the volume detectors. Core symbols never fall back: the gamma-flip
+# alert and the hedging-flow rows must read a fresh chain. Works only while the
+# store is on. If the proxy holds no copy, that request goes to Schwab once.
+refused_carry = true
 
 [limiter]
 # Every Schwab market-data call the proxy sends is spaced 0.2 seconds apart, 5 a
@@ -142,6 +159,15 @@ priority_run = 4
 # a longer one is treated as no deadline. Read per request.
 attempt_timeout_sec = 30.0
 max_client_deadline_sec = 300.0
+# A market-data request Schwab refused with 429 ("too many requests") is tried
+# again rate_limited_retries times, after about rate_limited_wait_sec (jittered
+# by a quarter either way), if the caller's deadline leaves room. These
+# refusals come from Schwab being busy on the clock marks, not from this
+# proxy's own rate: 1,454 from 2026-11-15 to 2026-12-14, three quarters on a
+# 5-minute mark. Does not use up a transient-failure attempt. 0 answers the
+# refusal at once (before 2026-12-15). Retries 0 to 3; wait 0.5 to 30 seconds.
+rate_limited_retries = 1
+rate_limited_wait_sec = 5.0
 
 [tracker]
 # The proxy's paper-trade tracker (/track and its 30-second reconcile). A trade

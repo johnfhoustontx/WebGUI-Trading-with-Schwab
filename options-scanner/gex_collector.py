@@ -434,9 +434,12 @@ def _usable_tiers(tiers):
                    "collection fresh_max_age_sec=%s is above %s (one poll "
                    "interval less the slack); using %s", fresh, ceiling, ceiling)
         fresh = ceiling
+    # A refused tail symbol falls back to its stored chain unless the setting
+    # is literally false; anything else is the built-in (on).
+    refused_carry = tiers.get("refused_carry", True) is not False
     return {"tail": tail, "interval_min": interval, "fresh_max_age_sec": fresh,
             "max_gamma_ratio": ratio, "carry_slack_sec": slack,
-            "cap_refetch_max": refetch_max}
+            "cap_refetch_max": refetch_max, "refused_carry": refused_carry}
 
 
 def _chain_max_age(symbol, minute_index, tiers):
@@ -449,6 +452,26 @@ def _chain_max_age(symbol, minute_index, tiers):
     if symbol in tiers["tail"] and not tail_due(symbol, minute_index, interval):
         return interval * 60 + tiers.get("carry_slack_sec", CARRY_SLACK_SEC)
     return fresh
+
+
+def _refused_carry_limit(symbol, tiers):
+    """The age limit to ask the proxy's store with when Schwab refused
+    ``symbol``'s chain (429), or None to leave the refusal as it is.
+
+    Only a TAIL symbol, one collected because it is on the watchlist, falls
+    back: its rows are already carried between real fetches, and nothing that
+    must read a fresh chain (the gamma-flip alert, the hedging-flow rows, the
+    open Dealer Positioning symbol) watches it. The limit is the carry's own,
+    the tail interval plus the slack. ``[collection] refused_carry`` turns it
+    off; tiers come only while the store is on, and the tail is empty without
+    it."""
+    if not tiers or symbol not in tiers.get("tail", ()):
+        return None
+    if tiers.get("refused_carry", True) is not True:
+        return None
+    interval = max(1, int(tiers["interval_min"]))
+    slack = tiers.get("carry_slack_sec", CARRY_SLACK_SEC)
+    return interval * 60 + slack
 
 
 def _answer_age(resp):
@@ -657,6 +680,25 @@ def fetch_minute(client, symbols=None, now=None, tiers=None, lock=None,
                     to_date=today + timedelta(days=7),
                     **kwargs,
                 )
+            if (not fresh and getattr(r, "status_code", None) == 429
+                    and _refused_carry_limit(symbol, tiers) is not None):
+                # Schwab refused a watchlist-only symbol (the proxy has already
+                # tried once more). Ask for the copy the proxy holds instead: it
+                # comes back older than the fresh limit, so it is carried like
+                # any between-fetch minute - re-priced at the live quote and
+                # kept from the volume detectors - rather than lost.
+                kwargs["max_age"] = _refused_carry_limit(symbol, tiers)
+                with _maybe_lock(lock):
+                    r = client.get_option_chain(
+                        symbol,
+                        contract_type=client.Options.ContractType.ALL,
+                        from_date=today,
+                        to_date=today + timedelta(days=7),
+                        **kwargs,
+                    )
+                if getattr(r, "status_code", 500) == 200:
+                    log.info("%s refused by Schwab; using the proxy's stored chain",
+                             symbol)
             chain = r.json() if getattr(r, "status_code", 500) == 200 else None
             ages[symbol] = _answer_age(r)
             if not chain:

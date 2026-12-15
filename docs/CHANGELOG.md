@@ -4,7 +4,29 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-14 (**Portfolio stop notices: a stop on part of a trade says so, and a stop not live yet is not counted.**)
+**Last updated:** 2026-12-15 (**Fewer chain minutes lost to Schwab's 429s: a later start on the 5-minute marks, one retry, and a stored chain for a refused watchlist symbol.**)
+
+- **What was measured.** 1,454 Schwab 429s from 2026-11-15 to 2026-12-14 (about 0.1% of
+  calls), almost all on `/chains`. About three quarters fell on a 5-minute mark (:00/:01
+  303, :30/:31 239, :45 132, :40 96, :15 84), within that minute from second 2 to about
+  21. The proxy sends a steady 5 a second, so these are Schwab's busy moments, not a
+  per-app limit; a second Schwab app was considered and judged no help. Daily counts rose
+  from 11-55 to 220-230 on Dec 11 and 14.
+- **Later start on the marks.** On a minute that is a multiple of 5 the options
+  scheduler's first tick, and with it the one-minute collection, is at second 20 instead
+  of 15 (`[collection] mark_every_min` 5, `mark_start_sec` 20; `scheduler.tick_sleep_sec`).
+- **One retry.** The proxy tries a market-data 429 once more after about 5 seconds
+  (jittered a quarter either way) when the caller's deadline leaves room, without using
+  up a transient-failure attempt (`[retry] rate_limited_retries` 1,
+  `rate_limited_wait_sec` 5.0; `TokenManager.api_request`).
+- **A stored chain for a refused watchlist symbol.** A tail symbol still refused is asked
+  again with the carry's limit, answered from the proxy's store and carried (re-priced,
+  kept from the detectors) instead of losing the minute. Core symbols never fall back
+  (`[collection] refused_carry`, `gex_collector._refused_carry_limit`).
+- All six settings are in Settings → Configuration. Technical Reference, the proxy's
+  CLAUDE.md and `docs/reference/observability-and-performance.md` updated.
+
+**Prior —** 2026-12-14 (**Portfolio stop notices: a stop on part of a trade says so, and a stop not live yet is not counted.**)
 
 - **From the first session check after the 2026-12-13 fixes**, which showed no fault
   (both Sunday trailing stops filled, each with a "filled" notice recorded).

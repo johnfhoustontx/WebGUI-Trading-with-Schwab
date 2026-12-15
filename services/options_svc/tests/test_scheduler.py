@@ -923,8 +923,11 @@ def test_the_intraday_branch_records_in_its_own_try():
 # requests (measured 2026-12-14: 198 / 223 refusals on the days it started at
 # second 2, 54 to 98 on the days it started at second 12 or later).
 
-def _second(second, micro=0):
-    return dt.datetime(2026, 12, 14, 9, 40, second, micro, tzinfo=_CT)
+_NO_MARKS = (0, 0)
+
+
+def _second(second, micro=0, minute=40):
+    return dt.datetime(2026, 12, 14, 9, minute, second, micro, tzinfo=_CT)
 
 
 def _lands_on(now, wait):
@@ -936,21 +939,21 @@ def _lands_on(now, wait):
 def test_the_next_tick_lands_on_the_start_second_whatever_second_it_is_now():
     for second in (0, 2, 14, 16, 29, 31, 44, 46, 59):
         now = _second(second, 250000)
-        wait = scheduler.tick_sleep_sec(now, start_sec=15)
+        wait = scheduler.tick_sleep_sec(now, start_sec=15, mark=_NO_MARKS)
         assert _lands_on(now, wait) in (15.0, 45.0), second
         assert 0 < wait <= scheduler.POLL_INTERVAL_SEC + 1, second
 
 
 def test_a_tick_on_the_start_second_waits_one_whole_interval():
-    assert scheduler.tick_sleep_sec(_second(15), start_sec=15) == 30
-    assert scheduler.tick_sleep_sec(_second(45), start_sec=15) == 30
+    assert scheduler.tick_sleep_sec(_second(15), start_sec=15, mark=_NO_MARKS) == 30
+    assert scheduler.tick_sleep_sec(_second(45), start_sec=15, mark=_NO_MARKS) == 30
 
 
 def test_a_tick_a_moment_early_does_not_tick_again_at_once():
     # A sleep that ends a hair before its second must not be followed by a
     # near-zero sleep: that tick already did the work of this boundary.
     now = _second(14, 999500)
-    wait = scheduler.tick_sleep_sec(now, start_sec=15)
+    wait = scheduler.tick_sleep_sec(now, start_sec=15, mark=_NO_MARKS)
     assert _lands_on(now, wait) == 45.0
 
 
@@ -958,19 +961,70 @@ def test_the_first_tick_of_every_minute_is_the_start_second():
     # Walk the loop's own arithmetic for five minutes from a restart at second 2:
     # after the first sleep, the first tick inside each minute is at second 15.
     now = _second(2)
-    now += dt.timedelta(seconds=scheduler.tick_sleep_sec(now, start_sec=15))
+    now += dt.timedelta(seconds=scheduler.tick_sleep_sec(now, start_sec=15, mark=_NO_MARKS))
     firsts = {}
     for _ in range(10):
         firsts.setdefault(now.minute, now.second)
-        now += dt.timedelta(seconds=scheduler.tick_sleep_sec(now, start_sec=15))
+        now += dt.timedelta(seconds=scheduler.tick_sleep_sec(now, start_sec=15, mark=_NO_MARKS))
     assert set(firsts.values()) == {15}
 
 
 def test_the_start_second_comes_from_the_setting(monkeypatch):
     from shared import marketdata_config
     monkeypatch.setattr(marketdata_config, "poll_start_sec", lambda: 20)
+    monkeypatch.setattr(marketdata_config, "poll_mark", lambda: (0, 0))
     now = _second(3)
     assert _lands_on(now, scheduler.tick_sleep_sec(now)) == 20.0
+
+
+def test_on_a_five_minute_mark_the_first_tick_is_the_mark_second():
+    # 09:40 is a mark; from :02 the next tick is :20, not :15.
+    now = _second(2)
+    wait = scheduler.tick_sleep_sec(now, start_sec=15, mark=(5, 20))
+    assert _lands_on(now, wait) == 20.0
+    assert wait == 18
+
+
+def test_off_the_mark_the_first_tick_is_the_start_second():
+    now = _second(2, minute=41)
+    assert _lands_on(now, scheduler.tick_sleep_sec(
+        now, start_sec=15, mark=(5, 20))) == 15.0
+
+
+def test_a_mark_minute_still_ticks_again_at_start_plus_interval():
+    now = _second(20)
+    wait = scheduler.tick_sleep_sec(now, start_sec=15, mark=(5, 20))
+    assert _lands_on(now, wait) == 45.0
+    assert wait == 25
+
+
+def test_the_tick_before_a_mark_sleeps_to_the_mark_second():
+    # 09:44:45 -> the next tick is 09:45:20, past the :15 the other minutes use.
+    now = _second(45, minute=44)
+    wait = scheduler.tick_sleep_sec(now, start_sec=15, mark=(5, 20))
+    assert wait == 35
+
+
+def test_walking_ten_minutes_the_first_tick_of_each_minute_follows_the_marks():
+    now = _second(2, minute=38)
+    firsts = {}
+    for _ in range(25):
+        now += dt.timedelta(seconds=scheduler.tick_sleep_sec(
+            now, start_sec=15, mark=(5, 20)))
+        firsts.setdefault(now.minute, now.second)
+    expected = {m: (20 if m % 5 == 0 else 15) for m in firsts}
+    assert firsts == expected
+    assert 40 in firsts and 45 in firsts
+
+
+def test_the_marks_come_from_the_setting(monkeypatch):
+    from shared import marketdata_config
+    monkeypatch.setattr(marketdata_config, "poll_start_sec", lambda: 15)
+    monkeypatch.setattr(marketdata_config, "poll_mark", lambda: (10, 25))
+    now = _second(3)                     # 09:40 is a multiple of 10
+    assert _lands_on(now, scheduler.tick_sleep_sec(now)) == 25.0
+    now = _second(3, minute=45)          # not a multiple of 10
+    assert _lands_on(now, scheduler.tick_sleep_sec(now)) == 15.0
 
 
 def test_the_loop_sleeps_to_the_start_second():

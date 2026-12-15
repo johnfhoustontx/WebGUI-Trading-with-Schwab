@@ -43,14 +43,16 @@ DEFAULTS = {
                    "max_gamma_ratio": 10.0, "carry_slack_sec": 30,
                    "cap_refetch_max": 8, "empty_retry_min": 60,
                    "traded_premium": False, "traded_premium_late_sec": 90,
-                   "start_sec": 15},
+                   "start_sec": 15, "mark_every_min": 5, "mark_start_sec": 20,
+                   "refused_carry": True},
     # The proxy's request gate (schwab-proxy/rate_gate.py): how many requests
     # the one-minute collection poll may send ahead of a waiting ordinary one
     # before an ordinary one goes. 0 = no lane, arrival order.
     "limiter": {"priority_run": 4},
     # The proxy's retries (audit API-06): one attempt's timeout, and the longest
     # deadline a caller's X-Deadline-Sec header may set.
-    "retry": {"attempt_timeout_sec": 30.0, "max_client_deadline_sec": 300.0},
+    "retry": {"attempt_timeout_sec": 30.0, "max_client_deadline_sec": 300.0,
+              "rate_limited_retries": 1, "rate_limited_wait_sec": 5.0},
     # The proxy's paper-trade tracker: the longest wait before it retries a
     # trade it could not start tracking.
     "tracker": {"retry_max_sec": 1800, "fetch_retry_max_sec": 300},
@@ -151,6 +153,57 @@ def poll_start_sec() -> int:
             return default
         v = int(v)
     return v if 0 <= v < POLL_START_SEC_LIMIT else default
+
+
+#: The most minutes apart the late-start marks may be: a mark every half hour.
+POLL_MARK_EVERY_LIMIT = 30
+
+
+def poll_mark() -> tuple:
+    """``(every, second)``: on a minute that is a multiple of ``every`` (the
+    5-minute marks, :00 :05 :10 ...) the options scheduler's first tick, and so
+    the one-minute collection poll, starts on ``second`` instead of
+    :func:`poll_start_sec`. Schwab refuses most chain requests in the first
+    twenty seconds of those minutes, when everyone else's scheduled jobs land
+    (measured 2026-11-15 to 2026-12-14). ``every`` 0 turns the marks off. An
+    ``every`` outside 0 to 30, or a second outside 0 to 29, is its built-in
+    value."""
+    cfg = section("collection")
+    every, second = cfg["mark_every_min"], cfg["mark_start_sec"]
+    d_every = DEFAULTS["collection"]["mark_every_min"]
+    d_second = DEFAULTS["collection"]["mark_start_sec"]
+    every = _whole(every, d_every, POLL_MARK_EVERY_LIMIT + 1)
+    second = _whole(second, d_second, POLL_START_SEC_LIMIT)
+    return every, second
+
+
+def _whole(v, default, limit):
+    """``v`` as a whole number from 0 below ``limit``, else ``default``."""
+    if isinstance(v, float):
+        if not v.is_integer():
+            return default
+        v = int(v)
+    return v if 0 <= v < limit else default
+
+
+#: The most times the proxy tries a refused (429) request again, and the
+#: longest wait it may take before one: past these a refusal is answered.
+RATE_LIMITED_RETRIES_LIMIT = 3
+RATE_LIMITED_WAIT_LIMIT = 30.0
+
+
+def rate_limited_retry() -> tuple:
+    """``(retries, wait_sec)``: how many times the proxy tries a market-data
+    request Schwab refused with 429 again, and how long it waits first. 0
+    retries answers the refusal at once, as before 2026-12-15. A count outside
+    0 to 3, or a wait outside 0.5 to 30 seconds, is its built-in value."""
+    cfg = section("retry")
+    d_n = DEFAULTS["retry"]["rate_limited_retries"]
+    d_w = DEFAULTS["retry"]["rate_limited_wait_sec"]
+    n = _whole(cfg["rate_limited_retries"], d_n, RATE_LIMITED_RETRIES_LIMIT + 1)
+    w = cfg["rate_limited_wait_sec"]
+    w = float(w) if 0.5 <= w <= RATE_LIMITED_WAIT_LIMIT else d_w
+    return n, w
 
 
 def today_bar() -> str:

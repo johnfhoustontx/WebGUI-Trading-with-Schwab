@@ -945,6 +945,10 @@ Detail: [observability and performance](docs/reference/observability-and-perform
   poll's alone. The options scheduler ticks on a fixed second of the minute
   (`[collection] start_sec`, `scheduler.tick_sleep_sec`), never a flat sleep: a
   poll that starts in the minute's first seconds is refused about twice as often.
+  On the 5-minute marks it starts later (`mark_start_sec`, 20), where three
+  quarters of the 429s fall. The proxy tries a market-data 429 once more after
+  about 5 s (`[retry] rate_limited_retries`); a still-refused TAIL symbol is
+  carried from the store, a core symbol never is.
 - **The proxy can answer from memory** (`schwab-proxy/market_store.py`,
   `config/marketdata.toml`, shipped `mode = "shadow"`). A local answer is not a
   Schwab call. A chain is cut to a narrower window only between PLAIN requests. An

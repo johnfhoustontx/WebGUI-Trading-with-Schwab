@@ -340,3 +340,28 @@ def test_a_start_second_the_scheduler_cannot_keep_reads_as_the_default(monkeypat
     for bad in (30, 45, 60, -1, "15", True, float("nan"), 12.5, _MISSING):
         _with(monkeypatch, "collection", "start_sec", bad)
         assert mc.poll_start_sec() == 15, bad
+
+
+# ---- the late start on the 5-minute marks ---------------------------------------
+
+def test_the_marks_are_a_setting(monkeypatch):
+    assert mc.poll_mark() == (5, 20)
+    _with(monkeypatch, "collection", "mark_every_min", 10)
+    assert mc.poll_mark() == (10, 20)
+    _with(monkeypatch, "collection", "mark_every_min", 0)
+    assert mc.poll_mark() == (0, 20)
+    _with(monkeypatch, "collection", "mark_start_sec", 25)
+    assert mc.poll_mark() == (5, 25)
+
+
+def test_marks_the_scheduler_cannot_keep_read_as_the_defaults(monkeypatch):
+    for bad in (31, -1, "5", True, float("nan"), 2.5, _MISSING):
+        _with(monkeypatch, "collection", "mark_every_min", bad)
+        assert mc.poll_mark()[0] == 5, bad
+    for bad in (30, 45, -1, "20", True, 12.5, _MISSING):
+        _with(monkeypatch, "collection", "mark_start_sec", bad)
+        assert mc.poll_mark()[1] == 20, bad
+
+
+def test_the_429_retry_ships_on_once_after_five_seconds():
+    assert mc.rate_limited_retry() == (1, 5.0)

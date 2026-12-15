@@ -140,7 +140,10 @@ know are in the root `CLAUDE.md` ("The proxy can answer from memory").
   keys (date and day count), the strikes, the contracts per strike and the
   header's count; the first mismatch per request logs what differed. In `on`, a
   failed week-wide fetch is followed by the request as asked (outcome
-  `wide_failed`, then `upstream`); a 401 or 429 is raised at once. With
+  `wide_failed`, then `upstream`); a 401 or 429 is raised at once. (Below
+  the gateway, `api_request` has already tried a 429 once more after about 5
+  seconds, if the caller's deadline allowed: `[retry] rate_limited_retries` /
+  `rate_limited_wait_sec`. It does not use up a transient-failure attempt.) With
   `bars.session_spread` each daily series has its own reuse window inside
   `session_ttl_sec`. Shadow counts low, with one
   known exception (the collector's own repeats while every session is closed,

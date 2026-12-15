@@ -119,7 +119,7 @@ def collection_tiers(universe, *, base, capture=None, hiro=None, flip=None):
         # The carry's limits, when the settings name them. The collector
         # checks each and falls back to its own built-in value.
         for key in ("max_gamma_ratio", "carry_slack_sec", "cap_refetch_max",
-                    "empty_retry_min"):
+                    "empty_retry_min", "refused_carry"):
             if key in cfg:
                 out[key] = cfg[key]
         return out

@@ -202,6 +202,22 @@ def _max_client_deadline_sec():
                           _MAX_DEADLINE_RANGE)
 
 
+def _rate_limited_retry():
+    """``(retries, wait_sec)`` for a request Schwab refused with 429:
+    config/marketdata.toml [retry] rate_limited_retries / rate_limited_wait_sec,
+    read per request. Unreadable settings mean no retry, the old behaviour."""
+    try:
+        return _marketdata_config.rate_limited_retry()
+    except Exception:  # noqa: BLE001 — a refusal is answered as before
+        return 0, 0.0
+
+
+def _rate_limited_wait(base):
+    """The wait before retrying a 429: ``base`` jittered by 0.75 to 1.25, so the
+    requests one busy second refused do not all come back in the same second."""
+    return base * (0.75 + 0.5 * random.random())
+
+
 def _deadline_from(raw):
     """The ``time.monotonic()`` instant ``raw`` seconds from now, or None when
     ``raw`` is not a number in (0, the configured longest deadline]."""
@@ -545,12 +561,15 @@ class TokenManager:
         headers = {"Authorization": f'Bearer {self.tokens["AccessToken"]}', "Accept": "application/json"}
         url = f"{SCHWAB_BASE_URL}{endpoint}"
         result: Dict = {"status_code": 502, "data": None, "error": "no attempt made"}
-        for attempt in range(MAX_RETRIES):
+        refused_left, refused_wait = _rate_limited_retry()
+        attempt, sent = 0, False
+        while attempt < MAX_RETRIES:
             self._rate_limit()
             # Start no attempt the caller will not wait for (audit API-06).
             left = _time_left()
             if left is not None and left <= 0:
-                return result if attempt else dict(_DEADLINE_PASSED)
+                return result if sent else dict(_DEADLINE_PASSED)
+            sent = True
             try:
                 resp = self.session.get(url, headers=headers, params=params,
                                         timeout=_attempt_timeout(left))
@@ -570,6 +589,20 @@ class TokenManager:
                             "data": schwab_symbols.inbound(resp.json(), spelled_back)}
                 logger.error(f"Schwab {resp.status_code}: {resp.text[:200]}")
                 result = {"status_code": resp.status_code, "data": None, "error": resp.text[:500]}
+                if resp.status_code == 429:
+                    # Refused because Schwab is busy, not because of the request:
+                    # three quarters of refusals fall in the first twenty seconds
+                    # of a 5-minute mark. Try again once that has passed, if the
+                    # caller will wait. Does not use up a transient-failure attempt.
+                    wait = _rate_limited_wait(refused_wait)
+                    left = _time_left()
+                    if refused_left <= 0 or (left is not None and left <= wait + 1.0):
+                        return result
+                    refused_left -= 1
+                    time.sleep(wait)
+                    logger.info(f"Retrying {endpoint} after a 429 "
+                                f"(waited {wait:.1f}s)")
+                    continue
                 # A deterministic 4xx (400/403/404/…) won't change on re-request:
                 # return immediately instead of burning the remaining attempts.
                 if not _is_retryable_status(resp.status_code):
@@ -581,6 +614,7 @@ class TokenManager:
             if attempt < MAX_RETRIES - 1:
                 time.sleep(_backoff(attempt))
                 logger.info(f"Retrying {endpoint} (attempt {attempt + 2}/{MAX_RETRIES})")
+            attempt += 1
         return result
 
 

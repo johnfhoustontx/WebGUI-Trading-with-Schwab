@@ -769,7 +769,7 @@ POLL_INTERVAL_SEC = 30  # check the slot every 30s (mirrors the page's autoscan 
 _MIN_TICK_SLEEP_SEC = 1.0
 
 
-def tick_sleep_sec(now, start_sec=None, interval=POLL_INTERVAL_SEC):
+def tick_sleep_sec(now, start_sec=None, interval=POLL_INTERVAL_SEC, mark=None):
     """Seconds to sleep so the next tick lands on ``start_sec`` of the minute
     (or ``interval`` seconds after it).
 
@@ -779,15 +779,34 @@ def tick_sleep_sec(now, start_sec=None, interval=POLL_INTERVAL_SEC):
     day; on the days it fell in the first seconds of the minute Schwab refused
     about twice as many chain requests (measured 2026-12-14). ``start_sec`` is
     ``[collection] start_sec`` in config/marketdata.toml when not given, read on
-    every tick, so a saved change applies within a minute."""
+    every tick, so a saved change applies within a minute.
+
+    ``mark`` is ``(every, second)``, ``[collection] mark_every_min`` and
+    ``mark_start_sec`` when not given: on a minute that is a multiple of
+    ``every`` the first tick is at ``second`` instead. Three quarters of
+    Schwab's refusals fell on the 5-minute marks, in their first twenty
+    seconds (2026-11-15 to 2026-12-14). The minute's second tick stays at
+    ``start_sec + interval``. ``every`` 0 is no marks."""
+    from shared import marketdata_config
     if start_sec is None:
-        from shared import marketdata_config
         start_sec = marketdata_config.poll_start_sec()
-    into = (now.second + now.microsecond / 1e6 - start_sec) % interval
-    wait = interval - into
-    if wait < _MIN_TICK_SLEEP_SEC:
-        wait += interval
-    return wait
+    if mark is None:
+        mark = marketdata_config.poll_mark()
+    every, mark_sec = mark
+    base = now.replace(second=0, microsecond=0)
+    best = None
+    for k in range(3):
+        minute = base + timedelta(minutes=k)
+        first = mark_sec if every and minute.minute % every == 0 else start_sec
+        seconds = [first]
+        second = start_sec + interval
+        if second < 60 and second > first:
+            seconds.append(second)
+        for sec in seconds:
+            wait = (minute - now).total_seconds() + sec
+            if wait >= _MIN_TICK_SLEEP_SEC and (best is None or wait < best):
+                best = wait
+    return best
 
 
 def launch_branches(running, branches, create_task):

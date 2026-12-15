@@ -200,6 +200,14 @@ def test_the_wait_for_an_empty_symbol_is_handed_on_whether_or_not_the_store_is_o
     assert "empty_retry_min" not in tiers()        # absent stays absent: the built-in applies
 
 
+def test_the_refused_fallback_switch_rides_in_while_the_store_is_on(cfg, monkeypatch):
+    cfg()
+    monkeypatch.setattr(mdc, "section", lambda name: {
+        "tail_interval_min": 3, "fresh_max_age_sec": 20, "refused_carry": False})
+    assert tiers()["refused_carry"] is False
+    assert mdc.DEFAULTS["collection"]["refused_carry"] is True
+
+
 #############################################
 # collect_gex_snapshots hands them to the collector
 #############################################

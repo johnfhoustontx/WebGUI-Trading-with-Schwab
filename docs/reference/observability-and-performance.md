@@ -214,6 +214,34 @@ chart draws as a break in that line. The fix is `scheduler.tick_sleep_sec`: each
 tick sleeps to `[collection] start_sec` (15 as shipped, 0 to 29) or 30 seconds
 after it. The remaining 50 to 100 refusals a session are not addressed by it.
 
+**The refusals that remain sit on the clock, not on our rate (2026-12-15).** From
+2026-11-15 to 2026-12-14 the proxy logged 1,454 Schwab 429s, about 0.1% of the
+calls, 1,464 of the refused requests on `/chains`. By minute of the hour: :00/:01
+303, :30/:31 239, :45 132, :40 96, :15 84, the other 5-minute marks 34 to 51 each,
+and mostly 0 to 10 on every other minute; about three quarters fell on a 5-minute
+mark. Within a mark minute they ran from second 2 to about 21 and nearly stopped
+after 22. Off the marks they were single refusals (205 of 274 such minutes held
+one). The proxy sends a steady 5 a second whatever the minute, so this is Schwab's
+load, and a second app key would meet the same wall. The daily count rose from
+11-55 in mid-November to 220-230 on Dec 11 and 14, on the same marks. Three
+changes followed, each a setting in `config/marketdata.toml`:
+
+- the scheduler's first tick of a 5-minute-mark minute is at
+  `[collection] mark_start_sec` (20) instead of `start_sec`
+  (`mark_every_min` 5; 0 turns it off; `scheduler.tick_sleep_sec`);
+- `TokenManager.api_request` tries a 429 again `[retry] rate_limited_retries`
+  times (1) after about `rate_limited_wait_sec` (5 s, jittered a quarter), only if
+  the caller's deadline leaves room. It does not use up a transient-failure
+  attempt. Market data only: the trader GETs and the order routes are unchanged,
+  and the gateway still raises a 429 at once (`_SAME_AGAIN`) once `api_request`
+  hands one back;
+- a TAIL symbol (watchlist-only) still refused is asked again with the carry's
+  own limit (`gex_collector._refused_carry_limit`: tail interval x 60 + slack),
+  so the proxy answers from its store and the chain is carried. Core symbols
+  never fall back: the flip alert and the hedging-flow rows must read a fresh
+  chain. With nothing stored, that second request reaches Schwab once
+  (`[collection] refused_carry` turns it off).
+
 **Every service shares the proxy's 5 req/s, so a scheduled chain burst must stay
 off the quarter hours (2026-09-16).** The 1-min GEX poll fetches ~92 chains in
 ~30 s on a quiet minute, and anything else fetching chains in the same minute

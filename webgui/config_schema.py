@@ -3130,6 +3130,19 @@ _MARKETDATA = ConfigFile(
                   "A caller says how long it will wait. A longer wait than this "
                   "is treated as no deadline.",
                   kind="float", unit="seconds", min=5, max=600),
+            Field("retry.rate_limited_retries", "Retries after a refusal (429)",
+                  "How many times a market-data request Schwab refused as too "
+                  "many requests is tried again. Schwab refuses mostly in the "
+                  "first seconds of each 5-minute mark, so one try a few "
+                  "seconds later usually gets through. 0 answers the refusal "
+                  "at once.",
+                  kind="int", unit="tries", min=0, max=3),
+            Field("retry.rate_limited_wait_sec", "Wait before retrying a refusal",
+                  "About how long the proxy waits before trying a refused "
+                  "request again (a quarter more or less, so the requests one "
+                  "busy second refused do not all come back together). No "
+                  "retry is made that the caller would not wait for.",
+                  kind="float", unit="seconds", min=0.5, max=30),
         )),
         Section("Paper-trade tracker",
                 "The proxy streams the legs of open paper credit spreads. A "
@@ -3221,6 +3234,27 @@ _MARKETDATA = ConfigFile(
                   "2, Schwab refused about twice as many chain requests. "
                   "Applies within a minute.",
                   kind="int", unit="seconds", min=0, max=29),
+            Field("collection.mark_every_min",
+                  "Minutes between late-start marks",
+                  "On a minute that is a multiple of this (every 5 minutes: "
+                  ":00, :05, :10 ...) the collection starts on the second "
+                  "below instead. Most of Schwab's refusals fall in the first "
+                  "twenty seconds of those minutes. 0 turns the marks off.",
+                  kind="int", unit="minutes", min=0, max=30),
+            Field("collection.mark_start_sec",
+                  "Second the collector starts on at a mark",
+                  "The second of a mark minute the one-minute collection "
+                  "starts on. Applies within a minute.",
+                  kind="int", unit="seconds", min=0, max=29),
+            Field("collection.refused_carry",
+                  "Use the stored chain when Schwab refuses a watchlist symbol",
+                  "When Schwab refuses a watchlist-only symbol's chain, the "
+                  "collector uses the copy the proxy holds instead of losing "
+                  "the minute: re-priced at the live price and kept out of "
+                  "the flow alerts, like the minutes between its real "
+                  "fetches. Core symbols never do. Works only while local "
+                  "answers are on.",
+                  kind="bool"),
         )),
     ),
 )
