@@ -400,14 +400,18 @@ VERDICT_CLASS = {"pos": f"{TXT_UP} font-semibold", "neg": f"{TXT_DOWN} font-semi
                  "warn": f"{_t.TXT_WARN} font-semibold", "flat": "font-semibold"}
 # The verdict, with where the trade stands (and what is coming up) as its
 # hover text. A row with no reading has none and shows no tooltip.
-# An amber mark follows it when something coming up for the trade is a warning.
+# An amber mark follows it when something coming up for the trade is a warning;
+# hovering the mark names the warning (``coming_warn``: the warning lines only).
 _VERDICT_SLOT = rf'''
   <q-td :props="props">
     <span :class="props.row._verdict_class">{{{{ props.value }}}}
       <q-tooltip v-if="props.row.verdict_detail" max-width="360px"
                  class="text-sm whitespace-pre-line">{{{{ props.row.verdict_detail }}}}</q-tooltip>
     </span>
-    <span v-if="props.row.coming_tone === 'warn'" class="{_t.TXT_WARN}"> &#9888;</span>
+    <span v-if="props.row.coming_tone === 'warn'" class="{_t.TXT_WARN} cursor-help"> &#9888;
+      <q-tooltip v-if="props.row.coming_warn" max-width="360px"
+                 class="text-sm whitespace-pre-line">{{{{ props.row.coming_warn }}}}</q-tooltip>
+    </span>
   </q-td>
 '''
 # The last column: Review on every row the service gave a ``review_spec``,

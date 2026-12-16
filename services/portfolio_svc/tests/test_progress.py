@@ -225,6 +225,15 @@ def test_the_hover_text_is_where_it_stands_then_what_is_coming_up():
     assert pg.option_cells(dict(row, coming="–"))["verdict_detail"] == "Now 1.30."
 
 
+def test_the_amber_mark_carries_only_the_warnings_as_its_hover_text():
+    row = {"verdict": "Behind", "verdict_tone": "warn", "detail": "Now 1.30.",
+           "coming": "Earnings Tue. Dividend date not known.", "coming_tone": "warn",
+           "coming_warn": "Earnings Tue."}
+    assert pg.option_cells(row)["coming_warn"] == "Earnings Tue."
+    del row["coming_warn"]
+    assert pg.option_cells(row)["coming_warn"] == ""
+
+
 def test_a_trade_the_monitor_has_no_stop_for_is_read_against_the_computed_one(config):
     model = {"accounts": [{"label": "Trading", "positions": _spread(1.30)}]}
     payload = _payload(model)

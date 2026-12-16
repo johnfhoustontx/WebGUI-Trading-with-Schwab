@@ -2126,7 +2126,8 @@ Your **real** Schwab holdings, with context.
   push, in market hours, and a summary of every open trade is pushed half an
   hour after the open and half an hour before the close. **Coming up** lists
   earnings before the trade expires, an ex-dividend date for a short call, and
-  a short leg that could be assigned; a warning is amber and pushed once.
+  a short leg that could be assigned; a warning is amber and pushed once, and
+  puts an amber ⚠ after the Progress word: hover over the ⚠ for the warning.
 - **Rescue** — a trade whose progress is *At risk* has a **Rescue** button at
   the far right of its row. It opens the rescue choices for that trade (close,
   roll, narrow and so on), priced from the live option chain. Each choice that

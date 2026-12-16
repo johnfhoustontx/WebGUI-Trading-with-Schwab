@@ -265,10 +265,11 @@ def test_the_progress_row_says_what_is_coming_up(monkeypatch):
     (row,) = payload["account_groups"][0]["progress_rows"]
     assert row["underlying"] == "XYZ" and row["coming_tone"] == "warn"
     assert "could be assigned" in row["coming"]
+    assert "could be assigned" in row["coming_warn"]
     payload = {"account_groups": [{}]}
     progress.attach(payload, state.raw_model, prices={}, now=_OPEN)
     (row,) = payload["account_groups"][0]["progress_rows"]
-    assert (row["coming"], row["coming_tone"]) == ("–", "flat")
+    assert (row["coming"], row["coming_tone"], row["coming_warn"]) == ("–", "flat", "")
 
 
 @pytest.fixture

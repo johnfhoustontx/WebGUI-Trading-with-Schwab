@@ -476,6 +476,13 @@ def test_where_a_trade_stands_is_the_verdicts_hover_text():
     assert ":class=\"props.row._verdict_class\"" in tpl and "style" not in tpl
 
 
+def test_the_amber_mark_names_its_warning_on_hover():
+    tpl = portfolio._VERDICT_SLOT
+    mark = tpl[tpl.index("props.row.coming_tone === 'warn'"):]
+    assert "&#9888;" in mark and "props.row.coming_warn" in mark
+    assert 'v-if="props.row.coming_warn"' in mark            # no empty tooltip
+
+
 def test_the_short_strike_is_red_and_the_long_strike_green_with_no_words():
     tpl = portfolio._STRIKES_SLOT
     short = tpl[tpl.index("strike_short"):tpl.index("</span>")]

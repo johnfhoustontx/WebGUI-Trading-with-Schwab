@@ -189,6 +189,8 @@ def rows_for(account_key, trades, today, settings, tos, stop_of, coming=None) ->
             "underlying": trade["underlying"],
             "coming": " ".join(line["text"] for line in lines) or "–",
             "coming_tone": "warn" if any(line["warn"] for line in lines) else "flat",
+            # Only the warning lines: the hover text of the page's amber mark.
+            "coming_warn": "\n".join(line["text"] for line in lines if line["warn"]),
             "row_id": f"{account_key}:progress:{i}",
             "trade": (f"{trade['underlying']} {trade['label']} "
                       f"{trade['strikes']} · {trade['expiry']}"),
@@ -202,11 +204,13 @@ def rows_for(account_key, trades, today, settings, tos, stop_of, coming=None) ->
 def option_cells(row) -> dict:
     """What one progress row puts on its trade's Options row: the Progress
     column's verdict and tone, and the hover text (where it stands, then what
-    is coming up when there is anything)."""
+    is coming up when there is anything), and the warnings alone for the amber
+    mark's own hover text."""
     coming = row["coming"] if row["coming"] != "–" else ""
     return {"verdict": row["verdict"], "verdict_tone": row["verdict_tone"],
             "verdict_detail": "\n".join(p for p in (row["detail"], coming) if p),
-            "coming_tone": row["coming_tone"]}
+            "coming_tone": row["coming_tone"],
+            "coming_warn": row.get("coming_warn", "")}
 
 
 def rescue_cells(group, verdict, settings) -> dict:
