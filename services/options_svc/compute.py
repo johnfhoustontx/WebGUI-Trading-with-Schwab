@@ -3755,7 +3755,7 @@ def apply_live_spots(view, quotes_raw):
     for r in rows:
         try:
             sym = r.get("symbol")
-            if not sym:
+            if not sym or _fm.is_future(sym):   # a future keeps its chain's own spot
                 continue
             last = quote_last(quotes_raw, sym)
             if last is not None:
@@ -4390,6 +4390,8 @@ def gamma_snapshot(symbol: str, chain=None, with_term: bool = True) -> dict | No
         hist_conn = gh.connect(read_only=True)
     except Exception:
         hist_conn = None
+    if _fm.is_future(symbol) and hist_conn is not None:   # a closed weekend: the last session with rows
+        session_date, rth = _fm.session_and_bounds(now, gh.futures_session_shown(hist_conn, symbol, session_date))
 
     def _history(vstr):
         if hist_conn is None:
@@ -4546,7 +4548,8 @@ def gamma_snapshot(symbol: str, chain=None, with_term: bool = True) -> dict | No
             "session_dte": session_dte,
             "views": views, "term": term, "flow": flow,
             "projected_flip": projected_flip, "hedge_history": hedge_history,
-            "prem_ladder": ladder}
+            "prem_ladder": ladder,
+            **({"futures_session": session_date.isoformat()} if _fm.is_future(symbol) else {})}
 
 
 # ── Intraday GEX history collection (Tier-2 owner) ──────────────────────────
@@ -5165,7 +5168,7 @@ def build_matrix(scan_day, flow_cooldowns, today, session_date, now_ts):
     scan_counts = _count_scan_signals(scan_day, session_key)
     alert_counts = _count_flow_alerts(flow_cooldowns, session_key)
     symbols, fut = _matrix_symbols(), _fm.symbols()   # fut: [] unless shown
-    fdate = _fm.session_date(now_ts) if fut else None
+    fdate, fsess = (_fm.session_date(now_ts) if fut else None), {}
 
     raw: dict = {}
     try:
@@ -5178,8 +5181,8 @@ def build_matrix(scan_day, flow_cooldowns, today, session_date, now_ts):
 
     try:
         for sym in symbols + fut:
-            d = fdate if sym in fut else session_date   # a future: its Globex session
-            try:
+            try:   # a future: its Globex session, else the last one with rows
+                d = fsess.setdefault(sym, gh.futures_session_shown(conn, sym, fdate)) if sym in fut else session_date
                 series = gh.load_flow_series(conn, sym, d)
                 flip = gh.latest_flip(conn, sym, "gex", d)
                 iv_series = _matrix_iv_series(gh, conn, sym, d)
@@ -5207,7 +5210,7 @@ def build_matrix(scan_day, flow_cooldowns, today, session_date, now_ts):
             raw, {k: v for k, v in scan_counts.items() if k not in fut},
             {k: v for k, v in alert_counts.items() if k not in fut}, now_ts,
             eth_symbols=_matrix_eth_symbols(),
-            mins_to_close=_mc.mins_to_close(_dt.datetime.now(_mc.CT))), fut)
+            mins_to_close=_mc.mins_to_close(_dt.datetime.now(_mc.CT))), fut, fsess)
         rows.sort(key=lambda r: r["hotness"], reverse=True)
         # Dollar-weighted market-wide net call/put PREMIUM skew over the same raw
         # blobs (never a future's) — a market-money read for the sentiment tiles.

@@ -1229,6 +1229,24 @@ def futures_session_dates(conn: sqlite3.Connection) -> list[str]:
     return sorted(days, reverse=True)
 
 
+def futures_session_shown(conn: sqlite3.Connection, symbol: str, d) -> _dt.date:
+    """The futures session a page shows for ``symbol`` when session ``d`` is the
+    one in force: ``d`` once it holds a ``gex`` row, else the newest earlier
+    session that does (Friday's, from the Friday 17:00 close to the Sunday
+    open, and over a holiday), else ``d``. The same sessions as
+    :func:`futures_session_dates`, asked for one symbol with ONE indexed
+    ``MAX(ts)``: this runs on every matrix build and every snapshot, where a
+    scan of every futures row would not do."""
+    start, end = session_range(symbol, d)
+    row = conn.execute(
+        "SELECT MAX(ts) FROM snapshots WHERE symbol = ? AND view = 'gex' AND ts < ?",
+        (symbol, end)).fetchone()
+    ts = row[0] if row else None
+    if ts is None or ts >= start:
+        return d
+    return _mc.futures_session_date(_dt.datetime.fromtimestamp(ts, _mc.CT))
+
+
 def futures_session_end(day: str) -> _dt.datetime:
     """The close (16:00 CT, zone-aware) of futures session ``day`` (YYYY-MM-DD)."""
     return _mc.futures_session_bounds(_dt.date.fromisoformat(day))[1]

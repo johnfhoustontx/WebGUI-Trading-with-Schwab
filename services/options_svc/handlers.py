@@ -812,7 +812,11 @@ def refresh_matrix_spots(bus) -> None:
             return
         payload = dict(env.payload)
         payload["rows"] = [dict(r) for r in payload.get("rows", [])]
-        symbols = [r["symbol"] for r in payload["rows"] if r.get("symbol")]
+        # Never a future: Schwab's /ES root quote can be another contract
+        # month than the tastytrade chain its row was built from.
+        from services.options_svc import futures_matrix
+        symbols = [r["symbol"] for r in payload["rows"]
+                   if r.get("symbol") and not futures_matrix.is_future(r["symbol"])]
         if not symbols:
             return
         raw = compute.matrix_quotes(symbols)

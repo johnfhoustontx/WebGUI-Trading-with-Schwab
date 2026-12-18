@@ -53,21 +53,27 @@ def session_date(now_ts):
     return mc.futures_session_date(datetime.fromtimestamp(int(now_ts), mc.CT))
 
 
-def session_and_bounds(now):
-    """``(session date, (first, last) unix seconds)`` of the futures session in
-    force at ``now``: what a future's Gamma heatmap reads and shows, where an
-    equity reads its RTH day. ``last`` is inclusive, the second before 16:00."""
-    d = mc.futures_session_date(now)
+def session_and_bounds(now, d=None):
+    """``(session date, (first, last) unix seconds)`` of futures session ``d``
+    (default: the one in force at ``now``): what a future's Gamma heatmap reads
+    and shows, where an equity reads its RTH day. ``last`` is inclusive, the
+    second before 16:00."""
+    d = d or mc.futures_session_date(now)
     start, end = mc.futures_session_bounds(d)
     return d, (int(start.timestamp()), int(end.timestamp()) - 1)
 
 
-def blank_flow(rows, futures) -> list:
-    """``rows`` with each futures row's flow and premium fields set to None."""
-    names = set(futures)
+def blank_flow(rows, futures, sessions=None) -> list:
+    """``rows`` with each futures row's flow and premium fields set to None, and
+    ``futures_session``: the session the row was read over (``sessions``,
+    ``{symbol: date}``), which over a weekend is the last one with rows."""
+    names, sessions = set(futures), sessions or {}
     for row in rows:
-        if row.get("symbol") in names:
+        sym = row.get("symbol")
+        if sym in names:
             row.update(dict.fromkeys(FLOW_FIELDS))
+            d = sessions.get(sym)
+            row["futures_session"] = d.isoformat() if d is not None else None
     return rows
 
 

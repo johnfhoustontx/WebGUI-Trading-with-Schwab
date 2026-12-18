@@ -178,14 +178,21 @@ def test_matrix_futures_row_overnight(monkeypatch):
 
 
 def test_matrix_futures_row_reads_the_session_not_the_calendar_day(monkeypatch):
-    """A row written at 16:30 Thursday is not in any session (the halt); one
-    written Thursday 10:00 belongs to Thursday's session, which at 21:00 is
-    over: neither shows."""
+    """A row written Thursday 10:00 belongs to Thursday's session. At 21:00
+    Friday's session is in force; with rows of its own it shows them alone,
+    and with none yet the row falls back to Thursday's, and says so."""
     conn = _store()
     _write_futures(conn, _ct(2026, 12, 17, 10, 0), monkeypatch)
     out = _matrix(monkeypatch, conn, THU_2100, "show")
-    rows = {r["symbol"]: r for r in out["rows"]}
-    assert rows["/ES"]["spot"] is None
+    es = next(r for r in out["rows"] if r["symbol"] == "/ES")
+    assert es["futures_session"] == "2026-12-17"
+    _write_futures(conn, THU_2055, monkeypatch)
+    conn.execute("UPDATE snapshots SET spot = 6001.0 WHERE ts = ?",
+                 (int(THU_2055.timestamp()),))
+    out = _matrix(monkeypatch, conn, THU_2100, "show")
+    es = next(r for r in out["rows"] if r["symbol"] == "/ES")
+    assert es["futures_session"] == "2026-12-18"
+    assert es["_open_spot"] == 6001.0          # Thursday's 10:00 row is not read
 
 
 FLOW_FIELDS = ("pc_ratio", "net_prem_m", "call_prem", "put_prem",
@@ -440,3 +447,119 @@ def test_incremental_memo_keeps_futures_apart(monkeypatch):
     gamma_incremental.once(("/ES", "GEX", "lock"), dt.date(2026, 12, 14), rows,
                            lambda rs: n.append(1) or 1)
     assert len(n) == 2         # the /ES result survived the SPY read
+
+
+# ── fix round 1: the live-spot overlay leaves a future alone ─────────────────
+
+class _Env:
+    def __init__(self, payload):
+        self.payload = payload
+
+
+class _MatrixBus(_Bus):
+    def __init__(self, payload):
+        super().__init__()
+        self._payload = payload
+
+    def cache_get(self, key):
+        return _Env(self._payload) if key == handlers.CACHE_MATRIX else None
+
+
+def test_live_spot_overlay_never_touches_a_futures_row(monkeypatch, mode):
+    """Schwab's /ES root quote can be another contract month than the
+    tastytrade chain: a futures row keeps the spot its rebuild set."""
+    mode("show")
+    rows = [{"symbol": "SPY", "spot": 600.0, "_open_spot": 600.0, "flip": 590.0},
+            {"symbol": "/ES", "spot": 6000.0, "_open_spot": 5990.0, "flip": 6010.0,
+             "gex_regime": "below"}]
+    asked = []
+
+    def quotes(symbols):
+        asked.append(list(symbols))
+        return {s: {"quote": {"lastPrice": 6050.0 if s.startswith("/") else 601.0}}
+                for s in ("SPY", "/ES")}
+
+    monkeypatch.setattr(compute, "matrix_quotes", quotes)
+    bus = _MatrixBus({"rows": rows})
+    handlers.refresh_matrix_spots(bus)
+    assert asked == [["SPY"]]
+    out = {r["symbol"]: r for r in bus.sets[handlers.CACHE_MATRIX]["rows"]}
+    assert out["SPY"]["spot"] == 601.0
+    assert out["/ES"]["spot"] == 6000.0 and out["/ES"]["gex_regime"] == "below"
+
+
+def test_live_spot_overlay_with_only_futures_asks_nothing(monkeypatch, mode):
+    mode("show")
+    monkeypatch.setattr(compute, "matrix_quotes",
+                        lambda s: pytest.fail("asked Schwab for a future"))
+    handlers.refresh_matrix_spots(_MatrixBus({"rows": [{"symbol": "/NQ", "spot": 1.0}]}))
+
+
+# ── fix round 1: a closed weekend shows the last session that has rows ───────
+
+FRI_1000 = _ct(2026, 12, 18, 10, 0)
+
+
+def _es_snapshot(monkeypatch, conn, now):
+    from services.options_svc import scheduler
+    monkeypatch.setattr(feeds_config, "futures_gamma", lambda: "show")
+    monkeypatch.setattr(gh, "connect", lambda *a, **k: _Shared(conn))
+    monkeypatch.setattr(scheduler, "_market_now", lambda: now)
+    compute.reset_gamma_history_memo()
+    return compute.gamma_snapshot("/ES", chain=_fut_chain("/ES", 6000.0, 50.0),
+                                  with_term=False)
+
+
+@pytest.mark.parametrize("now", [_ct(2026, 12, 19, 12, 0), _ct(2026, 12, 20, 16, 30)])
+def test_weekend_gamma_snapshot_shows_fridays_session(monkeypatch, now):
+    conn = _store()
+    _write_futures(conn, FRI_1000, monkeypatch)
+    snap = _es_snapshot(monkeypatch, conn, now)
+    assert len(snap["views"]["GEX"]["history"]) == 1
+    assert snap["futures_session"] == "2026-12-18"
+
+
+def test_sunday_open_with_rows_shows_mondays_session(monkeypatch):
+    conn = _store()
+    _write_futures(conn, FRI_1000, monkeypatch)
+    _write_futures(conn, _ct(2026, 12, 20, 17, 5), monkeypatch)
+    snap = _es_snapshot(monkeypatch, conn, _ct(2026, 12, 20, 17, 10))
+    hist = snap["views"]["GEX"]["history"]
+    assert [r[0] for r in hist] == [int(_ct(2026, 12, 20, 17, 5).timestamp())]
+    assert snap["futures_session"] == "2026-12-21"
+
+
+def test_equity_gamma_snapshot_has_no_futures_session_key(monkeypatch):
+    conn = _store()
+    _write_futures(conn, FRI_1000, monkeypatch)
+    from services.options_svc import scheduler
+    monkeypatch.setattr(gh, "connect", lambda *a, **k: _Shared(conn))
+    monkeypatch.setattr(scheduler, "_market_now", lambda: _ct(2026, 12, 19, 12, 0))
+    snap = compute.gamma_snapshot("SPY", chain=_fut_chain("SPY", 600.0, 100.0),
+                                  with_term=False)
+    assert "futures_session" not in snap
+
+
+def test_weekend_matrix_row_shows_fridays_session(monkeypatch):
+    conn = _store()
+    _write_futures(conn, FRI_1000, monkeypatch)
+    out = _matrix(monkeypatch, conn, _ct(2026, 12, 19, 12, 0), "show")
+    es = next(r for r in out["rows"] if r["symbol"] == "/ES")
+    assert es["spot"] == 6000.0
+    assert es["futures_session"] == "2026-12-18"
+
+
+def test_matrix_row_names_the_current_session_when_it_has_rows(monkeypatch):
+    conn = _store()
+    _write_futures(conn, THU_2055, monkeypatch)
+    out = _matrix(monkeypatch, conn, THU_2100, "show")
+    es = next(r for r in out["rows"] if r["symbol"] == "/ES")
+    assert es["futures_session"] == "2026-12-18"
+
+
+# ── fix round 1: one definition of "is a future" ─────────────────────────────
+
+def test_one_definition_of_a_future():
+    for sym in ("/ES", "/NQ", "/ZZ", "SPY", "$SPX"):
+        assert gamma_incremental._is_future((sym, "GEX")) == futures_matrix.is_future(sym), sym
+    assert futures_matrix.is_future("/ZZ") is False

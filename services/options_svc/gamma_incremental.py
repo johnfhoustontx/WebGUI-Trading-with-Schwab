@@ -31,6 +31,7 @@ import time
 from collections.abc import Mapping
 
 from services.options_svc import gamma_window as _gw
+from services.options_svc.futures_matrix import is_future as _is_future_symbol
 from shared import service_limits
 from shared.numeric import finite as _finite
 
@@ -54,8 +55,9 @@ def reset():
 
 def _is_future(key) -> bool:
     """A key whose symbol is a future (``/ES``): its session date is the Globex
-    one, which differs from the equity day every evening."""
-    return isinstance(key, tuple) and bool(key) and str(key[0]).startswith("/")
+    one, which differs from the equity day every evening. The one definition
+    (``futures_matrix.is_future``) decides."""
+    return isinstance(key, tuple) and bool(key) and _is_future_symbol(key[0])
 
 
 def _evict(now, date, key=None):
