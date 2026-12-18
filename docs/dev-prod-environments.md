@@ -1907,3 +1907,63 @@ second hub or a second set of reports.
 | The fence | `tools/standby_fence.py`, `generate_units._fence_unit` / `_with_fence` |
 | Takeover, drill, demotion, stand-down, neighbour fences | `tools/standby_failover.py` |
 | One-time provisioning | `deploy/standby/provision.sh` |
+
+
+## 14. The second market-data feed (tastytrade)
+
+The proxy can serve option chains for chosen symbols from tastytrade's DXLink stream, in
+Schwab's JSON shape, with failover both ways. It ships **off** (`config/feeds.toml`
+`mode = "off"`). Design: `docs/plans/2026-12-18-dual-feed-market-data-design.md`.
+Everything here is the operator's, on vps2, through `tools/promote.sh` and
+`config/local/feeds.toml`.
+
+### Credentials (once)
+
+1. In tastytrade, create an OAuth application and a personal grant with **`read` scope
+   only**. Orders stay on Schwab: nothing here can place one.
+2. Put three keys in the stack's `.env` on **vps2 only**: `TASTY_CLIENT_ID`,
+   `TASTY_CLIENT_SECRET`, `TASTY_REFRESH_TOKEN`. Never commit them, never paste them into
+   a chat, a ticket or a log. `.env` is gitignored; the repo is public.
+3. Restart the proxy (`systemctl --user restart` its unit) so it reads them.
+
+### Step 0 - the check (the gate for everything after it, and for Part 2)
+
+After the build is promoted:
+
+```bash
+ssh vps2 'cd /home/administrator/dev && set -a; . ./.env; set +a; .venv/bin/python tools/tasty_check.py [--record DIR]'
+```
+
+It proves option Greeks, Summary (open interest) and futures data arrive on your token,
+counts the subscriptions a 7-day every-strike window needs, and prints no secret. With
+`--record DIR` it saves sanitized responses as fixtures. Part 2 (futures gamma, /ES and
+/NQ) is **not built** and waits on this step's futures findings.
+
+### Rollout
+
+Each step edits `config/local/feeds.toml` and, where it says so, restarts the proxy
+(`off` to `shadow` or `on` needs a restart; `shadow` and `on` switch per request).
+
+1. `mode = "shadow"` with `[assign] tastytrade = ["XLE", "XLF"]` for one session. Read
+   `/health` `feeds.shadow` (Status page, Data feeds) and set the agreement bands from
+   those numbers.
+2. `shadow` with the full `[assign]` list for one session; read the subscriptions used.
+   The cost of serving a tastytrade chain on the request path is unmeasured: measure it here.
+3. `mode = "on"`. Compare the next sessions' Schwab `/chains` count and 429s
+   (`/stats/api_calls`) with the week before.
+4. Failover drills outside market hours: Schwab blocked (unset the token file path for a
+   minute) and tastytrade killed (a wrong `TASTY_CLIENT_SECRET` in a test environment,
+   never repeated past `auth_failures_alarm`), then one in a quiet session. Pass: every
+   moved symbol answered again within 3 minutes.
+
+### Things to know
+
+- The `[failover] to_tasty` symbols are cold standby: they warm up only once a real Schwab
+  outage begins, so the first minutes of one are lost, as in a Schwab outage today. Shadow
+  subscribes and compares only the `[assign] tastytrade` symbols.
+- When neither feed can answer a route, the proxy still tries Schwab, then answers 503;
+  it never serves stale data.
+- A failure inside the tastytrade path is logged to the journal (`degraded("feeds")`) and
+  answered by Schwab. It is not counted on the proxy's `/health`, so read the journal.
+- `gex_history.db` snapshots and `alert_log.db` alerts carry a nullable `feed` column
+  (NULL = Schwab); `gex_history_db.feed_clause(conn, feed)` filters by model.

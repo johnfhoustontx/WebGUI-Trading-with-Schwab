@@ -1246,7 +1246,7 @@ is not sent later.
 
 | Endpoint | Method | Returns |
 |----------|--------|---------|
-| `/health` | GET | `{status, has_token, token_expired, refresh_token_expired, refresh_token_rejected, refresh_token_expires_at, refresh_token_hours_left, account_routes, token_file, timestamp}`. `refresh_token_hours_left` is what the daily sign-in check reads (null when unknown); it counts down from 168 at the sign-in and a token refresh does not reset it. `account_routes` is `locked_no_secret` (every caller refused) or `secret_required` |
+| `/health` | GET | `{status, has_token, token_expired, refresh_token_expired, refresh_token_rejected, refresh_token_expires_at, refresh_token_hours_left, account_routes, token_file, timestamp}`. `refresh_token_hours_left` is what the daily sign-in check reads (null when unknown); it counts down from 168 at the sign-in and a token refresh does not reset it. `account_routes` is `locked_no_secret` (every caller refused) or `secret_required`. Also carries `market_store` and `feeds` (below) |
 | `/auth` | GET | HTML OAuth login page |
 | `/auth/callback` | GET | Exchanges the OAuth `code`/`url` for tokens |
 | `/auth/info` | GET | `{auth_url, callback_url}` — Schwab's login link for this app, for the web app's Authorize dialog. Carries the app key (a public client id), never the secret |
@@ -1272,6 +1272,39 @@ symbols are unchanged. A failure is the upstream HTTP
 status with `{"detail": ...}`. A token that cannot be made valid (none, or the
 refresh token expired or rejected) answers **500** with a JSON `detail` naming the
 error.
+
+## Two data feeds
+
+**Settings:** `config/feeds.toml` (edited by hand as `config/local/feeds.toml`; it is not in Settings → Configuration), read on every
+request. **Off as shipped** (`mode = "off"`); `off` → `shadow` or `on` needs a proxy restart,
+and `shadow` ↔ `on` switches per request. The three `.env` keys `TASTY_CLIENT_ID`,
+`TASTY_CLIENT_SECRET` and `TASTY_REFRESH_TOKEN` live in the stack's `.env` on vps2 only;
+the grant is `read` scope, and orders stay on Schwab. See the Technical Reference,
+*Two market-data feeds*, for the behaviour.
+
+**`/health` `feeds`.** `{"mode": "off"}` when off. Otherwise:
+
+| Key | Contents |
+|---|---|
+| `mode` | `shadow` or `on` (`{"mode": ..., "error": "unavailable"}` when the block could not be built) |
+| `router` | `{schwab: {down, reason}, tastytrade: {down, reason}, owners: {symbol: feed}, switches: {symbol: count}}` |
+| `health` | `{schwab: {down, reason}, tastytrade: {reason}}` — a `tastytrade.reason` of `null` is up |
+| `feed` | `{connected, sessions: [{id, connected, used, last_event_age_sec}]}` — `used` is the subscriptions on that connection |
+| `auth` | `{ok, reason, next_try_in_sec}` — the sign-in's state; it never holds a token |
+| `warm` | `{symbol: bool}` — is the symbol subscribed and holding data; a cold one is `false` |
+| `shadow` | `{symbol: {warm, both, only_schwab, only_tasty, gaps, age_sec}}` — the last comparison; `{warm: false}` before the symbol is warm |
+| `dropped` | background comparisons skipped because the queue (`[runtime] work_queue_max`) was full |
+
+**Response header `X-Feed`** (`schwab` or `tastytrade`) is added to `/chains` and `/quotes`
+answers whenever the mode is not `off`. During a Schwab failover `/quotes` may merge quotes
+held from the stream: its `X-Store` header then says `tastytrade` for the whole answer, and
+each symbol's `"feed"` field says which feed answered it. A chain from tastytrade carries a
+top-level `"feed": "tastytrade"`; the collector stores it in `gex_history.db`'s nullable
+`feed` column (`NULL` = Schwab), and alerts carry the same column in `alert_log.db`.
+`gex_history_db.feed_clause(conn, feed)` filters by model. When a route fails and neither
+feed can answer, the proxy still tries Schwab, then answers 503.
+
+**Not built:** futures chains (/ES, /NQ) are Part 2 and wait on the step-0 check.
 
 ## Local market-data store
 

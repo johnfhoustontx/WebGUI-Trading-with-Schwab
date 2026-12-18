@@ -71,7 +71,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 <div class="titleblock">
   <div class="lockup"><svg class="mark" viewBox="0 0 64 64" width="34" height="34" aria-hidden="true"><rect x="5" y="30.75" width="54" height="2.5" rx="1.25" fill="#5d5294"/><path d="M20 11 L32 23 L44 11" fill="none" stroke="#5d5294" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 53 L32 41 L44 53" fill="none" stroke="#5d5294" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="word">NeuralStrike</span></div>
   <h1>API / Developer Reference</h1>
-  <div class="meta">NeuralStrike · Generated 2026-12-14</div>
+  <div class="meta">NeuralStrike · Generated 2026-12-18</div>
 </div>
 <div class="toc"><span class="toctitle">Contents</span><ul>
 <li><a href="#about-this-document">About this document</a><ul>
@@ -118,6 +118,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 <li><a href="#x-feed-service-8219">X Feed service — :8219</a></li>
 <li><a href="#health-auth">Health &amp; auth</a></li>
 <li><a href="#market-data">Market data</a></li>
+<li><a href="#two-data-feeds">Two data feeds</a></li>
 <li><a href="#local-market-data-store">Local market-data store</a></li>
 <li><a href="#trader-api">Trader API</a></li>
 <li><a href="#trade-stream-tracker">Trade-stream tracker</a></li>
@@ -519,32 +520,45 @@ z
 " clip-path="url(#system-overview-pae42fd94f3)" style="fill: #e1f5ee; stroke: #0f6e56; stroke-linejoin: miter"/>
    </g>
    <g id="system-overview-patch_18">
-    <path d="M 48.96 460.8 
-L 224.64 460.8 
-Q 230.4 460.8 230.4 466.56 
-L 230.4 498.24 
-Q 230.4 504 224.64 504 
-L 48.96 504 
-Q 43.2 504 43.2 498.24 
-L 43.2 466.56 
-Q 43.2 460.8 48.96 460.8 
+    <path d="M 34.56 460.8 
+L 188.64 460.8 
+Q 194.4 460.8 194.4 466.56 
+L 194.4 498.24 
+Q 194.4 504 188.64 504 
+L 34.56 504 
+Q 28.8 504 28.8 498.24 
+L 28.8 466.56 
+Q 28.8 460.8 34.56 460.8 
 z
 " clip-path="url(#system-overview-pae42fd94f3)" style="fill: #f1efe8; stroke: #5f5e5a; stroke-linejoin: miter"/>
    </g>
    <g id="system-overview-patch_19">
-    <path d="M 279.36 460.8 
-L 411.84 460.8 
-Q 417.6 460.8 417.6 466.56 
-L 417.6 498.24 
-Q 417.6 504 411.84 504 
-L 279.36 504 
-Q 273.6 504 273.6 498.24 
-L 273.6 466.56 
-Q 273.6 460.8 279.36 460.8 
+    <path d="M 228.96 447.84 
+L 361.44 447.84 
+Q 367.2 447.84 367.2 453.6 
+L 367.2 473.76 
+Q 367.2 479.52 361.44 479.52 
+L 228.96 479.52 
+Q 223.2 479.52 223.2 473.76 
+L 223.2 453.6 
+Q 223.2 447.84 228.96 447.84 
 z
 " clip-path="url(#system-overview-pae42fd94f3)" style="fill: #f1efe8; stroke: #5f5e5a; stroke-linejoin: miter"/>
    </g>
    <g id="system-overview-patch_20">
+    <path d="M 228.96 486.72 
+L 361.44 486.72 
+Q 367.2 486.72 367.2 492.48 
+L 367.2 512.64 
+Q 367.2 518.4 361.44 518.4 
+L 228.96 518.4 
+Q 223.2 518.4 223.2 512.64 
+L 223.2 492.48 
+Q 223.2 486.72 228.96 486.72 
+z
+" clip-path="url(#system-overview-pae42fd94f3)" style="fill: #f1efe8; stroke: #5f5e5a; stroke-linejoin: miter"/>
+   </g>
+   <g id="system-overview-patch_21">
     <path d="M 466.56 460.8 
 L 563.04 460.8 
 Q 568.8 460.8 568.8 466.56 
@@ -557,7 +571,7 @@ Q 460.8 460.8 466.56 460.8
 z
 " clip-path="url(#system-overview-pae42fd94f3)" style="fill: #f1efe8; stroke: #5f5e5a; stroke-linejoin: miter"/>
    </g>
-   <g id="system-overview-patch_21">
+   <g id="system-overview-patch_22">
     <path d="M 596.16 460.8 
 L 685.44 460.8 
 Q 691.2 460.8 691.2 466.56 
@@ -582,7 +596,7 @@ z
    <g id="system-overview-text_4">
     <text style="font-size: 9px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #5f5e5a" x="360" y="102.418242" transform="rotate(-0 360 102.418242)">app. needs password + TOTP  ·  live. has no login</text>
    </g>
-   <g id="system-overview-patch_22">
+   <g id="system-overview-patch_23">
     <path d="M 216 46.08 
 Q 216 58.32 216 69.441966 
 " style="fill: none; stroke: #5f5e5a; stroke-linecap: round"/>
@@ -592,7 +606,7 @@ L 213.8 65.041966
 z
 " style="fill: #5f5e5a; stroke: #5f5e5a; stroke-linecap: round"/>
    </g>
-   <g id="system-overview-patch_23">
+   <g id="system-overview-patch_24">
     <path d="M 504 46.08 
 Q 504 58.32 504 69.441966 
 " style="fill: none; stroke: #5f5e5a; stroke-linecap: round"/>
@@ -617,7 +631,7 @@ z
    <g id="system-overview-text_9">
     <text style="font-size: 9px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #534ab7" x="504" y="188.818242" transform="rotate(-0 504 188.818242)">Public screens, read-only</text>
    </g>
-   <g id="system-overview-patch_24">
+   <g id="system-overview-patch_25">
     <path d="M 216 112.32 
 Q 216 133.92 216 154.401966 
 " style="fill: none; stroke: #5f5e5a; stroke-linecap: round"/>
@@ -627,7 +641,7 @@ L 213.8 150.001966
 z
 " style="fill: #5f5e5a; stroke: #5f5e5a; stroke-linecap: round"/>
    </g>
-   <g id="system-overview-patch_25">
+   <g id="system-overview-patch_26">
     <path d="M 504 112.32 
 Q 504 133.92 504 154.401966 
 " style="fill: none; stroke: #5f5e5a; stroke-linecap: round"/>
@@ -643,7 +657,7 @@ z
    <g id="system-overview-text_11">
     <text style="font-size: 9px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #854f0b" x="360" y="280.258242" transform="rotate(-0 360 280.258242)">Cache views  ·  events  ·  command streams</text>
    </g>
-   <g id="system-overview-patch_26">
+   <g id="system-overview-patch_27">
     <path d="M 216 201.278034 
 Q 216 223.56 216 245.841966 
 " style="fill: none; stroke: #5f5e5a; stroke-linecap: round"/>
@@ -658,7 +672,7 @@ L 213.8 241.441966
 z
 " style="fill: #5f5e5a; stroke: #5f5e5a; stroke-linecap: round"/>
    </g>
-   <g id="system-overview-patch_27">
+   <g id="system-overview-patch_28">
     <path d="M 504 201.278034 
 Q 504 223.56 504 245.841966 
 " style="fill: none; stroke: #5f5e5a; stroke-linecap: round"/>
@@ -733,7 +747,7 @@ z
    <g id="system-overview-text_31">
     <text style="font-style: italic; font-size: 8.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #5f5e5a" x="360" y="409.00834" transform="rotate(-0 360 409.00834)">publish views and events to Redis  ·  consume their own cmd:{domain}</text>
    </g>
-   <g id="system-overview-patch_28">
+   <g id="system-overview-patch_29">
     <path d="M 360 292.718034 
 Q 360 303.48 360 314.241966 
 " style="fill: none; stroke: #5f5e5a; stroke-linecap: round"/>
@@ -749,50 +763,76 @@ z
 " style="fill: #5f5e5a; stroke: #5f5e5a; stroke-linecap: round"/>
    </g>
    <g id="system-overview-text_32">
-    <text style="font-weight: 700; font-size: 11px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #2c2c2a" x="136.8" y="478.057852" transform="rotate(-0 136.8 478.057852)">schwab-proxy :8100</text>
+    <text style="font-weight: 700; font-size: 11px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #2c2c2a" x="111.6" y="478.057852" transform="rotate(-0 111.6 478.057852)">schwab-proxy :8100</text>
    </g>
    <g id="system-overview-text_33">
-    <text style="font-size: 9px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #5f5e5a" x="136.8" y="492.658242" transform="rotate(-0 136.8 492.658242)">The only Schwab client</text>
+    <text style="font-size: 9px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #5f5e5a" x="111.6" y="492.658242" transform="rotate(-0 111.6 492.658242)">The only market-data client</text>
    </g>
    <g id="system-overview-text_34">
-    <text style="font-weight: 700; font-size: 11px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #2c2c2a" x="345.6" y="478.057852" transform="rotate(-0 345.6 478.057852)">Schwab API</text>
+    <text style="font-weight: 700; font-size: 11px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #2c2c2a" x="295.2" y="459.337852" transform="rotate(-0 295.2 459.337852)">Schwab API</text>
    </g>
    <g id="system-overview-text_35">
-    <text style="font-size: 9px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #5f5e5a" x="345.6" y="492.658242" transform="rotate(-0 345.6 492.658242)">Chains, quotes, accounts</text>
+    <text style="font-size: 9px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #5f5e5a" x="295.2" y="473.938242" transform="rotate(-0 295.2 473.938242)">Quotes, accounts, orders</text>
    </g>
    <g id="system-overview-text_36">
-    <text style="font-weight: 700; font-size: 11px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #2c2c2a" x="514.8" y="478.057852" transform="rotate(-0 514.8 478.057852)">Public feeds</text>
+    <text style="font-weight: 700; font-size: 11px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #2c2c2a" x="295.2" y="498.217852" transform="rotate(-0 295.2 498.217852)">tastytrade</text>
    </g>
    <g id="system-overview-text_37">
-    <text style="font-size: 9px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #5f5e5a" x="514.8" y="492.657891" transform="rotate(-0 514.8 492.657891)">RSS, EDGAR, FRED</text>
+    <text style="font-size: 9px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #5f5e5a" x="295.2" y="512.818242" transform="rotate(-0 295.2 512.818242)">Streamed chains (read)</text>
    </g>
    <g id="system-overview-text_38">
-    <text style="font-weight: 700; font-size: 11px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #2c2c2a" x="640.8" y="478.057852" transform="rotate(-0 640.8 478.057852)">Claude API</text>
+    <text style="font-weight: 700; font-size: 11px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #2c2c2a" x="514.8" y="478.057852" transform="rotate(-0 514.8 478.057852)">Public feeds</text>
    </g>
    <g id="system-overview-text_39">
+    <text style="font-size: 9px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #5f5e5a" x="514.8" y="492.657891" transform="rotate(-0 514.8 492.657891)">RSS, EDGAR, FRED</text>
+   </g>
+   <g id="system-overview-text_40">
+    <text style="font-weight: 700; font-size: 11px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #2c2c2a" x="640.8" y="478.057852" transform="rotate(-0 640.8 478.057852)">Claude API</text>
+   </g>
+   <g id="system-overview-text_41">
     <text style="font-size: 9px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #5f5e5a" x="640.8" y="492.658242" transform="rotate(-0 640.8 492.658242)">Briefings</text>
    </g>
-   <g id="system-overview-patch_29">
-    <path d="M 136.8 424.8 
-Q 136.8 442.08 136.8 458.241966 
-" style="fill: none; stroke: #5f5e5a; stroke-linecap: round"/>
-    <path d="M 139 453.841966 
-L 136.8 458.241966 
-L 134.6 453.841966 
-z
-" style="fill: #5f5e5a; stroke: #5f5e5a; stroke-linecap: round"/>
-   </g>
    <g id="system-overview-patch_30">
-    <path d="M 230.4 482.4 
-Q 251.28 482.4 271.041966 482.4 
+    <path d="M 108 424.8 
+Q 108 442.08 108 458.241966 
 " style="fill: none; stroke: #5f5e5a; stroke-linecap: round"/>
-    <path d="M 266.641966 480.2 
-L 271.041966 482.4 
-L 266.641966 484.6 
+    <path d="M 110.2 453.841966 
+L 108 458.241966 
+L 105.8 453.841966 
 z
 " style="fill: #5f5e5a; stroke: #5f5e5a; stroke-linecap: round"/>
    </g>
    <g id="system-overview-patch_31">
+    <path d="M 195.473943 471.289122 
+Q 208.08 467.64 220.686057 463.990878 
+" style="fill: none; stroke: #5f5e5a; stroke-linecap: round"/>
+    <path d="M 200.312154 472.178907 
+L 195.473943 471.289122 
+L 199.088698 467.952425 
+z
+" style="fill: #5f5e5a; stroke: #5f5e5a; stroke-linecap: round"/>
+    <path d="M 215.847846 463.101093 
+L 220.686057 463.990878 
+L 217.071302 467.327575 
+z
+" style="fill: #5f5e5a; stroke: #5f5e5a; stroke-linecap: round"/>
+   </g>
+   <g id="system-overview-patch_32">
+    <path d="M 195.457843 493.561894 
+Q 208.08 497.88 220.702157 502.198106 
+" style="fill: none; stroke: #5f5e5a; stroke-linecap: round"/>
+    <path d="M 198.908852 497.06768 
+L 195.457843 493.561894 
+L 200.333078 492.904559 
+z
+" style="fill: #5f5e5a; stroke: #5f5e5a; stroke-linecap: round"/>
+    <path d="M 217.251148 498.69232 
+L 220.702157 502.198106 
+L 215.826922 502.855441 
+z
+" style="fill: #5f5e5a; stroke: #5f5e5a; stroke-linecap: round"/>
+   </g>
+   <g id="system-overview-patch_33">
     <path d="M 541.44 424.8 
 Q 528.12 442.08 515.482569 458.474506 
 " style="fill: none; stroke: #5f5e5a; stroke-linecap: round"/>
@@ -802,7 +842,7 @@ L 516.426381 453.646544
 z
 " style="fill: #5f5e5a; stroke: #5f5e5a; stroke-linecap: round"/>
    </g>
-   <g id="system-overview-patch_32">
+   <g id="system-overview-patch_34">
     <path d="M 637.2 424.8 
 Q 637.2 442.08 637.2 458.241966 
 " style="fill: none; stroke: #5f5e5a; stroke-linecap: round"/>
@@ -3116,7 +3156,7 @@ is not sent later.</p>
 <tr>
 <td><code>/health</code></td>
 <td>GET</td>
-<td><code>{status, has_token, token_expired, refresh_token_expired, refresh_token_rejected, refresh_token_expires_at, refresh_token_hours_left, account_routes, token_file, timestamp}</code>. <code>refresh_token_hours_left</code> is what the daily sign-in check reads (null when unknown); it counts down from 168 at the sign-in and a token refresh does not reset it. <code>account_routes</code> is <code>locked_no_secret</code> (every caller refused) or <code>secret_required</code></td>
+<td><code>{status, has_token, token_expired, refresh_token_expired, refresh_token_rejected, refresh_token_expires_at, refresh_token_hours_left, account_routes, token_file, timestamp}</code>. <code>refresh_token_hours_left</code> is what the daily sign-in check reads (null when unknown); it counts down from 168 at the sign-in and a token refresh does not reset it. <code>account_routes</code> is <code>locked_no_secret</code> (every caller refused) or <code>secret_required</code>. Also carries <code>market_store</code> and <code>feeds</code> (below)</td>
 </tr>
 <tr>
 <td><code>/auth</code></td>
@@ -3195,6 +3235,65 @@ symbols are unchanged. A failure is the upstream HTTP
 status with <code>{"detail": ...}</code>. A token that cannot be made valid (none, or the
 refresh token expired or rejected) answers <strong>500</strong> with a JSON <code>detail</code> naming the
 error.</p>
+<h2 id="two-data-feeds">Two data feeds</h2>
+<p><strong>Settings:</strong> <code>config/feeds.toml</code> (edited by hand as <code>config/local/feeds.toml</code>; it is not in Settings → Configuration), read on every
+request. <strong>Off as shipped</strong> (<code>mode = "off"</code>); <code>off</code> → <code>shadow</code> or <code>on</code> needs a proxy restart,
+and <code>shadow</code> ↔ <code>on</code> switches per request. The three <code>.env</code> keys <code>TASTY_CLIENT_ID</code>,
+<code>TASTY_CLIENT_SECRET</code> and <code>TASTY_REFRESH_TOKEN</code> live in the stack's <code>.env</code> on vps2 only;
+the grant is <code>read</code> scope, and orders stay on Schwab. See the Technical Reference,
+<em>Two market-data feeds</em>, for the behaviour.</p>
+<p><strong><code>/health</code> <code>feeds</code>.</strong> <code>{"mode": "off"}</code> when off. Otherwise:</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Contents</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>mode</code></td>
+<td><code>shadow</code> or <code>on</code> (<code>{"mode": ..., "error": "unavailable"}</code> when the block could not be built)</td>
+</tr>
+<tr>
+<td><code>router</code></td>
+<td><code>{schwab: {down, reason}, tastytrade: {down, reason}, owners: {symbol: feed}, switches: {symbol: count}}</code></td>
+</tr>
+<tr>
+<td><code>health</code></td>
+<td><code>{schwab: {down, reason}, tastytrade: {reason}}</code> — a <code>tastytrade.reason</code> of <code>null</code> is up</td>
+</tr>
+<tr>
+<td><code>feed</code></td>
+<td><code>{connected, sessions: [{id, connected, used, last_event_age_sec}]}</code> — <code>used</code> is the subscriptions on that connection</td>
+</tr>
+<tr>
+<td><code>auth</code></td>
+<td><code>{ok, reason, next_try_in_sec}</code> — the sign-in's state; it never holds a token</td>
+</tr>
+<tr>
+<td><code>warm</code></td>
+<td><code>{symbol: bool}</code> — is the symbol subscribed and holding data; a cold one is <code>false</code></td>
+</tr>
+<tr>
+<td><code>shadow</code></td>
+<td><code>{symbol: {warm, both, only_schwab, only_tasty, gaps, age_sec}}</code> — the last comparison; <code>{warm: false}</code> before the symbol is warm</td>
+</tr>
+<tr>
+<td><code>dropped</code></td>
+<td>background comparisons skipped because the queue (<code>[runtime] work_queue_max</code>) was full</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Response header <code>X-Feed</code></strong> (<code>schwab</code> or <code>tastytrade</code>) is added to <code>/chains</code> and <code>/quotes</code>
+answers whenever the mode is not <code>off</code>. During a Schwab failover <code>/quotes</code> may merge quotes
+held from the stream: its <code>X-Store</code> header then says <code>tastytrade</code> for the whole answer, and
+each symbol's <code>"feed"</code> field says which feed answered it. A chain from tastytrade carries a
+top-level <code>"feed": "tastytrade"</code>; the collector stores it in <code>gex_history.db</code>'s nullable
+<code>feed</code> column (<code>NULL</code> = Schwab), and alerts carry the same column in <code>alert_log.db</code>.
+<code>gex_history_db.feed_clause(conn, feed)</code> filters by model. When a route fails and neither
+feed can answer, the proxy still tries Schwab, then answers 503.</p>
+<p><strong>Not built:</strong> futures chains (/ES, /NQ) are Part 2 and wait on the step-0 check.</p>
 <h2 id="local-market-data-store">Local market-data store</h2>
 <p><strong>File:</strong> <code>schwab-proxy/market_store.py</code>. <strong>Settings:</strong> <code>config/marketdata.toml</code>
 (Settings → Configuration → <em>Local market data</em>), read on every request, so a saved

@@ -2457,3 +2457,5 @@ seam both entrypoints provide — now carries the process's own identity, set on
 
 In the private app all three resolve to today's behaviour exactly: `may_enqueue()` is
 True, `route_for` is the identity, and voice defaults on.
+
+**System Status - the "Data feeds" block (2026-12-18).** Under the component cards and above the freshness table. `status.feeds_view(health)` (pure) turns the proxy's `/health` `feeds` block into rows (`label`, `text`, `tone` pos / neg / warn / muted, mapped to the theme's state classes in `_FEEDS_TONE`); `_probe_one` puts it on the proxy result, so the block costs no extra request. A proxy with no `feeds` key, or `{"mode": "off"}`, is one line, "Schwab only". Otherwise: the mode, each feed's up / down and reason, owners grouped by feed, per-symbol warm / cold, subscriptions used per connection, switches per symbol, and the shadow comparison per symbol (contracts in both, only on one). A garbled part drops its row. The payload holds no token or address and none is rendered.

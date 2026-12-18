@@ -707,6 +707,110 @@ def proxy_detail(health) -> str:
     return text
 
 
+def _int(value):
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+
+def _feed_state_row(label, down, reason):
+    """One feed's up / down line. ``down`` None is "no reading": it is said as
+    such, never as up. PURE."""
+    if down is None:
+        return {"label": label, "text": "no reading", "tone": "muted"}
+    if down:
+        text = "down" + (f" ({reason})" if isinstance(reason, str) and reason else "")
+        return {"label": label, "text": text, "tone": "neg"}
+    return {"label": label, "text": "up", "tone": "pos"}
+
+
+def feeds_view(health):
+    """The Status page's "Data feeds" block, from the proxy's ``/health`` dict.
+
+    ``{"off": True, "rows": [...]}`` when the proxy has no ``feeds`` block, or
+    its mode is off: one line, "Schwab only". Otherwise one row per fact: the
+    mode, each feed's state and reason, which feed owns which symbols, which
+    tastytrade symbols are warm (a cold one is marked), subscriptions used per
+    connection, switches per symbol and the shadow comparison. Every row is
+    ``{"label", "text", "tone"}`` with a tone in pos / neg / warn / muted, which
+    the painter maps to the theme's state classes. The payload holds no token
+    and no address, and none is added here. PURE and defensive: a garbled part
+    drops its row and never raises."""
+    block = health.get("feeds") if isinstance(health, dict) else None
+    mode = block.get("mode") if isinstance(block, dict) else None
+    if not isinstance(mode, str) or mode in ("", "off"):
+        return {"off": True,
+                "rows": [{"label": "Mode", "text": "Schwab only", "tone": "muted"}]}
+    rows = [{"label": "Mode", "text": mode, "tone": "muted"}]
+    if block.get("error"):
+        rows.append({"label": "Feeds", "text": "unavailable: the proxy could not "
+                     "read its feed state", "tone": "warn"})
+        return {"off": False, "rows": rows}
+
+    def part(name):
+        got = block.get(name)
+        return got if isinstance(got, dict) else {}
+
+    hp = part("health")
+    schwab = hp.get("schwab") if isinstance(hp.get("schwab"), dict) else {}
+    tasty = hp.get("tastytrade") if isinstance(hp.get("tastytrade"), dict) else {}
+    rows.append(_feed_state_row(
+        "Schwab", schwab.get("down") if isinstance(schwab.get("down"), bool) else None,
+        schwab.get("reason")))
+    if "reason" in tasty:
+        reason = tasty.get("reason")
+        rows.append(_feed_state_row("tastytrade", reason is not None, reason))
+
+    router = part("router")
+    owners = router.get("owners") if isinstance(router.get("owners"), dict) else {}
+    for feed, name in (("schwab", "Schwab"), ("tastytrade", "tastytrade")):
+        mine = sorted(str(s) for s, f in owners.items() if f == feed)
+        if mine:
+            rows.append({"label": f"Served by {name}", "text": ", ".join(mine),
+                         "tone": "muted"})
+
+    warm = part("warm")
+    if warm:
+        rows.append({"label": "tastytrade warm", "tone": "muted", "text": ", ".join(
+            f"{s} ({'warm' if w else 'cold'})" for s, w in sorted(warm.items()))})
+
+    sessions = part("feed").get("sessions")
+    parts = []
+    for row in sessions if isinstance(sessions, list) else []:
+        if not isinstance(row, dict):
+            continue
+        used = _int(row.get("used"))
+        if used is None:
+            continue
+        link = "connected" if row.get("connected") else "not connected"
+        parts.append(f"connection {row.get('id')}: {used} ({link})")
+    if parts:
+        rows.append({"label": "Subscriptions used", "text": "; ".join(parts),
+                     "tone": "muted"})
+
+    switches = router.get("switches") if isinstance(router.get("switches"), dict) else {}
+    moved = [f"{s} {n}" for s, n in sorted(switches.items()) if _int(n)]
+    if moved:
+        rows.append({"label": "Switches", "text": ", ".join(moved), "tone": "warn"})
+
+    shadow = part("shadow")
+    for sym in sorted(shadow):
+        res = shadow[sym]
+        if not isinstance(res, dict):
+            continue
+        age = res.get("age_sec")
+        when = (f" ({int(age)} s ago)"
+                if isinstance(age, (int, float)) and not isinstance(age, bool) else "")
+        if not res.get("warm"):
+            text = "tastytrade not warm yet"
+        elif res.get("error"):
+            text = f"no comparison: {res['error']}"
+        else:
+            text = (f"{res.get('both', 0)} contracts in both, "
+                    f"{res.get('only_schwab', 0)} only on Schwab, "
+                    f"{res.get('only_tasty', 0)} only on tastytrade")
+        rows.append({"label": f"Shadow {sym}", "text": text + when, "tone": "muted"})
+    return {"off": False, "rows": rows}
+
+
 def dead_letter_text(body) -> str:
     """"3 commands not run", or "" at zero. These are commands the service could
     not run: a handler failed, or a restart stranded them. They are kept for a
@@ -773,7 +877,7 @@ def _probe_one(target, proxy_health=None):
             # A proxy with a dead sign-in is running: the card says so, and the
             # failed sign-in shows on its auth line and turns its icon red.
             out.update(up=bool(h.get("up")) or proxy_needs_sign_in(h),
-                       detail=proxy_detail(h))
+                       detail=proxy_detail(h), feeds=feeds_view(h))
         elif kind == "peer":
             # An HTTP probe, never a TCP connect: a dead accept loop stays bound
             # and passes a connect, which is how a promote once left prod
@@ -837,6 +941,11 @@ def _freshness_rows():
     return rows
 
 
+# The Data feeds rows' tones, each a state class from the theme.
+_FEEDS_TONE = {"pos": theme.TXT_POS, "neg": theme.TXT_NEG,
+               "warn": theme.TXT_WARN, "muted": theme.MUTED}
+
+
 # ── render ───────────────────────────────────────────────────────────────────
 # A restart is followed by a re-sweep sooner than the 15s auto-refresh, and the
 # wait on the components region is held until that sweep lands.
@@ -875,6 +984,8 @@ def render():
         banner = ui.row().classes("w-full")
         region = kit.region("Checking components…")
         comps = region.content
+        kit.section_title("Data feeds")
+        feeds_box = ui.column().classes("w-full gap-1")
         kit.section_title("Published data freshness")
         fresh = kit.region("Reading the published views…")
 
@@ -903,6 +1014,7 @@ def render():
         results = state["results"]
         _paint_banner(overall_status(results))
 
+        _paint_feeds()
         comps.clear()
         # The Schwab Authorization probe renders MERGED into the proxy card (one
         # line, Authorize + Restart side by side) — it still counts as its own
@@ -953,6 +1065,22 @@ def render():
                                 kit.button("Restart", kind="danger",
                                            icon="restart_alt",
                                            on_click=lambda t=r: _restart_clicked(t))
+
+    def _paint_feeds():
+        """The Data feeds rows, from the proxy card's own probe: no extra call."""
+        proxy_row = next((r for r in state["results"]
+                          if r.get("kind") == "proxy"), None)
+        view = (proxy_row or {}).get("feeds")
+        feeds_box.clear()
+        if not view:
+            return
+        with feeds_box:
+            for row in view["rows"]:
+                with ui.row().classes("items-baseline gap-3 w-full flex-wrap"):
+                    ui.label(row["label"]).classes(
+                        f"font-medium min-w-[200px] {theme.LABEL}")
+                    ui.label(row["text"]).classes(
+                        f"text-sm {_FEEDS_TONE.get(row['tone'], theme.MUTED)}")
 
     def _paint_auth_line(auth):
         """The sign-in's countdown clock, or the auth sentence when there is

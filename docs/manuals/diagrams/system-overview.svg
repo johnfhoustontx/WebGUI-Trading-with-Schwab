@@ -239,32 +239,45 @@ z
 " clip-path="url(#pae42fd94f3)" style="fill: #e1f5ee; stroke: #0f6e56; stroke-linejoin: miter"/>
    </g>
    <g id="patch_18">
-    <path d="M 48.96 460.8 
-L 224.64 460.8 
-Q 230.4 460.8 230.4 466.56 
-L 230.4 498.24 
-Q 230.4 504 224.64 504 
-L 48.96 504 
-Q 43.2 504 43.2 498.24 
-L 43.2 466.56 
-Q 43.2 460.8 48.96 460.8 
+    <path d="M 34.56 460.8 
+L 188.64 460.8 
+Q 194.4 460.8 194.4 466.56 
+L 194.4 498.24 
+Q 194.4 504 188.64 504 
+L 34.56 504 
+Q 28.8 504 28.8 498.24 
+L 28.8 466.56 
+Q 28.8 460.8 34.56 460.8 
 z
 " clip-path="url(#pae42fd94f3)" style="fill: #f1efe8; stroke: #5f5e5a; stroke-linejoin: miter"/>
    </g>
    <g id="patch_19">
-    <path d="M 279.36 460.8 
-L 411.84 460.8 
-Q 417.6 460.8 417.6 466.56 
-L 417.6 498.24 
-Q 417.6 504 411.84 504 
-L 279.36 504 
-Q 273.6 504 273.6 498.24 
-L 273.6 466.56 
-Q 273.6 460.8 279.36 460.8 
+    <path d="M 228.96 447.84 
+L 361.44 447.84 
+Q 367.2 447.84 367.2 453.6 
+L 367.2 473.76 
+Q 367.2 479.52 361.44 479.52 
+L 228.96 479.52 
+Q 223.2 479.52 223.2 473.76 
+L 223.2 453.6 
+Q 223.2 447.84 228.96 447.84 
 z
 " clip-path="url(#pae42fd94f3)" style="fill: #f1efe8; stroke: #5f5e5a; stroke-linejoin: miter"/>
    </g>
    <g id="patch_20">
+    <path d="M 228.96 486.72 
+L 361.44 486.72 
+Q 367.2 486.72 367.2 492.48 
+L 367.2 512.64 
+Q 367.2 518.4 361.44 518.4 
+L 228.96 518.4 
+Q 223.2 518.4 223.2 512.64 
+L 223.2 492.48 
+Q 223.2 486.72 228.96 486.72 
+z
+" clip-path="url(#pae42fd94f3)" style="fill: #f1efe8; stroke: #5f5e5a; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_21">
     <path d="M 466.56 460.8 
 L 563.04 460.8 
 Q 568.8 460.8 568.8 466.56 
@@ -277,7 +290,7 @@ Q 460.8 460.8 466.56 460.8
 z
 " clip-path="url(#pae42fd94f3)" style="fill: #f1efe8; stroke: #5f5e5a; stroke-linejoin: miter"/>
    </g>
-   <g id="patch_21">
+   <g id="patch_22">
     <path d="M 596.16 460.8 
 L 685.44 460.8 
 Q 691.2 460.8 691.2 466.56 
@@ -302,7 +315,7 @@ z
    <g id="text_4">
     <text style="font-size: 9px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #5f5e5a" x="360" y="102.418242" transform="rotate(-0 360 102.418242)">app. needs password + TOTP  ·  live. has no login</text>
    </g>
-   <g id="patch_22">
+   <g id="patch_23">
     <path d="M 216 46.08 
 Q 216 58.32 216 69.441966 
 " style="fill: none; stroke: #5f5e5a; stroke-linecap: round"/>
@@ -312,7 +325,7 @@ L 213.8 65.041966
 z
 " style="fill: #5f5e5a; stroke: #5f5e5a; stroke-linecap: round"/>
    </g>
-   <g id="patch_23">
+   <g id="patch_24">
     <path d="M 504 46.08 
 Q 504 58.32 504 69.441966 
 " style="fill: none; stroke: #5f5e5a; stroke-linecap: round"/>
@@ -337,7 +350,7 @@ z
    <g id="text_9">
     <text style="font-size: 9px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #534ab7" x="504" y="188.818242" transform="rotate(-0 504 188.818242)">Public screens, read-only</text>
    </g>
-   <g id="patch_24">
+   <g id="patch_25">
     <path d="M 216 112.32 
 Q 216 133.92 216 154.401966 
 " style="fill: none; stroke: #5f5e5a; stroke-linecap: round"/>
@@ -347,7 +360,7 @@ L 213.8 150.001966
 z
 " style="fill: #5f5e5a; stroke: #5f5e5a; stroke-linecap: round"/>
    </g>
-   <g id="patch_25">
+   <g id="patch_26">
     <path d="M 504 112.32 
 Q 504 133.92 504 154.401966 
 " style="fill: none; stroke: #5f5e5a; stroke-linecap: round"/>
@@ -363,7 +376,7 @@ z
    <g id="text_11">
     <text style="font-size: 9px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #854f0b" x="360" y="280.258242" transform="rotate(-0 360 280.258242)">Cache views  ·  events  ·  command streams</text>
    </g>
-   <g id="patch_26">
+   <g id="patch_27">
     <path d="M 216 201.278034 
 Q 216 223.56 216 245.841966 
 " style="fill: none; stroke: #5f5e5a; stroke-linecap: round"/>
@@ -378,7 +391,7 @@ L 213.8 241.441966
 z
 " style="fill: #5f5e5a; stroke: #5f5e5a; stroke-linecap: round"/>
    </g>
-   <g id="patch_27">
+   <g id="patch_28">
     <path d="M 504 201.278034 
 Q 504 223.56 504 245.841966 
 " style="fill: none; stroke: #5f5e5a; stroke-linecap: round"/>
@@ -453,7 +466,7 @@ z
    <g id="text_31">
     <text style="font-style: italic; font-size: 8.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #5f5e5a" x="360" y="409.00834" transform="rotate(-0 360 409.00834)">publish views and events to Redis  ·  consume their own cmd:{domain}</text>
    </g>
-   <g id="patch_28">
+   <g id="patch_29">
     <path d="M 360 292.718034 
 Q 360 303.48 360 314.241966 
 " style="fill: none; stroke: #5f5e5a; stroke-linecap: round"/>
@@ -469,50 +482,76 @@ z
 " style="fill: #5f5e5a; stroke: #5f5e5a; stroke-linecap: round"/>
    </g>
    <g id="text_32">
-    <text style="font-weight: 700; font-size: 11px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #2c2c2a" x="136.8" y="478.057852" transform="rotate(-0 136.8 478.057852)">schwab-proxy :8100</text>
+    <text style="font-weight: 700; font-size: 11px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #2c2c2a" x="111.6" y="478.057852" transform="rotate(-0 111.6 478.057852)">schwab-proxy :8100</text>
    </g>
    <g id="text_33">
-    <text style="font-size: 9px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #5f5e5a" x="136.8" y="492.658242" transform="rotate(-0 136.8 492.658242)">The only Schwab client</text>
+    <text style="font-size: 9px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #5f5e5a" x="111.6" y="492.658242" transform="rotate(-0 111.6 492.658242)">The only market-data client</text>
    </g>
    <g id="text_34">
-    <text style="font-weight: 700; font-size: 11px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #2c2c2a" x="345.6" y="478.057852" transform="rotate(-0 345.6 478.057852)">Schwab API</text>
+    <text style="font-weight: 700; font-size: 11px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #2c2c2a" x="295.2" y="459.337852" transform="rotate(-0 295.2 459.337852)">Schwab API</text>
    </g>
    <g id="text_35">
-    <text style="font-size: 9px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #5f5e5a" x="345.6" y="492.658242" transform="rotate(-0 345.6 492.658242)">Chains, quotes, accounts</text>
+    <text style="font-size: 9px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #5f5e5a" x="295.2" y="473.938242" transform="rotate(-0 295.2 473.938242)">Quotes, accounts, orders</text>
    </g>
    <g id="text_36">
-    <text style="font-weight: 700; font-size: 11px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #2c2c2a" x="514.8" y="478.057852" transform="rotate(-0 514.8 478.057852)">Public feeds</text>
+    <text style="font-weight: 700; font-size: 11px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #2c2c2a" x="295.2" y="498.217852" transform="rotate(-0 295.2 498.217852)">tastytrade</text>
    </g>
    <g id="text_37">
-    <text style="font-size: 9px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #5f5e5a" x="514.8" y="492.657891" transform="rotate(-0 514.8 492.657891)">RSS, EDGAR, FRED</text>
+    <text style="font-size: 9px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #5f5e5a" x="295.2" y="512.818242" transform="rotate(-0 295.2 512.818242)">Streamed chains (read)</text>
    </g>
    <g id="text_38">
-    <text style="font-weight: 700; font-size: 11px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #2c2c2a" x="640.8" y="478.057852" transform="rotate(-0 640.8 478.057852)">Claude API</text>
+    <text style="font-weight: 700; font-size: 11px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #2c2c2a" x="514.8" y="478.057852" transform="rotate(-0 514.8 478.057852)">Public feeds</text>
    </g>
    <g id="text_39">
+    <text style="font-size: 9px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #5f5e5a" x="514.8" y="492.657891" transform="rotate(-0 514.8 492.657891)">RSS, EDGAR, FRED</text>
+   </g>
+   <g id="text_40">
+    <text style="font-weight: 700; font-size: 11px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #2c2c2a" x="640.8" y="478.057852" transform="rotate(-0 640.8 478.057852)">Claude API</text>
+   </g>
+   <g id="text_41">
     <text style="font-size: 9px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #5f5e5a" x="640.8" y="492.658242" transform="rotate(-0 640.8 492.658242)">Briefings</text>
    </g>
-   <g id="patch_29">
-    <path d="M 136.8 424.8 
-Q 136.8 442.08 136.8 458.241966 
-" style="fill: none; stroke: #5f5e5a; stroke-linecap: round"/>
-    <path d="M 139 453.841966 
-L 136.8 458.241966 
-L 134.6 453.841966 
-z
-" style="fill: #5f5e5a; stroke: #5f5e5a; stroke-linecap: round"/>
-   </g>
    <g id="patch_30">
-    <path d="M 230.4 482.4 
-Q 251.28 482.4 271.041966 482.4 
+    <path d="M 108 424.8 
+Q 108 442.08 108 458.241966 
 " style="fill: none; stroke: #5f5e5a; stroke-linecap: round"/>
-    <path d="M 266.641966 480.2 
-L 271.041966 482.4 
-L 266.641966 484.6 
+    <path d="M 110.2 453.841966 
+L 108 458.241966 
+L 105.8 453.841966 
 z
 " style="fill: #5f5e5a; stroke: #5f5e5a; stroke-linecap: round"/>
    </g>
    <g id="patch_31">
+    <path d="M 195.473943 471.289122 
+Q 208.08 467.64 220.686057 463.990878 
+" style="fill: none; stroke: #5f5e5a; stroke-linecap: round"/>
+    <path d="M 200.312154 472.178907 
+L 195.473943 471.289122 
+L 199.088698 467.952425 
+z
+" style="fill: #5f5e5a; stroke: #5f5e5a; stroke-linecap: round"/>
+    <path d="M 215.847846 463.101093 
+L 220.686057 463.990878 
+L 217.071302 467.327575 
+z
+" style="fill: #5f5e5a; stroke: #5f5e5a; stroke-linecap: round"/>
+   </g>
+   <g id="patch_32">
+    <path d="M 195.457843 493.561894 
+Q 208.08 497.88 220.702157 502.198106 
+" style="fill: none; stroke: #5f5e5a; stroke-linecap: round"/>
+    <path d="M 198.908852 497.06768 
+L 195.457843 493.561894 
+L 200.333078 492.904559 
+z
+" style="fill: #5f5e5a; stroke: #5f5e5a; stroke-linecap: round"/>
+    <path d="M 217.251148 498.69232 
+L 220.702157 502.198106 
+L 215.826922 502.855441 
+z
+" style="fill: #5f5e5a; stroke: #5f5e5a; stroke-linecap: round"/>
+   </g>
+   <g id="patch_33">
     <path d="M 541.44 424.8 
 Q 528.12 442.08 515.482569 458.474506 
 " style="fill: none; stroke: #5f5e5a; stroke-linecap: round"/>
@@ -522,7 +561,7 @@ L 516.426381 453.646544
 z
 " style="fill: #5f5e5a; stroke: #5f5e5a; stroke-linecap: round"/>
    </g>
-   <g id="patch_32">
+   <g id="patch_34">
     <path d="M 637.2 424.8 
 Q 637.2 442.08 637.2 458.241966 
 " style="fill: none; stroke: #5f5e5a; stroke-linecap: round"/>

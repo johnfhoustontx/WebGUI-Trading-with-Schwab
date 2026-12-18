@@ -4597,6 +4597,13 @@ A health board for the whole stack.
   you to read and are never re-run), and the Redis card says whether Redis is
   **saved to disk**. The gateway's card says which mode the **market data store**
   is in (off, shadow or on) and counts any store faults.
+- A **Data feeds** block under the cards. With the second feed off (the way it ships)
+  it is one line, **Schwab only**. With it on or in shadow it shows the mode, whether
+  Schwab and tastytrade are up or down and why, which feed serves which symbols, which
+  tastytrade symbols are warm (a **cold** one has no data yet), the subscriptions each
+  connection holds, how many times each symbol has switched feeds today, and in shadow
+  the comparison of the two feeds' chains. Nothing on it is a control; the setting is
+  `config/feeds.toml`.
 - A **data-freshness** table showing each domain's latest cache write and its age.
   This is the more informative half: a service can be *online* and still not be
   publishing, and only this table shows that.

@@ -1609,3 +1609,86 @@ def test_an_expired_sign_in_is_still_a_component_down(monkeypatch):
     verdict = status.overall_status(_dead_sign_in_rows())
     assert not verdict["all_up"]
     assert verdict["color"] == "negative"
+
+
+# ── the "Data feeds" block (dual-feed market data) ───────────────────────────
+def _feeds_health(**over):
+    block = {
+        "mode": "on",
+        "router": {"schwab": {"down": False, "reason": None},
+                   "tastytrade": {"down": False, "reason": None},
+                   "owners": {"SPY": "schwab", "XLE": "tastytrade",
+                              "XLF": "tastytrade", "$SPX": "schwab"},
+                   "switches": {"SPY": 1}},
+        "health": {"schwab": {"down": True, "reason": "5 failed calls in a row"},
+                   "tastytrade": {"reason": None}},
+        "feed": {"connected": True,
+                 "sessions": [{"id": 0, "connected": True, "used": 1200,
+                               "last_event_age_sec": 0.4},
+                              {"id": 1, "connected": False, "used": 300,
+                               "last_event_age_sec": None}]},
+        "auth": {"ok": True, "reason": None, "next_try_in_sec": None},
+        "warm": {"XLE": True, "XLF": False, "SPY": False},
+        "shadow": {"XLE": {"warm": True, "both": 410, "only_schwab": 3,
+                           "only_tasty": 5, "age_sec": 12.0},
+                   "XLF": {"warm": False, "age_sec": 12.0}},
+        "dropped": 0,
+    }
+    block.update(over)
+    return {"up": True, "feeds": block}
+
+
+def _text(view):
+    return "\n".join(f"{r['label']}: {r['text']}" for r in view["rows"])
+
+
+def test_status_shows_feeds_block():
+    view = status.feeds_view(_feeds_health())
+    assert view["off"] is False
+    text = _text(view)
+    assert "Mode: on" in text
+    assert "Schwab: down" in text and "5 failed calls in a row" in text
+    assert "tastytrade: up" in text
+    assert "XLE, XLF" in text                       # owners grouped by feed
+    assert "XLF (cold)" in text and "XLE (warm)" in text
+    assert "1200" in text and "300" in text         # subscriptions per session
+    assert "SPY 1" in text                          # switches per symbol
+    assert "XLE" in text and "410" in text          # shadow summary
+    # state words carry a tone from the existing set, never a colour of its own
+    tones = {r["label"]: r["tone"] for r in view["rows"]}
+    assert tones["Schwab"] == "neg" and tones["tastytrade"] == "pos"
+
+
+def test_status_feeds_off_shows_off():
+    for health in ({"up": True}, {"up": True, "feeds": {"mode": "off"}},
+                   {"up": True, "feeds": None}, {"up": True, "feeds": "x"},
+                   {"up": False}, None):
+        view = status.feeds_view(health)
+        assert view["off"] is True
+        assert [r["text"] for r in view["rows"]] == ["Schwab only"]
+
+
+def test_status_feeds_unavailable_is_said():
+    view = status.feeds_view({"up": True, "feeds": {"mode": "on",
+                                                    "error": "unavailable"}})
+    assert view["off"] is False
+    assert "unavailable" in _text(view)
+
+
+def test_status_feeds_survive_garbled_blocks():
+    for junk in ({"mode": "on", "router": 5, "health": [], "feed": "x",
+                  "warm": None, "shadow": 3},
+                 {"mode": "shadow"}):
+        view = status.feeds_view({"up": True, "feeds": junk})
+        assert view["rows"]
+
+
+def test_status_feeds_carry_no_secret_or_url():
+    text = _text(status.feeds_view(_feeds_health())).lower()
+    assert "http" not in text and "token" not in text
+
+
+def test_the_proxy_probe_carries_the_feeds_view(monkeypatch):
+    target = next(t for t in status.component_targets() if t["kind"] == "proxy")
+    out = status._probe_one(target, proxy_health=_feeds_health())
+    assert out["feeds"]["off"] is False

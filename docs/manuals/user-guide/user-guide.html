@@ -71,7 +71,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 <div class="titleblock">
   <div class="lockup"><svg class="mark" viewBox="0 0 64 64" width="34" height="34" aria-hidden="true"><rect x="5" y="30.75" width="54" height="2.5" rx="1.25" fill="#5d5294"/><path d="M20 11 L32 23 L44 11" fill="none" stroke="#5d5294" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 53 L32 41 L44 53" fill="none" stroke="#5d5294" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="word">NeuralStrike</span></div>
   <h1>User Guide</h1>
-  <div class="meta">NeuralStrike · Generated 2026-12-15</div>
+  <div class="meta">NeuralStrike · Generated 2026-12-18</div>
 </div>
 <div class="toc"><span class="toctitle">Contents</span><ul>
 <li><a href="#introduction">Introduction</a></li>
@@ -5331,6 +5331,13 @@ in a trading workflow, which is why they sit apart.</p>
   you to read and are never re-run), and the Redis card says whether Redis is
   <strong>saved to disk</strong>. The gateway's card says which mode the <strong>market data store</strong>
   is in (off, shadow or on) and counts any store faults.</li>
+<li>A <strong>Data feeds</strong> block under the cards. With the second feed off (the way it ships)
+  it is one line, <strong>Schwab only</strong>. With it on or in shadow it shows the mode, whether
+  Schwab and tastytrade are up or down and why, which feed serves which symbols, which
+  tastytrade symbols are warm (a <strong>cold</strong> one has no data yet), the subscriptions each
+  connection holds, how many times each symbol has switched feeds today, and in shadow
+  the comparison of the two feeds' chains. Nothing on it is a control; the setting is
+  <code>config/feeds.toml</code>.</li>
 <li>A <strong>data-freshness</strong> table showing each domain's latest cache write and its age.
   This is the more informative half: a service can be <em>online</em> and still not be
   publishing, and only this table shows that.</li>

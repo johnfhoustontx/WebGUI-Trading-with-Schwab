@@ -4,7 +4,29 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-15 (**Send Live Order: a passed Preview opens the confirm by itself, one click fewer.**)
+**Last updated:** 2026-12-18 (**Two market-data feeds, Part 1: tastytrade beside Schwab in the proxy. Ships OFF.**)
+
+- **What shipped.** The proxy can serve option chains for chosen symbols from tastytrade's
+  DXLink stream in Schwab's exact JSON shape (`tasty_chain.py`), behind `config/feeds.toml`
+  (`mode = "off"` as shipped; off to shadow or on needs a proxy restart). Per-symbol routing
+  with failover both ways (`feed_router.py`, `feed_health.py`; Schwab-down moves the
+  `[failover] to_tasty` symbols, cold standby, back after `failback_after_min`); shadow
+  mode compares the two chains (`shadow_compare.py`); `X-Feed` on chains and quotes;
+  `/health` `feeds` block; `gex_history.db` and `alert_log.db` gain a nullable `feed`
+  column (`feed_clause`); `tools/tasty_check.py` is the operator's step-0 check. This
+  commit: the Status page's **Data feeds** block, the manuals, `page_help`, the
+  architecture diagram, the config reference and the operator's rollout in
+  `docs/dev-prod-environments.md` section 14.
+- **Safety.** tastytrade is `read` scope only; orders stay on Schwab. The three `.env`
+  keys live on vps2 only. A tastytrade-path failure is logged (`degraded("feeds")`) and
+  answered by Schwab; it is not counted on the proxy's `/health`.
+- **Commits.** `e6a2a33..dea0481` plus the docs and Status commit. Design:
+  `docs/plans/2026-12-18-dual-feed-market-data-design.md`.
+- **Next.** Step 0 (the operator runs `tools/tasty_check.py` after the promote) gates the
+  rollout and Part 2, **futures gamma (/ES, /NQ), not built**. The request-path cost of a
+  tastytrade chain is unmeasured: measure it in shadow.
+
+**Prior —** 2026-12-15 (**Send Live Order: a passed Preview opens the confirm by itself, one click fewer.**)
 
 - **Why.** Sending took Preview, Send (which only opened the confirm) and Send order.
 - **What.** When this ticket's preview passes and the order could be sent (live

@@ -296,7 +296,7 @@ Redis backbone. No two Tier-2 services talk to each other directly.
 
 | Process | Port | Role |
 |---------|------|------|
-| schwab-proxy | 8100 | Schwab auth/token manager + market-data gateway. Start first. |
+| schwab-proxy | 8100 | Schwab auth/token manager + market-data gateway; can serve some chains from tastytrade (see *Two market-data feeds*; ships off). Start first. |
 | Redis | 6379 | Cache, pub/sub, command streams. |
 | sentiment_svc | 8210 | Sentiment composite, trend, market regime, rotation, nightly momentum cascade. |
 | options_svc | 8211 | Scans, paper trading, gamma collection, flow alerts, calculator, simulator, expected move, rescue. |
@@ -330,6 +330,58 @@ Ports come from `config/ports.toml` via `repo_paths.py` — never hard-coded.
 4. The result is validated against a **contract** and written to
    `cache:{domain}:{view}`, which increments a version counter.
 5. The GUI's version-poll timer sees the new version, reads the cache, and repaints.
+
+## Two market-data feeds — Schwab and tastytrade
+
+**Files:** `schwab-proxy/feeds_runtime.py` (the runtime and the `/health` block),
+`feed_router.py` (who serves which symbol), `feed_health.py` (is a feed down),
+`tasty_chain.py` (a stream turned into Schwab's chain JSON), `shadow_compare.py`.
+**Settings:** `config/feeds.toml`, read on every request through
+`shared/feeds_config.py`. Design: `docs/plans/2026-12-18-dual-feed-market-data-design.md`.
+
+The proxy can serve option chains for some symbols from tastytrade's DXLink stream, in
+Schwab's exact JSON shape, so no service changes. Schwab stays the default for every
+symbol, and **orders stay on Schwab**: the tastytrade login is `read` scope only.
+
+> **Off as shipped.** `mode = "off"`: every symbol comes from Schwab and nothing of
+> tastytrade's is built. Going from `off` to `shadow` or `on` needs a **proxy restart**;
+> `shadow` and `on` switch per request. The three keys the sign-in reads —
+> `TASTY_CLIENT_ID`, `TASTY_CLIENT_SECRET`, `TASTY_REFRESH_TOKEN` — live in the stack's
+> `.env` on vps2 only. Never commit or paste them.
+
+| Mode | What happens |
+|---|---|
+| `off` | Schwab serves everything. |
+| `shadow` | Schwab still serves everything. The proxy subscribes to the `[assign] tastytrade` symbols and, at most every `[shadow] compare_every_sec`, compares a symbol's two chains: contracts in both, contracts on only one side. The result is `/health` `feeds.shadow`. |
+| `on` | The `[assign]` symbols are served from tastytrade, and a failover moves symbols either way. |
+
+**Failover.** Schwab counts as down after `[health] schwab_fail_streak` failed calls in a
+row (several Schwab failures of one symbol within `failure_dedupe_sec` count once);
+tastytrade counts as down when its sign-in fails or it sends no data for
+`tasty_stale_sec`. While Schwab is down, the `[failover] to_tasty` symbols are served from
+tastytrade; they move back after `failback_after_min` minutes of a healthy Schwab, and a
+symbol moves at most `max_switches_per_session` times a session. The `to_tasty` symbols
+are **cold standby**: they are subscribed only once a real Schwab outage begins, so their
+first minutes are lost, as in a Schwab outage today. (Shadow subscribes and compares only
+the `[assign] tastytrade` symbols.) While Schwab is down `/quotes` may merge quotes held
+from the stream; its `X-Store` header then says `tastytrade` for the whole answer and
+each symbol's `"feed"` field says which feed answered it. When neither feed can answer, the
+proxy still tries Schwab, then answers 503 — never stale data. If tastytrade is the one
+that is down, its symbols go back to Schwab.
+
+**Failures stay quiet.** A failure inside the tastytrade path is logged to the journal
+(`degraded("feeds")`) and the request is answered by Schwab. These are not counted on the
+proxy's `/health`.
+
+**What is recorded.** `gex_history.db` snapshots and `alert_log.db` alerts carry a
+nullable `feed` column (`NULL` means Schwab, otherwise `schwab` or `tastytrade`), because
+the two feeds use different Greeks models. `gex_history_db.feed_clause(conn, feed)`
+filters by model. No study filters on it yet.
+
+**Not built yet.** Futures gamma (/ES, /NQ) is Part 2 and waits on the operator's step-0
+check (`tools/tasty_check.py`); until then no futures chain is served from tastytrade.
+The request-path cost of serving a tastytrade chain is unmeasured: measure it in shadow
+and at the rollout.
 
 ## Local market data — the proxy's store, the collector's tiers, the scan's wide fetch
 
