@@ -86,3 +86,11 @@ def test_a_clean_day_is_reported_clean():
 def test_the_report_says_when_nothing_is_stored():
     result = dict(CLEAN, symbols=0, rows=0, steps=0)
     assert "nothing stored" in "\n".join(tool.report(DAY, result, {"gex": (2, 800)}))
+
+
+def test_symbols_with_leaves_the_futures_out():
+    """/ES and /NQ rows share the store; a study of the equity day skips them."""
+    conn = _db()
+    for sym in ("SPY", "/ES", "/NQ"):
+        _put(conn, sym, "gex", 1, {100.0: _cell(1.0, 1.0)})
+    assert tool.symbols_with(conn, "gex", DAY) == ["SPY"]

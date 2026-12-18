@@ -204,3 +204,15 @@ def test_the_summary_counts_across_symbols():
 
 def test_no_traded_rows_is_said_plainly():
     assert "no tprem rows" in "\n".join(tool.report_traded("SPY", None))
+
+
+def test_symbols_on_leaves_the_futures_out():
+    """/ES and /NQ rows share gex_history.db; the flow study is equities only."""
+    import datetime as dt
+    import sqlite3
+    conn = sqlite3.connect(":memory:")
+    tool.gh.init_schema(conn)
+    ts = int(dt.datetime(2026, 10, 5, 10, 1).timestamp())
+    for sym in ("SPY", "/ES", "/NQ"):
+        tool.gh.insert_snapshot(conn, sym, "gex", {"ts": ts, "spot": 100.0}, {}, None)
+    assert tool.symbols_on(conn, dt.date(2026, 10, 5)) == ["SPY"]

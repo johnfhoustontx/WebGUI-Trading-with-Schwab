@@ -61,7 +61,8 @@ def symbols_with(conn, view, day):
     start, end = gh._local_unix_range(day)
     return [r[0] for r in conn.execute(
         "SELECT DISTINCT symbol FROM snapshots "
-        "WHERE view = ? AND ts >= ? AND ts < ? ORDER BY symbol",
+        "WHERE view = ? AND ts >= ? AND ts < ? AND symbol NOT LIKE '/%' "
+        "ORDER BY symbol",
         (view, start, end))]
 
 
