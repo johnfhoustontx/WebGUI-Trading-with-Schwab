@@ -39,9 +39,10 @@ tastytrade = ["IWM", "DIA",
 # DXLink connections, 1 to 5. The first `sessions` carry [assign]; the rest of
 # the 5 are kept for the [failover] standby. Measured 2026-12-18 by
 # tools/tasty_check.py (7-day window, 4 events a contract): [assign] needs
-# ~55,000 subscriptions (3 x 20,000 = 60,000), the standby ~32,000 (2 x 20,000).
+# ~55,000 subscriptions (3 x 24,000 = 72,000), the standby ~32,000 (2 x 24,000);
+# the /ES and /NQ band adds to [assign].
 sessions = 3
-max_subscriptions_per_session = 20000 # never above 25000
+max_subscriptions_per_session = 24000 # never above 25000
 fresh_sec = 5                         # a quote older than this is not fresh
 auth_backoff_max_min = 60             # longest wait between sign-in retries
 auth_failures_alarm = 3               # failed sign-ins in a row before an alarm
@@ -49,6 +50,9 @@ healthy_cycle_sec = 300               # a connection that lasted this long reset
 refusal_backoff_sec = 900             # wait before asking again for a chain the stream refused
 nested_timeout_sec = 15               # longest wait for tastytrade's list of a symbol's contracts
 nested_backoff_max_sec = 1800         # a failed contract list is retried after 60 s, doubling up to this
+
+[futures]
+band_pct = 5                          # /ES and /NQ options held within this % either side of the future's price
 
 [window]
 days = 7                              # expiry window held per symbol

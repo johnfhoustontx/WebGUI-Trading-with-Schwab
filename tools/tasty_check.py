@@ -76,6 +76,58 @@ def window_count(nested, today, days) -> int:
     return total
 
 
+def _bare(symbol) -> str:
+    """A futures symbol without its exchange suffix: "/ESH27:XCME" -> "/ESH27"."""
+    return str(symbol or "").split(":")[0]
+
+
+def band_count(nested, price, band_pct, today, days, underlying) -> int:
+    """Contracts (calls plus puts) on ``underlying`` expiring from today through
+    today + days whose strike is within +-``band_pct`` % of ``price``. The
+    underlying is read off the expiration when it names one, else off its
+    chain."""
+    last = today + dt.timedelta(days=days)
+    want = _bare(underlying)
+    lo = price * (1 - band_pct / 100.0)
+    hi = price * (1 + band_pct / 100.0)
+    total = 0
+
+    def walk(o, chain_under):
+        nonlocal total
+        if isinstance(o, dict):
+            under = o.get("underlying-symbol") or chain_under
+            exps = o.get("expirations")
+            if isinstance(exps, list):
+                for exp in exps:
+                    if not isinstance(exp, dict):
+                        continue
+                    if _bare(exp.get("underlying-symbol") or under) != want:
+                        continue
+                    try:
+                        when = dt.date.fromisoformat(str(exp.get("expiration-date")))
+                    except ValueError:
+                        continue
+                    if not today <= when <= last:
+                        continue
+                    for st in exp.get("strikes") or []:
+                        try:
+                            k = float(st.get("strike-price"))
+                        except (TypeError, ValueError):
+                            continue
+                        if lo <= k <= hi:
+                            total += bool(st.get("call-streamer-symbol")) \
+                                + bool(st.get("put-streamer-symbol"))
+            for key, v in o.items():
+                if key != "expirations":
+                    walk(v, under)
+        elif isinstance(o, list):
+            for v in o:
+                walk(v, chain_under)
+
+    walk(nested, None)
+    return total
+
+
 def room_split(sessions, has_standby) -> int:
     """Connections that carry [assign]; the rest of the five are the
     standby's. Mirrors feeds_runtime.normal_sessions."""
@@ -113,6 +165,19 @@ def _cut_schwab(chain):
 
 class Step(Exception):
     pass
+
+
+def _live_price(row):
+    """The future's price from what the listen saw: its Trade price, else the
+    Quote's mid. None when neither arrived."""
+    from shared.numeric import positive_finite
+    from shared.quotes import mid
+    if not row:
+        return None
+    px = positive_finite(row.get("price"))
+    if px is not None:
+        return px
+    return mid(row.get("bidPrice"), row.get("askPrice"))
 
 
 def _get(requests, path, token):
@@ -166,6 +231,12 @@ def main(argv=None):
             _save(rec, f"nested_{sym}.json", chains[sym])
         fut = _get(requests, "/futures-option-chains/ES/nested", token)
         _save(rec, "nested_futures_ES.json", fut)
+        futs = {"ES": fut}
+        try:
+            futs["NQ"] = _get(requests, "/futures-option-chains/NQ/nested", token)
+            _save(rec, "nested_futures_NQ.json", futs["NQ"])
+        except Exception as exc:
+            print("NQ futures option chain failed:", type(exc).__name__)
         roots = {it.get("root-symbol")
                  for it in chains["SPX"].get("data", {}).get("items", [])}
         print("SPX chain roots found:", sorted(r for r in roots if r))
@@ -183,14 +254,21 @@ def main(argv=None):
             print("NOTE: no SPXW option streamer symbol found in the SPX chain "
                   "within the window; SPXW is not subscribed")
         es_future, es_src = None, None
-        try:
-            fi = _get(requests, "/instruments/futures?product-code=ES", token)
-            for f in fi.get("data", {}).get("items", []):
-                if f.get("active-month") and f.get("streamer-symbol"):
-                    es_future, es_src = f["streamer-symbol"], "/instruments/futures (active-month)"
-                    break
-        except Exception as exc:
-            print("futures instrument lookup failed:", type(exc).__name__)
+        fut_syms = {}      # code -> (streamer symbol, instrument "symbol")
+        for code in ("ES", "NQ"):
+            try:
+                fi = _get(requests, f"/instruments/futures?product-code={code}", token)
+                _save(rec, f"instruments_futures_{code}.json", fi)
+                for f in fi.get("data", {}).get("items", []):
+                    if f.get("active-month") and f.get("streamer-symbol"):
+                        fut_syms[code] = (f["streamer-symbol"], f.get("symbol"))
+                        mult = {k: v for k, v in f.items() if "multiplier" in k}
+                        print(f"/{code} multiplier fields:", mult or "none found")
+                        break
+            except Exception as exc:
+                print(f"/{code} futures instrument lookup failed:", type(exc).__name__)
+        if "ES" in fut_syms:
+            es_future, es_src = fut_syms["ES"][0], "/instruments/futures (active-month)"
         if es_future is None:
             for it in fut.get("data", {}).get("option-chains", []) or []:
                 if it.get("underlying-symbol"):
@@ -201,12 +279,17 @@ def main(argv=None):
                   "(no futures subscribed; an empty /ES result is NOT proof of no futures data)")
         else:
             print(f"/ES future: {es_future}  [source: {es_src}]")
-        wanted = [s for s in ("SPY", spy_opt, spxw_opt, es_future, es_opt) if s]
+        if "NQ" in fut_syms:
+            print(f"/NQ future: {fut_syms['NQ'][0]}  [source: /instruments/futures (active-month)]")
+        else:
+            print("could not resolve the /NQ front-month future symbol")
+        nq_future = fut_syms["NQ"][0] if "NQ" in fut_syms else None
+        wanted = [s for s in ("SPY", spy_opt, spxw_opt, es_future, nq_future, es_opt) if s]
         print("subscribing to:", wanted)
 
         step = "dxlink"
         book = dx.LiveBook()
-        ledger = dx.SubscriptionLedger(25000)
+        ledger = dx.SubscriptionLedger(fc.SUBSCRIPTIONS_MAX)
         sess = dx.DxlinkSession("check", auth, book, ledger)
 
         async def listen():
@@ -238,8 +321,24 @@ def main(argv=None):
         end = today + dt.timedelta(days=days)
         groups = (("[assign] tastytrade", fc.assigned_to_tasty(), normal),
                   ("[failover] to_tasty standby", standby, dx.MAX_SESSIONS - normal))
+        # The futures' band, counted at the price the listen saw.
+        band_pct = float(fc.section("futures")["band_pct"])
+        fut_total = 0
+        print(f"  futures inside +-{band_pct:g}% of the price:")
+        for code, nested in futs.items():
+            if code not in fut_syms:
+                print(f"    /{code}: no active-month future found; band not counted")
+                continue
+            streamer, inst_symbol = fut_syms[code]
+            price = _live_price(book.get(streamer))
+            if price is None:
+                print(f"    /{code}: no price arrived in the listen; band could not be counted")
+                continue
+            n = band_count(nested, price, band_pct, today, days, inst_symbol or streamer)
+            fut_total += n * len(EVENT_TYPES)
+            print(f"    /{code}: {n} contracts at {price:g}, {n * len(EVENT_TYPES)} subscriptions")
         for label, symbols, conns in groups:
-            total = 0
+            total = fut_total if label.startswith("[assign]") else 0
             print(f"  {label}:")
             for sym in symbols:
                 tn = fc.tasty_name(sym)

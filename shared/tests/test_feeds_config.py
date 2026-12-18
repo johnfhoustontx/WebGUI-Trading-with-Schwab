@@ -174,3 +174,11 @@ def test_the_final_review_keys_default():
     assert fc.section("tasty")["nested_backoff_max_sec"] == 1800
     assert fc.section("health")["bad_greeks_chains"] == 2
     assert fc.section("runtime")["health_queue_max"] == 256
+
+
+def test_cap_is_24000():
+    assert fc.section("tasty")["max_subscriptions_per_session"] == 24000
+
+
+def test_futures_band_default():
+    assert fc.section("futures")["band_pct"] == 5

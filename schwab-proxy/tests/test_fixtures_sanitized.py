@@ -95,3 +95,27 @@ def test_schwab_chain_has_the_contract_keys():
             assert len(strikes) == 3
             for lst in strikes.values():
                 assert set(lst[0]) == want
+
+
+def test_band_count_keeps_strikes_inside_the_band():
+    es = json.loads((FIXTURES / "nested_futures_ES.json").read_text())
+    n_all = tc.band_count(es, 6000.0, 100, dt.date(2026, 12, 18), 30, "/ESH7")
+    n_band = tc.band_count(es, 6000.0, 0.5, dt.date(2026, 12, 18), 30, "/ESH7")
+    assert n_all > n_band > 0
+
+
+def test_band_count_skips_other_underlyings():
+    es = json.loads((FIXTURES / "nested_futures_ES.json").read_text())
+    assert tc.band_count(es, 6000.0, 100, dt.date(2026, 12, 18), 30, "/ESZ6") == 0
+
+
+def test_band_count_reads_the_underlying_on_the_expiration():
+    nested = {"data": {"option-chains": [{"root-symbol": "/ES", "expirations": [
+        {"expiration-date": "2026-12-21", "underlying-symbol": "/ESH7",
+         "strikes": [{"strike-price": "6000.0", "call-streamer-symbol": "a",
+                      "put-streamer-symbol": "b"}]},
+        {"expiration-date": "2026-12-21", "underlying-symbol": "/ESM7",
+         "strikes": [{"strike-price": "6000.0", "call-streamer-symbol": "c",
+                      "put-streamer-symbol": "d"}]}]}]}}
+    today = dt.date(2026, 12, 18)
+    assert tc.band_count(nested, 6000.0, 5, today, 30, "/ESH7") == 2

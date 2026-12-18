@@ -3318,7 +3318,7 @@ _FEEDS = ConfigFile(
                   kind="int", min=1, max=5),
             Field("tasty.max_subscriptions_per_session",
                   "Most symbols streamed on one connection",
-                  "Never more than 25,000.", kind="int", min=100, max=25000),
+                  "Never more than 25,000. Ships at 24,000.", kind="int", min=100, max=25000),
             Field("tasty.fresh_sec", "Oldest quote treated as fresh",
                   "", **_SEC, max=300),
             Field("tasty.auth_backoff_max_min", "Longest wait between sign-in tries",
@@ -3338,6 +3338,12 @@ _FEEDS = ConfigFile(
                   "A symbol whose contract list could not be fetched is tried "
                   "again after 60 seconds, then twice as long each time, up to "
                   "this.", **_SEC, max=86400),
+        )),
+        Section("Futures options", "", (
+            Field("futures.band_pct", "Strikes held either side of the future",
+                  "/ES and /NQ options are held only within this share of the "
+                  "future's price.", kind="float", unit="%", min=0.5, max=50.0,
+                  step=0.5),
         )),
         Section("Expiry window", "", (
             Field("window.days", "Days of expiries held per symbol",
