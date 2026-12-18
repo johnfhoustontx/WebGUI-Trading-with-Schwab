@@ -25,13 +25,15 @@ symbols move to the other.
    other feed within a minute or two.
 3. **Nothing downstream changes, with one exception.** `options_svc`, `market_svc`, the scanners
    and the pages keep calling the proxy's `/chains` and `/quotes` and keep receiving
-   Schwab-shaped JSON. The exception is the feed column below (operator decision 2).
+   Schwab-shaped JSON. The exception is the feed column below (decision 3).
 
 ## Non-goals
 
 - Orders. Every order stays on Schwab (`/orders/*`). The tastytrade grant gets the `read` scope only.
 - Price history (`/pricehistory`). It stays on Schwab; DXLink caps `Candle` subscriptions at 100.
-- Futures and futures options. tastytrade has them, and a later design can add them; not here.
+- Futures orders, and futures other than /ES and /NQ. (/ES and /NQ **gamma** is in scope: see
+  "Futures gamma" below.)
+- Folding /ES gamma into $SPX's as one combined S&P picture. It can be added on top later.
 - Alternating feeds per request (rejected: see Approaches).
 
 ## Anti-goals (a failure even if it works)
@@ -133,7 +135,7 @@ symbols move to the other.
      from the stream when every contract it returns is fresher than `[tasty] fresh_sec` (5);
      otherwise it goes to Schwab.
 
-### Which feed produced a stored row (operator decision 2, 2026-12-18)
+### Which feed produced a stored row (decision 3, 2026-12-18)
 
 The cutover to tastytrade, and every failover, changes the Greeks model under a symbol. So the
 two stores the studies lean on record the feed:
@@ -147,16 +149,62 @@ two stores the studies lean on record the feed:
   filtering possible later.
 - The Gamma Archive, `scalp.db` and the calibration stores do not get the column in this build.
 
-### Public site (operator decision 1, 2026-12-18)
+### Public site (decision 2, 2026-12-18)
 
 The operator decided that tastytrade-sourced data may appear on `live.neuralstrike.co`, the
 same as Schwab-sourced data. No per-view source tagging or public filtering is built.
+
+### Futures gamma: /ES and /NQ (decision 10, 2026-12-18: approach A)
+
+**Why:** the operator reads it both overnight, for the Sunday Globex report and before the cash
+open, and during the day beside $SPX. Schwab serves no futures option chains, so these two
+symbols are **tastytrade-only**: no Schwab fallback, and a tastytrade outage leaves them empty
+(said on the page, never filled with stale data).
+
+**Approach A, chosen:** /ES and /NQ become two more symbols in the existing gamma system,
+not a separate module. Rejected: a separate futures panel with its own gamma math (a second
+copy of the math, no history or heatmap); folding /ES into $SPX (an analysis for later).
+
+- **Proxy.** `/chains?symbol=/ES` (and `/NQ`) is always answered by tastytrade, from its
+  futures option chain (`GET /futures-option-chains/ES/nested`, streamer symbols like
+  `./ES…`), in Schwab's shape. The chain holds **only options whose underlying is the
+  front-month future**, picked by the roll rule the Macro Board already uses
+  (`shared/futures.py`, `config/symbols.toml [futures] roll_days_before_expiry`), so the
+  chain has one underlying, as the gamma math expects. `underlyingPrice` is that future's
+  live price from the stream. The same 7-day, every-strike window as the equity symbols.
+- **Contract multiplier.** `gamma_tool.py` writes 100 into about a dozen formulas (GEX,
+  charm, DEX, vanna, drift). *My call:* each formula reads the contract's own `multiplier`
+  field, which Schwab's chain already carries as 100, with 100 as the default when absent.
+  The tastytrade chain sets 50 for /ES and 20 for /NQ, taken from tastytrade's instrument
+  data, never a table in code. A test pins that a Schwab chain's numbers do not change.
+- **Collection hours.** /ES and /NQ are polled every minute through the CME Globex week:
+  Sunday 17:00 CT to Friday 16:00 CT, skipping the daily 16:00–17:00 CT halt and CME
+  holidays. A new `[windows.futures_collection]` in `config/sessions.toml` holds those
+  times; the equity symbols keep `[windows.collection]` unchanged. A chain built from the
+  stream costs no Schwab call, so the overnight poll adds no load to Schwab.
+- **Session date.** *My call:* a minute after 17:00 CT belongs to the **next** trading day,
+  the CME convention, so Sunday night's minutes are Monday's session. That is the date
+  `gex_history.db` stores and the archive and the five-session retention count by; the
+  builder makes sure the nightly archive does not cut a futures session at the cash close.
+- **Storage.** Rows go into `gex_history.db` under `/ES` and `/NQ` with `feed =
+  "tastytrade"`, so Dealer Positioning, the heatmap, walls, flip and the Gamma Archive carry
+  them with no new view. The overnight poll adds about 1,380 minutes a day for two symbols:
+  the builder measures the size in shadow and says so before turning it on.
+- **Pages and reports.** /ES and /NQ join the Dealer Positioning symbol list. The Sunday
+  Globex report and the weekday reports' collector read their walls, flip and net GEX from
+  the stored rows. Whether they appear on the public Gamma page follows decision 2 (yes) and
+  that page's own symbol list.
+- **Not in this build:** flow alerts, net premium and the Opening Scalp for /ES and /NQ.
+  Overnight futures-option volume is thin, and those detectors were measured on equity
+  options only.
+- **Rollout:** after step 3 (equity symbols on tastytrade), and only if step 0 showed Greeks
+  and Summary (open interest) arriving for a futures option on the operator's token.
 
 ### Failover, both ways
 
 | Feed | Counts as down when | What moves |
 |---|---|---|
-| Schwab | The token cannot be refreshed; or `[health] schwab_fail_streak` (5) chain requests in a row fail with a timeout or 5xx (**a 429 is not a failure**: it is retried as today); or a chain arrives with `-999` gamma on more than `[health] bad_greeks_pct` (50%) of contracts | **Cold standby** (operator decision 3, 2026-12-18): only now is every Schwab symbol in `[failover] to_tasty` (default: all `base` symbols) subscribed on tastytrade, in the sessions held in reserve. Until a symbol's chain has received its first Greeks and Summary events it has no answer: those poll minutes are lost, as they are today in a Schwab outage, and the store's rule that an entry is never served past its limit because Schwab failed is **kept**. Then the router switches it. |
+| Schwab | The token cannot be refreshed; or `[health] schwab_fail_streak` (5) chain requests in a row fail with a timeout or 5xx (**a 429 is not a failure**: it is retried as today); or a chain arrives with `-999` gamma on more than `[health] bad_greeks_pct` (50%) of contracts | **Cold standby** (decision 4, 2026-12-18): only now is every Schwab symbol in `[failover] to_tasty` (default: all `base` symbols) subscribed on tastytrade, in the sessions held in reserve. Until a symbol's chain has received its first Greeks and Summary events it has no answer: those poll minutes are lost, as they are today in a Schwab outage, and the store's rule that an entry is never served past its limit because Schwab failed is **kept**. Then the router switches it. |
 | tastytrade | Auth or quote token fails (after the backoff above); or every session is disconnected past `[health] tasty_grace_sec` (60); or, in a session, no event for an owned symbol for `[health] tasty_stale_sec` (30) | Its symbols go back to Schwab, which is today's load and today's rate. Nothing new is needed. |
 
 - **Headroom is reserved**: normal running uses at most `[tasty] sessions` (2) sessions, so
@@ -194,6 +242,9 @@ same as Schwab-sourced data. No per-view source tagging or public filtering is b
    with the week before.
 4. A failover drill outside market hours each way (block Schwab; kill the DXLink sessions),
    then one during a quiet session.
+5. /ES and /NQ in `shadow` (built and stored, not shown) for one Globex week. Check the
+   chains against a futures-option chain in a trading platform, and measure the store's growth.
+6. /ES and /NQ on: Dealer Positioning, then the Globex and weekday reports.
 
 ### Success
 
@@ -224,3 +275,8 @@ same as Schwab-sourced data. No per-view source tagging or public filtering is b
 | 7 | `/quotes` in normal running | Claude | Schwab; tastytrade only in a failover |
 | 8 | Failback | Claude | After 15 healthy minutes, at most 2 switches a symbol a session |
 | 9 | tastytrade grant scope | Claude | `read` only |
+| 10 | /ES and /NQ gamma | Operator | In scope; approach A (two more symbols in the existing gamma system), overnight and day |
+| 11 | Futures contract multiplier | Claude | Read from each contract's `multiplier` field; 100 when absent |
+| 12 | Which futures options | Claude | Only those on the front-month future, by the Macro Board's roll rule |
+| 13 | Futures session date | Claude | After 17:00 CT counts as the next trading day |
+| 14 | Futures flow alerts, net premium, scalp | Claude | Not in this build |
