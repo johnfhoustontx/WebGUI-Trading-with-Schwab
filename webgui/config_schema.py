@@ -788,6 +788,21 @@ _SESSIONS = ConfigFile(
             Field("windows.collection.eth_start", "Starts (extended-hours symbols)",
                   "", kind="time"),
             Field("windows.collection.stop", "Stops", "", kind="time"),
+            Field("windows.futures_collection.open_day", "Futures week opens on",
+                  "Three letters: mon, tue, wed, thu, fri, sat or sun.", kind="text"),
+            Field("windows.futures_collection.open", "Futures week opens",
+                  "Central time.", kind="time"),
+            Field("windows.futures_collection.close_day", "Futures week closes on",
+                  "Three letters: mon, tue, wed, thu, fri, sat or sun.", kind="text"),
+            Field("windows.futures_collection.close", "Futures week closes",
+                  "Central time.", kind="time"),
+            Field("windows.futures_collection.halt_start", "Futures daily break starts",
+                  "Central time.", kind="time"),
+            Field("windows.futures_collection.halt_end", "Futures daily break ends",
+                  "Central time; the next session begins here.", kind="time"),
+            Field("windows.futures_collection.holidays", "Futures holidays",
+                  "Dates written YYYY-MM-DD, separated by commas. Leave empty "
+                  "for the stock market's holidays.", kind="phrases", optional=True),
             Field("windows.session_flip.at", "Charts switch to today at",
                   "When Dealer Positioning stops showing the prior session.",
                   kind="time"),
@@ -964,6 +979,11 @@ _SYMBOLS = ConfigFile(
                   "0 keeps the expiring contract until expiry day.",
                   kind="int", unit="days", min=0, max=30),
         ), restart=()),
+        Section("Futures on the gamma pages", "", (
+            Field("futures.gamma_symbols", "Futures the gamma pages show",
+                  "A slash and one to three letters each. A typed futures "
+                  "symbol that is not here is refused.", kind="symbols"),
+        ), restart=(OPTIONS, MARKET, WEBGUI)),
         Section("Net Prem groups", "The groups on the Dealer Positioning Net Prem "
                 "view, in display order. Every symbol needs a chart colour.", (
             Field("netprem_groups.*.label", "Tab name", "", kind="text"),
@@ -3344,6 +3364,21 @@ _FEEDS = ConfigFile(
                   "/ES and /NQ options are held only within this share of the "
                   "future's price.", kind="float", unit="%", min=0.5, max=50.0,
                   step=0.5),
+            Field("futures.gamma", "Futures gamma",
+                  "Off builds nothing. Collect builds and stores /ES and /NQ "
+                  "gamma and shows none of it. Show also puts it on the "
+                  "pages.", kind="choice", choices=("off", "collect", "show")),
+            Field("futures.recentre_pct", "Move the held strikes after a move of",
+                  "When the future has moved this share from where the held "
+                  "strikes were centred, the strikes are chosen again.",
+                  kind="float", unit="%", min=0.25, max=20.0, step=0.25),
+            Field("futures.day_interval_min", "Minutes between reads by day",
+                  "From the end of the night to 16:00 Central.",
+                  kind="int", unit="minutes", min=1, max=60),
+            Field("futures.night_interval_min", "Minutes between reads at night",
+                  "From 17:00 Central to the end of the night.",
+                  kind="int", unit="minutes", min=1, max=60),
+            Field("futures.night_end", "Night ends", "Central time.", kind="time"),
         )),
         Section("Expiry window", "", (
             Field("window.days", "Days of expiries held per symbol",

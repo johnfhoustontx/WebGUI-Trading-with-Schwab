@@ -95,6 +95,19 @@ start     = "08:00"
 eth_start = "06:30"
 stop      = "15:20"
 
+[windows.futures_collection]
+# The Globex week for /ES and /NQ gamma (Central time): open Sunday evening,
+# close Friday afternoon, and a daily halt between halt_start and halt_end.
+# `holidays` is a list of "YYYY-MM-DD" days the exchange is closed; empty means
+# the NYSE holiday calendar. A day names three letters: mon tue wed thu fri sat sun.
+open_day   = "sun"
+open       = "17:00"
+close_day  = "fri"
+close      = "16:00"
+halt_start = "16:00"
+halt_end   = "17:00"
+holidays   = []
+
 [windows.session_flip]
 # When the Gamma display flips from the prior session to today. Held SEPARATE
 # from collection.start on purpose: widening GTH collection must not silently

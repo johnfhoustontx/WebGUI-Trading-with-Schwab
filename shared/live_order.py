@@ -584,7 +584,9 @@ def read_spec(spec, today):
     if not isinstance(spec, dict):
         raise ValueError("the trade cannot be read")
     symbol = _symbols.clean_symbol(spec.get("symbol"))
-    if symbol is None:
+    # A future is on the allow-list for the gamma pages only: Schwab takes no
+    # futures-option orders, so a ticket for one is never read.
+    if symbol is None or symbol.startswith("/"):
         raise ValueError("the ticker cannot be read")
     raw = spec.get("legs")
     if not isinstance(raw, list) or not 1 <= len(raw) <= 2 * MAX_LEGS:

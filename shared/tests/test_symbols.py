@@ -130,7 +130,7 @@ def test_clean_symbol_accepts_every_real_symbol_shape(raw):
 
 @pytest.mark.parametrize("raw", [
     ".", "..", "../../etc", "MU NVDA", "mu nvda", "cache:options:gamma",
-    "MU:X", "BRK/B", "/ES", "", "   ", None, "ABCDEFGHI", "$SPXA50RX",
+    "MU:X", "BRK/B", "/CL", "/ES/../x", "/ESX", "//ES", "", "   ", None, "ABCDEFGHI", "$SPXA50RX",
     "1ABC", "BRK-B", "M\tU", "M*",
 ])
 def test_clean_symbol_rejects_everything_else(raw):
@@ -140,3 +140,29 @@ def test_clean_symbol_rejects_everything_else(raw):
 def test_clean_symbol_normalises_case_and_whitespace():
     assert symbols.clean_symbol(" mu ") == "MU"
     assert symbols.clean_symbol("$spx") == "$SPX"
+
+
+def test_clean_symbol_accepts_only_listed_futures():
+    assert symbols.clean_symbol("/ES") == "/ES"
+    assert symbols.clean_symbol(" /nq ") == "/NQ"
+    assert symbols.clean_symbol("/es") == "/ES"
+    assert symbols.clean_symbol("/CL") is None
+    assert symbols.clean_symbol("/ES/../x") is None
+
+
+def test_futures_gamma_symbols_default():
+    assert symbols.futures_gamma_symbols() == ("/ES", "/NQ")
+
+
+def test_futures_gamma_symbols_follow_the_config(monkeypatch):
+    monkeypatch.setattr(symbols, "load",
+                        lambda: {"futures": {"gamma_symbols": ["/ES"]}})
+    assert symbols.futures_gamma_symbols() == ("/ES",)
+    assert symbols.clean_symbol("/NQ") is None
+
+
+@pytest.mark.parametrize("bad", ["/ES", [1], ["ES"], ["/ES/x"], []])
+def test_futures_gamma_symbols_bad_value_is_the_default(monkeypatch, bad):
+    monkeypatch.setattr(symbols, "load",
+                        lambda: {"futures": {"gamma_symbols": bad}})
+    assert symbols.futures_gamma_symbols() == ("/ES", "/NQ")

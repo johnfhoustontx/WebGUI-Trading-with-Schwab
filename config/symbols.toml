@@ -62,6 +62,12 @@ big10 = ["NVDA", "MSFT", "GOOGL", "AMZN", "META",
 # Read on every poll, so a change here needs NO restart.
 roll_days_before_expiry = 8
 
+# The futures whose options the gamma pages may show, and the only slashed
+# symbols a typed ticker may be (shared/symbols.clean_symbol). A slash and one
+# to three capital letters each. A change needs a restart of the services and
+# the webgui.
+gamma_symbols = ["/ES", "/NQ"]
+
 # ── Net Prem display groups ──────────────────────────────────────────────────
 # The selectable groups on the Dealer Positioning "Net Prem" subtab, in display
 # order. Membership AND ordering are both meaningful here: this is what builds

@@ -262,6 +262,12 @@ _DEFAULTS = {
         "scan": {"start": "08:00", "end": "15:15", "offset_min": 2},
         "collection": {"start": "08:00", "eth_start": "06:30", "stop": "15:20"},
         "session_flip": {"at": "08:00"},
+        # The Globex week (CT) for /ES and /NQ gamma. ``holidays`` empty = the
+        # NYSE calendar.
+        "futures_collection": {"open_day": "sun", "open": "17:00",
+                               "close_day": "fri", "close": "16:00",
+                               "halt_start": "16:00", "halt_end": "17:00",
+                               "holidays": []},
         "market_snapshot": {"start": "08:30", "end": "15:00"},
         # The public Strategy Finder's on-demand scans. Opens after the first
         # minutes of the session (pre-open marks fail the quality cut, measured
@@ -1063,3 +1069,94 @@ def in_collection_window(now, *, eth_eligible: bool = False) -> bool:
         start = _parse_time(win.get("start"), dflt["start"])
     stop = _parse_time(win.get("stop"), dflt["stop"])
     return start <= ct.time() < stop
+
+
+# ---------------------------------------------------------------------------
+# Globex (/ES, /NQ) -- Sunday 17:00 to Friday 16:00 CT, daily halt 16:00-17:00
+# ---------------------------------------------------------------------------
+
+_DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+
+
+def _day_index(raw, fallback: str) -> int:
+    """A three-letter day name -> 0 (Monday) .. 6; a bad value is ``fallback``."""
+    for cand in (raw, fallback):
+        name = str(cand).strip().lower()[:3] if isinstance(cand, str) else ""
+        if name in _DAYS:
+            return _DAYS.index(name)
+    return _DAYS.index(fallback)
+
+
+def _futures_cfg():
+    """``(open_p, close_p, halt_start, halt_end, holidays)`` of the Globex week;
+    ``*_p`` are minutes into the week from Monday 00:00."""
+    win, dflt = _window("futures_collection"), _DEFAULTS["windows"]["futures_collection"]
+    t_open = _parse_time(win.get("open"), dflt["open"])
+    t_close = _parse_time(win.get("close"), dflt["close"])
+    open_p = (_day_index(win.get("open_day"), dflt["open_day"]) * 1440
+              + t_open.hour * 60 + t_open.minute)
+    close_p = (_day_index(win.get("close_day"), dflt["close_day"]) * 1440
+               + t_close.hour * 60 + t_close.minute)
+    halt = (_parse_time(win.get("halt_start"), dflt["halt_start"]),
+            _parse_time(win.get("halt_end"), dflt["halt_end"]))
+    raw = win.get("holidays")
+    days = set()
+    if isinstance(raw, list):
+        for item in raw:
+            try:
+                days.add(item if isinstance(item, date) and not isinstance(item, datetime)
+                         else date.fromisoformat(str(item)))
+            except Exception:
+                log.warning("sessions.toml: bad futures holiday %r", item)
+    return open_p, close_p, halt, frozenset(days)
+
+
+def _futures_closed_day(d: date, days) -> bool:
+    return d in days if days else is_holiday(d)
+
+
+def in_futures_window(now) -> bool:
+    """True while Globex trades: from the weekly open to the weekly close, not
+    in the daily halt, and not on an exchange holiday.
+
+    A holiday is closed for its whole calendar day, and the evening before one
+    is closed too (the session that opens at the halt's end belongs to the
+    holiday, so it never starts).
+    """
+    ct = _ct_of(now)
+    open_p, close_p, (halt_a, halt_b), days = _futures_cfg()
+    p = ct.weekday() * 1440 + ct.hour * 60 + ct.minute
+    inside = (open_p <= p < close_p) if open_p < close_p else (p >= open_p or p < close_p)
+    if not inside or halt_a <= ct.time() < halt_b:
+        return False
+    if ct.time() >= halt_b:
+        return not _futures_closed_day(ct.date() + timedelta(days=1), days)
+    return not _futures_closed_day(ct.date(), days)
+
+
+def futures_session_date(now) -> date:
+    """The trading date a Globex moment belongs to: at or after the halt's end
+    (17:00 CT) the NEXT trading day, before it today."""
+    ct = _ct_of(now)
+    halt_b = _futures_cfg()[2][1]
+    return next_trading_day(ct.date()) if ct.time() >= halt_b else ct.date()
+
+
+def futures_session_bounds(d: date):
+    """``(start, end)`` of session ``d``, zone-aware: the calendar day before
+    ``d`` at the halt's end (17:00 CT) and ``d`` at the halt's start (16:00)."""
+    halt_a, halt_b = _futures_cfg()[2]
+    start = datetime.combine(d - timedelta(days=1), halt_b, tzinfo=CT)
+    return start, datetime.combine(d, halt_a, tzinfo=CT)
+
+
+def futures_interval_min(now) -> int:
+    """Minutes between futures gamma reads: ``day_interval_min`` from the night's
+    end (07:00 CT) to the halt (16:00), else ``night_interval_min``."""
+    from shared import feeds_config
+    f = feeds_config.section("futures")
+    ct = _ct_of(now)
+    night_end = _parse_time(f["night_end"], "07:00")
+    halt_a = _futures_cfg()[2][0]
+    day = night_end <= ct.time() < halt_a
+    return max(1, int(f["day_interval_min" if day else "night_interval_min"]))

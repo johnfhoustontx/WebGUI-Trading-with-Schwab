@@ -50,6 +50,7 @@ DEFAULTS = {
     ],
     "futures": {
         "roll_days_before_expiry": 8,
+        "gamma_symbols": ["/ES", "/NQ"],
     },
 }
 
@@ -130,6 +131,22 @@ def futures_roll_days() -> int:
     return val if 0 <= val <= FUTURES_ROLL_DAYS_MAX else default
 
 
+def futures_gamma_symbols() -> tuple:
+    """The futures whose options the gamma pages may show (``/ES``, ``/NQ``).
+
+    The ONE list a typed ``/ES`` is checked against (``clean_symbol``). Each
+    entry must be a slash and one to three capital letters; a list with
+    anything else, an empty list, or a non-list is the shipped default.
+    """
+    default = tuple(DEFAULTS["futures"]["gamma_symbols"])
+    sec = load().get("futures")
+    val = sec.get("gamma_symbols") if isinstance(sec, dict) else None
+    if (not isinstance(val, list) or not val
+            or not all(isinstance(s, str) and _FUTURE_RE.fullmatch(s) for s in val)):
+        return default
+    return tuple(val)
+
+
 # One ticker allow-list for every tier that accepts a typed symbol. A leading
 # letter or ``$``, then up to seven letters, digits, ``$`` or ``.`` - measured
 # 2026-09-18 against every symbol the app handles: plain equities, ``BRK.B``,
@@ -137,8 +154,11 @@ def futures_roll_days() -> int:
 # 8-character extremes ``$SPXA50R`` and ``$NYHGH.X``. A leading ``.`` is refused,
 # so ``.`` and ``..`` cannot pass; ``/`` is refused, which also excludes the
 # futures roots (``/ES``) - Schwab serves no futures chains, so a dossier for
-# one could never be built.
+# one could never be built. The two futures the gamma pages show are the one
+# exception, and not through this pattern: ``clean_symbol`` returns a member of
+# ``futures_gamma_symbols()`` and nothing else that starts with a slash.
 SYMBOL_RE = re.compile(r"[A-Z$][A-Z0-9$.]{0,7}")
+_FUTURE_RE = re.compile(r"/[A-Z]{1,3}")
 
 
 def clean_symbol(raw):
@@ -151,4 +171,6 @@ def clean_symbol(raw):
     accept different tickers.
     """
     cleaned = str(raw or "").strip().upper()
+    if cleaned.startswith("/"):
+        return cleaned if cleaned in futures_gamma_symbols() else None
     return cleaned if SYMBOL_RE.fullmatch(cleaned) else None

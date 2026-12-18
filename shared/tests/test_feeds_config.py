@@ -182,3 +182,22 @@ def test_cap_is_24000():
 
 def test_futures_band_default():
     assert fc.section("futures")["band_pct"] == 5
+
+
+def test_futures_gamma_ships_off():
+    assert fc.futures_gamma() == "off"
+
+
+@pytest.mark.parametrize("val,want", [("collect", "collect"), ("show", "show"),
+                                      ("yes", "off"), ("SHOW", "off"), (1, "off"),
+                                      (True, "off"), (None, "off")])
+def test_futures_gamma_values(monkeypatch, val, want):
+    monkeypatch.setattr(fc, "load", lambda: {**fc.DEFAULTS,
+                        "futures": {**fc.DEFAULTS["futures"], "gamma": val}})
+    assert fc.futures_gamma() == want
+
+
+def test_futures_schedule_defaults():
+    f = fc.section("futures")
+    assert (f["recentre_pct"], f["day_interval_min"], f["night_interval_min"],
+            f["night_end"]) == (2, 1, 5, "07:00")

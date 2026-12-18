@@ -53,6 +53,11 @@ nested_backoff_max_sec = 1800         # a failed contract list is retried after 
 
 [futures]
 band_pct = 5                          # /ES and /NQ options held within this % either side of the future's price
+gamma = "off"                         # off / collect (build and store, show nothing) / show (also on the pages)
+recentre_pct = 2                      # re-centre the held strikes when the future has moved this % from the last centre
+day_interval_min = 1                  # minutes between futures gamma reads, 07:00 to 16:00 Central
+night_interval_min = 5                # minutes between reads overnight, 17:00 to night_end
+night_end = "07:00"                   # Central time the night cadence ends and the day cadence starts
 
 [window]
 days = 7                              # expiry window held per symbol

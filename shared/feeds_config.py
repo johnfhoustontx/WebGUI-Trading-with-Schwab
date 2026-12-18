@@ -11,6 +11,7 @@ from repo_paths import FEEDS_TOML
 from shared.config_toml import toml_loader
 
 MODES = ("off", "shadow", "on")
+FUTURES_GAMMA_MODES = ("off", "collect", "show")
 
 OWNER_TASTY = "tastytrade"
 OWNER_SCHWAB = "schwab"
@@ -31,7 +32,9 @@ DEFAULTS = {
               "auth_failures_alarm": 3, "healthy_cycle_sec": 300,
               "refusal_backoff_sec": 900, "nested_timeout_sec": 15,
               "nested_backoff_max_sec": 1800},
-    "futures": {"band_pct": 5},
+    "futures": {"band_pct": 5, "gamma": "off", "recentre_pct": 2,
+                "day_interval_min": 1, "night_interval_min": 5,
+                "night_end": "07:00"},
     "window": {"days": 7},
     "health": {"schwab_fail_streak": 5, "bad_greeks_pct": 50,
                "tasty_grace_sec": 60, "tasty_stale_sec": 30,
@@ -57,6 +60,14 @@ def mode() -> str:
     file must never switch the second feed on."""
     m = load().get("mode")
     return m if isinstance(m, str) and m in MODES else "off"
+
+
+def futures_gamma() -> str:
+    """``off`` / ``collect`` / ``show``: whether /ES and /NQ gamma is built and
+    whether it is shown. Anything else is ``off``."""
+    got = load().get("futures")
+    m = got.get("gamma") if isinstance(got, dict) else None
+    return m if isinstance(m, str) and m in FUTURES_GAMMA_MODES else "off"
 
 
 def _usable(value, default):
