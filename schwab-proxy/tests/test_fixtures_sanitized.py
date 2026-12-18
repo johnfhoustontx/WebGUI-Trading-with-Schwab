@@ -1,0 +1,88 @@
+"""The tastytrade fixtures hold no secret, and the step-0 tool's pure helpers work."""
+import datetime as dt
+import importlib.util
+import json
+import re
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+FIXTURES = HERE / "fixtures" / "tasty"
+_spec = importlib.util.spec_from_file_location(
+    "tasty_check", HERE.parents[1] / "tools" / "tasty_check.py")
+tc = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(tc)
+
+BAD_KEYS = {"token", "dxlink-url", "account-number", "customer-id"}
+JWT = re.compile(r"^[\w-]+\.[\w-]+\.[\w-]+$")
+
+
+def _walk(o):
+    if isinstance(o, dict):
+        for k, v in o.items():
+            yield k
+            yield from _walk(v)
+    elif isinstance(o, list):
+        for v in o:
+            yield from _walk(v)
+    elif isinstance(o, str):
+        yield o
+
+
+def test_every_fixture_parses_and_is_clean():
+    files = sorted(FIXTURES.glob("*.json"))
+    assert len(files) >= 5
+    for f in files:
+        data = json.loads(f.read_text())
+        for item in _walk(data):
+            assert item not in BAD_KEYS, f.name
+            assert not (isinstance(item, str) and JWT.match(item)), f.name
+
+
+def test_sanitize_removes_keys_and_jwts():
+    jwt = "aaa.bbb.ccc"
+    src = {"data": {"token": "x", "dxlink-url": "wss://h", "ok": 1,
+                    "n": [{"account-number": "5", "customer-id": "c", "v": jwt,
+                           "access_token": "a", "refresh_token": "r",
+                           "client_secret": "s", "p": "SPY"}]}}
+    out = tc.sanitize(src)
+    assert out == {"data": {"ok": 1, "n": [{"v": "<redacted>", "p": "SPY"}]}}
+    assert "token" in src["data"]          # input untouched
+
+
+def test_window_count_counts_calls_and_puts_in_window():
+    nested = json.loads((FIXTURES / "nested_SPY.json").read_text())
+    assert tc.window_count(nested, dt.date(2026, 12, 18), 7) == 10   # one expiry
+    assert tc.window_count(nested, dt.date(2026, 12, 18), 30) == 20
+    assert tc.window_count(nested, dt.date(2027, 1, 5), 7) == 0
+    spx = json.loads((FIXTURES / "nested_SPX.json").read_text())
+    assert tc.window_count(spx, dt.date(2026, 12, 18), 30) == 20
+    es = json.loads((FIXTURES / "nested_futures_ES.json").read_text())
+    assert tc.window_count(es, dt.date(2026, 12, 18), 30) == 20
+
+
+def test_feed_sample_decodes_with_the_proxy_decoder():
+    import dxlink_feed as dx
+    s = json.loads((FIXTURES / "feed_data_sample.json").read_text())
+    rows = dx.decode_feed_data(s["feed_data"]["data"])
+    kinds = {t for t, _ in rows}
+    assert kinds == {"Quote", "Trade", "Summary", "Greeks"}
+    greeks = [f for t, f in rows if t == "Greeks"][0]
+    assert greeks["eventSymbol"] == ".SPY261231C600" and greeks["delta"] == 0.52
+
+
+def test_schwab_chain_has_the_contract_keys():
+    c = json.loads((FIXTURES / "schwab_chain_SPY.json").read_text())
+    want = {"putCall", "symbol", "description", "bid", "ask", "last", "mark",
+            "bidSize", "askSize", "totalVolume", "openInterest", "volatility",
+            "delta", "gamma", "theta", "vega", "rho", "timeValue",
+            "theoreticalOptionValue", "strikePrice", "expirationDate",
+            "daysToExpiration", "expirationType", "multiplier", "inTheMoney",
+            "closePrice", "netChange"}
+    for m in (c["callExpDateMap"], c["putExpDateMap"]):
+        assert len(m) == 2
+        for strikes in m.values():
+            assert len(strikes) == 3
+            for lst in strikes.values():
+                assert set(lst[0]) == want

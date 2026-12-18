@@ -1,0 +1,99 @@
+{
+ "_handmade": true,
+ "data": {
+  "items": [
+   {
+    "underlying-symbol": "SPY",
+    "root-symbol": "SPY",
+    "expirations": [
+     {
+      "expiration-date": "2026-12-21",
+      "days-to-expiration": 3,
+      "expiration-type": "Weekly",
+      "settlement-type": "PM",
+      "strikes": [
+       {
+        "strike-price": "598.0",
+        "call": "SPY   261221C00598000",
+        "call-streamer-symbol": ".SPY261221C598",
+        "put": "SPY   261221P00598000",
+        "put-streamer-symbol": ".SPY261221P598"
+       },
+       {
+        "strike-price": "599.0",
+        "call": "SPY   261221C00599000",
+        "call-streamer-symbol": ".SPY261221C599",
+        "put": "SPY   261221P00599000",
+        "put-streamer-symbol": ".SPY261221P599"
+       },
+       {
+        "strike-price": "600.0",
+        "call": "SPY   261221C00600000",
+        "call-streamer-symbol": ".SPY261221C600",
+        "put": "SPY   261221P00600000",
+        "put-streamer-symbol": ".SPY261221P600"
+       },
+       {
+        "strike-price": "601.0",
+        "call": "SPY   261221C00601000",
+        "call-streamer-symbol": ".SPY261221C601",
+        "put": "SPY   261221P00601000",
+        "put-streamer-symbol": ".SPY261221P601"
+       },
+       {
+        "strike-price": "602.0",
+        "call": "SPY   261221C00602000",
+        "call-streamer-symbol": ".SPY261221C602",
+        "put": "SPY   261221P00602000",
+        "put-streamer-symbol": ".SPY261221P602"
+       }
+      ]
+     },
+     {
+      "expiration-date": "2026-12-31",
+      "days-to-expiration": 13,
+      "expiration-type": "Regular",
+      "settlement-type": "PM",
+      "strikes": [
+       {
+        "strike-price": "598.0",
+        "call": "SPY   261231C00598000",
+        "call-streamer-symbol": ".SPY261231C598",
+        "put": "SPY   261231P00598000",
+        "put-streamer-symbol": ".SPY261231P598"
+       },
+       {
+        "strike-price": "599.0",
+        "call": "SPY   261231C00599000",
+        "call-streamer-symbol": ".SPY261231C599",
+        "put": "SPY   261231P00599000",
+        "put-streamer-symbol": ".SPY261231P599"
+       },
+       {
+        "strike-price": "600.0",
+        "call": "SPY   261231C00600000",
+        "call-streamer-symbol": ".SPY261231C600",
+        "put": "SPY   261231P00600000",
+        "put-streamer-symbol": ".SPY261231P600"
+       },
+       {
+        "strike-price": "601.0",
+        "call": "SPY   261231C00601000",
+        "call-streamer-symbol": ".SPY261231C601",
+        "put": "SPY   261231P00601000",
+        "put-streamer-symbol": ".SPY261231P601"
+       },
+       {
+        "strike-price": "602.0",
+        "call": "SPY   261231C00602000",
+        "call-streamer-symbol": ".SPY261231C602",
+        "put": "SPY   261231P00602000",
+        "put-streamer-symbol": ".SPY261231P602"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

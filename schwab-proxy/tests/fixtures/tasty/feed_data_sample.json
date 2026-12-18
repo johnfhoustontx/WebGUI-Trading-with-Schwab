@@ -1,0 +1,108 @@
+{
+ "_handmade": true,
+ "feed_config": {
+  "type": "FEED_CONFIG",
+  "channel": 1,
+  "dataFormat": "COMPACT",
+  "eventFields": {
+   "Quote": [
+    "eventType",
+    "eventSymbol",
+    "bidPrice",
+    "askPrice",
+    "bidSize",
+    "askSize"
+   ],
+   "Trade": [
+    "eventType",
+    "eventSymbol",
+    "price",
+    "dayVolume",
+    "size"
+   ],
+   "Summary": [
+    "eventType",
+    "eventSymbol",
+    "openInterest",
+    "dayOpenPrice",
+    "dayHighPrice",
+    "dayLowPrice",
+    "prevDayClosePrice"
+   ],
+   "Greeks": [
+    "eventType",
+    "eventSymbol",
+    "price",
+    "volatility",
+    "delta",
+    "gamma",
+    "theta",
+    "rho",
+    "vega"
+   ]
+  }
+ },
+ "feed_data": {
+  "type": "FEED_DATA",
+  "channel": 1,
+  "data": [
+   "Quote",
+   [
+    "Quote",
+    "SPY",
+    600.1,
+    600.12,
+    400,
+    300,
+    "Quote",
+    ".SPY261231C600",
+    4.2,
+    4.25,
+    25,
+    30
+   ],
+   "Trade",
+   [
+    "Trade",
+    "SPY",
+    600.11,
+    31000000,
+    100,
+    "Trade",
+    ".SPY261231C600",
+    4.22,
+    1500,
+    2
+   ],
+   "Summary",
+   [
+    "Summary",
+    "SPY",
+    null,
+    599.0,
+    601.5,
+    598.2,
+    598.9,
+    "Summary",
+    ".SPY261231C600",
+    12850,
+    4.0,
+    4.6,
+    3.9,
+    4.05
+   ],
+   "Greeks",
+   [
+    "Greeks",
+    ".SPY261231C600",
+    4.22,
+    0.185,
+    0.52,
+    0.031,
+    -0.12,
+    0.08,
+    0.45
+   ]
+  ]
+ }
+}

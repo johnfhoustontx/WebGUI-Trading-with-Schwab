@@ -1,0 +1,105 @@
+{
+ "_handmade": true,
+ "data": {
+  "items": [
+   {
+    "underlying-symbol": "SPX",
+    "root-symbol": "SPXW",
+    "expirations": [
+     {
+      "expiration-date": "2026-12-21",
+      "days-to-expiration": 3,
+      "expiration-type": "Weekly",
+      "settlement-type": "PM",
+      "strikes": [
+       {
+        "strike-price": "6000.0",
+        "call": "SPXW  261221C06000000",
+        "call-streamer-symbol": ".SPXW261221C6000",
+        "put": "SPXW  261221P06000000",
+        "put-streamer-symbol": ".SPXW261221P6000"
+       },
+       {
+        "strike-price": "6005.0",
+        "call": "SPXW  261221C06005000",
+        "call-streamer-symbol": ".SPXW261221C6005",
+        "put": "SPXW  261221P06005000",
+        "put-streamer-symbol": ".SPXW261221P6005"
+       },
+       {
+        "strike-price": "6010.0",
+        "call": "SPXW  261221C06010000",
+        "call-streamer-symbol": ".SPXW261221C6010",
+        "put": "SPXW  261221P06010000",
+        "put-streamer-symbol": ".SPXW261221P6010"
+       },
+       {
+        "strike-price": "6015.0",
+        "call": "SPXW  261221C06015000",
+        "call-streamer-symbol": ".SPXW261221C6015",
+        "put": "SPXW  261221P06015000",
+        "put-streamer-symbol": ".SPXW261221P6015"
+       },
+       {
+        "strike-price": "6020.0",
+        "call": "SPXW  261221C06020000",
+        "call-streamer-symbol": ".SPXW261221C6020",
+        "put": "SPXW  261221P06020000",
+        "put-streamer-symbol": ".SPXW261221P6020"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "underlying-symbol": "SPX",
+    "root-symbol": "SPX",
+    "expirations": [
+     {
+      "expiration-date": "2026-12-31",
+      "days-to-expiration": 13,
+      "expiration-type": "Regular",
+      "settlement-type": "AM",
+      "strikes": [
+       {
+        "strike-price": "6000.0",
+        "call": "SPX   261231C06000000",
+        "call-streamer-symbol": ".SPX261231C6000",
+        "put": "SPX   261231P06000000",
+        "put-streamer-symbol": ".SPX261231P6000"
+       },
+       {
+        "strike-price": "6005.0",
+        "call": "SPX   261231C06005000",
+        "call-streamer-symbol": ".SPX261231C6005",
+        "put": "SPX   261231P06005000",
+        "put-streamer-symbol": ".SPX261231P6005"
+       },
+       {
+        "strike-price": "6010.0",
+        "call": "SPX   261231C06010000",
+        "call-streamer-symbol": ".SPX261231C6010",
+        "put": "SPX   261231P06010000",
+        "put-streamer-symbol": ".SPX261231P6010"
+       },
+       {
+        "strike-price": "6015.0",
+        "call": "SPX   261231C06015000",
+        "call-streamer-symbol": ".SPX261231C6015",
+        "put": "SPX   261231P06015000",
+        "put-streamer-symbol": ".SPX261231P6015"
+       },
+       {
+        "strike-price": "6020.0",
+        "call": "SPX   261231C06020000",
+        "call-streamer-symbol": ".SPX261231C6020",
+        "put": "SPX   261231P06020000",
+        "put-streamer-symbol": ".SPX261231P6020"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}
