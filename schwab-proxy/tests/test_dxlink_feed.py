@@ -361,11 +361,38 @@ def test_second_expiry_after_long_cycle_reauths_immediately():
             sleeps.append(d)
             await asyncio.sleep(0.01)
 
+        tick = {"t": 0.0}
+
+        def clock():
+            tick["t"] += 400.0  # each reading is 400 s later: cycles are long
+            return tick["t"]
+
         s, _, _ = build(make_connect(socks), auth=auth, sleep=fake_sleep,
-                        keepalive_sec=1000, backoff_start=1.0)
+                        keepalive_sec=1000, backoff_start=1.0, clock=clock)
         t = asyncio.ensure_future(s.run())
         assert await until(lambda: len(auth.calls) >= 3 and s.connected)
         t.cancel()
         assert [d for d in sleeps if d != 1000] == []
         assert auth.calls == [False, True, True]
+    asyncio.run(go())
+
+
+def test_feed_config_then_unauthorized_every_time_backs_off():
+    async def go():
+        auth = FakeAuth()
+        sleeps = []
+
+        async def fake_sleep(d):
+            sleeps.append(d)
+            await asyncio.sleep(0.01)
+
+        s, _, _ = build(make_connect([ExpiringSocket() for _ in range(300)]),
+                        auth=auth, sleep=fake_sleep, keepalive_sec=1000,
+                        backoff_start=1.0, backoff_max=8.0)
+        t = asyncio.ensure_future(s.run())
+        await asyncio.sleep(0.4)
+        t.cancel()
+        b = [d for d in sleeps if d != 1000]
+        assert len(b) >= 4 and b[:4] == [1.0, 2.0, 4.0, 8.0]
+        assert len(auth.calls) <= 2 * len(b) + 2
     asyncio.run(go())

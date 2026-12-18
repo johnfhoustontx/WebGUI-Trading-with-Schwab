@@ -174,7 +174,8 @@ async def _default_connect(url):
 class DxlinkSession:
     def __init__(self, session_id, auth, book, ledger, *, connect=None,
                  clock=time.monotonic, sleep=asyncio.sleep, keepalive_sec=30.0,
-                 backoff_start=1.0, backoff_max=60.0, idle_timeout_sec=150.0):
+                 backoff_start=1.0, backoff_max=60.0, idle_timeout_sec=150.0,
+                 healthy_cycle_sec=300.0):
         self.session_id = session_id
         self._auth = auth
         self._book = book
@@ -186,18 +187,21 @@ class DxlinkSession:
         self._backoff_start = backoff_start
         self._backoff_max = backoff_max
         self._idle_timeout = idle_timeout_sec
+        self._healthy_sec = healthy_cycle_sec
+        self._ready_at = None
         self.connected = False
         self.last_event_at = None
         self._ws = None
         self._ready = False
         self._force_token = False
         self._layout = None
+        self.stopped = False
 
     # -- public (loop thread) -------------------------------------------
     async def run(self):
         backoff = self._backoff_start
         prev_immediate = False
-        while True:
+        while not self.stopped:
             immediate = False
             try:
                 immediate = await self._cycle()
@@ -206,14 +210,17 @@ class DxlinkSession:
             except Exception as exc:
                 log.warning("session %s dxlink error: %s", self.session_id,
                             type(exc).__name__)
-            if self.connected_once:
+            healthy = (self.connected_once and self._ready_at is not None
+                       and self._clock() - self._ready_at >= self._healthy_sec)
+            if healthy:
                 backoff = self._backoff_start
             self.connected = False
             self._ready = False
-            # A cycle that reached FEED_CONFIG was a success: its expiry may
-            # re-auth at once. Only back-to-back failures wait the backoff.
-            allow = immediate and (not prev_immediate or self.connected_once)
-            prev_immediate = immediate and not self.connected_once
+            # A cycle that stayed up healthy_cycle_sec after FEED_CONFIG was a
+            # success: its expiry may re-auth at once. Anything shorter counts
+            # as a failure, so back-to-back failures wait the backoff.
+            allow = immediate and (not prev_immediate or healthy)
+            prev_immediate = immediate and not healthy
             if allow:
                 continue
             log.info("session %s reconnecting in %.1fs", self.session_id, backoff)
@@ -264,6 +271,7 @@ class DxlinkSession:
     async def _cycle(self):
         """One connection. Returns True when the next cycle should start at once."""
         self.connected_once = False
+        self._ready_at = None
         self._layout = None
         force, self._force_token = self._force_token, False
         got = await self._token(force)
@@ -324,7 +332,7 @@ class DxlinkSession:
     async def _read_loop(self, token):
         auth_sent = False
         authorized = False
-        while True:
+        while not self.stopped:
             raw = await asyncio.wait_for(self._ws.recv(), self._idle_timeout)
             try:
                 msg = json.loads(raw)
@@ -360,6 +368,7 @@ class DxlinkSession:
             elif kind == "FEED_CONFIG":
                 self._layout = self._read_layout(msg)
                 self._ready = True
+                self._ready_at = self._clock()
                 self.connected = True
                 self.connected_once = True
                 log.info("session %s feed ready", self.session_id)
@@ -379,14 +388,15 @@ class DxlinkSession:
 class DxlinkFeed:
     def __init__(self, auth, sessions, cap, *, connect=None, clock=time.monotonic,
                  sleep=asyncio.sleep, keepalive_sec=30.0, backoff_start=1.0,
-                 backoff_max=60.0, call_timeout=30.0):
+                 backoff_max=60.0, call_timeout=30.0, healthy_cycle_sec=300.0):
         self.normal = max(1, min(int(sessions), MAX_SESSIONS))
         self.book = LiveBook()
         self._ledger = SubscriptionLedger(cap)
         self._sessions = [
             DxlinkSession(i, auth, self.book, self._ledger, connect=connect, clock=clock,
                           sleep=sleep, keepalive_sec=keepalive_sec,
-                          backoff_start=backoff_start, backoff_max=backoff_max)
+                          backoff_start=backoff_start, backoff_max=backoff_max,
+                          healthy_cycle_sec=healthy_cycle_sec)
             for i in range(MAX_SESSIONS)]
         self._tasks = {}
         self._loop = None
@@ -418,6 +428,8 @@ class DxlinkFeed:
             return
 
         async def _shutdown():
+            for s in self._sessions:
+                s.stopped = True  # python 3.11 wait_for can swallow a cancel
             tasks = list(self._tasks.values())
             for t in tasks:
                 t.cancel()
