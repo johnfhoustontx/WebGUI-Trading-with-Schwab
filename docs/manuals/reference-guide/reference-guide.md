@@ -5121,7 +5121,9 @@ broker's own position view does it. A leg with more contracts than its partner p
 partner's count and the rest shows as its own row; legs in two expirations stay two rows.
 Two spreads that are one trade then become **one row**: a debit and a credit spread
 sharing their short strike with equal wings is a **butterfly**, and a put credit spread
-with a call credit spread is an **iron condor**, when they have the same number of
+with a call credit spread is an **iron condor**; a debit and a credit spread of the
+same call/put with equal wings, side by side, is a **put (or call) condor**. All of
+these need the same number of
 contracts. Its prices are the net of all its legs.
 
 | Column | Meaning |

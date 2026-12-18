@@ -110,6 +110,32 @@ def test_an_iron_condor_goes_up_as_ic_with_a_positive_entry():
         "call_long": 195.0, "entry_credit": pytest.approx(1.80)}
 
 
+def _put_condor(sign=1):
+    return _combined(_pos("P", 330, sign * 9, 2.10, root="AAPL"),
+                     _pos("P", 327.5, -sign * 9, 0.55, root="AAPL"),
+                     _pos("P", 322.5, -sign * 9, 1.10, root="AAPL"),
+                     _pos("P", 320, sign * 9, 0.63, root="AAPL"))
+
+
+def test_a_long_put_condor_goes_up_as_the_engines_range_family():
+    spec = rs.spec_for(_put_condor())
+    assert spec == {
+        "symbol": "AAPL", "expiration": "2026-12-18", "quantity": 9,
+        "strategy": "CONDOR_PUT", "entry_credit": pytest.approx(-1.08),
+        "legs": [{"right": "PUT", "side": "long", "strike": 320.0, "qty": 1},
+                 {"right": "PUT", "side": "short", "strike": 322.5, "qty": 1},
+                 {"right": "PUT", "side": "short", "strike": 327.5, "qty": 1},
+                 {"right": "PUT", "side": "long", "strike": 330.0, "qty": 1}]}
+    assert rs.title_for(_put_condor()) == (
+        "AAPL Put Condor 320.00 / 322.50 / 327.50 / 330.00 · 2026-12-18")
+    trade = sa._trade("Trading", _put_condor())
+    assert (trade["side"], trade["entry"]) == ("debit", pytest.approx(1.08))
+
+
+def test_a_short_condor_the_engine_has_no_family_for_has_no_spec():
+    assert rs.spec_for(_put_condor(sign=-1)) is None
+
+
 def test_a_combined_trade_with_no_opening_price_has_no_spec():
     fly = _fly()
     fly["legs"][1]["avg_price"] = None
