@@ -85,8 +85,8 @@ def spec_for(group):
 
 
 def _combined_spec(group, out):
-    """The spec for a butterfly (the engine's range family: per-contract
-    ``legs``, a NEGATIVE entry) or an iron condor / iron butterfly (``IC``,
+    """The spec for a butterfly or a long put / call condor (the engine's
+    range family: per-contract ``legs``, a NEGATIVE entry) or an iron condor / iron butterfly (``IC``,
     a positive entry). None when a leg cannot be read."""
     quantity = out["quantity"]
     legs = []
@@ -105,6 +105,15 @@ def _combined_spec(group, out):
         if [(l["side"], l["qty"]) for l in legs] != [("long", 1), ("short", 2), ("long", 1)]:
             return None
         out.update(strategy=f"BUTTERFLY_{legs[0]['right']}", legs=legs,
+                   entry_credit=-entry)
+        return out
+    if group.get("right") in ("C", "P"):
+        # A one-right condor: the engine knows the LONG one (longs outside, a
+        # debit) and has no family for the short one.
+        if group.get("credit") is not False or [(l["side"], l["qty"]) for l in legs] != [
+                ("long", 1), ("short", 1), ("short", 1), ("long", 1)]:
+            return None
+        out.update(strategy=f"CONDOR_{legs[0]['right']}", legs=legs,
                    entry_credit=-entry)
         return out
     by = {(l["right"], l["side"]): l["strike"] for l in legs}

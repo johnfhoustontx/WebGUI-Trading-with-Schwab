@@ -3878,7 +3878,10 @@ Your live Schwab portfolio, with sector context and a performance scorecard.
   credit spread that share their short strike, with equal wings, show as a
   **butterfly** (what a debit spread becomes when you sell a credit spread
   against it), and a put credit spread with a call credit spread as an **iron
-  condor** (an *iron butterfly* when the two short strikes are the same). They
+  condor** (an *iron butterfly* when the two short strikes are the same). A
+  debit and a credit spread of the same right with equal wings, side by side
+  (bought 330 / sold 327.50 and sold 322.50 / bought 320 puts), show as a **put
+  condor** (or **call condor**), the trade Schwab fills as one condor order. They
   must be in the same account, on the same expiration, with the same number of
   contracts. The row's prices are the net of all its legs, and its strikes are
   listed low to high, red where you are short and green where you are long.

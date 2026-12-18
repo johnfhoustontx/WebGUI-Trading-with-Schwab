@@ -270,6 +270,49 @@ def test_equal_short_strikes_are_an_iron_butterfly():
     assert g["strikes"] == (585.0, 590.0, 595.0) and len(g["legs"]) == 4
 
 
+def _aapl_put_condor(n=9):
+    """The AAPL put condor of 2026-12-18 as Schwab reported it: four put
+    positions, bought 330 / sold 327.5 and sold 322.5 / bought 320."""
+    return [
+        _opt("AAPL  261218P00330000", n, 2.10, n * 58.5, underlying="AAPL"),
+        _opt("AAPL  261218P00327500", -n, 0.55, -n * 16.5, underlying="AAPL"),
+        _opt("AAPL  261218P00322500", -n, 1.10, -n * 3.5, underlying="AAPL"),
+        _opt("AAPL  261218P00320000", n, 0.63, n * 1.5, underlying="AAPL"),
+    ]
+
+
+def test_a_debit_and_a_credit_spread_of_one_right_with_the_shorts_inside_are_a_condor():
+    (g,) = pair_options(_aapl_put_condor(), combine=True)
+    assert (g["kind"], g["label"], g["right"]) == ("condor", "Put Condor", "P")
+    assert g["strikes"] == (320.0, 322.5, 327.5, 330.0) and g["contracts"] == 9
+    assert g["credit"] is False
+    assert [p["quantity"] for p in g["legs"]] == [9, -9, -9, 9]
+    v = group_value(g)
+    # paid 2.10 - 0.55 - 1.10 + 0.63 = 1.08 a share; worth (58.5 - 16.5 - 3.5 + 1.5) / 100 now
+    assert v["entry"] == pytest.approx(1.08) and v["mark"] == pytest.approx(0.40)
+
+
+def test_a_call_condor_and_a_short_condor_are_condors_too():
+    calls = [dict(p, symbol=p["symbol"].replace("P00", "C00")) for p in _aapl_put_condor()]
+    # calls: bought 320 / sold 322.5 is the debit spread, sold 327.5 / bought 330 the credit
+    (g,) = pair_options(calls, combine=True)
+    assert (g["kind"], g["label"], g["credit"]) == ("condor", "Call Condor", False)
+    short = [dict(p, quantity=-p["quantity"]) for p in _aapl_put_condor()]
+    (g,) = pair_options(short, combine=True)
+    assert (g["kind"], g["label"], g["credit"]) == ("condor", "Put Condor", True)
+
+
+def test_a_same_right_condor_with_unequal_wings_or_unequal_contracts_stays_two_spreads():
+    broken = _aapl_put_condor()
+    broken[3] = _opt("AAPL  261218P00317500", 9, 0.40, 9.0, underlying="AAPL")
+    assert sorted(g["kind"] for g in pair_options(broken, combine=True)) == [
+        "spread", "spread"]
+    uneven = _aapl_put_condor()
+    uneven[2]["quantity"], uneven[3]["quantity"] = -5, 5
+    assert sorted(g["kind"] for g in pair_options(uneven, combine=True)) == [
+        "spread", "spread"]
+
+
 def test_what_is_not_one_trade_is_left_alone():
     # the call side below the put side is no condor
     inverted = _condor(call_short=580.0, call_long=582.0)

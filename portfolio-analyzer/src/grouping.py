@@ -44,9 +44,16 @@ underlying and expiration, and only with the SAME number of contracts:
 * a put credit spread and a call credit spread, the put short strike at or
   below the call short strike, are an **iron condor**; with the two short
   strikes equal, an **iron butterfly**.
+* a debit spread and a credit spread of one right, with equal wings and
+  strikes apart, the two shorts side by side in the middle, are a **put (or
+  call) condor**: what Schwab fills as one CONDOR order (the AAPL 330 / 327.5
+  / 322.5 / 320 put condor of 2026-12-18 showed as two spreads). With the two
+  longs in the middle it is a short condor, a credit. Unequal wings stay two
+  spreads.
 
 A combined group has ``kind`` ``"butterfly"`` or ``"condor"``, its ``strikes``
-ascending, ``right`` None for an iron structure, and ``legs`` with the two
+ascending, ``right`` None for an iron structure (a one-right condor keeps
+its right), and ``legs`` with the two
 halves of a shared contract merged back into one position part.
 
 **Credit or debit is decided by the strikes, never by today's prices**: a put
@@ -352,8 +359,35 @@ def combine_spreads(groups: list) -> list:
                     "condor", "Iron Butterfly" if iron_fly else "Iron Condor",
                     None, True, p, c))
                 break
+    for d in spreads:
+        if d["credit"] is not False or id(d) in used:
+            continue
+        for c in spreads:
+            if (c["credit"] is True and id(c) not in used and _same_trade(d, c)
+                    and c["right"] == d["right"] and _one_right_condor(d, c)):
+                # long condor (longs outside) paid; short condor took in
+                longs_out = min(d["long_strike"], c["long_strike"]) < min(
+                    d["short_strike"], c["short_strike"])
+                take(d, c, _combined(
+                    "condor", f"{_RIGHT_WORD[d['right']]} Condor",
+                    d["right"], not longs_out, d, c))
+                break
     out.extend(g for g in spreads if id(g) not in used)
     return out
+
+
+def _one_right_condor(a, b) -> bool:
+    """Two spreads of one right that are one condor: equal wings, and the four
+    strikes apart with the two short strikes side by side in the middle (long
+    condor) or the two long strikes there (short condor)."""
+    if abs(a["long_strike"] - a["short_strike"]) != abs(b["long_strike"] - b["short_strike"]):
+        return False
+    lo, hi = sorted((a, b), key=lambda g: min(g["strikes"]))
+    if max(lo["strikes"]) >= min(hi["strikes"]):
+        return False                    # touching (a butterfly) or overlapping
+    inner = (max(lo["strikes"]), min(hi["strikes"]))
+    sides = {lo["short_strike"] == inner[0], hi["short_strike"] == inner[1]}
+    return len(sides) == 1
 
 
 def _ordered(legs, shorts, longs) -> list:
