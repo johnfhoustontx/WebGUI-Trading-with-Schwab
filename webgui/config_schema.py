@@ -3284,7 +3284,9 @@ _FEEDS = ConfigFile(
             "restarted (System Status, Restart on its card): with the mode off "
             "at start nothing of tastytrade's is built. Shadow and on switch "
             "at once. Leave the mode off to take every symbol from Schwab, as "
-            "before. Shadow reads tastytrade and compares it without using it.",
+            "before. Shadow reads tastytrade and compares it without using it. "
+            "Moving the mode back to off answers from Schwab at once but keeps "
+            "the tastytrade connections open until the proxy is restarted.",
     sections=(
         Section("Mode", "", (
             Field("mode", "Mode",
@@ -3304,7 +3306,9 @@ _FEEDS = ConfigFile(
         )),
         Section("tastytrade connection", "", (
             Field("tasty.sessions", "Streaming connections",
-                  "Never more than 5.", kind="int", min=1, max=5),
+                  "Never more than 5, and at most 4 while the failover list "
+                  "below is set: one is kept back for it.",
+                  kind="int", min=1, max=5),
             Field("tasty.max_subscriptions_per_session",
                   "Most symbols streamed on one connection",
                   "Never more than 25,000.", kind="int", min=100, max=25000),
@@ -3323,6 +3327,10 @@ _FEEDS = ConfigFile(
             Field("tasty.nested_timeout_sec", "Wait for a symbol's contract list",
                   "The longest wait for tastytrade's list of a symbol's option "
                   "contracts.", kind="int", unit="seconds", min=1, max=120),
+            Field("tasty.nested_backoff_max_sec", "Longest wait after a failed contract list",
+                  "A symbol whose contract list could not be fetched is tried "
+                  "again after 60 seconds, then twice as long each time, up to "
+                  "this.", **_SEC, max=86400),
         )),
         Section("Expiry window", "", (
             Field("window.days", "Days of expiries held per symbol",
@@ -3337,6 +3345,11 @@ _FEEDS = ConfigFile(
             Field("health.bad_greeks_pct", "Chain with unusable Greeks",
                   "When this share of a chain has no usable Greeks, the feed "
                   "counts as bad.", kind="int", unit="%", min=1, max=100),
+            Field("health.bad_greeks_chains", "Bad chains in a row",
+                  "Schwab counts as down for unusable Greeks only after this "
+                  "many bad chains in a row of a symbol in the failover list "
+                  "below; other symbols' chains never count.",
+                  kind="int", min=1, max=20),
             Field("health.tasty_grace_sec", "Wait after tastytrade connects",
                   "", **_SEC, max=600),
             Field("health.tasty_stale_sec", "No data from tastytrade for",
@@ -3363,6 +3376,10 @@ _FEEDS = ConfigFile(
             Field("runtime.work_queue_max", "Comparisons waiting at most",
                   "Shadow comparisons queued at once; past this one is skipped "
                   "and counted.", kind="int", min=1, max=10000),
+            Field("runtime.health_queue_max", "Schwab answers waiting to be checked",
+                  "Schwab answers queued for the health check at once; past "
+                  "this the oldest is skipped and counted.",
+                  kind="int", min=1, max=100000),
         )),
     ),
 )

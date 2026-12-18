@@ -18,7 +18,10 @@ from shared import feeds_config
 log = logging.getLogger("chain_subscriptions")
 
 OPTION_EVENTS = ("Quote", "Trade", "Summary", "Greeks")
-UNDERLYING_EVENTS = ("Quote", "Trade")
+#: Summary carries the underlying's previous close (the chain's ``close``).
+UNDERLYING_EVENTS = ("Quote", "Trade", "Summary")
+#: First wait after a failed fetch; it doubles on each failure in a row up to
+#: ``nested_backoff_max_sec`` and is reset by a success.
 FAIL_BACKOFF_SEC = 60.0
 
 
@@ -32,12 +35,14 @@ class _State:
 
 class ChainSubscriptions:
     def __init__(self, feed, get_nested, *, days, clock=time.monotonic,
-                 refusal_backoff_sec=900.0):
+                 refusal_backoff_sec=900.0, nested_backoff_max_sec=1800.0):
         self._feed = feed
         self._get_nested = get_nested
         self._days = int(days)
         self._clock = clock
         self._refusal_backoff = float(refusal_backoff_sec)
+        self._fail_max = max(FAIL_BACKOFF_SEC, float(nested_backoff_max_sec))
+        self._fail_wait = {}
         self._lock = threading.Lock()
         self._state = {}
         self._guards = {}
@@ -95,6 +100,7 @@ class ChainSubscriptions:
             with self._lock:
                 self._state[symbol] = _State(today, window, underlying, want)
                 self._retry_at.pop(symbol, None)
+                self._fail_wait.pop(symbol, None)
             return True
 
     def _undo(self, items):
@@ -106,9 +112,14 @@ class ChainSubscriptions:
             log.warning("chain rollback failed: %s", type(exc).__name__)
 
     def _failed(self, symbol, kind):
-        log.warning("nested chain unavailable for %s: %s", symbol, kind)
         with self._lock:
-            self._retry_at[symbol] = self._clock() + FAIL_BACKOFF_SEC
+            last = self._fail_wait.get(symbol)
+            wait = (FAIL_BACKOFF_SEC if last is None
+                    else min(last * 2.0, self._fail_max))
+            self._fail_wait[symbol] = wait
+            self._retry_at[symbol] = self._clock() + wait
+        log.warning("nested chain unavailable for %s: %s; next try in %.0f s",
+                    symbol, kind, wait)
         return False
 
     def release(self, symbol):

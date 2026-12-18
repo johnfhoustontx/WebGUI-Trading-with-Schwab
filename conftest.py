@@ -215,6 +215,16 @@ try:
 except ImportError:          # no httpx -> the httpx-stack leak cannot occur
     httpx = None
 
+# A fourth stack, added 2026-12-18 with the tastytrade DXLink feed
+# (schwab-proxy/dxlink_feed.py): ``websockets.asyncio.client.connect``, which
+# ``dxlink_feed._default_connect`` imports at CALL time, so the patched name is
+# the one it gets. Every proxy test injects its own ``connect``; this makes one
+# that forgets fail loudly instead of opening a real socket to tastytrade.
+try:
+    import websockets.asyncio.client as _ws_client
+except ImportError:          # no websockets -> the websocket leak cannot occur
+    _ws_client = None
+
 if requests is not None:
     class NetworkBlockedInTest(requests.exceptions.ConnectionError):
         """Raised in place of a real ``requests`` round trip during a test.
@@ -237,22 +247,29 @@ if httpx is not None:
 else:                        # pragma: no cover - starlette's TestClient needs it
     HttpxBlockedInTest = None
 
+class WebsocketBlockedInTest(ConnectionRefusedError):
+    """Raised in place of a real websocket connect during a test. An
+    ``OSError`` on purpose: the DXLink session catches it and backs off, as it
+    does when tastytrade refuses the connection."""
+
+
 _BLOCKED_HINT = ("refusing real network I/O from a test: {what}\n"
                  "Stub the call, or mark the test @pytest.mark.allow_network if "
                  "it starts its OWN local server.")
 
 
 class _NetworkGuard:
-    """The one switch all three stacks read. ``open`` counts the running tests
+    """The one switch every stack reads. ``open`` counts the running tests
     marked ``allow_network``; zero, the resting state, refuses everything."""
 
     def __init__(self):
         self.open = 0
-        self.errors = (NetworkBlockedInTest, UrllibBlockedInTest, HttpxBlockedInTest)
+        self.errors = (NetworkBlockedInTest, UrllibBlockedInTest, HttpxBlockedInTest,
+                       WebsocketBlockedInTest)
 
 
 def _install_network_guard():
-    """Patch the three stacks for the life of the process; return the switch."""
+    """Patch every stack for the life of the process; return the switch."""
     guard = _NetworkGuard()
 
     real_urlopen = urllib.request.urlopen
@@ -298,6 +315,19 @@ def _install_network_guard():
         httpx.HTTPTransport.handle_request = _guarded_httpx
         httpx.AsyncHTTPTransport.handle_async_request = _guarded_httpx_async
 
+    if _ws_client is not None:
+        real_connect = _ws_client.connect
+
+        def _guarded_connect(uri, *a, **kw):
+            if guard.open:
+                return real_connect(uri, *a, **kw)
+            # the URL can carry a token: name the scheme and host only
+            target = str(uri).split("?", 1)[0]
+            raise WebsocketBlockedInTest(_BLOCKED_HINT.format(
+                what=f"websocket connect {target}"))
+
+        _ws_client.connect = _guarded_connect
+
     return guard
 
 
@@ -310,7 +340,8 @@ _GUARD = getattr(urllib.request.urlopen, "network_guard", None)
 if _GUARD is None:
     _GUARD = _install_network_guard()
 else:
-    NetworkBlockedInTest, UrllibBlockedInTest, HttpxBlockedInTest = _GUARD.errors
+    (NetworkBlockedInTest, UrllibBlockedInTest, HttpxBlockedInTest,
+     WebsocketBlockedInTest) = _GUARD.errors
 
 
 def network_guard():
@@ -323,7 +354,7 @@ def _block_network(request):
     """Open the guard for a test marked ``allow_network``, and close it after.
 
     An unmarked test needs nothing done for it: every real outbound HTTP
-    request, through all three stacks, is already refused."""
+    request, through every stack (and every websocket connect), is refused."""
     if not request.node.get_closest_marker("allow_network"):
         yield
         return

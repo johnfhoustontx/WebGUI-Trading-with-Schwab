@@ -355,19 +355,44 @@ symbol, and **orders stay on Schwab**: the tastytrade login is `read` scope only
 | `shadow` | Schwab still serves everything. The proxy subscribes to the `[assign] tastytrade` symbols and, at most every `[shadow] compare_every_sec`, compares a symbol's two chains: contracts in both, contracts on only one side. The result is `/health` `feeds.shadow`. |
 | `on` | The `[assign]` symbols are served from tastytrade, and a failover moves symbols either way. |
 
+Going from `shadow` or `on` back to `off` answers from Schwab at once, but the DXLink
+connections stay open (and keep streaming) until the proxy is restarted.
+
+**What tastytrade can answer.** The stream holds every strike of the next `[window] days`
+of expiries. A `/chains` request goes to tastytrade only when it names a `toDate` inside
+that window, asks for no `strikeCount`, and has no `range` or `range=ALL`; anything else
+(no `toDate` means every expiry on Schwab) goes to Schwab. A `maxAge` of 0 needs every
+contract fresher than `[tasty] fresh_sec`; a positive `maxAge` needs every contract's
+newest event within that many seconds. In `on` the Calculator can therefore join a near
+run of expiries from tastytrade with a far run from Schwab (two Greeks models in one view).
+
 **Failover.** Schwab counts as down after `[health] schwab_fail_streak` failed calls in a
-row (several Schwab failures of one symbol within `failure_dedupe_sec` count once);
-tastytrade counts as down when its sign-in fails or it sends no data for
+row (several Schwab failures of one symbol within `failure_dedupe_sec` count once; a dead
+Schwab sign-in shows up here, as every call then fails), or after `[health]
+bad_greeks_chains` chains in a row of a `[failover] to_tasty` symbol with unusable Greeks
+on more than `bad_greeks_pct` % of their contracts (other symbols' chains never count, and
+a good chain of a `to_tasty` symbol clears it); tastytrade counts as down when its sign-in fails or it sends no data for
 `tasty_stale_sec`. While Schwab is down, the `[failover] to_tasty` symbols are served from
 tastytrade; they move back after `failback_after_min` minutes of a healthy Schwab, and a
 symbol moves at most `max_switches_per_session` times a session. The `to_tasty` symbols
 are **cold standby**: they are subscribed only once a real Schwab outage begins, so their
 first minutes are lost, as in a Schwab outage today. (Shadow subscribes and compares only
 the `[assign] tastytrade` symbols.) While Schwab is down `/quotes` may merge quotes held
-from the stream; its `X-Store` header then says `tastytrade` for the whole answer and
-each symbol's `"feed"` field says which feed answered it. When neither feed can answer, the
-proxy still tries Schwab, then answers 503 — never stale data. If tastytrade is the one
+from the stream; its `X-Store` header then says `tastytrade` for the whole answer, an
+entry built from the stream carries `"feed": "tastytrade"`, and Schwab's entries carry none. When neither feed can answer, the
+proxy still tries Schwab, then answers 503 — never stale data (a Schwab 429 is passed
+on as a 429, so the collector still carries its stored chain). If tastytrade is the one
 that is down, its symbols go back to Schwab.
+
+Owners change only on the minute check, never on a request: between checks a symbol keeps
+its feed, so one bad request cannot flip its readings from one Greeks model to the other.
+When the last check saw a symbol's feed down and the other is up, a request is answered by
+the other feed (also past the switch cap); each such answer is counted per symbol in
+`/health` `feeds.router.fallbacks` and on the Status page. An edit of `[assign]` moves a
+symbol at the next minute check without counting a switch or sending an alert. With a
+`[failover] to_tasty` list, at most 4 of the 5 DXLink connections serve `[assign]`: one is
+kept for the standby. A symbol whose contract list cannot be fetched is tried again after
+60 seconds, doubling up to `[tasty] nested_backoff_max_sec`.
 
 **Failures stay quiet.** A failure inside the tastytrade path is logged to the journal
 (`degraded("feeds")`) and the request is answered by Schwab. These are not counted on the

@@ -453,6 +453,10 @@ class DxlinkFeed:
 
     async def _subscribe(self, items, reserve):
         ids = range(self.normal, MAX_SESSIONS) if reserve else range(self.normal)
+        if not ids:
+            log.warning("no reserve session left (all %d are normal): refused "
+                        "%d standby subscriptions", self.normal, len(items))
+            return []
         accepted = []
         groups = {}
         refused = 0

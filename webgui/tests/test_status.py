@@ -1692,3 +1692,27 @@ def test_the_proxy_probe_carries_the_feeds_view(monkeypatch):
     target = next(t for t in status.component_targets() if t["kind"] == "proxy")
     out = status._probe_one(target, proxy_health=_feeds_health())
     assert out["feeds"]["off"] is False
+
+
+def test_status_feeds_show_fallbacks_and_bad_greeks():
+    """Final review: per-request fallbacks and Schwab's bad-Greeks chains are
+    what shadow and on are watched for (flapping)."""
+    h = _feeds_health(router={"owners": {}, "switches": {},
+                              "fallbacks": {"SPY": 3, "XLE": 0}},
+                      health={"schwab": {"down": False, "reason": None,
+                                         "bad_greeks_events": 4},
+                              "tastytrade": {"reason": None}},
+                      health_dropped=2)
+    view = status.feeds_view(h)
+    text = _text(view)
+    assert "Fallbacks: SPY 3" in text and "XLE" not in text.split("Fallbacks:")[1].split("\n")[0]
+    assert "Schwab bad Greeks: 4 chains" in text
+    assert "Health checks skipped: 2" in text
+    tones = {r["label"]: r["tone"] for r in view["rows"]}
+    assert tones["Fallbacks"] == "warn" and tones["Schwab bad Greeks"] == "warn"
+
+
+def test_status_feeds_quiet_when_nothing_flapped():
+    text = _text(status.feeds_view(_feeds_health()))
+    assert "Fallbacks" not in text and "bad Greeks" not in text
+    assert "skipped" not in text

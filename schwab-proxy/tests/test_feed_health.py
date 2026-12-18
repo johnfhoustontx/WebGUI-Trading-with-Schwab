@@ -24,8 +24,9 @@ def chain(n, bad):
             "putExpDateMap": {}}
 
 
-def schwab():
-    return fh.SchwabHealth(CFG, clock=Clock())
+def schwab(**kw):
+    kw.setdefault("counts_greeks", lambda s: True)
+    return fh.SchwabHealth(CFG, clock=Clock(), **kw)
 
 
 def test_429_is_not_a_failure():
@@ -71,6 +72,7 @@ def test_some_bad_greeks_is_not_down():
 def test_majority_bad_greeks_is_down():
     h = schwab()
     h.record_chain(True, status=200, chain=chain(10, 6))
+    h.record_chain(True, status=200, chain=chain(10, 6))
     assert h.down()
     assert "60%" in h.reason() and "SPY" in h.reason()
     h.record_chain(True, status=200, chain=chain(10, 0))
@@ -83,23 +85,17 @@ def test_missing_and_nonfinite_gamma_count_as_bad():
         "1.0": [{}], "2.0": [{"gamma": float("nan")}], "3.0": [{"gamma": 0.1}]}},
         "putExpDateMap": {}}
     h.record_chain(True, status=200, chain=c)
+    h.record_chain(True, status=200, chain=c)
     assert h.down()
 
 
 def test_empty_chain_changes_nothing():
     h = schwab()
     h.record_chain(True, status=200, chain=chain(10, 6))
+    h.record_chain(True, status=200, chain=chain(10, 6))
     h.record_chain(True, status=200, chain={"symbol": "SPY", "callExpDateMap": {},
                                             "putExpDateMap": {}})
     assert h.down()
-
-
-def test_token_rejected_is_down():
-    h = schwab()
-    h.record_token(False, "token rejected")
-    assert h.down() and h.reason() == "token rejected"
-    h.record_token(True, None)
-    assert not h.down() and h.reason() is None
 
 
 def test_healthy_since():
@@ -107,10 +103,11 @@ def test_healthy_since():
     h = fh.SchwabHealth(CFG, clock=clock)
     assert h.healthy_since() == 500.0
     clock.t = 600.0
-    h.record_token(False, "x")
+    for _ in range(5):
+        h.record_chain(False, status=500, chain=None)
     assert h.healthy_since() is None
     clock.t = 700.0
-    h.record_token(True, None)
+    h.record_chain(True, status=200, chain=chain(10, 0))
     assert h.healthy_since() == 700.0
 
 

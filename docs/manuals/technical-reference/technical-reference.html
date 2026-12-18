@@ -1925,19 +1925,41 @@ tastytrade's is built. Going from <code>off</code> to <code>shadow</code> or <co
 </tr>
 </tbody>
 </table>
+<p>Going from <code>shadow</code> or <code>on</code> back to <code>off</code> answers from Schwab at once, but the DXLink
+connections stay open (and keep streaming) until the proxy is restarted.</p>
+<p><strong>What tastytrade can answer.</strong> The stream holds every strike of the next <code>[window] days</code>
+of expiries. A <code>/chains</code> request goes to tastytrade only when it names a <code>toDate</code> inside
+that window, asks for no <code>strikeCount</code>, and has no <code>range</code> or <code>range=ALL</code>; anything else
+(no <code>toDate</code> means every expiry on Schwab) goes to Schwab. A <code>maxAge</code> of 0 needs every
+contract fresher than <code>[tasty] fresh_sec</code>; a positive <code>maxAge</code> needs every contract's
+newest event within that many seconds. In <code>on</code> the Calculator can therefore join a near
+run of expiries from tastytrade with a far run from Schwab (two Greeks models in one view).</p>
 <p><strong>Failover.</strong> Schwab counts as down after <code>[health] schwab_fail_streak</code> failed calls in a
-row (several Schwab failures of one symbol within <code>failure_dedupe_sec</code> count once);
-tastytrade counts as down when its sign-in fails or it sends no data for
+row (several Schwab failures of one symbol within <code>failure_dedupe_sec</code> count once; a dead
+Schwab sign-in shows up here, as every call then fails), or after <code>[health]
+bad_greeks_chains</code> chains in a row of a <code>[failover] to_tasty</code> symbol with unusable Greeks
+on more than <code>bad_greeks_pct</code> % of their contracts (other symbols' chains never count, and
+a good chain of a <code>to_tasty</code> symbol clears it); tastytrade counts as down when its sign-in fails or it sends no data for
 <code>tasty_stale_sec</code>. While Schwab is down, the <code>[failover] to_tasty</code> symbols are served from
 tastytrade; they move back after <code>failback_after_min</code> minutes of a healthy Schwab, and a
 symbol moves at most <code>max_switches_per_session</code> times a session. The <code>to_tasty</code> symbols
 are <strong>cold standby</strong>: they are subscribed only once a real Schwab outage begins, so their
 first minutes are lost, as in a Schwab outage today. (Shadow subscribes and compares only
 the <code>[assign] tastytrade</code> symbols.) While Schwab is down <code>/quotes</code> may merge quotes held
-from the stream; its <code>X-Store</code> header then says <code>tastytrade</code> for the whole answer and
-each symbol's <code>"feed"</code> field says which feed answered it. When neither feed can answer, the
-proxy still tries Schwab, then answers 503 — never stale data. If tastytrade is the one
+from the stream; its <code>X-Store</code> header then says <code>tastytrade</code> for the whole answer, an
+entry built from the stream carries <code>"feed": "tastytrade"</code>, and Schwab's entries carry none. When neither feed can answer, the
+proxy still tries Schwab, then answers 503 — never stale data (a Schwab 429 is passed
+on as a 429, so the collector still carries its stored chain). If tastytrade is the one
 that is down, its symbols go back to Schwab.</p>
+<p>Owners change only on the minute check, never on a request: between checks a symbol keeps
+its feed, so one bad request cannot flip its readings from one Greeks model to the other.
+When the last check saw a symbol's feed down and the other is up, a request is answered by
+the other feed (also past the switch cap); each such answer is counted per symbol in
+<code>/health</code> <code>feeds.router.fallbacks</code> and on the Status page. An edit of <code>[assign]</code> moves a
+symbol at the next minute check without counting a switch or sending an alert. With a
+<code>[failover] to_tasty</code> list, at most 4 of the 5 DXLink connections serve <code>[assign]</code>: one is
+kept for the standby. A symbol whose contract list cannot be fetched is tried again after
+60 seconds, doubling up to <code>[tasty] nested_backoff_max_sec</code>.</p>
 <p><strong>Failures stay quiet.</strong> A failure inside the tastytrade path is logged to the journal
 (<code>degraded("feeds")</code>) and the request is answered by Schwab. These are not counted on the
 proxy's <code>/health</code>.</p>

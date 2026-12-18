@@ -1943,19 +1943,36 @@ counts the subscriptions a 7-day every-strike window needs, and prints no secret
 ### Rollout
 
 Each step is a change in Settings → Configuration → Market-data feeds (or in `config/local/feeds.toml`) and, where it says so, a proxy restart
-(`off` to `shadow` or `on` needs a restart; `shadow` and `on` switch per request).
+(`off` to `shadow` or `on` needs a restart; `shadow` and `on` switch per request). Going
+back from `shadow` or `on` to `off` answers from Schwab at once, but the DXLink
+connections stay open (and keep streaming) until the proxy is restarted: restart it after
+turning the feed off.
 
-1. `mode = "shadow"` with `[assign] tastytrade = ["XLE", "XLF"]` for one session. Read
-   `/health` `feeds.shadow` (Status page, Data feeds) and set the agreement bands from
-   those numbers.
+1. `mode = "shadow"` with `[assign] tastytrade = ["XLE", "XLF"]` for one session. Read the
+   shadow comparison on the Status page (Data feeds; `/health` `feeds.shadow`): for each
+   symbol, the contracts in both chains and those on only one side. Most contracts should
+   be in both; a large one-sided count is a reason to stop and look before step 2.
 2. `shadow` with the full `[assign]` list for one session; read the subscriptions used.
    The cost of serving a tastytrade chain on the request path is unmeasured: measure it here.
+   Watch the **Schwab bad Greeks** line (Status, Data feeds; `/health`
+   `feeds.health.schwab.bad_greeks_events`): a count climbing through the session means
+   Schwab would have been marked down and the standby started.
+
+   **Before step 3:** this build carries the final-review fixes that make `on` safe: the
+   route decides from the last minute check (F2), bad Greeks count only for the
+   `to_tasty` symbols and only two chains in a row (F3), a failed contract list backs off
+   to 30 minutes (F4), five sessions keep one for the standby (F5), an `[assign]` edit moves
+   a symbol without a switch or an alert (F6), and the health queue is bounded (F7). In
+   `on`, per-request fallbacks are counted on Status (**Fallbacks**) and in `/health`
+   `feeds.router.fallbacks`: a count that grows all session means a feed is flapping.
 3. `mode = "on"`. Compare the next sessions' Schwab `/chains` count and 429s
-   (`/stats/api_calls`) with the week before.
-4. Failover drills outside market hours: Schwab blocked (unset the token file path for a
-   minute) and tastytrade killed (a wrong `TASTY_CLIENT_SECRET` in a test environment,
-   never repeated past `auth_failures_alarm`), then one in a quiet session. Pass: every
-   moved symbol answered again within 3 minutes.
+   (`/stats/api_calls`) with the week before. In `on` the Calculator can join a near run
+   of expiries from tastytrade with a far run from Schwab (two Greeks models in one view).
+4. Failover drills outside market hours. tastytrade down: put a wrong `TASTY_CLIENT_SECRET`
+   in `.env` and restart the proxy, never past `auth_failures_alarm` failed sign-ins, then
+   put the right one back and restart again. Schwab down cannot be forced safely on the one
+   prod box; take the first real Schwab outage as the drill and read the Data feeds block
+   through it. Pass: every moved symbol answered again within 3 minutes.
 
 ### Things to know
 

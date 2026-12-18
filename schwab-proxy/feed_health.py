@@ -36,22 +36,33 @@ def _count_contracts(chain):
     return total, bad
 
 
+def _in_failover(symbol):
+    from shared import feeds_config
+    return symbol in feeds_config.failover_to_tasty()
+
+
 class SchwabHealth:
-    def __init__(self, cfg, *, clock=time.monotonic):
+    """Schwab is down after ``schwab_fail_streak`` failed calls in a row, or
+    after ``bad_greeks_chains`` chains in a row with unusable Greeks on more
+    than ``bad_greeks_pct`` % of their contracts. Only chains of symbols
+    ``counts_greeks`` accepts (the failover symbols) count for Greeks: one
+    thin watchlist name must not mark all of Schwab down."""
+
+    def __init__(self, cfg, *, clock=time.monotonic, counts_greeks=None):
         self._streak_limit = _floor1(cfg, "schwab_fail_streak", 5)
         self._bad_pct = _floor1(cfg, "bad_greeks_pct", 50)
+        self._bad_chains = _floor1(cfg, "bad_greeks_chains", 2)
+        self._counts = counts_greeks or _in_failover
         self._clock = clock
         self._lock = threading.Lock()
         self._streak = 0
-        self._token_ok = True
-        self._token_reason = None
+        self._bad_run = 0
+        self._bad_events = 0
         self._greeks_reason = None
         self._since = clock()
         self._was_down = False
 
     def _reason_locked(self):
-        if not self._token_ok:
-            return self._token_reason or "token rejected"
         if self._streak >= self._streak_limit:
             return f"{self._streak} failed requests in a row"
         return self._greeks_reason
@@ -68,7 +79,16 @@ class SchwabHealth:
                 self._since = self._clock()
                 log.info("Schwab feed up again")
 
-    def record_chain(self, ok, *, status, chain):
+    def _counted(self, symbol):
+        try:
+            return bool(self._counts(symbol))
+        except Exception as exc:  # noqa: BLE001 - a config read never fails a record
+            log.warning("bad-Greeks symbol check failed: %s", type(exc).__name__)
+            return False
+
+    def record_chain(self, ok, *, status, chain, symbol=None):
+        sym = symbol or (chain or {}).get("symbol") if ok else None
+        counted = bool(ok) and bool(sym) and self._counted(sym)
         with self._lock:
             if status == 429:
                 return
@@ -77,24 +97,27 @@ class SchwabHealth:
                     self._streak += 1
                 self._settle_locked()
                 return
-            total, bad = _count_contracts(chain)
+            total, bad = _count_contracts(chain) if counted else (0, 0)
             if total:
                 pct = 100.0 * bad / total
                 if pct > self._bad_pct:
-                    sym = (chain or {}).get("symbol") or "a symbol"
-                    self._greeks_reason = (
-                        f"Greeks unusable on {pct:.0f}% of {sym}'s contracts")
+                    self._bad_events += 1
+                    self._bad_run += 1
+                    if self._bad_run >= self._bad_chains:
+                        self._greeks_reason = (
+                            f"Greeks unusable on {pct:.0f}% of {sym}'s contracts"
+                            f" ({self._bad_run} chains in a row)")
                     self._settle_locked()
                     return
+                self._bad_run = 0
                 self._greeks_reason = None
             self._streak = 0
             self._settle_locked()
 
-    def record_token(self, ok, reason):
+    def bad_greeks_events(self):
+        """Chains of a counted symbol with unusable Greeks since start."""
         with self._lock:
-            self._token_ok = bool(ok)
-            self._token_reason = None if ok else (reason or "token rejected")
-            self._settle_locked()
+            return self._bad_events
 
     def down(self):
         with self._lock:

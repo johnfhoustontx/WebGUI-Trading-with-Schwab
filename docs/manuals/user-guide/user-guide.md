@@ -4602,7 +4602,10 @@ A health board for the whole stack.
   Schwab and tastytrade are up or down and why, which feed serves which symbols, which
   tastytrade symbols are warm (a **cold** one has no data yet), the subscriptions each
   connection holds, how many times each symbol has switched feeds today, and in shadow
-  the comparison of the two feeds' chains. Nothing on it is a control; the setting is
+  the comparison of the two feeds' chains. Two lines appear only when something
+  flapped: **Fallbacks** (requests a symbol's other feed answered because its own was
+  down, today) and **Schwab bad Greeks** (Schwab chains of a failover symbol with
+  unusable Greeks). Nothing on it is a control; the setting is
   under **Settings → Configuration → Market-data feeds**. The tastytrade state is as last
   checked, not live to the second.
 - A **data-freshness** table showing each domain's latest cache write and its age.

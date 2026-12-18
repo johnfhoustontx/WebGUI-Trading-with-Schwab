@@ -402,7 +402,9 @@ def _warm_on(monkeypatch, **kw):
 
 def test_on_answers_an_owned_warm_symbol_from_the_stream(monkeypatch):
     env = _warm_on(monkeypatch)
-    served = env.rt.chains({"symbol": "XLE", "contractType": "ALL"}, "x", None)
+    served = env.rt.chains({"symbol": "XLE", "contractType": "ALL",
+                            "toDate": (TODAY + timedelta(days=7)).isoformat()},
+                           "x", None)
     assert served.kind == fr.TASTY_KIND
     assert served.data["feed"] == "tastytrade"
     assert served.data["numberOfContracts"] == 4
@@ -431,7 +433,7 @@ def test_a_build_failure_falls_back_to_schwab(monkeypatch):
     env = _warm_on(monkeypatch)
     monkeypatch.setattr(tasty_chain, "build_chain",
                         lambda *a, **kw: 1 / 0)
-    served = env.rt.chains({"symbol": "XLE"}, "x", None)
+    served = env.rt.chains({"symbol": "XLE", "toDate": EXP.isoformat()}, "x", None)
     assert served is env.gateway.served
     assert _degrade.counts().get("feeds", 0) == 1
 
@@ -447,6 +449,7 @@ def test_on_none_route_is_503(monkeypatch):
     env = Env(monkeypatch, "on", assign={"tastytrade": ["XLE"]},
               gateway=FakeGateway(error=ms.UpstreamError(500, "still down")))
     _schwab_down(env)
+    env.rt.tick_once()               # the router routes on what the last tick saw
     with pytest.raises(ms.UpstreamError) as err:
         env.rt.chains({"symbol": "SPY"}, "x", None)
     assert err.value.status_code == 503

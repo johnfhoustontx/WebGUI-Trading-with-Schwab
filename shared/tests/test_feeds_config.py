@@ -145,4 +145,10 @@ def test_a_bad_shadow_interval_reads_its_default(monkeypatch):
 def test_the_fix_round_keys_default():
     assert fc.section("tasty")["nested_timeout_sec"] == 15
     assert fc.section("health")["failure_dedupe_sec"] == 1.0
-    assert fc.section("runtime") == {"work_queue_max": 64}
+    assert fc.section("runtime") == {"work_queue_max": 64, "health_queue_max": 256}
+
+
+def test_the_final_review_keys_default():
+    assert fc.section("tasty")["nested_backoff_max_sec"] == 1800
+    assert fc.section("health")["bad_greeks_chains"] == 2
+    assert fc.section("runtime")["health_queue_max"] == 256

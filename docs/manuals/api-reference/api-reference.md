@@ -1287,22 +1287,26 @@ the grant is `read` scope, and orders stay on Schwab. See the Technical Referenc
 | Key | Contents |
 |---|---|
 | `mode` | `shadow` or `on` (`{"mode": ..., "error": "unavailable"}` when the block could not be built) |
-| `router` | `{schwab: {down, reason}, tastytrade: {down, reason}, owners: {symbol: feed}, switches: {symbol: count}}` |
-| `health` | `{schwab: {down, reason}, tastytrade: {reason}}` — a `tastytrade.reason` of `null` is up |
+| `router` | `{schwab: {down, reason}, tastytrade: {down, reason}, owners: {symbol: feed}, switches: {symbol: count}, fallbacks: {symbol: count}}` — the feeds as the last minute check saw them; `fallbacks` counts today's requests answered by the other feed because the owner's was down (mode `on` only) |
+| `health` | `{schwab: {down, reason, bad_greeks_events}, tastytrade: {reason}}` — a `tastytrade.reason` of `null` is up; `bad_greeks_events` counts Schwab chains of a `[failover] to_tasty` symbol with unusable Greeks since the proxy started |
 | `feed` | `{connected, sessions: [{id, connected, used, last_event_age_sec}]}` — `used` is the subscriptions on that connection |
 | `auth` | `{ok, reason, next_try_in_sec}` — the sign-in's state; it never holds a token |
 | `warm` | `{symbol: bool}` — is the symbol subscribed and holding data; a cold one is `false` |
 | `shadow` | `{symbol: {warm, both, only_schwab, only_tasty, gaps, age_sec}}` — the last comparison; `{warm: false}` before the symbol is warm |
 | `dropped` | background comparisons skipped because the queue (`[runtime] work_queue_max`) was full |
+| `health_dropped` | Schwab answers whose health check was skipped because its queue (`[runtime] health_queue_max`) was full |
 
 **Response header `X-Feed`** (`schwab` or `tastytrade`) is added to `/chains` and `/quotes`
 answers whenever the mode is not `off`. During a Schwab failover `/quotes` may merge quotes
 held from the stream: its `X-Store` header then says `tastytrade` for the whole answer, and
-each symbol's `"feed"` field says which feed answered it. A chain from tastytrade carries a
+an entry built from the stream carries `"feed": "tastytrade"`; Schwab's entries carry no
+`"feed"` field. A chain from tastytrade carries a
 top-level `"feed": "tastytrade"`; the collector stores it in `gex_history.db`'s nullable
 `feed` column (`NULL` = Schwab), and alerts carry the same column in `alert_log.db`.
 `gex_history_db.feed_clause(conn, feed)` filters by model. When a route fails and neither
-feed can answer, the proxy still tries Schwab, then answers 503.
+feed can answer, the proxy still tries Schwab, then answers 503 (a Schwab 429 stays a 429).
+A `/chains` request is answered from tastytrade only with a `toDate` inside `[window] days`,
+no `strikeCount` and `range` absent or `ALL`.
 
 **Not built:** futures chains (/ES, /NQ) are Part 2 and wait on the step-0 check.
 

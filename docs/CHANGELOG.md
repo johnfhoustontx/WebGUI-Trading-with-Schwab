@@ -4,7 +4,27 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-18 (**Two market-data feeds, Part 1: tastytrade beside Schwab in the proxy. Ships OFF.**)
+**Last updated:** 2026-12-18 (**Two market-data feeds: the final-review fixes that make `mode = "on"` safe. Still ships OFF.**)
+
+- **Routing.** tastytrade answers a `/chains` request only with a `toDate` inside the
+  window, no `strikeCount`, `range` absent or `ALL` (F1: `trade_svc`'s deep-dive asked for
+  every expiry and 40 strikes and would have been handed a 7-day, every-strike chain); a
+  numeric `maxAge` (0 = `fresh_sec`, positive = the chain's age). The router decides from
+  the last minute check, never a fresh health read per request (F2); per-request
+  fallbacks are counted (`/health` `feeds.router.fallbacks`, Status). An `[assign]` edit
+  moves a symbol without a switch or an alert (F6). A Schwab 429 on a "none" route stays a
+  429.
+- **Health.** Bad Greeks count only for `[failover] to_tasty` symbols and only after
+  `[health] bad_greeks_chains` (2) in a row (F3); `bad_greeks_events` on `/health` and
+  Status. `SchwabHealth.record_token` deleted (no clean hook in the token manager; a dead
+  token already fails every call). The feeds-health lane is bounded (`[runtime]
+  health_queue_max`, oldest parse dropped, F7).
+- **tastytrade.** A failed contract list backs off 60 s doubling to `[tasty]
+  nested_backoff_max_sec` (F4); a 401 drops the cached access token; five sessions keep one
+  for the standby (F5); the underlying's `close` is Summary's previous close, left out when
+  absent. The root conftest refuses a real websocket connect.
+
+**Prior —** 2026-12-18 (**Two market-data feeds, Part 1: tastytrade beside Schwab in the proxy. Ships OFF.**)
 
 - **What shipped.** The proxy can serve option chains for chosen symbols from tastytrade's
   DXLink stream in Schwab's exact JSON shape (`tasty_chain.py`), behind `config/feeds.toml`

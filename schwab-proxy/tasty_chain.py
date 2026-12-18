@@ -168,19 +168,23 @@ def build_chain(symbol, params, contracts, book, *, underlying_streamer, today):
             str(float(c.strike)), []).append(row)
         n += 1
     mark = quotes.mid(ubid, uask)
+    under = {
+        "symbol": symbol,
+        "last": price,
+        "mark": mark if mark is not None else price,
+        "bid": ubid if ubid is not None else 0.0,
+        "ask": uask if uask is not None else 0.0,
+        "totalVolume": _int(ut.get("dayVolume")),
+    }
+    close = _num(us.get("prevDayClosePrice"))
+    if close:
+        # No Summary yet: the key is left out, never a made-up 0.0.
+        under["close"] = close
     return {
         "symbol": symbol,
         "status": "SUCCESS",
         "underlyingPrice": price,
-        "underlying": {
-            "symbol": symbol,
-            "last": price,
-            "mark": mark if mark is not None else price,
-            "close": _num(us.get("prevDayClosePrice")) or 0.0,
-            "bid": ubid if ubid is not None else 0.0,
-            "ask": uask if uask is not None else 0.0,
-            "totalVolume": _int(ut.get("dayVolume")),
-        },
+        "underlying": under,
         "numberOfContracts": n,
         "callExpDateMap": maps["CALL"],
         "putExpDateMap": maps["PUT"],

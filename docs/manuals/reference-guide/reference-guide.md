@@ -5637,7 +5637,8 @@ merely running but actually *publishing*.
 feed (tastytrade) is off, which is how it ships. With it in *shadow* or *on* it lists the
 mode, each feed's state and reason, who serves which symbols, which symbols are warm or
 cold, subscriptions used per connection, switches per symbol, and in shadow how many
-contracts the two feeds' chains share. Open it when a chain looks wrong or Schwab has
+contracts the two feeds' chains share. *Fallbacks* and *Schwab bad Greeks* appear only
+when a feed flapped. Open it when a chain looks wrong or Schwab has
 had a bad day; it is read-only.
 
 **Component cards** — one per process:

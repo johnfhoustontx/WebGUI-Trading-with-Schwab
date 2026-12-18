@@ -22,6 +22,7 @@ import logging
 import queue
 import threading
 import time
+from collections import deque
 from datetime import datetime
 from urllib.parse import quote as _url_quote
 from zoneinfo import ZoneInfo
@@ -57,6 +58,22 @@ def _work_queue_max():
     """``[runtime] work_queue_max``: shadow jobs waiting at most; past it a job
     is dropped and counted."""
     return _floor1(feeds_config.section("runtime")["work_queue_max"], 64)
+
+
+def _health_queue_max():
+    """``[runtime] health_queue_max``: stored-body parses waiting at most on
+    the feeds-health lane; past it the OLDEST parse is dropped and counted."""
+    return _floor1(feeds_config.section("runtime")["health_queue_max"], 256)
+
+
+def normal_sessions(sessions, standby):
+    """DXLink sessions for the assigned symbols. With a failover standby list
+    one of the five is kept back as the reserve the cold standby subscribes
+    on, so at most four are normal."""
+    n = max(1, int(sessions))
+    if standby and n >= dxlink_feed.MAX_SESSIONS:
+        return dxlink_feed.MAX_SESSIONS - 1
+    return n
 
 
 def _nested_timeout_sec():
@@ -99,6 +116,12 @@ def nested_fetcher(auth, *, get=None):
                 headers={"User-Agent": tasty_auth.USER_AGENT,
                          "Authorization": "Bearer " + token},
                 timeout=_nested_timeout_sec())
+        if r.status_code == 401:
+            # The cached access token was refused: drop it so the next try
+            # signs in afresh instead of failing with it until it ages out.
+            invalidate = getattr(auth, "invalidate_access", None)
+            if invalidate is not None:
+                invalidate()
         if r.status_code != 200:
             raise RuntimeError("nested chain HTTP %s" % r.status_code)
         return r.json()
@@ -140,44 +163,99 @@ class _Worker:
 
 
 class _HealthLane:
-    """Schwab-health records, applied in the order they arrived and never
-    dropped. A record runs at once on the request thread unless a body parse
-    is still queued ahead of it; parsing a stored body runs on its own thread
-    (``feeds-health``, unbounded: one job per real Schwab call)."""
+    """Schwab-health records, applied in the order they arrived. A record
+    runs at once on the request thread unless a body parse is still queued
+    ahead of it; parsing a stored body runs on its own thread
+    (``feeds-health``). Records are never dropped. At most ``maxsize`` parses
+    wait: past it the OLDEST waiting parse is dropped and counted
+    (``dropped``), so a stuck worker cannot grow memory without bound."""
 
-    def __init__(self, threaded):
-        self._lock = threading.Lock()
-        self._pending = 0
-        self._worker = _Worker(0, "feeds-health") if threaded else None
+    def __init__(self, threaded, maxsize=256):
+        self._cond = threading.Condition()
+        self._jobs = deque()            # (is_parse, fn)
+        self._parses = 0                # parses waiting in _jobs
+        self._pending = 0               # jobs waiting + the one running
+        self._max = max(1, int(maxsize))
+        self._stopped = False
+        self.dropped = 0
+        self._thread = None
+        if threaded:
+            self._thread = threading.Thread(target=self._run, name="feeds-health",
+                                            daemon=True)
+            self._thread.start()
 
     def now(self, fn):
-        with self._lock:
-            if self._worker is None or self._pending == 0:
+        with self._cond:
+            if self._thread is None or self._pending == 0:
                 fn()
                 return
+            self._jobs.append((False, fn))
             self._pending += 1
-            self._worker.submit(self._counted(fn))
+            self._cond.notify()
 
     def later(self, fn):
-        with self._lock:
-            if self._worker is None:
+        with self._cond:
+            if self._thread is None:
                 fn()
                 return
+            if self._parses >= self._max:
+                for i, (is_parse, _fn) in enumerate(self._jobs):
+                    if is_parse:
+                        del self._jobs[i]
+                        self._parses -= 1
+                        self._pending -= 1
+                        self.dropped += 1
+                        break
+            self._jobs.append((True, fn))
+            self._parses += 1
             self._pending += 1
-            self._worker.submit(self._counted(fn))
+            self._cond.notify()
 
-    def _counted(self, fn):
-        def run():
+    def _run(self):
+        while True:
+            with self._cond:
+                while not self._jobs and not self._stopped:
+                    self._cond.wait()
+                if self._stopped:
+                    return
+                is_parse, fn = self._jobs.popleft()
+                if is_parse:
+                    self._parses -= 1
             try:
                 fn()
+            except Exception:  # noqa: BLE001 - a job's failure is counted, not fatal
+                _degrade.degraded("feeds")
             finally:
-                with self._lock:
+                with self._cond:
                     self._pending -= 1
-        return run
+                    self._cond.notify_all()
+
+    def wait_busy(self, timeout):
+        """For tests: wait until a job is running and none is waiting."""
+        end = time.monotonic() + timeout
+        with self._cond:
+            while not (self._pending == 1 and not self._jobs):
+                left = end - time.monotonic()
+                if left <= 0:
+                    return False
+                self._cond.wait(left)
+            return True
+
+    def drain(self, timeout):
+        """For tests and shutdown: wait until nothing is waiting or running."""
+        end = time.monotonic() + timeout
+        with self._cond:
+            while self._pending:
+                left = end - time.monotonic()
+                if left <= 0:
+                    return False
+                self._cond.wait(left)
+            return True
 
     def stop(self):
-        if self._worker is not None:
-            self._worker.stop()
+        with self._cond:
+            self._stopped = True
+            self._cond.notify_all()
 
 
 def _payload(served):
@@ -220,7 +298,7 @@ class FeedsRuntime:
         if self._submit is None:
             self._worker = _Worker(_work_queue_max(), "feeds-work")
             self._submit = self._worker.submit
-        self._health = _HealthLane(threaded=True)
+        self._health = _HealthLane(threaded=True, maxsize=_health_queue_max())
         self.feed.start()
         self._tick_thread = threading.Thread(target=self._tick_loop,
                                              name="feeds-tick", daemon=True)
@@ -310,6 +388,11 @@ class FeedsRuntime:
         except Exception as exc:
             self.after_schwab(params, exc)
             if route == "none":
+                if (isinstance(exc, market_store.UpstreamError)
+                        and exc.status_code == 429):
+                    # Schwab's own rate refusal, as the gateway raises it: the
+                    # collector carries a stored chain on a 429.
+                    raise
                 raise market_store.UpstreamError(503, {
                     "error": "no market-data feed can answer",
                     "reason": self._none_reason()}) from exc
@@ -331,7 +414,7 @@ class FeedsRuntime:
             symbol, params, self.subs.contracts(symbol), self.feed.book,
             underlying_streamer=underlying, today=self._today())
         if chain is None:
-            return ("none" if self.schwab_health.down() else SCHWAB), None
+            return ("none" if self.router.schwab_down() else SCHWAB), None
         newest = self.feed.book.newest([underlying])
         age = max(0.0, self._clock() - newest) if newest is not None else 0.0
         return TASTY, market_store.Served(TASTY_KIND, age, data=chain)
@@ -353,13 +436,14 @@ class FeedsRuntime:
         moved off the request thread."""
         try:
             result = served_or_error
+            symbol = str((params or {}).get("symbol") or "") or None
             if isinstance(result, market_store.Served):
                 if result.kind not in SCHWAB_CALLED:
                     return
                 if result.body is None:
-                    self._health.now(lambda: self._record_answer(result))
+                    self._health.now(lambda: self._record_answer(result, symbol))
                 else:
-                    self._health.later(lambda: self._record_answer(result))
+                    self._health.later(lambda: self._record_answer(result, symbol))
                 return
             if isinstance(result, market_store.UpstreamError):
                 status = result.status_code
@@ -387,14 +471,15 @@ class FeedsRuntime:
             self._failed_at[symbol] = now
             return True
 
-    def _record_answer(self, served):
+    def _record_answer(self, served, symbol=None):
         try:
             chain = _payload(served)
             good = (isinstance(chain, dict) and chain.get("status") == "SUCCESS"
                     and (isinstance(chain.get("callExpDateMap"), dict)
                          or isinstance(chain.get("putExpDateMap"), dict)))
             if good:
-                self.schwab_health.record_chain(True, status=200, chain=chain)
+                self.schwab_health.record_chain(True, status=200, chain=chain,
+                                                symbol=symbol)
             else:
                 self.schwab_health.record_chain(False, status=500, chain=None)
         except Exception:  # noqa: BLE001 - a malformed chain is counted, not raised
@@ -526,7 +611,9 @@ class FeedsRuntime:
                 "router": self.router.state(),
                 "health": {
                     "schwab": {"down": self.schwab_health.down(),
-                               "reason": self.schwab_health.reason()},
+                               "reason": self.schwab_health.reason(),
+                               "bad_greeks_events":
+                                   self.schwab_health.bad_greeks_events()},
                     "tastytrade": {"reason": self.tasty_health.reason()}},
                 "feed": {"connected": bool(feed.get("connected")),
                          "sessions": sessions},
@@ -536,6 +623,7 @@ class FeedsRuntime:
                 "warm": warm,
                 "shadow": shadow,
                 "dropped": self._worker.dropped if self._worker else 0,
+                "health_dropped": self._health.dropped,
             }
         except Exception:  # noqa: BLE001 - /health must answer
             _degrade.degraded("feeds")
@@ -597,13 +685,21 @@ def start(gateway, log_=None, *, auth_factory=None, feed_factory=None,
                         "missing: Schwab serves everything", mode)
             return None
         feed_factory = feed_factory or dxlink_feed.DxlinkFeed
-        feed = feed_factory(auth, tasty["sessions"],
+        sessions = normal_sessions(tasty["sessions"],
+                                   feeds_config.failover_to_tasty())
+        if sessions < int(tasty["sessions"]):
+            out.warning("feeds.toml [tasty] sessions = %s leaves no reserve "
+                        "session for the failover standby: using %d",
+                        tasty["sessions"], sessions)
+        feed = feed_factory(auth, sessions,
                             tasty["max_subscriptions_per_session"],
                             healthy_cycle_sec=_floor1(tasty["healthy_cycle_sec"], 300))
         subs = chain_subscriptions.ChainSubscriptions(
             feed, get_nested or nested_fetcher(auth),
             days=_floor1(feeds_config.section("window")["days"], 7), clock=clock,
-            refusal_backoff_sec=float(_floor1(tasty["refusal_backoff_sec"], 900)))
+            refusal_backoff_sec=float(_floor1(tasty["refusal_backoff_sec"], 900)),
+            nested_backoff_max_sec=float(
+                _floor1(tasty["nested_backoff_max_sec"], 1800)))
         today = today or _today_ct
         schwab_health = feed_health.SchwabHealth(health_cfg, clock=clock)
         holder = {}

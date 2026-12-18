@@ -139,6 +139,13 @@ class TastyAuth:
         self._succeed("access")
         return tok
 
+    def invalidate_access(self):
+        """Drop the cached access token (a call was refused with 401), so the
+        next ``access_token`` refreshes it. Logs nothing about the token."""
+        with self._lock:
+            self._access = None
+            self._access_at = 0.0
+
     def access_token(self):
         tok = self._cached_access()
         if tok:

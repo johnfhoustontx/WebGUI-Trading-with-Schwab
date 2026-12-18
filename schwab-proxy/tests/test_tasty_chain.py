@@ -192,7 +192,7 @@ def test_feed_key_present_and_shape():
     assert chain["status"] == "SUCCESS" and chain["symbol"] == "SPY"
     assert chain["underlyingPrice"] == 600.0
     assert chain["numberOfContracts"] == len(list(_all(chain)))
-    assert {"last", "mark", "close", "bid", "ask", "totalVolume"} <= set(chain["underlying"])
+    assert {"last", "mark", "bid", "ask", "totalVolume"} <= set(chain["underlying"])
 
 
 def test_in_the_money_and_description():

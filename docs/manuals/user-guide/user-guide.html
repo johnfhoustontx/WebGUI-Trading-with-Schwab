@@ -5336,7 +5336,10 @@ in a trading workflow, which is why they sit apart.</p>
   Schwab and tastytrade are up or down and why, which feed serves which symbols, which
   tastytrade symbols are warm (a <strong>cold</strong> one has no data yet), the subscriptions each
   connection holds, how many times each symbol has switched feeds today, and in shadow
-  the comparison of the two feeds' chains. Nothing on it is a control; the setting is
+  the comparison of the two feeds' chains. Two lines appear only when something
+  flapped: <strong>Fallbacks</strong> (requests a symbol's other feed answered because its own was
+  down, today) and <strong>Schwab bad Greeks</strong> (Schwab chains of a failover symbol with
+  unusable Greeks). Nothing on it is a control; the setting is
   under <strong>Settings → Configuration → Market-data feeds</strong>. The tastytrade state is as last
   checked, not live to the second.</li>
 <li>A <strong>data-freshness</strong> table showing each domain's latest cache write and its age.

@@ -3257,11 +3257,11 @@ the grant is <code>read</code> scope, and orders stay on Schwab. See the Technic
 </tr>
 <tr>
 <td><code>router</code></td>
-<td><code>{schwab: {down, reason}, tastytrade: {down, reason}, owners: {symbol: feed}, switches: {symbol: count}}</code></td>
+<td><code>{schwab: {down, reason}, tastytrade: {down, reason}, owners: {symbol: feed}, switches: {symbol: count}, fallbacks: {symbol: count}}</code> — the feeds as the last minute check saw them; <code>fallbacks</code> counts today's requests answered by the other feed because the owner's was down (mode <code>on</code> only)</td>
 </tr>
 <tr>
 <td><code>health</code></td>
-<td><code>{schwab: {down, reason}, tastytrade: {reason}}</code> — a <code>tastytrade.reason</code> of <code>null</code> is up</td>
+<td><code>{schwab: {down, reason, bad_greeks_events}, tastytrade: {reason}}</code> — a <code>tastytrade.reason</code> of <code>null</code> is up; <code>bad_greeks_events</code> counts Schwab chains of a <code>[failover] to_tasty</code> symbol with unusable Greeks since the proxy started</td>
 </tr>
 <tr>
 <td><code>feed</code></td>
@@ -3283,16 +3283,23 @@ the grant is <code>read</code> scope, and orders stay on Schwab. See the Technic
 <td><code>dropped</code></td>
 <td>background comparisons skipped because the queue (<code>[runtime] work_queue_max</code>) was full</td>
 </tr>
+<tr>
+<td><code>health_dropped</code></td>
+<td>Schwab answers whose health check was skipped because its queue (<code>[runtime] health_queue_max</code>) was full</td>
+</tr>
 </tbody>
 </table>
 <p><strong>Response header <code>X-Feed</code></strong> (<code>schwab</code> or <code>tastytrade</code>) is added to <code>/chains</code> and <code>/quotes</code>
 answers whenever the mode is not <code>off</code>. During a Schwab failover <code>/quotes</code> may merge quotes
 held from the stream: its <code>X-Store</code> header then says <code>tastytrade</code> for the whole answer, and
-each symbol's <code>"feed"</code> field says which feed answered it. A chain from tastytrade carries a
+an entry built from the stream carries <code>"feed": "tastytrade"</code>; Schwab's entries carry no
+<code>"feed"</code> field. A chain from tastytrade carries a
 top-level <code>"feed": "tastytrade"</code>; the collector stores it in <code>gex_history.db</code>'s nullable
 <code>feed</code> column (<code>NULL</code> = Schwab), and alerts carry the same column in <code>alert_log.db</code>.
 <code>gex_history_db.feed_clause(conn, feed)</code> filters by model. When a route fails and neither
-feed can answer, the proxy still tries Schwab, then answers 503.</p>
+feed can answer, the proxy still tries Schwab, then answers 503 (a Schwab 429 stays a 429).
+A <code>/chains</code> request is answered from tastytrade only with a <code>toDate</code> inside <code>[window] days</code>,
+no <code>strikeCount</code> and <code>range</code> absent or <code>ALL</code>.</p>
 <p><strong>Not built:</strong> futures chains (/ES, /NQ) are Part 2 and wait on the step-0 check.</p>
 <h2 id="local-market-data-store">Local market-data store</h2>
 <p><strong>File:</strong> <code>schwab-proxy/market_store.py</code>. <strong>Settings:</strong> <code>config/marketdata.toml</code>

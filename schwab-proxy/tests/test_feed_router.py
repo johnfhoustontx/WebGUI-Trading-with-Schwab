@@ -87,7 +87,10 @@ class Env:
             assigned=lambda: list(TASTY_OWNED))
 
     def route(self, sym, params=None, max_age=None):
-        return self.r.route_chain(sym, params or {}, max_age, self.clock.t)
+        # A request tastytrade can answer: a week ahead, every strike.
+        if params is None:
+            params = {"toDate": "2026-12-24"}
+        return self.r.route_chain(sym, params, max_age, self.clock.t)
 
     def tick(self, advance=60.0):
         self.clock.t += advance
@@ -109,10 +112,11 @@ def test_cold_tasty_symbol_is_answered_by_schwab():
     assert Env().route("SPY") == "schwab"
 
 
-def test_toDate_absent_fits():
+def test_toDate_absent_goes_to_schwab():
+    # Schwab answers every expiry when toDate is absent; the stream holds 7 days.
     e = Env()
     e.subs.warm_set.add("SPY")
-    assert e.route("SPY", {}) == "tastytrade"
+    assert e.route("SPY", {}) == "schwab"
 
 
 def test_tasty_down_moves_its_symbols_to_schwab():
@@ -142,6 +146,8 @@ def test_schwab_down_starts_cold_standby_and_switches_when_warm():
 def test_schwab_down_and_tasty_cold_answers_none():
     e = Env()
     e.sh.is_down = True
+    e.subs.ensure_ok = False
+    e.tick()
     assert e.route("IWM") == "none"
     assert e.route("SPY") == "none"
 

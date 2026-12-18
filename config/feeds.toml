@@ -7,7 +7,9 @@
 #       shadow   - Schwab still serves everything; tastytrade is read and compared.
 #       on       - the symbols below are served from tastytrade.
 # shadow <-> on switches at once. Going from off to shadow or on needs a proxy
-# restart: with off at start nothing of tastytrade's is built at all.
+# restart: with off at start nothing of tastytrade's is built at all. Going
+# from shadow or on back to off answers from Schwab at once, but the DXLink
+# connections stay open (and keep streaming) until the proxy is restarted.
 mode = "off"
 
 [assign]
@@ -28,7 +30,7 @@ tastytrade = ["IWM", "DIA",
 "$VIX" = "VIX"
 
 [tasty]
-sessions = 2                          # DXLink connections, 1 to 5
+sessions = 2                          # DXLink connections, 1 to 5 (at most 4 while [failover] to_tasty is set: one is the standby's)
 max_subscriptions_per_session = 20000 # never above 25000
 fresh_sec = 5                         # a quote older than this is not fresh
 auth_backoff_max_min = 60             # longest wait between sign-in retries
@@ -36,6 +38,7 @@ auth_failures_alarm = 3               # failed sign-ins in a row before an alarm
 healthy_cycle_sec = 300               # a connection that lasted this long resets its retry wait
 refusal_backoff_sec = 900             # wait before asking again for a chain the stream refused
 nested_timeout_sec = 15               # longest wait for tastytrade's list of a symbol's contracts
+nested_backoff_max_sec = 1800         # a failed contract list is retried after 60 s, doubling up to this
 
 [window]
 days = 7                              # expiry window held per symbol
@@ -43,6 +46,7 @@ days = 7                              # expiry window held per symbol
 [health]
 schwab_fail_streak = 5                # failed Schwab calls in a row = Schwab down
 bad_greeks_pct = 50                   # % of a chain with unusable Greeks = bad
+bad_greeks_chains = 2                 # bad chains in a row of a [failover] to_tasty symbol = Schwab down
 tasty_grace_sec = 60                  # wait after a tastytrade connect
 tasty_stale_sec = 30                  # no data for this long = tastytrade down
 failure_dedupe_sec = 1.0              # Schwab failures of one symbol this close together count once
@@ -58,3 +62,4 @@ compare_every_sec = 60                # shadow mode: compare a symbol's two chai
 
 [runtime]
 work_queue_max = 64                   # background comparisons waiting at most; past this one is skipped
+health_queue_max = 256                # Schwab answers waiting for the health check; past this the oldest is skipped

@@ -793,6 +793,22 @@ def feeds_view(health):
     if moved:
         rows.append({"label": "Switches", "text": ", ".join(moved), "tone": "warn"})
 
+    # What to watch for flapping: requests answered by the other feed because
+    # the owner's was down at the last check, and Schwab chains of a failover
+    # symbol with unusable Greeks.
+    fallbacks = router.get("fallbacks") if isinstance(router.get("fallbacks"), dict) else {}
+    fell = [f"{s} {n}" for s, n in sorted(fallbacks.items()) if _int(n)]
+    if fell:
+        rows.append({"label": "Fallbacks", "text": ", ".join(fell), "tone": "warn"})
+    bad = _int(schwab.get("bad_greeks_events"))
+    if bad:
+        rows.append({"label": "Schwab bad Greeks",
+                     "text": f"{bad} chain{'' if bad == 1 else 's'}", "tone": "warn"})
+    skipped = _int(block.get("health_dropped"))
+    if skipped:
+        rows.append({"label": "Health checks skipped", "text": str(skipped),
+                     "tone": "warn"})
+
     shadow = part("shadow")
     for sym in sorted(shadow):
         res = shadow[sym]

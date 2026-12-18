@@ -1,17 +1,24 @@
 """Which feed answers each ``/chains`` request, and failover both ways.
 
-``route_chain`` runs on every request: it only reads (health, ``warm``,
-``fresh``) and never calls ``ensure`` or anything that can block. ``tick``
-runs once a minute off the request path and is the only thing that changes a
-symbol's effective owner (a "switch"). The cap on switches governs owner
-changes and notifications, not whether a request is answered. Every ``now``
-passed in must be ``time.monotonic()`` (the health ``healthy_since`` is).
+``route_chain`` runs on every request: it only reads (``warm``, ``fresh``
+and the feeds' health AS THE LAST TICK SAW IT) and never calls ``ensure`` or
+anything that can block. ``tick`` runs once a minute off the request path and
+is the only thing that changes a symbol's effective owner (a "switch"), so
+between ticks a symbol keeps its feed: a blip one request sees cannot flip
+its readings from one feed to the other. When the last tick saw a symbol's
+owner feed down, a request may still be answered by the other feed (past the
+switch cap a healthy feed still answers); each such fallback is counted per
+symbol in ``state()["fallbacks"]`` and logged once per symbol per tick. The
+cap on switches governs owner changes and notifications, not whether a
+request is answered. Every ``now`` passed in must be ``time.monotonic()``
+(the health ``healthy_since`` is).
 """
 import logging
 import threading
 from datetime import timedelta
 
 from shared import feeds_config
+from shared.numeric import parsed_finite
 
 log = logging.getLogger("feed_router")
 
@@ -57,7 +64,10 @@ class FeedRouter:
         self._assigned = assigned
         self._lock = threading.Lock()
         self._owners = {}
+        self._homes = {}             # symbol -> configured owner last seen
         self._counts = {}
+        self._fallbacks = {}
+        self._warned = set()
         self._day = None
         self._reserved = set()
         self._last = {"schwab": (False, None), "tastytrade": (False, None)}
@@ -67,35 +77,71 @@ class FeedRouter:
             got = self._owners.get(symbol)
             if got is None:
                 got = self._owners[symbol] = self._owner_of(symbol)
+                self._homes[symbol] = got
         return got
 
     def _tasty_fits(self, symbol, params, max_age, now):
+        """Whether the stream holds what this request asks for: an end date
+        inside the window, every strike (no ``strikeCount``, ``range`` ALL),
+        and data no older than the caller accepts."""
         if not self._subs.warm(symbol):
             return False
-        to = params.get("toDate") if isinstance(params, dict) else None
-        if to:
-            try:
-                end = _date(str(to))
-            except ValueError:
-                return False
-            if end > self._today() + timedelta(days=self._days):
-                return False
-        if str(max_age) == "0" and not self._subs.fresh(
-                symbol, now, self._fresh_sec):
+        params = params if isinstance(params, dict) else {}
+        to = params.get("toDate")
+        if not to:
             return False
+        try:
+            end = _date(str(to))
+        except ValueError:
+            return False
+        if end > self._today() + timedelta(days=self._days):
+            return False
+        if params.get("strikeCount") not in (None, ""):
+            return False
+        rng = params.get("range")
+        if rng not in (None, "") and str(rng).upper() != "ALL":
+            return False
+        age = parsed_finite(max_age)
+        if age is not None and age >= 0:
+            limit = self._fresh_sec if age == 0 else float(age)
+            if not self._subs.fresh(symbol, now, limit):
+                return False
         return True
+
+    def _fell_back(self, symbol, owner, to_feed):
+        with self._lock:
+            self._fallbacks[symbol] = self._fallbacks.get(symbol, 0) + 1
+            first = symbol not in self._warned
+            self._warned.add(symbol)
+        if first:
+            log.warning("feed fallback %s: %s was down at the last check; "
+                        "answered by %s", symbol, owner, to_feed)
 
     def route_chain(self, symbol, params, max_age, now):
         owner = self._effective(symbol)
-        other = TASTY if owner == SCHWAB else SCHWAB
-        for feed in (owner, other):
-            if feed == SCHWAB:
-                if not self._sh.down():
-                    return SCHWAB
-            elif (not self._th.down(now)
-                  and self._tasty_fits(symbol, params, max_age, now)):
+        with self._lock:
+            schwab_down = self._last[SCHWAB][0]
+            tasty_down = self._last[TASTY][0]
+        if owner == SCHWAB:
+            if not schwab_down:
+                return SCHWAB
+            if not tasty_down and self._tasty_fits(symbol, params, max_age, now):
+                self._fell_back(symbol, SCHWAB, TASTY)
                 return TASTY
+            return "none"
+        if not tasty_down:
+            if self._tasty_fits(symbol, params, max_age, now):
+                return TASTY
+            return SCHWAB if not schwab_down else "none"
+        if not schwab_down:
+            self._fell_back(symbol, TASTY, SCHWAB)
+            return SCHWAB
         return "none"
+
+    def schwab_down(self):
+        """Schwab's health as the last tick saw it."""
+        with self._lock:
+            return self._last[SCHWAB][0]
 
     # -- tick --------------------------------------------------------------
 
@@ -105,7 +151,7 @@ class FeedRouter:
 
     def _switch(self, symbol, to_feed, reason):
         with self._lock:
-            frm = self._owners.get(symbol) or self._owner_of(symbol)
+            frm = self._owners.get(symbol) or self._homes.get(symbol) or SCHWAB
             self._owners[symbol] = to_feed
             self._counts[symbol] = self._counts.get(symbol, 0) + 1
         log.warning("feed switch %s: %s -> %s (%s)", symbol, frm, to_feed, reason)
@@ -123,14 +169,14 @@ class FeedRouter:
                           "tastytrade": (tasty_down, t_reason)}
         today = self._today()
         with self._lock:
+            self._warned = set()
             if self._day != today:
                 self._day = today
                 self._counts = {}
+                self._fallbacks = {}
         assigned = list(self._assigned())
         standby = list(self._to_tasty())
-        with self._lock:
-            for s in assigned + standby:
-                self._owners.setdefault(s, self._owner_of(s))
+        self._sync_homes(assigned + standby)
         switched = set()
 
         if not tasty_down:
@@ -149,7 +195,7 @@ class FeedRouter:
             for sym in standby:
                 if self._effective(sym) != SCHWAB:
                     continue
-                if self._owner_of(sym) == TASTY:
+                if self._home(sym) == TASTY:
                     continue
                 with self._lock:
                     self._reserved.add(sym)
@@ -161,6 +207,40 @@ class FeedRouter:
         self._failback(now, switched, schwab_down, tasty_down)
         self._release_standby(now)
 
+    def _home(self, symbol):
+        with self._lock:
+            got = self._homes.get(symbol)
+        return got if got is not None else self._owner_of(symbol)
+
+    def _sync_homes(self, extra):
+        """Re-read each symbol's configured owner. A symbol whose assignment
+        was edited and that is not failed over moves to its new owner at once,
+        with no switch counted and no push: an edit is not an outage."""
+        with self._lock:
+            names = set(self._owners) | set(extra)
+        for sym in sorted(names):
+            home = self._owner_of(sym)
+            with self._lock:
+                old = self._homes.get(sym)
+                owner = self._owners.get(sym)
+                self._homes[sym] = home
+                if owner is None:
+                    self._owners[sym] = home
+                    continue
+                if old is None or old == home:
+                    continue
+                moved = owner == old
+                if moved:
+                    self._owners[sym] = home
+                reserved = sym in self._reserved
+            if moved:
+                log.info("feed assignment changed %s: %s -> %s", sym, old, home)
+            if home == SCHWAB and not reserved:
+                try:
+                    self._subs.release(sym)
+                except Exception as exc:
+                    log.warning("release failed: %s", type(exc).__name__)
+
     def _release_standby(self, now):
         """Give back reserve subscriptions of symbols that are on Schwab once
         Schwab has been healthy as long as a failback needs."""
@@ -168,7 +248,7 @@ class FeedRouter:
         with self._lock:
             held = sorted(self._reserved)
         for sym in held:
-            if self._owner_of(sym) == TASTY:
+            if self._home(sym) == TASTY:
                 with self._lock:
                     self._reserved.discard(sym)
                 continue
@@ -186,11 +266,11 @@ class FeedRouter:
     def _failback(self, now, switched, schwab_down, tasty_down):
         with self._lock:
             away = sorted(s for s, f in self._owners.items()
-                          if f != self._owner_of(s))
+                          if f != self._homes.get(s, f))
         for sym in away:
             if sym in switched or not self._can_switch(sym):
                 continue
-            home = self._owner_of(sym)
+            home = self._home(sym)
             health = self._sh if home == SCHWAB else self._th
             since = health.healthy_since()
             if since is None or now - since < self._failback_sec:
@@ -213,7 +293,8 @@ class FeedRouter:
             return {"schwab": {"down": sd, "reason": sr},
                     "tastytrade": {"down": td, "reason": tr},
                     "owners": dict(self._owners),
-                    "switches": dict(self._counts)}
+                    "switches": dict(self._counts),
+                    "fallbacks": dict(self._fallbacks)}
 
 
 def _date(text):

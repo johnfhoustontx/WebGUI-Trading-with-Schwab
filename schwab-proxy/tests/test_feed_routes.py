@@ -18,6 +18,9 @@ from test_feeds_runtime import (Env, FakeGateway, fill,  # noqa: E402
                                 schwab_chain, _schwab_down)
 from shared import feeds_config as fc  # noqa: E402
 
+# A request the stream can answer: an end date inside the 7-day window.
+WEEK = "2026-12-24"
+
 
 @pytest.fixture(autouse=True)
 def _clean(monkeypatch):
@@ -79,7 +82,8 @@ def test_on_answers_tasty_symbol_from_stream_with_header(monkeypatch, client):
     env.rt.tick_once()
     fill(env.feed.book, "XLE", env.clock.t)
     _install(monkeypatch, env.gateway, env.rt)
-    r = client.get("/chains", params={"symbol": "XLE", "contractType": "CALL"})
+    r = client.get("/chains", params={"symbol": "XLE", "contractType": "CALL",
+                                      "toDate": WEEK})
     assert r.status_code == 200
     assert r.headers["x-feed"] == "tastytrade"
     body = r.json()
@@ -94,11 +98,12 @@ def test_max_age_zero_on_a_book_that_is_not_fresh_goes_to_schwab(monkeypatch, cl
     fill(env.feed.book, "XLE", env.clock.t)
     env.clock.t += 10                             # past [tasty] fresh_sec (5)
     _install(monkeypatch, env.gateway, env.rt)
-    r = client.get("/chains", params={"symbol": "XLE", "maxAge": "0"})
+    r = client.get("/chains", params={"symbol": "XLE", "maxAge": "0",
+                                      "toDate": WEEK})
     assert r.status_code == 200
     assert r.headers["x-feed"] == "schwab"
     assert env.gateway.seen[-1][3] == "0"
-    r = client.get("/chains", params={"symbol": "XLE"})   # no maxAge: the stream
+    r = client.get("/chains", params={"symbol": "XLE", "toDate": WEEK})  # no maxAge: the stream
     assert r.headers["x-feed"] == "tastytrade"
 
 
@@ -106,6 +111,7 @@ def test_on_none_route_is_503(monkeypatch, client):
     env = Env(monkeypatch, "on", assign={"tastytrade": ["XLE"]},
               gateway=FakeGateway(error=ms.UpstreamError(500, "down")))
     _schwab_down(env)
+    env.rt.tick_once()               # the router routes on what the last tick saw
     _install(monkeypatch, env.gateway, env.rt)
     r = client.get("/chains", params={"symbol": "SPY"})
     assert r.status_code == 503
