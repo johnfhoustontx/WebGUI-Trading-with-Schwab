@@ -14,8 +14,9 @@ _spec = importlib.util.spec_from_file_location(
 tc = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(tc)
 
-BAD_KEYS = {"token", "dxlink-url", "account-number", "customer-id"}
-JWT = re.compile(r"^[\w-]+\.[\w-]+\.[\w-]+$")
+BAD_KEYS = {"token", "dxlink-url", "account-number", "customer-id",
+            "access_token", "refresh_token", "client_secret"}
+JWT = re.compile(r"[\w-]{10,}\.[\w-]{10,}\.[\w-]{10,}")
 
 
 def _walk(o):
@@ -37,7 +38,7 @@ def test_every_fixture_parses_and_is_clean():
         data = json.loads(f.read_text())
         for item in _walk(data):
             assert item not in BAD_KEYS, f.name
-            assert not (isinstance(item, str) and JWT.match(item)), f.name
+            assert not (isinstance(item, str) and JWT.search(item)), f.name
 
 
 def test_sanitize_removes_keys_and_jwts():

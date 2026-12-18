@@ -78,7 +78,7 @@ def window_count(nested, today, days) -> int:
     return total
 
 
-def _streamers(nested, today, days, root=None):
+def _streamers(nested, today, days):
     last = today + dt.timedelta(days=days)
     out = []
     for exp in _expirations(nested):
@@ -108,7 +108,7 @@ class Step(Exception):
     pass
 
 
-def _get(requests, auth, path, token):
+def _get(requests, path, token):
     from tasty_auth import BASE_URL, USER_AGENT
     r = requests.get(BASE_URL + path, timeout=30, headers={
         "Authorization": token, "User-Agent": USER_AGENT,
@@ -155,13 +155,13 @@ def main(argv=None):
         step = "chains"
         chains = {}
         for sym in ("SPY", "SPX"):
-            chains[sym] = _get(requests, auth, f"/option-chains/{sym}/nested", token)
+            chains[sym] = _get(requests, f"/option-chains/{sym}/nested", token)
             _save(rec, f"nested_{sym}.json", chains[sym])
-        fut = _get(requests, auth, "/futures-option-chains/ES/nested", token)
+        fut = _get(requests, "/futures-option-chains/ES/nested", token)
         _save(rec, "nested_futures_ES.json", fut)
-        roots = {e.get("root-symbol") for it in chains["SPX"].get("data", {}).get("items", [])
-                 for e in [it]}
-        print("SPX chain roots:", sorted(r for r in roots if r))
+        roots = {it.get("root-symbol")
+                 for it in chains["SPX"].get("data", {}).get("items", [])}
+        print("SPX chain roots found:", sorted(r for r in roots if r))
 
         def first(nested, pat=None):
             for s in _streamers(nested, today, days):
@@ -172,17 +172,28 @@ def main(argv=None):
         spy_opt = first(chains["SPY"])
         spxw_opt = first(chains["SPX"], "SPXW")
         es_opt = first(fut)
-        es_future = None
+        if spxw_opt is None:
+            print("NOTE: no SPXW option streamer symbol found in the SPX chain "
+                  "within the window; SPXW is not subscribed")
+        es_future, es_src = None, None
         try:
-            for it in fut.get("data", {}).get("items", []):
-                for oc in it.get("option-chains", []):
-                    es_future = es_future or oc.get("underlying-symbol")
-        except AttributeError:
-            pass
+            fi = _get(requests, "/instruments/futures?product-code=ES", token)
+            for f in fi.get("data", {}).get("items", []):
+                if f.get("active-month") and f.get("streamer-symbol"):
+                    es_future, es_src = f["streamer-symbol"], "/instruments/futures (active-month)"
+                    break
+        except Exception as exc:
+            print("futures instrument lookup failed:", type(exc).__name__)
         if es_future is None:
-            print("could not resolve the /ES front-month future symbol")
+            for it in fut.get("data", {}).get("option-chains", []) or []:
+                if it.get("underlying-symbol"):
+                    es_future, es_src = it["underlying-symbol"], "nested futures chain (underlying-symbol, may not be a streamer symbol)"
+                    break
+        if es_future is None:
+            print("could not resolve the /ES front-month future symbol "
+                  "(no futures subscribed; an empty /ES result is NOT proof of no futures data)")
         else:
-            print("/ES future:", es_future)
+            print(f"/ES future: {es_future}  [source: {es_src}]")
         wanted = [s for s in ("SPY", spy_opt, spxw_opt, es_future, es_opt) if s]
         print("subscribing to:", wanted)
 
@@ -214,17 +225,20 @@ def main(argv=None):
               f"(contracts x {len(EVENT_TYPES)} event types):")
         names = COUNT_SYMBOLS + [s for s in fc.assigned_to_tasty()]
         total = 0
+        seen = set()
         for sym in names:
             tn = fc.tasty_name(sym)
+            if tn in seen:
+                continue
+            seen.add(tn)
             try:
                 nested = chains.get(tn) or _get(
-                    requests, auth, f"/option-chains/{tn}/nested", token)
+                    requests, f"/option-chains/{tn}/nested", token)
                 n = window_count(nested, today, days)
             except Exception as exc:
                 print(f"  {sym}: unavailable ({type(exc).__name__})")
                 continue
-            if sym in COUNT_SYMBOLS or sym in fc.assigned_to_tasty():
-                total += n * len(EVENT_TYPES)
+            total += n * len(EVENT_TYPES)
             print(f"  {sym}: {n} contracts, {n * len(EVENT_TYPES)} subscriptions")
         print(f"  total: {total}", "** OVER %d **" % WARN_SUBSCRIPTIONS
               if total > WARN_SUBSCRIPTIONS else "")
