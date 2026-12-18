@@ -1,0 +1,133 @@
+"""Which option contracts of a symbol the proxy streams from tastytrade.
+
+Every strike of every expiry from today to today + ``days``, plus the
+underlying. All-or-nothing per symbol: if the feed refuses any item the
+symbol stays as it was and ``ensure`` says False, so the router keeps the
+whole symbol on Schwab rather than serving half a chain. The nested chain
+is fetched once per symbol per day (a newly listed expiry is picked up by
+that daily re-fetch). Freshness uses the feed's monotonic clock.
+"""
+import logging
+import threading
+import time
+from datetime import timedelta
+
+import tasty_chain
+from shared import feeds_config
+
+log = logging.getLogger("chain_subscriptions")
+
+OPTION_EVENTS = ("Quote", "Trade", "Summary", "Greeks")
+UNDERLYING_EVENTS = ("Quote", "Trade")
+FAIL_BACKOFF_SEC = 60.0
+
+
+class _State:
+    def __init__(self, day, contracts, underlying, items):
+        self.day = day
+        self.contracts = contracts
+        self.underlying = underlying
+        self.items = items
+
+
+class ChainSubscriptions:
+    def __init__(self, feed, get_nested, *, days, clock=time.monotonic):
+        self._feed = feed
+        self._get_nested = get_nested
+        self._days = int(days)
+        self._clock = clock
+        self._lock = threading.Lock()
+        self._state = {}
+        self._guards = {}
+        self._retry_at = {}
+
+    def _guard(self, symbol):
+        with self._lock:
+            return self._guards.setdefault(symbol, threading.Lock())
+
+    def ensure(self, symbol, today, reserve=False):
+        with self._guard(symbol):
+            with self._lock:
+                st = self._state.get(symbol)
+                if st is not None and st.day == today:
+                    return True
+                if self._clock() < self._retry_at.get(symbol, float("-inf")):
+                    return False
+            underlying = feeds_config.tasty_name(symbol)
+            try:
+                contracts = tasty_chain.parse_nested(self._get_nested(underlying))
+            except Exception as exc:
+                return self._failed(symbol, type(exc).__name__)
+            end = today + timedelta(days=self._days)
+            window = [c for c in contracts if today <= c.expiration <= end]
+            if not window:
+                return self._failed(symbol, "NoContracts")
+            want = {(t, underlying) for t in UNDERLYING_EVENTS}
+            for c in window:
+                want.update((t, c.streamer_symbol) for t in OPTION_EVENTS)
+            held = st.items if st is not None else set()
+            new = sorted(want - held)
+            drop = sorted(held - want)
+            if new:
+                accepted = list(self._feed.subscribe(new, reserve=reserve))
+                if len(accepted) < len(new):
+                    if accepted:
+                        self._feed.unsubscribe(accepted)
+                    log.warning("chain subscribe refused for %s", symbol)
+                    return False
+            if drop:
+                self._feed.unsubscribe(drop)
+            with self._lock:
+                self._state[symbol] = _State(today, window, underlying, want)
+                self._retry_at.pop(symbol, None)
+            return True
+
+    def _failed(self, symbol, kind):
+        log.warning("nested chain unavailable for %s: %s", symbol, kind)
+        with self._lock:
+            self._retry_at[symbol] = self._clock() + FAIL_BACKOFF_SEC
+        return False
+
+    def release(self, symbol):
+        with self._guard(symbol):
+            with self._lock:
+                st = self._state.pop(symbol, None)
+            if st is not None and st.items:
+                self._feed.unsubscribe(sorted(st.items))
+
+    def _get(self, symbol):
+        with self._lock:
+            return self._state.get(symbol)
+
+    def contracts(self, symbol):
+        st = self._get(symbol)
+        return list(st.contracts) if st else []
+
+    def underlying_streamer(self, symbol):
+        st = self._get(symbol)
+        return st.underlying if st else feeds_config.tasty_name(symbol)
+
+    def warm(self, symbol):
+        st = self._get(symbol)
+        if st is None:
+            return False
+        for c in st.contracts:
+            row = self._feed.book.get(c.streamer_symbol)
+            if not row or "Greeks" not in row or "Summary" not in row:
+                return False
+        return True
+
+    def fresh(self, symbol, now, max_sec):
+        st = self._get(symbol)
+        if st is None:
+            return False
+        names = [st.underlying] + [c.streamer_symbol for c in st.contracts]
+        for n in names:
+            t = self._feed.book.newest([n])
+            if t is None or now - t > max_sec:
+                return False
+        return True
+
+    def symbols(self):
+        with self._lock:
+            return list(self._state)
