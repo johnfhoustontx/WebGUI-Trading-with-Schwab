@@ -5505,6 +5505,7 @@ def project_gex_grid(eng, chain, spot, now):
         if not marks:
             return empty
         from options_calculator import RISK_FREE_RATE, bs_gamma
+        from gamma_tool import contract_multiplier
         ct = _PROJ_CT_TZ
         call_map = chain.get("callExpDateMap", {})
         put_map = chain.get("putExpDateMap", {})
@@ -5529,7 +5530,7 @@ def project_gex_grid(eng, chain, spot, now):
                     gamma = _greeks.gamma(c.get("gamma")) or 0.0   # -999 is no reading (AC-09)
                     if oi <= 0 or gamma == 0:
                         continue
-                    base = sign * gamma * oi * 100 * spot * spot * 0.01
+                    base = sign * gamma * oi * contract_multiplier(c) * spot * spot * 0.01
                     iv = (c.get("volatility", 0) or 0) / 100.0
                     denom = bs_gamma(spot, strike, t_now, r, iv) if iv > 0 else 0.0
                     row = grid.setdefault(key, [0.0] * len(marks))

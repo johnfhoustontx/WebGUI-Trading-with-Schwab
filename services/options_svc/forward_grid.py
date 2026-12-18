@@ -59,9 +59,10 @@ def _years_left(dte, mark):
 
 
 def _contracts(exp_map, key, wanted):
-    """``(strike, open interest, volatility, chain gamma, chain delta)`` for each
-    contract of expiration ``key`` at a wanted strike. A missing delta is NaN."""
-    from gamma_tool import _delta, _gamma
+    """``(strike, open interest, volatility, chain gamma, chain delta,
+    multiplier)`` for each contract of expiration ``key`` at a wanted strike.
+    A missing delta is NaN; a missing multiplier is 100."""
+    from gamma_tool import _delta, _gamma, contract_multiplier
     out = []
     for strike_str, contracts in ((exp_map or {}).get(key) or {}).items():
         strike = float(strike_str)
@@ -71,7 +72,8 @@ def _contracts(exp_map, key, wanted):
             delta = _delta(c)
             out.append((strike, c.get("openInterest", 0) or 0,
                         (c.get("volatility", 0) or 0) / 100.0, _gamma(c),
-                        float("nan") if delta is None else delta))
+                        float("nan") if delta is None else delta,
+                        contract_multiplier(c)))
     return out
 
 
@@ -79,7 +81,7 @@ def _side_values(rows, side, spot, years, r):
     """``{view: values}``, each a (contracts × marks) array for one side."""
     import numpy as np
     from options_calculator import bs_greek_arrays
-    strike, oi, iv, gamma, delta = (np.array(col, dtype=float)[:, None]
+    strike, oi, iv, gamma, delta, mult = (np.array(col, dtype=float)[:, None]
                                     for col in zip(*rows))
     t = np.array(years, dtype=float)[None, :]
     g = bs_greek_arrays(spot, strike, t, r, iv)
@@ -88,7 +90,7 @@ def _side_values(rows, side, spot, years, r):
     # GEX: the chain's own gamma, scaled by how the model's gamma moves from now.
     denom = now["gamma"]
     ratio = np.where(live & (denom > 0), g["gamma"] / np.where(denom > 0, denom, 1.0), 1.0)
-    gex = (-1.0 if side == "put" else 1.0) * gamma * oi * 100 * spot * spot * 0.01 * ratio
+    gex = (-1.0 if side == "put" else 1.0) * gamma * oi * mult * spot * spot * 0.01 * ratio
     # DEX: the chain's delta moved by the model's change since now; the model's
     # own delta where the chain has none (the engine's fallback).
     shift = -1.0 if side == "put" else 0.0
@@ -98,9 +100,9 @@ def _side_values(rows, side, spot, years, r):
     moved = np.where(live, chain_d + model - (now["delta_call"] + shift), chain_d)
     d = np.where(usable, moved, np.where(live, model, 0.0))
     return {"GEX": gex,
-            "Charm": np.where(live, g["charm"], 0.0) * oi * 100 * spot,
-            "DEX": oi * d * 100 * spot,
-            "Vanna": np.where(live, g["vanna"], 0.0) * oi * 100 * spot}, strike[:, 0]
+            "Charm": np.where(live, g["charm"], 0.0) * oi * mult * spot,
+            "DEX": oi * d * mult * spot,
+            "Vanna": np.where(live, g["vanna"], 0.0) * oi * mult * spot}, strike[:, 0]
 
 
 def _significant(arr):

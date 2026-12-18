@@ -218,3 +218,39 @@ def test_bad_input_is_empty(chain, spot):
 def test_no_spot_or_no_marks_is_empty():
     assert fg.build(_chain(), 0.0, fg.forward_marks(_at(9, 0), 5), ALL) == {}
     assert fg.build(_chain(), 100.0, [], ALL) == {}
+
+
+# ── the contract multiplier (a futures option is 50 or 20, not 100) ─────────
+
+def _with_multiplier(chain, m):
+    import copy
+    out = copy.deepcopy(chain)
+    for side in ("callExpDateMap", "putExpDateMap"):
+        for strikes in out[side].values():
+            for contracts in strikes.values():
+                for c in contracts:
+                    c["multiplier"] = m
+    return out
+
+
+def test_forward_grid_uses_each_contracts_multiplier():
+    marks = fg.forward_marks(_at(9, 0), 5)
+    base = fg.build(_chain(), 100.0, marks, ALL)
+    half = fg.build(_with_multiplier(_chain(), 50), 100.0, marks, ALL)
+    assert base and set(base) == set(half)
+    for view, b in base.items():
+        for side in ("call", "put"):
+            for k, vals in b[side].items():
+                assert half[view][side][k] == pytest.approx(
+                    [v * 0.5 for v in vals], rel=1e-3, abs=1e-6), (view, side, k)
+
+
+def test_project_gex_grid_uses_each_contracts_multiplier():
+    import gamma_tool as gt
+    from services.options_svc import compute
+    now = _at(9, 0)
+    a = compute.project_gex_grid(gt.GammaEngine(), _chain(), 100.0, now)
+    b = compute.project_gex_grid(gt.GammaEngine(), _with_multiplier(_chain(), 50), 100.0, now)
+    assert a["grid"] and set(a["grid"]) == set(b["grid"])
+    for k, row in a["grid"].items():
+        assert b["grid"][k] == pytest.approx([v * 0.5 for v in row], rel=1e-3, abs=1e-6)

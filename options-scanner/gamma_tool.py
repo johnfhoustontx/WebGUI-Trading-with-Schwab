@@ -7,8 +7,8 @@ Computes and visualizes Gamma Exposure (GEX) by strike for 0-DTE options.
 Launched from the dashboard as a standalone Toplevel window.
 
 GEX Formula:
-    Standard:  gamma * open_interest * 100 * spot^2  (calls +, puts -)
-    Volume:    gamma * total_volume * 100 * spot^2    (calls +, puts -)
+    Standard:  gamma * open_interest * multiplier * spot^2  (calls +, puts -)
+    Volume:    gamma * total_volume * multiplier * spot^2    (calls +, puts -)
 """
 
 import math
@@ -31,6 +31,20 @@ from options_calculator import (RISK_FREE_RATE, bs_charm, bs_delta, bs_gamma,
                                 bs_vanna)
 from dealer_pinch import evaluate_dealer_pinch, dominant_oi_node
 from shared import greeks as _greeks
+from shared.numeric import parsed_finite as _parsed_finite
+
+DEFAULT_CONTRACT_MULTIPLIER = 100.0
+
+
+def contract_multiplier(contract):
+    """Units of the underlying one contract controls: its own ``multiplier``
+    when that is a finite number above zero (a futures option: /ES 50, /NQ 20),
+    else 100 (a Schwab equity or index chain, which omits it or says 100).
+    A bool or text that is not a number is no reading."""
+    if not isinstance(contract, dict):
+        return DEFAULT_CONTRACT_MULTIPLIER
+    m = _parsed_finite(contract.get("multiplier"))
+    return m if m is not None and m > 0 else DEFAULT_CONTRACT_MULTIPLIER
 
 
 def _gamma(contract):
@@ -103,9 +117,9 @@ def project_0dte_pressure(
 
         delta_proj = max(lo, min(hi, delta + charm * dt_years))
 
-        contract_multiplier = 100.0
-        total_now  += oi * delta      * contract_multiplier * spot
-        total_proj += oi * delta_proj * contract_multiplier * spot
+        mult = contract_multiplier(c)
+        total_now  += oi * delta      * mult * spot
+        total_proj += oi * delta_proj * mult * spot
 
     return (total_now, total_proj, total_proj - total_now)
 
@@ -141,7 +155,7 @@ def project_0dte_drift_by_strike(contracts, spot, hours_to_close):
             continue
         lo, hi = (0.0, 1.0) if opt_type == "call" else (-1.0, 0.0)
         delta_proj = max(lo, min(hi, delta + charm * dt_years))
-        drift = oi * (delta_proj - delta) * 100.0 * spot
+        drift = oi * (delta_proj - delta) * contract_multiplier(c) * spot
         out[strike] = out.get(strike, 0.0) + drift
     return out
 
@@ -264,7 +278,7 @@ class GammaEngine:
 
         Units & scope (important — read before comparing to a reference):
           * Per-strike values are dollar-gamma per **1% spot move**
-            (gamma * OI * 100 * spot^2 * 0.01 — the SqueezeMetrics/SpotGamma
+            (gamma * OI * multiplier * spot^2 * 0.01 — the SqueezeMetrics/SpotGamma
             convention). The term-structure path (compute_term_grid) uses the
             SAME per-1% unit, so the two are directly comparable.
           * This aggregates the **NEAREST expiration only** (via
@@ -310,8 +324,8 @@ class GammaEngine:
                     gamma = _gamma(c)
                     weight = c.get(weight_field, 0) or 0
                     # GEX normalized to "per 1% move in underlying":
-                    # OI * 100(contract multiplier) * gamma * spot^2 * 0.01
-                    val = gamma * weight * 100 * spot * spot * 0.01
+                    # OI * contract multiplier * gamma * spot^2 * 0.01
+                    val = gamma * weight * contract_multiplier(c) * spot * spot * 0.01
                     if strike not in gex:
                         gex[strike] = {"call": 0.0, "put": 0.0, "net": 0.0}
                     gex[strike]["call"] += val
@@ -324,8 +338,8 @@ class GammaEngine:
                     gamma = _gamma(c)
                     weight = c.get(weight_field, 0) or 0
                     # GEX normalized to "per 1% move in underlying":
-                    # OI * 100(contract multiplier) * gamma * spot^2 * 0.01
-                    val = gamma * weight * 100 * spot * spot * 0.01
+                    # OI * contract multiplier * gamma * spot^2 * 0.01
+                    val = gamma * weight * contract_multiplier(c) * spot * spot * 0.01
                     if strike not in gex:
                         gex[strike] = {"call": 0.0, "put": 0.0, "net": 0.0}
                     gex[strike]["put"] -= val
@@ -355,7 +369,7 @@ class GammaEngine:
         Charm (delta decay) = d(delta)/d(time). We compute it via Black-Scholes
         since Schwab doesn't return charm directly.
 
-        ChEX per strike = charm * OI * 100 * spot
+        ChEX per strike = charm * OI * multiplier * spot
             Calls: positive charm → delta increasing → dealer sells → selling pressure
             Puts:  negative charm → delta decreasing → dealer buys → buying pressure
 
@@ -411,7 +425,7 @@ class GammaEngine:
                     sigma = iv_pct / 100.0
                     weight = c.get(weight_field, 0) or 0
                     charm = bs_charm(spot, strike, T, r, sigma, "call")
-                    val = charm * weight * 100 * spot
+                    val = charm * weight * contract_multiplier(c) * spot
                     if strike not in chex:
                         chex[strike] = {"call": 0.0, "put": 0.0, "net": 0.0}
                     chex[strike]["call"] += val
@@ -427,7 +441,7 @@ class GammaEngine:
                     sigma = iv_pct / 100.0
                     weight = c.get(weight_field, 0) or 0
                     charm = bs_charm(spot, strike, T, r, sigma, "put")
-                    val = charm * weight * 100 * spot
+                    val = charm * weight * contract_multiplier(c) * spot
                     if strike not in chex:
                         chex[strike] = {"call": 0.0, "put": 0.0, "net": 0.0}
                     chex[strike]["put"] += val
@@ -441,7 +455,7 @@ class GammaEngine:
     def calc_dex_from_chain(self, chain, use_volume=False):
         """Compute Delta Exposure (DEX) by strike from an option chain.
 
-        DEX per strike = OI × delta × 100 × spot
+        DEX per strike = OI × delta × multiplier × spot
             Calls: delta > 0 → positive contribution (dealers long call delta)
             Puts:  delta < 0 → negative contribution
         Uses chain-provided delta when available, Black-Scholes fallback otherwise.
@@ -498,7 +512,7 @@ class GammaEngine:
                             delta = bs_delta(spot, strike, T, r, iv_pct / 100.0, option_type)
                         else:
                             delta = 0.0
-                    val = weight * delta * 100 * spot
+                    val = weight * delta * contract_multiplier(c) * spot
                     if strike not in dex:
                         dex[strike] = {"call": 0.0, "put": 0.0, "net": 0.0}
                     dex[strike][option_type] += val
@@ -557,7 +571,7 @@ class GammaEngine:
         Vanna = d(delta)/d(sigma) — sensitivity of delta to vol changes.
         Computed via Black-Scholes since Schwab doesn't return vanna directly.
 
-        VEX per strike = vanna * OI * 100 * spot  (dollars per 1-vol-point move)
+        VEX per strike = vanna * OI * multiplier * spot  (dollars per 1-vol-point move)
             Calls and puts both contribute additively (Charm/DEX convention).
 
         Returns dict: {"spot": float, "gex": {strike: {"call": float, "put": float, "net": float}}}
@@ -609,7 +623,7 @@ class GammaEngine:
                     sigma = iv_pct / 100.0
                     weight = c.get(weight_field, 0) or 0
                     vanna = bs_vanna(spot, strike, T, r, sigma, "call")
-                    val = vanna * weight * 100 * spot
+                    val = vanna * weight * contract_multiplier(c) * spot
                     if strike not in vex:
                         vex[strike] = {"call": 0.0, "put": 0.0, "net": 0.0}
                     vex[strike]["call"] += val
@@ -624,7 +638,7 @@ class GammaEngine:
                     sigma = iv_pct / 100.0
                     weight = c.get(weight_field, 0) or 0
                     vanna = bs_vanna(spot, strike, T, r, sigma, "put")
-                    val = vanna * weight * 100 * spot
+                    val = vanna * weight * contract_multiplier(c) * spot
                     if strike not in vex:
                         vex[strike] = {"call": 0.0, "put": 0.0, "net": 0.0}
                     vex[strike]["put"] += val
@@ -686,7 +700,7 @@ class GammaEngine:
             other root's open interest vanished from the Open Interest tab and the
             Term view. Each contract's GEX uses its OWN gamma, as calc_from_chain
             does. Per-1% dollar-gamma (SqueezeMetrics/SpotGamma convention):
-            OI * gamma * 100(contract multiplier) * S^2 * 0.01 - the SAME unit as
+            OI * gamma * contract multiplier * S^2 * 0.01 - the SAME unit as
             the intraday path. Without the * 0.01 the grid would be 100x."""
             oi = gex = 0.0
             for c in contracts or ():
@@ -694,7 +708,7 @@ class GammaEngine:
                     continue
                 c_oi = float(c.get("openInterest") or 0)
                 oi += c_oi
-                gex += c_oi * _gamma(c) * (S ** 2) * 100 * 0.01
+                gex += c_oi * _gamma(c) * (S ** 2) * contract_multiplier(c) * 0.01
             return oi, gex
 
         cells: dict = {}
@@ -795,7 +809,7 @@ class GammaEngine:
 
                     # GEX — uses chain-provided gamma, no BS fallback.
                     gamma = _gamma(c)
-                    g_val = gamma * weight * 100 * spot * spot * 0.01
+                    g_val = gamma * weight * contract_multiplier(c) * spot * spot * 0.01
                     _ensure(gex, strike)
                     if option_type == "call":
                         gex[strike]["call"] += g_val
@@ -805,14 +819,14 @@ class GammaEngine:
                     # Charm — computed via BS. Skips contracts with iv<=0 (matches calc_charm_from_chain).
                     if iv_pct > 0:
                         charm = bs_charm(spot, strike, T, r, sigma, option_type)
-                        ch_val = charm * weight * 100 * spot
+                        ch_val = charm * weight * contract_multiplier(c) * spot
                         _ensure(chex, strike)
                         chex[strike][option_type] += ch_val
 
                     # Vanna — computed via BS, same skip-when-iv<=0 rule as Charm.
                     if iv_pct > 0:
                         vanna = bs_vanna(spot, strike, T, r, sigma, option_type)
-                        v_val = vanna * weight * 100 * spot
+                        v_val = vanna * weight * contract_multiplier(c) * spot
                         _ensure(vex, strike)
                         vex[strike][option_type] += v_val
 
@@ -820,7 +834,7 @@ class GammaEngine:
                     delta = _delta(c)
                     if delta is None or delta == 0:
                         delta = bs_delta(spot, strike, T, r, sigma, option_type) if iv_pct > 0 else 0.0
-                    d_val = weight * delta * 100 * spot
+                    d_val = weight * delta * contract_multiplier(c) * spot
                     _ensure(dex, strike)
                     dex[strike][option_type] += d_val
 
@@ -920,17 +934,17 @@ class GammaEngine:
             sigma = iv_pct / 100.0
             if view == "gex":
                 g = bs_gamma(spot, strike, T_future, r, sigma, opt_type)
-                # Match calc_from_chain: OI * 100 * gamma * spot^2 * 0.01
-                val = oi * g * 100 * spot * spot * 0.01
+                # Match calc_from_chain: OI * multiplier * gamma * spot^2 * 0.01
+                val = oi * g * contract_multiplier(c) * spot * spot * 0.01
             elif view == "charm":
                 g = bs_charm(spot, strike, T_future, r, sigma, opt_type)
-                val = oi * g * 100 * spot
+                val = oi * g * contract_multiplier(c) * spot
             elif view == "dex":
                 d = bs_delta(spot, strike, T_future, r, sigma, opt_type)
-                val = oi * d * 100 * spot
+                val = oi * d * contract_multiplier(c) * spot
             elif view == "vanna":
                 v = bs_vanna(spot, strike, T_future, r, sigma, opt_type)
-                val = oi * v * 100 * spot
+                val = oi * v * contract_multiplier(c) * spot
             else:
                 continue
             result[strike] = result.get(strike, 0.0) + val
@@ -1108,7 +1122,7 @@ def get_gex_walls(gex_data, top_n=5):
 def calc_dex_from_chain(chain, use_volume=False):
     """Compute Delta Exposure (DEX) by strike from an option chain.
 
-    DEX Formula: delta * weight * 100 * spot
+    DEX Formula: delta * weight * multiplier * spot
         weight = open interest (default) or total volume
         Calls contribute positive values, puts negative (via delta's sign).
 
@@ -1144,7 +1158,7 @@ def calc_dex_from_chain(chain, use_volume=False):
             for c in contracts:
                 delta = _delta(c) or 0
                 weight = c.get(weight_field) or 0
-                val = delta * weight * 100 * spot
+                val = delta * weight * contract_multiplier(c) * spot
                 if strike not in dex:
                     dex[strike] = {"call": 0.0, "put": 0.0, "net": 0.0}
                 dex[strike]["call"] += val
@@ -1155,7 +1169,7 @@ def calc_dex_from_chain(chain, use_volume=False):
             for c in contracts:
                 delta = _delta(c) or 0
                 weight = c.get(weight_field) or 0
-                val = delta * weight * 100 * spot
+                val = delta * weight * contract_multiplier(c) * spot
                 if strike not in dex:
                     dex[strike] = {"call": 0.0, "put": 0.0, "net": 0.0}
                 dex[strike]["put"] += val
