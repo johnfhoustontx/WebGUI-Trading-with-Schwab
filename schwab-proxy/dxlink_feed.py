@@ -35,7 +35,12 @@ def _clean(value):
     return value
 
 
-def decode_feed_data(data):
+def requested_layout():
+    """Per type, the full COMPACT field list as requested (eventType first)."""
+    return {t: ["eventType", *f] for t, f in EVENT_FIELDS.items()}
+
+
+def decode_feed_data(data, layout=None):
     """COMPACT ``data`` -> [(event_type, fields dict)]. Accepts ``[type, vals]``,
     several pairs flattened (``[t1, v1, t2, v2]``) and a list of pairs."""
     out = []
@@ -54,14 +59,16 @@ def decode_feed_data(data):
             i += 1
         else:
             i += 1
+    layout = layout if layout is not None else requested_layout()
     for etype, values in pairs:
-        names = EVENT_FIELDS.get(etype)
+        names = layout.get(etype)
         if not names:
             continue
-        stride = 1 + len(names)
+        stride = len(names)
         for start in range(0, len(values) - stride + 1, stride):
-            row = values[start + 1:start + stride]
-            out.append((etype, {n: _clean(v) for n, v in zip(names, row)}))
+            row = values[start:start + stride]
+            out.append((etype, {n: _clean(v) for n, v in zip(names, row)
+                                if n != "eventType"}))
     return out
 
 
@@ -184,10 +191,12 @@ class DxlinkSession:
         self._ws = None
         self._ready = False
         self._force_token = False
+        self._layout = None
 
     # -- public (loop thread) -------------------------------------------
     async def run(self):
         backoff = self._backoff_start
+        prev_immediate = False
         while True:
             immediate = False
             try:
@@ -197,12 +206,14 @@ class DxlinkSession:
             except Exception as exc:
                 log.warning("session %s dxlink error: %s", self.session_id,
                             type(exc).__name__)
-            if self.connected_once:
+            if self.connected_once and not immediate:
                 backoff = self._backoff_start
             self.connected = False
             self._ready = False
-            if immediate:
+            if immediate and not prev_immediate:
+                prev_immediate = True
                 continue
+            prev_immediate = immediate
             log.info("session %s reconnecting in %.1fs", self.session_id, backoff)
             await self._sleep(backoff)
             backoff = min(backoff * 2, self._backoff_max)
@@ -251,6 +262,7 @@ class DxlinkSession:
     async def _cycle(self):
         """One connection. Returns True when the next cycle should start at once."""
         self.connected_once = False
+        self._layout = None
         force, self._force_token = self._force_token, False
         got = await self._token(force)
         if not got:
@@ -273,6 +285,34 @@ class DxlinkSession:
             self.connected = False
             self._ready = False
             await self.close()
+
+    def _read_layout(self, msg):
+        """The field order the server will actually send, by name. A type
+        whose list lacks eventSymbol is refused; a difference is logged."""
+        asked = requested_layout()
+        given = msg.get("eventFields")
+        if not isinstance(given, dict):
+            return asked
+        layout, differ = {}, []
+        for etype, want in asked.items():
+            got = given.get(etype)
+            if got is None:
+                layout[etype] = want
+                continue
+            got = list(got)
+            if "eventType" not in got:
+                got = ["eventType", *got]
+            if got != want:
+                differ.append(etype)
+            if "eventSymbol" not in got:
+                log.warning("session %s: %s has no eventSymbol; not decoded",
+                            self.session_id, etype)
+                continue
+            layout[etype] = got
+        if differ:
+            log.warning("session %s: server field lists differ from the request for %s",
+                        self.session_id, ", ".join(differ))
+        return layout
 
     async def _keepalive(self):
         while True:
@@ -316,6 +356,7 @@ class DxlinkSession:
                     "acceptEventFields": {t: ["eventType", *f]
                                           for t, f in EVENT_FIELDS.items()}})
             elif kind == "FEED_CONFIG":
+                self._layout = self._read_layout(msg)
                 self._ready = True
                 self.connected = True
                 self.connected_once = True
@@ -325,7 +366,7 @@ class DxlinkSession:
                     await self._send_items("add", held)
             elif kind == "FEED_DATA":
                 now = self._clock()
-                for etype, fields in decode_feed_data(msg.get("data")):
+                for etype, fields in decode_feed_data(msg.get("data"), self._layout):
                     self._book.apply(etype, fields, now)
                     self.last_event_at = now
             elif kind == "ERROR":
@@ -400,6 +441,7 @@ class DxlinkFeed:
         ids = range(self.normal, MAX_SESSIONS) if reserve else range(self.normal)
         accepted = []
         groups = {}
+        refused = 0
         for item in items:
             item = tuple(item)
             holder = self._ledger.holder(item)
@@ -408,8 +450,11 @@ class DxlinkFeed:
                 continue
             sid = max(ids, key=lambda i: (self._ledger.room(i) - len(groups.get(i, ())), -i))
             if self._ledger.room(sid) - len(groups.get(sid, ())) <= 0:
+                refused += 1
                 continue
             groups.setdefault(sid, []).append(item)
+        if refused:
+            log.warning("refused %d subscriptions: no session has room", refused)
         for sid, group in groups.items():
             self._ensure_task(sid)
             accepted.extend(await self._sessions[sid].subscribe(group))

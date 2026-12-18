@@ -258,3 +258,85 @@ def test_feed_splits_normal_and_reserve_and_caps():
     finally:
         feed.stop()
     assert feed.subscribe([("Quote", "x")]) == []
+
+
+class FlakyAuthSocket(FakeSocket):
+    """Sends UNAUTHORIZED right after every AUTHORIZED."""
+
+    async def send(self, text):
+        await super().send(text)
+        if json.loads(text)["type"] == "AUTH":
+            self.push({"type": "AUTH_STATE", "channel": 0, "state": "UNAUTHORIZED"})
+
+
+def test_repeated_mid_stream_unauthorized_backs_off():
+    async def go():
+        auth = FakeAuth()
+        sleeps = []
+
+        async def fake_sleep(d):
+            sleeps.append(d)
+            await asyncio.sleep(0.01)
+
+        s, _, _ = build(make_connect([FlakyAuthSocket() for _ in range(200)]),
+                        auth=auth, sleep=fake_sleep, keepalive_sec=1000,
+                        backoff_start=1.0, backoff_max=4.0)
+        t = asyncio.ensure_future(s.run())
+        await asyncio.sleep(0.3)
+        t.cancel()
+        backoffs = [d for d in sleeps if d != 1000]
+        assert backoffs and backoffs[0] == 1.0
+        assert len(auth.calls) <= 2 * len(backoffs) + 2
+    asyncio.run(go())
+
+
+def test_feed_refusal_logged_once_and_never_sent(caplog):
+    import logging
+    connect = make_connect([FakeSocket() for _ in range(5)])
+    feed = dx.DxlinkFeed(FakeAuth(), 1, 2, connect=connect,
+                         backoff_start=0.01)
+    feed.start()
+    try:
+        with caplog.at_level(logging.WARNING, logger="dxlink_feed"):
+            got = feed.subscribe([("Quote", f"S{i}") for i in range(5)])
+        refusals = [r for r in caplog.records if "refused" in r.getMessage()]
+        assert len(refusals) == 1
+        assert len(got) == 2
+        time.sleep(0.2)
+        sent = {a["symbol"] for sk in connect.made for m in sk.sent
+                if m["type"] == "FEED_SUBSCRIPTION" for a in m.get("add", [])}
+        assert connect.made and sent == {s for _, s in got}
+    finally:
+        feed.stop()
+
+
+def test_feed_config_reordered_fields_decode_by_name(caplog):
+    import logging
+
+    async def go():
+        sock = FakeSocket()
+        s, book, _ = build(make_connect([sock]))
+        orig = sock.push
+
+        def push(msg):
+            if msg["type"] == "FEED_CONFIG":
+                msg = dict(msg, eventFields={
+                    "Quote": ["eventType", "eventSymbol", "askPrice", "bidPrice",
+                              "bidSize", "askSize"],
+                    "Trade": ["eventType", "price", "dayVolume", "size"]})
+            orig(msg)
+
+        sock.push = push
+        t = asyncio.ensure_future(s.run())
+        assert await until(lambda: s.connected)
+        sock.inbox.put_nowait(json.dumps({"type": "FEED_DATA", "channel": 1, "data": [
+            "Quote", ["Quote", "A", 2.2, 1.5, 10, 12],
+            "Trade", ["Trade", 1.6, 100, 2]]}))
+        await asyncio.sleep(0.05)
+        t.cancel()
+        q = book.get("A")["Quote"]
+        assert q["askPrice"] == 2.2 and q["bidPrice"] == 1.5
+        assert book.get("A").get("Trade") is None  # no eventSymbol: refused
+    with caplog.at_level(logging.WARNING, logger="dxlink_feed"):
+        asyncio.run(go())
+    assert any("differ" in r.getMessage() for r in caplog.records)
