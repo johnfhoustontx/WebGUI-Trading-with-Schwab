@@ -29,8 +29,18 @@ tastytrade = ["IWM", "DIA",
 "$NDX" = "NDX"
 "$VIX" = "VIX"
 
+[roots]
+# The option roots a symbol's tastytrade chain is built from. tastytrade lists
+# a third SPX root (SPXO) that Schwab's $SPX chain does not carry; leaving it in
+# would change the gamma numbers. A symbol not listed takes every root.
+"$SPX" = ["SPX", "SPXW"]
+
 [tasty]
-sessions = 2                          # DXLink connections, 1 to 5 (at most 4 while [failover] to_tasty is set: one is the standby's)
+# DXLink connections, 1 to 5. The first `sessions` carry [assign]; the rest of
+# the 5 are kept for the [failover] standby. Measured 2026-12-18 by
+# tools/tasty_check.py (7-day window, 4 events a contract): [assign] needs
+# ~55,000 subscriptions (3 x 20,000 = 60,000), the standby ~32,000 (2 x 20,000).
+sessions = 3
 max_subscriptions_per_session = 20000 # never above 25000
 fresh_sec = 5                         # a quote older than this is not fresh
 auth_backoff_max_min = 60             # longest wait between sign-in retries
@@ -53,7 +63,9 @@ failure_dedupe_sec = 1.0              # Schwab failures of one symbol this close
 
 [failover]
 # Symbols moved to tastytrade while Schwab is down.
-to_tasty = ["$SPX", "$VIX", "SPY", "QQQ", "$NDX"]
+# $NDX is not here: its 7-day chain alone needs ~18,000 subscriptions, and with
+# it the standby does not fit the connections left over (decided 2026-12-18).
+to_tasty = ["$SPX", "$VIX", "SPY", "QQQ"]
 failback_after_min = 15               # minutes of a healthy feed before moving back
 max_switches_per_session = 2          # most moves in one session (stops flapping)
 

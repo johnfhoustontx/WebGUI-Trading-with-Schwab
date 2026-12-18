@@ -207,11 +207,14 @@ copy of the math, no history or heatmap); folding /ES into $SPX (an analysis for
 | Schwab | `[health] schwab_fail_streak` (5) chain requests in a row fail with a timeout or 5xx (**a 429 is not a failure**: it is retried as today; a token that cannot be refreshed lands here, as every call then answers 500); or `[health] bad_greeks_chains` (2) chains in a row of a `[failover] to_tasty` symbol arrive with `-999` gamma on more than `[health] bad_greeks_pct` (50%) of contracts (final review F3: other symbols never count) | **Cold standby** (decision 4, 2026-12-18): only now is every Schwab symbol in `[failover] to_tasty` (default: all `base` symbols) subscribed on tastytrade, in the sessions held in reserve. Until a symbol's chain has received its first Greeks and Summary events it has no answer: those poll minutes are lost, as they are today in a Schwab outage, and the store's rule that an entry is never served past its limit because Schwab failed is **kept**. Then the router switches it. |
 | tastytrade | Auth or quote token fails (after the backoff above); or every session is disconnected past `[health] tasty_grace_sec` (60); or, in a session, no event for an owned symbol for `[health] tasty_stale_sec` (30) | Its symbols go back to Schwab, which is today's load and today's rate. Nothing new is needed. |
 
-- **Headroom is reserved**: normal running uses at most `[tasty] sessions` (2) sessions, so
-  three (up to 60,000 subscriptions under the proxy's own cap) are free for a Schwab failover.
-  At every strike over 7 days the five `base` symbols are the largest chains in the stack;
-  whether they fit in three sessions is **unknown until rollout step 0 counts the contracts**.
-  If they don't, `[failover] to_tasty` lists only the ones that fit, $SPX and SPY first.
+- **Headroom is reserved**: normal running uses at most `[tasty] sessions` sessions and the
+  rest of the 5 are free for a Schwab failover. Step 0 counted the contracts on 2026-12-18
+  (7-day window, 4 subscriptions a contract): `[assign]` needs about 55,000 and the five
+  `base` symbols about 50,000, `$NDX` alone about 18,000. So `[tasty] sessions` is 3
+  (60,000 for `[assign]`, 40,000 for the standby) and `$NDX` is off `[failover] to_tasty`
+  (the operator chose that over raising the per-session cap to 24,000). `$SPX` is built from
+  the SPX and SPXW roots only (`[roots]`): tastytrade also lists SPXO, which Schwab's `$SPX`
+  chain does not carry.
 - **Failback** (my call, configurable): once the failed feed has been healthy for
   `[failover] failback_after_min` (15) minutes, its symbols move back, one at a time, on a
   minute boundary. A symbol may switch at most `max_switches_per_session` (2) times a session;

@@ -248,3 +248,23 @@ def test_subscribe_exception_returns_false(caplog):
     assert feed.held == set() and subs.symbols() == []
     assert subs.ensure("SPY", TODAY) is False and len(calls) == 1
     assert subs._retry_at["SPY"] == clock.t + 60.0
+
+
+def test_spx_chain_leaves_out_a_root_schwab_does_not_carry(monkeypatch):
+    from shared import feeds_config
+    monkeypatch.setattr(feeds_config, "load", lambda: {
+        "symbols": {"$SPX": "SPX"}, "roots": {"$SPX": ["SPX", "SPXW"]}})
+    payload = _load("nested_SPX.json")
+    extra = json.loads(json.dumps(payload["data"]["items"][0]))
+    extra["root-symbol"] = "SPXO"
+    for exp in extra["expirations"]:
+        for s in exp["strikes"]:
+            for k in ("call-streamer-symbol", "put-streamer-symbol"):
+                if s.get(k):
+                    s[k] = s[k].replace(".SPX", ".SPXO", 1)
+    payload["data"]["items"].append(extra)
+    subs, feed, _ = _make(getter=lambda sym: payload)
+    assert subs.ensure("$SPX", TODAY) is True
+    held = {name for _, name in feed.held}
+    assert not any(n.startswith(".SPXO") for n in held)
+    assert any(n.startswith(".SPX") for n in held)

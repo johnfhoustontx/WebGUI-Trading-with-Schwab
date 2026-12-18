@@ -202,3 +202,24 @@ def test_in_the_money_and_description():
         else:
             assert r["inTheMoney"] == (r["strikePrice"] > 600.0)
         assert r["description"].startswith("SPY ") and r["description"][-1] in "CP"
+
+
+def _with_extra_root():
+    data = _load("nested_SPX.json")
+    extra = json.loads(json.dumps(data["data"]["items"][0]))
+    extra["root-symbol"] = "SPXO"
+    data["data"]["items"].append(extra)
+    return data
+
+
+def test_parse_nested_keeps_only_named_roots():
+    data = _with_extra_root()
+    every = tc.parse_nested(data)
+    kept = tc.parse_nested(data, roots={"SPX", "SPXW"})
+    assert len(every) > len(kept) > 0
+    assert len(kept) == len(tc.parse_nested(_load("nested_SPX.json")))
+
+
+def test_parse_nested_without_roots_takes_every_root():
+    data = _with_extra_root()
+    assert len(tc.parse_nested(data, roots=None)) == len(tc.parse_nested(data))

@@ -1956,9 +1956,14 @@ its feed, so one bad request cannot flip its readings from one Greeks model to t
 When the last check saw a symbol's feed down and the other is up, a request is answered by
 the other feed (also past the switch cap); each such answer is counted per symbol in
 <code>/health</code> <code>feeds.router.fallbacks</code> and on the Status page. An edit of <code>[assign]</code> moves a
-symbol at the next minute check without counting a switch or sending an alert. With a
-<code>[failover] to_tasty</code> list, at most 4 of the 5 DXLink connections serve <code>[assign]</code>: one is
-kept for the standby. A symbol whose contract list cannot be fetched is tried again after
+symbol at the next minute check without counting a switch or sending an alert. The first
+<code>[tasty] sessions</code> (3) DXLink connections serve <code>[assign]</code> and the rest of the 5 (2) are
+kept for the <code>[failover] to_tasty</code> standby; with a standby list at most 4 serve <code>[assign]</code>.
+Measured 2026-12-18 at 4 subscriptions a contract over the 7-day window: <code>[assign]</code> needs
+about 55,000 of 60,000, the standby about 32,000 of 40,000. <code>$NDX</code> (about 18,000 alone) is
+not on standby, so it has no failover. A symbol's chain takes only the option roots
+<code>[roots]</code> names (<code>$SPX</code>: SPX and SPXW; tastytrade's third root, SPXO, is not in Schwab's
+<code>$SPX</code> chain). A symbol whose contract list cannot be fetched is tried again after
 60 seconds, doubling up to <code>[tasty] nested_backoff_max_sec</code>.</p>
 <p><strong>Failures stay quiet.</strong> A failure inside the tastytrade path is logged to the journal
 (<code>degraded("feeds")</code>) and the request is answered by Schwab. These are not counted on the

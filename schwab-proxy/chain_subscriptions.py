@@ -62,7 +62,9 @@ class ChainSubscriptions:
                     return False
             underlying = feeds_config.tasty_name(symbol)
             try:
-                contracts = tasty_chain.parse_nested(self._get_nested(underlying))
+                contracts = tasty_chain.parse_nested(
+                    self._get_nested(underlying),
+                    roots=feeds_config.option_roots(symbol))
             except Exception as exc:
                 return self._failed(symbol, type(exc).__name__)
             end = today + timedelta(days=self._days)

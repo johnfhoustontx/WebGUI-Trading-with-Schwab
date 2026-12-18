@@ -25,8 +25,6 @@ DROP_KEYS = {"token", "dxlink-url", "account-number", "customer-id",
 JWT_RE = re.compile(r"^[\w-]+\.[\w-]+\.[\w-]+$")
 LISTEN_SEC = 60
 EVENT_TYPES = ("Quote", "Trade", "Summary", "Greeks")
-COUNT_SYMBOLS = ["$SPX", "SPY", "QQQ", "$NDX", "$VIX"]
-WARN_SUBSCRIPTIONS = 60000
 
 
 def sanitize(obj):
@@ -76,6 +74,15 @@ def window_count(nested, today, days) -> int:
             total += bool(strike.get("call-streamer-symbol")) \
                 + bool(strike.get("put-streamer-symbol"))
     return total
+
+
+def room_split(sessions, has_standby) -> int:
+    """Connections that carry [assign]; the rest of the five are the
+    standby's. Mirrors feeds_runtime.normal_sessions."""
+    n = max(1, int(sessions))
+    if has_standby and n >= 5:
+        return 4
+    return min(n, 5)
 
 
 def _streamers(nested, today, days):
@@ -223,25 +230,33 @@ def main(argv=None):
         step = "counts"
         print(f"\nsubscriptions for a {days}-day every-strike window "
               f"(contracts x {len(EVENT_TYPES)} event types):")
-        names = COUNT_SYMBOLS + [s for s in fc.assigned_to_tasty()]
-        total = 0
-        seen = set()
-        for sym in names:
-            tn = fc.tasty_name(sym)
-            if tn in seen:
-                continue
-            seen.add(tn)
-            try:
-                nested = chains.get(tn) or _get(
-                    requests, f"/option-chains/{tn}/nested", token)
-                n = window_count(nested, today, days)
-            except Exception as exc:
-                print(f"  {sym}: unavailable ({type(exc).__name__})")
-                continue
-            total += n * len(EVENT_TYPES)
-            print(f"  {sym}: {n} contracts, {n * len(EVENT_TYPES)} subscriptions")
-        print(f"  total: {total}", "** OVER %d **" % WARN_SUBSCRIPTIONS
-              if total > WARN_SUBSCRIPTIONS else "")
+        import tasty_chain
+        tasty = fc.section("tasty")
+        cap = int(tasty["max_subscriptions_per_session"])
+        standby = fc.failover_to_tasty()
+        normal = room_split(int(tasty["sessions"]), bool(standby))
+        end = today + dt.timedelta(days=days)
+        groups = (("[assign] tastytrade", fc.assigned_to_tasty(), normal),
+                  ("[failover] to_tasty standby", standby, dx.MAX_SESSIONS - normal))
+        for label, symbols, conns in groups:
+            total = 0
+            print(f"  {label}:")
+            for sym in symbols:
+                tn = fc.tasty_name(sym)
+                try:
+                    nested = chains.get(tn) or _get(
+                        requests, f"/option-chains/{tn}/nested", token)
+                    n = sum(1 for c in tasty_chain.parse_nested(
+                        nested, roots=fc.option_roots(sym))
+                        if today <= c.expiration <= end)
+                except Exception as exc:
+                    print(f"    {sym}: unavailable ({type(exc).__name__})")
+                    continue
+                total += n * len(EVENT_TYPES)
+                print(f"    {sym}: {n} contracts, {n * len(EVENT_TYPES)} subscriptions")
+            room = conns * cap
+            print(f"    total: {total} of {room} ({conns} x {cap})",
+                  "fits" if total <= room else "** DOES NOT FIT **")
 
         if rec:
             step = "schwab chain"

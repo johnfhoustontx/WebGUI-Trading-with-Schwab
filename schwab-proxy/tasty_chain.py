@@ -35,12 +35,15 @@ class Contract:
     settlement_type: str
 
 
-def parse_nested(payload):
-    """tastytrade nested chain -> [Contract], across every root in the payload."""
+def parse_nested(payload, roots=None):
+    """tastytrade nested chain -> [Contract], across every root in the payload,
+    or only the roots named in ``roots`` (a set of root symbols) when given."""
     data = (payload or {}).get("data") or {}
-    roots = data.get("items") or data.get("option-chains") or []
+    items = data.get("items") or data.get("option-chains") or []
     out = []
-    for root in roots:
+    for root in items:
+        if roots is not None and root.get("root-symbol") not in roots:
+            continue
         for exp in root.get("expirations") or []:
             try:
                 expiration = date.fromisoformat(exp["expiration-date"])

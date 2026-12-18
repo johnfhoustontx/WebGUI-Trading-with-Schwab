@@ -63,6 +63,14 @@ def test_window_count_counts_calls_and_puts_in_window():
     assert tc.window_count(es, dt.date(2026, 12, 18), 30) == 20
 
 
+def test_room_split_mirrors_the_runtime():
+    import feeds_runtime
+    for sessions in range(1, 6):
+        for standby in (True, False):
+            assert tc.room_split(sessions, standby) == min(
+                feeds_runtime.normal_sessions(sessions, ["$SPX"] if standby else []), 5)
+
+
 def test_feed_sample_decodes_with_the_proxy_decoder():
     import dxlink_feed as dx
     s = json.loads((FIXTURES / "feed_data_sample.json").read_text())

@@ -4,7 +4,19 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-18 (**Two market-data feeds: the final-review fixes that make `mode = "on"` safe. Still ships OFF.**)
+**Last updated:** 2026-12-18 (**Two market-data feeds: sized from the first check run. Still ships OFF.**)
+
+- `tools/tasty_check.py` ran on vps2: sign-in works, and a futures option (/ES) streams
+  Greeks, Quote, Summary and Trade, so Part 2 (/ES and /NQ gamma) can go ahead.
+- Its counts (7-day window, 4 subscriptions a contract): the 23 `[assign]` symbols need
+  about 55,000; the five standby symbols about 50,000, of which `$NDX` is about 18,000.
+- `[tasty] sessions` 2 → 3 (3 x 20,000 for `[assign]`, 2 x 20,000 for the standby), and
+  `$NDX` taken off `[failover] to_tasty` (the operator's choice over raising the cap).
+- `[roots]`: `$SPX` is built from SPX and SPXW only; tastytrade also lists SPXO, which
+  Schwab's `$SPX` chain does not carry.
+- The check tool prints each group against its own room instead of one total.
+
+**Prior —** 2026-12-18 (**Two market-data feeds: the final-review fixes that make `mode = "on"` safe. Still ships OFF.**)
 
 - **Routing.** tastytrade answers a `/chains` request only with a `toDate` inside the
   window, no `strikeCount`, `range` absent or `ALL` (F1: `trade_svc`'s deep-dive asked for

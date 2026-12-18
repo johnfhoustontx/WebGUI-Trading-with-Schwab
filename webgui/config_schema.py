@@ -3304,10 +3304,17 @@ _FEEDS = ConfigFile(
                 "symbol not listed here has the same name on both.", (
             Field("symbols.*", "tastytrade name", "", kind="text"),
         )),
+        Section("Option roots",
+                "The option roots a symbol's tastytrade chain is built from. "
+                "tastytrade lists a third SPX root (SPXO) that Schwab's $SPX "
+                "chain does not carry. A symbol not listed takes every root.", (
+            Field("roots.*", "Roots", "", kind="symbols"),
+        )),
         Section("tastytrade connection", "", (
             Field("tasty.sessions", "Streaming connections",
-                  "Never more than 5, and at most 4 while the failover list "
-                  "below is set: one is kept back for it.",
+                  "The connections that carry the symbols above. The rest of "
+                  "the 5 are kept for the failover list below. Never more than "
+                  "5, and at most 4 while the failover list is set.",
                   kind="int", min=1, max=5),
             Field("tasty.max_subscriptions_per_session",
                   "Most symbols streamed on one connection",

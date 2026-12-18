@@ -1976,6 +1976,11 @@ turning the feed off.
 
 ### Things to know
 
+- The standby is `$SPX`, `$VIX`, SPY and QQQ. `$NDX` is left out (decided 2026-12-18):
+  its 7-day chain alone needs about 18,000 subscriptions, and with it the standby does not
+  fit the two connections left after `[tasty] sessions = 3`. `tools/tasty_check.py` prints
+  each group against its room; rerun it after changing `[assign]`, `to_tasty`, `sessions`
+  or `[window] days`.
 - The `[failover] to_tasty` symbols are cold standby: they warm up only once a real Schwab
   outage begins, so the first minutes of one are lost, as in a Schwab outage today. Shadow
   subscribes and compares only the `[assign] tastytrade` symbols.

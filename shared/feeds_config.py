@@ -25,7 +25,8 @@ DEFAULTS = {
                        "AAPL", "TSLA", "AVGO", "PLTR", "AMD"],
     },
     "symbols": {"$SPX": "SPX", "$NDX": "NDX", "$VIX": "VIX"},
-    "tasty": {"sessions": 2, "max_subscriptions_per_session": 20000,
+    "roots": {"$SPX": ["SPX", "SPXW"]},
+    "tasty": {"sessions": 3, "max_subscriptions_per_session": 20000,
               "fresh_sec": 5, "auth_backoff_max_min": 60,
               "auth_failures_alarm": 3, "healthy_cycle_sec": 300,
               "refusal_backoff_sec": 900, "nested_timeout_sec": 15,
@@ -34,7 +35,7 @@ DEFAULTS = {
     "health": {"schwab_fail_streak": 5, "bad_greeks_pct": 50,
                "tasty_grace_sec": 60, "tasty_stale_sec": 30,
                "failure_dedupe_sec": 1.0, "bad_greeks_chains": 2},
-    "failover": {"to_tasty": ["$SPX", "$VIX", "SPY", "QQQ", "$NDX"],
+    "failover": {"to_tasty": ["$SPX", "$VIX", "SPY", "QQQ"],
                  "failback_after_min": 15, "max_switches_per_session": 2},
     "shadow": {"compare_every_sec": 60},
     "runtime": {"work_queue_max": 64, "health_queue_max": 256},
@@ -132,3 +133,15 @@ def tasty_name(symbol: str) -> str:
         if isinstance(name, str) and name:
             return name
     return symbol
+
+
+def option_roots(symbol: str):
+    """The option roots a symbol's tastytrade chain is built from (``$SPX`` ->
+    ``{"SPX", "SPXW"}``), or ``None`` for every root the chain lists. A root
+    Schwab's own chain does not carry must not reach the gamma numbers."""
+    got = load().get("roots")
+    raw = got.get(symbol) if isinstance(got, dict) else None
+    if raw is None and not isinstance(got, dict):
+        raw = DEFAULTS["roots"].get(symbol)
+    roots = _symbols(raw)
+    return set(roots) if roots else None

@@ -22,7 +22,7 @@ def _cfg(monkeypatch, **tables):
 def test_missing_file_gives_defaults(monkeypatch):
     monkeypatch.setattr(fc, "load", lambda: {})
     assert fc.mode() == "off"
-    assert fc.section("tasty")["sessions"] == 2
+    assert fc.section("tasty")["sessions"] == 3
     assert fc.owner_of("XLE") == "tastytrade"   # the built-in assignment
 
 
@@ -99,7 +99,29 @@ def test_an_unknown_table_is_empty():
 
 
 def test_failover_to_tasty_lists_the_shipped_symbols():
-    assert fc.failover_to_tasty() == ["$SPX", "$VIX", "SPY", "QQQ", "$NDX"]
+    assert fc.failover_to_tasty() == ["$SPX", "$VIX", "SPY", "QQQ"]
+
+
+def test_ndx_is_not_on_standby():
+    """Decided 2026-12-18: $NDX's chain does not fit the standby's room."""
+    assert "$NDX" not in fc.failover_to_tasty()
+
+
+def test_option_roots_shipped_for_spx_only():
+    assert fc.option_roots("$SPX") == {"SPX", "SPXW"}
+    assert fc.option_roots("SPY") is None
+    assert fc.option_roots("$NDX") is None
+
+
+def test_option_roots_empty_list_means_every_root(monkeypatch):
+    _cfg(monkeypatch, roots={"$SPX": []})
+    assert fc.option_roots("$SPX") is None
+
+
+def test_option_roots_follow_the_file(monkeypatch):
+    _cfg(monkeypatch, roots={"$NDX": ["NDX", "NDXP", 7]})
+    assert fc.option_roots("$NDX") == {"NDX", "NDXP"}
+    assert fc.option_roots("$SPX") is None
 
 
 def test_failover_to_tasty_drops_non_strings(monkeypatch):
