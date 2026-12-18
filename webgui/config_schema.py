@@ -3381,6 +3381,9 @@ _FEEDS = ConfigFile(
                   "From 17:00 Central to the end of the night.",
                   kind="int", unit="minutes", min=1, max=60),
             Field("futures.night_end", "Night ends", "Central time.", kind="time"),
+            Field("futures.settle_time", "Options settle at",
+                  "Central time. From then on the day's expiring /ES and /NQ "
+                  "options leave the chain.", kind="time"),
             Field("futures.stale_sec", "Refuse a futures chain older than",
                   "A /ES or /NQ chain is answered only while the future has "
                   "sent something within this long; past it the answer is a "

@@ -5,7 +5,8 @@ the held band, or refused with a 503 and a plain reason.
 """
 import json
 import sys
-from datetime import date
+from datetime import date, datetime, time
+from zoneinfo import ZoneInfo
 from pathlib import Path
 
 import pytest
@@ -24,6 +25,7 @@ FIX = Path(__file__).parent / "fixtures" / "tasty"
 TODAY = date(2026, 12, 18)
 NESTED = json.loads((FIX / "nested_futures_ES.json").read_text())
 INSTR = json.loads((FIX / "instruments_futures_ES.json").read_text())
+CT = ZoneInfo("America/Chicago")
 STREAMER = "/ESH27:XCME"
 PRICE = 7370.0
 
@@ -37,14 +39,18 @@ class FEnv(Env):
 
     def __init__(self, monkeypatch, mode="shadow", gamma="collect", **tables):
         self.instr_calls = []
+        self.nested_payload = NESTED
         self.fut_nested = []
         super().__init__(monkeypatch, mode, **{**futures_cfg(gamma), **tables})
         self.rt.subs._get_nested = self._nested
         self.rt._get_instruments = self._instruments
+        self.ct_time = time(10, 0)
+        self.rt._now_ct = lambda: datetime.combine(
+            self.rt._today(), self.ct_time, tzinfo=CT)
 
     def _nested(self, name):
         self.fut_nested.append(name)
-        return NESTED
+        return self.nested_payload
 
     def _instruments(self, symbol):
         self.instr_calls.append(symbol)
@@ -338,3 +344,163 @@ def test_gateway_unused_fixture_sanity():
     # the Schwab fake in Env is a real answer for equities (guard the helpers)
     assert FakeGateway(served=ms.Served("miss", 0.0, data=schwab_chain())).chains(
         {}, "t").data["status"] == "SUCCESS"
+
+
+# -- fix round 1 --------------------------------------------------------------
+
+def test_futures_do_not_count_against_tasty_health(monkeypatch):
+    env = FEnv(monkeypatch, "on", gamma="off", **{})
+    env.rt.tick_once()                       # equities held, fresh
+    fill_now = env.clock()
+    for sym in ("XLE",):
+        env.feed.book.apply("Trade", {"eventSymbol": sym, "price": 100.0,
+                                      "dayVolume": 1}, fill_now)
+    monkeypatch.setattr(fc, "load", lambda: {
+        **fc.DEFAULTS, "mode": "on", **futures_cfg("collect")})
+    env.rt.tick_once()                       # /ES subscribed, no event yet
+    assert "/ES" in env.rt.subs.symbols()
+    assert "/ES" not in env.rt.newest_events()
+    assert env.pushes == []
+    assert not env.rt.tasty_health.down(env.clock())
+
+
+def test_held_quotes_skip_futures(monkeypatch):
+    env = FEnv(monkeypatch, "on")
+    env.warm_up()
+    held, _ = env.rt._held_quotes(["/ES"], env.clock(), 5.0)
+    assert held == {}
+
+
+def _at(env, day, hh, mm):
+    env.rt._today = lambda: day
+    env.ct_time = time(hh, mm)
+
+
+def _expiries(chain):
+    return {k.split(":")[0] for k in chain["callExpDateMap"]}
+
+
+def test_expiry_day_contract_gone_after_settlement(monkeypatch):
+    env = FEnv(monkeypatch)
+    env.nested_payload = _with_same_day_expiry()
+    env.warm_up()                                       # Friday 10:00
+    ex = {c.expiration for c in env.rt.subs.contracts("/ES")}
+    assert TODAY in ex                                  # fixture has today's
+    assert TODAY.isoformat() in _expiries(_es(env).data)
+    env.ct_time = time(15, 30)
+    env.price()
+    env.rt.tick_once()
+    got = _es(env).data
+    assert TODAY.isoformat() not in _expiries(got) and got["callExpDateMap"]
+
+
+def test_after_the_session_rolls_the_next_trading_day_is_today(monkeypatch):
+    env = FEnv(monkeypatch)
+    env.nested_payload = _with_same_day_expiry()
+    env.warm_up()
+    env.ct_time = time(17, 30)                          # Friday evening
+    env.price()
+    env.rt.tick_once()                                  # re-cut for Monday
+    env.rt.tick_once()
+    now = env.clock()
+    for c in env.rt.subs.contracts("/ES"):
+        s = c.streamer_symbol
+        env.feed.book.apply("Quote", {"eventSymbol": s, "bidPrice": 5.0,
+                                      "askPrice": 5.5}, now)
+        env.feed.book.apply("Summary", {"eventSymbol": s, "openInterest": 1,
+                                        "prevDayClosePrice": 5.0}, now)
+        env.feed.book.apply("Greeks", {
+            "eventSymbol": s, "price": 5.2, "volatility": 0.2, "delta": 0.5,
+            "gamma": 0.001, "theta": -1.0, "vega": 2.0, "rho": 0.1}, now)
+    keys = list(_es(env).data["callExpDateMap"])
+    assert all(k.split(":")[0] >= "2026-12-21" for k in keys)
+    monday = [k for k in keys if k.startswith("2026-12-21")]
+    assert monday and monday[0].endswith(":0")          # DTE 0 on Monday
+
+
+def test_expiration_date_is_zone_aware_at_settle_time(monkeypatch):
+    env = FEnv(monkeypatch)
+    env.nested_payload = _with_same_day_expiry()
+    env.warm_up()
+    dates = {}
+    for k, strikes in _es(env).data["callExpDateMap"].items():
+        row = next(iter(strikes.values()))[0]
+        dates[k.split(":")[0]] = row["expirationDate"]
+    winter = dates["2026-12-18"]
+    assert winter == "2026-12-18T21:00:00.000+00:00"    # 15:00 CST
+    import tasty_chain
+    july = tasty_chain.parse_nested(
+        {"data": {"items": [{"underlying-symbol": "/ESU6", "expirations": [{
+            "expiration-date": "2026-07-17", "strikes": [{
+                "strike-price": "1", "call": "X C",
+                "call-streamer-symbol": "./XC"}]}]}]}})[0]
+    row = tasty_chain._contract_row(
+        july,
+        {"Greeks": {"price": 1, "volatility": 0.2, "delta": 0.5,
+                    "gamma": 0.1, "theta": -1, "vega": 1}},
+        7000.0, date(2026, 7, 1), 50.0, settle_time=time(15, 0))
+    assert row["expirationDate"].endswith("T20:00:00.000+00:00")  # 15:00 CDT only for a July expiry
+
+
+def test_equity_expiration_date_unchanged():
+    import tasty_chain
+    c = tasty_chain.parse_nested(
+        {"data": {"items": [{"underlying-symbol": "X", "expirations": [{
+            "expiration-date": "2026-07-17", "strikes": [{
+                "strike-price": "1", "call": "X C", "call-streamer-symbol": ".XC"}]}]}]}})[0]
+    row = tasty_chain._contract_row(
+        c, {"Greeks": {"price": 1, "volatility": 0.2, "delta": 0.5,
+                       "gamma": 0.1, "theta": -1, "vega": 1}}, 10.0,
+        date(2026, 7, 1))
+    assert row["expirationDate"] == "2026-07-17T21:00:00.000+00:00"
+
+
+def test_settle_time_comes_from_config(monkeypatch):
+    env = FEnv(monkeypatch, futures={**fc.DEFAULTS["futures"],
+                                     "gamma": "collect", "settle_time": "11:00"})
+    env.nested_payload = _with_same_day_expiry()
+    env.ct_time = time(11, 30)
+    env.warm_up()
+    assert TODAY.isoformat() not in _expiries(_es(env).data)
+
+
+def test_instruments_failure_backs_off_and_resets(monkeypatch):
+    env = FEnv(monkeypatch)
+    calls = []
+
+    def boom(symbol):
+        calls.append(symbol)
+        raise RuntimeError("futures instruments HTTP 401")
+
+    env.rt._get_instruments = boom
+    env.rt.tasty_health.down = lambda now: False    # the clock jumps here
+    for _ in range(5):
+        env.rt.tick_once()                    # same clock: inside the wait
+    assert calls.count("/ES") == 1
+    env.clock.t += 61
+    env.rt.tick_once()
+    assert calls.count("/ES") == 2
+    env.clock.t += 61                         # wait is now 120
+    env.rt.tick_once()
+    assert calls.count("/ES") == 2
+    env.clock.t += 60
+    env.rt.tick_once()
+    assert calls.count("/ES") == 3
+    assert _degrade.counts().get("feeds", 0) == 0
+    env.rt._get_instruments = env._instruments
+    env.clock.t += 5000
+    env.rt.tick_once()
+    assert env.rt.state()["futures"]["/ES"]["state"] == "waiting"
+    assert env.rt._instr_fail.get("/ES") is None
+
+
+def _with_same_day_expiry():
+    """The fixture's Friday-18th weekly is on the back contract; put it on
+    the front one, as a real Friday weekly is."""
+    import copy
+    p = copy.deepcopy(NESTED)
+    for it in p["data"]["option-chains"]:
+        for e in it["expirations"]:
+            if e["expiration-date"] == "2026-12-18":
+                e["underlying-symbol"] = "/ESH7"
+    return p

@@ -131,7 +131,7 @@ class ChainSubscriptions:
         st = self._get(symbol)
         return st.centre if st else None
 
-    def ensure_futures(self, symbol, today, front, price):
+    def ensure_futures(self, symbol, today, front, price, settled_on=None):
         """Subscribe a future's own events always and, once ``price`` is a
         finite number above 0, its options inside ``band_pct`` of the price
         over the window, on the normal connections. Re-cut when the day or the
@@ -179,7 +179,8 @@ class ChainSubscriptions:
                 if not pool:
                     return self._failed(symbol, "NoContracts")
             lo, hi = px * (1 - band / 100.0), px * (1 + band / 100.0)
-            cut = [c for c in pool if lo <= c.strike <= hi]
+            cut = [c for c in pool if lo <= c.strike <= hi
+                   and (settled_on is None or c.expiration > settled_on)]
             if not cut:
                 return self._failed(symbol, "NoStrikesInBand")
             want = {(t, front.streamer) for t in UNDERLYING_EVENTS}

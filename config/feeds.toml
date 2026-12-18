@@ -58,6 +58,7 @@ recentre_pct = 2                      # re-centre the held strikes when the futu
 day_interval_min = 1                  # minutes between futures gamma reads, 07:00 to 16:00 Central
 night_interval_min = 5                # minutes between reads overnight, 17:00 to night_end
 night_end = "07:00"                   # Central time the night cadence ends and the day cadence starts
+settle_time = "15:00"                # Central time /ES and /NQ options settle on their expiry day; after it that day's contracts leave the chain
 stale_sec = 60                        # a /ES or /NQ chain whose future has sent nothing for this long is refused, never served
 
 [window]

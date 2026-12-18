@@ -7,9 +7,12 @@ answer indistinguishable from it. ``interestRate`` is deliberately omitted
 """
 import math
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime, timezone
+from zoneinfo import ZoneInfo
 
 from shared import quotes
+
+_CT = ZoneInfo("America/Chicago")
 
 CONTRACT_FIELDS = (
     "putCall", "symbol", "description", "bid", "ask", "last", "mark",
@@ -87,7 +90,18 @@ def _exp_type(raw):
     return raw[:1].upper() if raw else "S"
 
 
-def _contract_row(c, row, underlying, today, multiplier=100.0):
+def _expiration_date(expiration, settle_time):
+    """Schwab's ``expirationDate`` text. Equity options: a fixed 21:00 UTC.
+    A future's option (``settle_time`` given): that Central time on the expiry
+    date, as UTC, so the offset follows daylight saving."""
+    if settle_time is None:
+        return expiration.isoformat() + "T21:00:00.000+00:00"
+    at = datetime.combine(expiration, settle_time, tzinfo=_CT)
+    return at.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000+00:00")
+
+
+def _contract_row(c, row, underlying, today, multiplier=100.0,
+                  settle_time=None):
     if not row:
         return None
     g = row.get("Greeks")
@@ -131,7 +145,7 @@ def _contract_row(c, row, underlying, today, multiplier=100.0):
         "timeValue": max(mark - intrinsic, 0.0),
         "theoreticalOptionValue": theo if theo is not None else mark,
         "strikePrice": c.strike,
-        "expirationDate": c.expiration.isoformat() + "T21:00:00.000+00:00",
+        "expirationDate": _expiration_date(c.expiration, settle_time),
         "daysToExpiration": dte,
         "expirationType": _exp_type(c.expiration_type),
         "multiplier": multiplier,
@@ -150,7 +164,7 @@ def _bound(params, key):
 
 
 def build_chain(symbol, params, contracts, book, *, underlying_streamer, today,
-                multiplier=100.0):
+                multiplier=100.0, settle_time=None, settled_on=None):
     params = params or {}
     urow = book.get(underlying_streamer) or {}
     uq, ut = urow.get("Quote") or {}, urow.get("Trade") or {}
@@ -168,10 +182,12 @@ def build_chain(symbol, params, contracts, book, *, underlying_streamer, today,
     for c in sorted(contracts, key=lambda c: (c.expiration, c.strike)):
         if ctype in ("CALL", "PUT") and c.put_call != ctype:
             continue
+        if settled_on is not None and c.expiration <= settled_on:
+            continue
         if (lo and c.expiration < lo) or (hi and c.expiration > hi):
             continue
         row = _contract_row(c, book.get(c.streamer_symbol), price, today,
-                            multiplier)
+                            multiplier, settle_time)
         if row is None:
             continue
         key = "%s:%d" % (c.expiration.isoformat(), (c.expiration - today).days)

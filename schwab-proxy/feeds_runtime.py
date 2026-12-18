@@ -23,7 +23,7 @@ import queue
 import threading
 import time
 from collections import deque
-from datetime import datetime
+from datetime import datetime, time as _dtime
 from urllib.parse import quote as _url_quote
 from zoneinfo import ZoneInfo
 
@@ -40,6 +40,7 @@ import tasty_chain
 import tasty_futures
 from services import _degrade
 from shared import feeds_config
+from shared import market_calendar
 from shared import quotes as _quotes
 from shared import symbols as _symbols
 from shared.numeric import finite, parsed_finite
@@ -296,7 +297,7 @@ class FeedsRuntime:
     def __init__(self, gateway, *, auth, feed, subs, router, schwab_health,
                  tasty_health, compare_every_sec, today, clock, notify,
                  fresh_sec=5.0, failure_dedupe_sec=1.0, submit=None,
-                 get_instruments=None):
+                 get_instruments=None, now_ct=None):
         self._gateway = gateway
         self.auth = auth
         self.feed = feed
@@ -317,6 +318,8 @@ class FeedsRuntime:
         self._lock = threading.Lock()
         self._get_instruments = get_instruments
         self._fronts = {}            # futures symbol -> (CT day, Front)
+        self._instr_fail = {}        # futures symbol -> (wait sec, retry at)
+        self._now_ct = now_ct or (lambda: datetime.now(CT))
         self._shadow = {}            # symbol -> result (with "at": monotonic)
         self._compared_at = {}       # symbol -> monotonic time of last compare
         self._warm = {}
@@ -386,17 +389,51 @@ class FeedsRuntime:
     # -- /ES and /NQ ---------------------------------------------------------
     def _front(self, symbol, today):
         """The front contract of ``symbol`` for the CT day ``today``: the
-        instruments are fetched once a day and the answer kept."""
+        instruments are fetched once a day and the answer kept. A failed
+        fetch is not asked again until its wait is over: 60 s, doubling up to
+        ``[tasty] nested_backoff_max_sec``; one success clears it."""
         with self._lock:
             got = self._fronts.get(symbol)
+            failed = self._instr_fail.get(symbol)
         if got is not None and got[0] == today:
             return got[1]
-        front = tasty_futures.front(
-            symbol, self._get_instruments(symbol), today)
+        if failed is not None and self._clock() < failed[1]:
+            return None
+        try:
+            payload = self._get_instruments(symbol)
+        except Exception as exc:  # noqa: BLE001 - an expected HTTP refusal
+            top = float(_floor1(
+                feeds_config.section("tasty")["nested_backoff_max_sec"], 1800))
+            wait = (chain_subscriptions.FAIL_BACKOFF_SEC if failed is None
+                    else min(failed[0] * 2.0, top))
+            with self._lock:
+                self._instr_fail[symbol] = (wait, self._clock() + wait)
+            # the message names a status only, never a token or a body
+            log.warning("futures instruments for %s unavailable (%s); next "
+                        "try in %.0f s", symbol, str(exc)[:80], wait)
+            return None
+        with self._lock:
+            self._instr_fail.pop(symbol, None)
+        front = tasty_futures.front(symbol, payload, today)
         if front is not None:
             with self._lock:
                 self._fronts[symbol] = (today, front)
         return front
+
+    def _futures_day(self):
+        """``(session date, settled_on, settle_time)`` for futures now: the
+        trading date the Globex moment belongs to (rolls at 17:00 Central), the
+        expiry date whose options have settled (the Central date from the
+        settle time on, else None) and the settle time itself."""
+        ct = self._now_ct()
+        sec = feeds_config.section("futures")
+        try:
+            hh, mm = str(sec["settle_time"]).split(":")
+            settle = _dtime(int(hh), int(mm))
+        except (KeyError, ValueError, TypeError):
+            settle = _dtime(15, 0)
+        settled_on = ct.date() if ct.time() >= settle else None
+        return market_calendar.futures_session_date(ct), settled_on, settle
 
     def _tick_futures(self):
         """Hold (or release) the futures' bands. Never raises."""
@@ -412,6 +449,7 @@ class FeedsRuntime:
             if self.tasty_health.down(self._clock()):
                 return
             today = self._today()
+            session, settled_on, _settle = self._futures_day()
             for sym in symbols:
                 try:
                     front = self._front(sym, today)
@@ -419,7 +457,8 @@ class FeedsRuntime:
                         continue
                     price = tasty_futures.live_price(
                         self.feed.book.get(front.streamer))
-                    self.subs.ensure_futures(sym, today, front, price)
+                    self.subs.ensure_futures(sym, session, front, price,
+                                             settled_on=settled_on)
                 except Exception as exc:  # noqa: BLE001 - one symbol's failure is counted
                     log.warning("futures %s not kept: %s", sym,
                                 type(exc).__name__)
@@ -441,10 +480,11 @@ class FeedsRuntime:
         if feeds_config.mode() not in ("shadow", "on"):
             refuse("the tastytrade feed is off")
         today = self._today()
+        session, settled_on, settle = self._futures_day()
         with self._lock:
             got = self._fronts.get(symbol)
         front = got[1] if got is not None and got[0] == today else None
-        if front is None or not self.subs.serving(symbol, front, today):
+        if front is None or not self.subs.serving(symbol, front, session):
             refuse("not warm: today's strikes are not held yet")
         newest = self.feed.book.newest([front.streamer])
         limit = float(feeds_config.section("futures")["stale_sec"])
@@ -453,8 +493,9 @@ class FeedsRuntime:
                    % int(limit))
         chain = tasty_chain.build_chain(
             symbol, params, self.subs.contracts(symbol), self.feed.book,
-            underlying_streamer=front.streamer, today=today,
-            multiplier=front.multiplier)
+            underlying_streamer=front.streamer, today=session,
+            multiplier=front.multiplier, settle_time=settle,
+            settled_on=settled_on)
         if chain is None:
             refuse("not warm: no price for the future yet")
         return market_store.Served(
@@ -462,6 +503,7 @@ class FeedsRuntime:
 
     def _futures_state(self):
         today = self._today()
+        session = self._futures_day()[0]
         held = set(self.subs.symbols())
         off = (feeds_config.futures_gamma() == "off"
                or feeds_config.mode() not in ("shadow", "on"))
@@ -474,7 +516,7 @@ class FeedsRuntime:
                 out[sym] = {"state": "off", "centre": None, "contracts": 0,
                             "front": None}
                 continue
-            if front is not None and self.subs.serving(sym, front, today):
+            if front is not None and self.subs.serving(sym, front, session):
                 st = "subscribed"
             elif sym in held:
                 st = "waiting"
@@ -499,8 +541,12 @@ class FeedsRuntime:
         """``{symbol: newest monotonic event time of its underlying}`` for
         every symbol held; what TastyHealth calls stale or missing."""
         book = self.feed.book
+        # A future is not an equity the router owns: it has its own
+        # staleness gate (``[futures] stale_sec``) and must not make
+        # tastytrade look dead before its first event arrives.
+        futures = set(_symbols.futures_gamma_symbols())
         return {s: book.newest([self.subs.underlying_streamer(s)])
-                for s in self.subs.symbols()}
+                for s in self.subs.symbols() if s not in futures}
 
     # -- chains ------------------------------------------------------------
     def chains(self, params, caller, max_age):
@@ -704,10 +750,11 @@ class FeedsRuntime:
         """``({symbol: Schwab-shaped entry}, age of the oldest)`` for the
         symbols whose underlying's newest event is within ``limit`` seconds."""
         have = set(self.subs.symbols())
+        futures = set(_symbols.futures_gamma_symbols())
         book = self.feed.book
         out, oldest = {}, 0.0
         for s in symbols:
-            if s not in have:
+            if s not in have or s in futures:
                 continue
             name = self.subs.underlying_streamer(s)
             newest = book.newest([name])
