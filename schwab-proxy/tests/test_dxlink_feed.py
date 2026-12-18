@@ -1,0 +1,260 @@
+import asyncio
+import json
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+import dxlink_feed as dx  # noqa: E402
+
+
+class FakeSocket:
+    """Answers the handshake like the real server; tests push FEED_DATA etc."""
+
+    def __init__(self, auto=True):
+        self.sent = []
+        self.inbox = asyncio.Queue()
+        self.closed = False
+        self.auto = auto
+
+    async def send(self, text):
+        msg = json.loads(text)
+        self.sent.append(msg)
+        if not self.auto:
+            return
+        kind = msg["type"]
+        if kind == "SETUP":
+            self.push({"type": "SETUP", "channel": 0})
+            self.push({"type": "AUTH_STATE", "channel": 0, "state": "UNAUTHORIZED"})
+        elif kind == "AUTH":
+            self.push({"type": "AUTH_STATE", "channel": 0, "state": "AUTHORIZED"})
+        elif kind == "CHANNEL_REQUEST":
+            self.push({"type": "CHANNEL_OPENED", "channel": 1})
+        elif kind == "FEED_SETUP":
+            self.push({"type": "FEED_CONFIG", "channel": 1})
+
+    def push(self, msg):
+        self.inbox.put_nowait(json.dumps(msg))
+
+    def drop(self):
+        self.inbox.put_nowait(ConnectionError("gone"))
+
+    async def recv(self):
+        item = await self.inbox.get()
+        if isinstance(item, Exception):
+            raise item
+        return item
+
+    async def close(self):
+        self.closed = True
+
+    def types(self):
+        return [m["type"] for m in self.sent]
+
+
+class FakeAuth:
+    def __init__(self, tokens=None):
+        self.calls = []
+        self.tokens = tokens
+
+    def quote_token(self, force=False):
+        self.calls.append(force)
+        if self.tokens is not None:
+            if not self.tokens:
+                return None
+            return self.tokens.pop(0)
+        return ("tok", "wss://example.invalid/realtime")
+
+
+def make_connect(sockets):
+    made = []
+
+    async def connect(url):
+        s = sockets.pop(0) if sockets else FakeSocket()
+        made.append(s)
+        return s
+
+    connect.made = made
+    return connect
+
+
+async def until(pred, timeout=1.0):
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        if pred():
+            return True
+        await asyncio.sleep(0.005)
+    return pred()
+
+
+def build(connect, auth=None, cap=100, **kw):
+    book = dx.LiveBook()
+    ledger = dx.SubscriptionLedger(cap)
+    kw.setdefault("backoff_start", 0.01)
+    kw.setdefault("keepalive_sec", 30)
+    s = dx.DxlinkSession(0, auth or FakeAuth(), book, ledger, connect=connect, **kw)
+    return s, book, ledger
+
+
+def test_handshake_order():
+    async def go():
+        sock = FakeSocket()
+        s, _, ledger = build(make_connect([sock]))
+        ledger.add(0, [("Quote", ".SPXW261218C6000")])
+        t = asyncio.ensure_future(s.run())
+        assert await until(lambda: s.connected)
+        t.cancel()
+        types = sock.types()
+        assert types == ["SETUP", "AUTH", "CHANNEL_REQUEST", "FEED_SETUP",
+                         "FEED_SUBSCRIPTION"]
+        assert sock.sent[0]["version"] == "0.1-DXF-JS/0.3.0"
+        assert sock.sent[1]["token"] == "tok"
+        assert sock.sent[2]["parameters"] == {"contract": "AUTO"}
+        assert sock.sent[3]["acceptDataFormat"] == "COMPACT"
+        assert sock.sent[3]["acceptEventFields"]["Greeks"][0] == "eventType"
+        assert sock.sent[4]["add"] == [{"type": "Quote", "symbol": ".SPXW261218C6000"}]
+    asyncio.run(go())
+
+
+def test_compact_feed_data_decodes_two_events():
+    async def go():
+        sock = FakeSocket()
+        s, book, _ = build(make_connect([sock]), clock=lambda: 42.0)
+        t = asyncio.ensure_future(s.run())
+        assert await until(lambda: s.connected)
+        sock.push({"type": "FEED_DATA", "channel": 1, "data": [
+            "Quote", ["Quote", "A", 1.5, 1.7, 10, 12, "Quote", "B", 2.0, 2.2, 3, 4]]})
+        sock.push({"type": "FEED_DATA", "channel": 1, "data": [
+            "Trade", ["Trade", "A", 1.6, 100, 2],
+            "Summary", ["Summary", "A", 55, 1, 2, 0.5, 1.1]]})
+        assert await until(lambda: book.get("A") and "Summary" in book.get("A"))
+        t.cancel()
+        a = book.get("A")
+        assert a["Quote"]["bidPrice"] == 1.5 and a["Quote"]["askSize"] == 12
+        assert a["Trade"]["dayVolume"] == 100
+        assert a["Summary"]["openInterest"] == 55
+        assert a["at"]["Quote"] == 42.0
+        assert book.get("B")["Quote"]["askPrice"] == 2.2
+        assert book.newest(["A", "B", "Z"]) == 42.0
+        assert book.newest(["Z"]) is None
+        assert s.last_event_at == 42.0
+    asyncio.run(go())
+
+
+def test_nan_fields_stored_as_none():
+    ev = dx.decode_feed_data(["Greeks", ["Greeks", "X", "NaN", 0.2, -0.4, "Infinity",
+                                          float("nan"), 0.1, 0.2]])
+    f = ev[0][1]
+    assert f["price"] is None and f["volatility"] == 0.2 and f["delta"] == -0.4
+    assert f["gamma"] is None and f["theta"] is None and f["vega"] == 0.2
+
+
+def test_ledger_refuses_past_cap():
+    led = dx.SubscriptionLedger(2)
+    got = led.add(0, [("Quote", "a"), ("Quote", "b"), ("Quote", "c")])
+    assert got == [("Quote", "a"), ("Quote", "b")]
+    assert led.used(0) == 2
+    assert led.add(0, [("Quote", "a")]) == [("Quote", "a")]
+    led.remove(0, [("Quote", "a")])
+    assert led.used(0) == 1
+    assert led.used(3) == 0
+
+
+def test_keepalive_sent():
+    async def go():
+        sock = FakeSocket()
+        s, _, _ = build(make_connect([sock]), keepalive_sec=0.01)
+        t = asyncio.ensure_future(s.run())
+        assert await until(lambda: sock.types().count("KEEPALIVE") >= 2)
+        t.cancel()
+        assert {"type": "KEEPALIVE", "channel": 0} in sock.sent
+    asyncio.run(go())
+
+
+def test_unauthorized_reauths_and_resubscribes():
+    async def go():
+        first, second = FakeSocket(), FakeSocket()
+        auth = FakeAuth()
+        s, book, ledger = build(make_connect([first, second]), auth=auth)
+        ledger.add(0, [("Greeks", "A")])
+        t = asyncio.ensure_future(s.run())
+        assert await until(lambda: s.connected)
+        first.push({"type": "FEED_DATA", "channel": 1, "data": [
+            "Quote", ["Quote", "A", 1, 2, 3, 4]]})
+        assert await until(lambda: book.get("A") is not None)
+        first.push({"type": "AUTH_STATE", "channel": 0, "state": "UNAUTHORIZED"})
+        assert await until(lambda: "FEED_SUBSCRIPTION" in second.types())
+        t.cancel()
+        assert auth.calls == [False, True]
+        assert second.sent[-1]["add"] == [{"type": "Greeks", "symbol": "A"}]
+        assert book.get("A")["Quote"]["bidPrice"] == 1
+    asyncio.run(go())
+
+
+def test_disconnect_reconnects_with_backoff():
+    async def go():
+        first, second = FakeSocket(), FakeSocket()
+        sleeps = []
+
+        async def fake_sleep(d):
+            sleeps.append(d)
+            await asyncio.sleep(0)
+
+        # keepalive uses the same sleep: make it block so only backoff is recorded
+        s, _, ledger = build(make_connect([first, second]), sleep=fake_sleep,
+                             keepalive_sec=0, backoff_start=1.0)
+        ledger.add(0, [("Quote", "A")])
+        t = asyncio.ensure_future(s.run())
+        assert await until(lambda: s.connected)
+        first.drop()
+        assert await until(lambda: "FEED_SUBSCRIPTION" in second.types())
+        t.cancel()
+        assert 1.0 in sleeps
+        assert first.closed
+    asyncio.run(go())
+
+
+def test_no_token_waits_backoff_without_spinning():
+    async def go():
+        auth = FakeAuth(tokens=[])
+        sleeps = []
+
+        async def fake_sleep(d):
+            sleeps.append(d)
+            await asyncio.sleep(0.01)
+
+        s, _, _ = build(make_connect([]), auth=auth, sleep=fake_sleep,
+                        backoff_start=1.0, backoff_max=4.0)
+        t = asyncio.ensure_future(s.run())
+        await asyncio.sleep(0.15)
+        t.cancel()
+        assert sleeps[:4] == [1.0, 2.0, 4.0, 4.0]
+        assert len(auth.calls) <= len(sleeps) + 1
+    asyncio.run(go())
+
+
+def test_feed_splits_normal_and_reserve_and_caps():
+    sockets = [FakeSocket() for _ in range(5)]
+    feed = dx.DxlinkFeed(FakeAuth(), 2, 3, connect=make_connect(sockets),
+                         backoff_start=0.01)
+    feed.start()
+    try:
+        items = [("Quote", f"S{i}") for i in range(8)]
+        got = feed.subscribe(items)
+        assert len(got) == 6  # 2 sessions x cap 3
+        assert feed.subscribe(items[:1]) == items[:1]  # already held
+        res = feed.subscribe([("Quote", "R1")], reserve=True)
+        assert res == [("Quote", "R1")]
+        st = feed.state()
+        used = {r["id"]: r["used"] for r in st["sessions"]}
+        assert used[0] == 3 and used[1] == 3 and sum(used[i] for i in (2, 3, 4)) == 1
+        end = time.monotonic() + 1
+        while time.monotonic() < end and not feed.state()["connected"]:
+            time.sleep(0.01)
+        assert feed.state()["connected"]
+        feed.unsubscribe([("Quote", "S0")])
+        assert feed.state()["sessions"][0]["used"] + feed.state()["sessions"][1]["used"] == 5
+    finally:
+        feed.stop()
+    assert feed.subscribe([("Quote", "x")]) == []
