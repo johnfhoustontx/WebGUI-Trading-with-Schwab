@@ -5211,7 +5211,8 @@ def build_matrix(scan_day, flow_cooldowns, today, session_date, now_ts):
             raw, {k: v for k, v in scan_counts.items() if k not in fut},
             {k: v for k, v in alert_counts.items() if k not in fut}, now_ts,
             eth_symbols=_matrix_eth_symbols(),
-            mins_to_close=_mc.mins_to_close(_dt.datetime.now(_mc.CT))), fut, fsess)
+            mins_to_close=_mc.mins_to_close(_dt.datetime.now(_mc.CT))), fut, fsess,
+            _fm.newest_reads(gh, fut))
         rows.sort(key=lambda r: r["hotness"], reverse=True)
         # Dollar-weighted market-wide net call/put PREMIUM skew over the same raw
         # blobs (never a future's) — a market-money read for the sentiment tiles.

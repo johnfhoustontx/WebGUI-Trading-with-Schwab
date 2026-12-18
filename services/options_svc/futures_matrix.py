@@ -63,17 +63,55 @@ def session_and_bounds(now, d=None):
     return d, (int(start.timestamp()), int(end.timestamp()) - 1)
 
 
-def blank_flow(rows, futures, sessions=None) -> list:
-    """``rows`` with each futures row's flow and premium fields set to None, and
+def newest_reads(gh, futures) -> dict:
+    """``{symbol: unix seconds}`` of each future's newest ``gex`` row (None when
+    it has none), on a read-only connection of its own. Never raises: an
+    unreadable store is no read, which the Desk shows as stale."""
+    out = dict.fromkeys(futures)
+    if not futures:
+        return out
+    try:
+        conn = gh.connect(read_only=True)
+    except Exception:
+        return out
+    try:
+        for sym in futures:
+            row = conn.execute("SELECT MAX(ts) FROM snapshots WHERE symbol = ? "
+                               "AND view = 'gex'", (sym,)).fetchone()
+            out[sym] = int(row[0]) if row and row[0] is not None else None
+    except Exception:
+        pass
+    finally:
+        conn.close()
+    return out
+
+
+def walls_stale_sec() -> int:
+    """``[futures] stale_walls_min`` in seconds: past it the Desk hides a
+    future's walls. Read per matrix build (no restart)."""
+    try:
+        return max(1, int(feeds_config.section("futures")["stale_walls_min"])) * 60
+    except (KeyError, TypeError, ValueError):
+        return 600
+
+
+def blank_flow(rows, futures, sessions=None, reads=None) -> list:
+    """``rows`` with each futures row's flow and premium fields set to None,
     ``futures_session``: the session the row was read over (``sessions``,
-    ``{symbol: date}``), which over a weekend is the last one with rows."""
-    names, sessions = set(futures), sessions or {}
+    ``{symbol: date}``), which over a weekend is the last one with rows, and
+    the row's own freshness: ``snapshot_ts`` (its newest read, ``reads``) and
+    ``walls_stale_sec``. The Desk judges a future's walls on those, because
+    overnight the shared $SPX-keyed flag is stale while the future trades."""
+    names, sessions, reads = set(futures), sessions or {}, reads or {}
+    limit = walls_stale_sec() if names else None
     for row in rows:
         sym = row.get("symbol")
         if sym in names:
             row.update(dict.fromkeys(FLOW_FIELDS))
             d = sessions.get(sym)
             row["futures_session"] = d.isoformat() if d is not None else None
+            row["snapshot_ts"] = reads.get(sym)
+            row["walls_stale_sec"] = limit
     return rows
 
 

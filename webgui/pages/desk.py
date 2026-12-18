@@ -160,6 +160,21 @@ def _session_note(row, now):
     return "" if shown == current else shown.strftime("%b ") + str(shown.day)
 
 
+def _row_stale(row, stale, now):
+    """Whether one row's walls are too old to show. An equity row, and a
+    futures row published before rows carried their own reads, follow the
+    shared ``stale`` flag ($SPX's collection). A future that carries
+    ``snapshot_ts`` (its newest gamma read, unix seconds) is judged on that
+    against its ``walls_stale_sec`` (``[futures] stale_walls_min``): overnight
+    the index is stale while the future trades."""
+    if "snapshot_ts" not in row:
+        return bool(stale)
+    ts, limit = _finite(row.get("snapshot_ts")), _finite(row.get("walls_stale_sec"))
+    if ts is None or limit is None:
+        return True
+    return now.timestamp() - ts > limit
+
+
 def dealer_rows(matrix_view, stale, now=None):
     """Dealer-positioning rows for ``DESK_SYMBOLS``, in that order.
 
@@ -185,7 +200,8 @@ def dealer_rows(matrix_view, stale, now=None):
             continue
         spot, flip = _finite(r.get("spot")), _finite(r.get("flip"))
         net_gex = _finite(r.get("net_gex"))
-        show_walls = _walls_trustworthy(net_gex, stale)
+        row_stale = _row_stale(r, stale, now)
+        show_walls = _walls_trustworthy(net_gex, row_stale)
         call_wall = _finite(r.get("call_wall")) if show_walls else None
         put_wall = _finite(r.get("put_wall")) if show_walls else None
         side, dist = _flip_read(spot, flip)
@@ -201,7 +217,7 @@ def dealer_rows(matrix_view, stale, now=None):
             "net_gex": net_gex,
             "regime_word": regime_word(r.get("gex_regime")),
             "structure": structure_positions(spot, flip, put_wall, call_wall),
-            "stale": bool(stale),
+            "stale": row_stale,
             "session_note": _session_note(r, now),
         })
     return out

@@ -80,3 +80,41 @@ def test_session_date_shown_only_when_not_current():
     assert by["/ES"]["session_note"] == "Dec 18"
     assert by["/NQ"]["session_note"] == ""
     assert by["SPY"]["session_note"] == ""
+
+
+# -- final review fix 3: a future's walls are judged on its own reads -------
+
+_CT = mc.CT
+NIGHT = datetime(2026, 12, 17, 22, 0, tzinfo=_CT)   # $SPX stale, /ES trading
+
+
+def _fut(ts_age_sec, **over):
+    return _futures_row("/ES", snapshot_ts=int(NIGHT.timestamp()) - ts_age_sec,
+                        walls_stale_sec=600, **over)
+
+
+def test_overnight_future_keeps_its_walls_while_the_index_is_stale():
+    view = {"rows": [_row("$SPX"), _fut(120)]}
+    rows = {r["symbol"]: r for r in d.dealer_rows(view, True, now=NIGHT)}
+    assert rows["$SPX"]["call_wall"] is None and rows["$SPX"]["stale"] is True
+    assert rows["/ES"]["call_wall"] == 105.0 and rows["/ES"]["put_wall"] == 95.0
+    assert rows["/ES"]["stale"] is False
+
+
+def test_a_future_older_than_its_threshold_hides_its_walls():
+    view = {"rows": [_row("$SPX"), _fut(601)]}
+    rows = {r["symbol"]: r for r in d.dealer_rows(view, False, now=NIGHT)}
+    assert rows["$SPX"]["call_wall"] == 105.0
+    assert rows["/ES"]["call_wall"] is None and rows["/ES"]["stale"] is True
+
+
+def test_a_future_with_no_reads_hides_its_walls():
+    view = {"rows": [_futures_row("/ES", snapshot_ts=None, walls_stale_sec=600)]}
+    (row,) = d.dealer_rows(view, False, now=NIGHT)
+    assert row["call_wall"] is None and row["stale"] is True
+
+
+def test_a_row_from_before_the_fix_follows_the_shared_flag():
+    view = {"rows": [_futures_row("/ES")]}
+    assert d.dealer_rows(view, False, now=NIGHT)[0]["call_wall"] == 105.0
+    assert d.dealer_rows(view, True, now=NIGHT)[0]["call_wall"] is None
