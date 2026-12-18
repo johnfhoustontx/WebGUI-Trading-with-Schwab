@@ -28,7 +28,21 @@ def _floor1(value, default):
         return default
 
 
+class _Call:
+    """Failure and backoff bookkeeping for one kind of call."""
+
+    def __init__(self):
+        self.failures = 0
+        self.reason = None
+        self.backoff = 0.0
+        self.retry_at = 0.0
+
+
 class TastyAuth:
+    """Two locks: ``_http`` serialises refreshes (held across the HTTP call);
+    ``_lock`` only guards the fields and is never held across HTTP, so
+    ``state()`` never waits on a slow refresh."""
+
     def __init__(self, client_id, client_secret, refresh_token, *, post=None,
                  get=None, clock=time.monotonic, backoff_max_min=60,
                  alarm_after=3):
@@ -40,15 +54,13 @@ class TastyAuth:
         self._clock = clock
         self._max_backoff = _floor1(backoff_max_min, 60) * 60.0
         self._alarm_after = _floor1(alarm_after, 3)
+        self._http = threading.Lock()
         self._lock = threading.Lock()
         self._access = None
         self._access_at = 0.0
         self._quote = None          # (token, url)
         self._quote_at = 0.0
-        self._failures = 0
-        self._reason = None
-        self._backoff = 0.0
-        self._retry_at = 0.0
+        self._calls = {"access": _Call(), "quote": _Call()}
 
     @classmethod
     def from_env(cls, **kw):
@@ -59,25 +71,29 @@ class TastyAuth:
             return None
         return cls(cid, sec, ref, **kw)
 
-    # -- backoff -----------------------------------------------------------
-    def _blocked(self):
-        return self._failures > 0 and self._clock() < self._retry_at
+    # -- backoff (each helper takes self._lock itself) ----------------------
+    def _blocked(self, name):
+        with self._lock:
+            c = self._calls[name]
+            return c.failures > 0 and self._clock() < c.retry_at
 
-    def _fail(self, what, reason):
-        self._failures += 1
-        self._reason = reason
-        self._backoff = (BACKOFF_START_SEC if self._backoff <= 0
-                         else min(self._backoff * 2, self._max_backoff))
-        self._backoff = min(self._backoff, self._max_backoff)
-        self._retry_at = self._clock() + self._backoff
+    def _fail(self, name, what, reason):
+        with self._lock:
+            c = self._calls[name]
+            c.failures += 1
+            c.reason = reason
+            c.backoff = (BACKOFF_START_SEC if c.backoff <= 0
+                         else min(c.backoff * 2, self._max_backoff))
+            c.backoff = min(c.backoff, self._max_backoff)
+            c.retry_at = self._clock() + c.backoff
+            n, b = c.failures, int(c.backoff)
         log.warning("tastytrade %s failed (%s); failures=%d, next try in %ds",
-                    what, reason, self._failures, int(self._backoff))
+                    what, reason, n, b)
 
-    def _succeed(self):
-        self._failures = 0
-        self._reason = None
-        self._backoff = 0.0
-        self._retry_at = 0.0
+    def _succeed(self, name):
+        with self._lock:
+            c = self._calls[name]
+            c.failures, c.reason, c.backoff, c.retry_at = 0, None, 0.0, 0.0
 
     # -- calls -------------------------------------------------------------
     def _headers(self, extra=None):
@@ -86,9 +102,19 @@ class TastyAuth:
             h.update(extra)
         return h
 
-    def _refresh_access(self):
-        """Caller holds the lock. Returns the token or None."""
-        if self._blocked():
+    def _cached_access(self):
+        with self._lock:
+            if (self._access
+                    and self._clock() - self._access_at < ACCESS_RENEW_SEC):
+                return self._access
+        return None
+
+    def _access_http(self):
+        """Caller holds ``_http``. Returns the token or None."""
+        tok = self._cached_access()
+        if tok:
+            return tok
+        if self._blocked("access"):
             return None
         try:
             r = self._post(
@@ -99,37 +125,45 @@ class TastyAuth:
                 headers=self._headers({"Content-Type": "application/json"}),
                 timeout=HTTP_TIMEOUT_SEC)
             if not 200 <= r.status_code < 300:
-                self._fail("token refresh", f"HTTP {r.status_code}")
+                self._fail("access", "token refresh", f"HTTP {r.status_code}")
                 return None
             tok = (r.json() or {}).get("access_token")
         except Exception as exc:
-            self._fail("token refresh", type(exc).__name__)
+            self._fail("access", "token refresh", type(exc).__name__)
             return None
         if not tok or not isinstance(tok, str):
-            self._fail("token refresh", "no access token in response")
+            self._fail("access", "token refresh", "no access token in response")
             return None
-        self._access, self._access_at = tok, self._clock()
-        self._succeed()
+        with self._lock:
+            self._access, self._access_at = tok, self._clock()
+        self._succeed("access")
         return tok
 
-    def _access_locked(self):
-        if (self._access
-                and self._clock() - self._access_at < ACCESS_RENEW_SEC):
-            return self._access
-        return self._refresh_access()
-
     def access_token(self):
-        with self._lock:
-            return self._access_locked()
+        tok = self._cached_access()
+        if tok:
+            return tok
+        with self._http:
+            return self._access_http()
 
     def quote_token(self, force=False):
-        with self._lock:
-            if (not force and self._quote
-                    and self._clock() - self._quote_at < QUOTE_RENEW_SEC):
-                return self._quote
-            if self._blocked():
+        def cached():
+            with self._lock:
+                if (not force and self._quote
+                        and self._clock() - self._quote_at < QUOTE_RENEW_SEC):
+                    return self._quote
+            return None
+
+        hit = cached()
+        if hit:
+            return hit
+        with self._http:
+            hit = cached()
+            if hit:
+                return hit
+            if self._blocked("quote"):
                 return None
-            access = self._access_locked()
+            access = self._access_http()
             if not access:
                 return None
             try:
@@ -138,26 +172,36 @@ class TastyAuth:
                     headers=self._headers(
                         {"Authorization": "Bearer " + access}),
                     timeout=HTTP_TIMEOUT_SEC)
+                if r.status_code == 401:
+                    with self._lock:       # the access token is stale
+                        self._access = None
                 if not 200 <= r.status_code < 300:
-                    self._fail("quote token", f"HTTP {r.status_code}")
+                    self._fail("quote", "quote token", f"HTTP {r.status_code}")
                     return None
                 data = (r.json() or {}).get("data") or {}
                 tok, url = data.get("token"), data.get("dxlink-url")
             except Exception as exc:
-                self._fail("quote token", type(exc).__name__)
+                self._fail("quote", "quote token", type(exc).__name__)
                 return None
             if not tok or not url:
-                self._fail("quote token", "no quote token in response")
+                self._fail("quote", "quote token",
+                           "no quote token in response")
                 return None
-            self._quote, self._quote_at = (tok, url), self._clock()
-            self._succeed()
+            with self._lock:
+                self._quote, self._quote_at = (tok, url), self._clock()
+            self._succeed("quote")
             return self._quote
 
     def state(self):
         with self._lock:
-            ok = self._failures < self._alarm_after
-            wait = max(0.0, self._retry_at - self._clock()) if self._failures else 0.0
-            return {"ok": ok,
-                    "reason": None if ok else self._reason,
-                    "failures": self._failures,
+            now = self._clock()
+            bad = [(n, c) for n, c in self._calls.items()
+                   if c.failures >= self._alarm_after]
+            failing = [c for c in self._calls.values() if c.failures]
+            wait = max((max(0.0, c.retry_at - now) for c in failing),
+                       default=0.0)
+            return {"ok": not bad,
+                    "reason": ("; ".join(f"{n}: {c.reason}" for n, c in bad)
+                               if bad else None),
+                    "failures": max((c.failures for c in failing), default=0),
                     "next_try_in_sec": float(wait)}

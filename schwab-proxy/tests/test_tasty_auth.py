@@ -130,19 +130,18 @@ def test_backoff_capped_at_max():
         clock.t += 100000
     assert auth.state()["failures"] == 6
     auth.access_token()
-    assert auth.state()["next_try_in_sec"] <= 240
+    assert auth.state()["next_try_in_sec"] == 240
 
 
 def test_alarm_after_three_failures():
     auth, net, clock = make()
     net.post_status = 401
-    for i in range(3):
-        assert auth.state()["ok"] is True or i >= 3
+    for n in (1, 2, 3):
         auth.access_token()
         clock.t += 100000
+        assert auth.state()["ok"] is (n < 3)
     st = auth.state()
-    assert st["ok"] is False
-    assert st["reason"] and "401" in st["reason"]
+    assert st["reason"] and "401" in st["reason"] and "access" in st["reason"]
     assert st["failures"] == 3
 
 
@@ -216,3 +215,48 @@ def test_fresh_state_is_ok(n):
     auth, _, _ = make()
     assert auth.state() == {"ok": True, "reason": None, "failures": 0,
                             "next_try_in_sec": 0.0}
+
+
+def test_state_does_not_wait_for_a_slow_refresh():
+    import threading
+    import time
+    gate, started = threading.Event(), threading.Event()
+    net = Net()
+    real = net.post
+
+    def slow_post(*a, **k):
+        started.set()
+        gate.wait(10)
+        return real(*a, **k)
+
+    auth = ta.TastyAuth("cid", SECRET, REFRESH, post=slow_post, get=net.get)
+    t = threading.Thread(target=auth.access_token)
+    t.start()
+    assert started.wait(5)
+    t0 = time.monotonic()
+    st = auth.state()
+    assert time.monotonic() - t0 < 0.5 and st["ok"] is True
+    gate.set()
+    t.join(5)
+
+
+def test_quote_failures_not_reset_by_access_success():
+    auth, net, clock = make()
+    net.get_status = 500
+    for _ in range(3):
+        assert auth.quote_token() is None
+        clock.t += 100000      # access token expires and is refreshed each time
+    st = auth.state()
+    assert st["ok"] is False and "quote" in st["reason"]
+    assert st["failures"] == 3
+
+
+def test_quote_401_drops_access_token():
+    auth, net, clock = make()
+    net.get_status = 401
+    assert auth.quote_token() is None
+    assert len(net.posts) == 1
+    clock.t += 61              # past the quote backoff, access still fresh
+    net.get_status = 200
+    assert auth.quote_token() == (QUOTE, URL)
+    assert len(net.posts) == 2  # access token was refreshed
