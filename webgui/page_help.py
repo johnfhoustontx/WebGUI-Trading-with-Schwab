@@ -830,6 +830,14 @@ accelerate price.
   nothing else changes, where does the positioning build by the close?"* — a
   **baseline, not a forecast**, and it is recomputed every minute. It is not
   shown before the open, after the close, or on a day the market is shut.
+- **/ES and /NQ** — when the futures are switched on, they sit in the symbol
+  list after $SPX and $NDX. Their options trade nearly around the clock, so the
+  heat map covers the **Globex session**, 17:00 to 16:00 Central, on one axis,
+  with no projected afternoon. Only strikes within the **band shown above the
+  chart** of the price are kept. They have no traded premium or expiry term
+  data, so the panels built on those say so instead of showing zeros. On a
+  weekend or holiday the page shows the last session that has data and names its
+  date.
 - **Value** — what each bar and each cell holds. **Net** is calls minus puts.
   **Calls** and **Puts** show one side alone. **Size** is calls **plus** puts,
   coloured by which way the strike leans, and the bars split into a call bar and

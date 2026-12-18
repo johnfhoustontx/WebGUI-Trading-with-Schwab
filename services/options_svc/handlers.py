@@ -1828,7 +1828,14 @@ def _gamma_snapshot_or_empty(symbol) -> dict:
     blank screen and one labelled SPY showing $SPX."""
     snap = compute.gamma_snapshot(symbol)
     if snap is None:
-        return {"symbol": symbol, "spot": None, "dte": None, "views": {}, "term": {}}
+        snap = {"symbol": symbol, "spot": None, "dte": None, "views": {}, "term": {}}
+    from services.options_svc import futures_matrix
+    from shared import feeds_config
+    if futures_matrix.is_future(symbol):
+        # What the page words its note from: how far from the price the strikes
+        # are kept, and which feed they came from. An equity payload gets neither.
+        snap = {**snap, "banded_pct": feeds_config.section("futures")["band_pct"],
+                "feed": "tastytrade"}
     return snap
 
 

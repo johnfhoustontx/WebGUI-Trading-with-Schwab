@@ -37,6 +37,7 @@ from shared import gamma_heat_config as _heat_cfg  # Tier-1 allow-listed: config
 from shared import public_gamma as _pg  # Tier-1 allow-listed: config + validator
 from shared import symbols as _symbols
 from . import flow_panels as _fx
+from . import gamma_futures as _gf
 from . import gamma_oi as _oi
 from . import gamma_heat as _heat
 from . import gamma_ridge as _ridge
@@ -3421,6 +3422,7 @@ def render(symbol: str | None = None, view: str | None = None,
             # every slot taken, or outside market hours (public_status_text).
             pub_line = (ui.label("").classes(f"text-xs {MUTED}")
                         if _public else None)
+            fut_note = ui.label("").classes(f"text-xs {MUTED}")   # a future's band
 
     # --- Net Prem controls (this view only) ---------------------------------
     # Shown/hidden as one block by _sync_np_controls, the same way the Bar-size
@@ -3818,6 +3820,7 @@ def render(symbol: str | None = None, view: str | None = None,
         The Highcharts elements persist across repaints and are updated in place
         (via _set_figure / _set_chart) so the charts don't flicker."""
         under.paint(view_toggle.value, state["snap"], state.get("hist"), heat.value.value)
+        _gf.paint_note(fut_note, state["snap"], view_toggle.value)
         if view_toggle.value == "Net Prem":
             # Handled BEFORE the no-snapshot early return: this view is
             # symbol-INDEPENDENT (it reads its own cache key), so it must paint
@@ -3841,6 +3844,11 @@ def render(symbol: str | None = None, view: str | None = None,
 
         view = view_toggle.value
         spot = snap.get("spot")
+        if _gf.hides_view(snap, view):      # no flow or term data for a future
+            chart_msg.text = _gf.unavailable_text(snap, view)
+            chart_msg.set_visibility(True)
+            _set_summary("")
+            return
         if view == _oi.VIEW:
             # One fragment, like Flow: the strike by expiry map and its ladder.
             html, mdl = _oi.panel(snap.get("term"), spot, snap.get("symbol"), "oimap")
@@ -3928,7 +3936,7 @@ def render(symbol: str | None = None, view: str | None = None,
             _hedge = snap.get("hedge_history") or []
             _cats = heatmap_categories(rows, forward)
             _col_ts = [r[0] for r in rows]
-            _has_hedge = bool(hedge_points(_hedge, _col_ts))
+            _has_hedge = bool(hedge_points(_hedge, _col_ts)) and not _gf.is_future(snap)
             if _has_hedge:
                 _set_figure(hedge_plot,
                             hedge_figure(_hedge, _cats, col_ts=_col_ts))

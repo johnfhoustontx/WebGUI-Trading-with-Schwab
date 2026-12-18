@@ -563,3 +563,20 @@ def test_one_definition_of_a_future():
     for sym in ("/ES", "/NQ", "/ZZ", "SPY", "$SPX"):
         assert gamma_incremental._is_future((sym, "GEX")) == futures_matrix.is_future(sym), sym
     assert futures_matrix.is_future("/ZZ") is False
+
+
+def test_a_futures_snapshot_carries_its_band_and_feed(monkeypatch, mode):
+    mode("show")
+    snap = {"symbol": "/ES", "spot": 6000.0, "views": {}, "term": {},
+            "futures_session": "2026-12-18"}
+    monkeypatch.setattr(handlers.compute, "gamma_snapshot", lambda s, **kw: dict(snap))
+    out = handlers._gamma_snapshot_or_empty("/ES")
+    assert out["banded_pct"] == feeds_config.section("futures")["band_pct"]
+    assert out["feed"] == "tastytrade"
+
+
+def test_an_equity_snapshot_is_unchanged(monkeypatch, mode):
+    mode("show")
+    snap = {"symbol": "SPY", "spot": 600.0, "views": {}, "term": {}}
+    monkeypatch.setattr(handlers.compute, "gamma_snapshot", lambda s, **kw: dict(snap))
+    assert handlers._gamma_snapshot_or_empty("SPY") == snap
