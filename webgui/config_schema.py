@@ -3271,6 +3271,77 @@ _MARKETDATA = ConfigFile(
 )
 
 # ─────────────────────────────────────────────────────────────────────────────
+# Market-data feeds — config/feeds.toml
+# ─────────────────────────────────────────────────────────────────────────────
+_FEEDS = ConfigFile(
+    name="feeds.toml", title="Market-data feeds", icon="swap_horiz",
+    summary="Which symbols the proxy gets from tastytrade instead of Schwab, "
+            "and when it moves a symbol from one feed to the other. Changes "
+            "apply at once.",
+    restart=(),
+    caution="Leave the mode off to take every symbol from Schwab, as before. "
+            "Shadow reads tastytrade and compares it without using it.",
+    sections=(
+        Section("Mode", "", (
+            Field("mode", "Mode",
+                  "Off takes every symbol from Schwab. Shadow still takes "
+                  "everything from Schwab and compares tastytrade with it. On "
+                  "serves the symbols below from tastytrade.",
+                  kind="choice", choices=("off", "shadow", "on")),
+        )),
+        Section("Symbols from tastytrade", "", (
+            Field("assign.tastytrade", "Symbols served from tastytrade",
+                  "Every other symbol stays on Schwab.", kind="symbols"),
+        )),
+        Section("tastytrade names",
+                "A symbol's name where tastytrade spells it differently. A "
+                "symbol not listed here has the same name on both.", (
+            Field("symbols.*", "tastytrade name", "", kind="text"),
+        )),
+        Section("tastytrade connection", "", (
+            Field("tasty.sessions", "Streaming connections",
+                  "Never more than 5.", kind="int", min=1, max=5),
+            Field("tasty.max_subscriptions_per_session",
+                  "Most symbols streamed on one connection",
+                  "Never more than 25,000.", kind="int", min=100, max=25000),
+            Field("tasty.fresh_sec", "Oldest quote treated as fresh",
+                  "", **_SEC, max=300),
+            Field("tasty.auth_backoff_max_min", "Longest wait between sign-in tries",
+                  "", kind="int", unit="minutes", min=1, max=1440),
+            Field("tasty.auth_failures_alarm", "Failed sign-ins before an alarm",
+                  "", kind="int", min=1, max=20),
+        )),
+        Section("Expiry window", "", (
+            Field("window.days", "Days of expiries held per symbol",
+                  "", kind="int", unit="days", min=1, max=60),
+        )),
+        Section("Feed health",
+                "When a feed counts as down, which moves its symbols to the "
+                "other feed.", (
+            Field("health.schwab_fail_streak", "Failed Schwab calls in a row",
+                  "This many in a row and Schwab counts as down.",
+                  kind="int", min=1, max=100),
+            Field("health.bad_greeks_pct", "Chain with unusable Greeks",
+                  "When this share of a chain has no usable Greeks, the feed "
+                  "counts as bad.", kind="int", unit="%", min=1, max=100),
+            Field("health.tasty_grace_sec", "Wait after tastytrade connects",
+                  "", **_SEC, max=600),
+            Field("health.tasty_stale_sec", "No data from tastytrade for",
+                  "This long and tastytrade counts as down.", **_SEC, max=600),
+        )),
+        Section("Failover", "", (
+            Field("failover.to_tasty", "Symbols moved to tastytrade when Schwab is down",
+                  "", kind="symbols"),
+            Field("failover.failback_after_min", "Healthy minutes before moving back",
+                  "", kind="int", unit="minutes", min=1, max=240),
+            Field("failover.max_switches_per_session", "Most moves in one session",
+                  "Stops a flapping feed from moving symbols back and forth.",
+                  kind="int", min=0, max=20),
+        )),
+    ),
+)
+
+# ─────────────────────────────────────────────────────────────────────────────
 # Queued commands — config/services.toml
 # ─────────────────────────────────────────────────────────────────────────────
 _COMMANDS = ConfigFile(
@@ -4728,7 +4799,7 @@ _XFEED = ConfigFile(
 PATTERNS = _pattern_files(PATTERN_SETTINGS_DIR, ConfigFile, Section, Field)
 
 FILES = (_COMMANDS, _SCANNER, _PAPER, _TRADE_MGMT, _FLOW, _NOTIFY, _LOGIN_PUSH, _TOS_ORDER, _LIVE_ORDERS, _SESSIONS, _SYMBOLS, _NEWS, _BLOG, _XFEED, _SECTORS, _MOMENTUM, _SENTIMENT,
-         _FINDER_PUBLIC, _LIVE_SITE, _RESCUE_PUBLIC, _TOOLS_PUBLIC, _GAMMA_PUBLIC, _GAMMA_HEAT, _GEX_ARCHIVE, _MODEL_HEALTH, _BACKUP, _STANDBY, _SOCIAL_CARDS, _META_POST, _FEED, _SCALP, _EDGE, _SWING_MODEL, _PATTERN_LAB, *PATTERNS, _LISTED_STOCKS, _COMMISSIONS, _MARKETDATA,
+         _FINDER_PUBLIC, _LIVE_SITE, _RESCUE_PUBLIC, _TOOLS_PUBLIC, _GAMMA_PUBLIC, _GAMMA_HEAT, _GEX_ARCHIVE, _MODEL_HEALTH, _BACKUP, _STANDBY, _SOCIAL_CARDS, _META_POST, _FEED, _SCALP, _EDGE, _SWING_MODEL, _PATTERN_LAB, *PATTERNS, _LISTED_STOCKS, _COMMISSIONS, _MARKETDATA, _FEEDS,
          _MARKET_READ, _ETF_HOLDINGS, _NEW_HIGHS, _MARKET_CHARTS, _OVERNIGHT, _PORTFOLIO, _BREADTH, _PORTS, _ENVS)
 EDITABLE = tuple(f for f in FILES if f.editable)
 BY_NAME = {f.name: f for f in FILES}

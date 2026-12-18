@@ -1,0 +1,129 @@
+"""Which market-data feed serves which symbol, from ``config/feeds.toml``.
+
+Read by ``schwab-proxy`` (the router) and anything that reports on it. Every
+accessor reads at CALL time, so a saved override applies without a restart.
+
+Missing file / bad TOML / missing key -> the built-in defaults, never a raise.
+"""
+import math
+
+from repo_paths import FEEDS_TOML
+from shared.config_toml import toml_loader
+
+MODES = ("off", "shadow", "on")
+
+OWNER_TASTY = "tastytrade"
+OWNER_SCHWAB = "schwab"
+
+DEFAULTS = {
+    "mode": "off",
+    "assign": {
+        "tastytrade": ["IWM", "DIA",
+                       "XLB", "XLC", "XLE", "XLF", "XLI", "XLK",
+                       "XLP", "XLRE", "XLU", "XLV", "XLY",
+                       "NVDA", "MSFT", "GOOGL", "AMZN", "META",
+                       "AAPL", "TSLA", "AVGO", "PLTR", "AMD"],
+    },
+    "symbols": {"$SPX": "SPX", "$NDX": "NDX", "$VIX": "VIX"},
+    "tasty": {"sessions": 2, "max_subscriptions_per_session": 20000,
+              "fresh_sec": 5, "auth_backoff_max_min": 60,
+              "auth_failures_alarm": 3},
+    "window": {"days": 7},
+    "health": {"schwab_fail_streak": 5, "bad_greeks_pct": 50,
+               "tasty_grace_sec": 60, "tasty_stale_sec": 30},
+    "failover": {"to_tasty": ["$SPX", "$VIX", "SPY", "QQQ", "$NDX"],
+                 "failback_after_min": 15, "max_switches_per_session": 2},
+}
+
+# Ceilings (and floors) applied whatever the file says. Code, not config: a
+# limit the same edit can raise is not a limit.
+#: tastytrade allows a handful of DXLink sessions per account.
+SESSIONS_MIN, SESSIONS_MAX = 1, 5
+#: tastytrade's own cap on streamed symbols per DXLink connection.
+SUBSCRIPTIONS_MAX = 25000
+
+load, reset = toml_loader(FEEDS_TOML, DEFAULTS, label="feeds.toml")
+
+
+def mode() -> str:
+    """``off`` / ``shadow`` / ``on``. Anything else is ``off``: a typo in this
+    file must never switch the second feed on."""
+    m = load().get("mode")
+    return m if isinstance(m, str) and m in MODES else "off"
+
+
+def _usable(value, default):
+    """``value`` if it is the same kind of thing as ``default`` and usable."""
+    if isinstance(default, bool):
+        return value if isinstance(value, bool) else default
+    if isinstance(default, (int, float)):
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            return default
+        try:
+            finite = math.isfinite(value)
+        except OverflowError:       # an int too large to be a float
+            return default
+        return value if finite and value >= 0 else default
+    if isinstance(default, list):
+        return value if isinstance(value, list) else default
+    if isinstance(default, str):
+        return value if isinstance(value, str) else default
+    return value
+
+
+def section(name: str) -> dict:
+    """One table of the file with every value checked against its default's
+    type, and the clamped ones held to their ceilings. A table an override
+    replaced with a scalar reads as the defaults."""
+    base = DEFAULTS.get(name)
+    if not isinstance(base, dict):
+        return {}
+    got = load().get(name)
+    if not isinstance(got, dict):
+        got = {}
+    out = {k: _usable(got.get(k, d), d) for k, d in base.items()}
+    if name == "tasty":
+        out["sessions"] = min(max(int(out["sessions"]), SESSIONS_MIN), SESSIONS_MAX)
+        out["max_subscriptions_per_session"] = min(
+            int(out["max_subscriptions_per_session"]), SUBSCRIPTIONS_MAX)
+    return out
+
+
+def _symbols(value) -> list:
+    """The non-empty strings of a list; anything else is no symbols."""
+    if not isinstance(value, list):
+        return []
+    return [s for s in value if isinstance(s, str) and s]
+
+
+def assigned_to_tasty() -> list:
+    """Every symbol an ``[assign] tastytrade`` list names."""
+    got = load().get("assign")
+    raw = got.get("tastytrade") if isinstance(got, dict) else None
+    if not isinstance(raw, list):
+        raw = DEFAULTS["assign"]["tastytrade"]
+    return _symbols(raw)
+
+
+def owner_of(symbol: str) -> str:
+    """``"tastytrade"`` for a symbol assigned to it, else ``"schwab"``. This is
+    the assignment only, not whether the second feed is switched on or healthy:
+    the router combines it with :func:`mode` and the feeds' health."""
+    return OWNER_TASTY if symbol in assigned_to_tasty() else OWNER_SCHWAB
+
+
+def failover_to_tasty() -> list:
+    """The symbols that move to tastytrade while Schwab is down."""
+    raw = section("failover")["to_tasty"]
+    return _symbols(raw)
+
+
+def tasty_name(symbol: str) -> str:
+    """tastytrade's name for a proxy symbol (``$SPX`` -> ``SPX``); the symbol
+    itself when ``[symbols]`` does not list it."""
+    got = load().get("symbols")
+    if isinstance(got, dict):
+        name = got.get(symbol)
+        if isinstance(name, str) and name:
+            return name
+    return symbol

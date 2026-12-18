@@ -1,0 +1,48 @@
+# Which market-data feed serves which symbol: Schwab (the default for every
+# symbol) or tastytrade's DXLink stream, which the proxy turns into Schwab's
+# own JSON shape. Read by the proxy on every request (shared/feeds_config.py).
+# Design: docs/plans/2026-12-18-dual-feed-market-data-design.md
+#
+# mode: off      - every symbol comes from Schwab, as before.
+#       shadow   - Schwab still serves everything; tastytrade is read and compared.
+#       on       - the symbols below are served from tastytrade.
+mode = "off"
+
+[assign]
+# Served from tastytrade when the mode is on. Every other symbol stays on
+# Schwab. This is config/symbols.toml [collection] broad + sectors + megacaps,
+# copied exactly (a test fails if the two drift).
+tastytrade = ["IWM", "DIA",
+              "XLB", "XLC", "XLE", "XLF", "XLI", "XLK",
+              "XLP", "XLRE", "XLU", "XLV", "XLY",
+              "NVDA", "MSFT", "GOOGL", "AMZN", "META",
+              "AAPL", "TSLA", "AVGO", "PLTR", "AMD"]
+
+[symbols]
+# The proxy's symbol -> tastytrade's name for it. A symbol not listed here is
+# the same on both.
+"$SPX" = "SPX"
+"$NDX" = "NDX"
+"$VIX" = "VIX"
+
+[tasty]
+sessions = 2                          # DXLink connections, 1 to 5
+max_subscriptions_per_session = 20000 # never above 25000
+fresh_sec = 5                         # a quote older than this is not fresh
+auth_backoff_max_min = 60             # longest wait between sign-in retries
+auth_failures_alarm = 3               # failed sign-ins in a row before an alarm
+
+[window]
+days = 7                              # expiry window held per symbol
+
+[health]
+schwab_fail_streak = 5                # failed Schwab calls in a row = Schwab down
+bad_greeks_pct = 50                   # % of a chain with unusable Greeks = bad
+tasty_grace_sec = 60                  # wait after a tastytrade connect
+tasty_stale_sec = 30                  # no data for this long = tastytrade down
+
+[failover]
+# Symbols moved to tastytrade while Schwab is down.
+to_tasty = ["$SPX", "$VIX", "SPY", "QQQ", "$NDX"]
+failback_after_min = 15               # minutes of a healthy feed before moving back
+max_switches_per_session = 2          # most moves in one session (stops flapping)

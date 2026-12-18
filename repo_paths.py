@@ -179,6 +179,8 @@ LISTED_STOCKS_CSV = OPTIONS_SCANNER / "data" / "us_listed_stocks_classification.
 LISTED_STOCKS_TOML = REPO_ROOT / "config" / "listed_stocks.toml"
 # The proxy's local market-data store and the collector cadence built on it.
 MARKETDATA_TOML = REPO_ROOT / "config" / "marketdata.toml"
+# Which market-data feed (Schwab or tastytrade) serves which symbol.
+FEEDS_TOML = REPO_ROOT / "config" / "feeds.toml"
 MARKET_READ_TOML = REPO_ROOT / "config" / "market_read.toml"
 # The Macro Board's ETF hover card: each fund's top holdings
 # (shared/etf_holdings_config.py). Read by market_svc on every refresh.
