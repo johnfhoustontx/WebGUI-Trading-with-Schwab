@@ -3,9 +3,13 @@
 A sibling of ``gamma`` so the page's size ceilings only fall. Pure: it reads the
 snapshot the service published and returns words; the page decides where they go.
 
-A future's snapshot carries ``futures_session`` (the Globex session shown, which
-over a weekend is the last one with rows) and ``banded_pct`` (how far from the
-price its strikes are kept). It has no flow, no premium ladder and no term
+A future's snapshot carries ``futures_session`` (the Globex session shown) and
+``banded_pct`` (how far from the price its strikes are kept). While the future
+is not trading (the 16:00-17:00 CT halt, a weekend, a holiday) the proxy refuses
+its chain, so ``options_svc`` publishes the last snapshot that built, unchanged
+(``handlers.futures_last_good_key``), and ``futures_session`` names that
+snapshot's session. After a Redis flush there is none to publish, and the page is
+blank until the future next trades. It has no flow, no premium ladder and no term
 grid, so the panels built from those say so instead of drawing zeros.
 """
 import datetime as _dt

@@ -1787,8 +1787,54 @@ def refresh_gamma(bus, symbol="$SPX") -> None:
     snapshot is already computed, so that write costs no chain fetch and no engine
     pass, and it keeps the public screen fresh on this path (the ``gamma_refresh``
     command and the startup seed) for free."""
-    _publish_gamma(bus, _gamma_snapshot_or_empty(symbol), symbol,
-                   targets=_gamma_targets(symbol))
+    snap = _futures_last_good(bus, symbol, _gamma_snapshot_or_empty(symbol))
+    _publish_gamma(bus, snap, symbol, targets=_gamma_targets(symbol))
+
+
+def futures_last_good_key(symbol):
+    """The key keeping a future's last snapshot that built, or None for any
+    symbol that is not one of ``shared.symbols.futures_gamma_symbols()``. Built
+    from the symbol WITHOUT its slash (``/ES`` -> ``...:ES``). Private: no
+    public screen reads it."""
+    from shared import symbols as _symbols
+    sym = str(symbol or "").strip().upper()
+    if sym not in _symbols.futures_gamma_symbols():
+        return None
+    return f"cache:options:gamma_futures_last:{sym.lstrip('/')}"
+
+
+def _futures_last_good(bus, symbol, snap) -> dict:
+    """A future's snapshot, kept or stood in for (Ruling I of the futures build).
+
+    The proxy refuses a futures chain whenever the future is not trading (the
+    16:00-17:00 halt, the weekend, a holiday), and a snapshot needs a chain to
+    build. So each one that builds is written to ``futures_last_good_key``
+    BEFORE ``_publish_gamma`` pops its history rows, and while the chain is
+    refused that copy is served unchanged, its ``futures_session`` naming the
+    session it shows. The gamma slot is never overwritten with an empty view
+    for a future that has one. Redis survives a service restart; after a Redis
+    flush the page is blank until the future next trades. Any other symbol
+    passes through untouched."""
+    key = futures_last_good_key(symbol)
+    if key is None:
+        return snap
+    if snap.get("views"):
+        try:
+            bus.cache_set(key, snap)
+        except Exception:
+            _degrade.degraded("options.futures_last_good", detail=symbol)
+        return snap
+    try:
+        env = bus.cache_get(key)
+    except Exception:
+        _degrade.degraded("options.futures_last_good", detail=symbol)
+        return snap
+    kept = env.payload if env is not None else None
+    if isinstance(kept, dict) and kept.get("views") and kept.get("symbol") == snap.get("symbol"):
+        log.info("gamma %s: chain refused; serving the last good snapshot "
+                 "(session %s)", symbol, kept.get("futures_session"))
+        return kept
+    return snap
 
 
 def refresh_gamma_published(bus, symbol) -> None:

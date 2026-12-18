@@ -837,8 +837,11 @@ accelerate price.
   above the chart (a percentage) of the future's price are kept. They are
   collected every minute from 07:00 to 16:00 Central, and every 5 minutes
   overnight from 17:00. A session runs from 17:00 Central to 16:00 Central the
-  next day, and the heat map draws all of it on one axis. Over a weekend or a
-  holiday the page shows the last session and names its date in that note. A
+  next day, and the heat map draws all of it on one axis. While the future is
+  not trading (the 16:00 to 17:00 halt, a weekend, a holiday) the page keeps the
+  last picture it built, as it stood when the future last traded, and names its
+  session in that note when it is not the current one. If the app's cache has
+  been cleared the page stays blank until the future trades again. A
   future has no flow, premium, open-interest change or expiry term data, so the
   panels built on those say so instead of showing zeros, and there is no
   projected afternoon.
