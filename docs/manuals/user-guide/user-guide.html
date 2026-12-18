@@ -885,7 +885,7 @@ structure · what should I act on · what is being said.</em></p>
 </tr>
 <tr>
 <td><strong>Dealer Positioning</strong></td>
-<td>One row each for <strong>$SPX, SPY, QQQ, $NDX</strong> — price, gamma flip and distance to it, call and put walls, net gamma, and a pins-or-runs chip</td>
+<td>One row each for <strong>$SPX, SPY, QQQ, $NDX</strong> — price, gamma flip and distance to it, call and put walls, net gamma, and a pins-or-runs chip. When futures gamma is switched on, six rows: <strong>$SPX, SPY, /ES, $NDX, QQQ, /NQ</strong>; a future shows when it was captured instead of a day change</td>
 </tr>
 <tr>
 <td><strong>Opportunity Board</strong></td>
@@ -1336,7 +1336,7 @@ taken in. Nothing here proposes a trade.</p>
 related measures.</p>
 <p><strong>Controls:</strong></p>
 <ul>
-<li>A <strong>Symbol</strong> dropdown (default <code>$SPX</code>; the list is the collected watchlist).</li>
+<li>A <strong>Symbol</strong> dropdown (default <code>$SPX</code>; the list is the collected watchlist, plus <strong>/ES</strong> and <strong>/NQ</strong> when futures gamma is switched on). A future shows the strikes within 5 % of its price, no Flow, Open Interest or Term data, and no projected afternoon; at the weekend it shows its last session.</li>
 <li><strong>Refresh</strong>, an <strong>Explain</strong> button, an <strong>Analyze</strong> button and a <strong>Briefings</strong>
   menu, all on the page's header line, plus a <strong>Next refresh</strong> countdown in the
   strip under the charts. Explain, Analyze and Briefings' items each open their

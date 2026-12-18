@@ -3300,7 +3300,16 @@ top-level <code>"feed": "tastytrade"</code>; the collector stores it in <code>ge
 feed can answer, the proxy still tries Schwab, then answers 503 (a Schwab 429 stays a 429).
 A <code>/chains</code> request is answered from tastytrade only with a <code>toDate</code> inside <code>[window] days</code>,
 no <code>strikeCount</code> and <code>range</code> absent or <code>ALL</code>.</p>
-<p><strong>Not built:</strong> futures chains (/ES, /NQ) are Part 2 and wait on the step-0 check.</p>
+<p><strong>Futures chains (<code>/chains?symbol=/ES</code> or <code>/NQ</code>).</strong> Served from tastytrade only; Schwab is
+never asked for a futures chain, whatever <code>mode</code> is. The front-month contract by
+expiration date, multiplier 50 (/ES) or 20 (/NQ), strikes within <code>[futures] band_pct</code> of the
+future over <code>[window] days</code>. The answer carries <code>"feed": "tastytrade"</code>; the underlying price
+is the future's own last trade. <strong>503 with a plain reason</strong> when <code>[futures] gamma</code> is <code>off</code>,
+when no band is held yet (cold), or when the future has sent nothing for <code>stale_sec</code>.
+⚠ Behaviour change: with <code>mode = "off"</code> a futures symbol used to go to Schwab (which has no
+futures chains); it now answers 503. Callers: <code>options_svc/futures_collect.py</code> only, under
+the caller name <code>futures_gamma</code>, off the one-minute poll's priority lane. The Status page's
+Data feeds block carries a futures line per symbol (<code>/health</code> <code>feeds.futures</code>: <code>state</code> <code>subscribed</code> / <code>waiting</code> / <code>not subscribed</code>, the band's <code>centre</code>, <code>contracts</code> held, the <code>front</code> contract).</p>
 <h2 id="local-market-data-store">Local market-data store</h2>
 <p><strong>File:</strong> <code>schwab-proxy/market_store.py</code>. <strong>Settings:</strong> <code>config/marketdata.toml</code>
 (Settings → Configuration → <em>Local market data</em>), read on every request, so a saved

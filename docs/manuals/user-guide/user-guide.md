@@ -657,7 +657,7 @@ structure · what should I act on · what is being said.*
 |-------|-------------------|
 | **Top strip** | Three gauges, each a half dial of five coloured segments with a needle: **Sentiment** (Bearish … Bullish), **Trend** (Strong Down … Strong Up) and **Momentum** (Falling Fast … Rising Fast). Then **Regime**: five panels (Balanced, Whipsaw, Trending, Breakout, Stressed) with the current one lit, and a lit Trending panel green when the trend is up, red when it is down and grey when no direction is named; the light sweeps across all five when the page opens and when the regime changes, then settles. The W and M pointers on Sentiment and Trend are the week and month readings; hover a tile for the reading in words and numbers. The countdown to the close (a half day's early close on a half day) or the next open is at the very top right of every page, beside the market pill: Overnight, Pre-market, Market open, Post-market or Market closed. After Overnight, Post-market and Market closed the pill adds what starts next and when (*Overnight 20:00*, *Pre-market 03:00*, *Ends 19:00*); in Pre-market and Market open it adds nothing, because the countdown already counts to that open or close |
 | **Overnight** | Shown from 20:00 to the open (Central), in the private app only: how far /ES, SPY and QQQ have moved since the close; whether the night's range is Quiet, Usual or Wide against the 20 nights before; and whether /ES has been Rising, Falling or Sideways. A wide night has tended to go before a wider day. Which way it moved has not told which way the day went |
-| **Dealer Positioning** | One row each for **$SPX, SPY, QQQ, $NDX** — price, gamma flip and distance to it, call and put walls, net gamma, and a pins-or-runs chip |
+| **Dealer Positioning** | One row each for **$SPX, SPY, QQQ, $NDX** — price, gamma flip and distance to it, call and put walls, net gamma, and a pins-or-runs chip. When futures gamma is switched on, six rows: **$SPX, SPY, /ES, $NDX, QQQ, /NQ**; a future shows when it was captured instead of a day change |
 | **Opportunity Board** | The six hottest names, with implied volatility and whether it is rising or falling, and a setup tag |
 | **Live Flow Alerts** | The newest unusual-options events. A row that names one contract can carry a bar under it: the estimated share of its volume that was bought (green), sold (red), or could not be told (grey) |
 | **Headlines** | The nine newest stories from Market News, one line each — time (Central), feed, and the headline, which opens the article in a new tab. **All headlines →** opens Market News. It sits beside Live Flow Alerts. How many it shows is a setting: **Settings → Configuration → Market news → Headlines on the Desk** |
@@ -1049,7 +1049,7 @@ related measures.
 
 **Controls:**
 
-- A **Symbol** dropdown (default `$SPX`; the list is the collected watchlist).
+- A **Symbol** dropdown (default `$SPX`; the list is the collected watchlist, plus **/ES** and **/NQ** when futures gamma is switched on). A future shows the strikes within 5 % of its price, no Flow, Open Interest or Term data, and no projected afternoon; at the weekend it shows its last session.
 - **Refresh**, an **Explain** button, an **Analyze** button and a **Briefings**
   menu, all on the page's header line, plus a **Next refresh** countdown in the
   strip under the charts. Explain, Analyze and Briefings' items each open their

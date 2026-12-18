@@ -298,9 +298,12 @@ was replaced by Bias and Signal on 2026-08-24.
 change, the **gamma flip** with the signed distance to it, the **call and put
 walls**, net gamma exposure, and a regime chip. The small bar shows where price
 sits *between the two walls*.
-/ES and /NQ follow the four once captures arrive, in the private app only. The frame stays
-four rows high, so scroll the panel to reach them. Under their price they say when the
-capture was taken instead of a day change, and their walls hide when that capture is old.
+With futures gamma on (`[futures] gamma = "show"`), the panel holds six rows in this order:
+**$SPX, SPY, /ES, $NDX, QQQ, /NQ** (each future beside its index and ETF; the list is
+`config/news.toml [desk] dealer_symbols`). With it off the panel is the four equity rows.
+A future has no day change, so under its price it says when its capture was taken, and its
+walls grey out when that capture is old. A future whose session is not the current one
+(a weekend, a holiday) shows the session date. The rows also appear on the public Desk.
 
 The chip reads **LONG GAMMA · PINS** or **SHORT GAMMA · RUNS**, and it is derived
 from price-versus-flip and nothing else. Net gamma exposure is shown beside it as a
@@ -1079,6 +1082,14 @@ pressure panel. And any time you are choosing strikes.
   resamples onto an even ladder to stop the heat map from banding; real strikes pass
   through untouched.
 - Off-hours the page shows the **last session**, not live data. The status line says so.
+- **/ES and /NQ (only when futures gamma is on).** They appear in the symbol list after
+  `$SPX` and `$NDX`. The strikes are those within 5 % of the future over the next 7 days (a
+  note under the chart says so), the options are valued at 50 (/ES) or 20 (/NQ) a point, and
+  the session runs 17:00 to 16:00 Central, so the page may show a session dated tomorrow
+  evening. The chain is read every minute by day and every 5 minutes overnight. The Flow,
+  Open Interest and Term panels say "no data for a future", and there is no projected
+  afternoon. Limits: CME's early-halt days are not modelled, and the dealer regime uses the
+  equity close for its time-of-day setups.
 - **Flow, Net Prem and Open Interest each carry their own caveats** — see
   [Net Premium & Flow](#net-premium-flow). The two that catch people out: Net Prem's group tabs filter the *tick-boxes*
   and not the chart, and Open Interest's columns are expirations, not time, so nothing

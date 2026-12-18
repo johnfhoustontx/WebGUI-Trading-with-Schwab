@@ -4,7 +4,30 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-18 (**Two market-data feeds: sized from the first check run. Still ships OFF.**)
+**Last updated:** 2026-12-18 (**/ES and /NQ gamma, from tastytrade's stream. Ships OFF (`[futures] gamma = "off"`).**)
+
+- **Proxy.** `/chains?symbol=/ES|/NQ` is served by tastytrade only (front month by expiration
+  date, multiplier 50 / 20, strikes within `band_pct` 5 % over 7 days, re-centred after a
+  `recentre_pct` move, settle at `settle_time`). 503 with a plain reason when off, cold or
+  stale. Behaviour change: with `mode = "off"` a futures symbol now answers 503 instead of
+  going to Schwab. Status shows futures lines.
+- **options_svc.** `futures_collect.py` on its own scheduler gate (every minute 07:00-16:00
+  Central, every 5 minutes 17:00 to 07:00, the Globex window of `[windows.futures_collection]`);
+  writes only gex/charm/dex/vanna, never premium, term, flow alerts, HIRO or the raw feed.
+- **Store.** A futures session is 17:00 to 16:00 Central, dated by the next trading day; the
+  purge and the Gamma Archive count futures by session and the archive waits for 16:00.
+- **Pages.** The matrix and the private Gamma list gain /ES and /NQ in `show`; the Dealer
+  Positioning page notes the band and the session date and says "no data for a future" for
+  flow, open interest and term; the Desk draws six dealer rows (`[desk] dealer_symbols`).
+  The public Opportunity and Desk screens show them too (operator-approved); the public
+  Gamma list never.
+- **Limits.** CME early-halt days are not modelled; a futures row's regime uses the equity
+  close for time-of-day setups; the write lock is shared with the equity collection by day
+  (timing logged); the Desk's Board height beside six rows is unmeasured.
+- Docs: config-files, webgui-routes, §14 of the runbook, and the Technical, API, Reference
+  and User guides.
+
+**Prior —** 2026-12-18 (**Two market-data feeds: sized from the first check run. Still ships OFF.**)
 
 - `tools/tasty_check.py` ran on vps2: sign-in works, and a futures option (/ES) streams
   Greeks, Quote, Summary and Trade, so Part 2 (/ES and /NQ gamma) can go ahead.

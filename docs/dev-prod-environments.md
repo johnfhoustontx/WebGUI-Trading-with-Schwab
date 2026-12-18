@@ -1937,8 +1937,8 @@ ssh vps2 'cd /home/administrator/dev && set -a; . ./.env; set +a; .venv/bin/pyth
 
 It proves option Greeks, Summary (open interest) and futures data arrive on your token,
 counts the subscriptions a 7-day every-strike window needs, and prints no secret. With
-`--record DIR` it saves sanitized responses as fixtures. Part 2 (futures gamma, /ES and
-/NQ) is **not built** and waits on this step's futures findings.
+`--record DIR` it saves sanitized responses as fixtures. Its futures findings cleared
+Part 2 (futures gamma), below.
 
 ### Rollout
 
@@ -1973,6 +1973,33 @@ turning the feed off.
    put the right one back and restart again. Schwab down cannot be forced safely on the one
    prod box; take the first real Schwab outage as the drill and read the Data feeds block
    through it. Pass: every moved symbol answered again within 3 minutes.
+
+### Futures gamma (/ES and /NQ)
+
+`config/feeds.toml [futures] gamma` ships `off`. Rollout, after the promote:
+
+1. The tastytrade feed must be running: `mode = "shadow"` or `"on"` (a futures chain is
+   built from the stream whichever it is; off → shadow needs the proxy restart above).
+   Schwab is never asked for a futures chain.
+2. Set `gamma = "collect"` (Settings → Configuration → Market-data feeds). The collector
+   builds and stores /ES and /NQ gamma (every minute 07:00-16:00 Central, every 5 minutes
+   17:00 to 07:00) and nothing is shown. Watch **Status → Data feeds** for the
+   `Futures /ES` and `Futures /NQ` lines (`subscribed`, a centre, contracts held) and the
+   journal for `futures gamma:` lines (one INFO timing line per poll; a WARNING when a
+   chain is refused).
+3. Compare a Globex week: the stored rows against TradingView or another source for the
+   walls and the flip, the poll timings against the minute (the `gex_history.db` write lock
+   is shared with the equity collection during the day), and the proxy's request counts
+   (`/stats/api_calls`) for 429s.
+4. Then `gamma = "show"`: /ES and /NQ join the Dealer Positioning list, the matrix, the
+   Desk (six dealer rows) and the public Opportunity and Desk screens. `collect` keeps the
+   data and hides it again.
+
+Known limits: CME early-halt days (Christmas Eve, the day after Thanksgiving, about 12:15
+Central) are not modelled; a futures row's dealer regime uses the equity close for its
+time-of-day setups; the Desk's Board panel height beside six dealer rows is unmeasured.
+The 24,000-subscription cap per connection covers the futures chains too: rerun
+`tools/tasty_check.py` after turning futures on.
 
 ### Things to know
 

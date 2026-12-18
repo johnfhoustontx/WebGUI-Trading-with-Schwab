@@ -408,8 +408,29 @@ nullable `feed` column (`NULL` means Schwab, otherwise `schwab` or `tastytrade`)
 the two feeds use different Greeks models. `gex_history_db.feed_clause(conn, feed)`
 filters by model. No study filters on it yet.
 
-**Not built yet.** Futures gamma (/ES, /NQ) is Part 2 and waits on the operator's step-0
-check (`tools/tasty_check.py`); until then no futures chain is served from tastytrade.
+**Futures gamma (/ES and /NQ).** `config/feeds.toml [futures] gamma` is `off` (ships),
+`collect` (build and store, show nothing) or `show` (also on the pages). Schwab is never
+asked for a futures chain: `/chains?symbol=/ES` is answered by tastytrade alone, and with
+`gamma` off, with no band held yet, or with the future silent for `stale_sec` (60) the
+proxy answers **503** with a plain reason (before this build, a futures symbol with
+`mode = "off"` went to Schwab; it no longer does).
+
+| What | Rule |
+|---|---|
+| Contract | the **front month** by expiration date; multiplier **50** for /ES and **20** for /NQ (an equity option is 100) |
+| Strikes held | within `band_pct` (5) % either side of the future, over the next 7 days (`[window] days`); the band is **re-centred** once the future has moved `recentre_pct` (2) % |
+| Expiry day | a contract expiring today leaves the chain from `settle_time` (15:00 Central) |
+| Cadence | every `day_interval_min` (1) minute from `night_end` (07:00) to 16:00 Central, every `night_interval_min` (5) minutes from 17:00 to `night_end`; none in the daily halt (16:00-17:00), the weekend or on a CME holiday (`config/sessions.toml [windows.futures_collection]`) |
+| Subscriptions | the two futures chains count against the same 24,000-per-connection cap as the equity symbols |
+| Written | only the `gex`, `charm`, `dex` and `vanna` views (`options_svc/futures_collect.py`). No premium, no term, no flow alerts, no HIRO, no bought/sold tally, and never the raw feed |
+| Session | a futures session runs **17:00 Central to 16:00 Central** and is dated by the **next trading day** (Sunday 17:00 to Monday 16:00 is Monday's). The 5-session purge and the Gamma Archive count futures by this session, and the archive waits for 16:00 |
+| Published | the matrix and the Gamma list gain /ES (after `$SPX`) and /NQ (after `$NDX`) only in `show`, and only while the equity collection window is closed; a weekend or holiday shows the last session that has rows |
+
+**Known limits.** CME's early-halt days (Christmas Eve, the day after Thanksgiving, about
+12:15 Central) are not modelled. A futures row's dealer regime takes its time-of-day setups
+from the equity close, not the future's. The `gex_history.db` write lock is shared by the
+futures and equity collections during the day; each poll logs its timing so the contention
+can be measured. The Desk's Board panel height beside six dealer rows is not yet measured.
 The request-path cost of serving a tastytrade chain is unmeasured: measure it in shadow
 and at the rollout.
 

@@ -1308,7 +1308,16 @@ feed can answer, the proxy still tries Schwab, then answers 503 (a Schwab 429 st
 A `/chains` request is answered from tastytrade only with a `toDate` inside `[window] days`,
 no `strikeCount` and `range` absent or `ALL`.
 
-**Not built:** futures chains (/ES, /NQ) are Part 2 and wait on the step-0 check.
+**Futures chains (`/chains?symbol=/ES` or `/NQ`).** Served from tastytrade only; Schwab is
+never asked for a futures chain, whatever `mode` is. The front-month contract by
+expiration date, multiplier 50 (/ES) or 20 (/NQ), strikes within `[futures] band_pct` of the
+future over `[window] days`. The answer carries `"feed": "tastytrade"`; the underlying price
+is the future's own last trade. **503 with a plain reason** when `[futures] gamma` is `off`,
+when no band is held yet (cold), or when the future has sent nothing for `stale_sec`.
+⚠ Behaviour change: with `mode = "off"` a futures symbol used to go to Schwab (which has no
+futures chains); it now answers 503. Callers: `options_svc/futures_collect.py` only, under
+the caller name `futures_gamma`, off the one-minute poll's priority lane. The Status page's
+Data feeds block carries a futures line per symbol (`/health` `feeds.futures`: `state` `subscribed` / `waiting` / `not subscribed`, the band's `centre`, `contracts` held, the `front` contract).
 
 ## Local market-data store
 

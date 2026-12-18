@@ -865,6 +865,7 @@ queue's slow lane; nothing that changes a paper book may be put there.
   commits. The raw feed re-derives stored minutes later, in one transaction with
   a cursor; a wall-clock read or a commit there breaks replay
   ([raw feed design](docs/plans/2026-10-14-raw-feed-and-catch-up-design.md)).
+- **Futures gamma** (`[futures] gamma`, ships off): a /ES or /NQ session is 17:00 CT to 16:00 CT dated by the NEXT trading day (`market_calendar.futures_session_date`), never the calendar day; the futures collector writes only gex/charm/dex/vanna and never the raw feed; and the proxy serves a futures chain from tastytrade alone (503 when off), never Schwab.
 - A STOCK leg counts 100-share LOTS; go through `leg_editor.legs_ready`; only the
   Calculator offers the stock structures; a Finder covered call must never gain a
   Paper button.

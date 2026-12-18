@@ -33,7 +33,7 @@ as the four questions a session opens with, in order: **top strip** (clock ·
 Day/Week/Month **Sentiment** and **Trend** rings · **Bias** + **Signal** ·
 Market Regime word · honest freshness indicator — a **$VIX quote until
 2026-08-24**, when it gave way to the two band tiles and took `cache:options:header`
-off the page's poll batch with it, that view having had no other reader here) → **Dealer Positioning** (`$SPX`/`SPY`/`QQQ`/`$NDX`:
+off the page's poll batch with it, that view having had no other reader here) → **Dealer Positioning** (`$SPX`/`SPY`/`QQQ`/`$NDX`, or six rows with `[futures] gamma = "show"`: `config/news.toml [desk] dealer_symbols`, default `$SPX, SPY, /ES, $NDX, QQQ, /NQ`, read through `shared/news_config.desk_dealer_symbols()`; a row the matrix does not carry takes no space, a future's row notes its session date when that is not the current one (`futures_session`), the public Desk draws them too;
 spot + day %, gamma flip + signed distance, a positioned-div **structure bar**, call
 and put walls, net GEX, and a pins-or-runs chip) → **Opportunity Board** (top
 `BOARD_ROWS_N` by hotness, with ATM IV **and its direction**, and a setup tag) →
@@ -687,6 +687,8 @@ line. Design: [`2026-09-17-signal-persistence-design.md`](plans/2026-09-17-signa
 
 ## `/options/matrix`
 
+**Futures rows (2026-12-18).** With `[futures] gamma = "show"` the matrix gains /ES (after `$SPX`) and /NQ (after `$NDX`), built by `options_svc/futures_matrix.py` and published only while the equity collection window is closed. A futures row has no flow, premium or alert-count fields (they are absent, never zero); the 30-second Schwab spot overlay skips futures; a weekend or holiday falls back to the last session with rows. The public Opportunity screen shows them too (the operator approved tastytrade data appearing publicly); the public Gamma list never does.
+
 Opportunity Board (**NEW 2026-07-20** — a **main-menu (left-rail) item directly under the Options group** (`main.OPTIONS_RAIL`, standalone page, NOT an Options tab-strip entry): at-a-glance **sortable grid of every watchlist stock** (~45 symbols = `collection_symbols()` minus `$VIX`), one row/symbol — Ticker/Spot/Day %/**Intraday trend**/**Call+Put flow acceleration**/P/C ratio/Net premium $M/**GEX regime**/# Signals/# Flow alerts/**Buy-Neutral-Sell** flow composite/**Hotness** (default sort, hottest first). Pure Tier-1 reader of **`cache:options:matrix`** (`webgui/pages/options/matrix.py`, version-polls ~2 s, in-place sortable `ui.table`, Tailwind-first colored cells) published by a new `options_svc` aggregator — pure `services/options_svc/matrix.py` (trend/accel/composite/hotness) + `compute.build_matrix` over `gex_history.db` (`load_flow_series` + cheap `latest_flip`) + per-symbol counts from `scan_day` (signals) + the **uncapped** `flow_alert_cooldowns` seen-map (flow alerts — not the capped `flow_alerts` rolling list, `_FLOW_ALERTS_MAX`=300 since 2026-08-09); built on the 1-min GEX branch + a ~30 s live spot/day% overlay on the header tick. Counts gate on `session_date`. See the 2026-07-20 "Last updated" entry)
 
 **The symbol cell opens its `/symbol` dossier (2026-09-18).** A dotted-underline link
@@ -1146,6 +1148,8 @@ the same tab, so an old bookmark lands on the view it named. Everything below ab
 the Flow, Net Prem and Open Interest panels describes this page.
 
 ## `/options/gamma`
+
+**Futures (2026-12-18).** /ES and /NQ join the symbol list (after `$SPX` and `$NDX`) only in `show` (`webgui/pages/options/gamma_futures.py`; private page only). A band note says the strikes are within `band_pct` of the future; the session date shows when it is not current; the Flow, Open Interest and Term panels print "no data for a future"; no projected afternoon is drawn.
 
 Since 2026-12-05 this page renders only the `dealer` family (GEX, Charm, DEX,
 Vanna); the Flow, Net Prem and Open Interest notes in this section now apply to
@@ -2458,4 +2462,4 @@ seam both entrypoints provide — now carries the process's own identity, set on
 In the private app all three resolve to today's behaviour exactly: `may_enqueue()` is
 True, `route_for` is the identity, and voice defaults on.
 
-**System Status - the "Data feeds" block (2026-12-18).** Under the component cards and above the freshness table. `status.feeds_view(health)` (pure) turns the proxy's `/health` `feeds` block into rows (`label`, `text`, `tone` pos / neg / warn / muted, mapped to the theme's state classes in `_FEEDS_TONE`); `_probe_one` puts it on the proxy result, so the block costs no extra request. A proxy with no `feeds` key, or `{"mode": "off"}`, is one line, "Schwab only". Otherwise: the mode, each feed's up / down and reason, owners grouped by feed, per-symbol warm / cold, subscriptions used per connection, switches per symbol, and the shadow comparison per symbol (contracts in both, only on one). A garbled part drops its row. The payload holds no token or address and none is rendered.
+**System Status - the "Data feeds" block (2026-12-18; futures lines added the same day: one `Futures /ES` / `Futures /NQ` row each from `/health` `feeds.futures`, showing the state, the band centre, contracts held and front contract).** Under the component cards and above the freshness table. `status.feeds_view(health)` (pure) turns the proxy's `/health` `feeds` block into rows (`label`, `text`, `tone` pos / neg / warn / muted, mapped to the theme's state classes in `_FEEDS_TONE`); `_probe_one` puts it on the proxy result, so the block costs no extra request. A proxy with no `feeds` key, or `{"mode": "off"}`, is one line, "Schwab only". Otherwise: the mode, each feed's up / down and reason, owners grouped by feed, per-symbol warm / cold, subscriptions used per connection, switches per symbol, and the shadow comparison per symbol (contracts in both, only on one). A garbled part drops its row. The payload holds no token or address and none is rendered.
