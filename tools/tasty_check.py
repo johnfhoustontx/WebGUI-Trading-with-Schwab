@@ -128,6 +128,46 @@ def band_count(nested, price, band_pct, today, days, underlying) -> int:
     return total
 
 
+def chain_underlyings(nested, limit=10) -> list:
+    """The distinct underlying symbols a nested chain names, on its chains and
+    on its expirations, in first-seen order, at most ``limit``."""
+    seen = []
+
+    def walk(o):
+        if isinstance(o, dict):
+            u = o.get("underlying-symbol")
+            if isinstance(u, str) and u and u not in seen:
+                seen.append(u)
+            for v in o.values():
+                walk(v)
+        elif isinstance(o, list):
+            for v in o:
+                walk(v)
+
+    walk(nested)
+    return seen[:limit]
+
+
+def diagnose_zero(nested, price, band_pct, today, days, underlying) -> str:
+    """Why a band count came to 0: nothing matched the underlying (a likely
+    spelling mismatch), or it matched and no strike sits in the band."""
+    anywhere = band_count(nested, price, 100000, today, days, underlying)
+    if anywhere == 0:
+        return (f"WARNING: no option in the window matched the front month "
+                f"{underlying}; the chain names {chain_underlyings(nested)}")
+    return (f"{anywhere} contracts match {underlying} in the window but none "
+            f"sits inside the +-{band_pct:g}% band")
+
+
+def verdict(total, room, uncounted) -> str:
+    """The room check's last word; never a bare "fits" when a futures product
+    was left out of the total."""
+    if uncounted:
+        return ("futures NOT fully counted: " + ", ".join(uncounted)
+                + (" ** DOES NOT FIT **" if total > room else " (total is a floor)"))
+    return "fits" if total <= room else "** DOES NOT FIT **"
+
+
 def room_split(sessions, has_standby) -> int:
     """Connections that carry [assign]; the rest of the five are the
     standby's. Mirrors feeds_runtime.normal_sessions."""
@@ -325,18 +365,32 @@ def main(argv=None):
         band_pct = float(fc.section("futures")["band_pct"])
         fut_total = 0
         print(f"  futures inside +-{band_pct:g}% of the price:")
-        for code, nested in futs.items():
+        uncounted = []
+        for code in ("ES", "NQ"):
+            nested = futs.get(code)
+            if nested is None:
+                print(f"    /{code}: option chain unavailable; band not counted")
+                uncounted.append(f"/{code} (no chain)")
+                continue
             if code not in fut_syms:
                 print(f"    /{code}: no active-month future found; band not counted")
+                uncounted.append(f"/{code} (no future)")
                 continue
             streamer, inst_symbol = fut_syms[code]
             price = _live_price(book.get(streamer))
             if price is None:
                 print(f"    /{code}: no price arrived in the listen; band could not be counted")
+                uncounted.append(f"/{code} (no price)")
                 continue
-            n = band_count(nested, price, band_pct, today, days, inst_symbol or streamer)
+            under = inst_symbol or streamer
+            n = band_count(nested, price, band_pct, today, days, under)
             fut_total += n * len(EVENT_TYPES)
             print(f"    /{code}: {n} contracts at {price:g}, {n * len(EVENT_TYPES)} subscriptions")
+            if n == 0:
+                print(f"    /{code}: " + diagnose_zero(
+                    nested, price, band_pct, today, days, under))
+                if "WARNING" in diagnose_zero(nested, price, band_pct, today, days, under):
+                    uncounted.append(f"/{code} (no match)")
         for label, symbols, conns in groups:
             total = fut_total if label.startswith("[assign]") else 0
             print(f"  {label}:")
@@ -355,7 +409,8 @@ def main(argv=None):
                 print(f"    {sym}: {n} contracts, {n * len(EVENT_TYPES)} subscriptions")
             room = conns * cap
             print(f"    total: {total} of {room} ({conns} x {cap})",
-                  "fits" if total <= room else "** DOES NOT FIT **")
+                  verdict(total, room,
+                          uncounted if label.startswith("[assign]") else []))
 
         if rec:
             step = "schwab chain"

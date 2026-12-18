@@ -119,3 +119,29 @@ def test_band_count_reads_the_underlying_on_the_expiration():
                       "put-streamer-symbol": "d"}]}]}]}}
     today = dt.date(2026, 12, 18)
     assert tc.band_count(nested, 6000.0, 5, today, 30, "/ESH7") == 2
+
+
+def test_chain_underlyings_lists_distinct_symbols_capped():
+    nested = {"data": {"option-chains": [{"underlying-symbol": "/ESH7", "expirations": [
+        {"expiration-date": "2026-12-21", "underlying-symbol": "/ESM7", "strikes": []},
+        {"expiration-date": "2026-12-22", "strikes": []},
+        {"expiration-date": "2026-12-23", "underlying-symbol": "/ESM7", "strikes": []}]}]}}
+    assert tc.chain_underlyings(nested) == ["/ESH7", "/ESM7"]
+    many = {"expirations": [{"underlying-symbol": f"/X{i}"} for i in range(30)]}
+    assert len(tc.chain_underlyings(many)) == 10
+
+
+def test_diagnose_separates_no_match_from_empty_band():
+    es = json.loads((FIXTURES / "nested_futures_ES.json").read_text())
+    today = dt.date(2026, 12, 18)
+    no_match = tc.diagnose_zero(es, 6000.0, 5, today, 30, "/ESZ6")
+    assert "WARNING" in no_match and "/ESH7" in no_match and "/ESZ6" in no_match
+    empty_band = tc.diagnose_zero(es, 9000.0, 0.5, today, 30, "/ESH7")
+    assert "WARNING" not in empty_band and "band" in empty_band
+
+
+def test_verdict_never_says_fits_with_uncounted_futures():
+    assert tc.verdict(100, 1000, []) == "fits"
+    assert tc.verdict(2000, 1000, []) == "** DOES NOT FIT **"
+    v = tc.verdict(100, 1000, ["/NQ (no price)"])
+    assert v != "fits" and "NOT fully counted" in v and "/NQ (no price)" in v
