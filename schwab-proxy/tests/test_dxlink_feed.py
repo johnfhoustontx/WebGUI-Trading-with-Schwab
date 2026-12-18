@@ -340,3 +340,32 @@ def test_feed_config_reordered_fields_decode_by_name(caplog):
     with caplog.at_level(logging.WARNING, logger="dxlink_feed"):
         asyncio.run(go())
     assert any("differ" in r.getMessage() for r in caplog.records)
+
+
+class ExpiringSocket(FakeSocket):
+    """Reaches FEED_CONFIG, then the token expires."""
+
+    async def send(self, text):
+        await super().send(text)
+        if json.loads(text)["type"] == "FEED_SETUP":
+            self.push({"type": "AUTH_STATE", "channel": 0, "state": "UNAUTHORIZED"})
+
+
+def test_second_expiry_after_long_cycle_reauths_immediately():
+    async def go():
+        auth = FakeAuth()
+        socks = [ExpiringSocket(), ExpiringSocket(), FakeSocket()]
+        sleeps = []
+
+        async def fake_sleep(d):
+            sleeps.append(d)
+            await asyncio.sleep(0.01)
+
+        s, _, _ = build(make_connect(socks), auth=auth, sleep=fake_sleep,
+                        keepalive_sec=1000, backoff_start=1.0)
+        t = asyncio.ensure_future(s.run())
+        assert await until(lambda: len(auth.calls) >= 3 and s.connected)
+        t.cancel()
+        assert [d for d in sleeps if d != 1000] == []
+        assert auth.calls == [False, True, True]
+    asyncio.run(go())

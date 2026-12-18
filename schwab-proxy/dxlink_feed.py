@@ -206,14 +206,16 @@ class DxlinkSession:
             except Exception as exc:
                 log.warning("session %s dxlink error: %s", self.session_id,
                             type(exc).__name__)
-            if self.connected_once and not immediate:
+            if self.connected_once:
                 backoff = self._backoff_start
             self.connected = False
             self._ready = False
-            if immediate and not prev_immediate:
-                prev_immediate = True
+            # A cycle that reached FEED_CONFIG was a success: its expiry may
+            # re-auth at once. Only back-to-back failures wait the backoff.
+            allow = immediate and (not prev_immediate or self.connected_once)
+            prev_immediate = immediate and not self.connected_once
+            if allow:
                 continue
-            prev_immediate = immediate
             log.info("session %s reconnecting in %.1fs", self.session_id, backoff)
             await self._sleep(backoff)
             backoff = min(backoff * 2, self._backoff_max)
