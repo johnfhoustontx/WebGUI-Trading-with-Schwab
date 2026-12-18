@@ -146,7 +146,12 @@ class ChainSubscriptions:
                 st = self._state.get(symbol)
             same = (st is not None and st.code == front.code
                     and st.day == today)
+            with self._lock:
+                waiting = self._clock() < self._retry_at.get(symbol, float("-inf"))
             if px is None:
+                if waiting:
+                    # a refused subscribe waits out its backoff, logged once
+                    return self._serving(st, front, today)
                 if st is not None and st.code == front.code:
                     # yesterday's band is not today's: keep it held until a
                     # price arrives and the re-cut runs, but do not serve it
@@ -156,14 +161,14 @@ class ChainSubscriptions:
             if st is not None and st.code != front.code:
                 # a roll: the old contract's options go at once, whatever the
                 # new chain turns out to hold
+                if waiting:
+                    return False
                 if not self._futures_underlying(symbol, front, today, st):
                     return False
                 st = self._get(symbol)
             if (same and st.centre is not None and
                     abs(px - st.centre) / st.centre * 100.0 <= recentre):
                 return True
-            with self._lock:
-                waiting = self._clock() < self._retry_at.get(symbol, float("-inf"))
             if waiting:
                 return self._serving(st, front, today)
             pool = st.pool if same and st.pool is not None else None

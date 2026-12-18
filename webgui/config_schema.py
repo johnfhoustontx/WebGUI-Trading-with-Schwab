@@ -3392,6 +3392,16 @@ _FEEDS = ConfigFile(
                   "A /ES or /NQ chain is answered only while the future has "
                   "sent something within this long; past it the answer is a "
                   "refusal, never an old chain.", **_SEC, max=3600),
+            Field("futures.band_roll_days", "Move the held strikes to the next contract",
+                  "Days before the front contract expires. 0 moves them on "
+                  "the expiry day, because the week's options belong to the "
+                  "expiring contract until then. The Macro Board tiles keep "
+                  "their own roll (Symbols, futures roll).",
+                  kind="int", unit="days", min=0, max=30),
+            Field("futures.stale_walls_min", "Hide a future's walls on the Desk after",
+                  "Minutes since the future's newest gamma read. Each future "
+                  "is judged on its own reads, never on the S&P index's.",
+                  kind="int", unit="minutes", min=1, max=1440),
         )),
         Section("Expiry window", "", (
             Field("window.days", "Days of expiries held per symbol",

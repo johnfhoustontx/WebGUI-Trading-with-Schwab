@@ -28,11 +28,12 @@ def _multiplier(item):
     return m if math.isfinite(m) and m > 0 else None
 
 
-def front(symbol, instruments_payload, today):
+def front(symbol, instruments_payload, today, roll_days=None):
     """The instrument the roll rule picks on ``today``, or None when it is
-    absent or has no usable multiplier or streamer symbol."""
+    absent or has no usable multiplier or streamer symbol. ``roll_days`` is
+    passed to ``futures.front_month`` (None: its config default)."""
     items = ((instruments_payload or {}).get("data") or {}).get("items") or []
-    want = futures.front_month(symbol, today).expiry.isoformat()
+    want = futures.front_month(symbol, today, roll_days=roll_days).expiry.isoformat()
     for item in items:
         if not isinstance(item, dict) or item.get("expiration-date") != want:
             continue

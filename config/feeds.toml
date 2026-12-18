@@ -60,6 +60,8 @@ night_interval_min = 5                # minutes between reads overnight, 17:00 t
 night_end = "07:00"                   # Central time the night cadence ends and the day cadence starts
 settle_time = "15:00"                # Central time /ES and /NQ options settle on their expiry day; after it that day's contracts leave the chain
 stale_sec = 60                        # a /ES or /NQ chain whose future has sent nothing for this long is refused, never served
+band_roll_days = 0                    # days before expiry the held strikes move to the next contract (0: on expiry day; the Macro Board's own roll is symbols.toml)
+stale_walls_min = 10                  # the Desk hides a future's walls when its newest gamma read is older than this many minutes
 
 [window]
 days = 7                              # expiry window held per symbol

@@ -90,6 +90,18 @@ def _floor1(value, default):
         return default
 
 
+def _band_roll_days():
+    """``[futures] band_roll_days``: days before expiry the BAND's front
+    contract rolls (0: on expiry day), held to 0..30. Not the Macro Board's
+    ``roll_days_before_expiry``: the window's options sit on the expiring
+    contract until it expires."""
+    try:
+        days = int(feeds_config.section("futures")["band_roll_days"])
+    except (KeyError, TypeError, ValueError):
+        days = 0
+    return min(max(days, 0), 30)
+
+
 def _today_ct():
     return datetime.now(CT).date()
 
@@ -364,8 +376,11 @@ class FeedsRuntime:
 
     def tick_once(self):
         """One minute's work: keep the subscriptions, poll tastytrade's
-        health, and (mode on) let the router switch. Never raises."""
-        self._tick_futures()
+        health, and (mode on) let the router switch. Never raises.
+
+        The futures go LAST: the equity chains take the ``[assign]`` room first,
+        so after a restart or a takeover a futures band that does not fit is
+        the one refused, never an assigned equity symbol."""
         try:
             mode = feeds_config.mode()
             now = self._clock()
@@ -376,15 +391,15 @@ class FeedsRuntime:
                     today = self._today()
                     for sym in feeds_config.assigned_to_tasty():
                         self.subs.ensure(sym, today, reserve=False)
-            else:
-                return
-            names = set(feeds_config.assigned_to_tasty())
-            names.update(feeds_config.failover_to_tasty())
-            warm = {s: bool(self.subs.warm(s)) for s in sorted(names)}
-            with self._lock:
-                self._warm = warm
+            if mode in ("on", "shadow"):
+                names = set(feeds_config.assigned_to_tasty())
+                names.update(feeds_config.failover_to_tasty())
+                warm = {s: bool(self.subs.warm(s)) for s in sorted(names)}
+                with self._lock:
+                    self._warm = warm
         except Exception:  # noqa: BLE001 - the tick must outlive any bug
             _degrade.degraded("feeds")
+        self._tick_futures()
 
     # -- /ES and /NQ ---------------------------------------------------------
     def _front(self, symbol, today):
@@ -402,23 +417,30 @@ class FeedsRuntime:
         try:
             payload = self._get_instruments(symbol)
         except Exception as exc:  # noqa: BLE001 - an expected HTTP refusal
-            top = float(_floor1(
-                feeds_config.section("tasty")["nested_backoff_max_sec"], 1800))
-            wait = (chain_subscriptions.FAIL_BACKOFF_SEC if failed is None
-                    else min(failed[0] * 2.0, top))
-            with self._lock:
-                self._instr_fail[symbol] = (wait, self._clock() + wait)
-            # the message names a status only, never a token or a body
-            log.warning("futures instruments for %s unavailable (%s); next "
-                        "try in %.0f s", symbol, str(exc)[:80], wait)
+            self._instruments_failed(symbol, failed, str(exc)[:80])
+            return None
+        front = tasty_futures.front(symbol, payload, today,
+                                    roll_days=_band_roll_days())
+        if front is None:
+            # A good answer that names no front contract waits like a failure:
+            # asking again next minute would find the same list.
+            self._instruments_failed(symbol, failed, "no front contract")
             return None
         with self._lock:
             self._instr_fail.pop(symbol, None)
-        front = tasty_futures.front(symbol, payload, today)
-        if front is not None:
-            with self._lock:
-                self._fronts[symbol] = (today, front)
+            self._fronts[symbol] = (today, front)
         return front
+
+    def _instruments_failed(self, symbol, failed, why):
+        top = float(_floor1(
+            feeds_config.section("tasty")["nested_backoff_max_sec"], 1800))
+        wait = (chain_subscriptions.FAIL_BACKOFF_SEC if failed is None
+                else min(failed[0] * 2.0, top))
+        with self._lock:
+            self._instr_fail[symbol] = (wait, self._clock() + wait)
+        # the message names a status only, never a token or a body
+        log.warning("futures instruments for %s unavailable (%s); next "
+                    "try in %.0f s", symbol, why, wait)
 
     def _futures_day(self):
         """``(session date, settled_on, settle_time)`` for futures now: the
@@ -479,11 +501,14 @@ class FeedsRuntime:
             refuse("futures gamma is off")
         if feeds_config.mode() not in ("shadow", "on"):
             refuse("the tastytrade feed is off")
-        today = self._today()
         session, settled_on, settle = self._futures_day()
         with self._lock:
             got = self._fronts.get(symbol)
-        front = got[1] if got is not None and got[0] == today else None
+        # The front kept, whatever calendar day it was looked up on: the band
+        # check below is what says it is current. At 00:00 the calendar day
+        # moves while the session does not, and the minute's request can come
+        # before the minute's tick.
+        front = got[1] if got is not None else None
         if front is None or not self.subs.serving(symbol, front, session):
             refuse("not warm: today's strikes are not held yet")
         newest = self.feed.book.newest([front.streamer])
@@ -502,7 +527,6 @@ class FeedsRuntime:
             TASTY_KIND, max(0.0, self._clock() - newest), data=chain)
 
     def _futures_state(self):
-        today = self._today()
         session = self._futures_day()[0]
         held = set(self.subs.symbols())
         off = (feeds_config.futures_gamma() == "off"
@@ -511,7 +535,7 @@ class FeedsRuntime:
         for sym in _symbols.futures_gamma_symbols():
             with self._lock:
                 got = self._fronts.get(sym)
-            front = got[1] if got is not None and got[0] == today else None
+            front = got[1] if got is not None else None
             if off:
                 out[sym] = {"state": "off", "centre": None, "contracts": 0,
                             "front": None}
