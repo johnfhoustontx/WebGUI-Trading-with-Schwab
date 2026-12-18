@@ -2050,6 +2050,36 @@ def collect_gex_history(bus=None) -> None:
             log.exception("publish_net_premium after collect degraded")
 
 
+def collect_futures_gex(bus=None) -> None:
+    """One /ES and /NQ gamma round (``futures_collect.collect``), driven by
+    ``scheduler.futures_gex_due``. Only the four dealer views are written: no
+    flow alert, net premium or HIRO work follows, as none runs for a future.
+
+    The publishes run only when ``[futures] gamma`` is ``show`` (in ``collect``
+    no page shows a future, so there is nothing to refresh): the matrix and the
+    Gamma dropdown, each its own guarded block. The Gamma snapshot is refreshed
+    only when the symbol on screen IS a future: ``refresh_gamma_current`` would
+    also rebuild the equity symbols the equity collection already refreshes
+    every minute, and at night, with no equity chain stashed, refetch each from
+    Schwab every five minutes."""
+    from services.options_svc import futures_collect
+    from shared import feeds_config, symbols as _symbols
+    futures_collect.collect()
+    if bus is None or feeds_config.futures_gamma() != "show":
+        return
+    for publish in (publish_matrix, publish_gamma_symbols):
+        try:
+            publish(bus)
+        except Exception:
+            log.exception("%s after futures collect degraded", publish.__name__)
+    current = _current_gamma_symbol(bus)
+    if str(current).strip().upper() in _symbols.futures_gamma_symbols():
+        try:
+            refresh_gamma(bus, current)
+        except Exception:
+            _degrade.degraded("options.refresh_gamma", detail=current)
+
+
 CACHE_FEED_SHADOW = "cache:feed:shadow"
 
 

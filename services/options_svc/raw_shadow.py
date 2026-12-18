@@ -162,7 +162,12 @@ def compare_minute(date_iso: str, ts: int, live_conn=None, root=None) -> dict:
         live = gh.connect(read_only=True) if own else live_conn
         try:
             shadow_rows = gh.rows_at(shadow, ts, DERIVED_VIEWS)
-            diffs = _row_diffs(gh.rows_at(live, ts, DERIVED_VIEWS), shadow_rows)
+            # A future's rows never come from the raw feed (the futures
+            # gamma poll, futures_collect, keeps no raw minute), so they are
+            # not the live rows this minute is compared with.
+            live_rows = {k: v for k, v in gh.rows_at(live, ts, DERIVED_VIEWS).items()
+                         if not str(k[0]).startswith("/")}
+            diffs = _row_diffs(live_rows, shadow_rows)
             if minute.term is not None:
                 ts_iso = datetime.fromtimestamp(int(ts), CT).isoformat()
                 diffs += _term_diffs(gh.load_term_snapshot(live, ts_iso, _TERM_SYMBOL),

@@ -816,14 +816,20 @@ def fetch_minute(client, symbols=None, now=None, tiers=None, lock=None,
     )
 
 
-def derive_minute(engine, conn, minute: RawMinute, on_chain=None) -> None:
+def derive_minute(engine, conn, minute: RawMinute, on_chain=None,
+                  premium: bool = True) -> None:
     """The DERIVE half of ``poll_once``: the five views per symbol and the term
     rows for one fetched minute, written on ``conn``. Does NOT commit: the
     caller commits, so a minute's rows can share a transaction with whatever
     the caller writes beside them.
 
     ``on_chain`` as on ``poll_once``: called for every chain that is not
-    carried, before its rows are written; a raising callback is logged."""
+    carried, before its rows are written; a raising callback is logged.
+
+    ``premium=False`` writes no ``prem`` view and leaves the rows' premium
+    totals (``call_prem`` / ``put_prem``) empty: both are priced at 100 a
+    contract, which a futures option is not (the futures gamma collection,
+    ``services/options_svc/futures_collect.py``). The default is unchanged."""
     ts_boundary = minute.ts
     minute_dt = datetime.fromtimestamp(ts_boundary, TZ)
     carried = minute.carried
@@ -871,6 +877,8 @@ def derive_minute(engine, conn, minute: RawMinute, on_chain=None) -> None:
                 log.debug("skew compute failed for %s", symbol, exc_info=True)
                 skew_fields = {"rr_25d": None, "call_vol": None, "put_vol": None,
                                "call_prem": None, "put_prem": None, "atm_iv": None}
+            if not premium:
+                skew_fields["call_prem"] = skew_fields["put_prem"] = None
             # Every view of a carried minute says so, with the age of the chain
             # it came from: its Greeks are modelled and its volume and premium
             # repeat the last fetch. None for a chain fetched this minute.
@@ -937,7 +945,7 @@ def derive_minute(engine, conn, minute: RawMinute, on_chain=None) -> None:
                 # Volume times mark, neither of which a carry changes: the stored
                 # chain, like the totals above. Its spot still comes from the
                 # Greek pass, so the ladder sits at the price the heatmap uses.
-                prem_grid = flow_skew.premium_by_strike(skew_chain)
+                prem_grid = flow_skew.premium_by_strike(skew_chain) if premium else None
                 if prem_grid:
                     db.insert_snapshot(
                         conn, symbol, "prem",

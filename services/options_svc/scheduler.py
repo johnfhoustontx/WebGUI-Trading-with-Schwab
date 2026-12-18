@@ -20,6 +20,7 @@ from zoneinfo import ZoneInfo
 
 from services import _heartbeat
 from services.options_svc import compute, finder_public, flow_stream, handlers, ledger_live, model_health, scalp_call, scalp_fetch, scalp_grade, scalp_intraday_call, scalp_intraday_grade, scalp_intraday_study, scalp_prob_fit, scalp_study
+from shared import feeds_config as _feeds_config
 from shared import market_calendar as mc
 from shared import paper_limits as _paper_limits
 from shared import scalp_config
@@ -186,6 +187,29 @@ def gex_due(now, last_slot):
     if not (_is_trading_day(now) and _in_gex_window(now)):
         return (False, last_slot)
     slot = _gex_slot_key(now)
+    return (slot != last_slot, slot)
+
+
+def _futures_slot_key(now, interval):
+    """The clock-aligned slot of ``now`` at ``interval`` minutes (:00, :05, ...
+    at 5). The interval is in the key, so the switch between cadences opens a
+    new slot rather than reusing one."""
+    return (now.date().isoformat(), (now.hour * 60 + now.minute) // interval,
+            interval)
+
+
+def futures_gex_due(now, last_slot):
+    """(should_collect, slot) for the /ES and /NQ gamma poll: False while
+    ``config/feeds.toml [futures] gamma`` is ``off`` or Globex is shut
+    (``mc.in_futures_window``: the daily halt, the weekend, a holiday). Else
+    True at most once per ``mc.futures_interval_min(now)``-minute slot, aligned
+    to the clock: every minute 07:00-16:00 CT, every five minutes at night.
+
+    Beside ``gex_due``, never inside it: the equity collection's window, slot
+    and symbols are not touched by the futures switch."""
+    if _feeds_config.futures_gamma() == "off" or not mc.in_futures_window(now):
+        return (False, last_slot)
+    slot = _futures_slot_key(now, mc.futures_interval_min(now))
     return (slot != last_slot, slot)
 
 
@@ -913,6 +937,7 @@ async def loop(bus):
     except Exception:
         log.exception("startup site sitemaps degraded")
     last_gex_slot = None  # 1-min GEX history-collection slot (see gex_due)
+    last_futures_gex_slot = None  # /ES and /NQ gamma slot (see futures_gex_due)
     last_captured_manage_slot = None  # 5-min captured auto-manage slot (see captured_manage_due)
     last_idea_marks_slot = None  # the trade ideas' mark slot (see idea_marks_due)
     last_tracked_slot = None  # tracked structures' manage slot (see tracked_manage_due)
@@ -1125,6 +1150,27 @@ async def loop(bus):
 
         if g_due:
             branches.append(("gex", _gex_branch()))
+
+        # /ES and /NQ gamma on the Globex cadence: its own gate and its own
+        # branch, so the equity collection above never waits on it. The proxy
+        # answers a futures chain from tastytrade, never Schwab.
+        fg_due = False
+        try:
+            fg_due, fg_slot = futures_gex_due(now, last_futures_gex_slot)
+            if fg_due:
+                last_futures_gex_slot = fg_slot
+        except Exception:
+            log.exception("futures_gex_due gate degraded")
+            fg_due = False
+
+        async def _futures_gex_branch():
+            try:
+                await loop_.run_in_executor(None, handlers.collect_futures_gex, bus)
+            except Exception:
+                log.exception("collect_futures_gex branch degraded")
+
+        if fg_due:
+            branches.append(("futures_gex", _futures_gex_branch()))
 
         # Captured-signal auto-manage — reprice + break-even-arm + auto-close the
         # OPEN captured signals every 5 min within market hours, GATED by the
