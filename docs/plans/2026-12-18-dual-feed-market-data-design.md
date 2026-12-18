@@ -1,0 +1,226 @@
+# Two market-data feeds: Schwab and tastytrade, split by symbol — design
+
+**Date:** 2026-12-18 · **Status:** design, not built · **Owner decision so far:** split by symbol, with failover both ways.
+
+## Why
+
+Schwab is the only market-data feed. Its weak points have all cost real sessions:
+
+- **429 refusals** on the 5-minute marks (1,454 from 2026-11-15 to 2026-12-14), nearly all on
+  the one-minute chain poll, which is most of the proxy's Schwab traffic.
+- **Bad data**: on 2026-10-19 every contract came back with Greeks of `-999` and frozen quotes,
+  and Dealer Positioning went flat.
+- **One point of failure**: a lapsed Schwab sign-in or an outage stops every page and service.
+
+The operator has a funded tastytrade account. tastytrade streams quotes, Greeks and open
+interest over DXLink (dxFeed), with a refresh token that never expires. The operator chose to
+**spread the load by symbol**: each symbol is served by one feed, and if a feed fails its
+symbols move to the other.
+
+## Goals
+
+1. Fewer Schwab chain requests, so fewer 429s: every symbol tastytrade serves is about one
+   Schwab `/chains` call a minute removed.
+2. No single feed's failure stops the one-minute poll: a failed feed's symbols move to the
+   other feed within a minute or two.
+3. **Nothing downstream changes, with one exception.** `options_svc`, `market_svc`, the scanners
+   and the pages keep calling the proxy's `/chains` and `/quotes` and keep receiving
+   Schwab-shaped JSON. The exception is the feed column below (operator decision 2).
+
+## Non-goals
+
+- Orders. Every order stays on Schwab (`/orders/*`). The tastytrade grant gets the `read` scope only.
+- Price history (`/pricehistory`). It stays on Schwab; DXLink caps `Candle` subscriptions at 100.
+- Futures and futures options. tastytrade has them, and a later design can add them; not here.
+- Alternating feeds per request (rejected: see Approaches).
+
+## Anti-goals (a failure even if it works)
+
+- A symbol's readings **switching models minute to minute**. Schwab's Greeks and dxFeed's
+  differ; a GEX history that zig-zags between them corrupts walls, flips and the flow alerts.
+  A symbol changes feed only on a failure or a failback, and each change is logged.
+- **Getting locked out of tastytrade.** Its docs say too many failed sign-ins block the IP for
+  about 8 hours. An auth failure must never be retried in a tight loop.
+- tastytrade credentials in git, in a log line, in a cache view or on Tier 1.
+- Overrunning a DXLink cap. Going over "fails rather than throttles", so the proxy counts its
+  own subscriptions and never sends one past the cap.
+
+## Constraints (from the repo and the vendors)
+
+- The proxy (`schwab-proxy/`, :8100) is the only place either feed is called. Every service
+  reads through it, and it already has a store (`market_store.py`, `config/marketdata.toml`)
+  and a 5-per-second Schwab limiter (`rate_gate.py`).
+- What consumers read in a chain (counted across the code): `callExpDateMap` /
+  `putExpDateMap` (keyed `YYYY-MM-DD:<dte>` → strike string → `[contract]`), and per contract
+  `symbol`, `description`, `bid`, `ask`, `last`, `mark`, `delta`, `gamma`, `theta`, `vega`,
+  `rho`, `volatility` (percent), `openInterest`, `totalVolume`, `closePrice`, `netChange`,
+  `strikePrice`, `daysToExpiration`, `expirationDate`, `expirationType`, `inTheMoney`,
+  `theoreticalOptionValue`; at the top `symbol`, `status`, `underlyingPrice`, `underlying`,
+  `numberOfContracts`, `interestRate`. A tastytrade-built chain must carry all of them with the
+  same meaning and units.
+- tastytrade (verified on developer.tastytrade.com, 2026-12-17/18):
+  - Personal OAuth app → "Create Grant" gives a refresh token that does not expire and is not
+    rotated. `POST https://api.tastyworks.com/oauth/token` with `grant_type`, `refresh_token`,
+    `client_secret` returns a 15-minute access token. Every request needs a
+    `User-Agent: product/version` header.
+  - `GET /api-quote-tokens` returns a 24-hour quote token and the `dxlink-url`.
+  - DXLink: `SETUP` → `AUTH` → `CHANNEL_REQUEST` (FEED) → `FEED_SETUP` (COMPACT) →
+    `FEED_SUBSCRIPTION` add/remove; `KEEPALIVE` about every 30 s (server times out at 60 s).
+  - Event types Quote, Trade, Summary (with `openInterest`), Greeks (volatility, delta, gamma,
+    theta, rho, vega). Options are implied, not shown in the docs: **unverified until the
+    first live connection**.
+  - Caps: 5 sessions per set of credentials, 25,000 subscriptions per session, 10,000
+    subscription changes a minute. REST limits are unpublished; 429s carry no headers.
+  - The option chain's structure comes from REST (`GET /option-chains/{symbol}/nested`), with
+    a `streamer-symbol` per contract. Prices come only from the stream.
+- Credentials live in the stack's `.env` (gitignored): `TASTY_CLIENT_ID`,
+  `TASTY_CLIENT_SECRET`, `TASTY_REFRESH_TOKEN`. Never `.env.live`.
+- Repo rules that bind this build: configurable by default (a new `config/feeds.toml`, every
+  key in `webgui/config_schema.py`); a swallowed exception calls `_degrade.degraded`; tests
+  never reach the network (a fake DXLink server under `allow_network` only if it is local);
+  a new dependency goes in `requirements.lock` by hand; the manuals and `page_help.py` change
+  in the same commit as a user-visible change.
+
+## Approaches
+
+| | Approach | Trade-off | Verdict |
+|---|---|---|---|
+| A | **Split by symbol**: each symbol has one owning feed for the session; the proxy builds a Schwab-shaped chain from the stream for tastytrade's symbols | Removes the most Schwab calls; the biggest build (a strike-window manager on DXLink) | **Chosen by the operator** |
+| B | Split by kind of data: tastytrade streams quotes, Schwab keeps all chains | Small build, but chains are where the 429s are | Not chosen; its quote stream becomes rollout phase 1 |
+| C | Alternate per request | No per-request chain exists on tastytrade, and a symbol's Greeks would flip models every minute | Rejected |
+
+## The design
+
+### Parts (all inside the proxy process; no new port or service)
+
+1. **`tasty_auth.py`**: refresh token → 15-minute access token (renewed at about 10 minutes),
+   and the 24-hour quote token (renewed at about 20 hours, and on any DXLink `UNAUTHORIZED`).
+   An auth failure backs off exponentially from 1 minute up to `[tasty] auth_backoff_max_min`
+   (60), and after `auth_failures_alarm` (3) in a row the feed is marked down with the reason.
+2. **`dxlink_feed.py`**: up to `[tasty] sessions` DXLink WebSocket sessions (default 2, at most
+   5) in a background asyncio thread. It holds the latest Quote, Trade, Summary and Greeks per
+   streamer symbol in memory with the time each arrived, and counts subscriptions per session.
+   It refuses any subscription that would pass `max_subscriptions_per_session` (default
+   20,000, under the 25,000 cap) and logs it.
+3. **`chain_subscriptions.py`**: for each symbol tastytrade owns, fetches the nested chain once
+   a session (and again when it lists a new expiry), and subscribes Quote, Trade, Summary and
+   Greeks for **every strike** of every expiry from today to `[window] days` (7). This matches
+   the collector's own request (`gex_collector._fetch`: `contractType=ALL`, no `strikeCount`,
+   today → +7 days, so Schwab returns every strike). *My call:* the full strike range, not a
+   band around spot, so a tastytrade symbol's GEX, walls, flip, premium and flow totals are
+   computed over the same strikes as today. The cost is subscriptions: the budget is set by
+   measurement in rollout step 0, and the `[assign]` list shrinks to fit two sessions if it
+   must. No re-centring is needed; only new expiries are added and expired ones removed.
+4. **`tasty_chain.py`**: pure function, live state + request parameters → Schwab-shaped chain
+   JSON, with the field mapping in a table and tests against a recorded Schwab chain. `mark` is
+   `shared.quotes.mid`; `volatility` is in percent like Schwab's; a contract with no Greeks
+   event yet is left out, never filled with zeros. The answer carries `"feed": "tastytrade"`
+   at the top level and an `X-Feed` header.
+5. **`feed_router.py`**: decides who answers each `/chains` and `/quotes` request.
+   - **Owner**: from `config/feeds.toml [assign]`. Proposed start: tastytrade owns the
+     `broad`, `sectors` and `megacaps` lists; Schwab keeps `base` ($SPX, $VIX, SPY, QQQ, $NDX),
+     which carry the gamma-flip alert and the longest histories. *My call:* a symbol in no
+     `[assign]` list (a watchlist-only name from `Top 20.xlsx`, anything a scan asks for) is
+     Schwab's. Those already run on the 3-minute tail and the stored-chain carry, and adding
+     them to tastytrade mid-session would make the subscription budget unpredictable.
+   - **Answer from the owner** when it is healthy and the request fits inside what it holds
+     (tastytrade: inside the subscribed window). A request wider than tastytrade's window (a
+     45-day scan, the Strategy Finder, the 10-day term structure) goes to Schwab, as today.
+   - **`/quotes`** stays on Schwab while it is healthy: it is one batched call for many
+     symbols, so moving symbols saves almost nothing. tastytrade answers quotes only in a
+     failover (it streams Quote and Trade for each owned underlying anyway).
+   - A `maxAge=0` request (a paper fill, a Rescue apply) for a tastytrade symbol is answered
+     from the stream when every contract it returns is fresher than `[tasty] fresh_sec` (5);
+     otherwise it goes to Schwab.
+
+### Which feed produced a stored row (operator decision 2, 2026-12-18)
+
+The cutover to tastytrade, and every failover, changes the Greeks model under a symbol. So the
+two stores the studies lean on record the feed:
+
+- `gex_history.db`: a nullable `feed` column on the minute rows, `"schwab"` or
+  `"tastytrade"`. The collector takes it from the chain's top-level `feed` key (absent means
+  Schwab). Existing rows stay NULL, which means Schwab.
+- `alert_log.db`: the same column on each alert, from the chain the alert fired on.
+- A helper beside `gex_history_db.fetched_only_clause` (e.g. `feed_clause(feed)`) lets a
+  study keep one model's rows. No study is changed by this build; the column only makes
+  filtering possible later.
+- The Gamma Archive, `scalp.db` and the calibration stores do not get the column in this build.
+
+### Public site (operator decision 1, 2026-12-18)
+
+The operator decided that tastytrade-sourced data may appear on `live.neuralstrike.co`, the
+same as Schwab-sourced data. No per-view source tagging or public filtering is built.
+
+### Failover, both ways
+
+| Feed | Counts as down when | What moves |
+|---|---|---|
+| Schwab | The token cannot be refreshed; or `[health] schwab_fail_streak` (5) chain requests in a row fail with a timeout or 5xx (**a 429 is not a failure**: it is retried as today); or a chain arrives with `-999` gamma on more than `[health] bad_greeks_pct` (50%) of contracts | **Cold standby** (operator decision 3, 2026-12-18): only now is every Schwab symbol in `[failover] to_tasty` (default: all `base` symbols) subscribed on tastytrade, in the sessions held in reserve. Until a symbol's chain has received its first Greeks and Summary events it has no answer: those poll minutes are lost, as they are today in a Schwab outage, and the store's rule that an entry is never served past its limit because Schwab failed is **kept**. Then the router switches it. |
+| tastytrade | Auth or quote token fails (after the backoff above); or every session is disconnected past `[health] tasty_grace_sec` (60); or, in a session, no event for an owned symbol for `[health] tasty_stale_sec` (30) | Its symbols go back to Schwab, which is today's load and today's rate. Nothing new is needed. |
+
+- **Headroom is reserved**: normal running uses at most `[tasty] sessions` (2) sessions, so
+  three (up to 60,000 subscriptions under the proxy's own cap) are free for a Schwab failover.
+  At every strike over 7 days the five `base` symbols are the largest chains in the stack;
+  whether they fit in three sessions is **unknown until rollout step 0 counts the contracts**.
+  If they don't, `[failover] to_tasty` lists only the ones that fit, $SPX and SPY first.
+- **Failback** (my call, configurable): once the failed feed has been healthy for
+  `[failover] failback_after_min` (15) minutes, its symbols move back, one at a time, on a
+  minute boundary. A symbol may switch at most `max_switches_per_session` (2) times a session;
+  past that it stays where it is until the next session.
+- **Every switch is recorded**: a WARNING line with symbol, from, to and reason; a push
+  notification through the existing notify path; and a `feeds` block on the proxy's
+  `/health` (each feed's state and reason, the owner of each symbol, subscriptions used per
+  session). The Status page shows that block.
+
+### Modes (`config/feeds.toml mode`, read per request, like `marketdata.toml`)
+
+- `off`: Schwab answers everything; nothing connects to tastytrade. **Ships off.**
+- `shadow`: tastytrade connects and subscribes its symbols; Schwab still answers every
+  request. For each tastytrade symbol the proxy builds its chain and compares it with
+  Schwab's: contracts present in both, and the gaps in bid, ask, mark, delta, gamma, IV and
+  open interest, kept as per-symbol counts on `/health`. No switch happens.
+- `on`: the router above.
+
+### Rollout
+
+0. **Credentials check**: a small tool (`tools/tasty_check.py`) that gets an access token and a
+   quote token, opens one DXLink session, subscribes SPY and one SPY option, and prints which
+   event types arrive. It **proves the unverified points**: options Greeks and Summary on a
+   real token, and the symbol spellings for $SPX/SPXW and $NDX/NDXP.
+1. `shadow` with one or two `sectors` symbols for a session. Read the comparison.
+2. `shadow` with all proposed tastytrade symbols for a session; measure subscriptions used.
+3. `on` for the tastytrade symbols. Compare the next sessions' Schwab `/chains` count and 429s
+   with the week before.
+4. A failover drill outside market hours each way (block Schwab; kill the DXLink sessions),
+   then one during a quiet session.
+
+### Success
+
+- Schwab `/chains` calls a day fall by about the tastytrade symbols' share, and the 429 count falls with them.
+- In both drills, every moved symbol is answered again **within 3 minutes** of its feed being
+  declared down (cold standby), and no symbol is lost for longer.
+- The shadow comparison stays inside agreed bands (to be set from rollout step 1's numbers).
+
+## Left to the builder
+
+- The threading model inside the proxy (one asyncio thread for DXLink beside FastAPI's threads)
+  and the lock around the live state.
+- The WebSocket library: prefer the one schwab-py already pulls in, and pin it in the lock.
+- File and class names beyond the ones above, and the exact comparison metrics in `shadow`.
+- How the collector's carry logic (`tail_interval_min`, `carried_age_sec`) treats a
+  tastytrade answer: it is always live, so it should never be marked as carried.
+
+## Decisions
+
+| # | Question | Decided by | Answer |
+|---|---|---|---|
+| 1 | Split how? | Operator | By symbol, with failover both ways |
+| 2 | May tastytrade data reach the public site? | Operator | Yes |
+| 3 | Mark the feed on stored rows? | Operator | Yes: `gex_history.db` and `alert_log.db` |
+| 4 | Standby for the Schwab symbols? | Operator | Cold; back within 3 minutes |
+| 5 | Strike range on tastytrade | Claude | Every strike, 7 days, to match the collector |
+| 6 | Owner of a symbol on no list | Claude | Schwab |
+| 7 | `/quotes` in normal running | Claude | Schwab; tastytrade only in a failover |
+| 8 | Failback | Claude | After 15 healthy minutes, at most 2 switches a symbol a session |
+| 9 | tastytrade grant scope | Claude | `read` only |
