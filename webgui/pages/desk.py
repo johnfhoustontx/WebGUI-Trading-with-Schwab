@@ -136,7 +136,7 @@ from shared import site_nav
 # are where the gamma is) and the ETF carries the tradeable one; reading them
 # against each other is how a divergence between the two shows up at all. Split
 # across the panel, as they were, that comparison needs the reader to skip a row.
-DESK_SYMBOLS = ("$SPX", "SPY", "$NDX", "QQQ")
+DESK_SYMBOLS = _news_config.desk_dealer_symbols()
 
 # The trading clock, not the host's — and it sits up here rather than with the
 # rest of the display vocabulary because ``countdown_facts`` is a PURE builder
@@ -146,11 +146,25 @@ _CT = ZoneInfo("America/Chicago")
 
 
 # ── dealer positioning rows ──────────────────────────────────────────────────
-def dealer_rows(matrix_view, stale):
+def _session_note(row, now):
+    """A future's session date, small beside its symbol, when that is not the
+    current Globex session (a weekend shows Friday's). Blank otherwise."""
+    raw = row.get("futures_session")
+    if not isinstance(raw, str):
+        return ""
+    try:
+        shown = datetime.strptime(raw[:10], "%Y-%m-%d").date()
+        current = _cal.futures_session_date(now)
+    except Exception:  # noqa: BLE001 - a bad date is no note, never a broken row
+        return ""
+    return "" if shown == current else shown.strftime("%b ") + str(shown.day)
+
+
+def dealer_rows(matrix_view, stale, now=None):
     """Dealer-positioning rows for ``DESK_SYMBOLS``, in that order.
 
     ``matrix_view`` is the ``cache:options:matrix`` payload. Symbols the matrix
-    does not carry are simply absent — the Desk never invents a row. Total over a
+    does not carry are simply absent (a future while gamma is not shown) — the Desk never invents a row. Total over a
     missing / malformed view.
     """
     rows = (matrix_view or {}).get("rows") if isinstance(matrix_view, dict) else None
@@ -163,6 +177,7 @@ def dealer_rows(matrix_view, stale):
         if isinstance(r, dict) and r.get("symbol") not in by_symbol:
             by_symbol[r.get("symbol")] = r
 
+    now = datetime.now(_CT) if now is None else now
     out = []
     for sym in DESK_SYMBOLS:
         r = by_symbol.get(sym)
@@ -187,6 +202,7 @@ def dealer_rows(matrix_view, stale):
             "regime_word": regime_word(r.get("gex_regime")),
             "structure": structure_positions(spot, flip, put_wall, call_wall),
             "stale": bool(stale),
+            "session_note": _session_note(r, now),
         })
     return out
 
@@ -219,7 +235,7 @@ _ACCEL_PHRASE = {"hot": "hot", "cool": "cooling"}
 # row from 71px to 50px measured, and the panel had room for one more.
 #
 # This panel is sized to the one it shares a grid row with. Its neighbour is
-# Dealer Positioning, which is exactly ``len(DESK_SYMBOLS)`` rows — deterministic
+# Dealer Positioning, which is ``len(DESK_SYMBOLS)`` rows (four with the futures off) — deterministic
 # — so the two genuinely can be squared off. Re-measured live at 1920px, on the
 # reference-scale type ladder (the panel chrome is common to both, so only the
 # head and the rows are counted):
@@ -3280,8 +3296,14 @@ def _dealer_row(row):
         f"{DEALER_GRID} {_row_shell(DEALER_GRID)} {_ROW} "
         f"hover:bg-[{_HOVER}]/[0.06]")
     with el:
-        ui.label(row["symbol"]).classes(
-            f"text-[14px] font-bold tracking-[.08em] {REF_TXT_STRONG}")
+        if row.get("session_note"):
+            with _stack():
+                ui.label(row["symbol"]).classes(
+                    f"text-[14px] font-bold tracking-[.08em] {REF_TXT_STRONG}")
+                ui.label(row["session_note"]).classes(f"{_SUB} {MUTED}")
+        else:
+            ui.label(row["symbol"]).classes(
+                f"text-[14px] font-bold tracking-[.08em] {REF_TXT_STRONG}")
         with _stack():
             ui.label(fmt_price(row["spot"])).classes(_V_SPOT)
             ui.label(fmt_signed_pct(row["day_pct"])).classes(

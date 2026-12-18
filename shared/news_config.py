@@ -76,7 +76,10 @@ DEFAULTS = {
     "tickers": {"extras": []},
     "trending": {"window_h": 6},
     # How many headlines the Desk's Headlines panel draws (webgui, read at import).
-    "desk": {"headlines": 9},
+    # ``dealer_symbols``: the Dealer Positioning panel's rows, in order. A future
+    # (/ES, /NQ) draws a row only while the matrix carries one.
+    "desk": {"headlines": 9,
+             "dealer_symbols": ["$SPX", "SPY", "/ES", "$NDX", "QQQ", "/NQ"]},
     # One feed repeating one title within this many hours is ONE story (the
     # same WSJ piece under two Google redirect URLs). 0 = off. See store.py.
     "dedupe": {"same_feed_merge_h": 6},
@@ -428,6 +431,27 @@ def desk_headlines(cfg=None) -> int:
     if isinstance(value, bool) or not isinstance(value, int):
         return default
     return value if 1 <= value <= DESK_HEADLINES_MAX else default
+
+
+def desk_dealer_symbols(cfg=None) -> tuple:
+    """``[desk] dealer_symbols``: the Dealer Positioning panel's symbols, in order.
+    Each entry is cleaned with ``clean_symbol(futures=True)`` and a non-string,
+    an invalid one or a repeat is dropped; a missing, non-list or empty result
+    is the built-in default, silently."""
+    default = tuple(DEFAULTS["desk"]["dealer_symbols"])
+    cfg = load() if cfg is None else cfg
+    table = cfg.get("desk") if isinstance(cfg, dict) else None
+    raw = table.get("dealer_symbols") if isinstance(table, dict) else None
+    if not isinstance(raw, (list, tuple)):
+        return default
+    out = []
+    for item in raw:
+        if not isinstance(item, str):
+            continue
+        sym = clean_symbol(item, futures=True)
+        if sym and sym not in out:
+            out.append(sym)
+    return tuple(out) or default
 
 
 def ticker_set() -> list:

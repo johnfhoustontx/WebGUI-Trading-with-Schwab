@@ -109,13 +109,14 @@ on · what is being said.*
   read yet**, so every chip falls back to the three-month view and the strip says
   so under the count. A colour you see pre-open is **not** a statement about
   today.
-- **Dealer positioning** — one row each for **$SPX, SPY, QQQ, $NDX**: price, the
+- **Dealer positioning** — one row each for **$SPX, SPY, $NDX, QQQ**: price, the
   **floor**, a little bar showing where price sits **between the walls**, the
   **ceiling** (the put and call walls — each coloured like its marker on the bar,
   and the ceiling only caps price while price is below it), the **flip level**
   and how far price sits from it, and net gamma exposure. Under *dealer mode*,
   *Long gamma · pins* means dealer hedging tends to **hold** price near those
-  levels; *short gamma · runs* means it **amplifies** moves instead.
+  levels; *short gamma · runs* means it **amplifies** moves instead. **/ES** and
+  **/NQ** join the list when the futures are switched on.
 - **Opportunity board** — the hottest names right now, with what makes each one
   interesting, its at-the-money implied volatility and whether that is rising or
   falling, and a setup tag when one is active. The panel says how many it is

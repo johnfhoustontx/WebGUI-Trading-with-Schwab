@@ -123,7 +123,11 @@ def test_desk_symbols_pair_each_index_with_its_tracking_etf():
     The two rows a reader compares are an index and the ETF that tracks it, and
     a comparison that needs the reader to skip a row is one they will not make.
     """
-    assert d.DESK_SYMBOLS == ("$SPX", "SPY", "$NDX", "QQQ")
+    from shared import news_config
+    assert d.DESK_SYMBOLS == news_config.desk_dealer_symbols()
+    syms = list(d.DESK_SYMBOLS)
+    assert syms.index("SPY") == syms.index("$SPX") + 1
+    assert syms.index("QQQ") == syms.index("$NDX") + 1
 
 
 def test_dealer_rows_regime_word_comes_only_from_gex_regime():

@@ -2702,6 +2702,10 @@ _NEWS = ConfigFile(
                   "How many of the newest stories the Desk's Headlines panel "
                   "shows. Nine matches the Flow alerts panel beside it.",
                   kind="int", min=1, max=30, step=1),
+            Field("desk.dealer_symbols", "Dealer Positioning rows on the Desk",
+                  "The symbols the Dealer Positioning panel lists, in order. "
+                  "/ES and /NQ appear only while the futures are switched on.",
+                  kind="symbols"),
         ), restart=(WEBGUI,)),
         Section("Duplicates", "Two different feeds with one headline within a "
                 "day are always shown as one story.", (
