@@ -122,6 +122,11 @@ class ChainSubscriptions:
             self._fail_wait.pop(symbol, None)
         return True
 
+    def serving(self, symbol, front, today):
+        """Whether the band held for ``symbol`` is today's, for ``front``'s
+        contract, and was cut around a price."""
+        return self._serving(self._get(symbol), front, today)
+
     def band_centre(self, symbol):
         st = self._get(symbol)
         return st.centre if st else None

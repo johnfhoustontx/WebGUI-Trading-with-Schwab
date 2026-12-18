@@ -788,6 +788,28 @@ def feeds_view(health):
         rows.append({"label": "Subscriptions used", "text": "; ".join(parts),
                      "tone": "muted"})
 
+    futures = part("futures")
+    for sym in sorted(futures):
+        row = futures[sym]
+        if not isinstance(row, dict):
+            continue
+        state = row.get("state")
+        if state not in ("subscribed", "waiting", "not subscribed"):
+            continue
+        text = state
+        centre = row.get("centre")
+        if state == "subscribed" and isinstance(centre, (int, float)) \
+                and not isinstance(centre, bool):
+            text += f" · strikes centred on {centre:,.2f}"
+        count = _int(row.get("contracts"))
+        if count:
+            text += f" · {count} contracts"
+        if row.get("front"):
+            text += f" · contract {row['front']}"
+        rows.append({"label": f"Futures {sym}", "text": text,
+                     "tone": "pos" if state == "subscribed" else "warn"
+                     if state == "waiting" else "muted"})
+
     switches = router.get("switches") if isinstance(router.get("switches"), dict) else {}
     moved = [f"{s} {n}" for s, n in sorted(switches.items()) if _int(n)]
     if moved:

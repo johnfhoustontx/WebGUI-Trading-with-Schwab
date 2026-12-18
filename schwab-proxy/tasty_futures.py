@@ -8,6 +8,8 @@ import math
 from dataclasses import dataclass
 
 from shared import futures
+from shared.numeric import positive_finite
+from shared.quotes import mid
 
 
 @dataclass(frozen=True)
@@ -43,3 +45,15 @@ def front(symbol, instruments_payload, today):
             return None
         return Front(symbol, str(code), str(streamer), mult)
     return None
+
+
+def live_price(row):
+    """A future's price from its book row: the Trade price, else the Quote's
+    mid. None when neither is usable."""
+    if not row:
+        return None
+    px = positive_finite((row.get("Trade") or {}).get("price"))
+    if px is not None:
+        return px
+    q = row.get("Quote") or {}
+    return mid(q.get("bidPrice"), q.get("askPrice"))

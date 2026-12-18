@@ -1716,3 +1716,19 @@ def test_status_feeds_quiet_when_nothing_flapped():
     text = _text(status.feeds_view(_feeds_health()))
     assert "Fallbacks" not in text and "bad Greeks" not in text
     assert "skipped" not in text
+
+
+def test_status_shows_futures_lines():
+    view = status.feeds_view(_feeds_health(futures={
+        "/ES": {"state": "subscribed", "centre": 7370.0, "contracts": 412,
+                "front": "/ESH7"},
+        "/NQ": {"state": "waiting", "centre": None, "contracts": 0,
+                "front": "/NQH7"},
+        "/XX": {"state": "off", "centre": None, "contracts": 0, "front": None},
+        "/YY": "junk"}))
+    text = _text(view)
+    assert "Futures /ES: subscribed · strikes centred on 7,370.00 · 412 contracts" in text
+    assert "Futures /NQ: waiting" in text
+    assert "/XX" not in text and "/YY" not in text      # off and garbled drop out
+    tones = {r["label"]: r["tone"] for r in view["rows"]}
+    assert tones["Futures /ES"] == "pos" and tones["Futures /NQ"] == "warn"

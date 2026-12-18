@@ -3381,6 +3381,10 @@ _FEEDS = ConfigFile(
                   "From 17:00 Central to the end of the night.",
                   kind="int", unit="minutes", min=1, max=60),
             Field("futures.night_end", "Night ends", "Central time.", kind="time"),
+            Field("futures.stale_sec", "Refuse a futures chain older than",
+                  "A /ES or /NQ chain is answered only while the future has "
+                  "sent something within this long; past it the answer is a "
+                  "refusal, never an old chain.", **_SEC, max=3600),
         )),
         Section("Expiry window", "", (
             Field("window.days", "Days of expiries held per symbol",

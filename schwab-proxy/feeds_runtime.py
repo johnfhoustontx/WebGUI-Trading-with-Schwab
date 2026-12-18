@@ -37,9 +37,11 @@ import market_store
 import shadow_compare
 import tasty_auth
 import tasty_chain
+import tasty_futures
 from services import _degrade
 from shared import feeds_config
 from shared import quotes as _quotes
+from shared import symbols as _symbols
 from shared.numeric import finite, parsed_finite
 
 log = logging.getLogger("feeds_runtime")
@@ -101,18 +103,17 @@ def _push(title, lines):
     system_alert.send(title, lines)
 
 
-def nested_fetcher(auth, *, get=None):
-    """``fetch(name) -> dict``: tastytrade's nested option chain for ``name``.
-    Raises on no token or a non-200, naming only the status: the token and
-    the response body are never logged or put in an error."""
+def _tasty_getter(auth, get, path_of, what):
+    """``fetch(name) -> dict`` for one tastytrade REST path. Raises on no token
+    or a non-200, naming only the status: the token and the response body are
+    never logged or put in an error."""
     get = get or requests.get
 
     def fetch(name):
         token = auth.access_token()
         if not token:
             raise RuntimeError("no tastytrade access token")
-        r = get(tasty_auth.BASE_URL + "/option-chains/%s/nested"
-                % _url_quote(str(name), safe=""),
+        r = get(tasty_auth.BASE_URL + path_of(name),
                 headers={"User-Agent": tasty_auth.USER_AGENT,
                          "Authorization": "Bearer " + token},
                 timeout=_nested_timeout_sec())
@@ -123,9 +124,35 @@ def nested_fetcher(auth, *, get=None):
             if invalidate is not None:
                 invalidate()
         if r.status_code != 200:
-            raise RuntimeError("nested chain HTTP %s" % r.status_code)
+            raise RuntimeError("%s HTTP %s" % (what, r.status_code))
         return r.json()
     return fetch
+
+
+def _code(name):
+    """tastytrade's product code for a futures symbol: "/ES" -> "ES"."""
+    return _url_quote(str(name).lstrip("/"), safe="")
+
+
+def _nested_path(name):
+    if str(name).startswith("/"):
+        return "/futures-option-chains/%s/nested" % _code(name)
+    return "/option-chains/%s/nested" % _url_quote(str(name), safe="")
+
+
+def nested_fetcher(auth, *, get=None):
+    """``fetch(name) -> dict``: tastytrade's nested option chain for ``name``
+    (a name starting with "/" is a future: its futures option chain)."""
+    return _tasty_getter(auth, get, _nested_path, "nested chain")
+
+
+def instruments_fetcher(auth, *, get=None):
+    """``fetch(symbol) -> dict``: tastytrade's futures instruments for the
+    product behind ``symbol`` ("/ES" -> ``product-code=ES``)."""
+    return _tasty_getter(
+        auth, get,
+        lambda name: "/instruments/futures?product-code=%s" % _code(name),
+        "futures instruments")
 
 
 class _Worker:
@@ -268,7 +295,8 @@ def _payload(served):
 class FeedsRuntime:
     def __init__(self, gateway, *, auth, feed, subs, router, schwab_health,
                  tasty_health, compare_every_sec, today, clock, notify,
-                 fresh_sec=5.0, failure_dedupe_sec=1.0, submit=None):
+                 fresh_sec=5.0, failure_dedupe_sec=1.0, submit=None,
+                 get_instruments=None):
         self._gateway = gateway
         self.auth = auth
         self.feed = feed
@@ -287,6 +315,8 @@ class FeedsRuntime:
         self._dedupe_sec = float(failure_dedupe_sec)
         self._failed_at = {}         # symbol -> monotonic time of the last counted failure
         self._lock = threading.Lock()
+        self._get_instruments = get_instruments
+        self._fronts = {}            # futures symbol -> (CT day, Front)
         self._shadow = {}            # symbol -> result (with "at": monotonic)
         self._compared_at = {}       # symbol -> monotonic time of last compare
         self._warm = {}
@@ -332,6 +362,7 @@ class FeedsRuntime:
     def tick_once(self):
         """One minute's work: keep the subscriptions, poll tastytrade's
         health, and (mode on) let the router switch. Never raises."""
+        self._tick_futures()
         try:
             mode = feeds_config.mode()
             now = self._clock()
@@ -352,6 +383,108 @@ class FeedsRuntime:
         except Exception:  # noqa: BLE001 - the tick must outlive any bug
             _degrade.degraded("feeds")
 
+    # -- /ES and /NQ ---------------------------------------------------------
+    def _front(self, symbol, today):
+        """The front contract of ``symbol`` for the CT day ``today``: the
+        instruments are fetched once a day and the answer kept."""
+        with self._lock:
+            got = self._fronts.get(symbol)
+        if got is not None and got[0] == today:
+            return got[1]
+        front = tasty_futures.front(
+            symbol, self._get_instruments(symbol), today)
+        if front is not None:
+            with self._lock:
+                self._fronts[symbol] = (today, front)
+        return front
+
+    def _tick_futures(self):
+        """Hold (or release) the futures' bands. Never raises."""
+        try:
+            symbols = _symbols.futures_gamma_symbols()
+            held = set(self.subs.symbols())
+            if (feeds_config.mode() not in ("shadow", "on")
+                    or feeds_config.futures_gamma() == "off"):
+                for sym in symbols:
+                    if sym in held:
+                        self.subs.release(sym)
+                return
+            if self.tasty_health.down(self._clock()):
+                return
+            today = self._today()
+            for sym in symbols:
+                try:
+                    front = self._front(sym, today)
+                    if front is None:
+                        continue
+                    price = tasty_futures.live_price(
+                        self.feed.book.get(front.streamer))
+                    self.subs.ensure_futures(sym, today, front, price)
+                except Exception as exc:  # noqa: BLE001 - one symbol's failure is counted
+                    log.warning("futures %s not kept: %s", sym,
+                                type(exc).__name__)
+                    _degrade.degraded("feeds")
+        except Exception:  # noqa: BLE001 - the tick must outlive any bug
+            _degrade.degraded("feeds")
+
+    def _futures_chain(self, params):
+        """The chain of /ES or /NQ from the stream, or a 503 saying why.
+        Never asks Schwab."""
+        symbol = str(params.get("symbol") or "").strip().upper()
+
+        def refuse(reason):
+            raise market_store.UpstreamError(503, {
+                "error": "futures chain unavailable", "reason": reason})
+
+        if feeds_config.futures_gamma() == "off":
+            refuse("futures gamma is off")
+        if feeds_config.mode() not in ("shadow", "on"):
+            refuse("the tastytrade feed is off")
+        today = self._today()
+        with self._lock:
+            got = self._fronts.get(symbol)
+        front = got[1] if got is not None and got[0] == today else None
+        if front is None or not self.subs.serving(symbol, front, today):
+            refuse("not warm: today's strikes are not held yet")
+        newest = self.feed.book.newest([front.streamer])
+        limit = float(feeds_config.section("futures")["stale_sec"])
+        if newest is None or self._clock() - newest > limit:
+            refuse("stale: the future has sent nothing in the last %d seconds"
+                   % int(limit))
+        chain = tasty_chain.build_chain(
+            symbol, params, self.subs.contracts(symbol), self.feed.book,
+            underlying_streamer=front.streamer, today=today,
+            multiplier=front.multiplier)
+        if chain is None:
+            refuse("not warm: no price for the future yet")
+        return market_store.Served(
+            TASTY_KIND, max(0.0, self._clock() - newest), data=chain)
+
+    def _futures_state(self):
+        today = self._today()
+        held = set(self.subs.symbols())
+        off = (feeds_config.futures_gamma() == "off"
+               or feeds_config.mode() not in ("shadow", "on"))
+        out = {}
+        for sym in _symbols.futures_gamma_symbols():
+            with self._lock:
+                got = self._fronts.get(sym)
+            front = got[1] if got is not None and got[0] == today else None
+            if off:
+                out[sym] = {"state": "off", "centre": None, "contracts": 0,
+                            "front": None}
+                continue
+            if front is not None and self.subs.serving(sym, front, today):
+                st = "subscribed"
+            elif sym in held:
+                st = "waiting"
+            else:
+                st = "not subscribed"
+            out[sym] = {"state": st, "centre": self.subs.band_centre(sym),
+                        "contracts": len(self.subs.contracts(sym)),
+                        "front": front.code if front else None}
+        return out
+
     def on_switch(self, symbol, from_feed, to_feed, reason):
         """The router's switch hook. The router has already logged the
         WARNING line; this pushes it. A failed push is logged, never raised."""
@@ -371,6 +504,9 @@ class FeedsRuntime:
 
     # -- chains ------------------------------------------------------------
     def chains(self, params, caller, max_age):
+        if str(params.get("symbol") or "").strip().upper() in \
+                _symbols.futures_gamma_symbols():
+            return self._futures_chain(params)
         mode = feeds_config.mode()
         if mode not in ("shadow", "on"):
             return self._gateway.chains(params, caller, max_age)
@@ -624,6 +760,7 @@ class FeedsRuntime:
                 "shadow": shadow,
                 "dropped": self._worker.dropped if self._worker else 0,
                 "health_dropped": self._health.dropped,
+                "futures": self._futures_state(),
             }
         except Exception:  # noqa: BLE001 - /health must answer
             _degrade.degraded("feeds")
@@ -665,7 +802,7 @@ def _quote_from_book(row):
 
 
 def start(gateway, log_=None, *, auth_factory=None, feed_factory=None,
-          get_nested=None, notify=None, today=None, in_session=None,
+          get_nested=None, get_instruments=None, notify=None, today=None, in_session=None,
           clock=time.monotonic, submit=None, run_threads=True):
     """The runtime, or None when mode is off or tastytrade has no credentials.
     Never raises: a failure to build is logged and the proxy stays Schwab-only."""
@@ -719,7 +856,8 @@ def start(gateway, log_=None, *, auth_factory=None, feed_factory=None,
             today=today, clock=clock, notify=notify or _push,
             fresh_sec=float(tasty["fresh_sec"]),
             failure_dedupe_sec=float(health_cfg["failure_dedupe_sec"]),
-            submit=submit)
+            submit=submit,
+            get_instruments=get_instruments or instruments_fetcher(auth))
         holder["rt"] = rt
         if run_threads:
             rt.run_threads()

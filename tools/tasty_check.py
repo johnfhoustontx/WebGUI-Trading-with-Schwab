@@ -210,16 +210,8 @@ class Step(Exception):
 def _live_price(row):
     """The future's price from what the listen saw: its Trade price, else the
     Quote's mid. None when neither arrived."""
-    from shared.numeric import positive_finite
-    from shared.quotes import mid
-    if not row:
-        return None
-    trade = row.get("Trade") or {}
-    px = positive_finite(trade.get("price"))
-    if px is not None:
-        return px
-    q = row.get("Quote") or {}
-    return mid(q.get("bidPrice"), q.get("askPrice"))
+    import tasty_futures
+    return tasty_futures.live_price(row)
 
 
 def _get(requests, path, token):

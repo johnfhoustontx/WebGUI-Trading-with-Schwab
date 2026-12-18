@@ -34,7 +34,7 @@ DEFAULTS = {
               "nested_backoff_max_sec": 1800},
     "futures": {"band_pct": 5, "gamma": "off", "recentre_pct": 2,
                 "day_interval_min": 1, "night_interval_min": 5,
-                "night_end": "07:00"},
+                "night_end": "07:00", "stale_sec": 60},
     "window": {"days": 7},
     "health": {"schwab_fail_streak": 5, "bad_greeks_pct": 50,
                "tasty_grace_sec": 60, "tasty_stale_sec": 30,

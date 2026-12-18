@@ -80,6 +80,7 @@ from shared import market_calendar as _market_calendar
 from shared.numeric import parsed_finite as _parsed_finite
 from shared import marketdata_config as _marketdata_config
 from shared import feeds_config as _feeds_config
+from shared import symbols as _symbols_mod
 from shared import live_orders_config as _live_orders_config
 from shared import positions as _positions
 
@@ -1164,6 +1165,12 @@ def get_option_chain(
     with _lane(request):
         feeds = _FEEDS
         if feeds is None:
+            if symbol.strip().upper() in _symbols_mod.futures_gamma_symbols():
+                # a future is never asked of Schwab: with no tastytrade
+                # runtime there is nothing to answer it
+                raise HTTPException(status_code=503, detail={
+                    "error": "futures chain unavailable",
+                    "reason": "the tastytrade feed is not running"})
             return _served(lambda: _GATEWAY.chains(params, _caller(request), maxAge))
         return _served(lambda: feeds.chains(params, _caller(request), maxAge), feeds)
 
