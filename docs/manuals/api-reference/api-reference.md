@@ -1312,8 +1312,14 @@ no `strikeCount` and `range` absent or `ALL`.
 never asked for a futures chain, whatever `mode` is. The front-month contract by
 expiration date, multiplier 50 (/ES) or 20 (/NQ), strikes within `[futures] band_pct` of the
 future over `[window] days`. The answer carries `"feed": "tastytrade"`; the underlying price
-is the future's own last trade. **503 with a plain reason** when `[futures] gamma` is `off`,
-when no band is held yet (cold), or when the future has sent nothing for `stale_sec`.
+is the future's own last trade. **503 with a plain reason** when `[futures] gamma` is `off`
+("futures gamma is off"), when `mode` is `off` ("the tastytrade feed is off"), when the
+proxy started with the feed off or without its credentials ("the tastytrade feed is not
+running"; going from off to shadow or on needs a proxy restart), when no band is held yet
+("not warm"), or when the future has sent nothing for `stale_sec` ("stale"); so through
+the 16:00-17:00 CT halt, a weekend and a holiday. The band's contract is the front month
+by `[futures] band_roll_days` (0: it moves on the expiry day), not the Macro Board's
+`symbols.toml` roll.
 ⚠ Behaviour change: with `mode = "off"` a futures symbol used to go to Schwab (which has no
 futures chains); it now answers 503. Callers: `options_svc/futures_collect.py` only, under
 the caller name `futures_gamma`, off the one-minute poll's priority lane. The Status page's

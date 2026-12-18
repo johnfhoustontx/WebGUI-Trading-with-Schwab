@@ -1975,8 +1975,8 @@ filters by model. No study filters on it yet.</p>
 <p><strong>Futures gamma (/ES and /NQ).</strong> <code>config/feeds.toml [futures] gamma</code> is <code>off</code> (ships),
 <code>collect</code> (build and store, show nothing) or <code>show</code> (also on the pages). Schwab is never
 asked for a futures chain: <code>/chains?symbol=/ES</code> is answered by tastytrade alone, and with
-<code>gamma</code> off, with no band held yet, or with the future silent for <code>stale_sec</code> (60) the
-proxy answers <strong>503</strong> with a plain reason (before this build, a futures symbol with
+<code>gamma</code> off, with the tastytrade feed off or not running, with no band held yet, or with
+the future silent for <code>stale_sec</code> (60) the proxy answers <strong>503</strong> with a plain reason (before this build, a futures symbol with
 <code>mode = "off"</code> went to Schwab; it no longer does).</p>
 <table>
 <thead>
@@ -1988,7 +1988,7 @@ proxy answers <strong>503</strong> with a plain reason (before this build, a fut
 <tbody>
 <tr>
 <td>Contract</td>
-<td>the <strong>front month</strong> by expiration date; multiplier <strong>50</strong> for /ES and <strong>20</strong> for /NQ (an equity option is 100)</td>
+<td>the <strong>front month</strong> by expiration date, rolled <code>[futures] band_roll_days</code> (0) days before expiry, so the band moves on the expiry day (the Macro Board's tiles roll 8 days earlier, <code>symbols.toml</code>); multiplier <strong>50</strong> for /ES and <strong>20</strong> for /NQ (an equity option is 100)</td>
 </tr>
 <tr>
 <td>Strikes held</td>
@@ -2018,6 +2018,18 @@ proxy answers <strong>503</strong> with a plain reason (before this build, a fut
 <td>Published</td>
 <td>the matrix and the Gamma list gain /ES (after <code>$SPX</code>) and /NQ (after <code>$NDX</code>) only in <code>show</code>, and only while the equity collection window is closed; a weekend or holiday shows the last session that has rows</td>
 </tr>
+<tr>
+<td>Halt and weekend</td>
+<td>the proxy refuses the chain, so the Gamma page serves the last snapshot that built, kept in <code>cache:options:gamma_futures_last:&lt;ES|NQ&gt;</code> (private; written on every build), with its <code>futures_session</code>; after a Redis flush the page is blank until the future next trades</td>
+</tr>
+<tr>
+<td>Desk walls</td>
+<td>each futures matrix row carries <code>snapshot_ts</code> (its newest read) and <code>walls_stale_sec</code> (<code>[futures] stale_walls_min</code>, 10); the Desk hides a future's walls on that, not on <code>$SPX</code>'s collection</td>
+</tr>
+<tr>
+<td>Room on the stream</td>
+<td>the equity chains are subscribed first each minute; a futures band that does not fit is the one refused (logged once per refusal backoff)</td>
+</tr>
 </tbody>
 </table>
 <p><strong>Known limits.</strong> CME's early-halt days (Christmas Eve, the day after Thanksgiving, about
@@ -2025,6 +2037,12 @@ proxy answers <strong>503</strong> with a plain reason (before this build, a fut
 from the equity close, not the future's. The <code>gex_history.db</code> write lock is shared by the
 futures and equity collections during the day; each poll logs its timing so the contention
 can be measured. The Desk's Board panel height beside six dealer rows is not yet measured.
+Quarterly /ES and /NQ options settle at the 08:30 CT open (a.m. settlement) but stay in the
+chain until <code>settle_time</code> (15:00) on their expiry day, so that morning they are drawn at
+their last marks. Leave <code>config/sessions.toml [windows.futures_collection] holidays</code> empty:
+a filled list decides when collection runs, but the session dating (<code>futures_session_date</code>)
+still steps over the NYSE calendar, so the two would disagree on a day the lists differ.
+The Gamma page's status strip reports the equity collector even for a future.
 The request-path cost of serving a tastytrade chain is unmeasured: measure it in shadow
 and at the rollout.</p>
 <h2 id="local-market-data-the-proxys-store-the-collectors-tiers-the-scans-wide-fetch">Local market data — the proxy's store, the collector's tiers, the scan's wide fetch</h2>

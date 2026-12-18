@@ -1083,13 +1083,17 @@ pressure panel. And any time you are choosing strikes.
   through untouched.
 - Off-hours the page shows the **last session**, not live data. The status line says so.
 - **/ES and /NQ (only when futures gamma is on).** They appear in the symbol list after
-  `$SPX` and `$NDX`. The strikes are those within 5 % of the future over the next 7 days (a
-  note under the chart says so), the options are valued at 50 (/ES) or 20 (/NQ) a point, and
+  `$SPX` and `$NDX`. The strikes are those within the percentage the note above the chart shows
+  (5 % as shipped) of the future's price, over the next 7 days, the options are valued at 50 (/ES) or 20 (/NQ) a point, and
   the session runs 17:00 to 16:00 Central, so the page may show a session dated tomorrow
   evening. The chain is read every minute by day and every 5 minutes overnight. The Flow,
-  Open Interest and Term panels say "no data for a future", and there is no projected
-  afternoon. Limits: CME's early-halt days are not modelled, and the dealer regime uses the
-  equity close for its time-of-day setups.
+  Open Interest and Term panels say "Futures options carry no … here (/ES), so this panel
+  is not drawn", and there is no projected afternoon. At the 16:00-17:00 halt, over a
+  weekend and on a holiday the page keeps the last picture it built and names its session
+  in the note; if the app's cache was cleared it is blank until the future trades again.
+  Limits: CME's early-halt days are not modelled; the dealer regime uses the equity close
+  for its time-of-day setups; quarterly options settle at the 08:30 open but stay drawn
+  until 15:00 on their expiry day.
 - **Flow, Net Prem and Open Interest each carry their own caveats** — see
   [Net Premium & Flow](#net-premium-flow). The two that catch people out: Net Prem's group tabs filter the *tick-boxes*
   and not the chart, and Open Interest's columns are expirations, not time, so nothing

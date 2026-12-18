@@ -26,6 +26,12 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
   (timing logged); the Desk's Board height beside six rows is unmeasured.
 - Docs: config-files, webgui-routes, §14 of the runbook, and the Technical, API, Reference
   and User guides.
+- **Final review fixes.** The equity chains take the stream's room before the futures; the
+  band rolls on the expiry day (`[futures] band_roll_days` 0); the halt and the weekend keep
+  the last good /ES or /NQ Gamma snapshot (`cache:options:gamma_futures_last:<ES|NQ>`); the
+  Desk judges a future's walls on its own newest read (`[futures] stale_walls_min` 10); the
+  00:00 request and an instruments list with no front contract no longer misbehave; the
+  flow and traded-premium tools leave the futures out; manual wording corrected.
 
 **Prior —** 2026-12-18 (**Two market-data feeds: sized from the first check run. Still ships OFF.**)
 
