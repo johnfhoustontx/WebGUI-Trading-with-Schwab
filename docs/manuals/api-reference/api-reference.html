@@ -3236,7 +3236,7 @@ status with <code>{"detail": ...}</code>. A token that cannot be made valid (non
 refresh token expired or rejected) answers <strong>500</strong> with a JSON <code>detail</code> naming the
 error.</p>
 <h2 id="two-data-feeds">Two data feeds</h2>
-<p><strong>Settings:</strong> <code>config/feeds.toml</code> (edited by hand as <code>config/local/feeds.toml</code>; it is not in Settings → Configuration), read on every
+<p><strong>Settings:</strong> <code>config/feeds.toml</code> (Settings → Configuration → <em>Market-data feeds</em>, which writes the override <code>config/local/feeds.toml</code>), read on every
 request. <strong>Off as shipped</strong> (<code>mode = "off"</code>); <code>off</code> → <code>shadow</code> or <code>on</code> needs a proxy restart,
 and <code>shadow</code> ↔ <code>on</code> switches per request. The three <code>.env</code> keys <code>TASTY_CLIENT_ID</code>,
 <code>TASTY_CLIENT_SECRET</code> and <code>TASTY_REFRESH_TOKEN</code> live in the stack's <code>.env</code> on vps2 only;

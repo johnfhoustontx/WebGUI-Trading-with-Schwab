@@ -756,6 +756,8 @@ def feeds_view(health):
         "Schwab", schwab.get("down") if isinstance(schwab.get("down"), bool) else None,
         schwab.get("reason")))
     if "reason" in tasty:
+        # As last checked: the proxy refreshes this reason only when it asks
+        # whether tastytrade is down, not on every /health.
         reason = tasty.get("reason")
         rows.append(_feed_state_row("tastytrade", reason is not None, reason))
 

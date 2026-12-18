@@ -5337,7 +5337,8 @@ in a trading workflow, which is why they sit apart.</p>
   tastytrade symbols are warm (a <strong>cold</strong> one has no data yet), the subscriptions each
   connection holds, how many times each symbol has switched feeds today, and in shadow
   the comparison of the two feeds' chains. Nothing on it is a control; the setting is
-  <code>config/feeds.toml</code>.</li>
+  under <strong>Settings → Configuration → Market-data feeds</strong>. The tastytrade state is as last
+  checked, not live to the second.</li>
 <li>A <strong>data-freshness</strong> table showing each domain's latest cache write and its age.
   This is the more informative half: a service can be <em>online</em> and still not be
   publishing, and only this table shows that.</li>

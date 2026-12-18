@@ -336,7 +336,7 @@ Ports come from `config/ports.toml` via `repo_paths.py` — never hard-coded.
 **Files:** `schwab-proxy/feeds_runtime.py` (the runtime and the `/health` block),
 `feed_router.py` (who serves which symbol), `feed_health.py` (is a feed down),
 `tasty_chain.py` (a stream turned into Schwab's chain JSON), `shadow_compare.py`.
-**Settings:** `config/feeds.toml`, read on every request through
+**Settings:** `config/feeds.toml` (Settings → Configuration → *Market-data feeds*), read on every request through
 `shared/feeds_config.py`. Design: `docs/plans/2026-12-18-dual-feed-market-data-design.md`.
 
 The proxy can serve option chains for some symbols from tastytrade's DXLink stream, in

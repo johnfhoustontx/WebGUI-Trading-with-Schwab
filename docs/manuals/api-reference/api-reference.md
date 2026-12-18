@@ -1275,7 +1275,7 @@ error.
 
 ## Two data feeds
 
-**Settings:** `config/feeds.toml` (edited by hand as `config/local/feeds.toml`; it is not in Settings → Configuration), read on every
+**Settings:** `config/feeds.toml` (Settings → Configuration → *Market-data feeds*, which writes the override `config/local/feeds.toml`), read on every
 request. **Off as shipped** (`mode = "off"`); `off` → `shadow` or `on` needs a proxy restart,
 and `shadow` ↔ `on` switches per request. The three `.env` keys `TASTY_CLIENT_ID`,
 `TASTY_CLIENT_SECRET` and `TASTY_REFRESH_TOKEN` live in the stack's `.env` on vps2 only;

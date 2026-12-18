@@ -2468,8 +2468,8 @@ the last check ran — the page re-checks itself every 15 seconds, and
   *shadow* or *on* it shows each feed's state and reason, which feed serves
   which symbols, which symbols are warm or cold (a cold one has no data yet),
   subscriptions used per connection, switches per symbol, and in shadow how many
-  contracts the two feeds share. It is read-only; the setting is
-  `config/feeds.toml`.
+  contracts the two feeds share. It is read-only; the setting is under
+  Settings → Configuration → Market-data feeds.
 - **Data freshness** — confirms each service is not just *up* but actively
   publishing: a service can answer a health check with its scheduler wedged.
   It flags data that's gone stale. A view is only judged when

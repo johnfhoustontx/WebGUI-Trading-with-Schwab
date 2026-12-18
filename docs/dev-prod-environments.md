@@ -1915,7 +1915,8 @@ The proxy can serve option chains for chosen symbols from tastytrade's DXLink st
 Schwab's JSON shape, with failover both ways. It ships **off** (`config/feeds.toml`
 `mode = "off"`). Design: `docs/plans/2026-12-18-dual-feed-market-data-design.md`.
 Everything here is the operator's, on vps2, through `tools/promote.sh` and
-`config/local/feeds.toml`.
+**Settings → Configuration → Market-data feeds**, which writes the override
+`config/local/feeds.toml` (hand-editing that file is the fallback).
 
 ### Credentials (once)
 
@@ -1941,7 +1942,7 @@ counts the subscriptions a 7-day every-strike window needs, and prints no secret
 
 ### Rollout
 
-Each step edits `config/local/feeds.toml` and, where it says so, restarts the proxy
+Each step is a change in Settings → Configuration → Market-data feeds (or in `config/local/feeds.toml`) and, where it says so, a proxy restart
 (`off` to `shadow` or `on` needs a restart; `shadow` and `on` switch per request).
 
 1. `mode = "shadow"` with `[assign] tastytrade = ["XLE", "XLF"]` for one session. Read

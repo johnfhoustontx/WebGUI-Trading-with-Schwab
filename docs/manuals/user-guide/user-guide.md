@@ -4603,7 +4603,8 @@ A health board for the whole stack.
   tastytrade symbols are warm (a **cold** one has no data yet), the subscriptions each
   connection holds, how many times each symbol has switched feeds today, and in shadow
   the comparison of the two feeds' chains. Nothing on it is a control; the setting is
-  `config/feeds.toml`.
+  under **Settings → Configuration → Market-data feeds**. The tastytrade state is as last
+  checked, not live to the second.
 - A **data-freshness** table showing each domain's latest cache write and its age.
   This is the more informative half: a service can be *online* and still not be
   publishing, and only this table shows that.

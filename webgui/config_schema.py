@@ -3276,11 +3276,15 @@ _MARKETDATA = ConfigFile(
 _FEEDS = ConfigFile(
     name="feeds.toml", title="Market-data feeds", icon="swap_horiz",
     summary="Which symbols the proxy gets from tastytrade instead of Schwab, "
-            "and when it moves a symbol from one feed to the other. Changes "
-            "apply at once.",
+            "and when it moves a symbol from one feed to the other. The proxy "
+            "reads a saved change on its next request, except moving the mode "
+            "from off to shadow or on.",
     restart=(),
-    caution="Leave the mode off to take every symbol from Schwab, as before. "
-            "Shadow reads tastytrade and compares it without using it.",
+    caution="Moving the mode from off to shadow or on needs the Schwab proxy "
+            "restarted (System Status, Restart on its card): with the mode off "
+            "at start nothing of tastytrade's is built. Shadow and on switch "
+            "at once. Leave the mode off to take every symbol from Schwab, as "
+            "before. Shadow reads tastytrade and compares it without using it.",
     sections=(
         Section("Mode", "", (
             Field("mode", "Mode",

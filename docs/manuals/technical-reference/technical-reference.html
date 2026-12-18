@@ -1891,7 +1891,7 @@ z
 <p><strong>Files:</strong> <code>schwab-proxy/feeds_runtime.py</code> (the runtime and the <code>/health</code> block),
 <code>feed_router.py</code> (who serves which symbol), <code>feed_health.py</code> (is a feed down),
 <code>tasty_chain.py</code> (a stream turned into Schwab's chain JSON), <code>shadow_compare.py</code>.
-<strong>Settings:</strong> <code>config/feeds.toml</code>, read on every request through
+<strong>Settings:</strong> <code>config/feeds.toml</code> (Settings → Configuration → <em>Market-data feeds</em>), read on every request through
 <code>shared/feeds_config.py</code>. Design: <code>docs/plans/2026-12-18-dual-feed-market-data-design.md</code>.</p>
 <p>The proxy can serve option chains for some symbols from tastytrade's DXLink stream, in
 Schwab's exact JSON shape, so no service changes. Schwab stays the default for every
