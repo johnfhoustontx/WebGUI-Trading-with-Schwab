@@ -145,3 +145,22 @@ def test_verdict_never_says_fits_with_uncounted_futures():
     assert tc.verdict(2000, 1000, []) == "** DOES NOT FIT **"
     v = tc.verdict(100, 1000, ["/NQ (no price)"])
     assert v != "fits" and "NOT fully counted" in v and "/NQ (no price)" in v
+
+
+def _book(*events):
+    import dxlink_feed as dx
+    b = dx.LiveBook()
+    for et, f in events:
+        b.apply(et, f, 1.0)
+    return b.get("/ESH27:XCME")
+
+
+def test_live_price_reads_the_livebook_row_shape():
+    s = "/ESH27:XCME"
+    row = _book(("Trade", {"eventSymbol": s, "price": 6010.5}),
+                ("Quote", {"eventSymbol": s, "bidPrice": 1.0, "askPrice": 3.0}))
+    assert tc._live_price(row) == 6010.5
+    row = _book(("Quote", {"eventSymbol": s, "bidPrice": 6000.0, "askPrice": 6001.0}))
+    assert tc._live_price(row) == 6000.5
+    assert tc._live_price(_book(("Summary", {"eventSymbol": s, "openInterest": 5}))) is None
+    assert tc._live_price(None) is None

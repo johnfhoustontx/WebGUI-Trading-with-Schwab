@@ -214,10 +214,12 @@ def _live_price(row):
     from shared.quotes import mid
     if not row:
         return None
-    px = positive_finite(row.get("price"))
+    trade = row.get("Trade") or {}
+    px = positive_finite(trade.get("price"))
     if px is not None:
         return px
-    return mid(row.get("bidPrice"), row.get("askPrice"))
+    q = row.get("Quote") or {}
+    return mid(q.get("bidPrice"), q.get("askPrice"))
 
 
 def _get(requests, path, token):
