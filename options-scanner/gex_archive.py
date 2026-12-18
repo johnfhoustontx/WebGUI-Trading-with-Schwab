@@ -107,7 +107,8 @@ def closed_sessions(source, now) -> list[str]:
     before ``now``'s, and ``now``'s own once collection has stopped.
 
     A date is held back until BOTH its equity day and its futures session (which
-    began the evening before and ends 16:00 CT) are over, so a futures session
+    began the evening before and ends 16:00 CT) are over, whether or not a
+    futures row exists yet (one may still arrive before 16:00), so a futures session
     is archived whole or not at all. Rows after 17:00 belong to the next
     session and are left for the next run."""
     _start, stop = mc.window_bounds("collection")
@@ -116,7 +117,7 @@ def closed_sessions(source, now) -> list[str]:
     futures = set(gh.futures_session_dates(source))
     return sorted(d for d in equity | futures
                   if (d not in equity or d < today or (d == today and now.time() >= stop))
-                  and (d not in futures or _futures_closed(d, now)))
+                  and _futures_closed(d, now))
 
 
 def pick_rows(rows, interval_sec) -> list[int]:

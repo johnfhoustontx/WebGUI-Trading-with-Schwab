@@ -203,7 +203,9 @@ def test_todays_session_waits_for_collection_to_stop(tmp_path):
     _start, stop = ga.mc.window_bounds("collection")
     during = dt.datetime.combine(DAY, stop) - dt.timedelta(minutes=1)
     assert ga.archive_new_sessions(src, arc, during) == []
-    assert len(ga.archive_new_sessions(src, arc, dt.datetime.combine(DAY, stop))) == 1
+    # collection has stopped, but the futures session runs to 16:00 CT
+    assert ga.archive_new_sessions(src, arc, dt.datetime.combine(DAY, stop)) == []
+    assert len(ga.archive_new_sessions(src, arc, dt.datetime.combine(DAY, dt.time(16, 0)))) == 1
 
 
 def test_yesterdays_session_is_closed_at_any_hour_of_today(tmp_path):

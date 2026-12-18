@@ -49,8 +49,6 @@ def test_futures_range_after_a_holiday_starts_on_the_holiday_evening():
 
 
 def test_futures_default_range_is_the_current_futures_session(monkeypatch):
-    class _Now:
-        pass
     seen = {}
 
     def fake(now):
@@ -164,3 +162,23 @@ def test_open_futures_session_is_not_archived():
     assert ga.closed_sessions(src, dt.datetime(2026, 12, 14, 15, 30)) == []
     assert ga.closed_sessions(src, dt.datetime(2026, 12, 14, 16, 1)) == ["2026-12-14"]
     assert ga.archive_new_sessions(src, arch, dt.datetime(2026, 12, 14, 15, 30)) == []
+
+
+def test_date_with_no_futures_rows_yet_waits_for_the_futures_close():
+    """15:30: equity collection has stopped and no futures row exists yet, but
+    the session's futures rows may still arrive before 16:00: do not archive."""
+    src = _conn()
+    _row(src, "SPY", _ct(MON, 9))
+    assert ga.closed_sessions(src, dt.datetime(2026, 12, 14, 15, 30)) == []
+    assert ga.closed_sessions(src, dt.datetime(2026, 12, 14, 16, 1)) == ["2026-12-14"]
+
+
+def test_dst_week_session_range():
+    mon = dt.date(2027, 3, 15)        # DST began Sunday 2027-03-14 at 02:00
+    start, end = gh.session_range("/ES", mon)
+    utc = dt.timezone.utc
+    assert dt.datetime.fromtimestamp(start, utc) == dt.datetime(2027, 3, 14, 22, 0, tzinfo=utc)
+    assert dt.datetime.fromtimestamp(end, utc) == dt.datetime(2027, 3, 15, 21, 0, tzinfo=utc)
+    # the Friday session before it still ends on standard time (16:00 CST = 22:00 UTC)
+    _s, fri_end = gh.session_range("/ES", dt.date(2027, 3, 12))
+    assert dt.datetime.fromtimestamp(fri_end, utc) == dt.datetime(2027, 3, 12, 22, 0, tzinfo=utc)
