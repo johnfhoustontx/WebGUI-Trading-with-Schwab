@@ -28,13 +28,15 @@ DEFAULTS = {
     "tasty": {"sessions": 2, "max_subscriptions_per_session": 20000,
               "fresh_sec": 5, "auth_backoff_max_min": 60,
               "auth_failures_alarm": 3, "healthy_cycle_sec": 300,
-              "refusal_backoff_sec": 900},
+              "refusal_backoff_sec": 900, "nested_timeout_sec": 15},
     "window": {"days": 7},
     "health": {"schwab_fail_streak": 5, "bad_greeks_pct": 50,
-               "tasty_grace_sec": 60, "tasty_stale_sec": 30},
+               "tasty_grace_sec": 60, "tasty_stale_sec": 30,
+               "failure_dedupe_sec": 1.0},
     "failover": {"to_tasty": ["$SPX", "$VIX", "SPY", "QQQ", "$NDX"],
                  "failback_after_min": 15, "max_switches_per_session": 2},
     "shadow": {"compare_every_sec": 60},
+    "runtime": {"work_queue_max": 64},
 }
 
 # Ceilings (and floors) applied whatever the file says. Code, not config: a

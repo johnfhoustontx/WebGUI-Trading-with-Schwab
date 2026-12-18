@@ -88,6 +88,20 @@ def test_on_answers_tasty_symbol_from_stream_with_header(monkeypatch, client):
     assert env.gateway.seen == []
 
 
+def test_max_age_zero_on_a_book_that_is_not_fresh_goes_to_schwab(monkeypatch, client):
+    env = Env(monkeypatch, "on", assign={"tastytrade": ["XLE"]})
+    env.rt.tick_once()
+    fill(env.feed.book, "XLE", env.clock.t)
+    env.clock.t += 10                             # past [tasty] fresh_sec (5)
+    _install(monkeypatch, env.gateway, env.rt)
+    r = client.get("/chains", params={"symbol": "XLE", "maxAge": "0"})
+    assert r.status_code == 200
+    assert r.headers["x-feed"] == "schwab"
+    assert env.gateway.seen[-1][3] == "0"
+    r = client.get("/chains", params={"symbol": "XLE"})   # no maxAge: the stream
+    assert r.headers["x-feed"] == "tastytrade"
+
+
 def test_on_none_route_is_503(monkeypatch, client):
     env = Env(monkeypatch, "on", assign={"tastytrade": ["XLE"]},
               gateway=FakeGateway(error=ms.UpstreamError(500, "down")))

@@ -140,3 +140,9 @@ def test_the_shadow_compare_interval_default():
 def test_a_bad_shadow_interval_reads_its_default(monkeypatch):
     _cfg(monkeypatch, shadow={"compare_every_sec": "often"})
     assert fc.section("shadow")["compare_every_sec"] == 60
+
+
+def test_the_fix_round_keys_default():
+    assert fc.section("tasty")["nested_timeout_sec"] == 15
+    assert fc.section("health")["failure_dedupe_sec"] == 1.0
+    assert fc.section("runtime") == {"work_queue_max": 64}

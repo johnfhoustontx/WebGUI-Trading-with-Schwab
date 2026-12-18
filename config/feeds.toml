@@ -35,6 +35,7 @@ auth_backoff_max_min = 60             # longest wait between sign-in retries
 auth_failures_alarm = 3               # failed sign-ins in a row before an alarm
 healthy_cycle_sec = 300               # a connection that lasted this long resets its retry wait
 refusal_backoff_sec = 900             # wait before asking again for a chain the stream refused
+nested_timeout_sec = 15               # longest wait for tastytrade's list of a symbol's contracts
 
 [window]
 days = 7                              # expiry window held per symbol
@@ -44,6 +45,7 @@ schwab_fail_streak = 5                # failed Schwab calls in a row = Schwab do
 bad_greeks_pct = 50                   # % of a chain with unusable Greeks = bad
 tasty_grace_sec = 60                  # wait after a tastytrade connect
 tasty_stale_sec = 30                  # no data for this long = tastytrade down
+failure_dedupe_sec = 1.0              # Schwab failures of one symbol this close together count once
 
 [failover]
 # Symbols moved to tastytrade while Schwab is down.
@@ -53,3 +55,6 @@ max_switches_per_session = 2          # most moves in one session (stops flappin
 
 [shadow]
 compare_every_sec = 60                # shadow mode: compare a symbol's two chains at most this often
+
+[runtime]
+work_queue_max = 64                   # background comparisons waiting at most; past this one is skipped

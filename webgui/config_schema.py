@@ -3316,6 +3316,9 @@ _FEEDS = ConfigFile(
             Field("tasty.refusal_backoff_sec", "Wait after a refused chain",
                   "When the stream refuses a symbol's chain, ask again after "
                   "this long.", **_SEC, max=86400),
+            Field("tasty.nested_timeout_sec", "Wait for a symbol's contract list",
+                  "The longest wait for tastytrade's list of a symbol's option "
+                  "contracts.", kind="int", unit="seconds", min=1, max=120),
         )),
         Section("Expiry window", "", (
             Field("window.days", "Days of expiries held per symbol",
@@ -3334,6 +3337,11 @@ _FEEDS = ConfigFile(
                   "", **_SEC, max=600),
             Field("health.tasty_stale_sec", "No data from tastytrade for",
                   "This long and tastytrade counts as down.", **_SEC, max=600),
+            Field("health.failure_dedupe_sec", "Count one Schwab failure once within",
+                  "Requests waiting on the same Schwab call all receive its "
+                  "failure; failures of one symbol this close together count "
+                  "once toward the streak.", kind="float", unit="seconds",
+                  min=0.0, max=30.0, step=0.1),
         )),
         Section("Failover", "", (
             Field("failover.to_tasty", "Symbols moved to tastytrade when Schwab is down",
@@ -3348,6 +3356,9 @@ _FEEDS = ConfigFile(
             Field("shadow.compare_every_sec", "Compare a symbol at most every",
                   "In shadow mode, how often one symbol's tastytrade chain is "
                   "compared with Schwab's.", **_SEC, max=3600),
+            Field("runtime.work_queue_max", "Comparisons waiting at most",
+                  "Shadow comparisons queued at once; past this one is skipped "
+                  "and counted.", kind="int", min=1, max=10000),
         )),
     ),
 )

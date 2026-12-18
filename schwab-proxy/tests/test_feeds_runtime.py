@@ -228,6 +228,28 @@ def test_config_reaches_the_feed_and_the_subscriptions(monkeypatch):
     assert env.rt.subs._refusal_backoff == 450.0
 
 
+def test_nested_timeout_comes_from_config(monkeypatch):
+    seen = {}
+
+    def get(url, headers=None, timeout=None):
+        seen["timeout"] = timeout
+        return Resp(200, {})
+
+    set_config(monkeypatch, "shadow",
+               tasty={**fc.DEFAULTS["tasty"], "nested_timeout_sec": 7})
+    fr.nested_fetcher(FakeAuth(), get=get)("SPY")
+    assert seen["timeout"] == 7
+
+
+def test_work_queue_size_comes_from_config(monkeypatch):
+    set_config(monkeypatch, "shadow", runtime={"work_queue_max": 3})
+    w = fr._Worker(fr._work_queue_max(), "t")
+    try:
+        assert w._q.maxsize == 3
+    finally:
+        w.stop()
+
+
 def test_a_zero_cycle_is_floored_at_one(monkeypatch):
     env = Env(monkeypatch, "shadow",
               tasty={**fc.DEFAULTS["tasty"], "healthy_cycle_sec": 0,
@@ -297,15 +319,49 @@ def test_after_schwab_counts_5xx_but_not_429_or_stored(monkeypatch):
         env.rt.after_schwab({"symbol": "SPY"}, ms.UpstreamError(429, "slow down"))
     assert not sh.down()
     for _ in range(4):
+        env.clock.t += 2                          # separate failures, not one shared
         env.rt.after_schwab({"symbol": "SPY"}, ms.UpstreamError(504, "timeout"))
     assert not sh.down()
     # a stored answer says nothing about Schwab
     env.rt.after_schwab({"symbol": "SPY"}, ms.Served("hit", 1.0, data=schwab_chain()))
     assert not sh.down()
+    env.clock.t += 2
     env.rt.after_schwab({"symbol": "SPY"}, ms.UpstreamError(502, "bad gateway"))
     assert sh.down()
     env.rt.after_schwab({"symbol": "SPY"}, ms.Served("miss", 0.0, data=schwab_chain()))
     assert not sh.down()
+
+
+def test_coalesced_failure_counts_once(monkeypatch):
+    """Requests waiting on one fetch all get its failure: one blip, one count."""
+    env = Env(monkeypatch, "shadow",
+              health={**fc.DEFAULTS["health"], "schwab_fail_streak": 2})
+    for _ in range(5):
+        env.rt.after_schwab({"symbol": "SPY"}, ms.UpstreamError(504, "timeout"))
+    assert not env.rt.schwab_health.down()
+    env.clock.t += 1.5                            # a later, separate failure
+    env.rt.after_schwab({"symbol": "SPY"}, ms.UpstreamError(504, "timeout"))
+    assert env.rt.schwab_health.down()
+
+
+def test_failures_of_different_symbols_each_count(monkeypatch):
+    env = Env(monkeypatch, "shadow",
+              health={**fc.DEFAULTS["health"], "schwab_fail_streak": 2})
+    env.rt.after_schwab({"symbol": "SPY"}, ms.UpstreamError(504, "timeout"))
+    env.rt.after_schwab({"symbol": "QQQ"}, ms.UpstreamError(504, "timeout"))
+    assert env.rt.schwab_health.down()
+
+
+def test_a_schwab_success_is_recorded_at_once_not_queued(monkeypatch):
+    queued = []
+    env = Env(monkeypatch, "shadow",
+              health={**fc.DEFAULTS["health"], "schwab_fail_streak": 1})
+    env.rt._submit = queued.append                # the shadow queue never runs
+    env.rt.after_schwab({"symbol": "SPY"}, ms.UpstreamError(500, "down"))
+    assert env.rt.schwab_health.down()
+    env.rt.after_schwab({"symbol": "SPY"}, ms.Served("miss", 0.0, data=schwab_chain()))
+    assert not env.rt.schwab_health.down()
+    assert queued == []
 
 
 def test_a_failed_200_counts_toward_the_streak(monkeypatch):
@@ -381,8 +437,9 @@ def test_a_build_failure_falls_back_to_schwab(monkeypatch):
 
 
 def _schwab_down(env):
-    for _ in range(5):
-        env.rt.after_schwab({"symbol": "SPY"}, ms.UpstreamError(500, "down"))
+    # five separate failures (different symbols: one shared failure counts once)
+    for sym in ("F1", "F2", "F3", "F4", "F5"):
+        env.rt.after_schwab({"symbol": sym}, ms.UpstreamError(500, "down"))
     assert env.rt.schwab_health.down()
 
 
@@ -470,6 +527,43 @@ def test_quotes_in_failover_survive_a_schwab_error(monkeypatch):
     env.gateway.error = ms.UpstreamError(500, "down")
     served = env.rt.quotes("XLE,AAPL", "x", None)
     assert list(served.data) == ["XLE"]
+
+
+def test_quotes_from_a_stale_stream_are_not_served(monkeypatch):
+    env = _warm_on(monkeypatch)
+    _schwab_down(env)
+    env.clock.t += 6                              # past [tasty] fresh_sec (5)
+    env.gateway.served = ms.Served("miss", 0.0, data={"AAPL": {}})
+    served = env.rt.quotes("XLE,AAPL", "x", None)
+    assert served is env.gateway.served           # Schwab's answer, as today
+    assert env.gateway.seen[-1][:2] == ("quotes", "XLE,AAPL")
+
+
+def test_quotes_older_than_the_callers_max_age_are_not_served(monkeypatch):
+    env = _warm_on(monkeypatch)
+    _schwab_down(env)
+    env.clock.t += 3
+    env.gateway.error = ms.UpstreamError(500, "down")
+    with pytest.raises(ms.UpstreamError):
+        env.rt.quotes("XLE", "x", "2")
+    assert env.rt.quotes("XLE", "x", "4").data["XLE"]["quote"]["lastPrice"] == 100.5
+
+
+def test_quotes_from_a_down_tasty_are_not_served(monkeypatch):
+    env = _warm_on(monkeypatch)
+    _schwab_down(env)
+    env.auth.ok = False                           # tastytrade sign-in failing
+    env.gateway.error = ms.UpstreamError(500, "down")
+    with pytest.raises(ms.UpstreamError):
+        env.rt.quotes("XLE", "x", None)
+
+
+def test_quotes_from_the_stream_carry_their_real_age(monkeypatch):
+    env = _warm_on(monkeypatch)
+    _schwab_down(env)
+    env.clock.t += 2.5
+    env.gateway.error = ms.UpstreamError(500, "down")
+    assert env.rt.quotes("XLE", "x", None).age == pytest.approx(2.5)
 
 
 def test_quotes_nobody_holds_raise_schwabs_error(monkeypatch):

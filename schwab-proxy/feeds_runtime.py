@@ -39,7 +39,7 @@ import tasty_chain
 from services import _degrade
 from shared import feeds_config
 from shared import quotes as _quotes
-from shared.numeric import finite
+from shared.numeric import finite, parsed_finite
 
 log = logging.getLogger("feeds_runtime")
 
@@ -51,10 +51,16 @@ TASTY_KIND = "tastytrade"
 #: ``Served.kind`` values that mean Schwab was actually called. A stored
 #: answer (hit / subset / coalesced / composed) says nothing about Schwab.
 SCHWAB_CALLED = frozenset({"miss", "partial", "pass"})
-#: Background jobs waiting at most; past this a job is dropped and counted.
-#: A safety bound on memory, not a tunable.
-WORK_QUEUE_MAX = 64
-NESTED_TIMEOUT_SEC = 15
+
+
+def _work_queue_max():
+    """``[runtime] work_queue_max``: shadow jobs waiting at most; past it a job
+    is dropped and counted."""
+    return _floor1(feeds_config.section("runtime")["work_queue_max"], 64)
+
+
+def _nested_timeout_sec():
+    return _floor1(feeds_config.section("tasty")["nested_timeout_sec"], 15)
 
 
 def _floor1(value, default):
@@ -92,7 +98,7 @@ def nested_fetcher(auth, *, get=None):
                 % _url_quote(str(name), safe=""),
                 headers={"User-Agent": tasty_auth.USER_AGENT,
                          "Authorization": "Bearer " + token},
-                timeout=NESTED_TIMEOUT_SEC)
+                timeout=_nested_timeout_sec())
         if r.status_code != 200:
             raise RuntimeError("nested chain HTTP %s" % r.status_code)
         return r.json()
@@ -100,12 +106,13 @@ def nested_fetcher(auth, *, get=None):
 
 
 class _Worker:
-    """One daemon thread running submitted jobs in order; a full queue drops."""
+    """One daemon thread running submitted jobs in order. ``maxsize`` 0 never
+    drops; otherwise a full queue drops the job and counts it."""
 
-    def __init__(self):
-        self._q = queue.Queue(maxsize=WORK_QUEUE_MAX)
+    def __init__(self, maxsize, name):
+        self._q = queue.Queue(maxsize=maxsize)
         self.dropped = 0
-        self._thread = threading.Thread(target=self._run, name="feeds-work",
+        self._thread = threading.Thread(target=self._run, name=name,
                                         daemon=True)
         self._thread.start()
 
@@ -132,6 +139,47 @@ class _Worker:
                 _degrade.degraded("feeds")
 
 
+class _HealthLane:
+    """Schwab-health records, applied in the order they arrived and never
+    dropped. A record runs at once on the request thread unless a body parse
+    is still queued ahead of it; parsing a stored body runs on its own thread
+    (``feeds-health``, unbounded: one job per real Schwab call)."""
+
+    def __init__(self, threaded):
+        self._lock = threading.Lock()
+        self._pending = 0
+        self._worker = _Worker(0, "feeds-health") if threaded else None
+
+    def now(self, fn):
+        with self._lock:
+            if self._worker is None or self._pending == 0:
+                fn()
+                return
+            self._pending += 1
+            self._worker.submit(self._counted(fn))
+
+    def later(self, fn):
+        with self._lock:
+            if self._worker is None:
+                fn()
+                return
+            self._pending += 1
+            self._worker.submit(self._counted(fn))
+
+    def _counted(self, fn):
+        def run():
+            try:
+                fn()
+            finally:
+                with self._lock:
+                    self._pending -= 1
+        return run
+
+    def stop(self):
+        if self._worker is not None:
+            self._worker.stop()
+
+
 def _payload(served):
     """The JSON object of a gateway answer (parsing a stored body)."""
     if served.body is not None:
@@ -142,7 +190,7 @@ def _payload(served):
 class FeedsRuntime:
     def __init__(self, gateway, *, auth, feed, subs, router, schwab_health,
                  tasty_health, compare_every_sec, today, clock, notify,
-                 submit=None):
+                 fresh_sec=5.0, failure_dedupe_sec=1.0, submit=None):
         self._gateway = gateway
         self.auth = auth
         self.feed = feed
@@ -156,6 +204,10 @@ class FeedsRuntime:
         self._notify = notify
         self._worker = None
         self._submit = submit
+        self._health = _HealthLane(threaded=False)
+        self._fresh_sec = float(fresh_sec)
+        self._dedupe_sec = float(failure_dedupe_sec)
+        self._failed_at = {}         # symbol -> monotonic time of the last counted failure
         self._lock = threading.Lock()
         self._shadow = {}            # symbol -> result (with "at": monotonic)
         self._compared_at = {}       # symbol -> monotonic time of last compare
@@ -166,8 +218,9 @@ class FeedsRuntime:
     # -- lifecycle ---------------------------------------------------------
     def run_threads(self):
         if self._submit is None:
-            self._worker = _Worker()
+            self._worker = _Worker(_work_queue_max(), "feeds-work")
             self._submit = self._worker.submit
+        self._health = _HealthLane(threaded=True)
         self.feed.start()
         self._tick_thread = threading.Thread(target=self._tick_loop,
                                              name="feeds-tick", daemon=True)
@@ -177,6 +230,7 @@ class FeedsRuntime:
         self._stop.set()
         if self._worker is not None:
             self._worker.stop()
+        self._health.stop()
         try:
             self.feed.stop()
         except Exception as exc:  # noqa: BLE001 - shutting down anyway
@@ -290,13 +344,22 @@ class FeedsRuntime:
     # -- Schwab's health -------------------------------------------------
     def after_schwab(self, params, served_or_error):
         """Feed one Schwab chain call's outcome to SchwabHealth. A 429 is
-        ignored; an answer the proxy's store gave says nothing about Schwab."""
+        ignored; an answer the proxy's store gave says nothing about Schwab.
+
+        Requests waiting on one fetch are all handed its failure, so failures
+        of one symbol within ``[health] failure_dedupe_sec`` count once: one
+        blip must not reach the streak and trip a failover. Records keep
+        their arrival order (``_HealthLane``); only parsing a stored body is
+        moved off the request thread."""
         try:
             result = served_or_error
             if isinstance(result, market_store.Served):
                 if result.kind not in SCHWAB_CALLED:
                     return
-                self._run_job(lambda: self._record_answer(result))
+                if result.body is None:
+                    self._health.now(lambda: self._record_answer(result))
+                else:
+                    self._health.later(lambda: self._record_answer(result))
                 return
             if isinstance(result, market_store.UpstreamError):
                 status = result.status_code
@@ -305,9 +368,24 @@ class FeedsRuntime:
                 status = status if isinstance(status, int) else None
             else:
                 status = None
-            self.schwab_health.record_chain(False, status=status, chain=None)
+            if not self._first_failure(params):
+                return
+            self._health.now(lambda: self.schwab_health.record_chain(
+                False, status=status, chain=None))
         except Exception:  # noqa: BLE001 - health bookkeeping never costs an answer
             _degrade.degraded("feeds")
+
+    def _first_failure(self, params):
+        """Whether this failure is a new one, not one shared with requests
+        that waited on the same fetch. Counted failures only start a window."""
+        symbol = str((params or {}).get("symbol") or "")
+        now = self._clock()
+        with self._lock:
+            last = self._failed_at.get(symbol)
+            if last is not None and now - last < self._dedupe_sec:
+                return False
+            self._failed_at[symbol] = now
+            return True
 
     def _record_answer(self, served):
         try:
@@ -369,9 +447,15 @@ class FeedsRuntime:
         try:
             symbols = list(dict.fromkeys(
                 s for s in (p.strip() for p in str(symbols_csv).split(",")) if s))
-            held = {}
-            if feeds_config.mode() == "on" and self.schwab_health.down():
-                held = self._held_quotes(symbols)
+            held, oldest = {}, 0.0
+            now = self._clock()
+            if (feeds_config.mode() == "on" and self.schwab_health.down()
+                    and not self.tasty_health.down(now)):
+                limit = self._fresh_sec
+                asked = parsed_finite(max_age)
+                if asked is not None and asked >= 0:
+                    limit = min(limit, asked)
+                held, oldest = self._held_quotes(symbols, now, limit)
         except Exception:  # noqa: BLE001 - never costs the Schwab answer
             _degrade.degraded("feeds")
             held = {}
@@ -393,18 +477,26 @@ class FeedsRuntime:
             elif s in schwab:
                 merged[s] = schwab[s]
         merged.update((k, v) for k, v in schwab.items() if k not in merged)
-        return market_store.Served(TASTY_KIND, 0.0, data=merged)
+        return market_store.Served(TASTY_KIND, oldest, data=merged)
 
-    def _held_quotes(self, symbols):
+    def _held_quotes(self, symbols, now, limit):
+        """``({symbol: Schwab-shaped entry}, age of the oldest)`` for the
+        symbols whose underlying's newest event is within ``limit`` seconds."""
         have = set(self.subs.symbols())
-        out = {}
+        book = self.feed.book
+        out, oldest = {}, 0.0
         for s in symbols:
             if s not in have:
                 continue
-            q = _quote_from_book(self.feed.book.get(self.subs.underlying_streamer(s)))
+            name = self.subs.underlying_streamer(s)
+            newest = book.newest([name])
+            if newest is None or now - newest > limit:
+                continue
+            q = _quote_from_book(book.get(name))
             if q is not None:
                 out[s] = {"symbol": s, "quote": q, "feed": TASTY}
-        return out
+                oldest = max(oldest, now - newest)
+        return out, oldest
 
     # -- /health ------------------------------------------------------------
     def state(self):
@@ -528,7 +620,10 @@ def start(gateway, log_=None, *, auth_factory=None, feed_factory=None,
             gateway, auth=auth, feed=feed, subs=subs, router=router,
             schwab_health=schwab_health, tasty_health=tasty_health,
             compare_every_sec=_floor1(shadow_cfg["compare_every_sec"], 60),
-            today=today, clock=clock, notify=notify or _push, submit=submit)
+            today=today, clock=clock, notify=notify or _push,
+            fresh_sec=float(tasty["fresh_sec"]),
+            failure_dedupe_sec=float(health_cfg["failure_dedupe_sec"]),
+            submit=submit)
         holder["rt"] = rt
         if run_threads:
             rt.run_threads()
