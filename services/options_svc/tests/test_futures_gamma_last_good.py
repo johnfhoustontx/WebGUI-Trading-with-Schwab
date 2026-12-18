@@ -3,9 +3,10 @@
 The proxy refuses a /ES or /NQ chain whenever the future is not trading (a 503
 after ``[futures] stale_sec``), and a snapshot needs a chain to build. So each
 futures snapshot that builds is kept in Redis (``futures_last_good_key``) and
-served, unchanged and with its ``futures_session``, while the chain is refused.
-The gamma slot is never overwritten with an empty view for a future that has
-one. An equity is unchanged.
+served, unchanged and with its ``futures_session``, while the future is not
+trading (outside ``market_calendar.in_futures_window``). Inside the window an
+empty build stays empty: the honest blank, never an unlabelled old picture.
+An equity is unchanged.
 """
 import datetime as dt
 from zoneinfo import ZoneInfo
@@ -89,6 +90,7 @@ def test_a_fresh_build_replaces_the_last_good(env):
     state["now"] = SUN_1710
     handlers.refresh_gamma(bus, "/ES")
     assert _main(bus)["futures_session"] == "2026-12-21"
+    state["now"] = dt.datetime(2026, 12, 21, 16, 30, tzinfo=CT)   # Monday's halt
     state["chain"] = False
     handlers.refresh_gamma(bus, "/ES")
     assert _main(bus)["futures_session"] == "2026-12-21"
@@ -129,3 +131,63 @@ def test_no_public_reader_names_the_key():
             if "tests" not in p.parts
             and "gamma_futures_last" in p.read_text(encoding="utf-8", errors="ignore")]
     assert hits == []
+
+
+# -- Ruling K: the stand-in is only for when the future is not trading --------
+
+THU_1630 = dt.datetime(2026, 12, 17, 16, 30, tzinfo=CT)   # the daily halt
+TUE_1000 = dt.datetime(2026, 12, 22, 10, 0, tzinfo=CT)    # Globex trading
+
+
+def _kept(bus):
+    env = bus.cache_get(handlers.futures_last_good_key("/ES"))
+    return env.payload if env is not None else None
+
+
+def _seed_last_good(bus, session="2026-12-17"):
+    snap = {"symbol": "/ES", "views": {"GEX": {"rows": [1]}},
+            "futures_session": session, "spot": 6000.0}
+    bus.cache_set(handlers.futures_last_good_key("/ES"), snap)
+    return snap
+
+
+@pytest.mark.parametrize("now", [THU_1630, SAT_1200])
+def test_outside_the_window_the_last_good_stands_in(now):
+    reset_fake_bus()
+    bus = Bus(fake=True)
+    seeded = _seed_last_good(bus)
+    got = handlers._futures_last_good(bus, "/ES", {"symbol": "/ES", "views": {}},
+                                      now=now)
+    assert got == seeded
+
+
+def test_inside_the_window_an_empty_build_stays_empty():
+    reset_fake_bus()
+    bus = Bus(fake=True)
+    seeded = _seed_last_good(bus)
+    empty = {"symbol": "/ES", "views": {}}
+    got = handlers._futures_last_good(bus, "/ES", empty, now=TUE_1000)
+    assert got["views"] == {}, "an in-session gap must show the honest blank"
+    assert _kept(bus) == seeded, "the last good must not be overwritten"
+
+
+def test_inside_the_window_a_build_still_refreshes_the_last_good():
+    reset_fake_bus()
+    bus = Bus(fake=True)
+    _seed_last_good(bus)
+    fresh = {"symbol": "/ES", "views": {"GEX": {"rows": [2]}},
+             "futures_session": "2026-12-22", "spot": 6100.0}
+    got = handlers._futures_last_good(bus, "/ES", fresh, now=TUE_1000)
+    assert got == fresh
+    assert _kept(bus) == fresh
+
+
+def test_refresh_gamma_in_session_with_a_refused_chain_is_blank(env):
+    """The page path: built Friday 15:30, then the chain is refused Tuesday
+    10:00 while Globex trades -- the page is blank, not Friday's picture."""
+    bus, _conn, state, _mp = env
+    handlers.refresh_gamma(bus, "/ES")
+    state["now"], state["chain"] = TUE_1000, False
+    handlers.refresh_gamma(bus, "/ES")
+    assert _main(bus)["views"] == {}
+    assert _kept(bus)["futures_session"] == "2026-12-18"

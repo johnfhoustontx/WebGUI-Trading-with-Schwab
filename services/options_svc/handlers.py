@@ -1803,18 +1803,22 @@ def futures_last_good_key(symbol):
     return f"cache:options:gamma_futures_last:{sym.lstrip('/')}"
 
 
-def _futures_last_good(bus, symbol, snap) -> dict:
-    """A future's snapshot, kept or stood in for (Ruling I of the futures build).
+def _futures_last_good(bus, symbol, snap, now=None) -> dict:
+    """A future's snapshot, kept or stood in for (Rulings I and K of the
+    futures build).
 
     The proxy refuses a futures chain whenever the future is not trading (the
     16:00-17:00 halt, the weekend, a holiday), and a snapshot needs a chain to
     build. So each one that builds is written to ``futures_last_good_key``
-    BEFORE ``_publish_gamma`` pops its history rows, and while the chain is
-    refused that copy is served unchanged, its ``futures_session`` naming the
-    session it shows. The gamma slot is never overwritten with an empty view
-    for a future that has one. Redis survives a service restart; after a Redis
-    flush the page is blank until the future next trades. Any other symbol
-    passes through untouched."""
+    BEFORE ``_publish_gamma`` pops its history rows, and while the future is
+    NOT trading (``market_calendar.in_futures_window(now)`` is False) that copy
+    is served unchanged, its ``futures_session`` naming the session it shows.
+    Inside the window an empty build stays empty -- a feed gap mid-session
+    (tastytrade silent, not warm, a refused band) shows the honest blank, never
+    an unlabelled picture hours old -- and the kept copy is left as it was.
+    Redis survives a service restart; after a Redis flush the page is blank
+    until the future next trades. Any other symbol passes through untouched.
+    ``now`` defaults to the scheduler's clock."""
     key = futures_last_good_key(symbol)
     if key is None:
         return snap
@@ -1824,6 +1828,11 @@ def _futures_last_good(bus, symbol, snap) -> dict:
         except Exception:
             _degrade.degraded("options.futures_last_good", detail=symbol)
         return snap
+    if now is None:
+        from services.options_svc import scheduler
+        now = scheduler._market_now()
+    if mc.in_futures_window(now):
+        return snap
     try:
         env = bus.cache_get(key)
     except Exception:
@@ -1831,7 +1840,7 @@ def _futures_last_good(bus, symbol, snap) -> dict:
         return snap
     kept = env.payload if env is not None else None
     if isinstance(kept, dict) and kept.get("views") and kept.get("symbol") == snap.get("symbol"):
-        log.info("gamma %s: chain refused; serving the last good snapshot "
+        log.info("gamma %s: not trading; serving the last good snapshot "
                  "(session %s)", symbol, kept.get("futures_session"))
         return kept
     return snap

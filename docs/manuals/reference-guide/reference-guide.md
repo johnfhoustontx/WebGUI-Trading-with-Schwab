@@ -1090,7 +1090,9 @@ pressure panel. And any time you are choosing strikes.
   Open Interest and Term panels say "Futures options carry no … here (/ES), so this panel
   is not drawn", and there is no projected afternoon. At the 16:00-17:00 halt, over a
   weekend and on a holiday the page keeps the last picture it built and names its session
-  in the note; if the app's cache was cleared it is blank until the future trades again.
+  in the note; while it is trading, a gap in the feed leaves the page blank rather than
+  showing an older picture; if the app's cache was cleared it is blank until the future
+  trades again.
   Limits: CME's early-halt days are not modelled; the dealer regime uses the equity close
   for its time-of-day setups; quarterly options settle at the 08:30 open but stay drawn
   until 15:00 on their expiry day.
