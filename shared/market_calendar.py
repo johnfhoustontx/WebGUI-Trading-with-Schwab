@@ -1156,7 +1156,12 @@ def futures_interval_min(now) -> int:
     from shared import feeds_config
     f = feeds_config.section("futures")
     ct = _ct_of(now)
-    night_end = _parse_time(f["night_end"], "07:00")
+    try:
+        hh, mm = str(f["night_end"]).split(":")
+        night_end = time(int(hh), int(mm))
+    except Exception:
+        log.warning("feeds.toml: bad [futures] night_end %r -> 07:00", f["night_end"])
+        night_end = time(7, 0)
     halt_a = _futures_cfg()[2][0]
     day = night_end <= ct.time() < halt_a
     return max(1, int(f["day_interval_min" if day else "night_interval_min"]))

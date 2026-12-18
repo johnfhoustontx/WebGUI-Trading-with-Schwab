@@ -706,6 +706,8 @@ def _after_hours(name, what):
                  "refused until the hours open.", kind="bool")
 
 
+_DAY_NAMES = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+
 _SESSIONS = ConfigFile(
     name="sessions.toml", title="Market hours & schedules", icon="schedule",
     summary="Session times, the operating windows each service works in, and the "
@@ -789,11 +791,11 @@ _SESSIONS = ConfigFile(
                   "", kind="time"),
             Field("windows.collection.stop", "Stops", "", kind="time"),
             Field("windows.futures_collection.open_day", "Futures week opens on",
-                  "Three letters: mon, tue, wed, thu, fri, sat or sun.", kind="text"),
+                  "", kind="choice", choices=_DAY_NAMES),
             Field("windows.futures_collection.open", "Futures week opens",
                   "Central time.", kind="time"),
             Field("windows.futures_collection.close_day", "Futures week closes on",
-                  "Three letters: mon, tue, wed, thu, fri, sat or sun.", kind="text"),
+                  "", kind="choice", choices=_DAY_NAMES),
             Field("windows.futures_collection.close", "Futures week closes",
                   "Central time.", kind="time"),
             Field("windows.futures_collection.halt_start", "Futures daily break starts",
@@ -801,8 +803,8 @@ _SESSIONS = ConfigFile(
             Field("windows.futures_collection.halt_end", "Futures daily break ends",
                   "Central time; the next session begins here.", kind="time"),
             Field("windows.futures_collection.holidays", "Futures holidays",
-                  "Dates written YYYY-MM-DD, separated by commas. Leave empty "
-                  "for the stock market's holidays.", kind="phrases", optional=True),
+                  "YYYY-MM-DD. Leave empty for the stock market's "
+                  "holidays.", kind="dates", optional=True),
             Field("windows.session_flip.at", "Charts switch to today at",
                   "When Dealer Positioning stops showing the prior session.",
                   kind="time"),
@@ -983,7 +985,7 @@ _SYMBOLS = ConfigFile(
             Field("futures.gamma_symbols", "Futures the gamma pages show",
                   "A slash and one to three letters each. A typed futures "
                   "symbol that is not here is refused.", kind="symbols"),
-        ), restart=(OPTIONS, MARKET, WEBGUI)),
+        ), restart=(OPTIONS, WEBGUI)),
         Section("Net Prem groups", "The groups on the Dealer Positioning Net Prem "
                 "view, in display order. Every symbol needs a chart colour.", (
             Field("netprem_groups.*.label", "Tab name", "", kind="text"),

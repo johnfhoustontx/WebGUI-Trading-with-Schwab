@@ -155,22 +155,25 @@ def futures_gamma_symbols() -> tuple:
 # so ``.`` and ``..`` cannot pass; ``/`` is refused, which also excludes the
 # futures roots (``/ES``) - Schwab serves no futures chains, so a dossier for
 # one could never be built. The two futures the gamma pages show are the one
-# exception, and not through this pattern: ``clean_symbol`` returns a member of
-# ``futures_gamma_symbols()`` and nothing else that starts with a slash.
+# exception, and not through this pattern: ``clean_symbol(futures=True)`` returns
+# a member of ``futures_gamma_symbols()`` and nothing else that starts with a slash.
 SYMBOL_RE = re.compile(r"[A-Z$][A-Z0-9$.]{0,7}")
 _FUTURE_RE = re.compile(r"/[A-Z]{1,3}")
 
 
-def clean_symbol(raw):
+def clean_symbol(raw, *, futures=False):
     """Normalise a user-supplied ticker, or ``None``.
 
     ⚠ The result is interpolated into a Redis KEY NAME (the dossier cache key).
     webgui/main.py records the Gamma page deliberately refusing a ``symbol``
     query parameter because it had "no allow-list behind it"; this IS that
     allow-list, shared by the page and the service so the two ends cannot
-    accept different tickers.
+    accept different tickers. ``futures=True`` lets a member of
+    ``futures_gamma_symbols()`` through; the default refuses every slash.
     """
     cleaned = str(raw or "").strip().upper()
     if cleaned.startswith("/"):
-        return cleaned if cleaned in futures_gamma_symbols() else None
+        # Only a caller that asks (the gamma path) may take a listed future;
+        # every other writer and page refuses a slash, as before.
+        return cleaned if futures and cleaned in futures_gamma_symbols() else None
     return cleaned if SYMBOL_RE.fullmatch(cleaned) else None

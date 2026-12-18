@@ -86,3 +86,31 @@ def test_futures_interval():
     assert mc.futures_interval_min(ct(2026, 12, 21, 15, 59)) == 1
     assert mc.futures_interval_min(ct(2026, 12, 21, 17, 0)) == 5
     assert mc.futures_interval_min(ct(2026, 12, 22, 6, 59)) == 5
+
+
+def test_futures_sunday_before_a_monday_holiday():
+    # 2027-01-18 is Martin Luther King Day.
+    assert not mc.in_futures_window(ct(2027, 1, 17, 18, 0))
+    assert mc.in_futures_window(ct(2027, 1, 18, 18, 0))
+    assert mc.futures_session_date(ct(2027, 1, 17, 18, 0)) == date(2027, 1, 19)
+
+
+def test_futures_window_across_the_spring_dst_change():
+    from datetime import timezone
+    # 2027-03-14: Central time moves to daylight time at 02:00.
+    assert mc.in_futures_window(ct(2027, 3, 14, 17, 0))
+    assert not mc.in_futures_window(datetime(2027, 3, 14, 21, 59, tzinfo=timezone.utc))
+    assert mc.in_futures_window(datetime(2027, 3, 14, 22, 0, tzinfo=timezone.utc))
+    a, b = mc.futures_session_bounds(date(2027, 3, 15))
+    assert a.utcoffset().total_seconds() == -5 * 3600
+    assert (a.date(), a.hour, b.hour) == (date(2027, 3, 14), 17, 16)
+
+
+def test_a_bad_night_end_warning_names_feeds_toml(monkeypatch, caplog):
+    from shared import feeds_config
+    monkeypatch.setattr(feeds_config, "load", lambda: {
+        **feeds_config.DEFAULTS,
+        "futures": {**feeds_config.DEFAULTS["futures"], "night_end": "xx"}})
+    with caplog.at_level("WARNING"):
+        assert mc.futures_interval_min(ct(2026, 12, 21, 8, 0)) == 1
+    assert "feeds.toml" in caplog.text and "sessions.toml" not in caplog.text
