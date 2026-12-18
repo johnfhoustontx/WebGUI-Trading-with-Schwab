@@ -182,3 +182,16 @@ def test_dst_week_session_range():
     # the Friday session before it still ends on standard time (16:00 CST = 22:00 UTC)
     _s, fri_end = gh.session_range("/ES", dt.date(2027, 3, 12))
     assert dt.datetime.fromtimestamp(fri_end, utc) == dt.datetime(2027, 3, 12, 22, 0, tzinfo=utc)
+
+
+def test_futures_session_dates_reads_the_window_once(monkeypatch):
+    """One call reads [windows.futures_collection] once, not once per row."""
+    conn = _conn()
+    for h in (1, 2, 3, 10, 17, 18, 20):
+        _row(conn, "/ES", _ct(MON, h))
+    calls = []
+    real = gh._mc._futures_cfg
+    monkeypatch.setattr(gh._mc, "_futures_cfg",
+                        lambda: calls.append(1) or real())
+    assert gh.futures_session_dates(conn) == ["2026-12-15", "2026-12-14"]
+    assert len(calls) == 1

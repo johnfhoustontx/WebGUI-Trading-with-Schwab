@@ -1224,8 +1224,10 @@ def futures_session_dates(conn: sqlite3.Connection) -> list[str]:
     cur = conn.execute(
         "SELECT DISTINCT ts FROM snapshots WHERE symbol IN "
         f"({', '.join('?' * len(names))})", names)
+    halt_end = _mc.futures_halt_end()      # the window config, read once
     days = {_mc.futures_session_date(
-        _dt.datetime.fromtimestamp(r[0], _mc.CT)).isoformat() for r in cur.fetchall()}
+        _dt.datetime.fromtimestamp(r[0], _mc.CT), halt_end=halt_end).isoformat()
+        for r in cur.fetchall()}
     return sorted(days, reverse=True)
 
 

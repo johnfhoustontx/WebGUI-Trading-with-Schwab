@@ -1134,11 +1134,19 @@ def in_futures_window(now) -> bool:
     return not _futures_closed_day(ct.date(), days)
 
 
-def futures_session_date(now) -> date:
+def futures_halt_end() -> time:
+    """The halt's end (17:00 CT as shipped): when a new futures session begins.
+    For a caller dating many moments at once, read once and passed to
+    ``futures_session_date(halt_end=)``."""
+    return _futures_cfg()[2][1]
+
+
+def futures_session_date(now, halt_end=None) -> date:
     """The trading date a Globex moment belongs to: at or after the halt's end
-    (17:00 CT) the NEXT trading day, before it today."""
+    (17:00 CT) the NEXT trading day, before it today. ``halt_end`` is
+    ``futures_halt_end()`` when not given."""
     ct = _ct_of(now)
-    halt_b = _futures_cfg()[2][1]
+    halt_b = halt_end if halt_end is not None else _futures_cfg()[2][1]
     return next_trading_day(ct.date()) if ct.time() >= halt_b else ct.date()
 
 
