@@ -143,7 +143,9 @@ class ChainSubscriptions:
                     and st.day == today)
             if px is None:
                 if st is not None and st.code == front.code:
-                    return False if st.centre is None else True
+                    # yesterday's band is not today's: keep it held until a
+                    # price arrives and the re-cut runs, but do not serve it
+                    return self._serving(st, front, today)
                 self._futures_underlying(symbol, front, today, st)
                 return False
             if st is not None and st.code != front.code:
@@ -155,8 +157,10 @@ class ChainSubscriptions:
             if (same and st.centre is not None and
                     abs(px - st.centre) / st.centre * 100.0 <= recentre):
                 return True
-            if self._clock() < self._retry_at.get(symbol, float("-inf")):
-                return False
+            with self._lock:
+                waiting = self._clock() < self._retry_at.get(symbol, float("-inf"))
+            if waiting:
+                return self._serving(st, front, today)
             pool = st.pool if same and st.pool is not None else None
             if pool is None:
                 try:
@@ -171,11 +175,25 @@ class ChainSubscriptions:
                     return self._failed(symbol, "NoContracts")
             lo, hi = px * (1 - band / 100.0), px * (1 + band / 100.0)
             cut = [c for c in pool if lo <= c.strike <= hi]
+            if not cut:
+                return self._failed(symbol, "NoStrikesInBand")
             want = {(t, front.streamer) for t in UNDERLYING_EVENTS}
             for c in cut:
                 want.update((t, c.streamer_symbol) for t in OPTION_EVENTS)
-            return self._futures_apply(symbol, want, st, _State(
-                today, cut, front.streamer, want, front.code, px, pool))
+            if self._futures_apply(symbol, want, st, _State(
+                    today, cut, front.streamer, want, front.code, px, pool)):
+                return True
+            if self._serving(st, front, today):
+                log.warning("futures band for %s is off-centre: centre %s, "
+                            "price %s", symbol, st.centre, px)
+                return True
+            return False
+
+    @staticmethod
+    def _serving(st, front, today):
+        """Whether the band held is today's, for this contract, and complete."""
+        return (st is not None and st.centre is not None
+                and st.code == front.code and st.day == today)
 
     def _futures_underlying(self, symbol, front, today, st):
         want = {(t, front.streamer) for t in UNDERLYING_EVENTS}
@@ -185,7 +203,6 @@ class ChainSubscriptions:
     def _futures_apply(self, symbol, want, st, final):
         # futures always take the normal ([assign]) connections
         return self._apply(symbol, want, st, final, False)
-
 
     def _undo(self, items):
         if not items:

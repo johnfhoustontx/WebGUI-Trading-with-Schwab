@@ -111,3 +111,57 @@ def test_nested_failure_backs_off_for_futures():
     assert subs.ensure_futures("/ES", TODAY, FRONT, 7370.0) is False
     assert subs.ensure_futures("/ES", TODAY, FRONT, 7370.0) is False
     assert feed.subs == []
+
+
+NEXT = date(2026, 12, 19)
+
+
+def test_no_price_on_a_new_day_does_not_serve_the_old_band():
+    subs, feed, _ = _make()
+    subs.ensure_futures("/ES", TODAY, FRONT, 7370.0)
+    assert subs.ensure_futures("/ES", TODAY, FRONT, None) is True
+    assert subs.ensure_futures("/ES", NEXT, FRONT, None) is False
+    assert subs.band_centre("/ES") == 7370.0 and subs.contracts("/ES")
+
+
+def test_new_day_with_a_price_refetches_and_recuts():
+    subs, feed, calls = _make()
+    subs.ensure_futures("/ES", TODAY, FRONT, 7370.0)
+    assert subs.ensure_futures("/ES", NEXT, FRONT, 7371.0) is True
+    assert calls == ["/ES", "/ES"] and subs.band_centre("/ES") == 7371.0
+
+
+def test_roll_with_no_price_drops_old_options():
+    subs, feed, _ = _make()
+    subs.ensure_futures("/ES", TODAY, FRONT, 7370.0)
+    new_front = tf.Front("/ES", "/ESM7", "/ESM27:XCME", 50.0)
+    assert subs.ensure_futures("/ES", TODAY, new_front, None) is False
+    assert {s for _, s in feed.held} == {"/ESM27:XCME"}
+
+
+def test_refused_recentre_keeps_serving_the_old_band(caplog, monkeypatch):
+    subs, feed, _ = _make()
+    monkeypatch.setattr(cs.feeds_config, "section",
+                        lambda n: {"band_pct": 0.2, "recentre_pct": 2})
+    subs.ensure_futures("/ES", TODAY, FRONT, 7370.0)
+    monkeypatch.setattr(cs.feeds_config, "section",
+                        lambda n: {"band_pct": 5, "recentre_pct": 2})
+    old = {c.streamer_symbol for c in subs.contracts("/ES")}
+    feed.limit = 0
+    with caplog.at_level(logging.WARNING, logger="chain_subscriptions"):
+        assert subs.ensure_futures("/ES", TODAY, FRONT, 7750.0) is True
+    assert any("off-centre" in r.getMessage() for r in caplog.records)
+    assert subs.band_centre("/ES") == 7370.0
+    assert {c.streamer_symbol for c in subs.contracts("/ES")} == old
+    # inside the refusal backoff the old band is still served
+    assert subs.ensure_futures("/ES", TODAY, FRONT, 7750.0) is True
+    subs._clock.t += 10_000
+    feed.limit = None
+    assert subs.ensure_futures("/ES", TODAY, FRONT, 7750.0) is True
+    assert subs.band_centre("/ES") == 7750.0
+
+
+def test_empty_band_is_a_failure():
+    subs, feed, _ = _make()
+    assert subs.ensure_futures("/ES", TODAY, FRONT, 9000.0) is False
+    assert subs.contracts("/ES") == [] and feed.held == set()
