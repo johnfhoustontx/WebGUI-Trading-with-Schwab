@@ -14,6 +14,9 @@ from typing import Iterable, Tuple
 
 import numpy as np
 
+from shared import market_calendar as _mc
+from shared import symbols as _symbols
+
 try:  # orjson rides in with nicegui; ~2x faster on the LEGACY json grid path.
     import orjson as _fastjson
 
@@ -68,6 +71,35 @@ def _local_unix_range(d=None) -> tuple[int, int]:
 def _today_local_unix_range() -> tuple[int, int]:
     """``[start, end)`` unix seconds for the current local calendar day."""
     return _local_unix_range(None)
+
+
+def _futures_set() -> tuple:
+    """The futures symbols stored here (``/ES``, ``/NQ``): their session is the
+    Globex one, 17:00 CT the evening before to 16:00 CT."""
+    return tuple(_symbols.futures_gamma_symbols())
+
+
+def _is_futures(symbol) -> bool:
+    return symbol in _futures_set()
+
+
+def session_range(symbol, d=None) -> tuple[int, int]:
+    """``[start, end)`` unix seconds a day-read of ``symbol`` covers.
+
+    An equity is EXACTLY :func:`_local_unix_range` (the local calendar day). A
+    futures symbol is the futures session ``d`` (default: the one now in force):
+    the previous evening 17:00 CT to ``d`` 16:00 CT."""
+    if not _is_futures(symbol):
+        return _local_unix_range(d)
+    if d is None:
+        d = _mc.futures_session_date(_dt.datetime.now(_mc.CT))
+    start, end = _mc.futures_session_bounds(d)
+    return int(start.timestamp()), int(end.timestamp())
+
+
+def _not_futures_sql() -> tuple[str, tuple]:
+    names = _futures_set()
+    return f" symbol NOT IN ({', '.join('?' * len(names))})", names
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS snapshots (
@@ -407,7 +439,7 @@ def insert_hiro_row(conn: sqlite3.Connection, symbol: str, ts, row: dict) -> Non
 def load_hiro_day(conn: sqlite3.Connection, symbol: str, d=None) -> list[dict]:
     """Every hiro_minutes row for ``symbol`` on local date ``d`` (default
     today), ascending by ts. Sargable ts range, like load_today."""
-    start, end = _local_unix_range(d)
+    start, end = session_range(symbol, d)
     cur = conn.execute(
         "SELECT ts, spot, impact, classified_vol, unclassified_vol FROM hiro_minutes "
         "WHERE symbol = ? AND ts >= ? AND ts < ? ORDER BY ts", (symbol, start, end))
@@ -781,7 +813,7 @@ def load_today(
 
     Rows: (ts, spot, flip, top_pos_strike, top_neg_strike, net_total).
     """
-    start, end = _today_local_unix_range()
+    start, end = session_range(symbol)
     cur = conn.execute(
         """
         SELECT ts, spot, flip, top_pos_strike, top_neg_strike, net_total
@@ -819,7 +851,7 @@ def load_date_with_grid(
                      net_total, gex_grid) tuples. gex_grid is the decoded
     JSON dict or {} if NULL.
     """
-    start, end = _local_unix_range(date)
+    start, end = session_range(symbol, date)
     if since_ts is not None:
         start = max(start, int(since_ts) + 1)
     cur = conn.execute(
@@ -869,7 +901,7 @@ def latest_grid_row(
     the grid — but it reads exactly one row's worth. Same sargable
     ``ts >= ? AND ts < ?`` range as every other reader here.
     """
-    start, end = _local_unix_range(date)
+    start, end = session_range(symbol, date)
     cur = conn.execute(
         """
         SELECT ts, spot, net_total, gex_json
@@ -902,7 +934,7 @@ def latest_flip(
     session's grids the way ``load_date_with_grid`` does. Uses the same sargable
     ``ts >= ? AND ts < ?`` date range as its siblings.
     """
-    start, end = _local_unix_range(date)
+    start, end = session_range(symbol, date)
     cur = conn.execute(
         """
         SELECT flip
@@ -936,7 +968,7 @@ def session_dte(
 
     Selects ONLY ``dte`` and takes one row, like ``latest_flip`` — no grid decode.
     """
-    start, end = _local_unix_range(date)
+    start, end = session_range(symbol, date)
     cur = conn.execute(
         """
         SELECT dte
@@ -968,7 +1000,7 @@ def latest_spot_flip(
     columns — never ``gex_json`` — using the same sargable ts range as its
     siblings.
     """
-    start, end = _local_unix_range(date)
+    start, end = session_range(symbol, date)
     cur = conn.execute(
         """
         SELECT ts, spot, flip
@@ -995,7 +1027,7 @@ def load_spot_flip_day(
     ascending: the series :func:`latest_spot_flip` reads the newest row of,
     so a replay of the gamma-flip alert sees what live saw minute by minute.
     The three summary columns only, never ``gex_json``."""
-    start, end = _local_unix_range(d)
+    start, end = session_range(symbol, d)
     cur = conn.execute(
         """
         SELECT ts, spot, flip
@@ -1053,7 +1085,7 @@ def load_hedge_series(
 
     Uses the sargable ``ts >= ? AND ts < ?`` range so the ``ts`` index applies.
     """
-    start, end = _local_unix_range(d)
+    start, end = session_range(symbol, d)
     cur = conn.execute(
         """
         SELECT ts, hedge_pressure, net_delta_0dte, projected_flip
@@ -1082,7 +1114,7 @@ def load_flow_series(
     marks fall: never difference it). Feeds the intraday premium-flow chart. Uses the sargable ``ts >= ? AND ts < ?`` range so the ``ts``
     index applies. Passing an explicit ``d`` loads a prior session.
     """
-    start, end = _local_unix_range(d)
+    start, end = session_range(symbol, d)
     cur = conn.execute(
         """
         SELECT ts, spot, call_vol, put_vol, call_prem, put_prem
@@ -1109,7 +1141,7 @@ def load_atm_iv_series(
     ``atm_iv`` is forward-only — NULL on rows written before the column existed,
     so early/legacy rows come back as ``(ts, None)``. Uses the sargable
     ``ts >= ? AND ts < ?`` range so the ``ts`` index applies."""
-    start, end = _local_unix_range(d)
+    start, end = session_range(symbol, d)
     cur = conn.execute(
         """
         SELECT ts, atm_iv
@@ -1136,7 +1168,7 @@ def load_flow_tail(
     need only the trailing ~22 rows (crossover: 2; spike: window+2), not the whole
     day (~440 rows/symbol by the close × the whole universe every minute). Uses
     ``ORDER BY ts DESC LIMIT n`` on the PK then reverses to chronological."""
-    start, end = _local_unix_range(d)
+    start, end = session_range(symbol, d)
     cur = conn.execute(
         """
         SELECT ts, spot, call_vol, put_vol, call_prem, put_prem
@@ -1171,20 +1203,35 @@ def purge_old(conn: sqlite3.Connection) -> int:
 
 
 def _distinct_session_dates(conn: sqlite3.Connection) -> list[str]:
-    """Distinct local session-dates (YYYY-MM-DD) present in ``snapshots``,
-    newest first.
+    """Distinct local session-dates (YYYY-MM-DD) of the EQUITY rows in
+    ``snapshots``, newest first. A futures row (``/ES``, ``/NQ``) is not an
+    equity session: its Sunday 17:00 row must not make Sunday one.
 
     Derived from the ``snapshots.ts`` epoch column via
     ``DATE(ts,'unixepoch','localtime')`` (only for the small DISTINCT scan — the
     per-row DELETE below uses a sargable ``ts <`` range so the index applies)."""
+    where, args = _not_futures_sql()
     cur = conn.execute(
-        """
-        SELECT DISTINCT DATE(ts, 'unixepoch', 'localtime') AS d
-          FROM snapshots
-         ORDER BY d DESC
-        """
-    )
+        "SELECT DISTINCT DATE(ts, 'unixepoch', 'localtime') AS d FROM snapshots "
+        f"WHERE{where} ORDER BY d DESC", args)
     return [r[0] for r in cur.fetchall() if r[0] is not None]
+
+
+def futures_session_dates(conn: sqlite3.Connection) -> list[str]:
+    """Distinct FUTURES session dates (YYYY-MM-DD) held, newest first: a row at
+    18:00 Monday belongs to Tuesday's session."""
+    names = _futures_set()
+    cur = conn.execute(
+        "SELECT DISTINCT ts FROM snapshots WHERE symbol IN "
+        f"({', '.join('?' * len(names))})", names)
+    days = {_mc.futures_session_date(
+        _dt.datetime.fromtimestamp(r[0], _mc.CT)).isoformat() for r in cur.fetchall()}
+    return sorted(days, reverse=True)
+
+
+def futures_session_end(day: str) -> _dt.datetime:
+    """The close (16:00 CT, zone-aware) of futures session ``day`` (YYYY-MM-DD)."""
+    return _mc.futures_session_bounds(_dt.date.fromisoformat(day))[1]
 
 
 def purge_keep_sessions(conn: sqlite3.Connection, keep_sessions: int = 5) -> int:
@@ -1220,27 +1267,38 @@ def purge_keep_sessions(conn: sqlite3.Connection, keep_sessions: int = 5) -> int
     if keep_sessions < 1:
         keep_sessions = 1
     dates = _distinct_session_dates(conn)
-    if len(dates) <= keep_sessions:
-        return 0  # nothing older than the retention window
-    # The oldest date to KEEP is dates[keep_sessions - 1]; delete strictly before
-    # its local-day start (sargable ts range → the ts index applies).
-    oldest_keep = dates[keep_sessions - 1]
-    y, m, d = (int(x) for x in oldest_keep.split("-"))
-    cutoff, _ = _local_unix_range(_dt.date(y, m, d))  # [start, ...) of oldest kept day
-
     deleted = 0
-    cur = conn.execute("DELETE FROM snapshots WHERE ts < ?", (cutoff,))
-    deleted += cur.rowcount or 0
+    if len(dates) > keep_sessions:
+        # The oldest date to KEEP is dates[keep_sessions - 1]; delete strictly before
+        # its local-day start (sargable ts range → the ts index applies).
+        oldest_keep = dates[keep_sessions - 1]
+        y, m, d = (int(x) for x in oldest_keep.split("-"))
+        cutoff, _ = _local_unix_range(_dt.date(y, m, d))  # [start, ...) of oldest kept day
+        where, args = _not_futures_sql()
+        cur = conn.execute(f"DELETE FROM snapshots WHERE ts < ? AND{where}",
+                           (cutoff, *args))
+        deleted += cur.rowcount or 0
 
-    # gex_term_snapshots keys its time as a 'YYYY-MM-DD ...' text prefix; keep the
-    # SAME distinct session-dates. Term rows are SPX-only, but a lexicographic
-    # date-prefix compare (substr 1..10) is exact for the ISO date format and
-    # matches the idx_term_date index expression.
-    cur = conn.execute(
-        "DELETE FROM gex_term_snapshots WHERE substr(timestamp_ct, 1, 10) < ?",
-        (oldest_keep,),
-    )
-    deleted += cur.rowcount or 0
+        # gex_term_snapshots keys its time as a 'YYYY-MM-DD ...' text prefix; keep
+        # the SAME distinct session-dates. Term rows are SPX-only, but a
+        # lexicographic date-prefix compare (substr 1..10) is exact for the ISO date
+        # format and matches the idx_term_date index expression.
+        cur = conn.execute(
+            "DELETE FROM gex_term_snapshots WHERE substr(timestamp_ct, 1, 10) < ?",
+            (oldest_keep,),
+        )
+        deleted += cur.rowcount or 0
+
+    # Futures sessions are counted by futures session date and cut at a
+    # session's start, so a session is never deleted in part.
+    fdates = futures_session_dates(conn)
+    if len(fdates) > keep_sessions:
+        fcut, _ = session_range(_futures_set()[0], _dt.date.fromisoformat(fdates[keep_sessions - 1]))
+        names = _futures_set()
+        cur = conn.execute(
+            f"DELETE FROM snapshots WHERE ts < ? AND symbol IN ({', '.join('?' * len(names))})",
+            (fcut, *names))
+        deleted += cur.rowcount or 0
 
     conn.commit()
 
@@ -1272,7 +1330,7 @@ def last_snapshot_age(
 
     Sargable ``ts >= ? AND ts < ?`` day-range (mirrors ``load_today``) so the
     ``ts`` index applies, instead of wrapping ``ts`` in ``DATE(...)``."""
-    start, end = _today_local_unix_range()
+    start, end = session_range(symbol)
     cur = conn.execute(
         """
         SELECT MAX(ts) FROM snapshots

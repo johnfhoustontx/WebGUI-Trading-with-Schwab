@@ -96,13 +96,27 @@ def archived_dates(archive) -> set[str]:
     return {r[0] for r in archive.execute("SELECT session_date FROM archived_sessions")}
 
 
+def _futures_closed(day, now) -> bool:
+    """Whether futures session ``day`` has passed its 16:00 CT close at ``now``
+    (a naive ``now`` is Central, the app's zone)."""
+    return mc._ct_of(now) >= gh.futures_session_end(day)
+
+
 def closed_sessions(source, now) -> list[str]:
     """The source's session dates that can no longer change, oldest first: any day
-    before ``now``'s, and ``now``'s own once collection has stopped."""
+    before ``now``'s, and ``now``'s own once collection has stopped.
+
+    A date is held back until BOTH its equity day and its futures session (which
+    began the evening before and ends 16:00 CT) are over, so a futures session
+    is archived whole or not at all. Rows after 17:00 belong to the next
+    session and are left for the next run."""
     _start, stop = mc.window_bounds("collection")
     today = now.date().isoformat()
-    return sorted(d for d in gh._distinct_session_dates(source)
-                  if d < today or (d == today and now.time() >= stop))
+    equity = set(gh._distinct_session_dates(source))
+    futures = set(gh.futures_session_dates(source))
+    return sorted(d for d in equity | futures
+                  if (d not in equity or d < today or (d == today and now.time() >= stop))
+                  and (d not in futures or _futures_closed(d, now)))
 
 
 def pick_rows(rows, interval_sec) -> list[int]:
@@ -141,7 +155,7 @@ def _source_columns(source) -> tuple:
 
 
 def _copy_snapshots(source, archive, day, cfg) -> int:
-    start, end = gh._local_unix_range(_dt.date.fromisoformat(day))
+    d = _dt.date.fromisoformat(day)
     interval_sec = cfg["grid_interval_min"] * 60
     columns = _source_columns(source)
     carried = "carried_age_sec" if "carried_age_sec" in columns else "NULL"
@@ -156,7 +170,7 @@ def _copy_snapshots(source, archive, day, cfg) -> int:
         rows = source.execute(
             f"SELECT ts, {carried} FROM snapshots "
             "WHERE symbol = ? AND view = ? AND ts >= ? AND ts < ?",
-            (symbol, view, start, end)).fetchall()
+            (symbol, view, *gh.session_range(symbol, d))).fetchall()
         for ts in pick_rows(rows, interval_sec):
             # One read per kept row: the PK reaches each directly, and the grids of
             # the rows left behind are never loaded.
