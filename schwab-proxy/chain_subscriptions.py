@@ -31,11 +31,13 @@ class _State:
 
 
 class ChainSubscriptions:
-    def __init__(self, feed, get_nested, *, days, clock=time.monotonic):
+    def __init__(self, feed, get_nested, *, days, clock=time.monotonic,
+                 refusal_backoff_sec=900.0):
         self._feed = feed
         self._get_nested = get_nested
         self._days = int(days)
         self._clock = clock
+        self._refusal_backoff = float(refusal_backoff_sec)
         self._lock = threading.Lock()
         self._state = {}
         self._guards = {}
@@ -69,18 +71,39 @@ class ChainSubscriptions:
             new = sorted(want - held)
             drop = sorted(held - want)
             if new:
-                accepted = list(self._feed.subscribe(new, reserve=reserve))
+                try:
+                    accepted = list(self._feed.subscribe(new, reserve=reserve))
+                except Exception as exc:
+                    self._undo(new)
+                    return self._failed(symbol, "subscribe " + type(exc).__name__)
                 if len(accepted) < len(new):
-                    if accepted:
-                        self._feed.unsubscribe(accepted)
+                    self._undo(accepted)
                     log.warning("chain subscribe refused for %s", symbol)
+                    with self._lock:
+                        self._retry_at[symbol] = self._clock() + self._refusal_backoff
                     return False
             if drop:
-                self._feed.unsubscribe(drop)
+                try:
+                    self._feed.unsubscribe(drop)
+                except Exception as exc:
+                    # keep the undropped items in state so they are retried
+                    with self._lock:
+                        self._state[symbol] = _State(
+                            st.day if st else None, st.contracts if st else [],
+                            underlying, want | set(drop))
+                    return self._failed(symbol, "unsubscribe " + type(exc).__name__)
             with self._lock:
                 self._state[symbol] = _State(today, window, underlying, want)
                 self._retry_at.pop(symbol, None)
             return True
+
+    def _undo(self, items):
+        if not items:
+            return
+        try:
+            self._feed.unsubscribe(list(items))
+        except Exception as exc:
+            log.warning("chain rollback failed: %s", type(exc).__name__)
 
     def _failed(self, symbol, kind):
         log.warning("nested chain unavailable for %s: %s", symbol, kind)

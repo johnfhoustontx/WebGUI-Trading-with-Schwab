@@ -119,9 +119,14 @@ def test_refusal_on_new_day_keeps_previous_state():
     subs, feed, _ = _make()
     subs.ensure("SPY", TODAY)
     before = set(feed.held)
+    contracts = subs.contracts("SPY")
     feed.limit = 1
-    assert subs.ensure("SPY", date(2026, 12, 22)) is False
+    feed.unsubs.clear()
+    assert subs.ensure("SPY", date(2026, 12, 25)) is False
     assert feed.held == before
+    assert subs.contracts("SPY") == contracts
+    assert subs._state["SPY"].day == TODAY
+    assert not any(set(b) & before for b in feed.unsubs)  # no drop sent
 
 
 def test_symbol_warm_needs_greeks_and_summary():
@@ -183,8 +188,10 @@ def test_nested_failure_backs_off(caplog):
 
 
 def test_empty_contract_list_false():
-    subs, _, calls = _make(getter=lambda s: {"data": {"items": []}})
+    clock = Clock()
+    subs, _, calls = _make(getter=lambda s: {"data": {"items": []}}, clock=clock)
     assert subs.ensure("SPY", TODAY) is False
+    assert subs._retry_at["SPY"] == clock.t + 60.0
 
 
 def test_release_unsubscribes():
@@ -211,3 +218,33 @@ def test_concurrent_ensure_fetches_once():
     [t.start() for t in ts]
     [t.join() for t in ts]
     assert calls == ["SPY"] and out == [True, True]
+
+
+def test_refusal_backs_off():
+    clock = Clock()
+    feed = FakeFeed(limit=5)
+    subs, _, calls = _make(feed=feed, clock=clock)
+    for _ in range(4):
+        assert subs.ensure("SPY", TODAY) is False
+    assert len(calls) == 1 and len(feed.subs) == 1
+    clock.t += 899
+    assert subs.ensure("SPY", TODAY) is False and len(calls) == 1
+    clock.t += 2
+    subs.ensure("SPY", TODAY)
+    assert len(calls) == 2 and len(feed.subs) == 2
+
+
+def test_subscribe_exception_returns_false(caplog):
+    class Boom(FakeFeed):
+        def subscribe(self, items, reserve=False):
+            raise OSError("secret")
+
+    feed = Boom()
+    clock = Clock()
+    subs, _, calls = _make(feed=feed, clock=clock)
+    with caplog.at_level("WARNING"):
+        assert subs.ensure("SPY", TODAY) is False
+    assert "OSError" in caplog.text and "secret" not in caplog.text
+    assert feed.held == set() and subs.symbols() == []
+    assert subs.ensure("SPY", TODAY) is False and len(calls) == 1
+    assert subs._retry_at["SPY"] == clock.t + 60.0
