@@ -59,6 +59,7 @@ from services.options_svc import commission  # noqa: E402  (round-trip $ for the
 from services.options_svc import forward_grid as _forward  # noqa: E402  (the heatmaps' projected afternoon)
 from services.options_svc import gamma_window as _gw  # noqa: E402  (the gamma display window + scale lock)
 from services.options_svc import gamma_incremental as _gi  # noqa: E402  (per-row gamma work, audit EF-02)
+from services.options_svc import futures_matrix as _fm  # noqa: E402  (/ES, /NQ when shown)
 from services.options_svc import packed_grid as _pg  # noqa: E402  (the gamma memo's packed grids, audit EF-01)
 from services.options_svc import greeks_census as _census  # noqa: E402  (a chain with no Greeks at all)
 from services.options_svc import idea_ledger as _ideas  # noqa: E402  (posted-idea rows stay out of the user's book)
@@ -4066,6 +4067,7 @@ prem_ladder = _gi.prem_ladder
 # snapshot concurrently); rows are never mutated downstream (_crop_gamma_views
 # REBUILDS row tuples), so handing out a shallow list copy is safe.
 _HIST_MEMO: dict = {"date": None, "data": {}}
+_HIST_MEMO_FUT: dict = {"date": None, "data": {}}   # a future's session date is its own
 _HIST_LOCK = threading.Lock()
 
 
@@ -4073,6 +4075,7 @@ def reset_gamma_history_memo():
     """Drop the memoized session history (test helper / manual reset)."""
     with _HIST_LOCK:
         _HIST_MEMO.update(date=None, data={})
+        _HIST_MEMO_FUT.update(date=None, data={})
     _gi.reset()     # what was derived from those rows goes with them
 
 
@@ -4287,19 +4290,20 @@ def _history_rows_incremental(gh, conn, symbol, vstr, session_date):
     accumulated row list (callers must not receive the memo's own list).
     ⚠ Idle symbols are dropped (``history_memo``, audit EF-01)."""
     from services.options_svc import history_memo
+    memo = _HIST_MEMO_FUT if _fm.is_future(symbol) else _HIST_MEMO
     with _HIST_LOCK:
-        if _HIST_MEMO["date"] != session_date:
-            _HIST_MEMO.update(date=session_date, data={})
-        history_memo.touch_and_evict(_HIST_MEMO["data"], (symbol, vstr))
-        ent = _HIST_MEMO["data"].get((symbol, vstr))
+        if memo["date"] != session_date:
+            memo.update(date=session_date, data={})
+        history_memo.touch_and_evict(memo["data"], (symbol, vstr))
+        ent = memo["data"].get((symbol, vstr))
         since = ent["last_ts"] if ent else None
     new_rows = gh.load_date_with_grid(conn, symbol, vstr, date=session_date,
                                       since_ts=since)
     with _HIST_LOCK:
         # Re-check the date under the lock (another thread may have rolled it).
-        if _HIST_MEMO["date"] != session_date:
-            _HIST_MEMO.update(date=session_date, data={})
-        ent = _HIST_MEMO["data"].setdefault(
+        if memo["date"] != session_date:
+            memo.update(date=session_date, data={})
+        ent = memo["data"].setdefault(
             (symbol, vstr), {"last_ts": None, "rows": []})
         if since is None and ent["rows"]:
             # A concurrent cold load already populated the memo — keep it and
@@ -4357,7 +4361,8 @@ def gamma_snapshot(symbol: str, chain=None, with_term: bool = True) -> dict | No
     # fall back to the prior session — today has collected rows but none displayable.
     session_date = _display_session_date(now, _sched.active_session_date(now))
     rth = _rth_bounds(session_date)
-
+    if _fm.is_future(symbol):    # its Globex session (17:00-16:00 CT), not the equity day
+        session_date, rth = _fm.session_and_bounds(now)
     if chain is None:
         chain = _take_tick_chain(symbol)
     if chain is None:
@@ -5159,7 +5164,8 @@ def build_matrix(scan_day, flow_cooldowns, today, session_date, now_ts):
     # session (during RTH today == session_date, so nothing changes).
     scan_counts = _count_scan_signals(scan_day, session_key)
     alert_counts = _count_flow_alerts(flow_cooldowns, session_key)
-    symbols = _matrix_symbols()
+    symbols, fut = _matrix_symbols(), _fm.symbols()   # fut: [] unless shown
+    fdate = _fm.session_date(now_ts) if fut else None
 
     raw: dict = {}
     try:
@@ -5171,12 +5177,13 @@ def build_matrix(scan_day, flow_cooldowns, today, session_date, now_ts):
                 "rows": [], "error": "matrix unavailable"}
 
     try:
-        for sym in symbols:
+        for sym in symbols + fut:
+            d = fdate if sym in fut else session_date   # a future: its Globex session
             try:
-                series = gh.load_flow_series(conn, sym, session_date)
-                flip = gh.latest_flip(conn, sym, "gex", session_date)
-                iv_series = _matrix_iv_series(gh, conn, sym, session_date)
-                levels = _matrix_dealer_levels(gh, conn, sym, session_date)
+                series = gh.load_flow_series(conn, sym, d)
+                flip = gh.latest_flip(conn, sym, "gex", d)
+                iv_series = _matrix_iv_series(gh, conn, sym, d)
+                levels = _matrix_dealer_levels(gh, conn, sym, d)
                 raw[sym] = {"series": series, "flip": flip,
                             "iv_series": iv_series, **levels}
             except Exception:
@@ -5196,13 +5203,15 @@ def build_matrix(scan_day, flow_cooldowns, today, session_date, now_ts):
         # Minutes to the 4pm-ET cash close, read from the calendar module that
         # owns the session bounds — never a window constant of our own. None
         # off-hours, which correctly disarms the time-gated dealer setups.
-        rows = mx.build_rows(raw, scan_counts, alert_counts, now_ts,
-                             eth_symbols=_matrix_eth_symbols(),
-                             mins_to_close=_mc.mins_to_close(_dt.datetime.now(_mc.CT)))
+        rows = _fm.blank_flow(mx.build_rows(
+            raw, {k: v for k, v in scan_counts.items() if k not in fut},
+            {k: v for k, v in alert_counts.items() if k not in fut}, now_ts,
+            eth_symbols=_matrix_eth_symbols(),
+            mins_to_close=_mc.mins_to_close(_dt.datetime.now(_mc.CT))), fut)
         rows.sort(key=lambda r: r["hotness"], reverse=True)
         # Dollar-weighted market-wide net call/put PREMIUM skew over the same raw
-        # blobs — a market-money read consumed by the sentiment tiles. Additive.
-        premium = mx.market_premium_aggregate(raw)
+        # blobs (never a future's) — a market-money read for the sentiment tiles.
+        premium = mx.market_premium_aggregate({k: v for k, v in raw.items() if k not in fut})
     except Exception:
         log.debug("build_matrix: build failed", exc_info=True)
         return {"date": today, "session_date": session_key, "ts": _now_iso(),
@@ -5421,8 +5430,8 @@ def gamma_symbol_options() -> list:
     Gamma selection. Defensive: any failure → the index trio so the page always
     gets a usable list. ``gex_collector`` is imported lazily (see LAZY IMPORTS)."""
     try:
-        import gex_collector as gc
-        return [s for s in gc.collection_symbols() if s != "$VIX"]
+        import gex_collector as gc   # /ES, /NQ beside their index when shown
+        return _fm.with_futures([s for s in gc.collection_symbols() if s != "$VIX"])
     except Exception:
         log.exception("gamma_symbol_options degraded → index trio fallback")
         return ["$SPX", "SPY", "QQQ"]

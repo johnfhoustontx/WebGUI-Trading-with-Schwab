@@ -184,10 +184,17 @@ def gex_due(now, last_slot):
 
     The widening is a SLOT gate only — the per-symbol restriction lives in
     ``compute.collect_gex_snapshots``."""
-    if not (_is_trading_day(now) and _in_gex_window(now)):
+    if not equity_gex_open(now):
         return (False, last_slot)
     slot = _gex_slot_key(now)
     return (slot != last_slot, slot)
+
+
+def equity_gex_open(now) -> bool:
+    """True while the equity collection runs (``gex_due``'s gate). Its branch
+    then publishes the matrix and refreshes the Gamma snapshot every minute, so
+    the futures branch leaves both to it (``handlers.collect_futures_gex``)."""
+    return bool(_is_trading_day(now) and _in_gex_window(now))
 
 
 def _futures_slot_key(now, interval):

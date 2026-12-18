@@ -2050,22 +2050,29 @@ def collect_gex_history(bus=None) -> None:
             log.exception("publish_net_premium after collect degraded")
 
 
-def collect_futures_gex(bus=None) -> None:
+def collect_futures_gex(bus=None, now=None) -> None:
     """One /ES and /NQ gamma round (``futures_collect.collect``), driven by
     ``scheduler.futures_gex_due``. Only the four dealer views are written: no
     flow alert, net premium or HIRO work follows, as none runs for a future.
 
     The publishes run only when ``[futures] gamma`` is ``show`` (in ``collect``
-    no page shows a future, so there is nothing to refresh): the matrix and the
-    Gamma dropdown, each its own guarded block. The Gamma snapshot is refreshed
+    no page shows a future, so there is nothing to refresh), and only while the
+    equity collection is NOT running (overnight, and the tail from its stop to
+    the 16:00 halt): while it runs, its own branch publishes the matrix (which
+    then carries the futures rows) and refreshes the symbol on screen every
+    minute, so each publish has one owner. Then: the matrix and the Gamma
+    dropdown, each its own guarded block. The Gamma snapshot is refreshed
     only when the symbol on screen IS a future: ``refresh_gamma_current`` would
     also rebuild the equity symbols the equity collection already refreshes
     every minute, and at night, with no equity chain stashed, refetch each from
     Schwab every five minutes."""
     from services.options_svc import futures_collect
     from shared import feeds_config, symbols as _symbols
+    from services.options_svc import scheduler
     futures_collect.collect()
     if bus is None or feeds_config.futures_gamma() != "show":
+        return
+    if scheduler.equity_gex_open(now or scheduler._market_now()):
         return
     for publish in (publish_matrix, publish_gamma_symbols):
         try:
@@ -3394,8 +3401,11 @@ def publish_gamma_symbols(bus) -> None:
     bus.cache_set(CACHE_GAMMA_SYMBOLS, data)
     # The same list for the public Gamma page, in a key written FOR it: the
     # public process never reads the private page's key, and the hot-set worker
-    # validates a visitor's pick against exactly what the page offers.
-    bus.cache_set(public_gamma.SYMBOLS_KEY, data)
+    # validates a visitor's pick against exactly what the page offers. Never a
+    # future: /ES and /NQ are the private page's alone in this build.
+    from services.options_svc import futures_matrix
+    bus.cache_set(public_gamma.SYMBOLS_KEY,
+                  {"symbols": futures_matrix.without_futures(data["symbols"])})
 
 
 def run_rescue(bus, position_id, source: str = "paper") -> None:

@@ -32,6 +32,7 @@ from __future__ import annotations
 import logging
 import sys
 import threading
+import time
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -128,12 +129,15 @@ def _fetch(client, symbol, session_date):
 
 def derive(conn, ts: int, chains, engine=None) -> None:
     """Write the four dealer views of ``chains`` (``[(symbol, chain)]``) at
-    minute ``ts`` on ``conn``. No hook, no premium; does not commit."""
+    minute ``ts`` on ``conn``. No hook, no premium; does not commit.
+
+    Every row's feed is ``tastytrade``, whatever the chain's own ``feed`` key
+    says or lacks: the proxy serves a futures chain from tastytrade only, so
+    a missing or unknown key must never be recorded as Schwab."""
     gc, _gh, GammaEngine = _engines()
     minute = RawMinute(
         ts=int(ts), chains=list(chains), symbols=[s for s, _c in chains],
-        feeds={s: (c.get("feed") if c.get("feed") in ("schwab", "tastytrade")
-                   else "schwab") for s, c in chains})
+        feeds={s: "tastytrade" for s, _c in chains})
     gc.derive_minute(engine if engine is not None else GammaEngine(), conn, minute,
                      on_chain=None, premium=False)
 
@@ -173,8 +177,14 @@ def collect(now=None, *, client=None, conn=None, engine=None) -> int:
     if own:
         conn = _connect(gh)
     try:
+        started = time.perf_counter()
         derive(conn, ts, chains, engine=engine)
         conn.commit()
+        # The write lock is held from the first insert to the commit: logged
+        # each poll so a live session measures what the equity writer waits.
+        log.info("futures gamma: %s derived and committed in %.0f ms",
+                 ", ".join(s for s, _c in chains),
+                 (time.perf_counter() - started) * 1000.0)
     finally:
         if own:
             conn.close()

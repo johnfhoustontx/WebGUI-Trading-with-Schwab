@@ -286,7 +286,7 @@ def test_collect_futures_skips_a_503_without_a_row(mode, caplog):
         futures_collect.collect(now=_ct(2026, 12, 15, 10, 9), client=client, conn=conn)
     syms = {s for (s,) in conn.execute("SELECT DISTINCT symbol FROM snapshots")}
     assert syms == {"/NQ"}
-    es_lines = [r for r in caplog.records if "/ES" in r.getMessage()]
+    es_lines = _state_lines(caplog, "/ES")
     assert len(es_lines) == 1                      # once per state change, not per minute
     assert es_lines[0].levelno <= logging.WARNING
     # back again: one more line, then quiet
@@ -295,7 +295,14 @@ def test_collect_futures_skips_a_503_without_a_row(mode, caplog):
     with caplog.at_level(logging.INFO, logger=futures_collect.log.name):
         futures_collect.collect(now=_ct(2026, 12, 15, 10, 10), client=client, conn=conn)
         futures_collect.collect(now=_ct(2026, 12, 15, 10, 11), client=client, conn=conn)
-    assert len([r for r in caplog.records if "/ES" in r.getMessage()]) == 1
+    assert len(_state_lines(caplog, "/ES")) == 1
+
+
+def _state_lines(caplog, symbol):
+    """The state-change lines naming ``symbol`` (the per-poll write-time line,
+    which names every symbol written, is not one)."""
+    return [r for r in caplog.records if symbol in r.getMessage()
+            and "derived and committed" not in r.getMessage()]
 
 
 def test_collect_futures_survives_a_raising_client(mode):
@@ -318,6 +325,11 @@ def test_collect_futures_does_nothing_when_off(mode):
 
 # ── the handler: what it publishes after ─────────────────────────────────────
 
+# Overnight: the equity collection is closed, so the futures branch publishes
+# (by day the equity branch owns those publishes: test_futures_matrix.py).
+NIGHT = _ct(2026, 12, 15, 21, 0)
+
+
 def _handler_spies(monkeypatch, current="$SPX"):
     calls = []
     monkeypatch.setattr(futures_collect, "collect", lambda *a, **k: calls.append("collect") or 2)
@@ -334,21 +346,21 @@ def _handler_spies(monkeypatch, current="$SPX"):
 def test_collect_futures_gex_publishes_nothing_in_collect_mode(mode, monkeypatch):
     mode("collect")
     calls = _handler_spies(monkeypatch)
-    handlers.collect_futures_gex(object())
+    handlers.collect_futures_gex(object(), now=NIGHT)
     assert calls == ["collect"]
 
 
 def test_collect_futures_gex_publishes_in_show_mode(mode, monkeypatch):
     mode("show")
     calls = _handler_spies(monkeypatch)
-    handlers.collect_futures_gex(object())
+    handlers.collect_futures_gex(object(), now=NIGHT)
     assert calls == ["collect", "publish_matrix", "publish_gamma_symbols"]
 
 
 def test_collect_futures_gex_refreshes_gamma_only_for_a_future_on_screen(mode, monkeypatch):
     mode("show")
     calls = _handler_spies(monkeypatch, current="/ES")
-    handlers.collect_futures_gex(object())
+    handlers.collect_futures_gex(object(), now=NIGHT)
     assert calls == ["collect", "publish_matrix", "publish_gamma_symbols",
                      ("refresh_gamma", "/ES")]
 
@@ -361,7 +373,7 @@ def test_collect_futures_gex_publish_failure_is_contained(mode, monkeypatch):
         raise RuntimeError("matrix")
 
     monkeypatch.setattr(handlers, "publish_matrix", bad)
-    handlers.collect_futures_gex(object())
+    handlers.collect_futures_gex(object(), now=NIGHT)
     assert calls == ["collect", "publish_gamma_symbols", ("refresh_gamma", "/NQ")]
 
 

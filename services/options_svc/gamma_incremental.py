@@ -52,10 +52,20 @@ def reset():
         _MEMO.clear()
 
 
-def _evict(now, date):
+def _is_future(key) -> bool:
+    """A key whose symbol is a future (``/ES``): its session date is the Globex
+    one, which differs from the equity day every evening."""
+    return isinstance(key, tuple) and bool(key) and str(key[0]).startswith("/")
+
+
+def _evict(now, date, key=None):
+    """Drop the entries of another session date -- of the asking key's own kind
+    only, so a future and an equity never evict each other's -- and the idle."""
     idle = service_limits.gamma_history_idle_min() * 60
+    fut = _is_future(key)
     for k in [k for k, e in _MEMO.items()
-              if e["date"] != date or (idle > 0 and now - e["used"] > idle)]:
+              if (e["date"] != date and _is_future(k) == fut)
+              or (idle > 0 and now - e["used"] > idle)]:
         del _MEMO[k]
 
 
@@ -81,7 +91,7 @@ def extend(key, date, rows, per_row):
         return [per_row(r) for r in rows]
     now = time.monotonic()
     with _LOCK:
-        _evict(now, date)
+        _evict(now, date, key)
         ent = _MEMO.get(key)
     start = _prefix(ent, rows) if ent else 0
     out = (ent["out"][:start] if start else []) + [per_row(r) for r in rows[start:]]
@@ -111,7 +121,7 @@ def once(key, date, rows, compute):
     except Exception:  # noqa: BLE001
         return compute(rows)
     with _LOCK:
-        _evict(now, date)
+        _evict(now, date, key)
         ent = _MEMO.get(key)
         if ent is not None and ent["first"] == first:
             ent["used"] = now
