@@ -6,6 +6,11 @@ import datetime as dt
 from pages.options import gamma, gamma_futures, matrix
 
 
+def _ct(y, m, d, h, mi):
+    from zoneinfo import ZoneInfo
+    return dt.datetime(y, m, d, h, mi, tzinfo=ZoneInfo("America/Chicago"))
+
+
 def test_futures_symbol_in_dropdown_order():
     cached = {"symbols": ["$SPX", "/ES", "SPY", "$NDX", "/NQ", "QQQ"]}
     assert gamma.symbol_options(cached) == ["$SPX", "/ES", "SPY", "$NDX", "/NQ", "QQQ"]
@@ -13,17 +18,23 @@ def test_futures_symbol_in_dropdown_order():
 
 def test_band_note_from_payload():
     snap = {"symbol": "/ES", "banded_pct": 5, "futures_session": "2026-12-18"}
-    note = gamma_futures.band_note(snap, today=dt.date(2026, 12, 18))
+    note = gamma_futures.band_note(snap, now=_ct(2026, 12, 18, 10, 0))
     assert note == "Futures options, strikes within 5% of the price"
     # The number is the payload's, never a literal.
     snap["banded_pct"] = 3.5
-    assert "3.5%" in gamma_futures.band_note(snap, today=dt.date(2026, 12, 18))
+    assert "3.5%" in gamma_futures.band_note(snap, now=_ct(2026, 12, 18, 10, 0))
 
 
 def test_band_note_names_a_session_that_is_not_today():
     snap = {"symbol": "/ES", "banded_pct": 5, "futures_session": "2026-12-18"}
-    note = gamma_futures.band_note(snap, today=dt.date(2026, 12, 20))
+    note = gamma_futures.band_note(snap, now=_ct(2026, 12, 20, 12, 0))   # Saturday
     assert "session of 2026-12-18" in note
+
+
+def test_band_note_evening_shows_no_date_for_tonights_session():
+    # 18:00 CT Thursday: the session in force is Friday's, and it is the one shown.
+    snap = {"symbol": "/ES", "banded_pct": 5, "futures_session": "2026-12-18"}
+    assert "session of" not in gamma_futures.band_note(snap, now=_ct(2026, 12, 17, 18, 0))
 
 
 def test_band_note_blank_for_an_equity():
@@ -45,14 +56,14 @@ def test_no_flow_panels_for_futures():
 def test_overnight_axis_spans_session():
     # 18:00 -> 15:59 the next day: one session, one column a minute, no cut at
     # the equity day's edges, and every label distinct.
-    start = dt.datetime(2026, 12, 17, 18, 0).timestamp()
+    start = dt.datetime(2026, 12, 17, 17, 0).timestamp()
     rows = [(int(start + 60 * i), 6000.0, None, None, None, 0.0,
              {6000.0: {"call": 1.0, "put": -1.0, "net": 0.0}})
-            for i in range((22 * 60) + 0)]
+            for i in range(23 * 60)]          # 17:00 ... 15:59 the next day
     cats = gamma.heatmap_categories(rows)
     assert len(cats) == len(rows)
     assert len(set(cats)) == len(cats)
-    assert cats[0] == "18:00"
+    assert cats[0] == "17:00" and cats[-1] == "15:59"
 
 
 def test_page_help_mentions_futures():

@@ -10,7 +10,10 @@ grid, so the panels built from those say so instead of drawing zeros.
 """
 import datetime as _dt
 
+from shared import market_calendar as _mc
 from shared import symbols as _symbols
+
+from pages import fmt as _fmt
 
 # The panels with nothing behind them for a future: view name -> what is missing.
 _MISSING = {
@@ -38,7 +41,7 @@ def unavailable_text(snap, view) -> str:
             f"({sym}), so this panel is not drawn.")
 
 
-def band_note(snap, today=None) -> str:
+def band_note(snap, now=None) -> str:
     """The line under the controls for a future; empty for anything else.
 
     The band comes from the payload (``banded_pct``). A session other than
@@ -48,12 +51,14 @@ def band_note(snap, today=None) -> str:
         return ""
     pct = snap.get("banded_pct")
     if isinstance(pct, (int, float)) and not isinstance(pct, bool):
-        text = f"Futures options, strikes within {pct:g}% of the price"
+        text = f"Futures options, strikes within {_fmt.plain(pct)}% of the price"
     else:
         text = "Futures options, strikes near the price"
     shown = snap.get("futures_session")
-    today = today or _dt.date.today()
-    if shown and str(shown) != today.isoformat():
+    # The session in force now, not the calendar date: at 18:00 CT it is
+    # tomorrow's, and showing tonight's session is not worth a remark.
+    current = _mc.futures_session_date(now or _dt.datetime.now(_mc.CT))
+    if shown and str(shown) != current.isoformat():
         text += f" · session of {shown}"
     return text
 

@@ -4522,8 +4522,9 @@ def gamma_snapshot(symbol: str, chain=None, with_term: bool = True) -> dict | No
         _census.mark_no_greeks(views)
     _crop_gamma_views(views, spot)
     # Every view's projected afternoon, priced on the strikes the crop kept.
-    _forward.attach(views, chain, spot, now, lambda marks: project_em_cone(
-        spot, atm_iv_from_chain(chain, spot), marks, now))
+    if not _fm.is_future(symbol):       # its clock is the equity day's, not Globex's
+        _forward.attach(views, chain, spot, now, lambda marks: project_em_cone(
+            spot, atm_iv_from_chain(chain, spot), marks, now))
 
     try:
         # The Open Interest tab's grid: as many expirations as its setting asks

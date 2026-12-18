@@ -580,3 +580,18 @@ def test_an_equity_snapshot_is_unchanged(monkeypatch, mode):
     snap = {"symbol": "SPY", "spot": 600.0, "views": {}, "term": {}}
     monkeypatch.setattr(handlers.compute, "gamma_snapshot", lambda s, **kw: dict(snap))
     assert handlers._gamma_snapshot_or_empty("SPY") == snap
+
+
+# ── fix round 1 (task 10): no equity-clock projected afternoon on a future ───
+
+def test_a_future_gets_no_projected_afternoon_but_an_equity_does(monkeypatch):
+    conn = _store()
+    _write_futures(conn, FRI_1000, monkeypatch)
+    calls = []
+    monkeypatch.setattr(compute._forward, "attach",
+                        lambda views, *a, **k: calls.append(1) or views)
+    snap = _es_snapshot(monkeypatch, conn, FRI_1000)
+    assert not calls
+    assert all("forward" not in e for e in snap["views"].values())
+    compute.gamma_snapshot("SPY", chain=_fut_chain("SPY", 600.0, 100.0), with_term=False)
+    assert calls == [1]
