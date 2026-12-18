@@ -79,7 +79,7 @@ class Env:
         self.day = TODAY
         self.events = []
         self.r = fr.FeedRouter(
-            cfg or CFG, self.sh, self.th, self.subs, clock=self.clock,
+            cfg or CFG, self.sh, self.th, self.subs,
             today=lambda: self.day,
             on_switch=on_switch or (lambda *a: self.events.append(a)),
             owner_of=lambda s: "tastytrade" if s in TASTY_OWNED else "schwab",
@@ -257,3 +257,45 @@ def test_state_reports_health_reasons():
     s = e.r.state()
     assert s["schwab"] == {"down": True, "reason": "r"}
     assert s["tastytrade"]["down"] is False
+
+
+def test_standby_never_warm_released_after_schwab_recovers():
+    e = Env()
+    e.sh.is_down = True
+    e.subs.ensure_ok = False
+    e.tick()
+    assert ("$SPX", TODAY, True) in e.subs.ensured
+    e.sh.is_down = False
+    e.sh.since = e.clock.t
+    e.tick(advance=14 * 60)
+    assert e.subs.released == []
+    e.tick(advance=2 * 60)
+    assert sorted(e.subs.released) == ["$SPX", "QQQ"]
+    n = len(e.subs.released)
+    e.tick()
+    assert len(e.subs.released) == n
+
+
+def test_tasty_down_return_releases_standby_after_recovery():
+    e = Env()
+    e.sh.is_down = True
+    e.tick()
+    assert e.r.state()["owners"]["$SPX"] == "tastytrade"
+    e.sh.is_down = False
+    e.sh.since = e.clock.t
+    e.th.is_down = True
+    e.tick()
+    assert e.r.state()["owners"]["$SPX"] == "schwab"
+    assert e.subs.released == []
+    e.th.is_down = False
+    e.tick(advance=16 * 60)
+    assert sorted(e.subs.released) == ["$SPX", "QQQ"]
+
+
+def test_standby_kept_while_schwab_down():
+    e = Env()
+    e.sh.is_down = True
+    e.subs.ensure_ok = False
+    for _ in range(20):
+        e.tick()
+    assert e.subs.released == []

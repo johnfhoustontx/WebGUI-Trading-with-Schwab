@@ -4,11 +4,11 @@
 ``fresh``) and never calls ``ensure`` or anything that can block. ``tick``
 runs once a minute off the request path and is the only thing that changes a
 symbol's effective owner (a "switch"). The cap on switches governs owner
-changes and notifications, not whether a request is answered.
+changes and notifications, not whether a request is answered. Every ``now``
+passed in must be ``time.monotonic()`` (the health ``healthy_since`` is).
 """
 import logging
 import threading
-import time
 from datetime import timedelta
 
 from shared import feeds_config
@@ -36,7 +36,7 @@ def _pos_float(cfg, key, default):
 
 class FeedRouter:
     def __init__(self, cfg, schwab_health, tasty_health, subs, *,
-                 clock=time.monotonic, today, on_switch,
+                 today, on_switch,
                  owner_of=feeds_config.owner_of,
                  to_tasty=feeds_config.failover_to_tasty,
                  assigned=feeds_config.assigned_to_tasty):
@@ -50,7 +50,6 @@ class FeedRouter:
         self._sh = schwab_health
         self._th = tasty_health
         self._subs = subs
-        self._clock = clock
         self._today = today
         self._on_switch = on_switch
         self._owner_of = owner_of
@@ -60,6 +59,7 @@ class FeedRouter:
         self._owners = {}
         self._counts = {}
         self._day = None
+        self._reserved = set()
         self._last = {"schwab": (False, None), "tastytrade": (False, None)}
 
     def _effective(self, symbol):
@@ -117,9 +117,10 @@ class FeedRouter:
     def tick(self, now):
         schwab_down = bool(self._sh.down())
         tasty_down = bool(self._th.down(now))
+        s_reason, t_reason = self._sh.reason(), self._th.reason()
         with self._lock:
-            self._last = {"schwab": (schwab_down, self._sh.reason()),
-                          "tastytrade": (tasty_down, self._th.reason())}
+            self._last = {"schwab": (schwab_down, s_reason),
+                          "tastytrade": (tasty_down, t_reason)}
         today = self._today()
         with self._lock:
             if self._day != today:
@@ -150,12 +151,37 @@ class FeedRouter:
                     continue
                 if self._owner_of(sym) == TASTY:
                     continue
+                with self._lock:
+                    self._reserved.add(sym)
                 self._subs.ensure(sym, today, reserve=True)
                 if self._subs.warm(sym) and self._can_switch(sym):
                     self._switch(sym, TASTY, self._sh.reason())
                     switched.add(sym)
 
         self._failback(now, switched, schwab_down, tasty_down)
+        self._release_standby(now)
+
+    def _release_standby(self, now):
+        """Give back reserve subscriptions of symbols that are on Schwab once
+        Schwab has been healthy as long as a failback needs."""
+        since = self._sh.healthy_since()
+        with self._lock:
+            held = sorted(self._reserved)
+        for sym in held:
+            if self._owner_of(sym) == TASTY:
+                with self._lock:
+                    self._reserved.discard(sym)
+                continue
+            if self._effective(sym) != SCHWAB:
+                continue
+            if since is None or now - since < self._failback_sec:
+                continue
+            try:
+                self._subs.release(sym)
+            except Exception as exc:
+                log.warning("release failed: %s", type(exc).__name__)
+            with self._lock:
+                self._reserved.discard(sym)
 
     def _failback(self, now, switched, schwab_down, tasty_down):
         with self._lock:
@@ -173,6 +199,8 @@ class FeedRouter:
                 continue
             self._switch(sym, home, "recovered")
             if home == SCHWAB:
+                with self._lock:
+                    self._reserved.discard(sym)
                 try:
                     self._subs.release(sym)
                 except Exception as exc:
