@@ -8,6 +8,7 @@ is fetched once per symbol per day (a newly listed expiry is picked up by
 that daily re-fetch). Freshness uses the feed's monotonic clock.
 """
 import logging
+import math
 import threading
 import time
 from datetime import timedelta
@@ -26,11 +27,17 @@ FAIL_BACKOFF_SEC = 60.0
 
 
 class _State:
-    def __init__(self, day, contracts, underlying, items):
+    def __init__(self, day, contracts, underlying, items, code=None,
+                 centre=None, pool=None):
         self.day = day
         self.contracts = contracts
         self.underlying = underlying
         self.items = items
+        # futures only: the contract code, the price the band was cut
+        # around, and the day's whole window (re-cut without a re-fetch)
+        self.code = code
+        self.centre = centre
+        self.pool = pool
 
 
 class ChainSubscriptions:
@@ -74,36 +81,111 @@ class ChainSubscriptions:
             want = {(t, underlying) for t in UNDERLYING_EVENTS}
             for c in window:
                 want.update((t, c.streamer_symbol) for t in OPTION_EVENTS)
-            held = st.items if st is not None else set()
-            new = sorted(want - held)
-            drop = sorted(held - want)
-            if new:
-                try:
-                    accepted = list(self._feed.subscribe(new, reserve=reserve))
-                except Exception as exc:
-                    self._undo(new)
-                    return self._failed(symbol, "subscribe " + type(exc).__name__)
-                if len(accepted) < len(new):
-                    self._undo(accepted)
-                    log.warning("chain subscribe refused for %s", symbol)
-                    with self._lock:
-                        self._retry_at[symbol] = self._clock() + self._refusal_backoff
-                    return False
-            if drop:
-                try:
-                    self._feed.unsubscribe(drop)
-                except Exception as exc:
-                    # keep the undropped items in state so they are retried
-                    with self._lock:
+            return self._apply(symbol, want, st, _State(
+                today, window, underlying, want), reserve)
+
+    def _apply(self, symbol, want, st, final, reserve):
+        """Move the symbol's subscriptions from what ``st`` holds to ``want``,
+        all-or-nothing for the additions, then record ``final``. Shared by the
+        equity chain and the banded futures chain."""
+        held = st.items if st is not None else set()
+        new = sorted(want - held)
+        drop = sorted(held - want)
+        if new:
+            try:
+                accepted = list(self._feed.subscribe(new, reserve=reserve))
+            except Exception as exc:
+                self._undo(new)
+                return self._failed(symbol, "subscribe " + type(exc).__name__)
+            if len(accepted) < len(new):
+                self._undo(accepted)
+                log.warning("chain subscribe refused for %s (%d items)",
+                            symbol, len(new))
+                with self._lock:
+                    self._retry_at[symbol] = self._clock() + self._refusal_backoff
+                return False
+        if drop:
+            try:
+                self._feed.unsubscribe(drop)
+            except Exception as exc:
+                # keep the undropped items in state so they are retried
+                with self._lock:
+                    if st is not None:
+                        st.items = want | set(drop)
+                    else:
                         self._state[symbol] = _State(
-                            st.day if st else None, st.contracts if st else [],
-                            underlying, want | set(drop))
-                    return self._failed(symbol, "unsubscribe " + type(exc).__name__)
+                            None, [], final.underlying, want | set(drop))
+                return self._failed(symbol, "unsubscribe " + type(exc).__name__)
+        with self._lock:
+            self._state[symbol] = final
+            self._retry_at.pop(symbol, None)
+            self._fail_wait.pop(symbol, None)
+        return True
+
+    def band_centre(self, symbol):
+        st = self._get(symbol)
+        return st.centre if st else None
+
+    def ensure_futures(self, symbol, today, front, price):
+        """Subscribe a future's own events always and, once ``price`` is a
+        finite number above 0, its options inside ``band_pct`` of the price
+        over the window, on the normal connections. Re-cut when the day or the
+        contract changed or the price moved more than ``recentre_pct`` from the
+        centre; only the strikes that left the band are dropped."""
+        sec = feeds_config.section("futures")
+        band = _positive(sec.get("band_pct"), 5.0)
+        recentre = _positive(sec.get("recentre_pct"), 2.0)
+        px = _price(price)
+        with self._guard(symbol):
             with self._lock:
-                self._state[symbol] = _State(today, window, underlying, want)
-                self._retry_at.pop(symbol, None)
-                self._fail_wait.pop(symbol, None)
-            return True
+                st = self._state.get(symbol)
+            same = (st is not None and st.code == front.code
+                    and st.day == today)
+            if px is None:
+                if st is not None and st.code == front.code:
+                    return False if st.centre is None else True
+                self._futures_underlying(symbol, front, today, st)
+                return False
+            if st is not None and st.code != front.code:
+                # a roll: the old contract's options go at once, whatever the
+                # new chain turns out to hold
+                if not self._futures_underlying(symbol, front, today, st):
+                    return False
+                st = self._get(symbol)
+            if (same and st.centre is not None and
+                    abs(px - st.centre) / st.centre * 100.0 <= recentre):
+                return True
+            if self._clock() < self._retry_at.get(symbol, float("-inf")):
+                return False
+            pool = st.pool if same and st.pool is not None else None
+            if pool is None:
+                try:
+                    pool = tasty_chain.parse_nested(
+                        self._get_nested(feeds_config.tasty_name(symbol)),
+                        underlying=front.code)
+                except Exception as exc:
+                    return self._failed(symbol, type(exc).__name__)
+                end = today + timedelta(days=self._days)
+                pool = [c for c in pool if today <= c.expiration <= end]
+                if not pool:
+                    return self._failed(symbol, "NoContracts")
+            lo, hi = px * (1 - band / 100.0), px * (1 + band / 100.0)
+            cut = [c for c in pool if lo <= c.strike <= hi]
+            want = {(t, front.streamer) for t in UNDERLYING_EVENTS}
+            for c in cut:
+                want.update((t, c.streamer_symbol) for t in OPTION_EVENTS)
+            return self._futures_apply(symbol, want, st, _State(
+                today, cut, front.streamer, want, front.code, px, pool))
+
+    def _futures_underlying(self, symbol, front, today, st):
+        want = {(t, front.streamer) for t in UNDERLYING_EVENTS}
+        return self._futures_apply(symbol, want, st, _State(
+            today, [], front.streamer, want, front.code))
+
+    def _futures_apply(self, symbol, want, st, final):
+        # futures always take the normal ([assign]) connections
+        return self._apply(symbol, want, st, final, False)
+
 
     def _undo(self, items):
         if not items:
@@ -167,3 +249,14 @@ class ChainSubscriptions:
     def symbols(self):
         with self._lock:
             return list(self._state)
+
+
+def _price(value):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return float(value) if math.isfinite(value) and value > 0 else None
+
+
+def _positive(value, default):
+    p = _price(value)
+    return p if p is not None else default
