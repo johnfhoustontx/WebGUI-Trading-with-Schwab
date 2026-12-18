@@ -73,11 +73,13 @@ import trade_detector
 import perf_writer
 import stream_bridge
 import market_store
+import feeds_runtime
 import rate_gate
 import schwab_symbols
 from shared import market_calendar as _market_calendar
 from shared.numeric import parsed_finite as _parsed_finite
 from shared import marketdata_config as _marketdata_config
+from shared import feeds_config as _feeds_config
 from shared import live_orders_config as _live_orders_config
 from shared import positions as _positions
 
@@ -755,6 +757,24 @@ def startup():
             target=_stream_worker, name="stream-worker", daemon=True).start()
     except Exception:
         logger.exception("failed to start stream worker (continuing)")
+    # The second market-data feed (config/feeds.toml). None when the mode is
+    # off or tastytrade has no credentials: then nothing of it exists.
+    global _FEEDS
+    try:
+        _FEEDS = feeds_runtime.start(_GATEWAY, logger)
+    except Exception:
+        logger.exception("feeds runtime failed to start (continuing Schwab-only)")
+        _FEEDS = None
+
+
+@app.on_event("shutdown")
+def shutdown():
+    feeds = _FEEDS
+    if feeds is not None:
+        try:
+            feeds.stop()
+        except Exception:
+            logger.exception("feeds runtime stop failed")
 
 
 #############################################
@@ -803,6 +823,17 @@ def api_call_stats(day: str | None = None):
                         **_track_attempts.counts()}}
 
 
+def _feeds_state():
+    """The tastytrade runtime's state, read without blocking. Never raises."""
+    feeds = _FEEDS
+    if feeds is None:
+        return {"mode": "off"}
+    try:
+        return feeds.state()
+    except Exception:  # noqa: BLE001 — health must still answer.
+        return {"mode": "unknown", "error": "unavailable"}
+
+
 def health():
     has_token = bool(token_mgr.tokens.get("AccessToken"))
     # Schwab REJECTING the refresh token is the one failure that stops all
@@ -833,6 +864,9 @@ def health():
         # The local market-data store: its mode, and how many store faults fell
         # back to a plain fetch. None when it cannot be read.
         "market_store": _store_state(),
+        # The second market-data feed: config/feeds.toml's mode, each feed's
+        # health, who owns each symbol. {"mode": "off"} when nothing was built.
+        "feeds": _feeds_state(),
         "timestamp": datetime.utcnow().isoformat() + "Z",
     }
 
@@ -1030,6 +1064,11 @@ _GATEWAY = market_store.Gateway(
     fetch=_upstream, config=_marketdata_config, calendar=_market_calendar,
     record=api_call_counter.record_detail, log=logger)
 
+# The tastytrade runtime (feeds_runtime.FeedsRuntime), built at startup only
+# when config/feeds.toml's mode is shadow or on. While it is None every
+# market-data route is exactly the Schwab path.
+_FEEDS = None
+
 
 # The caller name comes from a request header and becomes a key in the per-day
 # counts, so it is cut to plain characters and the number of distinct names one
@@ -1055,7 +1094,7 @@ def _caller(request) -> str:
     return "other"
 
 
-def _send(served) -> Response:
+def _send(served, feeds=None) -> Response:
     """A gateway answer as an HTTP response, labelled with where it came from
     and how old it is.
 
@@ -1065,18 +1104,20 @@ def _send(served) -> Response:
     body = served.body if served.body is not None else json.dumps(
         served.data, ensure_ascii=False, allow_nan=False,
         separators=(",", ":")).encode("utf-8")
-    return Response(content=body, media_type="application/json",
-                    headers={"X-Store": served.kind,
-                             "X-Store-Age": f"{served.age:.1f}"})
+    headers = {"X-Store": served.kind, "X-Store-Age": f"{served.age:.1f}"}
+    if feeds is not None and _feeds_config.mode() != "off":
+        headers["X-Feed"] = ("tastytrade" if served.kind == feeds_runtime.TASTY_KIND
+                             else "schwab")
+    return Response(content=body, media_type="application/json", headers=headers)
 
 
 # ``maxAge`` on the handlers below is text on purpose: it is optional advice,
 # and the gateway reads anything that is not a usable number as "none given".
 # Declared as a number, a typo would fail the whole request with a 422.
 
-def _served(work) -> Response:
+def _served(work, feeds=None) -> Response:
     try:
-        return _send(work())
+        return _send(work(), feeds)
     except market_store.UpstreamError as e:
         raise HTTPException(status_code=e.status_code, detail=e.detail)
 
@@ -1088,7 +1129,10 @@ def _served(work) -> Response:
 @app.get("/quote")
 def get_quote(request: Request, symbol: str, maxAge: Optional[str] = None):
     with _lane(request):
-        return _served(lambda: _GATEWAY.quotes(symbol, _caller(request), maxAge))
+        feeds = _FEEDS
+        if feeds is None:
+            return _served(lambda: _GATEWAY.quotes(symbol, _caller(request), maxAge))
+        return _served(lambda: feeds.quotes(symbol, _caller(request), maxAge), feeds)
 
 
 @app.get("/quotes")
@@ -1096,7 +1140,10 @@ def get_quotes(request: Request,
                symbols: str = Query(..., description="Comma-separated symbols"),
                maxAge: Optional[str] = None):
     with _lane(request):
-        return _served(lambda: _GATEWAY.quotes(symbols, _caller(request), maxAge))
+        feeds = _FEEDS
+        if feeds is None:
+            return _served(lambda: _GATEWAY.quotes(symbols, _caller(request), maxAge))
+        return _served(lambda: feeds.quotes(symbols, _caller(request), maxAge), feeds)
 
 
 @app.get("/chains")
@@ -1115,7 +1162,10 @@ def get_option_chain(
     if toDate:      params["toDate"] = toDate
     if strikeCount is not None: params["strikeCount"] = strikeCount
     with _lane(request):
-        return _served(lambda: _GATEWAY.chains(params, _caller(request), maxAge))
+        feeds = _FEEDS
+        if feeds is None:
+            return _served(lambda: _GATEWAY.chains(params, _caller(request), maxAge))
+        return _served(lambda: feeds.chains(params, _caller(request), maxAge), feeds)
 
 
 def _now_ct() -> datetime:

@@ -3310,6 +3310,12 @@ _FEEDS = ConfigFile(
                   "", kind="int", unit="minutes", min=1, max=1440),
             Field("tasty.auth_failures_alarm", "Failed sign-ins before an alarm",
                   "", kind="int", min=1, max=20),
+            Field("tasty.healthy_cycle_sec", "Connection that counts as healthy",
+                  "A streaming connection that stayed up this long starts its "
+                  "retry wait from the beginning again.", **_SEC, max=3600),
+            Field("tasty.refusal_backoff_sec", "Wait after a refused chain",
+                  "When the stream refuses a symbol's chain, ask again after "
+                  "this long.", **_SEC, max=86400),
         )),
         Section("Expiry window", "", (
             Field("window.days", "Days of expiries held per symbol",
@@ -3337,6 +3343,11 @@ _FEEDS = ConfigFile(
             Field("failover.max_switches_per_session", "Most moves in one session",
                   "Stops a flapping feed from moving symbols back and forth.",
                   kind="int", min=0, max=20),
+        )),
+        Section("Shadow comparison", "", (
+            Field("shadow.compare_every_sec", "Compare a symbol at most every",
+                  "In shadow mode, how often one symbol's tastytrade chain is "
+                  "compared with Schwab's.", **_SEC, max=3600),
         )),
     ),
 )

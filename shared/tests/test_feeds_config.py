@@ -125,3 +125,18 @@ def test_the_assignment_is_the_union_of_the_collection_lists():
             if sym not in want:
                 want.append(sym)
     assert fc.DEFAULTS["assign"]["tastytrade"] == want
+
+
+def test_the_tasty_cycle_and_refusal_backoff_defaults():
+    t = fc.section("tasty")
+    assert t["healthy_cycle_sec"] == 300
+    assert t["refusal_backoff_sec"] == 900
+
+
+def test_the_shadow_compare_interval_default():
+    assert fc.section("shadow") == {"compare_every_sec": 60}
+
+
+def test_a_bad_shadow_interval_reads_its_default(monkeypatch):
+    _cfg(monkeypatch, shadow={"compare_every_sec": "often"})
+    assert fc.section("shadow")["compare_every_sec"] == 60

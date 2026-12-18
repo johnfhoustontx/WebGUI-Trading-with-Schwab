@@ -6,6 +6,8 @@
 # mode: off      - every symbol comes from Schwab, as before.
 #       shadow   - Schwab still serves everything; tastytrade is read and compared.
 #       on       - the symbols below are served from tastytrade.
+# shadow <-> on switches at once. Going from off to shadow or on needs a proxy
+# restart: with off at start nothing of tastytrade's is built at all.
 mode = "off"
 
 [assign]
@@ -31,6 +33,8 @@ max_subscriptions_per_session = 20000 # never above 25000
 fresh_sec = 5                         # a quote older than this is not fresh
 auth_backoff_max_min = 60             # longest wait between sign-in retries
 auth_failures_alarm = 3               # failed sign-ins in a row before an alarm
+healthy_cycle_sec = 300               # a connection that lasted this long resets its retry wait
+refusal_backoff_sec = 900             # wait before asking again for a chain the stream refused
 
 [window]
 days = 7                              # expiry window held per symbol
@@ -46,3 +50,6 @@ tasty_stale_sec = 30                  # no data for this long = tastytrade down
 to_tasty = ["$SPX", "$VIX", "SPY", "QQQ", "$NDX"]
 failback_after_min = 15               # minutes of a healthy feed before moving back
 max_switches_per_session = 2          # most moves in one session (stops flapping)
+
+[shadow]
+compare_every_sec = 60                # shadow mode: compare a symbol's two chains at most this often
