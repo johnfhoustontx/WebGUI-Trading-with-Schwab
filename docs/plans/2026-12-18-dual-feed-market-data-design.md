@@ -200,6 +200,44 @@ copy of the math, no history or heatmap); folding /ES into $SPX (an analysis for
 - **Rollout:** after step 3 (equity symbols on tastytrade), and only if step 0 showed Greeks
   and Summary (open interest) arriving for a futures option on the operator's token.
 
+#### After step 0 (2026-12-18): room, the Desk, and the switch
+
+Step 0 showed Greeks, Quote, Summary and Trade arriving for an /ES option, so Part 2 goes
+ahead. It also showed the stream has no room for every-strike futures chains: the five
+connections were already split 3 for `[assign]` (about 55,000 needed) and 2 for the standby
+(about 32,000), and an /ES or /NQ chain over 7 days at every strike is likely 40,000 or more
+on its own.
+
+- **Strike band (operator, decision 15).** A futures chain holds every strike within
+  `[futures] band_pct` (5) of the future's price, over the same 7 days. *My call:* the band
+  is re-centred at the daily contract-list refresh and whenever the future has moved more
+  than `[futures] recentre_pct` (2) from the band's centre; strikes that leave the band are
+  unsubscribed. Far strikes carry almost no gamma, so walls, flip and net GEX barely move;
+  the page says the chain is banded.
+- **Cap raised (operator, decision 16).** `[tasty] max_subscriptions_per_session` 20,000 →
+  24,000, under tastytrade's 25,000. Five connections then hold 120,000. *My call:* futures
+  subscribe on the `[assign]` connections (3 x 24,000 = 72,000 for about 55,000 plus the
+  futures); the standby keeps 2 x 24,000 = 48,000 for about 32,000. The first build task
+  extends `tools/tasty_check.py` to count /ES and /NQ inside the band, and the operator
+  runs it before anything is switched on. A futures chain that does not fit is not
+  subscribed at all (logged), never half.
+- **The switch (my call).** `config/feeds.toml [futures] gamma` = `off` / `collect` /
+  `show`, ships `off`. `collect` builds and stores the rows (rollout step 5); `show` also
+  puts them on the pages. Futures need the tastytrade runtime running, so `mode` must be
+  `shadow` or `on`; they do not depend on the equity symbols being moved.
+- **The symbol name (my call).** Stored and shown as `/ES` and `/NQ`, as the Macro Board
+  writes them. The ticker allow-list (`shared.symbols.SYMBOL_RE`) refuses a slash, and it
+  is not widened: `[futures] gamma_symbols = ["/ES", "/NQ"]` is an exact allow-list that
+  `clean_symbol` also accepts, so no other slashed string reaches a Redis key.
+- **Dealer Positioning (operator).** /ES and /NQ join its symbol list while the switch is
+  `show`.
+- **The Desk (operator, decision 17).** The dealer panel's four rows become six, each index
+  beside its ETF and its future: `$SPX`, SPY, /ES, then `$NDX`, QQQ, /NQ. The list moves
+  from `desk.py`'s `DESK_SYMBOLS` to `config/news.toml [desk] dealer_symbols` (the standing
+  config rule). A futures row appears only while the switch is `show` and the matrix
+  carries it; the matrix builder publishes the futures rows through the Globex week, so
+  overnight they are the panel's live rows while the equity rows hold the last close.
+
 ### Failover, both ways
 
 | Feed | Counts as down when | What moves |
@@ -283,3 +321,7 @@ copy of the math, no history or heatmap); folding /ES into $SPX (an analysis for
 | 12 | Which futures options | Claude | Only those on the front-month future, by the Macro Board's roll rule |
 | 13 | Futures session date | Claude | After 17:00 CT counts as the next trading day |
 | 14 | Futures flow alerts, net premium, scalp | Claude | Not in this build |
+| 15 | Futures strike range | Operator | A band, `[futures] band_pct` (5) around the future's price, 7 days |
+| 16 | Room for the futures | Operator | Raise `max_subscriptions_per_session` to 24,000; futures on the `[assign]` connections |
+| 17 | Where futures gamma shows | Operator | Dealer Positioning and the Desk's dealer panel (six rows) |
+| 18 | Futures switch | Claude | `[futures] gamma` off / collect / show, ships off |
