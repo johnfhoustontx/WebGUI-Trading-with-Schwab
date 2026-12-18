@@ -632,6 +632,23 @@ def poll_once(client, engine, conn, lock=None, symbols=None, on_chain=None,
     conn.commit()
 
 
+# symbol -> feed of its latest fetched chain. LIVE ONLY, for the alert record
+# (``last_feed``): derive_minute never reads it, so a replayed minute cannot
+# pick up another minute's feed. Written from the poll thread, one key per
+# symbol, read from another: a plain dict assignment/get is atomic in CPython.
+_LAST_FEED: dict = {}
+
+
+def last_feed(symbol) -> str:
+    """The feed of ``symbol``'s latest live chain; ``"schwab"`` when unknown."""
+    return _LAST_FEED.get(symbol, "schwab")
+
+
+def _chain_feed(chain) -> str:
+    feed = chain.get("feed") if isinstance(chain, dict) else None
+    return feed if feed in ("schwab", "tastytrade") else "schwab"
+
+
 def fetch_minute(client, symbols=None, now=None, tiers=None, lock=None,
                  poll_term=None) -> RawMinute:
     """The FETCH half of ``poll_once``: every chain of this minute, re-anchored
@@ -783,8 +800,11 @@ def fetch_minute(client, symbols=None, now=None, tiers=None, lock=None,
             client, datetime.now(TZ).date(), lock=lock,
             ts_iso=datetime.fromtimestamp(ts_boundary, TZ).isoformat())
 
+    feeds = {s: _chain_feed(c) for s, c in fetched if c}
+    _LAST_FEED.update(feeds)
     return RawMinute(
         ts=ts_boundary,
+        feeds=feeds,
         chains=[(s, c) for s, c in fetched if c],
         carried=set(carried),
         carried_age={s: ages.get(s) for s in carried},
@@ -856,6 +876,11 @@ def derive_minute(engine, conn, minute: RawMinute, on_chain=None) -> None:
             # repeat the last fetch. None for a chain fetched this minute.
             skew_fields["carried_age_sec"] = (minute.carried_age.get(symbol)
                                               if symbol in carried else None)
+            # The feed travels with the minute (never module state), so a
+            # replay writes what the live derive wrote. A minute read back from
+            # the raw store has no ``feeds``; its chain still carries the key.
+            feed = minute.feeds.get(symbol) or _chain_feed(chain)
+            skew_fields["feed"] = None if feed == "schwab" else feed
             # Single pass yields GEX, Charm, DEX, Vanna — all persisted below.
             # Priced AT the minute, not at the wall clock: a minute derived later
             # (the raw feed) must price exactly as it did live.

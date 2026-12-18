@@ -335,6 +335,8 @@ def init_schema(conn: sqlite3.Connection) -> None:
         ("atm_iv", "REAL"),
         ("projected_flip", "REAL"),
         ("carried_age_sec", "REAL"),
+        # Which feed built the minute: NULL = Schwab, "tastytrade". Additive.
+        ("feed", "TEXT"),
     ):
         if col not in existing:
             conn.execute(f"ALTER TABLE snapshots ADD COLUMN {col} {col_type}")
@@ -709,6 +711,21 @@ def fetched_only_clause(conn: sqlite3.Connection) -> str:
     return "carried_age_sec IS NULL" if "carried_age_sec" in cols else "1 = 1"
 
 
+def feed_clause(conn: sqlite3.Connection, feed: str) -> str:
+    """A WHERE condition keeping only rows built from one feed, for studies
+    that must not mix the two Greeks models. NULL means Schwab. A database
+    copied before the column existed holds only Schwab rows. Only the two
+    known feed names are accepted, so no caller text reaches the SQL."""
+    if feed not in ("schwab", "tastytrade"):
+        raise ValueError(f"unknown feed {feed!r}")
+    cols = {row[1] for row in conn.execute("PRAGMA table_info(snapshots)")}
+    if "feed" not in cols:
+        return "1 = 1" if feed == "schwab" else "1 = 0"
+    if feed == "schwab":
+        return "(feed IS NULL OR feed = 'schwab')"
+    return "feed = 'tastytrade'"
+
+
 def insert_snapshot(
     conn: sqlite3.Connection,
     symbol: str,
@@ -725,8 +742,8 @@ def insert_snapshot(
              top_neg_strike, net_total, dte, gex_json,
              net_delta_0dte, projected_net_delta_close, hedge_pressure,
              rr_25d, call_vol, put_vol, call_prem, put_prem, atm_iv,
-             projected_flip, carried_age_sec)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             projected_flip, carried_age_sec, feed)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             symbol,
@@ -750,6 +767,7 @@ def insert_snapshot(
             summary.get("atm_iv"),
             summary.get("projected_flip"),
             summary.get("carried_age_sec"),
+            summary.get("feed"),
         ),
     )
 

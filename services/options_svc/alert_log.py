@@ -35,6 +35,7 @@ CREATE TABLE IF NOT EXISTS alerts (
     side          TEXT,
     detail_json   TEXT,
     source        TEXT    NOT NULL,
+    feed          TEXT,
     -- A contract-level id carries no date and the seen-set is per day, so the
     -- same contract can fire again on a later day: the day is part of the key
     -- (as in gex_history_db's flow_contract_days).
@@ -58,6 +59,10 @@ def connect(db_path=None) -> sqlite3.Connection:
     path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(str(path))
     conn.executescript(_SCHEMA)
+    # A store made before the column: add it, rewrite no row (NULL = Schwab).
+    if "feed" not in {r[1] for r in conn.execute("PRAGMA table_info(alerts)")}:
+        conn.execute("ALTER TABLE alerts ADD COLUMN feed TEXT")
+        conn.commit()
     return conn
 
 
@@ -69,7 +74,7 @@ def logged_enabled() -> bool:
     return raw if isinstance(raw, bool) else True
 
 
-def _row(a, source):
+def _row(a, source, feed_of=None):
     """The insert tuple for one alert, or ``None`` when it has no usable id,
     time, symbol or type."""
     if not isinstance(a, dict):
@@ -84,16 +89,25 @@ def _row(a, source):
     day = _dt.datetime.fromtimestamp(ts, _CT).date().isoformat()
     detail = {k: v for k, v in a.items() if k not in _OWN}
     side = a.get("side")
+    feed = None
+    if feed_of is not None:
+        try:
+            feed = feed_of(sym)
+        except Exception:           # a failed lookup is NULL, never a lost alert
+            feed = None
+        if feed not in ("schwab", "tastytrade"):
+            feed = None
     return (aid, day, ts, sym, kind, side if isinstance(side, str) else None,
-            json.dumps(detail, default=str, sort_keys=True), source)
+            json.dumps(detail, default=str, sort_keys=True), source, feed)
 
 
-def record(alerts, *, source="live", db_path=None) -> int:
+def record(alerts, *, source="live", db_path=None, feed_of=None) -> int:
     """Write each alert once per day (``INSERT OR IGNORE`` on the session date
     and its id). Returns the rows
-    added. A malformed alert is skipped; a store failure raises (the caller
+    added. ``feed_of(symbol)`` names the feed that priced the alert (NULL when
+    absent or raising). A malformed alert is skipped; a store failure raises (the caller
     counts it)."""
-    rows = [r for r in (_row(a, source) for a in alerts or ()) if r is not None]
+    rows = [r for r in (_row(a, source, feed_of) for a in alerts or ()) if r is not None]
     if not rows:
         return 0
     conn = connect(db_path)
@@ -102,7 +116,7 @@ def record(alerts, *, source="live", db_path=None) -> int:
             before = conn.total_changes
             conn.executemany(
                 "INSERT OR IGNORE INTO alerts (alert_id, session_date, ts, symbol, "
-                "type, side, detail_json, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", rows)
+                "type, side, detail_json, source, feed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", rows)
             return conn.total_changes - before
     finally:
         conn.close()

@@ -36,6 +36,11 @@ class RawMinute:
     #: ``chains``).
     symbols: list = field(default_factory=list)
 
+    #: symbol -> "schwab" | "tastytrade", from each fetched chain's top-level
+    #: ``feed`` key (absent = Schwab). A minute read back from the raw store has
+    #: none: derive then reads the key off the stored chain, which is whole.
+    feeds: dict = field(default_factory=dict)
+
     def chain_for_skew(self, symbol):
         """The chain the skew, volume, premium and per-strike premium read: the
         stored one for a carried symbol, else the chain itself (None if absent)."""

@@ -2259,6 +2259,17 @@ def publish_net_premium(bus) -> None:
         log.exception("publish_net_premium degraded")
 
 
+def _live_feed_of():
+    """``gex_collector.last_feed`` for the alert record, or None if the engine
+    cannot be imported (the record then stores NULL = Schwab). Lazy for the
+    same reason as ``_flow_alert_symbols``."""
+    try:
+        import gex_collector
+        return gex_collector.last_feed
+    except Exception:
+        return None
+
+
 def _flow_alert_symbols():
     """The collected universe to run flow alerts over. Defensive → [].
 
@@ -2651,7 +2662,7 @@ def run_flow_alerts(bus) -> None:
             # an id it already holds.
             try:
                 if alert_log.logged_enabled():
-                    alert_log.record(fresh)
+                    alert_log.record(fresh, feed_of=_live_feed_of())
             except Exception:
                 _degrade.degraded("options.alert_log")
         # skip_unchanged: a quiet tick leaves the cooldown map identical, so don't
