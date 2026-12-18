@@ -33,11 +33,14 @@ class Contract:
     expiration: date
     expiration_type: str
     settlement_type: str
+    underlying: str | None = None
 
 
-def parse_nested(payload, roots=None):
+def parse_nested(payload, roots=None, underlying=None):
     """tastytrade nested chain -> [Contract], across every root in the payload,
-    or only the roots named in ``roots`` (a set of root symbols) when given."""
+    or only the roots named in ``roots`` (a set of root symbols) when given.
+    ``underlying`` keeps only the contracts on that underlying, read off the
+    expiration and falling back to its chain."""
     data = (payload or {}).get("data") or {}
     items = data.get("items") or data.get("option-chains") or []
     out = []
@@ -45,6 +48,9 @@ def parse_nested(payload, roots=None):
         if roots is not None and root.get("root-symbol") not in roots:
             continue
         for exp in root.get("expirations") or []:
+            under = exp.get("underlying-symbol") or root.get("underlying-symbol")
+            if underlying is not None and under != underlying:
+                continue
             try:
                 expiration = date.fromisoformat(exp["expiration-date"])
             except (KeyError, ValueError, TypeError):
@@ -60,7 +66,7 @@ def parse_nested(payload, roots=None):
                     occ, stream = s.get(key), s.get(key + "-streamer-symbol")
                     if occ and stream:
                         out.append(Contract(occ, stream, side, strike, expiration,
-                                            etype, stype))
+                                            etype, stype, under))
     return out
 
 
@@ -81,7 +87,7 @@ def _exp_type(raw):
     return raw[:1].upper() if raw else "S"
 
 
-def _contract_row(c, row, underlying, today):
+def _contract_row(c, row, underlying, today, multiplier=100.0):
     if not row:
         return None
     g = row.get("Greeks")
@@ -128,7 +134,7 @@ def _contract_row(c, row, underlying, today):
         "expirationDate": c.expiration.isoformat() + "T21:00:00.000+00:00",
         "daysToExpiration": dte,
         "expirationType": _exp_type(c.expiration_type),
-        "multiplier": 100.0,
+        "multiplier": multiplier,
         "inTheMoney": (c.strike < underlying if c.put_call == "CALL"
                        else c.strike > underlying),
         "closePrice": close,
@@ -143,7 +149,8 @@ def _bound(params, key):
         return None
 
 
-def build_chain(symbol, params, contracts, book, *, underlying_streamer, today):
+def build_chain(symbol, params, contracts, book, *, underlying_streamer, today,
+                multiplier=100.0):
     params = params or {}
     urow = book.get(underlying_streamer) or {}
     uq, ut = urow.get("Quote") or {}, urow.get("Trade") or {}
@@ -163,7 +170,8 @@ def build_chain(symbol, params, contracts, book, *, underlying_streamer, today):
             continue
         if (lo and c.expiration < lo) or (hi and c.expiration > hi):
             continue
-        row = _contract_row(c, book.get(c.streamer_symbol), price, today)
+        row = _contract_row(c, book.get(c.streamer_symbol), price, today,
+                            multiplier)
         if row is None:
             continue
         key = "%s:%d" % (c.expiration.isoformat(), (c.expiration - today).days)

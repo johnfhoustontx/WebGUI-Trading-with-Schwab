@@ -60,7 +60,7 @@ def test_window_count_counts_calls_and_puts_in_window():
     spx = json.loads((FIXTURES / "nested_SPX.json").read_text())
     assert tc.window_count(spx, dt.date(2026, 12, 18), 30) == 20
     es = json.loads((FIXTURES / "nested_futures_ES.json").read_text())
-    assert tc.window_count(es, dt.date(2026, 12, 18), 30) == 20
+    assert tc.window_count(es, dt.date(2026, 12, 18), 30) == 54
 
 
 def test_room_split_mirrors_the_runtime():
@@ -99,14 +99,14 @@ def test_schwab_chain_has_the_contract_keys():
 
 def test_band_count_keeps_strikes_inside_the_band():
     es = json.loads((FIXTURES / "nested_futures_ES.json").read_text())
-    n_all = tc.band_count(es, 6000.0, 100, dt.date(2026, 12, 18), 30, "/ESH7")
-    n_band = tc.band_count(es, 6000.0, 0.5, dt.date(2026, 12, 18), 30, "/ESH7")
+    n_all = tc.band_count(es, 7370.0, 100, dt.date(2026, 12, 18), 30, "/ESH7")
+    n_band = tc.band_count(es, 7370.0, 0.5, dt.date(2026, 12, 18), 30, "/ESH7")
     assert n_all > n_band > 0
 
 
 def test_band_count_skips_other_underlyings():
     es = json.loads((FIXTURES / "nested_futures_ES.json").read_text())
-    assert tc.band_count(es, 6000.0, 100, dt.date(2026, 12, 18), 30, "/ESZ6") == 0
+    assert tc.band_count(es, 7370.0, 100, dt.date(2026, 12, 18), 30, "/ESU7") == 0
 
 
 def test_band_count_reads_the_underlying_on_the_expiration():
@@ -134,8 +134,8 @@ def test_chain_underlyings_lists_distinct_symbols_capped():
 def test_diagnose_separates_no_match_from_empty_band():
     es = json.loads((FIXTURES / "nested_futures_ES.json").read_text())
     today = dt.date(2026, 12, 18)
-    no_match = tc.diagnose_zero(es, 6000.0, 5, today, 30, "/ESZ6")
-    assert "WARNING" in no_match and "/ESH7" in no_match and "/ESZ6" in no_match
+    no_match = tc.diagnose_zero(es, 7370.0, 5, today, 30, "/ESU7")
+    assert "WARNING" in no_match and "/ESH7" in no_match and "/ESU7" in no_match
     empty_band = tc.diagnose_zero(es, 9000.0, 0.5, today, 30, "/ESH7")
     assert "WARNING" not in empty_band and "band" in empty_band
 

@@ -1,0 +1,45 @@
+"""The front-month futures contract, read off tastytrade's own instruments list.
+
+Pure: no I/O, no clock (the caller passes ``today``). The month comes from
+``shared.futures.front_month`` (the roll rule); the symbol, streamer symbol and
+multiplier come only from the instruments payload, never from a table here.
+"""
+import math
+from dataclasses import dataclass
+
+from shared import futures
+
+
+@dataclass(frozen=True)
+class Front:
+    symbol: str        # "/ES"
+    code: str          # tastytrade's "/ESH7"
+    streamer: str      # "/ESH27:XCME"
+    multiplier: float  # 50.0
+
+
+def _multiplier(item):
+    try:
+        m = float(item.get("notional-multiplier"))
+    except (TypeError, ValueError):
+        return None
+    return m if math.isfinite(m) and m > 0 else None
+
+
+def front(symbol, instruments_payload, today):
+    """The instrument the roll rule picks on ``today``, or None when it is
+    absent or has no usable multiplier or streamer symbol."""
+    items = ((instruments_payload or {}).get("data") or {}).get("items") or []
+    want = futures.front_month(symbol, today).expiry.isoformat()
+    for item in items:
+        if not isinstance(item, dict) or item.get("expiration-date") != want:
+            continue
+        root = item.get("root-symbol") or ("/" + str(item.get("product-code") or ""))
+        if root != symbol:
+            continue
+        mult = _multiplier(item)
+        code, streamer = item.get("symbol"), item.get("streamer-symbol")
+        if mult is None or not code or not streamer:
+            return None
+        return Front(symbol, str(code), str(streamer), mult)
+    return None

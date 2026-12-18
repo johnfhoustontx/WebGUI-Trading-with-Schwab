@@ -1,99 +1,456 @@
 {
- "_handmade": true,
  "data": {
+  "futures": [
+   {
+    "symbol": "/ESU7",
+    "root-symbol": "/ES",
+    "streamer-symbol": "/ESU27:XCME",
+    "expiration-date": "2027-09-17",
+    "days-to-expiration": 273,
+    "active-month": false,
+    "next-active-month": false,
+    "stops-trading-at": "2027-09-17T13:30:00.000+00:00",
+    "expires-at": "2027-09-17T13:30:00.000+00:00"
+   },
+   {
+    "symbol": "/ESM7",
+    "root-symbol": "/ES",
+    "streamer-symbol": "/ESM27:XCME",
+    "expiration-date": "2027-06-17",
+    "days-to-expiration": 181,
+    "active-month": false,
+    "next-active-month": true,
+    "stops-trading-at": "2027-06-17T13:30:00.000+00:00",
+    "expires-at": "2027-06-17T13:30:00.000+00:00"
+   },
+   {
+    "symbol": "/ESH7",
+    "root-symbol": "/ES",
+    "streamer-symbol": "/ESH27:XCME",
+    "expiration-date": "2027-03-19",
+    "days-to-expiration": 91,
+    "active-month": true,
+    "next-active-month": false,
+    "stops-trading-at": "2027-03-19T13:30:00.000+00:00",
+    "expires-at": "2027-03-19T13:30:00.000+00:00"
+   },
+   {
+    "symbol": "/ESZ6",
+    "root-symbol": "/ES",
+    "streamer-symbol": "/ESZ26:XCME",
+    "expiration-date": "2026-12-18",
+    "days-to-expiration": 0,
+    "active-month": false,
+    "next-active-month": false,
+    "stops-trading-at": "2026-12-18T14:30:00.000+00:00",
+    "expires-at": "2026-12-18T14:30:00.000+00:00"
+   }
+  ],
   "option-chains": [
    {
-    "underlying-symbol": "/ESH7",
+    "underlying-symbol": "/ES",
     "root-symbol": "/ES",
+    "exercise-style": "American",
     "expirations": [
      {
-      "expiration-date": "2026-12-21",
-      "days-to-expiration": 3,
+      "underlying-symbol": "/ESZ6",
+      "root-symbol": "/ES",
+      "option-root-symbol": "ES",
+      "option-contract-symbol": "ESZ6",
+      "asset": "ES",
+      "expiration-date": "2026-12-18",
+      "days-to-expiration": 0,
       "expiration-type": "Regular",
-      "settlement-type": "PM",
+      "settlement-type": "AM",
+      "cash-settled": false,
+      "notional-value": "0.5",
+      "display-factor": "0.01",
+      "strike-factor": "1.0",
+      "stops-trading-at": "2026-12-18T14:30:00.000+00:00",
+      "expires-at": "2026-12-18T14:30:00.000+00:00",
+      "tick-sizes": [
+       {
+        "threshold": "5.0",
+        "value": "0.05"
+       },
+       {
+        "threshold": "20.0",
+        "value": "0.1"
+       },
+       {
+        "threshold": "100.0",
+        "value": "0.25"
+       },
+       {
+        "value": "0.5"
+       }
+      ],
       "strikes": [
        {
-        "strike-price": "6000.0",
-        "call": "./ESH7 EW1H7 261221C6000",
-        "call-streamer-symbol": "./ESH7EW1H7:XCME 261221C6000",
-        "put": "./ESH7 EW1H7 261221P6000",
-        "put-streamer-symbol": "./ESH7EW1H7:XCME 261221P6000"
+        "strike-price": "100.0",
+        "call": "./ESZ6 ESZ6  261218C100",
+        "call-streamer-symbol": "./ESZ26C100:XCME",
+        "put": "./ESZ6 ESZ6  261218P100",
+        "put-streamer-symbol": "./ESZ26P100:XCME"
        },
        {
-        "strike-price": "6025.0",
-        "call": "./ESH7 EW1H7 261221C6025",
-        "call-streamer-symbol": "./ESH7EW1H7:XCME 261221C6025",
-        "put": "./ESH7 EW1H7 261221P6025",
-        "put-streamer-symbol": "./ESH7EW1H7:XCME 261221P6025"
+        "strike-price": "7350.0",
+        "call": "./ESZ6 ESZ6  261218C7350",
+        "call-streamer-symbol": "./ESZ26C7350:XCME",
+        "put": "./ESZ6 ESZ6  261218P7350",
+        "put-streamer-symbol": "./ESZ26P7350:XCME"
        },
        {
-        "strike-price": "6050.0",
-        "call": "./ESH7 EW1H7 261221C6050",
-        "call-streamer-symbol": "./ESH7EW1H7:XCME 261221C6050",
-        "put": "./ESH7 EW1H7 261221P6050",
-        "put-streamer-symbol": "./ESH7EW1H7:XCME 261221P6050"
+        "strike-price": "7355.0",
+        "call": "./ESZ6 ESZ6  261218C7355",
+        "call-streamer-symbol": "./ESZ26C7355:XCME",
+        "put": "./ESZ6 ESZ6  261218P7355",
+        "put-streamer-symbol": "./ESZ26P7355:XCME"
        },
        {
-        "strike-price": "6075.0",
-        "call": "./ESH7 EW1H7 261221C6075",
-        "call-streamer-symbol": "./ESH7EW1H7:XCME 261221C6075",
-        "put": "./ESH7 EW1H7 261221P6075",
-        "put-streamer-symbol": "./ESH7EW1H7:XCME 261221P6075"
+        "strike-price": "7360.0",
+        "call": "./ESZ6 ESZ6  261218C7360",
+        "call-streamer-symbol": "./ESZ26C7360:XCME",
+        "put": "./ESZ6 ESZ6  261218P7360",
+        "put-streamer-symbol": "./ESZ26P7360:XCME"
        },
        {
-        "strike-price": "6100.0",
-        "call": "./ESH7 EW1H7 261221C6100",
-        "call-streamer-symbol": "./ESH7EW1H7:XCME 261221C6100",
-        "put": "./ESH7 EW1H7 261221P6100",
-        "put-streamer-symbol": "./ESH7EW1H7:XCME 261221P6100"
+        "strike-price": "7365.0",
+        "call": "./ESZ6 ESZ6  261218C7365",
+        "call-streamer-symbol": "./ESZ26C7365:XCME",
+        "put": "./ESZ6 ESZ6  261218P7365",
+        "put-streamer-symbol": "./ESZ26P7365:XCME"
+       },
+       {
+        "strike-price": "7370.0",
+        "call": "./ESZ6 ESZ6  261218C7370",
+        "call-streamer-symbol": "./ESZ26C7370:XCME",
+        "put": "./ESZ6 ESZ6  261218P7370",
+        "put-streamer-symbol": "./ESZ26P7370:XCME"
+       },
+       {
+        "strike-price": "7375.0",
+        "call": "./ESZ6 ESZ6  261218C7375",
+        "call-streamer-symbol": "./ESZ26C7375:XCME",
+        "put": "./ESZ6 ESZ6  261218P7375",
+        "put-streamer-symbol": "./ESZ26P7375:XCME"
+       },
+       {
+        "strike-price": "7380.0",
+        "call": "./ESZ6 ESZ6  261218C7380",
+        "call-streamer-symbol": "./ESZ26C7380:XCME",
+        "put": "./ESZ6 ESZ6  261218P7380",
+        "put-streamer-symbol": "./ESZ26P7380:XCME"
+       },
+       {
+        "strike-price": "7385.0",
+        "call": "./ESZ6 ESZ6  261218C7385",
+        "call-streamer-symbol": "./ESZ26C7385:XCME",
+        "put": "./ESZ6 ESZ6  261218P7385",
+        "put-streamer-symbol": "./ESZ26P7385:XCME"
        }
       ]
      },
      {
-      "expiration-date": "2026-12-24",
-      "days-to-expiration": 6,
-      "expiration-type": "Regular",
+      "underlying-symbol": "/ESH7",
+      "root-symbol": "/ES",
+      "option-root-symbol": "E3A",
+      "option-contract-symbol": "E3AZ6",
+      "asset": "E3A",
+      "expiration-date": "2026-12-21",
+      "days-to-expiration": 3,
+      "expiration-type": "Weekly",
       "settlement-type": "PM",
+      "cash-settled": false,
+      "notional-value": "0.5",
+      "display-factor": "0.01",
+      "strike-factor": "1.0",
+      "stops-trading-at": "2026-12-21T21:00:00.000+00:00",
+      "expires-at": "2026-12-21T21:00:00.000+00:00",
+      "tick-sizes": [
+       {
+        "threshold": "5.0",
+        "value": "0.05"
+       },
+       {
+        "threshold": "20.0",
+        "value": "0.1"
+       },
+       {
+        "threshold": "100.0",
+        "value": "0.25"
+       },
+       {
+        "value": "0.5"
+       }
+      ],
       "strikes": [
        {
-        "strike-price": "6000.0",
-        "call": "./ESH7 EW1H7 261224C6000",
-        "call-streamer-symbol": "./ESH7EW1H7:XCME 261224C6000",
-        "put": "./ESH7 EW1H7 261224P6000",
-        "put-streamer-symbol": "./ESH7EW1H7:XCME 261224P6000"
+        "strike-price": "100.0",
+        "call": "./ESH7 E3AZ6 261221C100",
+        "call-streamer-symbol": "./E3AZ26C100:XCME",
+        "put": "./ESH7 E3AZ6 261221P100",
+        "put-streamer-symbol": "./E3AZ26P100:XCME"
        },
        {
-        "strike-price": "6025.0",
-        "call": "./ESH7 EW1H7 261224C6025",
-        "call-streamer-symbol": "./ESH7EW1H7:XCME 261224C6025",
-        "put": "./ESH7 EW1H7 261224P6025",
-        "put-streamer-symbol": "./ESH7EW1H7:XCME 261224P6025"
+        "strike-price": "7350.0",
+        "call": "./ESH7 E3AZ6 261221C7350",
+        "call-streamer-symbol": "./E3AZ26C7350:XCME",
+        "put": "./ESH7 E3AZ6 261221P7350",
+        "put-streamer-symbol": "./E3AZ26P7350:XCME"
        },
        {
-        "strike-price": "6050.0",
-        "call": "./ESH7 EW1H7 261224C6050",
-        "call-streamer-symbol": "./ESH7EW1H7:XCME 261224C6050",
-        "put": "./ESH7 EW1H7 261224P6050",
-        "put-streamer-symbol": "./ESH7EW1H7:XCME 261224P6050"
+        "strike-price": "7355.0",
+        "call": "./ESH7 E3AZ6 261221C7355",
+        "call-streamer-symbol": "./E3AZ26C7355:XCME",
+        "put": "./ESH7 E3AZ6 261221P7355",
+        "put-streamer-symbol": "./E3AZ26P7355:XCME"
        },
        {
-        "strike-price": "6075.0",
-        "call": "./ESH7 EW1H7 261224C6075",
-        "call-streamer-symbol": "./ESH7EW1H7:XCME 261224C6075",
-        "put": "./ESH7 EW1H7 261224P6075",
-        "put-streamer-symbol": "./ESH7EW1H7:XCME 261224P6075"
+        "strike-price": "7360.0",
+        "call": "./ESH7 E3AZ6 261221C7360",
+        "call-streamer-symbol": "./E3AZ26C7360:XCME",
+        "put": "./ESH7 E3AZ6 261221P7360",
+        "put-streamer-symbol": "./E3AZ26P7360:XCME"
        },
        {
-        "strike-price": "6100.0",
-        "call": "./ESH7 EW1H7 261224C6100",
-        "call-streamer-symbol": "./ESH7EW1H7:XCME 261224C6100",
-        "put": "./ESH7 EW1H7 261224P6100",
-        "put-streamer-symbol": "./ESH7EW1H7:XCME 261224P6100"
+        "strike-price": "7365.0",
+        "call": "./ESH7 E3AZ6 261221C7365",
+        "call-streamer-symbol": "./E3AZ26C7365:XCME",
+        "put": "./ESH7 E3AZ6 261221P7365",
+        "put-streamer-symbol": "./E3AZ26P7365:XCME"
+       },
+       {
+        "strike-price": "7370.0",
+        "call": "./ESH7 E3AZ6 261221C7370",
+        "call-streamer-symbol": "./E3AZ26C7370:XCME",
+        "put": "./ESH7 E3AZ6 261221P7370",
+        "put-streamer-symbol": "./E3AZ26P7370:XCME"
+       },
+       {
+        "strike-price": "7375.0",
+        "call": "./ESH7 E3AZ6 261221C7375",
+        "call-streamer-symbol": "./E3AZ26C7375:XCME",
+        "put": "./ESH7 E3AZ6 261221P7375",
+        "put-streamer-symbol": "./E3AZ26P7375:XCME"
+       },
+       {
+        "strike-price": "7380.0",
+        "call": "./ESH7 E3AZ6 261221C7380",
+        "call-streamer-symbol": "./E3AZ26C7380:XCME",
+        "put": "./ESH7 E3AZ6 261221P7380",
+        "put-streamer-symbol": "./E3AZ26P7380:XCME"
+       },
+       {
+        "strike-price": "7385.0",
+        "call": "./ESH7 E3AZ6 261221C7385",
+        "call-streamer-symbol": "./E3AZ26C7385:XCME",
+        "put": "./ESH7 E3AZ6 261221P7385",
+        "put-streamer-symbol": "./E3AZ26P7385:XCME"
+       }
+      ]
+     },
+     {
+      "underlying-symbol": "/ESH7",
+      "root-symbol": "/ES",
+      "option-root-symbol": "E4A",
+      "option-contract-symbol": "E4AZ6",
+      "asset": "E4A",
+      "expiration-date": "2026-12-28",
+      "days-to-expiration": 10,
+      "expiration-type": "Weekly",
+      "settlement-type": "PM",
+      "cash-settled": false,
+      "notional-value": "0.5",
+      "display-factor": "0.01",
+      "strike-factor": "1.0",
+      "stops-trading-at": "2026-12-28T21:00:00.000+00:00",
+      "expires-at": "2026-12-28T21:00:00.000+00:00",
+      "tick-sizes": [
+       {
+        "threshold": "5.0",
+        "value": "0.05"
+       },
+       {
+        "threshold": "20.0",
+        "value": "0.1"
+       },
+       {
+        "threshold": "100.0",
+        "value": "0.25"
+       },
+       {
+        "value": "0.5"
+       }
+      ],
+      "strikes": [
+       {
+        "strike-price": "100.0",
+        "call": "./ESH7 E4AZ6 261228C100",
+        "call-streamer-symbol": "./E4AZ26C100:XCME",
+        "put": "./ESH7 E4AZ6 261228P100",
+        "put-streamer-symbol": "./E4AZ26P100:XCME"
+       },
+       {
+        "strike-price": "7340.0",
+        "call": "./ESH7 E4AZ6 261228C7340",
+        "call-streamer-symbol": "./E4AZ26C7340:XCME",
+        "put": "./ESH7 E4AZ6 261228P7340",
+        "put-streamer-symbol": "./E4AZ26P7340:XCME"
+       },
+       {
+        "strike-price": "7350.0",
+        "call": "./ESH7 E4AZ6 261228C7350",
+        "call-streamer-symbol": "./E4AZ26C7350:XCME",
+        "put": "./ESH7 E4AZ6 261228P7350",
+        "put-streamer-symbol": "./E4AZ26P7350:XCME"
+       },
+       {
+        "strike-price": "7360.0",
+        "call": "./ESH7 E4AZ6 261228C7360",
+        "call-streamer-symbol": "./E4AZ26C7360:XCME",
+        "put": "./ESH7 E4AZ6 261228P7360",
+        "put-streamer-symbol": "./E4AZ26P7360:XCME"
+       },
+       {
+        "strike-price": "7370.0",
+        "call": "./ESH7 E4AZ6 261228C7370",
+        "call-streamer-symbol": "./E4AZ26C7370:XCME",
+        "put": "./ESH7 E4AZ6 261228P7370",
+        "put-streamer-symbol": "./E4AZ26P7370:XCME"
+       },
+       {
+        "strike-price": "7375.0",
+        "call": "./ESH7 E4AZ6 261228C7375",
+        "call-streamer-symbol": "./E4AZ26C7375:XCME",
+        "put": "./ESH7 E4AZ6 261228P7375",
+        "put-streamer-symbol": "./E4AZ26P7375:XCME"
+       },
+       {
+        "strike-price": "7380.0",
+        "call": "./ESH7 E4AZ6 261228C7380",
+        "call-streamer-symbol": "./E4AZ26C7380:XCME",
+        "put": "./ESH7 E4AZ6 261228P7380",
+        "put-streamer-symbol": "./E4AZ26P7380:XCME"
+       },
+       {
+        "strike-price": "7390.0",
+        "call": "./ESH7 E4AZ6 261228C7390",
+        "call-streamer-symbol": "./E4AZ26C7390:XCME",
+        "put": "./ESH7 E4AZ6 261228P7390",
+        "put-streamer-symbol": "./E4AZ26P7390:XCME"
+       },
+       {
+        "strike-price": "7400.0",
+        "call": "./ESH7 E4AZ6 261228C7400",
+        "call-streamer-symbol": "./E4AZ26C7400:XCME",
+        "put": "./ESH7 E4AZ6 261228P7400",
+        "put-streamer-symbol": "./E4AZ26P7400:XCME"
+       }
+      ]
+     },
+     {
+      "underlying-symbol": "/ESM7",
+      "root-symbol": "/ES",
+      "option-root-symbol": "ES",
+      "option-contract-symbol": "ESM7",
+      "asset": "ES",
+      "expiration-date": "2027-06-17",
+      "days-to-expiration": 181,
+      "expiration-type": "Regular",
+      "settlement-type": "AM",
+      "cash-settled": false,
+      "notional-value": "0.5",
+      "display-factor": "0.01",
+      "strike-factor": "1.0",
+      "stops-trading-at": "2027-06-17T13:30:00.000+00:00",
+      "expires-at": "2027-06-17T13:30:00.000+00:00",
+      "tick-sizes": [
+       {
+        "threshold": "5.0",
+        "value": "0.05"
+       },
+       {
+        "threshold": "20.0",
+        "value": "0.1"
+       },
+       {
+        "threshold": "100.0",
+        "value": "0.25"
+       },
+       {
+        "value": "0.5"
+       }
+      ],
+      "strikes": [
+       {
+        "strike-price": "800.0",
+        "call": "./ESM7 ESM7  270617C800",
+        "call-streamer-symbol": "./ESM27C800:XCME",
+        "put": "./ESM7 ESM7  270617P800",
+        "put-streamer-symbol": "./ESM27P800:XCME"
+       },
+       {
+        "strike-price": "7200.0",
+        "call": "./ESM7 ESM7  270617C7200",
+        "call-streamer-symbol": "./ESM27C7200:XCME",
+        "put": "./ESM7 ESM7  270617P7200",
+        "put-streamer-symbol": "./ESM27P7200:XCME"
+       },
+       {
+        "strike-price": "7250.0",
+        "call": "./ESM7 ESM7  270617C7250",
+        "call-streamer-symbol": "./ESM27C7250:XCME",
+        "put": "./ESM7 ESM7  270617P7250",
+        "put-streamer-symbol": "./ESM27P7250:XCME"
+       },
+       {
+        "strike-price": "7300.0",
+        "call": "./ESM7 ESM7  270617C7300",
+        "call-streamer-symbol": "./ESM27C7300:XCME",
+        "put": "./ESM7 ESM7  270617P7300",
+        "put-streamer-symbol": "./ESM27P7300:XCME"
+       },
+       {
+        "strike-price": "7350.0",
+        "call": "./ESM7 ESM7  270617C7350",
+        "call-streamer-symbol": "./ESM27C7350:XCME",
+        "put": "./ESM7 ESM7  270617P7350",
+        "put-streamer-symbol": "./ESM27P7350:XCME"
+       },
+       {
+        "strike-price": "7400.0",
+        "call": "./ESM7 ESM7  270617C7400",
+        "call-streamer-symbol": "./ESM27C7400:XCME",
+        "put": "./ESM7 ESM7  270617P7400",
+        "put-streamer-symbol": "./ESM27P7400:XCME"
+       },
+       {
+        "strike-price": "7450.0",
+        "call": "./ESM7 ESM7  270617C7450",
+        "call-streamer-symbol": "./ESM27C7450:XCME",
+        "put": "./ESM7 ESM7  270617P7450",
+        "put-streamer-symbol": "./ESM27P7450:XCME"
+       },
+       {
+        "strike-price": "7500.0",
+        "call": "./ESM7 ESM7  270617C7500",
+        "call-streamer-symbol": "./ESM27C7500:XCME",
+        "put": "./ESM7 ESM7  270617P7500",
+        "put-streamer-symbol": "./ESM27P7500:XCME"
+       },
+       {
+        "strike-price": "7550.0",
+        "call": "./ESM7 ESM7  270617C7550",
+        "call-streamer-symbol": "./ESM27C7550:XCME",
+        "put": "./ESM7 ESM7  270617P7550",
+        "put-streamer-symbol": "./ESM27P7550:XCME"
        }
       ]
      }
     ]
    }
   ]
- }
+ },
+ "context": "/futures-option-chains/ES/nested"
 }

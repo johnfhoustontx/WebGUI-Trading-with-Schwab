@@ -1,0 +1,445 @@
+{
+ "data": {
+  "futures": [
+   {
+    "symbol": "/NQZ6",
+    "root-symbol": "/NQ",
+    "streamer-symbol": "/NQZ26:XCME",
+    "expiration-date": "2026-12-18",
+    "days-to-expiration": 0,
+    "active-month": false,
+    "next-active-month": false,
+    "stops-trading-at": "2026-12-18T14:30:00.000+00:00",
+    "expires-at": "2026-12-18T14:30:00.000+00:00"
+   },
+   {
+    "symbol": "/NQM7",
+    "root-symbol": "/NQ",
+    "streamer-symbol": "/NQM27:XCME",
+    "expiration-date": "2027-06-17",
+    "days-to-expiration": 181,
+    "active-month": false,
+    "next-active-month": true,
+    "stops-trading-at": "2027-06-17T13:30:00.000+00:00",
+    "expires-at": "2027-06-17T13:30:00.000+00:00"
+   },
+   {
+    "symbol": "/NQH7",
+    "root-symbol": "/NQ",
+    "streamer-symbol": "/NQH27:XCME",
+    "expiration-date": "2027-03-19",
+    "days-to-expiration": 91,
+    "active-month": true,
+    "next-active-month": false,
+    "stops-trading-at": "2027-03-19T13:30:00.000+00:00",
+    "expires-at": "2027-03-19T13:30:00.000+00:00"
+   }
+  ],
+  "option-chains": [
+   {
+    "underlying-symbol": "/NQ",
+    "root-symbol": "/NQ",
+    "exercise-style": "American",
+    "expirations": [
+     {
+      "underlying-symbol": "/NQZ6",
+      "root-symbol": "/NQ",
+      "option-root-symbol": "NQ",
+      "option-contract-symbol": "NQZ6",
+      "asset": "NQ",
+      "expiration-date": "2026-12-18",
+      "days-to-expiration": 0,
+      "expiration-type": "Regular",
+      "settlement-type": "AM",
+      "cash-settled": false,
+      "notional-value": "0.2",
+      "display-factor": "0.01",
+      "strike-factor": "1.0",
+      "stops-trading-at": "2026-12-18T14:30:00.000+00:00",
+      "expires-at": "2026-12-18T14:30:00.000+00:00",
+      "tick-sizes": [
+       {
+        "threshold": "5.0",
+        "value": "0.05"
+       },
+       {
+        "threshold": "100.0",
+        "value": "0.25"
+       },
+       {
+        "threshold": "500.0",
+        "value": "0.5"
+       },
+       {
+        "value": "1.0"
+       }
+      ],
+      "strikes": [
+       {
+        "strike-price": "2500.0",
+        "call": "./NQZ6 NQZ6  261218C2500",
+        "call-streamer-symbol": "./NQZ26C2500:XCME",
+        "put": "./NQZ6 NQZ6  261218P2500",
+        "put-streamer-symbol": "./NQZ26P2500:XCME"
+       },
+       {
+        "strike-price": "25975.0",
+        "call": "./NQZ6 NQZ6  261218C25975",
+        "call-streamer-symbol": "./NQZ26C25975:XCME",
+        "put": "./NQZ6 NQZ6  261218P25975",
+        "put-streamer-symbol": "./NQZ26P25975:XCME"
+       },
+       {
+        "strike-price": "25980.0",
+        "call": "./NQZ6 NQZ6  261218C25980",
+        "call-streamer-symbol": "./NQZ26C25980:XCME",
+        "put": "./NQZ6 NQZ6  261218P25980",
+        "put-streamer-symbol": "./NQZ26P25980:XCME"
+       },
+       {
+        "strike-price": "25990.0",
+        "call": "./NQZ6 NQZ6  261218C25990",
+        "call-streamer-symbol": "./NQZ26C25990:XCME",
+        "put": "./NQZ6 NQZ6  261218P25990",
+        "put-streamer-symbol": "./NQZ26P25990:XCME"
+       },
+       {
+        "strike-price": "26000.0",
+        "call": "./NQZ6 NQZ6  261218C26000",
+        "call-streamer-symbol": "./NQZ26C26000:XCME",
+        "put": "./NQZ6 NQZ6  261218P26000",
+        "put-streamer-symbol": "./NQZ26P26000:XCME"
+       },
+       {
+        "strike-price": "26010.0",
+        "call": "./NQZ6 NQZ6  261218C26010",
+        "call-streamer-symbol": "./NQZ26C26010:XCME",
+        "put": "./NQZ6 NQZ6  261218P26010",
+        "put-streamer-symbol": "./NQZ26P26010:XCME"
+       },
+       {
+        "strike-price": "26020.0",
+        "call": "./NQZ6 NQZ6  261218C26020",
+        "call-streamer-symbol": "./NQZ26C26020:XCME",
+        "put": "./NQZ6 NQZ6  261218P26020",
+        "put-streamer-symbol": "./NQZ26P26020:XCME"
+       },
+       {
+        "strike-price": "26025.0",
+        "call": "./NQZ6 NQZ6  261218C26025",
+        "call-streamer-symbol": "./NQZ26C26025:XCME",
+        "put": "./NQZ6 NQZ6  261218P26025",
+        "put-streamer-symbol": "./NQZ26P26025:XCME"
+       },
+       {
+        "strike-price": "26030.0",
+        "call": "./NQZ6 NQZ6  261218C26030",
+        "call-streamer-symbol": "./NQZ26C26030:XCME",
+        "put": "./NQZ6 NQZ6  261218P26030",
+        "put-streamer-symbol": "./NQZ26P26030:XCME"
+       }
+      ]
+     },
+     {
+      "underlying-symbol": "/NQH7",
+      "root-symbol": "/NQ",
+      "option-root-symbol": "Q4D",
+      "option-contract-symbol": "Q4DZ6",
+      "asset": "Q4D",
+      "expiration-date": "2026-12-24",
+      "days-to-expiration": 6,
+      "expiration-type": "Weekly",
+      "settlement-type": "PM",
+      "cash-settled": false,
+      "notional-value": "0.2",
+      "display-factor": "0.01",
+      "strike-factor": "1.0",
+      "stops-trading-at": "2026-12-24T21:00:00.000+00:00",
+      "expires-at": "2026-12-24T21:00:00.000+00:00",
+      "tick-sizes": [
+       {
+        "threshold": "5.0",
+        "value": "0.05"
+       },
+       {
+        "threshold": "100.0",
+        "value": "0.25"
+       },
+       {
+        "threshold": "500.0",
+        "value": "0.5"
+       },
+       {
+        "value": "1.0"
+       }
+      ],
+      "strikes": [
+       {
+        "strike-price": "18500.0",
+        "call": "./NQH7 Q4DZ6 261224C18500",
+        "call-streamer-symbol": "./Q4DZ26C18500:XCME",
+        "put": "./NQH7 Q4DZ6 261224P18500",
+        "put-streamer-symbol": "./Q4DZ26P18500:XCME"
+       },
+       {
+        "strike-price": "25900.0",
+        "call": "./NQH7 Q4DZ6 261224C25900",
+        "call-streamer-symbol": "./Q4DZ26C25900:XCME",
+        "put": "./NQH7 Q4DZ6 261224P25900",
+        "put-streamer-symbol": "./Q4DZ26P25900:XCME"
+       },
+       {
+        "strike-price": "25925.0",
+        "call": "./NQH7 Q4DZ6 261224C25925",
+        "call-streamer-symbol": "./Q4DZ26C25925:XCME",
+        "put": "./NQH7 Q4DZ6 261224P25925",
+        "put-streamer-symbol": "./Q4DZ26P25925:XCME"
+       },
+       {
+        "strike-price": "25950.0",
+        "call": "./NQH7 Q4DZ6 261224C25950",
+        "call-streamer-symbol": "./Q4DZ26C25950:XCME",
+        "put": "./NQH7 Q4DZ6 261224P25950",
+        "put-streamer-symbol": "./Q4DZ26P25950:XCME"
+       },
+       {
+        "strike-price": "25975.0",
+        "call": "./NQH7 Q4DZ6 261224C25975",
+        "call-streamer-symbol": "./Q4DZ26C25975:XCME",
+        "put": "./NQH7 Q4DZ6 261224P25975",
+        "put-streamer-symbol": "./Q4DZ26P25975:XCME"
+       },
+       {
+        "strike-price": "26000.0",
+        "call": "./NQH7 Q4DZ6 261224C26000",
+        "call-streamer-symbol": "./Q4DZ26C26000:XCME",
+        "put": "./NQH7 Q4DZ6 261224P26000",
+        "put-streamer-symbol": "./Q4DZ26P26000:XCME"
+       },
+       {
+        "strike-price": "26025.0",
+        "call": "./NQH7 Q4DZ6 261224C26025",
+        "call-streamer-symbol": "./Q4DZ26C26025:XCME",
+        "put": "./NQH7 Q4DZ6 261224P26025",
+        "put-streamer-symbol": "./Q4DZ26P26025:XCME"
+       },
+       {
+        "strike-price": "26050.0",
+        "call": "./NQH7 Q4DZ6 261224C26050",
+        "call-streamer-symbol": "./Q4DZ26C26050:XCME",
+        "put": "./NQH7 Q4DZ6 261224P26050",
+        "put-streamer-symbol": "./Q4DZ26P26050:XCME"
+       },
+       {
+        "strike-price": "26075.0",
+        "call": "./NQH7 Q4DZ6 261224C26075",
+        "call-streamer-symbol": "./Q4DZ26C26075:XCME",
+        "put": "./NQH7 Q4DZ6 261224P26075",
+        "put-streamer-symbol": "./Q4DZ26P26075:XCME"
+       }
+      ]
+     },
+     {
+      "underlying-symbol": "/NQH7",
+      "root-symbol": "/NQ",
+      "option-root-symbol": "QNE",
+      "option-contract-symbol": "QNEZ6",
+      "asset": "QNE",
+      "expiration-date": "2026-12-31",
+      "days-to-expiration": 13,
+      "expiration-type": "End-Of-Month",
+      "settlement-type": "PM",
+      "cash-settled": false,
+      "notional-value": "0.2",
+      "display-factor": "0.01",
+      "strike-factor": "1.0",
+      "stops-trading-at": "2026-12-31T21:00:00.000+00:00",
+      "expires-at": "2026-12-31T21:00:00.000+00:00",
+      "tick-sizes": [
+       {
+        "threshold": "5.0",
+        "value": "0.05"
+       },
+       {
+        "threshold": "100.0",
+        "value": "0.25"
+       },
+       {
+        "threshold": "500.0",
+        "value": "0.5"
+       },
+       {
+        "value": "1.0"
+       }
+      ],
+      "strikes": [
+       {
+        "strike-price": "5000.0",
+        "call": "./NQH7 QNEZ6 261231C5000",
+        "call-streamer-symbol": "./QNEZ26C5000:XCME",
+        "put": "./NQH7 QNEZ6 261231P5000",
+        "put-streamer-symbol": "./QNEZ26P5000:XCME"
+       },
+       {
+        "strike-price": "25800.0",
+        "call": "./NQH7 QNEZ6 261231C25800",
+        "call-streamer-symbol": "./QNEZ26C25800:XCME",
+        "put": "./NQH7 QNEZ6 261231P25800",
+        "put-streamer-symbol": "./QNEZ26P25800:XCME"
+       },
+       {
+        "strike-price": "25850.0",
+        "call": "./NQH7 QNEZ6 261231C25850",
+        "call-streamer-symbol": "./QNEZ26C25850:XCME",
+        "put": "./NQH7 QNEZ6 261231P25850",
+        "put-streamer-symbol": "./QNEZ26P25850:XCME"
+       },
+       {
+        "strike-price": "25900.0",
+        "call": "./NQH7 QNEZ6 261231C25900",
+        "call-streamer-symbol": "./QNEZ26C25900:XCME",
+        "put": "./NQH7 QNEZ6 261231P25900",
+        "put-streamer-symbol": "./QNEZ26P25900:XCME"
+       },
+       {
+        "strike-price": "25950.0",
+        "call": "./NQH7 QNEZ6 261231C25950",
+        "call-streamer-symbol": "./QNEZ26C25950:XCME",
+        "put": "./NQH7 QNEZ6 261231P25950",
+        "put-streamer-symbol": "./QNEZ26P25950:XCME"
+       },
+       {
+        "strike-price": "26000.0",
+        "call": "./NQH7 QNEZ6 261231C26000",
+        "call-streamer-symbol": "./QNEZ26C26000:XCME",
+        "put": "./NQH7 QNEZ6 261231P26000",
+        "put-streamer-symbol": "./QNEZ26P26000:XCME"
+       },
+       {
+        "strike-price": "26050.0",
+        "call": "./NQH7 QNEZ6 261231C26050",
+        "call-streamer-symbol": "./QNEZ26C26050:XCME",
+        "put": "./NQH7 QNEZ6 261231P26050",
+        "put-streamer-symbol": "./QNEZ26P26050:XCME"
+       },
+       {
+        "strike-price": "26100.0",
+        "call": "./NQH7 QNEZ6 261231C26100",
+        "call-streamer-symbol": "./QNEZ26C26100:XCME",
+        "put": "./NQH7 QNEZ6 261231P26100",
+        "put-streamer-symbol": "./QNEZ26P26100:XCME"
+       },
+       {
+        "strike-price": "26150.0",
+        "call": "./NQH7 QNEZ6 261231C26150",
+        "call-streamer-symbol": "./QNEZ26C26150:XCME",
+        "put": "./NQH7 QNEZ6 261231P26150",
+        "put-streamer-symbol": "./QNEZ26P26150:XCME"
+       }
+      ]
+     },
+     {
+      "underlying-symbol": "/NQM7",
+      "root-symbol": "/NQ",
+      "option-root-symbol": "QN3",
+      "option-contract-symbol": "QN3H7",
+      "asset": "QN3",
+      "expiration-date": "2027-03-19",
+      "days-to-expiration": 91,
+      "expiration-type": "Weekly",
+      "settlement-type": "PM",
+      "cash-settled": false,
+      "notional-value": "0.2",
+      "display-factor": "0.01",
+      "strike-factor": "1.0",
+      "stops-trading-at": "2027-03-19T20:00:00.000+00:00",
+      "expires-at": "2027-03-19T20:00:00.000+00:00",
+      "tick-sizes": [
+       {
+        "threshold": "5.0",
+        "value": "0.05"
+       },
+       {
+        "threshold": "100.0",
+        "value": "0.25"
+       },
+       {
+        "threshold": "500.0",
+        "value": "0.5"
+       },
+       {
+        "value": "1.0"
+       }
+      ],
+      "strikes": [
+       {
+        "strike-price": "5500.0",
+        "call": "./NQM7 QN3H7 270319C5500",
+        "call-streamer-symbol": "./QN3H27C5500:XCME",
+        "put": "./NQM7 QN3H7 270319P5500",
+        "put-streamer-symbol": "./QN3H27P5500:XCME"
+       },
+       {
+        "strike-price": "25000.0",
+        "call": "./NQM7 QN3H7 270319C25000",
+        "call-streamer-symbol": "./QN3H27C25000:XCME",
+        "put": "./NQM7 QN3H7 270319P25000",
+        "put-streamer-symbol": "./QN3H27P25000:XCME"
+       },
+       {
+        "strike-price": "25250.0",
+        "call": "./NQM7 QN3H7 270319C25250",
+        "call-streamer-symbol": "./QN3H27C25250:XCME",
+        "put": "./NQM7 QN3H7 270319P25250",
+        "put-streamer-symbol": "./QN3H27P25250:XCME"
+       },
+       {
+        "strike-price": "25500.0",
+        "call": "./NQM7 QN3H7 270319C25500",
+        "call-streamer-symbol": "./QN3H27C25500:XCME",
+        "put": "./NQM7 QN3H7 270319P25500",
+        "put-streamer-symbol": "./QN3H27P25500:XCME"
+       },
+       {
+        "strike-price": "25750.0",
+        "call": "./NQM7 QN3H7 270319C25750",
+        "call-streamer-symbol": "./QN3H27C25750:XCME",
+        "put": "./NQM7 QN3H7 270319P25750",
+        "put-streamer-symbol": "./QN3H27P25750:XCME"
+       },
+       {
+        "strike-price": "26000.0",
+        "call": "./NQM7 QN3H7 270319C26000",
+        "call-streamer-symbol": "./QN3H27C26000:XCME",
+        "put": "./NQM7 QN3H7 270319P26000",
+        "put-streamer-symbol": "./QN3H27P26000:XCME"
+       },
+       {
+        "strike-price": "26250.0",
+        "call": "./NQM7 QN3H7 270319C26250",
+        "call-streamer-symbol": "./QN3H27C26250:XCME",
+        "put": "./NQM7 QN3H7 270319P26250",
+        "put-streamer-symbol": "./QN3H27P26250:XCME"
+       },
+       {
+        "strike-price": "26500.0",
+        "call": "./NQM7 QN3H7 270319C26500",
+        "call-streamer-symbol": "./QN3H27C26500:XCME",
+        "put": "./NQM7 QN3H7 270319P26500",
+        "put-streamer-symbol": "./QN3H27P26500:XCME"
+       },
+       {
+        "strike-price": "26750.0",
+        "call": "./NQM7 QN3H7 270319C26750",
+        "call-streamer-symbol": "./QN3H27C26750:XCME",
+        "put": "./NQM7 QN3H7 270319P26750",
+        "put-streamer-symbol": "./QN3H27P26750:XCME"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "context": "/futures-option-chains/NQ/nested"
+}

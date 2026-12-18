@@ -1,0 +1,388 @@
+{
+ "data": {
+  "items": [
+   {
+    "active": true,
+    "active-month": false,
+    "back-month-first-calendar-symbol": true,
+    "closing-only-date": "2026-12-18",
+    "contract-size": "20.0",
+    "display-factor": "0.01",
+    "exchange": "CME",
+    "exchange-data": {
+     "security_id": "261401"
+    },
+    "exchange-symbol": "NQZ6",
+    "expiration-date": "2026-12-18",
+    "expires-at": "2026-12-18T14:30:00.000+00:00",
+    "product-group": "CME_EQUITY",
+    "is-closing-only": false,
+    "is-fraud-risk": false,
+    "last-trade-date": "2026-12-18",
+    "main-fraction": "0.0",
+    "next-active-month": false,
+    "notional-multiplier": "20.0",
+    "product-code": "NQ",
+    "roll-target-symbol": "/NQH7",
+    "security-id": "261401",
+    "stops-trading-at": "2026-12-18T14:30:00.000+00:00",
+    "streamer-exchange-code": "XCME",
+    "streamer-symbol": "/NQZ26:XCME",
+    "sub-fraction": "0.0",
+    "symbol": "/NQZ6",
+    "tick-size": "0.25",
+    "is-tradeable": true,
+    "future-etf-equivalent": {
+     "share-quantity": 829,
+     "symbol": "QQQ"
+    },
+    "future-product": {
+     "active-months": [
+      "H",
+      "M",
+      "U",
+      "Z"
+     ],
+     "back-month-first-calendar-symbol": true,
+     "cash-settled": true,
+     "clearing-code": "NQ",
+     "clearing-exchange-code": "16",
+     "clearport-code": "NQ",
+     "code": "NQ",
+     "description": "E Mini Nasdaq",
+     "display-factor": "0.01",
+     "exchange": "CME",
+     "first-notice": false,
+     "legacy-code": "NQ",
+     "legacy-exchange-code": "CME",
+     "listed-months": [
+      "H",
+      "M",
+      "U",
+      "Z"
+     ],
+     "market-sector": "Equity Index",
+     "notional-multiplier": "20.0",
+     "product-type": "Financial",
+     "security-group": "NQ",
+     "small-notional": false,
+     "streamer-exchange-code": "XCME",
+     "supported": true,
+     "root-symbol": "/NQ",
+     "tick-size": "0.25",
+     "underlying-description": "Nasdaq 100 Index",
+     "underlying-identifier": "NDX",
+     "roll": {
+      "active-count": 6,
+      "business-days-offset": 4,
+      "cash-settled": true,
+      "first-notice": false,
+      "name": "expanded_offering_equity_index"
+     },
+     "futures-trading-cutoff-times": [
+      {
+       "offset-seconds": 34200,
+       "timezone": "Market Zone",
+       "timing": "Default"
+      }
+     ]
+    },
+    "option-tick-sizes": [
+     {
+      "threshold": "5.0",
+      "value": "0.05"
+     },
+     {
+      "threshold": "100.0",
+      "value": "0.25"
+     },
+     {
+      "threshold": "500.0",
+      "value": "0.5"
+     },
+     {
+      "value": "1.0"
+     }
+    ],
+    "spread-tick-sizes": [
+     {
+      "symbol": "/NQH7",
+      "value": "0.05"
+     },
+     {
+      "symbol": "/NQM7",
+      "value": "0.05"
+     },
+     {
+      "symbol": "/NQU7",
+      "value": "0.05"
+     },
+     {
+      "symbol": "/NQZ7",
+      "value": "0.05"
+     }
+    ],
+    "tick-sizes": [
+     {
+      "value": "0.25"
+     }
+    ]
+   },
+   {
+    "active": true,
+    "active-month": false,
+    "back-month-first-calendar-symbol": true,
+    "closing-only-date": "2027-06-17",
+    "contract-size": "20.0",
+    "display-factor": "0.01",
+    "exchange": "CME",
+    "exchange-symbol": "NQM7",
+    "expiration-date": "2027-06-17",
+    "expires-at": "2027-06-17T13:30:00.000+00:00",
+    "product-group": "CME_EQUITY",
+    "is-closing-only": false,
+    "is-fraud-risk": true,
+    "last-trade-date": "2027-06-17",
+    "main-fraction": "0.0",
+    "next-active-month": true,
+    "notional-multiplier": "20.0",
+    "product-code": "NQ",
+    "security-id": "42019315",
+    "stops-trading-at": "2027-06-17T13:30:00.000+00:00",
+    "streamer-exchange-code": "XCME",
+    "streamer-symbol": "/NQM27:XCME",
+    "sub-fraction": "0.0",
+    "symbol": "/NQM7",
+    "tick-size": "0.25",
+    "is-tradeable": true,
+    "future-etf-equivalent": {
+     "share-quantity": 829,
+     "symbol": "QQQ"
+    },
+    "future-product": {
+     "active-months": [
+      "H",
+      "M",
+      "U",
+      "Z"
+     ],
+     "back-month-first-calendar-symbol": true,
+     "cash-settled": true,
+     "clearing-code": "NQ",
+     "clearing-exchange-code": "16",
+     "clearport-code": "NQ",
+     "code": "NQ",
+     "description": "E Mini Nasdaq",
+     "display-factor": "0.01",
+     "exchange": "CME",
+     "first-notice": false,
+     "legacy-code": "NQ",
+     "legacy-exchange-code": "CME",
+     "listed-months": [
+      "H",
+      "M",
+      "U",
+      "Z"
+     ],
+     "market-sector": "Equity Index",
+     "notional-multiplier": "20.0",
+     "product-type": "Financial",
+     "security-group": "NQ",
+     "small-notional": false,
+     "streamer-exchange-code": "XCME",
+     "supported": true,
+     "root-symbol": "/NQ",
+     "tick-size": "0.25",
+     "underlying-description": "Nasdaq 100 Index",
+     "underlying-identifier": "NDX",
+     "roll": {
+      "active-count": 6,
+      "business-days-offset": 4,
+      "cash-settled": true,
+      "first-notice": false,
+      "name": "expanded_offering_equity_index"
+     },
+     "futures-trading-cutoff-times": [
+      {
+       "offset-seconds": 34200,
+       "timezone": "Market Zone",
+       "timing": "Default"
+      }
+     ]
+    },
+    "option-tick-sizes": [
+     {
+      "threshold": "5.0",
+      "value": "0.05"
+     },
+     {
+      "threshold": "100.0",
+      "value": "0.25"
+     },
+     {
+      "threshold": "500.0",
+      "value": "0.5"
+     },
+     {
+      "value": "1.0"
+     }
+    ],
+    "spread-tick-sizes": [
+     {
+      "symbol": "/NQH8",
+      "value": "0.05"
+     },
+     {
+      "symbol": "/NQU7",
+      "value": "0.05"
+     },
+     {
+      "symbol": "/NQZ7",
+      "value": "0.05"
+     }
+    ],
+    "tick-sizes": [
+     {
+      "value": "0.25"
+     }
+    ]
+   },
+   {
+    "active": true,
+    "active-month": true,
+    "back-month-first-calendar-symbol": true,
+    "closing-only-date": "2027-03-19",
+    "contract-size": "20.0",
+    "display-factor": "0.01",
+    "exchange": "CME",
+    "exchange-symbol": "NQH7",
+    "expiration-date": "2027-03-19",
+    "expires-at": "2027-03-19T13:30:00.000+00:00",
+    "product-group": "CME_EQUITY",
+    "is-closing-only": false,
+    "is-fraud-risk": false,
+    "last-trade-date": "2027-03-19",
+    "main-fraction": "0.0",
+    "next-active-month": false,
+    "notional-multiplier": "20.0",
+    "product-code": "NQ",
+    "roll-target-symbol": "/NQM7",
+    "security-id": "42005205",
+    "stops-trading-at": "2027-03-19T13:30:00.000+00:00",
+    "streamer-exchange-code": "XCME",
+    "streamer-symbol": "/NQH27:XCME",
+    "sub-fraction": "0.0",
+    "symbol": "/NQH7",
+    "tick-size": "0.25",
+    "is-tradeable": true,
+    "future-etf-equivalent": {
+     "share-quantity": 829,
+     "symbol": "QQQ"
+    },
+    "future-product": {
+     "active-months": [
+      "H",
+      "M",
+      "U",
+      "Z"
+     ],
+     "back-month-first-calendar-symbol": true,
+     "cash-settled": true,
+     "clearing-code": "NQ",
+     "clearing-exchange-code": "16",
+     "clearport-code": "NQ",
+     "code": "NQ",
+     "description": "E Mini Nasdaq",
+     "display-factor": "0.01",
+     "exchange": "CME",
+     "first-notice": false,
+     "legacy-code": "NQ",
+     "legacy-exchange-code": "CME",
+     "listed-months": [
+      "H",
+      "M",
+      "U",
+      "Z"
+     ],
+     "market-sector": "Equity Index",
+     "notional-multiplier": "20.0",
+     "product-type": "Financial",
+     "security-group": "NQ",
+     "small-notional": false,
+     "streamer-exchange-code": "XCME",
+     "supported": true,
+     "root-symbol": "/NQ",
+     "tick-size": "0.25",
+     "underlying-description": "Nasdaq 100 Index",
+     "underlying-identifier": "NDX",
+     "roll": {
+      "active-count": 6,
+      "business-days-offset": 4,
+      "cash-settled": true,
+      "first-notice": false,
+      "name": "expanded_offering_equity_index"
+     },
+     "futures-trading-cutoff-times": [
+      {
+       "offset-seconds": 34200,
+       "timezone": "Market Zone",
+       "timing": "Default"
+      }
+     ]
+    },
+    "option-tick-sizes": [
+     {
+      "threshold": "5.0",
+      "value": "0.05"
+     },
+     {
+      "threshold": "100.0",
+      "value": "0.25"
+     },
+     {
+      "threshold": "500.0",
+      "value": "0.5"
+     },
+     {
+      "value": "1.0"
+     }
+    ],
+    "spread-tick-sizes": [
+     {
+      "symbol": "/NQH8",
+      "value": "0.05"
+     },
+     {
+      "symbol": "/NQU7",
+      "value": "0.05"
+     },
+     {
+      "symbol": "/NQZ7",
+      "value": "0.05"
+     },
+     {
+      "symbol": "/NQM7",
+      "value": "0.05"
+     }
+    ],
+    "tick-sizes": [
+     {
+      "value": "0.25"
+     }
+    ]
+   }
+  ]
+ },
+ "context": "/instruments/futures",
+ "pagination": {
+  "per-page": 1000,
+  "page-offset": 0,
+  "item-offset": 0,
+  "total-items": 13,
+  "total-pages": 1,
+  "current-item-count": 13,
+  "previous-link": null,
+  "next-link": null,
+  "paging-link-template": null
+ }
+}
