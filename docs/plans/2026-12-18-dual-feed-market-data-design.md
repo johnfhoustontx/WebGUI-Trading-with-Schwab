@@ -221,6 +221,13 @@ on its own.
   extends `tools/tasty_check.py` to count /ES and /NQ inside the band, and the operator
   runs it before anything is switched on. A futures chain that does not fit is not
   subscribed at all (logged), never half.
+- **Cadence (operator, decision 19).** Every minute from 07:00 to 16:00 CT (which covers the
+  cash session, so /ES and /NQ line up minute for minute with `$SPX` and `$NDX`), and every
+  5 minutes from 17:00 CT to 07:00 CT the next trading day. `[futures] day_interval_min` (1),
+  `night_interval_min` (5) and `night_end` ("07:00"); the Globex bounds stay in
+  `config/sessions.toml [windows.futures_collection]`. The band is plus or minus 5% of the
+  future's price (operator: "adequate"). A 5-minute minute is stamped at its own minute, so
+  the heatmap shows the gap rather than repeating a reading.
 - **The switch (my call).** `config/feeds.toml [futures] gamma` = `off` / `collect` /
   `show`, ships `off`. `collect` builds and stores the rows (rollout step 5); `show` also
   puts them on the pages. Futures need the tastytrade runtime running, so `mode` must be
@@ -325,3 +332,4 @@ on its own.
 | 16 | Room for the futures | Operator | Raise `max_subscriptions_per_session` to 24,000; futures on the `[assign]` connections |
 | 17 | Where futures gamma shows | Operator | Dealer Positioning and the Desk's dealer panel (six rows) |
 | 18 | Futures switch | Claude | `[futures] gamma` off / collect / show, ships off |
+| 19 | Futures cadence | Operator | 1 minute 07:00-16:00 CT; 5 minutes 17:00-07:00 CT |
