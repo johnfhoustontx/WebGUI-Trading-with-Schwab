@@ -1988,7 +1988,7 @@ the future silent for <code>stale_sec</code> (60) the proxy answers <strong>503<
 <tbody>
 <tr>
 <td>Contract</td>
-<td>the <strong>front month</strong> by expiration date, rolled <code>[futures] band_roll_days</code> (0) days before expiry, so the band moves on the expiry day (the Macro Board's tiles roll 8 days earlier, <code>symbols.toml</code>); multiplier <strong>50</strong> for /ES and <strong>20</strong> for /NQ (an equity option is 100)</td>
+<td>the <strong>front month</strong> by expiration date, chosen per FUTURES SESSION (<code>market_calendar.futures_session_date</code>, which moves at 17:00 CT), not per calendar day: a contract is kept while its expiry is on or after the session date less <code>[futures] band_roll_days</code> (0), so the expiring contract holds the band for its whole expiry session (Thursday 17:00 → Friday 16:00) and the band rolls at the next session's start (Friday 17:00); N &gt; 0 rolls N session dates earlier (the Macro Board's tiles roll 8 calendar days earlier, <code>symbols.toml</code>); multiplier <strong>50</strong> for /ES and <strong>20</strong> for /NQ (an equity option is 100)</td>
 </tr>
 <tr>
 <td>Strikes held</td>
@@ -2020,7 +2020,7 @@ the future silent for <code>stale_sec</code> (60) the proxy answers <strong>503<
 </tr>
 <tr>
 <td>Halt and weekend</td>
-<td>the proxy refuses the chain, so the Gamma page serves the last snapshot that built, kept in <code>cache:options:gamma_futures_last:&lt;ES|NQ&gt;</code> (private; written on every build), with its <code>futures_session</code>; after a Redis flush the page is blank until the future next trades</td>
+<td>the proxy refuses the chain, so outside <code>market_calendar.in_futures_window</code> (the halt, a weekend, a holiday) the Gamma page serves the last snapshot that built, kept in <code>cache:options:gamma_futures_last:&lt;ES|NQ&gt;</code> (private; written on every build), with its <code>futures_session</code>; inside the window an empty build stays empty (a feed gap shows blank, never an older picture) and the kept copy is not touched; after a Redis flush the page is blank until the future next trades</td>
 </tr>
 <tr>
 <td>Desk walls</td>
@@ -2037,9 +2037,13 @@ the future silent for <code>stale_sec</code> (60) the proxy answers <strong>503<
 from the equity close, not the future's. The <code>gex_history.db</code> write lock is shared by the
 futures and equity collections during the day; each poll logs its timing so the contention
 can be measured. The Desk's Board panel height beside six dealer rows is not yet measured.
-Quarterly /ES and /NQ options settle at the 08:30 CT open (a.m. settlement) but stay in the
+Quarterly /ES and /NQ options are drawn through their whole expiry session (Thursday
+17:00 → Friday 16:00 CT). They settle at the 08:30 CT open (a.m. settlement) but stay in the
 chain until <code>settle_time</code> (15:00) on their expiry day, so that morning they are drawn at
-their last marks. Leave <code>config/sessions.toml [windows.futures_collection] holidays</code> empty:
+their last marks. During that session the band holds only the expiring contract's options:
+the next contract's options join at the 17:00 roll, so from <code>settle_time</code> to the 16:00 halt
+on a quarterly expiry day the band holds no options and the chain is refused (the page is
+blank; at the halt it shows the last picture that built). Leave <code>config/sessions.toml [windows.futures_collection] holidays</code> empty:
 a filled list decides when collection runs, but the session dating (<code>futures_session_date</code>)
 still steps over the NYSE calendar, so the two would disagree on a day the lists differ.
 The Gamma page's status strip reports the equity collector even for a future.

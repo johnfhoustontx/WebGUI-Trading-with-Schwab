@@ -1793,10 +1793,15 @@ pressure panel. And any time you are choosing strikes.</p>
   Open Interest and Term panels say "Futures options carry no … here (/ES), so this panel
   is not drawn", and there is no projected afternoon. At the 16:00-17:00 halt, over a
   weekend and on a holiday the page keeps the last picture it built and names its session
-  in the note; if the app's cache was cleared it is blank until the future trades again.
+  in the note; while it is trading, a gap in the feed leaves the page blank rather than
+  showing an older picture; if the app's cache was cleared it is blank until the future
+  trades again.
   Limits: CME's early-halt days are not modelled; the dealer regime uses the equity close
-  for its time-of-day setups; quarterly options settle at the 08:30 open but stay drawn
-  until 15:00 on their expiry day.</li>
+  for its time-of-day setups; quarterly options are drawn through their whole expiry
+  session (Thursday 17:00 to Friday 16:00), and settle at the 08:30 open but stay drawn
+  until 15:00 that day; in that session only the expiring contract's options are shown,
+  the next contract's join at the 17:00 roll, so the page is blank from 15:00 to the
+  16:00 halt on a quarterly expiry day.</li>
 <li><strong>Flow, Net Prem and Open Interest each carry their own caveats</strong> — see
   <a href="#net-premium-flow">Net Premium &amp; Flow</a>. The two that catch people out: Net Prem's group tabs filter the <em>tick-boxes</em>
   and not the chart, and Open Interest's columns are expirations, not time, so nothing

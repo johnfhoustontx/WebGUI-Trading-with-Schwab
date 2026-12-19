@@ -1336,7 +1336,7 @@ taken in. Nothing here proposes a trade.</p>
 related measures.</p>
 <p><strong>Controls:</strong></p>
 <ul>
-<li>A <strong>Symbol</strong> dropdown (default <code>$SPX</code>; the list is the collected watchlist, plus <strong>/ES</strong> and <strong>/NQ</strong> when futures gamma is switched on). A future shows the strikes within 5 % of its price, no Flow, Open Interest or Term data, and no projected afternoon. While the future is not trading (the 16:00–17:00 CT halt, a weekend, a holiday) the page keeps the last picture it built and names its session in the note above the chart; if the app's Redis cache has been cleared it stays blank until the future next trades.</li>
+<li>A <strong>Symbol</strong> dropdown (default <code>$SPX</code>; the list is the collected watchlist, plus <strong>/ES</strong> and <strong>/NQ</strong> when futures gamma is switched on). A future shows the strikes within 5 % of its price, no Flow, Open Interest or Term data, and no projected afternoon. While the future is not trading (the 16:00–17:00 CT halt, a weekend, a holiday) the page keeps the last picture it built and names its session in the note above the chart. While the future is trading, a gap in its feed leaves the page blank rather than showing an older picture; if the app's Redis cache has been cleared it stays blank until the future next trades.</li>
 <li><strong>Refresh</strong>, an <strong>Explain</strong> button, an <strong>Analyze</strong> button and a <strong>Briefings</strong>
   menu, all on the page's header line, plus a <strong>Next refresh</strong> countdown in the
   strip under the charts. Explain, Analyze and Briefings' items each open their
