@@ -27,6 +27,14 @@ class MarketDashboard(_Base):
     chart: dict = {}
 
 
+class SummaryCall(_Base):
+    """One forward call off the report's page 1."""
+
+    call: str
+    confidence: int          # stated, 0..100
+    invalidated_if: str = ""
+
+
 class MarketSummary(_Base):
     """Market summary payload (cache:market:summary).
 
@@ -54,6 +62,14 @@ class MarketSummary(_Base):
     # Unix seconds latest.html was written: when the report was PUBLISHED, which
     # the Desk's button glows on. 0 = not known (a payload from before this).
     published_ts: int = 0
+    # The six-page report's page 1 (since 2026-12-19), read aloud by the Chief of
+    # Staff app: its highest-conviction call, the reads behind it, and what
+    # proves it wrong. "" for a report in the older section layout.
+    thesis: str = ""
+    why: str = ""
+    wrong_if: str = ""
+    # Its forward calls, in report order. [] for an older report.
+    calls: list[SummaryCall] = []
 
 
 class MarketRead(_Base):

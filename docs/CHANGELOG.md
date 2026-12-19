@@ -4,7 +4,25 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-19 (**Index symbols shown without the `$`; futures keep their slash.**)
+**Last updated:** 2026-12-19 (**The market reports are six fixed pages; the summary carries the thesis.**)
+
+- **Reports (on vps2, outside this repo).** The daily reports (premarket, open, first
+  hour, midday, close, Sunday Globex) render as six Letter pages: executive summary
+  (thesis, why, wrong if, six numbers, four desk reads, calls with what invalidates each),
+  evidence and confluence, inside the tape, catalysts and levels, the calls, the
+  scorecard. The close follows the spec as written; the others keep the look and page 1
+  and adapt pages 3 to 6. Confidence colours come from one set of bands (65 and over
+  green, 55 to 64 amber, under 55 red). The Saturday weekly review keeps its layout.
+- **`report_summary.py`.** Reads a six-page report's page 1 into four new
+  `MarketSummary` fields, `thesis`, `why`, `wrong_if` and `calls`; its highlights become
+  Thesis / Why / Wrong if and the calls. An older report parses as before and leaves the
+  new fields empty. The new page keeps a `slotchip` and an `h1`, so the parser on prod
+  before this promote still reads it (with the page titles as highlights).
+- **Chief of Staff (its own repo).** The spoken briefing leads with the thesis, why, and
+  what would prove it wrong; the card shows Thesis and Wrong if.
+- Docs: API Reference (`MarketSummary`, the report parse).
+
+**Prior —** 2026-12-19 (**Index symbols shown without the `$`; futures keep their slash.**)
 
 - **Screens.** Every page of the app and the public site shows an index as SPX, NDX, VIX,
   VIX1D, TICK, ADVN … instead of Schwab's `$SPX`. A small script both entrypoints load

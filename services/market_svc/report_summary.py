@@ -17,6 +17,15 @@ The report's markup is the contract with its renderer (``render.build`` in the
 report tooling): ``<div class="slotchip">`` holds "<label> · <as_of>", ``<h1>``
 the verdict, each ``<section class="sec">`` one ``<h2>`` headline. A report that
 does not parse publishes nothing, so the last good summary stays.
+
+The six-page format (``sixpage.build``, since 2026-12-19) adds to that contract:
+the slot chip carries ``data-label`` and ``data-as-of`` (its text also names the
+date); page 1's ``ns-thesis``, ``ns-why`` and ``ns-wrong_if`` elements hold the
+thesis lines; and each ``<tr class="ns-call" data-confidence="58">`` is one call,
+its ``<th>`` the call and its ``ns-invalid`` cell what invalidates it. Such a
+report's highlights are those lines and calls rather than its page titles, and
+the payload carries them as ``thesis``, ``why``, ``wrong_if`` and ``calls``
+(what the Chief of Staff app reads aloud).
 """
 import logging
 import re
@@ -60,6 +69,7 @@ class _ReportParser(HTMLParser):
     """Collects the text of the slot chip, the ``h1`` and every ``h2``."""
 
     _WATCH = {"h1", "h2"}
+    _THESIS = {"ns-thesis": "thesis", "ns-why": "why", "ns-wrong_if": "wrong_if"}
     # Elements with no end tag: counting them as nesting would never unwind.
     _VOID = {"br", "img", "wbr", "hr", "input", "meta", "link", "source"}
 
@@ -68,6 +78,11 @@ class _ReportParser(HTMLParser):
         self.headline = ""
         self.chip = ""
         self.sections = []
+        self.chip_attrs = {}    # the six-page chip's data-label / data-as-of
+        self.thesis = {}        # six-page: thesis / why / wrong_if
+        self.calls = []         # six-page: [{call, confidence, invalidated_if}]
+        self._call = None       # the call row being read
+        self._field = None      # what the collected text is: "h1", "thesis", "call", ...
         self._tag = None        # the element whose text is being collected
         self._depth = 0         # nesting inside it (inline spans)
         self._buf = []
@@ -80,24 +95,52 @@ class _ReportParser(HTMLParser):
         if self._tag is not None:
             self._depth += 1
             return
-        classes = (dict(attrs).get("class") or "").split()
-        if tag in self._WATCH or (tag == "div" and "slotchip" in classes):
-            self._tag, self._depth, self._buf = tag, 0, []
+        a = dict(attrs)
+        classes = (a.get("class") or "").split()
+        if tag == "tr" and "ns-call" in classes:
+            try:
+                conf = int(a.get("data-confidence") or "")
+            except ValueError:
+                conf = None
+            self._call = {"confidence": conf} if conf is not None and 0 <= conf <= 100 else None
+            return
+        field = next((self._THESIS[c] for c in classes if c in self._THESIS), None)
+        if field is None and self._call is not None:
+            if tag == "th" and "call" not in self._call:
+                field = "call"
+            elif tag == "td" and "ns-invalid" in classes:
+                field = "invalidated_if"
+        if field is None and not (tag in self._WATCH or (tag == "div" and "slotchip" in classes)):
+            return
+        if tag == "div" and "slotchip" in classes and not self.chip_attrs:
+            self.chip_attrs = {"label": a.get("data-label") or "", "as_of": a.get("data-as-of") or ""}
+        self._tag, self._field, self._depth, self._buf = tag, field or tag, 0, []
 
     def handle_endtag(self, tag):
+        if tag == "tr" and self._tag is None and self._call is not None:
+            if self._call.get("call"):
+                self.calls.append({"call": self._call["call"], "confidence": self._call["confidence"],
+                                   "invalidated_if": self._call.get("invalidated_if", "")})
+            self._call = None
+            return
         if self._tag is None or tag in self._VOID:
             return
         if self._depth:
             self._depth -= 1
             return
         text = _squash("".join(self._buf))
-        if self._tag == "h1" and not self.headline:
+        if self._field in ("thesis", "why", "wrong_if"):
+            self.thesis.setdefault(self._field, text)
+        elif self._field in ("call", "invalidated_if"):
+            if self._call is not None:
+                self._call[self._field] = text
+        elif self._tag == "h1" and not self.headline:
             self.headline = text
         elif self._tag == "h2" and text:
             self.sections.append(text)
         elif self._tag == "div" and not self.chip:
             self.chip = text
-        self._tag = None
+        self._tag = self._field = None
 
     def handle_data(self, data):
         if self._tag is not None:
@@ -124,11 +167,21 @@ def parse_report(html_text, latest_txt=""):
     day = parts[0] if parts else ""
     slot = parts[2] if len(parts) > 2 else ""
     label, _, as_of = p.chip.partition("·")
-    highlights = p.sections[:MAX_HIGHLIGHTS] or [p.headline]
+    if p.chip_attrs.get("label"):
+        label, as_of = p.chip_attrs["label"], p.chip_attrs.get("as_of", "")
+    thesis = {k: p.thesis.get(k, "") for k in ("thesis", "why", "wrong_if")}
+    if thesis["thesis"]:
+        # The six-page report: its page 1 is the summary.
+        highlights = [f"{name}: {thesis[k]}" for k, name in
+                      (("thesis", "Thesis"), ("why", "Why"), ("wrong_if", "Wrong if")) if thesis[k]]
+        highlights += [f"{c['call']} ({c['confidence']}%)" for c in p.calls]
+        highlights = highlights[:MAX_HIGHLIGHTS]
+    else:
+        highlights = p.sections[:MAX_HIGHLIGHTS] or [p.headline]
     return {"headline": p.headline, "highlights": highlights,
             "slot": slot, "slot_label": label.strip(), "report_date": day,
             "as_of": as_of.strip(), "report_url": REPORT_URL,
-            "frame_url": frame_url(day, slot)}
+            "frame_url": frame_url(day, slot), **thesis, "calls": p.calls}
 
 
 def report_stamp(reports_dir=REPORTS_DIR):

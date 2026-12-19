@@ -71,7 +71,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 <div class="titleblock">
   <div class="lockup"><svg class="mark" viewBox="0 0 64 64" width="34" height="34" aria-hidden="true"><rect x="5" y="30.75" width="54" height="2.5" rx="1.25" fill="#5d5294"/><path d="M20 11 L32 23 L44 11" fill="none" stroke="#5d5294" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 53 L32 41 L44 53" fill="none" stroke="#5d5294" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="word">NeuralStrike</span></div>
   <h1>API / Developer Reference</h1>
-  <div class="meta">NeuralStrike · Generated 2026-12-18</div>
+  <div class="meta">NeuralStrike · Generated 2026-12-19</div>
 </div>
 <div class="toc"><span class="toctitle">Contents</span><ul>
 <li><a href="#about-this-document">About this document</a><ul>
@@ -1092,7 +1092,7 @@ a contract (listed in <em>Cache Key Index</em>).</p>
 <td><code>MarketSummary</code></td>
 <td><code>market.py</code></td>
 <td><code>cache:market:summary</code></td>
-<td><code>headline</code> (the latest published market report's verdict title), <code>highlights</code> (its section headlines in report order, at most 5; the headline alone when the report has no sections), <code>slot</code> (<code>premarket</code> / <code>open</code> / <code>first_hour</code> / <code>midday</code> / <code>close</code>), <code>slot_label</code> (the report's own name for the slot, e.g. "Market close"), <code>report_date</code> (<code>YYYY-MM-DD</code>), <code>as_of</code> (the report's own time stamp, e.g. "16:20 CT"), <code>report_url</code> (<code>https://&lt;SITE_HOST&gt;/report.html</code>, the site's page for the report), <code>frame_url</code> (<code>https://&lt;SITE_HOST&gt;/reports/latest.html?v=&lt;report_date&gt;-&lt;slot&gt;</code>, the report itself, which the Desk frames in a dialog; the version changes with the report and is omitted when the stamp is unknown), <code>published_ts</code> (unix seconds <code>latest.html</code> was written, so a restart republishing the same report keeps its time; <code>0</code> = unknown). Empty until a report has been published.</td>
+<td><code>headline</code> (the latest published market report's verdict title), <code>highlights</code> (its section headlines in report order, at most 5; the headline alone when the report has no sections), <code>slot</code> (<code>premarket</code> / <code>open</code> / <code>first_hour</code> / <code>midday</code> / <code>close</code>), <code>slot_label</code> (the report's own name for the slot, e.g. "Market close"), <code>report_date</code> (<code>YYYY-MM-DD</code>), <code>as_of</code> (the report's own time stamp, e.g. "16:20 CT"), <code>report_url</code> (<code>https://&lt;SITE_HOST&gt;/report.html</code>, the site's page for the report), <code>frame_url</code> (<code>https://&lt;SITE_HOST&gt;/reports/latest.html?v=&lt;report_date&gt;-&lt;slot&gt;</code>, the report itself, which the Desk frames in a dialog; the version changes with the report and is omitted when the stamp is unknown), <code>published_ts</code> (unix seconds <code>latest.html</code> was written, so a restart republishing the same report keeps its time; <code>0</code> = unknown). Since 2026-12-19 a six-page report also fills its page 1: <code>thesis</code>, <code>why</code>, <code>wrong_if</code> (strings) and <code>calls</code> (<code>[{call, confidence 0..100, invalidated_if}]</code>); for one, <code>highlights</code> are "Thesis: …", "Why: …", "Wrong if: …" then each call with its confidence, still at most 5. An older report leaves those four empty. Empty until a report has been published.</td>
 </tr>
 <tr>
 <td><code>CompositeSnapshot</code></td>
@@ -2580,7 +2580,11 @@ stamp has changed, parses the page (<code>report_summary.read_report</code>): th
 <code>div.slotchip</code> text ("<label> · <as_of>"), the <code>h1</code> verdict headline, and each
 section's <code>h2</code> headline. Highlights are the section headlines in report order,
 capped at <code>MAX_HIGHLIGHTS</code> (<code>5</code>), falling back to the headline when the report has
-no sections. The payload is validated against <code>MarketSummary</code> and written with
+no sections. A six-page report (since 2026-12-19) is read from its page 1 instead: the slot chip's
+<code>data-label</code> / <code>data-as-of</code>, the <code>ns-thesis</code> / <code>ns-why</code> / <code>ns-wrong_if</code> elements and each
+<code>tr.ns-call</code> row (its <code>th</code> the call, <code>data-confidence</code> 0..100, <code>td.ns-invalid</code> the level
+that ends it; a row with a bad confidence is skipped). Its highlights become Thesis, Why,
+Wrong if and the calls, so the ticker, the Desk and the phone card show the call itself. The payload is validated against <code>MarketSummary</code> and written with
 <code>skip_unchanged=True</code>. A report that does not parse (no <code>h1</code>) publishes nothing —
 the last good summary stays — and its stamp is still remembered, so the same
 bytes are not re-read until the report is replaced. A stat per poll is the whole

@@ -114,3 +114,67 @@ def test_read_report_carries_the_files_own_publish_time(tmp_path):
     os.utime(page, (1_760_000_000, 1_760_000_000))
     assert rs.read_report(tmp_path)["published_ts"] == 1_760_000_000
     assert rs.read_report(tmp_path)["published_ts"] == 1_760_000_000
+
+
+# ── the six-page format (sixpage.build in the report tooling, since 2026-12-19) ──
+# Page 1's markup as the renderer emits it: a chip with data attributes, the
+# thesis block, and the calls table with a meter in its middle cell. Later pages
+# carry h2 page titles that must NOT become the highlights.
+_SIX = """<!doctype html><html lang="en"><head><style>.ns-thesis { x: y }</style></head><body>
+<section class="pg"><header class="hdr"><div class="word">NEURAL<span>STRIKE</span></div>
+<div class="hdr-r slotchip" data-label="Market close" data-as-of="15:10 CT">Market close &middot; Fri 18 Dec 2026 &middot; 15:10 CT</div></header>
+<div class="eb">Executive summary</div><h1 class="pt p1">Constructive, not convinced: the rally has to hold.</h1>
+<div class="panel thesis">
+<div class="tw"><div class="tl">Thesis</div><div class="tt ns-thesis">The S&amp;P 500 holds above 7,250 at Monday&#x27;s close. Confidence: 58%.</div></div>
+<div class="tw"><div class="tl">Why</div><div class="tt ns-why">Price and breadth confirmed. Credit did not.</div></div>
+<div class="tw"><div class="tl">Wrong if</div><div class="tt ns-wrong_if">Monday closes at or below 7,250.</div></div></div>
+<h3>Five calls for Monday&#x27;s close</h3>
+<table class="t"><thead><tr><th scope="col">Call</th><th scope="col">Confidence</th><th scope="col">Invalidated if</th></tr></thead><tbody>
+<tr class="ns-call" data-id="CL1" data-confidence="58"><th scope="row" class="cn">S&amp;P 500 closes above 7,250</th>
+<td><div class="mt"><span class="cv">58%</span><span class="cm"><i></i><b></b></span></div></td>
+<td class="sub ns-invalid">Monday close at or below 7,250.</td></tr>
+<tr class="ns-call" data-id="CL2" data-confidence="52"><th scope="row" class="cn">Chip stocks (SMH) close higher</th>
+<td><div class="mt"><span class="cv">52%</span></div></td><td class="sub ns-invalid">SMH closes below 469.80.</td></tr>
+</tbody></table></section>
+<section class="pg"><h2 class="pt">Five of nine reads confirm the rally.</h2></section>
+</body></html>"""
+
+
+def test_six_page_report_summary_is_its_page_one():
+    p = rs.parse_report(_SIX, "2026-12-18 5 close 15:10CT\n")
+    assert p["headline"] == "Constructive, not convinced: the rally has to hold."
+    assert (p["slot_label"], p["as_of"]) == ("Market close", "15:10 CT")
+    assert p["thesis"] == "The S&P 500 holds above 7,250 at Monday's close. Confidence: 58%."
+    assert p["why"] == "Price and breadth confirmed. Credit did not."
+    assert p["wrong_if"] == "Monday closes at or below 7,250."
+    assert p["calls"] == [
+        {"call": "S&P 500 closes above 7,250", "confidence": 58,
+         "invalidated_if": "Monday close at or below 7,250."},
+        {"call": "Chip stocks (SMH) close higher", "confidence": 52,
+         "invalidated_if": "SMH closes below 469.80."}]
+    assert p["highlights"] == [
+        "Thesis: The S&P 500 holds above 7,250 at Monday's close. Confidence: 58%.",
+        "Why: Price and breadth confirmed. Credit did not.",
+        "Wrong if: Monday closes at or below 7,250.",
+        "S&P 500 closes above 7,250 (58%)",
+        "Chip stocks (SMH) close higher (52%)"]
+
+
+def test_six_page_payload_survives_its_contract():
+    """The contract drops a field it does not declare: the thesis and calls must
+    be declared, or the cache carries none of them."""
+    from shared.contracts.market import MarketSummary
+    p = rs.parse_report(_SIX, "2026-12-18 5 close 15:10CT\n")
+    dumped = MarketSummary(**p).model_dump()
+    assert dumped["thesis"] == p["thesis"] and dumped["wrong_if"] == p["wrong_if"]
+    assert dumped["calls"] == p["calls"]
+
+
+def test_a_section_report_has_no_thesis_or_calls():
+    p = rs.parse_report(_page("Chips broke"), "2026-09-14 5 close 16:20CT\n")
+    assert (p["thesis"], p["why"], p["wrong_if"], p["calls"]) == ("", "", "", [])
+
+
+def test_a_call_row_with_a_bad_confidence_is_skipped():
+    page = _SIX.replace('data-confidence="52"', 'data-confidence="lots"')
+    assert [c["confidence"] for c in rs.parse_report(page)["calls"]] == [58]
