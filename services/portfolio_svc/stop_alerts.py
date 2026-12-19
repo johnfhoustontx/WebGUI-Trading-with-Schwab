@@ -233,6 +233,46 @@ def working_stops(orders) -> list:
     return out
 
 
+#: Order types that close at a price: a take-profit, in any of Schwab's names.
+LIMIT_TYPES = frozenset({"LIMIT", "NET_CREDIT", "NET_DEBIT", "NET_ZERO"})
+
+
+def working_limits(orders) -> list:
+    """The live closing LIMIT orders in Schwab's order list, children included:
+    ``[{"symbols", "price"}]``. PURE.
+
+    A take-profit, the other half of a trade's exits (2026-12-19). Every leg
+    must close (``..._TO_CLOSE``), so an order adding to a position is none.
+    Left out, as in :func:`working_stops`: a finished order, one waiting on
+    its parent, and anything under an opening order that has not filled.
+    """
+    out = []
+
+    def walk(order):
+        if not isinstance(order, dict):
+            return
+        state = str(order.get("status") or "").upper()
+        if str(order.get("orderStrategyType") or "").upper() != "TRIGGER" \
+                or state == "FILLED":
+            for child in order.get("childOrderStrategies") or ():
+                walk(child)
+        if state in DEAD_STATUSES or state in WAITING_STATUSES:
+            return
+        if str(order.get("orderType") or "").upper() not in LIMIT_TYPES:
+            return
+        legs = [leg for leg in order.get("orderLegCollection") or () if isinstance(leg, dict)]
+        if not legs or not all(str(leg.get("instruction") or "").upper().endswith("_TO_CLOSE")
+                               for leg in legs):
+            return
+        symbols = tuple(sorted(str((leg.get("instrument") or {}).get("symbol"))
+                               for leg in legs))
+        out.append({"symbols": symbols, "price": _positive(order.get("price"))})
+
+    for order in orders if isinstance(orders, list) else ():
+        walk(order)
+    return out
+
+
 def closing_fills(orders) -> list:
     """The FILLED orders in Schwab's order list that closed contracts, children
     included: ``[{"symbols", "contracts", "at", "stop"}]``. PURE.
@@ -708,7 +748,8 @@ def fetch_orders(data, skip_words, now_ts, lookback_days) -> dict:
                 acct["hashValue"], _utc(now_ts - lookback_days * 86400),
                 _utc(now_ts + 86400), timeout=ORDERS_TIMEOUT_SEC)
             out[label] = {"stops": working_stops(orders), "fills": closing_fills(orders),
-                          "pairs": ordered_pairs(orders)}
+                          "pairs": ordered_pairs(orders),
+                          "limits": working_limits(orders)}
         except Exception as exc:  # noqa: BLE001 - one account must not hide the rest
             out[label] = None
             # The account list is reused for an hour (audit API-07): a hash
@@ -775,6 +816,13 @@ class OrderBook:
         if self._clock() - read_at > self._every(settings) * ORDERS_STALE_FACTOR:
             return None
         return orders["stops"]
+
+    def limits(self, label, settings):
+        """``label``'s working take-profit orders (:func:`working_limits`), or
+        None when its orders are unknown, as :meth:`stops`."""
+        if self.stops(label, settings) is None:
+            return None
+        return self._read[label][1].get("limits") or []
 
     def fills(self, label) -> list:
         """``label``'s closing fills as last read. A fill does not go stale."""
@@ -899,6 +947,21 @@ class Monitor:
         its account's orders are unread or too old. Not "has a stop order"."""
         return (settings["stop"] != "schwab"
                 or self._orders.stops(trade["account"], settings) is not None)
+
+    def exits_of(self, trade, settings):
+        """``{"stop": bool, "limit": bool}``: whether ``trade`` has a working
+        stop order and a working take-profit at Schwab, each on exactly its
+        contracts; None when that cannot be told (the orders are not read in
+        ``stop = "schwab"`` mode only, or are unread or too old). Fetches
+        nothing."""
+        if settings["stop"] != "schwab":
+            return None
+        stops = self._orders.stops(trade["account"], settings)
+        limits = self._orders.limits(trade["account"], settings)
+        if stops is None or limits is None:
+            return None
+        return {"stop": order_rule(trade, stops) is not None,
+                "limit": any(lim["symbols"] == trade["symbols"] for lim in limits)}
 
     def stop_of(self, trade, settings):
         """``(stop, rule)`` for ``trade`` as the notices would judge it, or

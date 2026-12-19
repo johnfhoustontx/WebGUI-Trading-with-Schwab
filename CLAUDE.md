@@ -627,7 +627,10 @@ is in git; `--install` also arms the timers). Start order: Redis (a system unit)
   ticket page (`/send-order`) → `cmd:live_order` → `options_svc`'s
   `live_order_handlers.place`, which sends only a stored, previewed, unexpired
   ticket, once, in the regular session, carrying the Send's signed unlock proof
-(`live_unlock.proof`); a cancel reaches only an order a ticket
+(`live_unlock.proof`). The ticket sends the OPENING order alone
+(`live_orders.toml attach_exits = false`); its exits are ThinkorSwim text priced
+off the fill (the fill watch, `cache:live_order:fills`), never an order the app
+places. A cancel reaches only an order a ticket
   of its own sent, after Schwab's own order says it can be cancelled. It ships
   `mode = "off"`, and until the
   operator turns `live` on the app is paper-only: nothing else may place,

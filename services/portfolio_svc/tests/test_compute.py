@@ -520,11 +520,10 @@ def test_the_sofi_spread_no_longer_reads_plus_153_percent(monkeypatch):
     assert row["price"] == "0.56"
     # the short leg split by its lots: this spread holds the 22 sold 12-01
     assert row["day_pl"] == "-$22.00"                      # was +$765.29
-    assert row["change_pct"] == "-1.74%"                   # was +153.14%
     assert row["trade_price"] == "0.46"                    # 0.45 + fees
     today = next(r for r in rows if r["strikes"] == "13.50 / 14.00")
-    assert (today["trade_price"], today["day_pl"], today["change_pct"]) == (
-        "0.25", "-$100.00", "-20.00%")                     # was 0.27, +$645.71
+    assert (today["trade_price"], today["day_pl"]) == (
+        "0.25", "-$100.00")                                # was 0.27, +$645.71
 
 
 def test_no_trading_day_and_no_fills_keep_schwabs_figures(monkeypatch):

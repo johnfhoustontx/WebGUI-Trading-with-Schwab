@@ -77,12 +77,10 @@ def test_the_two_sofi_rows_read_what_each_trade_did():
     opened_today = by["13.50 / 14.00"]
     assert opened_today["trade_price"] == "0.25"           # was 0.27
     assert opened_today["day_pl"] == "-$100.00"            # was +$645.71
-    assert opened_today["change_pct"] == "-20.00%"
     assert opened_today["total_pl"] == "-$106.93"
     held = by["13.50 / 14.50"]
     assert held["trade_price"] == "0.46"                   # 0.45 + fees
     assert held["day_pl"] == "-$22.00"                     # was +$765.29
-    assert held["change_pct"] == "-1.74%"                  # was +153.14%
 
 
 def test_without_lots_the_split_is_by_contract_count_as_before():

@@ -242,6 +242,54 @@ def review_cells(group, row, settings) -> dict:
                             "verdict_detail": row.get("verdict_detail")}}
 
 
+#: The ``missing`` words of an exits spec, in the order the dialog lists them.
+EXIT_KINDS = ("limit", "stop")
+
+
+def exit_legs(group):
+    """``(legs, contracts)``: the group's option legs in the live-order shape
+    (``{"kind", "side", "strike", "qty", "expiration"}``, ``qty`` per unit, so a
+    butterfly's body is 2), and how many units it holds; None when a leg
+    cannot be read or does not divide by the units. PURE."""
+    contracts = abs(stop_alerts._num(group.get("contracts")) or 0.0)
+    legs = group.get("legs") or []
+    if not legs or not contracts or contracts != int(contracts):
+        return None
+    out = []
+    for leg in legs:
+        occ = stop_alerts.grouping.parse_option_symbol(leg.get("symbol"))
+        qty = stop_alerts._num(leg.get("quantity"))
+        if not occ or not qty:
+            return None
+        per = abs(qty) / contracts
+        if per != int(per):
+            return None
+        out.append({"kind": "call" if occ["right"] == "C" else "put",
+                    "side": "long" if qty > 0 else "short",
+                    "strike": occ["strike"], "qty": int(per),
+                    "expiration": occ["expiry"]})
+    return out, int(contracts)
+
+
+def exits_cells(group, trade, have) -> dict:
+    """What gives an Options row its Exits button (2026-12-19): the trade's
+    legs, its units, the price it opened at and which exits it LACKS at
+    Schwab, for the page to write the ThinkorSwim stop and take-profit. Empty,
+    so no button, when it has both, when that cannot be told (``have`` None:
+    the account's orders are not read), or when the legs cannot be read."""
+    if have is None or (have.get("stop") and have.get("limit")):
+        return {}
+    got = exit_legs(group)
+    if got is None:
+        return {}
+    legs, contracts = got
+    return {"exits_spec": {
+        "symbol": trade["underlying"], "legs": legs, "contracts": contracts,
+        "price": round(trade["entry"], 4), "debit": trade["side"] == "debit",
+        "missing": [k for k in EXIT_KINDS if not have.get(k)],
+        "title": f"{trade['underlying']} {trade['label']} {trade['strikes']} · {trade['expiry']}"}}
+
+
 def attach(payload, model, today=None, monitor=None, prices=None, now=None) -> None:
     """Give each account section of ``payload`` its ``progress_rows``, and each
     of its ``option_rows`` its trade's progress (:func:`option_cells`): the
@@ -290,6 +338,8 @@ def attach(payload, model, today=None, monitor=None, prices=None, now=None) -> N
                     target.update(option_cells(row))
                     target.update(rescue_cells(option_groups[i], row["verdict"], rescue))
                     target.update(review_cells(option_groups[i], target, review))
+                    target.update(exits_cells(option_groups[i], _trade,
+                                              monitor.exits_of(_trade, stop_settings)))
     except Exception:  # noqa: BLE001 - the page keeps its other tables
         _degrade.degraded("portfolio.progress")
 

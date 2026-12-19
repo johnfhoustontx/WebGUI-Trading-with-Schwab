@@ -4,7 +4,43 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-19 (**The market reports are six fixed pages; the summary carries the thesis.**)
+**Last updated:** 2026-12-19 (**A live order opens the trade only; its exits are priced off the fill. Change % dropped.**)
+
+- **Portfolio: Change % dropped** (the operator: it did not help). It was the day's
+  move in the PRICE, so a short whose price rose read up. Day P/L stays.
+  `view_model.change_fraction` and the `change_pct` fields are gone; the freed
+  width went to the name column.
+- **Live orders send the opening order alone.** `config/live_orders.toml
+  attach_exits = false` (new; `true` puts back the target, and a single option's
+  fixed stop, on the order, priced off the limit). `live_order.exit_variant(legs,
+  attach=)` returns `"open"`; the quote's `exits.on_order` says which, and the
+  ticket's wording and paste text (the opening line only) follow it.
+- **The fill watch** (`live_order_handlers.start_fill_watch`, a thread started by
+  the options scheduler). Every `[fills] poll_sec` (5) it reads each of today's
+  sent, unfinished tickets from Schwab. On a fill it stores `fill_price`
+  (`live_order.fill_price`: the executed legs' net per unit, else the limit,
+  `fill_source` says which) and `filled_at`, publishes
+  `cache:live_order:fills` (alias only), and enqueues `{"type": "refresh"}` on
+  `cmd:portfolio` so the Portfolio page rebuilds at once. The ticket store gained
+  `legs`, `fill_price`, `fill_source` and `filled_at` (added to an older store by
+  `connect`).
+- **Order filled banner + Exit orders window** (`webgui/pages/fill_banner.py`,
+  mounted in `main._layout`, private only). Opens itself once per fill with the
+  take-profit and the stop as ThinkorSwim text priced off the fill
+  (`pages/options/tos_exits.py`, the `tos_order` percentages and stop type).
+  The two lines are not linked; the window says so. The fixed-stop line
+  (`STP x.xx MARK GTC`) has not been pasted into ThinkorSwim yet.
+- **Portfolio Exits button.** `stop_alerts.working_limits` (a closing limit
+  order) beside `working_stops`; `Monitor.exits_of` says which exits a trade has
+  at Schwab; `progress.exits_cells` puts `exits_spec` on a row missing either.
+  The button goes once both are working. Not shown where orders are not read
+  (`[stop_alerts] skip`, or `stop` not `schwab`).
+- Settings → Configuration → Live orders: *Send the exits with the order*, and a
+  new **Fills** section. Docs: User Guide (Sending a live order → After the fill;
+  Portfolio → Exits), Reference Guide, `page_help`, `webgui-routes.md`.
+  [Design](plans/2026-12-19-live-order-exits-from-the-fill-design.md).
+
+**Prior —** 2026-12-19 (**The market reports are six fixed pages; the summary carries the thesis.**)
 
 - **Reports (on vps2, outside this repo).** The daily reports (premarket, open, first
   hour, midday, close, Sunday Globex) render as six Letter pages: executive summary

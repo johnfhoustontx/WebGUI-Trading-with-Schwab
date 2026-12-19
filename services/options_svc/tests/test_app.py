@@ -123,6 +123,9 @@ def test_scheduler_scans_when_due(monkeypatch):
     monkeypatch.setattr(handlers, "autoclose_enabled", lambda *a, **k: False,
                         raising=False)
     monkeypatch.setattr(handlers, "rescan", lambda b: calls.append(b))
+    # The live orders' fill watch is a thread of its own: never started here.
+    watches = []
+    monkeypatch.setattr(scheduler.fill_watch, "start_fill_watch", watches.append)
 
     # Fixed in-window weekday so the first iteration is always due.
     fixed = datetime(2026, 6, 15, 9, 0, tzinfo=scheduler._CT)
@@ -145,6 +148,7 @@ def test_scheduler_scans_when_due(monkeypatch):
         loop.close()
 
     assert calls == [bus]
+    assert watches == [bus]
 
 
 def test_the_loop_test_leaves_no_branch_work_running():
@@ -163,6 +167,9 @@ def test_the_loop_test_leaves_no_branch_work_running():
     # ``autoclose_enabled`` is a gate read inline, not submitted; ``rescan`` is
     # stubbed separately above because it is the one the test asserts on.
     exempt = {"autoclose_enabled", "rescan"}
+    # ``fill_watch`` is ``live_order_handlers``: its start is stubbed in the
+    # loop test on its own, being a thread and not a submitted branch.
+    src = src.replace("live_order_handlers as fill_watch", "")
     missing = submitted - exempt - set(_BRANCH_HANDLERS)
     assert not missing, (
         f"scheduler.loop can submit {sorted(missing)} but the loop test does "

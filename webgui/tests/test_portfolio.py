@@ -205,7 +205,7 @@ class TestThePortfolioTablesAreTheKits:
         """Measured against ``portfolio-analyzer/src/view_model.py``: currency,
         signed currency, signed percent, weight percent and the share count."""
         assert portfolio.HOLDINGS_NUMERIC == (
-            "quantity", "price", "change_pct", "trade_price", "total_pl",
+            "quantity", "price", "trade_price", "total_pl",
             "total_pl_pct", "day_pl")
         assert portfolio.SECTOR_NUMERIC == ("weight", "benchmark_delta")
         assert portfolio.PERF_NUMERIC == (
@@ -357,17 +357,17 @@ def test_the_option_columns_are_the_services_keys():
     # ``view_model.OPTION_COLUMNS`` / ``SHARE_COLUMNS`` (portfolio-analyzer's
     # own test pins those headers): the page's fields are the service's keys.
     from_service = ["name", "strikes", "expiry", "contracts", "price",
-                    "change_pct", "trade_price", "total_pl", "total_pl_pct",
+                    "trade_price", "total_pl", "total_pl_pct",
                     "day_pl", "verdict"]
     # ... then the page's own last column, the Rescue button
     assert [c["field"] for c in portfolio.OPTION_COLS] == from_service + ["rescue"]
     assert portfolio.OPTION_COLS[-2]["label"] == "Progress"
     # Shares ends in an empty column, under the Options table's Progress
     assert [c["field"] for c in portfolio.HOLDINGS_COLS] == [
-        "symbol", "name", "quantity", "price", "change_pct", "trade_price",
+        "symbol", "name", "quantity", "price", "trade_price",
         "total_pl", "total_pl_pct", "day_pl", "pad"]
     assert [c["label"] for c in portfolio.HOLDINGS_COLS] == [
-        "Symbol", "Name", "Shares", "Current price", "Change %", "Trade Price",
+        "Symbol", "Name", "Shares", "Current price", "Trade Price",
         "Unrealized P/L $", "Unrealized P/L %", "Day P/L", ""]
 
 
@@ -424,13 +424,19 @@ def test_a_coloured_total_carries_one_colour_class_only(monkeypatch):
 
 
 
-def test_change_and_pl_percent_are_coloured_by_their_sign():
-    row = portfolio.stamp_rows([{"change_pct_tone": "neg",
-                                 "total_pl_pct_tone": "pos"}])[0]
-    assert row["_change_pct_class"] == portfolio.TXT_DOWN
-    assert row["_total_pl_pct_class"] == portfolio.TXT_UP
-    assert set(portfolio.TONED_FIELDS) == {
-        "change_pct", "total_pl", "total_pl_pct", "day_pl"}
+def test_pl_percent_is_coloured_by_its_sign():
+    row = portfolio.stamp_rows([{"total_pl_pct_tone": "neg"}])[0]
+    assert row["_total_pl_pct_class"] == portfolio.TXT_DOWN
+    assert set(portfolio.TONED_FIELDS) == {"total_pl", "total_pl_pct", "day_pl"}
+
+
+def test_there_is_no_change_percent_column():
+    """Dropped 2026-12-19 (the operator): it was the day's move in the PRICE,
+    which on a short position reads the wrong way round, and Day P/L says
+    the day in money."""
+    for cols in (portfolio.HOLDINGS_COLS, portfolio.OPTION_COLS):
+        assert "change_pct" not in [c["field"] for c in cols]
+        assert "Change %" not in [c["label"] for c in cols]
 
 
 def test_the_shares_and_options_columns_line_up():
@@ -441,9 +447,9 @@ def test_the_shares_and_options_columns_line_up():
     assert set(shares) == {c["name"] for c in portfolio.HOLDINGS_COLS}
     assert set(options) == {c["name"] for c in portfolio.OPTION_COLS}
     assert set(shares.values()) | set(options.values()) <= set(portfolio._W)
-    # the six shared figure columns end at the same place: their widths match
-    tail = [c["name"] for c in portfolio.OPTION_COLS][-8:-2]
-    assert tail == [c["name"] for c in portfolio.HOLDINGS_COLS][-7:-1]
+    # the five shared figure columns end at the same place: their widths match
+    tail = [c["name"] for c in portfolio.OPTION_COLS][-7:-2]
+    assert tail == [c["name"] for c in portfolio.HOLDINGS_COLS][-6:-1]
     assert [shares[k] for k in tail] == [options[k] for k in tail]
     # and after them, the empty Shares column is as wide as Progress and the
     # Rescue button together
@@ -721,9 +727,27 @@ def test_review_is_in_the_last_column_on_every_row_with_a_spec():
     assert "style" not in tpl
 
 
-def test_the_last_column_is_wide_enough_for_both_buttons():
-    # two dense buttons side by side: at the 1200 px floor, 11% is 132 px
-    assert portfolio.COLUMN_WIDTHS["OPTION"]["rescue"] >= 11
+def test_the_last_column_is_wide_enough_for_three_buttons():
+    # Exits, Review and Rescue side by side: at the 1200 px floor, 15% is 180 px
+    assert portfolio.COLUMN_WIDTHS["OPTION"]["rescue"] >= 15
+
+
+def test_exits_shows_only_on_a_row_with_an_exits_spec():
+    tpl = portfolio._RESCUE_SLOT
+    assert 'v-if="props.row.exits_spec"' in tpl and 'label="Exits"' in tpl
+    assert "$parent.$emit('exits', props.row)" in tpl
+    assert tpl.index('label="Exits"') < tpl.index('label="Review"')
+
+
+def test_the_exits_lines_say_what_is_missing_and_what_prices_it():
+    spec = {"missing": ["limit", "stop"], "debit": False}
+    lack, source = portfolio.exits_lines(spec, 1.23, "fill")
+    assert lack == ("Schwab holds no working stop and no take-profit for this trade. "
+                    "Opened at 1.23 credit.")
+    assert source == portfolio.EXITS_FILL_TEXT
+    lack, source = portfolio.exits_lines({"missing": ["stop"], "debit": True}, 2.0, "position")
+    assert lack == "Schwab holds no working stop for this trade. Opened at 2.00 debit."
+    assert source == portfolio.EXITS_POSITION_TEXT
 
 
 def test_a_review_click_sends_the_spec_and_its_own_request_id():
@@ -792,7 +816,11 @@ def _review_clicked(monkeypatch):
     group = dict(_group(options=0), option_rows=[row])
     views = {portfolio.VIEW: {"account_groups": [group]}}
     sent, timers = [], []
-    monkeypatch.setattr(portfolio.uuid, "uuid4", lambda: SimpleNamespace(hex="rid"))
+    # The page's OWN name for the module, never ``uuid.uuid4`` itself: NiceGUI
+    # ids every event listener with it, and one fixed id lets the table's last
+    # listener overwrite the others.
+    monkeypatch.setattr(portfolio, "uuid",
+                        SimpleNamespace(uuid4=lambda: SimpleNamespace(hex="rid")))
     monkeypatch.setattr(bus_client, "read_version", lambda view: 1)
     monkeypatch.setattr(bus_client, "read", lambda view: views.get(view))
     monkeypatch.setattr(bus_client, "request",

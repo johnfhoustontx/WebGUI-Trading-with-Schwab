@@ -32,6 +32,14 @@ plus the gain-side moves for a trade in profit) and Claude picks from them;
 every figure is the app's (``options_svc/trade_review.py``). Nothing is sent
 to Schwab: the same Copy buttons as Rescue.
 
+**Exits** (2026-12-19): an Options row the service gave an ``exits_spec``
+(its trade lacks a working stop or a working take-profit at Schwab, its
+account's orders read) has an Exits button in the same column. It opens the
+exits dialog (``pages/fill_banner.exits_dialog``): the missing exits as
+ThinkorSwim text, priced off the trade's fill when the app watched it fill
+(``live_order:fills``), else off its opening price. Once both orders are
+working the service stops giving the spec and the button goes. Nothing is sent.
+
 * **Refresh** → ``{"type":"refresh"}`` on ``cmd:portfolio`` — the service
   rebuilds the model and restarts the stream on the fresh holdings.
 
@@ -66,6 +74,11 @@ VIEW = "portfolio:positions"
 RESCUE_SLOT = "portfolio"
 RESCUE_VIEW = f"options:rescue:{RESCUE_SLOT}"
 RESCUE_EVENT = "rescue"
+EXITS_EVENT = "exits"
+FILLS_VIEW = "live_order:fills"
+EXITS_POSITION_TEXT = ("Priced off the trade's opening price as Schwab holds it "
+                       "(its average cost, fees included).")
+EXITS_FILL_TEXT = "Priced off the fill the app watched."
 RESCUE_NOTE = ("A real position. Nothing is sent to Schwab from here: copy an "
                "order and place it in ThinkorSwim.")
 RESCUE_WAIT_TEXT = "Building the rescue menu…"
@@ -117,7 +130,6 @@ HOLDINGS_COLS = [
     {"name": "name", "label": "Name", "field": "name", "align": "left"},
     {"name": "quantity", "label": "Shares", "field": "quantity"},
     {"name": "price", "label": "Current price", "field": "price"},
-    {"name": "change_pct", "label": "Change %", "field": "change_pct"},
     {"name": "trade_price", "label": "Trade Price", "field": "trade_price"},
     {"name": "total_pl", "label": "Unrealized P/L $", "field": "total_pl"},
     {"name": "total_pl_pct", "label": "Unrealized P/L %", "field": "total_pl_pct"},
@@ -136,7 +148,6 @@ OPTION_COLS = [
     {"name": "expiry", "label": "Expiry", "field": "expiry", "align": "left"},
     {"name": "contracts", "label": "Contracts", "field": "contracts"},
     {"name": "price", "label": "Current price", "field": "price"},
-    {"name": "change_pct", "label": "Change %", "field": "change_pct"},
     {"name": "trade_price", "label": "Trade Price", "field": "trade_price"},
     {"name": "total_pl", "label": "Unrealized P/L $", "field": "total_pl"},
     {"name": "total_pl_pct", "label": "Unrealized P/L %", "field": "total_pl_pct"},
@@ -151,23 +162,23 @@ OPTION_COLS = [
 ]
 
 # Column widths, in percent of the card, so the Shares and Options tables of
-# one account line up: the six figure columns they share sit at the same
+# one account line up: the five figure columns they share sit at the same
 # place in both, Shares sits over Contracts, and the Shares table's empty
 # last column sits under Progress and the two buttons. Each table's widths add to
 # 100 (``test_portfolio`` holds it), and the table is ``table-fixed`` so the
 # browser keeps them whatever the cells hold. Fixed classes, one per width.
 _W = {6: "w-[6%]", 7: "w-[7%]", 8: "w-[8%]", 9: "w-[9%]", 10: "w-[10%]",
       11: "w-[11%]", 12: "w-[12%]", 13: "w-[13%]", 15: "w-[15%]", 19: "w-[19%]",
-      23: "w-[23%]", 27: "w-[27%]"}
-_SHARED_WIDTHS = {"price": 7, "change_pct": 7, "trade_price": 7,
+      23: "w-[23%]", 26: "w-[26%]", 27: "w-[27%]", 14: "w-[14%]"}
+_SHARED_WIDTHS = {"price": 7, "trade_price": 7,
                   "total_pl": 8, "total_pl_pct": 8, "day_pl": 7}
 COLUMN_WIDTHS = {
-    "HOLDINGS": {"symbol": 8, "name": 23, "quantity": 6, **_SHARED_WIDTHS,
-                 "pad": 19},
-    # The last column holds Review and Rescue side by side: 11% is 132 px at
-    # the table's 1200 px floor.
-    "OPTION": {"name": 11, "strikes": 11, "expiry": 9, "contracts": 6,
-               **_SHARED_WIDTHS, "verdict": 8, "rescue": 11},
+    "HOLDINGS": {"symbol": 8, "name": 26, "quantity": 6, **_SHARED_WIDTHS,
+                 "pad": 23},
+    # The last column holds Exits, Review and Rescue side by side: 15% is
+    # 180 px at the table's 1200 px floor.
+    "OPTION": {"name": 14, "strikes": 11, "expiry": 9, "contracts": 6,
+               **_SHARED_WIDTHS, "verdict": 8, "rescue": 15},
 }
 # On the q-table, for the <table> inside it (Quasar's ``table-class`` prop
 # lands on the scroll wrapper, not the table). The fixed layout squeezes
@@ -235,12 +246,12 @@ PERF_COLS = [
 # kit's is LEFT, so anything numeric that is not named here silently moves left.
 # Read off ``portfolio-analyzer/src/view_model.py``, which is what formats every
 # one of these cells.
-HOLDINGS_NUMERIC = ("quantity", "price", "change_pct", "trade_price", "total_pl",
+HOLDINGS_NUMERIC = ("quantity", "price", "trade_price", "total_pl",
                     "total_pl_pct", "day_pl")
-OPTION_NUMERIC = ("contracts", "price", "change_pct", "trade_price", "total_pl",
+OPTION_NUMERIC = ("contracts", "price", "trade_price", "total_pl",
                   "total_pl_pct", "day_pl")
 # The cells coloured by their sign (each row carries ``<field>_tone``).
-TONED_FIELDS = ("change_pct", "total_pl", "total_pl_pct", "day_pl")
+TONED_FIELDS = ("total_pl", "total_pl_pct", "day_pl")
 SECTOR_NUMERIC = ("weight", "benchmark_delta")
 # ⚠ Return / Capital / Risk / Entry are NOT numbers and are deliberately absent:
 # ``view_model._grade_cell`` renders a 0–4 score as a LETTER (``grade_letter``
@@ -426,15 +437,20 @@ ROW_BUTTON = "!min-h-[20px] !py-0 !px-3 flex-1 text-xs"
 _RESCUE_SLOT = rf'''
   <q-td :props="props">
     <div class="flex flex-row flex-nowrap items-center justify-between gap-1">
+      <q-btn v-if="props.row.exits_spec" dense no-caps unelevated label="Exits"
+             class="{kit.button_classes("primary")} {ROW_BUTTON}"
+             @click.stop="() => $parent.$emit('{EXITS_EVENT}', props.row)">
+        {kit.slot_tooltip('This trade has no working stop or take-profit at Schwab: copy them for ThinkorSwim')}
+      </q-btn>
       <q-btn v-if="props.row.review_spec" dense no-caps unelevated label="Review"
              class="{kit.button_classes("secondary")} {ROW_BUTTON}"
              @click.stop="() => $parent.$emit('{REVIEW_EVENT}', props.row)">
-        <q-tooltip>Ask Claude for ways to keep more of the gain or cut the loss</q-tooltip>
+        {kit.slot_tooltip('Ask Claude for ways to keep more of the gain or cut the loss')}
       </q-btn>
       <q-btn v-if="props.row.rescue_spec" dense no-caps unelevated label="Rescue"
              class="{kit.button_classes("danger")} {ROW_BUTTON}"
              @click.stop="() => $parent.$emit('{RESCUE_EVENT}', props.row)">
-        <q-tooltip>See the rescue choices for this trade</q-tooltip>
+        {kit.slot_tooltip('See the rescue choices for this trade')}
       </q-btn>
     </div>
   </q-td>
@@ -536,6 +552,19 @@ def review_sections(answer):
             "others_title": (REVIEW_OTHERS_TITLE if picks else REVIEW_MOVES_TITLE)
             .format(n=len(others)),
             "facts_title": REVIEW_FACTS_TITLE.format(n=len(facts))}
+
+
+def exits_lines(spec, price, source):
+    """The exits dialog's lines for a row: what it lacks, and what the prices
+    are worked from. PURE."""
+    missing = (spec or {}).get("missing") or []
+    lacks = {("limit", "stop"): "no working stop and no take-profit",
+             ("limit",): "no working take-profit", ("stop",): "no working stop"}.get(
+        tuple(missing), "no working exits")
+    price_text = f"{float(price):.2f}" if isinstance(price, (int, float)) else "?"
+    side = "debit" if (spec or {}).get("debit") else "credit"
+    return [f"Schwab holds {lacks} for this trade. Opened at {price_text} {side}.",
+            EXITS_FILL_TEXT if source == "fill" else EXITS_POSITION_TEXT]
 
 
 def account_totals(group):
@@ -852,6 +881,23 @@ def render():
             rescue["waiting"] = False
             _paint_rescue(adv)
 
+        # ── Exits: the page's one exits dialog (``fill_banner``), retitled
+        # per trade.
+        from pages import fill_banner as _fill_banner
+        from pages.options import tos_exits as _tos_exits
+        exits_dlg = _fill_banner.exits_dialog()
+
+        @guard
+        def _open_exits(e):
+            row = e.args if isinstance(e.args, dict) else None
+            spec = (row or {}).get("exits_spec")
+            if not isinstance(spec, dict):
+                return
+            fills = (bus_client.read(FILLS_VIEW) or {}).get("fills")
+            orders, price, source = _tos_exits.for_row(spec, fills)
+            exits_dlg.show(f"Exits: {spec.get('title') or row.get('name') or ''}".strip(),
+                           exits_lines(spec, price, source), orders)
+
         # The account cards' live pieces, rebuilt only when ``account_layout``
         # changes: [(totals label, {payload key: table})] in account order.
         cards = {"layout": None, "parts": []}
@@ -896,6 +942,7 @@ def render():
                                     tbl.add_slot("body-cell-rescue", _RESCUE_SLOT)
                                     tbl.on(RESCUE_EVENT, _open_rescue)
                                     tbl.on(REVIEW_EVENT, _open_review)
+                                    tbl.on(EXITS_EVENT, _open_exits)
                                 tables[key] = tbl
                             if not tables:
                                 kit.empty("No positions in this account.")

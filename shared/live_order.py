@@ -329,14 +329,20 @@ SENDABLE_TYPES = ("NONE", "VERTICAL", "IRON_CONDOR", "STRADDLE", "STRANGLE",
 MULT = 100
 
 
-def exit_variant(legs):
+def exit_variant(legs, attach=True):
     """The exits an order of these legs carries.
 
-    Measured in Phase 0 (2026-11-05): Schwab's API takes a STOP on a single
-    option but refuses one on any spread (400 "Stop price must be populated
-    only for stop orders."), in every form tried. So a single option sends the
-    full ``bracket`` and a spread sends the opening order and its ``target``;
-    the ticket says the spread's stop must be set in ThinkorSwim."""
+    Since 2026-12-19 a ticket sends the opening order ALONE (``attach`` False,
+    ``config/live_orders.toml attach_exits``): the operator enters the exits
+    by hand once it fills, from ThinkorSwim text priced off the fill.
+
+    With ``attach``: measured in Phase 0 (2026-11-05), Schwab's API takes a
+    STOP on a single option but refuses one on any spread (400 "Stop price must
+    be populated only for stop orders."), in every form tried. So a single
+    option sends the full ``bracket`` and a spread sends the opening order and
+    its ``target``."""
+    if not attach:
+        return "open"
     return "bracket" if complex_type(legs) == "NONE" else "target"
 
 
@@ -448,6 +454,59 @@ FINAL_ORDER_STATUSES = frozenset({"FILLED", "CANCELED", "REJECTED", "EXPIRED", "
 def order_is_final(order_status) -> bool:
     """Whether Schwab's status says the order is done (filled, cancelled, ...)."""
     return isinstance(order_status, str) and order_status.upper() in FINAL_ORDER_STATUSES
+
+
+#: The day's FILLED tickets (2026-12-19): what each opened at, so a page can
+#: offer the ThinkorSwim exit orders priced from the fill. Alias only, never a
+#: number or a hash.
+FILLS_KEY = "cache:live_order:fills"
+
+
+def fill_price(order):
+    """``(price, source)`` for a filled order of Schwab's: the net price per
+    unit (per share, positive), worked out from its executions, and
+    ``"fill"``; or the order's own limit and ``"limit"`` when the executions
+    cannot be read; or ``(None, None)``. PURE.
+
+    Schwab states no net price for a spread's fill: each execution leg carries
+    its own price and quantity, matched to its order leg by ``legId``. A buy
+    pays and a sell is paid, so the net is the bought legs less the sold ones,
+    divided by the units filled (``filledQuantity``, the order's ``quantity``
+    when it does not say)."""
+    if not isinstance(order, dict):
+        return None, None
+    signs = {}
+    for leg in order.get("orderLegCollection") or ():
+        if isinstance(leg, dict) and leg.get("legId") is not None:
+            what = str(leg.get("instruction") or "").upper()
+            if what.startswith("BUY"):
+                signs[leg["legId"]] = 1
+            elif what.startswith("SELL"):
+                signs[leg["legId"]] = -1
+    units = order.get("filledQuantity") or order.get("quantity")
+    net, seen = 0.0, False
+    try:
+        units = float(units)
+        for act in order.get("orderActivityCollection") or ():
+            if not isinstance(act, dict) or str(act.get("activityType") or "").upper() != "EXECUTION":
+                continue
+            for ex in act.get("executionLegs") or ():
+                sign = signs.get(ex.get("legId")) if isinstance(ex, dict) else None
+                price, qty = float(ex.get("price")), float(ex.get("quantity"))
+                if sign is None or not math.isfinite(price) or not math.isfinite(qty) \
+                        or price < 0 or qty <= 0:
+                    raise ValueError("an execution leg cannot be read")
+                net += sign * price * qty
+                seen = True
+    except (TypeError, ValueError, AttributeError):
+        seen = False
+    if seen and math.isfinite(units) and units > 0 and abs(net / units) >= 0.005:
+        return round(abs(net / units), 4), "fill"
+    try:
+        limit = float(order.get("price"))
+    except (TypeError, ValueError):
+        return None, None
+    return (limit, "limit") if math.isfinite(limit) and limit > 0 else (None, None)
 
 
 def offers_cancel(ticket_status, order_status) -> bool:

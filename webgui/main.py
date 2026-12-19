@@ -1639,6 +1639,10 @@ def _layout(active: str):
         # the app only: this layout is the private process's, never live_main's.
         from pages import idea_banner
         idea_banner.render()
+        # "Order filled" -> the ThinkorSwim exits, priced off the fill
+        # (2026-12-19). In the app only, like the idea banner.
+        from pages import fill_banner
+        fill_banner.render()
         yield content
 
 

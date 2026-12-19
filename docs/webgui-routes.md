@@ -1936,11 +1936,12 @@ then Shares / Options / Other tables inside it. The rows are the service's
   (an older proxy, the merged fallback, a non-finite value) is a dash for both,
   never a zero and never the market value alone.
 - **The columns (2026-11-25)** are the operator's: Shares = Symbol, Name, Shares,
-  Current price, Change %, Trade Price, Unrealized P/L $ / %, Day P/L; Options =
+  Current price, Trade Price, Unrealized P/L $ / %, Day P/L; Options =
   Name (underlying + strategy), Strikes, Expiration, Contracts, then the same
-  six. The service formats them (`view_model.SHARE_COLUMNS` / `OPTION_COLUMNS`).
-  Change % is `change_fraction`: the price's move against the value at the
-  day's basis (`market_value - day_pl`). On a trading day an OPTION leg's
+  five. The service formats them (`view_model.SHARE_COLUMNS` / `OPTION_COLUMNS`).
+  Change % (the price's move against the day's basis) was DROPPED 2026-12-19 at
+  the operator's word: on a short position it read the wrong way round, and
+  Day P/L says the day in money. On a trading day an OPTION leg's
   `day_pl` is not Schwab's `currentDayProfitLoss` but rebuilt by
   `src/day_pl.py` (`compute._rebuild_day_pl`, 2026-12-02): market value now −
   (quantity − today's signed fills) × the contract's quote `closePrice` × 100 −
@@ -1992,6 +1993,22 @@ then Shares / Options / Other tables inside it. The rows are the service's
   (the dividend pull reads its underlyings) but the page draws no table from it.
   The Shares table ends in an empty `pad` column as wide as Progress and the
   Rescue column together, so the two tables' figure columns stay in line.
+- **Exits button (2026-12-19).** In the same last column, left of Review (the
+  column is 15% wide for three buttons). `progress.exits_cells` puts `exits_spec`
+  (`symbol`, per-unit `legs`, `contracts`, `price` = the row's opening price,
+  `debit`, `missing` ⊆ `limit`/`stop`, `title`) on a trade the stop monitor's
+  order book says lacks a working stop or a working closing limit
+  (`Monitor.exits_of`, from `stop_alerts.working_stops` / `working_limits`). No
+  spec when both are working, or when the orders are unknown: the account is in
+  `[stop_alerts] skip`, the mode is not `schwab`, or the read failed. A click
+  opens the page's ONE `fill_banner.exits_dialog`, filled by
+  `tos_exits.for_row(spec, live_order:fills)`: priced off a matching watched fill
+  (same root and legs), else off the row's price.
+- **Order filled banner (2026-12-19).** Not on this page only: `main._layout`
+  mounts `pages/fill_banner.py` on every private page (never `live_main`). It
+  watches `live_order:fills` (published by `options_svc`'s fill watch), shows
+  the newest fill younger than `[fills] banner_max_age_min` while live orders are
+  not off, and opens the exits dialog by itself once per fill per process.
 - **Rescue button (2026-12-01).** The Options table's last column, `rescue`.
   `progress.rescue_cells` puts `rescue_spec` (the ad-hoc rescue spec, from
   `portfolio_svc/rescue_spec.py`) and `rescue_title` on a row whose verdict is

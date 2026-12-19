@@ -32,7 +32,9 @@ DEFAULTS = {
     "ticket_ttl_sec": 120,
     "max_command_age_sec": 30,
     "status_poll_sec": 5,
+    "attach_exits": False,
     "prompt": {"banner": True, "banner_max_age_min": 30},
+    "fills": {"poll_sec": 5, "banner": True, "banner_max_age_min": 480},
     "ticks": {
         "under_3": 0.05,
         "from_3": 0.10,
@@ -138,6 +140,31 @@ def prompt() -> dict:
     if isinstance(age, bool) or not isinstance(age, int) or not 1 <= age <= 1440:
         age = base["banner_max_age_min"]
     return {"banner": banner is True, "banner_max_age_min": age}
+
+
+def attach_exits() -> bool:
+    """Whether a ticket sends its exits WITH the opening order (the target, and
+    a single option's stop). False, as shipped (2026-12-19): the opening order
+    goes alone and the exits are offered as ThinkorSwim text once it fills.
+    Only a literal ``true`` turns it on."""
+    return load().get("attach_exits") is True
+
+
+def fills() -> dict:
+    """``{"poll_sec": int, "banner": bool, "banner_max_age_min": int}``: how
+    often the options service asks Schwab about a sent order until it fills,
+    and the "Order filled" banner every private page shows."""
+    got = load().get("fills")
+    got = got if isinstance(got, dict) else {}
+    base = DEFAULTS["fills"]
+    poll = got.get("poll_sec", base["poll_sec"])
+    if isinstance(poll, bool) or not isinstance(poll, int) or not 2 <= poll <= 120:
+        poll = base["poll_sec"]
+    age = got.get("banner_max_age_min", base["banner_max_age_min"])
+    if isinstance(age, bool) or not isinstance(age, int) or not 1 <= age <= 1440:
+        age = base["banner_max_age_min"]
+    banner = got.get("banner", base["banner"])
+    return {"poll_sec": poll, "banner": banner is not False, "banner_max_age_min": age}
 
 
 def accounts() -> list:

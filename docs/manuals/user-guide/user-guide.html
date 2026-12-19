@@ -2658,14 +2658,15 @@ restart, open it again from the panel. Fill in three boxes:</p>
 <li><strong>Account</strong>: <strong>Trading account</strong> (the default) or <strong>IRA</strong>. The page shows the
   name only, never the account number.</li>
 </ul>
-<p>Under them: the maximum loss and profit for that size, and the exits, priced off
-the limit with the <em>ThinkorSwim order</em> percentages. Because they are priced off the
-limit, a better fill does not move them. <strong>Schwab refuses a stop on a spread</strong>, so
-any order of more than one leg goes in as the opening order plus its profit target;
-set the stop in ThinkorSwim once it fills. A single option gets the full bracket, with a
-<strong>fixed</strong> stop at the <em>ThinkorSwim order</em> stop percentage (the ticket sends no trailing
-stop). The same order is also shown as ThinkorSwim paste text; that text carries the copy
-button's stop, which is a trailing one unless <strong>Stop</strong> is set to fixed. For a <strong>calendar or diagonal</strong> the
+<p>Under them: the maximum loss and profit for that size, and what happens to the exits.
+<strong>The order opens the trade only</strong> (since 2026-12-19): no stop and no take-profit go
+with it. Once it fills, the exits are priced off the <strong>fill</strong>, not the limit, with the
+<em>ThinkorSwim order</em> percentages, and you enter them in ThinkorSwim yourself (see
+<em>After the fill</em> below). The ticket's ThinkorSwim paste text is the opening line
+alone, to match. (Settings → Configuration → Live orders → <em>Send the exits with the
+order</em> puts back the old way: the take-profit, and a single option's fixed stop,
+ride on the order, priced off the limit; Schwab refuses a stop on a spread.) For a
+<strong>calendar or diagonal</strong> the
 maximum loss is read at the near expiry (the far leg counted at what it is worth in
 the money then, the least it can be worth), and the profit line says <em>Max profit
 depends on the far leg's volatility at the near expiry</em>: no fixed number exists.</p>
@@ -2692,8 +2693,31 @@ reports what it finds.</p>
 <strong>Cancel order</strong>. After a confirmation, the app first asks Schwab whether the order
 can still be cancelled, and cancels it only if so. This works whenever live orders
 are not <code>off</code>, so switching <code>live</code> back to <code>preview</code> still lets you pull an order.
-Once the opening order has filled, its take-profit (and a single option's stop) are
-orders of their own: change or cancel those in ThinkorSwim.</p>
+Once the opening order has filled, its exits are entered and managed in ThinkorSwim.</p>
+<p><strong>After the fill.</strong> The app reads every sent order every <strong>5 seconds</strong> until it is
+filled, cancelled or rejected, whether or not the ticket is open. When it fills:</p>
+<ol>
+<li>The Portfolio page is rebuilt at once, so the new position shows without waiting
+   for the next refresh.</li>
+<li>Every page of the app shows an <strong>Order filled</strong> banner under the header (the
+   trade, the contracts, the fill price, the account and the time), and the <strong>Exit
+   orders</strong> window opens by itself, once per fill.</li>
+<li>The window holds two <strong>Copy</strong> buttons, each with its ThinkorSwim line under it:
+   the <strong>take-profit</strong>, a limit at the <em>ThinkorSwim order</em> target from the fill (a
+   debit: 100% above it; a credit: 50% below it), and the <strong>stop</strong>, a trailing stop
+   off the mark (50% for a debit, 100% for a credit) or, with <strong>Stop</strong> set to fixed,
+   a stop at the stop percentage from the fill. Both are GTC unless <strong>Exits last</strong>
+   says DAY. Paste each with <em>Order Entry Tools → Paste order from clipboard</em>.</li>
+<li><strong>The two orders are not linked.</strong> Make them one-cancels-the-other in
+   ThinkorSwim, or cancel the one left when the other fills: a stop left working
+   after the take-profit fills could open a new position.</li>
+</ol>
+<p>If Schwab does not say what the order filled at, the window says so and prices
+the exits off the order's limit. <strong>Dismiss</strong> hides the banner for that fill; it
+leaves on its own after 8 hours (<em>No banner for a fill older than</em>).</p>
+<p>⚠ These two lines (a closing limit at a price, and a closing stop on its own) are
+the bracket's closing lines without its trigger; the <code>STP 1.20 MARK</code> fixed-stop
+line has not been pasted into ThinkorSwim yet. Check the first one you paste.</p>
 <p><strong>Today's live orders</strong> (the ticket's <em>Today's live orders</em> button, or <code>/live-orders</code>)
 lists every order the app sent since midnight Central: the time, the account by
 name, the structure, the size and limit, and Schwab's status, refreshed every few
@@ -4492,9 +4516,9 @@ pair against SPY, since relative return is what the model actually predicts.</p>
   else <em>Account 1</em>, <em>Account 2</em>), led by its <strong>Free Cash</strong> and <strong>Net Liquidity</strong>
   (Free Cash + Market Value), then the account's totals and its <strong>Shares</strong> and
   <strong>Options</strong> in separate tables. Shares: Symbol, Name, Shares, Current price,
-  Change %, Trade Price, Unrealized P/L $ and %, Day P/L. Options: a credit or debit
+  Trade Price, Unrealized P/L $ and %, Day P/L. Options: a credit or debit
   <strong>vertical spread is one row</strong> (Name, Strikes, Expiration, Contracts, Current
-  price, Change %, Trade Price, Unrealized P/L $ and %, Day P/L); an unpaired leg is its
+  price, Trade Price, Unrealized P/L $ and %, Day P/L); an unpaired leg is its
   own row. Click a column heading to sort a table (again to reverse it, a third time
   for the original order); each table keeps its sort through a refresh and a page
   reload. Two spreads that are one trade are also <strong>one row</strong>: a debit and a
@@ -4576,6 +4600,17 @@ ThinkorSwim stop percentage).</p>
 far along it is, the stop and where that stop comes from, and the days left. A
 trade sold for 1.00 that costs 0.75 to buy back is "50% of the way to the 0.50
 target".</p>
+<p><strong>Exits for a trade with none.</strong> A trade with no working stop or no working
+take-profit at Schwab has an <strong>Exits</strong> button in the last column, left of
+<strong>Review</strong>. It opens the same window the <em>Order filled</em> banner does (see
+<em>Sending a live order</em> → <em>After the fill</em>): the missing exit or exits as
+ThinkorSwim lines behind <strong>Copy</strong> buttons. They are priced off the fill when the
+app sent the order and watched it fill today, and otherwise off the price the
+position opened at as Schwab holds it (its average cost, fees included). Once
+both a stop and a take-profit are working at Schwab, the button goes, and it
+comes back only if both are gone again. It is shown only where the app reads the
+account's orders (Settings → Configuration → Portfolio → stop notices set to
+<em>schwab</em>), and never for an account left out of that reading, such as the IRA.</p>
 <p><strong>Rescue an at-risk trade.</strong> A trade whose progress is <em>At risk</em> has a
 <strong>Rescue</strong> button at the far right of its row. Click it and a window opens on
 the Portfolio page, named after the trade, with the rescue choices for it,

@@ -82,3 +82,44 @@ def test_sent_since_lists_what_went_to_schwab_newest_first(db):
     store.insert(_ticket(ticket_id="t4", status="sent", sent_at=50.0), db_path=db)
     assert [t["ticket_id"] for t in store.sent_since(100.0, db_path=db)] == ["t3", "t2"]
     assert [t["ticket_id"] for t in store.sent_since(0.0, limit=1, db_path=db)] == ["t3"]
+
+
+def test_an_older_store_gains_the_fill_columns(db):
+    """The prod store was made before the fill watch: ``connect`` adds the
+    columns it lacks and keeps every ticket."""
+    import sqlite3
+    conn = sqlite3.connect(db)
+    conn.executescript(store._SCHEMA)
+    conn.execute("INSERT INTO tickets (ticket_id, trade_id, alias, account_hash, contracts, "
+                 "limit_price, debit, payload, digest, status, created_at, expires_at, "
+                 "updated_at) VALUES ('old', 't', 'IRA', 'H', 1, 1.0, 1, '{}', 'd', 'sent', "
+                 "1, 2, 3)")
+    conn.commit()
+    conn.close()
+    t = store.get("old", db_path=db)
+    assert t["ticket_id"] == "old"
+    assert (t["legs"], t["fill_price"], t["fill_source"], t["filled_at"]) == (None,) * 4
+    store.update("old", db_path=db, fill_price=1.25, fill_source="fill", filled_at=50.0)
+    assert store.get("old", db_path=db)["fill_price"] == 1.25
+
+
+def test_the_legs_round_trip_as_json(db):
+    legs = [{"kind": "put", "side": "short", "strike": 600, "qty": 1, "expiration": "2026-12-18"}]
+    store.insert(_ticket(legs=legs), db_path=db)
+    assert store.get("t1", db_path=db)["legs"] == legs
+
+
+def test_open_sent_and_filled_since(db):
+    store.insert(_ticket(ticket_id="w", status="sent", sent_at=200.0, order_status="WORKING"),
+                 db_path=db)
+    store.insert(_ticket(ticket_id="n", status="sent", sent_at=200.0), db_path=db)
+    store.insert(_ticket(ticket_id="u", status="unknown", sent_at=200.0), db_path=db)
+    store.insert(_ticket(ticket_id="f", status="sent", sent_at=200.0, order_status="FILLED",
+                         filled_at=210.0), db_path=db)
+    store.insert(_ticket(ticket_id="c", status="sent", sent_at=200.0, order_status="canceled"),
+                 db_path=db)
+    store.insert(_ticket(ticket_id="r", status="rejected", sent_at=200.0), db_path=db)
+    store.insert(_ticket(ticket_id="y", status="sent", sent_at=50.0), db_path=db)   # yesterday
+    assert {t["ticket_id"] for t in store.open_sent_since(100.0, db_path=db)} == {"w", "n", "u"}
+    assert [t["ticket_id"] for t in store.filled_since(100.0, db_path=db)] == ["f"]
+    assert store.filled_since(300.0, db_path=db) == []

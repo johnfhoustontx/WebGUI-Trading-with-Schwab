@@ -3923,11 +3923,26 @@ _LIVE_ORDERS = ConfigFile(
                   kind="int", unit="s", min=5, max=300, step=5),
             Field("status_poll_sec", "Refresh a working order every", "",
                   kind="int", unit="s", min=2, max=60, step=1),
+            Field("attach_exits", "Send the exits with the order",
+                  "Off: the opening order goes alone, and once it fills the app "
+                  "offers the stop and take-profit as ThinkorSwim text priced off "
+                  "the fill. On: the take-profit (and a single option's stop) ride "
+                  "on the order, priced off the limit.", kind="bool"),
         )),
         Section("Prompt", "How a new trade idea is offered. In the app only.", (
             Field("prompt.banner", "Show the New trade idea banner", "", kind="bool"),
             Field("prompt.banner_max_age_min", "No banner for an idea older than", "",
                   kind="int", unit="min", min=1, max=390, step=1),
+        )),
+        Section("Fills", "After a Send: the order is read until it fills, then every "
+                "page shows an Order filled banner with the exits to copy. In the "
+                "app only.", (
+            Field("fills.poll_sec", "Read a sent order every",
+                  "Until Schwab says it is filled, cancelled or rejected.",
+                  kind="int", unit="s", min=2, max=120, step=1),
+            Field("fills.banner", "Show the Order filled banner", "", kind="bool"),
+            Field("fills.banner_max_age_min", "No banner for a fill older than", "",
+                  kind="int", unit="min", min=1, max=1440, step=1),
         )),
         Section("Price steps", "The step an option price must move in. Schwab's "
                 "preview names a price that is off it.", (
