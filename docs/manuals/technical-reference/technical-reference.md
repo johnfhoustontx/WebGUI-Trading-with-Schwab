@@ -417,7 +417,7 @@ the future silent for `stale_sec` (60) the proxy answers **503** with a plain re
 
 | What | Rule |
 |---|---|
-| Contract | the **front month** by expiration date, rolled `[futures] band_roll_days` (0) days before expiry, so the band moves on the expiry day (the Macro Board's tiles roll 8 days earlier, `symbols.toml`); multiplier **50** for /ES and **20** for /NQ (an equity option is 100) |
+| Contract | the **front month** by expiration date, chosen per FUTURES SESSION (`market_calendar.futures_session_date`, which moves at 17:00 CT), not per calendar day: a contract is kept while its expiry is on or after the session date less `[futures] band_roll_days` (0), so the expiring contract holds the band for its whole expiry session (Thursday 17:00 → Friday 16:00) and the band rolls at the next session's start (Friday 17:00); N > 0 rolls N session dates earlier (the Macro Board's tiles roll 8 calendar days earlier, `symbols.toml`); multiplier **50** for /ES and **20** for /NQ (an equity option is 100) |
 | Strikes held | within `band_pct` (5) % either side of the future, over the next 7 days (`[window] days`); the band is **re-centred** once the future has moved `recentre_pct` (2) % |
 | Expiry day | a contract expiring today leaves the chain from `settle_time` (15:00 Central) |
 | Cadence | every `day_interval_min` (1) minute from `night_end` (07:00) to 16:00 Central, every `night_interval_min` (5) minutes from 17:00 to `night_end`; none in the daily halt (16:00-17:00), the weekend or on a CME holiday (`config/sessions.toml [windows.futures_collection]`) |
@@ -434,9 +434,13 @@ the future silent for `stale_sec` (60) the proxy answers **503** with a plain re
 from the equity close, not the future's. The `gex_history.db` write lock is shared by the
 futures and equity collections during the day; each poll logs its timing so the contention
 can be measured. The Desk's Board panel height beside six dealer rows is not yet measured.
-Quarterly /ES and /NQ options settle at the 08:30 CT open (a.m. settlement) but stay in the
+Quarterly /ES and /NQ options are drawn through their whole expiry session (Thursday
+17:00 → Friday 16:00 CT). They settle at the 08:30 CT open (a.m. settlement) but stay in the
 chain until `settle_time` (15:00) on their expiry day, so that morning they are drawn at
-their last marks. Leave `config/sessions.toml [windows.futures_collection] holidays` empty:
+their last marks. During that session the band holds only the expiring contract's options:
+the next contract's options join at the 17:00 roll, so from `settle_time` to the 16:00 halt
+on a quarterly expiry day the band holds no options and the chain is refused (the page is
+blank; at the halt it shows the last picture that built). Leave `config/sessions.toml [windows.futures_collection] holidays` empty:
 a filled list decides when collection runs, but the session dating (`futures_session_date`)
 still steps over the NYSE calendar, so the two would disagree on a day the lists differ.
 The Gamma page's status strip reports the equity collector even for a future.

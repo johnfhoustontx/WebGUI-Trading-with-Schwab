@@ -31,7 +31,14 @@ PRICE = 7370.0
 
 
 def futures_cfg(gamma="collect", **over):
-    return {"futures": {**fc.DEFAULTS["futures"], "gamma": gamma, **over}}
+    """The futures config these runtime tests run under. TODAY is the /ESZ6
+    expiry day, and the band now follows the futures SESSION (Ruling L), so
+    with the shipped ``band_roll_days = 0`` its front on TODAY is /ESZ6. These
+    tests exercise the runtime on a /ESH7 day (STREAMER), so they roll the band
+    one day early; the roll itself is pinned in test_feeds_runtime_final_fixes
+    under the shipped default."""
+    return {"futures": {**fc.DEFAULTS["futures"], "band_roll_days": 1,
+                        "gamma": gamma, **over}}
 
 
 class FEnv(Env):
@@ -456,8 +463,7 @@ def test_equity_expiration_date_unchanged():
 
 
 def test_settle_time_comes_from_config(monkeypatch):
-    env = FEnv(monkeypatch, futures={**fc.DEFAULTS["futures"],
-                                     "gamma": "collect", "settle_time": "11:00"})
+    env = FEnv(monkeypatch, **futures_cfg(settle_time="11:00"))
     env.nested_payload = _with_same_day_expiry()
     env.ct_time = time(11, 30)
     env.warm_up()

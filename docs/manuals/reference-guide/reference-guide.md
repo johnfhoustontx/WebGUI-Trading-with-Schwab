@@ -1094,8 +1094,11 @@ pressure panel. And any time you are choosing strikes.
   showing an older picture; if the app's cache was cleared it is blank until the future
   trades again.
   Limits: CME's early-halt days are not modelled; the dealer regime uses the equity close
-  for its time-of-day setups; quarterly options settle at the 08:30 open but stay drawn
-  until 15:00 on their expiry day.
+  for its time-of-day setups; quarterly options are drawn through their whole expiry
+  session (Thursday 17:00 to Friday 16:00), and settle at the 08:30 open but stay drawn
+  until 15:00 that day; in that session only the expiring contract's options are shown,
+  the next contract's join at the 17:00 roll, so the page is blank from 15:00 to the
+  16:00 halt on a quarterly expiry day.
 - **Flow, Net Prem and Open Interest each carry their own caveats** — see
   [Net Premium & Flow](#net-premium-flow). The two that catch people out: Net Prem's group tabs filter the *tick-boxes*
   and not the chart, and Open Interest's columns are expirations, not time, so nothing

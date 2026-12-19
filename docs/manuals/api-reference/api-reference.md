@@ -1318,8 +1318,9 @@ proxy started with the feed off or without its credentials ("the tastytrade feed
 running"; going from off to shadow or on needs a proxy restart), when no band is held yet
 ("not warm"), or when the future has sent nothing for `stale_sec` ("stale"); so through
 the 16:00-17:00 CT halt, a weekend and a holiday. The band's contract is the front month
-by `[futures] band_roll_days` (0: it moves on the expiry day), not the Macro Board's
-`symbols.toml` roll.
+of the futures SESSION, by `[futures] band_roll_days` (0: the expiring contract is kept
+through its expiry session and the band moves at the next 17:00 CT session start), not the
+Macro Board's `symbols.toml` roll.
 ⚠ Behaviour change: with `mode = "off"` a futures symbol used to go to Schwab (which has no
 futures chains); it now answers 503. Callers: `options_svc/futures_collect.py` only, under
 the caller name `futures_gamma`, off the one-minute poll's priority lane. The Status page's

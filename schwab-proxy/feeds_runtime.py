@@ -23,7 +23,7 @@ import queue
 import threading
 import time
 from collections import deque
-from datetime import datetime, time as _dtime
+from datetime import datetime, time as _dtime, timedelta
 from urllib.parse import quote as _url_quote
 from zoneinfo import ZoneInfo
 
@@ -91,8 +91,9 @@ def _floor1(value, default):
 
 
 def _band_roll_days():
-    """``[futures] band_roll_days``: days before expiry the BAND's front
-    contract rolls (0: on expiry day), held to 0..30. Not the Macro Board's
+    """``[futures] band_roll_days``: futures-session days before expiry the
+    BAND's front contract rolls (0: at the end of the expiry session, 17:00
+    Central on the expiry day), held to 0..30. Not the Macro Board's
     ``roll_days_before_expiry``: the window's options sit on the expiring
     contract until it expires."""
     try:
@@ -329,7 +330,7 @@ class FeedsRuntime:
         self._failed_at = {}         # symbol -> monotonic time of the last counted failure
         self._lock = threading.Lock()
         self._get_instruments = get_instruments
-        self._fronts = {}            # futures symbol -> (CT day, Front)
+        self._fronts = {}            # futures symbol -> (futures session date, Front)
         self._instr_fail = {}        # futures symbol -> (wait sec, retry at)
         self._now_ct = now_ct or (lambda: datetime.now(CT))
         self._shadow = {}            # symbol -> result (with "at": monotonic)
@@ -402,15 +403,26 @@ class FeedsRuntime:
         self._tick_futures()
 
     # -- /ES and /NQ ---------------------------------------------------------
-    def _front(self, symbol, today):
-        """The front contract of ``symbol`` for the CT day ``today``: the
-        instruments are fetched once a day and the answer kept. A failed
-        fetch is not asked again until its wait is over: 60 s, doubling up to
-        ``[tasty] nested_backoff_max_sec``; one success clears it."""
+    def _front(self, symbol, session):
+        """The front contract of ``symbol`` for the futures session dated
+        ``session`` (``market_calendar.futures_session_date``, which moves at
+        17:00 Central, not at midnight): the instruments are fetched once a
+        session and the answer kept. A failed fetch is not asked again until
+        its wait is over: 60 s, doubling up to ``[tasty] nested_backoff_max_sec``;
+        one success clears it.
+
+        The band follows the SESSION (Ruling L): a contract is kept while its
+        expiry date is on or after the session date less ``band_roll_days``,
+        so the expiring contract holds the band for its whole expiry session
+        (Thu 17:00 -> Fri 16:00) and the band rolls at the next session's
+        start (Fri 17:00). ``futures.front_month`` keeps a contract while
+        ``day < expiry - roll_days``; asked for the day BEFORE the session,
+        that is ``session <= expiry - roll_days``. Its meaning for its other
+        callers (the Macro Board's calendar-day roll) is unchanged."""
         with self._lock:
             got = self._fronts.get(symbol)
             failed = self._instr_fail.get(symbol)
-        if got is not None and got[0] == today:
+        if got is not None and got[0] == session:
             return got[1]
         if failed is not None and self._clock() < failed[1]:
             return None
@@ -419,7 +431,8 @@ class FeedsRuntime:
         except Exception as exc:  # noqa: BLE001 - an expected HTTP refusal
             self._instruments_failed(symbol, failed, str(exc)[:80])
             return None
-        front = tasty_futures.front(symbol, payload, today,
+        front = tasty_futures.front(symbol, payload,
+                                    session - timedelta(days=1),
                                     roll_days=_band_roll_days())
         if front is None:
             # A good answer that names no front contract waits like a failure:
@@ -428,7 +441,7 @@ class FeedsRuntime:
             return None
         with self._lock:
             self._instr_fail.pop(symbol, None)
-            self._fronts[symbol] = (today, front)
+            self._fronts[symbol] = (session, front)
         return front
 
     def _instruments_failed(self, symbol, failed, why):
@@ -470,11 +483,10 @@ class FeedsRuntime:
                 return
             if self.tasty_health.down(self._clock()):
                 return
-            today = self._today()
             session, settled_on, _settle = self._futures_day()
             for sym in symbols:
                 try:
-                    front = self._front(sym, today)
+                    front = self._front(sym, session)
                     if front is None:
                         continue
                     price = tasty_futures.live_price(

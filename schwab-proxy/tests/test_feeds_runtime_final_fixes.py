@@ -192,3 +192,66 @@ def test_a_found_front_clears_the_backoff(monkeypatch):
 
 def test_fixture_sanity():
     assert json.loads(json.dumps(futures_cfg()))["futures"]["gamma"] == "collect"
+
+
+# -- Ruling L: the band's contract follows the FUTURES SESSION ----------------
+# The expiring contract keeps the band for its whole expiry session (Thu 17:00
+# -> Fri 16:00), and the band rolls at the next session's start (Fri 17:00), not
+# at the calendar midnight.
+
+def _band_at(monkeypatch, when, streamer):
+    env = FEnv(monkeypatch, futures={**fc.DEFAULTS["futures"],
+                                     "gamma": "collect"})
+    env.rt._today = lambda: when.date()
+    env.rt._now_ct = lambda: when
+    env.rt.tick_once()
+    env.feed.book.apply("Trade", {"eventSymbol": streamer, "price": PRICE,
+                                  "dayVolume": 10}, env.clock())
+    env.rt.tick_once()
+    return env
+
+
+@pytest.mark.parametrize("when, code, streamer, session", [
+    (datetime(2026, 12, 16, 12, 0, tzinfo=CT), "/ESZ6", "/ESZ26:XCME", date(2026, 12, 16)),
+    (datetime(2026, 12, 17, 18, 0, tzinfo=CT), "/ESZ6", "/ESZ26:XCME", date(2026, 12, 18)),
+    (datetime(2026, 12, 18, 10, 0, tzinfo=CT), "/ESZ6", "/ESZ26:XCME", date(2026, 12, 18)),
+    (datetime(2026, 12, 18, 17, 30, tzinfo=CT), "/ESH7", STREAMER, date(2026, 12, 21)),
+])
+def test_band_contract_follows_the_futures_session(monkeypatch, when, code,
+                                                   streamer, session):
+    env = _band_at(monkeypatch, when, streamer)
+    st = env.rt.subs._get("/ES")
+    assert st is not None and st.code == code
+    # price and options from the same Front: every held option is on it
+    assert st.contracts and {c.underlying for c in st.contracts} == {code}
+    kept = env.rt._fronts["/ES"]
+    assert kept[0] == session, "the front is kept per futures session"
+    assert kept[1].code == code
+
+
+def test_band_contract_on_a_date_away_from_expiry(monkeypatch):
+    """A sanity date far from any expiry (and on the spring DST change, which
+    the session dating ignores): Sunday 2027-03-14 18:00 is session 03-15,
+    front /ESH7. The recorded options do not reach March, so only the front
+    and its key are checked."""
+    env = _band_at(monkeypatch, datetime(2027, 3, 14, 18, 0, tzinfo=CT),
+                   STREAMER)
+    assert env.rt.subs._get("/ES").code == "/ESH7"
+    kept = env.rt._fronts["/ES"]
+    assert kept[0] == date(2027, 3, 15) and kept[1].code == "/ESH7"
+
+
+def test_the_calendar_midnight_does_not_roll_the_band(monkeypatch):
+    """Thu 23:59 -> Fri 00:01 of the expiry session: the same front, no new
+    instruments fetch."""
+    env = _band_at(monkeypatch, datetime(2026, 12, 17, 23, 59, tzinfo=CT),
+                   "/ESZ26:XCME")
+    fetches = []
+    orig = env.rt._get_instruments
+    env.rt._get_instruments = lambda s: fetches.append(s) or orig(s)
+    after = datetime(2026, 12, 18, 0, 1, tzinfo=CT)
+    env.rt._today = lambda: after.date()
+    env.rt._now_ct = lambda: after
+    env.rt.tick_once()
+    assert env.rt.subs._get("/ES").code == "/ESZ6"
+    assert fetches == []
