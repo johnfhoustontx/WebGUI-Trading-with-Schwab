@@ -439,7 +439,8 @@ def test_captured_is_the_second_book():
     # fourth (2026-11-10); captured stays second.
     snap = {"captured_perf": {"rows": [_CAP_ROW]}}
     assert [label for label, _n, _s in eod._books(snap)] == [
-        "Manual paper", "Captured signals", "Trade ideas", "Shadow ideas"]
+        "Manual paper", "Captured signals", "Trade ideas", "Shadow ideas",
+        "Vetted ideas"]
 
 
 def test_the_captured_book_reuses_the_shared_period_buckets():
@@ -1180,7 +1181,8 @@ def test_trade_ideas_is_third_book():
     snap = {"paper_trades": {"trades": [_manual(), _idea()]}}
     books = eod._books(snap)
     assert [label for label, _n, _s in books] == [
-        "Manual paper", "Captured signals", "Trade ideas", "Shadow ideas"]
+        "Manual paper", "Captured signals", "Trade ideas", "Shadow ideas",
+        "Vetted ideas"]
     label, norm, now_snap = books[2]
     assert [t["symbol"] for t in norm] == ["SPY"] and now_snap is None
     assert eod._book_slug("Trade ideas") == "trade"
@@ -1387,3 +1389,42 @@ def test_summary_has_a_shadow_idea_tile_apart_from_the_posted_ideas():
     assert "$90.00" in posted and "1 closed" in posted
     tile = html.split("Paper trades</div>", 1)[1].split("</div>", 1)[0]
     assert tile.endswith(">1"), tile
+
+
+# --- Vetted ideas: the fifth book and its section ---------------------------
+def _vetted(**kw):
+    return _idea(source="idea_vetted", **kw)
+
+
+def test_vetted_ideas_is_its_own_book_apart_from_shadow():
+    snap = {"paper_trades": {"trades": [
+        _manual(), _shadow(symbol="SHAD"), _vetted(symbol="VET")]}}
+    books = eod._books(snap)
+    label, norm, now_snap = books[4]
+    assert label == "Vetted ideas" and now_snap is None
+    assert [t["symbol"] for t in norm] == ["VET"]
+    assert [t["symbol"] for t in books[3][1]] == ["SHAD"]
+    assert eod._book_slug("Vetted ideas") == "vetted"
+
+
+def test_vetted_section_lists_only_vetted_rows():
+    trades = [_shadow(symbol="SHAD"), _vetted(symbol="VET")]
+    html = eod.idea_section({"trades": trades}, _TODAY, now=_NOW,
+                            source=eod.VETTED_SOURCE)
+    assert "VET" in html and "SHAD" not in html and "<th>Picked</th>" in html
+    empty = eod.idea_section({"trades": [_idea()]}, _TODAY, now=_NOW,
+                             source=eod.VETTED_SOURCE)
+    assert "No vetted ideas yet." in empty
+
+
+def test_detail_fragment_and_summary_show_vetted_rows():
+    snap = {"date": "2026-10-20", "paper_trades": {"trades": [
+        _shadow(symbol="SHAD", realized_pnl=10.0),
+        _vetted(symbol="VET", realized_pnl=40.0)]}}
+    html = eod.detail_fragment(snap, today=_TODAY)
+    assert 'href="#vetted-ideas"' in html and "Vetted ideas — performance" in html
+    section = html.split('id="vetted-ideas"', 1)[1]
+    assert "VET" in section and "SHAD" not in section
+    summary = eod.summary_fragment(snap, "/eod/detail", today=_TODAY)
+    tile = summary.split("Vetted idea P/L today", 1)[1].split("</div></div>", 1)[0]
+    assert "$40.00" in tile and "1 closed" in tile

@@ -418,7 +418,7 @@ def _summary_row(account, trades):
 
 
 def pnl_summary(trades):
-    """One row per account (My trades, Trade idea, SPY condor, Shadow idea), in
+    """One row per account (My trades, Trade idea, SPY condor, Shadow idea, Vetted idea), in
     that order, plus a Total row when there is more than one. PURE. An account
     with no trade on the ledger has no row; no trade at all is an empty list.
     Realized sums the closed (and expired) trades, Open P/L the open ones that

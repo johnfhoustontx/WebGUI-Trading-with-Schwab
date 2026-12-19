@@ -3459,7 +3459,8 @@ is not the hourly pick, it is booked into this ledger tagged <strong>Vetted idea
 <li><strong>The sector is recorded, not a veto.</strong> Its rule ships off.</li>
 <li><strong>Followed like an idea.</strong> The same 5-minute checks, target and stop. The weekly
   idea review, the site and the live-order banner never see it, and the EOD Report
-  shows it with the shadow ideas, apart from your trades.</li>
+  shows it as its own book, <strong>Vetted ideas</strong>, apart from the shadow ideas and your
+  trades.</li>
 <li><strong>The point</strong> is the comparison: after a few weeks
   <code>tools/idea_context_compare.py compare --backup &lt;copy of a backup&gt;</code> sets the vetted
   ideas' results beside the hourly ones. Whether vetting ever changes the posted idea
@@ -4964,12 +4965,12 @@ read, and the on/off switch are under Settings → Configuration → <em>Portfol
 <tr>
 <td><strong>Summary</strong></td>
 <td><code>/eod</code></td>
-<td>Headline tiles plus a Daily / Weekly (WTD) / MTD performance block <strong>per book</strong> — manual paper, captured signals (counted at one contract per signal) and trade ideas (while <strong>Book the posted ideas</strong> is on in Settings → Configuration, every idea the app posts is booked on the Paper Ledger and kept out of manual paper), and shadow ideas (booked after a scan, never posted). The <em>Paper trades</em> tile counts your own Ledger trades only; two more tiles show today's closed profit and the count closed for the trade ideas and for the shadow ideas.</td>
+<td>Headline tiles plus a Daily / Weekly (WTD) / MTD performance block <strong>per book</strong> — manual paper, captured signals (counted at one contract per signal) and trade ideas (while <strong>Book the posted ideas</strong> is on in Settings → Configuration, every idea the app posts is booked on the Paper Ledger and kept out of manual paper), shadow ideas (booked after a scan, never posted), and vetted ideas (the hourly pick with the market checked; kept apart from the shadow ideas). The <em>Paper trades</em> tile counts your own Ledger trades only; more tiles show today's closed profit and the count closed for the trade ideas, the shadow ideas and the vetted ideas.</td>
 </tr>
 <tr>
 <td><strong>Detailed</strong></td>
 <td><code>/eod/detail</code></td>
-<td>The same performance plus breakdowns by <strong>strategy</strong> (PCS / CCS / IC), by <strong>0-DTE vs swing</strong>, and by <strong>status</strong> (open / closed / expired), then the full trade (your own Ledger trades), scanner and captured tables, and a <strong>Trade ideas</strong> section: today's posted ideas (time posted, structure by name, grade, entry and exit with which way the money went, why it closed in words — <em>Target reached</em>, <em>Stopped out</em>, <em>Expired</em>, <em>Closed by hand</em> — time held in words such as <em>4 hours 6 minutes</em>, worst point in dollars and as a percent of maximum loss, result), ideas closed today that were posted earlier, and open ideas at their last mark, with closed profit for the day, week and month. Open trades' unrealized profit sits on its own line and is never added to those totals. A <strong>Shadow ideas</strong> section follows, with the same three tables for the shadow ideas (<em>Picked</em> in place of <em>Posted</em>).</td>
+<td>The same performance plus breakdowns by <strong>strategy</strong> (PCS / CCS / IC), by <strong>0-DTE vs swing</strong>, and by <strong>status</strong> (open / closed / expired), then the full trade (your own Ledger trades), scanner and captured tables, and a <strong>Trade ideas</strong> section: today's posted ideas (time posted, structure by name, grade, entry and exit with which way the money went, why it closed in words — <em>Target reached</em>, <em>Stopped out</em>, <em>Expired</em>, <em>Closed by hand</em> — time held in words such as <em>4 hours 6 minutes</em>, worst point in dollars and as a percent of maximum loss, result), ideas closed today that were posted earlier, and open ideas at their last mark, with closed profit for the day, week and month. Open trades' unrealized profit sits on its own line and is never added to those totals. A <strong>Shadow ideas</strong> section follows, with the same three tables for the shadow ideas (<em>Picked</em> in place of <em>Posted</em>), then a <strong>Vetted ideas</strong> section with the same three tables for the vetted ideas.</td>
 </tr>
 </tbody>
 </table>

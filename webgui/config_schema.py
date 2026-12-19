@@ -2330,7 +2330,9 @@ _PAPER = ConfigFile(
                 "Before a trade idea is picked, the market is read: regime, "
                 "sentiment state, the broad market and its breadth, the "
                 "opportunity board's trend, dealer positioning and flow alerts. "
-                "A candidate the market contradicts is vetoed. Each rule has its "
+                "A second, vetted picker drops the candidates the market "
+                "contradicts and books its pick in the Paper Ledger (Vetted idea) "
+                "when it differs; the hourly post is unchanged. Each rule has its "
                 "own switch; the sector rule ships off and only records.", (
             Field("idea_context.mode", "Check ideas against the market",
                   "shadow checks and records; off checks nothing.",
@@ -2371,10 +2373,10 @@ _PAPER = ConfigFile(
                   "Below this many readings the broad-market rule does not apply.",
                   kind="int", min=1, max=7, step=1),
             Field("idea_context.breadth_strong", "Strong breadth above",
-                  "Share of the market advancing; above this is strong.",
+                  "Share of NYSE volume in rising stocks; above this is strong.",
                   kind="float", min=0.5, max=1.0, step=0.01),
             Field("idea_context.breadth_weak", "Weak breadth below",
-                  "Share of the market advancing; below this is weak.",
+                  "Share of NYSE volume in rising stocks; below this is weak.",
                   kind="float", min=0.0, max=0.5, step=0.01),
             Field("idea_context.flow_window_min", "Flow look-back",
                   "How far back flow alerts are read.",

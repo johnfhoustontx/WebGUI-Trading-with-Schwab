@@ -2992,7 +2992,8 @@ is not the hourly pick, it is booked into this ledger tagged **Vetted idea**, in
 - **The sector is recorded, not a veto.** Its rule ships off.
 - **Followed like an idea.** The same 5-minute checks, target and stop. The weekly
   idea review, the site and the live-order banner never see it, and the EOD Report
-  shows it with the shadow ideas, apart from your trades.
+  shows it as its own book, **Vetted ideas**, apart from the shadow ideas and your
+  trades.
 - **The point** is the comparison: after a few weeks
   `tools/idea_context_compare.py compare --backup <copy of a backup>` sets the vetted
   ideas' results beside the hourly ones. Whether vetting ever changes the posted idea
@@ -4214,8 +4215,8 @@ An end-of-day rollup of the day's Options activity.
 
 | View | Route | Contents |
 |------|-------|----------|
-| **Summary** | `/eod` | Headline tiles plus a Daily / Weekly (WTD) / MTD performance block **per book** — manual paper, captured signals (counted at one contract per signal) and trade ideas (while **Book the posted ideas** is on in Settings → Configuration, every idea the app posts is booked on the Paper Ledger and kept out of manual paper), and shadow ideas (booked after a scan, never posted). The *Paper trades* tile counts your own Ledger trades only; two more tiles show today's closed profit and the count closed for the trade ideas and for the shadow ideas. |
-| **Detailed** | `/eod/detail` | The same performance plus breakdowns by **strategy** (PCS / CCS / IC), by **0-DTE vs swing**, and by **status** (open / closed / expired), then the full trade (your own Ledger trades), scanner and captured tables, and a **Trade ideas** section: today's posted ideas (time posted, structure by name, grade, entry and exit with which way the money went, why it closed in words — *Target reached*, *Stopped out*, *Expired*, *Closed by hand* — time held in words such as *4 hours 6 minutes*, worst point in dollars and as a percent of maximum loss, result), ideas closed today that were posted earlier, and open ideas at their last mark, with closed profit for the day, week and month. Open trades' unrealized profit sits on its own line and is never added to those totals. A **Shadow ideas** section follows, with the same three tables for the shadow ideas (*Picked* in place of *Posted*). |
+| **Summary** | `/eod` | Headline tiles plus a Daily / Weekly (WTD) / MTD performance block **per book** — manual paper, captured signals (counted at one contract per signal) and trade ideas (while **Book the posted ideas** is on in Settings → Configuration, every idea the app posts is booked on the Paper Ledger and kept out of manual paper), shadow ideas (booked after a scan, never posted), and vetted ideas (the hourly pick with the market checked; kept apart from the shadow ideas). The *Paper trades* tile counts your own Ledger trades only; more tiles show today's closed profit and the count closed for the trade ideas, the shadow ideas and the vetted ideas. |
+| **Detailed** | `/eod/detail` | The same performance plus breakdowns by **strategy** (PCS / CCS / IC), by **0-DTE vs swing**, and by **status** (open / closed / expired), then the full trade (your own Ledger trades), scanner and captured tables, and a **Trade ideas** section: today's posted ideas (time posted, structure by name, grade, entry and exit with which way the money went, why it closed in words — *Target reached*, *Stopped out*, *Expired*, *Closed by hand* — time held in words such as *4 hours 6 minutes*, worst point in dollars and as a percent of maximum loss, result), ideas closed today that were posted earlier, and open ideas at their last mark, with closed profit for the day, week and month. Open trades' unrealized profit sits on its own line and is never added to those totals. A **Shadow ideas** section follows, with the same three tables for the shadow ideas (*Picked* in place of *Posted*), then a **Vetted ideas** section with the same three tables for the vetted ideas. |
 
 Both views use a jump-link table of contents, and every section is collapsible —
 which keeps working in the exported file as well as in the app.

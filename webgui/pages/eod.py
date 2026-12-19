@@ -520,6 +520,11 @@ def _is_idea(trade) -> bool:
 #: after a scan, never posted. They are their own book here, beside the posted ideas.
 SHADOW_SOURCE = "idea_shadow"
 
+#: The vetted shadow ideas' ``source`` (``options_svc/idea_vetted.py``): the pick made
+#: with the market-context vetoes, booked only when it differs from the hourly's.
+#: Its own book here, never mixed into the shadow ideas' total.
+VETTED_SOURCE = "idea_vetted"
+
 
 def rows_of(trades, source) -> list:
     """The Ledger rows booked with ``source``, and nothing else."""
@@ -629,8 +634,9 @@ def idea_rows(trades, today, now=None, *, source="trade_idea") -> dict:
     ``posted_today`` (any state), ``closed_today_earlier`` (closed today, posted
     on an earlier day) and ``open`` (every open idea, at its last mark). ``now``
     is a naive Central datetime; an open row is held up to it. ``source`` picks
-    the book: the posted ideas, or ``SHADOW_SOURCE`` for the shadow picks (whose
-    ``idea_posted`` is the time the shadow picked it)."""
+    the book: the posted ideas, ``SHADOW_SOURCE`` for the shadow picks, or
+    ``VETTED_SOURCE`` for the vetted picks (whose ``idea_posted`` is the time the
+    shadow picked it)."""
     now = now or dt.datetime.now(_CT).replace(tzinfo=None)
     iso = today.isoformat()
     out = {"posted_today": [], "closed_today_earlier": [], "open": []}
@@ -664,6 +670,10 @@ _IDEA_WORDS = {
                     "today": "No shadow ideas picked today.",
                     "earlier": "No earlier shadow ideas closed today.",
                     "open": "No open shadow ideas."},
+    VETTED_SOURCE: {"when": "Picked", "none": "No vetted ideas yet.",
+                    "today": "No vetted ideas picked today.",
+                    "earlier": "No earlier vetted ideas closed today.",
+                    "open": "No open vetted ideas."},
 }
 
 
@@ -735,6 +745,14 @@ SHADOW_IDEAS_NOTE = (
     "Realized profit and the closed count include only trades that have closed."
 )
 
+VETTED_IDEAS_NOTE = (
+    "Every vetted idea: the pick made after dropping the candidates the market "
+    "contradicts, booked on the Paper Ledger and marked like a posted idea, but "
+    "only when it differs from the hourly pick (which a veto removed). It is never "
+    "posted and is its own book, never added to the shadow ideas. Realized profit "
+    "and the closed count include only trades that have closed."
+)
+
 
 # ----------------------------------------------------------------------------- #
 # Per-book performance (shared by summary + detail)
@@ -742,9 +760,9 @@ SHADOW_IDEAS_NOTE = (
 def _books(snap):
     """[(label, norm_trades, now_snapshot)] for each book.
 
-    Four of them: the manual paper book (the Ledger without its trade-idea
+    Five of them: the manual paper book (the Ledger without its trade-idea
     rows), the captured signals scored from 2026-09-01, the trade ideas booked
-    on the Ledger, and the shadow ideas booked beside them. All but the manual
+    on the Ledger, and the shadow ideas and the vetted ideas booked beside them. All but the manual
     book pass ``None`` for the snapshot because none has an account behind it -
     they are TRACKING books,
     and ``_book_now_line`` already renders nothing for an absent snapshot rather
@@ -755,6 +773,7 @@ def _books(snap):
     led = normalize_trades(manual, kind="ledger")
     idea_norm = normalize_trades(ideas, kind="ledger")
     shadow_norm = normalize_trades(rows_of(trades, SHADOW_SOURCE), kind="ledger")
+    vetted_norm = normalize_trades(rows_of(trades, VETTED_SOURCE), kind="ledger")
     cap = normalize_trades((snap.get("captured_perf") or {}).get("rows"),
                            kind="captured")
     return [
@@ -762,6 +781,7 @@ def _books(snap):
         ("Captured signals", cap, None),
         ("Trade ideas", idea_norm, None),
         ("Shadow ideas", shadow_norm, None),
+        ("Vetted ideas", vetted_norm, None),
     ]
 
 
@@ -814,6 +834,8 @@ def _performance_block(snap, today):
             body += f'<p class="book-note">{escape(TRADE_IDEAS_NOTE)}</p>'
         elif label == "Shadow ideas":
             body += f'<p class="book-note">{escape(SHADOW_IDEAS_NOTE)}</p>'
+        elif label == "Vetted ideas":
+            body += f'<p class="book-note">{escape(VETTED_IDEAS_NOTE)}</p>'
 
         sections.append(details_section(anchor, f"{label} — performance", body))
     return toc_entries, "".join(sections)
@@ -847,6 +869,7 @@ def detail_fragment(snap: dict, today=None) -> str:
         ("captured-closed", "Captured closed"),
         ("trade-ideas", "Trade ideas"),
         ("shadow-ideas", "Shadow ideas"),
+        ("vetted-ideas", "Vetted ideas"),
     ])
 
     parts = [
@@ -869,6 +892,9 @@ def detail_fragment(snap: dict, today=None) -> str:
         details_section("shadow-ideas", "Shadow ideas",
                         idea_section(snap.get("paper_trades"), today,
                                      source=SHADOW_SOURCE)),
+        details_section("vetted-ideas", "Vetted ideas",
+                        idea_section(snap.get("paper_trades"), today,
+                                     source=VETTED_SOURCE)),
         "</div>",
     ]
     return "".join(parts)
@@ -903,6 +929,7 @@ def summary_fragment(snap: dict, detail_href: str, today=None) -> str:
     books = {label: n for label, n, _s in _books(snap)}
     idea_day = period_buckets(books["Trade ideas"], today)["daily"]
     shadow_day = period_buckets(books["Shadow ideas"], today)["daily"]
+    vetted_day = period_buckets(books["Vetted ideas"], today)["daily"]
     tiles = "".join([
         _tile("Paper session P/L", _money(session_pnl), _pn_class(session_pnl)),
         _tile("Scanner signals", n_scan),
@@ -914,6 +941,9 @@ def summary_fragment(snap: dict, detail_href: str, today=None) -> str:
         _tile("Shadow idea P/L today",
               f'{_money(shadow_day["realized"])} · {shadow_day["closed"]} closed',
               _pn_class(shadow_day["realized"])),
+        _tile("Vetted idea P/L today",
+              f'{_money(vetted_day["realized"])} · {vetted_day["closed"]} closed',
+              _pn_class(vetted_day["realized"])),
     ])
     perf_toc, perf_html = _performance_block(snap, today)
     nav = toc(perf_toc + [("captured-closed", "Captured closed")])

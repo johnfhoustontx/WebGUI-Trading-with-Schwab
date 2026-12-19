@@ -745,6 +745,15 @@ def test_pnl_summary_never_reads_a_missing_figure_as_zero():
     assert row["_unrealized_class"] == paper.pnl_class(8.0)
 
 
+def test_pnl_summary_has_a_vetted_idea_row_after_the_shadow_idea():
+    vetted = {**SHADOW, "source": "idea_vetted"}
+    rows = paper.pnl_summary([_closed(SHADOW, "S1", 30.0), _closed(vetted, "V1", 20.0),
+                              _closed(TRADE, "T1", 10.0)])
+    assert [r["account"] for r in rows] == [
+        "My trades", "Shadow idea", "Vetted idea", "Total"]
+    assert rows[2]["realized"] == 20.0 and rows[-1]["realized"] == 60.0
+
+
 def test_pnl_summary_lists_only_the_accounts_on_the_ledger():
     trades = [_closed(TRADE, "T1", 10.0), _closed(SHADOW, "S1", 30.0)]
     assert [r["account"] for r in paper.pnl_summary(trades)] == [
