@@ -182,9 +182,9 @@ def _broad_market_opposes(idea, ctx, cfg, d):
             against += 1
         elif v == for_v:
             for_ += 1
-    min_rows = cfg.get("broad_min_rows")
-    against_min = cfg.get("broad_against_min")
-    if readable < min_rows:
+    min_rows = finite(cfg.get("broad_min_rows"))
+    against_min = finite(cfg.get("broad_against_min"))
+    if min_rows is None or against_min is None or readable < min_rows:
         return rule, _ABSENT, "", None
     fact = (f"Market read: {against} of {readable} readings against, "
             f"{for_} for a {_word(d)} idea")
@@ -200,9 +200,11 @@ def _breadth_opposes(idea, ctx, cfg, d):
     share = finite(ctx.get("prior_up_share"))
     if share is None or d == 0:
         return rule, _ABSENT, "", None
+    strong, weak = finite(cfg.get("breadth_strong")), finite(cfg.get("breadth_weak"))
+    if strong is None or weak is None:
+        return rule, _ABSENT, "", None
     fact = f"Breadth: {share * 100:.0f}% of NYSE volume rose yesterday"
-    if (d < 0 and share > cfg.get("breadth_strong")) or (
-            d > 0 and share < cfg.get("breadth_weak")):
+    if (d < 0 and share > strong) or (d > 0 and share < weak):
         return (rule, _FIRED,
                 f"Only {share * 100:.0f}% of NYSE volume rose yesterday, against "
                 f"this {_word(d)} idea" if d > 0 else
@@ -261,3 +263,182 @@ def layer_sector(idea, ctx, cfg) -> dict:
                 f"{_word(d)} idea")
         return _layer(cfg, [(rule, _FIRED, text)], tilts, facts)
     return _layer(cfg, [(rule, _PASS, "")], tilts, facts)
+
+
+# ------------------------------------------------------------------ board
+
+_TREND_AGAINST = {"strong_down": 1, "strong_up": -1}  # trend state -> idea side it opposes
+
+
+def _row(idea, ctx):
+    """The idea's Opportunity Board row, or None when it is missing or degraded."""
+    board = ctx.get("board") if isinstance(ctx, dict) else None
+    row = board.get(idea.get("symbol")) if isinstance(board, dict) else None
+    if not isinstance(row, dict) or row.get("gex_regime") == "na":
+        return None
+    return row
+
+
+def layer_board(idea, ctx, cfg) -> dict:
+    d = direction(idea)
+    rule = "board_trend_opposes"
+    row = _row(idea, ctx)
+    if row is None:
+        return _layer(cfg, [(rule, _ABSENT, "")])
+    tilts, facts = {}, []
+    trend = row.get("trend_state")
+    if isinstance(trend, str) and trend:
+        facts.append(f"Board trend for {idea.get('symbol')}: {trend.replace('_', ' ')}")
+    sig = row.get("signal")
+    if d != 0 and sig in ("buy", "sell"):
+        tilts["board_flow"] = d if sig == "buy" else -d
+        facts.append(f"Board flow signal for {idea.get('symbol')}: {sig}")
+    if d == 0 or not isinstance(trend, str) or not trend:
+        return _layer(cfg, [(rule, _ABSENT, "")], tilts, facts)
+    if _TREND_AGAINST.get(trend) == d:
+        text = (f"The board trend for {idea.get('symbol')} is "
+                f"{trend.replace('_', ' ')}, against this {_word(d)} idea")
+        return _layer(cfg, [(rule, _FIRED, text)], tilts, facts)
+    return _layer(cfg, [(rule, _PASS, "")], tilts, facts)
+
+
+# ----------------------------------------------------------------- dealer
+
+_LONG_PREMIUM = frozenset({"LONG_CALL", "LONG_PUT", "LONG_STRADDLE", "LONG_STRANGLE",
+                           "CALL_BACKSPREAD", "PUT_BACKSPREAD"})
+_RANGE = frozenset({"BUTTERFLY_CALL", "BUTTERFLY_PUT", "IRON_BUTTERFLY",
+                    "CONDOR_CALL", "CONDOR_PUT", "IC"})
+
+
+def _breakeven_fact(idea, row, d) -> str | None:
+    bes = idea.get("breakevens")
+    if d == 0 or not isinstance(bes, (list, tuple)):
+        return None
+    vals = [v for v in (finite(b) for b in bes) if v is not None]
+    if not vals:
+        return None
+    if d > 0:
+        wall, be = finite(row.get("call_wall")), max(vals)
+        if wall is not None and be > wall:
+            return (f"Highest breakeven {be:.2f} is above the call wall {wall:.2f}")
+    else:
+        wall, be = finite(row.get("put_wall")), min(vals)
+        if wall is not None and be < wall:
+            return (f"Lowest breakeven {be:.2f} is below the put wall {wall:.2f}")
+    return None
+
+
+def layer_dealer(idea, ctx, cfg) -> dict:
+    d = direction(idea)
+    rule = "short_premium_below_flip"
+    row = _row(idea, ctx)
+    regime = row.get("gex_regime") if row else None
+    if regime not in ("above", "below"):
+        return _layer(cfg, [(rule, _ABSENT, "")])
+    tilts = {}
+    facts = [f"Dealer positioning for {idea.get('symbol')}: {regime} the gamma flip"]
+    typ = idea.get("type")
+    if typ in _LONG_PREMIUM:
+        tilts["dealer_fit"] = 1 if regime == "below" else -1
+    elif typ in _RANGE:
+        tilts["dealer_fit"] = 1 if regime == "above" else -1
+    be = _breakeven_fact(idea, row, d)
+    if be:
+        facts.append(be)
+    sells = sells_premium(idea)
+    if sells is None:
+        return _layer(cfg, [(rule, _ABSENT, "")], tilts, facts)
+    if regime == "below" and sells:
+        text = (f"{idea.get('symbol')} is below the gamma flip and this idea sells "
+                f"premium")
+        return _layer(cfg, [(rule, _FIRED, text)], tilts, facts)
+    return _layer(cfg, [(rule, _PASS, "")], tilts, facts)
+
+
+# ------------------------------------------------------------------- flow
+
+def alert_direction(alert, sides, share) -> int | None:
+    """+1 when an alert reads bullish, -1 bearish, None when it reads neither.
+
+    A crossover names its side. A uoa / big_delta reads from the polled bought /
+    sold tally (unlabelled volume counts in the total, so it can only dilute):
+    bought calls and sold puts are bullish, sold calls and bought puts bearish.
+    A hiro_* alert, a quiet one, or any other type is no reading."""
+    if not isinstance(alert, dict) or alert.get("quiet") is True:
+        return None
+    typ, side = alert.get("type"), alert.get("side")
+    if typ == "crossover":
+        return {"calls_over": 1, "puts_over": -1}.get(side)
+    if typ not in ("uoa", "big_delta") or side not in ("call", "put"):
+        return None
+    entry = sides.get(alert.get("alert_id")) if isinstance(sides, dict) else None
+    poll = entry.get("poll") if isinstance(entry, dict) else None
+    if not isinstance(poll, dict):
+        return None
+    bought, sold = finite(poll.get("bought")), finite(poll.get("sold"))
+    unl, share = finite(poll.get("unlabelled")), finite(share)
+    if bought is None or sold is None or share is None:
+        return None
+    total = bought + sold + (0.0 if unl is None else unl)
+    if total <= 0:
+        return None
+    call = 1 if side == "call" else -1
+    if bought / total > share:
+        return call
+    if sold / total > share:
+        return -call
+    return None
+
+
+def layer_flow(idea, ctx, cfg) -> dict:
+    d = direction(idea)
+    rule = "flow_opposes"
+    ctx = ctx if isinstance(ctx, dict) else {}
+    alerts = ctx.get("alerts")
+    mine = alerts.get(idea.get("symbol")) if isinstance(alerts, dict) else None
+    sides = ctx.get("sides")
+    veto_min, share = finite(cfg.get("flow_veto_min")), cfg.get("flow_side_share")
+    if d == 0 or not isinstance(mine, list) or veto_min is None:
+        return _layer(cfg, [(rule, _ABSENT, "")])
+    against = for_ = 0
+    for a in mine:
+        r = alert_direction(a, sides, share)
+        if r is None:
+            continue
+        if r == d:
+            for_ += 1
+        else:
+            against += 1
+    if against + for_ == 0:
+        return _layer(cfg, [(rule, _ABSENT, "")])
+    tilts = {"flow_for": 0 if for_ == against else (1 if for_ > against else -1)}
+    facts = [f"Flow alerts for {idea.get('symbol')}: {for_} for, {against} against a "
+             f"{_word(d)} idea"]
+    if against >= veto_min and for_ == 0:
+        text = (f"{against} flow alerts on {idea.get('symbol')} are against this "
+                f"{_word(d)} idea and none for it")
+        return _layer(cfg, [(rule, _FIRED, text)], tilts, facts)
+    return _layer(cfg, [(rule, _PASS, "")], tilts, facts)
+
+
+# ---------------------------------------------------------------- verdict
+
+_LAYER_FNS = {"backdrop": layer_backdrop, "broad": layer_broad, "sector": layer_sector,
+              "board": layer_board, "dealer": layer_dealer, "flow": layer_flow}
+
+
+def verdict(idea, ctx, cfg) -> dict:
+    """All six layers folded into one answer. ``vetoed`` is true only when a
+    switched-on rule fired; ``fired`` also lists switched-off rules, recorded."""
+    layers, fired, vetoes, tilts, facts = {}, [], [], {}, []
+    for name in LAYERS:
+        out = _LAYER_FNS[name](idea, ctx, cfg)
+        layers[name] = out["state"]
+        for f in out["fired"]:
+            fired.append(f)
+            if _switched_on(cfg, f["rule"]):
+                vetoes.append(f)
+        tilts.update(out["tilts"])
+        facts.extend(out["facts"])
+    return {"vetoed": bool(vetoes), "vetoes": vetoes, "fired": fired,
+            "layers": layers, "tilts": tilts, "facts": facts}
