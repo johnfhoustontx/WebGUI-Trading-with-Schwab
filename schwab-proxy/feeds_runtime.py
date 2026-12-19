@@ -91,8 +91,9 @@ def _floor1(value, default):
 
 
 def _band_roll_days():
-    """``[futures] band_roll_days``: futures-session days before expiry the
-    BAND's front contract rolls (0: at the end of the expiry session, 17:00
+    """``[futures] band_roll_days``: calendar days before expiry, measured on
+    the futures session date (weekends and holidays not skipped), the BAND's
+    front contract rolls (0: at the end of the expiry session, 17:00
     Central on the expiry day), held to 0..30. Not the Macro Board's
     ``roll_days_before_expiry``: the window's options sit on the expiring
     contract until it expires."""

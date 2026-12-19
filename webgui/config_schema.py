@@ -3393,9 +3393,10 @@ _FEEDS = ConfigFile(
                   "sent something within this long; past it the answer is a "
                   "refusal, never an old chain.", **_SEC, max=3600),
             Field("futures.band_roll_days", "Move the held strikes to the next contract",
-                  "Futures sessions before the front contract expires, "
-                  "counted on the session date (a session starts at 17:00 "
-                  "Central). 0 keeps the expiring contract through its whole "
+                  "Calendar days before the front contract expires, "
+                  "measured on the futures session date (a session starts "
+                  "at 17:00 Central; weekends and holidays are not skipped). "
+                  "0 keeps the expiring contract through its whole "
                   "expiry session and moves them at 17:00 on the expiry day, "
                   "because the week's options belong to the expiring "
                   "contract until then. The Macro Board tiles keep their own "

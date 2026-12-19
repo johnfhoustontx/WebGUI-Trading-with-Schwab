@@ -1988,7 +1988,7 @@ the future silent for <code>stale_sec</code> (60) the proxy answers <strong>503<
 <tbody>
 <tr>
 <td>Contract</td>
-<td>the <strong>front month</strong> by expiration date, chosen per FUTURES SESSION (<code>market_calendar.futures_session_date</code>, which moves at 17:00 CT), not per calendar day: a contract is kept while its expiry is on or after the session date less <code>[futures] band_roll_days</code> (0), so the expiring contract holds the band for its whole expiry session (Thursday 17:00 → Friday 16:00) and the band rolls at the next session's start (Friday 17:00); N &gt; 0 rolls N session dates earlier (the Macro Board's tiles roll 8 calendar days earlier, <code>symbols.toml</code>); multiplier <strong>50</strong> for /ES and <strong>20</strong> for /NQ (an equity option is 100)</td>
+<td>the <strong>front month</strong> by expiration date, chosen per FUTURES SESSION (<code>market_calendar.futures_session_date</code>, which moves at 17:00 CT), not per calendar day: a contract is kept while its expiry is on or after the session date less <code>[futures] band_roll_days</code> (0), so the expiring contract holds the band for its whole expiry session (Thursday 17:00 → Friday 16:00) and the band rolls at the next session's start (Friday 17:00); N &gt; 0 rolls N calendar days before expiry, measured on the futures session date (weekends and holidays are not skipped) (the Macro Board's tiles roll 8 calendar days earlier, <code>symbols.toml</code>); multiplier <strong>50</strong> for /ES and <strong>20</strong> for /NQ (an equity option is 100)</td>
 </tr>
 <tr>
 <td>Strikes held</td>

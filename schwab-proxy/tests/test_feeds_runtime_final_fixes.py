@@ -255,3 +255,19 @@ def test_the_calendar_midnight_does_not_roll_the_band(monkeypatch):
     env.rt.tick_once()
     assert env.rt.subs._get("/ES").code == "/ESZ6"
     assert fetches == []
+
+
+def test_known_limit_expiry_day_hour_after_settle_is_refused(monkeypatch):
+    """The documented known-limit hour, pinned at the shipped band_roll_days 0:
+    on the quarterly expiry session after ``settle_time`` (Fri 2026-12-18
+    15:30 CT) the /ESZ6 band holds no options, so /ES is refused with a plain
+    503 reason. Changing that hour must be a deliberate change to this test."""
+    import market_store as ms
+    env = _band_at(monkeypatch, datetime(2026, 12, 18, 15, 30, tzinfo=CT),
+                   "/ESZ26:XCME")
+    assert env.rt.subs._get("/ES").code == "/ESZ6"
+    with pytest.raises(ms.UpstreamError) as exc:
+        env.rt.chains({"symbol": "/ES", "contractType": "ALL",
+                       "range": "ALL"}, "t", None)
+    assert exc.value.status_code == 503
+    assert exc.value.detail["reason"].startswith("not warm")

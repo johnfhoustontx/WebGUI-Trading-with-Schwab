@@ -842,7 +842,8 @@ accelerate price.
   last picture it built, as it stood when the future last traded, and names its
   session in that note when it is not the current one. While the future IS
   trading, a gap in its feed leaves the page blank rather than showing an older
-  picture. If the app's cache has been cleared the page stays blank until the
+  picture; at each session start (17:00, and the Sunday open) the page can be
+  blank for up to one overnight interval until the new session's first reading. If the app's cache has been cleared the page stays blank until the
   future trades again. A
   future has no flow, premium, open-interest change or expiry term data, so the
   panels built on those say so instead of showing zeros, and there is no

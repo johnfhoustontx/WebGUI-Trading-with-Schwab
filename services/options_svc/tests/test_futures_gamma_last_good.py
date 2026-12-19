@@ -191,3 +191,17 @@ def test_refresh_gamma_in_session_with_a_refused_chain_is_blank(env):
     handlers.refresh_gamma(bus, "/ES")
     assert _main(bus)["views"] == {}
     assert _kept(bus)["futures_session"] == "2026-12-18"
+
+
+def test_known_limit_expiry_day_hour_after_settle_has_no_stand_in():
+    """The documented known-limit hour: Fri 2026-12-18 15:30 CT, after
+    ``settle_time`` on the quarterly expiry session, the proxy refuses /ES.
+    It is inside the Globex window, so no last good stands in: the page is
+    blank until the 16:00 halt."""
+    reset_fake_bus()
+    bus = Bus(fake=True)
+    seeded = _seed_last_good(bus)
+    got = handlers._futures_last_good(bus, "/ES", {"symbol": "/ES", "views": {}},
+                                      now=FRI_1530)
+    assert got["views"] == {}
+    assert _kept(bus) == seeded
