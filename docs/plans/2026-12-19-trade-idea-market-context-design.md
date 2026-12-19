@@ -130,6 +130,42 @@ direction rule; only the dealer layer speaks to it.
   disagreed with the committed regime before), veto a premium-selling idea
   (position vega < 0, the same sign test as `vol_gate`).
 
+**1b. Broad market (added 2026-12-19 at the operator's request)**
+- *Veto `broad_market_opposes`*: the Desk's Market read (`cache:market:read`,
+  seven rows, each `tailwind` / `headwind` / `neutral` / `none` for stocks, with
+  a `tally`) is strongly against the idea: at least `broad_against_min` (4) rows
+  against its direction and at most 1 for it. `none` rows count for neither;
+  fewer than `broad_min_rows` (4) readable rows = `absent`. A view from another
+  day is `absent`.
+- *Veto `breadth_opposes`*: the PRIOR session's NYSE up-volume share
+  (`shared/data/breadth.db`, series `nyse_up_share`) above `breadth_strong`
+  (0.60) vetoes a bearish idea, below `breadth_weak` (0.40) a bullish one.
+  Exploratory support: bearish ideas after a >60% up-volume day made −0.05 R,
+  51% win (115 trades, 10 days), against +0.25 R / +0.13 R after middling and
+  weak days.
+- ⚠ The whole sample (2026-10-21 to 12-17) is one mostly falling market: SPY sat
+  below its 20-day average on 36 of the 41 entry days. A broad-market rule is
+  judged here on one regime only; the replay must say so in its write-up.
+
+**1c. Sector performance (added 2026-12-19 at the operator's request)**
+- The stock's sector: `shared.sectors.sector_of`; an `INDEX` or unmapped symbol
+  is `absent`. Readings: the sector's day move and its industries
+  (`cache:sentiment:sectors`), its rotation quadrant (`cache:sentiment:rotation`)
+  and its sector-level momentum percentile (`cache:sentiment:momentum`).
+  ⚠ The Sector & Industry page and Sector Rotation can disagree (different
+  quantities on different scales, CLAUDE.md); each is recorded as its own
+  reading, never merged into one verdict.
+- Exploratory: the intuitive rule ran BACKWARDS on the backup. Bearish ideas in
+  a sector LAGGING SPY over 5 days made +0.06 R (161 trades, 37 days) against
+  +0.16 R in a LEADING sector (110, 30); after a sector's down day +0.06 R
+  against +0.17 R after an up day. A "sector must agree" veto would have removed
+  the better trades.
+- **The sector is RECORDED ONLY (the operator's decision, 2026-12-19).** The
+  readings are recorded on every candidate as tilts; the veto rule
+  `sector_opposes` is built, evaluated and recorded, but ships OFF, until the
+  replay says which way the sector actually cuts. Turning it on is a later,
+  separate decision.
+
 **2. Stock from the Opportunity Board (`cache:options:matrix`, the symbol's row)**
 - A row whose `gex_regime` is `"na"` is a degraded row (`matrix.py:479-510`):
   its `trend_state: "flat"` and `signal: "neutral"` are placeholders, so the
@@ -224,9 +260,13 @@ A slot where every candidate is vetoed books nothing and says so.
 
 `mode` (`shadow` / `off`), and per rule an on/off switch: `regime_opposes`,
 `state_leans_against`, `stressed_no_short_premium`, `board_trend_opposes`,
-`short_premium_below_flip`, `flow_opposes`; plus `flow_window_min` (60),
-`flow_veto_min` (2), the momentum thirds (33 / 67). All on in shadow: the store
-records each layer separately, so they are measured apart even while combined.
+`short_premium_below_flip`, `flow_opposes`, `broad_market_opposes`,
+`breadth_opposes`, `sector_opposes`; plus `broad_against_min` (4),
+`broad_min_rows` (4), `breadth_strong` (0.60), `breadth_weak` (0.40),
+`flow_window_min` (60),
+`flow_veto_min` (2), the momentum thirds (33 / 67). All on in shadow except `sector_opposes` (see
+1c): the store records each layer separately, so they are measured apart even
+while combined, and a rule that is off is still evaluated and recorded.
 A later "live" mode that makes the hourly post use the vetoes is a separate
 operator decision, not in this build.
 
@@ -240,7 +280,8 @@ operator decision, not in this build.
 
 Before the shadow runs, the same tool's **replay** mode reconstructs the
 backdrop and flow layers for the posted ideas since 2026-10-21 from the backups
-(`market_state.db`, `momentum.db`, `sentiment_intraday.db` / `regime_intraday`,
+(`market_state.db`, `momentum.db` (its `daily_bars` hold the sector ETFs and
+SPY), `breadth.db`, `sentiment_intraday.db` / `regime_intraday`,
 `alert_log.db`) and the board and dealer layers where `gex_history` /
 `gex_archive` still hold the session. Its result sets the shipped thresholds and
 can drop a layer before it is built further. It is written up unedited in
