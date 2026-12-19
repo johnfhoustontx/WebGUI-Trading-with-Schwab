@@ -178,20 +178,33 @@ def _context(st, sym, prior, entry_ts, window_min):
 
 def replay(backup_dir, cfg):
     """One row per closed idea trade: ``trade_id, entry_day, R, verdict`` (plus
-    ``absent``, the rules whose own inputs were missing)."""
+    ``absent``, the rules whose own inputs were missing). A shadow copy of a posted
+    idea is counted once: see ``replay_counted``."""
+    return replay_counted(backup_dir, cfg)[0]
+
+
+def replay_counted(backup_dir, cfg):
+    """``(rows, dropped)``: ``dropped`` counts ``idea_shadow`` rows removed because a
+    ``trade_idea`` row has the same symbol, strategy, expiration and entry day (the
+    same trade booked twice); the ``trade_idea`` copy is the one kept."""
     st = _Stores(backup_dir)
     conn = st.trades
     q = ("SELECT trade_id, symbol, strategy, entry_time, realized_pnl, max_loss_total, "
-         "entry_vega, source FROM trades WHERE source IN (%s) AND UPPER(status) != 'OPEN'"
+         "entry_vega, source, expiration FROM trades WHERE source IN (%s) AND UPPER(status) != 'OPEN'"
          % ",".join("?" * len(SOURCES)))
     sessions = sorted(set(st.state) | set(st.up))
     window = cfg.get("flow_window_min", 60)
     out = []
-    for tid, sym, strat, et, pnl, loss, vega, _src in _rows(conn, q, SOURCES):
+    fetched = [x for x in _rows(conn, q, SOURCES)
+               if r_multiple(x[4], x[5]) is not None and x[3]]
+    posted = {(x[1], x[2], x[8], x[3][:10]) for x in fetched if x[7] == "trade_idea"}
+    dropped = 0
+    for tid, sym, strat, et, pnl, loss, vega, _src, exp in fetched:
         r = r_multiple(pnl, loss)
-        if r is None or not et:
-            continue
         day = et[:10]
+        if _src == "idea_shadow" and (sym, strat, exp, day) in posted:
+            dropped += 1
+            continue
         entry_ts = datetime.fromisoformat(et).timestamp()
         prior = prior_session(sessions, day)
         ctx = _context(st, sym, prior, entry_ts, window)
@@ -205,8 +218,9 @@ def replay(backup_dir, cfg):
             if v["layers"][layer] == "absent" or (judge is not None and not judge(ctx, d)):
                 absent.add(rule)
         out.append({"trade_id": tid, "entry_day": day, "R": r, "verdict": v,
-                    "absent": absent, "symbol": sym, "source": _src})
-    return out
+                    "absent": absent, "symbol": sym, "source": _src,
+                    "bias": idea["bias"]})
+    return out, dropped
 
 
 def _state(row, rule):
@@ -253,11 +267,12 @@ def spy_below_average(backup_dir, days, window=20):
     return below, known
 
 
-def render(rows, cfg, backup_dir):
+def render(rows, cfg, backup_dir, dropped=0):
     days = sorted({r["entry_day"] for r in rows})
     below, known = spy_below_average(backup_dir, days)
     lines = ["# Idea context replay", "",
-             f"Trades: {len(rows)} closed ideas, entry days {days[0] if days else '-'} to "
+             f"Trades: {len(rows)} distinct closed ideas ({dropped} `idea_shadow` duplicates of a "
+             f"posted `trade_idea` removed: same symbol, strategy, expiration and entry day), entry days {days[0] if days else '-'} to "
              f"{days[-1] if days else '-'} ({len(days)} days).", "",
              f"SPY (prior session) was below its 20-day average on {below} of {known} "
              f"readable entry days, so every rule is judged in one market regime.", "",
@@ -281,6 +296,14 @@ def render(rows, cfg, backup_dir):
         s = _stats(grp)
         lines.append(f"| {name} | {s['n']} | {s['days']} | {_cell(s['mean_r'], '+.3f')} | "
                      f"{_cell(s['win_pct'], '.0f')} | {_cell(s['t_day'], '+.2f')} |")
+    bear_v = [r for r in vet if r["bias"] == "bearish"]
+    bear_k = [r for r in keep if r["bias"] == "bearish"]
+    lines += ["", "| bearish ideas only | n | days | mean R | win % | t (day) |",
+              "|---|---:|---:|---:|---:|---:|"]
+    for name, grp in (("vetoed", bear_v), ("kept", bear_k)):
+        s = _stats(grp)
+        lines.append(f"| {name} | {s['n']} | {s['days']} | {_cell(s['mean_r'], '+.3f')} | "
+                     f"{_cell(s['win_pct'], '.0f')} | {_cell(s['t_day'], '+.2f')} |")
     return "\n".join(lines)
 
 
@@ -291,8 +314,8 @@ def main(argv=None):
     rp.add_argument("--backup", required=True, help="a directory laid out like a backup")
     args = ap.parse_args(argv)
     cfg = paper_limits.idea_context()
-    rows = replay(args.backup, cfg)
-    print(render(rows, cfg, args.backup))
+    rows, dropped = replay_counted(args.backup, cfg)
+    print(render(rows, cfg, args.backup, dropped))
     return 0
 
 

@@ -8,7 +8,7 @@ from shared import paper_limits
 from tools import idea_context_compare as C
 
 TRADE_COLS = ("trade_id TEXT, status TEXT, symbol TEXT, strategy TEXT, entry_time TEXT, "
-              "realized_pnl REAL, max_loss_total REAL, entry_vega REAL, source TEXT")
+              "realized_pnl REAL, max_loss_total REAL, entry_vega REAL, source TEXT, expiration TEXT")
 
 
 def _db(path: Path, ddl: str, rows=(), table=None):
@@ -26,7 +26,7 @@ def _backup(tmp_path, trades):
     root = tmp_path / "bk"
     p = root / "options-scanner/data/trades.db"
     _db(p, f"CREATE TABLE trades ({TRADE_COLS})",
-        [("INSERT INTO trades VALUES (?,?,?,?,?,?,?,?,?)", t) for t in trades])
+        [("INSERT INTO trades VALUES (?,?,?,?,?,?,?,?,?,?)", t) for t in trades])
     _db(root / "sentiment-dashboard/data/market_state.db",
         "CREATE TABLE market_state (date TEXT PRIMARY KEY, committed_state TEXT)",
         [("INSERT INTO market_state VALUES (?,?)", ("2026-11-02", "lack_of_bullishness")),
@@ -94,11 +94,11 @@ def test_t_day_needs_three_days():
 def test_unreconstructible_layers_absent(tmp_path):
     bk = _backup(tmp_path, [
         ("t1", "CLOSED", "AAPL", "BEAR_PUT", "2026-11-03T09:35:00-06:00", 50.0, 100.0, None,
-         "trade_idea"),
+         "trade_idea", "2026-11-06"),
         ("t2", "OPEN", "AAPL", "BEAR_PUT", "2026-11-03T09:35:00-06:00", None, 100.0, None,
-         "trade_idea"),
+         "trade_idea", "2026-11-06"),
         ("t3", "CLOSED", "AAPL", "BEAR_PUT", "2026-11-03T09:35:00-06:00", 5.0, 100.0, None,
-         "daily_condor")])
+         "daily_condor", "2026-11-06")])
     rows = C.replay(bk, paper_limits.idea_context())
     assert [r["trade_id"] for r in rows] == ["t1"]       # closed idea rows only
     r = rows[0]
@@ -121,6 +121,18 @@ def test_sector_opposes_uses_the_prior_sessions_move(tmp_path):
     # the XLK bar for 11-02 is -2%: against a bullish idea it fires
     bk = _backup(tmp_path, [
         ("t1", "CLOSED", "AAPL", "BULL_CALL", "2026-11-03T09:35:00-06:00", -20.0, 100.0, None,
-         "idea_shadow")])
+         "idea_shadow", "2026-11-06")])
     r = C.replay(bk, paper_limits.idea_context())[0]
     assert [f["rule"] for f in r["verdict"]["fired"]].count("sector_opposes") == 1
+
+
+def test_a_shadow_copy_of_a_posted_idea_is_counted_once(tmp_path):
+    same = ("AAPL", "BEAR_PUT", "2026-11-03T09:35:00-06:00", 50.0, 100.0, None)
+    bk = _backup(tmp_path, [
+        ("shadow", "CLOSED", *same, "idea_shadow", "2026-11-06"),
+        ("posted", "CLOSED", *same, "trade_idea", "2026-11-06"),
+        ("other", "CLOSED", "AAPL", "BEAR_PUT", "2026-11-03T09:35:00-06:00", 5.0, 100.0,
+         None, "idea_shadow", "2026-11-13")])
+    rows, dropped = C.replay_counted(bk, paper_limits.idea_context())
+    assert dropped == 1
+    assert sorted(r["trade_id"] for r in rows) == ["other", "posted"]
