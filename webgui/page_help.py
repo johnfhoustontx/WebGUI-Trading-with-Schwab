@@ -2273,13 +2273,15 @@ A live grid of macro tickers, grouped into framed panels by category.
 An end-of-day summary of the day's options activity and paper trading.
 
 - **Summary tiles** plus per-section tables (scanner, captured, paper).
-- **Four books, each with its own Daily / Weekly / MTD table:** your **Manual
-  paper** trades, the **Captured signals**, the **Trade ideas** and the **Shadow
-  ideas**. While **Book the posted ideas** is on (Settings -> Configuration), every
+- **Five books, each with its own Daily / Weekly / MTD table:** your **Manual
+  paper** trades, the **Captured signals**, the **Trade ideas**, the **Shadow
+  ideas** and the **Vetted ideas**. While **Book the posted ideas** is on (Settings -> Configuration), every
   idea the app posts is booked on the Paper Ledger and tagged, and it is counted in
   its own book, never in Manual paper. The shadow ideas (picked after a scan,
-  never posted) are a book of their own too. A tile each shows today's idea profit
-  and how many closed.
+  never posted) and the vetted ideas (the pick made after dropping the trades the
+  market contradicts, booked only when it differs from the hourly's) are books of
+  their own too. A tile each for the trade, shadow and vetted ideas shows today's
+  idea profit and how many closed.
 - **Detail → Trade ideas** lists the ideas posted today (when, structure, grade,
   entry, exit, why it closed, how long it was held, the worst point it reached in
   dollars and as a share of its maximum loss, and the result), the ones closed today

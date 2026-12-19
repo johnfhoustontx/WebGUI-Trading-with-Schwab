@@ -48,8 +48,6 @@ def decide(ideas, hourly_pick, posted_before, state, ctx, cfg, *, grades, max_ri
     # different trade booked with no veto behind it.
     kept = [i for i in unvetoed
             if (key := idea_shadow.trade_key(i)) == hourly_key or key not in done]
-    pick = trade_idea.pick_within_risk(kept, posted_before, grades=grades,
-                                       max_risk=max_risk)[0]
 
     def verdict_of(target):
         if target is None:
@@ -58,6 +56,16 @@ def decide(ideas, hourly_pick, posted_before, state, ctx, cfg, *, grades, max_ri
             if i is target:
                 return v
         return idea_context.verdict(target, ctx, cfg)
+
+    # The hourly's own trade (which may be a risk-cap substitute for a set-aside
+    # first choice) that passed every rule IS the vetted pick: re-ranking `kept`
+    # could put a different trade first. Only a vetoed hourly pick is replaced.
+    hourly_verdict = verdict_of(hourly_pick)
+    if hourly_pick is not None and not hourly_verdict["vetoed"]:
+        pick = hourly_pick
+    else:
+        pick = trade_idea.pick_within_risk(kept, posted_before, grades=grades,
+                                           max_risk=max_risk)[0]
 
     if pick is not None:
         same = (hourly_pick is not None
@@ -68,7 +76,7 @@ def decide(ideas, hourly_pick, posted_before, state, ctx, cfg, *, grades, max_ri
     else:
         reason = "already booked" if unvetoed else "all vetoed"
     return {"pick": pick, "reason": reason,
-            "hourly_verdict": verdict_of(hourly_pick),
+            "hourly_verdict": hourly_verdict,
             "pick_verdict": verdict_of(pick),
             "veto_counts": _counts(verdicts, "vetoes"),
             "fired_counts": _counts(verdicts, "fired"),

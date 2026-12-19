@@ -2,7 +2,7 @@
 hourly's own rules."""
 import copy
 
-from services.options_svc import idea_shadow, idea_vetted as V, trade_idea
+from services.options_svc import idea_context, idea_shadow, idea_vetted as V, trade_idea
 from shared import paper_limits
 
 GRADES = ("Strong", "Good")
@@ -103,6 +103,24 @@ def test_hourly_pick_is_never_excluded_by_done():
     assert hourly2["id"] == "x"
     assert second["reason"] == "same as hourly"
     assert second["pick"] is hourly2
+
+
+def test_unvetoed_hourly_swap_pick_is_kept(monkeypatch):
+    """The hourly sets aside its over-cap first choice F for a same-symbol S that
+    fits. F is vetoed, S is not: S passed every rule, so it IS the vetted pick."""
+    real = idea_context.verdict
+
+    def only_f_vetoed(i, ctx, cfg):
+        return dict(real(i, {}, cfg), vetoed=i["id"] == "f")
+    monkeypatch.setattr(idea_context, "verdict", only_f_vetoed)
+    f = idea("f", symbol="SPY", score=95, strike=500.0)
+    f["max_loss"] = 900.0
+    g = idea("g", symbol="QQQ", score=90, strike=400.0)
+    s = idea("s", symbol="SPY", score=70, strike=501.0)
+    hourly, out = run([f, g, s])
+    assert hourly["id"] == "s"
+    assert out["pick"] is hourly and out["reason"] == "same as hourly"
+    assert out["hourly_verdict"]["vetoed"] is False
 
 
 def test_all_vetoed_still_all_vetoed_with_done_state():

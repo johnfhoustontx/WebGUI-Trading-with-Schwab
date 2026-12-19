@@ -156,7 +156,7 @@ mode = "shadow"
 # that must have a reading before the rule applies (1 to 7).
 broad_against_min = 4
 broad_min_rows = 4
-# Breadth share: above breadth_strong is strong, below breadth_weak is weak.
+# Breadth share (the PRIOR session's NYSE up-volume): above breadth_strong is strong, below breadth_weak is weak.
 breadth_strong = 0.60
 breadth_weak = 0.40
 # Flow alerts: the look-back in minutes (5 to 390), the fewest opposing alerts

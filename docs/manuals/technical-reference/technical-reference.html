@@ -8396,14 +8396,15 @@ candidate the market contradicts. The nine rules are <code>regime_opposes</code>
 <code>short_premium_below_flip</code> and <code>flow_opposes</code>; each has its own switch under
 <code>[idea_context.rules]</code>. <code>sector_opposes</code> ships off: the sector is recorded with the
 idea and is never a veto. A rule with no reading is <code>absent</code>, never a pass, and
-never vetoes. The thresholds (<code>broad_against_min</code>, <code>breadth_strong</code>, <code>flow_window_min</code>
+never vetoes. <code>breadth_opposes</code> reads the PRIOR session's NYSE up-volume share, not
+today's. The thresholds (<code>broad_against_min</code>, <code>breadth_strong</code>, <code>flow_window_min</code>
 and the rest) are in config. The best candidate left is the vetted pick. It is
 booked with <code>idea_ledger.book(idea, now, source="idea_vetted")</code>, notes <code>Vetted idea</code>,
 only when it differs from the hourly's pick, so the two books never hold the same
 trade. It is self-managed like a shadow idea (<code>SELF_MANAGED_SOURCES</code>), never posted,
 and counted as measured by <code>/eod</code> and the Symbol page. <code>mode = "shadow"</code> checks and
-records; <code>"off"</code> checks nothing. <code>idea_context.db</code> keeps each slot's readings,
-verdicts and both picks, forever and in the nightly backup. <code>cache:options:idea_vetted</code>
+records; <code>"off"</code> checks nothing. <code>idea_context.db</code> keeps each slot's two picks, their
+verdicts (the facts as text) and the per-rule counts, not the raw readings, forever and in the nightly backup. <code>cache:options:idea_vetted</code>
 holds the day's state and the last decision. <code>ScanResult</code> carries an optional
 <code>sentiment_regime</code>.</p>
 <p><code>tools/idea_context_compare.py replay</code> re-judges the rules on closed ideas from a
