@@ -343,7 +343,8 @@ IDEA_SOURCE = "trade_idea"
 #: Every ``source`` whose closed rows "Delete all closed" CLEARS rather than deletes:
 #: the posted ideas, the daily condor and the shadow ideas, all measurements. Twin
 #: of ``idea_ledger.SELF_MANAGED_SOURCES`` (a services test pins that they agree).
-SELF_MANAGED_SOURCES = frozenset({IDEA_SOURCE, "daily_condor", "idea_shadow"})
+SELF_MANAGED_SOURCES = frozenset({IDEA_SOURCE, "daily_condor", "idea_shadow",
+                                  "idea_vetted"})
 
 
 def _in(sources):

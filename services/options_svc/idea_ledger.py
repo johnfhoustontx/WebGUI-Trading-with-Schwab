@@ -55,9 +55,14 @@ CONDOR_SOURCE = "daily_condor"
 #: so not an idea - the site, the weekly review and the banner never read one - but
 #: booked and closed exactly as an idea row is, so the two can be compared.
 SHADOW_SOURCE = "idea_shadow"
+#: The vetted shadow's picks (``idea_vetted.py``): the hourly pool with the candidates
+#: the market contradicts dropped, booked only when the pick differs from the hourly's.
+#: Never posted, never an idea; booked and closed as a shadow row is.
+VETTED_SOURCE = "idea_vetted"
 #: Every Ledger row the user's own passes (caps, equity, reprice, manage, expiry,
 #: the action list) leave alone, and ``mark_cycle`` marks, stops and settles.
-SELF_MANAGED_SOURCES = frozenset({SOURCE, CONDOR_SOURCE, SHADOW_SOURCE})
+SELF_MANAGED_SOURCES = frozenset({SOURCE, CONDOR_SOURCE, SHADOW_SOURCE,
+                                  VETTED_SOURCE})
 _MULT = 100.0                  # one contract = 100 shares; entry_credit is per share
 _CT = ZoneInfo("America/Chicago")
 
@@ -159,7 +164,8 @@ def build_row(idea, now, cfg, source=SOURCE) -> dict:
         "breakeven": " / ".join(str(b) for b in (idea.get("breakevens") or [])),
         "underlying_at_entry": idea.get("spot"),
         "entry_time": stamp,
-        "notes": "Shadow idea" if source == SHADOW_SOURCE else "Trade idea",
+        "notes": {SHADOW_SOURCE: "Shadow idea",
+                  VETTED_SOURCE: "Vetted idea"}.get(source, "Trade idea"),
         "source": source, "idea_id": idea.get("id"), "idea_posted": stamp,
         "idea_grade": idea.get("grade"), "idea_score": idea.get("score"),
         "idea_label": idea.get("label"),

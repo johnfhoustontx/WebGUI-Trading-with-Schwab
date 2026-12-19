@@ -52,6 +52,8 @@ class ScanResult(_Base):
     structures_0dte: list[dict] = []
     structures_swing: list[dict] = []
     vix_term_structure: dict = {}
+    # The sentiment regime filter's verdict, read by the vetted shadow picker.
+    sentiment_regime: dict | None = None
     timestamp: str | None = None
     errors: list = []
     warnings: list = []

@@ -315,6 +315,7 @@ CACHE_TRADE_IDEA = "cache:options:trade_idea"
 #: The quality-triggered ideas in shadow (``idea_shadow.py``): today's state (the
 #: last scan's keys, the posts counted) and the last decision with its reason.
 CACHE_IDEA_SHADOW = "cache:options:idea_shadow"
+CACHE_IDEA_VETTED = "cache:options:idea_vetted"
 
 CACHE_GAMMA = "cache:options:gamma"
 
@@ -639,6 +640,9 @@ _SCAN_DEFAULTS = {
     "structures_0dte": [],
     "structures_swing": [],
     "vix_term_structure": {},
+    # The sentiment regime filter's verdict (scanner_engine sets it); the vetted
+    # shadow reads it, so it must reach the cached scan.
+    "sentiment_regime": None,
     "timestamp": None,
     "errors": [],
     "warnings": [],
@@ -3033,11 +3037,25 @@ def run_trade_idea(bus, slot, now=None) -> dict:
               "reason": None, "candidates": 0, "idea": None, "posted": posted,
               "swapped_from": None}
 
+    # What the vetted shadow compares, set once the slot reaches its pick (a
+    # disabled, closed or stale-scan slot never does, so it runs no shadow).
+    vetted_in = {}
+
     def _finish():
         try:
             bus.cache_set(CACHE_TRADE_IDEA, result)
         except Exception:  # noqa: BLE001
             log.exception("trade idea %s: cache_set failed", slot)
+        if vetted_in:
+            # After the hourly's own record, and never able to cost it: any fault
+            # here is counted and swallowed.
+            try:
+                run_idea_vetted(bus, slot, vetted_in["ideas"], vetted_in["pick"],
+                                vetted_in["posted"], now, scan=vetted_in["scan"],
+                                grades=vetted_in["grades"],
+                                max_risk=vetted_in["max_risk"])
+            except Exception:  # noqa: BLE001
+                _degrade.degraded("options.run_idea_vetted")
         log.info("trade idea %s: %s %s", slot, result["status"],
                  (result["idea"] or {}).get("id") or result["reason"])
         return result
@@ -3077,6 +3095,8 @@ def run_trade_idea(bus, slot, now=None) -> dict:
                                                max_risk=max_risk)
     # The over-cap pick set aside, if any: recorded so a swapped or skipped hour
     # says what it passed over (the card shows only the trade that posts).
+    vetted_in.update(ideas=ideas, pick=idea, posted=posted, scan=scan,
+                     grades=grades, max_risk=max_risk)
     result["swapped_from"] = None if passed is None else {
         "id": passed["id"], "symbol": passed["symbol"], "label": passed["label"],
         "max_loss": passed["max_loss"]}
@@ -3178,6 +3198,91 @@ def run_idea_shadow(bus, now=None) -> dict:
         log.exception("idea shadow: cache_set failed")
     log.info("idea shadow: %s %s", result["reason"],
              (idea or {}).get("symbol") or "")
+    return result
+
+
+def run_idea_vetted(bus, slot, ideas, hourly_pick, posted_before, now, *,
+                    scan=None, grades=None, max_risk=None) -> dict:
+    """The vetted shadow for one hourly slot: the hourly's candidate pool with the
+    ones the market contradicts dropped, picked with the hourly's own rules.
+
+    Called by ``run_trade_idea`` after the hourly's own record is written, with the
+    pool and the posted set as they were BEFORE the post, so the hourly's pick is
+    still in the pool. A pick that differs from the hourly's is booked as an
+    ``idea_vetted`` row and nothing is posted. Writes ``CACHE_IDEA_VETTED`` and one
+    ``idea_context_db`` slot row; its day state (the trades already booked) lives in
+    the cache payload, as the shadow's does. Each write has its own guard."""
+    from services.options_svc import (idea_context_db, idea_context_inputs,
+                                      idea_ledger, idea_shadow, idea_vetted,
+                                      trade_idea)
+    from shared import paper_limits
+
+    cfg = paper_limits.idea_context()
+    if cfg["mode"] == "off":
+        result = {"reason": "off"}
+        try:
+            bus.cache_set(CACHE_IDEA_VETTED, result)
+        except Exception:  # noqa: BLE001
+            log.exception("idea vetted: cache_set failed")
+        return result
+    today = now.date().isoformat()
+    try:
+        env = bus.cache_get(CACHE_IDEA_VETTED)
+        prev = env.payload if env is not None else None
+    except Exception:  # noqa: BLE001 -- a lost state risks one repeat booking
+        log.exception("idea vetted: state read failed")
+        prev = None
+    state = idea_vetted.day_state((prev or {}).get("state"), today)
+    ideas = list(ideas or [])
+    ctx = idea_context_inputs.gather(bus, now, cfg, scan,
+                                     sorted({i["symbol"] for i in ideas}))
+    if grades is None:
+        grades = trade_idea.DEFAULT_GRADES
+    out = idea_vetted.decide(ideas, hourly_pick, posted_before, state, ctx, cfg,
+                             grades=tuple(grades), max_risk=max_risk)
+    pick = out["pick"]
+    booked = None
+    if out["reason"] == "differs" and pick is not None:
+        try:
+            booked = idea_ledger.book(pick, now, source=idea_ledger.VETTED_SOURCE)
+        except Exception:  # noqa: BLE001
+            _degrade.degraded("options.run_idea_vetted.book")
+            booked = {"status": "failed", "trade_id": None}
+        if booked.get("status") in ("booked", "duplicate"):
+            state = idea_vetted.record(state, pick)
+        if booked.get("status") == "booked":
+            try:
+                refresh_paper_trades(bus, reprice=False, keep_live_pnl=True)
+            except Exception:  # noqa: BLE001
+                _degrade.degraded("options.run_idea_vetted.refresh")
+    result = {"at": now.isoformat(), "slot": slot, "reason": out["reason"],
+              "hourly": None if hourly_pick is None else {
+                  "id": hourly_pick.get("id"), "symbol": hourly_pick.get("symbol")},
+              "pick": None if pick is None else {
+                  "id": pick.get("id"), "symbol": pick.get("symbol"),
+                  "label": pick.get("label")},
+              "veto_counts": out["veto_counts"], "state": state, "ledger": booked}
+    try:
+        idea_context_db.record_slot({
+            "slot_at": now.isoformat(), "session_date": today, "slot": slot,
+            "reason": out["reason"],
+            "hourly_id": (hourly_pick or {}).get("id"),
+            "hourly_key": None if hourly_pick is None else idea_shadow.trade_key(hourly_pick),
+            "hourly_symbol": (hourly_pick or {}).get("symbol"),
+            "vetted_id": (pick or {}).get("id"),
+            "vetted_key": None if pick is None else idea_shadow.trade_key(pick),
+            "vetted_symbol": (pick or {}).get("symbol"),
+            "booked_trade_id": (booked or {}).get("trade_id"),
+            "hourly_verdict": out["hourly_verdict"],
+            "vetted_verdict": out["pick_verdict"],
+            "veto_counts": out["veto_counts"], "fired_counts": out["fired_counts"]})
+    except Exception:  # noqa: BLE001
+        _degrade.degraded("options.run_idea_vetted.record_slot")
+    try:
+        bus.cache_set(CACHE_IDEA_VETTED, result)
+    except Exception:  # noqa: BLE001
+        log.exception("idea vetted: cache_set failed")
+    log.info("idea vetted %s: %s %s", slot, out["reason"], (pick or {}).get("symbol") or "")
     return result
 
 

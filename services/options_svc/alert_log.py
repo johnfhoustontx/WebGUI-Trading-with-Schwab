@@ -142,3 +142,34 @@ def load(db_path=None, types=None) -> list[dict]:
         return [dict(zip(_COLS, r)) for r in cur]
     finally:
         conn.close()
+
+
+def recent(symbols, since_ts, db_path=None) -> dict[str, list[dict]]:
+    """``{symbol: [alert, ...]}`` for alerts at or after ``since_ts`` (unix
+    seconds), oldest first, read-only. Each alert carries its own columns
+    (``alert_id`` and ``id`` too) plus the stored detail, so ``quiet`` and the
+    rest read as they did live. A symbol with none is absent; a missing store
+    is ``{}``."""
+    wanted = [s for s in (symbols or ()) if isinstance(s, str) and s]
+    path = Path(_path(db_path))
+    if not wanted or not path.exists():
+        return {}
+    conn = sqlite3.connect(f"file:{path.as_posix()}?mode=ro", uri=True)
+    try:
+        cur = conn.execute(
+            f"SELECT {', '.join(_COLS)}, detail_json FROM alerts WHERE ts >= ? "
+            f"AND symbol IN ({', '.join('?' * len(wanted))}) ORDER BY ts, alert_id",
+            (int(since_ts), *wanted))
+        out: dict[str, list[dict]] = {}
+        for row in cur:
+            alert = dict(zip(_COLS, row[:-1]))
+            try:
+                detail = json.loads(row[-1]) if row[-1] else {}
+            except ValueError:
+                detail = {}
+            merged = {**(detail if isinstance(detail, dict) else {}), **alert,
+                      "id": alert["alert_id"]}
+            out.setdefault(alert["symbol"], []).append(merged)
+        return out
+    finally:
+        conn.close()
