@@ -3448,6 +3448,23 @@ Discord, Telegram, X, the site or the calendar. Set under Settings → Configura
   sets the shadow ideas' results beside the posted ideas'. Posting on quality goes
   live only if the shadow ideas did better.</li>
 </ul>
+<p><strong>Vetted ideas.</strong> The hourly trade idea with the market checked. After each hourly
+idea, the app runs the same candidates through nine rules (the regime, the sentiment
+state, the broad market and its breadth, the opportunity board's trend, dealer
+positioning, flow alerts) and drops one the market contradicts. If the best one left
+is not the hourly pick, it is booked into this ledger tagged <strong>Vetted idea</strong>, in the
+<strong>Shadow ideas</strong> frame. <strong>Nothing is posted.</strong> Set under Settings → Configuration →
+<em>Trade ideas checked against the market</em> (it ships in shadow).</p>
+<ul>
+<li><strong>The sector is recorded, not a veto.</strong> Its rule ships off.</li>
+<li><strong>Followed like an idea.</strong> The same 5-minute checks, target and stop. The weekly
+  idea review, the site and the live-order banner never see it, and the EOD Report
+  shows it with the shadow ideas, apart from your trades.</li>
+<li><strong>The point</strong> is the comparison: after a few weeks
+  <code>tools/idea_context_compare.py compare --backup &lt;copy of a backup&gt;</code> sets the vetted
+  ideas' results beside the hourly ones. Whether vetting ever changes the posted idea
+  is a later decision, taken on what the vetted book shows.</li>
+</ul>
 <h2 id="paper-account">Paper Account</h2>
 <p><strong>Route:</strong> <code>/options/portfolio</code>.</p>
 <p>The account view for the automated paper-trading engine.</p>

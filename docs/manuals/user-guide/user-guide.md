@@ -2994,8 +2994,9 @@ is not the hourly pick, it is booked into this ledger tagged **Vetted idea**, in
   idea review, the site and the live-order banner never see it, and the EOD Report
   shows it with the shadow ideas, apart from your trades.
 - **The point** is the comparison: after a few weeks
-  `tools/idea_context_compare.py compare` sets the vetted ideas' results beside the
-  hourly ones. Vetting goes live only if the vetted book did better.
+  `tools/idea_context_compare.py compare --backup <copy of a backup>` sets the vetted
+  ideas' results beside the hourly ones. Whether vetting ever changes the posted idea
+  is a later decision, taken on what the vetted book shows.
 
 ## Paper Account
 

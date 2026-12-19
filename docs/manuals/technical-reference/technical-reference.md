@@ -5090,7 +5090,7 @@ holds the day's state and the last decision. `ScanResult` carries an optional
 
 `tools/idea_context_compare.py replay` re-judges the rules on closed ideas from a
 backup (prior-session readings only; the board and dealer layers read `absent`
-there); `compare` sets the vetted book beside the hourly book. The first replay
+there); `compare` sets the vetted book beside the hourly book (both take `--backup`). The first replay
 (407 distinct ideas, 41 days, one regime): vetoed ideas averaged -0.03 R and kept
 ideas +0.22 R, but the days overlap heavily and the t statistics are weak (-0.99 and
 +1.39), so it is a reason to watch, not a proof.

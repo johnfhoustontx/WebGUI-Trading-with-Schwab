@@ -148,7 +148,8 @@ one_per_symbol = true
 # docs/plans/2026-12-19-trade-idea-market-context-design.md). A candidate the
 # market contradicts is vetoed: regime, sentiment state, the broad market and
 # its breadth, the opportunity board's trend, dealer positioning, and flow
-# alerts. "shadow" checks and records (and the shadow ideas honour the vetoes);
+# alerts. "shadow" checks and records and books the vetted shadow's own picks
+# (Ledger source idea_vetted); the hourly post is unchanged;
 # "off" checks nothing. A bad value in this table reads as the shipped default.
 mode = "shadow"
 # Broad-market rows against the idea to veto (1 to 7), and the fewest rows

@@ -19,8 +19,8 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 - **Store.** `services/options_svc/data/idea_context.db` (`idea_context_db.py`): each
   slot's readings, verdicts and both picks. Kept forever, in the nightly backup, never in
   `DB_EXCLUDE`.
-- **Tool and study.** `tools/idea_context_compare.py` (`replay` on a backup, `compare`
-  on the live book). First replay, 407 distinct closed ideas over 41 days in one market
+- **Tool and study.** `tools/idea_context_compare.py` (`replay` and `compare`, both
+  run with `--backup` on a copy of a backup). First replay, 407 distinct closed ideas over 41 days in one market
   regime: vetoed -0.03 R (57% wins), kept +0.22 R (75%), t -0.99 and +1.39 by day. Weak,
   so it runs in shadow. [Study](reference/idea-context-study.md).
 - **Ledger.** The Vetted idea tag, frame placement and summary row; `/eod` and the Symbol
