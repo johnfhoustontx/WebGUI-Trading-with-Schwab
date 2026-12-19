@@ -287,6 +287,7 @@ app_settings.freeze({**live_screens.SETTINGS_PINS, **live_site_config.pins()})
 
 import frame                                          # noqa: E402 - the seam: never main
 import shell                                          # noqa: E402
+import symbol_display                                 # noqa: E402
 from nicegui import app as nicegui_app                # noqa: E402
 from nicegui import ui                                # noqa: E402
 from pages.options import theme                       # noqa: E402
@@ -417,6 +418,8 @@ def _render(screen, **query) -> None:
     if theme.BRAND_FONT_HEAD_HTML:
         ui.add_head_html(theme.BRAND_FONT_HEAD_HTML)
     ui.add_css(theme.BRAND_CSS)
+    # Index symbols without Schwab's $ (SPX, not $SPX); futures keep /ES.
+    ui.add_head_html(symbol_display.HEAD_HTML)
     module = importlib.import_module(f"pages.{screen.module}")
     # THE APP'S FRAME, in its public mode (docs/plans/2026-12-04-one-site-
     # design.md): the rail of only this origin's pages, the header with the

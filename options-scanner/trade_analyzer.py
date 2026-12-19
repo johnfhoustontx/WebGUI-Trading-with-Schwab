@@ -16,6 +16,7 @@ from zoneinfo import ZoneInfo
 _sys.path.insert(0, str(_pathlib.Path(__file__).resolve().parents[1]))  # repo root
 from shared import structures as _structures  # noqa: E402
 from shared import quotes as _quotes  # noqa: E402 - the ONE mid price
+from shared.symbols import schwab_symbol as _schwab_symbol  # noqa: E402 - SPX -> $SPX
 
 log = logging.getLogger(__name__)
 TZ = ZoneInfo("America/Chicago")
@@ -55,7 +56,7 @@ def _find_contract_in_chain(chain, strike, option_type):
 def _fetch_live_data(client, trade):
     """Fetch current underlying price and option chain for a trade."""
     sym = trade["symbol"]
-    api_sym = "$SPX" if sym == "SPX" else sym
+    api_sym = _schwab_symbol(sym)
 
     r = client.get_quotes([api_sym])
     if r.status_code != 200:

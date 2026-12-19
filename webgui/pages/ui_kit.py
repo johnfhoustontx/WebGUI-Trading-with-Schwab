@@ -32,6 +32,7 @@ from pages.options import theme as _t
 from pages.options.inputs import (bind_symbol_load, mark_symbol_loaded,
                                   select_all_on_focus)
 from pages.ui_guard import guard, guard_async
+from shared.symbols import display_symbol, schwab_symbol
 
 CT = ZoneInfo("America/Chicago")
 _log = logging.getLogger(__name__)
@@ -420,6 +421,31 @@ def number_field(label, *, value=None, min=None, max=None, step=None, integer=Fa
     return n
 
 
+class SymbolInput(ui.input):
+    """A text box holding a ticker. The PAGE reads and writes Schwab's name
+    (``$SPX``); the BOX shows the reader's (``SPX``), and a plain index typed
+    into it (``SPX``) reaches the page as ``$SPX``. Futures keep their slash.
+    The same rule ``webgui/symbol_display.py`` applies to a page's text, for the
+    one place that rule cannot reach: an input's value."""
+
+    def _event_args_to_value(self, e):
+        return schwab_symbol(super()._event_args_to_value(e))
+
+    def _value_to_model_value(self, value):
+        return display_symbol(value)
+
+    def _value_to_event_value(self, value):
+        return schwab_symbol(value)
+
+
+def symbol_choices(symbols):
+    """Dropdown options for a list of tickers: Schwab's name as the value, the
+    reader's as the label (``{"$SPX": "SPX"}``). A select that takes typing
+    (``with_input``) shows the chosen LABEL in its box, so a plain list would
+    show ``$SPX`` there."""
+    return {s: display_symbol(s) for s in symbols}
+
+
 def symbol_field(label="Symbol", *, value="", on_load, tab=True, width="w-[110px]"):
     """The one Symbol behaviour: uppercase; the whole ticker selected on click or
     tab-in; Enter loads; tab-out loads only a CHANGED symbol (the dedup is seeded
@@ -427,7 +453,7 @@ def symbol_field(label="Symbol", *, value="", on_load, tab=True, width="w-[110px
     ticker is reported under it (``symbol_error``). The page's Go button calls
     ``on_load`` directly, which always reloads."""
     with field(label):
-        inp = ui.input(value=value) \
+        inp = SymbolInput(value=value) \
             .props(f"{FIELD_PROPS} spellcheck=false").classes(f"{width} font-semibold")
     select_all_on_focus(inp)
     bind_symbol_load(inp, on_load, tab=tab, enter_always=True)

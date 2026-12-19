@@ -22,6 +22,7 @@ _sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # repo root
 from shared import structures as _structures  # noqa: E402
 from shared import sectors as _sectors  # noqa: E402
 from shared import market_calendar as _mc  # noqa: E402
+from shared.symbols import schwab_symbol as _schwab_symbol  # noqa: E402 - SPX -> $SPX
 
 import config_paper
 import paper_sizing
@@ -701,11 +702,11 @@ def underlying_last(client, symbol):
     """Best-effort last underlying price for settlement, or None.
 
     Used when the repricer can't supply ``current_underlying`` (it returns None
-    for a past expiration, since it skips the doomed chain fetch). Maps SPX→$SPX
+    for a past expiration, since it skips the doomed chain fetch). Maps a plain index (SPX→$SPX)
     and reads lastPrice/mark/closePrice from a direct quote. Never raises."""
     if client is None or not symbol:
         return None
-    api = "$SPX" if symbol == "SPX" else symbol
+    api = _schwab_symbol(symbol)
     try:
         r = client.get_quotes([api])
         data = r.json() if hasattr(r, "json") else (r or {})
@@ -746,7 +747,7 @@ def close_on_date(candles, day):
 
 
 def _api_symbol(symbol):
-    return "$SPX" if symbol == "SPX" else symbol
+    return _schwab_symbol(symbol)
 
 
 def daily_close_on(client, symbol, day):

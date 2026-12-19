@@ -35,6 +35,7 @@ import bus_client  # noqa: E402
 import login_page  # noqa: E402
 import login_push  # noqa: E402
 import proxy  # noqa: E402
+import symbol_display  # noqa: E402
 from pages.options import theme  # noqa: E402  (config/theme.toml typography + menu)
 from pages.ui_guard import guard_async  # noqa: E402
 from pages.ui_guard import install_deleted_slot_log_filter  # noqa: E402
@@ -1534,6 +1535,8 @@ def _layout(active: str):
     if theme.BRAND_FONT_HEAD_HTML:
         ui.add_head_html(theme.BRAND_FONT_HEAD_HTML)
     ui.add_css(theme.BRAND_CSS)
+    # Index symbols without Schwab's $ (SPX, not $SPX); futures keep /ES.
+    ui.add_head_html(symbol_display.HEAD_HTML)
     # Quasar's colour variables: primary = [menu].accent (Quasar controls), and
     # dark / dark_page = the palette's card and page, so a default q-card or
     # q-menu is the app's card rather than Quasar's grey (build_quasar_colors).

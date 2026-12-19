@@ -52,6 +52,11 @@ DEFAULTS = {
         "roll_days_before_expiry": 8,
         "gamma_symbols": ["/ES", "/NQ"],
     },
+    "indices": {
+        "schwab_indices": ["$SPX", "$NDX", "$RUT", "$DJI", "$OEX",
+                           "$VIX", "$VXN", "$VIX1D", "$VIX9D", "$VIX3M",
+                           "$SKEW", "$DXY"],
+    },
 }
 
 # The widest roll offset the loader accepts. The Settings editor's upper bound
@@ -176,4 +181,45 @@ def clean_symbol(raw, *, futures=False):
         # Only a caller that asks (the gamma path) may take a listed future;
         # every other writer and page refuses a slash, as before.
         return cleaned if futures and cleaned in futures_gamma_symbols() else None
-    return cleaned if SYMBOL_RE.fullmatch(cleaned) else None
+    # A typed plain index name ("SPX") is the index Schwab calls "$SPX": the
+    # screens show it without the dollar sign, so a reader types it that way.
+    return schwab_symbol(cleaned) if SYMBOL_RE.fullmatch(cleaned) else None
+
+
+_INDEX_RE = re.compile(r"\$[A-Z][A-Z0-9]{0,6}")
+
+
+def schwab_indices() -> frozenset:
+    """The indices Schwab names with a leading ``$`` that a typed plain name is
+    mapped to (``[indices] schwab_indices``). Each entry must be ``$`` and one to
+    seven capitals or digits; a bad list is the shipped default."""
+    default = frozenset(DEFAULTS["indices"]["schwab_indices"])
+    sec = load().get("indices")
+    val = sec.get("schwab_indices") if isinstance(sec, dict) else None
+    if (not isinstance(val, list) or not val
+            or not all(isinstance(s, str) and _INDEX_RE.fullmatch(s) for s in val)):
+        return default
+    return frozenset(val)
+
+
+def schwab_symbol(sym):
+    """The symbol as Schwab names it: a plain index name gains its ``$``
+    (``SPX`` -> ``$SPX``); everything else, a future's slash included, is
+    returned as given. The back end's half of the display rule
+    (``display_symbol``): screens show ``SPX``, Schwab is asked for ``$SPX``."""
+    if not isinstance(sym, str):
+        return sym
+    s = sym.strip().upper()
+    if s and not s.startswith(("$", "/")) and f"${s}" in schwab_indices():
+        return f"${s}"
+    return sym
+
+
+def display_symbol(sym):
+    """A symbol as a reader sees it: an index without Schwab's ``$``
+    (``$SPX`` -> ``SPX``); a future keeps its slash (``/ES``), so it is never
+    read as a stock. The webgui applies the same rule to every screen's text
+    (``webgui/symbol_display.py``); this is the one for Python-built strings."""
+    if isinstance(sym, str) and len(sym) > 1 and sym[0] == "$" and sym[1].isalpha():
+        return sym[1:]
+    return sym

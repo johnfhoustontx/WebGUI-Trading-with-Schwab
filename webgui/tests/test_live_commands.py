@@ -286,7 +286,8 @@ def test_the_private_rank_board_still_draws_rebuild_and_the_reports():
     made, texts = _module_buttons("trade_board")
     for label in _TRADE_COMMANDS:
         assert label in texts, label
-    assert [e for e in made if type(e).__name__ == "Input"], "no Symbol box"
+    from nicegui import ui
+    assert [e for e in made if isinstance(e, ui.input)], "no Symbol box"
 
 
 def test_the_published_rank_board_draws_no_command(published):

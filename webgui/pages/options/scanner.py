@@ -1498,7 +1498,7 @@ def render():
         funnel_state["payload"] = payload or {}
         funnel_state["scan_ts"] = (live or {}).get("timestamp")
         symbols = funnel_symbols(funnel_state["payload"])
-        funnel_sel.set_options(symbols,
+        funnel_sel.set_options(kit.symbol_choices(symbols),
                                value=funnel_seed(symbols, funnel_sel.value))
         funnel_sel_box.set_visibility(bool(symbols))
         funnel_chips_box.clear()

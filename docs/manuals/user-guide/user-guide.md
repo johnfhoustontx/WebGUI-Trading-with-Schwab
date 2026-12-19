@@ -302,7 +302,7 @@ The public **Gamma** page is Dealer Positioning with its symbol dropdown: a
 visitor picks any symbol your collector gathers (the `symbols.toml` lists plus
 your Top 20 list) and switches between Gamma, Charm, Delta and Vanna. Net Prem
 and Flow are on the public **Net Premium & Flow** screen (`/net-premium-flow`; the
-old `/net-premium` address forwards there), which has no Open Interest tab. $SPX, SPY
+old `/net-premium` address forwards there), which has no Open Interest tab. SPX, SPY
 and QQQ are always live; any other symbol goes live when a visitor picks it and
 stays live while someone watches it, up to 8 at once (Settings → Configuration
 → Public Gamma page). Picking a symbol costs no Schwab call: it reuses the chain
@@ -511,6 +511,12 @@ have never opened before:
   red button.
 - **Messages tell you the outcome**, not that a request was sent — the spinner
   already says that.
+- **Index symbols have no `$`.** Schwab names an index `$SPX`; every screen shows
+  **SPX** (NDX, VIX, VIX1D, TICK, ADVN …), and you type it the same way in any
+  symbol box. A future keeps its slash — **/ES**, **/NQ** — so it is never read as
+  a stock. Two places keep the `$`: **Settings → Configuration**, which edits the
+  config files in Schwab's own spelling, and the **X Feed**, where `$NVDA` is a
+  cashtag as it is on X.
 
 Charts, heat maps, gauges and every colour that carries a *reading* are
 unchanged by this: green still means what it meant, and a hot tile is still hot.
@@ -657,7 +663,7 @@ structure · what should I act on · what is being said.*
 |-------|-------------------|
 | **Top strip** | Three gauges, each a half dial of five coloured segments with a needle: **Sentiment** (Bearish … Bullish), **Trend** (Strong Down … Strong Up) and **Momentum** (Falling Fast … Rising Fast). Then **Regime**: five panels (Balanced, Whipsaw, Trending, Breakout, Stressed) with the current one lit, and a lit Trending panel green when the trend is up, red when it is down and grey when no direction is named; the light sweeps across all five when the page opens and when the regime changes, then settles. The W and M pointers on Sentiment and Trend are the week and month readings; hover a tile for the reading in words and numbers. The countdown to the close (a half day's early close on a half day) or the next open is at the very top right of every page, beside the market pill: Overnight, Pre-market, Market open, Post-market or Market closed. After Overnight, Post-market and Market closed the pill adds what starts next and when (*Overnight 20:00*, *Pre-market 03:00*, *Ends 19:00*); in Pre-market and Market open it adds nothing, because the countdown already counts to that open or close |
 | **Overnight** | Shown from 20:00 to the open (Central), in the private app only: how far /ES, SPY and QQQ have moved since the close; whether the night's range is Quiet, Usual or Wide against the 20 nights before; and whether /ES has been Rising, Falling or Sideways. A wide night has tended to go before a wider day. Which way it moved has not told which way the day went |
-| **Dealer Positioning** | One row each for **$SPX, SPY, QQQ, $NDX** — price, gamma flip and distance to it, call and put walls, net gamma, and a pins-or-runs chip. When futures gamma is switched on, six rows: **$SPX, SPY, /ES, $NDX, QQQ, /NQ**; a future shows when it was captured instead of a day change |
+| **Dealer Positioning** | One row each for **SPX, SPY, QQQ, NDX** — price, gamma flip and distance to it, call and put walls, net gamma, and a pins-or-runs chip. When futures gamma is switched on, six rows: **SPX, SPY, /ES, NDX, QQQ, /NQ**; a future shows when it was captured instead of a day change |
 | **Opportunity Board** | The six hottest names, with implied volatility and whether it is rising or falling, and a setup tag |
 | **Live Flow Alerts** | The newest unusual-options events. A row that names one contract can carry a bar under it: the estimated share of its volume that was bought (green), sold (red), or could not be told (grey) |
 | **Headlines** | The nine newest stories from Market News, one line each — time (Central), feed, and the headline, which opens the article in a new tab. **All headlines →** opens Market News. It sits beside Live Flow Alerts. How many it shows is a setting: **Settings → Configuration → Market news → Headlines on the Desk** |
@@ -943,9 +949,9 @@ ten mega-caps, sectors, thematic ETFs, credit, crypto, metals and countries.
   drawing tool. The free chart runs about **15 minutes behind**, even for stocks and
   funds; the price on the tile is Schwab's live one. TradingView's free chart refuses
   the CME futures and the CBOE, S&P and Nasdaq indices, so **VIX, VIX1D, VIX3M, SKEW,
-  SPX, NDX, $DXY, /ES, /NQ, /YM** and **/RTY** show their text and **Expand** only (the
+  SPX, NDX, DXY, /ES, /NQ, /YM** and **/RTY** show their text and **Expand** only (the
   futures open as the continuous front month). The app's own **Put/Call**, **Net Prem**,
-  **BIG10** and **$ADVN-$DECN**, and **DSPX**, **MGTN** and **$DECN** (no confirmed
+  **BIG10** and **ADVN-DECN**, and **DSPX**, **MGTN** and **DECN** (no confirmed
   TradingView symbol), show their text only. To switch the chart off, or change the bar
   size, the theme, the delay or which symbol a tile draws, open **Settings →
   Configuration → Tile charts**. Switching the charts on or off applies on the next
@@ -963,8 +969,8 @@ above the section captions: the Desk answers *what is happening*, Symbol answers
 *tell me about this one name*.
 
 **How to use it:** type a ticker in the box at the top left and press **Enter**
-(or tab out of the box). Letters, digits, `$` and `.` are accepted — `MU`,
-`BRK.B`, `$SPX` all work. The page then fills six bands, each ending in a link
+(or tab out of the box). Letters, digits and `.` are accepted — `MU`,
+`BRK.B`, `SPX` all work (an index is typed and shown without the `$` Schwab gives it; a future keeps its slash, `/ES`). The page then fills six bands, each ending in a link
 to the page that owns those facts:
 
 | Band | What it gives you | Link |
@@ -981,7 +987,7 @@ to the page that owns those facts:
 - **SCANNED 09:30** — the app scans this name all day, so every band is filled
   from what it already has, and nothing is fetched. The time is the last scan's,
   so after the close you can see how old the Vol Rank and IV vs HV are.
-- **COLLECTED** — the app tracks this name's dealer structure (the `$VIX` and
+- **COLLECTED** — the app tracks this name's dealer structure (the `VIX` and
   sector-ETF kind) but does not scan it, so Vol Rank, IV vs HV and earnings are
   looked up on demand. After a look-up the chip reads **COLLECTED · FETCHED
   14:32**.
@@ -1049,7 +1055,7 @@ related measures.
 
 **Controls:**
 
-- A **Symbol** dropdown (default `$SPX`; the list is the collected watchlist, plus **/ES** and **/NQ** when futures gamma is switched on). A future shows the strikes within 5 % of its price, no Flow, Open Interest or Term data, and no projected afternoon. While the future is not trading (the 16:00–17:00 CT halt, a weekend, a holiday) the page keeps the last picture it built and names its session in the note above the chart. While the future is trading, a gap in its feed leaves the page blank rather than showing an older picture, and at each session start (17:00, and the Sunday open) the page can be blank for up to one overnight interval until the new session's first reading; if the app's Redis cache has been cleared it stays blank until the future next trades.
+- A **Symbol** dropdown (default `SPX`; the list is the collected watchlist, plus **/ES** and **/NQ** when futures gamma is switched on). A future shows the strikes within 5 % of its price, no Flow, Open Interest or Term data, and no projected afternoon. While the future is not trading (the 16:00–17:00 CT halt, a weekend, a holiday) the page keeps the last picture it built and names its session in the note above the chart. While the future is trading, a gap in its feed leaves the page blank rather than showing an older picture, and at each session start (17:00, and the Sunday open) the page can be blank for up to one overnight interval until the new session's first reading; if the app's Redis cache has been cleared it stays blank until the future next trades.
 - **Refresh**, an **Explain** button, an **Analyze** button and a **Briefings**
   menu, all on the page's header line, plus a **Next refresh** countdown in the
   strip under the charts. Explain, Analyze and Briefings' items each open their
@@ -1086,7 +1092,7 @@ buttons and the refresh countdown work as they do there.
 |------|---------------|----------------|
 | **Net Premium** | Net premium (call dollars − put dollars) for **many symbols at once**. The default. | Comparing where money is going across names. |
 | **Flow** | Today's call premium vs put premium for this symbol, as a ribbon. | Confirming a directional bias intraday. |
-| **Open Interest** | Where the open contracts sit, by strike, across **every expiration** the symbol has ($SPX: its nearest twelve), with put and call bars for one expiry on the same strike rows and a rail placing the price among the walls and max pain. | Finding the strikes and the expiry that hold the positions. |
+| **Open Interest** | Where the open contracts sit, by strike, across **every expiration** the symbol has (SPX: its nearest twelve), with put and call bars for one expiry on the same strike rows and a rail placing the price among the walls and max pain. | Finding the strikes and the expiry that hold the positions. |
 
 Each view has its own address: `/options/net-premium-flow?tab=net-prem`,
 `?tab=flow` and `?tab=open-interest`. The bare address starts on **Net Premium**.
@@ -1101,7 +1107,7 @@ three group tabs (**Indices & Broad**, **SPDR Sectors**, **Mega-caps**). Two thi
 are easy to get wrong:
 
 - The group tabs filter the **tick-boxes, not the chart**, and your selection
-  **persists across them** — so you can plot `$SPX` next to `XLK`.
+  **persists across them** — so you can plot `SPX` next to `XLK`.
 - **Dollars ($M) / Skew %** in the panel header. The sizes differ enormously (SPY can
   run hundreds of millions on a day DIA barely reaches one), so **Dollars** shows the
   real money and **Skew %** rescales each line to that symbol's own premium, which is
@@ -1323,7 +1329,7 @@ afternoon** can turn it off.
 | Button | Opens |
 |--------|-------|
 | **Explain** | A plain-language infographic interpreting the **current symbol's** positioning. |
-| **Analyze** | Asks Claude to read the live `$SPX` / `SPY` / `QQQ` positioning and opens a report — a regime and bias gauge, a price-level ladder per index, a per-symbol what-if (rally / sell-off / chop), and a "why is this happening" section. |
+| **Analyze** | Asks Claude to read the live `SPX` / `SPY` / `QQQ` positioning and opens a report — a regime and bias gauge, a price-level ladder per index, a per-symbol what-if (rally / sell-off / chop), and a "why is this happening" section. |
 | **Briefings** | The four **automatic** Analyze runs — premarket, ~18 minutes after the open, midday, and the close. |
 | **History** | A date and slot picker that regenerates any earlier day's briefing. |
 
@@ -1471,7 +1477,7 @@ are kept are under Settings → Configuration → **Flow alerts** → *Opened or
 
 ### The two hedging-flow alerts
 
-**Hedging surge** and **Hedging reversal** watch only `$SPX`, SPY, QQQ and IWM, during
+**Hedging surge** and **Hedging reversal** watch only `SPX`, SPY, QQQ and IWM, during
 regular hours (08:30–15:00 CT). They are the one place this app names a direction,
 and that direction is a **model's estimate**, never an observation: each minute, every
 option contract's new volume is labelled bought or sold by where its last trade price
@@ -2411,7 +2417,7 @@ from one that appeared in a single scan. Neither column filters or sorts anythin
 
 > **An empty Directional tab is normal.** The engine only emits candidates scoring
 > 50 or better, so empty means nothing cleared the bar rather than something
-> failed. Index names (`$SPX`, `SPY`, `QQQ`) are also frequently absent, because
+> failed. Index names (`SPX`, `SPY`, `QQQ`) are also frequently absent, because
 > their implied volatility is usually too low to clear the credit floor.
 
 ### Other structures
@@ -2777,7 +2783,7 @@ message says why. The limits:
 | --- | --- |
 | Per trade | no limit — Settings → Configuration → Paper books can set one |
 | Per symbol | **3** open positions and **$1,500** of max loss |
-| Per sector | **5** open positions and **$1,500** of max loss (the index products — $SPX, SPY, QQQ, $NDX, DIA, IWM — share one group) |
+| Per sector | **5** open positions and **$1,500** of max loss (the index products — SPX, SPY, QQQ, NDX, DIA, IWM — share one group) |
 | Per expiration | **5** open positions expiring the same day, across every symbol |
 | Whole ledger | open max loss at most **20%** of equity — $25,000 plus the realized P/L of your closed trades |
 
@@ -3138,7 +3144,7 @@ log.
 
 **Route:** `/options/scalp`. A rail item under **STRATEGY**, directly below the Options group.
 
-A morning read for `$SPX`, SPY and QQQ, published at **08:36 CT** once the first
+A morning read for `SPX`, SPY and QQQ, published at **08:36 CT** once the first
 five minutes are in. For each symbol it shows which way the market opened, how many of
 your premarket inputs agree, and how often four same-day (0DTE) scalps have worked on
 past mornings that looked like this one. **It does not place trades** — you decide.
@@ -3402,14 +3408,14 @@ takes time. Measured during market hours with the **All** range:
 | --- | --- | --- |
 | NVDA | 25 | 14 s |
 | SPY | 34 | 26 s |
-| $SPX | 56 | 40 s |
+| SPX | 56 | 40 s |
 
 The service handles one request at a time, so a Calculator or Simulator load you
 start during a scan waits behind it.
 
 The spinner stays up until the answer lands — including the answer for a scan that
 failed, which arrives as soon as it fails (that can be after the chain has been
-fetched, about 12 seconds on $SPX). Only if nothing at all has come back after
+fetched, about 12 seconds on SPX). Only if nothing at all has come back after
 **3 minutes** (the service is down, say) do the cards become one still card and the
 page says *The scan is taking longer than expected. It will appear here if it
 finishes; if nothing arrives, check System Status and scan again.* A late result
@@ -3418,13 +3424,13 @@ settings.
 
 **When the chain is large, it asks first**
 
-If your range holds **more than 30 expirations** — $SPX lists 56 with **All** — the
+If your range holds **more than 30 expirations** — SPX lists 56 with **All** — the
 Finder asks what to load before it fetches anything. The top picks give way to one
-card, *$SPX lists 56 expirations in this range. Choose what to scan:*, with four
+card, *SPX lists 56 expirations in this range. Choose what to scan:*, with four
 buttons. Each shows how many expirations it keeps and a rough wait, worked out at
 about 0.75 seconds an expiration:
 
-| Button | Keeps | $SPX, All |
+| Button | Keeps | SPX, All |
 | --- | --- | --- |
 | **Next 30 days** | expirations up to 30 days out | *Next 30 days · 23 · ~17 s* |
 | **Next 90 days** | expirations up to 90 days out | *Next 90 days · 35 · ~26 s* |
@@ -3434,21 +3440,21 @@ about 0.75 seconds an expiration:
 Every choice counts only expirations inside your DTE min / max, and a choice that holds
 none is greyed out. While the card is up, the summary's count line reads *56
 expirations — choose what to scan* and the list reads *Choose which expirations to scan
-for $SPX.*
+for SPX.*
 
 - **Click a button** and the scan runs as usual, spinner and all, for that symbol.
 - **The pick is remembered for that symbol** while the page is open (it is not saved
-  when you leave): scan $SPX again and it uses the same choice without asking. Another
+  when you leave): scan SPX again and it uses the same choice without asking. Another
   symbol has its own pick, or none.
 - **After a scan with a choice**, the count line ends *Scanned 19 of 56 expirations ·
   Monthlies only*, with a **Change** link beside it. Change brings the card back;
   nothing rescans until you pick.
 - **A range of 30 or fewer expirations never asks**, and ignores a remembered pick:
   everything in it is scanned, and the *Scanned … of …* part is not shown.
-- **A pick can hold nothing** in the range you ask for next — *Next 30 days* on $SPX
+- **A pick can hold nothing** in the range you ask for next — *Next 30 days* on SPX
   with DTE min at 31, say, where 33 expirations are in range and none is within 30 days.
   The count line ends *Scanned 0 of 33 expirations · Next 30 days*, and the list says
-  *Next 30 days holds no expirations in this range for $SPX — use Change to pick
+  *Next 30 days holds no expirations in this range for SPX — use Change to pick
   another.*
 - **A pick builds only its expirations**, so calendars and diagonals pair only within
   them: *Next 30 days* keeps the later month within 30 days, and *Monthlies only* pairs
@@ -4420,7 +4426,7 @@ it did not go out, and a link.
   neuralstrike.co/t/…` (or `Full report: …`) and `Link in bio.`. Instagram does
   not make a link in a caption clickable, so the address is written out for
   people to type, and the profile's own link takes them to the site.
-- **Hashtags**: the symbol's own tag (`#SPY`; `$SPX` becomes `#SPX`, because
+- **Hashtags**: the symbol's own tag (`#SPY`; `SPX` becomes `#SPX`, because
   Instagram does not read `$` tags) and then the list for that network, at most
   five on Instagram (its limit) and two on Facebook. Change the lists, the daily
   caps and the caption's wording in **Settings → Configuration → Facebook and
@@ -4494,7 +4500,7 @@ only reports.** Nothing on it changes a chance, a rule or another page.
   a figure changed. The settings are in Settings → Configuration → Model Health.
 
 **Range forecast (shadow)** is the second table. Every 15 minutes of each past
-session it forecasts how far SPY, QQQ and $SPX would still travel (high minus
+session it forecasts how far SPY, QQQ and SPX would still travel (high minus
 low) over the next 30 minutes, the next 60 minutes and the rest of the session,
 using only bars that had already closed. Each forecast is a likely low, middle
 and high.

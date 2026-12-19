@@ -36,6 +36,7 @@ from nicegui import run, ui
 
 import config_schema as cs
 import config_store as store
+import symbol_display
 from pages import fmt as _fmt
 from pages import ui_kit as kit
 from pages.options.theme import (BADGE_ACCENT, BADGE_MUTED, BADGE_WARN, CARD,
@@ -318,6 +319,9 @@ def render():
 
     # ── frame ───────────────────────────────────────────────────────────────
     with kit.page() as page_col:
+        # The config files' own spelling ($SPX) is what is edited here, so the
+        # screen-wide plain-symbol rule stays out of this page.
+        page_col.classes(symbol_display.RAW_CLASS)
         # No description line: the tab's hover guide (page_help.subtab_help)
         # already says what this screen is for, and the header line is the
         # title plus the page's actions.

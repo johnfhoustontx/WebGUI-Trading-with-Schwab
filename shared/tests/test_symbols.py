@@ -172,3 +172,57 @@ def test_futures_gamma_symbols_bad_value_is_the_default(monkeypatch, bad):
     monkeypatch.setattr(symbols, "load",
                         lambda: {"futures": {"gamma_symbols": bad}})
     assert symbols.futures_gamma_symbols() == ("/ES", "/NQ")
+
+
+# --- plain index names on screen, Schwab's $ name behind it ------------------
+# Screens show SPX; Schwab is asked for $SPX. A plain index typed in a symbol
+# box reaches the services as the index; a stock and a future are untouched.
+
+@pytest.mark.parametrize("typed, sent", [
+    ("SPX", "$SPX"), ("spx", "$SPX"), (" ndx ", "$NDX"), ("VIX", "$VIX"),
+    ("VIX1D", "$VIX1D"), ("$SPX", "$SPX"), ("SPY", "SPY"), ("MU", "MU"),
+])
+def test_clean_symbol_maps_a_plain_index_to_its_schwab_name(typed, sent):
+    assert symbols.clean_symbol(typed) == sent
+
+
+def test_clean_symbol_leaves_a_future_its_slash():
+    assert symbols.clean_symbol("/ES", futures=True) == "/ES"
+
+
+def test_schwab_symbol_only_adds_a_dollar_to_a_listed_index():
+    assert symbols.schwab_symbol("SPX") == "$SPX"
+    assert symbols.schwab_symbol("$SPX") == "$SPX"
+    assert symbols.schwab_symbol("/ES") == "/ES"
+    assert symbols.schwab_symbol("SPY") == "SPY"
+    assert symbols.schwab_symbol("TICK") == "TICK"      # not listed: a stock name
+    assert symbols.schwab_symbol(None) is None
+
+
+@pytest.mark.parametrize("sym, shown", [
+    ("$SPX", "SPX"), ("$VIX1D", "VIX1D"), ("$NYHGH.X", "NYHGH.X"),
+    ("SPY", "SPY"), ("/ES", "/ES"), ("$", "$"), ("$5", "$5"), ("", ""), (None, None),
+])
+def test_display_symbol_drops_only_an_index_dollar(sym, shown):
+    assert symbols.display_symbol(sym) == shown
+
+
+def test_schwab_indices_follow_the_config(monkeypatch):
+    monkeypatch.setattr(symbols, "load",
+                        lambda: {"indices": {"schwab_indices": ["$SPX"]}})
+    assert symbols.schwab_symbol("NDX") == "NDX"
+    assert symbols.schwab_symbol("SPX") == "$SPX"
+
+
+@pytest.mark.parametrize("bad", ["$SPX", ["SPX"], [1], [], ["$SPX", "/ES"]])
+def test_schwab_indices_bad_value_is_the_default(monkeypatch, bad):
+    monkeypatch.setattr(symbols, "load",
+                        lambda: {"indices": {"schwab_indices": bad}})
+    assert symbols.schwab_indices() == frozenset(
+        symbols.DEFAULTS["indices"]["schwab_indices"])
+
+
+def test_the_shipped_index_list_matches_the_defaults():
+    symbols.reset_cache()
+    assert symbols.schwab_indices() == frozenset(
+        symbols.DEFAULTS["indices"]["schwab_indices"])

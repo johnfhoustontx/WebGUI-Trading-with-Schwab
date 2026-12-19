@@ -175,7 +175,7 @@ def build_entry_panel(*, tokens=None, strategy_value="PCS", strategy_exclude=Non
             with ui.column().classes("gap-0.5"):
                 ui.label("SYMBOL").classes(tk["eyebrow"])
                 symbol_in = select_all_on_focus(
-                    ui.input(value="SPY")
+                    kit.SymbolInput(value="SPY")
                     .props('dense spellcheck=false input-class="uppercase font-bold"')
                     .classes(f"entry-ticker {tk['ticker']}"))
             with ui.column().classes("gap-0.5"):

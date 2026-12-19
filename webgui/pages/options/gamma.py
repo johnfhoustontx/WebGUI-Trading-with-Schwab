@@ -3381,7 +3381,7 @@ def render(symbol: str | None = None, view: str | None = None,
             if _may_enqueue:
                 _sym_opts = symbol_options(bus_client.read("options:gamma_symbols"))
                 symbol_in = select_all_on_focus(
-                    ui.select(_sym_opts, value=_DEFAULT_SYMBOL,
+                    ui.select(kit.symbol_choices(_sym_opts), value=_DEFAULT_SYMBOL,
                               with_input=True, label="Symbol").classes("w-40"))
             elif _public:
                 # The dropdown's list is the one options_svc publishes FOR this
@@ -3389,7 +3389,7 @@ def render(symbol: str | None = None, view: str | None = None,
                 # outside it can be chosen. The service re-checks every pick.
                 _sym_opts = symbol_options(bus_client.read(_pg.SYMBOLS_VIEW))
                 symbol_in = select_all_on_focus(
-                    ui.select(_sym_opts, value=_DEFAULT_SYMBOL,
+                    ui.select(kit.symbol_choices(_sym_opts), value=_DEFAULT_SYMBOL,
                               with_input=True, label="Symbol").classes("w-40"))
             else:
                 symbol_in = _PinnedSymbol(_DEFAULT_SYMBOL)
@@ -4262,7 +4262,8 @@ def render(symbol: str | None = None, view: str | None = None,
         if not sym:
             return
         if sym not in symbol_in.options:
-            symbol_in.options = list(symbol_in.options) + [sym]
+            symbol_in.options = {**kit.symbol_choices(symbol_in.options),
+                                 **kit.symbol_choices([sym])}
         symbol_in.value = sym
         symbol_in.update()
 

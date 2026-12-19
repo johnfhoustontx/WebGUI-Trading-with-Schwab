@@ -114,7 +114,7 @@ This is the intended path through the app. You will not use every page every day
 **Before the open (07:00–08:30 CT).**
 Start at **Macro Board** for the overnight tape — futures, volatility, currencies.
 Then **Sentiment** for the mood reading and the day's regime. Then **Dealer
-Positioning** on `$SPX` or `SPY`: note the gamma flip level and the call/put walls,
+Positioning** on `SPX` or `SPY`: note the gamma flip level and the call/put walls,
 because those are the levels price will interact with all day. The app has already run
 a **premarket Claude briefing** you can open from the **Briefings** dropdown.
 
@@ -294,12 +294,12 @@ display two different prices for one symbol on one screen. VIX used to be the on
 exception (it is excluded from the dealer-row universe and cannot appear below); it
 was replaced by Bias and Signal on 2026-08-24.
 
-**Dealer Positioning.** One row each for **$SPX, SPY, QQQ, $NDX**: price and day
+**Dealer Positioning.** One row each for **SPX, SPY, QQQ, NDX**: price and day
 change, the **gamma flip** with the signed distance to it, the **call and put
 walls**, net gamma exposure, and a regime chip. The small bar shows where price
 sits *between the two walls*.
 With futures gamma on (`[futures] gamma = "show"`), the panel holds six rows in this order:
-**$SPX, SPY, /ES, $NDX, QQQ, /NQ** (each future beside its index and ETF; the list is
+**SPX, SPY, /ES, NDX, QQQ, /NQ** (each future beside its index and ETF; the list is
 `config/news.toml [desk] dealer_symbols`). With it off the panel is the four equity rows.
 A future has no day change, so under its price it says when its capture was taken, and its
 walls grey out when that capture is old. A future whose session is not the current one
@@ -511,10 +511,10 @@ intensity scales with the size of the move.
 | **Index Futures** | /ES, /NQ, /YM, /RTY | The overnight tape (S&P 500, Nasdaq 100, Dow, Russell 2000), when cash is closed. Each tile names its contract in brackets (`/ES[Z26]` is December 2026) and moves to the next one by itself. |
 | **Cash Index ETF** | SPX, NDX | The indices themselves, each with a call/put premium subline. |
 | **Commodities** | GLD, SLV, COPX, UNG | Gold, silver, copper miners and natural gas. |
-| **Market Internals / Breadth** | $ADVN, $DECN, the net spread, $TICK | How *broad* a move is. A rally on negative breadth is narrow and fragile. |
+| **Market Internals / Breadth** | ADVN, DECN, the net spread, TICK | How *broad* a move is. A rally on negative breadth is narrow and fragile. |
 | **Volatility** | VIX, VIX1D, VIX3M, SKEW, DSPX | The market's expected volatility. VIX1D above VIX means near-term stress. DSPX is the Cboe S&P 500 Dispersion Index: how far the options market expects single stocks to move apart from each other. |
 | **Options Sentiment** | Put/Call, Net Prem, MGTN | The app's own cap-weighted put/call and dollar-weighted premium skew. |
-| **Currency** | $DXY (via UUP), yen (FXY), euro (FXE), pound (FXB) | Dollar strength — generally a headwind for equities and commodities. A sharp yen rally is the classic sign of the carry trade unwinding, so it shades red; the euro and pound shade green when they rise, as the mirror of a weaker dollar. |
+| **Currency** | DXY (via UUP), yen (FXY), euro (FXE), pound (FXB) | Dollar strength — generally a headwind for equities and commodities. A sharp yen rally is the classic sign of the carry trade unwinding, so it shades red; the euro and pound shade green when they rise, as the mirror of a weaker dollar. |
 | **Fixed Income / Credit** | TLT, HYG, LQD | HYG weak while equities rally is a classic warning. |
 | **Crypto / Alternatives** | GDLC, VCX | A crypto basket and a private-venture fund. |
 
@@ -590,9 +590,9 @@ time. **Expand** opens TradingView's full chart for that symbol in a new tab, wi
 every timeframe and tool. The free chart runs about 15 minutes behind, even for stocks
 and ETFs, so read it for the shape of the day, not the price (the tile's own number is
 Schwab's live one). TradingView's free chart refuses the CME futures and the CBOE, S&P
-and Nasdaq indices, so those tiles (VIX, VIX1D, VIX3M, SKEW, SPX, NDX, $DXY, /ES, /NQ,
+and Nasdaq indices, so those tiles (VIX, VIX1D, VIX3M, SKEW, SPX, NDX, DXY, /ES, /NQ,
 /YM, /RTY) offer their text and **Expand** only. Tiles with no TradingView equivalent
-(the app's own Put/Call, Net Prem, BIG10 and $ADVN-$DECN, and DSPX, MGTN and $DECN)
+(the app's own Put/Call, Net Prem, BIG10 and ADVN-DECN, and DSPX, MGTN and DECN)
 show text only. The switch, bar size, theme, delay and symbol map are in **Settings →
 Configuration → Tile charts**.
 
@@ -626,9 +626,9 @@ are ticking, the gateway and `market_svc` are both healthy.
 
 ### Caveats and gotchas
 
-- **Breadth internals read 0 outside regular hours.** `$ADVN`/`$DECN`/`$TICK` are
+- **Breadth internals read 0 outside regular hours.** `ADVN`/`DECN`/`TICK` are
   exchange-computed and only publish during the cash session.
-- `$DXY` is quoted **via UUP** because Schwab cannot quote the index directly, so its
+- `DXY` is quoted **via UUP** because Schwab cannot quote the index directly, so its
   absolute level is not the dollar index value — only its direction is meaningful.
 - Futures tiles keep moving when cash is closed. That is correct, not a bug.
 - **The futures tiles change contract four times a year.** Index futures expire
@@ -735,7 +735,7 @@ names which case you are in:
 | Chip | Meaning |
 |---|---|
 | **SCANNED 09:30** | The app scans this name all day. Every band is filled from what it already has; nothing is fetched, not even on Refresh. The time is the last scan's, so after the close the Vol Rank and IV vs HV readings carry their age. |
-| **COLLECTED** | The app tracks the dealer structure (the `$VIX` and sector-ETF kind) but does not scan it, so Vol Rank, IV vs HV and earnings are looked up. |
+| **COLLECTED** | The app tracks the dealer structure (the `VIX` and sector-ETF kind) but does not scan it, so Vol Rank, IV vs HV and earnings are looked up. |
 | **FETCHED 14:32** | The app did not know the name, so it looked everything up at that time. |
 | **NOT FOUND** | Schwab answered and has no quote for the ticker. |
 | **FETCH FAILED** | Schwab could not be reached. The ticker may be fine. |
@@ -1033,7 +1033,7 @@ and lows.
 **Explain / Analyze / Briefings (top right).**
 
 - **Explain** opens a plain-language infographic for the one symbol you are viewing.
-- **Analyze** asks Claude to read the live `$SPX` / `SPY` / `QQQ` positioning and opens
+- **Analyze** asks Claude to read the live `SPX` / `SPY` / `QQQ` positioning and opens
   a report — regime and bias gauge, a price-level ladder per index, a what-if for
   rally / sell-off / chop, and a "why is this happening" section at the bottom.
 - **Briefings** opens the four automatic runs — premarket, ~18 minutes after the open,
@@ -1075,15 +1075,15 @@ pressure panel. And any time you are choosing strikes.
 
 ### Caveats and gotchas
 
-- **Index open interest reads zero after hours.** `$SPX` and `$NDX` report zero open
+- **Index open interest reads zero after hours.** `SPX` and `NDX` report zero open
   interest overnight, which produces all-zero grids and meaningless wall levels. Read
   index gamma during the session only.
-- **`$NDX` quotes mixed strike spacing** (5-wide near the money among 10-wide). The app
+- **`NDX` quotes mixed strike spacing** (5-wide near the money among 10-wide). The app
   resamples onto an even ladder to stop the heat map from banding; real strikes pass
   through untouched.
 - Off-hours the page shows the **last session**, not live data. The status line says so.
 - **/ES and /NQ (only when futures gamma is on).** They appear in the symbol list after
-  `$SPX` and `$NDX`. The strikes are those within the percentage the note above the chart shows
+  `SPX` and `NDX`. The strikes are those within the percentage the note above the chart shows
   (5 % as shipped) of the future's price, over the next 7 days, the options are valued at 50 (/ES) or 20 (/NQ) a point, and
   the session runs 17:00 to 16:00 Central, so the page may show a session dated tomorrow
   evening. The chain is read every minute by day and every 5 minutes overnight. The Flow,
@@ -1147,7 +1147,7 @@ premium** — call dollars minus put dollars — as one line per name, from a me
 are not obvious:
 
 - **The group tab only filters the tick-boxes, it does not filter the chart.** Your
-  selection **persists across tabs**, so you can plot `$SPX` next to `XLK` by
+  selection **persists across tabs**, so you can plot `SPX` next to `XLK` by
   ticking one in each group.
 - **Each symbol keeps a fixed colour** whatever else is on the chart, so a line
   means the same thing between sessions.
@@ -1197,7 +1197,7 @@ with the numbers.
 > **It is also re-priced every minute, and that matters as much.** Each figure is
 > today's volume so far valued at the *current* option prices, not a running total
 > of what traded. Measured on five stored sessions, each line fell in roughly four
-> minutes out of ten on the indexes, and `$SPX`'s call line on one day peaked at
+> minutes out of ten on the indexes, and `SPX`'s call line on one day peaked at
 > $2.5 billion and closed at $1.5 billion. Calls gain and puts lose value as a stock
 > rises, so the net of the two follows the stock's own price: on the indexes it
 > stepped the same way as price in about nine minutes out of ten. A crossover can
@@ -1211,7 +1211,7 @@ with the numbers.
 A map of where the open contracts sit: strikes down the side, the **next
 expirations** across the top, and a brighter cell where more contracts are open. Every
 expiration the symbol has is shown, and the scroll bar under them reaches the ones that
-do not fit. **$SPX is the exception**: its whole chain is too large to ask Schwab for,
+do not fit. **SPX is the exception**: its whole chain is too large to ask Schwab for,
 so it shows its nearest twelve (Settings → Configuration → Open Interest tab → **Symbols
 not shown whole** and **Expirations for those symbols**). The expirations take 60% of
 the map's width and the put and call bars 40%. Calls and puts wear the colours chosen
@@ -1383,7 +1383,7 @@ detector behind each):
 | **Hedging surge** (hedging-flow model) | The stock dealers would have to trade to hedge the last 15 minutes of option trades ran several times its normal size. | Hedging pressure on the index, **as estimated by a model** — dealers buying is upward pressure, selling downward. Unvalidated. |
 | **Hedging reversal** (hedging-flow model) | The day's running hedging total changed sign. | The day's modelled hedging pressure switched direction. Unvalidated. |
 
-**The two hedging-flow types are a model and ship quiet.** They watch `$SPX`, SPY, QQQ
+**The two hedging-flow types are a model and ship quiet.** They watch `SPX`, SPY, QQQ
 and IWM in regular hours, and label each option trade bought or sold from where it
 printed against the quote — Schwab publishes no tape, so that label is inferred, and
 the rows say so with **≈** and **model**. They never chime or toast, whatever the
@@ -1473,7 +1473,7 @@ you already follow is worth more than a strong alert on a name you have never tr
 
 - **Unusual-activity rows may show a blank time** if they were published before an
   `options_svc` restart added timestamps. Crossover and gamma-flip rows always have one.
-- `$VIX` is deliberately excluded from crossover detection — its premium crossovers are
+- `VIX` is deliberately excluded from crossover detection — its premium crossovers are
   noise.
 - Alerts fire on 0-DTE contracts heavily. A 0-DTE alert decays in relevance within
   minutes; check the Age column before acting.
@@ -2496,7 +2496,7 @@ moment after you stop.
    Strikes for the nearest two load with the symbol; any other is fetched when you
    click it (**Loading strikes for …**), then every option leg moves there and the
    chain points at it. ⚠ Before 2026-09-12 the page only ever fetched the next 60
-   days, so longer-dated expirations simply did not appear, and `$SPX` — whose 60
+   days, so longer-dated expirations simply did not appear, and `SPX` — whose 60
    days is too large for one request — loaded no chain at all.
 4. **The chain** — the complete chain for the selected expiration: **every** strike,
    calls | strike | puts, in a scroll box that opens centred on spot. At-the-money
@@ -3260,7 +3260,7 @@ Throughout the session.
 - **An empty Directional tab is normal.** The engine only emits candidates scoring ≥ 50
   and excludes Weak grades, so empty means "nothing cleared the bar". Long *calls*
   largely vanish because of a documented scoring artifact around unbounded profit.
-- **Index signals are rare by design.** `$SPX`, `SPY` and `QQQ` usually have implied
+- **Index signals are rare by design.** `SPX`, `SPY` and `QQQ` usually have implied
   volatility too low to clear the credit floor. Their absence is not a fault.
 - **Naked short options** show `Max L = ∞` with an undefined-risk badge and no Paper
   button.
@@ -3702,7 +3702,7 @@ limit at all — the quantity you typed was the quantity booked.
 |---|---|
 | Per trade | no limit — Settings → Configuration → Paper books can set one |
 | Per symbol | **3** open positions and **$1,500** of max loss |
-| Per sector | **5** open positions and **$1,500** of max loss — the index products ($SPX, SPY, QQQ, $NDX, DIA, IWM) count as one group |
+| Per sector | **5** open positions and **$1,500** of max loss — the index products (SPX, SPY, QQQ, NDX, DIA, IWM) count as one group |
 | Per expiration | **5** open positions expiring the same day, across every symbol |
 | Whole ledger | open max loss at most **20%** of equity — $25,000 plus the realized P/L of closed trades |
 
@@ -3911,7 +3911,7 @@ stops the day.
 | Risk per trade | $1,500 | A spread whose single contract already exceeds the cap |
 | **Positions in one symbol** | **3** | A fourth open position in the same underlying |
 | **Risk in one symbol** | **$1,500** | An entry that would push one name's summed max loss past the cap |
-| **Positions in one sector** | **5** | A sixth open position in the same sector; the index products ($SPX, SPY, QQQ, $NDX, DIA, IWM) count as one group |
+| **Positions in one sector** | **5** | A sixth open position in the same sector; the index products (SPX, SPY, QQQ, NDX, DIA, IWM) count as one group |
 | **Risk in one sector** | **$3,000** | An entry that would push one sector's summed max loss past the cap |
 | **Positions in one expiry** | **5** | A sixth open position sharing an expiration date, *across all names* |
 | **Open risk across the book** | **20%** of the session's starting equity | An entry that would push the whole book's open max loss past that share |
@@ -4102,7 +4102,7 @@ next couple of months (from 2026-09-20) — a repair is usually a roll *out in t
 expiry you want is often past the old window. The strikes for the nearest two expirations
 arrive with the load and the rest are fetched when you pick one, which takes a second;
 the line under the form says how many are here so far. That is also why it is a list and
-not a single fetch: one request for a whole SPY or $SPX chain times out.
+not a single fetch: one request for a whole SPY or SPX chain times out.
 
 **A cash-secured put or covered call gets a different menu** (from 2026-09-11): buy to
 close, roll away and out for a credit — down for a put, up for a call — buy a
@@ -4153,7 +4153,7 @@ in a symbol you are short premium in.
 ### What it is
 
 A morning read, not a signal. At **08:36 CT** on each trading day — after the first
-five minutes of the session — the app shows, for `$SPX`, SPY and QQQ, which way the
+five minutes of the session — the app shows, for `SPX`, SPY and QQQ, which way the
 open went, how many of your premarket inputs agree with it, and how often each of
 four same-day (0DTE) scalps has worked on past mornings that looked like this one.
 There are no trade buttons: you read it and decide.
@@ -4288,9 +4288,9 @@ would pass the early close, so the last call is 10:51.
   on the 08:50 price), so it never uses a price from the future.
 - **Six inputs that agree or disagree**, each read over the last 15 minutes except the
   first two: the move since the open, the side of the day's VWAP (the volume-weighted
-  average price; $SPX reads SPY's, because an index prints no volume), the **breadth**
+  average price; SPX reads SPY's, because an index prints no volume), the **breadth**
   of the ten big names (how many of those that moved went the same way), the futures,
-  the volatility index (inverted: a falling $VIX agrees with up) and the symbol's sector
+  the volatility index (inverted: a falling VIX agrees with up) and the symbol's sector
   funds. A missing input is absent, never a disagreement. The share that agree sorts the
   call into **low / mid / high**, as at 08:36.
 - **The four trades and their rates**, exactly as the morning card, but the sample is
@@ -4427,7 +4427,7 @@ limit.
 | Service | `options_svc` (:8211), `swing_scan` command → `cache:options:swing` |
 | Trigger | On demand — press **Scan** |
 | Chain | fetched in groups of up to eight consecutive expirations, four groups at a time — SPY's whole chain timed out at the proxy's 30 s as one request. A range holding more than 30 expirations asks which to load first |
-| Scan time | whole chain, **All**, market hours: NVDA (25 expirations) ~14 s · SPY (34) ~26 s · $SPX (56) ~40 s. The service runs one command at a time, so a Calculator or Simulator load waits behind a scan |
+| Scan time | whole chain, **All**, market hours: NVDA (25 expirations) ~14 s · SPY (34) ~26 s · SPX (56) ~40 s. The service runs one command at a time, so a Calculator or Simulator load waits behind a scan |
 
 ### Reading the screen
 
@@ -4449,7 +4449,7 @@ too). Nothing else rescans — change the settings, then press Scan.
   hand to anything else and the picker shows **Custom**.
 
 **A large chain asks first.** When the range holds **more than 30 expirations**, the
-Finder fetches nothing and asks. One card takes the top picks' place — *$SPX lists 56
+Finder fetches nothing and asks. One card takes the top picks' place — *SPX lists 56
 expirations in this range. Choose what to scan:* — with four buttons, each giving the
 expirations it keeps (inside your DTE range) and a rough wait at about 0.75 s an
 expiration, *Next 30 days · 23 · ~17 s*:
@@ -4462,12 +4462,12 @@ expiration, *Next 30 days · 23 · ~17 s*:
 | **Everything** | every expiration in the range |
 
 A choice holding none is greyed out. Until you pick, the count line reads *56 expirations
-— choose what to scan* and the list *Choose which expirations to scan for $SPX.* The pick
-is **remembered per symbol** while the page is open, so a rescan of $SPX uses it without
+— choose what to scan* and the list *Choose which expirations to scan for SPX.* The pick
+is **remembered per symbol** while the page is open, so a rescan of SPX uses it without
 asking; the count line then ends *Scanned 19 of 56 expirations · Monthlies only* beside a
 **Change** link that reopens the card without scanning. A range of 30 or fewer
 expirations never asks and ignores a remembered pick. A pick that holds nothing in the
-range asked for reads *Next 30 days holds no expirations in this range for $SPX — use
+range asked for reads *Next 30 days holds no expirations in this range for SPX — use
 Change to pick another.* Two consequences worth knowing:
 
 - **Only the chosen expirations are built**, so calendars and diagonals pair within them —
@@ -4678,14 +4678,14 @@ reads this way too) · *SPY at $764.48 has no expirations in this expiry range.*
 listed from today to DTE max + 2 days; DTE min is not considered, so expirations that all
 fall below DTE min read as *could not be built* instead) ·
 *No strategies could be built for SPY at $764.48 in this expiry range.* · for a large
-chain still waiting on a pick, *Choose which expirations to scan for $SPX.* · for a pick
+chain still waiting on a pick, *Choose which expirations to scan for SPX.* · for a pick
 that holds nothing in the range, *Next 30 days holds no expirations in this range for
-$SPX — use Change to pick another.* · and, for a failed scan, which names the symbol only, *The scan for SPY failed. Check System Status
+SPX — use Change to pick another.* · and, for a failed scan, which names the symbol only, *The scan for SPY failed. Check System Status
 and scan again.*
 
 **While a scan runs** the cards become placeholders reading *Scanning SPY…* — the symbol
 asked for, never the previous one — and a spinner counts the seconds, *Scanning SPY…
-12 s*. A whole chain takes a while — about 14 s for NVDA, 26 s for SPY and 40 s for $SPX
+12 s*. A whole chain takes a while — about 14 s for NVDA, 26 s for SPY and 40 s for SPX
 — so the count is what keeps a long wait from reading as a hang. The spinner stays until the answer lands: the service answers
 every scan request, a failed one included. Only after **3 minutes** with no answer —
 the service down, say — do the placeholders turn into one still card saying the scan is
@@ -5590,9 +5590,9 @@ large comes from luck, and the share of missing readings before and now.
 ### The range forecast (shadow)
 
 The second table is the roadmap's Phase 2: a forecast of the range still to come for
-SPY, QQQ and $SPX over 30 minutes, 60 minutes and the rest of the session, made every
+SPY, QQQ and SPX over 30 minutes, 60 minutes and the rest of the session, made every
 15 minutes of each past session from bars that had already closed, and judged against
-recent realised volatility and the implied move from $VIX ($VXN for QQQ). It is scored
+recent realised volatility and the implied move from VIX (VXN for QQQ). It is scored
 the night it is computed on every session the store holds, so its verdict needs no
 waiting. Read it as evidence for or against building a live forecast, not as a number
 to trade: it says how far, never which way, and no page or rule reads it. Its inputs

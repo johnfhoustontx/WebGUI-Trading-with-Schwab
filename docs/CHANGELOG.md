@@ -4,7 +4,28 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-18 (**/ES and /NQ gamma, from tastytrade's stream. Ships OFF (`[futures] gamma = "off"`).**)
+**Last updated:** 2026-12-19 (**Index symbols shown without the `$`; futures keep their slash.**)
+
+- **Screens.** Every page of the app and the public site shows an index as SPX, NDX, VIX,
+  VIX1D, TICK, ADVN … instead of Schwab's `$SPX`. A small script both entrypoints load
+  (`webgui/symbol_display.py`) drops a `$` that opens a word and is followed by a capital,
+  so money (`$136.4M`) is untouched. Settings → Configuration (the config files' own
+  spelling) and the X Feed (cashtags) opt out with `RAW_CLASS`.
+- **Symbol boxes.** `kit.SymbolInput` (behind `kit.symbol_field`, the calculator and
+  simulator entry panel and the Finder box) shows `SPX` while the page holds `$SPX`; a
+  typed `SPX` reaches the page as `$SPX`. The Dealer Positioning and Scanner funnel
+  dropdowns take `kit.symbol_choices` (value `$SPX`, label `SPX`).
+- **Back end.** `shared.symbols.clean_symbol` maps a plain index to its `$` name
+  (`schwab_symbol`, from the new `config/symbols.toml [indices] schwab_indices`), so every
+  typed or handed-off symbol (Symbol page, public tools, news tickers) resolves. The
+  options service's, paper engine's and trade analyzer's SPX-only mappings now go through
+  `schwab_symbol`, so NDX, VIX and RUT typed plain load too.
+- **Not changed.** X / Discord / Telegram posts, market reports and Claude prompts keep
+  `$SPX` (on X it is a cashtag). Browser tab titles and an input's value outside the kit's
+  Symbol box are not rewritten.
+- Docs: User Guide (Layout, Symbol page), Reference Guide, config-files.
+
+**Prior —** 2026-12-18 (**/ES and /NQ gamma, from tastytrade's stream. Ships OFF (`[futures] gamma = "off"`).**)
 
 - **Proxy.** `/chains?symbol=/ES|/NQ` is served by tastytrade only (front month by expiration
   date, multiplier 50 / 20, strikes within `band_pct` 5 % over 7 days, re-centred after a

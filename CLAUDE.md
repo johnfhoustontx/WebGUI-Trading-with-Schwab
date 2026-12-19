@@ -350,6 +350,13 @@ dollar total prints TWO decimals through `price` / `strike` / `ratio` / `pct` /
 banned outside `fmt.plain`), `pages/copy.py` (sentences more than one
 screen shows), `pages/view_watch.watch_view` (the version-gated poll),
 `pages/ui_guard` (wrap every timer and handler: a deleted client must be a no-op).
+**Index symbols on screen have no `$`** (SPX, not `$SPX`); a future keeps its slash
+(`/ES`). Everything behind the screen keeps Schwab's `$` name. The browser drops it
+from every page's text (`webgui/symbol_display.py`; opt out with its `RAW_CLASS`, as
+Settings → Configuration and the X Feed do); a Symbol box is `kit.SymbolInput` and a
+typed-into symbol dropdown takes `kit.symbol_choices`, and a typed plain index reaches
+a service as `$SPX` through `shared.symbols.clean_symbol` / `schwab_symbol`, never a
+private `"$SPX" if sym == "SPX"`.
 Labels are written from the reader's side; a `Credit` column is wrong wherever a
 book holds debits, and an `entry_*` field under a bare label reads as live.
 

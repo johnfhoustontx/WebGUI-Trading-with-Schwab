@@ -43,6 +43,7 @@ from uuid import uuid4
 from nicegui import run, ui
 
 import bus_client
+import symbol_display
 from pages import ui_kit as kit
 from pages import view_watch
 from pages import xfeed_parts as xp
@@ -150,7 +151,9 @@ class XFeedPage:
 
     # ── build ────────────────────────────────────────────────────────────
     def _build(self):
-        with kit.page():
+        # Posts are shown as written on X, where $NVDA is a cashtag: the
+        # screen-wide plain-symbol rule (symbol_display) stays out of this page.
+        with kit.page().classes(symbol_display.RAW_CLASS):
             head = kit.header(screen_names.name("/news/x"), view=self.v_latest)
             with head.actions, ui.row().classes("items-center gap-1.5 flex-nowrap"):
                 self.status_dot = ui.element("span").classes(xp.STATUS_DOT_BASE)

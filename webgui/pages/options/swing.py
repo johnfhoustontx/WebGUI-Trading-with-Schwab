@@ -521,7 +521,7 @@ def render(public=False):
         with kit.control_bar():
             with kit.field("Symbol"):
                 symbol_in = select_all_on_focus(
-                    ui.input(value=initial_symbol(cached))
+                    kit.SymbolInput(value=initial_symbol(cached))
                     .props(f"{_FIELD_PROPS} autofocus aria-label=Symbol")
                     .classes("w-28"))
             with kit.field("Expiry"):

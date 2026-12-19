@@ -203,6 +203,9 @@ def main(argv=None):
                 ui.add_css(css)
         if theme.FONT_HEAD_HTML:
             ui.add_head_html(theme.FONT_HEAD_HTML)
+        # Index symbols without Schwab's $, as both entrypoints load it.
+        import symbol_display
+        ui.add_head_html(symbol_display.HEAD_HTML)
         ui.colors(**theme.QUASAR_COLORS)
         if args.frame:
             from shared import site_nav

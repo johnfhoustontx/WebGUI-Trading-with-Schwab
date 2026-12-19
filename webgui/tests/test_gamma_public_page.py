@@ -105,7 +105,9 @@ def test_the_dropdown_offers_the_published_list_and_only_it():
     selects = [e for e in card.descendants() if type(e).__name__ == "Select"
                and e.props.get("label") == "Symbol"]
     assert len(selects) == 1
-    assert selects[0].options == ["$SPX", "SPY", "QQQ", "NVDA", "AAPL"]
+    # Schwab's names are the values; the reader sees an index without its $.
+    assert list(selects[0].options) == ["$SPX", "SPY", "QQQ", "NVDA", "AAPL"]
+    assert selects[0].options["$SPX"] == "SPX"
 
 
 def test_the_build_never_reads_a_private_key():

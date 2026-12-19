@@ -986,6 +986,13 @@ _SYMBOLS = ConfigFile(
                   "A slash and one to three letters each. A typed futures "
                   "symbol that is not here is refused.", kind="symbols"),
         ), restart=(OPTIONS, WEBGUI)),
+        Section("Indices", "Schwab names an index with a leading $. Screens "
+                "show it without one; a plain name typed in a symbol box is "
+                "sent as the index.", (
+            Field("indices.schwab_indices", "Indices typed without the $",
+                  "Each written with its $, as Schwab names it.",
+                  kind="symbols"),
+        ), restart=(OPTIONS, NEWS, WEBGUI)),
         Section("Net Prem groups", "The groups on the Dealer Positioning Net Prem "
                 "view, in display order. Every symbol needs a chart colour.", (
             Field("netprem_groups.*.label", "Tab name", "", kind="text"),

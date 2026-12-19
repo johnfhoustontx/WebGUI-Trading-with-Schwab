@@ -54,6 +54,7 @@ from shared import gamma_heat_config as _heat_cfg  # noqa: E402
 from shared import greeks as _greeks  # noqa: E402  (Schwab's -999 is not a Greek)
 from shared import scanner_config as _scanner_config  # noqa: E402
 from shared import vol_gate as _vol_gate  # noqa: E402
+from shared.symbols import schwab_symbol as _schwab_symbol  # noqa: E402 - SPX -> $SPX
 from services import _proxy  # noqa: E402
 from services.options_svc import commission  # noqa: E402  (round-trip $ for the break-even floor)
 from services.options_svc import forward_grid as _forward  # noqa: E402  (the heatmaps' projected afternoon)
@@ -7960,7 +7961,7 @@ def calc_load_symbol(symbol, lazy=False, expiries=None) -> dict:
 
     import options_calculator as oc
 
-    api = "$SPX" if symbol.upper() == "SPX" else symbol.upper()
+    api = _schwab_symbol(symbol.upper())
 
     qresp = _proxy.schwab_py_client.get_quotes([api])
     quote = qresp.json() if getattr(qresp, "status_code", None) == 200 else {}
@@ -8876,7 +8877,7 @@ def em_chain_meta(symbol) -> dict:
     the page's manual path working). Never raises."""
     import datetime as dt
 
-    api = "$SPX" if (symbol or "").upper() == "SPX" else (symbol or "").upper()
+    api = _schwab_symbol((symbol or "").upper())
     base = {"symbol": symbol, "api": api, "spot": None,
             "expirations": [], "strikes": {}, "error": None}
     if not api:
@@ -9095,7 +9096,7 @@ def compute_expected_move(symbol, expiry, legs, lookback="auto") -> dict:
             "legs": legs or [], "generated_at": _now_iso(),
             "lookback": {"label": "", "key": lookback or "auto"}, "error": None}
     try:
-        api = "$SPX" if (symbol or "").upper() == "SPX" else (symbol or "").upper()
+        api = _schwab_symbol((symbol or "").upper())
         if not api:
             base["error"] = "No symbol."
             return base

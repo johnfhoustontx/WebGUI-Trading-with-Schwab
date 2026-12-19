@@ -68,6 +68,17 @@ roll_days_before_expiry = 8
 # the webgui.
 gamma_symbols = ["/ES", "/NQ"]
 
+[indices]
+# The indices Schwab names with a leading "$". Every screen shows them without
+# it (SPX, NDX, VIX); a symbol typed plain in any symbol box ("SPX") is sent to
+# the services as the index ("$SPX"). Futures keep their slash (/ES) on screen
+# and are not listed here. "$" and one to seven capitals or digits each; a bad
+# list falls back to the shipped one. A change needs a restart of the services
+# and the webgui.
+schwab_indices = ["$SPX", "$NDX", "$RUT", "$DJI", "$OEX",
+                  "$VIX", "$VXN", "$VIX1D", "$VIX9D", "$VIX3M",
+                  "$SKEW", "$DXY"]
+
 # ── Net Prem display groups ──────────────────────────────────────────────────
 # The selectable groups on the Dealer Positioning "Net Prem" subtab, in display
 # order. Membership AND ordering are both meaningful here: this is what builds
