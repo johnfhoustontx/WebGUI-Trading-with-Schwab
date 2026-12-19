@@ -82,8 +82,34 @@ def test_same_alternative_not_rebooked():
     state = V.record(state, first["pick"])
     assert idea_shadow.trade_key(first["pick"]) in state["keys"]
     _, second = run(ideas, state)
-    assert second["pick"] is None and second["reason"] == "all vetoed"
+    assert second["pick"] is None and second["reason"] == "already booked"
     assert second["kept"] == 0
+
+
+def test_hourly_pick_is_never_excluded_by_done():
+    """Slot 1 books X as the alternative; slot 2 the hourly itself picks X (Y is
+    posted) and X passes: same as hourly, nothing to book, no unvetted W."""
+    y = idea("y", symbol="IWM", bias="bearish", score=95, strike=200.0)
+    x = idea("x", symbol="QQQ", score=80, strike=400.0)
+    w = idea("w", symbol="DIA", score=60, strike=300.0)
+    ideas = [y, x, w]
+    state = V.day_state(None, "2026-12-19")
+    hourly1, first = run(ideas, state)
+    assert hourly1["id"] == "y" and first["reason"] == "differs"
+    assert first["pick"]["id"] == "x"
+    state = V.record(state, first["pick"])
+    # Y is now posted, so the hourly's pick is X
+    hourly2, second = run(ideas, state, posted={"symbols": ["IWM"]})
+    assert hourly2["id"] == "x"
+    assert second["reason"] == "same as hourly"
+    assert second["pick"] is hourly2
+
+
+def test_all_vetoed_still_all_vetoed_with_done_state():
+    ideas = [idea("a", bias="bearish")]
+    state = V.record(V.day_state(None, "2026-12-19"), idea("zz", symbol="QQQ", strike=1.0))
+    _, out = run(ideas, state)
+    assert out["reason"] == "all vetoed"
 
 
 def test_order_unchanged_tilts_ignored():

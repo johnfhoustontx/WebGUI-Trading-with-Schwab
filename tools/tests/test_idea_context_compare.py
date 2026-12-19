@@ -189,6 +189,25 @@ def test_compare_pairs_by_slot(tmp_path):
     assert rule[("sector_opposes", "not")]["n"] == 2   # h3, h4 (same-as-hourly has no trade)
 
 
+def test_compare_counts_a_repeated_hourly_trade_once(tmp_path):
+    t = lambda tid, day, pnl, src, iid=None: (   # noqa: E731
+        tid, "CLOSED", "AAPL", "BEAR_PUT", f"{day}T09:35:00-06:00", pnl, 100.0, src, iid)
+    bk = _compare_backup(tmp_path, [
+        _slot("2026-11-03", "h1", "v1", fired=("sector_opposes",), at="09:00:00"),
+        _slot("2026-11-03", "h1", "v1b", fired=("sector_opposes",), at="10:00:00"),
+        _slot("2026-11-03", "h1", None, reason="already booked", at="11:00:00",
+              fired=("sector_opposes",))],
+        [t("hh1", "2026-11-03", -50.0, "trade_idea", "h1"),
+         t("v1", "2026-11-03", 30.0, "idea_vetted"),
+         t("v1b", "2026-11-03", 20.0, "idea_vetted")])
+    out = C.compare(bk)
+    assert out["slots"] == 3
+    assert out["paired"]["n"] == 1
+    rule = {(r["rule"], r["state"]): r for r in out["rules"]}
+    assert rule[("sector_opposes", "fired")]["n"] == 1
+    assert "hourly_id" in C.render_compare(out)
+
+
 def test_compare_main_prints(tmp_path, capsys):
     bk = _compare_backup(tmp_path, [], [])
     assert C.main(["compare", "--backup", str(bk)]) == 0

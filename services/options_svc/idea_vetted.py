@@ -41,8 +41,13 @@ def decide(ideas, hourly_pick, posted_before, state, ctx, cfg, *, grades, max_ri
     ideas = list(ideas or [])
     verdicts = [idea_context.verdict(i, ctx, cfg) for i in ideas]
     done = set((state or {}).get("keys") or ())
-    kept = [i for i, v in zip(ideas, verdicts)
-            if not v["vetoed"] and idea_shadow.trade_key(i) not in done]
+    hourly_key = idea_shadow.trade_key(hourly_pick) if hourly_pick is not None else None
+    unvetoed = [i for i, v in zip(ideas, verdicts) if not v["vetoed"]]
+    # What the day already booked is not booked again -- but the hourly's own pick
+    # is never excluded by it: it must come out "same as hourly", not as a
+    # different trade booked with no veto behind it.
+    kept = [i for i in unvetoed
+            if (key := idea_shadow.trade_key(i)) == hourly_key or key not in done]
     pick = trade_idea.pick_within_risk(kept, posted_before, grades=grades,
                                        max_risk=max_risk)[0]
 
@@ -61,7 +66,7 @@ def decide(ideas, hourly_pick, posted_before, state, ctx, cfg, *, grades, max_ri
     elif hourly_pick is None:
         reason = "nothing eligible"
     else:
-        reason = "all vetoed"
+        reason = "already booked" if unvetoed else "all vetoed"
     return {"pick": pick, "reason": reason,
             "hourly_verdict": verdict_of(hourly_pick),
             "pick_verdict": verdict_of(pick),

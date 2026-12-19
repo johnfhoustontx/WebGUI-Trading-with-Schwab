@@ -75,8 +75,12 @@ def record_slot(row: dict, db_path=None) -> None:
 
 
 def load(db_path=None) -> list[dict]:
-    """Every slot, oldest first."""
-    conn = connect(db_path)
+    """Every slot, oldest first. Opens read-only: a reader never creates the folder,
+    the file or the schema, and a missing file is no slots."""
+    path = Path(_path(db_path))
+    if not path.exists():
+        return []
+    conn = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)
     try:
         conn.row_factory = sqlite3.Row
         return [dict(r) for r in conn.execute("SELECT * FROM slots ORDER BY slot_at")]

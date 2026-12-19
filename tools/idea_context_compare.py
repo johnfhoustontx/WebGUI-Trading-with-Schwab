@@ -357,15 +357,20 @@ def compare(backup_dir):
             hourly[(iid, et[:10])] = r
     slots = _ro_slots(backup_dir)
     pairs, rule_rows = [], {}
+    counted, paired_h = set(), set()     # each hourly trade once, however many slots saw it
     for s in slots:
-        h = hourly.get((s["hourly_id"], s["session_date"]))
-        if h is not None:
+        key = (s["hourly_id"], s["session_date"])
+        h = hourly.get(key)
+        if h is not None and key not in counted:
+            counted.add(key)
             for rule in idea_context.RULE_LAYER:
                 state = "fired" if rule in s["fired"] else "not"
                 rule_rows.setdefault((rule, state), []).append(
                     {"entry_day": s["session_date"], "R": h})
         v = by_id.get(str(s["booked_trade_id"])) if s["booked_trade_id"] is not None else None
-        if s["reason"] == "differs" and h is not None and v is not None:
+        if (s["reason"] == "differs" and h is not None and v is not None
+                and key not in paired_h):
+            paired_h.add(key)
             pairs.append({"entry_day": s["session_date"], "R": v - h, "h": h, "v": v})
     n = len(pairs)
     paired = {"n": n, "days": len({p["entry_day"] for p in pairs}),
@@ -383,7 +388,8 @@ def render_compare(out):
     p = out["paired"]
     lines = ["# Idea context compare", "",
              f"Slots recorded: {out['slots']}. Paired slots (reason `differs`, both trades "
-             f"closed): {p['n']} over {p['days']} days.", "",
+             f"closed): {p['n']} over {p['days']} days. Each hourly trade counts once; it is "
+             "joined to its slots by (`hourly_id`, session date).", "",
              "| hourly mean R | vetted mean R | mean diff (vetted - hourly) | t (day) |",
              "|---:|---:|---:|---:|",
              f"| {_cell(out['hourly_mean_r'], '+.3f')} | {_cell(out['vetted_mean_r'], '+.3f')} | "

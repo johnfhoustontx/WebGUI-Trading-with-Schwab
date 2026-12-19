@@ -61,3 +61,28 @@ def test_db_path_resolved_at_call_time(tmp_path, monkeypatch):
 
 def test_load_empty_store(tmp_path):
     assert D.load(tmp_path / "none.db") == []
+
+
+def test_load_of_a_missing_file_creates_nothing(tmp_path):
+    p = tmp_path / "newdir" / "none.db"
+    assert D.load(p) == []
+    assert not p.exists() and not p.parent.exists()
+
+
+def test_load_is_read_only(tmp_path):
+    p = tmp_path / "x.db"
+    D.record_slot(row(), p)
+    assert len(D.load(p)) == 1
+    import sqlite3
+    # an existing store without the table is read, never altered
+    q = tmp_path / "bare.db"
+    sqlite3.connect(str(q)).close()
+    try:
+        D.load(q)
+    except sqlite3.OperationalError:
+        pass
+    conn = sqlite3.connect(str(q))
+    try:
+        assert conn.execute("SELECT name FROM sqlite_master").fetchall() == []
+    finally:
+        conn.close()
