@@ -190,7 +190,8 @@ def book(idea, now, *, source=SOURCE) -> dict:
 
     ``source=SHADOW_SOURCE`` books a shadow pick (``idea_shadow.py``). It is not
     stopped by ``[idea_trades] enabled``, which stops booking posted ideas only; the
-    shadow has its own switch, read by its caller."""
+    shadow has its own switch, read by its caller. ``source=VETTED_SOURCE`` books the
+    vetted pick (``idea_vetted``) the same way, under its own switch."""
     cfg = paper_limits.idea_trades()
     if source == SOURCE and not cfg["enabled"]:
         return {"status": "disabled", "trade_id": None}

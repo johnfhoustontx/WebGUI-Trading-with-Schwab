@@ -1,6 +1,10 @@
 """Replay the trade-idea context rules over past ideas, from a backup.
 
     python tools/idea_context_compare.py replay --backup E:/TradingBackups/<dir>
+    python tools/idea_context_compare.py compare --backup E:/TradingBackups/<dir>
+
+``compare`` sets the hourly idea beside the vetted shadow pick, slot by slot, from
+``idea_context.db`` and the trade book (see ``compare``).
 
 For each CLOSED ``trade_idea`` / ``idea_shadow`` row it rebuilds what the context
 check could have read the PRIOR session (the last date before the entry day, so no
@@ -307,12 +311,104 @@ def render(rows, cfg, backup_dir, dropped=0):
     return "\n".join(lines)
 
 
+def _ro_slots(backup):
+    """Every slot of the backup's ``idea_context.db``, read-only (``mode=ro&immutable=1``)."""
+    import json
+    conn = _ro(Path(backup) / "services/options_svc/data/idea_context.db")
+    if conn is None:
+        return []
+    try:
+        conn.row_factory = sqlite3.Row
+        rows = [dict(r) for r in conn.execute("SELECT * FROM slots ORDER BY slot_at")]
+    except sqlite3.Error:
+        return []
+    finally:
+        conn.close()
+    for r in rows:
+        try:
+            v = json.loads(r.get("hourly_verdict_json") or "null")
+        except ValueError:
+            v = None
+        r["fired"] = [f.get("rule") for f in (v or {}).get("fired", ())]
+    return rows
+
+
+def compare(backup_dir):
+    """The hourly idea against the vetted pick, slot by slot.
+
+    ``paired``: over the slots with reason ``"differs"`` whose hourly trade (the
+    ``trade_idea`` row of ``hourly_id`` booked that session) AND vetted trade (the
+    ``idea_vetted`` row ``booked_trade_id`` names) are both CLOSED: ``n``, ``days``,
+    ``mean_diff`` (vetted R minus hourly R, averaged over slots) and ``t_day`` (the
+    t of the per-day mean differences). ``rules``: over ALL slots with a closed
+    hourly trade, per rule, that trade's R when the rule ``fired`` on it vs ``not``."""
+    conn = _ro(Path(backup_dir) / "options-scanner/data/trades.db")
+    by_id, hourly = {}, {}
+    q = ("SELECT trade_id, entry_time, realized_pnl, max_loss_total, source, idea_id "
+         "FROM trades WHERE source IN ('trade_idea', 'idea_vetted') "
+         "AND UPPER(status) != 'OPEN'")
+    for tid, et, pnl, loss, src, iid in _rows(conn, q):
+        r = r_multiple(pnl, loss)
+        if r is None or not et:
+            continue
+        if src == "idea_vetted":
+            by_id[str(tid)] = r
+        else:
+            hourly[(iid, et[:10])] = r
+    slots = _ro_slots(backup_dir)
+    pairs, rule_rows = [], {}
+    for s in slots:
+        h = hourly.get((s["hourly_id"], s["session_date"]))
+        if h is not None:
+            for rule in idea_context.RULE_LAYER:
+                state = "fired" if rule in s["fired"] else "not"
+                rule_rows.setdefault((rule, state), []).append(
+                    {"entry_day": s["session_date"], "R": h})
+        v = by_id.get(str(s["booked_trade_id"])) if s["booked_trade_id"] is not None else None
+        if s["reason"] == "differs" and h is not None and v is not None:
+            pairs.append({"entry_day": s["session_date"], "R": v - h, "h": h, "v": v})
+    n = len(pairs)
+    paired = {"n": n, "days": len({p["entry_day"] for p in pairs}),
+              "mean_diff": sum(p["R"] for p in pairs) / n if n else None,
+              "t_day": t_day(pairs)}
+    return {
+        "slots": len(slots), "paired": paired,
+        "hourly_mean_r": sum(p["h"] for p in pairs) / n if n else None,
+        "vetted_mean_r": sum(p["v"] for p in pairs) / n if n else None,
+        "rules": [{"rule": rule, "state": state, **_stats(rule_rows.get((rule, state), []))}
+                  for rule in idea_context.RULE_LAYER for state in ("fired", "not")]}
+
+
+def render_compare(out):
+    p = out["paired"]
+    lines = ["# Idea context compare", "",
+             f"Slots recorded: {out['slots']}. Paired slots (reason `differs`, both trades "
+             f"closed): {p['n']} over {p['days']} days.", "",
+             "| hourly mean R | vetted mean R | mean diff (vetted - hourly) | t (day) |",
+             "|---:|---:|---:|---:|",
+             f"| {_cell(out['hourly_mean_r'], '+.3f')} | {_cell(out['vetted_mean_r'], '+.3f')} | "
+             f"{_cell(p['mean_diff'], '+.3f')} | {_cell(p['t_day'], '+.2f')} |", "",
+             "Hourly trades by whether each rule fired on them (all slots):", "",
+             "| rule | fired | n | days | mean R | win % | t (day) |",
+             "|---|---|---:|---:|---:|---:|---:|"]
+    for t in out["rules"]:
+        lines.append(f"| {t['rule']} | {t['state']} | {t['n']} | {t['days']} | "
+                     f"{_cell(t['mean_r'], '+.3f')} | {_cell(t['win_pct'], '.0f')} | "
+                     f"{_cell(t['t_day'], '+.2f')} |")
+    return "\n".join(lines)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     rp = sub.add_parser("replay", help="replay the rules over a backup's closed ideas")
     rp.add_argument("--backup", required=True, help="a directory laid out like a backup")
+    cp = sub.add_parser("compare", help="the hourly idea against the vetted pick, by slot")
+    cp.add_argument("--backup", required=True, help="a directory laid out like a backup")
     args = ap.parse_args(argv)
+    if args.cmd == "compare":
+        print(render_compare(compare(args.backup)))
+        return 0
     cfg = paper_limits.idea_context()
     rows, dropped = replay_counted(args.backup, cfg)
     print(render(rows, cfg, args.backup, dropped))

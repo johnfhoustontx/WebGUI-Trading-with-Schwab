@@ -528,8 +528,9 @@ def rows_of(trades, source) -> list:
 
 #: Ledger rows that are measurements rather than the user's own trades: the posted
 #: ideas, the daily SPY condor (``source == "daily_condor"``) and the shadow ideas
-#: (``source == "idea_shadow"``, never posted, so not in the ideas table either).
-_MEASURED_SOURCES = ("trade_idea", "daily_condor", "idea_shadow")
+#: (``source == "idea_shadow"``, never posted, so not in the ideas table either) and
+#: the vetted shadow picks (``source == "idea_vetted"``, the same).
+_MEASURED_SOURCES = ("trade_idea", "daily_condor", "idea_shadow", "idea_vetted")
 
 
 def split_ledger(trades):

@@ -136,3 +136,60 @@ def test_a_shadow_copy_of_a_posted_idea_is_counted_once(tmp_path):
     rows, dropped = C.replay_counted(bk, paper_limits.idea_context())
     assert dropped == 1
     assert sorted(r["trade_id"] for r in rows) == ["other", "posted"]
+
+
+def _compare_backup(tmp_path, slots, trades):
+    """A backup holding only the trade book and the slot store."""
+    from services.options_svc import idea_context_db as D
+    root = tmp_path / "cmp"
+    _db(root / "options-scanner/data/trades.db",
+        "CREATE TABLE trades (trade_id TEXT, status TEXT, symbol TEXT, strategy TEXT, "
+        "entry_time TEXT, realized_pnl REAL, max_loss_total REAL, source TEXT, idea_id TEXT)",
+        [("INSERT INTO trades VALUES (?,?,?,?,?,?,?,?,?)", t) for t in trades])
+    for s in slots:
+        D.record_slot(s, root / "services/options_svc/data/idea_context.db")
+    return root
+
+
+def _slot(day, hid, booked, reason="differs", fired=(), at="09:00:00"):
+    return {"slot_at": f"{day}T{at}", "session_date": day, "slot": "09:00",
+            "reason": reason, "hourly_id": hid, "vetted_id": "v" + hid,
+            "booked_trade_id": booked,
+            "hourly_verdict": {"fired": [{"rule": r} for r in fired]}}
+
+
+def test_compare_pairs_by_slot(tmp_path):
+    t = lambda tid, day, pnl, src, iid=None, st="CLOSED": (   # noqa: E731
+        tid, st, "AAPL", "BEAR_PUT", f"{day}T09:35:00-06:00", pnl, 100.0, src, iid)
+    bk = _compare_backup(tmp_path, [
+        _slot("2026-11-03", "h1", "01234567", fired=("sector_opposes",)),
+        _slot("2026-11-04", "h2", "v2", fired=("sector_opposes",)),
+        _slot("2026-11-05", "h3", "v3"),
+        _slot("2026-11-05", "h9", "x", reason="same as hourly", at="10:00:00"),   # not a differing slot
+        _slot("2026-11-06", "h4", "v4")],                         # vetted trade still open
+        [t("hh1", "2026-11-03", -50.0, "trade_idea", "h1"),
+         t("01234567", "2026-11-03", 30.0, "idea_vetted"),
+         t("hh2", "2026-11-04", -20.0, "trade_idea", "h2"),
+         t("v2", "2026-11-04", 10.0, "idea_vetted"),
+         t("hh3", "2026-11-05", 10.0, "trade_idea", "h3"),
+         t("v3", "2026-11-05", 20.0, "idea_vetted"),
+         t("hh4", "2026-11-06", 10.0, "trade_idea", "h4"),
+         t("v4", "2026-11-06", None, "idea_vetted", st="OPEN")])
+    out = C.compare(bk)
+    p = out["paired"]
+    assert p["n"] == 3 and p["days"] == 3
+    # vetted minus hourly: +0.8, +0.3, +0.1
+    assert p["mean_diff"] == pytest.approx((0.8 + 0.3 + 0.1) / 3)
+    assert p["t_day"] is not None
+    assert out["hourly_mean_r"] == pytest.approx((-0.5 - 0.2 + 0.1) / 3)
+    assert out["vetted_mean_r"] == pytest.approx((0.3 + 0.1 + 0.2) / 3)
+    rule = {(r["rule"], r["state"]): r for r in out["rules"]}
+    assert rule[("sector_opposes", "fired")]["n"] == 2
+    assert rule[("sector_opposes", "fired")]["mean_r"] == pytest.approx(-0.35)
+    assert rule[("sector_opposes", "not")]["n"] == 2   # h3, h4 (same-as-hourly has no trade)
+
+
+def test_compare_main_prints(tmp_path, capsys):
+    bk = _compare_backup(tmp_path, [], [])
+    assert C.main(["compare", "--backup", str(bk)]) == 0
+    assert "Idea context compare" in capsys.readouterr().out

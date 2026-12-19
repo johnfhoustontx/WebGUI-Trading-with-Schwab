@@ -206,9 +206,15 @@ CONDOR_TAG_CLASS = "bg-sky-400/15 text-sky-300 rounded-[6px]"
 # posted, measured against the hourly ideas. They have a frame of their own.
 SHADOW_TAG = "Shadow idea"
 SHADOW_TAG_CLASS = "bg-violet-400/15 text-violet-300 rounded-[6px]"
+# The vetted shadow pick (``source == "idea_vetted"``): the hourly picker with the
+# market-context rules applied, booked in shadow and never posted. It sits in the
+# shadow frame beside the quality-triggered shadow ideas.
+VETTED_TAG = "Vetted idea"
+VETTED_TAG_CLASS = "bg-amber-400/15 text-amber-300 rounded-[6px]"
 _TAGS = {"trade_idea": (IDEA_TAG, IDEA_TAG_CLASS),
          "daily_condor": (CONDOR_TAG, CONDOR_TAG_CLASS),
-         "idea_shadow": (SHADOW_TAG, SHADOW_TAG_CLASS)}
+         "idea_shadow": (SHADOW_TAG, SHADOW_TAG_CLASS),
+         "idea_vetted": (VETTED_TAG, VETTED_TAG_CLASS)}
 
 DELETE_BODY = "It leaves the ledger for good."
 DELETE_IDEA_BODY = ("It leaves the ledger for good, and the trade drops out of the "
@@ -250,7 +256,8 @@ def delete_body(t):
 FRAME_TRADES, FRAME_IDEAS, FRAME_SHADOW = "trades", "ideas", "shadow"
 FRAMES = ((FRAME_TRADES, "Trades"), (FRAME_IDEAS, "Trade ideas"),
           (FRAME_SHADOW, "Shadow ideas"))
-_FRAME_OF_TAG = {IDEA_TAG: FRAME_IDEAS, SHADOW_TAG: FRAME_SHADOW}
+_FRAME_OF_TAG = {IDEA_TAG: FRAME_IDEAS, SHADOW_TAG: FRAME_SHADOW,
+                 VETTED_TAG: FRAME_SHADOW}
 
 
 def frame_of(tag):
@@ -363,7 +370,7 @@ def apply_live(trades, marks):
 # exactly as ``tag_of`` already treats it.
 MINE_ACCOUNT = "My trades"
 TOTAL_ACCOUNT = "Total"
-SUMMARY_ACCOUNTS = (MINE_ACCOUNT, IDEA_TAG, CONDOR_TAG, SHADOW_TAG)
+SUMMARY_ACCOUNTS = (MINE_ACCOUNT, IDEA_TAG, CONDOR_TAG, SHADOW_TAG, VETTED_TAG)
 _SUMMARY_NUMERIC = ("trades", "open", "closed", "realized", "unrealized", "total",
                     "win_rate")
 _SUMMARY_PNL = ("realized", "unrealized", "total")

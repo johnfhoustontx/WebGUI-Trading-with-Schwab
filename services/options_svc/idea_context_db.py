@@ -28,7 +28,7 @@ CREATE TABLE IF NOT EXISTS slots (
     vetted_id            TEXT,
     vetted_key           TEXT,
     vetted_symbol        TEXT,
-    booked_trade_id      INTEGER,
+    booked_trade_id      TEXT,
     hourly_verdict_json  TEXT,
     vetted_verdict_json  TEXT,
     veto_counts_json     TEXT,
@@ -62,6 +62,9 @@ def _dump(value):
 def record_slot(row: dict, db_path=None) -> None:
     """Write one slot; a repeat ``slot_at`` replaces it."""
     vals = [row.get(c) for c in _PLAIN] + [_dump(row.get(j)) for j in _JSON]
+    i = _PLAIN.index("booked_trade_id")      # an id is text: "01234567" is not 1234567
+    if vals[i] is not None:
+        vals[i] = str(vals[i])
     conn = connect(db_path)
     try:
         with conn:

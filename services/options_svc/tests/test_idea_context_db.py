@@ -21,10 +21,16 @@ def test_record_slot_roundtrip(tmp_path):
     rows = D.load(p)
     assert len(rows) == 1
     r = rows[0]
-    assert r["reason"] == "differs" and r["booked_trade_id"] == 7
+    assert r["reason"] == "differs" and r["booked_trade_id"] == "7"
     assert r["hourly_symbol"] == "SPY" and r["vetted_symbol"] == "QQQ"
     assert r["hourly_verdict_json"] == '{"vetoed": true}'
     assert r["veto_counts_json"] == '{"regime_opposes": 1}'
+
+
+def test_booked_trade_id_keeps_its_leading_zeros(tmp_path):
+    p = tmp_path / "ic.db"
+    D.record_slot(row(booked_trade_id="01234567"), p)
+    assert D.load(p)[0]["booked_trade_id"] == "01234567"
 
 
 def test_repeat_slot_replaces(tmp_path):

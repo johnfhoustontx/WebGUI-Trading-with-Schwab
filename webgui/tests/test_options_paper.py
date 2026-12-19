@@ -628,6 +628,21 @@ def test_a_condor_row_is_not_an_idea_and_sits_in_the_trades_frame():
 SHADOW = {**TRADE, "trade_id": "S1", "source": "idea_shadow"}
 
 
+VETTED = {**TRADE, "trade_id": "V1", "source": "idea_vetted"}
+
+
+def test_a_vetted_idea_wears_its_own_tag_and_sits_in_the_shadow_frame():
+    rows = paper.paper_rows([TRADE, IDEA, SHADOW, VETTED])
+    by_id = {r["trade_id"]: r for r in rows}
+    assert by_id["V1"]["tag"] == "Vetted idea"
+    assert paper.VETTED_TAG_CLASS == "bg-amber-400/15 text-amber-300 rounded-[6px]"
+    assert by_id["V1"]["_tag_class"] == paper.VETTED_TAG_CLASS
+    groups = paper.frame_rows(rows)
+    assert [r["trade_id"] for r in groups["trades"]] == ["T1"]
+    assert sorted(r["trade_id"] for r in groups["shadow"]) == ["S1", "V1"]
+    assert paper.VETTED_TAG in paper.SUMMARY_ACCOUNTS
+
+
 def test_a_shadow_idea_wears_its_own_tag_and_is_neither_mine_nor_an_idea():
     rows = paper.paper_rows([TRADE, IDEA, SHADOW])
     by_id = {r["trade_id"]: r for r in rows}

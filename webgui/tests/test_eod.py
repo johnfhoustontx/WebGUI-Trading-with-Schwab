@@ -1140,6 +1140,14 @@ def test_split_ledger_leaves_shadow_ideas_out_of_both_books():
     assert [t.get("source") for t in ideas] == ["trade_idea"]
 
 
+def test_split_ledger_leaves_vetted_ideas_out_of_both_books():
+    """A vetted pick was never posted: it is neither the user's trade nor an idea."""
+    vetted = {**_manual(), "symbol": "NVDA", "source": "idea_vetted"}
+    manual, ideas = eod.split_ledger([_manual(), _idea(), vetted])
+    assert [t["symbol"] for t in manual] == ["QQQ"]
+    assert [t.get("source") for t in ideas] == ["trade_idea"]
+
+
 def test_manual_book_excludes_idea_rows():
     snap = {"paper_trades": {"trades": [_manual(), _idea(realized_pnl=999.0)]}}
     norm = [n for label, n, _s in eod._books(snap) if label == "Manual paper"][0]

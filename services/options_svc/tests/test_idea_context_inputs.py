@@ -86,21 +86,21 @@ def test_missing_stores_give_none(stores):
     assert ctx["alerts"] == {}
 
 
-def test_market_read_from_yesterday_dropped():
+def test_market_read_from_yesterday_dropped(stores):
     old = {"date": "2026-12-18", "rows": []}
     assert G.gather(_Bus({"cache:market:read": old}), NOW, cfg(), {}, [])["market_read"] is None
     new = {"date": TODAY, "rows": [{"verdict": "tailwind"}]}
     assert G.gather(_Bus({"cache:market:read": new}), NOW, cfg(), {}, [])["market_read"] == new
 
 
-def test_failed_view_read_is_none():
+def test_failed_view_read_is_none(stores):
     bus = _Bus({"cache:sentiment:regime": {"committed_label": "calm"}},
                broken=("cache:sentiment:regime", "cache:options:matrix"))
     ctx = G.gather(bus, NOW, cfg(), {}, ["SPY"])
     assert ctx["regime_key"] is None and ctx["board"] is None
 
 
-def test_regime_and_state_keys():
+def test_regime_and_state_keys(stores):
     scan = {"sentiment_regime": {"active": True, "allow_ccs": False}}
     bus = _Bus({"cache:sentiment:regime": {"committed_label": "choppy"},
                 "cache:sentiment:composite": {"derived": {"trend": {"state": "bullish"}}}})
@@ -109,7 +109,7 @@ def test_regime_and_state_keys():
     assert ctx["regime_key"] == "choppy" and ctx["current_state"] == "bullish"
 
 
-def test_momentum_sector_and_board_keys():
+def test_momentum_sector_and_board_keys(stores):
     momentum = {"levels": {
         "stock": [{"symbol": "NVDA", "percentile": 91.0}, {"symbol": "XOM", "percentile": 12.0}],
         "sector": [{"label": "Information Technology", "symbol": "XLK", "percentile": 77.0}]}}
