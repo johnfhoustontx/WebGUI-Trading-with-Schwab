@@ -3617,7 +3617,7 @@ rules — see *Trade ideas in the ledger* below.)
 ### P/L by account
 
 Under the three frames, **P/L by account** totals the ledger: one line each for **My
-trades**, **Trade idea**, **SPY condor** and **Shadow idea** (an account with no row
+trades**, **Trade idea**, **SPY condor**, **Shadow idea** and **Vetted idea** (an account with no row
 on the ledger has no line), plus a **Total** when more than one is shown.
 
 | Column | What it sums |
@@ -3756,7 +3756,7 @@ here when it is posted (while **Book the posted ideas** is on, under Settings �
 Configuration → *Trade ideas in the Paper Ledger*), so the ideas are scored by the same
 books as every trade you place. The row carries a **Trade idea** tag beside the symbol,
 and it sits in its own **Trade ideas** frame, under your own trades and above the
-**Shadow ideas** frame.
+**Shadow ideas** frame, which also holds the **Vetted idea** rows (the hourly idea with the market checked, never posted).
 
 | | A row you sent | A trade-idea row |
 |---|---|---|
@@ -3864,7 +3864,7 @@ Whenever you would have taken a trade but did not.
 read only: no **Refresh**, **Delete all closed**, **Delete**, **Expected Move**,
 **Analyze** or **Close trade**. A row click opens its detail and asks for no live
 analysis. The **P/L by account** table names the books (My trades, Trade idea, SPY
-condor, Shadow idea), never a brokerage account. The Paper Account is not published.
+condor, Shadow idea, Vetted idea), never a brokerage account. The Paper Account is not published.
 
 ## Paper Account
 
