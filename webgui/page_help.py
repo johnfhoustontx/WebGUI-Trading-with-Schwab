@@ -1491,7 +1491,7 @@ engine's positions live on **Paper Account**.
   Outside the session, or while the stream is down, it shows the last hourly
   price or the one **Refresh** took.
 - **P/L by account**, in its own frame under the three, totals the ledger — one line each for
-  **My trades**, **Trade idea**, **SPY condor** and **Shadow idea**, plus a
+  **My trades**, **Trade idea**, **SPY condor**, **Shadow idea** and **Vetted idea**, plus a
   **Total**. **Realized P/L** sums the closed and expired trades, **Open P/L** the
   open ones, and **Win rate** is the share of closed trades that made money. An
   open trade with no live
@@ -1581,6 +1581,13 @@ engine's positions live on **Paper Account**.
   They are followed exactly like the posted ideas (5-minute checks, the same
   target and stop), sit in the **Shadow ideas** frame, and never reach the site or the
   weekly review. The EOD report shows them as their own book, **Shadow ideas**.
+- **Vetted ideas are the hourly pick with the market checked.** After each hourly
+  idea, the same candidates are run through nine rules (the regime, the sentiment
+  state, the broad market and its breadth, the opportunity board's trend, dealer
+  positioning, flow alerts). One the market contradicts is dropped. If the best
+  one left differs from the hourly pick, it is booked, tagged **Vetted idea**, in
+  the **Shadow ideas** frame. Nothing is posted. The sector is recorded with it and
+  vetoes nothing. Settings -> Configuration -> *Trade ideas checked against the market*.
   They exist to be compared with the posted ideas after a few
   weeks. Settings -> Configuration -> *Shadow trade ideas in the Paper Ledger*.
 - **Send Live Order — this one is REAL money.** Every row's detail panel has
@@ -2277,7 +2284,8 @@ An end-of-day summary of the day's options activity and paper trading.
   that were posted earlier, and the ones still open at their last mark. Closed profit
   is totalled for the day, week and month; **open trades are shown on their own line
   and never added to those totals.**
-- **Detail → Shadow ideas** is the same three tables for the shadow ideas, with
+- **Detail → Shadow ideas** is the same three tables for the shadow ideas (the
+  vetted ideas are counted there too), with
   *Picked* where the trade ideas say *Posted*.
 - **Weekly idea review** (the button at the top) opens the weekly look back at the
   trade ideas, written at the end of each week. Every figure in Claude's assessment

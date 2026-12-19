@@ -5058,6 +5058,43 @@ day's state and the last decision's `reason`.
 immutable and prints each source's closed rows: n, distinct days, win rate, mean R
 (`realized_pnl / max_loss_total`) and P/L, then by grade.
 
+# Vetted trade ideas (market context)
+
+**Files:** `services/options_svc/idea_context.py` (the nine rules, six layers and
+the `verdict`, pure), `idea_context_inputs.py` (`gather`: the readings from the
+caches and stores), `idea_vetted.py` (`decide`), `idea_context_db.py`
+(`services/options_svc/data/idea_context.db`), `handlers.run_idea_vetted`,
+`config/paper.toml` `[idea_context]` and `[idea_context.rules]`,
+`tools/idea_context_compare.py`. Design:
+`docs/plans/2026-12-19-trade-idea-market-context-design.md`; first replay:
+`docs/reference/idea-context-study.md`.
+
+`run_idea_vetted` runs after each hourly trade idea is cached. It reads the same
+candidates the hourly picker saw, gathers the market's readings, and drops each
+candidate the market contradicts. The nine rules are `regime_opposes`,
+`state_leans_against`, `stressed_no_short_premium`, `broad_market_opposes`,
+`breadth_opposes`, `sector_opposes`, `board_trend_opposes`,
+`short_premium_below_flip` and `flow_opposes`; each has its own switch under
+`[idea_context.rules]`. `sector_opposes` ships off: the sector is recorded with the
+idea and is never a veto. A rule with no reading is `absent`, never a pass, and
+never vetoes. The thresholds (`broad_against_min`, `breadth_strong`, `flow_window_min`
+and the rest) are in config. The best candidate left is the vetted pick. It is
+booked with `idea_ledger.book(idea, now, source="idea_vetted")`, notes `Vetted idea`,
+only when it differs from the hourly's pick, so the two books never hold the same
+trade. It is self-managed like a shadow idea (`SELF_MANAGED_SOURCES`), never posted,
+and counted as measured by `/eod` and the Symbol page. `mode = "shadow"` checks and
+records; `"off"` checks nothing. `idea_context.db` keeps each slot's readings,
+verdicts and both picks, forever and in the nightly backup. `cache:options:idea_vetted`
+holds the day's state and the last decision. `ScanResult` carries an optional
+`sentiment_regime`.
+
+`tools/idea_context_compare.py replay` re-judges the rules on closed ideas from a
+backup (prior-session readings only; the board and dealer layers read `absent`
+there); `compare` sets the vetted book beside the hourly book. The first replay
+(407 distinct ideas, 41 days, one regime): vetoed ideas averaged -0.03 R and kept
+ideas +0.22 R, but the days overlap heavily and the t statistics are weak (-0.99 and
++1.39), so it is a reason to watch, not a proof.
+
 # Market News
 
 `services/news_svc` — one of the two services with no Schwab or Claude call and no

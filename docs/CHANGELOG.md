@@ -4,7 +4,31 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-19 (**The market reports are six fixed pages; the summary carries the thesis.**)
+**Last updated:** 2026-12-19 (**Trade ideas are checked against the market, in shadow.**)
+
+- **The vetted idea.** After each hourly trade idea, `handlers.run_idea_vetted` runs the
+  same candidates through nine rules in six layers (`idea_context.py`: regime, sentiment
+  state, broad market and breadth, sector, opportunity board trend, dealer positioning,
+  flow alerts; `idea_context_inputs.gather` reads them, `idea_vetted.decide` picks). A
+  candidate the market contradicts is dropped. When the best one left differs from the
+  hourly's pick it is booked in the Paper Ledger as `"idea_vetted"` (tag **Vetted idea**,
+  Shadow ideas frame), never posted. `sector_opposes` ships off: the sector is recorded,
+  never a veto. `ScanResult` gained an optional `sentiment_regime`; the new view is
+  `cache:options:idea_vetted`; `[idea_context]` in `config/paper.toml` ships
+  `mode = "shadow"` and shows in Settings → Configuration.
+- **Store.** `services/options_svc/data/idea_context.db` (`idea_context_db.py`): each
+  slot's readings, verdicts and both picks. Kept forever, in the nightly backup, never in
+  `DB_EXCLUDE`.
+- **Tool and study.** `tools/idea_context_compare.py` (`replay` on a backup, `compare`
+  on the live book). First replay, 407 distinct closed ideas over 41 days in one market
+  regime: vetoed -0.03 R (57% wins), kept +0.22 R (75%), t -0.99 and +1.39 by day. Weak,
+  so it runs in shadow. [Study](reference/idea-context-study.md).
+- **Ledger.** The Vetted idea tag, frame placement and summary row; `/eod` and the Symbol
+  page count it as measured. Commits 13e1721, 29fcdd6, aa13916, 27ee416, 58e473e,
+  0ba721d, 7f9b741, e5c1c82; design and plan 49703cd, 981b127, 46e5039.
+- Docs: User Guide, Technical Reference, `page_help.py`, routes.
+
+**Prior —** 2026-12-19 (**The market reports are six fixed pages; the summary carries the thesis.**)
 
 - **Reports (on vps2, outside this repo).** The daily reports (premarket, open, first
   hour, midday, close, Sunday Globex) render as six Letter pages: executive summary
