@@ -55,6 +55,24 @@ def test_the_paste_text_is_the_scripts():
     assert text.startswith("BUY +3 VERTICAL SPY 100") and "@1.50 LMT" in text
 
 
+ALONE = dict(QUOTE, exits=dict(QUOTE["exits"], on_order=False))
+
+
+def test_with_the_exits_off_the_order_the_paste_text_is_the_opening_line_only():
+    text = so.paste_text(ALONE, 1.50, 3)
+    assert "\n" not in text and text.startswith("BUY +3 VERTICAL SPY 100")
+    assert "@1.50 LMT" in text and "TRG" not in text and "OCO" not in text
+    assert "OCO" in so.paste_text(QUOTE, 1.50, 3)        # a quote from before: the bracket
+
+
+def test_the_exits_line_says_the_order_opens_the_trade_only():
+    p = so.priced(ALONE, 1.50, 4)
+    assert p["on_order"] is False
+    line = so.exits_text(p)
+    assert "opens the trade only" in line and "Order filled" in line and "3.00" in line
+    assert so.exits_text(so.priced(QUOTE, 1.50, 4)) == "Take profit at 3.00 (GTC)"
+
+
 @pytest.mark.parametrize("ticket, quote, now, ready, said", [
     (None, QUOTE, 0, False, "Preview"),
     ({"status": "refused"}, QUOTE, 0, False, "Preview"),

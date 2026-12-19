@@ -24,6 +24,15 @@ Six commands, each answered on a cache view a page watches:
 * ``today`` ``{}`` (Phase 3): every ticket sent since midnight Central, each
   open one read from Schwab first -> ``live_order.TODAY_KEY``.
 
+**The opening order goes alone** (2026-12-19, ``attach_exits = false``): no
+target and no stop ride on it. :func:`watch_fills` (a thread of its own, started
+by the scheduler) reads each sent order every ``[fills] poll_sec`` until Schwab
+says it is done. On the fill it records the net fill price per unit
+(``live_order.fill_price``), publishes ``live_order.FILLS_KEY`` (the day's
+fills, with their legs, so a page can write the ThinkorSwim exits priced off
+the fill), and asks the Portfolio service to rebuild (``cmd:portfolio``
+``refresh``). Every read here is a READ; nothing is sent to Schwab.
+
 **Replay.** A fresh consumer group replays its stream's backlog on its first
 launch. Three guards, each enough on its own: a command older than
 ``max_command_age_sec`` (or with no time at all) is dropped unread; a ticket is
@@ -302,13 +311,17 @@ def _structure(legs):
 
 
 def _exits(legs, limit, debit, symbol):
+    """The exits at ``limit``. ``variant`` is what the order carries: ``open``
+    (none, as shipped), else the target and a single option's stop.
+    ``on_order`` says whether the target rides on the order at all."""
     cfg = _exit_settings()
     pcts = cfg["debit"] if debit else cfg["credit"]
     target, stop = live_order.exit_prices(limit, debit, pcts, symbol,
                                           live_orders_config.ticks())
-    variant = live_order.exit_variant(legs)
+    variant = live_order.exit_variant(legs, attach=live_orders_config.attach_exits())
     return {"target": target, "stop": stop, "stop_on_order": variant == "bracket",
-            "exit_tif": cfg["exit_tif"], "variant": variant, "pcts": pcts}
+            "on_order": variant != "open", "exit_tif": cfg["exit_tif"],
+            "variant": variant, "pcts": pcts}
 
 
 def _account_hash(alias):
@@ -485,6 +498,10 @@ def _preview(bus, args) -> None:
         "idea_posted": src["idea_posted"], "alias": alias,
         "account_hash": account_hash, "symbol": symbol, "structure": ctype,
         "contracts": contracts, "limit_price": limit, "debit": int(bool(debit)),
+        # What a page writes the exits from once it fills (the order's own
+        # legs carry Schwab symbols only).
+        "legs": [{k: l[k] for k in ("kind", "side", "strike", "qty", "expiration")}
+                 for l in legs],
         "max_loss": None if loss is None else round(loss * contracts, 2),
         "payload": payload, "digest": _digest(payload), "verdict": verdict,
         "messages": messages, "answer": answer,
@@ -640,8 +657,46 @@ def _refresh(t):
             and not live_order.order_is_final(t.get("order_status")):
         order = _read_order(t)
         if order is not None and isinstance(order.get("status"), str):
-            store.update(ticket_id, order_status=order["status"][:40], updated_at=_now())
+            fields = {"order_status": order["status"][:40], "updated_at": _now()}
+            if order["status"].upper() == "FILLED" and t.get("filled_at") is None:
+                fields.update(_fill_fields(order))
+            store.update(ticket_id, **fields)
     return store.get(ticket_id)
+
+
+def _fill_fields(order) -> dict:
+    """The store's fill columns from Schwab's FILLED order: the net price per
+    unit and when it filled (its ``closeTime``, else now)."""
+    price, source = live_order.fill_price(order)
+    at = None
+    try:
+        when = _dt.datetime.fromisoformat(str(order.get("closeTime")))
+        at = when.timestamp() if when.tzinfo is not None else None
+    except ValueError:
+        at = None
+    return {"fill_price": price, "fill_source": source, "filled_at": at or _now()}
+
+
+def _refreshed(bus, t):
+    """:func:`_refresh`, and when the order has just filled, say so: the fills
+    view and a Portfolio rebuild. Returns the ticket as stored."""
+    was = t.get("filled_at")
+    t = _refresh(t)
+    if t is not None and was is None and t.get("filled_at") is not None:
+        log.info("live_order: ticket %s filled at %s (%s)", t["ticket_id"],
+                 t.get("fill_price"), t.get("fill_source"))
+        _publish_fills(bus)
+        _ask_portfolio_refresh(bus)
+    return t
+
+
+def _ask_portfolio_refresh(bus) -> None:
+    """Ask the Portfolio service to read the positions again, so the new trade
+    is on its page. A failure is logged: the page catches up on its own read."""
+    try:
+        bus.enqueue_command("cmd:portfolio", {"type": "refresh"})
+    except Exception:  # noqa: BLE001 - the fill is recorded either way
+        log.warning("live_order: the portfolio refresh could not be asked for")
 
 
 def _status(bus, args) -> None:
@@ -653,7 +708,7 @@ def _status(bus, args) -> None:
     t = store.get(ticket_id)
     if t is None:
         return
-    _publish(bus, key, _ticket_view(_refresh(t)))
+    _publish(bus, key, _ticket_view(_refreshed(bus, t)))
     _publish_today(bus)
 
 
@@ -744,7 +799,7 @@ def _publish_today(bus, refresh=False) -> None:
     rows = []
     for t in store.sent_since(_day_start(now), _TODAY_MAX):
         if refresh:
-            t = _refresh(t)
+            t = _refreshed(bus, t)
         rows.append(_today_row(t))
     _publish(bus, live_order.TODAY_KEY, {
         "checked_at": _iso(now), "mode": live_orders_config.mode(), "orders": rows})
@@ -752,6 +807,77 @@ def _publish_today(bus, refresh=False) -> None:
 
 def _list_today(bus, args) -> None:
     _publish_today(bus, refresh=True)
+
+
+# ── fills (2026-12-19) ───────────────────────────────────────────────────────
+
+def _fill_row(t) -> dict:
+    """One filled ticket as the fills view carries it: alias only, never a hash.
+    ``legs`` is None for a ticket from before the legs were stored."""
+    return {"ticket_id": t["ticket_id"], "alias": t.get("alias"),
+            "symbol": t.get("symbol"), "structure": t.get("structure"),
+            "contracts": t.get("contracts"), "debit": bool(t.get("debit")),
+            "limit": t.get("limit_price"), "fill_price": t.get("fill_price"),
+            "fill_source": t.get("fill_source"), "filled_at": _iso(t.get("filled_at")),
+            "filled_epoch": t.get("filled_at"),
+            "legs": t.get("legs") if isinstance(t.get("legs"), list) else None}
+
+
+def _publish_fills(bus) -> None:
+    """Publish ``live_order.FILLS_KEY``: every ticket filled since midnight
+    Central, newest first."""
+    now = _now()
+    rows = [_fill_row(t) for t in store.filled_since(_day_start(now), _TODAY_MAX)]
+    _publish(bus, live_order.FILLS_KEY, {"checked_at": _iso(now), "fills": rows})
+
+
+def watch_once(bus) -> int:
+    """One pass of the fill watch: read every ticket sent today whose order may
+    still change. Returns how many were read. Never raises."""
+    try:
+        if live_orders_config.mode() == "off":
+            return 0
+        open_ = store.open_sent_since(_day_start(_now()), _TODAY_MAX)
+        for t in open_:
+            _refreshed(bus, t)
+        if open_:
+            _publish_today(bus)
+        return len(open_)
+    except Exception:  # noqa: BLE001 - the watch must not die; the next pass tries again
+        _degrade.degraded(AREA, detail="fill watch")
+        return 0
+
+
+def watch_fills(bus, stop) -> None:
+    """The fill watch's thread: :func:`watch_once` every ``[fills] poll_sec``
+    until ``stop`` is set. The fills view is published once at the start, so a
+    restart keeps the day's fills on the pages."""
+    try:
+        _publish_fills(bus)
+    except Exception:  # noqa: BLE001
+        _degrade.degraded(AREA, detail="fills view")
+    while not stop.is_set():
+        watch_once(bus)
+        stop.wait(live_orders_config.fills()["poll_sec"])
+
+
+_WATCH = {"thread": None, "stop": None}
+
+
+def start_fill_watch(bus):
+    """Start :func:`watch_fills` on a daemon thread; returns its stop event.
+    ONE per process: while it is alive its own stop event is returned (the
+    scheduler loop that calls this is restarted after a crash)."""
+    import threading
+    th = _WATCH["thread"]
+    if th is not None and th.is_alive():
+        return _WATCH["stop"]
+    stop = threading.Event()
+    th = threading.Thread(target=watch_fills, args=(bus, stop), daemon=True,
+                          name="live-order-fills")
+    _WATCH.update(thread=th, stop=stop)
+    th.start()
+    return stop
 
 
 _COMMANDS = {"quote": _quote, "preview": _preview, "place": _place, "status": _status,

@@ -5333,9 +5333,9 @@ legs, which the service checks again and prices itself.</p>
 <td>Typed on the page; the account by its name</td>
 </tr>
 <tr>
-<td>Stop on a spread</td>
-<td>In the paste</td>
-<td>Not sent (Schwab's API refuses it): set it in ThinkorSwim</td>
+<td>Exits</td>
+<td>In the paste, linked to the opening order</td>
+<td>Not sent: the order opens the trade only. After the fill, an <em>Order filled</em> window gives the stop and take-profit priced off the fill, to copy into ThinkorSwim</td>
 </tr>
 <tr>
 <td>When</td>
@@ -5353,8 +5353,17 @@ not change the row, and the row keeps being marked and closed by its own rules w
 happens to the real order. A real order is managed in ThinkorSwim, with two
 exceptions: while the opening order is still working the ticket (and <strong>Today's Live
 Orders</strong>, at <code>/live-orders</code>) can cancel it, and that page lists every order sent
-today with Schwab's status. Once it fills, its exits are changed or cancelled in
-ThinkorSwim.</p>
+today with Schwab's status. Once it fills, its exits are entered, changed and
+cancelled in ThinkorSwim.</p>
+<p><strong>Why the exits wait for the fill (2026-12-19).</strong> A target priced off the limit is
+priced off a number the trade may not open at; a better fill leaves it wider than
+the rule means. So the ticket sends the opening order alone, the app watches it
+(every 5 seconds, ticket open or not), and when it fills every page shows an
+<strong>Order filled</strong> banner and opens the <strong>Exit orders</strong> window: the take-profit and
+the stop, priced off the fill with the <em>ThinkorSwim order</em> percentages, each behind
+a Copy button. The Portfolio page is rebuilt at the same moment, and its <strong>Exits</strong>
+button stays on the trade's row until a stop and a take-profit are both working at
+Schwab. The two pasted orders are not linked: link them in ThinkorSwim.</p>
 <h3 id="reading-the-screen_18">Reading the screen</h3>
 <p>Columns: <strong>SYMBOL · STRAT · STRIKES · EXP · QTY · CREDIT · RISK · P/L · STATUS ·
 ENTRY</strong>, newest first. P/L shows realized for closed trades and live unrealized for open
@@ -6784,6 +6793,12 @@ to up to three dates, roll the strikes one or two widths, an iron condor's teste
 untested side on its own, a broken-wing butterfly, leg out by buying back the short, and a
 jade lizard for a short put held alone. A choice that can lose more than holding carries
 an orange <strong>Raises the worst case</strong> tag.</p>
+<p><strong>Exits.</strong> A trade with no working stop or no working take-profit at Schwab has an
+<strong>Exits</strong> button, left of Review: the missing exits as ThinkorSwim lines to copy,
+priced off the fill when the app watched it fill, else off the opening price
+Schwab holds. It goes once both orders are working. Open it right after a trade
+opens, or whenever an exit has been cancelled or has filled and the other is left.
+It shows only for the accounts whose orders the app reads (not the IRA).</p>
 <p><strong>Review.</strong> Every option trade on Holdings also has a <strong>Review</strong> button: Claude
 reads the trade (its progress, dealer positioning, volatility, earnings, the market
 regime and the symbol's recent headlines) and picks up to three moves, each with
@@ -6889,10 +6904,6 @@ contracts. Its prices are the net of all its legs.</p>
 <td>Per share, like a quote: what the position is worth now (for a credit spread, what it costs to buy back), and the net credit taken or debit paid when it opened.</td>
 </tr>
 <tr>
-<td><strong>CHANGE %</strong></td>
-<td>Today's move in that price. For a credit spread a rise costs you: read it with Day P/L.</td>
-</tr>
-<tr>
 <td><strong>UNREALIZED P/L $</strong> / <strong>%</strong></td>
 <td>Since it opened, in dollars and as a percent of the credit taken or the debit paid (+50% on a credit spread = half the credit kept).</td>
 </tr>
@@ -6906,7 +6917,7 @@ contracts. Its prices are the net of all its legs.</p>
 </tr>
 </tbody>
 </table>
-<p>Prices and P/Ls stream live from Schwab's own option mark. Change % and Day P/L run
+<p>Prices and P/Ls stream live from Schwab's own option mark. Day P/L runs
 from yesterday's close for what was held overnight, and from the fill for what was
 traded today. On a trading day the app works an option's Day P/L out itself, from
 the contract's own close and the day's fills, because Schwab's figure can be wrong on

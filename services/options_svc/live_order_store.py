@@ -56,10 +56,21 @@ CREATE TABLE IF NOT EXISTS tickets (
 CREATE INDEX IF NOT EXISTS tickets_trade ON tickets (trade_id, created_at);
 """
 
+#: Columns added after the first prod store was made (2026-12-19: the fill
+#: watch). ``connect`` adds each one a store lacks; ``CREATE TABLE IF NOT
+#: EXISTS`` alone would leave an existing store without them.
+_ADDED_COLUMNS = (
+    ("legs", "TEXT"),           # the ticket's legs in the builder's shape (JSON)
+    ("fill_price", "REAL"),     # the net fill per unit, from Schwab's executions
+    ("fill_source", "TEXT"),    # "fill", or "limit" when the executions could not be read
+    ("filled_at", "REAL"),      # epoch second the order filled (Schwab's closeTime)
+)
+
 #: Columns ``update`` may set. A claim is not one of them: it goes through ``claim``.
 _UPDATABLE = frozenset({"verdict", "messages", "answer", "status", "order_id",
-                        "order_status", "error", "sent_at", "updated_at"})
-_JSON = ("payload", "messages", "answer")
+                        "order_status", "error", "sent_at", "updated_at",
+                        "fill_price", "fill_source", "filled_at"})
+_JSON = ("payload", "messages", "answer", "legs")
 
 
 def _path(db_path):
@@ -76,6 +87,10 @@ def connect(db_path=None) -> sqlite3.Connection:
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode=WAL")
     conn.executescript(_SCHEMA)
+    have = {r[1] for r in conn.execute("PRAGMA table_info(tickets)")}
+    for name, kind in _ADDED_COLUMNS:
+        if name not in have:
+            conn.execute(f"ALTER TABLE tickets ADD COLUMN {name} {kind}")
     return conn
 
 
@@ -173,6 +188,36 @@ def sent_since(epoch: float, limit: int = 50, db_path=None) -> list:
         rows = conn.execute(
             "SELECT * FROM tickets WHERE sent_at IS NOT NULL AND sent_at >= ? "
             "ORDER BY sent_at DESC LIMIT ?", (epoch, int(limit))).fetchall()
+        return [_row(r) for r in rows]
+    finally:
+        conn.close()
+
+
+def open_sent_since(epoch: float, limit: int = 50, db_path=None) -> list:
+    """Tickets sent at or after ``epoch`` whose order may still change:
+    ``sent`` with Schwab's status not yet final, or ``unknown``. What the fill
+    watch reads, oldest first. ``FILLED`` and the other final states are
+    left out in SQL, so an idle day costs one small query."""
+    conn = connect(db_path)
+    try:
+        rows = conn.execute(
+            "SELECT * FROM tickets WHERE sent_at IS NOT NULL AND sent_at >= ? "
+            "AND (status = 'unknown' OR (status = 'sent' AND (order_status IS NULL "
+            "OR UPPER(order_status) NOT IN ('FILLED', 'CANCELED', 'REJECTED', "
+            "'EXPIRED', 'REPLACED')))) ORDER BY sent_at LIMIT ?",
+            (epoch, int(limit))).fetchall()
+        return [_row(r) for r in rows]
+    finally:
+        conn.close()
+
+
+def filled_since(epoch: float, limit: int = 50, db_path=None) -> list:
+    """Tickets whose order filled at or after ``epoch``, newest first."""
+    conn = connect(db_path)
+    try:
+        rows = conn.execute(
+            "SELECT * FROM tickets WHERE filled_at IS NOT NULL AND filled_at >= ? "
+            "ORDER BY filled_at DESC LIMIT ?", (epoch, int(limit))).fetchall()
         return [_row(r) for r in rows]
     finally:
         conn.close()

@@ -444,7 +444,8 @@ def test_fetch_orders_reads_each_watched_account_once(labels):
     assert got == {"Trading": {
         "stops": [{"symbols": (_LONG, _SHORT), "price": 2.0, "trail": None,
                         "contracts": 2.0}], "fills": [],
-        "pairs": [{"symbols": (_LONG, _SHORT), "contracts": 2.0}]}}
+        "pairs": [{"symbols": (_LONG, _SHORT), "contracts": 2.0}],
+        "limits": []}}
     ((asked, start, end),) = data.asked                # the IRA was not asked for
     assert asked == "HASH-A"
     # 60 days back from 2027-01-15 08:00 UTC, one day ahead.
@@ -878,3 +879,76 @@ def test_a_stop_notice_on_part_of_a_trade_says_so():
     rule = sa.order_rule(trade, sa.working_stops([_stop_order(1.90)]))
     _title, lines = sa.message({**trade, "level": "near", "stop": 1.90, "rule": rule})
     assert "(your working stop at Schwab, on 2 of 5 contracts)" in lines[1]
+
+
+# ── the take-profit, the other half of the exits (2026-12-19) ────────────────
+
+def _limit_order(price=0.50, *, status="WORKING", kind="NET_DEBIT", action="CLOSE",
+                 symbols=(_SHORT, _LONG)):
+    return {"orderType": kind, "status": status, "orderStrategyType": "SINGLE",
+            "price": price,
+            "orderLegCollection": [
+                {"instruction": ("BUY_TO_" if s == _SHORT else "SELL_TO_") + action,
+                 "quantity": 2, "instrument": {"assetType": "OPTION", "symbol": s}}
+                for s in symbols]}
+
+
+def test_working_limits_finds_a_closing_take_profit():
+    (got,) = sa.working_limits([_limit_order(0.50)])
+    assert got == {"symbols": (_LONG, _SHORT), "price": 0.50}
+    assert sa.working_limits([_limit_order(kind="LIMIT", symbols=(_SHORT,))])[0]["symbols"] \
+        == (_SHORT,)
+
+
+@pytest.mark.parametrize("order", [
+    _limit_order(status="FILLED"),                     # done
+    _limit_order(status="CANCELED"),
+    _limit_order(status="AWAITING_PARENT_ORDER"),      # not live yet
+    _limit_order(action="OPEN"),                       # adds to the position
+    _limit_order(kind="MARKET"),
+    _stop_order(2.0),                                  # a stop is no take-profit
+])
+def test_working_limits_leaves_out_what_is_no_working_take_profit(order):
+    assert sa.working_limits([order]) == []
+
+
+def test_a_take_profit_under_an_unfilled_opening_order_is_not_live():
+    opening = {"orderStrategyType": "TRIGGER", "status": "WORKING", "orderType": "NET_CREDIT",
+               "orderLegCollection": [], "childOrderStrategies": [_limit_order()]}
+    assert sa.working_limits([opening]) == []
+    assert len(sa.working_limits([{**opening, "status": "FILLED"}])) == 1
+
+
+def test_a_bracket_under_a_filled_opening_order_has_both_exits():
+    oco = {"orderStrategyType": "OCO", "childOrderStrategies": [
+        _limit_order(0.50), _stop_order(2.00, status="AWAITING_STOP_CONDITION")]}
+    filled = {"orderStrategyType": "TRIGGER", "status": "FILLED", "orderType": "NET_CREDIT",
+              "orderLegCollection": [], "childOrderStrategies": [oco]}
+    assert len(sa.working_limits([filled])) == 1
+    assert len(sa.working_stops([filled])) == 1
+
+
+def test_exits_of_says_which_exits_a_trade_has(tmp_path, settings, labels):
+    settings.update(stop="schwab", fallback="none")
+    (trade,) = sa.watched_trades(_accounts(_credit_spread(2.0, 1.0)), [], _DAY)
+    for orders, want in (([], {"stop": False, "limit": False}),
+                         ([_stop_order(2.0)], {"stop": True, "limit": False}),
+                         ([_limit_order()], {"stop": False, "limit": True}),
+                         ([_stop_order(2.0), _limit_order()], {"stop": True, "limit": True}),
+                         # another trade's take-profit is not this one's
+                         ([_limit_order(symbols=(_SHORT,))], {"stop": False, "limit": False})):
+        clock = [0.0]
+        mon, _sent = _schwab_monitor(tmp_path, _Data({"HASH-A": orders}), clock)
+        mon._orders.refresh(settings, 1_800_000_000)
+        assert mon.exits_of(trade, settings) == want, orders
+
+
+def test_exits_of_is_unknown_while_the_orders_are_unread(tmp_path, settings, labels):
+    settings.update(stop="schwab", fallback="none")
+    (trade,) = sa.watched_trades(_accounts(_credit_spread(2.0, 1.0)), [], _DAY)
+    mon, _sent = _schwab_monitor(tmp_path, _Data({}, fail=["HASH-A"]), [0.0])
+    assert mon.exits_of(trade, settings) is None          # never read
+    mon._orders.refresh(settings, 1_800_000_000)
+    assert mon.exits_of(trade, settings) is None          # the read failed
+    settings["stop"] = "fixed"
+    assert mon.exits_of(trade, settings) is None          # orders not read at all

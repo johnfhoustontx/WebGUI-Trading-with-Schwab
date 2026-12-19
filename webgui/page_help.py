@@ -1602,9 +1602,12 @@ engine's positions live on **Paper Account**.
   check the order and places nothing; when it passes, the last confirm opens
   by itself (after your authenticator code, once a day in each browser) with
   Schwab's warnings, and **Send order** places it, in the regular session only.
-  **Cancel** there leaves **Send** on the ticket to reopen it. A
-  spread goes in without its stop (Schwab refuses one on a spread): set the stop
-  in ThinkorSwim. While the opening order is still working the ticket offers
+  **Cancel** there leaves **Send** on the ticket to reopen it. The order
+  **opens the trade only**: no stop and no take-profit go with it. When it
+  fills, every page shows an **Order filled** banner and the **Exit orders**
+  window opens by itself: the take-profit and the stop, priced off the fill,
+  each behind a **Copy** button to paste into ThinkorSwim. The two are not
+  linked: make them one-cancels-the-other there. While the opening order is still working the ticket offers
   **Cancel order**, and its *Today's live orders* button lists every order sent
   today with Schwab's status. The Ledger row is not changed by the real order.
   Off until `mode` is set to live in config/local/live_orders.toml on the
@@ -2134,7 +2137,7 @@ Your **real** Schwab holdings, with context.
 - **Holdings / Sectors / Performance** — the tabs at the very top of the page.
 - **Holdings** — one card per account, topped by its **Free Cash** and **Net
   Liquidity** (cash + market value): **Shares** and **Options** apart (price,
-  change %, trade price, unrealized P/L in $ and %, day P/L), and a
+  trade price, unrealized P/L in $ and %, day P/L), and a
   credit or debit **spread is one row**, and so is a **butterfly**, an
   **iron condor** or a **put / call condor** made of two spreads. Live P/L (green gain, red loss), and an
   option expiring **today** has its date in amber.
@@ -2155,6 +2158,12 @@ Your **real** Schwab holdings, with context.
   earnings before the trade expires, an ex-dividend date for a short call, and
   a short leg that could be assigned; a warning is amber and pushed once, and
   puts an amber ⚠ after the Progress word: hover over the ⚠ for the warning.
+- **Exits** — a trade with no working stop or no working take-profit at Schwab
+  has an **Exits** button in the last column: the missing one(s) as ThinkorSwim
+  text behind **Copy** buttons, priced off the fill when the app sent it and
+  watched it fill, else off the price it opened at. It goes once both are
+  working at Schwab. Not shown for an account whose orders the app does not
+  read (the IRA).
 - **Rescue** — a trade whose progress is *At risk* has a **Rescue** button at
   the far right of its row. It opens the rescue choices for that trade (close,
   roll, narrow and so on), priced from the live option chain. Each choice that

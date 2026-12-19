@@ -143,7 +143,28 @@ def priced(quote, limit, contracts):
             "profit_known": len(quote.get("expirations") or ()) < 2,
             "target": target, "stop": stop,
             "stop_on_order": bool(exits.get("stop_on_order")),
+            # False (as shipped since 2026-12-19): the opening order goes alone.
+            # A quote from before the field existed carried its target.
+            "on_order": exits.get("on_order", True) is not False,
             "exit_tif": exits.get("exit_tif", "GTC")}
+
+
+EXITS_OFF_LIMIT_TEXT = ("The exits are priced off the limit, not the fill: a better "
+                        "fill leaves them a little wider than a pasted order's.")
+
+
+def exits_text(p) -> str:
+    """The exits line: what rides on the order, or (as shipped) that nothing
+    does and where the exits come from once it fills."""
+    if not p["on_order"]:
+        return ("The order opens the trade only: no stop and no take-profit go "
+                "with it. Once it fills, an Order filled window gives both as "
+                "ThinkorSwim text, priced off the fill (at this limit: take profit "
+                f"{fmt.price(p['target'])}). The Portfolio page's Exits button "
+                "has them too, until both are working.")
+    return (f"Take profit at {fmt.price(p['target'])}"
+            + (f", stop at {fmt.price(p['stop'])}" if p["stop_on_order"] else "")
+            + f" ({p['exit_tif']})")
 
 
 def paste_text(quote, limit, contracts):
@@ -156,7 +177,11 @@ def paste_text(quote, limit, contracts):
               "net_cost": -limit if quote.get("debit") else limit}
     cfg = {**tos_order.settings(), "quantity": contracts}
     got = tos_order.order(signal, cfg)
-    return got["text"] if got else None
+    if not got:
+        return None
+    if ((quote.get("exits") or {}).get("on_order", True)) is False:
+        return got["text"].split("\n", 1)[0]      # the opening line: all that is sent
+    return got["text"]
 
 
 def send_ready(ticket, quote, now):
@@ -326,9 +351,8 @@ def _ticket_page(view_id: str, source: dict, client: str) -> None:
             "The stop is not on this order: Schwab's API refuses a stop on a spread. "
             "Set it in ThinkorSwim once the order fills.").classes(f"text-sm {_t.TXT_WARN}")
         stop_note.set_visibility(False)
-        ui.label("The exits are priced off the limit, not the fill: a better fill "
-                 "leaves them a little wider than a pasted order's.").classes(
-            f"text-xs {_t.MUTED}")
+        limit_note = ui.label(EXITS_OFF_LIMIT_TEXT).classes(f"text-xs {_t.MUTED}")
+        limit_note.set_visibility(False)
         if not aliases:
             kit.notice("No account is set up for live orders. Add one to "
                        "config/local/live_orders.toml (see the tracked file).")
@@ -364,7 +388,7 @@ def _ticket_page(view_id: str, source: dict, client: str) -> None:
         send_warnings = ui.column().classes("w-full gap-0")
     cancel_dlg = kit.confirm("Cancel this order?", "Schwab is asked to cancel the "
                              "opening order. If it has already filled, nothing changes: "
-                             "its exits are then managed in ThinkorSwim.",
+                             "its exits are managed in ThinkorSwim.",
                              confirm_text="Cancel order", on_confirm=lambda: _cancel(),
                              danger=True)
 
@@ -429,6 +453,7 @@ def _ticket_page(view_id: str, source: dict, client: str) -> None:
         if p is None:
             risk_line.text = profit_line.text = exits_line.text = ""
             stop_note.set_visibility(False)
+            limit_note.set_visibility(False)
             paste_line.text = ""
         else:
             tone = risk_tone(p["loss"], live_orders_config.default_risk_usd(),
@@ -445,10 +470,9 @@ def _ticket_page(view_id: str, source: dict, client: str) -> None:
             profit_line.text = (f"Max profit {_money(p['profit'])}" if p["profit_known"]
                                 else "Max profit depends on the far leg's volatility "
                                      "at the near expiry")
-            exits_line.text = (f"Take profit at {fmt.price(p['target'])}"
-                               + (f", stop at {fmt.price(p['stop'])}" if p["stop_on_order"]
-                                  else "") + f" ({p['exit_tif']})")
-            stop_note.set_visibility(not p["stop_on_order"])
+            exits_line.text = exits_text(p)
+            stop_note.set_visibility(p["on_order"] and not p["stop_on_order"])
+            limit_note.set_visibility(p["on_order"])
             paste_line.text = paste_text(q, limit, contracts) or ""
         _paint_buttons()
 

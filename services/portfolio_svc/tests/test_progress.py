@@ -111,8 +111,12 @@ def _spread(cost):
 
 
 class _Monitor:
-    def __init__(self, answer):
+    def __init__(self, answer, exits=None):
         self.answer, self.asked, self.sold = answer, [], False
+        self.exits = exits
+
+    def exits_of(self, trade, settings):
+        return self.exits
 
     def ended(self, trade):
         return self.sold
@@ -302,3 +306,49 @@ def test_a_trade_that_was_sold_gets_no_progress(config):
         payload = _payload(model)
         pg.attach(payload, model, today=_DAY, monitor=monitor)
         assert len(payload["account_groups"][0]["progress_rows"]) == rows
+
+
+# ── the Exits button (2026-12-19) ────────────────────────────────────────────
+
+def _exits_row(config, have):
+    model = {"accounts": [{"label": "Trading", "positions": _spread(1.30)}]}
+    payload = _payload(model)
+    payload["account_groups"][0]["option_rows"] = [{"row_id": "a0:opt:0"}]
+    pg.attach(payload, model, today=_DAY, monitor=_Monitor(None, exits=have))
+    return payload["account_groups"][0]["option_rows"][0]
+
+
+def test_a_trade_with_no_exits_carries_what_its_exits_button_writes(config):
+    row = _exits_row(config, {"stop": False, "limit": False})
+    assert row["verdict"] == "Behind"                  # the rest of the row still filled
+    assert row["exits_spec"] == {
+        "symbol": "SPY", "contracts": 2, "price": 1.00, "debit": False,
+        "missing": ["limit", "stop"],
+        "legs": [{"kind": "put", "side": "short", "strike": 600.0, "qty": 1,
+                  "expiration": "2026-12-18"},
+                 {"kind": "put", "side": "long", "strike": 595.0, "qty": 1,
+                  "expiration": "2026-12-18"}],
+        "title": "SPY Put Credit Spread 600.00/595.00 · 2026-12-18"}
+
+
+def test_the_exits_spec_names_only_the_missing_exit(config):
+    assert _exits_row(config, {"stop": True, "limit": False})["exits_spec"]["missing"] \
+        == ["limit"]
+    assert _exits_row(config, {"stop": False, "limit": True})["exits_spec"]["missing"] \
+        == ["stop"]
+
+
+def test_no_exits_button_with_both_exits_working_or_when_it_cannot_be_told(config):
+    assert "exits_spec" not in _exits_row(config, {"stop": True, "limit": True})
+    assert "exits_spec" not in _exits_row(config, None)
+
+
+def test_exit_legs_are_per_unit():
+    """A butterfly's body is two a unit: the legs divide by the units held."""
+    body = {"symbol": "SPY   261218P00600000", "quantity": -4}
+    wings = [{"symbol": "SPY   261218P00605000", "quantity": 2},
+             {"symbol": "SPY   261218P00595000", "quantity": 2}]
+    legs, units = pg.exit_legs({"contracts": 2, "legs": [wings[0], body, wings[1]]})
+    assert units == 2 and [l["qty"] for l in legs] == [1, 2, 1]
+    assert pg.exit_legs({"contracts": 3, "legs": [body]}) is None       # 4 / 3
+    assert pg.exit_legs({"contracts": 1, "legs": [{"symbol": "AAPL", "quantity": 1}]}) is None

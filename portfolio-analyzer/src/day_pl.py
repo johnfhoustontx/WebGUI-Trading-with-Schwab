@@ -4,7 +4,7 @@
 quantity moved through zero or changed on recent days. On 2026-12-02 it gave
 the short SOFI 13.50 put (22 held overnight, 20 more sold that morning) a day
 P/L of +$1,671, when the leg had moved about +$180; the Portfolio page's Day
-P/L and Change % for both spreads that share the leg were built on it (one
+P/L (and the Change % column, since dropped) for both spreads that share the leg were built on it (one
 read +153% on a day it fell). The two long legs beside it were right.
 
 So an option leg's day P/L is rebuilt from three things Schwab does report

@@ -53,6 +53,11 @@ def _row(**kw):
 class FakeBus:
     def __init__(self):
         self.views = {}
+        self.commands = []
+
+    def enqueue_command(self, stream, command):
+        self.commands.append((stream, command))
+        return "1-0"
 
     def cache_set(self, key, payload, event=None, skip_unchanged=False, ttl=None):
         self.views[key] = json.loads(json.dumps(payload))
@@ -171,8 +176,9 @@ def test_quote_prices_the_idea_from_a_fresh_chain(env):
     assert v["max_loss_per_contract"] == 150.0
     assert v["max_profit_per_contract"] == 350.0
     assert v["default_contracts"] == 6                  # 6 x $150 = $900 <= $1,000
-    assert v["exits"]["stop_on_order"] is False         # a spread: target only
-    assert v["exits"]["target"] == 3.00
+    assert v["exits"]["stop_on_order"] is False         # nothing rides on the order
+    assert v["exits"]["on_order"] is False              # (attach_exits off, as shipped)
+    assert v["exits"]["target"] == 3.00                 # what the fill banner would price at 1.50
     assert v["aliases"] == ["Trading account", "IRA"]
     assert v["drift_pct"] == 7.1 and v["drift_warn"] is False
     (chain_call,) = [c for c in env.proxy.calls if c[1] == "/chains"]
@@ -197,12 +203,31 @@ def test_preview_stores_a_ticket_and_publishes_the_alias_only(env):
     _no_account_digits(v)
     t = store.get(TID)
     assert t["account_hash"] == "HASH-1191"
-    assert t["payload"]["orderStrategyType"] == "TRIGGER"
-    assert len(t["payload"]["childOrderStrategies"]) == 1       # target, no stop
+    # The opening order ALONE (2026-12-19): no target, no stop.
+    assert t["payload"]["orderStrategyType"] == "SINGLE"
+    assert "childOrderStrategies" not in t["payload"]
+    assert t["legs"] == [{"kind": "call", "side": "long", "strike": 100, "qty": 1,
+                          "expiration": EXP},
+                         {"kind": "call", "side": "short", "strike": 105, "qty": 1,
+                          "expiration": EXP}]
     assert t["answer"]["schwab"]["orderStrategy"]["accountNumber"] == "…1191"
     assert t["expires_at"] == NOW + 120
     (sent,) = env.proxy.posts("/orders/preview")
     assert sent[2]["account_hash"] == "HASH-1191"
+
+
+def test_attach_exits_puts_the_target_back_on_the_order(env):
+    env.cfg["attach_exits"] = True
+    _preview(env)
+    t = store.get(TID)
+    assert t["payload"]["orderStrategyType"] == "TRIGGER"
+    assert len(t["payload"]["childOrderStrategies"]) == 1       # target, no stop (a spread)
+
+
+def test_attach_exits_must_be_a_literal_true(env):
+    env.cfg["attach_exits"] = "yes"
+    _preview(env)
+    assert store.get(TID)["payload"]["orderStrategyType"] == "SINGLE"
 
 
 def test_preview_goes_to_the_account_chosen(env):
@@ -522,7 +547,15 @@ def test_it_writes_only_its_own_views():
     assert sets == ["key"]                                       # inside _publish
     published = {ast.unparse(n.args[1]) for n in ast.walk(tree)
                  if isinstance(n, ast.Call) and getattr(n.func, "id", None) == "_publish"}
-    assert published == {"key", "live_order.TODAY_KEY"}
+    assert published == {"key", "live_order.TODAY_KEY", "live_order.FILLS_KEY"}
+
+
+def test_its_one_command_is_a_portfolio_refresh():
+    """The fill watch asks the Portfolio service to rebuild, and nothing else."""
+    tree = ast.parse(SRC)
+    sent = [(ast.unparse(n.args[0]), ast.unparse(n.args[1])) for n in ast.walk(tree)
+            if isinstance(n, ast.Call) and getattr(n.func, "attr", None) == "enqueue_command"]
+    assert sent == [("'cmd:portfolio'", "{'type': 'refresh'}")]
     keys = {ast.unparse(n.value) for n in ast.walk(tree)
             if isinstance(n, ast.Assign) and any(getattr(t, "id", None) == "key"
                                                  for t in n.targets)}
@@ -628,3 +661,104 @@ def test_a_custom_order_that_buys_and_sells_reads_its_side_off_the_mids(env):
     v = _spec_quote(env, back)
     assert v["structure"] == "CUSTOM"
     assert v["debit"] is False and v["live_price"] == 0.50      # 2.50 in, 2.00 out
+
+
+# ── the fill watch (2026-12-19) ──────────────────────────────────────────────
+
+def _filled(short_px=0.95, long_px=2.45):
+    """Schwab's FILLED order for the 100/105 call debit spread, 2 units: the
+    long leg bought at ``long_px``, the short sold at ``short_px``."""
+    return {"status": "FILLED", "quantity": 2, "filledQuantity": 2, "price": 1.50,
+            "closeTime": "2026-11-06T16:00:05+0000",
+            "orderLegCollection": [
+                {"legId": 1, "instruction": "BUY_TO_OPEN", "quantity": 2,
+                 "instrument": {"symbol": "SPY   261106C00100000"}},
+                {"legId": 2, "instruction": "SELL_TO_OPEN", "quantity": 2,
+                 "instrument": {"symbol": "SPY   261106C00105000"}}],
+            "orderActivityCollection": [{
+                "activityType": "EXECUTION", "executionType": "FILL", "quantity": 2,
+                "executionLegs": [{"legId": 1, "quantity": 2, "price": long_px},
+                                  {"legId": 2, "quantity": 2, "price": short_px}]}]}
+
+
+def test_the_watch_records_a_fill_publishes_it_and_asks_for_a_portfolio_refresh(env):
+    _preview(env)
+    _place(env)
+    env.proxy.order = {"status": "WORKING"}
+    assert h.watch_once(env.bus) == 1
+    assert store.get(TID)["filled_at"] is None and env.bus.commands == []
+    env.proxy.order = _filled()
+    assert h.watch_once(env.bus) == 1
+    t = store.get(TID)
+    assert t["order_status"] == "FILLED"
+    assert t["fill_price"] == 1.50 and t["fill_source"] == "fill"      # 2.45 - 0.95
+    assert t["filled_at"] == _dt.datetime(2026, 11, 6, 16, 0, 5,
+                                          tzinfo=_dt.timezone.utc).timestamp()
+    assert env.bus.commands == [("cmd:portfolio", {"type": "refresh"})]
+    view = env.bus.views[live_order.FILLS_KEY]
+    (row,) = view["fills"]
+    assert row["ticket_id"] == TID and row["alias"] == "Trading account"
+    assert row["fill_price"] == 1.50 and row["debit"] is True and row["contracts"] == 2
+    assert row["legs"] == store.get(TID)["legs"]
+    _no_account_digits(view)
+    assert "HASH" not in json.dumps(view)
+    # Filled: the watch reads it no more, and the refresh is not asked again.
+    calls = len(env.proxy.calls)
+    assert h.watch_once(env.bus) == 0
+    assert len(env.proxy.calls) == calls and len(env.bus.commands) == 1
+
+
+def test_a_better_fill_than_the_limit_is_the_price_recorded(env):
+    _preview(env)
+    _place(env)
+    env.proxy.order = _filled(short_px=1.00, long_px=2.40)             # 1.40, under the 1.50 limit
+    h.watch_once(env.bus)
+    assert store.get(TID)["fill_price"] == 1.40
+
+
+def test_a_fill_seen_by_the_page_status_is_published_too(env):
+    _preview(env)
+    _place(env)
+    env.proxy.order = _filled()
+    h.handle(env.bus, _cmd("status", {"ticket_id": TID}))
+    assert env.bus.views[live_order.FILLS_KEY]["fills"][0]["ticket_id"] == TID
+    assert env.bus.commands == [("cmd:portfolio", {"type": "refresh"})]
+
+
+def test_the_watch_reads_nothing_while_no_order_is_open(env):
+    _preview(env)                                    # previewed, never sent
+    assert h.watch_once(env.bus) == 0
+    assert not [c for c in env.proxy.calls if c[1].startswith("/orders/HASH")]
+
+
+def test_the_watch_is_off_with_live_orders_off(env):
+    _preview(env)
+    _place(env)
+    env.cfg["mode"] = "off"
+    env.proxy.order = _filled()
+    assert h.watch_once(env.bus) == 0
+    assert store.get(TID)["filled_at"] is None
+
+
+def test_a_cancelled_order_is_no_fill(env):
+    _preview(env)
+    _place(env)
+    env.proxy.order = {"status": "CANCELED"}
+    h.watch_once(env.bus)
+    assert store.get(TID)["filled_at"] is None and env.bus.commands == []
+    assert h.watch_once(env.bus) == 0                # final: not read again
+
+
+def test_one_fill_watch_per_process(env, monkeypatch):
+    monkeypatch.setattr(h.live_orders_config, "fills", lambda: {"poll_sec": 60})
+    monkeypatch.setattr(h, "_WATCH", {"thread": None, "stop": None})
+    first = h.start_fill_watch(env.bus)
+    try:
+        assert h.start_fill_watch(env.bus) is first          # a loop restart: same watch
+    finally:
+        first.set()
+        h._WATCH["thread"].join(timeout=5)
+    assert not h._WATCH["thread"].is_alive()
+    second = h.start_fill_watch(env.bus)                     # a dead one is replaced
+    second.set()
+    assert second is not first

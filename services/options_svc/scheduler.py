@@ -19,6 +19,7 @@ from datetime import timedelta
 from zoneinfo import ZoneInfo
 
 from services import _heartbeat
+from services.options_svc import live_order_handlers as fill_watch  # the live orders' fill watch
 from services.options_svc import compute, finder_public, flow_stream, handlers, ledger_live, model_health, scalp_call, scalp_fetch, scalp_grade, scalp_intraday_call, scalp_intraday_grade, scalp_intraday_study, scalp_prob_fit, scalp_study
 from shared import feeds_config as _feeds_config
 from shared import market_calendar as mc
@@ -933,6 +934,13 @@ async def loop(bus):
             bus, reprice=False, keep_live_pnl=True))
     except Exception:
         log.exception("ledger live marks failed to start")
+    # The live orders' fill watch (2026-12-19): a sent order is read until it
+    # fills, and the fill (its price, for the ThinkorSwim exits) is published.
+    # Its own thread, idle but for one small query while nothing is working.
+    try:
+        fill_watch.start_fill_watch(bus)
+    except Exception:
+        log.exception("live order fill watch failed to start")
     # The social cards view starts out as the site has it, so the Social page is
     # not empty until the next idea posts. Guarded like its neighbours.
     try:

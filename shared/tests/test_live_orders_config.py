@@ -137,3 +137,22 @@ def test_the_module_imports_only_stdlib_and_its_two_repo_modules():
         elif isinstance(node, ast.ImportFrom):
             names.add(node.module)
     assert names == {"math", "re", "repo_paths", "shared.config_toml"}
+
+
+def test_exits_go_alone_unless_attach_is_literally_true(monkeypatch):
+    assert cfg.attach_exits() is False
+    for raw, want in ((True, True), ("true", False), (1, False), (None, False)):
+        monkeypatch.setattr(cfg, "load", lambda raw=raw: {"attach_exits": raw})
+        assert cfg.attach_exits() is want, raw
+
+
+def test_the_fill_settings_default_and_fall_back(monkeypatch):
+    assert cfg.fills() == {"poll_sec": 5, "banner": True, "banner_max_age_min": 480}
+    monkeypatch.setattr(cfg, "load", lambda: {"fills": {
+        "poll_sec": 1, "banner": False, "banner_max_age_min": 5000}})
+    assert cfg.fills() == {"poll_sec": 5, "banner": False, "banner_max_age_min": 480}
+    monkeypatch.setattr(cfg, "load", lambda: {"fills": {"poll_sec": 30,
+                                                        "banner_max_age_min": 60}})
+    assert cfg.fills() == {"poll_sec": 30, "banner": True, "banner_max_age_min": 60}
+    monkeypatch.setattr(cfg, "load", lambda: {"fills": "nonsense"})
+    assert cfg.fills()["poll_sec"] == 5

@@ -226,6 +226,9 @@ def test_exits_by_structure():
     assert lo.exit_variant(SHORT_PUT) == "bracket"
     assert lo.exit_variant(DEBIT_CALL_VERTICAL) == "target"
     assert lo.exit_variant(IRON_CONDOR) == "target"
+    # attach_exits off (as shipped since 2026-12-19): the opening order alone
+    for legs in (LONG_CALL, SHORT_PUT, DEBIT_CALL_VERTICAL, IRON_CONDOR):
+        assert lo.exit_variant(legs, attach=False) == "open"
 
 
 @pytest.mark.parametrize("legs, limit, debit, want", [
@@ -422,3 +425,45 @@ def test_cancel_is_offered_for_a_sent_order_schwab_has_not_finished(
         status, order_status, final, offered):
     assert lo.order_is_final(order_status) is final
     assert lo.offers_cancel(status, order_status) is offered
+
+
+# ── the fill price (2026-12-19) ──────────────────────────────────────────────
+
+def _order_with_fills(executions, *, filled=2, legs=(("BUY_TO_OPEN", 1), ("SELL_TO_OPEN", 2)),
+                      price=1.50):
+    return {"status": "FILLED", "quantity": 2, "filledQuantity": filled, "price": price,
+            "orderLegCollection": [{"legId": i, "instruction": ins, "quantity": 2}
+                                   for ins, i in legs],
+            "orderActivityCollection": [
+                {"activityType": "EXECUTION", "executionLegs": ex} for ex in executions]}
+
+
+def test_fill_price_is_the_net_of_the_executed_legs():
+    order = _order_with_fills([[{"legId": 1, "quantity": 2, "price": 2.45},
+                                {"legId": 2, "quantity": 2, "price": 0.95}]])
+    assert lo.fill_price(order) == (1.50, "fill")
+
+
+def test_fill_price_averages_partial_executions():
+    order = _order_with_fills([
+        [{"legId": 1, "quantity": 1, "price": 2.40}, {"legId": 2, "quantity": 1, "price": 1.00}],
+        [{"legId": 1, "quantity": 1, "price": 2.50}, {"legId": 2, "quantity": 1, "price": 1.00}]])
+    assert lo.fill_price(order) == (1.45, "fill")
+
+
+def test_a_credit_fill_is_positive_too():
+    order = _order_with_fills([[{"legId": 1, "quantity": 2, "price": 0.50},
+                                {"legId": 2, "quantity": 2, "price": 1.70}]])
+    assert lo.fill_price(order) == (1.20, "fill")
+
+
+def test_with_no_executions_the_limit_stands_in():
+    assert lo.fill_price({"status": "FILLED", "price": 1.50}) == (1.50, "limit")
+    assert lo.fill_price({"status": "FILLED", "price": "1.5"}) == (1.50, "limit")
+    assert lo.fill_price({}) == (None, None)
+    assert lo.fill_price(None) == (None, None)
+
+
+def test_an_unreadable_execution_falls_back_to_the_limit():
+    order = _order_with_fills([[{"legId": 9, "quantity": 2, "price": 2.45}]])
+    assert lo.fill_price(order) == (1.50, "limit")

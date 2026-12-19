@@ -27,10 +27,20 @@ totp = "daily"                 # the authenticator code: "daily" (before the fir
 ticket_ttl_sec = 120           # a preview is good for this long; Send needs a newer one
 max_command_age_sec = 30       # a live-order command older than this is refused unread
 status_poll_sec = 5            # how often the ticket page refreshes a working order's status
+attach_exits = false           # false: send the opening order ALONE, and offer the ThinkorSwim stop and limit (priced off the fill) once it fills; true: attach the target (and a single option's stop) as before
 
 [prompt]
 banner = true                  # show the in-app "New trade idea" banner when an idea posts
 banner_max_age_min = 30        # no banner for an idea older than this
+
+[fills]
+# Once a ticket's order is sent, the options service asks Schwab about it until
+# it fills. On the fill it records the fill price, has the Portfolio page
+# rebuilt, and every private page shows an "Order filled" banner with the
+# ThinkorSwim exit orders (take profit and stop, priced off the fill).
+poll_sec = 5                   # how often a sent order is read until it is filled, cancelled or rejected
+banner = true                  # show the "Order filled" banner
+banner_max_age_min = 480       # no banner for a fill older than this
 
 [ticks]
 # The price step an option order must use. Measured 2026-11-05: every price on

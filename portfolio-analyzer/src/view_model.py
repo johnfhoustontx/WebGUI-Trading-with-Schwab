@@ -233,7 +233,6 @@ OPTION_COLUMNS = [
     {"key": "expiry", "header": "Expiration"},
     {"key": "contracts", "header": "Contracts"},
     {"key": "price", "header": "Current price"},
-    {"key": "change_pct", "header": "Change %"},
     {"key": "trade_price", "header": "Trade Price"},
     {"key": "total_pl", "header": "Unrealized P/L $"},
     {"key": "total_pl_pct", "header": "Unrealized P/L %"},
@@ -247,7 +246,6 @@ SHARE_COLUMNS = [
     {"key": "name", "header": "Name"},
     {"key": "quantity", "header": "Shares"},
     {"key": "price", "header": "Current price"},
-    {"key": "change_pct", "header": "Change %"},
     {"key": "trade_price", "header": "Trade Price"},
     {"key": "total_pl", "header": "Unrealized P/L $"},
     {"key": "total_pl_pct", "header": "Unrealized P/L %"},
@@ -267,26 +265,6 @@ def pl_tone(value) -> str:
     if v <= -0.005:
         return "neg"
     return "flat"
-
-
-def change_fraction(market_value, day_pl):
-    """Today's change in the PRICE, as a fraction, from a position's own value
-    and day P/L: the value at the day's basis is ``market_value - day_pl``.
-    A magnitude on each side, so a short position whose price rose reads up
-    (its day P/L is the loss). ``None`` when there is no basis.
-
-    The day P/L is from yesterday's close for what was held overnight and
-    from the fill for what was traded today (an option leg's is rebuilt that
-    way by ``src/day_pl.py``), so is this.
-    """
-    try:
-        mv, day = float(market_value), float(day_pl)
-    except (TypeError, ValueError):
-        return None
-    before = abs(mv - day)
-    if not before or not math.isfinite(before) or not math.isfinite(mv):
-        return None
-    return (abs(mv) - before) / before
 
 
 def pl_fraction(market_value, total_pl):
@@ -365,13 +343,11 @@ def _expiry_cell(expiry, today) -> str:
 
 def _option_row(account_key, i, group, today=None) -> dict:
     v = group_value(group)
-    change = change_fraction(v["market_value"], v["day_pl"])
     pl_pct = pl_fraction(v["market_value"], v["total_pl"])
     underlying = group.get("underlying") or DASH
     return {
         "day_pl_tone": pl_tone(v["day_pl"]),
         "total_pl_tone": pl_tone(v["total_pl"]),
-        "change_pct_tone": pct_tone(change),
         "total_pl_pct_tone": pct_tone(pl_pct),
         # 0 DTE: the page highlights the date. ``today`` is the caller's
         # (Central) date; with none, nothing is flagged.
@@ -389,7 +365,6 @@ def _option_row(account_key, i, group, today=None) -> dict:
         # Per share like a quote. For a spread, the net: what it is worth now
         # (a credit spread: what it costs to buy back) and what it opened at.
         "price": _price(v["mark"]),
-        "change_pct": format_signed_pct(change),
         "trade_price": _price(v["entry"]),
         "total_pl": format_signed_currency(v["total_pl"]),
         "total_pl_pct": format_signed_pct(pl_pct),
@@ -402,7 +377,6 @@ def _share_row(account_key, pos) -> dict:
     price is the position's value per share (the streamed last once a tick
     has come in); the trade price is Schwab's average cost."""
     mv, day, total = pos.get("market_value"), pos.get("day_pl"), pos.get("total_pl")
-    change = change_fraction(mv, day)
     pl_pct = pl_fraction(mv, total)
     qty = _finite_or_none(pos.get("quantity"))
     value = _finite_or_none(mv)
@@ -410,14 +384,12 @@ def _share_row(account_key, pos) -> dict:
     return {
         "day_pl_tone": pl_tone(day),
         "total_pl_tone": pl_tone(total),
-        "change_pct_tone": pct_tone(change),
         "total_pl_pct_tone": pct_tone(pl_pct),
         "row_id": f"{account_key}:{pos.get('symbol')}",
         "symbol": pos.get("symbol") or DASH,
         "name": pos.get("description") or DASH,
         "quantity": _fmt_qty(pos.get("quantity")),
         "price": _price(price),
-        "change_pct": format_signed_pct(change),
         "trade_price": _price(_finite_or_none(pos.get("avg_price"))),
         "total_pl": format_signed_currency(total),
         "total_pl_pct": format_signed_pct(pl_pct),
