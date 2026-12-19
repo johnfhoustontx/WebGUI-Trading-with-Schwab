@@ -32,6 +32,11 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
   Desk judges a future's walls on its own newest read (`[futures] stale_walls_min` 10); the
   00:00 request and an instruments list with no front contract no longer misbehave; the
   flow and traded-premium tools leave the futures out; manual wording corrected.
+- **Owed fixes before `show`.** The last good /ES or /NQ snapshot stands in only while the
+  future is not trading (outside `in_futures_window`); a feed gap in session shows the blank
+  (Ruling K). The band's contract follows the futures session, not the calendar: the
+  expiring quarterly is kept through its whole expiry session and the band rolls at 17:00
+  on the expiry day (Ruling L).
 
 **Prior —** 2026-12-18 (**Two market-data feeds: sized from the first check run. Still ships OFF.**)
 
