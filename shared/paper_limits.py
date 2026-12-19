@@ -82,6 +82,31 @@ DEFAULTS = {
         "max_per_day": 10,
         "one_per_symbol": True,
     },
+    # The market-context check on trade ideas (shadow first): the rules that veto a
+    # candidate the market contradicts, and the thresholds they read.
+    "idea_context": {
+        "mode": "shadow",
+        "rules": {
+            "regime_opposes": True,
+            "state_leans_against": True,
+            "stressed_no_short_premium": True,
+            "broad_market_opposes": True,
+            "breadth_opposes": True,
+            "sector_opposes": False,
+            "board_trend_opposes": True,
+            "short_premium_below_flip": True,
+            "flow_opposes": True,
+        },
+        "broad_against_min": 4,
+        "broad_min_rows": 4,
+        "breadth_strong": 0.60,
+        "breadth_weak": 0.40,
+        "flow_window_min": 60,
+        "flow_veto_min": 2,
+        "flow_side_share": 0.5,
+        "momentum_low": 33.0,
+        "momentum_high": 67.0,
+    },
     # One mechanical 0-DTE iron condor booked into the Paper Ledger each trading
     # morning ([slots.daily_condor]), past every cap, and measured there.
     "daily_condor": {
@@ -291,6 +316,66 @@ def idea_shadow() -> dict:
         "min_gap_min": _idea_int(sec.get("min_gap_min"), 0, 59, d["min_gap_min"]),
         "max_per_day": _idea_int(sec.get("max_per_day"), 1, 30, d["max_per_day"]),
         "one_per_symbol": one if isinstance(one, bool) else d["one_per_symbol"],
+    }
+
+
+#: ``[idea_context] mode``: "off" checks nothing, "shadow" checks and records.
+IDEA_CONTEXT_MODES = ("off", "shadow")
+#: ``[idea_context.rules]``: one switch per veto rule, in the order they are read.
+IDEA_CONTEXT_RULES = ("regime_opposes", "state_leans_against",
+                      "stressed_no_short_premium", "broad_market_opposes",
+                      "breadth_opposes", "sector_opposes", "board_trend_opposes",
+                      "short_premium_below_flip", "flow_opposes")
+
+
+def _ctx_float(raw, lo, hi, default):
+    """A finite number in ``lo..hi`` inclusive; a bool or string is not one."""
+    if isinstance(raw, bool) or not isinstance(raw, (int, float)):
+        return default
+    val = float(raw)
+    return val if math.isfinite(val) and lo <= val <= hi else default
+
+
+def idea_context() -> dict:
+    """``[idea_context]``: the market-context check on trade ideas. Always a full
+    dict; each key that is missing or unusable reads as its shipped default on its
+    own, and nothing here raises.
+
+    ``mode`` is one of ``IDEA_CONTEXT_MODES``; ``rules`` has a real boolean for
+    each of ``IDEA_CONTEXT_RULES``; ``broad_against_min`` and ``broad_min_rows``
+    1..7; ``breadth_strong`` 0.5..1.0; ``breadth_weak`` 0..0.5;
+    ``flow_window_min`` 5..390; ``flow_veto_min`` 1..10; ``flow_side_share``
+    0.5..1.0; ``momentum_low`` 0..50; ``momentum_high`` 50..100."""
+    d = DEFAULTS["idea_context"]
+    sec = load().get("idea_context")
+    if not isinstance(sec, dict):
+        sec = {}
+    raw_rules = sec.get("rules")
+    if not isinstance(raw_rules, dict):
+        raw_rules = {}
+    mode = sec.get("mode")
+    return {
+        "mode": mode if mode in IDEA_CONTEXT_MODES else d["mode"],
+        "rules": {name: (raw_rules[name] if isinstance(raw_rules.get(name), bool)
+                         else d["rules"][name]) for name in IDEA_CONTEXT_RULES},
+        "broad_against_min": _idea_int(sec.get("broad_against_min"), 1, 7,
+                                       d["broad_against_min"]),
+        "broad_min_rows": _idea_int(sec.get("broad_min_rows"), 1, 7,
+                                    d["broad_min_rows"]),
+        "breadth_strong": _ctx_float(sec.get("breadth_strong"), 0.5, 1.0,
+                                     d["breadth_strong"]),
+        "breadth_weak": _ctx_float(sec.get("breadth_weak"), 0.0, 0.5,
+                                   d["breadth_weak"]),
+        "flow_window_min": _idea_int(sec.get("flow_window_min"), 5, 390,
+                                     d["flow_window_min"]),
+        "flow_veto_min": _idea_int(sec.get("flow_veto_min"), 1, 10,
+                                   d["flow_veto_min"]),
+        "flow_side_share": _ctx_float(sec.get("flow_side_share"), 0.5, 1.0,
+                                      d["flow_side_share"]),
+        "momentum_low": _ctx_float(sec.get("momentum_low"), 0.0, 50.0,
+                                   d["momentum_low"]),
+        "momentum_high": _ctx_float(sec.get("momentum_high"), 50.0, 100.0,
+                                    d["momentum_high"]),
     }
 
 

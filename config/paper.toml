@@ -143,6 +143,44 @@ max_per_day = 10
 # At most one shadow pick per symbol a day. Must be true or false.
 one_per_symbol = true
 
+[idea_context]
+# Trade ideas checked against the market (design
+# docs/plans/2026-12-19-trade-idea-market-context-design.md). A candidate the
+# market contradicts is vetoed: regime, sentiment state, the broad market and
+# its breadth, the opportunity board's trend, dealer positioning, and flow
+# alerts. "shadow" checks and records (and the shadow ideas honour the vetoes);
+# "off" checks nothing. A bad value in this table reads as the shipped default.
+mode = "shadow"
+# Broad-market rows against the idea to veto (1 to 7), and the fewest rows
+# that must have a reading before the rule applies (1 to 7).
+broad_against_min = 4
+broad_min_rows = 4
+# Breadth share: above breadth_strong is strong, below breadth_weak is weak.
+breadth_strong = 0.60
+breadth_weak = 0.40
+# Flow alerts: the look-back in minutes (5 to 390), the fewest opposing alerts
+# that veto (1 to 10), and the share of a contract's volume on one side that
+# counts as a side (0.5 to 1.0).
+flow_window_min = 60
+flow_veto_min = 2
+flow_side_share = 0.5
+# Momentum score bands (0 to 50 and 50 to 100): below low is weak, above high strong.
+momentum_low = 33
+momentum_high = 67
+
+[idea_context.rules]
+# Each rule on its own switch (true or false). sector_opposes ships off: the
+# sector is recorded with the idea, never a veto.
+regime_opposes = true
+state_leans_against = true
+stressed_no_short_premium = true
+broad_market_opposes = true
+breadth_opposes = true
+sector_opposes = false
+board_trend_opposes = true
+short_premium_below_flip = true
+flow_opposes = true
+
 [daily_condor]
 # One mechanical 0-DTE iron condor, booked into the Paper Ledger every trading
 # morning at [slots.daily_condor] (config/sessions.toml, 08:45 CT) by
