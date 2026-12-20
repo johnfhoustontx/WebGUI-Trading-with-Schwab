@@ -4,7 +4,34 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-20 (**NiceGUI 3.13 → 4.2, which retires orjson.**)
+**Last updated:** 2026-12-20 (**uvicorn 0.58, websockets 17 and the low-risk dependency batch.**)
+
+- **What moved.** `uvicorn` 0.49.0 → 0.58.0 and `websockets` 16.0 → 17.4 (the
+  web side: the server under NiceGUI, and the socket library under schwab-py's
+  stream and `dxlink_feed`); then patch/minor bumps with no API change for this
+  app: `certifi`, `charset-normalizer`, `cryptography` 51.0.1, `idna`, `urllib3`,
+  `lxml` 6.2.1, `packaging`, `pandas` 3.1.2, `pydantic` 2.14.4 (+ `pydantic_core`
+  2.50.5, `typing_extensions` 4.16.0, `typing-inspection` 0.4.5), `pytz` and
+  `tzdata` 2026.6. FastAPI and Starlette already moved with NiceGUI 4.2 (below).
+  Lock edited by hand; `pip-audit`: no known vulnerabilities.
+- **⚠ websockets 17 and schwab-py.** schwab-py 1.5.1's `StreamClient` imports
+  `websockets.legacy.client`. 17.4 still ships it, and 17.x only FIXED it (a 16.1
+  regression rejecting non-ASCII headers). No test reaches Schwab, so the live
+  stream (trade tracking, level-one quotes) is verified only on the box after the
+  promote: watch `trading-prod-proxy` for a stream reconnect loop.
+- **⚠ `redis` stays 8.0.0, on purpose.** redis-py 8.2 needs fakeredis ≥ 2.41
+  (2.36 cannot build a client: `'method_descriptor' object has no attribute
+  '__closure__'`), and fakeredis since 2.39 trims `approximate=True` streams per
+  macro node, as real Redis does. Two `shared/bus` tests deliberately rely on the
+  exact trim to document what a capped stream keeps
+  (`test_a_full_stream_loses_its_oldest_commands_whether_or_not_they_ran`). Moving
+  redis means deciding what those tests should assert under real trimming first.
+- **Tests (Windows venv), every suite in the Tests section:** all green except two
+  failing sets that are IDENTICAL on the old pins: `blog_svc`'s 8 real-worker
+  cleaner tests (the narrowed child environment has no home directory on Windows)
+  and the one glossary-page test.
+
+**Prior —** 2026-12-20 (**NiceGUI 3.13 → 4.2, which retires orjson.**)
 
 - **Why now.** `orjson` 3.11.9, which only NiceGUI pulled in, carries three
   advisories with no patched release (PYSEC-2026-4403/4405/4406: a hash-collision

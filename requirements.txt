@@ -25,7 +25,7 @@
 # Security-sensitive direct deps are PINNED (==) to the currently-tested versions
 # (matches requirements.lock). Bump deliberately + re-run the suites + refresh the lock.
 fastapi==0.168.3          # pinned (was >=0.111.0)
-uvicorn==0.49.0           # pinned (was >=0.31.1)
+uvicorn==0.58.0           # pinned (was >=0.31.1)
 starlette==1.11.2          # ASGI framework under fastapi — pinned explicitly (security-sensitive)
 
 # --- HTTP client (P, O, S, D) ---
@@ -40,7 +40,7 @@ sgmllib3k==1.0.0          # feedparser's only dependency - pinned so the lock st
 # Both were already installed, and locked, as dependencies of nicegui. They are
 # named here because blog_svc/clean.py now imports them itself: a later nicegui
 # that drops one must not take the blog's cleaner with it.
-lxml==6.1.1               # blog_svc: parses a submitted entry (the document cleaner)
+lxml==6.2.1               # blog_svc: parses a submitted entry (the document cleaner)
 tinycss2==1.5.1           # blog_svc: tokenizes an entry's CSS, so an escaped url() is still a url()
 webencodings==0.5.1       # tinycss2's only dependency - pinned so the lock stays complete
 
