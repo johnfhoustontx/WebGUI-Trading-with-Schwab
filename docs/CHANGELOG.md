@@ -4,7 +4,35 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-19 (**The ThinkorSwim stop is fixed off the trade price again.**)
+**Last updated:** 2026-12-20 (**NiceGUI 3.13 → 4.2, which retires orjson.**)
+
+- **Why now.** `orjson` 3.11.9, which only NiceGUI pulled in, carries three
+  advisories with no patched release (PYSEC-2026-4403/4405/4406: a hash-collision
+  key mix-up and a use-after-free in `loads`, a heap overrun in `dumps`), reachable
+  through every socket message. NiceGUI 4.2 replaces it with its patched fork
+  `meteorjson`; 4.1/4.2 also close an `X-Forwarded-Prefix` script-origin hole,
+  chart data evaluated as JavaScript and a leaked per-load media route. 3.x gets
+  no more fixes. Side gains: ~27% less memory per connected client, faster page
+  builds, a monotonic clock for `ui.timer`, and `ui.number` no longer crashing on
+  NaN.
+- **The lock**, edited by hand: `nicegui` 4.2.0, `nicegui-highcharts` 3.5.0,
+  `fastapi` 0.168.3 (4.0 needs ≥ 0.143.1), `starlette` 1.11.2; new `meteorjson`,
+  `httpx2`, `httpcore2`, `truststore` (httpx2's) and `opentelemetry-api`
+  (fastapi's); `orjson` removed. `pip-audit` on the new lock: no known
+  vulnerabilities. `httpx` stays, declared for anthropic and schwab-py.
+- **Three code changes from the 4.0 migration guide.**
+  `ui_kit.table` fixes `pagination_controls` at build: 4.0 SHOWS the footer
+  whenever `table.pagination` is assigned, and `portfolio.keep_sort` restores a
+  saved sort exactly that way under every-row tables. `social_cards` scrolls to
+  the composer by `html_id`, since element ids are now `ng-<id>`, not `c<id>`.
+  `gex_history_db` imports `meteorjson` instead of `orjson`, or it would quietly
+  fall back to the stdlib parser. One test built a bare `ui.tab`, which 4.0
+  refuses; it now sits in `ui.tabs`, as every page's tabs already did.
+- **⚠ Promote leaves `orjson` in prod's venv** (it installs the lock, never
+  uninstalls). Nothing imports it any more; remove it with
+  `.venv/bin/python -m pip uninstall orjson` so a scan stops flagging it.
+
+**Prior —** 2026-12-19 (**The ThinkorSwim stop is fixed off the trade price again.**)
 
 - **`config/tos_order.toml stop_type` ships `"fixed"`** (was `"trailing"` since
   2026-11-12; the operator's choice). The trailing stop (`TRSTP MARK-50.00% MARK`)

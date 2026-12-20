@@ -2062,7 +2062,8 @@ def test_view_name_reads_a_tab_element_as_well_as_a_string():
     from nicegui import ui
 
     import main
-    with ui.card():
+    # Inside ui.tabs, as rescue.py builds it: NiceGUI 4 refuses a bare ui.tab.
+    with ui.card(), ui.tabs():
         tab = ui.tab("At-Risk Board")
     assert main._view_name(tab) == "At-Risk Board"
     assert main._view_name("Swing") == "Swing"

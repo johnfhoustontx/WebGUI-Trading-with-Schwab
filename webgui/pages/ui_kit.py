@@ -707,7 +707,12 @@ def table(columns, rows=None, *, row_key="id", numeric=(), decimals=(),
     t = ui.table(columns=table_columns(columns, numeric=numeric,
                                        decimals=decimals),
                  rows=list(rows or []), row_key=row_key,
-                 pagination=_pagination(rows_per_page, rows_number)) \
+                 pagination=_pagination(rows_per_page, rows_number),
+                 # Fixed at build, not left to NiceGUI (4.0+): assigning
+                 # ``table.pagination`` later would otherwise SHOW the footer,
+                 # and the Portfolio tables restore a saved sort that way
+                 # (``portfolio.keep_sort``) under tables that have no pages.
+                 pagination_controls=bool(rows_per_page)) \
         .classes(classes).props(TABLE_PROPS)
     # Written to _props directly: a props STRING would be re-parsed and mangle
     # the quotes inside the arrow function (the scanner.py precedent).

@@ -17,8 +17,10 @@ import numpy as np
 from shared import market_calendar as _mc
 from shared import symbols as _symbols
 
-try:  # orjson rides in with nicegui; ~2x faster on the LEGACY json grid path.
-    import orjson as _fastjson
+try:  # meteorjson rides in with nicegui; ~2x faster on the LEGACY json grid path.
+    # It is nicegui 4.2's patched fork of orjson (same API), which replaced
+    # orjson over its unpatched advisories (PYSEC-2026-4403/4405/4406).
+    import meteorjson as _fastjson
 
     def _json_loads(b):
         return _fastjson.loads(b)

@@ -24,9 +24,9 @@
 # --- Web / API server (P, O, D) ---
 # Security-sensitive direct deps are PINNED (==) to the currently-tested versions
 # (matches requirements.lock). Bump deliberately + re-run the suites + refresh the lock.
-fastapi==0.137.0          # pinned (was >=0.111.0)
+fastapi==0.168.3          # pinned (was >=0.111.0)
 uvicorn==0.49.0           # pinned (was >=0.31.1)
-starlette==1.3.1          # ASGI framework under fastapi — pinned explicitly (security-sensitive)
+starlette==1.11.2          # ASGI framework under fastapi — pinned explicitly (security-sensitive)
 
 # --- HTTP client (P, O, S, D) ---
 requests==2.34.2          # pinned (was >=2.31.0)

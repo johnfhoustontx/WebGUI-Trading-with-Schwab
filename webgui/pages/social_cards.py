@@ -150,7 +150,8 @@ def render() -> None:
             composer.fill(row.get("caption") or "", row.get("link") or "", "", png,
                           filename(row["key"], "png"))
             ui.run_javascript(
-                f"document.getElementById('c{composer.card.id}')"
+                # html_id, never a hand-built 'c<id>': NiceGUI 4 renamed it 'ng-<id>'.
+                f"document.getElementById('{composer.card.html_id}')"
                 ".scrollIntoView({behavior: 'smooth'})")
         return go
 

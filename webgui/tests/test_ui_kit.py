@@ -706,6 +706,22 @@ def test_showing_every_row_hides_the_records_per_page_footer():
     assert paged._props["pagination"] == {"rowsPerPage": 25}
 
 
+def test_restoring_a_sort_does_not_bring_the_footer_back():
+    """NiceGUI 4 shows the footer whenever ``table.pagination`` is ASSIGNED,
+    unless the table fixed ``pagination_controls`` itself. The Portfolio tables
+    show every row and restore a saved sort exactly that way
+    (``portfolio.keep_sort``), so an unfixed table grew a "Records per page"
+    footer under a table with no pages."""
+    with ui.card():
+        every = kit.table([{"name": "a", "label": "A", "field": "a"}], [])
+        paged = kit.table([{"name": "a", "label": "A", "field": "a"}], [],
+                          rows_per_page=25)
+    every.pagination = {"sortBy": "a", "descending": True}
+    paged.pagination = {"sortBy": "a", "descending": True, "rowsPerPage": 25}
+    assert every._props.get("hide-pagination") is True
+    assert paged._props.get("hide-pagination") is False
+
+
 def test_a_table_that_holds_rows_back_asks_quasar_for_server_paging():
     """``rowsNumber`` is the key that puts Quasar in SERVER mode, where a page or
     sort click emits ``request`` and the page answers with that page's rows.
