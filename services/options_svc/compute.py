@@ -3855,10 +3855,11 @@ def _gamma_fetch_chain(symbol):
 # Term-structure view wants the next ~5 expirations. The GEX/Charm/DEX/Vanna
 # views only need the nearest expiry, so the cheap 7-day _gamma_fetch_chain
 # window is right for them — but it misses expirations for weekly/monthly-only
-# names. _term_chain widens by EXPIRATION COUNT (not a fixed day window, which
-# breaks across daily/weekly/monthly cadences): reuse the base chain when it
-# already covers n_exp expirations (indices, with daily expiries), else fetch
-# progressively wider windows until enough expirations appear.
+# names. _term_chain widens by EXPIRATION COUNT: reuse the base chain when it
+# already covers n_exp, else fetch the nearest n_exp LISTED expiries in runs
+# (fetch_scan_chain). Not day windows: $SPX wants 12 (~17 days), and its first
+# window, today..+45, is a chain Schwab refuses as too big (502 "Body buffer
+# overflow", 2026-12). The windows below are only the no-listing fallback.
 _TERM_N_EXP = 5
 _TERM_WINDOWS = (45, 160, 300)   # calendar-day windows: ~6 weeklies / ~5 monthlies
 
@@ -3889,6 +3890,13 @@ def _term_chain(symbol, base_chain, n_exp: int = _TERM_N_EXP):
     if _count_expirations(best) >= n_exp:
         return best
     today = dt.date.today()
+    try:  # the nearest n LISTED expiries; any failure keeps the best so far
+        listed = [e for e in option_expirations(symbol) if e >= today.isoformat()]
+        chain = fetch_scan_chain(symbol, None, dates=listed[:n_exp])[0] if listed else None
+    except Exception:  # noqa: BLE001
+        listed, chain = [], None
+    if listed:
+        return chain if _count_expirations(chain) > _count_expirations(best) else best
     for days in _TERM_WINDOWS:
         resp = _proxy.schwab_py_client.get_option_chain(
             symbol, contract_type="ALL", from_date=today,

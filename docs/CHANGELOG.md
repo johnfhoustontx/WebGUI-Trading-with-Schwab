@@ -4,7 +4,28 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-20 (**DXLink: a per-type FEED_CONFIG no longer re-sends every subscription.**)
+**Last updated:** 2026-12-20 (**The $SPX Open Interest grid fetches its nearest 12 expiries, not 45 days.**)
+
+- **The symptom.** The proxy logged Schwab `502 {"faultstring":"Body buffer
+  overflow" ... "protocol.http.TooBigBody"}` on `GET /chains?symbol=$SPX
+  &contractType=ALL&fromDate=<today>&toDate=<+45 days>` 12-35 times a day since
+  at least 2026-12-09: every one ended `504` after three tries, followed by two
+  `options_svc` read timeouts.
+- **The cause.** The Gamma page's Open Interest grid (`oi_expiries.grid`) wants
+  `$SPX`'s nearest 12 expirations (`[open_interest] expiries`, prod) and its
+  7-day base chain holds ~5, so it called `compute._term_chain` to widen - by DAY
+  WINDOWS, today..+45, +160, +300. Twelve `$SPX` expiries reach ~17 calendar
+  days; +45 days of a daily-expiry index is a body Schwab's gateway refuses, and
+  the wider two are bigger. All three failed, ~90 s of a worker, again every
+  `retry_min` (10) while the page was open; the grid fell back to ~5 expiries.
+- **The fix.** `_term_chain` lists the expirations (`/expirationchain`, ~1 s) and
+  fetches exactly the nearest `n` in runs of at most 8 (`fetch_scan_chain`,
+  `dates=`), the Strategy Finder's path. Measured on prod: `$SPX`'s nearest 12,
+  complete, in 4.5 s. The day windows remain only as the fallback when no
+  listing comes back. Two tests in `test_compute.py`; the new one failed first
+  (it asked for 45 days and got 33 expiries).
+
+**Prior —** 2026-12-20 (**DXLink: a per-type FEED_CONFIG no longer re-sends every subscription.**)
 
 - **The symptom.** From the first proxy start after the futures work (2026-12-19
   08:43), every start logged a burst of `dxlink_feed - session N server error:

@@ -2474,6 +2474,75 @@ def test_term_chain_widens_for_weekly_or_monthly_names(monkeypatch):
     assert windows                                # widened beyond the base window
 
 
+def _listed_weekdays(n):
+    """The next ``n`` weekdays from tomorrow, ISO: a daily-expiry index's listing."""
+    import datetime as dt
+    out, d = [], dt.date.today()
+    while len(out) < n:
+        d += dt.timedelta(days=1)
+        if d.weekday() < 5:
+            out.append(d.isoformat())
+    return out
+
+
+def _fake_listing_client(monkeypatch, listed):
+    """Stub /expirationchain with ``listed`` and /chains with a chain holding the
+    listed expiries inside each request's window. Returns the requested windows."""
+    asked = []
+
+    def expirations(symbol):
+        return _FakeChainResp({"expirationList": [{"expirationDate": d} for d in listed]})
+
+    def chain(symbol, contract_type=None, from_date=None, to_date=None, **k):
+        asked.append((from_date, to_date))
+        inside = [d for d in listed if from_date.isoformat() <= d <= to_date.isoformat()]
+        return _FakeChainResp(_chain_with_exps(*inside))
+
+    client = compute._proxy.schwab_py_client
+    monkeypatch.setattr(client, "get_option_expirations", expirations, raising=False)
+    monkeypatch.setattr(client, "get_option_chain", chain)
+    return asked
+
+
+def test_term_chain_fetches_only_the_nearest_listed_expiries(monkeypatch):
+    """$SPX's Open Interest tab wants its nearest 12 expirations (about 17
+    calendar days of a daily-expiry index). Widening by day windows asked Schwab
+    for today..+45 days of $SPX first, an answer its gateway refuses as too big
+    (502 'Body buffer overflow', every try since at least 2026-12-09), then
+    +160 and +300. The nearest n listed expiries are fetched instead, in
+    runs, and no request reaches past the n-th of them."""
+    listed = _listed_weekdays(40)
+    asked = _fake_listing_client(monkeypatch, listed)
+    base = _chain_with_exps(*listed[:4])        # a holiday week's 7-day chain
+    out = compute._term_chain("$SPX", base, n_exp=12)
+    assert compute._count_expirations(out) == 12
+    assert asked, "widened"
+    assert max(to for _, to in asked).isoformat() == listed[11]
+    assert all(len([d for d in listed if f.isoformat() <= d <= t.isoformat()])
+               <= compute.SCAN_RUN_EXPIRIES for f, t in asked)
+
+
+def test_term_chain_without_a_listing_still_widens_by_window(monkeypatch):
+    """No expiration list (a failed /expirationchain) keeps the old day windows,
+    so a weekly or monthly name still reaches its expirations."""
+    base = _chain_with_exps("2026-06-26")
+    wide = _chain_with_exps("2026-06-26", "2026-07-31", "2026-08-31",
+                            "2026-09-30", "2026-10-31")
+    windows = []
+
+    def _fake(symbol, contract_type=None, from_date=None, to_date=None, **k):
+        windows.append((to_date - from_date).days)
+        return _FakeChainResp(wide)
+
+    client = compute._proxy.schwab_py_client
+    monkeypatch.setattr(client, "get_option_expirations",
+                        lambda symbol: _FakeChainResp({}), raising=False)
+    monkeypatch.setattr(client, "get_option_chain", _fake)
+    out = compute._term_chain("PLTR", base, n_exp=5)
+    assert compute._count_expirations(out) >= 5
+    assert windows == [45]
+
+
 def test_gamma_snapshot_none_when_chain_fetch_fails(monkeypatch):
     _patch_gamma(monkeypatch)
 
