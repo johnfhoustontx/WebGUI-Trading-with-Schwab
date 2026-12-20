@@ -4,7 +4,33 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-20 (**uvicorn 0.58, websockets 17 and the low-risk dependency batch.**)
+**Last updated:** 2026-12-20 (**DXLink: a per-type FEED_CONFIG no longer re-sends every subscription.**)
+
+- **The symptom.** From the first proxy start after the futures work (2026-12-19
+  08:43), every start logged a burst of `dxlink_feed - session N server error:
+  BAD_ACTION` a few seconds after the feed came up (474 on 12-19 over five starts;
+  ~25 a start since), plus four or five "feed ready" lines per session.
+- **The cause.** Probed on the box with one read-only session: the server sends
+  `FEED_CONFIG` again the FIRST time each event type is subscribed (Quote, Trade,
+  Summary, Greeks), each naming only that type's fields. `DxlinkSession` treated
+  every `FEED_CONFIG` as a fresh connection and re-sent its WHOLE ledger - 12,896
+  items a session, five times in about a second, three sessions on one login
+  capped at 10,000 subscription changes a minute. Duplicate adds, removes of
+  unheld items and odd types were all accepted silently in the probe, so the
+  volume is the trigger. The server's reason was never seen: the `ERROR`
+  handler logged `error` and dropped `message`.
+- **The fix (`dxlink_feed.py`).** Only a connection's first `FEED_CONFIG` sends
+  the ledger and marks the session ready; a later one only merges its fields
+  into the layout. The merge is a fix too: a per-type `FEED_CONFIG` used to
+  reset every other type to the requested order, which would decode bid and ask
+  swapped if the server's order ever differed. `ERROR` now logs `message`.
+  Three tests in `test_dxlink_feed.py` (each failed first).
+- **⚠ Not proved on the box yet.** A start still sends each session's ledger
+  once (~12,900 changes a session at once). If `BAD_ACTION` survives the
+  promote, the log line now carries the server's reason; pacing the initial
+  send is the next step, not before that evidence.
+
+**Prior —** 2026-12-20 (**uvicorn 0.58, websockets 17 and the low-risk dependency batch.**)
 
 - **What moved.** `uvicorn` 0.49.0 → 0.58.0 and `websockets` 16.0 → 17.4 (the
   web side: the server under NiceGUI, and the socket library under schwab-py's

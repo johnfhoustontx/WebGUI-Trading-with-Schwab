@@ -342,6 +342,88 @@ def test_feed_config_reordered_fields_decode_by_name(caplog):
     assert any("differ" in r.getMessage() for r in caplog.records)
 
 
+def _subscriptions(sock):
+    return [m for m in sock.sent if m["type"] == "FEED_SUBSCRIPTION"]
+
+
+def test_a_later_feed_config_does_not_resend_what_is_held(caplog):
+    """The real server sends FEED_CONFIG again the first time each event type is
+    subscribed (probed on the box 2026-12-20: one per Quote, Trade, Summary,
+    Greeks), carrying only that type's fields. It is not a new connection. Each
+    one used to re-send the WHOLE ledger - 12,896 items a session, four times in
+    a second, on a login capped at 10,000 changes a minute - and the server
+    answered with bursts of BAD_ACTION."""
+    import logging
+
+    async def go():
+        sock = FakeSocket()
+        s, _, ledger = build(make_connect([sock]))
+        ledger.add(0, [("Quote", "A"), ("Greeks", "B")])
+        t = asyncio.ensure_future(s.run())
+        assert await until(lambda: s.connected)
+        assert len(_subscriptions(sock)) == 1
+        for etype in ("Quote", "Greeks"):
+            sock.push({"type": "FEED_CONFIG", "channel": 1, "eventFields": {
+                etype: dx.requested_layout()[etype]}})
+        await asyncio.sleep(0.05)
+        t.cancel()
+        assert len(_subscriptions(sock)) == 1
+    with caplog.at_level(logging.INFO, logger="dxlink_feed"):
+        asyncio.run(go())
+    assert sum("feed ready" in r.getMessage() for r in caplog.records) == 1
+
+
+def test_a_per_type_feed_config_keeps_the_layout_already_given():
+    """A later FEED_CONFIG names one type. The order the server gave earlier for
+    the others must survive it, or their FEED_DATA decodes into the wrong
+    fields (here Quote's bid and ask would swap)."""
+    async def go():
+        sock = FakeSocket()
+        s, book, _ = build(make_connect([sock]))
+        orig = sock.push
+
+        def push(msg):
+            if msg["type"] == "FEED_CONFIG" and "eventFields" not in msg:
+                msg = dict(msg, eventFields={
+                    "Quote": ["eventType", "eventSymbol", "askPrice", "bidPrice",
+                              "bidSize", "askSize"]})
+            orig(msg)
+
+        sock.push = push
+        t = asyncio.ensure_future(s.run())
+        assert await until(lambda: s.connected)
+        sock.push({"type": "FEED_CONFIG", "channel": 1, "eventFields": {
+            "Trade": dx.requested_layout()["Trade"]}})
+        sock.push({"type": "FEED_DATA", "channel": 1, "data": [
+            "Quote", ["Quote", "A", 2.2, 1.5, 10, 12]]})
+        assert await until(lambda: book.get("A") is not None)
+        t.cancel()
+        q = book.get("A")["Quote"]
+        assert q["askPrice"] == 2.2 and q["bidPrice"] == 1.5
+    asyncio.run(go())
+
+
+def test_a_server_error_is_logged_with_its_reason(caplog):
+    """ERROR carries ``message``, the server's reason (the DXLink spec makes it
+    required). Logging only the code left BAD_ACTION unexplained for days."""
+    import logging
+
+    async def go():
+        sock = FakeSocket()
+        s, _, _ = build(make_connect([sock]))
+        t = asyncio.ensure_future(s.run())
+        assert await until(lambda: s.connected)
+        sock.push({"type": "ERROR", "channel": 1, "error": "BAD_ACTION",
+                   "message": "subscription rate limit exceeded"})
+        await asyncio.sleep(0.05)
+        t.cancel()
+    with caplog.at_level(logging.WARNING, logger="dxlink_feed"):
+        asyncio.run(go())
+    errs = [r.getMessage() for r in caplog.records if "server error" in r.getMessage()]
+    assert errs and "BAD_ACTION" in errs[0]
+    assert "subscription rate limit exceeded" in errs[0]
+
+
 class ExpiringSocket(FakeSocket):
     """Reaches FEED_CONFIG, then the token expires."""
 

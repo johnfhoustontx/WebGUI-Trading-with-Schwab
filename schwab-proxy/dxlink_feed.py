@@ -296,18 +296,23 @@ class DxlinkSession:
             self._ready = False
             await self.close()
 
-    def _read_layout(self, msg):
-        """The field order the server will actually send, by name. A type
-        whose list lacks eventSymbol is refused; a difference is logged."""
+    def _read_layout(self, msg, current=None):
+        """The field order the server will actually send, by name, merged into
+        ``current``. A type whose list lacks eventSymbol is refused; a
+        difference is logged.
+
+        The server sends FEED_CONFIG again the first time each event type is
+        subscribed, naming only that type, so a type it does not name keeps
+        the order already given (or the requested one, before any)."""
         asked = requested_layout()
+        layout = dict(current) if current is not None else dict(asked)
         given = msg.get("eventFields")
         if not isinstance(given, dict):
-            return asked
-        layout, differ = {}, []
+            return layout
+        differ = []
         for etype, want in asked.items():
             got = given.get(etype)
             if got is None:
-                layout[etype] = want
                 continue
             got = list(got)
             if "eventType" not in got:
@@ -317,6 +322,7 @@ class DxlinkSession:
             if "eventSymbol" not in got:
                 log.warning("session %s: %s has no eventSymbol; not decoded",
                             self.session_id, etype)
+                layout.pop(etype, None)
                 continue
             layout[etype] = got
         if differ:
@@ -366,7 +372,14 @@ class DxlinkSession:
                     "acceptEventFields": {t: ["eventType", *f]
                                           for t, f in EVENT_FIELDS.items()}})
             elif kind == "FEED_CONFIG":
-                self._layout = self._read_layout(msg)
+                first = self._layout is None
+                self._layout = self._read_layout(msg, self._layout)
+                if not first:
+                    # The same connection naming a newly subscribed type's
+                    # fields: nothing was lost, so nothing is re-sent. Re-sending
+                    # the whole ledger here (once per type) breached the
+                    # login's subscription-change rate: BAD_ACTION bursts.
+                    continue
                 self._ready = True
                 self._ready_at = self._clock()
                 self.connected = True
@@ -381,8 +394,8 @@ class DxlinkSession:
                     self._book.apply(etype, fields, now)
                     self.last_event_at = now
             elif kind == "ERROR":
-                log.warning("session %s server error: %s", self.session_id,
-                            msg.get("error"))
+                log.warning("session %s server error: %s (%s)", self.session_id,
+                            msg.get("error"), msg.get("message") or "no reason given")
 
 
 class DxlinkFeed:
