@@ -3889,8 +3889,9 @@ _TOS_ORDER = ConfigFile(
     name="tos_order.toml", title="ThinkorSwim order", icon="content_copy",
     summary="The bracket the Trade detail panel's Copy ThinkorSwim order button "
             "puts on the clipboard: an opening limit that triggers a profit "
-            "target (a percentage of the fill) and a stop (a trailing stop "
-            "that follows the mark, or a fixed one). Read on every click.",
+            "target (a percentage of the fill) and a stop (fixed at a "
+            "percentage of the trade price, or a trailing stop that follows "
+            "the mark). Read on every click.",
     restart=(),
     sections=(
         Section("Order", "Change the size in ThinkorSwim when it differs.", (
@@ -3902,10 +3903,10 @@ _TOS_ORDER = ConfigFile(
                   "or cancelled; DAY ends them at the close. The opening order "
                   "is always a DAY order.", kind="choice", choices=("GTC", "DAY")),
             Field("stop_type", "Stop",
-                  "trailing: the stop follows the trade's mark by the trail "
-                  "below. fixed: the stop sits at the stop percentage from the "
-                  "fill and never moves.", kind="choice",
-                  choices=("trailing", "fixed")),
+                  "fixed: the stop sits at the stop percentage from the "
+                  "trade price and never moves. trailing: the stop follows the "
+                  "trade's mark by the trail below.", kind="choice",
+                  choices=("fixed", "trailing")),
         )),
         Section("Debit trades", "Bought: the target is a rise in the "
                 "trade's price, the stop a fall.", (

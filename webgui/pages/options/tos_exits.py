@@ -6,14 +6,14 @@ attach_exits = false``). Once it fills, the operator enters the exits by hand,
 from the two lines written here, each behind its own Copy button:
 
     SELL -2 VERTICAL SPY 100 (Weeklys) 30 DEC 26 600/605 CALL @2.46 LMT GTC [TO CLOSE/TO CLOSE]
-    SELL -2 VERTICAL SPY 100 (Weeklys) 30 DEC 26 600/605 CALL TRSTP MARK-50.00% MARK GTC [TO CLOSE/TO CLOSE]
+    SELL -2 VERTICAL SPY 100 (Weeklys) 30 DEC 26 600/605 CALL STP 0.62 MARK GTC [TO CLOSE/TO CLOSE]
 
 The rules are the copy button's own (``config/tos_order.toml``): the target
 is ``target_pct`` from the FILL, as ThinkorSwim's ``TRG+100.00%`` prices it;
-the stop follows ``stop_type``: ``trailing`` writes the trailing stop
-``trail_pct`` off the mark (it starts that far from the fill, then follows the
-mark as it moves in the trade's favour), ``fixed`` writes a stop at
-``stop_pct`` from the fill. Both prices are put on the option's price step
+the stop follows ``stop_type``: ``fixed`` (shipped) writes a stop at
+``stop_pct`` from the fill, a price that never moves; ``trailing`` writes the
+trailing stop ``trail_pct`` off the CURRENT mark, which is not the fill once
+the mark has moved. Both prices are put on the option's price step
 (``live_order.exit_prices``, the ticket's own arithmetic).
 
 **What was pasted, and what was not.** Each line is the bracket's closing line
@@ -97,7 +97,7 @@ def exit_orders(symbol, legs, price, contracts, debit=None, missing=KINDS,
                         f"a limit at {target:.2f}, {pcts['target_pct']:.2f}% "
                         f"{'above' if is_debit else 'below'} it, {lasts}. {PASTE_TEXT}")})
     if "stop" in missing:
-        if cfg.get("stop_type", "trailing") == "trailing":
+        if cfg.get("stop_type", "fixed") == "trailing":
             trail = pcts["trail_pct"]
             sign = "-" if is_debit else "+"
             start = price * (1 - trail / 100) if is_debit else price * (1 + trail / 100)

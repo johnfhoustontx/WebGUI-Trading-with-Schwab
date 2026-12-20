@@ -40,8 +40,10 @@ poll ran only while the ticket was open.
    process, and stays as a banner until dismissed or `banner_max_age_min` (480).
 6. **The exit text** (`pages/options/tos_exits.py`) is two lines, each behind a
    Copy button: the take-profit as `@x.xx LMT GTC [TO CLOSE/...]` and the stop as
-   the copy button's own stop type: `TRSTP MARK∓pct% MARK GTC` (trailing, the
-   default) or `STP x.xx MARK GTC` (fixed). Prices from
+   the copy button's own stop type: `STP x.xx MARK GTC` (fixed, the default
+   since the same day: a trailing stop pasted after the mark had moved against
+   the trade sat off that mark, not the fill) or `TRSTP MARK∓pct% MARK GTC`
+   (trailing). Prices from
    `live_order.exit_prices(fill, ...)`, the ticket's own arithmetic and price
    steps, with the `tos_order` percentages.
 7. **The Portfolio button** needs to know what exits are working. The stop

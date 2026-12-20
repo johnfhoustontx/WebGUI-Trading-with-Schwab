@@ -71,7 +71,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 <div class="titleblock">
   <div class="lockup"><svg class="mark" viewBox="0 0 64 64" width="34" height="34" aria-hidden="true"><rect x="5" y="30.75" width="54" height="2.5" rx="1.25" fill="#5d5294"/><path d="M20 11 L32 23 L44 11" fill="none" stroke="#5d5294" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 53 L32 41 L44 53" fill="none" stroke="#5d5294" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="word">NeuralStrike</span></div>
   <h1>Options Glossary</h1>
-  <div class="meta">NeuralStrike · Generated 2026-12-06</div>
+  <div class="meta">NeuralStrike · Generated 2026-12-19</div>
 </div>
 <h1 id="options-trading-glossary">Options Trading Glossary</h1>
 <p>Plain-English definitions of the terms you'll run into trading and analyzing options.</p>
@@ -249,7 +249,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 <p><strong>Liquidity</strong> — How easily you can get in and out. Judge it by spread width, open interest, and daily volume — not by whether a strike is listed.</p>
 <p><strong>Limit order</strong> — Fill at your price or better. The default for options; market orders in wide chains are how you donate money.</p>
 <p><strong>Stop order</strong> — An order that turns into a market order once the price reaches its activation (stop) price. It protects against a larger loss, but the fill can be well past the stop in a fast or thin market.</p>
-<p><strong>Trailing stop</strong> — A stop that sits a set amount or percentage from the current price and follows it when the price moves your way, but never moves back. The app's copied ThinkorSwim order uses one by default (<code>TRSTP</code>, a percentage of the mark). The paper books' <em>profit trail</em> is the same idea applied to a position's profit.</p>
+<p><strong>Trailing stop</strong> — A stop that sits a set amount or percentage from the current price and follows it when the price moves your way, but never moves back. The app's copied ThinkorSwim order can use one (<code>TRSTP</code>, a percentage of the mark) instead of its default fixed stop. The paper books' <em>profit trail</em> is the same idea applied to a position's profit.</p>
 <p><strong>Time in force (DAY / GTC)</strong> — How long an unfilled order stays working. A DAY order is cancelled at the close if it has not filled; a GTC (good till cancelled) order stays until it fills or you cancel it. In the copied ThinkorSwim order the opening order is DAY and the profit target and stop are GTC, so the exits keep working on later days.</p>
 <p><strong>Bracket order (OCO)</strong> — An opening order sent with a profit target and a stop attached. Neither exit works until the opening order fills, and when one exit fills the other is cancelled (OCO, <em>one cancels other</em>). Schwab's interface for programs refuses a stop on any spread, so a live spread from the app goes in as opening plus target, and you set its stop in ThinkorSwim; a single option can carry both.</p>
 <p><strong>Order preview</strong> — Asking the broker to check an order (prices, your account's approval level, buying power) without placing it. Every live order in the app is previewed first, and only that previewed, unexpired, unchanged order can then be sent, once, during the regular session.</p>

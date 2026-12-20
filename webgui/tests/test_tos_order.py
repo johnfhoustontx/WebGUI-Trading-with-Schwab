@@ -37,7 +37,7 @@ def test_a_debit_vertical_is_the_operators_example_exactly():
     assert got == "\n".join([
         "BUY +1 VERTICAL SPX 100 (Weeklys) 30 OCT 26 5800/5810 CALL @1.50 LMT [TO OPEN/TO OPEN]",
         "SELL -1 VERTICAL SPX 100 (Weeklys) 30 OCT 26 5800/5810 CALL @TRG+70.00% LMT GTC TRG BY #1 OCO [TO CLOSE/TO CLOSE]",
-        "SELL -1 VERTICAL SPX 100 (Weeklys) 30 OCT 26 5800/5810 CALL TRSTP MARK-50.00% MARK GTC TRG BY #1 OCO [TO CLOSE/TO CLOSE]",
+        "SELL -1 VERTICAL SPX 100 (Weeklys) 30 OCT 26 5800/5810 CALL STP TRG-50.00% MARK GTC TRG BY #1 OCO [TO CLOSE/TO CLOSE]",
     ])
 
 
@@ -49,7 +49,7 @@ def test_a_credit_vertical_sells_short_first_and_mirrors_the_exits():
     assert got == "\n".join([
         "SELL -1 VERTICAL SPY 100 (Weeklys) 6 NOV 26 580/575 PUT @1.20 LMT [TO OPEN/TO OPEN]",
         "BUY +1 VERTICAL SPY 100 (Weeklys) 6 NOV 26 580/575 PUT @TRG-50.00% LMT GTC TRG BY #1 OCO [TO CLOSE/TO CLOSE]",
-        "BUY +1 VERTICAL SPY 100 (Weeklys) 6 NOV 26 580/575 PUT TRSTP MARK+100.00% MARK GTC TRG BY #1 OCO [TO CLOSE/TO CLOSE]",
+        "BUY +1 VERTICAL SPY 100 (Weeklys) 6 NOV 26 580/575 PUT STP TRG+100.00% MARK GTC TRG BY #1 OCO [TO CLOSE/TO CLOSE]",
     ])
 
 
@@ -174,7 +174,7 @@ def test_the_exits_reverse_the_opening_line(credit, legs, opening):
     effects = opening.rsplit("[", 1)[1].replace("OPEN", "CLOSE")
     tgt, stp = ("+70.00", "-50.00") if bought else ("-50.00", "+100.00")
     assert lines[1] == f"{close} {body} @TRG{tgt}% LMT GTC TRG BY #1 OCO [{effects}"
-    assert lines[2] == f"{close} {body} TRSTP MARK{stp}% MARK GTC TRG BY #1 OCO [{effects}"
+    assert lines[2] == f"{close} {body} STP TRG{stp}% MARK GTC TRG BY #1 OCO [{effects}"
 
 
 def test_the_side_of_a_named_spread_comes_from_its_legs_not_its_price():
@@ -232,7 +232,7 @@ def test_a_long_strangle_buys_and_takes_the_debit_exits():
         assert lines == [
             "BUY +1 STRANGLE INTC 100 (Weeklys) 6 NOV 26 105/85 CALL/PUT @1.90 LMT [TO OPEN/TO OPEN]",
             "SELL -1 STRANGLE INTC 100 (Weeklys) 6 NOV 26 105/85 CALL/PUT @TRG+70.00% LMT GTC TRG BY #1 OCO [TO CLOSE/TO CLOSE]",
-            "SELL -1 STRANGLE INTC 100 (Weeklys) 6 NOV 26 105/85 CALL/PUT TRSTP MARK-50.00% MARK GTC TRG BY #1 OCO [TO CLOSE/TO CLOSE]",
+            "SELL -1 STRANGLE INTC 100 (Weeklys) 6 NOV 26 105/85 CALL/PUT STP TRG-50.00% MARK GTC TRG BY #1 OCO [TO CLOSE/TO CLOSE]",
         ]
 
 
@@ -292,7 +292,7 @@ def test_day_exits_write_no_time_in_force(monkeypatch):
                                                     "exit_tif": "day"})
     lines = tos_order.order(CREDIT_PUT)["text"].splitlines()
     assert lines[1].endswith("@TRG-50.00% LMT TRG BY #1 OCO [TO CLOSE/TO CLOSE]")
-    assert lines[2].endswith("TRSTP MARK+100.00% MARK TRG BY #1 OCO [TO CLOSE/TO CLOSE]")
+    assert lines[2].endswith("STP TRG+100.00% MARK TRG BY #1 OCO [TO CLOSE/TO CLOSE]")
     assert "for the day" in tos_order.order(CREDIT_PUT)["summary"]
 
 
@@ -334,17 +334,29 @@ def test_the_percentages_and_quantity_come_from_config(monkeypatch):
         "credit": {"target_pct": 60, "stop_pct": 150, "trail_pct": 75}})
     lines = tos_order.order(DEBIT_CALL)["text"].splitlines()
     assert lines[0].startswith("BUY +3 ")
-    assert "@TRG+80.00% LMT" in lines[1] and "TRSTP MARK-30.00% MARK" in lines[2]
+    assert "@TRG+80.00% LMT" in lines[1] and "STP TRG-40.00% MARK" in lines[2]
     lines = tos_order.order(CREDIT_PUT)["text"].splitlines()
     assert lines[0].startswith("SELL -3 ")
-    assert "@TRG-60.00% LMT" in lines[1] and "TRSTP MARK+75.00% MARK" in lines[2]
+    assert "@TRG-60.00% LMT" in lines[1] and "STP TRG+150.00% MARK" in lines[2]
 
 
-# ── the stop: trailing (shipped) or fixed ───────────────────────────────────
+# ── the stop: fixed (shipped) or trailing ───────────────────────────────────
 
-def test_the_shipped_stop_trails_the_mark_and_says_so():
-    """A debit's trail sits below the highest mark, a credit's above the lowest;
-    neither line carries the fill's TRG price any more."""
+def test_the_shipped_stop_is_fixed_off_the_trade_price():
+    """The operator's choice of 2026-12-19: a trailing stop pasted after the
+    mark had moved against the trade sat ``trail_pct`` from that MARK, not from
+    the trade price. The shipped stop is ``stop_pct`` from the fill (``TRG``)."""
+    debit = tos_order.order(DEBIT_CALL)
+    credit = tos_order.order(CREDIT_PUT)
+    assert " STP TRG-50.00% MARK " in debit["text"].splitlines()[2]
+    assert " STP TRG+100.00% MARK " in credit["text"].splitlines()[2]
+    assert "TRSTP" not in debit["text"] + credit["text"]
+
+
+def test_a_trailing_stop_is_still_an_option(monkeypatch):
+    """A debit's trail sits below the highest mark, a credit's above the lowest."""
+    monkeypatch.setattr(tos_order, "load", lambda: {**tos_order.DEFAULTS,
+                                                    "stop_type": "trailing"})
     debit = tos_order.order(DEBIT_CALL)
     credit = tos_order.order(CREDIT_PUT)
     assert " TRSTP MARK-50.00% MARK " in debit["text"].splitlines()[2]
@@ -355,8 +367,8 @@ def test_the_shipped_stop_trails_the_mark_and_says_so():
 
 
 def test_a_fixed_stop_writes_the_stop_pasted_on_2026_10_28(monkeypatch):
-    """``stop_type = "fixed"`` is the way back if ThinkorSwim refuses the
-    trailing line: the verified stop at ``stop_pct`` from the fill."""
+    """The verified stop at ``stop_pct`` from the fill; the setting is read
+    case-blind."""
     monkeypatch.setattr(tos_order, "load", lambda: {**tos_order.DEFAULTS,
                                                     "stop_type": "FIXED"})
     assert tos_order.order(DEBIT_CALL)["text"].splitlines()[2] == (
@@ -374,7 +386,7 @@ def test_the_trail_and_the_fixed_stop_are_separate_settings(monkeypatch):
     """The live ticket prices its single-option stop off ``stop_pct``, so the
     trail must not move it, and the other way round."""
     monkeypatch.setattr(tos_order, "load", lambda: {
-        "debit": {"stop_pct": 40, "trail_pct": 25}})
+        "stop_type": "trailing", "debit": {"stop_pct": 40, "trail_pct": 25}})
     s = tos_order.settings()
     assert s["debit"]["stop_pct"] == 40.0 and s["debit"]["trail_pct"] == 25.0
     assert "TRSTP MARK-25.00% MARK" in tos_order.order(DEBIT_CALL)["text"]
@@ -395,7 +407,7 @@ def test_a_bad_setting_falls_back_to_the_default(monkeypatch, bad):
     s = tos_order.settings()
     assert s["quantity"] == 1
     assert s["exit_tif"] == "GTC"
-    assert s["stop_type"] == "trailing"
+    assert s["stop_type"] == "fixed"
     assert s["debit"] == tos_order.DEFAULTS["debit"]
     assert s["credit"] == tos_order.DEFAULTS["credit"]
 

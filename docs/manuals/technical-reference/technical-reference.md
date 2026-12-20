@@ -2610,22 +2610,25 @@ smallest whole ratio, and names the structure from that geometry:
 - **Time in force**: the opening line carries none, which ThinkorSwim reads as
   DAY. The exits carry `exit_tif` (shipped `GTC`) after `LMT` and after the
   stop's trigger `MARK`: `@TRG+70.00% LMT GTC TRG BY #1 OCO`,
-  `TRSTP MARK-50.00% MARK GTC TRG BY #1 OCO`. `exit_tif = "DAY"` writes no word.
+  `STP TRG-50.00% MARK GTC TRG BY #1 OCO`. `exit_tif = "DAY"` writes no word.
 - **Exits**, from `config/tos_order.toml` (read on every click), the opening
   line with the side reversed. The target is a percentage of the fill
   (`target_pct`): a buy (debit) `@TRG+70.00% LMT`, a sell (credit)
   `@TRG-50.00% LMT`. The stop depends on `stop_type`:
-  - `"trailing"` (shipped, 2026-11-12): `TRSTP MARK{±}{trail_pct}% MARK`, a
+  - `"fixed"` (shipped; the default again since 2026-12-19):
+    `STP TRG{±}{stop_pct}% MARK`, a stop at `stop_pct` of the fill
+    (`STP TRG-50.00% MARK` for a debit, `STP TRG+100.00% MARK` for a credit),
+    as verified on 2026-10-28. It never moves.
+  - `"trailing"` (the default 2026-11-12 to 2026-12-19): `TRSTP MARK{±}{trail_pct}% MARK`, a
     trailing stop offset `trail_pct` from the moving mark and triggered on the
     mark. A debit's `TRSTP MARK-50.00% MARK` trails 50% below the highest mark
     since the fill; a credit's `TRSTP MARK+100.00% MARK` trails 100% above the
     lowest. Paste-verified on 2026-11-12 on a single call and a put vertical:
     ThinkorSwim loads it as order type TRAILSTOP, link MARK, a `%` offset,
     trigger MARK (its manual lists trailing stops for listed stocks only, but
-    its order entry takes them on options and spreads).
-  - `"fixed"`: `STP TRG{±}{stop_pct}% MARK`, a stop at `stop_pct` of the fill
-    (`STP TRG-50.00% MARK` for a debit, `STP TRG+100.00% MARK` for a credit),
-    as verified on 2026-10-28.
+    its order entry takes them on options and spreads). Dropped as the default
+    because it is offset from the CURRENT mark: pasted after the trade had
+    moved against the operator, it sat that far beyond the mark, not the fill.
 
   Each is followed by the time in force, and both exits are `TRG BY #1 OCO`: the
   opening order triggers them and each cancels the other. A percentage below the

@@ -350,7 +350,7 @@ These describe what market makers are forced to do to stay hedged, and why that 
 
 **Stop order** — An order that turns into a market order once the price reaches its activation (stop) price. It protects against a larger loss, but the fill can be well past the stop in a fast or thin market.
 
-**Trailing stop** — A stop that sits a set amount or percentage from the current price and follows it when the price moves your way, but never moves back. The app's copied ThinkorSwim order uses one by default (`TRSTP`, a percentage of the mark). The paper books' *profit trail* is the same idea applied to a position's profit.
+**Trailing stop** — A stop that sits a set amount or percentage from the current price and follows it when the price moves your way, but never moves back. The app's copied ThinkorSwim order can use one (`TRSTP`, a percentage of the mark) instead of its default fixed stop. The paper books' *profit trail* is the same idea applied to a position's profit.
 
 **Time in force (DAY / GTC)** — How long an unfilled order stays working. A DAY order is cancelled at the close if it has not filled; a GTC (good till cancelled) order stays until it fills or you cancel it. In the copied ThinkorSwim order the opening order is DAY and the profit target and stop are GTC, so the exits keep working on later days.
 

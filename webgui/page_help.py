@@ -396,16 +396,15 @@ directional trades on their own tab.
   type, and greys out Create when one breaks.
 - **Copy ThinkorSwim order** (in the detail panel) puts a bracket on the
   clipboard: the opening limit at the trade's price, then a profit target that
-  ThinkorSwim works out from the fill and a TRAILING stop that follows the
-  trade's mark (Settings → Configuration → ThinkorSwim order can make it a
-  fixed stop instead). In ThinkorSwim use Trade →
+  ThinkorSwim works out from the fill and a FIXED stop at a percentage of the
+  fill that never moves (Settings → Configuration → ThinkorSwim order can make
+  it a trailing stop instead). In ThinkorSwim use Trade →
   Order Entry Tools → *Paste order from clipboard*. It writes every structure:
   single options, verticals, straddles, strangles, calendars, diagonals,
   butterflies, condors, iron condors and flies, and any other mix of options
   as a CUSTOM order. A trade bought for a debit targets +70% and its stop
-  trails 50% below the highest mark it reaches; one sold for a credit buys
-  back at half the credit and its stop trails 100% above the lowest mark, so
-  it starts where the trade doubles and moves down as the trade decays
+  sits 50% below the price paid; one sold for a credit buys back at half the
+  credit and its stop sits where the trade costs double the credit
   (Settings → Configuration → ThinkorSwim order). The opening order
   is a DAY order; the target and stop are GTC, so they keep working after
   the day you open. A covered call

@@ -4,7 +4,19 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-19 (**Trade ideas are checked against the market, in shadow.**)
+**Last updated:** 2026-12-19 (**The ThinkorSwim stop is fixed off the trade price again.**)
+
+- **`config/tos_order.toml stop_type` ships `"fixed"`** (was `"trailing"` since
+  2026-11-12; the operator's choice). The trailing stop (`TRSTP MARK-50.00% MARK`)
+  is offset from the CURRENT mark, so pasted after the trade had moved against
+  the operator it sat 50% beyond that mark, not 50% beyond the trade price. The
+  fixed stop is `stop_pct` from the fill: the Copy ThinkorSwim order bracket
+  writes `STP TRG-50.00% MARK` (paste-verified 2026-10-28), the Exit orders
+  window and the Portfolio Exits button write `STP x.xx MARK` at a price worked
+  from the fill, and the Portfolio stop monitor's `thinkorswim` fallback follows.
+  Trailing stays a choice under Settings → Configuration → ThinkorSwim order.
+
+**Prior —** 2026-12-19 (**Trade ideas are checked against the market, in shadow.**)
 
 - **The vetted idea.** After each hourly trade idea, `handlers.run_idea_vetted` runs the
   same candidates through nine rules in six layers (`idea_context.py`: regime, sentiment

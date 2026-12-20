@@ -17,7 +17,7 @@ from shared.config_toml import toml_loader
 DEFAULTS = {
     "quantity": 1,
     "exit_tif": "GTC",
-    "stop_type": "trailing",
+    "stop_type": "fixed",
     "debit": {"target_pct": 70.0, "stop_pct": 50.0, "trail_pct": 50.0},
     "credit": {"target_pct": 50.0, "stop_pct": 100.0, "trail_pct": 100.0},
 }

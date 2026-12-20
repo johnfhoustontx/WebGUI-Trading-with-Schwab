@@ -5,16 +5,19 @@ ThinkorSwim reads with Trade > Order Entry Tools > "Paste order from clipboard":
 
     BUY +1 VERTICAL SPX 100 (Weeklys) 30 OCT 26 5800/5810 CALL @1.50 LMT [TO OPEN/TO OPEN]
     SELL -1 VERTICAL SPX 100 (Weeklys) 30 OCT 26 5800/5810 CALL @TRG+100.00% LMT GTC TRG BY #1 OCO [TO CLOSE/TO CLOSE]
-    SELL -1 VERTICAL SPX 100 (Weeklys) 30 OCT 26 5800/5810 CALL TRSTP MARK-50.00% MARK GTC TRG BY #1 OCO [TO CLOSE/TO CLOSE]
+    SELL -1 VERTICAL SPX 100 (Weeklys) 30 OCT 26 5800/5810 CALL STP TRG-50.00% MARK GTC TRG BY #1 OCO [TO CLOSE/TO CLOSE]
 
 The opening limit triggers the other two, which cancel each other. The profit
 target is a PERCENTAGE of the fill, worked out by ThinkorSwim when the opening
 order fills, so it follows the price actually paid rather than the limit. The
-stop is a TRAILING stop (``stop_type = "trailing"``, the operator's choice of
-2026-11-12): it sits ``trail_pct`` from the trade's MARK and follows the mark
-as it moves in the trade's favour, never back. ``stop_type = "fixed"`` writes
-the stop pasted on 2026-10-28 instead, ``STP TRG-50.00% MARK``: ``stop_pct``
-from the fill. The closing lines repeat the opening one with the side
+stop is a FIXED stop (``stop_type = "fixed"``, the operator's choice of
+2026-12-19), the line pasted on 2026-10-28, ``STP TRG-50.00% MARK``:
+``stop_pct`` from the fill, which never moves. ``stop_type = "trailing"``
+writes a trailing stop instead, ``trail_pct`` from the trade's MARK, following
+the mark as it moves in the trade's favour; it was the default from
+2026-11-12 to 2026-12-19 and was dropped because a trailing stop pasted after
+the mark had moved against the trade sat that far from the MARK, not from the
+trade price. The closing lines repeat the opening one with the side
 reversed; the position effect names one ``TO OPEN`` / ``TO CLOSE`` per leg.
 
 The trailing line (``_TRAIL_STOP``) was pasted by the operator on 2026-11-12,
@@ -22,8 +25,7 @@ on a single call (``TRSTP MARK-50.00% MARK``) and a put credit vertical
 (``TRSTP MARK+100.00% MARK``): each loaded as order type TRAILSTOP, link MARK,
 a ``%`` offset, trigger MARK, GTC. ThinkorSwim's manual says trailing stops
 are for listed stocks only; its order entry takes them on options and spreads
-all the same. Should a structure ever load otherwise, ``stop_type = "fixed"``
-brings the 2026-10-28 stop back with no code change.
+all the same.
 
 The opening order is a DAY order, written with no time-in-force word (DAY is
 what ThinkorSwim reads when there is none, and the lines pasted on 2026-10-28
@@ -412,7 +414,7 @@ def order(signal, cfg=None):
     tgt_sign, stp_sign = ("+", "-") if debit else ("-", "+")
     close = _side_text(-st["side"], q)
     tif = "" if cfg["exit_tif"] == "DAY" else f" {cfg['exit_tif']}"
-    if cfg.get("stop_type", "trailing") == "trailing":
+    if cfg.get("stop_type", "fixed") == "trailing":
         stop = _TRAIL_STOP.format(sign=stp_sign, pct=pcts["trail_pct"])
         stop_words = (f"a trailing stop {pcts['trail_pct']:.2f}% "
                       f"{'below the highest' if debit else 'above the lowest'} mark")

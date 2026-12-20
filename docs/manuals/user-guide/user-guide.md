@@ -2192,7 +2192,7 @@ the clipboard; for a debit vertical:
 ```
 BUY +1 VERTICAL SPX 100 (Weeklys) 30 OCT 26 5800/5810 CALL @1.50 LMT [TO OPEN/TO OPEN]
 SELL -1 VERTICAL SPX 100 (Weeklys) 30 OCT 26 5800/5810 CALL @TRG+100.00% LMT GTC TRG BY #1 OCO [TO CLOSE/TO CLOSE]
-SELL -1 VERTICAL SPX 100 (Weeklys) 30 OCT 26 5800/5810 CALL TRSTP MARK-50.00% MARK GTC TRG BY #1 OCO [TO CLOSE/TO CLOSE]
+SELL -1 VERTICAL SPX 100 (Weeklys) 30 OCT 26 5800/5810 CALL STP TRG-50.00% MARK GTC TRG BY #1 OCO [TO CLOSE/TO CLOSE]
 ```
 
 In ThinkorSwim, open **Trade → Order Entry Tools → Paste order from clipboard**,
@@ -2209,21 +2209,20 @@ idea can also be sent to the account from the app itself (next section).
   from what you actually paid. A trade bought for a **debit** takes profit at
   **+70%** (1.7 times the debit); a trade sold for a **credit** buys back at
   **half the credit** (−50%).
-- **The stop is a trailing stop** (`TRSTP`): it sits a percentage from the
-  trade's **mark** and follows the mark when it moves your way, never back. A
-  **debit** trade's stop trails **50% below** the highest mark since the fill,
-  so it starts at half the debit and rises as the trade gains. A **credit**
-  trade's stop trails **100% above** the lowest mark, so it starts where the
-  trade costs double the credit and falls as the trade decays.
-- Change the percentages, the default size of 1, and **Stop** (trailing or
-  fixed) under **Settings → Configuration → ThinkorSwim order**; a change applies
-  on the next click. **Fixed** writes the stop used before 2026-11-12: a stop at
-  −50% (debit) or +100% (credit) of the fill that never moves
-  (`STP TRG-50.00% MARK`).
-- **Checked in ThinkorSwim on 2026-11-12**: a single call and a put vertical
-  each pasted with the stop row reading TRAILSTOP, linked to MARK, the percent
-  trail, triggered on MARK, GTC. If a structure ever loads a different stop,
-  set **Stop** to **fixed**.
+- **The stop is fixed off the trade price** (`STP TRG`): a **debit** trade
+  stops out **50% below** the price paid, a **credit** trade where it costs
+  **double the credit** (+100%). It never moves, so a trade that has already
+  gone against you when you paste it still stops at its own level, not at a
+  percentage of where the mark is now.
+- Change the percentages, the default size of 1, and **Stop** (fixed or
+  trailing) under **Settings → Configuration → ThinkorSwim order**; a change
+  applies on the next click. **Trailing** writes a trailing stop instead
+  (`TRSTP MARK-50.00% MARK`), a percentage from the **mark** that follows it
+  your way; it was the default from 2026-11-12 to 2026-12-19, and was dropped
+  because pasted after a move against the trade it sat that far below the
+  mark, not below the trade price.
+- **Checked in ThinkorSwim**: the fixed stop on 2026-10-28, the trailing stop
+  on 2026-11-12 (a single call and a put vertical).
 - **Every option structure gets the button**: a single call or put, verticals,
   straddles, strangles, calendars, diagonals (far month listed first),
   butterflies, condors, iron condors and iron butterflies (which ThinkorSwim
@@ -2333,9 +2332,10 @@ filled, cancelled or rejected, whether or not the ticket is open. When it fills:
    orders** window opens by itself, once per fill.
 3. The window holds two **Copy** buttons, each with its ThinkorSwim line under it:
    the **take-profit**, a limit at the *ThinkorSwim order* target from the fill (a
-   debit: 100% above it; a credit: 50% below it), and the **stop**, a trailing stop
-   off the mark (50% for a debit, 100% for a credit) or, with **Stop** set to fixed,
-   a stop at the stop percentage from the fill. Both are GTC unless **Exits last**
+   debit: 100% above it; a credit: 50% below it), and the **stop**, a stop at the
+   stop percentage from the fill (50% below a debit, 100% above a credit), a price
+   that never moves (`STP 1.20 MARK`), or with **Stop** set to trailing, a
+   trailing stop off the mark. Both are GTC unless **Exits last**
    says DAY. Paste each with *Order Entry Tools → Paste order from clipboard*.
 4. **The two orders are not linked.** Make them one-cancels-the-other in
    ThinkorSwim, or cancel the one left when the other fills: a stop left working

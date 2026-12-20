@@ -5394,22 +5394,25 @@ smallest whole ratio, and names the structure from that geometry:</p>
 <li><strong>Time in force</strong>: the opening line carries none, which ThinkorSwim reads as
   DAY. The exits carry <code>exit_tif</code> (shipped <code>GTC</code>) after <code>LMT</code> and after the
   stop's trigger <code>MARK</code>: <code>@TRG+70.00% LMT GTC TRG BY #1 OCO</code>,
-  <code>TRSTP MARK-50.00% MARK GTC TRG BY #1 OCO</code>. <code>exit_tif = "DAY"</code> writes no word.</li>
+  <code>STP TRG-50.00% MARK GTC TRG BY #1 OCO</code>. <code>exit_tif = "DAY"</code> writes no word.</li>
 <li><strong>Exits</strong>, from <code>config/tos_order.toml</code> (read on every click), the opening
   line with the side reversed. The target is a percentage of the fill
   (<code>target_pct</code>): a buy (debit) <code>@TRG+70.00% LMT</code>, a sell (credit)
   <code>@TRG-50.00% LMT</code>. The stop depends on <code>stop_type</code>:</li>
-<li><code>"trailing"</code> (shipped, 2026-11-12): <code>TRSTP MARK{±}{trail_pct}% MARK</code>, a
+<li><code>"fixed"</code> (shipped; the default again since 2026-12-19):
+    <code>STP TRG{±}{stop_pct}% MARK</code>, a stop at <code>stop_pct</code> of the fill
+    (<code>STP TRG-50.00% MARK</code> for a debit, <code>STP TRG+100.00% MARK</code> for a credit),
+    as verified on 2026-10-28. It never moves.</li>
+<li><code>"trailing"</code> (the default 2026-11-12 to 2026-12-19): <code>TRSTP MARK{±}{trail_pct}% MARK</code>, a
     trailing stop offset <code>trail_pct</code> from the moving mark and triggered on the
     mark. A debit's <code>TRSTP MARK-50.00% MARK</code> trails 50% below the highest mark
     since the fill; a credit's <code>TRSTP MARK+100.00% MARK</code> trails 100% above the
     lowest. Paste-verified on 2026-11-12 on a single call and a put vertical:
     ThinkorSwim loads it as order type TRAILSTOP, link MARK, a <code>%</code> offset,
     trigger MARK (its manual lists trailing stops for listed stocks only, but
-    its order entry takes them on options and spreads).</li>
-<li><code>"fixed"</code>: <code>STP TRG{±}{stop_pct}% MARK</code>, a stop at <code>stop_pct</code> of the fill
-    (<code>STP TRG-50.00% MARK</code> for a debit, <code>STP TRG+100.00% MARK</code> for a credit),
-    as verified on 2026-10-28.</li>
+    its order entry takes them on options and spreads). Dropped as the default
+    because it is offset from the CURRENT mark: pasted after the trade had
+    moved against the operator, it sat that far beyond the mark, not the fill.</li>
 </ul>
 <p>Each is followed by the time in force, and both exits are <code>TRG BY #1 OCO</code>: the
   opening order triggers them and each cancels the other. A percentage below the

@@ -9,7 +9,7 @@ from pages.options import tos_exits
 
 CFG = {"debit": {"target_pct": 100.0, "stop_pct": 50.0, "trail_pct": 50.0},
        "credit": {"target_pct": 50.0, "stop_pct": 100.0, "trail_pct": 100.0},
-       "exit_tif": "GTC", "stop_type": "trailing", "quantity": 1}
+       "exit_tif": "GTC", "stop_type": "fixed", "quantity": 1}
 TICKS = {"under_3": 0.05, "from_3": 0.10, "penny_under_3": 0.01, "penny_from_3": 0.05,
          "penny": ["SPY", "SPX", "QQQ"]}
 EXP = "2026-12-30"
@@ -29,22 +29,31 @@ def test_a_credit_spread_closes_for_a_debit_below_its_fill():
     assert limit["price"] == 0.62                                 # 50% of 1.23, on the penny
     assert limit["text"] == ("BUY +2 VERTICAL SPY 100 (Weeklys) 30 DEC 26 600/595 PUT "
                              "@0.62 LMT GTC [TO CLOSE/TO CLOSE]")
+    assert stop["price"] == 2.46                                  # 100% above 1.23
     assert stop["text"] == ("BUY +2 VERTICAL SPY 100 (Weeklys) 30 DEC 26 600/595 PUT "
-                            "TRSTP MARK+100.00% MARK GTC [TO CLOSE/TO CLOSE]")
+                            "STP 2.46 MARK GTC [TO CLOSE/TO CLOSE]")
     assert "1.23 credit" in limit["summary"] and "below" in limit["summary"]
 
 
 def test_a_debit_closes_for_a_credit_above_its_fill():
     limit, stop = _orders(LONG_CALL, price=2.40, contracts=1)
     assert limit["text"] == "SELL -1 SPY 100 (Weeklys) 30 DEC 26 610 CALL @4.80 LMT GTC [TO CLOSE]"
+    assert stop["text"] == "SELL -1 SPY 100 (Weeklys) 30 DEC 26 610 CALL STP 1.20 MARK GTC [TO CLOSE]"
+    assert stop["price"] == 1.20                                  # 50% below 2.40
+
+
+def test_the_stop_is_off_the_fill_not_the_mark():
+    """The fixed stop is a PRICE worked from the trade price, so a mark that has
+    moved against the trade since the fill cannot move it (2026-12-19)."""
+    (stop,) = _orders(LONG_CALL, price=2.40, contracts=1, missing=("stop",))
+    assert "TRSTP" not in stop["text"] and "MARK-" not in stop["text"]
+
+
+def test_a_trailing_stop_is_still_an_option():
+    (stop,) = _orders(LONG_CALL, price=2.40, contracts=1, missing=("stop",),
+                      cfg={**CFG, "stop_type": "trailing"})
     assert "TRSTP MARK-50.00% MARK GTC" in stop["text"]
     assert stop["price"] == 1.20                                  # where the trail starts
-
-
-def test_a_fixed_stop_is_a_price_off_the_fill():
-    (stop,) = _orders(LONG_CALL, price=2.40, contracts=1, missing=("stop",),
-                      cfg={**CFG, "stop_type": "fixed"})
-    assert stop["text"] == "SELL -1 SPY 100 (Weeklys) 30 DEC 26 610 CALL STP 1.20 MARK GTC [TO CLOSE]"
 
 
 def test_only_the_missing_exits_are_written():

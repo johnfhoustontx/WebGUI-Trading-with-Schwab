@@ -2569,7 +2569,7 @@ Captured Signals and the Paper Ledger. It puts a <em>first triggers OCO</em> bra
 the clipboard; for a debit vertical:</p>
 <pre><code>BUY +1 VERTICAL SPX 100 (Weeklys) 30 OCT 26 5800/5810 CALL @1.50 LMT [TO OPEN/TO OPEN]
 SELL -1 VERTICAL SPX 100 (Weeklys) 30 OCT 26 5800/5810 CALL @TRG+100.00% LMT GTC TRG BY #1 OCO [TO CLOSE/TO CLOSE]
-SELL -1 VERTICAL SPX 100 (Weeklys) 30 OCT 26 5800/5810 CALL TRSTP MARK-50.00% MARK GTC TRG BY #1 OCO [TO CLOSE/TO CLOSE]
+SELL -1 VERTICAL SPX 100 (Weeklys) 30 OCT 26 5800/5810 CALL STP TRG-50.00% MARK GTC TRG BY #1 OCO [TO CLOSE/TO CLOSE]
 </code></pre>
 <p>In ThinkorSwim, open <strong>Trade → Order Entry Tools → Paste order from clipboard</strong>,
 check the ticket, and send it there. This button places nothing; a posted trade
@@ -2585,21 +2585,20 @@ idea can also be sent to the account from the app itself (next section).</p>
   from what you actually paid. A trade bought for a <strong>debit</strong> takes profit at
   <strong>+70%</strong> (1.7 times the debit); a trade sold for a <strong>credit</strong> buys back at
   <strong>half the credit</strong> (−50%).</li>
-<li><strong>The stop is a trailing stop</strong> (<code>TRSTP</code>): it sits a percentage from the
-  trade's <strong>mark</strong> and follows the mark when it moves your way, never back. A
-  <strong>debit</strong> trade's stop trails <strong>50% below</strong> the highest mark since the fill,
-  so it starts at half the debit and rises as the trade gains. A <strong>credit</strong>
-  trade's stop trails <strong>100% above</strong> the lowest mark, so it starts where the
-  trade costs double the credit and falls as the trade decays.</li>
-<li>Change the percentages, the default size of 1, and <strong>Stop</strong> (trailing or
-  fixed) under <strong>Settings → Configuration → ThinkorSwim order</strong>; a change applies
-  on the next click. <strong>Fixed</strong> writes the stop used before 2026-11-12: a stop at
-  −50% (debit) or +100% (credit) of the fill that never moves
-  (<code>STP TRG-50.00% MARK</code>).</li>
-<li><strong>Checked in ThinkorSwim on 2026-11-12</strong>: a single call and a put vertical
-  each pasted with the stop row reading TRAILSTOP, linked to MARK, the percent
-  trail, triggered on MARK, GTC. If a structure ever loads a different stop,
-  set <strong>Stop</strong> to <strong>fixed</strong>.</li>
+<li><strong>The stop is fixed off the trade price</strong> (<code>STP TRG</code>): a <strong>debit</strong> trade
+  stops out <strong>50% below</strong> the price paid, a <strong>credit</strong> trade where it costs
+  <strong>double the credit</strong> (+100%). It never moves, so a trade that has already
+  gone against you when you paste it still stops at its own level, not at a
+  percentage of where the mark is now.</li>
+<li>Change the percentages, the default size of 1, and <strong>Stop</strong> (fixed or
+  trailing) under <strong>Settings → Configuration → ThinkorSwim order</strong>; a change
+  applies on the next click. <strong>Trailing</strong> writes a trailing stop instead
+  (<code>TRSTP MARK-50.00% MARK</code>), a percentage from the <strong>mark</strong> that follows it
+  your way; it was the default from 2026-11-12 to 2026-12-19, and was dropped
+  because pasted after a move against the trade it sat that far below the
+  mark, not below the trade price.</li>
+<li><strong>Checked in ThinkorSwim</strong>: the fixed stop on 2026-10-28, the trailing stop
+  on 2026-11-12 (a single call and a put vertical).</li>
 <li><strong>Every option structure gets the button</strong>: a single call or put, verticals,
   straddles, strangles, calendars, diagonals (far month listed first),
   butterflies, condors, iron condors and iron butterflies (which ThinkorSwim
@@ -2704,9 +2703,10 @@ filled, cancelled or rejected, whether or not the ticket is open. When it fills:
    orders</strong> window opens by itself, once per fill.</li>
 <li>The window holds two <strong>Copy</strong> buttons, each with its ThinkorSwim line under it:
    the <strong>take-profit</strong>, a limit at the <em>ThinkorSwim order</em> target from the fill (a
-   debit: 100% above it; a credit: 50% below it), and the <strong>stop</strong>, a trailing stop
-   off the mark (50% for a debit, 100% for a credit) or, with <strong>Stop</strong> set to fixed,
-   a stop at the stop percentage from the fill. Both are GTC unless <strong>Exits last</strong>
+   debit: 100% above it; a credit: 50% below it), and the <strong>stop</strong>, a stop at the
+   stop percentage from the fill (50% below a debit, 100% above a credit), a price
+   that never moves (<code>STP 1.20 MARK</code>), or with <strong>Stop</strong> set to trailing, a
+   trailing stop off the mark. Both are GTC unless <strong>Exits last</strong>
    says DAY. Paste each with <em>Order Entry Tools → Paste order from clipboard</em>.</li>
 <li><strong>The two orders are not linked.</strong> Make them one-cancels-the-other in
    ThinkorSwim, or cancel the one left when the other fills: a stop left working
