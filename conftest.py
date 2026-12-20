@@ -161,6 +161,11 @@ def _block_live_databases(request, monkeypatch):
 #     ``TestClient`` is itself an ``httpx.Client``, and it, ``ASGITransport``
 #     and ``MockTransport`` each bring their own in-process transport, so a
 #     guard on ``httpx.Client.send`` would have broken every ``test_app.py``.
+#   * ``httpx2.HTTPTransport.handle_request`` and its async twin (added
+#     2026-12-20). ``httpx2`` is a fork of ``httpx`` with classes of its own, and
+#     the ``anthropic`` SDK sends through it from 1.0: on 2.23.0 the ``httpx``
+#     patch above no longer saw the paid call at all, and the SDK test in
+#     tests/test_network_isolation.py reached api.anthropic.com for real.
 # Not covered, deliberately: ``aiohttp`` (only ``edge_tts``, whose tests stub
 # ``voice._synthesize``; measured 2026-10-06 across the 21 CI suites: no test
 # opens an aiohttp connection) and anything that is not HTTP (``smtplib``, the
@@ -215,6 +220,11 @@ try:
 except ImportError:          # no httpx -> the httpx-stack leak cannot occur
     httpx = None
 
+try:
+    import httpx2
+except ImportError:          # no httpx2 -> nothing sends through it
+    httpx2 = None
+
 # A fourth stack, added 2026-12-18 with the tastytrade DXLink feed
 # (schwab-proxy/dxlink_feed.py): ``websockets.asyncio.client.connect``, which
 # ``dxlink_feed._default_connect`` imports at CALL time, so the patched name is
@@ -247,6 +257,13 @@ if httpx is not None:
 else:                        # pragma: no cover - starlette's TestClient needs it
     HttpxBlockedInTest = None
 
+if httpx2 is not None:
+    class Httpx2BlockedInTest(httpx2.ConnectError):
+        """Raised in place of a real ``httpx2`` round trip during a test. A
+        ``ConnectError`` so the anthropic SDK raises its ``APIConnectionError``."""
+else:                        # pragma: no cover - the anthropic SDK needs it
+    Httpx2BlockedInTest = None
+
 class WebsocketBlockedInTest(ConnectionRefusedError):
     """Raised in place of a real websocket connect during a test. An
     ``OSError`` on purpose: the DXLink session catches it and backs off, as it
@@ -265,7 +282,31 @@ class _NetworkGuard:
     def __init__(self):
         self.open = 0
         self.errors = (NetworkBlockedInTest, UrllibBlockedInTest, HttpxBlockedInTest,
-                       WebsocketBlockedInTest)
+                       Httpx2BlockedInTest, WebsocketBlockedInTest)
+
+
+def _guard_httpx_transports(guard, module, blocked):
+    """Refuse the two REAL network transports of ``module`` (``httpx`` or its
+    fork ``httpx2``) unless the guard is open; see the block above."""
+    real_sync = module.HTTPTransport.handle_request
+    real_async = module.AsyncHTTPTransport.handle_async_request
+
+    def _refuse(http_request):
+        return blocked(_BLOCKED_HINT.format(
+            what=f"{http_request.method} {http_request.url}"), request=http_request)
+
+    def _guarded(self, http_request):
+        if guard.open:
+            return real_sync(self, http_request)
+        raise _refuse(http_request)
+
+    async def _guarded_async(self, http_request):
+        if guard.open:
+            return await real_async(self, http_request)
+        raise _refuse(http_request)
+
+    module.HTTPTransport.handle_request = _guarded
+    module.AsyncHTTPTransport.handle_async_request = _guarded_async
 
 
 def _install_network_guard():
@@ -294,26 +335,9 @@ def _install_network_guard():
 
         requests.adapters.HTTPAdapter.send = _guarded_send
 
-    if httpx is not None:
-        real_httpx = httpx.HTTPTransport.handle_request
-        real_httpx_async = httpx.AsyncHTTPTransport.handle_async_request
-
-        def _refuse(http_request):
-            return HttpxBlockedInTest(_BLOCKED_HINT.format(
-                what=f"{http_request.method} {http_request.url}"), request=http_request)
-
-        def _guarded_httpx(self, http_request):
-            if guard.open:
-                return real_httpx(self, http_request)
-            raise _refuse(http_request)
-
-        async def _guarded_httpx_async(self, http_request):
-            if guard.open:
-                return await real_httpx_async(self, http_request)
-            raise _refuse(http_request)
-
-        httpx.HTTPTransport.handle_request = _guarded_httpx
-        httpx.AsyncHTTPTransport.handle_async_request = _guarded_httpx_async
+    for module, blocked in ((httpx, HttpxBlockedInTest), (httpx2, Httpx2BlockedInTest)):
+        if module is not None:
+            _guard_httpx_transports(guard, module, blocked)
 
     if _ws_client is not None:
         real_connect = _ws_client.connect
@@ -341,7 +365,7 @@ if _GUARD is None:
     _GUARD = _install_network_guard()
 else:
     (NetworkBlockedInTest, UrllibBlockedInTest, HttpxBlockedInTest,
-     WebsocketBlockedInTest) = _GUARD.errors
+     Httpx2BlockedInTest, WebsocketBlockedInTest) = _GUARD.errors
 
 
 def network_guard():

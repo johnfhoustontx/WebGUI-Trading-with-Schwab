@@ -4,7 +4,36 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-20 (**Housekeeping: the proxy's lifespan, the blog cleaner on Windows, a stale glossary page, two stray packages.**)
+**Last updated:** 2026-12-20 (**Anthropic SDK 0.112.0 -> 2.23.0: API version 2026-10-21, and the test network guard covers httpx2.**)
+
+- **The upgrade.** `anthropic` 0.112.0 -> 2.23.0 in `requirements.txt` and the
+  lock; `distro` leaves the lock (0.x's dependency only, imported by nothing
+  here). Nothing else resolves differently: `httpx2`, `truststore` and
+  `opentelemetry-api` arrived with NiceGUI 4.2. 2.x sends `anthropic-version:
+  2026-10-21` and the key as `Authorization: Bearer` (no proxy or gateway sits
+  between the services and api.anthropic.com, and nothing reads `X-Api-Key`).
+  Migration guide: https://platform.claude.com/docs/en/api/migration-2026-10-21
+- **No call site changed.** The four `messages.create` callers
+  (`options_svc.compute` x3 and `trade_review`, `tools/replay_debate.py`,
+  `tools/weekly_idea_review.py`; `claude_cli` mimics the same signature) send
+  dict messages to `claude-sonnet-5`, one explicit `api_key`, and none of what
+  2026-10-21 or the SDK majors removed: no `temperature` / `top_p` / `top_k`, no
+  document in an assistant turn or citations in a user turn, no Admin API, no
+  Text Completions, `with_raw_response`, raw `output_format`, `MessageParam(...)`
+  or `httpx` object handed to the SDK. `thinking={"type": "disabled"}` stays
+  accepted on Sonnet 5.
+- **The test network guard (conftest.py).** The SDK sends through `httpx2` from
+  1.0, a fork with classes of its own, so the guard's `httpx` patch stopped
+  seeing it: on 2.23.0 `test_the_anthropic_SDK_takes_its_own_connection_error_path`
+  reached api.anthropic.com for real (a 401 for its fake key). `httpx2`'s two
+  real transports are now guarded the same way (`_guard_httpx_transports`, one
+  helper for both), raising `Httpx2BlockedInTest`, an `httpx2.ConnectError`, so
+  the SDK still takes its `APIConnectionError` path. Five tests added in
+  `tests/test_network_isolation.py` (sync, async, the native type, a mock
+  transport left alone, collection time); they failed first.
+- **License.** SDK 2.x is Apache 2.0 (0.x was MIT).
+
+**Prior —** 2026-12-20 (**Housekeeping: the proxy's lifespan, the blog cleaner on Windows, a stale glossary page, two stray packages.**)
 
 - **Proxy start/stop.** `schwab_proxy.py`'s `@app.on_event("startup")` and
   `("shutdown")`, deprecated by FastAPI and warned about at every start, are one

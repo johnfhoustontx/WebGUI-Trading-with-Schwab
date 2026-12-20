@@ -49,17 +49,19 @@ import urllib.error
 import urllib.request
 
 import httpx
+import httpx2
 import pytest
 import requests
 
-from conftest import HttpxBlockedInTest, NetworkBlockedInTest, UrllibBlockedInTest
+from conftest import (Httpx2BlockedInTest, HttpxBlockedInTest, NetworkBlockedInTest,
+                      UrllibBlockedInTest)
 
 
 # ── captured at IMPORT: during collection, with no test and no fixture ───────
 #
 # This module is imported while pytest collects, before any test has started.
 # A guard that lives in a per-test fixture is not installed yet at that moment
-# (and not between two tests either), so these three attempts would go out.
+# (and not between two tests either), so these attempts would go out.
 
 def _attempt(call, blocked):
     try:
@@ -81,6 +83,9 @@ _AT_COLLECTION = {
     "httpx": _attempt(
         lambda: httpx.get("http://127.0.0.1:8100/health", timeout=1.5),
         HttpxBlockedInTest),
+    "httpx2": _attempt(
+        lambda: httpx2.get("http://127.0.0.1:8100/health", timeout=1.5),
+        Httpx2BlockedInTest),
 }
 
 
@@ -88,7 +93,7 @@ def test_the_guard_is_already_in_place_OUTSIDE_any_test():
     """The property a per-test fixture cannot have: collection time, the gap
     between two tests, and a thread an earlier test left running."""
     assert _AT_COLLECTION == {"requests": "blocked", "urllib": "blocked",
-                              "httpx": "blocked"}
+                              "httpx": "blocked", "httpx2": "blocked"}
 
 
 # ── the requests stack ────────────────────────────────────────────────────
@@ -236,7 +241,41 @@ def test_the_anthropic_SDK_takes_its_own_connection_error_path():
     with pytest.raises(anthropic.APIConnectionError) as exc:
         client.messages.create(model="claude-sonnet-5-5", max_tokens=8,
                                messages=[{"role": "user", "content": "x"}])
-    assert isinstance(exc.value.__cause__, HttpxBlockedInTest)
+    assert isinstance(exc.value.__cause__, Httpx2BlockedInTest)
+
+
+# ── the httpx2 stack: the anthropic SDK's own, from 1.0 ──────────────────
+#
+# anthropic 1.x and 2.x send through ``httpx2``, a fork with its own classes, so
+# the ``httpx`` patch above never sees them. Upgrading to 2.23.0 without this
+# stack sent the SDK test above to api.anthropic.com for real (a 401 for the
+# fake key) - measured 2026-12-20.
+
+def test_a_SYNC_httpx2_call_is_blocked():
+    with pytest.raises(httpx2.ConnectError):
+        httpx2.get("http://127.0.0.1:8100/health", timeout=1.5)
+
+
+def test_an_ASYNC_httpx2_call_is_blocked():
+    import asyncio
+
+    async def _go():
+        async with httpx2.AsyncClient() as client:
+            await client.get("https://api.anthropic.com/v1/messages")
+
+    with pytest.raises(httpx2.ConnectError):
+        asyncio.run(_go())
+
+
+def test_the_httpx2_error_is_the_NATIVE_type_the_SDK_catches():
+    assert issubclass(Httpx2BlockedInTest, httpx2.ConnectError)
+    assert issubclass(Httpx2BlockedInTest, httpx2.TransportError)
+
+
+def test_an_httpx2_MOCK_transport_still_works():
+    transport = httpx2.MockTransport(lambda request: httpx2.Response(204))
+    with httpx2.Client(transport=transport) as client:
+        assert client.get("https://api.anthropic.com/").status_code == 204
 
 
 # ── httpx clients that are NOT the network must be left alone ────────────
@@ -384,6 +423,7 @@ def test_a_SECOND_import_of_the_root_conftest_reuses_the_one_guard():
     assert again.NetworkBlockedInTest is NetworkBlockedInTest
     assert again.UrllibBlockedInTest is UrllibBlockedInTest
     assert again.HttpxBlockedInTest is HttpxBlockedInTest
+    assert again.Httpx2BlockedInTest is Httpx2BlockedInTest
     assert before == (urllib.request.urlopen, requests.adapters.HTTPAdapter.send,
                       httpx.HTTPTransport.handle_request)
 
