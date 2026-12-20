@@ -4,7 +4,29 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-20 (**How to Use This App: a plain-English tour of the site, under a new HELP caption, on both origins.**)
+**Last updated:** 2026-12-20 (**redis 8.0.0 -> 8.2.1 and fakeredis 2.36.1 -> 2.41.0: the stream-cap tests now send what cmd:blog really carries.**)
+
+- **The upgrade.** `redis` 8.0.0 -> 8.2.1 in `requirements.txt` and the lock;
+  `fakeredis` 2.36.1 -> 2.41.0 in the lock, floor raised to 2.41 (2.36 cannot
+  build a client on redis 8.2). Nothing else resolves differently. 8.2 brings
+  hardening, not CVE fixes: credentials are kept out of pipeline error messages
+  (the Bus pipelines, with a password), plus stricter OCSP and `uuid4` lock
+  tokens, neither used here. Its one deprecation (`CacheConfig` allow lists) is
+  not used here either.
+- **Why the bus tests changed.** fakeredis 2.39+ trims `XADD MAXLEN ~` in whole
+  macro nodes (100 entries / 4096 bytes), as real Redis does, where it used to
+  trim exactly. Two tests sent tiny commands to `cmd:blog` (cap 50) and expected
+  exactly 50; tiny commands share nodes, so 80 now survive. They now send a
+  5 KB document, as blog commands do: one fills a node and the cap lands on 50
+  exactly, here and on a live Redis, so the old "do not correct this against a
+  live Redis" warning is gone. A new test pins the overshoot the
+  `enqueue_command` comment promises for small commands (at most one node), and
+  `test_enqueue_bounds_stream_length` now asserts that bound (cap..cap+100)
+  instead of the old exact-trim allowance.
+
+---
+
+**Prior —** 2026-12-20 (**How to Use This App: a plain-English tour of the site, under a new HELP caption, on both origins.**)
 
 - **The page.** `webgui/pages/guide.py`, private `/guide`, public `/how-to-use`
   (`live_screens` screen 28; the routes differ so the public one cannot shadow

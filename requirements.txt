@@ -91,8 +91,8 @@ qrcode>=8.0               # tools/webgui_credentials.py: the terminal QR square 
                           #   without it can still enrol -- see qr_lines().
 
 # --- Storage / communication backbone (NEW: 3-tier) ---
-redis==8.0.0              # pinned (was >=5.0) — Redis client (talks to a local Memurai server on Windows)
-fakeredis>=2.20           # in-memory Redis for pytest (tests need no live server)
+redis==8.2.1              # pinned (was >=5.0) — Redis client (talks to a local Memurai server on Windows)
+fakeredis>=2.41           # in-memory Redis for pytest (tests need no live server); 2.41 = first to work with redis 8.2
 pydantic>=2.0             # typed payload contracts shared between tiers (also pulled in transitively by fastapi; pinned explicitly here)
 
 # --- Notifications (X posts) ---

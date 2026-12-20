@@ -208,9 +208,9 @@ def test_enqueue_bounds_stream_length():
     for i in range(n):
         b.enqueue_command("cmd:cap", {"type": "x", "args": {"i": i}})
     length = b._r.xlen("cmd:cap")
-    # approximate trimming keeps roughly maxlen (never unbounded, never > enqueued).
-    assert length <= n
-    assert length <= cap + 50  # fakeredis trims exactly to maxlen
+    # approximate=True trims whole macro nodes, as real Redis does (and fakeredis
+    # since 2.39): never below the cap, over it by at most one node of 100.
+    assert cap <= length <= cap + 100
 
 
 # --- the cap is per stream (config/services.toml [stream_keep]) ---------------
@@ -251,18 +251,39 @@ def test_a_stream_that_carries_documents_is_capped_at_its_own_small_number(
     assert all(c["approximate"] is True for c in calls)
 
 
+# A blog command carries a whole document. Past 4096 bytes an entry fills a
+# macro node on its own (stream-node-max-entries 100 / -bytes 4096, the server
+# defaults), so approximate trimming lands on the cap exactly - as it does on
+# the box. Tiny stand-ins would overshoot by most of a node and hide the cap.
+_DOC = "<p>" + "x" * 5000 + "</p>"
+
+
 def test_a_small_cap_bounds_what_the_stream_holds_and_keeps_the_newest():
     b = Bus(fake=True)
     for i in range(200):
-        b.enqueue_command("cmd:blog", {"type": "draft_submit", "args": {"i": i}})
+        b.enqueue_command("cmd:blog", {"type": "draft_submit",
+                                       "args": {"i": i, "html": _DOC}})
         b.enqueue_command("cmd:keepx", {"type": "x", "args": {"i": i}})
-    # fakeredis trims exactly to maxlen, approximate or not (see the test above).
     assert b._r.xlen("cmd:blog") == 50
     kept = [json.loads(fields["data"])["args"]["i"]
             for _id, fields in b._r.xrange("cmd:blog")]
     assert kept == list(range(150, 200))
     # A neighbour on the default cap lost nothing.
     assert b._r.xlen("cmd:keepx") == 200
+
+
+def test_small_commands_overshoot_a_cap_by_at_most_one_node():
+    """The cost of approximate=True, as the comment in enqueue_command states
+    it: commands of a few bytes pack into nodes of up to 100, and only whole
+    nodes are dropped, so the stream sits between the cap and one node over."""
+    b = Bus(fake=True)
+    for i in range(200):
+        b.enqueue_command("cmd:blog", {"type": "draft_submit", "args": {"i": i}})
+    length = b._r.xlen("cmd:blog")
+    assert 50 <= length <= 50 + 100
+    kept = [json.loads(fields["data"])["args"]["i"]
+            for _id, fields in b._r.xrange("cmd:blog")]
+    assert kept == list(range(200 - length, 200))  # still the newest, in order
 
 
 def test_a_full_stream_loses_its_oldest_commands_whether_or_not_they_ran():
@@ -272,18 +293,18 @@ def test_a_full_stream_loses_its_oldest_commands_whether_or_not_they_ran():
     that keeps fifty, and the first ten are gone - never delivered, never
     dead-lettered, and nothing says so. The newest fifty arrive in order.
 
-    ⚠ fakeredis trims EXACTLY to maxlen; real Redis with ``approximate=True``
-    (how the Bus XADDs) trims per macro node, so sixty TINY commands can all
-    survive on the box and seem to disprove this. They do not: a blog document
-    is up to half a megabyte, one entry fills a node, and the cap then bites at
-    the count shown here. Do not "correct" this test against a live Redis."""
+    The commands carry a document, as blog commands do: one fills a macro
+    node, so approximate trimming (how the Bus XADDs) bites at exactly the
+    cap, here and on a live Redis. Sixty TINY commands would share nodes and
+    could all survive, which is the overshoot, not a disproof of this."""
     from shared import service_limits
     cap = service_limits.stream_keep("cmd:blog")
     assert cap == 50
     b = Bus(fake=True)
     b.consume_commands("cmd:blog", group="g", consumer="c1", block_ms=10)   # group exists
     for i in range(cap + 10):
-        b.enqueue_command("cmd:blog", {"type": "draft_submit", "args": {"i": i}})
+        b.enqueue_command("cmd:blog", {"type": "draft_submit",
+                                       "args": {"i": i, "html": _DOC}})
     got = b.consume_commands("cmd:blog", group="g", consumer="c1", block_ms=10,
                              count=1000)
     assert [c.args["i"] for _id, c in got] == list(range(10, cap + 10))
