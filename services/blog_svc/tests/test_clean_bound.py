@@ -233,6 +233,15 @@ def test_the_child_environment_carries_the_parents_time_zone(monkeypatch):
     assert clean_bound._child_env()["TZ"] == "America/Chicago"
 
 
+def test_the_child_environment_carries_the_windows_home(monkeypatch):
+    """``repo_paths`` calls ``Path.home()`` at import, and on Windows that needs
+    ``USERPROFILE``: without it every worker died "Could not determine home
+    directory" (8 tests here failed on Windows). Linux reads the home from the
+    password database, so prod never needed it."""
+    monkeypatch.setenv("USERPROFILE", r"C:\Users\someone")
+    assert clean_bound._child_env()["USERPROFILE"] == r"C:\Users\someone"
+
+
 def test_the_child_environment_has_no_time_zone_when_the_parent_has_none(monkeypatch):
     monkeypatch.delenv("TZ", raising=False)
     assert "TZ" not in clean_bound._child_env()

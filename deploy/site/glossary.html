@@ -443,7 +443,7 @@
           <dt>Stop order</dt>
           <dd>An order that turns into a market order once the price reaches its activation (stop) price. It protects against a larger loss, but the fill can be well past the stop in a fast or thin market.</dd>
           <dt>Trailing stop</dt>
-          <dd>A stop that sits a set amount or percentage from the current price and follows it when the price moves your way, but never moves back. The app&#x27;s copied ThinkorSwim order uses one by default (`TRSTP`, a percentage of the mark). The paper books&#x27; <em>profit trail</em> is the same idea applied to a position&#x27;s profit.</dd>
+          <dd>A stop that sits a set amount or percentage from the current price and follows it when the price moves your way, but never moves back. The app&#x27;s copied ThinkorSwim order can use one (`TRSTP`, a percentage of the mark) instead of its default fixed stop. The paper books&#x27; <em>profit trail</em> is the same idea applied to a position&#x27;s profit.</dd>
           <dt>Time in force (DAY / GTC)</dt>
           <dd>How long an unfilled order stays working. A DAY order is cancelled at the close if it has not filled; a GTC (good till cancelled) order stays until it fills or you cancel it. In the copied ThinkorSwim order the opening order is DAY and the profit target and stop are GTC, so the exits keep working on later days.</dd>
           <dt>Bracket order (OCO)</dt>

@@ -55,8 +55,12 @@ _WORKER = (sys.executable, "-m", "services.blog_svc.clean_worker")
 # job; the host's own zone need not be Central at all. Without ``TZ`` here the
 # worker falls back to the host's zone, dies at import on any box where that is
 # not Central, and every upload is answered "a fault in the cleaner".
+#
+# ``USERPROFILE`` likewise: ``repo_paths`` calls ``Path.home()`` at import, which
+# on Windows has nothing else to go on (Linux reads the password database).
 _SAFE_ENV = ("PATH", "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "PYTHONPATH", "PYTHONHOME",
-             "VIRTUAL_ENV", "LANG", "LC_ALL", "LC_CTYPE", "TMP", "TEMP", "TMPDIR", "TZ")
+             "VIRTUAL_ENV", "LANG", "LC_ALL", "LC_CTYPE", "TMP", "TEMP", "TMPDIR", "TZ",
+             "USERPROFILE")
 # How much of the worker's stderr is ever logged, ASCII-escaped. Never its
 # stdout (that is the document's cleaned form) and never the document.
 _STDERR_TAIL = 200

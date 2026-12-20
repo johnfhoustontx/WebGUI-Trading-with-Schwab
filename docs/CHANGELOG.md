@@ -4,7 +4,31 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-20 (**The $SPX Open Interest grid fetches its nearest 12 expiries, not 45 days.**)
+**Last updated:** 2026-12-20 (**Housekeeping: the proxy's lifespan, the blog cleaner on Windows, a stale glossary page, two stray packages.**)
+
+- **Proxy start/stop.** `schwab_proxy.py`'s `@app.on_event("startup")` and
+  `("shutdown")`, deprecated by FastAPI and warned about at every start, are one
+  `lifespan` handler passed to `FastAPI(...)`. It calls `startup()` and
+  `shutdown()` by name, so both stay plain functions; their bodies are
+  unchanged. `schwab-proxy/tests/test_lifespan.py` (failed first) checks that no
+  `on_event` hook is registered and that the two run in order.
+- **The blog cleaner's worker on Windows.** `repo_paths` calls `Path.home()` at
+  import; on Windows that needs `USERPROFILE`, which `clean_bound._SAFE_ENV` did
+  not pass, so every worker died "Could not determine home directory" and 8
+  `blog_svc` tests failed on Windows (never on Linux, which reads the password
+  database). `USERPROFILE` joins the allow-list; it is no secret. One new test.
+- **`deploy/site/glossary.html` regenerated.** adeaf5d (2026-12-19) reworded the
+  trailing-stop entry in `glossary.md` without regenerating the public page, so
+  `test_the_committed_page_is_what_the_generator_emits` failed. The app's copy
+  (`docs/manuals/glossary/`) is not regenerated: the build only re-stamps its
+  date.
+- **Prod venv (no code change).** `tweepy` 4.17.0 and `APScheduler`, left
+  installed on vps2 after d37d0c7 and 3c7d836 retired them, were uninstalled.
+  tweepy's `oauthlib<4` was the only `pip check` conflict; prod's venv now
+  checks clean, and `pip install --dry-run -r requirements.lock` installs
+  nothing.
+
+**Prior —** 2026-12-20 (**The $SPX Open Interest grid fetches its nearest 12 expiries, not 45 days.**)
 
 - **The symptom.** The proxy logged Schwab `502 {"faultstring":"Body buffer
   overflow" ... "protocol.http.TooBigBody"}` on `GET /chains?symbol=$SPX

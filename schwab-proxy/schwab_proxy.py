@@ -716,10 +716,23 @@ def account_routes_state() -> str:
     return "secret_required" if PROXY_SHARED_SECRET is not None else "locked_no_secret"
 
 
+@contextlib.asynccontextmanager
+async def _lifespan(_app):
+    """Start and stop the proxy (FastAPI deprecated ``@app.on_event``). Calls
+    the module's ``startup`` / ``shutdown`` BY NAME, so they stay plain
+    functions a test can stub (tests/test_lifespan.py)."""
+    startup()
+    try:
+        yield
+    finally:
+        shutdown()
+
+
 app = FastAPI(
     title="Schwab API Proxy",
     version="1.0.1",
     description="Centralized token manager & API proxy for Schwab market data and trading",
+    lifespan=_lifespan,
 )
 
 app.add_middleware(
@@ -734,7 +747,6 @@ if PROXY_SHARED_SECRET is not None:
 
 token_mgr: Optional[TokenManager] = None
 
-@app.on_event("startup")
 def startup():
     global token_mgr
     token_mgr = TokenManager()
@@ -768,7 +780,6 @@ def startup():
         _FEEDS = None
 
 
-@app.on_event("shutdown")
 def shutdown():
     feeds = _FEEDS
     if feeds is not None:
