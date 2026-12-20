@@ -5655,6 +5655,31 @@ Word (`.docx`) copies sit alongside the HTML under `docs/manuals/`.
 
 ---
 
+# HELP
+
+## How to Use This App
+
+*Menu: HELP → How to Use This App · Route `/guide` (on the public site, `/how-to-use`)*
+
+A plain-English tour of the site, written for someone opening it for the first time.
+It is the one row under the **HELP** caption, at the end of the menu, and it is
+published on the public site as well as in the app.
+
+| Part | What it covers |
+|---|---|
+| **What this site is** | What the system does, that every position is paper money, and that times are Central. |
+| **Getting around** | The menu and its headings, group tabs, the top bar, the countdown and market pill, live updating, sorting and symbol links, and the website links at the menu's foot. |
+| **What the colours mean** | Green, red, amber and grey. |
+| **A good first visit** | Six pages in a sensible order, each a link. |
+| **Every page, and how to use it** | Each page under its menu heading: what it is, how to use it, and an *Open this page* link. A page the site does not publish is left out. |
+| **Words you will see** | A short glossary of the trading terms the pages use. |
+
+It reads no data and writes nothing. The text is written for the public site's
+visitor, so it describes the pages without the app's owner-only controls; their
+hover help covers those.
+
+---
+
 # SYSTEM
 
 Three machine-level controls, pinned to the bottom of the menu. None of them is part of

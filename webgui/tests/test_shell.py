@@ -835,7 +835,7 @@ def test_drawer_icons_are_present_and_distinct():
     items = _drawer_items()
     # Pinned count: all()/set-length are vacuously true on an empty list, so this
     # is the non-vacuity guard. A legitimate new drawer item should bump it.
-    assert len(items) == 20, f"expected 20 drawer items, got {len(items)}: {items}"
+    assert len(items) == 21, f"expected 21 drawer items, got {len(items)}: {items}"
     assert not [l for l, i in items if not i], \
         f"drawer items with no icon: {[l for l, i in items if not i]}"
     dupes = {i: [l for l, x in items if x == i]
@@ -1700,8 +1700,8 @@ def test_nav_section_captions_and_their_derived_counts():
     import inspect
     import main
     assert [c for c, _e in main.NAV_SECTIONS] == [
-        None, "MARKETS", "STRATEGY", "ACCOUNT"]
-    assert [len(e) for _c, e in main.NAV_SECTIONS] == [3, 6, 5, 2]
+        None, "MARKETS", "STRATEGY", "ACCOUNT", "HELP"]
+    assert [len(e) for _c, e in main.NAV_SECTIONS] == [3, 6, 5, 2, 1]
     # The renderer takes the count as an argument; the drawer passes len(entries).
     src = inspect.getsource(frame.build)
     assert "_nav_section_header(caption, len(entries), first=(_i == 0))" in src

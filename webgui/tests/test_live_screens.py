@@ -32,7 +32,8 @@ def test_there_are_exactly_twenty_seven_screens():
     # Board, read-only (test_symbol_page.py, test_live_commands.py).
     # 23 -> 27 the same day: the Options group's Income, Captured Signals,
     # Paper Ledger and Shares, read-only (test_live_commands.py).
-    assert len(live_screens.SCREENS) == 27
+    # 27 -> 28 on 2026-12-20: How to Use This App (/how-to-use), pure content.
+    assert len(live_screens.SCREENS) == 28
 
 
 def test_option_signals_is_the_scanner_with_no_pin():

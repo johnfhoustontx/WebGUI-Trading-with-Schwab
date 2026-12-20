@@ -4,7 +4,26 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-20 (**Anthropic SDK 0.112.0 -> 2.23.0: API version 2026-10-21, and the test network guard covers httpx2.**)
+**Last updated:** 2026-12-20 (**How to Use This App: a plain-English tour of the site, under a new HELP caption, on both origins.**)
+
+- **The page.** `webgui/pages/guide.py`, private `/guide`, public `/how-to-use`
+  (`live_screens` screen 28; the routes differ so the public one cannot shadow
+  the private one in the auth sweep). What the site is, how to get around it (the
+  menu and its headings, group tabs, the top bar, the countdown and market pill,
+  live updating, sorting and symbol links, the website links), what the colours
+  mean, a good first visit, every page under its menu heading with what it is,
+  where it sits in the menu (`frame.breadcrumb_trail`) and how to use it, and a
+  short glossary. Pure content: no bus read, no write, no button. A page this
+  origin does not publish is left out, and each link is `shell.route_for`.
+- **The menu.** One row, `help_outline`, alone under a new **HELP** caption at
+  the end of `NAV_SECTIONS` (after ACCOUNT, which the public frame hides).
+- **Keeping it true.** `webgui/tests/test_guide.py` fails on a published screen
+  the tour does not describe, and on a described page that is not in the menu.
+  User Guide and Reference Guide sections added; `page_help["/guide"]` written.
+
+---
+
+**Prior —** 2026-12-20 (**Anthropic SDK 0.112.0 -> 2.23.0: API version 2026-10-21, and the test network guard covers httpx2.**)
 
 - **The upgrade.** `anthropic` 0.112.0 -> 2.23.0 in `requirements.txt` and the
   lock; `distro` leaves the lock (0.x's dependency only, imported by nothing

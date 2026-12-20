@@ -61,6 +61,8 @@ NAMES = {
     "/social": "Social Cards",
     "/model-health": "Model Health",
     "/manuals": "User Manuals",
+    # Help.
+    "/guide": "How to Use This App",
     "/status": "System Status",
     "/settings": "Settings",
     "/terminate": "Stop All Services",

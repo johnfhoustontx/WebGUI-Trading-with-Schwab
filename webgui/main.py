@@ -1662,6 +1662,13 @@ def _root_to_desk():
     return RedirectResponse(url="/desk")
 
 
+@_page("/guide")
+def guide_page() -> None:
+    with _layout("/guide"):
+        from pages import guide
+        guide.render()
+
+
 @_page("/desk")
 def desk_page() -> None:
     with _layout("/desk"):

@@ -197,6 +197,11 @@ SCREENS = (
     Screen("paper-ledger", "/paper-ledger", name("/options/paper"), "options.paper",
            "/options/paper"),
     Screen("shares", "/shares", name("/options/shares"), "options.shares", "/options/shares"),
+    # HOW TO USE THIS APP (2026-12-20): a plain-English tour of the site and
+    # every published page. Pure content - it reads no key and writes nothing.
+    # Its route differs from the private /guide on purpose (a public route equal
+    # to a private one shadows it in the shared app's auth sweep).
+    Screen("guide", "/how-to-use", name("/guide"), "guide", "/guide"),
 )
 
 

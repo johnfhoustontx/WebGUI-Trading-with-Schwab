@@ -568,6 +568,12 @@ The autonomous Claude paper trader (*Claude Trades*) was removed on 2026-09-22.
 | **Portfolio** (standalone) | — |
 | **More** (group) | EOD Report · Blog · Social Cards · User Manuals |
 
+**HELP — how do I use this?**
+
+| Rail item | Pages |
+|-----------|-------|
+| **How to Use This App** (standalone) | — |
+
 **System controls** sit at the foot of the rail, below a separator: **System
 Status**, **Settings**, a red-outlined **Stop All Services** button, and **Sign
 out**. They are kept apart because none of them is a step in a trading workflow.
@@ -4614,6 +4620,17 @@ A simple index that links the five manuals — each opens in a new browser tab:
 The Word (`.docx`) copies live alongside the HTML under `docs/manuals/`.
 
 ---
+
+## How to Use This App
+
+**Route:** `/guide` (on the public site, `/how-to-use`) — the one row under the
+**HELP** caption, at the end of the menu.
+
+How to Use This App is a plain-English tour for a first visit: what the site is, how
+to get around it (the menu, the tabs, the top bar and the market pill), what the
+colours mean, a good first visit, every page with what it is for and how to use it,
+and a short list of the trading words the pages use. Each page in the tour has an
+*Open this page* link. A page the site does not publish is left out of the tour.
 
 # SYSTEM
 

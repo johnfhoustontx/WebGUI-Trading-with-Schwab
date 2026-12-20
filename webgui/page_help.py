@@ -2605,6 +2605,18 @@ Word (.docx) copy of each one sits beside the HTML under `docs/manuals/`.
 - **Options Glossary** — plain-English definitions of the words the other four
   assume you already know.
 """,
+    "/guide": """
+**How to Use This App — the simple version**
+
+A plain-English tour of the site for a first visit, and the last row of the menu,
+under **HELP**.
+
+- **Getting around** — how the menu, the tabs, the top bar and the market pill work.
+- **What the colours mean** and **a good first visit** — six pages in a sensible order.
+- **Every page, and how to use it** — each page under its menu heading: what it is
+  for, how to use it, and a link to open it.
+- **Words you will see** — a short list of the trading terms the pages use.
+""",
     "/terminate": """
 **Stop All Services — the simple version**
 

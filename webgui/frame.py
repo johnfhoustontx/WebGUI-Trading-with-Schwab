@@ -187,6 +187,9 @@ FLAT_NAV = [
     # step you tab into from the Scanner.
     _row("/options/swing", "swap_vert"),
     _row("/portfolio", "account_balance"),
+    # How to Use This App (2026-12-20): the plain-English tour, alone under its
+    # own HELP caption at the end of the menu.
+    _row("/guide", "help_outline"),
 ]
 
 # "More" is a menu GROUP for reports / documentation. Its tab strip is
@@ -318,6 +321,7 @@ NAV_SECTIONS = [
         _sec_page("/portfolio"),
         _sec_group("More"),
     ]),
+    ("HELP", [_sec_page("/guide")]),
 ]
 
 
