@@ -10,7 +10,10 @@ both origins (docs/plans/2026-12-04-one-site-design.md).
 (badges, dots, the status card, the System rows, the pin setting) reaches it
 through ``OwnerHooks``; the public origin passes none, so none of it is built.
 """
+import hashlib
 import html
+import json
+import pathlib
 from dataclasses import dataclass
 from typing import Any, Callable, Sequence
 
@@ -19,6 +22,8 @@ from nicegui import ui
 import market_hours
 import page_help
 import screen_names
+import tours
+from tours import tour_mark
 from frame_geometry import (HEADER_PX, NAV_WIDTH_OPEN,  # noqa: F401 - main, the harness
                             NAV_WIDTH_RAIL)
 from pages import fmt as _fmt
@@ -1161,6 +1166,51 @@ def _logo_clicked(drawer, owner: "OwnerHooks | None", mobile) -> None:
         owner.on_pin(drawer)
 
 
+# ── narrated page tours (webgui/tours.py; the player is static/tour/tour.js) ──
+# The player and its look are two static files, linked rather than injected so
+# their order among the callers' CSS blocks does not matter (every class they
+# use is ``ns-tour-*``). The version query is a hash of the files, so a promote
+# that changes them is never served from a stale browser cache.
+_TOUR_DIR = pathlib.Path(__file__).resolve().parent / "static" / "tour"
+
+
+def _tour_version() -> str:
+    h = hashlib.sha1()
+    for name in ("tour.js", "tour.css", "manifest.json"):
+        try:
+            h.update((_TOUR_DIR / name).read_bytes())
+        except OSError:
+            pass
+    return h.hexdigest()[:10]
+
+
+_TOUR_V = _tour_version()
+
+
+def _mount_tour(active: str) -> None:
+    """Load the tour player on a page that has a tour, and offer the tour when
+    the address asks for it (``?tour=1``, the guide's Watch the tour link)."""
+    if not tours.tour_for(active):
+        return
+    ui.add_head_html(
+        f'<link rel="stylesheet" href="{tours.STATIC_URL}/tour.css?v={_TOUR_V}">'
+        f'<script src="{tours.STATIC_URL}/tour.js?v={_TOUR_V}"></script>')
+    ui.add_body_html(
+        f"<script>window.NSTour && NSTour.boot({json.dumps(active)});</script>")
+
+
+def _tour_button(active: str) -> None:
+    """The header's Play tour button, on a page that has a tour. The click is
+    handled in the browser, so it is the click that lets the narration play."""
+    if not tours.tour_for(active):
+        return
+    btn = ui.button(icon="play_circle").props(
+        'flat round dense color=white size=sm title="Play a narrated tour of this page" '
+        'aria-label="Play a narrated tour of this page"').on(
+        "click", js_handler=f"() => NSTour.start({json.dumps(active)})")
+    tour_mark(btn, tours.CLOSING_KEY)
+
+
 def build(active: str, *, owner: OwnerHooks | None,
           site_links: Sequence[tuple[str, str]] = ()) -> None:
     """The rail, the header and the group tab strip for the page at ``active``.
@@ -1187,6 +1237,8 @@ def build(active: str, *, owner: OwnerHooks | None,
               .classes("nav-drawer" + (" nav-pinned" if _pinned else ""))
               .props(f"behavior=default breakpoint={theme.FRAME_PHONE_PX} "
                      f"show-if-above width={drawer_width(_pinned)}"))
+    tour_mark(drawer, "menu")
+    _mount_tour(active)
     with drawer:
         # flex-nowrap is load-bearing, and its absence was a LATENT bug this
         # redesign's section gaps finally tripped. NiceGUI's column wraps, and
@@ -1276,9 +1328,10 @@ def build(active: str, *, owner: OwnerHooks | None,
                 # pin to set, and the rail stays the unpinned icon rail. On a
                 # phone the logo cannot also open the menu, so a menu button,
                 # drawn only while the drawer is in mobile mode, does.
-                ui.button(icon="menu",
-                          on_click=lambda: _open_phone_menu(drawer)).props(
-                    "flat round dense color=white size=sm").classes("ns-phone-only")
+                tour_mark(ui.button(icon="menu",
+                                    on_click=lambda: _open_phone_menu(drawer)).props(
+                    "flat round dense color=white size=sm").classes("ns-phone-only"),
+                          "menu")
                 if _mark:
                     with ui.link(target=_site_url()).classes(
                             "brand-mark-btn no-underline"):
@@ -1299,7 +1352,7 @@ def build(active: str, *, owner: OwnerHooks | None,
             ui.html(brand_lockup_html(mark=False)).classes("ns-phone-hide")
             ui.element("div").classes(
                 "ns-phone-hide w-px h-[22px] bg-white/[0.09] mx-1 flex-none")
-            with ui.row().classes("items-center gap-2 no-wrap"):
+            with tour_mark(ui.row().classes("items-center gap-2 no-wrap"), "trail"):
                 _trail = breadcrumb_trail(active)
                 _last_crumb = None
                 for _i, _crumb in enumerate(_trail):
@@ -1332,9 +1385,11 @@ def build(active: str, *, owner: OwnerHooks | None,
         # notification bell are deliberately not ported — see the design doc's
         # "Rejected" section.
         with ui.row().classes("items-center gap-3 no-wrap"):
-            with ui.element("div").classes("ns-phone-hide"):
-                session_clock.mount()
-            mount_market_pill()
+            _tour_button(active)
+            with tour_mark(ui.row().classes("items-center gap-3 no-wrap"), "market"):
+                with ui.element("div").classes("ns-phone-hide"):
+                    session_clock.mount()
+                mount_market_pill()
 
     # Sub-menu TAB STRIP (2026-07-11): the active group's child pages as
     # folder-style tabs across the top of the page (.compact-tabs in _NAV_CSS).

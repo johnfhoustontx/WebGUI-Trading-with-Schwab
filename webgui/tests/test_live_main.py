@@ -307,6 +307,13 @@ def test_the_published_static_tree_holds_only_bundled_assets():
         rel = p.relative_to(shell._STATIC_DIR).as_posix()
         if rel.startswith("fonts/OFL-") and p.suffix == ".txt":
             return True
+        # The page tours (webgui/tours.py): the player, its manifest (the
+        # narration text, already public on every page) and the recorded clips.
+        # Named exactly, so the exception cannot widen into a general .js/.json.
+        if rel in ("tour/tour.js", "tour/manifest.json"):
+            return True
+        if rel.startswith("tour/audio/") and p.suffix == ".mp3":
+            return True
         return p.suffix.lower() in allowed
 
     offenders = [p.relative_to(shell._STATIC_DIR).as_posix()

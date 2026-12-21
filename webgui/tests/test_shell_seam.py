@@ -485,6 +485,9 @@ _FRAME_IMPORTS = {
     # The pill's next time (2026-12-06): the one clock format. Already loaded
     # through pages.session_clock, so it costs the public process nothing.
     "pages.fmt",
+    # The page tours (2026-12-20): pure data plus hashlib/urllib, no bus, no
+    # settings, no network (tests/test_tours.py pins its import list).
+    "tours",
 }
 
 

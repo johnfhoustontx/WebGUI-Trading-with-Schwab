@@ -23,6 +23,7 @@ from dataclasses import dataclass
 import frame
 import screen_names
 import shell
+import tours
 from nicegui import ui
 
 from pages import ui_kit as kit
@@ -418,6 +419,9 @@ def _page_card(page: PageGuide, href: str) -> None:
     with kit.card(classes="w-full"):
         with ui.row().classes("w-full items-center gap-3 no-wrap"):
             kit.section_title(screen_names.name(page.route), level=2).classes("grow")
+            if tours.tour_for(page.route):
+                kit.link("Watch the tour", tours.tour_href(page.route, href)).classes(
+                    "text-sm shrink-0")
             kit.link("Open this page", href).classes("text-sm shrink-0")
         ui.label(menu_path(page.route)).classes(f"text-[12px] {theme.MUTED}")
         ui.label(page.what).classes(f"text-sm {theme.LABEL} leading-relaxed")

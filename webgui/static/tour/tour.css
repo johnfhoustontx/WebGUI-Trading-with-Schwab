@@ -1,0 +1,41 @@
+/* Narrated page tours: the dimmed page, the spotlight, the caption card. */
+.ns-tour { position: fixed; inset: 0; z-index: 7000; }
+.ns-tour-shade { position: absolute; inset: 0; background: transparent; }
+.ns-tour-spot {
+  position: fixed; border-radius: 12px; pointer-events: none;
+  box-shadow: 0 0 0 2px var(--q-primary, #6b86ff),
+              0 0 22px 4px color-mix(in srgb, var(--q-primary, #6b86ff) 45%, transparent),
+              0 0 0 200vmax rgba(4, 7, 16, .74);
+}
+/* Glide only when the tour moves to a new step; while the page scrolls the
+   spotlight and card follow their target exactly. */
+.ns-tour-moving .ns-tour-spot {
+  transition: top .45s ease, left .45s ease, width .45s ease, height .45s ease; }
+.ns-tour-moving .ns-tour-card { transition: top .45s ease, left .45s ease; }
+.ns-tour-spot.ns-tour-nospot { width: 0 !important; height: 0 !important;
+  top: 50% !important; left: 50% !important; }
+.ns-tour-card {
+  position: fixed; width: 460px; max-width: 100vw; box-sizing: border-box;
+  background: #121a2e; color: #e8ecf7; border: 1px solid rgba(255,255,255,.12);
+  border-radius: 12px; padding: 14px 16px 12px; box-shadow: 0 12px 40px rgba(0,0,0,.5);
+  font-size: 15px; line-height: 1.5;
+}
+.ns-tour:has(.ns-tour-offer) .ns-tour-shade { background: rgba(4, 7, 16, .6); }
+.ns-tour-title { font-weight: 600; font-size: 16px; margin-bottom: 4px; }
+.ns-tour-text { margin-bottom: 12px; }
+.ns-tour-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.ns-tour-count { color: #8d99b8; font-size: 12px; margin-right: auto; }
+.ns-tour-btn {
+  background: rgba(255,255,255,.06); color: #e8ecf7; border: 1px solid rgba(255,255,255,.14);
+  border-radius: 8px; padding: 5px 11px; font: inherit; font-size: 13px; cursor: pointer;
+}
+.ns-tour-btn:hover:not(:disabled) { background: rgba(255,255,255,.12); }
+.ns-tour-btn:disabled { opacity: .35; cursor: default; }
+.ns-tour-btn:focus-visible { outline: 2px solid var(--q-primary, #6b86ff); outline-offset: 1px; }
+.ns-tour-main { background: var(--q-primary, #6b86ff); border-color: transparent; color: #0b1024;
+  font-weight: 600; }
+.ns-tour-main:hover:not(:disabled) { background: var(--q-primary, #6b86ff); filter: brightness(1.1); }
+.ns-tour-icon { padding: 5px 8px; }
+@media (prefers-reduced-motion: reduce) {
+  .ns-tour-moving .ns-tour-spot, .ns-tour-moving .ns-tour-card { transition: none; }
+}

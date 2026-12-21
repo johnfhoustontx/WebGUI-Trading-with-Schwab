@@ -229,8 +229,10 @@ def test_the_logo_goes_home_on_the_public_origin(published):
     assert home, "the logo must link to the site's Home"
     assert any('class="brand-mark"' in str(c._props.get("innerHTML", ""))
                for h in home for c in h.descendants())
-    # The one button is the phone-only menu button (Task 4): no pin control.
-    buttons = [e for e in made if isinstance(e, ui.button)]
+    # The one button besides Play tour (the Desk has a tour) is the phone-only
+    # menu button (Task 4): no pin control.
+    buttons = [e for e in made if isinstance(e, ui.button)
+               and e._props.get("icon") != "play_circle"]
     assert [b._props.get("icon") for b in buttons] == ["menu"]
     assert "ns-phone-only" in buttons[0].classes
     assert frame.nav_pin_tooltip() not in _texts(made)
@@ -507,10 +509,19 @@ def test_the_logo_sends_the_browsers_answer_with_the_click():
 
 def test_the_public_frame_has_a_phone_menu_button(published):
     from nicegui import ui
-    buttons = [e for e in _built("/desk") if isinstance(e, ui.button)]
+    buttons = [e for e in _built("/desk") if isinstance(e, ui.button)
+               and e._props.get("icon") != "play_circle"]     # the Play tour button
     assert len(buttons) == 1
     assert buttons[0]._props.get("icon") == "menu"
     assert "ns-phone-only" in buttons[0].classes
+
+
+def test_the_play_tour_button_shows_only_where_a_tour_exists(published):
+    from nicegui import ui
+    icons = lambda r: [e._props.get("icon") for e in _built(r)  # noqa: E731
+                       if isinstance(e, ui.button)]
+    assert "play_circle" in icons("/desk")
+    assert "play_circle" not in icons("/guide")
 
 
 # --- the group strips a published page used to draw itself ---------------------

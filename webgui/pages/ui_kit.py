@@ -26,6 +26,7 @@ from nicegui import run, ui
 
 import bus_client
 import shell
+import tours as _tours
 from pages import busy as _busy
 from pages import fmt as _fmt
 from pages.options import theme as _t
@@ -903,6 +904,12 @@ LINK = f"{_t.LINK} cursor-pointer"
 def link(text, href, *, new_tab=False):
     """A text link in the app's one link colour."""
     return ui.link(text, href, new_tab=new_tab).classes(LINK)
+
+
+def tour_mark(element, key):
+    """Mark ``element`` as the part a page tour points at (``webgui/tours.py``).
+    Invisible; returns the element so it can wrap a builder call in place."""
+    return _tours.tour_mark(element, key)
 
 
 def card(*, classes=""):

@@ -3149,7 +3149,7 @@ BOARD_HEADS = ("SCORE", "SYMBOL", "WHY IT'S HOT", "ATM IV", "NET PREMIUM",
 FLOW_HEADS = ("TIME", "SYMBOL", "WHAT TRADED", "ALERT TYPE")
 
 
-def _panel(title, use_line=""):
+def _panel(title, use_line="", tour=None):
     """An app card with a titled head; returns the BODY container.
 
     The head is built ONCE and the body is what each painter clears, so a
@@ -3170,7 +3170,9 @@ def _panel(title, use_line=""):
     # ``CARD``'s own px-4 py-3.5 replaces the page's px-4 pt-4 pb-4, so the
     # HORIZONTAL padding — the half ``panel_scroll.PANEL_PAD_PX`` is spent
     # against — is unchanged at 16px a side.
-    with ui.column().classes(f"{CARD} w-full gap-2"):
+    with ui.column().classes(f"{CARD} w-full gap-2") as card:
+        if tour:
+            kit.tour_mark(card, tour)
         with ui.column().classes(f"w-full gap-1 border-b {_RULE} pb-2"):
             with ui.row().classes(
                     "items-baseline justify-between w-full gap-4"):
@@ -3577,6 +3579,7 @@ def render():
         # the Market read and the Market report as dialogs; the Desk still
         # commands nothing — it reads eleven views on one batched poll.
         head = kit.header(screen_names.name("/desk"), view=HEADER_VIEW, stale=True)
+        kit.tour_mark(head.row, "desk-header")
         with head.actions:
             # Feed freshness sits beside the Updated stamp: both answer "is
             # what I am looking at current". The dot alone (by request,
@@ -3646,7 +3649,8 @@ def render():
         #
         # The strip is a plain row, not a card of its own: four cards inside
         # a fifth would be a frame around frames.
-        with ui.row().classes("w-full items-stretch gap-4 flex-wrap"):
+        with kit.tour_mark(ui.row().classes("w-full items-stretch gap-4 flex-wrap"),
+                           "desk-gauges"):
             # Three gauges (``shared.desk_gauges``): Sentiment, Trend and
             # Momentum, all the same size, then the Regime panels
             # (``pages.regime_strip``). Built with NO READING, which is what
@@ -3665,7 +3669,8 @@ def render():
         # are per-symbol, and this is the one band saying which PARTS the
         # composite above is made of. Full width and one tile tall — eleven
         # chips is a row, not a panel.
-        with ui.column().classes(f"{_TILE} w-full gap-[8px]"):
+        with kit.tour_mark(ui.column().classes(f"{_TILE} w-full gap-[8px]"),
+                           "desk-bullbear"):
             with ui.row().classes("items-baseline w-full gap-4 flex-wrap"):
                 ui.label("BULL / BEAR MAP").classes(_STRIP_EYEBROW)
                 # The count line, not a verdict — and it is the MAP's sentence,
@@ -3739,14 +3744,14 @@ def render():
                 "grid grid-cols-2 gap-5 w-full items-stretch"):
             # All four heads come from ``PANEL_HEADS`` — one copy, with the
             # row caps still interpolated rather than written down.
-            dealer_body, _ = _panel(*PANEL_HEADS["dealer"])
+            dealer_body, _ = _panel(*PANEL_HEADS["dealer"], tour="desk-dealer")
             # Only the board uses its head slot today - the Opportunity Board's
             # Buy / Neutral / Sell counts, quoted from that page's own summary.
-            board_body, board_signals = _panel(*PANEL_HEADS["board"])
-            flow_body, _ = _panel(*PANEL_HEADS["flow"])
+            board_body, board_signals = _panel(*PANEL_HEADS["board"], tour="desk-board")
+            flow_body, _ = _panel(*PANEL_HEADS["flow"], tour="desk-flow")
             # Headlines, beside Flow alerts: what is trading, then what is
             # being said about it. No grid - one flex line per story.
-            news_body, _ = _panel(*PANEL_HEADS["news"])
+            news_body, _ = _panel(*PANEL_HEADS["news"], tour="desk-news")
 
     # ── painters ─────────────────────────────────────────────────────────────
     def _view(name):

@@ -1,0 +1,64 @@
+{
+ "voice": "en-US-AriaNeural",
+ "rate": "+0%",
+ "tours": {
+  "/desk": [
+   {
+    "key": "menu",
+    "text": "This is the menu. Every page on the site is listed here, grouped under headings such as Markets and Strategy. Point at it to see the page names, or on a phone, tap the menu button at the top left.",
+    "clip": "3bd3d907668e08b9.mp3"
+   },
+   {
+    "key": "trail",
+    "text": "Up here, the page trail shows where you are in the menu, so you always know which page you're looking at.",
+    "clip": "179b0497bbbd56df.mp3"
+   },
+   {
+    "key": "market",
+    "text": "On the right, the market status tells you whether the stock market is open or closed, and how long until it next opens or closes. All times on this site are Central time.",
+    "clip": "95362aaf18ec6902.mp3"
+   },
+   {
+    "key": "desk-header",
+    "text": "This is the Desk, the home page, and the best place to start each day. The Updated time shows how fresh the numbers are. Market read opens a short summary of what the market is doing right now, and Trade idea shows the system's latest idea when it has one. Once the day's written report is out, a Market report button appears here too.",
+    "clip": "b501d9e35c7a2cbb.mp3"
+   },
+   {
+    "key": "desk-gauges",
+    "text": "These dials are a quick read on the whole market. Sentiment shows whether the overall mood is bullish or bearish. Trend shows which way prices have been heading, and Momentum shows whether that move is speeding up or slowing down. The Regime boxes on the right name the kind of market we're in, such as calm, choppy or trending. Click any of them to open the full sentiment page.",
+    "clip": "707749bb84d243bf.mp3"
+   },
+   {
+    "key": "desk-bullbear",
+    "text": "The Bull and Bear map splits the market into its sectors, such as technology, energy and banks. Each chip shows whether that sector leans bullish or bearish, so you can see which parts of the market are driving the mood above. Click it to open the full map.",
+    "clip": "c7dd9fb1b5cbd4af.mp3"
+   },
+   {
+    "key": "desk-dealer",
+    "text": "Dealer positioning shows how the big options dealers are placed in the main stock indexes. Above a level called the flip, dealers tend to calm price moves down. Below it, they tend to make moves bigger. The ceiling and floor are prices where dealers are likely to push back. Click a row for the full chart.",
+    "clip": "2973df8529a50413.mp3"
+   },
+   {
+    "key": "desk-board",
+    "text": "The Opportunity board lists the stocks the system finds most interesting right now, each marked buy, neutral or sell. Think of it as where to start looking, not as a list of trades to make.",
+    "clip": "5707af00f6272c51.mp3"
+   },
+   {
+    "key": "desk-flow",
+    "text": "Flow alerts show the newest unusually large options trades: which stock, calls or puts, and how big. Big, unusual trades can be an early clue to what traders expect next.",
+    "clip": "cf7b586972e56bca.mp3"
+   },
+   {
+    "key": "desk-news",
+    "text": "Headlines shows the latest market news. Click a story to read the original article.",
+    "clip": "bfc7a146baa12a76.mp3"
+   },
+   {
+    "key": "tour-button",
+    "text": "That's the Desk. You can replay this tour at any time with this button, and every other page has a tour of its own.",
+    "clip": "ca1687948845cbc2.mp3"
+   }
+  ]
+ },
+ "query": {}
+}
