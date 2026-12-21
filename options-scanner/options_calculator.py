@@ -152,6 +152,11 @@ def bs_price(S, K, T, r, sigma, option_type, q=0.0):
             return max(S - K, 0.0)
         else:
             return max(K - S, 0.0)
+    if S <= 0:
+        # The S -> 0+ limit: a call is worthless, a put is the discounted
+        # strike. log(S / K) is undefined here, and a grid that scans from zero
+        # (a net short put) reaches it with time left on a later leg.
+        return 0.0 if option_type == "call" else K * math.exp(-r * T)
 
     d1, d2 = _d1_d2(S, K, T, r, sigma, q)
     carry = math.exp(-q * T)            # exactly 1.0 at q = 0

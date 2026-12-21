@@ -77,3 +77,33 @@ def test_calc_spread_pnl_price_rows_none_keeps_step_gen():
     rows = oc.calc_spread_pnl(legs, 100, 0.2, 0.045, [None], (95, 105),
                               date(2026, 7, 17), eval_times=[0.05])
     assert len(rows) >= 3 and all("price" in r for r in rows)
+
+
+def test_bs_price_at_a_zero_underlying_is_the_limit_not_a_domain_error():
+    # S = 0 is the limit of S -> 0+: a call is worth nothing, a put its
+    # discounted strike. It used to take log(0 / K) and raise.
+    import math
+    assert oc.bs_price(0.0, 140, 0.1, 0.045, 0.47, "call") == 0.0
+    put = oc.bs_price(0.0, 140, 0.1, 0.045, 0.47, "put")
+    assert math.isclose(put, 140 * math.exp(-0.045 * 0.1))
+    assert math.isclose(put, oc.bs_price(1e-9, 140, 0.1, 0.045, 0.47, "put"),
+                        rel_tol=1e-9)
+
+
+def test_a_two_expiry_net_short_put_set_summarises():
+    # The 2026-10-28 dead letter: a net short put scans the grid from zero, and
+    # the later-dated legs still have time there. The summary raised
+    # "math domain error" and the Calculator got no answer.
+    front, back = date.today() + timedelta(days=10), date.today() + timedelta(days=15)
+    legs = [
+        {"strike": 145.0, "premium": 3.18, "option_type": "call", "side": "short",
+         "qty": 1, "expiry": front.isoformat()},
+        {"strike": 145.0, "premium": 3.18, "option_type": "call", "side": "long",
+         "qty": 1, "expiry": front.isoformat()},
+        {"strike": 140.0, "premium": 1.36, "option_type": "put", "side": "short",
+         "qty": 1, "expiry": back.isoformat()},
+        {"strike": 138.0, "premium": 7.78, "option_type": "call", "side": "long",
+         "qty": 1, "expiry": back.isoformat()},
+    ]
+    summary = oc.calc_summary_generic(legs, 144.82, iv=0.4747)
+    assert summary["max_loss"] is not None
