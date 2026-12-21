@@ -128,6 +128,14 @@ def _outcomes(db, where="1=1", args=()):
         conn.close()
 
 
+@pytest.fixture(autouse=True)
+def _three_symbol_universe(monkeypatch):
+    # These tests seed bars, chains and studies for $SPX, SPY and QQQ only:
+    # pin the called symbols to those three whatever config/scalp.toml ships
+    # (it also calls /ES and /NQ).
+    monkeypatch.setattr(scalp_config, "symbols", lambda: ["$SPX", "SPY", "QQQ"])
+
+
 @pytest.fixture
 def db(tmp_path):
     return tmp_path / "scalp.db"

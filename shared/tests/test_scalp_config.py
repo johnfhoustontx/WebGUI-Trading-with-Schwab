@@ -38,10 +38,13 @@ def test_defaults_when_file_missing(monkeypatch, tmp_path):
     assert sc.strike_step("$SPX") == 5
     assert sc.strike_step("SPY") == 1
     assert sc.strike_step("QQQ") == 1
+    assert (sc.width("/ES"), sc.width("/NQ")) == (5, 10)
+    assert (sc.strike_step("/ES"), sc.strike_step("/NQ")) == (5, 10)
+    assert sc.inputs_for("/ES")["futures"] == "/ES" and sc.inputs_for("/NQ")["vol"] == "$VXN"
     assert sc.iv_scale() == 1.0
     assert sc.iv_scales() == [0.8, 1.0, 1.25, 1.5]
     assert sc.buckets() == [0.4, 0.7]
-    assert sc.symbols() == ["$SPX", "SPY", "QQQ"]
+    assert sc.symbols() == ["$SPX", "SPY", "QQQ", "/ES", "/NQ"]
 
 
 def test_the_shipped_file_matches_the_defaults():
@@ -52,7 +55,7 @@ def test_the_shipped_file_matches_the_defaults():
             sc.buckets()) == (0.05, 0.1, 0.03, [0.4, 0.7])
     assert (sc.iv_scales(), sc.min_samples(), sc.scorecard_days(),
             sc.news_items()) == ([0.8, 1.0, 1.25, 1.5], 20, 20, 5)
-    assert sc.symbols() == ["$SPX", "SPY", "QQQ"]
+    assert sc.symbols() == ["$SPX", "SPY", "QQQ", "/ES", "/NQ"]
     # the big ten follow the original thirteen (intraday calls read their bars)
     assert sc.bar_symbols() == ["$SPX", "SPY", "QQQ", "/ES", "/NQ", "IGV", "SMH",
                                 "EWY", "XLE", "XLK", "XLV", "$VIX", "$VXN",
@@ -200,7 +203,7 @@ def test_an_unknown_symbol_reads_as_the_spy_like_default(monkeypatch):
 
 def test_an_empty_universe_is_the_default(monkeypatch):
     monkeypatch.setattr(sc, "load", lambda: {"universe": {"symbols": []}})
-    assert sc.symbols() == ["$SPX", "SPY", "QQQ"]
+    assert sc.symbols() == ["$SPX", "SPY", "QQQ", "/ES", "/NQ"]
 
 
 def test_symbols_are_cleaned_and_deduplicated(monkeypatch):

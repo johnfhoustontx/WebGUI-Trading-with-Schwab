@@ -125,7 +125,7 @@ def test_capture_all_one_failure_does_not_stop_the_others(tmp_path):
                          "QQQ": _Resp(200, _chain(480.2, range(450, 510),
                                                   symbol="QQQ"))})
     out = sc.capture_all(day=DAY, client=client, db_path=db)
-    assert list(out) == ["$SPX", "SPY", "QQQ"]
+    assert list(out) == ["$SPX", "SPY", "QQQ", "/ES", "/NQ"]
     assert out["SPY"] is None and out["$SPX"] and out["QQQ"]
     assert st.chain_slice(DAY, "$SPX", db_path=db) is not None
     assert st.chain_slice(DAY, "SPY", db_path=db) is None

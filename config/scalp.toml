@@ -12,7 +12,7 @@
 
 [universe]
 # The symbols the page calls. Each needs entries in the tables below.
-symbols = ["$SPX", "SPY", "QQQ"]
+symbols = ["$SPX", "SPY", "QQQ", "/ES", "/NQ"]
 
 [bars]
 # Every symbol whose bars are stored: the symbols above, the inputs they read
@@ -26,12 +26,16 @@ symbols = ["$SPX", "SPY", "QQQ", "/ES", "/NQ", "IGV", "SMH", "EWY", "XLE", "XLK"
 "$SPX" = 5
 SPY = 1
 QQQ = 1
+"/ES" = 5
+"/NQ" = 10
 
 [width]
 # Credit-spread width in dollars (the exit rule's alternative leg).
 "$SPX" = 5
 SPY = 1
 QQQ = 1
+"/ES" = 5
+"/NQ" = 10
 
 [inputs."$SPX"]
 # What the direction call reads for this symbol: the overnight futures, the
@@ -46,6 +50,19 @@ etfs = ["XLE", "XLK", "XLV"]
 vol = "$VIX"
 
 [inputs.QQQ]
+futures = "/NQ"
+etfs = ["IGV", "SMH", "EWY", "XLK"]
+vol = "$VXN"
+
+[inputs."/ES"]
+# The futures are called on their own 0DTE options, whose chain the proxy serves
+# from tastytrade (config/feeds.toml: mode shadow or on, [futures] gamma not off).
+# Its "overnight futures" input is its own overnight move.
+futures = "/ES"
+etfs = ["XLE", "XLK", "XLV"]
+vol = "$VIX"
+
+[inputs."/NQ"]
 futures = "/NQ"
 etfs = ["IGV", "SMH", "EWY", "XLK"]
 vol = "$VXN"

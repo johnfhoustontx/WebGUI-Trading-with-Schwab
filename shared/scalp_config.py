@@ -34,15 +34,17 @@ _BUCKETS = [0.4, 0.7]
 _IV_SCALES = [0.8, 1.0, 1.25, 1.5]
 
 DEFAULTS = {
-    "universe": {"symbols": ["$SPX", "SPY", "QQQ"]},
+    "universe": {"symbols": ["$SPX", "SPY", "QQQ", "/ES", "/NQ"]},
     "bars": {"symbols": ["$SPX", "SPY", "QQQ", "/ES", "/NQ", "IGV", "SMH", "EWY",
                          "XLE", "XLK", "XLV", "$VIX", "$VXN"]},
-    "strike_step": {"$SPX": 5, "SPY": 1, "QQQ": 1},
-    "width": {"$SPX": 5, "SPY": 1, "QQQ": 1},
+    "strike_step": {"$SPX": 5, "SPY": 1, "QQQ": 1, "/ES": 5, "/NQ": 10},
+    "width": {"$SPX": 5, "SPY": 1, "QQQ": 1, "/ES": 5, "/NQ": 10},
     "inputs": {
         "$SPX": {"futures": "/ES", "etfs": ["XLE", "XLK", "XLV"], "vol": "$VIX"},
         "SPY": {"futures": "/ES", "etfs": ["XLE", "XLK", "XLV"], "vol": "$VIX"},
         "QQQ": {"futures": "/NQ", "etfs": ["IGV", "SMH", "EWY", "XLK"], "vol": "$VXN"},
+        "/ES": {"futures": "/ES", "etfs": ["XLE", "XLK", "XLV"], "vol": "$VIX"},
+        "/NQ": {"futures": "/NQ", "etfs": ["IGV", "SMH", "EWY", "XLK"], "vol": "$VXN"},
     },
     "trade": {"otm_steps": 0, "target_pct": 50, "stop_pct": 50, "time_stop_min": 60,
               "iv_scale": 1.0, "min_premium": 0.05, "chain_strikes": 10},
