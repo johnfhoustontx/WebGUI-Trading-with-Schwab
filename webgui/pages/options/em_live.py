@@ -119,10 +119,10 @@ def render():
     }
 
     with kit.page():
-        kit.header(TITLE)
+        kit.tour_mark(kit.header(TITLE).row, "expected-move-header")
         ui.label(intro_text(window)).classes(f"text-sm {_t.MUTED}")
         _after_hours.mount(WINDOW, window)
-        with kit.control_bar():
+        with kit.tour_mark(kit.control_bar(), "expected-move-controls"):
             symbol_in = kit.symbol_field(value=DEFAULT_SYMBOL, on_load=lambda: _load())
             expiry_sel = kit.select_field("Expiry", {}, with_input=True, width="w-56")
             strike_sel = kit.select_field("Strike (optional)", {}, with_input=True,
@@ -133,7 +133,7 @@ def render():
             draw_btn = kit.button("Draw", kind="primary", icon="show_chart")
         status = kit.status_line(LOAD_PROMPT)
         summary_lbl = ui.label("").classes(f"text-sm {_t.MUTED}")
-        chart_box = ui.element("div").classes("w-full")
+        chart_box = kit.tour_mark(ui.element("div").classes("w-full"), "expected-move-chart")
         with chart_box:
             chart = ui.highchart(_em.expected_move_figure({}), type="stockChart",
                                  extras=["stock"]).classes("w-full")

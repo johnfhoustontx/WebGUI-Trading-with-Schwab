@@ -391,30 +391,39 @@ def render():
         status = kit.status_line()
         with ui.row().classes("w-full no-wrap gap-4 items-start"):
             box = kit.region("Refreshing the signals…", classes="flex-grow min-w-0")
+            kit.tour_mark(box.outer, "captured-table")
             with box.content:
                 table = kit.table(captured_columns(), numeric=_NUMERIC,
                                   decimals=("credit", "max_loss") + exit_columns.DECIMALS)
                 # The day footer sits UNDER the table but inside the region, so
                 # a reprice's spinner covers it too - its figures are as stale
                 # as the marks above them while a reprice runs.
-                foot = ui.row().classes(
+                foot = kit.tour_mark(ui.row().classes(
                     "w-full flex-wrap items-start gap-x-10 gap-y-2 px-2 pt-2 mt-1 "
-                    f"border-t border-[{THEME['palette']['card_border']}]")
+                    f"border-t border-[{THEME['palette']['card_border']}]"),
+                    "captured-footer")
             detail_panel = detail.render()
+            # The handle is not an element; its column is the actions row's parent.
+            kit.tour_mark(detail_panel.actions.parent_slot.parent, "captured-detail")
 
         # Tracked structures: measured, never traded. Read-only on purpose - a
         # row here has no Close, no Paper and no detail panel.
         kit.section_title("Tracked structures")
         ui.label(tracked_view.EXPLAINER).classes(f"text-xs {MUTED}")
         tracked_status = kit.status_line()
-        tracked_open = kit.table(tracked_view.open_columns(),
-                                 numeric=tracked_view.OPEN_NUMERIC)
-        tracked_open_empty = kit.empty(tracked_view.EMPTY_OPEN)
+        tracked_open = kit.tour_mark(kit.table(tracked_view.open_columns(),
+                                               numeric=tracked_view.OPEN_NUMERIC),
+                                     "captured-tracked")
+        # The same mark on the empty line: the tour shows whichever is visible.
+        tracked_open_empty = kit.tour_mark(kit.empty(tracked_view.EMPTY_OPEN),
+                                           "captured-tracked")
         tracked_today = ui.column().classes("w-full gap-0.5")
         kit.section_title("Tracked results by structure")
-        tracked_results = kit.table(tracked_view.result_columns(),
-                                    numeric=tracked_view.RESULT_NUMERIC)
-        tracked_results_empty = kit.empty(tracked_view.EMPTY_RESULTS)
+        tracked_results = kit.tour_mark(kit.table(tracked_view.result_columns(),
+                                                  numeric=tracked_view.RESULT_NUMERIC),
+                                        "captured-results")
+        tracked_results_empty = kit.tour_mark(kit.empty(tracked_view.EMPTY_RESULTS),
+                                              "captured-results")
 
     _NOTES_SLOT = r'''
       <q-td :props="props">

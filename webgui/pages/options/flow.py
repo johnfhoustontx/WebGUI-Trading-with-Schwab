@@ -910,7 +910,7 @@ def render():
     hiding = _shell.hides_non_public()
     with kit.page():
         kit.header(screen_names.name("/options/flow"), view=VIEW)
-        with kit.control_bar():
+        with kit.tour_mark(kit.control_bar(), "flow-filters"):
             symbol_sel = kit.select_field("Symbol", ["All"], value="All", width="w-40")
             # One chip per alert type, each carrying today's count — the
             # Strategy Finder's filter row. It replaced a multi-select whose
@@ -926,11 +926,12 @@ def render():
         # Today's alerts arrive as one payload; until it lands an empty table
         # reads as "a quiet session" rather than "not loaded yet".
         region = kit.region("Loading today's alerts…")
+        kit.tour_mark(region.outer, "flow-table")
         with region.content:
             table = kit.table(flow_columns(), numeric=("share",))
         # The previous session's flagged contracts and what their open interest
         # did overnight. Empty (and so invisible) until the service publishes it.
-        follow_box = ui.column().classes("w-full gap-2")
+        follow_box = kit.tour_mark(ui.column().classes("w-full gap-2"), "flow-followup")
     table.add_slot("body-cell-symbol", gamma_symbol_slot(linked))
     table.add_slot("body-cell-side", _TONE_SLOT)
     table.add_slot("body-cell-text", _TONE_SLOT)

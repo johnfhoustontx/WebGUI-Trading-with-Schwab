@@ -127,7 +127,8 @@ def render():
                 # survives wrap. A grid with real borders orphans a rule when a
                 # panel reflows.
                 with ui.row().classes("w-full flex-wrap gap-px mb-9"):
-                    with ui.column().classes(f"{_PANEL} gap-2.5"):
+                    with kit.tour_mark(ui.column().classes(f"{_PANEL} gap-2.5"),
+                                       "rotation-verdict"):
                         with ui.row().classes("items-center no-wrap gap-3"):
                             regime_dot = ui.element("div").classes(
                                 f"w-[11px] h-[11px] rounded-full shrink-0 "
@@ -140,7 +141,8 @@ def render():
                             f"text-[15px] leading-[1.45] max-w-[34ch] "
                             f"{theme.LABEL}")
 
-                    with ui.column().classes(f"{_PANEL} gap-4"):
+                    with kit.tour_mark(ui.column().classes(f"{_PANEL} gap-4"),
+                                       "rotation-gauge"):
                         with ui.row().classes(
                                 "items-baseline w-full no-wrap gap-3.5 "
                                 "justify-between"):
@@ -156,7 +158,8 @@ def render():
                         axis_box = ui.row().classes(
                             "items-center justify-between w-full no-wrap")
 
-                    with ui.column().classes(f"{_PANEL} gap-2.5"):
+                    with kit.tour_mark(ui.column().classes(f"{_PANEL} gap-2.5"),
+                                       "rotation-spread"):
                         ui.label("Spread").classes(_FIELD)
                         with ui.row().classes("items-baseline no-wrap gap-3"):
                             spread_lbl = ui.label("—").classes(
@@ -177,12 +180,13 @@ def render():
                     ui.label("Segment width = share of index").classes(
                         f"{theme.MUTED} text-[10px] tracking-[.12em] "
                         "uppercase leading-none")
-                band_box = ui.row().classes("w-full no-wrap gap-1.5 mb-2.5")
+                band_box = kit.tour_mark(ui.row().classes("w-full no-wrap gap-1.5 mb-2.5"),
+                                         "rotation-flow")
                 foot_box = ui.row().classes("w-full no-wrap gap-1.5 mb-11")
 
                 # ── quadrant panels ─────────────────────────────────────────
-                with ui.row().classes(
-                        "items-stretch w-full no-wrap gap-3.5"):
+                with kit.tour_mark(ui.row().classes(
+                        "items-stretch w-full no-wrap gap-3.5"), "rotation-quadrants"):
                     with ui.element("div").classes(
                             "flex items-center w-[22px] shrink-0"):
                         ui.label("RS-Momentum →").classes(

@@ -1041,8 +1041,8 @@ def render():
     _slot = _shell.subtab_slot()
 
     def _build_scan_tabs():
-        with ui.tabs().classes("compact-subtabs scan-tabs").props(
-                "dense no-caps inline-label align=left") as tabs:
+        with kit.tour_mark(ui.tabs().classes("compact-subtabs scan-tabs").props(
+                "dense no-caps inline-label align=left"), "signals-tabs") as tabs:
             t0 = ui.tab("0-DTE").classes(f"tab-0dte text-[{TAB_0DTE_COLOR}]")
             ts = ui.tab("Swing").classes(f"tab-swing text-[{TAB_SWING_COLOR}]")
             td = ui.tab("Directional").classes(f"tab-dir text-[{TAB_DIR_COLOR}]")
@@ -1100,6 +1100,7 @@ def render():
 
     with kit.page():
         head = kit.header(screen_names.name("/options/scanner"), view="options:scan", stale=True)
+        kit.tour_mark(head.row, "signals-header")
         with head.actions:
             # Quiet, and left of Run scan: it explains the tables rather than
             # changing them, so it must not read as the page's action.
@@ -1107,7 +1108,7 @@ def render():
             # Not built where it cannot work (see ``shell.may_enqueue``).
             scan_btn = (kit.button("Run scan", kind="primary", icon="play_arrow")
                         if _may_enqueue else None)
-        with ui.row().classes("w-full items-center gap-3"):
+        with kit.tour_mark(ui.row().classes("w-full items-center gap-3"), "signals-status"):
             status = kit.status_line()
             ui.space()
             clear_toggle = kit.switch("Only clear")
@@ -1123,6 +1124,7 @@ def render():
             # A rescan takes tens of seconds; the tables meanwhile show the
             # PREVIOUS scan, which is indistinguishable from a finished one.
             scan = kit.region("Scanning…", classes="flex-grow min-w-0")
+            kit.tour_mark(scan.outer, "signals-table")
             with scan.content:
                 scan_panels = ui.tab_panels(tabs, value=tab_0dte).classes(
                     "w-full scan-panels")
@@ -1135,7 +1137,9 @@ def render():
                         table_dir = _table(directional_columns())
             # Narrower than the 360px default so the compacted signal table has
             # room to show all columns without horizontal scroll.
-            detail_panel = detail.render(width=290, actions=not _public)
+            # A frame for the tour to point at (the panel is a shared builder).
+            with kit.tour_mark(ui.element("div").classes("shrink-0"), "signals-detail"):
+                detail_panel = detail.render(width=290, actions=not _public)
 
     # One table per tab, by the tab's name (the keys of ``ssx.TAB_LISTS`` and
     # of the build's ``tables``).

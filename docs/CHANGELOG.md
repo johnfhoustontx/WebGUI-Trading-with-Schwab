@@ -4,7 +4,38 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-20 (**redis 8.0.0 -> 8.2.1 and fakeredis 2.36.1 -> 2.41.0: the stream-cap tests now send what cmd:blog really carries.**)
+**Last updated:** 2026-12-20 (**Narrated page tours: every published page has a spotlight walkthrough with a recorded voice, on both origins.**)
+
+- **What it is.** A **Play tour** button in the top bar (left of the countdown)
+  on every page the live site publishes — 27 tours. The page dims, a spotlight
+  moves part by part, and a recorded narrator (edge-tts *Aria*, the Desk's alert
+  voice) explains each one; a caption card shows the words with Back / Pause /
+  Next / sound / close (arrows, Space, Esc). How to Use This App's page cards gain
+  a **Watch the tour** link (`?tour=1`), which offers the tour first because a
+  browser plays no sound before a click. Design: `docs/superpowers/specs/2026-12-20-page-tours-design.md`.
+- **How it is built.** Content in `webgui/tours.py` (pure data: a shared
+  opening, each page's steps, a closing step on the button). Parts carry an
+  invisible `data-tour` mark (`kit.tour_mark`); the player
+  (`webgui/static/tour/tour.js` + `tour.css`, linked by `frame._mount_tour`)
+  only points — it never clicks or types, fetches only its manifest and clips,
+  and skips a part the page is not showing. Positions use the visual viewport,
+  so a page wider than a phone still lands the card on screen. The Ticker tour
+  loads `?symbol=SPY` first (`tours.SAMPLE_QUERY`).
+- **Audio is static.** `tools/build_tour_audio.py` records one mp3 per distinct
+  line on the PC (160 clips, ~15 MB, keyed by a hash of voice + rate + text) and
+  writes `static/tour/manifest.json`; the public origin calls no speech service.
+  It needs **edge-tts ≥ 7.4.2**: Microsoft refused the pinned 7.2.8 with HTTP 403
+  on 2026-12-20, which probably also silences the private Desk's spoken alerts
+  (the lock was not changed here).
+- **Guards.** `tests/test_tours.py`: every published page has a tour, every step
+  is marked in page code, the manifest and clips match the words exactly (edit a
+  line without re-recording and it fails), the player cannot operate the page.
+  `test_live_main`'s static-tree guard admits exactly the tour files;
+  `test_shell_seam` admits `tours` to frame's imports.
+
+---
+
+**Prior —** 2026-12-20 (**redis 8.0.0 -> 8.2.1 and fakeredis 2.36.1 -> 2.41.0: the stream-cap tests now send what cmd:blog really carries.**)
 
 - **The upgrade.** `redis` 8.0.0 -> 8.2.1 in `requirements.txt` and the lock;
   `fakeredis` 2.36.1 -> 2.41.0 in the lock, floor raised to 2.41 (2.36 cannot

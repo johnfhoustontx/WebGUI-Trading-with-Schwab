@@ -158,7 +158,7 @@ def render():
         with ui.element("div").classes(
                 "w-full flex flex-col xl:flex-row gap-4 items-start"):
             with ui.column().classes("w-full min-w-0 xl:grow-[3] xl:basis-0 gap-3"):
-                with kit.control_bar():
+                with kit.tour_mark(kit.control_bar(), "rescue-controls"):
                     with kit.field("Strategy"):
                         strat = build_strategy_menu(
                             value="PCS", classes="w-52", boxed=True, caption=False,
@@ -175,10 +175,13 @@ def render():
                          "leg or paid for a long one.").classes(f"text-xs {MUTED}")
                 # The row layout's fields are fixed widths; on a narrow screen
                 # the table scrolls sideways rather than spilling off the page.
-                leg_box = ui.column().classes("gap-2 w-full overflow-x-auto")
+                leg_box = kit.tour_mark(ui.column().classes(
+                    "gap-2 w-full overflow-x-auto"), "rescue-legs")
                 compute_btn = kit.button("Compute rescue options", kind="primary",
                                          icon="healing", on_click=lambda: _compute())
-            with ui.column().classes("w-full min-w-0 xl:grow-[2] xl:basis-0 gap-2"):
+                kit.tour_mark(compute_btn, "rescue-compute")
+            with kit.tour_mark(ui.column().classes(
+                    "w-full min-w-0 xl:grow-[2] xl:basis-0 gap-2"), "rescue-advice"):
                 head = kit.section_title(EMPTY_ADVICE)
                 stamp = ui.label("").classes(f"text-xs {MUTED}")
                 advice = kit.region("Building the rescue menu…")

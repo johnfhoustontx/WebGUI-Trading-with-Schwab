@@ -247,7 +247,7 @@ def render():
     tile_refs: dict = {}
 
     with kit.page():
-        kit.header(TITLE)
+        kit.tour_mark(kit.header(TITLE).row, "simulator-header")
         ui.label(intro_text(window, _after_hours.state(_calc_live.WINDOW)[1])
                  ).classes(f"text-sm {_t.MUTED}")
         _after_hours.mount(_calc_live.WINDOW, window)
@@ -258,13 +258,15 @@ def render():
         panel = entry_panel.build_entry_panel(
             strategy_value=DEFAULT_STRATEGY, grid=False, stack=True,
             strategy_exclude=strategies.STOCK_STRATEGIES)
+        kit.tour_mark(panel.frame, "simulator-entry")
+        kit.tour_mark(panel.legs_box, "simulator-legs")
         with panel.legs_footer:
             shares_note = ui.label(SHARES_DROPPED).classes(
                 f"sim-shares-note text-xs {_t.MUTED}")
             shares_note.set_visibility(False)
             warn_box = ui.column().classes("gap-1 w-full")
 
-        with ui.column().classes(f"{_t.CARD} w-full gap-2"):
+        with kit.tour_mark(ui.column().classes(f"{_t.CARD} w-full gap-2"), "simulator-position"):
             ui.label("Position").classes(_t.EYEBROW)
             with ui.element("div").classes(
                     "grid grid-cols-2 md:grid-cols-4 gap-2 w-full"):
@@ -276,7 +278,7 @@ def render():
                         t_sub = ui.label(tile["sub"]).classes(f"{_t.MUTED} text-xs")
                     tile_refs[tile["key"]] = (t_lbl, t_val, t_sub)
 
-        with ui.column().classes(f"{_t.CARD} w-full min-w-0 gap-2"):
+        with kit.tour_mark(ui.column().classes(f"{_t.CARD} w-full min-w-0 gap-2"), "simulator-whatif"):
             kit.section_title("Price & Time")
             with ui.row().classes("items-center gap-4 w-full flex-wrap"):
                 ds_lbl = ui.label("Price change: 0%").tooltip(

@@ -155,6 +155,7 @@ class XFeedPage:
         # screen-wide plain-symbol rule (symbol_display) stays out of this page.
         with kit.page().classes(symbol_display.RAW_CLASS):
             head = kit.header(screen_names.name("/news/x"), view=self.v_latest)
+            kit.tour_mark(head.row, "x-feed-header")
             with head.actions, ui.row().classes("items-center gap-1.5 flex-nowrap"):
                 self.status_dot = ui.element("span").classes(xp.STATUS_DOT_BASE)
                 self.status = ui.label("").classes(_STATUS)
@@ -163,10 +164,12 @@ class XFeedPage:
                 with ui.column().classes(_LEFT):
                     if self._may_enqueue:
                         self._build_filters()
-                    with ui.row().classes("w-full items-center gap-2 flex-wrap sm:flex-nowrap"):
+                    with kit.tour_mark(ui.row().classes("w-full items-center gap-2 flex-wrap sm:flex-nowrap"),
+                                       "x-feed-trending"):
                         self.trend_box = ui.row().classes("items-center gap-2 flex-wrap min-w-0 flex-1")
                         self.count = ui.label("").classes(_COUNT)
                     self.region = kit.region("Loading the X feed…")
+                    kit.tour_mark(self.region.outer, "x-feed-posts")
                     self.more_row = ui.column().classes("w-full items-center gap-0")
                     with self.more_row:
                         if self._may_enqueue:
@@ -198,7 +201,7 @@ class XFeedPage:
         self.search.on_value_change(self._on_search)
 
     def _build_accounts(self):
-        with ui.column().classes(_CARD):
+        with kit.tour_mark(ui.column().classes(_CARD), "x-feed-accounts"):
             _l, self.acct_note, _x, body = xp.collapsible("Accounts")
             with body:
                 if self._may_enqueue:

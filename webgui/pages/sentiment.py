@@ -847,7 +847,8 @@ def render():
         # in, when the next read is due, a second feed's provenance, and the
         # proxy. This page's own freshness is the stamp's job and appears here
         # no longer — see ``_render_status``.
-        status_lbl = kit.status_line(_copy.WAITING_SENTIMENT)
+        status_lbl = kit.tour_mark(kit.status_line(_copy.WAITING_SENTIMENT),
+                                   "sentiment-status")
         overnight_strip.mount()     # 20:00 to the open; nothing on the website
 
         # ── Market Regime Console ───────────────────────────────────────────
@@ -864,6 +865,11 @@ def render():
         console_region = kit.region("Refreshing sentiment…")
         with console_region.content:
             console_root = console_page.render()
+        # The regime tile is mounted once (its column is the expander's
+        # parent); the three cards are rebuilt on every paint, so their tour
+        # marks go back on after each one (``_mark_cards``).
+        kit.tour_mark(console_root.regime["expansion"].parent_slot.parent,
+                      "sentiment-regime")
 
         # The two press-and-hold popups the console's cards point at. Everything
         # ELSE that used to sit here — the two Day/Week/Month rings, the 1x4
@@ -882,7 +888,8 @@ def render():
         # hold gesture, not page actions — the page's one action is Refresh, in
         # the header. ``kit.button`` returns the element, so ``with btn:`` still
         # mounts the menu inside it and the labels stay verbatim.
-        with ui.row().classes("w-full items-center gap-2"):
+        with kit.tour_mark(ui.row().classes("w-full items-center gap-2"),
+                           "sentiment-details"):
             with kit.button("Components", kind="quiet",
                             icon="table_view") as comp_btn:
                 with ui.menu().props("no-parent-event") as comp_menu:
@@ -906,6 +913,7 @@ def render():
         # 30-Day History composite chart + rolling/velocity/divergence text.
         with ui.expansion("Daily Sentiment & Trend", icon="show_chart",
                           value=True).classes("w-full") as daily_exp:
+            kit.tour_mark(daily_exp, "sentiment-daily")
             ui.label("Daily Market Sentiment").classes("text-subtitle2 q-mt-sm")
             # Plain chart (NOT a stockChart): a stockChart's chart.update()
             # throws in the stock module on every in-place update, freezing an
@@ -1152,11 +1160,24 @@ def render():
         state["regime_ver"] = regime_ver
         _read_cache()
         _apply()
+        _mark_cards()
         _refill_component_context()
         _render_status()
 
+    def _mark_cards():
+        """Put the tour marks back on the console's three cards, which every
+        paint rebuilds: Sentiment, Trend, Signals, in that order."""
+        cards = list(console_root.cards.default_slot.children) + [None] * 3
+        if cards[0] is not None:
+            kit.tour_mark(cards[0], "sentiment-mood")
+        if cards[1] is not None:
+            kit.tour_mark(cards[1], "sentiment-trend")
+        if cards[2] is not None:
+            kit.tour_mark(cards[2], "sentiment-signals")
+
     # Initial paint from the bus cache (graceful-empty if the service is cold).
     _apply()
+    _mark_cards()
     _refill_component_context()
     _render_status()
     # Fetch-free version-poll repaint: tracks the service's cache writes without

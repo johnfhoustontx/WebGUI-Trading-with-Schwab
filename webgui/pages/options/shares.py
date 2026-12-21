@@ -308,11 +308,13 @@ def render():
     # (``page_help.HELP_MD["/options/shares"]``), and the Mark column's own
     # header still names the reason at the cell.
     with kit.page():
-        kit.header(screen_names.name("/options/shares"), view=VIEW)
-        status = kit.status_line(_copy.WAITING_OPTIONS)
+        kit.tour_mark(kit.header(screen_names.name("/options/shares"), view=VIEW).row,
+                      "shares-header")
+        status = kit.tour_mark(kit.status_line(_copy.WAITING_OPTIONS), "shares-status")
         # Until the first payload lands, an empty grid is indistinguishable from
         # an account that holds no stock — the normal state of this page.
         board = kit.region("Loading the share inventory…")
+        kit.tour_mark(board.outer, "shares-table")
         with board.content:
             table = kit.table(share_columns(), numeric=(
                 "shares", "basis", "cost", "mark", "unrealized"))

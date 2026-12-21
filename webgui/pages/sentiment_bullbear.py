@@ -299,11 +299,12 @@ def render():
         # cascade, the other the live quote batch, they fail separately, and the
         # quotes line recolours when the quote call raised — a state a stamp has
         # no way to express.
-        with ui.row().classes("items-center w-full no-wrap gap-4"):
+        with kit.tour_mark(ui.row().classes("items-center w-full no-wrap gap-4"),
+                           "bullbear-clocks"):
             scores_lbl = kit.status_line()
             quotes_lbl = kit.status_line()
 
-        with ui.column().classes("w-full gap-2.5"):
+        with kit.tour_mark(ui.column().classes("w-full gap-2.5"), "bullbear-headline"):
             headline_lbl = ui.label("").classes(_HEADLINE[True])
             sub_lbl = ui.label(
                 "Counted at sector level. Expand a sector for the GICS "
@@ -319,6 +320,7 @@ def render():
         # The floor height a cold cache needs is the region's ``REGION_MIN_H``,
         # reserved while the spinner is up and given back after.
         grid = kit.region("Refreshing the map…")
+        kit.tour_mark(grid.outer, "bullbear-tree")
         with grid.content:
             with ui.element("div").classes("w-full overflow-x-auto"):
                 grid_wrap = ui.column().classes(f"{MIN_W} w-full gap-0")
@@ -336,12 +338,12 @@ def render():
         # Outside the scroller — a footnote sliding sideways is unreadable. The
         # window lengths (``scoring/momentum.TREND_WINDOW`` / ``RS_WINDOW``) are
         # deliberately unprinted: producer constants this page cannot verify.
-        ui.label(
+        kit.tour_mark(ui.label(
             "Trend is the annualised slope of a regression through months of "
             "closes, scaled by how well the line fits. vs SPY is the excess "
             "return over the benchmark. Both are scored once a night; only "
             "Today is live.").classes(
-                f"{_FAINT} text-[12px] leading-relaxed max-w-[820px]")
+                f"{_FAINT} text-[12px] leading-relaxed max-w-[820px]"), "bullbear-notes")
 
     # ── row builders (one shape, three levels) ──────────────────────────────
     def _set_day(cell, key):

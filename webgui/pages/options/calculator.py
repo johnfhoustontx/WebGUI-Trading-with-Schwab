@@ -1099,12 +1099,11 @@ def render(public=False):
         # dot claimed a liveness the page cannot back, and the LOADING state is
         # already covered by the full-screen overlay.
         status_lbl = kit.status_line("AWAITING SYMBOL")
-
+        kit.tour_mark(head.row, "calculator-header")
         panel = entry_panel.build_entry_panel(tokens=None, strategy_value="PCS")
-        symbol_in = panel.symbol_in
-        strategy_sel = panel.strategy_sel
-        spot_lbl = panel.spot_lbl
-        leg_box = panel.legs_box
+        symbol_in, strategy_sel = panel.symbol_in, panel.strategy_sel
+        kit.tour_mark(panel.frame, "calculator-entry")
+        spot_lbl, leg_box = panel.spot_lbl, kit.tour_mark(panel.legs_box, "calculator-legs")
         with panel.bar_extra:
             hint_lbl = ui.label("").classes(
                 f"{_t.MUTED} text-[10px] tracking-[.16em] whitespace-nowrap pb-1")
@@ -1127,7 +1126,7 @@ def render(public=False):
 
         # PRICING ASSUMPTIONS — rarely changed, so collapsed. The same widgets as
         # before under the same names, so persistence and do_calc are unchanged.
-        with ui.expansion("PRICING ASSUMPTIONS").props("dense") \
+        with kit.tour_mark(ui.expansion("PRICING ASSUMPTIONS"), "calculator-assumptions").props("dense") \
                 .classes(f"w-full {_t.MUTED} text-[10px] tracking-[.14em]"):
             with ui.row().classes("w-full items-end gap-2 flex-wrap pt-1"):
                 with _cell("PRICE", "flex-[1_1_88px] max-w-[132px]"):
@@ -1151,7 +1150,7 @@ def render(public=False):
         # The dashed placeholder, and the two panels it stands in for. Dashed
         # rather than kit.empty: it names WHICH of the page's two waits this is
         # and what to do about it, over two lines, where kit.empty is one line.
-        empty_panel = ui.column().classes(
+        empty_panel = kit.tour_mark(ui.column(), "calculator-results").classes(
             f"{_t.CARD} border-dashed w-full items-center justify-center "
             f"gap-2.5 min-h-[260px]")
         with empty_panel:
@@ -1160,9 +1159,9 @@ def render(public=False):
             empty_hint = ui.label("").classes(
                 f"{_t.MUTED} text-[10px] leading-relaxed text-center max-w-[420px]")
 
-        metrics_box = ui.element("div").classes(
+        metrics_box = kit.tour_mark(ui.element("div"), "calculator-results").classes(
             "grid grid-cols-[repeat(auto-fit,minmax(148px,1fr))] gap-2.5 w-full")
-        matrix_box = ui.column().classes(f"{_t.CARD} w-full min-w-0 gap-2")
+        matrix_box = kit.tour_mark(ui.column().classes(f"{_t.CARD} w-full min-w-0 gap-2"), "calculator-matrix")
         with matrix_box:
             with ui.row().classes("w-full items-center gap-2 no-wrap"):
                 kit.section_title("P/L matrix")

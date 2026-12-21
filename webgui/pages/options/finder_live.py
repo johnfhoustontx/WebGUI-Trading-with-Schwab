@@ -179,21 +179,24 @@ def render():
     with kit.page():
         kit.header(screen_names.name("/options/swing"))
         ui.label(intro_text(pin, _window())).classes(f"text-sm {MUTED}")
-        with kit.control_bar():
+        with kit.tour_mark(kit.control_bar(), "finder-scan"):
             symbol_in = kit.symbol_field(value=DEFAULT_SYMBOL, tab=False,
                                          on_load=lambda: _request())
             scan_btn = kit.button("Scan", kind="primary", icon="search",
                                   on_click=lambda: _request())
         status_line = kit.status_line(load_line(_open_now(), _window()))
-        summary_box = ui.row().classes(f"{CARD} w-full items-center gap-3 flex-wrap")
+        summary_box = kit.tour_mark(ui.row().classes(
+            f"{CARD} w-full items-center gap-3 flex-wrap"), "finder-summary")
         summary_box.set_visibility(False)
-        chips_row = ui.row().classes("w-full items-center gap-2 flex-wrap")
-        picks_grid = ui.element("div").classes(
-            "grid w-full gap-3 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4")
+        chips_row = kit.tour_mark(ui.row().classes(
+            "w-full items-center gap-2 flex-wrap"), "finder-chips")
+        picks_grid = kit.tour_mark(ui.element("div").classes(
+            "grid w-full gap-3 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4"), "finder-picks")
         empty_line = kit.empty(EMPTY_PROMPT)
         table = kit.table(public_columns(), rows=[], row_key="id",
                           rows_per_page=swing.PAGE_SIZE, rows_number=0,
                           classes="finder-table w-full")
+        kit.tour_mark(table, "finder-table")
         table._props["rows-per-page-options"] = [swing.PAGE_SIZE]
         table.set_visibility(False)
 

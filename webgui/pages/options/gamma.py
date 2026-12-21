@@ -2026,6 +2026,17 @@ FAMILY_TITLE = {"dealer": screen_names.name("/options/gamma"),
 _VIEW_ORDER = FAMILIES["dealer"] + FAMILIES["flow"]
 
 
+def tour_mark(element, family, dealer=None, flow=None):
+    """Mark ``element`` for this page's tour (``webgui/tours.py``; an invisible
+    ``data-tour`` attribute). One render draws two pages with a tour each, so a
+    call names both keys, written out in full where ``test_tours`` can read
+    them: ``dealer`` for Dealer Positioning, ``flow`` for Net Premium & Flow.
+    ``None`` leaves the part unmarked on that page. Returns the element, so it
+    wraps a builder in place."""
+    key = flow if family == "flow" else dealer
+    return kit.tour_mark(element, key) if key else element
+
+
 def family_of(view) -> str:
     """The page a view belongs to: ``"flow"`` or ``"dealer"`` (anything else)."""
     return "flow" if view in FAMILIES["flow"] else "dealer"
@@ -3260,8 +3271,8 @@ def render(symbol: str | None = None, view: str | None = None,
     _reads_snap = reads_snapshot(view)
 
     def _build_view_tabs():
-        tabs = ui.tabs(value=_pinned_view).classes("compact-subtabs").props(
-            "dense no-caps inline-label align=left")
+        tabs = tour_mark(ui.tabs(value=_pinned_view).classes("compact-subtabs"), family,
+                         "gamma-views", "net-premium-flow-views").props("dense no-caps inline-label align=left")
         with tabs:
             for v in view_order(_public, family):
                 tab = ui.tab(v, label=_view_label(v))
@@ -3311,8 +3322,8 @@ def render(symbol: str | None = None, view: str | None = None,
         # The public page's stamp follows the symbol on screen, so it is driven
         # by _public_stamp below; a fixed view here would stamp $SPX's key (or,
         # with no symbol at all, the private page's shared slot).
-        head = kit.header(FAMILY_TITLE[family],
-                          view=None if _public else _stamp_view, stale=False)
+        head = kit.header(FAMILY_TITLE[family], view=None if _public else _stamp_view, stale=False)
+        tour_mark(head.row, family, "gamma-header", "net-premium-flow-header")
         with head.actions:
             # Explain and Analyze both ENQUEUE, and both cost the owner money —
             # gamma_explain builds a standalone infographic, gamma_analyze is a
@@ -3377,7 +3388,7 @@ def render(symbol: str | None = None, view: str | None = None,
         # and a bordered card with nothing in it is worse than no card. The
         # floating Quasar labels stay — they are what the may_enqueue proof reads
         # a control's caption off.
-        with ui.row().classes("items-center gap-3 flex-wrap w-full"):
+        with tour_mark(ui.row().classes("items-center gap-3 flex-wrap w-full"), family, "gamma-controls"):
             if _may_enqueue:
                 _sym_opts = symbol_options(bus_client.read("options:gamma_symbols"))
                 symbol_in = select_all_on_focus(
@@ -3447,7 +3458,7 @@ def render(symbol: str | None = None, view: str | None = None,
 
     with page_col:
         np_boxes: dict = {}          # symbol -> ui.checkbox (built once, all groups)
-        with ui.column().classes("w-full gap-1") as np_box:
+        with tour_mark(ui.column().classes("w-full gap-1"), family, None, "net-premium-flow-symbols") as np_box:
             with ui.row().classes("items-center gap-3 flex-wrap w-full"):
                 np_group_tabs = ui.tabs(value=_np_group0).classes("compact-subtabs").props(
                     "dense no-caps inline-label align=left")
@@ -3551,7 +3562,7 @@ def render(symbol: str | None = None, view: str | None = None,
                 # chart.update() leaks plotLines/colorAxis across a type switch, so the
                 # element lives in its own container and is RECREATED on kind-change
                 # (see _set_chart); same-kind repaints update in place (flicker-free).
-                chart_plot_box = ui.column().classes("w-full q-gutter-none")
+                chart_plot_box = tour_mark(ui.column().classes("w-full q-gutter-none"), family, "gamma-chart")
                 with chart_plot_box:
                     state["chart_el"] = ui.highchart(_empty_fig(), extras=["heatmap", "coloraxis"]).classes("w-full")
                 # Seeded from the SAME figure the element was created with, so the
@@ -3561,14 +3572,14 @@ def render(symbol: str | None = None, view: str | None = None,
                 # .content is swapped per repaint — the rings.py / regime_mix.py
                 # idiom. It lives inside chart_box because both views already run
                 # full width with the heatmap hidden (_apply_flex(term=True)).
-                panel_el = ui.html("").classes("w-full")
+                panel_el = tour_mark(ui.html("").classes("w-full"), family, None, "net-premium-flow-chart")
                 panel_el.set_visibility(False)
                 # ⚠ The wording follows the ORIGIN, not the code path: a pinned
                 # public screen has no Symbol box and no Refresh button, so the
                 # private page's advice would name two controls that are not
                 # there. See no_snapshot_text / no_spot_text.
                 chart_msg = kit.empty(no_snapshot_text(_may_enqueue))
-            heatmap_box = ui.column().classes(f"min-w-0 {_INIT_FLEX['heat']}")
+            heatmap_box = tour_mark(ui.column().classes(f"min-w-0 {_INIT_FLEX['heat']}"), family, "gamma-heatmap")
             with heatmap_box:
                 # Created with the heatmap init fig so the press-and-hold-tooltip load
                 # hook is installed at creation (load fires once); updated in place after.
@@ -3587,8 +3598,8 @@ def render(symbol: str | None = None, view: str | None = None,
         # Tiny status strip BELOW the charts, right-aligned: the collector status WORD
         # (colored) + the neutral detail (last/next scan + refresh countdown + per-view
         # summary). Sits under the charts so it never collides with the time-axis labels.
-        with ui.row().classes("w-full justify-end items-baseline gap-2 text-[10px] "
-                              "leading-none opacity-90 -mt-1"):
+        with tour_mark(ui.row().classes("w-full justify-end items-baseline gap-2 text-[10px] "
+                                        "leading-none opacity-90 -mt-1"), family, "gamma-status"):
             status_lbl = ui.label("").classes("font-medium")
             detail_lbl = ui.label("").classes("opacity-70")
 
@@ -3598,7 +3609,7 @@ def render(symbol: str | None = None, view: str | None = None,
         # tooltip because that tooltip is pointer-events:none and clips to the space
         # under its nav item, which cuts a guide this long off mid-sentence with no way
         # to scroll. Same text as the hover guide (one constant in page_help).
-        with ui.expansion("How to read the 0-DTE close projection") \
+        with tour_mark(ui.expansion("How to read the 0-DTE close projection"), family, "gamma-projection") \
                 .classes("w-full text-xs opacity-80").props("dense"):
             ui.markdown(_page_help.PROJECTION_HELP_MD).classes("text-xs text-left")
 

@@ -447,7 +447,10 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 </ul>
 </li>
 <li><a href="#help">HELP</a><ul>
-<li><a href="#how-to-use-this-app">How to Use This App</a></li>
+<li><a href="#how-to-use-this-app">How to Use This App</a><ul>
+<li><a href="#page-tours">Page tours</a></li>
+</ul>
+</li>
 </ul>
 </li>
 <li><a href="#system">SYSTEM</a><ul>
@@ -7482,6 +7485,20 @@ published on the public site as well as in the app.</p>
 <p>It reads no data and writes nothing. The text is written for the public site's
 visitor, so it describes the pages without the app's owner-only controls; their
 hover help covers those.</p>
+<h3 id="page-tours">Page tours</h3>
+<p>Every page the public site publishes has a narrated tour. The <strong>Play tour</strong> button
+(▶ in a circle, in the top bar left of the countdown) dims the page and moves a
+spotlight over each part in turn while a recorded narrator explains it; the
+caption beside the spotlight shows the same words. The card has <strong>Back</strong>,
+<strong>Pause/Play</strong>, <strong>Next</strong>, a sound switch and <strong>✕</strong>; the arrow keys, Space and Esc do
+the same. The tour moves on by itself when each line ends. On this page, each page
+card has a <strong>Watch the tour</strong> link, which opens the page and offers its tour (a
+browser plays no sound until you click, so it asks first).</p>
+<p>A tour only points: it clicks, types and changes nothing, and a part the page is
+not showing is skipped. The narration is recorded ahead of time (Microsoft's
+<em>Aria</em> voice, the same as the Desk's spoken alerts) and served as ordinary files,
+so the site calls no speech service while you watch. The words live in
+<code>webgui/tours.py</code>; <code>tools/build_tour_audio.py</code> re-records them.</p>
 <hr />
 <h1 id="system">SYSTEM</h1>
 <p>Three machine-level controls, pinned to the bottom of the menu. None of them is part of

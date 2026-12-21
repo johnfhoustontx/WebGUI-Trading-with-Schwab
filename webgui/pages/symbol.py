@@ -861,12 +861,15 @@ _SIGNED_CLASSES = " ".join(sorted({_desk.signed_class(v)
                                    for v in (1.0, -1.0, None)}))
 
 
-def _band(title, links=()):
+def _band(title, links=(), *, tour=None):
     """A card with a section title; returns the body column the painter clears.
 
     ``links`` is ``((label, handler, route), ...)``; a link is drawn only when
-    this process can navigate to ``route``."""
-    with ui.column().classes(f"{CARD} w-full min-w-0 gap-2"):
+    this process can navigate to ``route``. ``tour`` is the card's page-tour
+    mark (``kit.tour_mark``), if the website's tour points at it."""
+    with ui.column().classes(f"{CARD} w-full min-w-0 gap-2") as card:
+        if tour:
+            kit.tour_mark(card, tour)
         kit.section_title(title).classes(f"w-full border-b {_RULE} pb-2")
         body = ui.column().classes("w-full min-w-0 gap-1")
         if links:
@@ -934,7 +937,7 @@ def render(symbol=None):
         # The ticker, its price and its coverage are not page chrome; they are
         # what this screen is about, so they keep their own row under the
         # header line.
-        with ui.column().classes(f"{CARD} w-full gap-2"):
+        with kit.tour_mark(ui.column().classes(f"{CARD} w-full gap-2"), "ticker-subject"):
             with ui.row().classes("w-full items-center gap-x-4 gap-y-2 flex-wrap"):
                 inp = kit.symbol_field(label="Ticker", value=sym or raw, on_load=_open_typed)
                 ui.label(sym or _DASH).classes(
@@ -965,7 +968,7 @@ def render(symbol=None):
         # ── bands ────────────────────────────────────────────────────────────
         with ui.element("div").classes(
                 "grid grid-cols-1 lg:grid-cols-2 gap-4 w-full"):
-            struct_body = _band("Structure")
+            struct_body = _band("Structure", tour="ticker-structure")
             # Filled by _paint_structure once coverage is KNOWN — the link is
             # drawn only for a collected symbol (gamma_link_allowed), so a
             # dead link is never on screen, not even for the first paint.
@@ -976,19 +979,20 @@ def render(symbol=None):
                 # bare navigate opened Expected Move on whatever it last showed.
                 ("Expected Move",
                  lambda *_: _handoff.send_to_expected_move({"symbol": sym}),
-                 "/options/expected-move"),))
+                 "/options/expected-move"),), tour="ticker-volatility")
         ctx_body = _band("Context", (
             ("Bull / Bear Map", _go_route("/sentiment/bullbear"),
-             "/sentiment/bullbear"),))
+             "/sentiment/bullbear"),), tour="ticker-context")
         with ui.element("div").classes(
                 "grid grid-cols-1 lg:grid-cols-2 gap-4 w-full"):
             sig_body = _band("Today's signals", (
                 (screen_names.name("/options/scanner"), _go_route("/options/scanner"),
-                 "/options/scanner"),))
+                 "/options/scanner"),), tour="ticker-signals")
             flow_body = _band("Flow alerts", (
-                ("Flow Alerts", _go_route("/options/flow"), "/options/flow"),))
+                ("Flow Alerts", _go_route("/options/flow"), "/options/flow"),),
+                tour="ticker-flow")
         news_body = _band("In the news", (
-            ("Market News", _go_route("/news"), "/news"),))
+            ("Market News", _go_route("/news"), "/news"),), tour="ticker-news")
         if not _public:
             pos_body = _band("Your position", (
                 ("Paper Ledger", _go_route("/options/paper"), "/options/paper"),

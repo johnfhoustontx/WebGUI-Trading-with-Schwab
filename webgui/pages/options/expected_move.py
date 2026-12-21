@@ -312,9 +312,11 @@ def render(public=False):
         # question this reader has: whether the cone on screen is the one the
         # last Draw brought back. No page ACTION sits beside it — Draw, in the
         # control bar under it, is this screen's one action.
-        kit.header(screen_names.name("/options/expected-move"), view="options:expected_move", stale=False)
+        head = kit.header(screen_names.name("/options/expected-move"), view="options:expected_move", stale=False)
+        kit.tour_mark(head.row, "expected-move-header")
 
         with kit.control_bar():
+            kit.tour_mark(ui.context.slot.parent, "expected-move-controls")   # the bar itself
             symbol_in = kit.symbol_field(value="SPY",
                                          on_load=lambda: _load_chain(user=True))
             expiry_sel = kit.select_field("Expiry", {}, with_input=True,
@@ -349,7 +351,7 @@ def render(public=False):
 
         # stockChart gives an ordinal x-axis (collapses non-trading-day gaps); the
         # stock module also provides candlestick + crosshair label boxes.
-        chart_box = ui.element("div").classes("w-full")
+        chart_box = kit.tour_mark(ui.element("div").classes("w-full"), "expected-move-chart")
         with chart_box:
             chart = ui.highchart(expected_move_figure({}), type="stockChart",
                                  extras=["stock"]).classes("w-full")

@@ -312,6 +312,7 @@ def render():
 
     with kit.page():
         head = kit.header(TITLE)
+        kit.tour_mark(head.row, "calculator-header")
         with head.actions:
             # Drawn only where this origin serves the Simulator (the same
             # shell.can_navigate guard the Opportunity Board puts on its symbol
@@ -329,9 +330,9 @@ def render():
         _after_hours.mount(WINDOW, window)
         status = kit.status_line(LOAD_PROMPT)
         quotes_lbl = ui.label("").classes(f"calc-quotes-stamp text-xs {_t.MUTED}")
-        panel_box = ui.column().classes("w-full min-w-0 gap-2")
+        panel_box = kit.tour_mark(ui.column().classes("w-full min-w-0 gap-2"), "calculator-entry")
 
-        with ui.expansion("PRICING ASSUMPTIONS").props("dense") \
+        with kit.tour_mark(ui.expansion("PRICING ASSUMPTIONS"), "calculator-assumptions").props("dense") \
                 .classes(f"w-full {_t.MUTED} text-[10px] tracking-[.14em]"):
             with ui.row().classes("w-full items-end gap-2 flex-wrap pt-1"):
                 price_in = kit.number_field("Price", value=100.0, width="w-28")
@@ -345,11 +346,14 @@ def render():
                     "Strikes", value=_NUM_STRIKES_DEFAULT, min=pt.NUM_STRIKES[0],
                     max=pt.NUM_STRIKES[1], integer=True, width="w-28")
 
-        results_note = ui.label(LOAD_PROMPT).classes(f"calc-results-note text-sm {_t.MUTED}")
-        metrics_box = ui.element("div").classes(
+        # One step, two marks: the note until a result lands, then the cards.
+        results_note = kit.tour_mark(ui.label(LOAD_PROMPT), "calculator-results").classes(
+            f"calc-results-note text-sm {_t.MUTED}")
+        metrics_box = kit.tour_mark(ui.element("div"), "calculator-results").classes(
             "calc-live-metrics grid grid-cols-[repeat(auto-fit,minmax(148px,1fr))] "
             "gap-2.5 w-full")
-        matrix_card = ui.column().classes(f"{_t.CARD} w-full min-w-0 gap-2")
+        matrix_card = kit.tour_mark(ui.column().classes(f"{_t.CARD} w-full min-w-0 gap-2"),
+                                    "calculator-matrix")
         with matrix_card:
             with ui.row().classes("w-full items-center gap-2 no-wrap"):
                 kit.section_title("P/L matrix")
@@ -400,6 +404,7 @@ def render():
                 ui.label(TYPED_PRICE_NOTE).classes(f"text-xs {_t.MUTED}")
         # On a phone the table keeps a readable width and scrolls inside its own
         # box rather than squeezing its dropdowns (pub_chain_view.LEG_TABLE_MIN).
+        kit.tour_mark(panel.legs_box, "calculator-legs")
         with panel.legs_box, ui.element("div").classes(LEG_SCROLL):
             leg_table = ui.column().classes(f"{LEG_TABLE_MIN} w-full gap-1")
         editor = leg_editor.build_leg_editor(

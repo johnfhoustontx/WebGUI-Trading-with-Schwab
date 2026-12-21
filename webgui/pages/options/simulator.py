@@ -413,7 +413,8 @@ def render(public=False):
         # the question this page's reader has: whether the snapshot on screen is
         # the one the last Load brought back. No page ACTION sits beside it —
         # the entry panel's Load button is this screen's control bar.
-        kit.header(screen_names.name("/options/simulator"), view="options:sim_meta", stale=False)
+        head = kit.header(screen_names.name("/options/simulator"), view="options:sim_meta", stale=False)
+        kit.tour_mark(head.row, "simulator-header")
 
         # The shared entry panel (2026-09-12): ticker, expiry strip, and the
         # chain grid BESIDE the leg table. The Simulator keeps the app-wide navy
@@ -430,7 +431,8 @@ def render(public=False):
         fetch_btn = panel.refresh_btn
         status = panel.status_lbl
         status.text = "Load a symbol to begin."
-        legs_box = panel.legs_box
+        legs_box = kit.tour_mark(panel.legs_box, "simulator-legs")
+        kit.tour_mark(panel.frame, "simulator-entry")
         with panel.legs_footer:
             edited_chip = ui.label(
                 "Edited: these legs no longer match the strategy's shape") \
@@ -440,7 +442,7 @@ def render(public=False):
             warn_box = ui.column().classes("gap-1 w-full")
 
         # POSITION tiles, one row under the panel.
-        with ui.column().classes(f"{CARD} w-full gap-2"):
+        with kit.tour_mark(ui.column().classes(f"{CARD} w-full gap-2"), "simulator-position"):
             ui.label("Position").classes(EYEBROW)
             with ui.element("div").classes(
                     "grid grid-cols-2 md:grid-cols-3 2xl:grid-cols-6 gap-2 w-full"):
@@ -453,7 +455,7 @@ def render(public=False):
                     tile_refs[t["key"]] = (t_lbl, t_val, t_sub)
 
         # Chart card: the panels follow the subtabs mounted under the main strip.
-        with ui.column().classes(f"{CARD} w-full gap-2"):
+        with kit.tour_mark(ui.column().classes(f"{CARD} w-full gap-2"), "simulator-whatif"):
             with ui.tab_panels(tabs, value=tab_whatif).classes("w-full flush-panels"):
                 with ui.tab_panel(tab_replay):
                     with ui.row().classes("items-center gap-4 w-full"):

@@ -5,7 +5,6 @@ page that no longer carries its mark, a line edited without its recording being
 redone, and the player growing a way to change the page it only points at.
 """
 import ast
-import importlib
 import inspect
 import json
 import pathlib
@@ -21,26 +20,37 @@ WEB = pathlib.Path(tours.__file__).resolve().parent
 TOUR_DIR = WEB / "static" / "tour"
 
 
-def _marks_in(module) -> set[str]:
-    """Every key a module marks: string arguments of a ``tour_mark(...)`` call,
+def _marks_in_source(src: str) -> set[str]:
+    """Every key a source marks: string arguments of a ``tour_mark(...)`` call,
     and ``tour=`` keyword values (the Desk's ``_panel(..., tour="desk-...")``)."""
     keys = set()
-    for node in ast.walk(ast.parse(inspect.getsource(module))):
+    for node in ast.walk(ast.parse(src)):
         if not isinstance(node, ast.Call):
             continue
         name = getattr(node.func, "attr", getattr(node.func, "id", ""))
         if name == "tour_mark":
-            keys.update(a.value for a in node.args
-                        if isinstance(a, ast.Constant) and isinstance(a.value, str))
+            # A key argument, or each branch of one (``"a" if x else "b"``).
+            for a in node.args:
+                branches = [a.body, a.orelse] if isinstance(a, ast.IfExp) else [a]
+                keys.update(b.value for b in branches
+                            if isinstance(b, ast.Constant) and isinstance(b.value, str))
         for kw in node.keywords:
             if kw.arg == "tour" and isinstance(kw.value, ast.Constant):
                 keys.add(kw.value.value)
     return keys
 
 
-def _page_module(route):
-    screen = next(s for s in live_screens.SCREENS if s.private_route == route)
-    return importlib.import_module(f"pages.{screen.module}")
+def _marks_in(module) -> set[str]:
+    return _marks_in_source(inspect.getsource(module))
+
+
+def _page_marks() -> set[str]:
+    """Marks anywhere under webgui/pages: a page's parts are often built by a
+    sibling module (gamma's panels, the sentiment views), marked where built."""
+    keys = set()
+    for path in (WEB / "pages").rglob("*.py"):
+        keys |= _marks_in_source(path.read_text(encoding="utf-8"))
+    return keys
 
 
 # ── content ────────────────────────────────────────────────────────────────
@@ -83,8 +93,8 @@ def test_the_shared_steps_are_marked_in_the_frame():
 
 
 def test_every_page_step_is_marked_on_its_page():
+    marked = _page_marks()
     for route in tours.routes():
-        marked = _marks_in(_page_module(route))
         shared = {s.key for s in tours.OPENING} | {tours.CLOSING_KEY}
         for step in tours.tour_for(route):
             if step.key not in shared:

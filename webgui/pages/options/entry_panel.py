@@ -150,10 +150,11 @@ def build_entry_panel(*, tokens=None, strategy_value="PCS", strategy_exclude=Non
 
     Handle: ``symbol_in``, ``spot_lbl``, ``status_lbl``, ``refresh_btn``,
     ``strategy_sel``, ``bar_extra`` (a row the page fills), ``legs_box``,
-    ``legs_footer``; ``set_chain(chain, spot, expiry=None)`` → the selected
-    expiry; ``selected_expiry()``; ``set_expiry(expiry)`` (programmatic — fires
-    nothing); ``on_expiry(cb)`` with ``cb(expiry)``; ``on_pick(cb)`` with
-    ``cb(column, option_type, strike, expiry)``.
+    ``legs_footer``, ``frame`` (the panel's own card); ``set_chain(chain, spot,
+    expiry=None)`` → the selected expiry; ``selected_expiry()``;
+    ``set_expiry(expiry)`` (programmatic — fires nothing); ``on_expiry(cb)``
+    with ``cb(expiry)``; ``on_pick(cb)`` with ``cb(column, option_type, strike,
+    expiry)``.
 
     ``grid=False`` builds NO chain grid and no Columns picker: the public
     Calculator while its quotes switch is off, whose published chain carries
@@ -169,7 +170,7 @@ def build_entry_panel(*, tokens=None, strategy_value="PCS", strategy_exclude=Non
                          else cg.parse_columns(columns)), "today": today}
     listeners = {"expiry": [], "pick": []}
 
-    with ui.column().classes(f"entry-panel {tk['frame']} w-full gap-2 p-3"):
+    with ui.column().classes(f"entry-panel {tk['frame']} w-full gap-2 p-3") as frame:
         # ── symbol bar ────────────────────────────────────────────────────
         with ui.row().classes("w-full items-end gap-3 flex-wrap"):
             with ui.column().classes("gap-0.5"):
@@ -375,7 +376,7 @@ def build_entry_panel(*, tokens=None, strategy_value="PCS", strategy_exclude=Non
     return SimpleNamespace(
         symbol_in=symbol_in, spot_lbl=spot_lbl, status_lbl=status_lbl,
         refresh_btn=refresh_btn, strategy_sel=strategy_sel, bar_extra=bar_extra,
-        legs_box=legs_box, legs_footer=legs_footer,
+        legs_box=legs_box, legs_footer=legs_footer, frame=frame,
         set_chain=set_chain, set_expiry=set_expiry,
         is_loaded=lambda expiry: expiry in _loaded(),
         selected_expiry=lambda: state["expiry"],

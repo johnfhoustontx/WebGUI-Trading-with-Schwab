@@ -301,8 +301,10 @@ def render():
     # only where ``/symbol`` exists, and it names itself in its own tooltip.
     linked = _shell.can_navigate(DOSSIER_ROUTE)
     with kit.page():
-        kit.header(screen_names.name("/options/matrix"), view=VIEW, stale=True)
-        with ui.row().classes("w-full items-center gap-2 flex-wrap"):
+        head = kit.header(screen_names.name("/options/matrix"), view=VIEW, stale=True)
+        kit.tour_mark(head.row, "opportunity-header")
+        with kit.tour_mark(ui.row().classes("w-full items-center gap-2 flex-wrap"),
+                           "opportunity-summary"):
             status = kit.status_line(_copy.WAITING_OPTIONS)
             ui.space()
             # Summary band: signal counts across the whole grid.
@@ -313,6 +315,7 @@ def render():
         # A read-only board: the only wait is the FIRST payload, and until it
         # lands an empty grid is indistinguishable from "every symbol is quiet".
         board = kit.region("Loading the board…")
+        kit.tour_mark(board.outer, "opportunity-board")
         with board.content:
             table = kit.table(matrix_columns(), row_key="symbol", numeric=(
                 "spot", "day_pct", "pc_ratio", "net_prem_m", "n_signals",

@@ -659,14 +659,20 @@ def render():
                         kit.section_title(title)
                         tables[key] = kit.table(paper_columns(), numeric=_NUMERIC,
                                                 decimals=exit_columns.DECIMALS)
+                kit.tour_mark(frames[FRAME_TRADES], "paper-trades")
+                kit.tour_mark(frames[FRAME_IDEAS], "paper-ideas")
+                kit.tour_mark(frames[FRAME_SHADOW], "paper-shadow")
                 # The P/L by account, under the rows it sums.
-                summary_box = ui.column().classes(f"{CARD} w-full min-w-0 gap-1")
+                summary_box = kit.tour_mark(ui.column().classes(
+                    f"{CARD} w-full min-w-0 gap-1"), "paper-summary")
                 with summary_box:
                     kit.section_title("P/L by account")
                     summary_table = kit.table(summary_columns(),
                                               numeric=_SUMMARY_NUMERIC)
                     summary_note = ui.label("").classes(f"text-xs {MUTED}")
             detail_panel = detail.render()
+            # The handle is not an element; its column is the actions row's parent.
+            kit.tour_mark(detail_panel.actions.parent_slot.parent, "paper-detail")
 
     for table in tables.values():
         _dress_ledger_table(table)

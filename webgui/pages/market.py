@@ -600,7 +600,8 @@ def render():
     _VAL = "text-[15px] leading-none tabular-nums"
 
     with wrap:
-        kit.header(screen_names.name("/market"), view=VIEW, stale=True)
+        kit.tour_mark(kit.header(screen_names.name("/market"), view=VIEW, stale=True).row,
+                      "macro-header")
         # !py-2: the bar holds three short lines, so the card's own padding
         # made the frame mostly empty space.
         with kit.control_bar().classes("!py-2"):
@@ -612,7 +613,8 @@ def render():
             # count; an empty header line keeps them level with the counts' rows.
             # pb-[8px]: the counts beside it keep 8 px under their rows for a
             # narrow screen's scrollbar, and the bar aligns its items to the end.
-            with ui.column().classes("gap-[7px] min-w-[150px] pb-[8px]"):
+            with kit.tour_mark(ui.column().classes("gap-[7px] min-w-[150px] pb-[8px]"),
+                               "macro-breadth"):
                 # The scope is not visible in the numbers, so it is on hover:
                 # the meter reads the equity frames only (see BREADTH_CATEGORIES).
                 ui.tooltip("Advancing / declining across the equity frames: "
@@ -629,9 +631,9 @@ def render():
             # ⚠ flex-nowrap: wrapped, a window column lands under the line names
             # with nothing to say which line its numbers are. A narrow screen
             # scrolls the group sideways instead (measured at 375 px wide).
-            nh_box = ui.row().classes(
+            nh_box = kit.tour_mark(ui.row().classes(
                 "gap-x-4 items-start flex-nowrap overflow-x-auto overflow-y-hidden "
-                f"max-w-full pb-[8px] pl-4 border-l {_FRAME_EDGE}")
+                f"max-w-full pb-[8px] pl-4 border-l {_FRAME_EDGE}"), "macro-new-highs")
             nh_box.set_visibility(False)
             nh_line_labels = []      # per line: its name
             nh_cells = [[] for _ in _NH_LINES]   # per line: one count label per window
@@ -680,8 +682,8 @@ def render():
             # four kinds have no selected state, so expressing selection through
             # the kit would mean a page-side class swap over ``button_classes``,
             # the exact drift the kit exists to stop. Only the styling changed.
-            with ui.row().classes(f"{_FRAME_EDGE} border rounded-[9px] "
-                                  "overflow-hidden"):
+            with kit.tour_mark(ui.row().classes(f"{_FRAME_EDGE} border rounded-[9px] "
+                                                "overflow-hidden"), "macro-skin"):
                 btn_a = ui.button("Instrument", color=None,
                                   on_click=lambda: _set_skin("A")) \
                     .props("flat no-caps dense").classes(
@@ -690,7 +692,8 @@ def render():
                                   on_click=lambda: _set_skin("B")) \
                     .props("flat no-caps dense").classes(
                         "text-[11px] rounded-none min-h-[30px] px-3")
-        board = ui.row().classes("flex-wrap gap-[13px] items-start w-full")
+        board = kit.tour_mark(ui.row().classes("flex-wrap gap-[13px] items-start w-full"),
+                              "macro-board")
 
     # The selected half is the app's pressed-button fill and title text; the
     # other half is muted body text on the same ground.
@@ -775,6 +778,8 @@ def render():
             f"{rc['cvar']} {rc['wash']} {rc['heat']} {oc} "
             "rounded-[10px] w-[137px] shrink-0 grow-0 min-h-[86px] "
             "px-[10px] pt-[7px] pb-[6px] gap-0")
+        if not state["tiles"]:                    # the tour's example tile
+            kit.tour_mark(container, "macro-tile")
         with container:
             ui.element("div").classes("mb-ig")
             ui.label(tile_heading(t)).classes(

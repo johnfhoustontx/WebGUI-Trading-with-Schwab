@@ -592,7 +592,7 @@ def build_board(*, linked, symbol="", watchlist=None):
 
     with ui.element("div").classes(_GRID):
         with ui.column().classes(_LEFT):
-            with ui.column().classes(_FILTER_CARD):
+            with kit.tour_mark(ui.column().classes(_FILTER_CARD), "news-filters"):
                 with ui.row().classes("w-full items-center gap-3 flex-wrap"):
                     search = ui.input(placeholder=SEARCH_HINT) \
                         .props(f"{kit.FIELD_PROPS} {_SEARCH_PROPS}").classes(_SEARCH)
@@ -604,21 +604,23 @@ def build_board(*, linked, symbol="", watchlist=None):
                 with ui.row().classes("w-full items-center gap-2 flex-wrap") as src_row:
                     ui.label(SOURCES_LABEL).classes(f"{_CAPS} mr-1")
                     src_box = ui.row().classes("items-center gap-2 flex-wrap")
-            with ui.row().classes("w-full items-center gap-2 flex-wrap sm:flex-nowrap"):
+            with kit.tour_mark(ui.row().classes("w-full items-center gap-2 flex-wrap sm:flex-nowrap"),
+                               "news-trending"):
                 trend_box = ui.row().classes("items-center gap-2 flex-wrap min-w-0 flex-1")
                 count = ui.label("").classes(_COUNT)
             region = kit.region("Loading the news…")
+            kit.tour_mark(region.outer, "news-headlines")
             more = kit.button("Show more", kind="secondary", icon="expand_more")
             more.set_visibility(False)
         with ui.column().classes(_RIGHT):
-            hero = ui.column().classes(_HERO)
+            hero = kit.tour_mark(ui.column().classes(_HERO), "news-next")
             hero.set_visibility(False)
-            with ui.column().classes(_SIDE_CARD):
+            with kit.tour_mark(ui.column().classes(_SIDE_CARD), "news-calendar"):
                 with ui.row().classes(_CARD_HEAD):
                     kit.section_title(CAL_TITLE)
                     ui.label(CAL_NOTE).classes(_CARD_NOTE)
                 cal_region = kit.region("Loading the calendar…")
-            with ui.column().classes(_SIDE_CARD):
+            with kit.tour_mark(ui.column().classes(_SIDE_CARD), "news-sec"):
                 with ui.row().classes(_CARD_HEAD):
                     kit.section_title(SEC_TITLE)
                     ui.label(SEC_NOTE).classes(_CARD_NOTE)

@@ -5678,6 +5678,23 @@ It reads no data and writes nothing. The text is written for the public site's
 visitor, so it describes the pages without the app's owner-only controls; their
 hover help covers those.
 
+### Page tours
+
+Every page the public site publishes has a narrated tour. The **Play tour** button
+(▶ in a circle, in the top bar left of the countdown) dims the page and moves a
+spotlight over each part in turn while a recorded narrator explains it; the
+caption beside the spotlight shows the same words. The card has **Back**,
+**Pause/Play**, **Next**, a sound switch and **✕**; the arrow keys, Space and Esc do
+the same. The tour moves on by itself when each line ends. On this page, each page
+card has a **Watch the tour** link, which opens the page and offers its tour (a
+browser plays no sound until you click, so it asks first).
+
+A tour only points: it clicks, types and changes nothing, and a part the page is
+not showing is skipped. The narration is recorded ahead of time (Microsoft's
+*Aria* voice, the same as the Desk's spoken alerts) and served as ordinary files,
+so the site calls no speech service while you watch. The words live in
+`webgui/tours.py`; `tools/build_tour_audio.py` re-records them.
+
 ---
 
 # SYSTEM

@@ -335,7 +335,8 @@ def _build(state, refs):
             with rebuild_btn:
                 sh.tip(th.help_for("rebuild"))
 
-    with ui.row().classes("w-full items-center gap-3 flex-wrap"):
+    with kit.tour_mark(ui.row().classes("w-full items-center gap-3 flex-wrap"),
+                       "rank-board-summary"):
         # (The screen's own "Rank board" headline went on 2026-09-20: the
         # shell's kit header names the screen, in the NAV's spelling, so a
         # second one here was a doubled title.)
@@ -353,8 +354,9 @@ def _build(state, refs):
 
     tables = ui.element("div").classes(f"w-full {_BOARD_GRID} gap-4")
 
-    book_panel = sh.panel("Model paper book",
-                          help=th.help_for("paper_book"))
+    book_panel = kit.tour_mark(sh.panel("Model paper book",
+                                        help=th.help_for("paper_book")),
+                               "rank-board-book")
     with book_panel:
         book_summary = ui.label("").classes(f"text-[13px] {theme.LABEL}")
         ui.label(book_note()).classes(sh.NOTE)
@@ -444,7 +446,8 @@ def _table(board, side, accent, rows, hide_gated):
         picked = [r for r in picked if r["gate"] == "clear"]
     metric_head = metric_cell(None, side)[0]
 
-    with ui.column().classes(f"{theme.CARD} w-full gap-[14px] min-w-0 pb-3"):
+    with kit.tour_mark(ui.column().classes(f"{theme.CARD} w-full gap-[14px] min-w-0 pb-3"),
+                       "rank-board-long" if side == "long" else "rank-board-short"):
         with ui.row().classes("items-baseline gap-3 flex-wrap"):
             ui.element("div").classes(f"w-[3px] h-[15px] rounded-[2px] {accent}")
             ui.label(head["title"]).classes(

@@ -1852,7 +1852,7 @@ def _glance(view, now=None):
     line, warning = glance_line(view, now)
     summary = edge_summary(rows)
     has_edge = any(r["edge"] for r in rows)
-    with ui.column().classes(_CARD):
+    with kit.tour_mark(ui.column().classes(_CARD), "opening-scalp-glance"):
         with ui.row().classes("w-full items-baseline gap-x-3 gap-y-1 flex-wrap"):
             ui.label(line).classes(f"text-base font-semibold {_t.LABEL}")
             countdown = ui.label(countdown_text(view, now)).classes(_SMALL)
@@ -1891,6 +1891,8 @@ def _details(view, now=None, opened=(), on_toggle=None):
     then the day's calls, the context and the scorecard."""
     from nicegui import ui
 
+    from pages import ui_kit as kit
+
     view = _as_dict(view)
     section = intraday_section(view)
     latest = dict(latest_entries(section))
@@ -1915,18 +1917,22 @@ def _details(view, now=None, opened=(), on_toggle=None):
 
     with ui.column().classes("w-full gap-2"):
         for name in glance_symbols(view):
-            with _fold(f"{name} details", f"symbol:{name}", opened, on_toggle):
+            with kit.tour_mark(_fold(f"{name} details", f"symbol:{name}", opened,
+                                     on_toggle), "opening-scalp-symbol"):
                 with ui.column().classes("w-full gap-3"):
                     for part in ((_intraday, _morning) if intraday_first
                                  else (_morning, _intraday)):
                         part(name)
         if section:
             status = intraday_status(section, now)
-            with _fold(status["title"], "timeline", opened, on_toggle):
+            with kit.tour_mark(_fold(status["title"], "timeline", opened, on_toggle),
+                               "opening-scalp-calls"):
                 _timeline_panel(section, status, chance)
-        with _fold(context_title(), "context", opened, on_toggle):
+        with kit.tour_mark(_fold(context_title(), "context", opened, on_toggle),
+                           "opening-scalp-context"):
             _context_panel(view.get("context"))
-        with _fold("Scorecard", "scorecard", opened, on_toggle):
+        with kit.tour_mark(_fold("Scorecard", "scorecard", opened, on_toggle),
+                           "opening-scalp-scorecard"):
             _scorecard_panel(view.get("scorecard"))
 
 

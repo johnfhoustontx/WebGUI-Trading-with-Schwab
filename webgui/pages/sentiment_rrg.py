@@ -84,8 +84,8 @@ def render():
         eyebrow_lbl = kit.status_line()
 
         # ── verdict strip ───────────────────────────────────────────────────
-        strip = ui.row().classes(
-            "items-center w-full flex-wrap gap-3.5 px-[18px] py-3.5")
+        strip = kit.tour_mark(ui.row().classes(
+            "items-center w-full flex-wrap gap-3.5 px-[18px] py-3.5"), "rrg-verdict")
         with strip:
             strip_dot = ui.element("div").classes(
                 "w-[9px] h-[9px] rounded-full shrink-0")
@@ -115,19 +115,19 @@ def render():
                         # The app card IS the plot frame. Its padding does not
                         # move a marker: every child is absolutely positioned,
                         # and those resolve against the PADDING box.
-                        plot = ui.element("div").classes(
+                        plot = kit.tour_mark(ui.element("div").classes(
                             f"relative {PLOT_H} w-full overflow-hidden "
-                            f"{theme.CARD}")
+                            f"{theme.CARD}"), "rrg-plot")
                         xtick_box = ui.element("div").classes(
                             "relative h-[26px] w-full")
                         ui.label("RS-Ratio").classes(
                             f"{_AXIS_TITLE} w-full text-center")
 
-                ui.label(
+                kit.tour_mark(ui.label(
                     "Marker area = share of the S&P 500. Trails show the last "
                     "five readings, oldest faintest.").classes(
                     f"{theme.MUTED} text-[10px] tracking-[.1em] uppercase "
-                    "leading-[1.7] flex-[1_1_100%] pt-3.5")
+                    "leading-[1.7] flex-[1_1_100%] pt-3.5"), "rrg-key")
 
         msg_lbl = ui.label("").classes(f"text-[13px] {TONE['down']['txt']}")
 

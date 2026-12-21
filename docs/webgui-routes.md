@@ -2337,7 +2337,7 @@ in [`plans/2026-09-07-public-live-screens-design.md`](plans/2026-09-07-public-li
 | `/paper-ledger` | `options.paper.render()` (`/options/paper`) | **writes nothing**: no Refresh, Delete all closed, Delete, Expected Move, Analyze or Close trade, and no dialogs; a row click opens the detail panel and asks for no live analysis (`options:paper_analyze` never read). |
 | `/shares` | `options.shares.render()` (`/options/shares`) | **writes nothing**; the page has no controls. (The Paper Account, `/options/portfolio`, stays private) |
 | `/news` | `news.render(public=True)` → `news_live` (`/news`) | **writes nothing** — no Refresh, no Watchlist only, no "seen" stamp; reads `cache:news:feed_public` and no other news key. Ticker chips filter instead of linking (no dossier here); `?symbol=` seeds the filter through `clean_symbol`. |
-| `/how-to-use` | `guide.render()` (`/guide`) | **writes nothing and reads nothing**: the plain-English tour, under the menu's HELP caption. Lists only the pages this origin publishes, each linked through `shell.route_for` |
+| `/how-to-use` | `guide.render()` (`/guide`) | **writes nothing and reads nothing**: the plain-English tour, under the menu's HELP caption. Lists only the pages this origin publishes, each linked through `shell.route_for`. Each toured page's card adds *Watch the tour* → the page with `?tour=1` |
 
 `BIG10` is a symbol inside the `indices` group in `config/symbols.toml`, not a group
 of its own.
@@ -2405,7 +2405,10 @@ still serves its **one non-page route**: `[brand].mark` is
 a file under `/static`, and `live_main` mounts that directory (measured before the
 mount, `:8500/static/img/neuralstrike-mark.svg` was 200 and `:8501` was 404). Mounting
 a directory publishes every file in it — three alert WAVs and four brand images, no
-config and no data — and `tests/test_live_main.py` pins both halves. `/voice` is not
+config and no data — and `tests/test_live_main.py` pins both halves. Since
+2026-12-20 it also holds the **page tours** under `static/tour/`: the player
+(`tour.js`, `tour.css`), `manifest.json` (the narration text, public anyway) and
+the recorded clips (`audio/*.mp3`); the test allows exactly those names. `/voice` is not
 mounted. A missing or misnamed mark still degrades to the **wordmark alone**, never a
 broken-image icon.
 

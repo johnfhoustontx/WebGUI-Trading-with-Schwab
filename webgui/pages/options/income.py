@@ -380,11 +380,13 @@ def render():
     # answer to the owner's clicks (options:income_open) is never read there.
     _may_enqueue = _shell.may_enqueue()
     with kit.page():
-        kit.header(screen_names.name("/options/income"), view=VIEW)
-        status = kit.status_line(_copy.WAITING_OPTIONS)
+        kit.tour_mark(kit.header(screen_names.name("/options/income"), view=VIEW).row,
+                      "income-header")
+        status = kit.tour_mark(kit.status_line(_copy.WAITING_OPTIONS), "income-status")
         # Until the first payload lands, an empty grid is indistinguishable from
         # "nothing qualified today" — which is a real and common outcome here.
         board = kit.region("Loading the board…")
+        kit.tour_mark(board.outer, "income-table")
         with board.content:
             table = kit.table(income_columns(actions=_may_enqueue), numeric=(
                 "dte", "credit", "capital", "roc", "yield_on_cost",

@@ -285,11 +285,26 @@
     go(0);
   }
 
-  /* Start straight away (from a click, so sound is allowed). */
+  /* Start straight away (from a click, so sound is allowed). A page that
+   * shows its parts only once it has an input (a symbol) is reloaded with the
+   * tour's sample input first; it then offers the tour, as a guide link does. */
   function start(route) {
     return loadManifest().then(function (m) {
       var steps = m.tours && m.tours[route];
-      if (steps && steps.length) begin(route, steps);
+      if (!(steps && steps.length)) return;
+      var sample = m.query && m.query[route];
+      if (sample) {
+        var have = new URLSearchParams(window.location.search);
+        var want = new URLSearchParams(sample);
+        var missing = false;
+        want.forEach(function (v, k) { if (!have.get(k)) missing = true; });
+        if (missing) {
+          want.set("tour", "1");
+          window.location.assign(window.location.pathname + "?" + want.toString());
+          return;
+        }
+      }
+      begin(route, steps);
     });
   }
 

@@ -139,7 +139,7 @@ def render():
         # operate on the grid, so they sit in the control bar under the header
         # rather than beside Refresh. They stay on the public origin too — they
         # are the only way to read the industries under a sector.
-        with kit.control_bar():
+        with kit.tour_mark(kit.control_bar(), "sectors-controls"):
             kit.button("Expand all", kind="secondary", icon="unfold_more",
                        on_click=lambda: _expand_all())
             kit.button("Collapse", kind="secondary", icon="unfold_less",
@@ -149,7 +149,8 @@ def render():
         # the READING's date, not the page's freshness, which the header stamp
         # answers. The clock that used to follow it is gone.
         eyebrow_lbl = kit.status_line()
-        with ui.row().classes("items-center w-full no-wrap gap-2.5"):
+        with kit.tour_mark(ui.row().classes("items-center w-full no-wrap gap-2.5"),
+                           "sectors-regime"):
             regime_dot = ui.element("div").classes(
                 f"w-[7px] h-[7px] rounded-full shrink-0 {_TONE_BG['muted']}")
             regime_lbl = ui.label("").classes(
@@ -175,6 +176,7 @@ def render():
         # ``_sort_by``, ``_expand_all`` and ``_collapse_all``, so the scrim died
         # on every interaction, not only on the build paint.
         grid = kit.region("Refreshing sectors…")
+        kit.tour_mark(grid.outer, "sectors-grid")
         with grid.content:
             with ui.element("div").classes("w-full overflow-x-auto"):
                 with ui.column().classes(f"{MIN_W} w-full gap-0"):

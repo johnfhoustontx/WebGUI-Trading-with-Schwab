@@ -301,7 +301,7 @@ def render(level="industry"):
         # already published — so it belongs in the control bar rather than
         # beside Refresh, and it stays drawn on the public live origin where
         # Refresh does not.
-        with kit.control_bar():
+        with kit.tour_mark(kit.control_bar(), "momentum-picker"):
             level_sel = kit.select_field(
                 "Level", LEVEL_OPTIONS, value=state["level"],
                 width="w-[132px]", on_change=lambda e: _set_level(e.value))
@@ -325,14 +325,16 @@ def render(level="industry"):
         with body.content:
             # ── 1 · is momentum worth trading today? ─────────────────────────
             ui.label("1 · Is momentum worth trading today?").classes(_STEP)
-            regime_box = ui.row().classes("w-full flex-wrap gap-0.5 mb-0.5")
-            disp_box = ui.row().classes(
+            regime_box = kit.tour_mark(ui.row().classes("w-full flex-wrap gap-0.5 mb-0.5"),
+                                       "momentum-regime")
+            disp_box = kit.tour_mark(ui.row().classes(
                 "items-center w-full flex-wrap gap-[26px] px-[22px] py-[18px] "
-                f"mb-9 {V.LEVEL_GROOVE} border {_FRAME_EDGE}")
+                f"mb-9 {V.LEVEL_GROOVE} border {_FRAME_EDGE}"), "momentum-dispersion")
 
             # ── 2 · three levels ─────────────────────────────────────────────
             ui.label("2 · Three levels, and where they agree").classes(_STEP)
-            with ui.row().classes("w-full flex-wrap gap-0.5 mb-9 items-stretch"):
+            with kit.tour_mark(ui.row().classes("w-full flex-wrap gap-0.5 mb-9 items-stretch"),
+                               "momentum-agree"):
                 with ui.column().classes(
                         f"flex-[1_1_520px] min-w-[300px] px-6 pt-6 pb-[26px] gap-4 "
                         f"{V.LEVEL_GROOVE} border {_FRAME_EDGE}"):
@@ -369,13 +371,14 @@ def render(level="industry"):
 
             # ── 3 · quadrants ────────────────────────────────────────────────
             quad_step = ui.label("").classes(_STEP)
-            quad_box = ui.element("div").classes(
+            quad_box = kit.tour_mark(ui.element("div").classes(
                 "grid grid-cols-[repeat(auto-fit,minmax(300px,1fr))] gap-0.5 "
-                "w-full mb-9")
+                "w-full mb-9"), "momentum-quadrants")
 
             # ── 4 · what a score is made of ──────────────────────────────────
             ui.label("4 · What a score is made of").classes(_STEP)
-            with ui.row().classes("w-full flex-wrap gap-0.5 mb-9 items-stretch"):
+            with kit.tour_mark(ui.row().classes("w-full flex-wrap gap-0.5 mb-9 items-stretch"),
+                               "momentum-score"):
                 example_box = ui.column().classes(
                     f"flex-[0_1_300px] min-w-[260px] p-6 gap-3 "
                     f"{V.LEVEL_GROOVE} border {_FRAME_EDGE}")
@@ -394,9 +397,9 @@ def render(level="industry"):
                 ui.label("Steady climbers beat yesterday's jumpers").classes(
                     f"{_FAINT} text-[10px] tracking-[.12em] "
                     "uppercase leading-none")
-            with ui.column().classes(
+            with kit.tour_mark(ui.column().classes(
                     f"w-full px-[26px] pt-[26px] pb-5 mb-9 gap-0 "
-                    f"{V.LEVEL_GROOVE} border {_FRAME_EDGE}"):
+                    f"{V.LEVEL_GROOVE} border {_FRAME_EDGE}"), "momentum-ranks"):
                 with ui.row().classes("w-full no-wrap gap-3"):
                     rtick_box = ui.element("div").classes(
                         "w-[34px] shrink-0 relative h-[250px]")
@@ -412,9 +415,9 @@ def render(level="industry"):
             # Collapsed by default: the sections above are the orientation read, and
             # a ranked table opens as the answer to a question you have already
             # decided to ask.
-            board_exp = ui.expansion("Full leaderboard").classes(
+            board_exp = kit.tour_mark(ui.expansion("Full leaderboard").classes(
                 f"w-full mb-9 {theme.MUTED} text-[10px] tracking-[.18em] "
-                f"uppercase {V.LEVEL_GROOVE} border {_FRAME_EDGE}")
+                f"uppercase {V.LEVEL_GROOVE} border {_FRAME_EDGE}"), "momentum-leaderboard")
             with board_exp:
                 # normal-case: the expander HEADER is uppercased, and text-transform is
                 # inherited — without this every table cell shouts.
