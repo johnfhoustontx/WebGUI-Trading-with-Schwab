@@ -4,7 +4,24 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-20 (**Narrated page tours: every published page has a spotlight walkthrough with a recorded voice, on both origins.**)
+**Last updated:** 2026-12-20 (**edge-tts 7.2.8 -> 7.4.2: the Desk's spoken alerts could not synthesize at all.**)
+
+- **The break.** Microsoft's read-aloud endpoint now refuses edge-tts 7.2.8 at
+  the websocket handshake (HTTP 403, `WSServerHandshakeError`). Probed on prod
+  2026-12-20: every synthesis failed, so the private Desk's spoken flow alerts
+  were silent for any phrase not already cached (the newest clip in
+  `webgui/data/voice/` is from 2026-12-18). `voice.ensure` swallows the failure
+  by design (one warning, no clip), which is why nothing else noticed.
+- **The fix.** `edge-tts==7.4.2` in the lock, floor `>=7.4.2` in
+  `requirements.txt`. 7.4.2 keeps the same per-operation timeouts
+  (`connect_timeout=10`, `receive_timeout=60`), so `voice.SYNTH_TIMEOUT_SEC`'s
+  reasoning stands; the two notes that named 7.2.8 now name both. Its own deps
+  (aiohttp, certifi, tabulate, typing-extensions) are satisfied by the lock as is.
+- The page-tour recorder (`tools/build_tour_audio.py`) already needed 7.4.2.
+
+---
+
+**Prior —** 2026-12-20 (**Narrated page tours: every published page has a spotlight walkthrough with a recorded voice, on both origins.**)
 
 - **What it is.** A **Play tour** button in the top bar (left of the countdown)
   on every page the live site publishes — 27 tours. The page dims, a spotlight

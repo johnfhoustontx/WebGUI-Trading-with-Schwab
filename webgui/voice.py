@@ -242,7 +242,7 @@ URL_PREFIX = "/voice"
 
 # ``edge_tts.Communicate.save()`` is a NETWORK call to a Microsoft endpoint, and
 # it runs on a ``run.io_bound`` worker thread. edge-tts DOES carry timeouts of
-# its own (7.2.8: ``connect_timeout=10``, ``receive_timeout=60``) but they are
+# its own (7.2.8 and 7.4.2: ``connect_timeout=10``, ``receive_timeout=60``) but they are
 # PER-OPERATION — a stream that keeps dribbling one chunk every 59 s never trips
 # either, and 60 s alone is already three times this budget. So the wrapper is
 # the only thing bounding the WHOLE call. Measured end-to-end synthesis of a

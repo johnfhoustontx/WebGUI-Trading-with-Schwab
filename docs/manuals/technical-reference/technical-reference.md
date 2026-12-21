@@ -5666,7 +5666,7 @@ both have a silent failure mode behind them.
 
 > **The 20-second synthesis bound is the only thing bounding the whole call.**
 > `edge-tts` carries its own timeouts, but they are *per operation* (connect 10 s,
-> receive 60 s in 7.2.8) — a stream dribbling one chunk every 59 s trips neither, and
+> receive 60 s in 7.2.8 and 7.4.2) — a stream dribbling one chunk every 59 s trips neither, and
 > 60 s alone is three times this budget. Past 20 s the endpoint is gone rather than
 > slow, and waiting only pins a worker thread.
 

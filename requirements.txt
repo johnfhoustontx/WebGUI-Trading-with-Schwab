@@ -105,7 +105,7 @@ customtkinter>=5.2       # dark-themed Tk widgets for the always-on-top NQ deale
                          #   Pulls in darkdetect. Tk itself ships with CPython.
 
 # --- Spoken alerts (Desk page audio) ---
-edge-tts>=7.0             # Microsoft neural TTS for the Desk's spoken alerts — no API key.
+edge-tts>=7.4.2           # Microsoft neural TTS for the Desk's spoken alerts — no API key.
                           #   Pulls only aiohttp (already required) + tabulate. webgui/voice.py
                           #   guards the import — absent it, the Desk simply does not speak.
 
