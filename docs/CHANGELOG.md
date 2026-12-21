@@ -4,7 +4,23 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-20 (**edge-tts 7.2.8 -> 7.4.2: the Desk's spoken alerts could not synthesize at all.**)
+**Last updated:** 2026-12-21 (**The Exits dialog offers three copies: the stop, the limit, or both.**)
+
+- **What changed.** The Exit orders dialog (the "Order filled" banner and the
+  Portfolio row's **Exits** button) lists **Copy stop**, **Copy limit, profit**
+  and **Copy both**, in that order (the operator's order). **Both** is the stop
+  line and the limit line, one under the other, in one copy; it appears only
+  when both exits are written, so a row lacking one exit keeps one button
+  (`tos_exits.ORDER`, `pages/options/tos_exits.py`).
+- **Not yet paste-verified:** that ThinkorSwim loads both orders from the
+  two-line copy. The two lines are still not linked (the dialog's OCO note).
+- **Why it came up.** A SOFI stop was reported as "at the fill price"; the app
+  had written `STP 0.20 MARK` on a 0.44 fill (50% below, on the 0.05 step), so
+  the pricing was right and nothing in it changed.
+
+---
+
+**Prior —** 2026-12-20 (**edge-tts 7.2.8 -> 7.4.2: the Desk's spoken alerts could not synthesize at all.**)
 
 - **The break.** Microsoft's read-aloud endpoint now refuses edge-tts 7.2.8 at
   the websocket handshake (HTTP 403, `WSServerHandshakeError`). Probed on prod

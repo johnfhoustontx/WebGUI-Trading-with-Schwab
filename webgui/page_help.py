@@ -1604,8 +1604,9 @@ engine's positions live on **Paper Account**.
   **Cancel** there leaves **Send** on the ticket to reopen it. The order
   **opens the trade only**: no stop and no take-profit go with it. When it
   fills, every page shows an **Order filled** banner and the **Exit orders**
-  window opens by itself: the take-profit and the stop, priced off the fill,
-  each behind a **Copy** button to paste into ThinkorSwim. The two are not
+  window opens by itself: the stop and the take-profit, priced off the fill,
+  to paste into ThinkorSwim: **Copy stop**, **Copy limit** (the profit) or
+  **Copy both** (the two lines in one copy). The two are not
   linked: make them one-cancels-the-other there. While the opening order is still working the ticket offers
   **Cancel order**, and its *Today's live orders* button lists every order sent
   today with Schwab's status. The Ledger row is not changed by the real order.
@@ -2159,7 +2160,8 @@ Your **real** Schwab holdings, with context.
   puts an amber ⚠ after the Progress word: hover over the ⚠ for the warning.
 - **Exits** — a trade with no working stop or no working take-profit at Schwab
   has an **Exits** button in the last column: the missing one(s) as ThinkorSwim
-  text behind **Copy** buttons, priced off the fill when the app sent it and
+  text behind **Copy** buttons (the stop, the limit, and **Copy both** when
+  both are missing), priced off the fill when the app sent it and
   watched it fill, else off the price it opened at. It goes once both are
   working at Schwab. Not shown for an account whose orders the app does not
   read (the IRA).

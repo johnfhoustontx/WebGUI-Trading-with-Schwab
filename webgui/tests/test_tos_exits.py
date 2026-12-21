@@ -24,7 +24,7 @@ def _orders(legs=PCS, price=1.23, contracts=2, **kw):
 
 
 def test_a_credit_spread_closes_for_a_debit_below_its_fill():
-    limit, stop = _orders()
+    stop, limit, _both = _orders()
     assert limit["kind"] == "limit" and stop["kind"] == "stop"
     assert limit["price"] == 0.62                                 # 50% of 1.23, on the penny
     assert limit["text"] == ("BUY +2 VERTICAL SPY 100 (Weeklys) 30 DEC 26 600/595 PUT "
@@ -36,7 +36,7 @@ def test_a_credit_spread_closes_for_a_debit_below_its_fill():
 
 
 def test_a_debit_closes_for_a_credit_above_its_fill():
-    limit, stop = _orders(LONG_CALL, price=2.40, contracts=1)
+    stop, limit, _both = _orders(LONG_CALL, price=2.40, contracts=1)
     assert limit["text"] == "SELL -1 SPY 100 (Weeklys) 30 DEC 26 610 CALL @4.80 LMT GTC [TO CLOSE]"
     assert stop["text"] == "SELL -1 SPY 100 (Weeklys) 30 DEC 26 610 CALL STP 1.20 MARK GTC [TO CLOSE]"
     assert stop["price"] == 1.20                                  # 50% below 2.40
@@ -83,9 +83,9 @@ SPEC = {"symbol": "SPY", "legs": list(reversed(PCS)), "contracts": 2, "price": 1
 
 def test_a_row_is_priced_off_its_watched_fill_when_there_is_one():
     orders, price, source = tos_exits.for_row(SPEC, [FILL], cfg=CFG, ticks=TICKS)
-    assert (price, source) == (1.10, "fill") and orders[0]["price"] == 0.55
+    assert (price, source) == (1.10, "fill") and orders[1]["price"] == 0.55
     orders, price, source = tos_exits.for_row(SPEC, [], cfg=CFG, ticks=TICKS)
-    assert (price, source) == (1.30, "position") and orders[0]["price"] == 0.65
+    assert (price, source) == (1.30, "position") and orders[1]["price"] == 0.65
 
 
 def test_another_trades_fill_is_not_this_rows():
@@ -96,7 +96,27 @@ def test_another_trades_fill_is_not_this_rows():
 
 
 def test_a_fill_gives_both_exits():
-    assert [o["kind"] for o in tos_exits.for_fill(FILL, cfg=CFG, ticks=TICKS)] == ["limit", "stop"]
+    assert [o["kind"] for o in tos_exits.for_fill(FILL, cfg=CFG, ticks=TICKS)] \
+        == ["stop", "limit", "both"]
+
+
+def test_both_is_the_stop_and_the_limit_in_one_copy():
+    """Three buttons (2026-12-21): the stop, the limit, and both at once."""
+    stop, limit, both = _orders()
+    assert [o["kind"] for o in (stop, limit, both)] == ["stop", "limit", "both"]
+    assert both["text"] == stop["text"] + "\n" + limit["text"]
+    assert both["label"] == "Copy both (2.46 stop, 0.62 limit)"
+    assert stop["label"] == "Copy stop (2.46)"
+    assert limit["label"] == "Copy limit, profit (0.62)"
+
+
+def test_both_needs_both_lines():
+    """A row that lacks only one exit gets that one button, no Both."""
+    assert [o["kind"] for o in _orders(missing=("stop",))] == ["stop"]
+    assert [o["kind"] for o in _orders(missing=("limit",))] == ["limit"]
+    kinds = [o["kind"] for o in _orders(missing=("limit", "stop"),
+                                       cfg={**CFG, "stop_type": "trailing"})]
+    assert kinds == ["stop", "limit", "both"]
 
 
 def test_it_imports_only_tier_one_modules():

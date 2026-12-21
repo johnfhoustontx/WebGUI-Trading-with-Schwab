@@ -3,7 +3,9 @@ and a stop, priced off the price it opened at (2026-12-19).
 
 A live ticket sends its opening order alone (``config/live_orders.toml
 attach_exits = false``). Once it fills, the operator enters the exits by hand,
-from the two lines written here, each behind its own Copy button:
+from the two lines written here. The dialog offers three Copy buttons
+(2026-12-21, the operator's order): the stop, the take-profit (the limit), and
+**both**, the two lines one under the other in a single copy:
 
     SELL -2 VERTICAL SPY 100 (Weeklys) 30 DEC 26 600/605 CALL @2.46 LMT GTC [TO CLOSE/TO CLOSE]
     SELL -2 VERTICAL SPY 100 (Weeklys) 30 DEC 26 600/605 CALL STP 0.62 MARK GTC [TO CLOSE/TO CLOSE]
@@ -32,8 +34,11 @@ from shared import live_order, live_orders_config
 from . import tos_order
 
 PASTE_TEXT = "Paste it with Order Entry Tools > Paste order from clipboard."
-#: The two exits, in the order the dialogs list them.
+#: The two exits a trade can lack.
 KINDS = ("limit", "stop")
+#: The dialog's buttons, in the order it lists them: the stop, the
+#: take-profit, then both in one copy (only when both are written).
+ORDER = ("stop", "limit", "both")
 LINK_NOTE = ("The two orders are not linked. In ThinkorSwim make them one-cancels-"
              "the-other, or cancel the other one when one fills.")
 
@@ -50,8 +55,9 @@ def _side_text(side, q):
 def exit_orders(symbol, legs, price, contracts, debit=None, missing=KINDS,
                 cfg=None, ticks=None):
     """``[{"kind", "label", "text", "summary", "price"}]`` for the exits of an
-    open trade: ``kind`` ``limit`` (the take-profit) and ``stop``, those named
-    in ``missing``, in that order. ``price`` is what the trade opened at, per
+    open trade: ``kind`` ``stop`` and ``limit`` (the take-profit), those named
+    in ``missing``, then ``both`` (the two lines in one copy, ``price`` None)
+    when both are written; in :data:`ORDER`. ``price`` is what the trade opened at, per
     unit and positive; ``contracts`` how many units it holds. ``debit`` is
     needed only for a mixed custom position whose legs cannot say. Empty when
     the trade cannot be written (no legs, a share leg, no price)."""
@@ -91,7 +97,7 @@ def exit_orders(symbol, legs, price, contracts, debit=None, missing=KINDS,
     if "limit" in missing:
         out.append({
             "kind": "limit", "price": target,
-            "label": f"Copy take profit ({target:.2f})",
+            "label": f"Copy limit, profit ({target:.2f})",
             "text": f"{close} {st['body']} @{target:.2f} LMT{tif} [{effects}]",
             "summary": (f"Copies the take-profit for this {st['name']}, {opened}: "
                         f"a limit at {target:.2f}, {pcts['target_pct']:.2f}% "
@@ -117,7 +123,16 @@ def exit_orders(symbol, legs, price, contracts, debit=None, missing=KINDS,
                 "summary": (f"Copies the stop for this {st['name']}, {opened}: "
                             f"at {fixed_stop:.2f} on the mark, {pcts['stop_pct']:.2f}% "
                             f"{'below' if is_debit else 'above'} it, {lasts}. {PASTE_TEXT}")})
-    return out
+    by_kind = {o["kind"]: o for o in out}
+    if "limit" in by_kind and "stop" in by_kind:
+        stop, limit = by_kind["stop"], by_kind["limit"]
+        by_kind["both"] = {
+            "kind": "both", "price": None,
+            "label": f"Copy both ({stop['price']:.2f} stop, {limit['price']:.2f} limit)",
+            "text": f"{stop['text']}\n{limit['text']}",
+            "summary": (f"Copies the stop and the take-profit for this {st['name']}, "
+                        f"one line each, in one copy. {PASTE_TEXT}")}
+    return [by_kind[k] for k in ORDER if k in by_kind]
 
 
 def _leg_key(legs):
