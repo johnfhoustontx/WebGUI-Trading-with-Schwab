@@ -15,8 +15,9 @@ that lacks a working stop or a working take-profit at Schwab.
 **In the app only**, as the idea banner: it is mounted by ``main._layout``
 alone, so the public process never draws it. Shown while live orders are not
 off and ``[fills] banner`` is on, for a fill younger than
-``[fills] banner_max_age_min``. A dismissed fill stays dismissed, and a fill
-pops its dialog once, for this process (a single-user app).
+``[fills] banner_max_age_min``. **Dismiss** clears every fill the banner counts
+and opens nothing. A dismissed fill stays dismissed, and only a NEW fill pops
+the dialog, once, for this process (a single-user app).
 """
 from __future__ import annotations
 
@@ -58,6 +59,25 @@ def _remember(store, key) -> None:
 
 def dismiss(ticket_id: str) -> None:
     _remember(_DISMISSED, ticket_id)
+
+
+def dismiss_all(shown) -> None:
+    """Dismiss every fill the banner counted, so one click clears it. A fill
+    that arrives later still brings it back."""
+    for f in shown:
+        dismiss(f["ticket_id"])
+
+
+def should_pop(shown) -> bool:
+    """Whether the exits dialog opens by itself: the newest fill has not been
+    seen yet. Every fill in ``shown`` counts as seen afterwards, so an older
+    one that later becomes the newest shown never opens it."""
+    if not shown:
+        return False
+    new = shown[0]["ticket_id"] not in _POPPED
+    for f in shown:
+        _remember(_POPPED, f["ticket_id"])
+    return new
 
 
 def fill_name(fill) -> str:
@@ -188,9 +208,8 @@ def render() -> None:
             kit.button("Exit orders", kind="primary", icon="content_copy",
                        on_click=lambda: show_fill(dialog, newest))
             kit.button("Dismiss", kind="secondary", icon="close",
-                       on_click=lambda: (dismiss(newest["ticket_id"]), _paint()))
-        if newest["ticket_id"] not in _POPPED:
-            _remember(_POPPED, newest["ticket_id"])
+                       on_click=lambda: (dismiss_all(shown), _paint()))
+        if should_pop(shown):
             show_fill(dialog, newest)
 
     _paint()

@@ -2335,8 +2335,9 @@ filled, cancelled or rejected, whether or not the ticket is open. When it fills:
    for the next refresh.
 2. Every page of the app shows an **Order filled** banner under the header (the
    trade, the contracts, the fill price, the account and the time), and the **Exit
-   orders** window opens by itself, once per fill.
-3. The window holds two **Copy** buttons, each with its ThinkorSwim line under it:
+   orders** window opens by itself, once per new fill.
+3. The window holds three **Copy** buttons, **Copy stop**, **Copy limit, profit** and
+   **Copy both** (the two lines in one copy), each with its ThinkorSwim text under it:
    the **take-profit**, a limit at the *ThinkorSwim order* target from the fill (a
    debit: 100% above it; a credit: 50% below it), and the **stop**, a stop at the
    stop percentage from the fill (50% below a debit, 100% above a credit), a price
@@ -2348,7 +2349,9 @@ filled, cancelled or rejected, whether or not the ticket is open. When it fills:
    after the take-profit fills could open a new position.
 
 If Schwab does not say what the order filled at, the window says so and prices
-the exits off the order's limit. **Dismiss** hides the banner for that fill; it
+the exits off the order's limit. **Dismiss** clears the banner, with every
+fill it counts, and opens nothing; the next new fill brings it back. To copy an
+older fill's exits, use the **Exits** button on its Portfolio row. The banner
 leaves on its own after 8 hours (*No banner for a fill older than*).
 
 ⚠ These two lines (a closing limit at a price, and a closing stop on its own) are

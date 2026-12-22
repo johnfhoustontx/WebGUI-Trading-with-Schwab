@@ -4,7 +4,18 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-22 (**CI green again: a Windows-only exact match, and three advisories.**)
+**Last updated:** 2026-12-22 (**Dismiss clears the "Order filled" banner and no longer opens the Exit orders window.**)
+
+- Dismiss cleared only the newest fill; the repaint then showed the next one,
+  and as that one had never been the newest shown (several fills, or a restart),
+  its window opened by itself. Dismiss now clears every fill the banner counts
+  (`fill_banner.dismiss_all`), and only a new fill opens the window
+  (`fill_banner.should_pop`).
+- The User Guide now names the dialog's three Copy buttons.
+
+---
+
+**Prior —** 2026-12-22 (**CI green again: a Windows-only exact match, and three advisories.**)
 
 - `test_contract_multiplier` compared Linux results with numbers captured on
   Windows using `==`. It now allows a relative 1e-12; it had failed on CI since

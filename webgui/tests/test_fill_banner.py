@@ -54,6 +54,59 @@ def test_the_line_names_the_trade_the_price_the_account_and_the_time():
     assert "debit" in fb.fill_line(_fill(debit=True))
 
 
+def _fresh(monkeypatch):
+    monkeypatch.setattr(fb, "_DISMISSED", type(fb._DISMISSED)())
+    monkeypatch.setattr(fb, "_POPPED", type(fb._POPPED)())
+
+
+def test_dismiss_clears_every_fill_the_banner_counted(monkeypatch):
+    """"(and 7 more today)": one Dismiss clears the banner (2026-12-22)."""
+    _fresh(monkeypatch)
+    fills = [_fill("a"), _fill("b", 30), _fill("c", 60)]
+    fb.dismiss_all(_shown(fills))
+    assert _shown(fills, dismissed=fb._DISMISSED) == []
+    later = [_fill("d", 1), *fills]
+    assert [f["ticket_id"] for f in _shown(later, dismissed=fb._DISMISSED)] == ["d"]
+
+
+def test_only_a_new_fill_opens_the_dialog(monkeypatch):
+    """An older fill that becomes the newest shown never opens it: Dismiss used
+    to open the window of the fill behind the one dismissed."""
+    _fresh(monkeypatch)
+    a, b, new = _fill("a"), _fill("b", 30), _fill("new", 1)
+    assert fb.should_pop([a, b]) is True
+    assert fb.should_pop([a, b]) is False
+    assert fb.should_pop([b]) is False
+    assert fb.should_pop([new, a, b]) is True
+    assert fb.should_pop([]) is False
+
+
+def test_clicking_dismiss_hides_the_banner_and_opens_nothing(monkeypatch):
+    """The real ``render``, with its Dismiss button's own handler."""
+    from nicegui import ui
+
+    _fresh(monkeypatch)
+    now = _dt.datetime.now(_dt.timezone.utc).timestamp()
+    fills = [_fill(t, filled_epoch=now - n * 60) for n, t in enumerate("abc", 1)]
+    opened, clicks = [], {}
+    monkeypatch.setattr(fb.bus_client, "read", lambda view: {"fills": fills})
+    monkeypatch.setattr(fb.live_orders_config, "mode", lambda: "live")
+    monkeypatch.setattr(fb.live_orders_config, "fills", lambda: CFG)
+    monkeypatch.setattr(fb, "exits_dialog", lambda: None)
+    monkeypatch.setattr(fb, "show_fill", lambda _dlg, f: opened.append(f["ticket_id"]))
+    monkeypatch.setattr(fb, "watch_view", lambda *a, **k: None)
+    monkeypatch.setattr(fb.ui, "timer", lambda *a, **k: None)
+    monkeypatch.setattr(fb.kit, "button",
+                        lambda label, on_click=None, **k: clicks.__setitem__(label, on_click))
+    with ui.column() as root:
+        fb.render()
+    assert opened == ["a"]                           # the new fill opens it, once
+    box = root.default_slot.children[0]
+    assert box.visible
+    clicks["Dismiss"]()
+    assert opened == ["a"] and not box.visible
+
+
 def test_dismissed_and_popped_are_bounded():
     for i in range(fb._REMEMBER + 10):
         fb.dismiss(f"x{i}")
