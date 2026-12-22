@@ -201,3 +201,9 @@ def test_futures_schedule_defaults():
     f = fc.section("futures")
     assert (f["recentre_pct"], f["day_interval_min"], f["night_interval_min"],
             f["night_end"]) == (2, 1, 5, "07:00")
+
+
+def test_subscription_changes_never_above_tastytrades_cap(monkeypatch):
+    _cfg(monkeypatch, tasty={**fc.DEFAULTS["tasty"],
+                             "subscription_changes_per_min": 50000})
+    assert fc.section("tasty")["subscription_changes_per_min"] == 10000

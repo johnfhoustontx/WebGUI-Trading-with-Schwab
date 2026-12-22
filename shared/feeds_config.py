@@ -31,7 +31,8 @@ DEFAULTS = {
               "fresh_sec": 5, "auth_backoff_max_min": 60,
               "auth_failures_alarm": 3, "healthy_cycle_sec": 300,
               "refusal_backoff_sec": 900, "nested_timeout_sec": 15,
-              "nested_backoff_max_sec": 1800},
+              "nested_backoff_max_sec": 1800,
+              "subscription_changes_per_min": 9000},
     "futures": {"band_pct": 5, "gamma": "off", "recentre_pct": 2,
                 "day_interval_min": 1, "night_interval_min": 5,
                 "night_end": "07:00", "stale_sec": 60, "settle_time": "15:00",
@@ -52,6 +53,8 @@ DEFAULTS = {
 SESSIONS_MIN, SESSIONS_MAX = 1, 5
 #: tastytrade's own cap on streamed symbols per DXLink connection.
 SUBSCRIPTIONS_MAX = 25000
+#: tastytrade's own cap on subscription changes a minute.
+CHANGES_PER_MIN_MAX = 10000
 
 load, reset = toml_loader(FEEDS_TOML, DEFAULTS, label="feeds.toml")
 
@@ -105,6 +108,8 @@ def section(name: str) -> dict:
         out["sessions"] = min(max(int(out["sessions"]), SESSIONS_MIN), SESSIONS_MAX)
         out["max_subscriptions_per_session"] = min(
             int(out["max_subscriptions_per_session"]), SUBSCRIPTIONS_MAX)
+        out["subscription_changes_per_min"] = min(
+            int(out["subscription_changes_per_min"]), CHANGES_PER_MIN_MAX)
     return out
 
 

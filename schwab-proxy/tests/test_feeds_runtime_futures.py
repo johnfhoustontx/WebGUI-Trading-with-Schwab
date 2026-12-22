@@ -510,3 +510,16 @@ def _with_same_day_expiry():
             if e["expiration-date"] == "2026-12-18":
                 e["underlying-symbol"] = "/ESH7"
     return p
+
+
+def test_chain_price_follows_the_quotes_when_trades_stop(monkeypatch):
+    """2026-12-22: /ES served 7415.75, the last trade of the evening before,
+    beside a live 7377.75 / 7378.00 quote."""
+    env = FEnv(monkeypatch)
+    env.warm_up()
+    env.clock.t += 61.0                        # past [futures] stale_sec = 60
+    bid, ask = PRICE - 37.75, PRICE - 37.25
+    env.feed.book.apply("Quote", {"eventSymbol": STREAMER, "bidPrice": bid,
+                                  "askPrice": ask}, env.clock())
+    chain = _es(env).data
+    assert chain["underlyingPrice"] == chain["underlying"]["last"] == PRICE - 37.5

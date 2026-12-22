@@ -116,3 +116,21 @@ def test_equity_build_chain_unchanged():
     assert {r["multiplier"] for m in ("callExpDateMap", "putExpDateMap")
             for s in default[m].values() for strikes in s.values()
             for r in strikes} == {100.0}
+
+
+def _priced(trade_at, quote_at, price=7415.75):
+    book = dx.LiveBook()
+    book.apply("Trade", {"eventSymbol": "F", "price": price}, trade_at)
+    book.apply("Quote", {"eventSymbol": "F", "bidPrice": 7377.75,
+                         "askPrice": 7378.0}, quote_at)
+    return book.get("F")
+
+
+def test_a_trade_the_quotes_left_behind_is_not_the_price():
+    assert tf.live_price(_priced(0.0, 72000.0), 60.0) == 7377.875
+    assert tf.live_price(_priced(0.0, 59.0), 60.0) == 7415.75
+    assert tf.live_price(_priced(100.0, 0.0), 60.0) == 7415.75
+    assert tf.live_price(_priced(0.0, 72000.0)) == 7415.75    # no limit asked
+    row = _priced(0.0, 72000.0)
+    row["Quote"]["bidPrice"] = None     # no usable quote: the trade is all there is
+    assert tf.live_price(row, 60.0) == 7415.75

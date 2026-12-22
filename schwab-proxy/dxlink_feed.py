@@ -6,6 +6,7 @@ and is the only thing other threads touch. Nothing here logs the quote token
 or the (token-bearing) URL.
 """
 import asyncio
+import heapq
 import json
 import logging
 import math
@@ -23,7 +24,14 @@ EVENT_FIELDS = {
                "rho", "vega"],
 }
 MAX_SESSIONS = 5
+#: Used when no rate is passed; the real one is feeds.toml [tasty].
+DEFAULT_CHANGES_PER_MIN = 9000
 SUBSCRIBE_CHUNK = 500
+#: The server's subscription cap is per minute.
+RATE_WINDOW_SEC = 60.0
+#: A refusal names no item, so every message sent this recently is sent again.
+REFUSED_LOOKBACK_SEC = 10.0
+_TYPE_ORDER = {"Quote": 0, "Greeks": 1, "Summary": 2, "Trade": 3}
 _NAN_STRINGS = {"NaN", "Infinity", "-Infinity", "+Infinity"}
 
 
@@ -33,6 +41,35 @@ def _clean(value):
     if isinstance(value, float) and not math.isfinite(value):
         return None
     return value
+
+
+def _send_order(item):
+    """What a (re)connect sends first while the rate cap makes the rest wait:
+    underlyings, then futures options (no other feed has them), then the rest."""
+    etype, symbol = item
+    group = 0 if not symbol.startswith(".") else 1 if symbol.startswith("./") else 2
+    return group, _TYPE_ORDER.get(etype, 9), symbol
+
+
+class SubscriptionPacer:
+    """Spreads subscription changes under the login's cap. One is shared by
+    every session of a feed, because the cap is the login's. Loop thread only."""
+
+    def __init__(self, per_min, clock=time.monotonic):
+        self._per_sec = max(1.0, float(per_min)) / RATE_WINDOW_SEC
+        self._clock = clock
+        self._free_at = float("-inf")
+
+    def reserve(self, n):
+        """Seconds to wait before sending ``n`` changes."""
+        now = self._clock()
+        start = max(now, self._free_at)
+        self._free_at = start + n / self._per_sec
+        return start - now
+
+    def hold(self, sec):
+        """Nothing new is let through for ``sec``."""
+        self._free_at = max(self._free_at, self._clock() + sec)
 
 
 def requested_layout():
@@ -158,6 +195,10 @@ class SubscriptionLedger:
         with self._lock:
             return sorted(self._items.get(session_id, ()))
 
+    def held(self, session_id):
+        with self._lock:
+            return set(self._items.get(session_id, ()))
+
     def used(self, session_id):
         with self._lock:
             return len(self._items.get(session_id, ()))
@@ -175,7 +216,7 @@ class DxlinkSession:
     def __init__(self, session_id, auth, book, ledger, *, connect=None,
                  clock=time.monotonic, sleep=asyncio.sleep, keepalive_sec=30.0,
                  backoff_start=1.0, backoff_max=60.0, idle_timeout_sec=150.0,
-                 healthy_cycle_sec=300.0):
+                 healthy_cycle_sec=300.0, pacer=None):
         self.session_id = session_id
         self._auth = auth
         self._book = book
@@ -195,6 +236,11 @@ class DxlinkSession:
         self._ready = False
         self._force_token = False
         self._layout = None
+        self._pacer = pacer or SubscriptionPacer(DEFAULT_CHANGES_PER_MIN, clock)
+        self._on_wire = set()    # what this connection has been sent
+        self._recent = []        # [(sent at, "add"/"remove", items)]
+        self.waiting = 0         # changes still to send, for /health
+        self._wake = asyncio.Event()
         self.stopped = False
 
     # -- public (loop thread) -------------------------------------------
@@ -228,18 +274,13 @@ class DxlinkSession:
             backoff = min(backoff * 2, self._backoff_max)
 
     async def subscribe(self, items):
-        new = [tuple(i) for i in items if not self._ledger.has(self.session_id, i)]
         accepted = self._ledger.add(self.session_id, items)
-        fresh = [i for i in new if i in set(accepted)]
-        if fresh and self._ready:
-            await self._send_items("add", fresh)
+        self._wake.set()
         return accepted
 
     async def unsubscribe(self, items):
-        gone = [tuple(i) for i in items if self._ledger.has(self.session_id, i)]
         self._ledger.remove(self.session_id, items)
-        if gone and self._ready:
-            await self._send_items("remove", gone)
+        self._wake.set()
 
     async def close(self):
         ws, self._ws = self._ws, None
@@ -251,6 +292,7 @@ class DxlinkSession:
 
     # -- internals ---------------------------------------------------------
     connected_once = False
+    _pump_task = None
 
     async def _send(self, msg):
         ws = self._ws
@@ -258,11 +300,75 @@ class DxlinkSession:
             raise ConnectionError("no socket")
         await ws.send(json.dumps(msg))
 
-    async def _send_items(self, key, items):
-        for i in range(0, len(items), SUBSCRIBE_CHUNK):
-            chunk = items[i:i + SUBSCRIBE_CHUNK]
-            await self._send({"type": "FEED_SUBSCRIPTION", "channel": 1,
-                              key: [{"type": t, "symbol": s} for t, s in chunk]})
+    def _next_change(self, limit):
+        """The next message this connection owes: ``(key, items)``, or None when
+        what was sent matches the ledger. Removals first: they free room."""
+        held = self._ledger.held(self.session_id)
+        gone = self._on_wire - held
+        new = held - self._on_wire
+        self.waiting = len(gone) + len(new)
+        if gone:
+            return "remove", heapq.nsmallest(limit, gone)
+        if new:
+            return "add", heapq.nsmallest(limit, new, key=_send_order)
+        return None
+
+    async def _pump(self):
+        """Bring the connection in line with the ledger, a paced message at a
+        time. A failure closes the socket, so the cycle reconnects."""
+        try:
+            while True:
+                self._wake.clear()
+                due = self._next_change(SUBSCRIBE_CHUNK)
+                if due is None:
+                    await self._wake.wait()
+                    continue
+                delay = self._pacer.reserve(len(due[1]))
+                if delay > 0:
+                    await self._sleep(delay)
+                    # the ledger may have moved during the wait
+                    due = self._next_change(len(due[1]))
+                    if due is None:
+                        continue
+                key, items = due
+                await self._send({"type": "FEED_SUBSCRIPTION", "channel": 1,
+                                  key: [{"type": t, "symbol": s} for t, s in items]})
+                now = self._clock()
+                self._recent = [r for r in self._recent
+                                if now - r[0] <= REFUSED_LOOKBACK_SEC]
+                self._recent.append((now, key, items))
+                if key == "add":
+                    self._on_wire.update(items)
+                else:
+                    self._on_wire.difference_update(items)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:  # noqa: BLE001 - reconnecting is the recovery
+            log.warning("session %s subscription send failed: %s",
+                        self.session_id, type(exc).__name__)
+            await self.close()
+
+    def _refused(self):
+        """The server refused a subscription message without naming it. Treat
+        the ones just sent as not taken (sending one twice is harmless) and
+        wait out the rate window before sending again."""
+        now = self._clock()
+        again = 0
+        for at, key, items in self._recent:
+            if now - at > REFUSED_LOOKBACK_SEC:
+                continue
+            again += len(items)
+            if key == "add":
+                self._on_wire.difference_update(items)
+            else:
+                self._on_wire.update(items)
+        self._recent = []
+        self.waiting += again
+        self._pacer.hold(RATE_WINDOW_SEC)
+        if again:
+            log.warning("session %s: sending %d subscription changes again in "
+                        "%.0f s", self.session_id, again, RATE_WINDOW_SEC)
+        self._wake.set()
 
     async def _token(self, force):
         got = await asyncio.to_thread(self._auth.quote_token, force=force)
@@ -281,6 +387,9 @@ class DxlinkSession:
         token, url = got
         self._ws = await self._connect(url)
         del url
+        self._on_wire = set()   # a new connection holds nothing
+        self.waiting = self._ledger.used(self.session_id)
+        self._recent = []
         keep = None
         try:
             await self._send({"type": "SETUP", "channel": 0, "version": "0.1-DXF-JS/0.3.0",
@@ -290,6 +399,9 @@ class DxlinkSession:
         finally:
             if keep is not None:
                 keep.cancel()
+            pump, self._pump_task = self._pump_task, None
+            if pump is not None:
+                pump.cancel()
             if self.connected:
                 log.warning("session %s disconnected", self.session_id)
             self.connected = False
@@ -385,9 +497,7 @@ class DxlinkSession:
                 self.connected = True
                 self.connected_once = True
                 log.info("session %s feed ready", self.session_id)
-                held = [tuple(i) for i in self._ledger.items(self.session_id)]
-                if held:
-                    await self._send_items("add", held)
+                self._pump_task = asyncio.ensure_future(self._pump())
             elif kind == "FEED_DATA":
                 now = self._clock()
                 for etype, fields in decode_feed_data(msg.get("data"), self._layout):
@@ -396,20 +506,24 @@ class DxlinkSession:
             elif kind == "ERROR":
                 log.warning("session %s server error: %s (%s)", self.session_id,
                             msg.get("error"), msg.get("message") or "no reason given")
+                if msg.get("error") == "BAD_ACTION":
+                    self._refused()
 
 
 class DxlinkFeed:
     def __init__(self, auth, sessions, cap, *, connect=None, clock=time.monotonic,
                  sleep=asyncio.sleep, keepalive_sec=30.0, backoff_start=1.0,
-                 backoff_max=60.0, call_timeout=30.0, healthy_cycle_sec=300.0):
+                 backoff_max=60.0, call_timeout=30.0, healthy_cycle_sec=300.0,
+                 changes_per_min=DEFAULT_CHANGES_PER_MIN):
         self.normal = max(1, min(int(sessions), MAX_SESSIONS))
         self.book = LiveBook()
         self._ledger = SubscriptionLedger(cap)
+        pacer = SubscriptionPacer(changes_per_min, clock)
         self._sessions = [
             DxlinkSession(i, auth, self.book, self._ledger, connect=connect, clock=clock,
                           sleep=sleep, keepalive_sec=keepalive_sec,
                           backoff_start=backoff_start, backoff_max=backoff_max,
-                          healthy_cycle_sec=healthy_cycle_sec)
+                          healthy_cycle_sec=healthy_cycle_sec, pacer=pacer)
             for i in range(MAX_SESSIONS)]
         self._tasks = {}
         self._loop = None
@@ -516,6 +630,7 @@ class DxlinkFeed:
     def state(self):
         rows = [{"id": s.session_id, "connected": s.connected,
                  "used": self._ledger.used(s.session_id),
+                 "waiting": s.waiting,
                  "last_event_at": s.last_event_at} for s in self._sessions]
         times = [r["last_event_at"] for r in rows if r["last_event_at"] is not None]
         return {"connected": any(r["connected"] for r in rows),

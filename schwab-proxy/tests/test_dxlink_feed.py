@@ -103,7 +103,7 @@ def test_handshake_order():
         s, _, ledger = build(make_connect([sock]))
         ledger.add(0, [("Quote", ".SPXW261218C6000")])
         t = asyncio.ensure_future(s.run())
-        assert await until(lambda: s.connected)
+        assert await until(lambda: "FEED_SUBSCRIPTION" in sock.types())
         t.cancel()
         types = sock.types()
         assert types == ["SETUP", "AUTH", "CHANNEL_REQUEST", "FEED_SETUP",
@@ -360,8 +360,7 @@ def test_a_later_feed_config_does_not_resend_what_is_held(caplog):
         s, _, ledger = build(make_connect([sock]))
         ledger.add(0, [("Quote", "A"), ("Greeks", "B")])
         t = asyncio.ensure_future(s.run())
-        assert await until(lambda: s.connected)
-        assert len(_subscriptions(sock)) == 1
+        assert await until(lambda: len(_subscriptions(sock)) == 1)
         for etype in ("Quote", "Greeks"):
             sock.push({"type": "FEED_CONFIG", "channel": 1, "eventFields": {
                 etype: dx.requested_layout()[etype]}})
@@ -477,4 +476,144 @@ def test_feed_config_then_unauthorized_every_time_backs_off():
         b = [d for d in sleeps if d != 1000]
         assert len(b) >= 4 and b[:4] == [1.0, 2.0, 4.0, 8.0]
         assert len(auth.calls) <= 2 * len(b) + 2
+    asyncio.run(go())
+
+
+# -- pacing: 46,000 items at once on a login capped at 10,000 changes a minute --
+def _adds(sock):
+    return [(a["type"], a["symbol"]) for m in _subscriptions(sock)
+            for a in m.get("add", [])]
+
+
+def test_pacer_spreads_changes_over_the_minute():
+    now = [100.0]
+    p = dx.SubscriptionPacer(6000, clock=lambda: now[0])  # 100 a second
+    assert p.reserve(500) == 0.0        # an idle pacer sends at once
+    assert p.reserve(500) == 5.0        # the next waits its share
+    assert p.reserve(100) == 10.0
+    now[0] = 200.0
+    assert p.reserve(500) == 0.0
+    p.hold(60.0)
+    assert p.reserve(1) == 60.0
+
+
+def test_reconnect_paces_the_whole_ledger_across_sessions(monkeypatch):
+    """2026-12-21 18:39: the daily token expiry reconnected three sessions, each
+    re-sent ~15,500 items at once and over half were refused for good."""
+    monkeypatch.setattr(dx, "SUBSCRIBE_CHUNK", 10)
+
+    async def go():
+        now, sent_at = [0.0], []
+
+        async def sleep(d):
+            if d >= 1000:               # the keepalive
+                await asyncio.Event().wait()
+            now[0] = max(now[0], now[0] + d)
+            await asyncio.sleep(0)
+
+        pacer = dx.SubscriptionPacer(600, clock=lambda: now[0])  # 10 a second
+        socks, tasks = [], []
+        for _ in range(2):
+            sock = FakeSocket()
+            s, _, ledger = build(make_connect([sock]), sleep=sleep, pacer=pacer,
+                                 keepalive_sec=1000, clock=lambda: now[0])
+            ledger.add(0, [("Quote", f".S{i:02d}") for i in range(40)])
+            orig = sock.send
+
+            async def send(text, orig=orig):
+                m = json.loads(text)
+                if m["type"] == "FEED_SUBSCRIPTION":
+                    sent_at.append((now[0], len(m["add"])))
+                await orig(text)
+
+            sock.send = send
+            socks.append(sock)
+            tasks.append(asyncio.ensure_future(s.run()))
+        assert await until(lambda: all(len(_adds(k)) == 40 for k in socks))
+        for t in tasks:
+            t.cancel()
+        assert all(len(set(_adds(k))) == 40 for k in socks)
+        # 80 items at 10 a second, the first ten at once
+        assert sent_at[-1][0] >= 7.0
+        assert all(n <= 10 for _, n in sent_at)
+    asyncio.run(go())
+
+
+def test_a_refused_subscription_is_sent_again(monkeypatch):
+    """BAD_ACTION names no item, and the ledger called the refused ones held, so
+    /ES and /NQ got no Trade for 20 hours."""
+    async def go():
+        sock, waits = FakeSocket(), []
+
+        async def sleep(d):
+            if d >= 1000:
+                await asyncio.Event().wait()
+            waits.append(d)
+            await asyncio.sleep(0)
+
+        s, _, ledger = build(make_connect([sock]), sleep=sleep, keepalive_sec=1000)
+        ledger.add(0, [("Trade", "/ESH27:XCME")])
+        t = asyncio.ensure_future(s.run())
+        assert await until(lambda: len(_adds(sock)) == 1)
+        sock.push({"type": "ERROR", "channel": 1, "error": "BAD_ACTION",
+                   "message": "Your subscription rate is too high"})
+        assert await until(lambda: len(_adds(sock)) == 2)
+        t.cancel()
+        assert _adds(sock) == [("Trade", "/ESH27:XCME")] * 2
+        assert waits and waits[-1] > 50     # a whole rate window later
+        assert await until(lambda: s.waiting == 0)
+    asyncio.run(go())
+
+
+def test_a_refused_removal_is_sent_again():
+    async def go():
+        sock = FakeSocket()
+
+        async def sleep(d):
+            if d >= 1000:
+                await asyncio.Event().wait()
+            await asyncio.sleep(0)
+
+        s, _, ledger = build(make_connect([sock]), sleep=sleep, keepalive_sec=1000)
+        ledger.add(0, [("Quote", "A")])
+        t = asyncio.ensure_future(s.run())
+        assert await until(lambda: len(_adds(sock)) == 1)
+        s._recent.clear()
+        await s.unsubscribe([("Quote", "A")])
+
+        def removes():
+            return [m for m in _subscriptions(sock) if "remove" in m]
+        assert await until(lambda: len(removes()) == 1)
+        sock.push({"type": "ERROR", "channel": 1, "error": "BAD_ACTION"})
+        assert await until(lambda: len(removes()) == 2)
+        t.cancel()
+        assert len(_adds(sock)) == 1
+    asyncio.run(go())
+
+
+def test_underlyings_then_futures_options_are_sent_first():
+    items = [("Greeks", ".SPY261222C700"), ("Trade", "/ESH27:XCME"),
+             ("Quote", "SPY"), ("Trade", "./E4BZ6C7415:XCME"),
+             ("Trade", ".SPY261222C700"), ("Quote", ".SPY261222C700")]
+    assert sorted(items, key=dx._send_order) == [
+        ("Quote", "SPY"), ("Trade", "/ESH27:XCME"),
+        ("Trade", "./E4BZ6C7415:XCME"),
+        ("Quote", ".SPY261222C700"), ("Greeks", ".SPY261222C700"),
+        ("Trade", ".SPY261222C700")]
+
+
+def test_state_counts_what_is_still_to_send(monkeypatch):
+    monkeypatch.setattr(dx, "SUBSCRIBE_CHUNK", 2)
+
+    async def go():
+        sock = FakeSocket()
+
+        async def sleep(d):
+            await asyncio.Event().wait()    # the second message never gets its turn
+
+        s, _, ledger = build(make_connect([sock]), sleep=sleep)
+        ledger.add(0, [("Quote", f"S{i}") for i in range(5)])
+        t = asyncio.ensure_future(s.run())
+        assert await until(lambda: len(_adds(sock)) == 2 and s.waiting == 3)
+        t.cancel()
     asyncio.run(go())

@@ -24,7 +24,7 @@ def test_component_targets_have_required_fields():
     for t in status.component_targets():
         assert set(t) >= {"key", "label", "tier", "kind", "url"}
         assert t["kind"] in {"memurai", "proxy", "service", "self", "auth",
-                             "peer"}
+                             "peer", "tasty"}
 
 
 def test_memurai_is_tier3_and_proxy_tier1():
@@ -240,9 +240,10 @@ def test_every_component_target_is_restartable_except_auth(monkeypatch):
     monkeypatch.setattr(status, "OWNS_PROXY", True)
     for t in status.component_targets():
         spec = status.restart_spec(t)
-        if t["kind"] in ("auth", "memurai"):
+        if t["kind"] in ("auth", "memurai", "tasty"):
             # auth's action is Authorize, not a restart; redis is a SYSTEM unit
             # `systemctl --user` cannot reach, shared by both environments.
+            # tastytrade is a feed inside the proxy, not a process.
             assert spec is None
         else:
             assert spec is not None, f"{t['key']} should be restartable"
@@ -1732,3 +1733,52 @@ def test_status_shows_futures_lines():
     assert "/XX" not in text and "/YY" not in text      # off and garbled drop out
     tones = {r["label"]: r["tone"] for r in view["rows"]}
     assert tones["Futures /ES"] == "pos" and tones["Futures /NQ"] == "warn"
+
+
+# ── the tastytrade card ──────────────────────────────────────────────────────
+def test_tastytrade_card_up_says_what_it_carries():
+    got = status.tasty_status(_feeds_health(feed={"connected": True, "sessions": [
+        {"id": 0, "connected": True, "used": 15508, "waiting": 0},
+        {"id": 1, "connected": True, "used": 15505, "waiting": 0},
+        {"id": 2, "connected": False, "used": 0, "waiting": 0}]}))
+    assert got["up"] is True
+    assert got["detail"] == ("mode on · signed in · 2 connections · "
+                             "31,013 subscriptions")
+
+
+def test_tastytrade_card_counts_a_lost_connection_and_what_is_unsent():
+    got = status.tasty_status(_feeds_health(feed={"connected": True, "sessions": [
+        {"id": 0, "connected": True, "used": 1000, "waiting": 400},
+        {"id": 1, "connected": False, "used": 500, "waiting": 500}]}))
+    assert got["up"] is True
+    assert "1 of 2 connections" in got["detail"]
+    assert "900 still being sent" in got["detail"]
+
+
+def test_tastytrade_card_down_gives_the_reason():
+    down = [({"auth": {"ok": False, "reason": "access: HTTP 401"}}, "HTTP 401"),
+            ({"feed": {"connected": False, "sessions": []}}, "no streaming"),
+            ({"health": {"tastytrade": {"reason": "no data for XLE for 44 s"}}},
+             "no data for XLE")]
+    for over, words in down:
+        got = status.tasty_status(_feeds_health(**over))
+        assert got["up"] is False and words in got["detail"]
+        assert status.overall_status([{"label": "tastytrade", **got}])["down"]
+
+
+def test_tastytrade_card_off_or_unreadable_is_not_a_fault():
+    for health, word in (({"up": True}, "Off"),
+                         ({"up": True, "feeds": {"mode": "off"}}, "Off"),
+                         ({"up": True, "feeds": {"mode": "on", "error": "x"}}, "Unknown"),
+                         ({"up": True, "feeds": {"mode": "on"}}, "Unknown"),
+                         ({"up": False}, "Unknown"), (None, "Unknown")):
+        got = status.tasty_status(health)
+        assert got["up"] is None and got["word"] == word, health
+
+
+def test_tastytrade_probe_uses_the_shared_proxy_answer(monkeypatch):
+    monkeypatch.setattr(status.proxy, "health",
+                        lambda: pytest.fail("a second /health call"))
+    target = _target("tastytrade", "tasty")
+    assert status._probe_one(target, proxy_health=_feeds_health())["up"] is True
+    assert status.restart_spec(target) is None

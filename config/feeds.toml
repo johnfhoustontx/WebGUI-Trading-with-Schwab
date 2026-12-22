@@ -50,6 +50,7 @@ healthy_cycle_sec = 300               # a connection that lasted this long reset
 refusal_backoff_sec = 900             # wait before asking again for a chain the stream refused
 nested_timeout_sec = 15               # longest wait for tastytrade's list of a symbol's contracts
 nested_backoff_max_sec = 1800         # a failed contract list is retried after 60 s, doubling up to this
+subscription_changes_per_min = 9000   # subscriptions added or dropped a minute, all connections together; tastytrade refuses past 10000
 
 [futures]
 band_pct = 5                          # /ES and /NQ options held within this % either side of the future's price

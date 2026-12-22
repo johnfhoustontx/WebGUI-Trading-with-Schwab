@@ -4,7 +4,36 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-21 (**The Exits dialog offers three copies: the stop, the limit, or both.**)
+**Last updated:** 2026-12-22 (**The Desk's /ES and /NQ prices froze every evening: tastytrade subscriptions refused and never re-sent.**)
+
+- **The symptom.** The Desk's Dealer Positioning showed /ES 7415.75 and /NQ
+  28169.50 while they traded at 7378.50 and 27766.00. Both had stopped moving at
+  18:40 CT the evening before; the row's freshness was current throughout.
+- **The cause.** The 24-hour quote token expired at 18:39, the three DXLink
+  sessions reconnected, and each re-sent its ~15,500 subscriptions at once
+  against a cap of 10,000 changes a minute. 17 of each session's 32 messages
+  came back `BAD_ACTION (Your subscription rate is too high)`. The ledger
+  counted them as held, so nothing re-sent them. Trade sorts last, so the
+  futures kept their Quote and lost their Trade, and the chain's
+  `underlyingPrice` prefers the last trade. The chain's staleness check passed
+  because it reads the newest event of any type. The gamma, flip and walls
+  stored for /ES and /NQ from 12-21 18:40 until the fix were computed at the
+  frozen price.
+- **The fix (`dxlink_feed.py`).** Each session sends the difference between its
+  ledger and what this connection was sent, through one pacer shared by all
+  sessions (`[tasty] subscription_changes_per_min`, 9000): underlyings, then
+  futures options, then the rest. A `BAD_ACTION` marks the last 10 seconds'
+  messages as not sent and waits a minute. A full re-send takes about five
+  minutes.
+- **The guard (`tasty_futures.live_price`).** A future's last trade is passed
+  over for the bid/ask mid once it lags the newest quote by `[futures]
+  stale_sec`.
+- **System Status has a tastytrade API card** (`status.tasty_status`, from the
+  proxy's own `/health`, no extra request): Online / Offline with the reason,
+  Off, or Unknown. `/health` `feeds.feed.sessions[].waiting` is new: the
+  subscription changes a connection still has to send.
+
+**Prior —** 2026-12-21 (**The Exits dialog offers three copies: the stop, the limit, or both.**)
 
 - **What changed.** The Exit orders dialog (the "Order filled" banner and the
   Portfolio row's **Exits** button) lists **Copy stop**, **Copy limit, profit**

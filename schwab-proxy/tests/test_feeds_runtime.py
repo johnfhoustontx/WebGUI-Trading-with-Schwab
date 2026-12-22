@@ -222,8 +222,10 @@ def test_config_reaches_the_feed_and_the_subscriptions(monkeypatch):
     env = Env(monkeypatch, "shadow",
               tasty={**fc.DEFAULTS["tasty"], "healthy_cycle_sec": 120,
                      "refusal_backoff_sec": 450, "sessions": 3,
-                     "max_subscriptions_per_session": 1000})
+                     "max_subscriptions_per_session": 1000,
+                     "subscription_changes_per_min": 4000})
     assert env.feed.kw["healthy_cycle_sec"] == 120
+    assert env.feed.kw["changes_per_min"] == 4000
     assert (env.feed.sessions, env.feed.cap) == (3, 1000)
     assert env.rt.subs._refusal_backoff == 450.0
 

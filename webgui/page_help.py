@@ -2503,6 +2503,11 @@ the last check ran — the page re-checks itself every 15 seconds, and
   card also says which mode its market data store is in and counts its faults. The live
   screens are a separate app on their own address: if that card is red the
   public site is down, and nothing about your own screens is affected.
+- **tastytrade API** — the second market data feed, which /ES and /NQ gamma comes
+  from. *Off* means it is switched off, which is not a fault. Online, it says
+  how many connections and subscriptions it holds; *still being sent* after a
+  reconnect means some prices are up to five minutes from coming back. Red gives
+  the reason: the sign-in, the connection, or a symbol with no data.
 - **Data feeds** — under the cards. One line, *Schwab only*, while the second
   market data feed (tastytrade) is off, which is how it ships. With it in
   *shadow* or *on* it shows each feed's state and reason, which feed serves

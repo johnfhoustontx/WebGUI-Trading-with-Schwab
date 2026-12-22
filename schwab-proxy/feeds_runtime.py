@@ -491,7 +491,8 @@ class FeedsRuntime:
                     if front is None:
                         continue
                     price = tasty_futures.live_price(
-                        self.feed.book.get(front.streamer))
+                        self.feed.book.get(front.streamer),
+                        float(feeds_config.section("futures")["stale_sec"]))
                     self.subs.ensure_futures(sym, session, front, price,
                                              settled_on=settled_on)
                 except Exception as exc:  # noqa: BLE001 - one symbol's failure is counted
@@ -533,7 +534,9 @@ class FeedsRuntime:
             symbol, params, self.subs.contracts(symbol), self.feed.book,
             underlying_streamer=front.streamer, today=session,
             multiplier=front.multiplier, settle_time=settle,
-            settled_on=settled_on)
+            settled_on=settled_on,
+            price=tasty_futures.live_price(
+                self.feed.book.get(front.streamer), limit))
         if chain is None:
             refuse("not warm: no price for the future yet")
         return market_store.Served(
@@ -817,6 +820,7 @@ class FeedsRuntime:
                 sessions.append({
                     "id": row.get("id"), "connected": bool(row.get("connected")),
                     "used": row.get("used"),
+                    "waiting": row.get("waiting"),
                     "last_event_age_sec": (round(now - last, 1)
                                            if last is not None else None)})
             with self._lock:
@@ -914,7 +918,9 @@ def start(gateway, log_=None, *, auth_factory=None, feed_factory=None,
                         tasty["sessions"], sessions)
         feed = feed_factory(auth, sessions,
                             tasty["max_subscriptions_per_session"],
-                            healthy_cycle_sec=_floor1(tasty["healthy_cycle_sec"], 300))
+                            healthy_cycle_sec=_floor1(tasty["healthy_cycle_sec"], 300),
+                            changes_per_min=_floor1(
+                                tasty["subscription_changes_per_min"], 9000))
         subs = chain_subscriptions.ChainSubscriptions(
             feed, get_nested or nested_fetcher(auth),
             days=_floor1(feeds_config.section("window")["days"], 7), clock=clock,

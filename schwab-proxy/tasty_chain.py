@@ -164,12 +164,16 @@ def _bound(params, key):
 
 
 def build_chain(symbol, params, contracts, book, *, underlying_streamer, today,
-                multiplier=100.0, settle_time=None, settled_on=None):
+                multiplier=100.0, settle_time=None, settled_on=None,
+                price=None):
+    """``price`` is the underlying's, when the caller has judged it (a future);
+    else the last trade, then the quote's mid."""
     params = params or {}
     urow = book.get(underlying_streamer) or {}
     uq, ut = urow.get("Quote") or {}, urow.get("Trade") or {}
     ubid, uask = _num(uq.get("bidPrice")), _num(uq.get("askPrice"))
-    price = _num(ut.get("price"))
+    if price is None:
+        price = _num(ut.get("price"))
     if price is None:
         price = quotes.mid(ubid, uask)
     if price is None:

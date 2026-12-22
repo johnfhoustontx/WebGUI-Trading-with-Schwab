@@ -3439,6 +3439,11 @@ _FEEDS = ConfigFile(
                   "A symbol whose contract list could not be fetched is tried "
                   "again after 60 seconds, then twice as long each time, up to "
                   "this.", **_SEC, max=86400),
+            Field("tasty.subscription_changes_per_min",
+                  "Most subscription changes a minute",
+                  "Across all the connections. tastytrade refuses more than "
+                  "10,000. Lower means the prices take longer to come back "
+                  "after a reconnect.", kind="int", min=500, max=10000),
         )),
         Section("Futures options", "", (
             Field("futures.band_pct", "Strikes held either side of the future",

@@ -156,7 +156,8 @@ def component_targets():
     Each entry is ``{"key", "label", "tier", "kind", "url"}``. ``kind`` drives
     how the probe is performed: ``memurai`` (Redis ping), ``proxy`` /
     ``service`` (HTTP ``/health``), ``auth`` (Schwab OAuth token validity, read
-    from the proxy ``/health``), ``self`` (the webgui, always up), ``peer`` (a
+    from the proxy ``/health``), ``tasty`` (tastytrade's stream, read from the
+    proxy ``/health`` too), ``self`` (the webgui, always up), ``peer`` (a
     sibling web process on this box -- an HTTP liveness probe, no ``/health``).
 
     The proxy entry also carries ``owned`` and says so in its label: dev borrows
@@ -172,6 +173,8 @@ def component_targets():
          "tier": "Tier 1", "kind": "proxy", "url": PROXY_URL},
         {"key": "schwab_auth", "label": "Schwab Authorization (OAuth)",
          "tier": "Tier 1", "kind": "auth", "url": AUTH_URL},
+        {"key": "tastytrade", "label": "tastytrade API (second market data feed)",
+         "tier": "Tier 1", "kind": "tasty", "url": f"{PROXY_URL}/health"},
     ]
     svc_labels = {
         "sentiment": "sentiment_svc (composite + rotation)",
@@ -722,6 +725,53 @@ def _feed_state_row(label, down, reason):
     return {"label": label, "text": "up", "tone": "pos"}
 
 
+def tasty_status(health):
+    """The tastytrade card from the proxy's ``/health``: ``{"up", "detail"}``,
+    plus ``"word"`` when it is neither up nor down. Switched off is not a fault,
+    and a proxy that does not answer says nothing about tastytrade (its own card
+    is the red one), so both leave ``up`` None and out of the banner."""
+    h = health if isinstance(health, dict) else {}
+    block = h.get("feeds")
+    if not (h.get("up") or proxy_needs_sign_in(h)):
+        return {"up": None, "word": "Unknown", "detail": "the proxy is not answering"}
+    if not isinstance(block, dict) or block.get("mode") not in ("shadow", "on"):
+        return {"up": None, "word": "Off", "detail": "switched off; Schwab serves everything"}
+    if block.get("error"):
+        return {"up": None, "word": "Unknown",
+                "detail": "the proxy could not read its state"}
+
+    def part(name):
+        got = block.get(name)
+        return got if isinstance(got, dict) else {}
+
+    auth, feed = part("auth"), part("feed")
+    if auth.get("ok") is False:
+        return {"up": False, "detail": f"sign-in failing: {auth.get('reason') or 'no reason given'}"}
+    if feed.get("connected") is False:
+        return {"up": False, "detail": "signed in, but no streaming connection"}
+    if auth.get("ok") is not True or feed.get("connected") is not True:
+        return {"up": None, "word": "Unknown",
+                "detail": "the proxy did not report its state"}
+    tasty = part("health").get("tastytrade")
+    reason = tasty.get("reason") if isinstance(tasty, dict) else None
+    if reason:
+        return {"up": False, "detail": str(reason)}
+    rows = feed.get("sessions")
+    rows = [r for r in rows if isinstance(r, dict)] if isinstance(rows, list) else []
+    used = sum(_int(r.get("used")) or 0 for r in rows)
+    waiting = sum(_int(r.get("waiting")) or 0 for r in rows)
+    live = [r for r in rows if r.get("connected")]
+    wanted = [r for r in rows if r.get("connected") or _int(r.get("used"))]
+    count = (f"{len(live)} of {len(wanted)}" if len(live) < len(wanted)
+             else f"{len(live)}")
+    bits = [f"mode {block['mode']}", "signed in",
+            f"{count} connection{'s' if len(wanted) != 1 else ''}",
+            f"{used:,} subscriptions"]
+    if waiting:
+        bits.append(f"{waiting:,} still being sent")
+    return {"up": True, "detail": " · ".join(bits)}
+
+
 def feeds_view(health):
     """The Status page's "Data feeds" block, from the proxy's ``/health`` dict.
 
@@ -901,7 +951,7 @@ def _probe_one(target, proxy_health=None):
     """Probe a single component target → a result dict with ``up`` + ``detail``.
 
     ``proxy_health`` lets the caller pass a single shared ``proxy.health()`` result
-    so the ``proxy`` and ``auth`` cards don't each pay the HTTP round-trip.
+    so the ``proxy``, ``auth`` and ``tasty`` cards don't each pay the HTTP round-trip.
     """
     kind = target["kind"]
     out = dict(target)
@@ -918,6 +968,9 @@ def _probe_one(target, proxy_health=None):
             # failed sign-in shows on its auth line and turns its icon red.
             out.update(up=bool(h.get("up")) or proxy_needs_sign_in(h),
                        detail=proxy_detail(h), feeds=feeds_view(h))
+        elif kind == "tasty":
+            out.update(tasty_status(
+                proxy_health if proxy_health is not None else proxy.health()))
         elif kind == "peer":
             # An HTTP probe, never a TCP connect: a dead accept loop stays bound
             # and passes a connect, which is how a promote once left prod
@@ -1088,7 +1141,7 @@ def render():
                             ui.label(f"{r['tier']} · {r['url']}").classes(
                                 f"text-xs {theme.MUTED}")
                         with ui.column().classes("gap-0 items-end shrink-0"):
-                            ui.badge(status_word(up)).props(
+                            ui.badge(r.get("word") or status_word(up)).props(
                                 f"color={status_color(up)}")
                             ui.label(r.get("detail", "")).classes(
                                 f"text-xs {theme.MUTED}")
