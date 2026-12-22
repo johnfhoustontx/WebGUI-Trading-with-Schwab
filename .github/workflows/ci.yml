@@ -130,15 +130,13 @@ jobs:
           pip install -r requirements.lock
           pip install pip-audit
       - name: pip-audit (dependency CVE scan)
-        # The three IDs are orjson's and nothing else's (NiceGUI requires orjson).
-        # As of 2026-12-12 EVERY release is affected, the newest (3.13.0) included,
-        # so no pin clears them. The operator accepted them until a fix is out:
-        # then bump orjson in requirements.lock and DELETE these three lines.
+        # One accepted finding, Pillow's: an ImageMath divide by -1 crashes the
+        # process. As of 2026-12-22 every release up to 13.0.0 is affected, so no
+        # pin clears it, and no code here uses ImageMath. When a fixed Pillow is
+        # out: bump it in requirements.lock and DELETE the --ignore-vuln line.
         run: >-
           pip-audit
-          --ignore-vuln PYSEC-2026-4403
-          --ignore-vuln PYSEC-2026-4405
-          --ignore-vuln PYSEC-2026-4406
+          --ignore-vuln CVE-2026-137940
 
   # ---------------------------------------------------------------------------
   # Tests — one isolated job per suite (see the header note on module collisions).

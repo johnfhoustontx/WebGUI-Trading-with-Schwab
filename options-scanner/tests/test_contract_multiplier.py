@@ -216,7 +216,12 @@ def test_schwab_chain_numbers_unchanged():
     got = dict(_flat(_run(_chain())))
     assert set(got) == set(GOLDEN)
     for k, v in GOLDEN.items():
-        assert got[k] == v, k
+        if v is None:
+            assert got[k] is None, k
+        else:
+            # Not ==: GOLDEN was captured on Windows, and Linux's math library
+            # rounds the last digit of a projected value differently.
+            assert got[k] == pytest.approx(v, rel=1e-12, abs=1e-9), k
 
 
 def test_explicit_100_is_the_same_as_absent():

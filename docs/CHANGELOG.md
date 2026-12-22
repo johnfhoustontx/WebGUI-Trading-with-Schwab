@@ -4,7 +4,17 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-22 (**The Desk's /ES and /NQ prices froze every evening: tastytrade subscriptions refused and never re-sent.**)
+**Last updated:** 2026-12-22 (**CI green again: a Windows-only exact match, and three advisories.**)
+
+- `test_contract_multiplier` compared Linux results with numbers captured on
+  Windows using `==`. It now allows a relative 1e-12; it had failed on CI since
+  it was added.
+- `docutils` 0.23 -> 0.23.1 (CVE-2026-144963, CVE-2026-144966).
+- The audit job accepts Pillow's CVE-2026-137940 until a fixed release exists:
+  nothing here uses `ImageMath`. The three orjson exceptions are gone, because
+  orjson left the lock with NiceGUI 4.2.
+
+**Prior —** 2026-12-22 (**The Desk's /ES and /NQ prices froze every evening: tastytrade subscriptions refused and never re-sent.**)
 
 - **The symptom.** The Desk's Dealer Positioning showed /ES 7415.75 and /NQ
   28169.50 while they traded at 7378.50 and 27766.00. Both had stopped moving at

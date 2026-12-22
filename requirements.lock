@@ -26,7 +26,7 @@ cycler==0.12.1
 darkdetect==0.8.0
 dill==0.4.1
 docstring_parser==0.18.0
-docutils==0.23
+docutils==0.23.1
 edge-tts==7.4.2
 et_xmlfile==2.0.0
 fakeredis==2.41.0
