@@ -1255,6 +1255,7 @@ is not sent later.
 | `/auth/callback` | GET | Exchanges the OAuth `code`/`url` for tokens |
 | `/auth/info` | GET | `{auth_url, callback_url}` — Schwab's login link for this app, for the web app's Authorize dialog. Carries the app key (a public client id), never the secret |
 | `/auth/exchange` | POST | Body `{"url": "<the address Schwab redirected to>"}`. Signs in and answers `{"ok": true}`; `{"ok": false, "error": ...}` with 400 when the address holds no code, 502 when Schwab refuses it. A POST so the one-time code is not in the access log |
+| `/feeds/tastytrade/restart` | POST | No body. Signs in to tastytrade again and rebuilds its connections: `{"ok": true}`, or `{"ok": false, "error": ...}` with 409 (feed not running), 429 (asked again within `[tasty] restart_min_sec`; also `wait_sec`) or 502 (sign-in refused; open connections kept) |
 | `/stats/api_calls` | GET | `{today, last_7_days, last_30_days, since, store, store_degrades}` — calls sent to Schwab per day, plus today's request breakdown (see *Local market-data store* below) |
 
 ## Market data

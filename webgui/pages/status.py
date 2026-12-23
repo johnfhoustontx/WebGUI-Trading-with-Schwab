@@ -581,6 +581,16 @@ def restart_spec(target):
     return None
 
 
+def feed_restartable(result):
+    """Whether a swept card offers the FEED restart: tastytrade's, while it is
+    running. It lives inside the proxy, so this is no systemd unit and
+    :func:`restart_spec` stays ``None`` for it: the proxy signs in again and
+    rebuilds the connections. Off or unreadable (``up`` None) there is nothing
+    to restart, and a borrowed proxy's feed is not this checkout's. PURE."""
+    return (result.get("kind") == "tasty" and OWNS_PROXY
+            and result.get("up") is not None)
+
+
 UNIT_PREFIX = f"trading-{ENV_NAME}-"
 
 
@@ -614,8 +624,8 @@ def _do_restart(target):
 
 
 # ── the restart confirm ──────────────────────────────────────────────────────
-# Eleven of the thirteen cards carry a Restart, and every one of them bounces a live
-# process on this box: the eight services, the proxy when this checkout owns it,
+# Eleven of the thirteen cards carry a Restart that bounces a live
+# process on this box (tastytrade's restarts a feed inside the proxy instead): the eight services, the proxy when this checkout owns it,
 # the PUBLIC live screens, and this web app itself. Two of those eleven cost more
 # than the component they name, so the dialog says which one you are about to
 # pay. The sentences are module constants rather than literals inside render()
@@ -628,6 +638,13 @@ RESTART_SELF_BODY = ("This web app restarts. The page you are looking at "
 RESTART_PROXY_BUSY_BODY = (
     "The market is open. Every service reads market data through the proxy, so "
     "the whole stack loses it for about 15 seconds — after the close is safer.")
+
+RESTART_FEED_BODY = (
+    "It signs in to tastytrade again and rebuilds its connections. /ES and /NQ "
+    "gamma can pause for up to five minutes; Schwab is not affected. If "
+    "tastytrade refuses the sign-in, nothing changes.")
+RESTART_FEED_DONE = ("Signed in to tastytrade. Its prices come back over the "
+                     "next five minutes.")
 
 
 def restart_body(target, market_busy=False):
@@ -644,6 +661,8 @@ def restart_body(target, market_busy=False):
         return RESTART_SELF_BODY
     if kind == "proxy" and market_busy:
         return RESTART_PROXY_BUSY_BODY
+    if kind == "tasty":
+        return RESTART_FEED_BODY
     return RESTART_BODY
 
 
@@ -1154,7 +1173,7 @@ def render():
                                     "Re-authorize" if merged_auth.get("up") else "Authorize",
                                     kind="secondary", icon="login",
                                     on_click=_authorize_clicked)
-                            if restart_spec(r) is not None:
+                            if restart_spec(r) is not None or feed_restartable(r):
                                 kit.button("Restart", kind="danger",
                                            icon="restart_alt",
                                            on_click=lambda t=r: _restart_clicked(t))
@@ -1251,6 +1270,14 @@ def render():
         a toast or a spinner, and none of them is something a second press of
         the same button would answer differently."""
         target = state["restart_target"]
+        if target.get("kind") == "tasty":
+            # Answered by the proxy, not spawned: the wait is on the region and
+            # the call runs on its own, so the dialog can close.
+            region.busy.show("Signing in to tastytrade again…")
+            state["hold_until"] = (_time.monotonic()
+                                   + proxy.TASTY_RESTART_TIMEOUT_SEC)
+            ui.timer(0, _restart_feed, once=True)
+            return
         try:
             ok = _do_restart(target)
         except Exception as exc:  # noqa: BLE001 — surface, never crash the page.
@@ -1278,6 +1305,23 @@ def render():
                          "online within ~15s.")
         state["hold_until"] = _time.monotonic() + _RESTART_RESWEEP_SEC
         ui.timer(_RESTART_RESWEEP_SEC, _refresh, once=True)
+
+    @guard_async
+    async def _restart_feed():
+        """tastytrade's restart: say what the proxy answered, then look again."""
+        try:
+            ok, why = await run.io_bound(proxy.restart_tastytrade) or (
+                False, "The app is stopping.")
+        finally:
+            state["hold_until"] = 0.0
+            region.busy.hide()
+        if ok:
+            kit.toast("ok", RESTART_FEED_DONE)
+            # the connections are opening: look once they have had time to
+            ui.timer(_RESTART_RESWEEP_SEC, _refresh, once=True)
+        else:
+            kit.toast("error", f"Not restarted. {why}")
+            await _refresh()
 
     # Built ONCE, at render()'s own level, and deliberately not ephemeral: the
     # same dialog serves all ten restartable cards, retitled per click. AFTER

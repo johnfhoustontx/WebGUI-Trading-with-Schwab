@@ -3439,6 +3439,11 @@ _FEEDS = ConfigFile(
                   "A symbol whose contract list could not be fetched is tried "
                   "again after 60 seconds, then twice as long each time, up to "
                   "this.", **_SEC, max=86400),
+            Field("tasty.restart_min_sec", "Shortest time between restarts",
+                  "System Status's Restart on the tastytrade card waits this "
+                  "long before it signs in again. tastytrade blocks an address "
+                  "that keeps failing to sign in.", kind="int", unit="seconds",
+                  min=10, max=3600),
             Field("tasty.subscription_changes_per_min",
                   "Most subscription changes a minute",
                   "Across all the connections. tastytrade refuses more than "

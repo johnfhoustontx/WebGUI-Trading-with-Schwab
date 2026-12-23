@@ -34,6 +34,11 @@ sentiment-dashboard, and the Tier-2 services all fetch market data through it.
   hours left while Schwab was rejecting the token). A successful sign-in clears
   `refresh_rejected`. `tests/test_sign_in_expiry_and_exchange.py` holds all
   three.
+- ⚠ **Nothing that recovers the tastytrade sign-in may be skipped while the feed
+  is down** (`FeedsRuntime._keep_signed_in`, first in every tick): on 2026-12-22 it
+  was, and the feed could not come back. `POST /feeds/tastytrade/restart` signs in
+  BEFORE it closes a connection: during an outage an open one may still stream and
+  could not be reopened. `tests/test_tasty_recovery.py` holds both.
 - Key endpoints: `/health`, `/stats/api_calls` (per-day outbound Schwab API-call counts — today / last 7 / last 30 days; counted at the marketdata rate-limit chokepoint + the trader request loop into `data/api_call_counts.db`, best-effort/never-raises; feeds the webgui Settings "API usage" card), `/quote`, `/quotes`, `/chains`, `/pricehistory`,
   `/instruments` (fundamentals; `projection=fundamental` → P/E, growth, ROE,
   margins — used by trade_svc), `/passthrough` (five named market-data endpoints

@@ -36,3 +36,40 @@ def test_tier1_holds_no_schwab_client():
         assert banned not in body, f"webgui/proxy.py regrew engine glue: {banned}"
     assert not hasattr(proxy_mod, "schwab_client")
     assert not hasattr(proxy_mod, "schwab_py_client")
+
+
+# --- restarting the tastytrade feed ------------------------------------------
+class _Answer:
+    def __init__(self, status, body):
+        self.status_code, self._body = status, body
+
+    def json(self):
+        if self._body is None:
+            raise ValueError("not JSON")
+        return self._body
+
+
+def test_restart_tastytrade_posts_and_reports(monkeypatch):
+    sent = []
+    answer = _Answer(200, {"ok": True})
+    monkeypatch.setattr(proxy_mod.requests, "post",
+                        lambda url, **kw: sent.append(url) or answer)
+    assert proxy_mod.restart_tastytrade() == (True, "")
+    assert sent == [f"{PROXY_URL}/feeds/tastytrade/restart"]
+
+    answer = _Answer(502, {"ok": False, "error": "HTTP 503"})
+    assert proxy_mod.restart_tastytrade() == (False, "HTTP 503")
+    # a proxy older than the route, and an answer that is not JSON
+    answer = _Answer(404, {"detail": "Not Found"})
+    assert proxy_mod.restart_tastytrade() == (False, "The proxy answered 404.")
+    answer = _Answer(200, None)
+    assert proxy_mod.restart_tastytrade()[0] is False
+
+
+def test_restart_tastytrade_never_raises(monkeypatch):
+    def boom(*a, **kw):
+        raise requests.exceptions.ConnectionError("down")
+
+    monkeypatch.setattr(proxy_mod.requests, "post", boom)
+    ok, why = proxy_mod.restart_tastytrade()
+    assert ok is False and "did not answer" in why

@@ -199,6 +199,35 @@ class TastyAuth:
             self._succeed("quote")
             return self._quote
 
+    def retry_failing(self):
+        """Try again whatever is failing, once its backoff has passed. Returns
+        whether nothing is past the alarm now.
+
+        While the feed counts as down nothing else asks for a token: the chain
+        lists are not fetched and an open connection needs none. Without this
+        the sign-in is never tried again and the feed stays down for good (the
+        2026-12-22 outage)."""
+        with self._lock:
+            failing = {n for n, c in self._calls.items() if c.failures}
+        if "access" in failing:
+            self.access_token()
+        if "quote" in failing:
+            self.quote_token(force=True)
+        return self.state()["ok"]
+
+    def sign_in_again(self):
+        """Sign in afresh NOW, past the backoff: a new access token and a new
+        quote token. ``(ok, reason)``. A failure keeps the quote token held."""
+        with self._lock:
+            self._access, self._access_at = None, 0.0
+            for c in self._calls.values():
+                c.retry_at = 0.0
+        if self.quote_token(force=True):
+            return True, None
+        with self._lock:
+            why = [c.reason for c in self._calls.values() if c.failures]
+        return False, why[0] if why else "no token"
+
     def state(self):
         with self._lock:
             now = self._clock()

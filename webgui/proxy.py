@@ -1,11 +1,12 @@
 """Thin proxy client for the NiceGUI webgui app.
 
-Four HTTP helpers over the schwab-proxy, none of which raises. Three read:
+Five HTTP helpers over the schwab-proxy, none of which raises. Three read:
 ``health()`` (the shell's proxy-down banner + the Status page),
 ``api_call_stats()`` (the Settings "API usage" card) and ``auth_info()``
-(Schwab's login link, for the Status page's Authorize dialog). One writes:
+(Schwab's login link, for the Status page's Authorize dialog). Two write:
 ``auth_exchange()`` hands the proxy the address Schwab redirected to, which is
-how the 7-day sign-in is renewed from inside the app. Every call goes to the
+how the 7-day sign-in is renewed from inside the app, and
+``restart_tastytrade()`` has it sign in to its second feed again. Every call goes to the
 proxy on loopback; nothing here talks to Schwab.
 
 This module used to also build ``schwab_py_client`` / ``schwab_client``
@@ -98,6 +99,34 @@ def auth_exchange(pasted, base_url: str = PROXY_URL,
     request BODY so its one-time code stays out of the proxy's access log."""
     try:
         resp = requests.post(f"{base_url}/auth/exchange", json={"url": pasted},
+                             timeout=timeout)
+    except Exception:
+        return (False, "The proxy did not answer. Check it on this page, then "
+                       "try again.")
+    try:
+        body = resp.json()
+    except Exception:
+        body = None
+    if resp.status_code == 200 and isinstance(body, dict) and body.get("ok") is True:
+        return (True, "")
+    error = body.get("error") if isinstance(body, dict) else None
+    if not (isinstance(error, str) and error):
+        error = f"The proxy answered {resp.status_code}."
+    return (False, error)
+
+
+# The proxy signs in (two calls of up to 15 s) and closes the old connections
+# (up to 30 s) before it answers.
+TASTY_RESTART_TIMEOUT_SEC = 75.0
+
+
+def restart_tastytrade(base_url: str = PROXY_URL,
+                       timeout: float = TASTY_RESTART_TIMEOUT_SEC) -> tuple:
+    """Have the proxy sign in to tastytrade again and rebuild its connections:
+    ``(ok, message)``, the message empty on success. Never raises. Blocking -
+    call it off the event loop."""
+    try:
+        resp = requests.post(f"{base_url}/feeds/tastytrade/restart",
                              timeout=timeout)
     except Exception:
         return (False, "The proxy did not answer. Check it on this page, then "

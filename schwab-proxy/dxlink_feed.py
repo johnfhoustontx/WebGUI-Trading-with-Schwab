@@ -611,6 +611,10 @@ class DxlinkFeed:
             if mine:
                 await s.unsubscribe(mine)
 
+    async def _reconnect(self):
+        # closing a socket ends its cycle; the session's own loop opens the next
+        await asyncio.gather(*(s.close() for s in self._sessions))
+
     def _call(self, coro, default):
         if self._loop is None:
             coro.close()
@@ -626,6 +630,11 @@ class DxlinkFeed:
 
     def unsubscribe(self, items):
         self._call(self._unsubscribe(list(items)), None)
+
+    def reconnect(self):
+        """Close every connection. Each opens again by itself (after its retry
+        wait, 60 s at most) and is sent everything it held."""
+        self._call(self._reconnect(), None)
 
     def state(self):
         rows = [{"id": s.session_id, "connected": s.connected,

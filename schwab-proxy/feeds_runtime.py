@@ -19,6 +19,7 @@ Design: docs/plans/2026-12-18-dual-feed-market-data-design.md
 """
 import json
 import logging
+import math
 import queue
 import threading
 import time
@@ -339,6 +340,8 @@ class FeedsRuntime:
         self._warm = {}
         self._stop = threading.Event()
         self._tick_thread = None
+        self._restart_lock = threading.Lock()
+        self._restarted_at = None    # monotonic time of the last restart asked for
 
     # -- lifecycle ---------------------------------------------------------
     def run_threads(self):
@@ -360,6 +363,57 @@ class FeedsRuntime:
             self.feed.stop()
         except Exception as exc:  # noqa: BLE001 - shutting down anyway
             log.warning("feed stop failed: %s", type(exc).__name__)
+
+    def restart(self):
+        """Sign in to tastytrade again and rebuild its connections:
+        ``{"ok": True}``, or ``{"ok": False, "error"}`` (with ``wait_sec`` when
+        asked again too soon).
+
+        The sign-in comes FIRST, and a refused one changes nothing: during a
+        tastytrade outage the open connections can still be streaming and could
+        not be opened again. The cooldown is for tastytrade's own limit:
+        repeated failed sign-ins get this address blocked for hours."""
+        if feeds_config.mode() not in ("shadow", "on"):
+            return {"ok": False, "error": "The tastytrade feed is switched off."}
+        least = _floor1(feeds_config.section("tasty")["restart_min_sec"], 60)
+        with self._restart_lock:
+            now = self._clock()
+            if self._restarted_at is not None:
+                left = math.ceil(self._restarted_at + least - now)
+                if left > 0:
+                    return {"ok": False, "wait_sec": left, "error":
+                            "It was restarted a moment ago. Try again in "
+                            f"{left} seconds."}
+            self._restarted_at = now
+        ok, reason = self.auth.sign_in_again()
+        if not ok:
+            log.warning("tastytrade restart: the sign-in failed (%s); "
+                        "connections kept", reason)
+            return {"ok": False, "error":
+                    f"tastytrade did not accept the sign-in ({reason}). Any open "
+                    "connections were left as they are."}
+        self._forget_waits()
+        self.feed.reconnect()
+        log.info("tastytrade restart: signed in, reconnecting")
+        return {"ok": True}
+
+    def _forget_waits(self):
+        """What failed for want of a sign-in is asked again at once."""
+        self.subs.retry_now()
+        with self._lock:
+            self._instr_fail.clear()
+
+    def _keep_signed_in(self):
+        """Try a failed sign-in again (it keeps its own backoff). Never raises.
+        Everything else that would sign in is skipped while the feed is down."""
+        try:
+            if (feeds_config.mode() in ("shadow", "on")
+                    and not (self.auth.state() or {}).get("ok")
+                    and self.auth.retry_failing()):
+                log.info("tastytrade sign-in works again")
+                self._forget_waits()
+        except Exception:  # noqa: BLE001 - the tick must outlive any bug
+            _degrade.degraded("feeds")
 
     def _run_job(self, fn):
         submit = self._submit
@@ -383,6 +437,7 @@ class FeedsRuntime:
         The futures go LAST: the equity chains take the ``[assign]`` room first,
         so after a restart or a takeover a futures band that does not fit is
         the one refused, never an assigned equity symbol."""
+        self._keep_signed_in()
         try:
             mode = feeds_config.mode()
             now = self._clock()

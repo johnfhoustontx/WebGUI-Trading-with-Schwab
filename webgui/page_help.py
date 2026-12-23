@@ -2507,7 +2507,9 @@ the last check ran — the page re-checks itself every 15 seconds, and
   from. *Off* means it is switched off, which is not a fault. Online, it says
   how many connections and subscriptions it holds; *still being sent* after a
   reconnect means some prices are up to five minutes from coming back. Red gives
-  the reason: the sign-in, the connection, or a symbol with no data.
+  the reason: the sign-in, the connection, or a symbol with no data. A failed
+  sign-in is tried again by itself, up to an hour apart. **Restart** tries it now
+  and rebuilds the connections; if tastytrade refuses, nothing changes.
 - **Data feeds** — under the cards. One line, *Schwab only*, while the second
   market data feed (tastytrade) is off, which is how it ships. With it in
   *shadow* or *on* it shows each feed's state and reason, which feed serves

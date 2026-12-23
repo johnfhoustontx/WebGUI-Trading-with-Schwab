@@ -4,7 +4,21 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-22 (**Dismiss clears the "Order filled" banner and no longer opens the Exit orders window.**)
+**Last updated:** 2026-12-23 (**The tastytrade feed comes back by itself after an outage, and its Status card has a Restart.**)
+
+- **The outage.** tastytrade went down for maintenance at 22:52 on 2026-12-22 and its API
+  answered 503. After three failed sign-ins the proxy marked the feed down, and everything
+  that signs in was skipped while it was down: no try after 23:55. It would have stayed
+  down after tastytrade returned.
+- **The fix.** The minute check tries a failed sign-in again on the existing wait
+  (`FeedsRuntime._keep_signed_in`), and what was waiting on it is asked for at once.
+- **Restart** on System Status's tastytrade card: `POST /feeds/tastytrade/restart` signs in
+  again, then rebuilds the connections. A refused sign-in changes nothing, so it is safe
+  during an outage. New setting `[tasty] restart_min_sec` (60).
+
+---
+
+**Prior —** 2026-12-22 (**Dismiss clears the "Order filled" banner and no longer opens the Exit orders window.**)
 
 - Dismiss cleared only the newest fill; the repaint then showed the next one,
   and as that one had never been the newest shown (several fills, or a restart),

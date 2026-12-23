@@ -31,7 +31,7 @@ DEFAULTS = {
               "fresh_sec": 5, "auth_backoff_max_min": 60,
               "auth_failures_alarm": 3, "healthy_cycle_sec": 300,
               "refusal_backoff_sec": 900, "nested_timeout_sec": 15,
-              "nested_backoff_max_sec": 1800,
+              "nested_backoff_max_sec": 1800, "restart_min_sec": 60,
               "subscription_changes_per_min": 9000},
     "futures": {"band_pct": 5, "gamma": "off", "recentre_pct": 2,
                 "day_interval_min": 1, "night_interval_min": 5,

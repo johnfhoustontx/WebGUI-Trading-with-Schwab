@@ -234,6 +234,12 @@ class ChainSubscriptions:
                     symbol, kind, wait)
         return False
 
+    def retry_now(self):
+        """Forget every wait after a failure: the next ``ensure`` asks at once."""
+        with self._lock:
+            self._retry_at.clear()
+            self._fail_wait.clear()
+
     def release(self, symbol):
         with self._guard(symbol):
             with self._lock:

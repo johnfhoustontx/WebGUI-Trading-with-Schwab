@@ -118,7 +118,7 @@ def test_auth_exchange_never_raises_when_the_proxy_is_down(monkeypatch):
 def test_the_helper_still_holds_no_schwab_client_and_talks_only_to_the_proxy():
     src = inspect.getsource(proxy_mod)
     assert "schwabapi.com" not in src
-    assert src.count("requests.post(") == 1          # the sign-in, and only it
+    assert src.count("requests.post(") == 2    # the sign-in, the tastytrade restart
     for line in src.splitlines():
         if "requests.get(" in line or "requests.post(" in line:
             assert 'f"{base_url}/' in line, line

@@ -48,6 +48,9 @@ class FakeAuth:
     def access_token(self):
         return "fake-access"
 
+    def retry_failing(self):
+        return self.ok
+
 
 class FakeFeed:
     def __init__(self, auth, sessions, cap, **kw):

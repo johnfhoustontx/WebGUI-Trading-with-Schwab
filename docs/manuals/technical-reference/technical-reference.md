@@ -399,6 +399,14 @@ not on standby, so it has no failover. A symbol's chain takes only the option ro
 `$SPX` chain). A symbol whose contract list cannot be fetched is tried again after
 60 seconds, doubling up to `[tasty] nested_backoff_max_sec`.
 
+**Recovering from a tastytrade outage.** The minute check tries a failed sign-in again on
+its own wait (60 seconds, doubling up to `[tasty] auth_backoff_max_min`), also while the
+feed counts as down; when it works, chain lists that were waiting are asked for at once.
+System Status's **Restart** on the tastytrade card (`POST /feeds/tastytrade/restart` on the
+proxy) signs in past that wait and then closes every DXLink connection, which reopens and
+is sent its subscriptions again. A refused sign-in leaves the open connections alone. Two
+presses are at least `[tasty] restart_min_sec` apart.
+
 **Failures stay quiet.** A failure inside the tastytrade path is logged to the journal
 (`degraded("feeds")`) and the request is answered by Schwab. These are not counted on the
 proxy's `/health`.

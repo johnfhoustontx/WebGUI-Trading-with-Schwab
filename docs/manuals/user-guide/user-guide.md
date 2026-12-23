@@ -4709,7 +4709,13 @@ A health board for the whole stack.
   says what *that* restart costs: restarting **this web app** disconnects the page
   you are looking at and you will need to reload it, and restarting the **Schwab
   gateway** while the market is open takes market data away from every service in
-  the stack for those seconds. Redis has no Restart button — it is a system service
+  the stack for those seconds. **Restart** on the **tastytrade API** card is different:
+  nothing on this server stops. The gateway signs in to tastytrade again and rebuilds its
+  connections, and /ES and /NQ gamma can pause for up to five minutes. If tastytrade
+  refuses the sign-in, nothing changes and the page says why. A failed sign-in is also
+  tried again by itself, up to an hour apart, so use the button when you know tastytrade
+  is back and do not want to wait. It works once a minute. The button is not there while
+  the feed is switched off. Redis has no Restart button — it is a system service
   this app does not own.
 - **Refresh** re-checks on demand; the board also re-checks on its own.
 

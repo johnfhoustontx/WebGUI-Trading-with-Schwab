@@ -71,7 +71,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 <div class="titleblock">
   <div class="lockup"><svg class="mark" viewBox="0 0 64 64" width="34" height="34" aria-hidden="true"><rect x="5" y="30.75" width="54" height="2.5" rx="1.25" fill="#5d5294"/><path d="M20 11 L32 23 L44 11" fill="none" stroke="#5d5294" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 53 L32 41 L44 53" fill="none" stroke="#5d5294" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="word">NeuralStrike</span></div>
   <h1>Reference Guide</h1>
-  <div class="meta">NeuralStrike · Generated 2026-12-20</div>
+  <div class="meta">NeuralStrike · Generated 2026-12-23</div>
 </div>
 <div class="toc"><span class="toctitle">Contents</span><ul>
 <li><a href="#the-app-in-one-page">The app in one page</a><ul>
@@ -7596,7 +7596,9 @@ Restart is confirm-gated</strong>, and the dialog's wording depends on which one
 <strong>the web app itself</strong> disconnects the page you clicked from, and restarting the
 <strong>Schwab gateway during market hours</strong> takes market data away from the whole stack for
 those seconds — every other card gets the plain "back in about fifteen seconds"
-wording. Redis carries no Restart at all: it is a <em>system</em> unit a user-scoped
+wording. <strong>Restart on the tastytrade card</strong> stops no process: the gateway signs in to
+tastytrade again and rebuilds that feed's connections, and a refused sign-in changes
+nothing. Redis carries no Restart at all: it is a <em>system</em> unit a user-scoped
 <code>systemctl</code> cannot reach. The proxy card additionally shows <strong>Schwab auth</strong> status,
 including how long the 7-day sign-in has left, with a <strong>Re-authorize</strong> button. The
 button opens a dialog in the app: log in at Schwab in a new tab, copy the address of

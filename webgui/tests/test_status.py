@@ -1782,3 +1782,51 @@ def test_tastytrade_probe_uses_the_shared_proxy_answer(monkeypatch):
     target = _target("tastytrade", "tasty")
     assert status._probe_one(target, proxy_health=_feeds_health())["up"] is True
     assert status.restart_spec(target) is None
+
+
+# ── restarting the tastytrade feed ───────────────────────────────────────────
+_TASTY_DOWN = {"key": "tastytrade", "label": "tastytrade API", "tier": "Tier 1",
+               "kind": "tasty", "url": "http://127.0.0.1:8100/health",
+               "up": False, "detail": "sign-in failing: access: HTTP 503"}
+
+
+def test_the_feed_restart_is_offered_only_while_it_runs(monkeypatch):
+    monkeypatch.setattr(status, "OWNS_PROXY", True)
+    assert status.feed_restartable(_TASTY_DOWN)
+    assert status.feed_restartable({**_TASTY_DOWN, "up": True})
+    assert not status.feed_restartable({**_TASTY_DOWN, "up": None, "word": "Off"})
+    assert not status.feed_restartable(_SWEEP[1]), "the proxy is not a feed"
+    monkeypatch.setattr(status, "OWNS_PROXY", False)
+    assert not status.feed_restartable(_TASTY_DOWN), "a borrowed proxy's feed"
+
+
+def _restart_feed_answering(monkeypatch, answer):
+    monkeypatch.setattr(status, "OWNS_PROXY", True)
+    said, calls = _said(monkeypatch), []
+    monkeypatch.setattr(status.proxy, "restart_tastytrade",
+                        lambda: calls.append(1) or answer)
+    monkeypatch.setattr(status, "_do_restart",
+                        lambda _t: pytest.fail("restarted a systemd unit"))
+    host = _render_status(monkeypatch, results=[_TASTY_DOWN])
+    _run_timer(host, "_refresh")
+    _click(host, "Restart")
+    dlg = _dialog_with("Restart now")
+    assert status.RESTART_FEED_BODY in [str(e.text) for e in _labels(dlg)]
+    assert not calls, "it restarted before anyone confirmed"
+    _confirm(dlg)
+    assert [s for s in _scrims(host) if s.visible], "nothing shows the wait"
+    _run_timer(host.client.layout, "_restart_feed")
+    assert calls == [1]
+    assert not [s for s in _scrims(host) if s.visible], "the wait never ended"
+    assert kit.toast_args(*said[-1])        # a kind the kit really has
+    return said
+
+
+def test_restarting_the_feed_reports_success(monkeypatch):
+    said = _restart_feed_answering(monkeypatch, (True, ""))
+    assert said[-1] == ("ok", status.RESTART_FEED_DONE)
+
+
+def test_restarting_the_feed_says_why_it_failed(monkeypatch):
+    said = _restart_feed_answering(monkeypatch, (False, "HTTP 503"))
+    assert said[-1][0] == "error" and "HTTP 503" in said[-1][1]

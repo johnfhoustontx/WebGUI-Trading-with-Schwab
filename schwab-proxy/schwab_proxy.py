@@ -979,6 +979,29 @@ def code_from_pasted(pasted) -> Optional[str]:
     return codes[0] if codes and codes[0] else None
 
 
+@app.post("/feeds/tastytrade/restart")
+def restart_tastytrade():
+    """Sign in to tastytrade again and rebuild its connections, for the Status
+    page's Restart. Schwab and this proxy are untouched. ``{"ok": true}``, or
+    ``{"ok": false, "error"}`` with 409 (no such feed running), 429 (asked again
+    too soon; ``wait_sec``) or 502 (tastytrade refused the sign-in; the open
+    connections are kept)."""
+    feeds = _FEEDS
+    if feeds is None:
+        return JSONResponse(
+            {"ok": False, "error": "The tastytrade feed is not running in this "
+                                   "proxy: it is switched off, or its keys are "
+                                   "missing."}, status_code=409)
+    try:
+        got = feeds.restart()
+    except Exception as exc:  # noqa: BLE001 - named by type only, never its text
+        logger.warning("tastytrade restart failed: %s", type(exc).__name__)
+        got = {"ok": False, "error": f"The restart failed ({type(exc).__name__})."}
+    if got.get("ok"):
+        return got
+    return JSONResponse(got, status_code=429 if "wait_sec" in got else 502)
+
+
 @app.get("/auth/info")
 def auth_info():
     """What the web app's Authorize dialog needs to send a browser to Schwab."""

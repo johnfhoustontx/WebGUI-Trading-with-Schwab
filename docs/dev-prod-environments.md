@@ -2013,6 +2013,11 @@ The 24,000-subscription cap per connection covers the futures chains too: rerun
   subscribes and compares only the `[assign] tastytrade` symbols.
 - When neither feed can answer a route, the proxy still tries Schwab, then answers 503;
   it never serves stale data.
+- **A tastytrade outage** (check status.tastytrade.com first): a failed sign-in is tried
+  again by itself, up to an hour apart. Do not restart the proxy or promote during one:
+  open connections can still be streaming (/ES and /NQ gamma) and could not be opened
+  again. Status → tastytrade API → **Restart** is safe at any time, because it signs in
+  before it closes anything.
 - A failure inside the tastytrade path is logged to the journal (`degraded("feeds")`) and
   answered by Schwab. It is not counted on the proxy's `/health`, so read the journal.
 - `gex_history.db` snapshots and `alert_log.db` alerts carry a nullable `feed` column
