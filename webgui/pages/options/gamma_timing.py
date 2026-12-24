@@ -2,7 +2,7 @@
 
 Measured on prod 2026-11-15: the page's HTML arrived at 0.41 s and the charts
 had data at about 3.2 s, while the Redis reads behind them took about 0.1 s.
-The rest (the socket, building the Highcharts figures, sending them, the
+The rest (the socket, building the figures, sending them, the
 browser drawing them) was not measured, so there was no telling which
 prefetch would pay. This module measures it, step by step, on every:
 

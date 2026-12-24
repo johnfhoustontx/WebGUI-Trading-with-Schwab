@@ -74,8 +74,26 @@ def _sent(figure) -> dict:
     return {"data": figure["data"], "layout": figure["layout"], "config": CONFIG}
 
 
+# NiceGUI's element resizes its plot whenever its box changes, a box that has just
+# been hidden included, and Plotly answers that with a rejected promise: one console
+# error a hide. Showing the chart again changes its box, so it is resized then.
+_HIDDEN_RESIZE = (
+    "<script>window.addEventListener('unhandledrejection',(e)=>{"
+    "if(String(e.reason&&e.reason.message).startsWith("
+    "'Resize must be passed a displayed'))e.preventDefault();});</script>")
+
+
+def _guard_hidden_resize():
+    """Put the guard above on this page, once."""
+    from nicegui import context, ui
+    if not getattr(context.client, "_plot_kit_guard", False):
+        context.client._plot_kit_guard = True
+        ui.add_body_html(_HIDDEN_RESIZE)
+
+
 def chart(figure=None, *, height=300):
     """The Plotly element, full width, holding ``figure`` or a blank one."""
+    _guard_hidden_resize()
     return Plotly(_sent(figure or empty(height))).classes("w-full")
 
 

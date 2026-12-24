@@ -567,7 +567,7 @@ def test_the_bars_wear_the_other_tabs_bevel_and_glow():
     from pages.options import gamma
     look = oi._bar_look("#800080")
     want = ",".join(f"{colour} {pos * 100:.0f}%"
-                    for pos, colour in gamma.bevel_fill("#800080")["stops"])
+                    for pos, colour in gamma.bevel_stops("#800080"))
     assert look == (f"background:linear-gradient(180deg,{want});"
                     f"box-shadow:0 0 {gamma.GLOW_WIDTH}px #800080")
     html, _ = _panel()

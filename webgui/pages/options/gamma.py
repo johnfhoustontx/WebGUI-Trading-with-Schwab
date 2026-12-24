@@ -18,7 +18,6 @@ via ``_refloat_keys`` BEFORE feeding the builders. The builders stay unchanged.
 """
 import screen_names
 import datetime as _dt
-import itertools
 import json
 import logging
 import math
@@ -30,6 +29,7 @@ import visitor_limit
 from pages import busy as _busy
 from pages import copy as _copy  # the ONE copy (pages/copy.py)
 from pages import fmt as _fmt    # the ONE numeric vocabulary (pages/fmt.py)
+from pages import plot_kit
 from pages import ui_kit as kit
 from pages.ui_guard import guard, guard_async
 from shared import market_calendar as _mc
@@ -40,6 +40,7 @@ from . import flow_panels as _fx
 from . import gamma_futures as _gf
 from . import gamma_oi as _oi
 from . import gamma_heat as _heat
+from . import gamma_plot as _plot  # the five charts, as Plotly figures
 from . import gamma_ridge as _ridge
 from . import gamma_timing as _timing
 from . import gamma_well as _well
@@ -129,8 +130,6 @@ CONTOUR_BELOW_COLOR = _PAL["contour_below"]
 # The gravity well's ground: each ramp end, mostly see-through, under its line.
 WELL_VALLEY_FILL = _PAL["well_valley"]
 WELL_HILL_FILL = _PAL["well_hill"]
-# Numbers each build of a contour series (see ``heatmap_figure``).
-_CONTOUR_BUILD = itertools.count(1)
 WELL_HEIGHT = 250
 # The ridge plot's fills: a dark tint of each ramp end, nearly opaque, so a ridge
 # hides the part of the one behind it that it stands in front of.
@@ -143,11 +142,6 @@ RIDGE_HEIGHT = 440
 RIDGE_HEADROOM = 2.0
 PANEL_BORDER = "rgba(120,140,160,0.16)"   # hairline framing the washed plot area
 
-# Dark theme for all charts (matches the app's dark shell).
-DARK_BG = "#1b1b1b"
-GRID = "#333333"
-FONT = "#e6e6e6"
-
 # Friendlier toggle/title labels: GEX→GAMMA, DEX→DELTA (internal view keys + the
 # engine/cache strings stay "GEX"/"DEX" — only the display label changes).
 _VIEW_LABELS = {"GEX": "Gamma", "DEX": "Delta", "Net Prem": "Net Premium"}
@@ -155,14 +149,6 @@ _VIEW_LABELS = {"GEX": "Gamma", "DEX": "Delta", "Net Prem": "Net Premium"}
 # UI-14/15). The ``?tab=`` slugs predate these labels and are addresses people
 # hold, so they stay what they were (``tab_slug``).
 _TAB_SLUGS = {"GEX": "gamma", "DEX": "delta", "Net Prem": "net-prem"}
-
-# Shared plot-area margins for the "by strike" bars + the intraday heatmap. Both
-# panels use the SAME top/bottom margins so their Strike axes occupy the identical
-# vertical pixel band — a given strike lines up across both panels (and the
-# shared-strike crosshair lands on the right row in each). The bottom margin fits
-# the heatmap's rotated time labels; the bars just leave that space empty.
-_PLOT_MARGIN_TOP = 48
-_PLOT_MARGIN_BOTTOM = 64
 
 # Diverging PLASMA color-axis stops. The axis is symmetric about zero (0.0 = most
 # negative … 0.50 = zero … 1.0 = most positive) while the reference design's ramps
@@ -179,7 +165,7 @@ _PLOT_MARGIN_BOTTOM = 64
 #    largest values share it and the rest grade toward the low colour. That
 #    reproduces the design's `pow(a, 1.7)` colour-position shaping without needing a
 #    non-linear axis.
-# Shared by all four intraday views via ``_coloraxis``.
+# Shared by all four intraday views.
 #
 # The positions and opacities are ``gamma_heat.RAMP``; the four colours are
 # the operator's (``[gamma]``), shipped as maroon and its low colour, clear at
@@ -203,41 +189,6 @@ def _wash_background():
     }
 
 
-def _apply_wash(fig):
-    """Paint the plasma wash behind a heatmap's plot area and frame it."""
-    fig["chart"]["plotBackgroundColor"] = _wash_background()
-    fig["chart"]["plotBorderWidth"] = 1
-    fig["chart"]["plotBorderColor"] = PANEL_BORDER
-    return fig
-
-
-def _dark_axis(title=None):
-    """Shared dark-theme axis options (grid/line/label colors + optional title)."""
-    ax = {"gridLineColor": GRID, "lineColor": "#555555",
-          "labels": {"style": {"color": FONT}}}
-    if title is not None:
-        ax["title"] = {"text": title, "style": {"color": FONT}}
-    return ax
-
-
-def _base_chart(chart_type, height):
-    """Common Highcharts scaffolding (dark bg, no credits/a11y/legend)."""
-    return {
-        "chart": {"type": chart_type, "backgroundColor": DARK_BG, "height": height,
-                  "spacingTop": 8, "style": {"fontFamily": "inherit"}},
-        "credits": {"enabled": False},
-        "accessibility": {"enabled": False},
-        "legend": {"enabled": False},
-    }
-
-
-def _strike_plotline(value, color, dash, text):
-    """A reference plotLine across the strike axis, labeled at its right edge."""
-    return {"value": value, "color": color, "width": 2, "dashStyle": dash, "zIndex": 5,
-            "label": {"text": text, "align": "right", "x": -4,
-                      "style": {"color": color, "fontSize": "10px"}}}
-
-
 def _strike_step(strikes):
     """Row height for a linear strike axis = the MEDIAN positive gap between
     consecutive strikes (so heatmap cells tile to FILL the panel).
@@ -253,7 +204,7 @@ def _strike_step(strikes):
     return statistics.median(diffs) if diffs else 1.0
 
 
-# A resampled ladder past this many rows is refused — the raster gains nothing
+# A resampled ladder past this many rows is refused — the picture gains nothing
 # beyond the panel's own pixel height (~570px), and a pathological chain (one
 # stray half-strike among round ones) would otherwise explode the row count.
 _MAX_UNIFORM_ROWS = 240
@@ -262,19 +213,16 @@ _MAX_UNIFORM_ROWS = 240
 def uniform_strike_grid(strikes, z):
     """Resample ``(strikes, z)`` onto an EVENLY spaced strike ladder.
 
-    ``interpolation: True`` rasterizes the heatmap onto a canvas laid out on ONE
-    uniform row height (``_strike_step``, the median gap). That is fine for a chain
-    whose strikes are evenly spaced — every symbol here except **$NDX**, which
-    quotes 5-wide near the money among 10-wide elsewhere (measured live: 28 gaps of
-    5 among 56 of 10). Under a 10-row canvas the 5-wide strikes collide two-into-one
-    and the cells between them are never written, so the upscaled image reads as a
-    comb of vertical stripes instead of a smooth field.
+    The heatmap's blend (``zsmooth: "fast"``) stretches ONE picture over the axis,
+    a row of pixels to a strike, and Plotly refuses it on uneven rows. Every chain
+    here is evenly spaced except **$NDX**, which quotes 5-wide near the money
+    among 10-wide elsewhere (measured live: 28 gaps of 5 among 56 of 10).
 
-    Filling the ladder to the FINEST gap makes the data grid match the canvas grid.
+    Filling the ladder to the FINEST gap makes the rows even.
     The inserted rows are linearly interpolated between their bracketing real
     strikes — which invents no information the chart wasn't already implying, since
     an interpolated heatmap shades between samples regardless; it just does the
-    shading on a grid the rasterizer can represent. A column is left ``None``
+    shading on even rows. A column is left ``None``
     wherever either bracketing strike is ``None``, so genuine holes stay holes.
 
     Returns ``(strikes, z)`` UNCHANGED when the ladder is already uniform (the
@@ -346,7 +294,7 @@ def _composite(hexc, overlay, alpha):
 BEVEL_STOPS = [(0.00, 255, 0.85), (0.22, 255, 0.28), (0.46, 255, 0.04),
                (0.74, 0, 0.30), (1.00, 0, 0.55)]
 
-# Design: box-shadow 0 0 12px <bar colour>. Highcharts' shadow `width` is the blur.
+# Design: box-shadow 0 0 12px <bar colour>.
 GLOW_WIDTH = 12
 
 
@@ -354,48 +302,6 @@ def bevel_stops(hexc):
     """``[[position, colour], …]``: the glass bevel baked over ``hexc``, light
     edge first. An SVG fill takes one paint, so the wash is in the stops."""
     return [[pos, _composite(hexc, ov, a)] for pos, ov, a in BEVEL_STOPS]
-
-
-def bevel_fill(hexc, mirrored=False):
-    """The design's glass bevel as a Highcharts gradient fill over ``hexc``.
-
-    An SVG fill takes ONE paint, so the design's CSS overlay-on-top-of-a-colour is
-    BAKED into the stops via ``_composite`` rather than layered. Highcharts leaves
-    ``gradientUnits`` unset for 0–1 coordinates, so the gradient is
-    ``objectBoundingBox`` — each bar gets the bevel scaled to its own box, which is
-    what makes a short bar look like a short cylinder rather than a slice of a long
-    one (verified live).
-
-    The gradient runs across the bar's THICKNESS, which is the **x** direction for
-    BOTH panels — the non-obvious half of this, and measured rather than assumed.
-    A Highcharts ``bar`` is a ``column`` whose SERIES GROUP is rotated (live:
-    ``transform="translate(72,48) rotate(90 117 685) scale(-1 1)"``), so its points
-    are authored in the un-rotated frame exactly like a column's: local x = the
-    bar's thickness, local y = its length, and the rotation is what lays it
-    horizontally on screen. An objectBoundingBox gradient is resolved in that LOCAL
-    frame, so ``x1:0→x2:1`` shades across the thickness in both cases. Using y
-    here instead shades along the bar's LENGTH, which reads as a fade rather than
-    a bevel.
-
-    ``mirrored`` is the second half of that transform and is easy to miss: the bar
-    group is ``rotate(90 …) scale(-1 1)``, and the **scale(-1 1) MIRRORS local x**,
-    so an un-mirrored gradient puts the design's white specular stop at the bar's
-    BOTTOM edge on screen and the dark stop on top — a bevel lit from underneath.
-    Pass ``mirrored=True`` for the rotated ``bar`` panel; the hedge ``column``
-    group carries no such flip, so it stays False and is lit from its left edge."""
-    x1, x2 = (1, 0) if mirrored else (0, 1)
-    return {"linearGradient": {"x1": x1, "y1": 0, "x2": x2, "y2": 0},
-            "stops": bevel_stops(hexc)}
-
-
-def glow(hexc, width=GLOW_WIDTH):
-    """A centred (zero-offset) shadow in the bar's OWN colour — i.e. a glow.
-
-    Highcharts honours ``shadow`` per SERIES only; a per-POINT shadow is silently
-    dropped (probed live — the point carries no ``filter`` attribute at all). That
-    is why the bar and hedge panels split their data into one series per sign
-    instead of colouring points within a single series."""
-    return {"color": hexc, "width": width, "offsetX": 0, "offsetY": 0, "opacity": 1}
 
 
 def line_annotations(spot, flip, walls, balanced=()):
@@ -422,11 +328,8 @@ def line_annotations(spot, flip, walls, balanced=()):
 
 
 def _level_plot_line(value, text, color):
-    """One horizontal reference line (+ right-aligned label) for the strike axis."""
-    return {"value": value, "color": color, "width": 1, "dashStyle": "Dash",
-            "zIndex": 4,
-            "label": {"text": text, "align": "right", "x": -6, "y": -4,
-                      "style": {"color": color, "fontSize": "10px"}}}
+    """One horizontal reference line (+ its label) for the strike axis."""
+    return {"value": value, "text": text, "color": color}
 
 
 def _is_level(v):
@@ -670,188 +573,10 @@ def flex_class(grow, grow2=1, basis="0%"):
 
 
 # Initial bar/heatmap split: the split the first paint shows, so that paint moves
-# no column. The heatmap element is created once and only reflowed after, and a
-# 50/50 start left it half the row wide when the move to 40/60 was not caught
-# (2026-10-22). Single source of truth so the box-creation inits and the
+# no column. Single source of truth so the box-creation inits and the
 # flex_cur seed in render() can't drift apart.
 _INIT_FLEX = {"chart": flex_class(_STRIKE_HEAT_SPLIT[0]),
               "heat": flex_class(_STRIKE_HEAT_SPLIT[1])}
-
-
-def bar_figure(data, spot, view="GEX", walls=None, flip=None, n_side=None, height=680,
-               yrange=None, mode="net", balanced=(), scale="adaptive", lock=None,
-               frame="strike", half=None, show="level", change_window_min=30,
-               basis=None, contours=None, smooth=None):
-    """Highcharts horizontal-bar options for one view (dark, beveled, labeled).
-
-    ``smooth`` is the heatmap's too, and ignored: the bars are the profile as
-    it stands and are never averaged.
-    ``contours`` is the heatmap's and is ignored here: both builders take one
-    set of keywords (``HeatControls.read``).
-
-    In a Highcharts ``bar`` chart the category axis (``xAxis``) is vertical, so the
-    STRIKE axis is ``xAxis`` (linear, with the spot/flip/wall reference plotLines)
-    and the exposure axis is ``yAxis``. ``yrange`` (when given) overrides the auto
-    near-spot window — used to align the strike axis with the intraday heatmap's.
-
-    ``mode`` is the heatmap's value. Net, Calls and Puts draw one bar per strike.
-    Size draws TWO, the strike's calls and its puts, so a strike whose sides
-    cancel is two equal opposing bars. The series count is three in every mode.
-
-    With ``scale="locked"`` and a ``lock`` (the snapshot's ``scale_lock``) the
-    exposure axis holds at the lock's extent, so a bar's length means the same
-    amount all session. It is a SOFT extent: a bar larger than the lock widens
-    the axis and is drawn whole, never clipped at the edge.
-
-    ``frame="spot"`` measures the strike axis from ``spot``: every bar and every
-    level sits at its distance from price, so the panel still shares one vertical
-    axis with a heatmap drawn in the spot frame (``half`` is that frame's height
-    and is the heatmap's to use; the caller hands both panels one ``yrange``).
-
-    ``show`` other than ``"level"`` draws how each strike has CHANGED: its value
-    now less its value in ``basis``, the grid the heatmap's last column is
-    measured from (``gamma_heat.basis_grid``). A strike the basis does not hold
-    gets no bar, and with no basis at all (nothing old enough yet) there are no
-    bars: never the level under a title that says change."""
-    b = bars_from_gex(data, spot, n_side, mode)
-    changed = show != "level"
-    label = _view_label(view)
-    held = _heat.bar_max(lock, mode) if scale == "locked" else None
-    yr = yrange if yrange is not None else bar_yrange(b["strikes"], spot)
-    from_spot = frame == "spot" and _is_level(spot)
-
-    def _at(level):
-        """A strike or a level as this panel's axis draws it."""
-        return level - spot if from_spot else level
-
-    def _pt(strike, value, colour, hover):
-        return {"x": _at(strike), "y": value, "color": bevel_fill(colour, mirrored=True),
-                "borderColor": _darker(colour), "borderWidth": 1,
-                "custom": {"hover": hover}}
-
-    # Split by SIGN into two series. Highcharts applies `shadow` (the design's glow)
-    # per SERIES — a per-point shadow is silently dropped — so one glow colour per
-    # series is the only way each side can glow its own colour. Each point still
-    # carries its own bevelled gradient fill.
-    pos_pts, neg_pts = [], []
-    if changed:
-        gex = (data or {}).get("gex") or {}
-
-        def _moved(strike, value):
-            """This strike's change in ``value`` since the basis, or None."""
-            now = _heat.cell_value(gex.get(strike), value)
-            was = _heat.cell_value((basis or {}).get(strike), value)
-            return None if now is None or was is None else now - was
-
-        for s in b["strikes"] if isinstance(basis, dict) else ():
-            sides = ("call", "put") if mode == "size" else (mode,)
-            moved = [_moved(s, side) for side in sides]
-            if None in moved:
-                continue
-            hover = (f"{_fmt.strike(s)}: " + " / ".join(
-                f"{_heat.VALUES[side].lower()} change {m:+,.0f}"
-                for side, m in zip(sides, moved)))
-            if mode == "size":
-                pos_pts.append(_pt(s, moved[0], BAR_POS_COLOR, hover))
-                neg_pts.append(_pt(s, moved[1], BAR_NEG_COLOR, hover))
-            else:
-                up = moved[0] >= 0
-                (pos_pts if up else neg_pts).append(
-                    _pt(s, moved[0], BAR_POS_COLOR if up else BAR_NEG_COLOR, hover))
-    elif mode == "size":
-        # Calls into the first series and puts into the second, at the SAME
-        # strike. (Charm and vanna can hold both sides on one side of zero; the
-        # two bars then overlap and the tooltip carries both numbers.)
-        gex = (data or {}).get("gex") or {}
-        for s, h in zip(b["strikes"], b["hovers"]):
-            pos_pts.append(_pt(s, _heat.cell_value(gex[s], "call"), BAR_POS_COLOR, h))
-            neg_pts.append(_pt(s, _heat.cell_value(gex[s], "put"), BAR_NEG_COLOR, h))
-    else:
-        for s, n, c, h in zip(b["strikes"], b["nets"], b["colors"], b["hovers"]):
-            (pos_pts if n >= 0 else neg_pts).append(_pt(s, n, c, h))
-    plotlines = [_strike_plotline(_at(a["value"]),
-                                  a["color"],
-                                  "Solid" if a["text"].startswith("Spot") else
-                                  ("Dash" if "flip" in a["text"] else "Dot"),
-                                  a["text"])
-                 for a in line_annotations(spot, flip, walls, balanced)]
-    fig = _base_chart("bar", height)
-    # Transparent so the page background shows through — matches the heatmap panel
-    # (and the candlestick graph) instead of the lighter DARK_BG box.
-    fig["chart"]["backgroundColor"] = "transparent"
-    # Shared plot geometry so the Strike axis aligns pixel-for-pixel with the heatmap.
-    fig["chart"]["marginTop"] = _PLOT_MARGIN_TOP
-    fig["chart"]["marginBottom"] = _PLOT_MARGIN_BOTTOM
-    fig.update({
-        "title": {"text": f"{label} by strike"
-                          + ("" if mode == "net" else f" · {_heat.VALUES[mode]}")
-                          + (f" · {_heat.show_suffix(show, change_window_min)}"
-                             if changed else ""),
-                  "style": {"color": FONT}},
-        # A Highcharts bar chart reverses its xAxis by default (low strike at top);
-        # reversed=False restores high strikes at the TOP, matching the heatmap's
-        # linear strike axis so the two panels line up. startOnTick/endOnTick False
-        # pins the axis to EXACTLY [yr0, yr1] (no tick-snapping) so the vertical band
-        # matches the heatmap's yAxis exactly.
-        "xAxis": {**_dark_axis("From spot" if from_spot else "Strike"),
-                  "min": yr[0], "max": yr[1],
-                  "reversed": False, "startOnTick": False, "endOnTick": False,
-                  # A strike prints two places: 450.00, never 450. So does a
-                  # distance from spot (20.00, -12.50). ⚠ Highcharts' format
-                  # strings ignore a ``+`` flag (seen in the browser: it printed
-                  # 20.00), so none is written; the axis title says what it is.
-                  "labels": {"style": {"color": FONT}, "format": "{value:.2f}"},
-                  "plotLines": plotlines},
-        "yAxis": {**_dark_axis(label),
-                  # ALWAYS emitted, None when not locked: the chart is updated in
-                  # place, and an omitted key would leave the last locked extent.
-                  "softMin": -held if held else None,
-                  "softMax": held if held else None,
-                  "plotLines": [{"value": 0, "color": "#777777", "width": 1, "zIndex": 3}]},
-        "tooltip": {"backgroundColor": "#222222", "borderColor": "#444444",
-                    "style": {"color": FONT, "fontSize": "11px"},
-                    "headerFormat": "", "pointFormat": "{point.custom.hover}"},
-        # grouping False so the projected outline OVERLAYS its bar instead of being
-        # drawn beside it (which would halve the bar width and break the alignment
-        # with the heatmap).
-        # crisp False: with crisping ON, a bar whose value is exactly 0 gets its
-        # 1px border subtracted from a 0-height rect, so Highcharts emits
-        # height="-1" and the browser logs 'A negative value is not valid'. Purely
-        # a console warning (nothing renders wrong), but a zero-net strike is
-        # routine here, so silence it at the source rather than live with the noise.
-        "plotOptions": {"bar": {"pointPadding": 0.04, "groupPadding": 0,
-                                "borderRadius": 0, "grouping": False,
-                                "crisp": False}},
-        "series": [
-            {"type": "bar", "name": "Call gamma", "data": pos_pts,
-             "colorByPoint": False, "shadow": glow(BAR_POS_COLOR)},
-            {"type": "bar", "name": "Put gamma", "data": neg_pts,
-             "colorByPoint": False, "shadow": glow(BAR_NEG_COLOR)},
-        ],
-    })
-    # Projected close: each strike's net after ITS OWN 0-DTE charm drift. Drawn as an
-    # outline ON TOP of the solid bar (transparent fill) so it reads whether the
-    # projection EXTENDS past the current bar or pulls back INSIDE it — a filled bar
-    # behind would be invisible in the pull-back case. Amber, matching the projected
-    # flip line. Omitted entirely when the symbol has no 0-DTE book.
-    proj_pts = [{"x": _at(s_), "y": pv,
-                 "custom": {"hover": f"{_fmt.strike(s_)}: projected close {pv:,.0f}"}}
-                for s_, pv in zip(b["strikes"], b.get("projected") or [])
-                if isinstance(pv, (int, float)) and not isinstance(pv, bool)]
-    if changed:
-        proj_pts = []       # the projected close is a level, not a change
-    # ALWAYS emitted, empty when the symbol has no 0-DTE book. This element is
-    # updated IN PLACE and Highcharts REPLACES rather than updates series when the
-    # count changes — leaving stray paths and shifted colorIndexes, the same trap
-    # heatmap_figure documents. Appending this conditionally made the count swing
-    # 1↔2 between symbols; with the sign split it is now a fixed 3.
-    fig["series"].append({
-        "type": "bar", "name": "Projected close", "data": proj_pts,
-        "color": "transparent", "borderColor": PROJ_FLIP_COLOR, "borderWidth": 1,
-        "enableMouseTracking": True,
-        "states": {"inactive": {"enabled": False}, "hover": {"enabled": False}},
-    })
-    return fig
 
 
 def _fmt_ts(value):
@@ -914,40 +639,6 @@ def heatmap_categories(rows, forward=None):
     return list(heatmap_matrix(_session_rows(rows, forward)[0])["x"])
 
 
-def _pin_time_axis(axis, categories):
-    """Pin a category time axis to EXACTLY ``len(categories)`` column slots.
-
-    Highcharts derives axis extremes from the series DATA, so two panels sharing a
-    category list still scale independently: the hedge series starts at the first
-    minute with a 0-DTE book and stops at the last collected column, while the
-    heatmap runs the whole session plus its projection band. Unpinned, those bars
-    stretch across the full width and land nowhere near the cells above them.
-    Both panels pin the same 0 … n-1 band instead (xAxis start/endOnTick
-    default False, so the values are honoured exactly); each pads itself half a
-    column each end for its columns, so the band is exactly n column slots.
-
-    The first and last COLUMN, not their outer edges: the heatmap's picture is
-    one canvas pixel per minute over round(max - min) + 1 pixels, so pinned at
-    -0.5 … n-0.5 it held n + 1 pixels for n minutes and drew every minute half a
-    column right of its place on the axis (measured 2026-10-14). On 0 … n-1 the
-    pixels are the columns. One category keeps -0.5 … 0.5: a zero-width range
-    has no picture at all. No categories → no pin: an empty range renders as a
-    broken plot band."""
-    if len(categories or ()) > 1:
-        axis["min"], axis["max"] = 0, len(categories) - 1
-    elif categories:
-        axis["min"], axis["max"] = -0.5, 0.5
-    return axis
-
-
-def _coloraxis(zmax):
-    """Diverging RdYlGn color axis, symmetric about zero (so net 0 = yellow)."""
-    ca = {"stops": HEAT_STOPS, "labels": {"enabled": False}}
-    if zmax:
-        ca["min"], ca["max"] = -zmax, zmax
-    return ca
-
-
 # Candle/OHLC up / down. Deliberately NOT the plasma pair: these encode PRICE
 # direction, where green/red is the universal convention and cyan/magenta would
 # collide with the call/put meaning carried by every other mark on the panel.
@@ -995,29 +686,6 @@ def ohlc_bars(spots, interval):
                     min([o] + vals), c])
         prev_close = c
     return out
-
-
-def candle_points(bars):
-    """(body, wick) point lists for the candle/OHLC overlay.
-
-    Candlesticks are a Highcharts STOCK series, and loading the stock module
-    breaks this chart outright — it patches ``Chart.update``, which this heatmap
-    depends on for its flicker-free in-place refresh, leaving the chart with zero
-    series (live-verified). So the bars are drawn from two core series instead:
-    a ``columnrange`` body (open→close) and an ``errorbar`` wick (low→high), each
-    point carrying its OWN color so up and down bars are distinguishable within
-    one series."""
-    body, wick = [], []
-    for b in (bars or []):
-        try:
-            x, o, hi, lo, c = b[0], b[1], b[2], b[3], b[4]
-        except (TypeError, IndexError):
-            continue
-        color = UP_COLOR if c >= o else DOWN_COLOR
-        body.append({"x": x, "low": min(o, c), "high": max(o, c), "color": color})
-        wick.append({"x": x, "low": lo, "high": hi, "color": color,
-                     "stemColor": color, "whiskerColor": color})
-    return body, wick
 
 
 def hedge_points(hedge_rows, col_ts=None):
@@ -1074,56 +742,6 @@ def hedge_summary_text(hedge_rows):
             f"dealers must {side} into the close if spot holds")
 
 
-def hedge_figure(hedge_rows, times, height=150, col_ts=None):
-    """Compact signed-column panel of 0-DTE hedge pressure over the session.
-
-    Its OWN element, below the heatmap: pressure is in DOLLARS while the heatmap's
-    y-axis is STRIKE (and is pixel-aligned to the bar chart), so it cannot share
-    that axis. Horizontal alignment is therefore something this figure has to
-    reproduce rather than inherit, and it takes BOTH halves of it: ``times`` is
-    the heatmap's full category list (``heatmap_categories`` — projection band
-    included, so a column is the same width in both panels) and ``col_ts`` maps
-    each pressure reading onto the column holding its timestamp. Both panels also
-    run marginLeft/marginRight 0, so equal category counts mean equal plot bands."""
-    pts = hedge_points(hedge_rows, col_ts)
-    fig = _base_chart("column", height)
-    fig["chart"]["backgroundColor"] = "transparent"
-    fig["chart"]["marginLeft"] = 0
-    fig["chart"]["marginRight"] = 0
-    fig.update({
-        "title": {"text": None},
-        "legend": {"enabled": False},
-        "xAxis": _pin_time_axis(
-            {**_dark_axis(), "categories": list(times or []),
-             "labels": {"enabled": False}}, times),
-        "yAxis": {**_dark_axis(), "title": {"text": None},
-                  "labels": {"enabled": False},
-                  "plotLines": [{"value": 0, "color": "#42506b", "width": 1,
-                                 "zIndex": 3}]},
-        # Split by SIGN for the same reason as the bar panel: the glow is a
-        # per-SERIES shadow, so buy-side and sell-side need their own series to
-        # glow their own colour. Both are ALWAYS emitted (empty when that side has
-        # no pressure) so the count stays fixed at 2 across in-place updates.
-        "series": [
-            {"type": "column", "name": name,
-             "data": [{"x": x, "y": y, "color": bevel_fill(colour)}
-                      for x, y, c in pts if (c == colour)],
-             "borderWidth": 0, "groupPadding": 0.02, "pointPadding": 0.0,
-             "shadow": glow(colour),
-             # Same zero-height crisping warning as the bar chart — and pressure
-             # legitimately decays to exactly 0 at the close, so it WILL happen daily.
-             "crisp": False,
-             "states": {"inactive": {"enabled": False}, "hover": {"enabled": False}},
-             "enableMouseTracking": True,
-             "tooltip": {"headerFormat": "",
-                         "pointFormat": "Hedge {point.y:+,.2f}B"}}
-            for name, colour in (("Hedge buy", HEDGE_BUY_COLOR),
-                                 ("Hedge sell", HEDGE_SELL_COLOR))
-        ],
-    })
-    return fig
-
-
 def track_points(values):
     """[[time_index, level], …] for a level track, keeping None as a GAP.
 
@@ -1131,425 +749,6 @@ def track_points(values):
     later point one column to the left, silently mis-dating the movement."""
     return [[i, v if isinstance(v, (int, float)) and not isinstance(v, bool) else None]
             for i, v in enumerate(values or [])]
-
-
-def renew_contour_builds(fig):
-    """A kept heatmap figure with its contour series numbered afresh.
-
-    ``heatmap_figure`` gives each contour series a ``pointStart`` that is new on
-    EVERY build (the comment there says why). A figure shared between tabs
-    (``gamma_shared_fig``) is built once, so each paint of it gets new numbers
-    here; the figure itself is shared and is not changed."""
-    series = [dict(s, pointStart=next(_CONTOUR_BUILD))
-              if s.get("type") == "scatter" and s.get("pointStart") else s
-              for s in fig.get("series") or []]
-    return {**fig, "series": series}
-
-
-def heatmap_figure(rows, view="GEX", height=680, yrange=None, forward=None,
-                   walls=None, spot=None, flip=None, levels=None,
-                   show_tracks=False, spot_style="line", spot_interval=5,
-                   projected_flip=None, mode="net", balanced=(), legend=None,
-                   scale="adaptive", lock=None, frame="strike", half=None,
-                   show="level", change_window_min=30, contours=None,
-                   smooth=None):
-    """Intraday strike×time Highcharts heatmap (dark, cell separators, concise
-    hover) with the underlying spot-price line overlaid on the same (linear)
-    strike axis. ``yrange`` (when given) sets the Strike axis range so it aligns
-    with the bar chart's near-spot window.
-
-    ``mode`` is the number each cell draws (``gamma_heat.VALUES``). It swaps the
-    DATA inside the one heatmap series: the series count and the colour axis are
-    the same in every mode. ``balanced`` are strikes to mark on the axis.
-    ``legend`` (a dict, when given) receives the scale this paint used, for the
-    strip beside the controls.
-
-    ``scale`` is how the colours are set (``gamma_heat.SCALES``): ``adaptive``
-    (the default, and what this chart always did) refits them to the visible
-    cells; ``locked`` uses ``lock``, the snapshot's ``scale_lock`` for this
-    view, so a colour is one amount all session; ``share`` draws each cell as a
-    percentage of its own column.
-
-    ``frame="spot"`` (``gamma_heat.FRAMES``) measures the vertical axis from spot:
-    each column is resampled onto ``half`` strikes either side of its OWN spot, so
-    price is a flat line at zero and the levels move. The three level tracks are
-    measured from each column's own spot and follow ``show_tracks``, the spot overlay
-    is always the line, and ``yrange`` is the caller's range in those units
-    (``heat_yrange``). The projected rows hold the band's flat spot, so they
-    resample like any other column.
-
-    ``show`` (``gamma_heat.SHOWS``) other than ``"level"`` draws how each cell has
-    CHANGED: less the same strike's cell in the session's first column
-    (``"open"``) or ``change_window_min`` minutes earlier (``"window"``). The
-    change is taken per STRIKE, before any frame transform, and a strike with no
-    reading at the basis is a gap. The scale is the value's own: a locked change
-    cell as bright as a wall is as large as a wall.
-
-    ``contours`` (``gamma_heat_config.contours()``, or None for off) overlays
-    lines of equal value, taken from the grid EXACTLY as it is drawn (value,
-    change, share and frame all applied) at fixed shares of the colour scale.
-    They run across the projected afternoon too, dashed past "now". The two
-    series exist either way, empty when off: the series count is fixed.
-
-    ``smooth`` (``gamma_heat.smooth_args``, or None for off) averages each cell
-    with the minutes and strikes around it BEFORE it is coloured: real smoothing
-    of the values, where ``interpolation`` only blends the picture. It is applied
-    to the grid in the frame being drawn and before the share is taken, so a
-    column still shares out to 100%; the contours are traced from the smoothed
-    cells; the tooltip says a cell is smoothed. It runs across "now" as well, so
-    neither the colours nor the lines step there.
-
-    ``forward`` (the view's band from its history payload, ``history_forward``)
-    runs the chart to the close: one projected row a minute
-    (``gamma_heat.forward_series``) joins the collected rows BEFORE every
-    transform, so value, change, frame, smoothing, share, scale and contours all
-    treat the session as one. Only what means "what happened" stays on the
-    collected columns: the spot line, candles and level tracks. A dashed 'now'
-    divider sits between the two, the spot line carries on flat at the band's
-    spot, and the EM up/down cone is drawn over the projected columns."""
-    n_obs = len(rows or [])
-    rows, band = _session_rows(rows, forward)
-    projected = len(band["rows"])
-    m = heatmap_matrix(rows, mode)
-    times, strikes, z = m["x"], m["y"], m["z"]
-    changed = show != "level"
-    if changed:
-        z = _heat.delta(z, [r[0] for r in rows],
-                        None if show == "open" else change_window_min)
-    # Only build cells for strikes within the visible ``yrange`` window. GEX net is
-    # ~0 away from spot (heatmap_matrix already drops those), but Charm/DEX/Vanna
-    # are non-zero across the WHOLE chain (~250 strikes) — emitting all of them is
-    # ~45k points to serialize + render every repaint when only the near-spot
-    # window shows. Cropping here keeps every view as light as GEX.
-    from_spot = frame == "spot"
-    spots = m.get("spots") or []
-    if yrange is not None and not from_spot:
-        lo, hi = yrange
-        vis = [yi for yi in range(len(strikes)) if lo <= strikes[yi] <= hi]
-    else:
-        # The spot frame takes every strike the rows hold: which ones a column
-        # needs depends on where ITS spot was, and the service has already cropped
-        # the history to the window around the path (gamma_window.crop_keep).
-        vis = list(range(len(strikes)))
-    # Fill an unevenly spaced ladder ($NDX quotes 5-wide near the money among
-    # 10-wide) so the data grid matches the uniform grid `interpolation: True`
-    # rasterizes onto — otherwise the finer strikes collide two-into-one row and
-    # the unwritten cells between them read as vertical stripes. No-op (same lists
-    # back) for every evenly spaced chain. MUST run on the VISIBLE strikes only:
-    # the full chain spans ~3000-9800 with wide wing gaps, which would resample to
-    # thousands of rows and be refused by the row cap.
-    vstrikes, vz = uniform_strike_grid([strikes[yi] for yi in vis],
-                                       [z[yi] for yi in vis])
-    if from_spot:
-        # Each column onto distances from its OWN spot. ``vstrikes`` are offsets
-        # from here on; a column with no strikes around an offset is a gap there.
-        vstrikes, vz = _heat.to_spot_frame(
-            vstrikes, vz, spots, step=_strike_step(vstrikes),
-            half=_window_side(half))
-    if smooth:
-        # The values themselves, averaged over neighbouring minutes and strikes.
-        # Here, so it is the grid as framed, and before the share is taken.
-        vz = _heat.smooth(vz, **smooth)
-    if scale == "share":
-        # Each cell as a percentage of its own column, over the strikes on screen.
-        vz = _heat.share_of_column(vz)
-    # Heatmap points [time_index, strike_value, net]: x is the time category index,
-    # y is the ACTUAL strike (linear axis) so the continuous spot line overlays.
-    data = [[xi, vstrikes[yi], vz[yi][xi]]
-            for yi in range(len(vstrikes)) for xi in range(len(times))
-            if vz[yi][xi] is not None]
-    # Symmetric color clamp from the VISIBLE cells' 95th-percentile |net| (robust —
-    # not the raw max) so a few extreme strikes don't wash the mid-range
-    # colors to transparent on the flatter views (Charm / DEX / Vanna). A LOCKED
-    # scale replaces it with the service's fixed figure for this view and value
-    # (gamma_heat.scale_max), once the session has one.
-    zmax = _heat.scale_max(vz, scale, lock, mode) or None
-    # Row height = the (now uniform) ladder's spacing, so cells tile the window
-    # densely and every canvas row has a strike to fill it.
-    rowsize = _strike_step(vstrikes)
-    # Blended look: interpolation renders one smooth image (no per-cell borders or
-    # separator mesh); states.inactive disabled so nothing fades on hover/click.
-    no_fade = {"inactive": {"enabled": False}, "hover": {"enabled": False}}
-    series = [{"type": "heatmap", "name": "net", "data": data,
-               "colsize": 1, "rowsize": rowsize,
-               "interpolation": True, "borderWidth": 0, "states": no_fade,
-               "tooltip": {"headerFormat": "",
-                           "pointFormat": ("{point.y:.2f} from spot · " if from_spot
-                                           else "Strike {point.y:.2f} · ")
-                                          + _heat.VALUES[mode].lower()
-                                          + (" change" if changed else "")
-                                          + (" {point.value:.1f}% of column"
-                                             if scale == "share"
-                                             else " {point.value:,.0f}")
-                                          # Not the reading that was stored.
-                                          + (" (smoothed)" if smooth else "")}}]
-    # Underlying price track (on the shared Strike axis; a line series ignores the
-    # colorAxis so it isn't recolored by net value). Collected minutes only, then
-    # carried on FLAT over the projected ones, which hold price where it is now.
-    # Measured from spot it is a flat line at zero: price stands still and
-    # everything else moves.
-    spots, band_spot = spots[:n_obs], _fmt.num((forward or {}).get("spot"))
-    spot_pts = [[xi, 0.0 if from_spot else sp] for xi, sp in enumerate(spots)
-                if isinstance(sp, (int, float))]
-    origin = band_spot if from_spot else 0.0
-    xaxis_plotlines, em_up_pts, em_down_pts = [], [], []
-    if projected:
-        if band_spot is not None:
-            spot_pts += [[n_obs + j, band_spot - (origin or 0.0)]
-                         for j in range(projected)]
-        if origin is not None:
-            em_up_pts = [[n_obs + j, v - origin] for j, v in enumerate(band["up"])
-                         if v is not None]
-            em_down_pts = [[n_obs + j, v - origin] for j, v in enumerate(band["down"])
-                           if v is not None]
-        # 'now' between the last collected and the first projected column.
-        xaxis_plotlines.append({"value": n_obs - 0.5, "color": "#8a93a3", "width": 1,
-                                "dashStyle": "Dash", "zIndex": 4,
-                                "className": "gamma-now-divider",
-                                "label": {"text": "now", "style": {"color": FONT},
-                                          "rotation": 0, "y": 12}})
-
-    # Append the three line series in a FIXED order (Spot, EM up, EM down) so EVERY
-    # view emits exactly 4 series (heatmap + these 3). A VARYING series count breaks
-    # the in-place chart.update() — Highcharts replaces (not updates) series, shifting
-    # colorIndex + leaving stray line paths — which rendered the heatmap as a mess of
-    # thin lines when toggling GEX<->Charm/DELTA/Vanna. Empty data → an inert series.
-    def _line_series(name, pts, color, **extra):
-        s = {"type": "line", "name": name, "data": pts, "color": color,
-             "marker": {"enabled": False}, "colorAxis": False, "states": no_fade,
-             "tooltip": {"headerFormat": "", "pointFormat": name + " {point.y:,.2f}"}}
-        s.update(extra)
-        return s
-    # Spot overlay: line, candles, or OHLC. All three series ALWAYS exist (empty
-    # when not selected) so the series count stays fixed — see the note above. The
-    # bar styles share one geometry: a columnrange BODY + an errorbar WICK. "OHLC"
-    # is the same bars drawn thin, so it reads as a bar rather than a filled candle
-    # (true left/right open-close ticks need the stock module, which breaks this
-    # chart's in-place update — see candle_points).
-    # ...and a candle of price against itself is nothing, so the spot frame
-    # always draws the line.
-    if from_spot:
-        spot_style = "line"
-    _bars = (ohlc_bars(spots, spot_interval)
-             if spot_style in ("candle", "ohlc") else [])
-    _body, _wick = candle_points(_bars)
-    # The white track crosses bright cyan cores, so it carries the design's dark
-    # halo — a series ``shadow``, NOT a second underlaid line series, because the
-    # series COUNT is load-bearing for the in-place chart.update() (see above).
-    series.append(_line_series("Spot", spot_pts if spot_style == "line" else [],
-                               PRICE_LINE, lineWidth=2, enableMouseTracking=True,
-                               shadow={"color": "rgba(0,0,0,0.85)", "width": 5,
-                                       "offsetX": 0, "offsetY": 0, "opacity": 1}))
-    series.append({
-        "type": "columnrange", "name": "Spot candles", "data": _body,
-        "colorAxis": False, "states": no_fade, "borderWidth": 0,
-        "grouping": False, "enableMouseTracking": False,
-        **({"pointWidth": 2} if spot_style == "ohlc" else {}),
-    })
-    series.append({
-        "type": "errorbar", "name": "Spot wicks", "data": _wick,
-        "colorAxis": False, "states": no_fade, "grouping": False,
-        "whiskerLength": ("60%" if spot_style == "ohlc" else 0),
-        "enableMouseTracking": False,
-    })
-    series.append(_line_series("EM up", em_up_pts, "#7fd1a3", lineWidth=1,
-                               dashStyle="ShortDash", enableMouseTracking=False))
-    series.append(_line_series("EM down", em_down_pts, "#e79a9a", lineWidth=1,
-                               dashStyle="ShortDash", enableMouseTracking=False))
-    # Level-movement tracks (toggleable): where the flip + walls sat at each
-    # snapshot. SOLID, against the dashed static plotLines of the same color — so
-    # the pair reads as "the level now" (dashed) and "how it got there" (solid).
-    # Stepped, because a wall holds a strike then JUMPS to the next one; a smooth
-    # line would imply levels that never existed. Emitted even when toggled off
-    # (empty data) to keep the series count fixed — see the note above.
-    lv = levels or {}
-    for name, key, color in (("Flip track", "flip", FLIP_COLOR),
-                             ("Call wall track", "call_wall", CALL_WALL_COLOR),
-                             ("Put wall track", "put_wall", PUT_WALL_COLOR)):
-        vals = lv.get(key) if show_tracks else None
-        if from_spot and vals:
-            # Each level less THAT column's spot. The switch decides in this
-            # frame as in the other: drawn regardless, they could not be put away.
-            vals = [v - sp if _is_level(v) and _is_level(sp) else None
-                    for v, sp in zip(vals, spots)]
-        pts = track_points(vals)
-        series.append(_line_series(name, pts, color, lineWidth=1, step="left",
-                                   enableMouseTracking=False))
-    # Contour lines, one series a sign. ``scatter`` with a line width, not
-    # ``line``: a contour doubles back in time and a line series needs its x in
-    # order. Last in the list so every earlier series keeps its place.
-    # ⚠ ``pointStart`` is not a start: the points carry their own x. It is a
-    # number that is new on EVERY build, because a CHANGED ``pointStart`` makes
-    # Highcharts rebuild the series. Updated in place it matches old and new
-    # points by x and appends the rest, and a contour is drawn in the order of
-    # its points: the lines came out joined by long straight strokes
-    # (2026-10-10). Every build, not only one whose lines changed: a repaint
-    # with the same lines is merged just the same, their x values repeating.
-    # Past "now" a line is projected, so it is drawn dashed: a zone on the x
-    # axis, which keeps the series count. ALWAYS emitted, [] with no band, or an
-    # in-place update would merge the last band's dash into a chart without one.
-    lines = (_heat.contours(vstrikes, vz, zmax, **contours) if contours and zmax
-             else {"pos": [], "neg": []})
-    # "Dash", not "ShortDash": on a 1px line ShortDash's 3-on 1-off reads as solid
-    # at the chart's size (seen in the browser, 2026-10-23).
-    zones = ([{"value": n_obs - 0.5}, {"dashStyle": "Dash"}] if projected else [])
-    for name, key, color in (("Contours above zero", "pos", CONTOUR_ABOVE_COLOR),
-                             ("Contours below zero", "neg", CONTOUR_BELOW_COLOR)):
-        series.append({"type": "scatter", "name": name, "data": lines[key],
-                       "pointStart": next(_CONTOUR_BUILD) if lines[key] else 0,
-                       "color": color, "lineWidth": 1, "marker": {"enabled": False},
-                       "colorAxis": False, "states": no_fade,
-                       "zoneAxis": "x", "zones": zones,
-                       "enableMouseTracking": False})
-    # The bar chart already labels the Strike axis and the heatmap shares its EXACT
-    # y-range, so hide the heatmap's (duplicate) strike labels + title and drop its
-    # left-axis gutter — the cells butt directly against the bars.
-    yaxis = {**_dark_axis(), "startOnTick": False, "endOnTick": False,
-             "title": {"text": None}, "labels": {"enabled": False},
-             # ALWAYS emit the key (empty when there are no levels): in-place
-             # chart.update() MERGES options, so omitting it would leave the
-             # previous view's flip/wall lines painted over the new view.
-             "plotLines": wall_plot_lines(spot, walls, flip, projected_flip,
-                                          balanced,
-                                          origin=spot if from_spot else None)}
-    if yrange is not None:
-        yaxis["min"], yaxis["max"] = yrange[0], yrange[1]
-    if legend is not None:
-        legend.update(zmax=zmax, mode=mode, scale=scale)
-    fig = _base_chart("heatmap", height)
-    fig["chart"]["backgroundColor"] = "transparent"     # same as the candlestick graph
-    _apply_wash(fig)     # blue→magenta wash behind the cells; quiet strikes stay lit
-    # Shared plot geometry so the Strike axis aligns pixel-for-pixel with the bars.
-    fig["chart"]["marginTop"] = _PLOT_MARGIN_TOP
-    fig["chart"]["marginBottom"] = _PLOT_MARGIN_BOTTOM   # room for rotated time labels
-    # No strike-label gutter (bars own that axis) → cells butt against the bar panel;
-    # zero right margin → the heatmap runs to the panel's right edge.
-    fig["chart"]["marginLeft"] = 0
-    fig["chart"]["marginRight"] = 0
-    # Press-and-hold tooltip hook must be on whatever options the element MOUNTS
-    # with — _render_view overwrites the init fig's options before the client
-    # mounts, so carry the load hook here too (load fires once at mount).
-    fig["chart"]["events"] = {":load": _HEAT_PRESS_TOOLTIP_JS}
-    fig.update({
-        "title": {"text": f"{_view_label(view)} intraday "
-                          + ("(distance from spot × time)" if from_spot
-                             else "(strike × time)")
-                          + ("" if mode == "net" else f" · {_heat.VALUES[mode]}")
-                          + (f" · {_heat.show_suffix(show, change_window_min)}"
-                             if changed else ""),
-                  "style": {"color": FONT}},
-        # No "Time" axis title — the HH:MM labels make it obvious, and the title was
-        # getting clipped at the bottom edge under the rotated labels.
-        "xAxis": _pin_time_axis(
-            {**_dark_axis(), "categories": times,
-             "labels": {"rotation": -45, "style": {"color": FONT}},
-             "plotLines": xaxis_plotlines}, times),
-        "yAxis": yaxis,
-        "colorAxis": _coloraxis(zmax),
-        "series": series,
-    })
-    # An interpolated heatmap with NO points throws on update ("Cannot destructure
-    # property 'x'"), which can leave the open chart frozen. A session whose every
-    # cell is zero (Schwab sent no Greeks, 2026-10-19) drops every strike, so it is
-    # drawn plain. Set here, after the projection band has added its cells.
-    series[0]["interpolation"] = bool(series[0]["data"])
-    return fig
-
-
-# Make the heatmap + spot-line tooltip PRESS-AND-HOLD (no hover text): a chart
-# .events.load hook gates Highcharts' tooltip.refresh so it only paints while the
-# left mouse button is held. On mousedown we flip the gate on and show the point
-# under the cursor; while held, Highcharts' own mousemove → runPointActions →
-# refresh keeps the popup following the cursor (works for the interpolated heatmap
-# AND the line); on mouseup (anywhere) we hide it and gate off again. Plain hover
-# shows nothing. Shipped as a NiceGUI ``:``-dynamic-property → ``new Function``;
-# installed ONCE at element creation (load fires once) and survives in-place option
-# updates (heatmap_figure never re-sets the global tooltip or chart.events). The
-# held-guard makes the document mouseup listener a no-op for a destroyed chart.
-_HEAT_PRESS_TOOLTIP_JS = (
-    "function(){var c=this;if(!c.tooltip)return;"
-    "var orig=c.tooltip.refresh.bind(c.tooltip),held=false;"
-    "c.tooltip.refresh=function(p){if(held)orig(p);};"
-    "c.container.addEventListener('mousedown',function(ev){"
-    "if(ev.button!==0)return;held=true;"
-    "c.pointer.runPointActions(c.pointer.normalize(ev));});"
-    "document.addEventListener('mouseup',function(){"
-    "if(held){held=false;if(c.tooltip)c.tooltip.hide(0);}});}"
-)
-
-
-# Shared crosshair spanning BOTH panels. Installed once on the chart row (matched by
-# the .gamma-xhair-row hook class); it appends two absolutely-positioned overlay
-# lines and, on mousemove over either chart's plot area, draws a HORIZONTAL strike
-# line across the WHOLE row (so the same strike is marked on the bars AND the heatmap
-# — the alignment payoff) plus a VERTICAL cursor line at the pointer within the
-# hovered panel's plot band. pointer-events:none so it never blocks the charts'
-# own tooltips (incl. the heatmap press-and-hold). MT/MB match _PLOT_MARGIN_* so the
-# plot band is located correctly; querying .highcharts-container live on each move
-# survives chart recreation. Idempotent via the row._xhair latch.
-_CROSSHAIR_JS = (
-    "(()=>{const row=document.querySelector('.gamma-xhair-row');"
-    "if(!row||row._xhair)return;row._xhair=true;"
-    "const MT=%d,MB=%d;"
-    "const mk=(css)=>{const d=document.createElement('div');"
-    "d.style.cssText='position:absolute;pointer-events:none;display:none;z-index:6;'+css;"
-    "row.appendChild(d);return d;};"
-    "const h=mk('left:0;right:0;height:0;border-top:1px dashed rgba(245,245,245,0.6);');"
-    "const v=mk('width:0;border-left:1px dashed rgba(245,245,245,0.6);');"
-    "const hide=()=>{h.style.display='none';v.style.display='none';};"
-    "row.addEventListener('mousemove',(e)=>{"
-    "const rr=row.getBoundingClientRect();let hit=null;"
-    "row.querySelectorAll('.highcharts-container').forEach((c)=>{const r=c.getBoundingClientRect();"
-    "if(e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom)hit=r;});"
-    "if(!hit){hide();return;}const top=hit.top+MT,bot=hit.bottom-MB;"
-    "if(e.clientY<top||e.clientY>bot){hide();return;}"
-    "h.style.top=(e.clientY-rr.top)+'px';h.style.display='block';"
-    "v.style.left=(e.clientX-rr.left)+'px';v.style.top=(top-rr.top)+'px';"
-    "v.style.height=(bot-top)+'px';v.style.display='block';});"
-    "row.addEventListener('mouseleave',hide);})();"
-) % (_PLOT_MARGIN_TOP, _PLOT_MARGIN_BOTTOM)
-
-
-def _heat_init_fig(height=680):
-    """Initial (empty) heatmap element options + the press-and-hold-tooltip load hook.
-
-    The heatmap element is persistent (created once, updated in place), and
-    ``chart.events.load`` only fires at creation — so the hook must be present on
-    the element's FIRST figure, not added later by heatmap_figure."""
-    fig = _base_chart("heatmap", height)
-    fig["title"] = {"text": None}
-    fig["series"] = []
-    # A colorAxis MUST be present when the heatmap element is CREATED: Highcharts 12.4
-    # won't bind a colorAxis added later via chart.update(), so a heatmap series pushed
-    # into a colorAxis-less chart renders nothing (no image / no cells). The persistent
-    # heat element is created from this fig and updated in place, so seed the colorAxis
-    # here (min/max come later from heatmap_figure's data).
-    fig["colorAxis"] = _coloraxis(None)
-    fig["tooltip"] = {"enabled": True}      # needed so chart.tooltip exists for press
-    fig["chart"]["events"] = {":load": _HEAT_PRESS_TOOLTIP_JS}
-    return fig
-
-
-def _empty_fig(height=680):
-    """Minimal dark-themed empty Highcharts options for first paint / hidden state."""
-    fig = _base_chart("bar", height)
-    fig["title"] = {"text": None}
-    fig["series"] = []
-    return fig
-
-
-def _set_figure(element, fig):
-    """Update a persistent ``ui.highchart`` in place (Highcharts diffs the new
-    options internally → no canvas teardown, no flicker), mirroring the old
-    Plotly ``update_figure`` contract."""
-    element.options = fig
-    element.update()
-
-
-# (``EXPLAIN_CSS`` lived here until 2026-09-20 and was DEAD: the in-app Explain
-# DIALOG is long gone, and ``/options/explain`` serves the payload's own HTML as
-# a standalone ``HTMLResponse`` — a separate document, with its own <style>, that
-# a ``ui.add_css`` on this page could never reach.)
 
 
 # The Flow view is drawn by ``flow_panels.divergence_panel`` (an SVG console
@@ -2327,37 +1526,6 @@ class _PinnedSymbol:
         return None
 
 
-def chart_kind(fig):
-    """Identity of a figure for the single full-width chart element.
-
-    ``_set_chart`` updates the element IN PLACE when the kind is unchanged (the
-    common flicker-free repaint) and RECREATES it when the kind changes, because
-    Highcharts' ``update()`` MERGES options and leaks the previous figure's
-    config through.
-
-    Keying on ``chart.type`` alone is not enough. Flow and Net Prem are BOTH
-    ``"line"`` charts, but Flow declares a LIST of three banded yAxes
-    (``top``/``height`` of "0%"/"62%" and "68%"/"32%") while Net Prem declares a
-    single unbanded dict. A merge drops that dict onto axis 0 and leaves axes 1
-    and 2 alive, so Net Prem renders squeezed into the top 62% with two orphaned
-    "Premium ($M)" / "Net premium ($M)" axes still painted. The axis TOPOLOGY is
-    precisely the merge surface, so it belongs in the identity — and deriving the
-    kind from the figure itself (rather than threading the view name in from the
-    caller) means a future view can't regress this by forgetting an argument.
-
-    The count is deliberately NOT part of the identity beyond list-vs-single: a
-    Net Prem repaint changes its SERIES count as symbols are ticked, and tearing
-    the element down on every checkbox would flash. Total over junk — it runs on
-    every repaint, so a malformed figure must not 500 the page.
-    """
-    fig = fig if isinstance(fig, dict) else {}
-    chart = fig.get("chart")
-    ctype = chart.get("type") if isinstance(chart, dict) else None
-    axes = fig.get("yAxis")
-    # 0 = a single axis dict (or none); N = a list of N banded axes.
-    return (ctype, len(axes) if isinstance(axes, list) else 0)
-
-
 _DEFAULT_SYMBOL = "$SPX"
 _FALLBACK_SYMBOLS = ["$SPX", "SPY", "QQQ"]
 
@@ -2684,18 +1852,16 @@ def heat_yrange(strikes, spot, spot_path, frame, half):
     spot frame is ``half`` strikes either side of price, in the ladder's own
     step.
 
-    Either way the ends sit on the strike ladder (``gamma_heat.raster_range``):
-    off it the heatmap's picture draws each strike up to a row away from its
-    place on the axis, and the contour lines, which are drawn on the axis, part
-    from the colours they trace. The strike frame's ladder is the finest gap,
-    the step ``uniform_strike_grid`` fills the heatmap's rows to."""
+    Either way it holds every row on screen WHOLE (``gamma_heat.row_range``). The
+    strike frame's ladder is the finest gap, the step ``uniform_strike_grid``
+    fills the heatmap's rows to."""
     if frame == "spot":
         return _heat.spot_frame_range(_strike_step(strikes), half)
     lo, hi = union_range(bar_yrange(strikes, spot), spot_path)
     gaps = [b - a for a, b in zip(strikes, strikes[1:]) if b > a]
     if not gaps:
         return [lo, hi]
-    return _heat.raster_range(lo, hi, strikes[0], min(gaps))
+    return _heat.row_range(lo, hi, strikes[0], min(gaps))
 
 
 class HeatControls:
@@ -2863,31 +2029,10 @@ def overlay_handler(key, cast, after):
 
 
 # The panels under the charts are stacked, so a strike has to sit at the same
-# place across each of them: one left and one right margin (Highcharts sizes
-# them to each chart's own labels otherwise), and an axis that is the strike
-# window exactly, never rounded out to a tick.
+# place across each of them: one left and one right margin, and an axis
+# that is the strike window exactly, never rounded out to a tick.
 UNDER_MARGIN_LEFT = 56       # room for the ridge plot's time labels
 UNDER_MARGIN_RIGHT = 16
-
-
-def _strike_axis(fig, lo=None, hi=None):
-    """Give a panel under the charts the shared strike axis: ``lo`` … ``hi``
-    across the same plot box as the others. With no window the keys are still
-    written (as None), so an in-place update clears an old one."""
-    fig["chart"]["marginLeft"] = UNDER_MARGIN_LEFT
-    fig["chart"]["marginRight"] = UNDER_MARGIN_RIGHT
-    fig["xAxis"].update({"min": lo, "max": hi, "startOnTick": False,
-                         "endOnTick": False, "minPadding": 0, "maxPadding": 0})
-    return fig
-
-
-def _reflow_later(plot):
-    """Resize a chart to its box one tick from now. A chart that mounted hidden
-    measured a zero-width box, and ``chart.update()`` does not resize it."""
-    from nicegui import ui
-    plot_id = plot.id
-    ui.timer(0.05, guard(lambda: ui.run_javascript(
-        f"getElement({plot_id})?.chart?.reflow()")), once=True)
 
 
 # ── the gravity well ─────────────────────────────────────────────────────────
@@ -2900,83 +2045,6 @@ def well_points(data, spot):
     return _well.terrain(b["strikes"], b["nets"], scale=_heat_cfg.well_height())
 
 
-def well_figure(points, spot, flip=None, height=WELL_HEIGHT):
-    """The gravity well as Highcharts options: net gamma by strike drawn as
-    ground (``gamma_well``), price as a ball on it, and the low point the ground
-    slopes to.
-
-    Three series ALWAYS (ground, price, low point), empty when there is nothing
-    to draw, because the panel updates in place. The ground is ONE area series
-    split by a zone at zero: below the line is positive gamma, above it
-    negative. It is shaded between the ground and the zero line ONLY, so a
-    colour always means that sign of gamma (shaded to the bottom of the plot,
-    the valley colour ran under every hill). A plain ``area``, not a spline:
-    the ball's height is on the straight line between two strikes, and a curve
-    would leave it floating off the ground."""
-    # No ball on ground with no shape (every net zero): see gamma_well.empty.
-    result = _well.read(points, spot) if not _well.empty(points) else None
-    no_fade = {"inactive": {"enabled": False}, "hover": {"enabled": False}}
-    ball, low = [], []
-    if result:
-        ball = [{"x": spot, "y": result["height"], "tag": _well.arrow(result)}]
-        if result["direction"]:
-            low = [[result["floor"], result["floor_height"]]]
-    strikes = [p[_well.STRIKE] for p in points]
-    on_ground = (_is_level(flip) and strikes and strikes[0] <= flip <= strikes[-1])
-    fig = _base_chart("area", height)
-    fig["chart"]["backgroundColor"] = "transparent"
-    fig.update({
-        # Says so when the height is not in proportion to the dollars.
-        "title": {"text": "GAMMA as ground · valleys damp moves, hills amplify them"
-                          + (" · square-root height"
-                             if _heat_cfg.well_height() == "root" else ""),
-                  "style": {"color": FONT, "fontSize": "13px"}},
-        "xAxis": {**_dark_axis(), "title": {"text": None},
-                  "labels": {"style": {"color": FONT}, "format": "{value:,.0f}"},
-                  "plotLines": ([_strike_plotline(flip, FLIP_COLOR, "Dash",
-                                                  f"Gamma flip {_fmt.price(flip)}")]
-                                if on_ground else [])},
-        # Height is minus net gamma: the axis carries no numbers, only the line
-        # where net gamma is zero. The dollars are in each strike's tooltip.
-        "yAxis": {**_dark_axis(), "title": {"text": None}, "gridLineWidth": 0,
-                  "labels": {"enabled": False},
-                  # Headroom, so the ball's label clears the ball at a peak.
-                  "maxPadding": 0.3, "minPadding": 0.12,
-                  "plotLines": [{"value": 0, "color": "#6b7890", "width": 1,
-                                 "dashStyle": "Dash", "zIndex": 3,
-                                 "label": {"text": "zero gamma", "align": "left",
-                                           "x": 4, "y": -4,
-                                           "style": {"color": "#8a97ad",
-                                                     "fontSize": "10px"}}}]},
-        "series": [
-            {"type": "area", "name": "Ground", "threshold": 0, "lineWidth": 1.5,
-             "data": [{"x": k, "y": h, "g": n} for k, h, n in points],
-             "marker": {"enabled": False}, "states": no_fade,
-             "zoneAxis": "y",
-             "zones": [{"value": 0, "color": POS_COLOR, "fillColor": WELL_VALLEY_FILL},
-                       {"color": NEG_COLOR, "fillColor": WELL_HILL_FILL}],
-             "tooltip": {"headerFormat": "",
-                         "pointFormat": "Strike {point.x:,.2f} · net gamma "
-                                        "{point.g:,.0f}"}},
-            {"type": "scatter", "name": "Price", "data": ball, "color": PRICE_LINE,
-             "marker": {"symbol": "circle", "radius": 7, "fillColor": PRICE_LINE,
-                        "lineColor": "#0b1020", "lineWidth": 2},
-             "states": no_fade, "zIndex": 6,
-             "dataLabels": {"enabled": True, "format": "{point.tag}", "y": -14,
-                            "crop": False, "overflow": "allow",
-                            "style": {"color": FONT, "fontSize": "11px",
-                                      "textOutline": "none"}},
-             "tooltip": {"headerFormat": "", "pointFormat": "Price {point.x:,.2f}"}},
-            {"type": "scatter", "name": "Low point", "data": low,
-             "color": BALANCED_COLOR, "enableMouseTracking": False,
-             "marker": {"symbol": "diamond", "radius": 5}, "states": no_fade,
-             "zIndex": 5},
-        ],
-    })
-    # The bars' window, as the ridge plot's axis is: the two line up.
-    return _strike_axis(fig, *((strikes[0], strikes[-1]) if strikes else ()))
-
-
 class WellPanel:
     """The gravity well: a switch in the controls row and a panel under the
     charts. Gamma view only, and off until the switch is turned on.
@@ -2986,6 +2054,8 @@ class WellPanel:
     ``paint`` is the first thing every repaint does, so each of that function's
     early returns leaves the panel hidden.
     Design: docs/plans/2026-10-10-gamma-contours-and-well-design.md"""
+
+    fit = staticmethod(lambda fig: fig)     # the page's NarrowFit, once it has one
 
     def __init__(self, repaint):
         from nicegui import ui
@@ -3001,16 +2071,12 @@ class WellPanel:
         self.plot = self.note = None
 
     def mount(self):
-        """Create the panel here, hidden. A chart that mounts hidden measures a
-        zero-width box, so ``paint`` reflows it each time it is shown."""
+        """Create the panel here, hidden."""
         from nicegui import ui
-        self.plot = ui.highchart(well_figure([], None)).classes("w-full")
+        self.plot = plot_kit.chart(height=WELL_HEIGHT)
         self.note = ui.label("").classes(f"w-full text-xs {MUTED}")
         self.plot.set_visibility(False)
         self.note.set_visibility(False)
-
-    def _reflow(self):
-        _reflow_later(self.plot)
 
     def paint(self, view, snap):
         """Draw the well from the snapshot held, or hide it. The switch itself
@@ -3028,10 +2094,10 @@ class WellPanel:
         self.note.set_visibility(shown)
         if not shown:
             return
-        _set_figure(self.plot, well_figure(points, spot, flip=entry.get("flip")))
+        plot_kit.set_figure(self.plot, self.fit(
+            _plot.well_figure(points, spot, flip=entry.get("flip"))))
         self.note.set_text(_well.caption(_well.read(points, spot), spot,
                                          empty=_well.empty(points)))
-        self._reflow()
 
 
 # ── the ridge plot ───────────────────────────────────────────────────────────
@@ -3055,87 +2121,12 @@ def ridge_model(rows, mode, lo, hi):
                           scale=cfg["height"], overlap=cfg["overlap"]), mode)
 
 
-def ridge_figure(ridges, view="GEX", mode="net", height=RIDGE_HEIGHT, window=None):
-    """The ridge plot as Highcharts options: one ``arearange`` series a ridge,
-    the earliest first so the latest is drawn in front, and one scatter series
-    of price dots.
-
-    The chart ALWAYS holds ``gamma_ridge.slots`` ridge series, empty until their
-    time comes, because it updates in place and its series count must not
-    change. A ridge is coloured along the strike axis by the sign of its value
-    (zones on x); its height is the value's size, so a negative strike is a
-    hill too. The time of each ridge is a label on its baseline.
-
-    ``window`` is ``(lowest, highest)`` strike of the bars' window. The axis is
-    that exactly, whether or not a ridge reaches its edges, so the panel lines
-    up with the gravity well above it (``_strike_axis``)."""
-    cfg = _heat_cfg.ridge()
-    count = _ridge.slots(cfg["every_min"])
-    ridges = list(ridges)[:count]
-    no_fade = {"inactive": {"enabled": False}, "hover": {"enabled": False}}
-    tints = {1: (POS_COLOR, RIDGE_ABOVE_FILL), -1: (NEG_COLOR, RIDGE_BELOW_FILL)}
-    series = []
-    for i in range(count):
-        r = ridges[i] if i < len(ridges) else None
-        zones = []
-        for upto, sign in (r["zones"] if r else ()):
-            color, fill = tints[sign]
-            zones.append({"color": color, "fillColor": fill,
-                          **({} if upto is None else {"value": upto})})
-        series.append({
-            "type": "arearange", "name": _fmt_ts(r["ts"]) if r else "",
-            # Heights to four places: a row is ~30 px, and the digits past that
-            # were a third of what each repaint sent.
-            "data": [{"x": k, "low": round(low, 4), "high": round(high, 4), "v": v}
-                     for k, low, high, v in (r["points"] if r else ())],
-            "lineWidth": 1, "marker": {"enabled": False}, "states": no_fade,
-            "zoneAxis": "x", "zones": zones,
-            "tooltip": {"headerFormat": "",
-                        "pointFormat": "{series.name} · strike {point.x:,.2f} · "
-                                       "{point.v:,.0f}"}})
-    series.append({
-        "type": "scatter", "name": "Price", "color": PRICE_LINE,
-        "data": [[r["spot"], r["baseline"]] for r in ridges if r["spot"] is not None],
-        "marker": {"symbol": "circle", "radius": 3, "fillColor": PRICE_LINE,
-                   "lineColor": "#0b1020", "lineWidth": 1},
-        "enableMouseTracking": False, "states": no_fade, "zIndex": 40})
-    rows = max(len(ridges) - 1, 0)
-    top = max((high for r in ridges for _k, _low, high, _v in r["points"]),
-              default=rows + cfg["overlap"])
-    top = min(top, rows + RIDGE_HEADROOM * cfg["overlap"])
-    value = "" if mode == "net" else " " + _heat.VALUES.get(mode, "").lower()
-    fig = _base_chart("arearange", height)
-    fig["chart"]["backgroundColor"] = "transparent"
-    fig.update({
-        "title": {"text": f"{_view_label(view)}{value} by strike through the session"
-                          f" · a profile every {cfg['every_min']} min"
-                          " · white dot = price"
-                          + (" · square-root height" if cfg["height"] == "root" else ""),
-                  "style": {"color": FONT, "fontSize": "13px"}},
-        "xAxis": {**_dark_axis(), "title": {"text": None},
-                  "labels": {"style": {"color": FONT}, "format": "{value:,.0f}"}},
-        # One row a ridge, the earliest on top. The axis carries no numbers:
-        # each baseline is labelled with its time, in the left margin.
-        "yAxis": {**_dark_axis(), "title": {"text": None}, "gridLineWidth": 0,
-                  "labels": {"enabled": False}, "startOnTick": False,
-                  "endOnTick": False, "min": -0.4,
-                  "max": top + 0.4,
-                  "plotLines": [{"value": r["baseline"], "color": "#26324a",
-                                 "width": 1, "zIndex": 1,
-                                 "label": {"text": _fmt_ts(r["ts"]), "align": "left",
-                                           "x": 10 - UNDER_MARGIN_LEFT, "y": 4,
-                                           "style": {"color": FONT,
-                                                     "fontSize": "10px"}}}
-                                for r in ridges]},
-        "series": series,
-    })
-    return _strike_axis(fig, *(window or ()))
-
-
 class RidgePanel:
     """The ridge plot: a switch in the controls row and a panel under the
     charts, on the four Greek views. Off until the switch is turned on.
     Design: docs/plans/2026-10-10-gamma-ridge-plot-design.md"""
+
+    fit = staticmethod(lambda fig: fig)     # the page's NarrowFit, once it has one
 
     def __init__(self, repaint):
         from nicegui import ui
@@ -3152,13 +2143,9 @@ class RidgePanel:
         self.plot = None
 
     def mount(self):
-        """Create the panel here, hidden; ``paint`` reflows it when shown."""
-        from nicegui import ui
-        self.plot = ui.highchart(ridge_figure([])).classes("w-full")
+        """Create the panel here, hidden."""
+        self.plot = plot_kit.chart(height=RIDGE_HEIGHT)
         self.plot.set_visibility(False)
-
-    def _reflow(self):
-        _reflow_later(self.plot)
 
     def paint(self, view, snap, hist, mode):
         """Draw the ridges from the view's history rows, or hide the panel. The
@@ -3178,8 +2165,39 @@ class RidgePanel:
         self.plot.set_visibility(shown)
         if not shown:
             return
-        _set_figure(self.plot, ridge_figure(ridges, view, mode, window=span))
-        self._reflow()
+        plot_kit.set_figure(self.plot, self.fit(
+            _plot.ridge_figure(ridges, view, mode, window=span)))
+
+
+# Narrower than this, the chart row is a phone's: the bars' quarter of it is under
+# 140 px, which their own strike labels would fill.
+_NARROW_ROW_PX = 560
+
+
+class NarrowFit:
+    """Draws the charts for a narrow row while the row is narrow. The browser says
+    how wide the row is, when it appears and whenever that changes (a phone turned
+    on its side; ``gamma_plot.width_js``), and crossing the line repaints."""
+
+    def __init__(self, repaint):
+        from nicegui import ui
+        self.on, self.repaint = False, repaint
+        ui.on(_plot.WIDTH_EVENT, guard(self.resized))
+
+    def resized(self, e):
+        width = _fmt.num((e.args or {}).get("width"))
+        if not width:                   # a hidden page measures nothing
+            return
+        on = width < _NARROW_ROW_PX
+        if on != self.on:
+            self.on = on
+            self.repaint()
+
+    def bars(self, fig):
+        return _plot.narrow_bars(fig) if self.on else fig
+
+    def other(self, fig):
+        return _plot.narrow(fig) if self.on else fig
 
 
 class UnderCharts:
@@ -3191,6 +2209,11 @@ class UnderCharts:
 
     def __init__(self, repaint):
         self.well, self.ridge = WellPanel(repaint), RidgePanel(repaint)
+
+    def fitted(self, fit):
+        """Hand both panels the page's ``NarrowFit``, and hand it back."""
+        self.well.fit = self.ridge.fit = fit.other
+        return fit
 
     def mount(self):
         self.well.mount()
@@ -3224,6 +2247,7 @@ def render(symbol: str | None = None, view: str | None = None,
     # ``[flow]`` survives the kit migration entirely — .fx-pulse is the live dot
     # and .fx-panel's crosshair cursor IS the readout affordance.
     ui.add_css(FLOW_KEYFRAMES_CSS)
+    _plot.install()
     clock = _timing.for_page(lambda: (_current_symbol(), view_toggle.value))
 
     # state["snap"] is the cached snapshot from the bus (None until first read).
@@ -3549,11 +2573,10 @@ def render(symbol: str | None = None, view: str | None = None,
         _repaint_strip()
 
     with page_col:
-        # Persistent panels: the Highcharts elements are created ONCE and updated in
-        # place on every repaint (Highcharts diffs the new options) — rebuilding them
-        # each time would flash. Message labels are toggled via set_visibility. Column
-        # flex weights are set per-render from the fixed _STRIKE_HEAT_SPLIT (bars full
-        # width on the panel views).
+        # Persistent panels: the chart elements are created ONCE and redrawn in place on
+        # every repaint — rebuilding them each time would flash. Message labels are
+        # toggled via set_visibility. Column flex weights are set per-render from the
+        # fixed _STRIKE_HEAT_SPLIT (bars full width on the panel views).
         # gap-0: bars + heatmap sit flush (no inter-panel gap). w-[calc(100%+1rem)] makes
         # the row 1rem wider than the content box so it extends INTO (and fills) the content
         # column's p-4 right padding — the heatmap's right edge then reaches the window edge.
@@ -3562,18 +2585,11 @@ def render(symbol: str | None = None, view: str | None = None,
         chart_row = ui.row().classes(
             "w-[calc(100%+1rem)] no-wrap gap-0 items-start relative gamma-xhair-row")
         with chart_row:
+            fit = under.fitted(NarrowFit(lambda: _render_view()))
             chart_box = ui.column().classes(f"min-w-0 {_INIT_FLEX['chart']}")
             with chart_box:
-                # chart_plot can switch kind. Highcharts'
-                # chart.update() leaks plotLines/colorAxis across a type switch, so the
-                # element lives in its own container and is RECREATED on kind-change
-                # (see _set_chart); same-kind repaints update in place (flicker-free).
-                chart_plot_box = tour_mark(ui.column().classes("w-full q-gutter-none"), family, "gamma-chart")
-                with chart_plot_box:
-                    state["chart_el"] = ui.highchart(_empty_fig(), extras=["heatmap", "coloraxis"]).classes("w-full")
-                # Seeded from the SAME figure the element was created with, so the
-                # first real paint can't spuriously recreate it.
-                state["chart_kind"] = chart_kind(_empty_fig())
+                chart_plot = tour_mark(plot_kit.chart(height=680).classes(_plot.BARS_CLASS),
+                                       family, "gamma-chart")
                 # The Flow + Net Prem console panels. ONE persistent ui.html whose
                 # .content is swapped per repaint — the rings.py / regime_mix.py
                 # idiom. It lives inside chart_box because both views already run
@@ -3587,14 +2603,12 @@ def render(symbol: str | None = None, view: str | None = None,
                 chart_msg = kit.empty(no_snapshot_text(_may_enqueue))
             heatmap_box = tour_mark(ui.column().classes(f"min-w-0 {_INIT_FLEX['heat']}"), family, "gamma-heatmap")
             with heatmap_box:
-                # Created with the heatmap init fig so the press-and-hold-tooltip load
-                # hook is installed at creation (load fires once); updated in place after.
-                heat_plot = ui.highchart(_heat_init_fig(), extras=["heatmap", "coloraxis"]).classes("w-full")
+                heat_plot = plot_kit.chart(height=680).classes(_plot.HEAT_CLASS)
                 # 0-DTE hedge-pressure track, directly UNDER the heatmap and sharing its
                 # time categories. Its own element because pressure is in DOLLARS while
                 # the heatmap's y-axis is STRIKE (and is pixel-aligned to the bar chart),
                 # so it cannot share that axis. Hidden unless the symbol has a 0-DTE book.
-                hedge_plot = ui.highchart(hedge_figure([], [])).classes("w-full")
+                hedge_plot = plot_kit.chart(height=150).classes(_plot.HEDGE_CLASS)
                 hedge_plot.set_visibility(False)
                 hedge_lbl = ui.label("").classes("opacity-70 text-[10px] text-right w-full")
                 hedge_lbl.set_visibility(False)
@@ -3666,67 +2680,24 @@ def render(symbol: str | None = None, view: str | None = None,
         box.classes(remove=flex_cur[key], add=cls)
         flex_cur[key] = cls
 
-    def _reflow_charts():
-        """Resize the Highcharts panels to their (flex-sized) containers.
-
-        The nicegui-highcharts element measures its width ONCE at mount and has no
-        ResizeObserver, and ``chart.update()`` does NOT resize — so after a flex/width
-        change the SVG stays frozen at its first-mount width (dead space to the right
-        of the panel). Defer one tick so the new flex widths are laid out, then reflow
-        all three panels to fill their containers. Null-safe (no-op if a chart isn't
-        mounted yet); the next repaint reflows again.
-
-        The HEDGE panel needs this even though its width never changes: it is created
-        hidden (a symbol with no 0-DTE book never shows it), so it mounts having
-        measured a zero-width container and stays collapsed once shown — measured at
-        8px inside a 689px column. Callers must therefore run this AFTER the repaint's
-        set_visibility, or the reflow just re-measures zero."""
-        @guard
-        def _do():
-            el = state.get("chart_el")
-            ids = [i for i in (getattr(el, "id", None), heat_plot.id, hedge_plot.id)
-                   if i]
-            if ids:
-                ui.run_javascript(";".join(f"getElement({i})?.chart?.reflow()" for i in ids))
-        ui.timer(0.05, _do, once=True)
-
     def _apply_flex(n_cols, term=False):
-        """Set the bar/heatmap column widths (fixed _STRIKE_HEAT_SPLIT split), then
-        reflow so the panels fill their containers. ``term`` → full width (no heatmap)."""
+        """Set the bar/heatmap column widths (fixed _STRIKE_HEAT_SPLIT split); the
+        charts follow their boxes. ``term`` → full width (no heatmap)."""
         if term:
             _set_flex_class(chart_box, "chart", flex_class(1))
             _set_flex_class(heatmap_box, "heat", flex_class(0, grow2=0, basis="0px"))
             heatmap_box.set_visibility(False)
-            _reflow_charts()
             return
         heatmap_box.set_visibility(True)
         bar_w, heat_w = _STRIKE_HEAT_SPLIT
         _set_flex_class(chart_box, "chart", flex_class(bar_w))
         _set_flex_class(heatmap_box, "heat", flex_class(heat_w))
-        _reflow_charts()
 
     # Inline wait for the chart region: a symbol change refetches a ~1.5 MB
     # snapshot, and until it lands the panels still show the PREVIOUS symbol,
     # which is worse than showing nothing — it looks like live data for a
     # symbol you are no longer on.
     chart_busy = _busy.build_busy(chart_row, "Loading…")
-
-    def _set_chart(fig):
-        """Paint chart_plot: update in place when the chart KIND is unchanged
-        (the common bar->bar repaint, flicker-free), but RECREATE the element when
-        the kind changes so stale
-        plotLines/colorAxis/yAxis config from the previous figure doesn't leak
-        through Highcharts' merge-based update. See ``chart_kind`` for why the
-        identity is NOT just ``chart.type``."""
-        kind = chart_kind(fig)
-        if state.get("chart_kind") != kind:
-            chart_plot_box.clear()
-            with chart_plot_box:
-                state["chart_el"] = ui.highchart(fig, extras=["heatmap", "coloraxis"]).classes("w-full")
-            state["chart_kind"] = kind
-        else:
-            _set_figure(state["chart_el"], fig)
-        return state["chart_el"]
 
     def _np_current():
         """The plotted symbols, in group order, derived from the checkboxes.
@@ -3764,7 +2735,7 @@ def render(symbol: str | None = None, view: str | None = None,
         """
         panel_el.content = html
         panel_el.set_visibility(True)
-        state["chart_el"].set_visibility(False)
+        chart_plot.set_visibility(False)
         heat_plot.set_visibility(False)
         hedge_plot.set_visibility(False)
         hedge_lbl.set_visibility(False)
@@ -3788,7 +2759,7 @@ def render(symbol: str | None = None, view: str | None = None,
             ui.timer(0.05, _bind, once=True)
 
     def _hide_panel():
-        """Return the row to the Highcharts elements (every non-panel view)."""
+        """Return the row to the chart elements (every non-panel view)."""
         panel_el.set_visibility(False)
 
     def _render_net_prem():
@@ -3834,8 +2805,8 @@ def render(symbol: str | None = None, view: str | None = None,
     def _render_view():
         """Paint the active view from the cached snapshot (no fetch, no teardown).
 
-        The Highcharts elements persist across repaints and are updated in place
-        (via _set_figure / _set_chart) so the charts don't flicker."""
+        The chart elements persist across repaints and are redrawn in place
+        (``plot_kit.set_figure``) so the charts don't flicker."""
         under.paint(view_toggle.value, state["snap"], state.get("hist"), heat.value.value)
         _gf.paint_note(fut_note, state["snap"], view_toggle.value)
         if view_toggle.value == "Net Prem":
@@ -3847,7 +2818,7 @@ def render(symbol: str | None = None, view: str | None = None,
         _hide_panel()
         snap = state["snap"]
         if not snap:
-            state["chart_el"].set_visibility(False)
+            chart_plot.set_visibility(False)
             heat_plot.set_visibility(False)
             hedge_plot.set_visibility(False)
             hedge_lbl.set_visibility(False)
@@ -3899,7 +2870,7 @@ def render(symbol: str | None = None, view: str | None = None,
             # No usable underlying price (e.g. market closed / sparse off-hours
             # chain) — the near-spot bar/heatmap window can't be computed. Show a
             # message instead of crashing on the spot*pct band math.
-            state["chart_el"].set_visibility(False)
+            chart_plot.set_visibility(False)
             heat_plot.set_visibility(False)
             hedge_plot.set_visibility(False)
             hedge_lbl.set_visibility(False)
@@ -3928,22 +2899,23 @@ def render(symbol: str | None = None, view: str | None = None,
         # Value, marks, scale and frame: ONE set of keywords, ONE range, both panels.
         _hk = heat.read(data["gex"], rows, _strikes, entry)
         yr = heat_yrange(_strikes, view_spot, spot_path, _hk["frame"], _hk["half"])
-        if not show_no_greeks(entry, state["chart_el"], chart_msg, snap.get("symbol") or _current_symbol(), _set_summary):
-            _set_chart(clock.timed("bar", bar_figure)(data, view_spot, view=view, walls=walls, flip=flip,
-                                  yrange=yr, basis=heat.basis(rows), **_hk))
-            state["chart_el"].set_visibility(True)
+        if not show_no_greeks(entry, chart_plot, chart_msg, snap.get("symbol") or _current_symbol(), _set_summary):
+            plot_kit.set_figure(chart_plot, fit.bars(clock.timed("bar", _plot.bar_figure)(
+                data, view_spot, view=view, walls=walls, flip=flip,
+                yrange=yr, basis=heat.basis(rows), **_hk)))
+            chart_plot.set_visibility(True)
             _set_summary(summary_text(summary, _view_label(view)))
 
         if rows:
             # The view's projected afternoon; the hedge panel below shares it.
             forward = (state.get("fwd") or {}).get(view)
             _legend = {}
-            _set_figure(heat_plot, clock.timed("heat", _gfig.figure)(
-                heatmap_figure, _raw, rows, view, _legend, renew_contour_builds, yrange=yr, forward=forward, walls=walls, spot=view_spot,
-                flip=flip, levels=entry.get("levels"),
+            plot_kit.set_figure(heat_plot, fit.other(clock.timed("heat", _gfig.figure)(
+                _plot.heatmap_figure, _raw, rows, view, _legend, yrange=yr,
+                forward=forward, walls=walls, spot=view_spot, flip=flip, levels=entry.get("levels"),
                 show_tracks=bool(tracks_sw.value), spot_style=spot_style_sel.value,
                 spot_interval=spot_int_sel.value,
-                projected_flip=snap.get("projected_flip"), **_hk))
+                projected_flip=snap.get("projected_flip"), **_hk)))
             heat.show_legend(view, _legend)
             # The hedge panel is its own element under the heatmap, so their
             # horizontal alignment is entirely this wiring's job: SAME categories
@@ -3955,8 +2927,7 @@ def render(symbol: str | None = None, view: str | None = None,
             _col_ts = [r[0] for r in rows]
             _has_hedge = bool(hedge_points(_hedge, _col_ts)) and not _gf.is_future(snap)
             if _has_hedge:
-                _set_figure(hedge_plot,
-                            hedge_figure(_hedge, _cats, col_ts=_col_ts))
+                plot_kit.set_figure(hedge_plot, fit.other(_plot.hedge_figure(_hedge, _cats, col_ts=_col_ts)))
                 hedge_lbl.set_text(hedge_summary_text(_hedge))
             hedge_plot.set_visibility(_has_hedge)
             hedge_lbl.set_visibility(_has_hedge)
@@ -4631,10 +3602,6 @@ def render(symbol: str | None = None, view: str | None = None,
     if _may_enqueue:
         ui.timer(120.0, _auto_refresh)   # enqueue a refresh every 120s
 
-    @guard
-    def _install_crosshair():
-        # Wire the shared bar↔heatmap crosshair once (after the charts mount). The
-        # installer latches on the row so repeated calls are no-ops.
-        ui.run_javascript(_CROSSHAIR_JS)
-    ui.timer(0.4, _install_crosshair, once=True)
+    # The crosshair and the press-and-hold hover, once the charts are there.
+    ui.timer(0.4, guard(lambda: ui.run_javascript(_plot.page_js())), once=True)
     clock.mark("built")

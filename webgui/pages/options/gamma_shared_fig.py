@@ -49,15 +49,12 @@ def rows(raw, refloat):
     return out
 
 
-def figure(build, raw, rows_, view, legend, renew=None, **kw):
+def figure(build, raw, rows_, view, legend, **kw):
     """``build(rows_, view, legend=legend, **kw)``, once per ``raw`` and arguments.
 
     ``raw`` is the shared history list ``rows_`` was made from; ``legend`` is the
-    builder's output dict and is filled on a hit as on a build. ``renew(fig)``
-    is applied to a kept figure before it is handed out again: the heatmap's
-    contour series need a number that is new on every paint (``gamma.
-    renew_contour_builds``), and a kept figure would repeat the last one. An
-    argument that cannot be turned into a key builds without keeping anything."""
+    builder's output dict and is filled on a hit as on a build. An argument that
+    cannot be turned into a key builds without keeping anything."""
     try:
         key = (id(raw), view, repr(sorted(kw.items())))
     except Exception:  # noqa: BLE001 - an unkeyable argument: just build
@@ -66,7 +63,7 @@ def figure(build, raw, rows_, view, legend, renew=None, **kw):
     if hit is not None and hit[0] is raw:
         _FIGS.move_to_end(key)
         legend.update(hit[2])
-        return renew(hit[1]) if renew is not None else hit[1]
+        return hit[1]
     fig = build(rows_, view, legend=legend, **kw)
     if isinstance(raw, list) and raw:
         _put(_FIGS, key, (raw, fig, dict(legend)))

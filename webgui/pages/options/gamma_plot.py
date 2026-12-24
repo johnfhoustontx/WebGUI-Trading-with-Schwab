@@ -24,8 +24,9 @@ from . import gamma_heat as _heat
 PLOT_MARGIN_TOP, PLOT_MARGIN_BOTTOM = 48, 64
 _BAR_FILL = 0.92          # a bar's share of its strike's row
 _GLOW_PX = 5
-# The classes the page puts on the two bar panels, for ``bevel_css``.
-BARS_CLASS, HEDGE_CLASS = "gamma-bars", "gamma-hedge"
+# The classes the page puts on the three panels: the styles and the scripts
+# below find a panel by its class.
+BARS_CLASS, HEAT_CLASS, HEDGE_CLASS = "gamma-bars", "gamma-heat", "gamma-hedge"
 
 
 # --- strike bars -----------------------------------------------------------------
@@ -190,6 +191,140 @@ def bevel_css():
                      f"{{ fill: url(#{panel}-{side}) !important; "
                      f"filter: drop-shadow(0 0 {_GLOW_PX}px {hexc}); }}")
     return "\n".join(rules)
+
+
+# --- a narrow screen ----------------------------------------------------------------
+
+_NARROW_TITLE = 11          # px; three lines of it fit PLOT_MARGIN_TOP
+_NARROW_LINE = 14.5
+
+
+def _narrow_title(title, text):
+    """Hung from the top edge, because Plotly centres the FIRST line otherwise. The
+    pad then places a single line's top, but a broken title's first baseline."""
+    pad = _NARROW_TITLE + 1 if "<br>" in text else 2
+    return {**title, "text": text, "y": 1, "yanchor": "top", "yref": "container",
+            "pad": {"t": pad}, "font": {**title["font"], "size": _NARROW_TITLE}}
+
+
+def narrow(fig):
+    """``fig`` for a phone: a smaller title, a line for each of its parts. A new
+    figure, because the one given may be shared between tabs. The hedge strip has
+    no title, so it is drawn as it is."""
+    lay = fig["layout"]
+    if "title" not in lay:
+        return fig
+    parts = lay["title"]["text"].split(" · ")
+    top = max(lay["margin"]["t"], _NARROW_LINE * len(parts) + 2)
+    return {**fig, "layout": {
+        **lay, "margin": {**lay["margin"], "t": top},
+        "title": _narrow_title(lay["title"], "<br>".join(parts))}}
+
+
+def narrow_bars(fig):
+    """The strike bars for a phone, where they get about 80 px: bars and level
+    lines only. The heatmap beside them names the levels at the same heights,
+    and what is being drawn."""
+    lay = fig["layout"]
+    title = lay["title"]["text"].split(" · ")[0].replace(" by ", "<br>by ")
+    small = {"size": 9}
+    bare = {k: v for k, v in lay["yaxis"].items() if k != "title"}
+    exposure = {k: v for k, v in lay["xaxis"].items() if k != "title"}
+    return {**fig, "layout": {
+        **lay, "annotations": [], "margin": {**lay["margin"], "l": 6, "r": 6},
+        "title": _narrow_title(lay["title"], title),
+        "yaxis": {**bare, "showticklabels": False},
+        "xaxis": {**exposure, "nticks": 3, "tickangle": 0, "tickfont": small}}}
+
+
+# --- what the page installs ---------------------------------------------------------
+
+def press_css():
+    """The heatmap's hover text shows only while the left button is held
+    (``press_js``): it follows the pointer, and would cover the cells being read.
+    Hidden by a rule, so a redraw changes nothing."""
+    return (f".{HEAT_CLASS} .hoverlayer {{ visibility: hidden; }}\n"
+            f"body.gamma-held .{HEAT_CLASS} .hoverlayer {{ visibility: visible; }}")
+
+
+def press_js():
+    """Mark the page while the left button is held over the heatmap. The press is
+    caught on the way DOWN and stopped: Plotly would take it for a drag, and it
+    answers no hover during one. The mark is on the body, which no repaint
+    touches."""
+    return (
+        "(()=>{const b=document.body;if(b._gammaPress)return;b._gammaPress=true;"
+        f"document.addEventListener('mousedown',(e)=>{{if(e.button!==0||!e.target.closest('.{HEAT_CLASS}'))return;"
+        "e.stopPropagation();e.preventDefault();b.classList.add('gamma-held');},true);"
+        "document.addEventListener('mouseup',()=>b.classList.remove('gamma-held'),true);})();")
+
+
+def crosshair_js():
+    """One crosshair for the bars AND the heatmap: a horizontal line across both
+    at the pointer's strike, and a vertical one in the panel under the pointer.
+
+    Two overlay lines on the chart row (``.gamma-xhair-row``), which never take
+    the pointer. The plot band is the panel less the shared margins. Not the
+    hedge strip: its height is dollars. Installs once a row."""
+    return (
+        "(()=>{const row=document.querySelector('.gamma-xhair-row');"
+        "if(!row||row._xhair)return;row._xhair=true;"
+        f"const MT={PLOT_MARGIN_TOP},MB={PLOT_MARGIN_BOTTOM};"
+        "const mk=(css)=>{const d=document.createElement('div');"
+        "d.style.cssText='position:absolute;pointer-events:none;display:none;z-index:6;'+css;"
+        "row.appendChild(d);return d;};"
+        "const h=mk('left:0;right:0;height:0;border-top:1px dashed rgba(245,245,245,0.6);');"
+        "const v=mk('width:0;border-left:1px dashed rgba(245,245,245,0.6);');"
+        "const hide=()=>{h.style.display='none';v.style.display='none';};"
+        "row.addEventListener('mousemove',(e)=>{"
+        "const rr=row.getBoundingClientRect();let hit=null;"
+        f"row.querySelectorAll('.{BARS_CLASS},.{HEAT_CLASS}').forEach((c)=>{{const r=c.getBoundingClientRect();"
+        "if(e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom)hit=r;});"
+        "if(!hit){hide();return;}const top=hit.top+MT,bot=hit.bottom-MB;"
+        "if(e.clientY<top||e.clientY>bot){hide();return;}"
+        "h.style.top=(e.clientY-rr.top)+'px';h.style.display='block';"
+        "v.style.left=(e.clientX-rr.left)+'px';v.style.top=(top-rr.top)+'px';"
+        "v.style.height=(bot-top)+'px';v.style.display='block';});"
+        "row.addEventListener('mouseleave',hide);})();")
+
+
+WIDTH_EVENT = "gamma_row_width"
+
+
+def width_js():
+    """Tell the page how wide its chart row is, now and whenever that changes."""
+    return """
+(() => {
+  const row = document.querySelector('.gamma-xhair-row');
+  if (!row || row.dataset.widthWatched) return;
+  row.dataset.widthWatched = '1';
+  let sent = 0, timer = null;
+  const send = () => {
+    const width = Math.round(row.getBoundingClientRect().width);
+    if (!width || width === sent) return;
+    sent = width;
+    emitEvent('__EVENT__', {width});
+  };
+  send();
+  new ResizeObserver(() => {
+    clearTimeout(timer);
+    timer = setTimeout(send, 150);
+  }).observe(row);
+})();
+""".replace("__EVENT__", WIDTH_EVENT)
+
+
+def page_js():
+    """The scripts the page runs once its charts are there."""
+    return crosshair_js() + press_js() + width_js()
+
+
+def install():
+    """The panels' styles and the bevel's gradients, on the page being built."""
+    from nicegui import ui
+    ui.add_css(bevel_css())
+    ui.add_css(press_css())
+    ui.add_body_html(bevel_defs())
 
 
 # --- the heatmap -----------------------------------------------------------------
@@ -401,7 +536,7 @@ def heatmap_figure(rows, view="GEX", height=680, yrange=None, forward=None,
         traces += _track_traces(levels, spots, from_spot)
     traces += _contour_traces(ys, z, zmax, contours, now)
 
-    lines = [plot_kit.level_line(pl["value"], pl["color"], text=pl["label"]["text"])
+    lines = [plot_kit.level_line(pl["value"], pl["color"], text=pl["text"])
              for pl in _g.wall_plot_lines(spot, walls, flip, projected_flip, balanced,
                                           origin=spot if from_spot else None)]
     if projected:

@@ -15,17 +15,13 @@ import pathlib
 import pytest
 
 import bus_client
-from pages.options import gamma
+from pages.options import gamma, gamma_plot
 
 GEX = {"spot": 450.0, "gex": {
     448.0: {"call": 100.0, "put": -40.0, "net": 60.0},
     450.0: {"call": 200.0, "put": -250.0, "net": -50.0},
     452.0: {"call": 30.0, "put": -10.0, "net": 20.0},
 }, "strike_count": 3}
-
-# Same book WITH a 0-DTE per-strike charm drift, so the "Projected close" outline
-# has points to draw (it is omitted entirely on a symbol with no 0-DTE interest).
-GEX_DRIFT = {**GEX, "hedge_drift_by_strike": {448.0: 5.0, 450.0: -7.5, 452.0: 1.0}}
 
 
 def test_bars_from_gex_filters_band_and_sorts():
@@ -50,21 +46,6 @@ def test_bars_from_gex_limits_to_n_side_window():
     assert b["strikes"] == [140.0, 145.0, 150.0, 155.0, 160.0]   # 2 each side + spot
 
 
-def test_bar_figure_is_highcharts_dict():
-    fig = gamma.bar_figure(GEX, 450.0, view="GEX", walls=[450.0], flip=449.5)
-    assert "series" in fig and fig["chart"]["type"] == "bar"
-
-
-def test_bar_figure_strike_axis_hugs_visible_bars_and_is_tall():
-    # In a Highcharts bar chart the STRIKE axis is xAxis (vertical).
-    # The window spans the bars (448..452), padded — not spot*0.95/1.05.
-    fig = gamma.bar_figure(GEX, 450.0, view="GEX")
-    lo, hi = fig["xAxis"]["min"], fig["xAxis"]["max"]
-    assert lo > 440.0 and hi < 460.0          # tight to the bars, not spot*0.95/1.05
-    assert lo <= 448.0 and hi >= 452.0        # outermost bars not clipped
-    assert fig["chart"]["height"] >= 600      # fills the lower screen
-
-
 def test_bar_yrange_empty_falls_back_to_spot_band():
     assert gamma.bar_yrange([], 450.0) == [450.0 * 0.98, 450.0 * 1.02]
 
@@ -80,11 +61,6 @@ def test_bars_from_gex_none_spot_returns_empty():
 def test_bar_yrange_none_spot_does_not_raise():
     assert isinstance(gamma.bar_yrange([], None), list)
     assert isinstance(gamma.bar_yrange([450.0], None), list)   # single strike, span 0
-
-
-def test_bar_figure_none_spot_does_not_raise():
-    fig = gamma.bar_figure(GEX, None, view="GEX")
-    assert fig["chart"]["type"] == "bar" and "series" in fig
 
 
 def test_render_no_crash_when_spot_missing():
@@ -122,68 +98,6 @@ def test_heatmap_matrix_includes_spots():
     assert gamma.heatmap_matrix(rows)["spots"] == [450.0, 451.5]
 
 
-def test_heatmap_figure_overlays_spot_line():
-    rows = [("09:30", 450.0, None, None, None, 0, {449.0: {"net": 5}}),
-            ("09:35", 451.5, None, None, None, 0, {449.0: {"net": 7}})]
-    fig = gamma.heatmap_figure(rows, "GEX")
-    types = [s["type"] for s in fig["series"]]
-    assert "heatmap" in types and "line" in types
-    spot = next(s for s in fig["series"] if s["type"] == "line")
-    assert [p[1] for p in spot["data"]] == [450.0, 451.5]   # y = spot prices
-    assert [p[0] for p in spot["data"]] == [0, 1]            # x = time category index
-    # Price line is a clean line on its own axis — no marker dots, no colorAxis.
-    assert spot["marker"]["enabled"] is False
-    assert spot["colorAxis"] is False
-
-
-def test_an_all_zero_session_draws_an_empty_heatmap_without_interpolation():
-    """2026-10-19: Schwab sent no Greeks, so every stored cell was zero and every
-    strike dropped. An INTERPOLATED Highcharts heatmap with no points throws on
-    update ("Cannot destructure property 'x'"), which can leave the open chart
-    frozen. With no points it is drawn plain; the spot line still draws."""
-    rows = [("09:30", 450.0, None, None, None, 0, {449.0: {"net": 0.0}}),
-            ("09:35", 451.5, None, None, None, 0, {449.0: {"net": 0.0}})]
-    fig = gamma.heatmap_figure(rows, "GEX")
-    heat = next(s for s in fig["series"] if s["type"] == "heatmap")
-    assert heat["data"] == []
-    assert heat["interpolation"] is False
-    spot = next(s for s in fig["series"] if s["type"] == "line")
-    assert [p[1] for p in spot["data"]] == [450.0, 451.5]
-
-
-def test_a_heatmap_with_points_keeps_interpolation():
-    rows = [("09:30", 450.0, None, None, None, 0, {449.0: {"net": 5}}),
-            ("09:35", 451.5, None, None, None, 0, {449.0: {"net": 7}})]
-    heat = next(s for s in gamma.heatmap_figure(rows, "GEX")["series"]
-                if s["type"] == "heatmap")
-    assert heat["data"] and heat["interpolation"] is True
-
-
-def test_heatmap_figure_crops_data_to_yrange():
-    # Charm/DEX/Vanna are non-zero across the whole chain (~250 strikes) but the
-    # panel only shows the near-spot yrange. Off-window cells must NOT be emitted
-    # (perf: ~45k points → ~GEX-sized). Strikes 100/900 are out of [440,460].
-    rows = [("09:30", 450.0, None, None, None, 0,
-             {100.0: {"net": 7}, 450.0: {"net": 5}, 900.0: {"net": -9}})]
-    fig = gamma.heatmap_figure(rows, "Charm", yrange=[440.0, 460.0])
-    hm = next(s for s in fig["series"] if s["type"] == "heatmap")
-    assert {p[1] for p in hm["data"]} == {450.0}      # only the in-window strike
-    # color axis is clamped to the visible cell, not the off-window extreme (9)
-    assert fig["colorAxis"]["max"] == 5
-
-
-def test_heatmap_figure_hides_duplicate_strike_axis_and_flushes_margins():
-    # The bar chart owns the Strike axis; the heatmap shares its y-RANGE (for
-    # alignment) but hides its own strike labels/title, and runs edge-to-edge
-    # (marginLeft/Right 0) so it butts against the bars and reaches the window edge.
-    rows = [("09:30", 450.0, None, None, None, 0, {449.0: {"net": 5}})]
-    fig = gamma.heatmap_figure(rows, "GEX", yrange=[440.0, 460.0])
-    assert fig["yAxis"]["labels"]["enabled"] is False
-    assert fig["yAxis"].get("title", {}).get("text") is None
-    assert fig["yAxis"]["min"] == 440.0 and fig["yAxis"]["max"] == 460.0   # range kept
-    assert fig["chart"]["marginLeft"] == 0 and fig["chart"]["marginRight"] == 0
-
-
 def test_strike_step_uses_median_gap_not_min():
     # Mixed spacing (fine strikes near money among coarser ones): the row height
     # must be the MEDIAN gap (2.5) so cells fill the panel, NOT the min (1.0)
@@ -192,17 +106,6 @@ def test_strike_step_uses_median_gap_not_min():
     assert gamma._strike_step(strikes) == 2.5
     assert gamma._strike_step([100.0, 105.0, 110.0]) == 5.0       # uniform → that gap
     assert gamma._strike_step([100.0]) == 1.0                     # no gaps → fallback
-
-
-def test_heatmap_figure_rowsize_from_visible_window_median():
-    # Off-window coarse strikes (10-apart) must not inflate rowsize; within the
-    # window strikes are 2.5 apart → rowsize 2.5 (dense, $SPX-like).
-    grid = {200.0: {"net": 5}, 202.5: {"net": -3}, 205.0: {"net": 4},
-            207.5: {"net": -2}, 260.0: {"net": 9}, 320.0: {"net": -9}}
-    rows = [("09:30", 203.0, None, None, None, 0, grid)]
-    fig = gamma.heatmap_figure(rows, "GEX", yrange=[198.0, 210.0])
-    hm = next(s for s in fig["series"] if s["type"] == "heatmap")
-    assert hm["rowsize"] == 2.5
 
 
 def test_uniform_strike_grid_leaves_an_even_ladder_alone():
@@ -243,39 +146,6 @@ def test_uniform_strike_grid_refuses_to_explode_the_row_count():
     z = [[1.0] for _ in strikes]
     out_s, out_z = gamma.uniform_strike_grid(strikes, z)
     assert out_s is strikes and out_z is z
-
-
-def test_heatmap_figure_mixed_ladder_renders_a_gapless_grid():
-    """The regression this fixes: on a mixed ladder the interpolated raster left
-    unwritten cells that read as vertical stripes. Every ladder row must now carry a
-    value in every column, and rowsize must be the fine spacing that the filled
-    ladder actually uses."""
-    grid = {100.0: {"net": 5}, 105.0: {"net": -3}, 110.0: {"net": 4},
-            120.0: {"net": -2}, 130.0: {"net": 6}}
-    rows = [("09:30", 115.0, None, None, None, 0, grid),
-            ("09:31", 115.0, None, None, None, 0, grid)]
-    fig = gamma.heatmap_figure(rows, "GEX", yrange=[95.0, 135.0])
-    hm = next(s for s in fig["series"] if s["type"] == "heatmap")
-    assert hm["rowsize"] == 5.0
-    ys = sorted({p[1] for p in hm["data"]})
-    assert ys == [100.0, 105.0, 110.0, 115.0, 120.0, 125.0, 130.0]
-    assert len(hm["data"]) == len(ys) * 2, "every ladder row must fill every column"
-
-
-def test_heatmap_figure_no_yrange_keeps_all_strikes():
-    rows = [("09:30", 450.0, None, None, None, 0, {100.0: {"net": 7}, 900.0: {"net": -9}})]
-    fig = gamma.heatmap_figure(rows, "Charm")
-    hm = next(s for s in fig["series"] if s["type"] == "heatmap")
-    assert {p[1] for p in hm["data"]} == {100.0, 900.0}
-
-
-def test_heatmap_figure_time_labels_not_clipped():
-    # Time labels are dense; rotating them + a taller bottom margin keep them from
-    # being cut off at the bottom edge.
-    rows = [("09:30", 450.0, None, None, None, 0, {449.0: {"net": 5}})]
-    fig = gamma.heatmap_figure(rows, "GEX")
-    assert fig["xAxis"]["labels"]["rotation"] == -45
-    assert fig["chart"]["marginBottom"] >= 60
 
 
 def test_union_range_includes_values_with_padding():
@@ -356,31 +226,12 @@ def test_json_roundtrip_then_refloat_reproduces_bars():
     assert b["nets"] == [60.0, -50.0, 20.0]
 
 
-# ── Charts refresh (2026-06-16): dark theme, beveled bars, line labels,
-#    relabeled views, heatmap separators/contrast ──────────────────────────────
+# ── labels, strike ranges and the line marks ──────────────────────────────────
 def test_view_label_renames_gex_and_dex():
     assert gamma._view_label("GEX") == "Gamma"
     assert gamma._view_label("DEX") == "Delta"
     assert gamma._view_label("Charm") == "Charm"
     assert gamma._view_label("Open Interest") == "Open Interest"
-
-
-def test_base_chart_sets_dark_background():
-    fig = gamma._base_chart("bar", 680)
-    assert fig["chart"]["backgroundColor"] == gamma.DARK_BG
-    assert fig["accessibility"]["enabled"] is False
-    assert gamma._dark_axis("x")["title"]["text"] == "x"
-    assert gamma._dark_axis()["gridLineColor"] == gamma.GRID
-
-
-def test_bar_figure_is_transparent_and_beveled_with_friendly_title():
-    fig = gamma.bar_figure(GEX, 450.0, view="GEX", walls=[452.0], flip=449.5)
-    # Transparent so the page background shows through (matches the heatmap panel).
-    assert fig["chart"]["backgroundColor"] == "transparent"
-    pt = fig["series"][0]["data"][0]
-    assert pt["borderWidth"] >= 1 and pt["borderColor"]        # beveled per-bar border
-    assert pt["borderColor"] != pt["color"]                    # darker shade
-    assert "Gamma" in fig["title"]["text"]                     # friendly label, not "GEX"
 
 
 def test_line_annotations_label_spot_flip_and_call_put_walls():
@@ -392,39 +243,9 @@ def test_line_annotations_label_spot_flip_and_call_put_walls():
     assert any("Put wall" in t for t in texts)    # 445 < spot
 
 
-def test_bar_figure_includes_reference_line_plotlines():
-    fig = gamma.bar_figure(GEX, 450.0, view="GEX", walls=[452.0], flip=449.5)
-    texts = [pl["label"]["text"] for pl in fig["xAxis"]["plotLines"]]
-    assert any(t.startswith("Spot") for t in texts)
-    assert any("Gamma flip" in t for t in texts)
-
-
-def test_bar_figure_accepts_explicit_yrange():
-    fig = gamma.bar_figure(GEX, 450.0, view="GEX", yrange=[400.0, 500.0])
-    assert [fig["xAxis"]["min"], fig["xAxis"]["max"]] == [400.0, 500.0]
-
-
 def test_darker_returns_a_darker_hex():
     assert gamma._darker("#66bb6a") != "#66bb6a"
     assert gamma._darker("#66bb6a").startswith("#") and len(gamma._darker("#66bb6a")) == 7
-
-
-def test_heatmap_figure_blended_no_lines_no_fade():
-    rows = [("09:30", 450, None, None, None, 0, {448.0: 5, 450.0: -3})]
-    fig = gamma.heatmap_figure(rows, "GEX", yrange=[440.0, 460.0])
-    hm = next(s for s in fig["series"] if s["type"] == "heatmap")
-    # Blended: interpolated image, no cell borders, no separator mesh.
-    assert hm["interpolation"] is True and hm["borderWidth"] == 0
-    # The plot background is the blue->magenta WASH (a gradient painted behind the
-    # one interpolated image), never again the flat HEATMAP_SEP grey that used to
-    # show through bordered cells as a separator mesh — see _wash_background.
-    assert "linearGradient" in fig["chart"]["plotBackgroundColor"]
-    # No fade on hover/click.
-    assert hm["states"]["inactive"]["enabled"] is False
-    assert "pointFormat" in hm["tooltip"]                # value text (shown on click)
-    # Transparent background (same as the candlestick graph); zero fades out.
-    assert fig["chart"]["backgroundColor"] == "transparent"
-    assert [fig["yAxis"]["min"], fig["yAxis"]["max"]] == [440.0, 460.0]   # aligned to bars
 
 
 def test_heat_colorscale_runs_maroon_and_purple_with_transparent_zero():
@@ -570,57 +391,8 @@ def test_wash_background_is_a_vertical_call_to_put_gradient():
     assert [s[0] for s in stops] == sorted(s[0] for s in stops)
 
 
-def test_all_four_intraday_views_get_the_plasma_axis_and_wash():
-    # GEX / Charm / DEX / Vanna all render through heatmap_figure, so the palette
-    # reaches every one of them through the shared _coloraxis.
-    rows = [("09:30", 450, None, None, None, 0, {448.0: 5, 450.0: -3})]
-    for view in ("GEX", "Charm", "DEX", "Vanna"):
-        fig = gamma.heatmap_figure(rows, view, yrange=[440.0, 460.0])
-        assert fig["colorAxis"]["stops"] == gamma.HEAT_STOPS
-        assert "linearGradient" in fig["chart"]["plotBackgroundColor"]
-
-
 def test_spot_line_is_off_white():
     assert gamma.PRICE_LINE.lower() in ("#f5f5f5", "#ffffff", "#fafafa")
-
-
-def test_spot_line_carries_a_dark_halo():
-    # The white track crosses bright cyan cores; the design draws a black polyline
-    # under it. A series shadow does that WITHOUT adding a series (the series count
-    # is load-bearing for the in-place chart.update()).
-    rows = [("09:30", 450.0, None, None, None, 0, {449.0: {"net": 5}}),
-            ("09:35", 451.5, None, None, None, 0, {449.0: {"net": 7}})]
-    fig = gamma.heatmap_figure(rows, "GEX")
-    spot = next(s for s in fig["series"] if s.get("name") == "Spot")
-    assert spot["shadow"]["width"] >= 3
-    assert "0,0,0" in spot["shadow"]["color"]
-
-
-def test_heatmap_figure_spot_line_not_faded():
-    rows = [("09:30", 450.0, None, None, None, 0, {449.0: {"net": 5}}),
-            ("09:35", 451.5, None, None, None, 0, {449.0: {"net": 7}})]
-    fig = gamma.heatmap_figure(rows, "GEX")
-    line = next(s for s in fig["series"] if s["type"] == "line")
-    assert line["states"]["inactive"]["enabled"] is False
-
-
-def test_heat_init_fig_has_press_and_hold_tooltip_hook():
-    fig = gamma._heat_init_fig()
-    assert fig["tooltip"]["enabled"] is True
-    # Press-and-hold: shown on mousedown, hidden on mouseup; gated via runPointActions.
-    load = fig["chart"]["events"][":load"]
-    assert "runPointActions" in load
-    assert "'mousedown'" in load and "'mouseup'" in load
-
-
-def test_heatmap_figure_carries_press_and_hold_hook():
-    # The hook must be on the figure the element actually MOUNTS with (render
-    # overwrites the init fig before mount), so heatmap_figure carries it too.
-    rows = [("09:30", 450, None, None, None, 0, {448.0: 5, 450.0: -3})]
-    fig = gamma.heatmap_figure(rows, "GEX", yrange=[440.0, 460.0])
-    assert ":load" in fig["chart"]["events"]
-    load = fig["chart"]["events"][":load"]
-    assert "'mousedown'" in load and "'mouseup'" in load
 
 
 def test_robust_zmax_ignores_none_and_returns_positive():
@@ -639,12 +411,10 @@ def test_render_view_updates_in_place_not_clear():
     Plotly elements every repaint. It should update figures in place and must not
     call chart_box.clear()/heatmap_box.clear() (which rebuilt the canvas)."""
     src = inspect.getsource(gamma.render)
-    assert "_set_figure" in src           # in-place Highcharts update (no teardown)
-    assert "_set_chart" in src            # kind-aware recreate on a kind switch
+    assert src.count("plot_kit.set_figure(") == 3    # redrawn in place, no teardown
     assert "chart_box.clear()" not in src   # never tear down the whole panel/messages
     assert "heatmap_box.clear()" not in src
     assert "_STRIKE_HEAT_SPLIT" in src   # the configured strike/heatmap split is wired
-    assert "reflow" in src               # panels reflow to fill their flex containers
     # The fixed-window y-range is wired. Since 2026-10-09 render reaches it through
     # heat_yrange (one range for both panels, in either frame), so both links of
     # that chain are checked: render calls heat_yrange, and heat_yrange is built
@@ -792,63 +562,6 @@ def test_flow_summary_text_variants():
     assert "$3.00M" in s and "$1.00M" in s and "$+2.00M" in s
 
 
-def _proj_rows():
-    return [("09:30", 100.0, None, None, None, 0,
-             {99.0: {"net": 5.0}, 100.0: {"net": -3.0}, 101.0: {"net": 4.0}}),
-            ("09:31", 100.2, None, None, None, 0,
-             {99.0: {"net": 6.0}, 100.0: {"net": -2.0}, 101.0: {"net": 5.0}})]
-
-
-# A projected afternoon of two minutes, after rows whose ts are clock text (so the
-# band starts at its own first minute).
-_PROJ_FWD = {"ts": [1_761_228_000, 1_761_228_060], "spot": 100.0,
-             "call": {"99.0": [5.0, 6.0], "100.0": [-8.0, -12.0], "101.0": [4.0, 3.0]},
-             "put": {"99.0": [0.0, 0.0], "100.0": [0.0, 0.0], "101.0": [0.0, 0.0]},
-             "cone": {"mid": [100.0, 100.0], "up": [100.5, 100.8], "down": [99.5, 99.2]}}
-
-
-def test_heatmap_runs_on_through_the_projected_minutes():
-    fig = gamma.heatmap_figure(_proj_rows(), "GEX", yrange=[95.0, 105.0], forward=_PROJ_FWD)
-    cats = fig["xAxis"]["categories"]
-    assert len(cats) == 4                                          # 2 collected + 2 projected
-    assert cats[-2:] == [gamma._fmt_ts(t) for t in _PROJ_FWD["ts"]]
-    pls = fig["xAxis"].get("plotLines", [])
-    assert [pl["value"] for pl in pls if pl.get("className") == "gamma-now-divider"] == [1.5]
-    hm = next(s for s in fig["series"] if s["type"] == "heatmap")
-    assert {(p[0], p[1]): p[2] for p in hm["data"] if p[0] >= 2}[(3, 100.0)] == -12.0
-    em = {s["name"]: s["data"] for s in fig["series"] if s.get("name") in ("EM up", "EM down")}
-    assert em == {"EM up": [[2, 100.5], [3, 100.8]], "EM down": [[2, 99.5], [3, 99.2]]}
-    spot = next(s for s in fig["series"] if s.get("name") == "Spot")
-    assert spot["data"] == [[0, 100.0], [1, 100.2], [2, 100.0], [3, 100.0]]   # flat past now
-
-
-def test_heatmap_no_projection_no_divider_empty_cone():
-    fig = gamma.heatmap_figure(_proj_rows(), "GEX", yrange=[95.0, 105.0], forward=None)
-    assert not any(pl.get("className") == "gamma-now-divider"
-                   for pl in fig["xAxis"].get("plotLines", []))
-    # The EM cone series are ALWAYS present (fixed 4-series structure so the in-place
-    # chart.update() maps 1:1 across views) but carry EMPTY data with no projection.
-    em = {s["name"]: s for s in fig["series"] if s.get("name") in ("EM up", "EM down")}
-    assert set(em) == {"EM up", "EM down"}
-    assert em["EM up"]["data"] == [] and em["EM down"]["data"] == []
-
-
-def test_heatmap_series_count_constant_across_projection():
-    # A CONSTANT series count (heatmap + the 3 spot-overlay series + EM up + EM down
-    # + the 3 level tracks = 9) is required so the in-place chart.update() maps
-    # series 1:1 when toggling
-    # GEX<->Charm/DELTA/Vanna. A varying count made Highcharts replace series
-    # (shifting colorIndex + leaving stray line paths) → the heatmap rendered as a
-    # mess of thin lines. Regression guard: what matters is that the count is the
-    # SAME everywhere, whatever the optional blocks are doing.
-    with_proj = gamma.heatmap_figure(_proj_rows(), "GEX", yrange=[95.0, 105.0],
-                                     forward=_PROJ_FWD)
-    no_proj = gamma.heatmap_figure(_proj_rows(), "Charm", yrange=[95.0, 105.0], forward=None)
-    assert len(with_proj["series"]) == len(no_proj["series"]) == 11
-    assert [s["type"] for s in no_proj["series"]] == [
-        "heatmap", "line", "columnrange", "errorbar"] + ["line"] * 5 + ["scatter"] * 2
-
-
 def test_strike_heat_split_constant():
     """The shipped split is 25/75 (60% before 2026-10-25): the heatmap takes
     three quarters of the row, the bars the rest."""
@@ -905,58 +618,12 @@ def test_status_strip_text_omits_an_unknown_session():
         assert s.startswith("Last scan 1:00 PM")
 # --- Call/Put wall lines extended across the heatmap ---
 
-_WALL_ROWS = [("09:30", 450.0, None, None, None, 0, {449.0: {"net": 5}}),
-              ("09:35", 451.5, None, None, None, 0, {449.0: {"net": 7}})]
-
-
-def test_heatmap_figure_draws_wall_lines_across_the_plot():
-    # Walls are horizontal yAxis plotLines, so they span the FULL time axis rather
-    # than being a per-column series — "across the heatmap".
-    fig = gamma.heatmap_figure(_WALL_ROWS, "GEX", spot=450.0, walls=[455.0, 445.0])
-    lines = fig["yAxis"]["plotLines"]
-    by_value = {pl["value"]: pl for pl in lines}
-    assert set(by_value) == {455.0, 445.0}
-    # Labeled by side relative to spot, matching the bar chart's vocabulary.
-    assert "Call wall" in by_value[455.0]["label"]["text"]
-    assert "Put wall" in by_value[445.0]["label"]["text"]
-
-
-def test_heatmap_figure_always_emits_plotlines_key():
-    # In-place chart.update() MERGES options: a figure that omits plotLines would
-    # leave the PREVIOUS view's wall lines painted on the new view. Always emit the
-    # key (empty when there are no walls) so an update replaces them deterministically.
-    fig = gamma.heatmap_figure(_WALL_ROWS, "Charm")
-    assert fig["yAxis"]["plotLines"] == []
-
-
-def test_heatmap_wall_lines_are_defensive():
-    # A None/garbage wall must not raise or emit a bogus line.
-    fig = gamma.heatmap_figure(_WALL_ROWS, "GEX", spot=450.0,
-                               walls=[None, "x", 455.0])
-    assert [pl["value"] for pl in fig["yAxis"]["plotLines"]] == [455.0]
-    # No spot → still drawn (side falls back to Call wall), never dropped.
-    fig2 = gamma.heatmap_figure(_WALL_ROWS, "GEX", spot=None, walls=[455.0])
-    assert len(fig2["yAxis"]["plotLines"]) == 1
-
-
-def test_heatmap_figure_draws_gamma_flip_line():
-    # The flip is the regime boundary — seeing where price sat relative to it all
-    # session is the point, so it spans the heatmap like the walls do.
-    fig = gamma.heatmap_figure(_WALL_ROWS, "GEX", spot=450.0, walls=[455.0],
-                               flip=449.5)
-    by_value = {pl["value"]: pl for pl in fig["yAxis"]["plotLines"]}
-    assert set(by_value) == {455.0, 449.5}
-    assert "Gamma flip" in by_value[449.5]["label"]["text"]
-    # Distinguishable from the walls at a glance.
-    assert by_value[449.5]["color"] == gamma.FLIP_COLOR
-    assert by_value[455.0]["color"] == gamma.CALL_WALL_COLOR   # 455 >= spot
-
 
 def test_walls_are_coloured_by_side_and_match_the_field():
     # The design colour-codes each wall to its side, so a wall line reads as the
     # same thing as the cells it sits among: call-heavy cyan, put-heavy magenta.
-    fig = gamma.heatmap_figure(_WALL_ROWS, "GEX", spot=450.0, walls=[455.0, 445.0])
-    by_value = {pl["value"]: pl for pl in fig["yAxis"]["plotLines"]}
+    by_value = {pl["value"]: pl
+                for pl in gamma.wall_plot_lines(450.0, [455.0, 445.0])}
     assert by_value[455.0]["color"] == gamma.CALL_WALL_COLOR
     assert by_value[445.0]["color"] == gamma.PUT_WALL_COLOR
     assert gamma.CALL_WALL_COLOR != gamma.PUT_WALL_COLOR
@@ -998,22 +665,6 @@ def test_bars_wear_the_main_colours_as_the_walls_do():
     assert (gamma.HEDGE_BUY_COLOR, gamma.HEDGE_SELL_COLOR) == (gamma.POS_COLOR, gamma.NEG_COLOR)
 
 
-def test_every_bar_view_draws_in_the_bar_colours():
-    """Net, Size and a change view each build their own points: each must take
-    the bars' own pair, so moving the bars' colour moves all three."""
-    low = {gamma.BAR_POS_COLOR.lower(), gamma.BAR_NEG_COLOR.lower()}
-    basis = {s: {"net": 0.0, "call": 0.0, "put": 0.0}
-             for s in (GEX.get("gex") or {})}
-    for kwargs in ({}, {"mode": "size"}, {"show": "open", "basis": basis}):
-        fig = gamma.bar_figure(GEX, 450.0, **kwargs)
-        bars = [s for s in fig["series"] if s.get("type") == "bar"
-                and s["name"] in ("Call gamma", "Put gamma")]
-        assert {s["shadow"]["color"].lower() for s in bars} == low, kwargs
-        # Each point's border is a darker shade of its own fill colour.
-        borders = {p["borderColor"].lower() for s in bars for p in s["data"]}
-        assert borders and borders <= {gamma._darker(c) for c in low}, kwargs
-
-
 # --- 3D bevel + glow (the reference design's rail bars) ---
 
 def test_composite_flattens_an_overlay_over_the_base():
@@ -1027,186 +678,7 @@ def test_composite_flattens_an_overlay_over_the_base():
     assert (r, g, b) > (0x35, 0xc8, 0xff - 1)
 
 
-def test_bevel_fill_bakes_the_designs_five_stops():
-    # SVG fill takes ONE paint, so the design's white->black overlay is composited
-    # into the base colour rather than layered over it.
-    f = gamma.bevel_fill(gamma.POS_COLOR)
-    stops = f["stops"]
-    assert [s[0] for s in stops] == [0.00, 0.22, 0.46, 0.74, 1.00]
-    # Top is a bright highlight, bottom a dark shade — that IS the 3D read.
-    top = int(stops[0][1].lstrip("#")[0:2], 16)
-    bottom = int(stops[-1][1].lstrip("#")[0:2], 16)
-    assert top > bottom
-    # Every stop is an opaque hex (no rgba — Highcharts gradient stops here are solid).
-    assert all(s[1].startswith("#") and len(s[1]) == 7 for s in stops)
-
-
-def test_bevel_runs_across_thickness_which_is_x_for_both_panels():
-    # MEASURED, not assumed — an earlier version of this test asserted the
-    # opposite and passed, because it pinned the assumption rather than reality.
-    # A Highcharts `bar` is a `column` whose series group is ROTATED 90deg (live:
-    # transform="translate(72,48) rotate(90 117 685) scale(-1 1)"), so its points
-    # are authored in the un-rotated frame just like a column's: local x is the
-    # bar's THICKNESS, local y its LENGTH. An objectBoundingBox gradient resolves
-    # in that local frame, so x is correct for BOTH panels — and using y would
-    # shade along the bar's length, i.e. a fade rather than a bevel.
-    assert gamma.bevel_fill(gamma.POS_COLOR)["linearGradient"] == {
-        "x1": 0, "y1": 0, "x2": 1, "y2": 0}
-    # The bar group is additionally scale(-1 1) — local x is MIRRORED — so its
-    # gradient must run the other way or the white specular stop lands on the
-    # bar's BOTTOM edge and it reads as lit from underneath. Measured on a real
-    # 366x12 SPY bar: top-to-bottom screen luma 114->200 un-mirrored (wrong way
-    # up) vs a bright-to-dark ramp once mirrored.
-    assert gamma.bevel_fill(gamma.POS_COLOR, mirrored=True)["linearGradient"] == {
-        "x1": 1, "y1": 0, "x2": 0, "y2": 0}
-    # ...and the two differ ONLY in direction, never in the stops themselves.
-    assert (gamma.bevel_fill(gamma.POS_COLOR)["stops"]
-            == gamma.bevel_fill(gamma.POS_COLOR, mirrored=True)["stops"])
-
-
-def test_bar_panel_is_mirrored_and_hedge_panel_is_not():
-    bars = gamma.bar_figure(GEX, 450.0, view="GEX")
-    call = next(s for s in bars["series"] if s["name"] == "Call gamma")
-    assert call["data"][0]["color"]["linearGradient"]["x1"] == 1     # mirrored
-    hedge = gamma.hedge_figure([{"hedge_pressure": 1e9}], ["09:30"])
-    buy = next(s for s in hedge["series"] if s["name"] == "Hedge buy")
-    assert buy["data"][0]["color"]["linearGradient"]["x1"] == 0      # not mirrored
-
-
-def test_glow_is_a_zero_offset_shadow_in_the_bars_own_colour():
-    g = gamma.glow(gamma.NEG_COLOR)
-    assert g["color"] == gamma.NEG_COLOR
-    assert g["offsetX"] == 0 and g["offsetY"] == 0      # centred => a glow, not a shadow
-    assert g["width"] >= 8
-
-
-def test_bar_figure_splits_by_sign_so_each_side_glows_its_own_colour():
-    # Highcharts honours `shadow` per SERIES only (per-point is silently dropped —
-    # probed live), so one glow colour per series forces a sign split.
-    fig = gamma.bar_figure(GEX, 450.0, view="GEX")
-    named = {s["name"]: s for s in fig["series"]}
-    assert "Call gamma" in named and "Put gamma" in named
-    # Each side glows its own bar colour: the main colour since 2026-11-14.
-    assert named["Call gamma"]["shadow"]["color"] == gamma.BAR_POS_COLOR
-    assert named["Put gamma"]["shadow"]["color"] == gamma.BAR_NEG_COLOR
-    # Bevelled fills, not flat colours.
-    for s in ("Call gamma", "Put gamma"):
-        for p in named[s]["data"]:
-            assert "linearGradient" in p["color"]
-
-
-def test_bar_figure_series_count_is_fixed():
-    # The bar element is updated IN PLACE, and Highcharts REPLACES rather than
-    # updates when the count moves — the same trap heatmap_figure documents. So
-    # both sign series and the projection series are ALWAYS emitted, empty or not.
-    with_proj = gamma.bar_figure(GEX_DRIFT, 450.0, view="GEX")
-    without = gamma.bar_figure(GEX, 450.0, view="GEX")
-    empty = gamma.bar_figure({}, 450.0, view="GEX")
-    assert len(with_proj["series"]) == len(without["series"]) == len(empty["series"]) == 3
-    # ...and every strike still lands in exactly one of the two sign series.
-    b = gamma.bars_from_gex(GEX, 450.0)
-    named = {s["name"]: s for s in without["series"]}
-    assert (len(named["Call gamma"]["data"]) + len(named["Put gamma"]["data"])
-            == len(b["strikes"]))
-
-
-def test_bar_sign_series_partition_by_sign():
-    fig = gamma.bar_figure(GEX, 450.0, view="GEX")
-    named = {s["name"]: s for s in fig["series"]}
-    assert all(p["y"] >= 0 for p in named["Call gamma"]["data"])
-    assert all(p["y"] < 0 for p in named["Put gamma"]["data"])
-
-
-def test_hedge_panel_uses_the_plasma_scheme_not_green_red():
-    rows = [{"hedge_pressure": 2e9}, {"hedge_pressure": -1e9}]
-    fig = gamma.hedge_figure(rows, ["09:30", "09:31"])
-    named = {s["name"]: s for s in fig["series"]}
-    assert named["Hedge buy"]["shadow"]["color"] == gamma.HEDGE_BUY_COLOR
-    assert named["Hedge sell"]["shadow"]["color"] == gamma.HEDGE_SELL_COLOR
-    # The scheme, not the old green/red pair.
-    assert gamma.HEDGE_BUY_COLOR == gamma.POS_COLOR
-    assert gamma.HEDGE_SELL_COLOR == gamma.NEG_COLOR
-    assert gamma.HEDGE_BUY_COLOR not in (gamma.UP_COLOR, gamma.DOWN_COLOR)
-    # Bevelled across the column's thickness — local x, same as the bar panel.
-    for p in named["Hedge buy"]["data"]:
-        assert p["color"]["linearGradient"] == {"x1": 0, "y1": 0, "x2": 1, "y2": 0}
-
-
-def test_hedge_figure_series_count_is_fixed():
-    both = gamma.hedge_figure([{"hedge_pressure": 1e9}, {"hedge_pressure": -1e9}], ["a", "b"])
-    one = gamma.hedge_figure([{"hedge_pressure": 1e9}], ["a"])
-    none_ = gamma.hedge_figure([], [])
-    assert len(both["series"]) == len(one["series"]) == len(none_["series"]) == 2
-
-
-def test_candles_keep_price_direction_colours():
-    # Deliberate: candle up/down encodes PRICE direction, not gamma sign, so it
-    # stays green/red even though the hedge panel moved to the plasma scheme.
-    body, _wick = gamma.candle_points([[0, 10, 12, 9, 11], [1, 11, 11, 8, 9]])
-    assert body[0]["color"] == gamma.UP_COLOR
-    assert body[1]["color"] == gamma.DOWN_COLOR
-    assert gamma.UP_COLOR not in (gamma.POS_COLOR, gamma.NEG_COLOR)
-
-
-def test_heatmap_flip_line_defensive_and_independent():
-    # Flip alone (no walls) still draws; a garbage flip is skipped, not raised on.
-    assert len(gamma.heatmap_figure(_WALL_ROWS, "GEX", flip=449.5)["yAxis"]["plotLines"]) == 1
-    assert gamma.heatmap_figure(_WALL_ROWS, "GEX", flip="x")["yAxis"]["plotLines"] == []
-    assert gamma.heatmap_figure(_WALL_ROWS, "GEX", flip=None)["yAxis"]["plotLines"] == []
-
-
 # --- Intraday level-movement tracks on the heatmap (toggleable) ---
-
-_LVL = {"flip": [449.5, 450.0], "call_wall": [455.0, 456.0],
-        "put_wall": [445.0, None]}
-
-
-def _series_by_name(fig):
-    return {s["name"]: s for s in fig["series"]}
-
-
-def test_heatmap_track_series_plot_level_movement_over_time():
-    fig = gamma.heatmap_figure(_WALL_ROWS, "GEX", levels=_LVL, show_tracks=True)
-    s = _series_by_name(fig)
-    # x is the time-category index, y the level at that snapshot.
-    assert s["Call wall track"]["data"] == [[0, 455.0], [1, 456.0]]
-    assert s["Flip track"]["data"] == [[0, 449.5], [1, 450.0]]
-    # A None level is a GAP, not a dropped point — the line must not slide left.
-    assert s["Put wall track"]["data"] == [[0, 445.0], [1, None]]
-    # Walls jump between discrete strikes; a smooth line would imply levels that
-    # never existed, so the tracks are drawn as steps.
-    assert s["Call wall track"]["step"] == "left"
-
-
-def test_heatmap_tracks_hidden_when_toggled_off_but_series_still_emitted():
-    # The series COUNT must not vary: Highcharts' in-place update replaces (not
-    # updates) series when the count changes, shifting colorIndex and leaving stray
-    # paths. So the tracks are always present — empty when off.
-    off = gamma.heatmap_figure(_WALL_ROWS, "GEX", levels=_LVL, show_tracks=False)
-    on = gamma.heatmap_figure(_WALL_ROWS, "GEX", levels=_LVL, show_tracks=True)
-    assert len(off["series"]) == len(on["series"])
-    s = _series_by_name(off)
-    assert s["Call wall track"]["data"] == []
-    assert s["Flip track"]["data"] == []
-
-
-def test_heatmap_series_count_is_constant_across_views_and_toggle():
-    variants = [
-        gamma.heatmap_figure(_WALL_ROWS, "GEX", levels=_LVL, show_tracks=True),
-        gamma.heatmap_figure(_WALL_ROWS, "Charm"),                    # no levels at all
-        gamma.heatmap_figure(_WALL_ROWS, "Vanna", levels=None, show_tracks=True),
-        gamma.heatmap_figure(_WALL_ROWS, "GEX", walls=[455.0], flip=449.5),
-    ]
-    assert len({len(f["series"]) for f in variants}) == 1
-
-
-def test_heatmap_tracks_keep_static_lines_visible():
-    # The user asked for BOTH: dashed static line = the level now, solid track =
-    # how it got there.
-    fig = gamma.heatmap_figure(_WALL_ROWS, "GEX", spot=450.0, walls=[455.0],
-                               flip=449.5, levels=_LVL, show_tracks=True)
-    assert len(fig["yAxis"]["plotLines"]) == 2          # static flip + call wall
-    assert _series_by_name(fig)["Call wall track"]["data"]
 
 
 # --- Spot overlay style: line / candles / OHLC ---
@@ -1234,49 +706,6 @@ def test_ohlc_bars_skips_gaps_and_is_defensive():
     # A None sample is skipped, not read as 0 (which would spike the low).
     assert gamma.ohlc_bars([10.0, None, 12.0], 3) == [[1, 10.0, 12.0, 10.0, 12.0]]
     assert gamma.ohlc_bars([None, None], 2) == []      # no usable sample -> no bar
-
-
-def test_candle_points_color_each_bar_by_direction():
-    body, wick = gamma.candle_points([[0, 10.0, 12.0, 9.0, 11.0],    # up   (c>o)
-                                      [1, 11.0, 11.5, 8.0, 9.0]])    # down (c<o)
-    # Body spans open->close (order-independent); wick spans low->high.
-    assert body[0] == {"x": 0, "low": 10.0, "high": 11.0, "color": gamma.UP_COLOR}
-    assert body[1] == {"x": 1, "low": 9.0, "high": 11.0, "color": gamma.DOWN_COLOR}
-    assert (wick[0]["low"], wick[0]["high"]) == (9.0, 12.0)
-    # Per-POINT color, so one series carries both up and down bars.
-    assert wick[0]["color"] == gamma.UP_COLOR and wick[1]["color"] == gamma.DOWN_COLOR
-    assert gamma.candle_points([]) == ([], [])
-
-
-def test_heatmap_spot_style_populates_only_the_selected_overlay():
-    for style, want, empty in (("line", "Spot", ("Spot candles", "Spot wicks")),
-                               ("candle", "Spot candles", ("Spot",)),
-                               ("ohlc", "Spot candles", ("Spot",))):
-        fig = gamma.heatmap_figure(_WALL_ROWS, "GEX", spot_style=style,
-                                   spot_interval=1)
-        s = {x["name"]: x for x in fig["series"]}
-        assert s[want]["data"], f"{style}: {want} should carry data"
-        for name in empty:
-            assert s[name]["data"] == [], f"{style}: {name} must be empty"
-
-
-def test_heatmap_bar_styles_avoid_the_stock_module():
-    # Candlestick/ohlc are STOCK series; loading that module breaks this chart's
-    # in-place update (live-verified). The bars are core columnrange + errorbar.
-    fig = gamma.heatmap_figure(_WALL_ROWS, "GEX", spot_style="candle")
-    types = {x["name"]: x["type"] for x in fig["series"]}
-    assert types["Spot candles"] == "columnrange"
-    assert types["Spot wicks"] == "errorbar"
-    assert "candlestick" not in types.values() and "ohlc" not in types.values()
-
-
-def test_heatmap_ohlc_draws_thinner_than_candles():
-    candle = {x["name"]: x for x in
-              gamma.heatmap_figure(_WALL_ROWS, "GEX", spot_style="candle")["series"]}
-    ohlc = {x["name"]: x for x in
-            gamma.heatmap_figure(_WALL_ROWS, "GEX", spot_style="ohlc")["series"]}
-    assert "pointWidth" not in candle["Spot candles"]      # full-width filled body
-    assert ohlc["Spot candles"]["pointWidth"] == 2         # thin -> reads as a bar
 
 
 # --- Net Prem view ---------------------------------------------------------
@@ -1733,16 +1162,6 @@ def test_view_order_puts_net_prem_beside_flow_on_their_own_page():
         assert v in order
 
 
-def test_chart_kind_is_stable_across_same_view_repaints():
-    """A repaint of the SAME view with different data must stay the same kind —
-    else every refresh would tear the element down and flash."""
-    thin = {"spot": 100.0, "gex": {100.0: {"net": 1.0}}}
-    wide = {"spot": 100.0, "gex": {99.0: {"net": 1.0}, 100.0: {"net": 2.0},
-                                   101.0: {"net": -1.0}}}
-    assert gamma.chart_kind(gamma.bar_figure(thin, 100.0, view="GEX")) == \
-        gamma.chart_kind(gamma.bar_figure(wide, 100.0, view="GEX"))
-
-
 # One representative figure builder per VIEW. Registered here rather than
 # hand-listed inside a single assertion so that adding a view to _VIEW_ORDER
 # without registering it FAILS — chart_kind is a structural proxy (a future
@@ -1778,27 +1197,6 @@ def test_every_view_is_registered_for_the_chart_kind_guard():
     assert set(_VIEW_BUILDER) | _PANEL_VIEWS == set(gamma._VIEW_ORDER)
 
 
-def test_chart_kind_is_distinct_across_every_pair_of_builders():
-    """Any two views drawn by DIFFERENT builders must be different kinds — else
-    _set_chart takes the in-place path and Highcharts merges one figure's config
-    onto the other's (the Flow/Net Prem orphaned-axis bug)."""
-    by_builder = {}
-    for view, make in _VIEW_FIGS.items():
-        by_builder.setdefault(_VIEW_BUILDER[view], gamma.chart_kind(make()))
-    assert len(set(by_builder.values())) == len(by_builder), by_builder
-
-
-def test_views_sharing_a_builder_share_a_kind():
-    """GEX/Charm/DEX/Vanna are all bar figures: switching between them must NOT
-    recreate the element (that would reintroduce flicker where there is none)."""
-    bars = {v: gamma.chart_kind(_VIEW_FIGS[v]())
-            for v, b in _VIEW_BUILDER.items() if b == "bars"}
-    assert len(set(bars.values())) == 1, bars
-    # ...and the first-paint empty figure matches them, so the very first real
-    # render updates in place instead of tearing the element down.
-    assert gamma.chart_kind(gamma._empty_fig()) == next(iter(bars.values()))
-
-
 def test_net_prem_groups_are_disjoint():
     """np_boxes is keyed by SYMBOL, so a symbol in two groups would overwrite its
     own checkbox — orphaning the first widget, which is then never wired to
@@ -1810,12 +1208,6 @@ def test_net_prem_groups_are_disjoint():
             assert sym not in seen, f"{sym} in both {seen[sym]} and {group['key']}"
             seen[sym] = group["key"]
     assert len(seen) == len(gamma.net_prem_symbols())
-
-
-def test_chart_kind_is_total_over_junk():
-    """It runs on every repaint; a malformed figure must not 500 the page."""
-    for junk in (None, "nope", [], {}, {"chart": None}, {"chart": {}, "yAxis": "x"}):
-        gamma.chart_kind(junk)
 
 
 # --- closure-bound wiring (guarded by source inspection: these live inside
@@ -1859,7 +1251,7 @@ def test_wall_plot_lines_adds_projected_flip():
     assert set(by_val) == {455.0, 449.5, 452.25}
     pf = by_val[452.25]
     # Labeled so it can't be mistaken for the view's own (actual) flip.
-    assert "Proj" in pf["label"]["text"] and "452.25" in pf["label"]["text"]
+    assert "Proj" in pf["text"] and "452.25" in pf["text"]
     # Its own color, distinct from the actual flip and the walls.
     assert pf["color"] == gamma.PROJ_FLIP_COLOR
     assert pf["color"] not in (gamma.FLIP_COLOR, gamma.CALL_WALL_COLOR,
@@ -1874,43 +1266,11 @@ def test_projected_flip_is_optional_and_defensive():
     assert gamma.wall_plot_lines(450.0, [], flip=449.5, projected_flip="x") == base
 
 
-def test_heatmap_figure_draws_projected_flip_on_any_view():
-    # The projected flip is a DEX 0-DTE concept but is drawn on EVERY view as a
-    # shared reference level, alongside that view's own flip.
-    for view in ("GEX", "Charm", "DEX", "Vanna"):
-        fig = gamma.heatmap_figure(_WALL_ROWS, view, spot=450.0, flip=449.5,
-                                   projected_flip=452.25)
-        vals = [pl["value"] for pl in fig["yAxis"]["plotLines"]]
-        assert 452.25 in vals, view
-
-
 # --- Hedge-pressure history panel (0-DTE charm drift over the session) ---
 
 _HEDGE = [{"ts": 1, "hedge_pressure": 1.5e9, "net_delta_0dte": 5e10, "projected_flip": 99.0},
           {"ts": 2, "hedge_pressure": -2.5e9, "net_delta_0dte": 5e10, "projected_flip": 98.0},
           {"ts": 3, "hedge_pressure": 3.0e9, "net_delta_0dte": 5e10, "projected_flip": 99.5}]
-
-
-def test_hedge_figure_plots_pressure_in_billions_signed():
-    named = {s["name"]: s for s in
-             gamma.hedge_figure(_HEDGE, ["09:30", "09:31", "09:32"])["series"]}
-    buy, sell = named["Hedge buy"]["data"], named["Hedge sell"]["data"]
-    # Dollars are unreadable raw; the axis is $B and the sign is the whole point
-    # (positive = dealers must BUY into the close, negative = sell).
-    all_pts = sorted(buy + sell, key=lambda p: p["x"])
-    assert [p["y"] for p in all_pts] == [1.5, -2.5, 3.0]
-    assert [p["x"] for p in all_pts] == [0, 1, 2]      # shares the heatmap's x index
-    # Split into a series PER SIGN (the glow is a per-series shadow), each keeping
-    # its own x index — so the flip from buy- to sell-pressure is still visible at
-    # a glance and the columns stay on the heatmap's time axis.
-    assert [p["x"] for p in buy] == [0, 2]
-    assert [p["x"] for p in sell] == [1]
-
-
-def test_hedge_figure_empty_is_safe():
-    for arg in ([], None):
-        fig = gamma.hedge_figure(arg, [])
-        assert fig["series"][0]["data"] == []
 
 
 def test_hedge_summary_text_reads_direction_and_size():
@@ -1946,47 +1306,6 @@ def test_bars_from_gex_projected_absent_without_drift_map():
     plain = {k: v for k, v in _DRIFT_DATA.items() if k != "hedge_drift_by_strike"}
     assert gamma.bars_from_gex(plain, 450.0)["projected"] == [None, None, None]
     assert gamma.bars_from_gex({}, None)["projected"] == []
-
-
-def test_bar_figure_overlays_a_projected_outline_series():
-    fig = gamma.bar_figure(_DRIFT_DATA, 450.0, view="DEX")
-    names = [s["name"] for s in fig["series"]]
-    assert "Projected close" in names
-    proj = next(s for s in fig["series"] if s["name"] == "Projected close")
-    # Only the two drifting strikes are drawn.
-    assert [p["x"] for p in proj["data"]] == [448.0, 450.0]
-    assert [p["y"] for p in proj["data"]] == [75.0, -80.0]
-    # Outline only (transparent fill) so it reads over the solid bar whether the
-    # projection EXTENDS past it or pulls back inside it.
-    assert proj["color"] == "transparent"
-    assert proj["borderColor"] == gamma.PROJ_FLIP_COLOR
-    # Drawn on TOP of the solid bars, and overlaid (not grouped beside them).
-    assert names[-1] == "Projected close"
-    assert names.index("Projected close") > names.index("Call gamma")
-    assert names.index("Projected close") > names.index("Put gamma")
-    assert fig["plotOptions"]["bar"]["grouping"] is False
-
-
-def test_bar_figure_projected_series_is_empty_not_absent_when_no_drift():
-    # Was "omits the series". It is now ALWAYS emitted and merely EMPTY, because
-    # the element updates in place and Highcharts replaces (not updates) series
-    # when the COUNT changes. The visual intent is unchanged — an empty series
-    # draws nothing, so a symbol with no 0-DTE book still shows no outline.
-    plain = {k: v for k, v in _DRIFT_DATA.items() if k != "hedge_drift_by_strike"}
-    fig = gamma.bar_figure(plain, 450.0, view="DEX")
-    proj = next(s for s in fig["series"] if s["name"] == "Projected close")
-    assert proj["data"] == []
-
-
-def test_zero_value_bars_do_not_trip_the_crisping_warning():
-    """A bar whose value is exactly 0 (a zero-net strike; hedge pressure at the
-    close) gets its border subtracted from a 0-height rect when crisping is on, so
-    Highcharts emits height="-1" and the browser logs it. Nothing renders wrong,
-    but both cases are routine here, so crisp stays off."""
-    bars = gamma.bar_figure(GEX, 450.0, view="GEX")
-    assert bars["plotOptions"]["bar"]["crisp"] is False
-    hedge = gamma.hedge_figure([{"ts": 1, "hedge_pressure": 0.0}], ["09:30"])
-    assert hedge["series"][0]["crisp"] is False
 
 
 # --- Hedge panel ↔ heatmap column alignment ---------------------------------
@@ -2031,21 +1350,21 @@ def test_hedge_points_drop_rows_with_no_heatmap_column():
 
 def test_hedge_panel_spans_the_heatmaps_full_axis_including_the_projection():
     cats = gamma.heatmap_categories(_ALIGN_ROWS, _ALIGN_PROJ)
-    heat = gamma.heatmap_figure(_ALIGN_ROWS, "GEX", yrange=[95.0, 105.0],
-                                forward=_ALIGN_PROJ)
-    assert cats == heat["xAxis"]["categories"]     # one definition, two panels
-    hedge = gamma.hedge_figure([{"ts": 40, "hedge_pressure": 1e9}], cats,
-                               col_ts=[r[0] for r in _ALIGN_ROWS])
-    assert hedge["xAxis"]["categories"] == heat["xAxis"]["categories"]
+    heat = gamma_plot.heatmap_figure(_ALIGN_ROWS, "GEX", yrange=[95.0, 105.0],
+                                     forward=_ALIGN_PROJ)
+    assert cats == heat["layout"]["meta"]["times"]     # one definition, two panels
+    hedge = gamma_plot.hedge_figure([{"ts": 40, "hedge_pressure": 1e9}], cats,
+                                    col_ts=[r[0] for r in _ALIGN_ROWS])
+    assert hedge["layout"]["xaxis"]["range"] == heat["layout"]["xaxis"]["range"]
     # …and the bar still sits on the LAST COLLECTED column, not the last column.
-    assert hedge["series"][0]["data"][0]["x"] == 3
+    assert hedge["data"][0]["x"] == [3]
 
 
 def test_heatmap_categories_without_a_projection_are_just_the_collected_times():
-    heat = gamma.heatmap_figure(_ALIGN_ROWS, "Charm", yrange=[95.0, 105.0])
-    assert gamma.heatmap_categories(_ALIGN_ROWS) == heat["xAxis"]["categories"]
-    assert gamma.heatmap_categories(_ALIGN_ROWS, {"ts": [], "call": {}, "put": {}}) \
-        == heat["xAxis"]["categories"]
+    heat = gamma_plot.heatmap_figure(_ALIGN_ROWS, "Charm", yrange=[95.0, 105.0])
+    times = heat["layout"]["meta"]["times"]
+    assert gamma.heatmap_categories(_ALIGN_ROWS) == times
+    assert gamma.heatmap_categories(_ALIGN_ROWS, {"ts": [], "call": {}, "put": {}}) == times
 
 
 def test_render_builds_the_hedge_panel_on_the_heatmaps_own_axis():
@@ -2065,55 +1384,6 @@ def test_render_builds_the_hedge_panel_on_the_heatmaps_own_axis():
     # …and the heatmap itself must be drawn from that same category list, not a
     # second independent build of it.
     assert 'hedge_figure(_hedge, heatmap_matrix(rows)["x"])' not in src
-
-
-def test_both_panels_pin_their_time_axis_to_the_category_count():
-    """Highcharts derives axis extremes from the DATA, so equal category lists are
-    not enough: a hedge series that starts at 09:47 (no 0-DTE book before then) or
-    stops short of the projection band would auto-scale its axis to its own points
-    and stretch those bars across the full panel width. Both axes are therefore
-    pinned to the same 0 … n-1 band (each pads half a column each end), which is
-    exactly n column slots and the heatmap picture's own columns."""
-    cats = gamma.heatmap_categories(_ALIGN_ROWS, _ALIGN_PROJ)     # 4 collected + 2 future
-    heat = gamma.heatmap_figure(_ALIGN_ROWS, "GEX", yrange=[95.0, 105.0],
-                                forward=_ALIGN_PROJ)
-    # A single late reading — the degenerate case, where an unpinned axis has no
-    # range at all to derive.
-    hedge = gamma.hedge_figure([{"ts": 40, "hedge_pressure": 1e9}], cats,
-                               col_ts=[r[0] for r in _ALIGN_ROWS])
-    assert (heat["xAxis"]["min"], heat["xAxis"]["max"]) == (0, len(cats) - 1)
-    assert (hedge["xAxis"]["min"], hedge["xAxis"]["max"]) == (0, len(cats) - 1)
-
-
-def test_a_single_column_keeps_a_whole_slot():
-    """0 … 0 is a zero-width range, with no picture at all."""
-    fig = gamma.hedge_figure([], ["09:30"])
-    assert (fig["xAxis"]["min"], fig["xAxis"]["max"]) == (-0.5, 0.5)
-
-
-def test_empty_panels_do_not_pin_a_degenerate_axis():
-    # No categories → nothing to align to; pinning -0.5…-0.5 would be an empty
-    # axis range, which Highcharts renders as a broken plot band.
-    fig = gamma.hedge_figure([], [])
-    assert "min" not in fig["xAxis"] and "max" not in fig["xAxis"]
-    empty = gamma.heatmap_figure([], "GEX")
-    assert "min" not in empty["xAxis"] and "max" not in empty["xAxis"]
-
-
-def test_hedge_panel_is_reflowed_with_the_other_two():
-    """Regression: nothing else can align a chart that never measured its column.
-
-    The hedge element is CREATED hidden (a symbol with no 0-DTE book never shows
-    it), and nicegui-highcharts measures its width once at mount with no
-    ResizeObserver — so it mounts collapsed and stays collapsed when shown.
-    Measured live on $SPX before the fix: an 8px-wide chart container inside a
-    689px column, next to a 689px heatmap. It has to be in the same reflow set as
-    the bar + heatmap panels, which is also why the reflow must run AFTER the
-    per-repaint set_visibility (a reflow while hidden just re-measures zero)."""
-    src = inspect.getsource(gamma.render)
-    ids = [ln for ln in src.splitlines() if "heat_plot.id" in ln]
-    assert ids, "reflow id list not found"
-    assert any("hedge_plot.id" in ln for ln in ids)
 
 
 # ── per-view history now lives in its own cache key (2026-08-20) ────────────
@@ -3162,7 +2432,7 @@ def test_render_asks_before_drawing_the_bars():
     """The bar figure is built only on the branch where the view is NOT flagged."""
     src = inspect.getsource(gamma.render)
     gate = src.index("if not show_no_greeks(entry,")
-    assert gate < src.index('_set_chart(clock.timed("bar", bar_figure)(')
+    assert gate < src.index('clock.timed("bar", _plot.bar_figure)(')
 
 
 def test_the_empty_states_use_the_app_s_one_empty_style():
@@ -3198,7 +2468,7 @@ def test_the_flow_keyframes_css_stays():
 
 
 def test_the_chart_row_keeps_the_crosshair_hook_and_its_deliberate_overflow():
-    """``gamma-xhair-row`` is the ONLY selector ``_CROSSHAIR_JS`` queries, so
+    """``gamma-xhair-row`` is the selector ``gamma_plot.crosshair_js`` starts from, so
     dropping it kills the shared bar-to-heatmap crosshair silently, with no
     error. ``relative`` is what the busy scrim anchors to, and
     ``w-[calc(100%+1rem)]`` is a deliberate overflow into the content column's
@@ -3209,7 +2479,7 @@ def test_the_chart_row_keeps_the_crosshair_hook_and_its_deliberate_overflow():
     for token in ("gamma-xhair-row", "relative", "w-[calc(100%+1rem)]",
                   "no-wrap", "gap-0", "items-start"):
         assert token in row, row
-    assert ".gamma-xhair-row" in gamma._CROSSHAIR_JS
+    assert ".gamma-xhair-row" in gamma_plot.crosshair_js()
 
 
 def test_the_wait_stays_the_inline_scrim_on_the_chart_row():
@@ -3284,49 +2554,11 @@ def test_heatmap_matrix_calls_and_puts():
     assert gamma.heatmap_matrix(_sided_rows(), "put")["z"][0] == [-8.0, -9.0]
 
 
-@pytest.mark.parametrize("mode", ["net", "call", "put", "size"])
-def test_heatmap_series_count_is_eleven_in_every_value(mode):
-    fig = gamma.heatmap_figure(_sided_rows(), "GEX", yrange=[95.0, 105.0], mode=mode)
-    assert len(fig["series"]) == 11
-    assert fig["colorAxis"]["stops"] == gamma.HEAT_STOPS
-    assert fig["colorAxis"]["max"] > 0
-
-
-def test_heatmap_title_and_tooltip_name_the_value():
-    net = gamma.heatmap_figure(_sided_rows(), "GEX", yrange=[95.0, 105.0])
-    size = gamma.heatmap_figure(_sided_rows(), "GEX", yrange=[95.0, 105.0], mode="size")
-    assert net["title"]["text"] == "Gamma intraday (strike × time)"
-    assert size["title"]["text"] == "Gamma intraday (strike × time) · Size"
-    assert "net {point.value" in net["series"][0]["tooltip"]["pointFormat"]
-    assert "size {point.value" in size["series"][0]["tooltip"]["pointFormat"]
-
-
-def test_the_heatmap_in_net_is_the_figure_it_always_was():
-    """The new argument defaults to today's chart, option for option."""
-    assert (gamma.heatmap_figure(_sided_rows(), "GEX", yrange=[95.0, 105.0])
-            == gamma.heatmap_figure(_sided_rows(), "GEX", yrange=[95.0, 105.0],
-                                    mode="net"))
-
-
-def test_heatmap_does_not_write_to_its_rows():
-    """The rows are shared by every open tab (bus_client.read_shared)."""
-    rows = _sided_rows()
-    before = json.dumps(rows, sort_keys=True)
-    for mode in ("net", "call", "put", "size"):
-        gamma.heatmap_figure(rows, "GEX", yrange=[95.0, 105.0], mode=mode)
-    assert json.dumps(rows, sort_keys=True) == before
-
-
 SIDED = {"spot": 100.0, "strike_count": 4, "gex": {
     99.0: {"call": 2.0, "put": -8.0, "net": -6.0},
     100.0: {"call": 50.0, "put": -50.0, "net": 0.0},
     101.0: {"call": 9.0, "put": -1.0, "net": 8.0},
     102.0: {"net": 4.0}}}                          # a cell with no sides stored
-
-
-def test_bars_default_is_todays_net_bars():
-    assert gamma.bars_from_gex(SIDED, 100.0) == gamma.bars_from_gex(SIDED, 100.0, mode="net")
-    assert gamma.bar_figure(SIDED, 100.0) == gamma.bar_figure(SIDED, 100.0, mode="net")
 
 
 def test_bars_draw_one_side_in_calls_and_puts():
@@ -3339,76 +2571,10 @@ def test_bars_draw_one_side_in_calls_and_puts():
     assert calls["projected"] == [None, None, None]
 
 
-def test_size_bars_are_two_opposing_bars_per_strike():
-    fig = gamma.bar_figure(SIDED, 100.0, mode="size")
-    calls, puts, projected = fig["series"]
-    assert [p["y"] for p in calls["data"]] == [2.0, 50.0, 9.0]
-    assert [p["y"] for p in puts["data"]] == [-8.0, -50.0, -1.0]
-    assert [p["x"] for p in calls["data"]] == [p["x"] for p in puts["data"]] == [99.0, 100.0, 101.0]
-    assert projected["data"] == []          # the projected close is a net figure
-
-
-@pytest.mark.parametrize("mode", ["net", "call", "put", "size"])
-def test_bar_series_count_is_three_in_every_value(mode):
-    fig = gamma.bar_figure(SIDED, 100.0, mode=mode)
-    assert [s["name"] for s in fig["series"]] == ["Call gamma", "Put gamma",
-                                                  "Projected close"]
-
-
-def test_bar_title_names_the_value():
-    assert gamma.bar_figure(SIDED, 100.0)["title"]["text"] == "Gamma by strike"
-    assert (gamma.bar_figure(SIDED, 100.0, mode="size")["title"]["text"]
-            == "Gamma by strike · Size")
-
-
-def test_bars_do_not_write_to_the_grid():
-    before = json.dumps(SIDED, sort_keys=True)
-    for mode in ("net", "call", "put", "size"):
-        gamma.bar_figure(SIDED, 100.0, mode=mode)
-    assert json.dumps(SIDED, sort_keys=True) == before
-
-
-def _balanced_lines(lines):
-    return [pl for pl in lines if pl["label"]["text"].startswith("Balanced")]
-
-
-def test_a_balanced_strike_is_marked_on_both_panels():
-    bars = gamma.bar_figure(SIDED, 100.0, balanced=[100.0])
-    heat = gamma.heatmap_figure(_sided_rows(), "GEX", yrange=[95.0, 105.0],
-                                balanced=[100.0])
-    for lines in (bars["xAxis"]["plotLines"], heat["yAxis"]["plotLines"]):
-        mark = _balanced_lines(lines)
-        assert len(mark) == 1 and mark[0]["value"] == 100.0
-        assert mark[0]["color"] == gamma.BALANCED_COLOR
-        assert mark[0]["label"]["text"] == "Balanced 100.00"
-    # On the bars it is a dotted line, like a wall; never the spot's solid one.
-    assert _balanced_lines(bars["xAxis"]["plotLines"])[0]["dashStyle"] == "Dot"
-
-
 def test_the_balanced_colour_is_no_other_levels_colour():
     taken = {gamma.POS_COLOR, gamma.NEG_COLOR, gamma.FLIP_COLOR,
              gamma.PROJ_FLIP_COLOR, gamma.SPOT_COLOR, gamma.PRICE_LINE}
     assert gamma.BALANCED_COLOR not in taken
-
-
-def test_no_marks_means_no_balanced_lines():
-    bars = gamma.bar_figure(SIDED, 100.0)
-    heat = gamma.heatmap_figure(_sided_rows(), "GEX", yrange=[95.0, 105.0])
-    assert not _balanced_lines(bars["xAxis"]["plotLines"])
-    assert not _balanced_lines(heat["yAxis"]["plotLines"])
-
-
-def test_heatmap_reports_its_scale_to_the_legend():
-    legend = {}
-    fig = gamma.heatmap_figure(_sided_rows(), "GEX", yrange=[95.0, 105.0],
-                               mode="size", legend=legend)
-    assert legend["zmax"] == fig["colorAxis"]["max"] > 0
-    assert legend["mode"] == "size"
-
-
-def test_the_legend_sink_is_optional_and_changes_nothing():
-    assert (gamma.heatmap_figure(_sided_rows(), "GEX", yrange=[95.0, 105.0], legend={})
-            == gamma.heatmap_figure(_sided_rows(), "GEX", yrange=[95.0, 105.0]))
 
 
 def test_refloat_rows_floats_each_grids_keys_and_copies_the_rows():
@@ -3472,74 +2638,6 @@ def test_robust_zmax_is_still_reachable_under_its_old_name():
 _LOCK = {"minutes": 1, "net": 123.0, "call": 77.0, "put": 55.0, "size": 200.0}
 
 
-def test_locked_heatmap_uses_the_lock_and_adaptive_does_not():
-    locked = gamma.heatmap_figure(_sided_rows(), "GEX", yrange=[95.0, 105.0],
-                                  scale="locked", lock=_LOCK)
-    adaptive = gamma.heatmap_figure(_sided_rows(), "GEX", yrange=[95.0, 105.0],
-                                    scale="adaptive", lock=_LOCK)
-    assert locked["colorAxis"]["max"] == 123.0 and locked["colorAxis"]["min"] == -123.0
-    assert adaptive["colorAxis"]["max"] != 123.0
-
-
-def test_the_lock_is_the_one_for_the_value_being_drawn():
-    size = gamma.heatmap_figure(_sided_rows(), "GEX", yrange=[95.0, 105.0],
-                                mode="size", scale="locked", lock=_LOCK)
-    assert size["colorAxis"]["max"] == 200.0
-
-
-def test_locked_without_a_lock_draws_the_adaptive_chart():
-    """The session's first hour, or a snapshot that predates the field."""
-    assert (gamma.heatmap_figure(_sided_rows(), "GEX", yrange=[95.0, 105.0],
-                                 scale="locked", lock=None)
-            == gamma.heatmap_figure(_sided_rows(), "GEX", yrange=[95.0, 105.0],
-                                    scale="adaptive"))
-
-
-def test_the_default_scale_is_todays():
-    """A caller that passes nothing gets the adaptive scale it always got."""
-    plain = gamma.heatmap_figure(_sided_rows(), "GEX", yrange=[95.0, 105.0])
-    adaptive = gamma.heatmap_figure(_sided_rows(), "GEX", yrange=[95.0, 105.0],
-                                    scale="adaptive")
-    assert plain == adaptive
-
-
-def test_share_scale_draws_each_cell_as_a_percentage_of_its_column():
-    fig = gamma.heatmap_figure(_sided_rows(), "GEX", yrange=[95.0, 105.0],
-                               mode="size", scale="share")
-    cells = {(p[0], p[1]): p[2] for p in fig["series"][0]["data"]}
-    # Column 0 holds sizes 10, 100 and 10: the middle strike is 100/120 of it.
-    assert cells[(0, 100.0)] == pytest.approx(100 * 100 / 120)
-    assert cells[(0, 99.0)] == pytest.approx(-100 * 10 / 120)
-    assert "% of column" in fig["series"][0]["tooltip"]["pointFormat"]
-    assert len(fig["series"]) == 11
-
-
-def test_the_legend_sink_reports_the_scale():
-    legend = {}
-    gamma.heatmap_figure(_sided_rows(), "GEX", yrange=[95.0, 105.0],
-                         scale="locked", lock=_LOCK, legend=legend)
-    assert legend == {"zmax": 123.0, "mode": "net", "scale": "locked"}
-
-
-def test_locked_bars_keep_their_axis_at_the_lock_but_can_grow_past_it():
-    """softMin/softMax, not min/max: a bar larger than the lock is drawn whole,
-    never clipped at the axis edge."""
-    fig = gamma.bar_figure(SIDED, 100.0, scale="locked", lock=_LOCK)
-    assert fig["yAxis"]["softMin"] == -123.0 and fig["yAxis"]["softMax"] == 123.0
-    assert "min" not in fig["yAxis"] and "max" not in fig["yAxis"]
-    size = gamma.bar_figure(SIDED, 100.0, mode="size", scale="locked", lock=_LOCK)
-    assert size["yAxis"]["softMax"] == 77.0          # the larger of calls and puts
-
-
-def test_unlocked_bars_clear_the_soft_extent():
-    """The keys are always emitted: the chart is updated in place, and an
-    omitted key would leave the last locked extent on the axis."""
-    for kw in ({}, {"scale": "adaptive", "lock": _LOCK}, {"scale": "share", "lock": _LOCK},
-               {"scale": "locked", "lock": None}):
-        fig = gamma.bar_figure(SIDED, 100.0, **kw)
-        assert fig["yAxis"]["softMin"] is None and fig["yAxis"]["softMax"] is None, kw
-
-
 def test_the_display_window_is_read_from_config_when_called(monkeypatch):
     """Patched at the accessor, so the value is proven READ, and at call time:
     a saved change needs no restart and matches what options_svc crops to."""
@@ -3550,7 +2648,7 @@ def test_the_display_window_is_read_from_config_when_called(monkeypatch):
                                                     151.0, 152.0, 153.0]
     big = {"spot": 150.0, "gex": {s: {"net": 1.0} for s in strikes}}
     assert len(gamma.bars_from_gex(big, 150.0)["strikes"]) == 7
-    assert len(gamma.bar_figure(big, 150.0)["series"][0]["data"]) == 7
+    assert len(gamma_plot.bar_figure(big, 150.0)["data"][0]["y"]) == 7
     assert len(gamma.strikes_around(strikes, 150.0, n_side=1)) == 3     # explicit wins
 
 
@@ -3563,198 +2661,33 @@ def _frame_rows():
             for i, s in enumerate((100.0, 101.0, 102.0))]
 
 
-_FRAME = dict(frame="spot", half=3)
-_FRAME_YR = [-3.5, 3.5]
-
-
-def test_strike_frame_is_unchanged_by_the_new_arguments():
-    a = gamma.heatmap_figure(_sided_rows(), "GEX", yrange=[95.0, 105.0])
-    b = gamma.heatmap_figure(_sided_rows(), "GEX", yrange=[95.0, 105.0],
-                             frame="strike", half=7)
-    assert a == b
-    assert (gamma.bar_figure(SIDED, 100.0) == gamma.bar_figure(SIDED, 100.0,
-                                                               frame="strike", half=7))
-
-
-def test_spot_frame_draws_each_column_around_its_own_spot():
-    fig = gamma.heatmap_figure(_frame_rows(), "GEX", yrange=_FRAME_YR, **_FRAME)
-    cells = {(p[0], p[1]): p[2] for p in fig["series"][0]["data"]}
-    # net = 5 + (strike - spot): the SAME at one offset in every column, which is
-    # what a chart centred on spot should show for this seed.
-    for col in range(3):
-        assert cells[(col, 0.0)] == pytest.approx(5.0)
-        assert cells[(col, 3.0)] == pytest.approx(8.0)
-        assert cells[(col, -3.0)] == pytest.approx(2.0)
-    assert sorted({p[1] for p in fig["series"][0]["data"]}) == [-3.0, -2.0, -1.0, 0.0,
-                                                                 1.0, 2.0, 3.0]
-    assert fig["yAxis"]["min"] == -3.5 and fig["yAxis"]["max"] == 3.5
-
-
-def test_spot_frame_keeps_the_series_count_and_the_palette():
-    fig = gamma.heatmap_figure(_frame_rows(), "GEX", yrange=_FRAME_YR, **_FRAME)
-    assert len(fig["series"]) == 11
-    assert [s["type"] for s in fig["series"]] == [
-        "heatmap", "line", "columnrange", "errorbar"] + ["line"] * 5 + ["scatter"] * 2
-    assert fig["colorAxis"]["stops"] == gamma.HEAT_STOPS
-
-
-def test_spot_frame_draws_spot_as_a_flat_zero_line_and_no_candles():
-    fig = gamma.heatmap_figure(_frame_rows(), "GEX", yrange=_FRAME_YR,
-                               spot_style="candle", spot_interval=1, **_FRAME)
-    by_name = {s["name"]: s for s in fig["series"]}
-    assert by_name["Spot"]["data"] == [[0, 0.0], [1, 0.0], [2, 0.0]]
-    assert by_name["Spot candles"]["data"] == [] and by_name["Spot wicks"]["data"] == []
-
-
-_TRACK_LEVELS = {"flip": [98.0, 98.0, 98.0], "call_wall": [105.0, 105.0, 104.0],
-                 "put_wall": [95.0, None, 95.0]}
-_TRACK_NAMES = ("Flip track", "Call wall track", "Put wall track")
-
-
-def test_spot_frame_level_tracks_follow_the_switch_like_the_strike_frame():
-    """The user's call (2026-10-09): tracks drawn with the switch off were a
-    distraction with no way to turn them off. Off means off in both frames."""
-    off = gamma.heatmap_figure(_frame_rows(), "GEX", yrange=_FRAME_YR,
-                               levels=_TRACK_LEVELS, show_tracks=False, **_FRAME)
-    by_name = {s["name"]: s for s in off["series"]}
-    assert [by_name[n]["data"] for n in _TRACK_NAMES] == [[], [], []]
-    assert len(off["series"]) == 11                    # the series count stays fixed
-
-
-def test_spot_frame_level_tracks_are_measured_from_each_columns_spot():
-    fig = gamma.heatmap_figure(_frame_rows(), "GEX", yrange=_FRAME_YR,
-                               levels=_TRACK_LEVELS, show_tracks=True, **_FRAME)
-    by_name = {s["name"]: s for s in fig["series"]}
-    # Each level minus THAT column's spot (100, 101, 102).
-    assert by_name["Flip track"]["data"] == [[0, -2.0], [1, -3.0], [2, -4.0]]
-    assert by_name["Call wall track"]["data"] == [[0, 5.0], [1, 4.0], [2, 2.0]]
-    assert by_name["Put wall track"]["data"] == [[0, -5.0], [1, None], [2, -7.0]]
-
-
-def test_strike_frame_tracks_still_follow_the_switch():
-    levels = {"flip": [98.0, 98.0, 98.0]}
-    off = gamma.heatmap_figure(_frame_rows(), "GEX", yrange=[90.0, 110.0], levels=levels)
-    on = gamma.heatmap_figure(_frame_rows(), "GEX", yrange=[90.0, 110.0], levels=levels,
-                              show_tracks=True)
-    flip = lambda fig: {s["name"]: s for s in fig["series"]}["Flip track"]["data"]  # noqa: E731
-    assert flip(off) == [] and flip(on) == [[0, 98.0], [1, 98.0], [2, 98.0]]
-
-
-def test_spot_frame_levels_sit_at_their_distance_from_the_current_spot():
-    fig = gamma.heatmap_figure(_frame_rows(), "GEX", yrange=_FRAME_YR, spot=102.0,
-                               flip=100.5, walls=[104.0, 99.0], projected_flip=101.0,
-                               balanced=[103.0], **_FRAME)
-    lines = {pl["label"]["text"]: pl["value"] for pl in fig["yAxis"]["plotLines"]}
-    # The label keeps the level's own price; only its position moves.
-    assert lines == {"Gamma flip 100.50": -1.5, "Proj. flip 101.00": -1.0,
-                     "Call wall 104.00": 2.0, "Put wall 99.00": -3.0,
-                     "Balanced 103.00": 1.0}
-
-
-def test_spot_frame_title_and_tooltip_say_what_the_axis_is():
-    fig = gamma.heatmap_figure(_frame_rows(), "GEX", yrange=_FRAME_YR, **_FRAME)
-    assert fig["title"]["text"] == "Gamma intraday (distance from spot × time)"
-    assert "from spot" in fig["series"][0]["tooltip"]["pointFormat"]
-    assert "Strike" not in fig["series"][0]["tooltip"]["pointFormat"]
-
-
-def test_spot_frame_works_with_every_value_and_scale():
-    for mode in ("net", "call", "put", "size"):
-        for scale in ("adaptive", "locked", "share"):
-            fig = gamma.heatmap_figure(_frame_rows(), "GEX", yrange=_FRAME_YR, mode=mode,
-                                       scale=scale, lock=_LOCK, **_FRAME)
-            assert len(fig["series"]) == 11 and fig["series"][0]["data"], (mode, scale)
-
-
-def test_spot_frame_does_not_write_to_its_rows():
-    rows = _frame_rows()
-    before = json.dumps(rows, sort_keys=True)
-    gamma.heatmap_figure(rows, "GEX", yrange=_FRAME_YR, **_FRAME)
-    assert json.dumps(rows, sort_keys=True) == before
-
-
-def test_bars_in_the_spot_frame_sit_at_their_distance_from_spot():
-    fig = gamma.bar_figure(SIDED, 100.0, walls=[101.0], flip=99.0, balanced=[100.0],
-                           yrange=_FRAME_YR, **_FRAME)
-    xs = sorted(p["x"] for s in fig["series"][:2] for p in s["data"])
-    assert xs == [-1.0, 0.0, 1.0, 2.0]                      # strikes 99..102 less spot 100
-    assert fig["xAxis"]["min"] == -3.5 and fig["xAxis"]["max"] == 3.5
-    assert fig["xAxis"]["title"]["text"] == "From spot"
-    # No "+" flag: Highcharts' format strings ignore it (seen in the browser).
-    assert fig["xAxis"]["labels"]["format"] == "{value:.2f}"
-    assert "+" not in gamma.heatmap_figure(
-        _frame_rows(), "GEX", yrange=_FRAME_YR, **_FRAME)["series"][0]["tooltip"]["pointFormat"]
-    lines = {pl["label"]["text"]: pl["value"] for pl in fig["xAxis"]["plotLines"]}
-    assert lines == {"Spot 100.00": 0.0, "Gamma flip 99.00": -1.0,
-                     "Call wall 101.00": 1.0, "Balanced 100.00": 0.0}
-    assert len(fig["series"]) == 3
-
-
-def test_bars_in_the_strike_frame_keep_their_strike_axis():
-    fig = gamma.bar_figure(SIDED, 100.0)
-    assert fig["xAxis"]["title"]["text"] == "Strike"
-    assert fig["xAxis"]["labels"]["format"] == "{value:.2f}"
-    assert sorted(p["x"] for s in fig["series"][:2] for p in s["data"]) == [
-        99.0, 100.0, 101.0, 102.0]
-
-
 def test_heat_yrange_is_one_range_for_both_panels():
     strikes = [float(k) for k in range(90, 111)]
     # The bars' window (padded 4%), with the spot path (padded 1%):
-    # 88.98 … 111.02, widened to the strike ladder.
+    # 88.98 … 111.02, widened to the strike ladder and half a row past it.
     lo, hi = gamma.heat_yrange(strikes, 100.0, [98.0, 104.0], "strike", 3)
-    assert lo == 88.0 and hi == pytest.approx(112.0)
-    # The spot frame: three strikes each side; the axis pads the half row itself.
+    assert (lo, hi) == (87.5, 112.5)
+    # The spot frame: three strikes each side, and the half row.
     lo, hi = gamma.heat_yrange(strikes, 100.0, [98.0, 104.0], "spot", 3)
-    assert lo == -3.0 and hi == pytest.approx(3.0)
+    assert (lo, hi) == (-3.5, 3.5)
     # A 5-wide ladder: three strikes tall is 15 points.
     wide = [float(k) for k in range(5700, 5905, 5)]
     lo, hi = gamma.heat_yrange(wide, 5800.0, [], "spot", 3)
-    assert lo == -15.0 and hi == pytest.approx(15.0)
+    assert (lo, hi) == (-17.5, 17.5)
 
 
 def test_heat_yrange_sits_on_the_ladder_the_heatmap_draws():
-    """Off the strike ladder the heatmap's picture draws a strike up to a row
-    from its place on the axis, and can drop one entirely (2026-10-14). The
-    range follows the price path and the 4% pad, then snaps to the finest gap."""
+    """The range follows the price path and the 4% pad, then ends half a row past
+    a strike of the finest gap, so every row drawn is whole."""
     strikes = [5900.0 + 5 * k for k in range(31)]
     lo, hi = gamma.heat_yrange(strikes, 5975.0, [5968.3, 6061.7], "strike", 20)
-    assert (lo - 5900.0) % 5.0 == 0.0
-    assert round(hi - 5900.0, 3) % 5.0 == 0.0
+    assert (lo - 5900.0) % 5.0 == (hi - 5900.0) % 5.0 == 2.5
     assert lo <= 5894.0 and hi >= 6061.7
     # A mixed ladder ($NDX: 5-wide by the money among 10-wide) snaps to the 5s,
     # the step uniform_strike_grid fills the heatmap's rows to.
     ndx = [20000.0, 20010.0, 20015.0, 20020.0, 20030.0]
     lo, hi = gamma.heat_yrange(ndx, 20015.0, [], "strike", 20)
-    assert lo % 5.0 == 0.0 and round(hi, 3) % 5.0 == 0.0
-
-
-def test_every_heatmap_cell_is_painted_in_its_own_place():
-    """End to end: the page's range into the figure, then the bundled
-    Highcharts raster's own arithmetic (test_gamma_heat mirrors it line for
-    line) over every point the figure emits. Each lands in its own canvas pixel,
-    no two share one, and the pixel's middle is the point's place on the axes,
-    which is where the contour lines are drawn."""
-    import math
-    strikes = [5900.0 + 5 * k for k in range(31)]
-    rows = [(f"09:{c:02d}", 5975.0, None, None, None, 0,
-             {s: {"net": (s - 5975.0) * (c + 1)} for s in strikes}) for c in range(40)]
-    yr = gamma.heat_yrange(strikes, 5975.0, [5968.3, 6012.4], "strike", 20)
-    fig = gamma.heatmap_figure(rows, "GEX", yrange=yr)
-    lo, hi = fig["yAxis"]["min"], fig["yAxis"]["max"]
-    x0, x1 = fig["xAxis"]["min"], fig["xAxis"]["max"]
-    heat = fig["series"][0]
-    rowsize = heat["rowsize"]
-    d, span = hi - lo, x1 - x0
-    c, v = round(d / rowsize / 8 * 8), round(span / 1 / 8 * 8)
-    seen = set()
-    for x, y, _value in heat["data"]:
-        row = math.floor(c - c / d * (y - lo))
-        col = math.ceil(v / span * (x - x0))
-        assert (row, col) not in seen
-        seen.add((row, col))
-        assert hi + rowsize / 2 - (row + 0.5) * (d + rowsize) / (c + 1) == pytest.approx(y)
-        assert x0 - 0.5 + (col + 0.5) * (span + 1) / (v + 1) == pytest.approx(x)
+    assert lo % 5.0 == hi % 5.0 == 2.5
 
 
 def _change_rows():
@@ -3767,106 +2700,6 @@ def _change_rows():
              {100.0: cell(15.0, -5.0), 101.0: cell(5.0, -5.0), 102.0: cell(3.0, -1.0)},
              {100.0: cell(20.0, -5.0), 101.0: cell(5.0, -5.0), 102.0: cell(4.0, -1.0)}]
     return [(60 * i, 100.0, None, None, None, 0, g) for i, g in enumerate(grids)]
-
-
-def _cells(fig):
-    return {(p[0], p[1]): p[2] for p in fig["series"][0]["data"]}
-
-
-def test_the_level_is_the_chart_it_always_was():
-    rows = _change_rows()
-    assert (gamma.heatmap_figure(rows, "GEX", yrange=[95.0, 105.0])
-            == gamma.heatmap_figure(rows, "GEX", yrange=[95.0, 105.0], show="level",
-                                    change_window_min=30))
-    data = {"spot": 100.0, "gex": rows[-1][6]}
-    assert gamma.bar_figure(data, 100.0) == gamma.bar_figure(
-        data, 100.0, show="level", change_window_min=30, basis=rows[0][6])
-
-
-def test_heatmap_change_since_open():
-    fig = gamma.heatmap_figure(_change_rows(), "GEX", yrange=[95.0, 105.0], show="open")
-    # Net at 100 runs 6, 8, 10, 15. Strike 102 has no reading at the open, so its
-    # cells are gaps, never drawn as a change from zero.
-    assert _cells(fig) == {(0, 100.0): 0.0, (1, 100.0): 2.0, (2, 100.0): 4.0,
-                           (3, 100.0): 9.0}
-    assert fig["title"]["text"] == "Gamma intraday (strike × time) · change since open"
-    assert "net change {point.value" in fig["series"][0]["tooltip"]["pointFormat"]
-    assert len(fig["series"]) == 11
-
-
-def test_heatmap_change_over_a_window():
-    fig = gamma.heatmap_figure(_change_rows(), "GEX", yrange=[95.0, 105.0],
-                               show="window", change_window_min=1)
-    # Each cell less the same strike one minute earlier; the first column has
-    # nothing behind it, and 102 has a basis only in the last column.
-    assert _cells(fig) == {(1, 100.0): 2.0, (2, 100.0): 2.0, (3, 100.0): 5.0,
-                           (3, 102.0): 1.0}
-    assert fig["title"]["text"].endswith("· change over 1 min")
-
-
-def test_heatmap_change_of_another_value_names_both():
-    fig = gamma.heatmap_figure(_change_rows(), "GEX", yrange=[95.0, 105.0],
-                               mode="call", show="open")
-    assert _cells(fig)[(3, 100.0)] == 10.0                       # calls 10 -> 20
-    assert fig["title"]["text"].endswith("· Calls · change since open")
-
-
-def test_a_change_uses_the_values_own_lock():
-    """One legend for the level and its change: a change cell as bright as a
-    wall is as large as a wall."""
-    fig = gamma.heatmap_figure(_change_rows(), "GEX", yrange=[95.0, 105.0],
-                               show="open", scale="locked", lock=_LOCK)
-    assert fig["colorAxis"]["max"] == _LOCK["net"]
-
-
-def test_a_change_in_the_spot_frame_is_taken_per_strike_first():
-    """Strike 100 gained 9 since the open; from spot (100, flat) that is offset 0."""
-    fig = gamma.heatmap_figure(_change_rows(), "GEX", yrange=[-1.5, 1.5], show="open",
-                               frame="spot", half=1)
-    assert _cells(fig)[(3, 0.0)] == 9.0
-    assert len(fig["series"]) == 11
-
-
-def test_heatmap_change_does_not_write_to_its_rows():
-    rows = _change_rows()
-    before = json.dumps(rows, sort_keys=True)
-    for show in ("open", "window"):
-        gamma.heatmap_figure(rows, "GEX", yrange=[95.0, 105.0], show=show,
-                             change_window_min=1)
-    assert json.dumps(rows, sort_keys=True) == before
-
-
-def test_bars_show_the_change_the_heatmaps_last_column_shows():
-    rows = _change_rows()
-    data = {"spot": 100.0, "gex": rows[-1][6]}
-    fig = gamma.bar_figure(data, 100.0, show="open", basis=rows[0][6])
-    pos, neg, projected = fig["series"]
-    # 100: 15 - 6 = +9. 101: 0 - 0 = 0. 102: nothing at the open, so no bar.
-    assert [(p["x"], p["y"]) for p in pos["data"]] == [(100.0, 9.0), (101.0, 0.0)]
-    assert neg["data"] == [] and projected["data"] == []
-    assert fig["title"]["text"] == "Gamma by strike · change since open"
-    assert "change" in pos["data"][0]["custom"]["hover"]
-    heat = gamma.heatmap_figure(rows, "GEX", yrange=[95.0, 105.0], show="open")
-    assert _cells(heat)[(3, 100.0)] == pos["data"][0]["y"]
-
-
-def test_size_bars_in_a_change_are_the_change_of_each_side():
-    rows = _change_rows()
-    data = {"spot": 100.0, "gex": rows[-1][6]}
-    fig = gamma.bar_figure(data, 100.0, mode="size", show="open", basis=rows[0][6])
-    calls, puts, _ = fig["series"]
-    assert [(p["x"], p["y"]) for p in calls["data"]] == [(100.0, 10.0), (101.0, 0.0)]
-    assert [(p["x"], p["y"]) for p in puts["data"]] == [(100.0, -1.0), (101.0, 0.0)]
-    assert len(fig["series"]) == 3
-
-
-def test_bars_with_no_basis_yet_draw_nothing_rather_than_the_level():
-    """The first minutes of "change over 30 min": nothing is old enough."""
-    rows = _change_rows()
-    data = {"spot": 100.0, "gex": rows[-1][6]}
-    fig = gamma.bar_figure(data, 100.0, show="window", change_window_min=30, basis=None)
-    assert [s["data"] for s in fig["series"]] == [[], [], []]
-    assert fig["title"]["text"] == "Gamma by strike · change over 30 min"
 
 
 class _FakeEl:
@@ -3922,9 +2755,10 @@ def test_both_builders_take_everything_read_returns_in_a_change_view():
     heat = _heat_controls("net", "adaptive", "strike", "open")
     data = {"spot": 100.0, "gex": rows[-1][6]}
     hk = heat.read(data["gex"], rows, [100.0, 101.0, 102.0], {})
-    bars = gamma.bar_figure(data, 100.0, basis=heat.basis(rows), **hk)
-    fig = gamma.heatmap_figure(rows, "GEX", yrange=[95.0, 105.0], **hk)
-    assert bars["series"][0]["data"][0]["y"] == _cells(fig)[(3, 100.0)] == 9.0
+    bars = gamma_plot.bar_figure(data, 100.0, basis=heat.basis(rows), **hk)["data"][0]
+    cells = gamma_plot.heatmap_figure(rows, "GEX", yrange=[95.0, 105.0], **hk)["data"][0]
+    assert dict(zip(bars["y"], bars["x"]))[100.0] == 9.0
+    assert cells["z"][cells["y"].index(100.0)][3] == 9.0
 
 
 def test_the_show_picker_is_shown_with_the_others():
@@ -3967,9 +2801,10 @@ def test_heat_controls_read_gives_both_builders_their_keywords():
     hk = heat.read(SIDED["gex"], rows, [99.0, 100.0, 101.0, 102.0], {"scale_lock": _LOCK})
     assert hk == {"mode": "size", "balanced": [100.0], "scale": "locked", "lock": _LOCK,
                   **_STRIKE_FRAME}
-    bars = gamma.bar_figure(SIDED, 100.0, **hk)                # both accept them
-    heat_fig = gamma.heatmap_figure(rows, "GEX", yrange=[95.0, 105.0], **hk)
-    assert heat_fig["colorAxis"]["max"] == 200.0 and bars["yAxis"]["softMax"] == 77.0
+    bars = gamma_plot.bar_figure(SIDED, 100.0, **hk)                # both accept them
+    heat_fig = gamma_plot.heatmap_figure(rows, "GEX", yrange=[95.0, 105.0], **hk)
+    assert heat_fig["data"][0]["zmax"] == 200.0
+    assert bars["layout"]["xaxis"]["range"][1] == 77.0
 
 
 def test_heat_controls_read_without_a_lock_in_the_entry():
@@ -4069,10 +2904,9 @@ def test_both_builders_take_everything_read_returns_in_the_spot_frame():
     hk = heat.read(SIDED["gex"], _frame_rows(), [99.0, 100.0, 101.0], {"scale_lock": _LOCK})
     yr = gamma.heat_yrange([99.0, 100.0, 101.0], 100.0, [100.0, 102.0],
                            hk["frame"], hk["half"])
-    bars = gamma.bar_figure(SIDED, 100.0, yrange=yr, **hk)
-    fig = gamma.heatmap_figure(_frame_rows(), "GEX", yrange=yr, **hk)
-    assert bars["xAxis"]["min"] == fig["yAxis"]["min"] == -10.0
-    assert bars["xAxis"]["max"] == fig["yAxis"]["max"] == pytest.approx(10.0)
+    bars = gamma_plot.bar_figure(SIDED, 100.0, yrange=yr, **hk)
+    fig = gamma_plot.heatmap_figure(_frame_rows(), "GEX", yrange=yr, **hk)
+    assert bars["layout"]["yaxis"]["range"] == fig["layout"]["yaxis"]["range"] == [-10.5, 10.5]
 
 
 def test_the_spot_frame_hides_the_spot_overlay_pickers():
@@ -4113,235 +2947,9 @@ def test_the_heat_scale_is_a_stored_setting_that_defaults_to_locked():
     assert app_settings.DEFAULTS["gamma_heat_scale"] == "locked"
 
 
-def test_a_mark_that_is_not_a_number_is_skipped_on_the_heatmap():
-    heat = gamma.heatmap_figure(_sided_rows(), "GEX", yrange=[95.0, 105.0],
-                                balanced=[None, "x", True, 100.0])
-    assert [pl["value"] for pl in _balanced_lines(heat["yAxis"]["plotLines"])] == [100.0]
-
-
-# ── contour lines on the heatmap ─────────────────────────────────────────────
-# Two series, always present (the series count is fixed for the in-place
-# update) and empty unless the Contours switch is on.
-
-_CONTOUR_NAMES = ("Contours above zero", "Contours below zero")
-_CONTOUR_CFG = {"steps": 2, "min_columns": 0, "max_points": 5000}
-# A locked scale of 10, so the levels are exactly 5 and 10 whatever the cells.
-_CONTOUR_LOCK = {"minutes": 1, "net": 10.0, "call": 10.0, "put": 10.0, "size": 10.0}
-
-
-def _band_rows():
-    """Four minutes: strike 100 holds +10, strike 98 holds -10, the rest 0.1."""
-    cells = {96.0: 0.1, 97.0: 0.1, 98.0: -10.0, 99.0: 0.1, 100.0: 10.0,
-             101.0: 0.1, 102.0: 0.1}
-    # Every strike holds a little of each side, so no row is all-zero in any
-    # value (an all-zero row is not drawn, and a line needs two rows).
-    grid = {k: {"call": max(v, 0.0) + 0.05, "put": min(v, 0.0) - 0.05, "net": v}
-            for k, v in cells.items()}
-    return [(60 * i, 99.0, None, None, None, 0, dict(grid)) for i in range(4)]
-
-
-def _contour_series(fig):
-    by_name = {s["name"]: s for s in fig["series"]}
-    return [by_name[n] for n in _CONTOUR_NAMES]
-
-
-def _contour_ys(series):
-    return [p[1] for p in series["data"] if p[1] is not None]
-
-
-def test_the_contour_series_exist_and_are_empty_with_the_switch_off():
-    fig = gamma.heatmap_figure(_band_rows(), "GEX", yrange=[95.0, 103.0])
-    above, below = _contour_series(fig)
-    assert above["data"] == [] and below["data"] == []
-    assert [s["name"] for s in fig["series"][-2:]] == list(_CONTOUR_NAMES)
-
-
-def test_contours_outline_the_bands_they_belong_to():
-    fig = gamma.heatmap_figure(_band_rows(), "GEX", yrange=[95.0, 103.0],
-                               scale="locked", lock=_CONTOUR_LOCK,
-                               contours=_CONTOUR_CFG)
-    above, below = _contour_series(fig)
-    # The +10 band sits on strike 100, the -10 band on strike 98.
-    assert _contour_ys(above) and all(99.0 < y < 101.0 for y in _contour_ys(above))
-    assert _contour_ys(below) and all(97.0 < y < 99.0 for y in _contour_ys(below))
-    assert any(p[1] is None for p in above["data"])            # lines are broken apart
-    assert len(fig["series"]) == 11
-
-
-def test_a_contour_series_is_a_plain_line_the_colour_scale_does_not_touch():
-    fig = gamma.heatmap_figure(_band_rows(), "GEX", yrange=[95.0, 103.0],
-                               scale="locked", lock=_CONTOUR_LOCK,
-                               contours=_CONTOUR_CFG)
-    for series, color in zip(_contour_series(fig),
-                             (gamma.CONTOUR_ABOVE_COLOR, gamma.CONTOUR_BELOW_COLOR)):
-        # scatter, not line: a contour doubles back in time, and a line series
-        # needs its x values in order.
-        assert series["type"] == "scatter" and series["lineWidth"] >= 1
-        assert series["marker"] == {"enabled": False}
-        assert series["colorAxis"] is False and series["color"] == color
-        assert series["enableMouseTracking"] is False
-
-
-def test_contours_are_drawn_from_the_grid_as_it_is_shown():
-    """Measured from spot, every column holds 5 + offset: the level-4 line is a
-    flat line one strike under price, and the level -4 line is off the frame."""
-    lock = dict(_CONTOUR_LOCK, net=4.0)
-    fig = gamma.heatmap_figure(_frame_rows(), "GEX", yrange=_FRAME_YR,
-                               scale="locked", lock=lock,
-                               contours=dict(_CONTOUR_CFG, steps=1), **_FRAME)
-    above, below = _contour_series(fig)
-    assert _contour_ys(above) and all(y == pytest.approx(-1.0) for y in _contour_ys(above))
-    assert below["data"] == []
-
-
-def test_contours_follow_the_value_being_drawn():
-    """Puts are all at or below zero, so they have no line above it."""
-    fig = gamma.heatmap_figure(_band_rows(), "GEX", yrange=[95.0, 103.0], mode="put",
-                               scale="locked", lock=_CONTOUR_LOCK,
-                               contours=_CONTOUR_CFG)
-    above, below = _contour_series(fig)
-    assert above["data"] == [] and _contour_ys(below)
-
-
-def test_no_contours_without_a_colour_scale():
-    fig = gamma.heatmap_figure([], "GEX", contours=_CONTOUR_CFG)
-    assert all(s["data"] == [] for s in _contour_series(fig))
-
-
-def test_contours_are_drawn_fresh_on_every_repaint_never_merged_into_the_old_ones():
-    """Reported by the user twice on 2026-10-10: the lines came out joined by
-    long straight strokes. Updated in place, Highcharts matches a series' old
-    and new points BY X and appends the rest, and a contour is drawn in the
-    order of its points. A series whose ``pointStart`` changed is rebuilt
-    instead (``Series.update``), so each contour series carries a number there
-    that is new on EVERY build of the figure.
-
-    Every build, not only a build whose lines changed: the first fix stamped
-    the points, and a repaint with the SAME lines (a new array, the same
-    stamp) was still merged, because a contour's points repeat their x."""
-    def build(mode="net"):
-        fig = gamma.heatmap_figure(_band_rows(), "GEX", yrange=[95.0, 103.0],
-                                   mode=mode, scale="locked", lock=_CONTOUR_LOCK,
-                                   contours=_CONTOUR_CFG)
-        return [(s["pointStart"], s["data"]) for s in _contour_series(fig)]
-
-    first, same_lines, other_lines = build(), build(), build("size")
-    seen = []
-    for (a, a_data), (b, b_data), (c, _c_data) in zip(first, same_lines, other_lines):
-        assert a_data == b_data and a_data                # the same lines...
-        assert isinstance(a, int) and 0 < a < b < c       # ...and a new number
-        seen += [a, b, c]
-    assert len(set(seen)) == len(seen)                    # never one shared by two
-    # No lines, nothing to rebuild: the switch off, a sign with no lines, or a
-    # view with no scale.
-    off = gamma.heatmap_figure(_band_rows(), "GEX", yrange=[95.0, 103.0])
-    assert [s["pointStart"] for s in _contour_series(off)] == [0, 0]
-    above, below = build("put")
-    assert above == (0, []) and below[0] > 0
-
-
 # ── smoothing the heat map's values ──────────────────────────────────────────
 # Asked for by the user 2026-10-11. The arithmetic is gamma_heat's own suite;
 # these pin where it sits in the figure and how the controls hand it over.
-
-_SMOOTH = {"minutes": 2.0, "strikes": 0.0}
-
-
-def _striped_rows(minutes=16):
-    """Strike 100 reads 12, 0, 12, 0 … from one minute to the next; 98 and 102
-    hold steady. Drawn raw, strike 100 is a row of stripes."""
-    rows = []
-    for i in range(minutes):
-        cells = {98.0: -6.0, 100.0: 12.0 if i % 2 == 0 else 0.0001, 102.0: 4.0}
-        grid = {k: {"call": max(v, 0.0) + 0.05, "put": min(v, 0.0) - 0.05, "net": v}
-                for k, v in cells.items()}
-        rows.append((60 * i, 100.0, None, None, None, 0, grid))
-    return rows
-
-
-def _heat_cells(fig, strike):
-    heat = next(s for s in fig["series"] if s["type"] == "heatmap")
-    return [v for _x, y, v in sorted(p for p in heat["data"] if p[1] == strike)]
-
-
-def test_smoothing_averages_the_cells_the_heat_map_draws():
-    raw = gamma.heatmap_figure(_striped_rows(), "GEX", yrange=[97.0, 103.0])
-    smooth = gamma.heatmap_figure(_striped_rows(), "GEX", yrange=[97.0, 103.0],
-                                  smooth=_SMOOTH)
-    stripes, evened = _heat_cells(raw, 100.0), _heat_cells(smooth, 100.0)
-    assert max(stripes) - min(stripes) > 11.0
-    middle = evened[4:12]
-    assert max(middle) - min(middle) < 1.0
-    assert sum(middle) / len(middle) == pytest.approx(6.0, abs=0.3)
-    # A steady strike is the same either way.
-    assert _heat_cells(smooth, 102.0) == pytest.approx(_heat_cells(raw, 102.0))
-    assert len(smooth["series"]) == len(raw["series"])
-
-
-def test_no_smoothing_is_the_figure_the_page_always_drew():
-    plain = gamma.heatmap_figure(_striped_rows(), "GEX", yrange=[97.0, 103.0])
-    assert gamma.heatmap_figure(_striped_rows(), "GEX", yrange=[97.0, 103.0],
-                                smooth=None) == plain
-
-
-def test_a_smoothed_cell_says_so_when_it_is_read():
-    """Press and hold gives the cell's number. Smoothed, it is not the reading
-    that was stored, and the tooltip must not pass it off as one."""
-    def tip(**kw):
-        fig = gamma.heatmap_figure(_striped_rows(), "GEX", yrange=[97.0, 103.0], **kw)
-        return next(s for s in fig["series"] if s["type"] == "heatmap")[
-            "tooltip"]["pointFormat"]
-    assert "smoothed" not in tip()
-    assert tip(smooth=_SMOOTH).endswith("(smoothed)")
-    assert tip(smooth=_SMOOTH, scale="share").endswith("(smoothed)")
-
-
-def test_the_contours_are_traced_from_the_smoothed_cells():
-    lock = {"minutes": 1, "net": 8.0, "call": 8.0, "put": 8.0, "size": 8.0}
-    cfg = {"steps": 1, "min_columns": 0, "max_points": 5000}
-
-    def above(**kw):
-        fig = gamma.heatmap_figure(_striped_rows(), "GEX", yrange=[97.0, 103.0],
-                                   scale="locked", lock=lock, contours=cfg, **kw)
-        return _contour_series(fig)[0]["data"]
-    # Raw, every other minute of strike 100 is over the level of 8: a comb of
-    # specks. Smoothed to about 6 it is under it everywhere, so no line at all.
-    assert above() and not above(smooth=_SMOOTH)
-
-
-def test_each_column_still_shares_out_to_a_whole_when_smoothed():
-    """Smoothing comes BEFORE the share is taken, so Share of column keeps its
-    meaning: the cells of one minute add up to 100%."""
-    fig = gamma.heatmap_figure(_striped_rows(), "GEX", yrange=[97.0, 103.0],
-                               scale="share", smooth={"minutes": 2.0, "strikes": 0.6})
-    heat = next(s for s in fig["series"] if s["type"] == "heatmap")
-    for xi in range(16):
-        column = [abs(v) for x, _y, v in heat["data"] if x == xi]
-        assert sum(column) == pytest.approx(100.0)
-
-
-def test_smoothing_runs_across_now():
-    """The operator's decision (2026-10-23 design): a smoothed collected column
-    beside an unsmoothed projected one draws a step in the colours and the lines,
-    so the whole session is smoothed as one picture."""
-    band = {"ts": [960, 1020], "spot": 100.0, "cone": {},
-            "call": {"98.0": [1.0, 9.0], "100.0": [40.0, 40.0], "102.0": [5.0, 5.0]},
-            "put": {"98.0": [0.0, 0.0], "100.0": [0.0, 0.0], "102.0": [0.0, 0.0]}}
-
-    def cells(**kw):
-        fig = gamma.heatmap_figure(_striped_rows(), "GEX", yrange=[97.0, 103.0],
-                                   forward=band, **kw)
-        heat = next(s for s in fig["series"] if s["type"] == "heatmap")
-        return {(x, y): v for x, y, v in heat["data"]}
-    raw, smoothed = cells(), cells(smooth={"minutes": 3.0, "strikes": 1.0})
-    assert raw[(16, 100.0)] == 40.0
-    assert smoothed[(16, 100.0)] < 40.0              # the first projected minute is smoothed
-    assert smoothed[(15, 100.0)] > raw[(15, 100.0)]  # and pulls the last collected one up
-
-
-def test_the_bars_take_the_smooth_keyword_and_ignore_it():
-    assert (gamma.bar_figure(SIDED, 100.0, smooth=_SMOOTH)
-            == gamma.bar_figure(SIDED, 100.0))
 
 
 def test_heat_controls_hand_over_the_smoothing_for_the_strength_chosen(monkeypatch):
@@ -4376,12 +2984,7 @@ def test_the_page_starts_at_medium_smoothing():
     assert "medium" in gamma._heat.SMOOTHS
     source = inspect.getsource(gamma.HeatControls.__init__)
     assert '_heat_setting("gamma_heat_smooth", _heat.SMOOTHS, "medium")' in source
-    assert inspect.signature(gamma.heatmap_figure).parameters["smooth"].default is None
-
-
-def test_the_bars_take_the_contour_keyword_and_ignore_it():
-    assert (gamma.bar_figure(SIDED, 100.0, contours=_CONTOUR_CFG)
-            == gamma.bar_figure(SIDED, 100.0))
+    assert inspect.signature(gamma_plot.heatmap_figure).parameters["smooth"].default is None
 
 
 def test_heat_controls_read_hands_over_the_contour_settings_only_when_on(monkeypatch):
@@ -4421,10 +3024,6 @@ _WELL_SNAP = {"symbol": "TEST", "spot": 103.0, "views": {"GEX": {
         "105.0": {"net": 2.0}, "110.0": {"net": -6.0}}}}}}
 
 
-def _well_series(fig):
-    return {s["name"]: s for s in fig["series"]}
-
-
 def test_view_data_gives_the_builders_float_strike_keys():
     entry = {"data": {"spot": 5.0, "strike_count": 2,
                       "gex": {"100.0": {"net": 1.0}},
@@ -4456,118 +3055,19 @@ def test_well_points_take_their_height_scale_from_config(monkeypatch):
     assert gamma.well_points(WELL, 103.0)[0] == (90.0, 2.0, -4.0)     # sqrt(4)
     monkeypatch.setattr(gamma._heat_cfg, "well_height", lambda: "linear")
     assert gamma.well_points(WELL, 103.0)[0] == (90.0, 4.0, -4.0)
-    # The title says so when the height is not in proportion.
-    monkeypatch.setattr(gamma._heat_cfg, "well_height", lambda: "root")
-    title = gamma.well_figure(gamma.well_points(WELL, 103.0), 103.0)["title"]["text"]
-    assert "square-root height" in title
-    monkeypatch.setattr(gamma._heat_cfg, "well_height", lambda: "linear")
-    title = gamma.well_figure(gamma.well_points(WELL, 103.0), 103.0)["title"]["text"]
-    assert "square-root" not in title
-
-
-def test_well_figure_draws_the_ground_the_ball_and_the_low_point(linear_well):
-    fig = gamma.well_figure(gamma.well_points(WELL, 103.0), 103.0, flip=96.0)
-    assert [s["name"] for s in fig["series"]] == ["Ground", "Price", "Low point"]
-    by = _well_series(fig)
-    assert [(p["x"], p["y"], p["g"]) for p in by["Ground"]["data"]] == [
-        (90.0, 4.0, -4.0), (95.0, 0.0, 0.0), (100.0, -10.0, 10.0),
-        (105.0, -2.0, 2.0), (110.0, 6.0, -6.0)]
-    (ball,) = by["Price"]["data"]
-    assert ball["x"] == 103.0 and ball["y"] == pytest.approx(-5.2)
-    assert ball["tag"].endswith("100.00") and ball["tag"][0] == chr(0x2190)
-    assert by["Low point"]["data"] == [[100.0, -10.0]]
-
-
-def test_the_ground_is_coloured_by_which_side_of_zero_it_is():
-    """Below the zero line is positive gamma (the valley colour), above it
-    negative: one series, split by a zone at zero."""
-    ground = _well_series(gamma.well_figure(gamma.well_points(WELL, 103.0), 103.0))["Ground"]
-    assert ground["zoneAxis"] == "y"
-    below, above = ground["zones"]
-    assert below["value"] == 0 and below["color"] == gamma.POS_COLOR
-    assert "value" not in above and above["color"] == gamma.NEG_COLOR
-    # Shaded between the ground and the zero line only: a colour is a sign.
-    assert ground["threshold"] == 0
-
-
-def test_well_figure_marks_zero_gamma_and_the_flip():
-    fig = gamma.well_figure(gamma.well_points(WELL, 103.0), 103.0, flip=96.0)
-    assert [pl["value"] for pl in fig["yAxis"]["plotLines"]] == [0]
-    assert [pl["value"] for pl in fig["xAxis"]["plotLines"]] == [96.0]
-    # A flip off the ground, or none, draws no line.
-    for flip in (None, 500.0, "x"):
-        fig = gamma.well_figure(gamma.well_points(WELL, 103.0), 103.0, flip=flip)
-        assert fig["xAxis"]["plotLines"] == []
-
-
-def test_well_figure_at_the_low_point_has_no_arrow_and_no_second_marker():
-    by = _well_series(gamma.well_figure(gamma.well_points(WELL, 100.0), 100.0))
-    assert by["Price"]["data"][0]["tag"] == ""
-    assert by["Low point"]["data"] == []
-
-
-def test_well_figure_always_holds_three_series():
-    """The panel updates in place, so the count must not change with the data."""
-    for points, spot in (([], None), (gamma.well_points(WELL, 103.0), 500.0)):
-        fig = gamma.well_figure(points, spot)
-        assert len(fig["series"]) == 3
-        by = _well_series(fig)
-        assert by["Price"]["data"] == [] and by["Low point"]["data"] == []
-
-
-# ── one strike axis for the panels under the charts ──────────────────────────
-# Asked for by the user 2026-10-10: with the well and the ridge plot both on,
-# a price sat at a different place in each. They are stacked, so the same
-# strike must be at the same horizontal position in both.
-
-def _strike_frame(fig):
-    """Everything that decides where a strike lands across a panel."""
-    x = fig["xAxis"]
-    return (fig["chart"]["marginLeft"], fig["chart"]["marginRight"], x["min"], x["max"],
-            x["startOnTick"], x["endOnTick"], x["minPadding"], x["maxPadding"])
-
-
-def test_the_well_and_the_ridge_plot_put_a_strike_in_the_same_place():
-    points = gamma.well_points(WELL, 103.0)                  # strikes 90 … 110
-    well = gamma.well_figure(points, 103.0)
-    ridges, mode = gamma.ridge_model(_ridge_rows(), "net", 90.0, 110.0)
-    ridge = gamma.ridge_figure(ridges, "GEX", mode, window=(90.0, 110.0))
-    assert _strike_frame(well) == _strike_frame(ridge)
-    left, right, lo, hi, on_tick_lo, on_tick_hi, pad_lo, pad_hi = _strike_frame(well)
-    # The axis is the window exactly: not rounded out to a tick, not padded.
-    assert (lo, hi) == (90.0, 110.0)
-    assert (on_tick_lo, on_tick_hi, pad_lo, pad_hi) == (False, False, 0, 0)
-    assert left > 0 and right > 0                            # fixed, not automatic
-
-
-def test_the_ridge_axis_is_the_window_even_when_no_ridge_reaches_its_edges():
-    """The published history is cropped around price as it was, so a ridge can
-    stop short of the window's edge. The axis is the window all the same."""
-    ridges, mode = gamma.ridge_model(_ridge_rows(), "net", 90.0, 110.0)
-    assert {p[0] for r in ridges for p in r["points"]} == {95.0, 100.0, 105.0}
-    x = gamma.ridge_figure(ridges, "GEX", mode, window=(90.0, 110.0))["xAxis"]
-    assert (x["min"], x["max"]) == (90.0, 110.0)
-
-
-def test_a_panel_with_no_window_lets_the_axis_fit_itself():
-    """The keys are always there, so an in-place update clears an old window."""
-    for fig in (gamma.well_figure([], None), gamma.ridge_figure([])):
-        assert fig["xAxis"]["min"] is None and fig["xAxis"]["max"] is None
-    assert _strike_frame(gamma.well_figure([], None))[:2] == _strike_frame(
-        gamma.ridge_figure([]))[:2]
 
 
 def test_the_ridge_panel_hands_the_figure_the_bars_window():
     panel = _ridge_panel(on=True)
     panel.paint("GEX", _RIDGE_SNAP, {"GEX": _ridge_rows()}, "net")
-    x = panel.plot.options["xAxis"]
-    assert (x["min"], x["max"]) == (95.0, 105.0)             # _RIDGE_SNAP's strikes
+    x = panel.plot.figure["layout"]["xaxis"]
+    assert x["range"] == [95.0, 105.0]                       # _RIDGE_SNAP's strikes
 
 
 class _WellEl:
     """Stands in for the well's switch, chart and caption."""
     def __init__(self, value=None):
-        self.value, self.visible, self.text, self.options = value, None, None, None
+        self.value, self.visible, self.text, self.figure = value, None, None, None
 
     def set_visibility(self, on):
         self.visible = on
@@ -4575,15 +3075,13 @@ class _WellEl:
     def set_text(self, text):
         self.text = text
 
-    def update(self):
-        pass
+    def update_figure(self, figure):
+        self.figure = figure
 
 
 def _well_panel(on=True):
     well = gamma.WellPanel.__new__(gamma.WellPanel)
     well.switch, well.plot, well.note = _WellEl(on), _WellEl(), _WellEl()
-    well.reflowed = 0
-    well._reflow = lambda: setattr(well, "reflowed", well.reflowed + 1)
     return well
 
 
@@ -4591,12 +3089,11 @@ def test_the_well_draws_on_gamma_when_its_switch_is_on():
     well = _well_panel(on=True)
     well.paint("GEX", _WELL_SNAP)
     assert well.switch.visible is True and well.plot.visible is True
-    assert well.note.visible is True and well.reflowed == 1
-    assert [s["name"] for s in well.plot.options["series"]] == [
-        "Ground", "Price", "Low point"]
+    assert well.note.visible is True
+    assert [t["name"] for t in well.plot.figure["data"]][-2:] == ["Low point", "Price"]
     assert "positive gamma" in well.note.text and "100.00" in well.note.text
     # The flip the service published, on the strike axis.
-    assert [pl["value"] for pl in well.plot.options["xAxis"]["plotLines"]] == [96.0]
+    assert 96.0 in [s["x0"] for s in well.plot.figure["layout"]["shapes"]]
 
 
 def test_the_well_is_hidden_until_its_switch_is_on():
@@ -4604,7 +3101,7 @@ def test_the_well_is_hidden_until_its_switch_is_on():
     well.paint("GEX", _WELL_SNAP)
     assert well.switch.visible is True                 # the switch is still offered
     assert well.plot.visible is False and well.note.visible is False
-    assert well.plot.options is None and well.reflowed == 0
+    assert well.plot.figure is None
 
 
 @pytest.mark.parametrize("view", ["Charm", "DEX", "Vanna", "Flow", "Net Prem",
@@ -4637,8 +3134,7 @@ def test_the_well_says_so_when_there_is_no_gamma_to_draw():
     assert well.plot.visible is True
     assert well.note.text == ("Net gamma is zero at every strike shown, so there "
                               "is no ground to draw.")
-    by = _well_series(well.plot.options)
-    assert by["Price"]["data"] == [] and by["Low point"]["data"] == []
+    assert not {"Price", "Low point"} & {t["name"] for t in well.plot.figure["data"]}
 
 
 def test_the_well_is_off_until_asked_for():
@@ -4680,6 +3176,14 @@ def test_under_charts_hands_each_panel_what_it_needs():
     assert under.ridge.calls == ["mount", ("paint", ("GEX", {"s": 1}, {"GEX": []}, "size"))]
 
 
+def test_under_charts_hands_both_panels_the_narrow_layout():
+    under = gamma.UnderCharts.__new__(gamma.UnderCharts)
+    under.well, under.ridge = _Panel(), _Panel()
+    fit = gamma.NarrowFit.__new__(gamma.NarrowFit)
+    assert under.fitted(fit) is fit
+    assert under.well.fit == under.ridge.fit == fit.other
+
+
 # ── the ridge plot ───────────────────────────────────────────────────────────
 # One by-strike profile every so many minutes, stacked front to back. The
 # arithmetic is gamma_ridge's own suite; these pin the figure and the panel.
@@ -4701,10 +3205,6 @@ def _ridge_rows(minutes=65, sided=True):
 _RIDGE_SNAP = {"symbol": "TEST", "spot": 100.5, "views": {"GEX": {"data": {
     "spot": 100.5, "gex": {"95.0": {"net": -5.0}, "100.0": {"net": 74.0},
                            "105.0": {"net": 2.0}}}}}}
-
-
-def _ridge_series(fig):
-    return [s for s in fig["series"] if s["type"] == "arearange"]
 
 
 def test_ridge_model_draws_a_profile_each_half_hour_and_now():
@@ -4743,75 +3243,9 @@ def test_ridge_model_reads_its_settings(monkeypatch):
     assert rise[-1] == pytest.approx(2.0 * 74 / 55)
 
 
-def test_ridge_figure_always_holds_one_series_a_slot_and_the_price_dots():
-    ridges, mode = gamma.ridge_model(_ridge_rows(), "net", 90.0, 110.0)
-    for model in (ridges, []):
-        fig = gamma.ridge_figure(model, "GEX", mode)
-        assert len(_ridge_series(fig)) == 15          # gamma_ridge.slots(30)
-        assert fig["series"][-1]["name"] == "Price"
-        assert len(fig["series"]) == 16
-    fig = gamma.ridge_figure(ridges, "GEX", mode)
-    assert [s["name"] for s in _ridge_series(fig)][:5] == [
-        "08:30", "09:00", "09:30", "09:34", ""]
-    assert all(s["data"] == [] for s in _ridge_series(fig)[4:])
-
-
-def test_a_ridge_series_carries_its_real_figures_and_its_colours():
-    ridges, mode = gamma.ridge_model(_ridge_rows(), "net", 90.0, 110.0)
-    front = _ridge_series(gamma.ridge_figure(ridges, "GEX", mode))[3]
-    assert [(p["x"], p["v"]) for p in front["data"]] == [
-        (95.0, -5.0), (100.0, 74.0), (105.0, 2.0)]
-    assert all(p["high"] >= p["low"] == 0.0 for p in front["data"])
-    # Negative up to the zero crossing, positive after it.
-    assert front["zoneAxis"] == "x"
-    below, above = front["zones"]
-    assert 95.0 < below["value"] < 100.0 and below["color"] == gamma.NEG_COLOR
-    assert "value" not in above and above["color"] == gamma.POS_COLOR
-
-
-def test_ridge_figure_labels_each_baseline_with_its_time_and_marks_price():
-    ridges, mode = gamma.ridge_model(_ridge_rows(), "net", 90.0, 110.0)
-    fig = gamma.ridge_figure(ridges, "GEX", mode)
-    lines = fig["yAxis"]["plotLines"]
-    assert [(pl["value"], pl["label"]["text"]) for pl in lines] == [
-        (3.0, "08:30"), (2.0, "09:00"), (1.0, "09:30"), (0.0, "09:34")]
-    dots = fig["series"][-1]["data"]
-    assert [d[1] for d in dots] == [3.0, 2.0, 1.0, 0.0]
-    assert dots[0][0] == 100.0 and dots[-1][0] == pytest.approx(100.64)
-
-
-def test_the_ridge_axis_fits_what_is_drawn_and_no_more():
-    """The top of the chart is the tallest thing drawn, so there is no empty
-    band under the title; a peak far past the rest runs off the top instead of
-    squeezing every row to fit it."""
-    ridges, mode = gamma.ridge_model(_ridge_rows(), "net", 90.0, 110.0)
-    top = max(p[2] for r in ridges for p in r["points"])
-    axis = gamma.ridge_figure(ridges, "GEX", mode)["yAxis"]
-    assert axis["max"] == pytest.approx(top + 0.4) and axis["min"] == -0.4
-    tower = [dict(r, points=[(k, lo, lo + 99.0, v) for k, lo, _hi, v in r["points"]])
-             for r in ridges]
-    capped = gamma.ridge_figure(tower, "GEX", mode)["yAxis"]["max"]
-    overlap = gamma._heat_cfg.ridge()["overlap"]
-    assert capped == pytest.approx(3.0 + gamma.RIDGE_HEADROOM * overlap + 0.4)
-    assert gamma.ridge_figure([], "GEX", "net")["yAxis"]["max"] > 0
-
-
-def test_ridge_figure_title_says_what_is_drawn(monkeypatch):
-    title = gamma.ridge_figure([], "GEX", "net")["title"]["text"]
-    assert "every 30 min" in title and "square-root height" in title
-    assert "calls" in gamma.ridge_figure([], "GEX", "call")["title"]["text"].lower()
-    monkeypatch.setattr(gamma._heat_cfg, "ridge", lambda: {
-        "every_min": 15, "overlap": 3.0, "height": "linear"})
-    title = gamma.ridge_figure([], "Charm", "net")["title"]["text"]
-    assert "every 15 min" in title and "square-root" not in title
-    assert title.startswith(gamma._view_label("Charm"))
-
-
 def _ridge_panel(on=True):
     panel = gamma.RidgePanel.__new__(gamma.RidgePanel)
     panel.switch, panel.plot = _WellEl(on), _WellEl()
-    panel.reflowed = 0
-    panel._reflow = lambda: setattr(panel, "reflowed", panel.reflowed + 1)
     return panel
 
 
@@ -4819,16 +3253,15 @@ def test_the_ridge_plot_draws_the_views_history_when_its_switch_is_on():
     panel = _ridge_panel(on=True)
     panel.paint("GEX", _RIDGE_SNAP, {"GEX": _ridge_rows()}, "net")
     assert panel.switch.visible is True and panel.plot.visible is True
-    assert panel.reflowed == 1
-    filled = [s for s in _ridge_series(panel.plot.options) if s["data"]]
-    assert [s["name"] for s in filled] == ["08:30", "09:00", "09:30", "09:34"]
+    names = [t["name"] for t in panel.plot.figure["data"]]
+    assert list(dict.fromkeys(names)) == ["08:30", "09:00", "09:30", "09:34", "Price"]
 
 
 def test_the_ridge_plot_is_hidden_until_its_switch_is_on():
     panel = _ridge_panel(on=False)
     panel.paint("GEX", _RIDGE_SNAP, {"GEX": _ridge_rows()}, "net")
     assert panel.switch.visible is True and panel.plot.visible is False
-    assert panel.plot.options is None and panel.reflowed == 0
+    assert panel.plot.figure is None
 
 
 @pytest.mark.parametrize("view, offered", [
@@ -4861,8 +3294,8 @@ def test_the_ridge_plot_draws_only_the_strikes_the_bars_show():
         "call": 9.0, "put": -1.0, "net": 8.0}}) for r in rows]
     panel = _ridge_panel(on=True)
     panel.paint("GEX", _RIDGE_SNAP, {"GEX": wide}, "net")
-    xs = {p["x"] for s in _ridge_series(panel.plot.options) for p in s["data"]}
-    assert xs == {95.0, 100.0, 105.0}
+    xs = [x for t in panel.plot.figure["data"] for x in t["x"] if x is not None]
+    assert min(xs) >= 95.0 and max(xs) <= 105.0
 
 
 def test_the_ridge_plot_is_off_until_asked_for():

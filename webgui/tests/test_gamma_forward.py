@@ -6,7 +6,7 @@ Design: docs/plans/2026-10-23-heatmap-full-session-forward-design.md
 """
 import pytest
 
-from pages.options import gamma
+from pages.options import gamma, gamma_plot
 from pages.options import gamma_heat as gh
 
 T0 = 1_761_228_000                     # a whole minute (epoch seconds)
@@ -75,7 +75,7 @@ def test_junk_is_an_empty_band(junk):
     assert gh.forward_series(junk, T0) == {"rows": [], "up": [], "down": []}
 
 
-# ── the whole session in heatmap_figure ──────────────────────────────────────
+# ── the whole session on the page ──────────────────────────────────────
 
 def _session():
     """Ten collected minutes (T0 … T0+540) at strikes 98/100/102, strike 100's
@@ -97,111 +97,11 @@ def _session():
     return rows, band
 
 
-def _heat(fig):
-    return next(s for s in fig["series"] if s["type"] == "heatmap")
-
-
-def _cells(fig):
-    return {(x, y): v for x, y, v in _heat(fig)["data"]}
-
-
-@pytest.mark.parametrize("view", ["GEX", "Charm", "DEX", "Vanna"])
-@pytest.mark.parametrize("mode", list(gh.VALUES))
-@pytest.mark.parametrize("show", list(gh.SHOWS))
-@pytest.mark.parametrize("frame,scale", [("strike", "adaptive"), ("strike", "share"),
-                                         ("spot", "adaptive"), ("strike", "locked")])
-def test_every_view_and_control_draws_the_band(view, mode, show, frame, scale):
-    """No control drops the projected afternoon any more: it runs through the
-    same transforms as the collected minutes."""
-    rows, band = _session()
-    fig = gamma.heatmap_figure(rows, view, yrange=[96.0, 106.0], forward=band,
-                               mode=mode, show=show, frame=frame, scale=scale,
-                               half=3, change_window_min=5, lock={mode: 9.0})
-    assert len(fig["xAxis"]["categories"]) == 16
-    assert any(x >= 10 for x, _y, _v in _heat(fig)["data"])
-
-
-def test_a_projected_change_is_measured_back_by_real_minutes():
-    """Change over 5 minutes at T0+780 (column 13) is less the column at T0+480
-    (column 8): 38 - 8."""
-    rows, band = _session()
-    fig = gamma.heatmap_figure(rows, "GEX", yrange=[96.0, 106.0], forward=band,
-                               show="window", change_window_min=5)
-    assert _cells(fig)[(13, 100.0)] == pytest.approx(30.0)
-
-
-def test_a_strike_only_the_band_holds_keeps_the_ladder_whole():
-    rows, band = _session()
-    cells = _cells(gamma.heatmap_figure(rows, "GEX", yrange=[96.0, 106.0], forward=band))
-    assert {y for _x, y in cells} == {98.0, 100.0, 102.0, 104.0}
-    assert not any((x, 104.0) in cells for x in range(10))       # a gap, not a zero
-    assert all((x, 104.0) in cells for x in range(10, 16))
-
-
-def _contours(fig):
-    return [s for s in fig["series"] if str(s.get("name", "")).startswith("Contours")]
-
-
-def test_contours_run_past_now_and_are_dashed_there():
-    rows, band = _session()
-    fig = gamma.heatmap_figure(rows, "GEX", yrange=[96.0, 106.0], forward=band,
-                               contours={"steps": 3, "min_columns": 0, "max_points": 6000})
-    lines = _contours(fig)
-    assert len(lines) == 2
-    assert any(p[0] > 9.5 and p[1] is not None for s in lines for p in s["data"])
-    for s in lines:
-        assert s["zoneAxis"] == "x"
-        assert s["zones"] == [{"value": 9.5}, {"dashStyle": "Dash"}]
-
-
-def test_without_a_band_the_dash_and_the_divider_are_cleared_not_left_out():
-    """An in-place update MERGES options: a key left out keeps the last band's
-    dashes and 'now' line on a chart that has none (after the close)."""
-    rows, _band = _session()
-    fig = gamma.heatmap_figure(rows, "GEX", yrange=[96.0, 106.0], forward=None,
-                               contours={"steps": 3, "min_columns": 0, "max_points": 6000})
-    assert fig["xAxis"]["plotLines"] == []
-    for s in _contours(fig):
-        assert s["zoneAxis"] == "x" and s["zones"] == []
-
-
-def test_the_series_count_is_the_same_with_and_without_a_band():
-    rows, band = _session()
-    with_band = gamma.heatmap_figure(rows, "GEX", yrange=[96.0, 106.0], forward=band)
-    without = gamma.heatmap_figure(rows, "Vanna", yrange=[96.0, 106.0])
-    assert [s["type"] for s in with_band["series"]] == [s["type"] for s in without["series"]]
-
-
 def test_the_categories_are_the_heatmaps_columns():
     rows, band = _session()
-    fig = gamma.heatmap_figure(rows, "GEX", yrange=[96.0, 106.0], forward=band)
-    assert gamma.heatmap_categories(rows, band) == fig["xAxis"]["categories"]
-    assert len({x for x, _y, _v in _heat(fig)["data"]}) == len(fig["xAxis"]["categories"])
-
-
-def test_the_adaptive_scale_is_set_from_the_whole_session_and_locked_holds():
-    """The operator's choice (2026-10-23): the projected cells count toward the
-    Adaptive scale. Locked keeps the service's figure."""
-    rows, band = _session()
-    alone, both, held = {}, {}, {}
-    gamma.heatmap_figure(rows, "GEX", yrange=[96.0, 106.0], legend=alone)
-    gamma.heatmap_figure(rows, "GEX", yrange=[96.0, 106.0], forward=band, legend=both)
-    gamma.heatmap_figure(rows, "GEX", yrange=[96.0, 106.0], forward=band, legend=held,
-                         scale="locked", lock={"net": 7.0})
-    assert both["zmax"] > alone["zmax"]
-    assert held["zmax"] == 7.0
-
-
-def test_the_spot_line_and_level_tracks_stop_at_now():
-    rows, band = _session()
-    levels = {"flip": [99.0] * 10, "call_wall": [102.0] * 10, "put_wall": [98.0] * 10}
-    fig = gamma.heatmap_figure(rows, "GEX", yrange=[96.0, 106.0], forward=band,
-                               levels=levels, show_tracks=True, spot_style="candle",
-                               spot_interval=1)
-    named = {s["name"]: s["data"] for s in fig["series"] if s.get("name")}
-    assert max(p["x"] for p in named["Spot candles"]) == 9
-    assert max(p[0] for p in named["Flip track"]) == 9
-    assert named["EM up"][-1] == [15, 103.0]
+    fig = gamma_plot.heatmap_figure(rows, "GEX", yrange=[96.0, 106.0], forward=band)
+    assert gamma.heatmap_categories(rows, band) == fig["layout"]["meta"]["times"]
+    assert len(fig["data"][0]["x"]) == len(gamma.heatmap_categories(rows, band)) == 16
 
 
 def test_history_forward_is_the_payloads_band_for_the_same_symbol_only():

@@ -32,7 +32,7 @@ NAMED = re.compile(r"\b(?:text|bg|border(?:-[lrtb])?|fill|stroke|ring|outline)-"
 CEILING = {
     # The Dealer Positioning page draws from its own palette (gamma.palette)
     # plus a per-symbol colour key; neither is a profit or a loss.
-    "pages/options/gamma.py": 11,
+    "pages/options/gamma.py": 9,
     # The 3D gauges' and the regime strip's lit-segment gradients left this
     # scan on 2026-12-10: they are shared/gauge3d.py and shared/regime_slabs.py,
     # which the pushed Market Snapshot image draws from too. Neither is a

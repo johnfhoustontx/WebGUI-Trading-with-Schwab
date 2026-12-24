@@ -109,3 +109,18 @@ def test_the_text_uses_the_apps_own_font_never_inherit():
     family = plot_kit.layout(100)["font"]["family"]
     assert family == THEME["typography"]["family"] or "Roboto" in family
     assert family != "inherit"
+
+
+def test_a_hidden_chart_says_nothing_when_its_box_resizes():
+    """NiceGUI resizes every chart when its box changes, and Plotly rejects a
+    resize of a hidden one: an error in the console for each hide. The guard
+    swallows that one message and no other, and a page carries it once."""
+    from nicegui import Client, ui
+    from nicegui.page import page
+    with Client(page("/plot-kit-guard"), request=None) as client:
+        with ui.column():
+            plot_kit.chart(height=10)
+            plot_kit.chart(height=10)
+    body = client._body_html
+    assert body.count("Resize must be passed a displayed") == 1
+    assert "preventDefault" in body
