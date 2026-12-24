@@ -9,6 +9,10 @@ a read while this module loads would find ``gamma`` half built.
 
 Design: docs/plans/2026-12-24-plotly-charts-design.md.
 """
+from urllib.parse import quote
+
+from shared import gamma_heat_config as _heat_cfg
+
 from pages import fmt as _fmt
 from pages import plot_kit
 
@@ -186,3 +190,248 @@ def bevel_css():
                      f"{{ fill: url(#{panel}-{side}) !important; "
                      f"filter: drop-shadow(0 0 {_GLOW_PX}px {hexc}); }}")
     return "\n".join(rules)
+
+
+# --- the heatmap -----------------------------------------------------------------
+
+# Minutes between two time labels, the first that gives at most _MAX_TICKS.
+_TICK_STEPS = (1, 2, 5, 10, 15, 30, 60, 120, 240)
+_MAX_TICKS = 16
+
+
+def _clock_minutes(times):
+    """Each ``HH:MM`` as minutes past midnight; its place in the list when any
+    is not a time."""
+    try:
+        return [int(t[:2]) * 60 + int(t[3:5]) for t in times]
+    except ValueError:
+        return list(range(len(times)))
+
+
+def _time_ticks(times):
+    """The columns that carry a time label: every so many minutes on the clock,
+    few enough not to run together on a phone."""
+    minutes = _clock_minutes(times)
+    if len(times) <= _MAX_TICKS:
+        return list(range(len(times)))
+    for step in _TICK_STEPS:
+        ticks = [i for i, m in enumerate(minutes) if m % step == 0]
+        if len(ticks) <= _MAX_TICKS:
+            break
+    return ticks
+
+
+def _wash_image():
+    """The wash behind the cells. Plotly has no gradient background, so it is a
+    stretched picture under the traces."""
+    marks = "".join(f'<stop offset="{pos}" stop-color="{colour}"/>'
+                    for pos, colour in _g._wash_background()["stops"])
+    svg = ('<svg xmlns="http://www.w3.org/2000/svg" width="8" height="64" '
+           'preserveAspectRatio="none"><defs><linearGradient id="w" x1="0" y1="0" '
+           f'x2="0" y2="1">{marks}</linearGradient></defs>'
+           '<rect width="8" height="64" fill="url(#w)"/></svg>')
+    return {"source": "data:image/svg+xml;utf8," + quote(svg), "xref": "paper",
+            "yref": "paper", "x": 0, "y": 1, "sizex": 1, "sizey": 1,
+            "sizing": "stretch", "layer": "below"}
+
+
+def _line(name, xs, ys, color, *, width=1, dash=plot_kit.SOLID, **more):
+    """A line over the cells. It answers no hover unless ``more`` says so."""
+    return {"type": "scatter", "mode": "lines", "name": name, "x": xs, "y": ys,
+            "line": {"color": color, "width": width, "dash": dash},
+            "connectgaps": False, "hoverinfo": "skip", **more}
+
+
+def _price_traces(spots, times, style, interval, from_spot, now_spot, n_obs):
+    """The price over the cells: a line with a dark halo, so it reads on bright
+    cells, or real candles or bars of the collected minutes.
+
+    The line covers the collected minutes, then runs on FLAT at ``now_spot``
+    over the projected ones. Measured from spot it is flat at zero, and price
+    against itself has no candles, so there it is always the line."""
+    if style in ("candle", "ohlc") and not from_spot:
+        bars = _g.ohlc_bars(spots, interval)
+        if not bars:
+            return []
+        x, o, high, low, close = (list(c) for c in zip(*bars))
+        return [{"type": "candlestick" if style == "candle" else "ohlc",
+                 "name": "Spot candles", "x": x, "open": o, "high": high, "low": low,
+                 "close": close, "hoverinfo": "skip",
+                 "increasing": {"line": {"color": _g.UP_COLOR, "width": 1}},
+                 "decreasing": {"line": {"color": _g.DOWN_COLOR, "width": 1}}}]
+    points = [(i, s) for i, s in enumerate(spots) if isinstance(s, (int, float))]
+    if now_spot is not None:
+        points += [(i, now_spot) for i in range(n_obs, len(times))]
+    if not points:
+        return []
+    xs = [i for i, _ in points]
+    ys = [0.0 if from_spot else s for _, s in points]
+    return [_line("Spot halo", xs, ys, "rgba(0,0,0,0.85)", width=6),
+            _line("Spot", xs, ys, _g.PRICE_LINE, width=2, hoverinfo="text",
+                  hovertext=[f"{times[i]} · Spot {_fmt.price(s)}" for i, s in points])]
+
+
+def _track_traces(levels, spots, from_spot):
+    """Where the flip and the walls sat at each minute: stepped, because a wall
+    holds a strike and then jumps, with a gap where a minute has no level."""
+    out = []
+    for name, key, color in (("Flip track", "flip", _g.FLIP_COLOR),
+                             ("Call wall track", "call_wall", _g.CALL_WALL_COLOR),
+                             ("Put wall track", "put_wall", _g.PUT_WALL_COLOR)):
+        vals = (levels or {}).get(key) or []
+        if from_spot:
+            vals = [v - s if _g._is_level(v) and _g._is_level(s) else None
+                    for v, s in zip(vals, spots)]
+        points = _g.track_points(vals)
+        if any(y is not None for _, y in points):
+            trace = _line(name, [x for x, _ in points], [y for _, y in points], color)
+            trace["line"]["shape"] = "hv"
+            out.append(trace)
+    return out
+
+
+def _contour_traces(ys, z, zmax, contours, now):
+    """Lines of equal value, one colour a sign. ``now`` is the edge between the
+    collected and the projected columns (None without a projection): past it a
+    line is projected, so it is dashed there."""
+    out = []
+    if not contours or not zmax:
+        return out
+    lines = _heat.contours(ys, z, zmax, **contours)
+    for name, key, color in (("Contours above zero", "pos", _g.CONTOUR_ABOVE_COLOR),
+                             ("Contours below zero", "neg", _g.CONTOUR_BELOW_COLOR)):
+        # A break is a None in the coordinate the kit cuts on, which here is time.
+        xs = [x if y is not None else None for x, y in lines[key]]
+        levels = [y for _, y in lines[key]]
+        runs = (plot_kit.split_by_bands(levels, xs, [now]) if now is not None
+                else [(levels, xs)])
+        for (run_y, run_x), suffix, dash in zip(
+                runs, ("", " (projected)"), (plot_kit.SOLID, plot_kit.DASH)):
+            if run_x:
+                out.append(_line(name + suffix, run_x, run_y, color, dash=dash))
+    return out
+
+
+def heatmap_figure(rows, view="GEX", height=680, yrange=None, forward=None,
+                   walls=None, spot=None, flip=None, levels=None,
+                   show_tracks=False, spot_style="line", spot_interval=5,
+                   projected_flip=None, mode="net", balanced=(), legend=None,
+                   scale="adaptive", lock=None, frame="strike", half=None,
+                   show="level", change_window_min=30, contours=None,
+                   smooth=None, blend=None):
+    """The intraday strike-by-time heatmap with price and the levels over it.
+
+    ``yrange`` is the strike axis, shared with the bars. ``mode`` is the number
+    each cell draws (``gamma_heat.VALUES``); ``balanced`` are strikes to mark.
+    ``legend`` (a dict, when given) receives the scale this paint used.
+
+    ``scale``: ``adaptive`` fits the colours to the visible cells, ``locked``
+    uses ``lock`` so a colour is one amount all session, ``share`` draws a cell
+    as a percentage of its own column. ``frame="spot"`` resamples each column
+    onto ``half`` strikes either side of its OWN spot. ``show`` other than
+    ``"level"`` draws each cell less the same strike's cell at the open or
+    ``change_window_min`` minutes earlier, taken per STRIKE before any frame; a
+    strike with no reading there is a gap.
+
+    ``smooth`` averages the values with their neighbours before they are
+    coloured, and the hover says so; ``contours`` traces the grid EXACTLY as it
+    is drawn. ``blend`` is only how the picture is drawn between cells
+    (``config/gamma_heat.toml [plot]`` when None).
+
+    ``forward`` runs the chart to the close: its projected minutes join the
+    collected rows BEFORE every transform, so the session is treated as one.
+    Only what means "what happened" stays on the collected columns: candles and
+    level tracks."""
+    n_obs = len(rows or [])
+    rows, band = _g._session_rows(rows, forward)
+    m = _g.heatmap_matrix(rows, mode)
+    times, strikes, z, spots = m["x"], m["y"], m["z"], m["spots"][:n_obs]
+    changed, from_spot = show != "level", frame == "spot"
+    if changed:
+        z = _heat.delta(z, [r[0] for r in rows],
+                        None if show == "open" else change_window_min)
+    if yrange is not None and not from_spot:
+        # Charm, Delta and Vanna are not zero across the whole chain: only the
+        # strikes on screen are sent, and only they set the scale.
+        seen = [i for i, s in enumerate(strikes) if yrange[0] <= s <= yrange[1]]
+        strikes, z = [strikes[i] for i in seen], [z[i] for i in seen]
+    # An even ladder: the "fast" blend is refused on uneven rows.
+    ys, z = _g.uniform_strike_grid(strikes, z)
+    if from_spot:
+        ys, z = _heat.to_spot_frame(ys, z, m["spots"], step=_g._strike_step(ys),
+                                    half=_g._window_side(half))
+    if smooth:
+        z = _heat.smooth(z, **smooth)
+    if scale == "share":
+        z = _heat.share_of_column(z)
+    zmax = _heat.scale_max(z, scale, lock, mode) or None
+    if legend is not None:
+        legend.update(zmax=zmax, mode=mode, scale=scale)
+
+    where = "%{y:.2f} from spot" if from_spot else "Strike %{y:,.2f}"
+    cell = "%{z:.1f}% of column" if scale == "share" else "%{z:,.0f}"
+    heat = {"type": "heatmap", "name": "net",
+            "x": list(range(len(times))) if ys else [], "y": ys, "z": z,
+            "customdata": [times] * len(ys),
+            "colorscale": [list(stop) for stop in _g.HEAT_STOPS],
+            "showscale": False, "hoverongaps": False,
+            "hovertemplate": f"%{{customdata}} · {where} · {_heat.VALUES[mode].lower()}"
+                             f"{' change' if changed else ''} {cell}"
+                             f"{' (smoothed)' if smooth else ''}<extra></extra>"}
+    if ys:
+        heat["zsmooth"] = blend or _heat_cfg.blend()
+    if zmax:
+        heat["zmin"], heat["zmax"] = -zmax, zmax
+
+    projected = len(times) > n_obs
+    now = n_obs - 0.5 if projected else None
+    now_spot = _fmt.num((forward or {}).get("spot")) if projected else None
+    traces = [heat, *_price_traces(spots, times, spot_style, spot_interval,
+                                   from_spot, now_spot, n_obs)]
+    origin = now_spot if from_spot else 0.0
+    if projected and origin is not None:
+        for name, side, color in (("EM up", "up", _g.UP_COLOR),
+                                  ("EM down", "down", _g.DOWN_COLOR)):
+            cone = [(n_obs + j, v - origin) for j, v in enumerate(band[side])
+                    if v is not None]
+            if cone:
+                traces.append(_line(name, [x for x, _ in cone], [y for _, y in cone],
+                                    color, dash=plot_kit.SHORT_DASH))
+    if show_tracks:
+        traces += _track_traces(levels, spots, from_spot)
+    traces += _contour_traces(ys, z, zmax, contours, now)
+
+    lines = [plot_kit.level_line(pl["value"], pl["color"], text=pl["label"]["text"])
+             for pl in _g.wall_plot_lines(spot, walls, flip, projected_flip, balanced,
+                                          origin=spot if from_spot else None)]
+    if projected:
+        lines.append(plot_kit.level_line(now, "#8a93a3", axis="x", text="now"))
+    frame_box = {"type": "rect", "xref": "paper", "yref": "paper", "x0": 0, "x1": 1,
+                 "y0": 0, "y1": 1, "line": {"color": _g.PANEL_BORDER, "width": 1}}
+
+    title = (f"{_g._view_label(view)} intraday "
+             f"({'distance from spot' if from_spot else 'strike'} × time)")
+    if mode != "net":
+        title += f" · {_heat.VALUES[mode]}"
+    if changed:
+        title += f" · {_heat.show_suffix(show, change_window_min)}"
+
+    ticks = _time_ticks(times)
+    xaxis = plot_kit.axis(showgrid=False, tickmode="array", tickvals=ticks,
+                          ticktext=[times[i] for i in ticks], tickangle=-45,
+                          rangeslider={"visible": False})
+    if times:
+        xaxis["range"] = [-0.5, len(times) - 0.5]
+    # The bars beside it own the strike labels, so the cells meet the bars.
+    yaxis = plot_kit.axis(showticklabels=False)
+    if yrange is not None:
+        yaxis["range"] = list(yrange)
+    return {"data": traces, "layout": {
+        **plot_kit.layout(height, title=title, margin={
+            "l": 0, "r": 0, "t": PLOT_MARGIN_TOP, "b": PLOT_MARGIN_BOTTOM}),
+        "meta": {"times": times, "observed": n_obs},
+        "images": [_wash_image()],
+        "xaxis": xaxis, "yaxis": yaxis,
+        "shapes": [frame_box, *(shape for shape, _ in lines)],
+        "annotations": [note for _, note in lines],
+    }}
