@@ -438,3 +438,74 @@ def test_the_spotlight_is_remembered_between_repaints(saved, monkeypatch):
 
 def test_the_tick_boxes_are_gone(saved):
     assert not [e for e in _loaded(_series()).kids if type(e).__name__ == "Checkbox"]
+
+
+# ── new data waits for a replay ──────────────────────────────────────────────
+
+@pytest.fixture
+def clock(monkeypatch):
+    """The page's monotonic clock, moved by hand."""
+    now = types.SimpleNamespace(t=1000.0)
+    monkeypatch.setattr(gamma, "time", types.SimpleNamespace(monotonic=lambda: now.t))
+    return now
+
+
+def _publish(net):
+    series = _series()
+    series["SPY"][-1] = [series["SPY"][-1][0], net * 1e6, 100e6]
+    bus_client.bus().cache_set("cache:options:net_premium", {
+        "series": series, "ts": dt.datetime.now(dt.timezone.utc).isoformat()})
+
+
+def test_new_data_waits_for_the_replay_and_is_painted_on_off(saved, clock):
+    page = _loaded(_series())
+    page.send("fx_replay", "on")
+    before = page.html
+    _publish(777)
+    page.run("_poll")
+    page.run("_tick")
+    assert page.html == before
+    page.send("fx_replay", "off")
+    assert "$777M" in page.html
+
+
+def test_a_replay_that_never_says_off_is_painted_by_the_tick(saved, clock):
+    page = _loaded(_series())
+    page.send("fx_replay", "on")
+    _publish(777)
+    page.run("_poll")
+    clock.t += 21
+    page.run("_tick")
+    assert "$777M" in page.html
+
+
+def test_a_click_during_a_replay_paints_at_once(saved, clock):
+    page = _loaded(_series())
+    page.send("fx_replay", "on")
+    _publish(777)
+    page.run("_poll")
+    page.send(GROUP, "indices")
+    assert "$777M" in page.html
+    _publish(888)                                  # ...and the hold is over
+    page.run("_poll")
+    assert "$888M" in page.html
+
+
+@pytest.mark.parametrize("junk", ["ON", {}, None, ["on", "on"], 1])
+def test_unknown_replay_payloads_are_ignored(saved, clock, junk):
+    page = _loaded(_series())
+    page.send("fx_replay", junk)
+    _publish(777)
+    page.run("_poll")
+    assert "$777M" in page.html
+
+
+def test_hold_is_per_page(saved, clock):
+    one = _loaded(_series())
+    two = _Page()
+    two.run("_initial_load")
+    one.send("fx_replay", "on")
+    _publish(777)
+    for page in (one, two):
+        page.run("_poll")
+    assert "$777M" in two.html and "$777M" not in one.html

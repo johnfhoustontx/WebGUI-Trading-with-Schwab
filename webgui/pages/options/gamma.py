@@ -21,6 +21,7 @@ import datetime as _dt
 import json
 import logging
 import math
+import time
 from zoneinfo import ZoneInfo
 
 import app_settings
@@ -47,6 +48,8 @@ from . import gamma_well as _well
 from . import gamma_shared_fig as _gfig  # one heatmap per process (IO-02)
 from . import net_prem_model as _npm
 from . import net_prem_panel as _npp
+from . import flow_replay as _replay
+from .replay_hold import ReplayHold
 from .inputs import select_all_on_focus
 from . import theme as _theme
 from .theme import FLOW_KEYFRAMES_CSS, MUTED
@@ -1220,6 +1223,35 @@ def np_fragment(np_state, payload, flow_symbols, uid):
     return html, data, net_prem_summary_text(series, np_state["sel"], np_state["mode"])
 
 
+def wire_panel_events(np_state, hold, view, paint):
+    """What the Net Prem and Flow fragments send with ``emitEvent``: a click on
+    the board or the scale, and a replay starting or ending. ``ui.on`` listens
+    per client, so one visitor's click reaches only their page."""
+    from nicegui import ui
+
+    def _click(event):
+        def _on(e):
+            value = np_event_value(e.args, NP_ALLOWED[event])
+            if value is None or view() != "Net Prem":
+                return
+            if np_apply(np_state, event, value):
+                paint()
+                key, setting = NP_KEYS[event]
+                app_settings.set(setting, np_state[key])
+        return guard(_on)
+
+    def _on_replay(e):
+        word = np_event_value(e.args, ("on", "off"))
+        if word == "on":
+            hold.start(time.monotonic())
+        elif word == "off" and hold.stop():
+            paint()
+
+    for event in NP_KEYS:
+        ui.on(event, _click(event))
+    ui.on(_replay.REPLAY_EVENT, guard(_on_replay))
+
+
 # A console panel's script, by the kind of fragment ``_show_panel`` is given.
 _PANEL_JS = {"oi": _oi.bind_js, "field": _npp.script,
              "div": lambda uid, payload: _fx.scrub_js(uid, "div", payload)}
@@ -2301,6 +2333,7 @@ def render(symbol: str | None = None, view: str | None = None,
     state: dict = {"snap": None, "countdown": 120, "fetching": False,
                    "netprem": None, "np_fetching": False, "np": np_start(),
                    "hist": {}, "fwd": {}, "hist_fetching": False}
+    hold = ReplayHold()         # new data waits for a replay on screen
     # Last-seen bus cache versions for the fetch-free repaint/dialog timers.
     seen = {"gamma": None, "explain": None, "analyze": None, "status": None,
             "netprem": None}
@@ -2690,6 +2723,7 @@ def render(symbol: str | None = None, view: str | None = None,
 
         The chart elements persist across repaints and are redrawn in place
         (``plot_kit.set_figure``) so the charts don't flicker."""
+        hold.stop()         # whatever asked, this paint is the one that was due
         under.paint(view_toggle.value, state["snap"], state.get("hist"), heat.value.value)
         _gf.paint_note(fut_note, state["snap"], view_toggle.value)
         if view_toggle.value == "Net Prem":
@@ -2831,6 +2865,12 @@ def render(symbol: str | None = None, view: str | None = None,
                          + dex_hedge_suffix(entry.get("hedge")))
     _render_view = clock.timed("figures", _render_view)   # every caller below
 
+    def _paint_data():
+        """A repaint because DATA came: it waits for a replay on screen to end.
+        What the reader changes calls ``_render_view`` and paints at once."""
+        if not hold.defer(time.monotonic()):
+            _render_view()
+
     @guard
     def _request_refresh():
         if not _may_enqueue:
@@ -2846,6 +2886,7 @@ def render(symbol: str | None = None, view: str | None = None,
             kit.symbol_error(symbol_in, "Enter a symbol first.")
             return
         kit.symbol_error(symbol_in, None)
+        hold.stop()                 # the reader asked, so the answer is not held
         bus_client.request("options", {"type": "gamma_refresh", "args": {"symbol": sym}})
         clock.start("symbol")   # ends when the refreshed snapshot is drawn
         # No toast: the scrim over the chart row says "Loading SPY…" for exactly
@@ -2884,6 +2925,8 @@ def render(symbol: str | None = None, view: str | None = None,
         _repaint_strip()
         if _public:
             _paint_public_line()      # "asking…" ages into its answer by the clock
+        if hold.overdue(time.monotonic()):
+            _render_view()
         if view_toggle.value == "Net Prem":
             # Staleness is a function of the CLOCK, and the failure this line
             # reports is the one that stops every version bump: so it is judged
@@ -2923,7 +2966,7 @@ def render(symbol: str | None = None, view: str | None = None,
         # back only the view actually on screen.
         state["hist"], state["fwd"] = {}, {}
         await _load_history(view_toggle.value)
-        _render_view()
+        _paint_data()
         chart_busy.hide()
         await clock.report(ui.run_javascript, lambda: bus_client.read_meta(_sv())[1])
 
@@ -2966,7 +3009,7 @@ def render(symbol: str | None = None, view: str | None = None,
         finally:
             state["np_fetching"] = False
         if view_toggle.value == "Net Prem":
-            _render_view()
+            _paint_data()
 
     def _paint_status(st):
         """Paint the collector status bar from a gex_status view dict (or None)."""
@@ -3185,6 +3228,7 @@ def render(symbol: str | None = None, view: str | None = None,
         if not _public or not sym:
             return
         state.update(snap=None, hist={}, fwd={})
+        hold.stop()
         seen["gamma"] = None
         pub.update(limited=False, failed=False, sent_at=None)
         if counted and not LIMITER.allow(_visitor_key):
@@ -3284,20 +3328,7 @@ def render(symbol: str | None = None, view: str | None = None,
         overlay_handler("gamma_spot_interval", int, _render_view))
     _sync_spot_controls()
 
-    def _wire_np(event):
-        """A click inside the Net Prem fragment, arriving via ``emitEvent``."""
-        def _on(e):
-            value = np_event_value(e.args, NP_ALLOWED[event])
-            if value is None or view_toggle.value != "Net Prem":
-                return
-            if np_apply(state["np"], event, value):
-                _render_view()
-                key, setting = NP_KEYS[event]
-                app_settings.set(setting, state["np"][key])
-        ui.on(event, guard(_on))
-
-    for _event in NP_KEYS:
-        _wire_np(_event)
+    wire_panel_events(state["np"], hold, lambda: view_toggle.value, _render_view)
 
     # Initial paint from the bus cache (graceful-empty if the service is cold).
     # The cheap :ver probes + the small gex_status/sched reads stay inline; the big
