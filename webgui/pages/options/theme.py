@@ -49,6 +49,7 @@ on 2026-09-20 with the last of those pages (``pages/trade.py``'s unrouted
 same reason: the one it had named an element the app no longer builds, so a
 forgotten argument would have produced a block matching nothing at all.
 """
+import colorsys
 import pathlib
 import re
 import sys
@@ -230,6 +231,15 @@ _DEFAULTS = {
         "label": "#AECDE8",      # every muted label, used at several alphas
         "ice": "#BEF8FF",        # chip rings, the cursor, the FLAT rule
         "grid": "#78AAD2",       # gridlines (rendered at ~6% — a hair, not a rule)
+        # Net Premium & Flow (2026-12-24): flat grounds and a plain ink ramp.
+        "ground": "#0A0D14",     # the main column
+        "ground_board": "#0D111A",  # the board and the strike ladder
+        "rule": "#1B2130",       # hairlines, gridlines
+        "rule_zero": "#5B667F",  # the zero line, a bar's centre mark
+        "ink": "#E8ECF4",        # figures, headings
+        "ink_2": "#A9B2C6",      # sentences, labels
+        "ink_3": "#8C97AD",      # axis text
+        "ghost": "#222A3B",      # the symbols that are not plotted
     },
     "macro": {
         # ⚠ DATA ONLY since 2026-09-19 (the consistency standard). The board's
@@ -333,6 +343,31 @@ def contrast_ratio(fg, bg):
         return 0.2126 * r + 0.7152 * g + 0.0722 * b
     hi, lo = sorted((lum(fg), lum(bg)), reverse=True)
     return (hi + 0.05) / (lo + 0.05)
+
+
+def readable(colour, ground, ratio):
+    """``colour`` if it reads on ``ground`` at ``ratio``, else the same hue made
+    lighter until it does.
+
+    The operator picks the call and put colours, and a pure blue printed on a
+    near-black panel cannot be read. This keeps the choice (the hue) and changes
+    only how light it is. White when no lighter shade passes. A colour that is
+    not a hex gives the plain ink, white or black, that reads best on the
+    ground; it never raises."""
+    base = hex6(ground) or "#000000"
+    chosen = hex6(colour)
+    if chosen is None:
+        return max(("#ffffff", "#000000"), key=lambda c: contrast_ratio(c, base))
+    if contrast_ratio(chosen, base) >= ratio:
+        return colour
+    hue, light, sat = colorsys.rgb_to_hls(*(v / 255.0 for v in hex_rgb(chosen)))
+    while light < 1.0:
+        light = min(1.0, light + 0.01)
+        r, g, b = colorsys.hls_to_rgb(hue, light, sat)
+        lighter = f"#{round(r * 255):02x}{round(g * 255):02x}{round(b * 255):02x}"
+        if contrast_ratio(lighter, base) >= ratio:
+            return lighter
+    return "#ffffff"
 
 
 def build_tokens(theme):
@@ -925,7 +960,8 @@ def gamma_colors(theme):
 # so this stays a plain hex vocabulary the Settings colour contract could accept.
 _FLOW_KEYS = ("call", "put", "spot", "call_line", "put_line", "call_deep",
               "put_deep", "live", "panel_from", "panel_mid", "panel_to",
-              "title", "label", "ice", "grid")
+              "title", "label", "ice", "grid", "ground", "ground_board",
+              "rule", "rule_zero", "ink", "ink_2", "ink_3", "ghost")
 
 
 # The Flow keys that ARE a call or put colour, and the Dealer Positioning colour
@@ -961,6 +997,18 @@ def flow_colors(theme):
         if chosen[gamma_key] != _DEFAULTS["gamma"][gamma_key]:
             out[flow_key] = chosen[gamma_key]
     return out
+
+
+def flow_inks(theme):
+    """The call and put colours as Net Premium & Flow may use them: ``*_fill``
+    for a line, bar or area (3:1), ``*_ink`` for a figure (4.5:1).
+
+    Measured against ``ground_board``, the lighter of the two grounds, so a
+    colour that passes there passes on both. The raw ``call`` / ``put`` are never
+    printed on those panels."""
+    c = flow_colors(theme)
+    return {f"{side}_{use}": readable(c[side], c["ground_board"], ratio)
+            for side in ("call", "put") for use, ratio in (("fill", 3.0), ("ink", 4.5))}
 
 
 # The Flow panels' ONE ``ui.add_css`` escape-hatch. A keyframes animation
@@ -1436,6 +1484,7 @@ CONSOLE_COLORS = console_colors(THEME)         # raw hexes for the SVG builders
 
 # ── Options Flow panels (/options/gamma Flow + Net Prem) ────────────────────
 FLOW_COLORS = flow_colors(THEME)               # raw hexes for the SVG builders
+FLOW_INKS = flow_inks(THEME)                   # the same pair, readable
 
 # ── Macro Board (/market) page-scoped DATA exports ───────────────────────────
 # ⚠ The board's own three Google faces went on 2026-09-19 with its ground and

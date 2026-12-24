@@ -226,6 +226,17 @@ title      = "#E8F7FF"
 label      = "#AECDE8"         # every muted label, used at several alphas
 ice        = "#BEF8FF"         # chip rings, the cursor, the FLAT rule
 grid       = "#78AAD2"         # gridlines, rendered at ~6% — a hair, not a rule
+# Net Premium & Flow: two flat grounds and a plain ink ramp. Keep every ink at
+# 4.5:1 or better on both grounds. The call and put colours above are never
+# printed raw there: theme.readable lightens one that does not read.
+ground       = "#0A0D14"       # the main column
+ground_board = "#0D111A"       # the board and the strike ladder
+rule         = "#1B2130"       # hairlines and gridlines
+rule_zero    = "#5B667F"       # the zero line, a bar's centre mark
+ink          = "#E8ECF4"       # figures and headings
+ink_2        = "#A9B2C6"       # sentences and labels
+ink_3        = "#8C97AD"       # axis text
+ghost        = "#222A3B"       # the symbols that are not plotted
 
 [macro]                        # ── Macro Board DATA colours (/market ONLY) ──
 # What a tile's colour MEANS on the Macro Board: which way it moved, how far,
