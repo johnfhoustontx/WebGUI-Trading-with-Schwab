@@ -3,6 +3,7 @@
 Design: docs/plans/2026-12-24-plotly-charts-design.md.
 """
 import json
+import re
 
 import pytest
 
@@ -205,13 +206,27 @@ def test_the_heatmaps_own_keywords_change_nothing_on_the_bars():
             == gamma_plot.bar_figure(SIDED, 100.0))
 
 
-def test_the_glow_names_each_sides_own_colour():
-    css = gamma_plot.bar_glow_css()
-    for hexc in (gamma.BAR_POS_COLOR, gamma.BAR_NEG_COLOR):
-        r, g, b = (int(hexc[i:i + 2], 16) for i in (1, 3, 5))
-        assert f'fill: rgb({r}, {g}, {b})' in css
-        assert f"{hexc})" in css
-    assert css.count("drop-shadow(0 0 ") == 2
+def _rgb(hexc):
+    return ", ".join(str(int(hexc[i:i + 2], 16)) for i in (1, 3, 5))
+
+
+@pytest.mark.parametrize("panel,pos,neg,across", [
+    ("gamma-bars", "BAR_POS_COLOR", "BAR_NEG_COLOR", 'x2="0" y2="1"'),      # lit from above
+    ("gamma-hedge", "HEDGE_BUY_COLOR", "HEDGE_SELL_COLOR", 'x2="1" y2="0"')])   # and the left
+def test_bars_are_bevelled_across_their_thickness_and_glow(panel, pos, neg, across):
+    """Plotly has no bevel and no shadow. A rule finds a bar by the fill Plotly
+    wrote on it, so the look survives every redraw."""
+    css, defs = gamma_plot.bevel_css(), gamma_plot.bevel_defs()
+    for side, name in (("pos", pos), ("neg", neg)):
+        hexc = getattr(gamma, name)
+        rule = next(r for r in css.splitlines()
+                    if f".{panel} " in r and f"rgb({_rgb(hexc)})" in r)
+        assert f"url(#{panel}-{side})" in rule and f"drop-shadow(0 0 5px {hexc})" in rule
+        grad = defs[defs.index(f'id="{panel}-{side}"'):]
+        grad = grad[:grad.index("</linearGradient>")]
+        assert across in grad
+        assert [c for _pos, c in gamma.bevel_stops(hexc)] == re.findall(
+            r'stop-color="(#[0-9a-f]{6})"', grad)
 
 
 def test_no_gridline_runs_along_the_strikes():

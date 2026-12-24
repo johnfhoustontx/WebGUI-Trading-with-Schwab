@@ -169,12 +169,9 @@ returned dict, as today's do on the Highcharts dict.
 ### Release 1: Dealer Positioning
 
 All five charts move together, but the strike bars are built and shown FIRST:
-their look is the one visible loss in this design, so the owner sees the new
-bars on the harness, beside today's, before the heatmap, the other three charts
-and the tests are rewritten. If the owner does not accept flat bars, the next
-attempt is a gradient written into the chart's own SVG after each draw (the
-`plotly_afterplot` event); if that does not hold up either, work stops and
-returns to the owner. The bars never stay on Highcharts beside a Plotly heatmap.
+their look was the open question in this design, so the owner saw the new bars,
+flat and bevelled, beside today's before the heatmap, the other three charts and
+the tests were rewritten. The owner chose the bevelled bars (2026-12-24).
 
 - **Heatmap.** A `heatmap` trace fed the grid directly (`z` as rows of strikes,
   no point triples), the palette's stops as the colour scale with their
@@ -194,11 +191,12 @@ returns to the owner. The bars never stay on Highcharts beside a Plotly heatmap.
 - **Strike bars.** Horizontal `bar` traces on the heatmap's strike range, with
   the projected-close outline. The two panels keep the same top and bottom
   margins and a fixed strike range so they stay aligned.
-  ⚠ Plotly bars have no gradient fill and no shadow, so the bars' bevel and
-  glow do not carry over as they are. Call: flat bars in the palette colour,
-  with the glow restored by a CSS `drop-shadow` on the bar layer through
-  `ui.add_css` (the allowed escape hatch for a library's internal DOM), and the
-  bevel dropped. The owner sees this first (above).
+  ⚠ Plotly bars have no gradient fill and no shadow, so the bevel and the glow
+  are CSS on the chart's own SVG (`ui.add_css`, the allowed escape hatch for a
+  library's internal DOM): a rule finds a bar by the fill Plotly wrote on it,
+  paints it with a gradient held in a hidden SVG in the page body, and adds a
+  `drop-shadow`. Nothing runs in the page, so the look survives a redraw. The
+  hedge strip's columns are dressed the same way.
 - **Hedge strip, gravity well, ridge plot.** Columns coloured by sign; an area
   split by sign with the price marker and its tag; one filled band per ridge.
 - **Crosshair.** The row's script finds the plot area from the Plotly
@@ -284,8 +282,8 @@ builders need a sibling module.
 
 ## Calls the owner should check
 
-1. Strike bars lose their bevel; the glow is rebuilt in CSS. Shown to the
-   owner on the harness before the rest of release 1 is built.
+1. Strike bars keep their bevel and glow, rebuilt in CSS (the owner's choice,
+   2026-12-24, over flat bars).
 2. The heatmap ships with the `fast` blend (looks like today); `best` is a
    config key away.
 3. No per-page switch between the two libraries; rollback is the promote's.

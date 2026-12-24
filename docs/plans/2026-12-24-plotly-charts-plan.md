@@ -182,7 +182,7 @@ Same keywords and meaning as `gamma.bar_figure` today (read its docstring). Figu
 - `layout.yaxis.range` is `yrange` when given; `layout.yaxis.fixedrange` is `True`; margins top and bottom are the two constants; `barmode: "overlay"`.
 - Spot, flip, walls and balanced strikes are `plot_kit.level_line` shapes on the strike axis, with today's label text.
 - A locked scale sets `layout.xaxis.range` to the lock's extent, widened to any larger bar.
-- Bars are flat palette colours (`_g.BAR_POS_COLOR`, `_g.BAR_NEG_COLOR`). No gradient, no shadow.
+- Bars are flat palette colours (`_g.BAR_POS_COLOR`, `_g.BAR_NEG_COLOR`). The bevel and glow are CSS (`bevel_css`, `bevel_defs`): the owner chose bevelled bars.
 
 - [ ] **Step 1: Port the tests.** For every test in `tests/test_options_gamma.py` that asserts on `bar_figure`'s result, write the same fact against the contract above in `tests/test_gamma_plot.py` (a bar's value and strike, the level lines and their labels, the strike range, the locked extent, the Size mode's two bars a strike, the spot frame's offsets). Do not weaken a fact to make it pass; a fact that has no Plotly equivalent is listed in the commit message.
 - [ ] **Step 2: Run; expect** failures on the missing module.

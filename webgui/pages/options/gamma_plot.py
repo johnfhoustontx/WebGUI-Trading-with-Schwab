@@ -20,6 +20,8 @@ from . import gamma_heat as _heat
 PLOT_MARGIN_TOP, PLOT_MARGIN_BOTTOM = 48, 64
 _BAR_FILL = 0.92          # a bar's share of its strike's row
 _GLOW_PX = 5
+# The classes the page puts on the two bar panels, for ``bevel_css``.
+BARS_CLASS, HEDGE_CLASS = "gamma-bars", "gamma-hedge"
 
 
 # --- strike bars -----------------------------------------------------------------
@@ -149,12 +151,38 @@ def bar_figure(data, spot, view="GEX", walls=None, flip=None, n_side=None, heigh
     }}
 
 
-def bar_glow_css():
-    """The bars' glow, each side in its own colour. Plotly has no shadow, so a
-    rule finds a bar by the fill Plotly wrote on it."""
+def _dressed():
+    """``(panel class, side, fill, gradient's end)`` for each bevelled bar. The
+    strike bars are lit from above and the hedge columns from the left: across
+    the bar's thickness either way."""
+    down, right = 'x2="0" y2="1"', 'x2="1" y2="0"'
+    return ((BARS_CLASS, "pos", _g.BAR_POS_COLOR, down),
+            (BARS_CLASS, "neg", _g.BAR_NEG_COLOR, down),
+            (HEDGE_CLASS, "pos", _g.HEDGE_BUY_COLOR, right),
+            (HEDGE_CLASS, "neg", _g.HEDGE_SELL_COLOR, right))
+
+
+def bevel_defs():
+    """The bevel's gradients, as a hidden SVG for the page body. ``bevel_css``
+    points at them by id."""
+    grads = "".join(
+        f'<linearGradient id="{panel}-{side}" x1="0" y1="0" {end}>'
+        + "".join(f'<stop offset="{pos}" stop-color="{c}"/>'
+                  for pos, c in _g.bevel_stops(hexc))
+        + "</linearGradient>"
+        for panel, side, hexc, end in _dressed())
+    return ('<svg width="0" height="0" class="absolute" aria-hidden="true">'
+            f"<defs>{grads}</defs></svg>")
+
+
+def bevel_css():
+    """The bars' bevel and glow, one rule a line. Plotly draws flat bars with no
+    shadow, so a rule finds a bar by the fill Plotly wrote on it: nothing runs
+    in the page, and the look survives every redraw."""
     rules = []
-    for hexc in (_g.BAR_POS_COLOR, _g.BAR_NEG_COLOR):
+    for panel, side, hexc, _end in _dressed():
         r, g, b = (int(hexc[i:i + 2], 16) for i in (1, 3, 5))
-        rules.append(f'.barlayer path[style*="fill: rgb({r}, {g}, {b})"] '
-                     f"{{ filter: drop-shadow(0 0 {_GLOW_PX}px {hexc}); }}")
+        rules.append(f'.{panel} .barlayer path[style*="fill: rgb({r}, {g}, {b})"] '
+                     f"{{ fill: url(#{panel}-{side}) !important; "
+                     f"filter: drop-shadow(0 0 {_GLOW_PX}px {hexc}); }}")
     return "\n".join(rules)

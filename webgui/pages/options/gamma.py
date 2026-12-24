@@ -350,6 +350,12 @@ BEVEL_STOPS = [(0.00, 255, 0.85), (0.22, 255, 0.28), (0.46, 255, 0.04),
 GLOW_WIDTH = 12
 
 
+def bevel_stops(hexc):
+    """``[[position, colour], …]``: the glass bevel baked over ``hexc``, light
+    edge first. An SVG fill takes one paint, so the wash is in the stops."""
+    return [[pos, _composite(hexc, ov, a)] for pos, ov, a in BEVEL_STOPS]
+
+
 def bevel_fill(hexc, mirrored=False):
     """The design's glass bevel as a Highcharts gradient fill over ``hexc``.
 
@@ -379,7 +385,7 @@ def bevel_fill(hexc, mirrored=False):
     group carries no such flip, so it stays False and is lit from its left edge."""
     x1, x2 = (1, 0) if mirrored else (0, 1)
     return {"linearGradient": {"x1": x1, "y1": 0, "x2": x2, "y2": 0},
-            "stops": [[pos, _composite(hexc, ov, a)] for pos, ov, a in BEVEL_STOPS]}
+            "stops": bevel_stops(hexc)}
 
 
 def glow(hexc, width=GLOW_WIDTH):
