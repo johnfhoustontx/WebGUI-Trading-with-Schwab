@@ -208,3 +208,15 @@ def test_the_limited_symbols_are_read_upper_case_and_a_bad_list_falls_back(monke
         monkeypatch.setattr(cfg, "load", lambda bad=bad: {"open_interest": {
             "limited_symbols": bad}})
         assert cfg.open_interest()["limited_symbols"] == ("$SPX",)
+
+
+def test_the_heatmaps_blend(monkeypatch):
+    """How neighbouring cells blend: the look that shipped, or the exact one."""
+    assert cfg.blend() == "fast"
+    monkeypatch.setattr(cfg, "load", lambda: {"plot": {"blend": "best"}})
+    assert cfg.blend() == "best"
+    for bad in ("sharp", 7, True, None):
+        monkeypatch.setattr(cfg, "load", lambda bad=bad: {"plot": {"blend": bad}})
+        assert cfg.blend() == "fast"
+    monkeypatch.setattr(cfg, "load", lambda: {"plot": 5})
+    assert cfg.blend() == "fast"

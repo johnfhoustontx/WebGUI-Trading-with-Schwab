@@ -86,6 +86,13 @@ step_min = 5
 # "linear" draws it in proportion. Either way a strike keeps its side of zero.
 height = "root"
 
+[plot]
+# How the heatmap blends one cell into the next. "fast" stretches a picture of
+# one dot per cell across the panel. "best" works out the colour of every screen
+# dot, so each cell's centre is its exact colour, but a thin dark seam shows
+# wherever the value crosses zero (zero has no colour), and it redraws slower.
+blend = "fast"
+
 [ridge]
 # The ridge plot (the "Ridge plot" switch on the four Greek views) draws one
 # by-strike profile every this many minutes, stacked front to back, the earliest

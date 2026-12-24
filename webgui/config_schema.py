@@ -1233,6 +1233,14 @@ _GAMMA_HEAT = ConfigFile(
                   "draws it in proportion. A strike keeps its side of zero "
                   "either way.", kind="choice", choices=("root", "linear")),
         )),
+        Section("Heatmap picture",
+                "How the heatmap blends each cell into its neighbours.", (
+            Field("plot.blend", "Blend",
+                  "Fast stretches a picture of one dot per cell. Best works out "
+                  "every screen dot, so colours are exact, but a thin dark seam "
+                  "shows where the value crosses zero.",
+                  kind="choice", choices=("fast", "best")),
+        )),
         Section("Ridge plot",
                 "The Ridge plot switch draws one by-strike profile every so "
                 "many minutes, stacked front to back, the earliest on top.", (

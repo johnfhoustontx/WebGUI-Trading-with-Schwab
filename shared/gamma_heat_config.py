@@ -62,6 +62,12 @@ DEFAULTS = {
         # the rest; "linear" draws it in proportion.
         "height": "root",
     },
+    "plot": {
+        # How the heatmap blends one cell into the next: "fast" stretches a
+        # picture of one dot per cell; "best" works out every screen dot, which
+        # leaves a thin dark seam where the value crosses zero.
+        "blend": "fast",
+    },
     "smooth": {
         # The heatmap's Smooth picker averages each cell with its neighbours
         # before it is coloured. These are the widths at MEDIUM, each the
@@ -126,6 +132,7 @@ DEFAULTS = {
 }
 
 WELL_HEIGHTS = ("root", "linear")
+BLENDS = ("fast", "best")
 
 load, reset_cache = toml_loader(GAMMA_HEAT_TOML, DEFAULTS, label="gamma_heat.toml")
 
@@ -190,6 +197,14 @@ def well_height() -> str:
     table = load().get("well")
     value = table.get("height") if isinstance(table, dict) else None
     return value if value in WELL_HEIGHTS else DEFAULTS["well"]["height"]
+
+
+def blend() -> str:
+    """How the heatmap blends its cells: one of ``BLENDS``. Anything else is the
+    default. Read by the page each time it draws."""
+    table = load().get("plot")
+    value = table.get("blend") if isinstance(table, dict) else None
+    return value if value in BLENDS else DEFAULTS["plot"]["blend"]
 
 
 def smooth() -> dict:
