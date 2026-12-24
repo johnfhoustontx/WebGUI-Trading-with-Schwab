@@ -589,7 +589,8 @@ def test_state_has_no_secret_and_reports_warm(monkeypatch):
     env.rt.tick_once()
     st = env.rt.state()
     assert st["mode"] == "on"
-    assert st["auth"] == {"ok": True, "reason": None, "next_try_in_sec": 0.0}
+    assert st["auth"] == {"ok": True, "reason": None, "stopped": False,
+                          "next_try_in_sec": 0.0}
     assert st["warm"]["XLE"] is True
     assert st["feed"]["connected"] is True
     assert st["feed"]["sessions"][0]["used"] > 0

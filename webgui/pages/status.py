@@ -764,6 +764,13 @@ def tasty_status(health):
         return got if isinstance(got, dict) else {}
 
     auth, feed = part("auth"), part("feed")
+    if auth.get("ok") is False and auth.get("stopped") is True:
+        # The proxy stops by itself only when tastytrade refuses the secret or
+        # the token, so the way back is new ones, never a wait.
+        why = str(auth.get("reason") or "no reason given").removeprefix("access: ")
+        return {"up": False, "detail":
+                f"tastytrade refused the credentials ({why}). No more automatic "
+                "tries: replace them on the server, then restart the gateway"}
     if auth.get("ok") is False:
         return {"up": False, "detail": f"sign-in failing: {auth.get('reason') or 'no reason given'}"}
     if feed.get("connected") is False:

@@ -407,6 +407,14 @@ proxy) signs in past that wait and then closes every DXLink connection, which re
 is sent its subscriptions again. A refused sign-in leaves the open connections alone. Two
 presses are at least `[tasty] restart_min_sec` apart.
 
+**Refused credentials.** An HTTP 400 or 401 to the token refresh whose code is
+`invalid_grant`, `invalid_client` or `unauthorized_client` means the refresh token or the
+client secret is no longer accepted. After `[tasty] auth_failures_alarm` of these in a row
+the automatic tries stop; only Restart, or a proxy restart, signs in again. Every other
+failure (a 503, a timeout, a 400 without one of those codes) is retried without end and
+starts the count again. The reason shown is tastytrade's own description when it is short
+plain text holding no secret, else its code, else the HTTP status alone.
+
 **Failures stay quiet.** A failure inside the tastytrade path is logged to the journal
 (`degraded("feeds")`) and the request is answered by Schwab. These are not counted on the
 proxy's `/health`.

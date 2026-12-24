@@ -38,7 +38,11 @@ sentiment-dashboard, and the Tier-2 services all fetch market data through it.
   is down** (`FeedsRuntime._keep_signed_in`, first in every tick): on 2026-12-22 it
   was, and the feed could not come back. `POST /feeds/tastytrade/restart` signs in
   BEFORE it closes a connection: during an outage an open one may still stream and
-  could not be reopened. `tests/test_tasty_recovery.py` holds both.
+  could not be reopened. `tests/test_tasty_recovery.py` holds both. The one stop is
+  refused CREDENTIALS (`TastyAuth` `stopped`: `auth_failures_alarm` OAuth refusals in a
+  row, never an outage's 503); only Restart or a new process tries after it. Its error
+  words reach the log and `/health` through `_words` alone, which drops anything that
+  could be a secret (`tests/test_tasty_refused.py`).
 - Key endpoints: `/health`, `/stats/api_calls` (per-day outbound Schwab API-call counts — today / last 7 / last 30 days; counted at the marketdata rate-limit chokepoint + the trader request loop into `data/api_call_counts.db`, best-effort/never-raises; feeds the webgui Settings "API usage" card), `/quote`, `/quotes`, `/chains`, `/pricehistory`,
   `/instruments` (fundamentals; `projection=fundamental` → P/E, growth, ROE,
   margins — used by trade_svc), `/passthrough` (five named market-data endpoints

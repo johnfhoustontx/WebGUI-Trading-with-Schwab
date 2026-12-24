@@ -4,7 +4,21 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-23 (**The tastytrade feed comes back by itself after an outage, and its Status card has a Restart.**)
+**Last updated:** 2026-12-24 (**The tastytrade card says why a sign-in was refused, and refused credentials are not tried for ever.**)
+
+- **What happened.** A password reset at tastytrade on 2026-12-23 cancelled the refresh
+  token and the client secret. The card said only "HTTP 400", the proxy signed in every
+  hour for 20 hours, and /ES and /NQ gamma stored nothing from 17:00 to 06:00.
+- **The reason.** The card, the log and Restart's message now carry tastytrade's own words
+  ("Grant deactivated", "Client secret mismatch"), checked so no secret can pass through.
+- **The stop.** After `[tasty] auth_failures_alarm` (3) refusals of the credentials in a
+  row the automatic tries end. An outage is still retried without end, and Restart still
+  tries once. `/health` `feeds.auth` gains `stopped`.
+- The runbook (section 14) gains the steps for replacing both credentials.
+
+---
+
+**Prior —** 2026-12-23 (**The tastytrade feed comes back by itself after an outage, and its Status card has a Restart.**)
 
 - **The outage.** tastytrade went down for maintenance at 22:52 on 2026-12-22 and its API
   answered 503. After three failed sign-ins the proxy marked the feed down, and everything

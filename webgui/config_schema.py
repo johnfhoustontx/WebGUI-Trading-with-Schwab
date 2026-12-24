@@ -3425,7 +3425,8 @@ _FEEDS = ConfigFile(
             Field("tasty.auth_backoff_max_min", "Longest wait between sign-in tries",
                   "", kind="int", unit="minutes", min=1, max=1440),
             Field("tasty.auth_failures_alarm", "Failed sign-ins before an alarm",
-                  "", kind="int", min=1, max=20),
+                  "When tastytrade refuses the credentials themselves this many "
+                  "times in a row, the automatic tries also stop.", kind="int", min=1, max=20),
             Field("tasty.healthy_cycle_sec", "Connection that counts as healthy",
                   "A streaming connection that stayed up this long starts its "
                   "retry wait from the beginning again.", **_SEC, max=3600),

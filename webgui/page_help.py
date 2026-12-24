@@ -2509,7 +2509,10 @@ the last check ran — the page re-checks itself every 15 seconds, and
   reconnect means some prices are up to five minutes from coming back. Red gives
   the reason: the sign-in, the connection, or a symbol with no data. A failed
   sign-in is tried again by itself, up to an hour apart. **Restart** tries it now
-  and rebuilds the connections; if tastytrade refuses, nothing changes.
+  and rebuilds the connections; if tastytrade refuses, nothing changes. *Refused
+  the credentials* means waiting will not help (a password reset can cause it):
+  the automatic tries have stopped, and the client secret or refresh token must
+  be replaced on the server.
 - **Data feeds** — under the cards. One line, *Schwab only*, while the second
   market data feed (tastytrade) is off, which is how it ships. With it in
   *shadow* or *on* it shows each feed's state and reason, which feed serves

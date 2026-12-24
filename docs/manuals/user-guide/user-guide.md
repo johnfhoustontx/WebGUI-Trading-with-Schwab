@@ -4714,7 +4714,11 @@ A health board for the whole stack.
   connections, and /ES and /NQ gamma can pause for up to five minutes. If tastytrade
   refuses the sign-in, nothing changes and the page says why. A failed sign-in is also
   tried again by itself, up to an hour apart, so use the button when you know tastytrade
-  is back and do not want to wait. It works once a minute. The button is not there while
+  is back and do not want to wait. It works once a minute. If the card says tastytrade
+  **refused the credentials**, waiting will not help: a password reset at tastytrade can
+  cancel the refresh token and the client secret. The card gives tastytrade's own reason,
+  the automatic tries stop after three refusals, and the credentials have to be replaced
+  on the server, followed by a restart of the Schwab gateway. The button is not there while
   the feed is switched off. Redis has no Restart button — it is a system service
   this app does not own.
 - **Refresh** re-checks on demand; the board also re-checks on its own.

@@ -2018,6 +2018,13 @@ The 24,000-subscription cap per connection covers the futures chains too: rerun
   open connections can still be streaming (/ES and /NQ gamma) and could not be opened
   again. Status → tastytrade API → **Restart** is safe at any time, because it signs in
   before it closes anything.
+- **tastytrade refused the credentials** (the Status card says so, with its reason). A
+  password reset can cancel both the grant (`Grant deactivated`) and the client secret
+  (`Client secret mismatch`); on 2026-12-23 it did. The automatic tries stop after
+  `auth_failures_alarm` refusals. In the same OAuth application generate a new client
+  secret first, then a new `read` grant; put both in vps2's `.env`
+  (`TASTY_CLIENT_SECRET`, `TASTY_REFRESH_TOKEN`) and restart the proxy once. The feed
+  signs in at once and the subscriptions take about seven minutes to fill.
 - A failure inside the tastytrade path is logged to the journal (`degraded("feeds")`) and
   answered by Schwab. It is not counted on the proxy's `/health`, so read the journal.
 - `gex_history.db` snapshots and `alert_log.db` alerts carry a nullable `feed` column

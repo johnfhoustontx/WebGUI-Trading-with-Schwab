@@ -1295,7 +1295,7 @@ the grant is `read` scope, and orders stay on Schwab. See the Technical Referenc
 | `router` | `{schwab: {down, reason}, tastytrade: {down, reason}, owners: {symbol: feed}, switches: {symbol: count}, fallbacks: {symbol: count}}` — the feeds as the last minute check saw them; `fallbacks` counts today's requests answered by the other feed because the owner's was down (mode `on` only) |
 | `health` | `{schwab: {down, reason, bad_greeks_events}, tastytrade: {reason}}` — a `tastytrade.reason` of `null` is up; `bad_greeks_events` counts Schwab chains of a `[failover] to_tasty` symbol with unusable Greeks since the proxy started |
 | `feed` | `{connected, sessions: [{id, connected, used, last_event_age_sec}]}` — `used` is the subscriptions on that connection |
-| `auth` | `{ok, reason, next_try_in_sec}` — the sign-in's state; it never holds a token |
+| `auth` | `{ok, reason, stopped, next_try_in_sec}` — the sign-in's state; it never holds a token. `stopped` is true once tastytrade has refused the credentials too often: nothing is tried by itself and `next_try_in_sec` is `null` |
 | `warm` | `{symbol: bool}` — is the symbol subscribed and holding data; a cold one is `false` |
 | `shadow` | `{symbol: {warm, both, only_schwab, only_tasty, gaps, age_sec}}` — the last comparison; `{warm: false}` before the symbol is warm |
 | `dropped` | background comparisons skipped because the queue (`[runtime] work_queue_max`) was full |

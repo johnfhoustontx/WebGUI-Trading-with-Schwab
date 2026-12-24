@@ -71,7 +71,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 <div class="titleblock">
   <div class="lockup"><svg class="mark" viewBox="0 0 64 64" width="34" height="34" aria-hidden="true"><rect x="5" y="30.75" width="54" height="2.5" rx="1.25" fill="#5d5294"/><path d="M20 11 L32 23 L44 11" fill="none" stroke="#5d5294" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 53 L32 41 L44 53" fill="none" stroke="#5d5294" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="word">NeuralStrike</span></div>
   <h1>User Guide</h1>
-  <div class="meta">NeuralStrike · Generated 2026-12-23</div>
+  <div class="meta">NeuralStrike · Generated 2026-12-24</div>
 </div>
 <div class="toc"><span class="toctitle">Contents</span><ul>
 <li><a href="#introduction">Introduction</a></li>
@@ -5451,7 +5451,11 @@ in a trading workflow, which is why they sit apart.</p>
   connections, and /ES and /NQ gamma can pause for up to five minutes. If tastytrade
   refuses the sign-in, nothing changes and the page says why. A failed sign-in is also
   tried again by itself, up to an hour apart, so use the button when you know tastytrade
-  is back and do not want to wait. It works once a minute. The button is not there while
+  is back and do not want to wait. It works once a minute. If the card says tastytrade
+  <strong>refused the credentials</strong>, waiting will not help: a password reset at tastytrade can
+  cancel the refresh token and the client secret. The card gives tastytrade's own reason,
+  the automatic tries stop after three refusals, and the credentials have to be replaced
+  on the server, followed by a restart of the Schwab gateway. The button is not there while
   the feed is switched off. Redis has no Restart button — it is a system service
   this app does not own.</li>
 <li><strong>Refresh</strong> re-checks on demand; the board also re-checks on its own.</li>

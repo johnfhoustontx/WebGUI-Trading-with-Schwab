@@ -1766,6 +1766,16 @@ def test_tastytrade_card_down_gives_the_reason():
         assert status.overall_status([{"label": "tastytrade", **got}])["down"]
 
 
+def test_tastytrade_card_says_when_the_credentials_are_refused():
+    got = status.tasty_status(_feeds_health(auth={
+        "ok": False, "stopped": True, "next_try_in_sec": None,
+        "reason": "access: HTTP 400, Grant deactivated"}))
+    assert got["up"] is False
+    assert got["detail"] == (
+        "tastytrade refused the credentials (HTTP 400, Grant deactivated). No more "
+        "automatic tries: replace them on the server, then restart the gateway")
+
+
 def test_tastytrade_card_off_or_unreadable_is_not_a_fault():
     for health, word in (({"up": True}, "Off"),
                          ({"up": True, "feeds": {"mode": "off"}}, "Off"),

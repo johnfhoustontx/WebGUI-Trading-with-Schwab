@@ -898,6 +898,7 @@ class FeedsRuntime:
                          "sessions": sessions},
                 "auth": {"ok": bool(auth.get("ok")),
                          "reason": auth.get("reason"),
+                         "stopped": bool(auth.get("stopped")),
                          "next_try_in_sec": auth.get("next_try_in_sec")},
                 "warm": warm,
                 "shadow": shadow,

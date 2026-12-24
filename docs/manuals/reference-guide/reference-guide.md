@@ -5748,7 +5748,8 @@ Restart is confirm-gated**, and the dialog's wording depends on which one: resta
 those seconds — every other card gets the plain "back in about fifteen seconds"
 wording. **Restart on the tastytrade card** stops no process: the gateway signs in to
 tastytrade again and rebuilds that feed's connections, and a refused sign-in changes
-nothing. Redis carries no Restart at all: it is a *system* unit a user-scoped
+nothing. When that card says tastytrade refused the credentials, the automatic tries
+have stopped and the client secret or refresh token must be replaced on the server. Redis carries no Restart at all: it is a *system* unit a user-scoped
 `systemctl` cannot reach. The proxy card additionally shows **Schwab auth** status,
 including how long the 7-day sign-in has left, with a **Re-authorize** button. The
 button opens a dialog in the app: log in at Schwab in a new tab, copy the address of

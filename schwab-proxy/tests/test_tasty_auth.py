@@ -214,6 +214,7 @@ def test_from_env_missing_returns_none(monkeypatch):
 def test_fresh_state_is_ok(n):
     auth, _, _ = make()
     assert auth.state() == {"ok": True, "reason": None, "failures": 0,
+                            "stopped": False,
                             "next_try_in_sec": 0.0}
 
 
