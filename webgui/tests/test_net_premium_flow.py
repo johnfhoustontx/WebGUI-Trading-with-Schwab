@@ -509,3 +509,79 @@ def test_hold_is_per_page(saved, clock):
     for page in (one, two):
         page.run("_poll")
     assert "$777M" in two.html and "$777M" not in one.html
+
+
+# ── the page around the panels ──────────────────────────────────────────────
+
+def _shown(page, label):
+    """Whether the control named ``label`` is there and visible."""
+    return [e.visible for e in page.card.descendants()
+            if getattr(e, "text", None) == label or e.props.get("label") == label]
+
+
+HEAT_ONLY = ("Level movement", "Spot")
+
+
+def _with_candles(monkeypatch):
+    real = app_settings.get
+    monkeypatch.setattr(app_settings, "get",
+                        lambda k: "candle" if k == "gamma_spot_style" else real(k))
+
+
+@pytest.mark.parametrize("tab", ["flow", "open-interest", "net-prem"])
+def test_heatmap_controls_are_hidden_on_flow(saved, monkeypatch, tab):
+    """They act on the heat map, and none of these tabs has one."""
+    _with_candles(monkeypatch)
+    page = _loaded(tab=tab)
+    for label in HEAT_ONLY + ("Bar",):
+        assert _shown(page, label) == [False], label
+
+
+def test_heatmap_controls_stay_on_the_four_greek_views(saved, monkeypatch):
+    _with_candles(monkeypatch)
+    for tab in ("gamma", "charm", "delta", "vanna"):
+        page = _loaded(family="dealer", tab=tab)
+        for label in HEAT_ONLY + ("Bar",):
+            assert _shown(page, label) == [True], (tab, label)
+
+
+def test_the_projection_guide_is_not_on_this_page(saved):
+    title = "How to read the 0-DTE close projection"
+    assert not _shown(_loaded(), title)
+    assert _shown(_loaded(family="dealer"), title)
+
+
+def test_the_strip_has_no_session_word_on_this_page(saved):
+    status = {"session": "Regular", "last_scan": "9:10 AM", "next_scan": "9:11 AM"}
+
+    def strip(family):
+        bus_client.reset()
+        bus_client.bus().cache_set("cache:options:gex_status", status)
+        page = _Page(family=family)
+        return " ".join(str(getattr(e, "text", "") or "") for e in page.card.descendants())
+
+    assert "Last scan 9:10 AM" in strip("flow") and "Session Regular" not in strip("flow")
+    assert "Session Regular" in strip("dealer")
+
+
+def _tab_of(page):
+    return next(e for e in page.card.descendants() if type(e).__name__ == "Tabs").value
+
+
+def _symbol_box(page):
+    return next(e for e in page.card.descendants() if e.props.get("label") == "Symbol")
+
+
+def test_open_flow_switches_tab_and_symbol(saved, monkeypatch):
+    page = _loaded(_series())
+    offered = [s for s in _symbol_box(page).options if s != _symbol_box(page).value]
+    page.send("fx_net_prem_flow", offered[0])
+    assert _symbol_box(page).value == offered[0] and _tab_of(page) == "Flow"
+
+
+@pytest.mark.parametrize("junk", ["ZZZZ", "", None, {}, ["$SPX", "SPY"], 3, "<b>"])
+def test_open_flow_refuses_a_symbol_not_on_offer(saved, junk):
+    page = _loaded(_series())
+    before = _symbol_box(page).value
+    page.send("fx_net_prem_flow", junk)
+    assert _symbol_box(page).value == before and _tab_of(page) == "Net Prem"

@@ -7,6 +7,7 @@ source-level check of a closure proves neither.
 """
 import asyncio
 import datetime as dt
+import types
 
 import pytest
 
@@ -349,3 +350,43 @@ def test_the_private_hand_off_is_unchanged(monkeypatch):
     handoff.set_pending_gamma("AMD")
     assert handoff.take_pending_gamma() == "AMD"
     assert handoff.take_pending_gamma() is None
+
+
+def test_open_flow_on_the_website_goes_through_the_same_pick(writes, monkeypatch):
+    """"Open SPY flow" on the Net Prem board is a symbol pick like any other:
+    one public write, counted against the visitor's hourly limit."""
+    from nicegui import context, core, ui
+    monkeypatch.setattr(gamma, "LIMITER", visitor_limit.Limiter(lambda: 2))
+    bus_client.reset()
+    _seed_list()
+    layout = context.client.layout
+    before = set(layout._event_listeners)
+    with ui.card() as card:
+        gamma.render(public=True, family="flow")
+    kids = list(card.descendants())
+    handler = next(e.handler for k, e in layout._event_listeners.items()
+                   if k not in before and e.type == "fx_net_prem_flow")
+    tabs = next(k for k in kids if type(k).__name__ == "Tabs")
+    _run_in(card, _timer(kids, "_initial_load_public"))        # the first of two
+    assert writes["public"] == ["$SPX"]
+
+    def click(symbol):
+        async def go():
+            monkeypatch.setattr(core, "loop", asyncio.get_running_loop())
+            tabs.set_value("Net Prem")
+            with card:
+                handler(types.SimpleNamespace(args=symbol))
+            for _ in range(50):
+                others = asyncio.all_tasks() - {asyncio.current_task()}
+                if not others:
+                    break
+                await asyncio.wait(others, timeout=1)
+        asyncio.run(go())
+
+    click("NOTPUBLISHED")
+    assert writes["public"] == ["$SPX"] and tabs.value == "Net Prem"
+    click("SPY")                                               # the second
+    assert writes["public"] == ["$SPX", "SPY"] and tabs.value == "Flow"
+    click("NVDA")                                              # refused
+    assert writes["public"] == ["$SPX", "SPY"] and writes["request"] == []
+    assert gamma.PUBLIC_LIMITED in _labels(kids)

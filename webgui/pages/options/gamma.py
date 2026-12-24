@@ -544,7 +544,7 @@ def status_color_class(color):
     return _STATUS_CLASS.get(color, _STATUS_FALLBACK)
 
 
-def status_strip_text(gex_status, summary, countdown):
+def status_strip_text(gex_status, summary, countdown, show_session=True):
     """One-line '·'-separated status strip: the named market session + last/next
     scan + next-refresh countdown + the per-view summary. The collector STATUS
     WORD is rendered separately (colored), so it's not included here.
@@ -555,10 +555,14 @@ def status_strip_text(gex_status, summary, countdown):
     yesterday. Defensive: missing scan fields → em-dashes, and an absent or
     empty session is OMITTED rather than rendered as a bogus 'Session —' (a view
     cached before the field existed, or a degraded one, reports no session).
+
+    Net Premium & Flow passes ``show_session=False``: the word is the collector's
+    window, the page header prints the market's phase, and on a half day the two
+    differ ("Session Regular" beside "Post-market").
     """
     st = gex_status or {}
     parts = []
-    if st.get("session"):
+    if show_session and st.get("session"):
         parts.append(f"Session {st['session']}")
     parts += [f"Last scan {st.get('last_scan') or '—'}",
               f"Next scan {st.get('next_scan') or '—'}"]
@@ -1223,16 +1227,16 @@ def np_fragment(np_state, payload, flow_symbols, uid):
     return html, data, net_prem_summary_text(series, np_state["sel"], np_state["mode"])
 
 
-def wire_panel_events(np_state, hold, view, paint):
+def wire_panel_events(np_state, hold, tabs, symbol_box, paint):
     """What the Net Prem and Flow fragments send with ``emitEvent``: a click on
-    the board or the scale, and a replay starting or ending. ``ui.on`` listens
-    per client, so one visitor's click reaches only their page."""
+    the board or the scale, "Open SPX flow", and a replay starting or ending.
+    ``ui.on`` listens per client, so one visitor's click reaches only their page."""
     from nicegui import ui
 
     def _click(event):
         def _on(e):
             value = np_event_value(e.args, NP_ALLOWED[event])
-            if value is None or view() != "Net Prem":
+            if value is None or tabs.value != "Net Prem":
                 return
             if np_apply(np_state, event, value):
                 paint()
@@ -1247,8 +1251,16 @@ def wire_panel_events(np_state, hold, view, paint):
         elif word == "off" and hold.stop():
             paint()
 
+    def _on_open_flow(e):
+        symbol = np_event_value(e.args, tuple(getattr(symbol_box, "options", None) or ()))
+        if symbol is None or tabs.value != "Net Prem":
+            return
+        symbol_box.value = symbol       # the reader's own pick: same handler, same limits
+        tabs.value = "Flow"
+
     for event in NP_KEYS:
         ui.on(event, _click(event))
+    ui.on(_npp.FLOW_EVENT, guard(_on_open_flow))
     ui.on(_replay.REPLAY_EVENT, guard(_on_replay))
 
 
@@ -2566,7 +2578,7 @@ def render(symbol: str | None = None, view: str | None = None,
 
     def _repaint_strip():
         detail_lbl.text = status_strip_text(strip_state["status"], strip_state["summary"],
-                                            strip_state["countdown"])
+                                            strip_state["countdown"], family != "flow")
 
     def _set_summary(text):
         strip_state["summary"] = text or ""
@@ -2629,9 +2641,12 @@ def render(symbol: str | None = None, view: str | None = None,
         # tooltip because that tooltip is pointer-events:none and clips to the space
         # under its nav item, which cuts a guide this long off mid-sentence with no way
         # to scroll. Same text as the hover guide (one constant in page_help).
-        with tour_mark(ui.expansion("How to read the 0-DTE close projection"), family, "gamma-projection") \
-                .classes("w-full text-xs opacity-80").props("dense"):
-            ui.markdown(_page_help.PROJECTION_HELP_MD).classes("text-xs text-left")
+        # The overlays are the heat map's, so the guide is on Dealer Positioning only.
+        if family != "flow":
+            with tour_mark(ui.expansion("How to read the 0-DTE close projection"),
+                           family, "gamma-projection") \
+                    .classes("w-full text-xs opacity-80").props("dense"):
+                ui.markdown(_page_help.PROJECTION_HELP_MD).classes("text-xs text-left")
 
         # History picker (BELOW the charts): browse past stored briefings. Pick a date
         # (+ optional slot) and Open regenerates the report from the stored analysis (via
@@ -3300,26 +3315,23 @@ def render(symbol: str | None = None, view: str | None = None,
     heat.on_change(_render_view, lambda: _sync_spot_controls())
 
     def _sync_spot_controls():
-        # Symbol / Refresh now / Level movement / Spot / Bar all drive the
-        # SYMBOL-SCOPED views (the by-strike bars, the heatmap, Flow, Open Interest). Net
-        # Prem is symbol-INDEPENDENT — it plots a fixed 28-symbol universe from
-        # its own cache key and has no spot overlay — so every one of them is a
-        # dead knob there. Hide the cluster rather than leave controls that
-        # silently do nothing, the same reasoning that hides Bar for a line spot.
-        # Explain / Analyze / Briefings go too: all three report on the SYMBOL in
-        # the (now hidden) dropdown, so on Net Prem they would act on a symbol
-        # the reader can no longer see or change — worse than a dead knob.
+        # Hide a control rather than leave one that silently does nothing. Net
+        # Prem plots a fixed universe from its own cache key, so nothing that
+        # acts on the Symbol box is shown there: a report on a symbol the reader
+        # can no longer see is worse than a dead knob. Level movement, Spot and
+        # Bar draw over the heatmap, so they show on the four Greek views only.
         symbol_scoped = view_toggle.value != "Net Prem"
+        on_heatmap = view_toggle.value in _VIEWS
         # Symbol / Refresh now / Explain / Analyze are None on a pinned render —
         # never built, so there is nothing to show or hide (see may_enqueue).
-        for el in (symbol_in, tracks_sw, spot_style_sel, fetch_btn,
-                   explain_btn, analyze_btn, briefings_btn):
+        for el in (symbol_in, fetch_btn, explain_btn, analyze_btn, briefings_btn):
             if el is not None:
                 el.set_visibility(symbol_scoped)
+        tracks_sw.set_visibility(on_heatmap)
+        spot_style_sel.set_visibility(on_heatmap)
         # Bar size is meaningless for a line — hide it rather than leave a control
         # that silently does nothing.
-        spot_int_sel.set_visibility(
-            symbol_scoped and spot_style_sel.value != "line")
+        spot_int_sel.set_visibility(on_heatmap and spot_style_sel.value != "line")
         heat.sync(view_toggle.value, (spot_style_sel, spot_int_sel))
 
     spot_style_sel.on_value_change(overlay_handler(
@@ -3328,7 +3340,7 @@ def render(symbol: str | None = None, view: str | None = None,
         overlay_handler("gamma_spot_interval", int, _render_view))
     _sync_spot_controls()
 
-    wire_panel_events(state["np"], hold, lambda: view_toggle.value, _render_view)
+    wire_panel_events(state["np"], hold, view_toggle, symbol_in, _render_view)
 
     # Initial paint from the bus cache (graceful-empty if the service is cold).
     # The cheap :ver probes + the small gex_status/sched reads stay inline; the big
