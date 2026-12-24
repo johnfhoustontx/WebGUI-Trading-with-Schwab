@@ -4,7 +4,21 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-24 (**A ratio backspread is one row on Portfolio.**)
+**Last updated:** 2026-12-24 (**The order ticket: no second Send button, and it closes when you expect it to.**)
+
+- **Send button removed.** A passed Preview already opens *Send this order?* by itself, so
+  the ticket's own Send button was a second way to the same step. Preview is now the
+  ticket's main button. After a cancelled confirm, Preview again.
+- **The banners close on their button.** *Open order ticket* and *Exit orders* used to leave
+  the banner up behind the window they opened; each now clears it, as Dismiss does.
+- **Closing after a send.** A click outside never closed the ticket, and a fill opened the
+  *Order filled* window on top of it, so one Esc still left the ticket. Now a click
+  outside closes the ticket once Schwab has answered the send, and the ticket closes by
+  itself as its *Order filled* window opens.
+
+---
+
+**Prior —** 2026-12-24 (**A ratio backspread is one row on Portfolio.**)
 
 - **What happened.** An $SPX call backspread (short one 7430, long two 7455) showed as a
   Call Credit Spread and a lone Long Call: legs pair one for one. The 2.50 stop order on

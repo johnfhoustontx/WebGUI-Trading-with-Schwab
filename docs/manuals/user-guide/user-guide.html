@@ -2651,13 +2651,15 @@ round the authenticator code Send asks for.</p>
   Ledger, Calculator) has a <strong>Send Live Order</strong> button under <strong>Copy ThinkorSwim
   order</strong>, for the same trade.</li>
 <li>When an idea posts and is booked to the Paper Ledger, a banner appears under the
-  page header: <em>New trade idea: …</em> with <strong>Open order ticket</strong> and <strong>Dismiss</strong>. It is
-  in the app only (never Telegram or Discord), and it goes away after 30 minutes
+  page header: <em>New trade idea: …</em> with <strong>Open order ticket</strong> and <strong>Dismiss</strong>. Either
+  button closes the banner; to open the ticket again, use <strong>Send Live Order</strong> on the
+  idea's Paper Ledger row. It is in the app only (never Telegram or Discord), and it goes away after 30 minutes
   (<em>No banner for an idea older than</em>).</li>
 </ul>
 <p><strong>The ticket</strong> opens as a window over the page you are on, so the trade stays in
-view behind it. The ✕ or Esc closes it; a click outside it does not, so a
-half-filled ticket survives a stray click. Closing it does not cancel an order
+view behind it. The ✕ or Esc closes it. A click outside does not while you are
+filling it in, so a half-filled ticket survives a stray click; once Schwab has
+answered the send, a click outside closes it too. Closing it does not cancel an order
 already sent: <strong>Today's live orders</strong> still lists it. (The same ticket is also a
 page at <code>/send-order</code>.) It re-prices the trade's legs from a fresh chain and
 shows the live mid beside the price the idea posted at (for a trade idea) or the
@@ -2694,8 +2696,7 @@ depends on the far leg's volatility at the near expiry</em>: no fixed number exi
    session (08:30–15:00 CT), the last confirmation opens <strong>by itself</strong>: the size,
    the trade, the limit and the account, Schwab's preview warnings, and <em>This
    places a real order</em>. <strong>Send order</strong> places it; <strong>Cancel</strong> closes it without
-   sending, and the ticket's <strong>Send</strong> button opens it again while the preview is
-   still good. The first send of each day in each browser asks for your
+   sending; press <strong>Preview</strong> again to get it back. The first send of each day in each browser asks for your
    <strong>authenticator code</strong> first (another device, or a new sign-in, asks for its
    own). Outside live mode or the session nothing opens, and the page says why.</li>
 <li>The page follows the order (<em>Sent to Schwab: order …</em>, with Schwab's status)
@@ -2716,7 +2717,8 @@ filled, cancelled or rejected, whether or not the ticket is open. When it fills:
    for the next refresh.</li>
 <li>Every page of the app shows an <strong>Order filled</strong> banner under the header (the
    trade, the contracts, the fill price, the account and the time), and the <strong>Exit
-   orders</strong> window opens by itself, once per new fill.</li>
+   orders</strong> window opens by itself, once per new fill. The ticket that sent the
+   order closes as it opens, so one Esc or one click outside clears the screen.</li>
 <li>The window holds three <strong>Copy</strong> buttons, <strong>Copy stop</strong>, <strong>Copy limit, profit</strong> and
    <strong>Copy both</strong> (the two lines in one copy), each with its ThinkorSwim text under it:
    the <strong>take-profit</strong>, a limit at the <em>ThinkorSwim order</em> target from the fill (a
@@ -2731,7 +2733,8 @@ filled, cancelled or rejected, whether or not the ticket is open. When it fills:
 </ol>
 <p>If Schwab does not say what the order filled at, the window says so and prices
 the exits off the order's limit. <strong>Dismiss</strong> clears the banner, with every
-fill it counts, and opens nothing; the next new fill brings it back. To copy an
+fill it counts, and opens nothing; <strong>Exit orders</strong> opens the window and clears the
+banner the same way; the next new fill brings it back. To copy an
 older fill's exits, use the <strong>Exits</strong> button on its Portfolio row. The banner
 leaves on its own after 8 hours (<em>No banner for a fill older than</em>).</p>
 <p>⚠ These two lines (a closing limit at a price, and a closing stop on its own) are

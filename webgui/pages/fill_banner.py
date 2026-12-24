@@ -16,7 +16,10 @@ that lacks a working stop or a working take-profit at Schwab.
 alone, so the public process never draws it. Shown while live orders are not
 off and ``[fills] banner`` is on, for a fill younger than
 ``[fills] banner_max_age_min``. **Dismiss** clears every fill the banner counts
-and opens nothing. A dismissed fill stays dismissed, and only a NEW fill pops
+and opens nothing; **Exit orders** opens the dialog and clears the banner too
+(the Portfolio page's Exits button has them afterwards). As the dialog pops for
+a fill, the ticket window that sent it closes (``close_ticket``), so
+one Esc clears the screen. A dismissed fill stays dismissed, and only a NEW fill pops
 the dialog, once, for this process (a single-user app).
 """
 from __future__ import annotations
@@ -174,6 +177,15 @@ def exits_dialog():
     return SimpleNamespace(show=show, dialog=dlg)
 
 
+def close_ticket(ticket_id) -> None:
+    """Close this browser tab's order ticket window if it sent ``ticket_id``, so
+    the exits window is never stacked on it and one Esc clears the screen. The
+    ticket leaves its own closer on the client; none open means nothing to do."""
+    close = getattr(ui.context.client, "_ns_close_ticket", None)
+    if close is not None:
+        close(ticket_id)
+
+
 def show_fill(dialog, fill) -> None:
     """Paint ``dialog`` (:func:`exits_dialog`) with one fill's exits."""
     lines = [fill_line(fill), NO_EXITS_TEXT]
@@ -187,6 +199,11 @@ def render() -> None:
     exits dialog once for each fill it has not popped."""
     box = ui.row().classes("w-full")
     dialog = exits_dialog()
+
+    def _open(newest, shown):
+        show_fill(dialog, newest)
+        dismiss_all(shown)
+        _paint()
 
     @guard
     def _paint():
@@ -206,10 +223,11 @@ def render() -> None:
                 f"text-sm font-semibold {_t.LABEL}")
             ui.space()
             kit.button("Exit orders", kind="primary", icon="content_copy",
-                       on_click=lambda: show_fill(dialog, newest))
+                       on_click=lambda: _open(newest, shown))
             kit.button("Dismiss", kind="secondary", icon="close",
                        on_click=lambda: (dismiss_all(shown), _paint()))
         if should_pop(shown):
+            close_ticket(newest["ticket_id"])
             show_fill(dialog, newest)
 
     _paint()

@@ -81,30 +81,57 @@ def test_only_a_new_fill_opens_the_dialog(monkeypatch):
     assert fb.should_pop([]) is False
 
 
-def test_clicking_dismiss_hides_the_banner_and_opens_nothing(monkeypatch):
-    """The real ``render``, with its Dismiss button's own handler."""
+def _render(monkeypatch):
+    """The real ``render`` over three fills; ``(events, clicks, box)``."""
     from nicegui import ui
 
     _fresh(monkeypatch)
     now = _dt.datetime.now(_dt.timezone.utc).timestamp()
     fills = [_fill(t, filled_epoch=now - n * 60) for n, t in enumerate("abc", 1)]
-    opened, clicks = [], {}
+    events, clicks = [], {}
     monkeypatch.setattr(fb.bus_client, "read", lambda view: {"fills": fills})
     monkeypatch.setattr(fb.live_orders_config, "mode", lambda: "live")
     monkeypatch.setattr(fb.live_orders_config, "fills", lambda: CFG)
     monkeypatch.setattr(fb, "exits_dialog", lambda: None)
-    monkeypatch.setattr(fb, "show_fill", lambda _dlg, f: opened.append(f["ticket_id"]))
+    monkeypatch.setattr(fb, "close_ticket",
+                        lambda tid: events.append(("ticket closed", tid)))
+    monkeypatch.setattr(fb, "show_fill",
+                        lambda _dlg, f: events.append(("exits", f["ticket_id"])))
     monkeypatch.setattr(fb, "watch_view", lambda *a, **k: None)
     monkeypatch.setattr(fb.ui, "timer", lambda *a, **k: None)
     monkeypatch.setattr(fb.kit, "button",
                         lambda label, on_click=None, **k: clicks.__setitem__(label, on_click))
     with ui.column() as root:
         fb.render()
-    assert opened == ["a"]                           # the new fill opens it, once
-    box = root.default_slot.children[0]
-    assert box.visible
+    return events, clicks, root.default_slot.children[0]
+
+
+def test_close_ticket_calls_the_closer_the_open_ticket_left():
+    from nicegui import ui
+    asked = []
+    with ui.column():
+        fb.close_ticket("t1")                                  # no ticket open: nothing
+        ui.context.client._ns_close_ticket = asked.append
+        fb.close_ticket("t1")
+        del ui.context.client._ns_close_ticket
+    assert asked == ["t1"]
+
+
+# A new fill closes its ticket, then opens the exits window, once.
+_POP = [("ticket closed", "a"), ("exits", "a")]
+
+
+def test_clicking_dismiss_hides_the_banner_and_opens_nothing(monkeypatch):
+    events, clicks, box = _render(monkeypatch)
+    assert events == _POP and box.visible
     clicks["Dismiss"]()
-    assert opened == ["a"] and not box.visible
+    assert events == _POP and not box.visible
+
+
+def test_clicking_exit_orders_opens_them_and_closes_the_banner(monkeypatch):
+    events, clicks, box = _render(monkeypatch)
+    clicks["Exit orders"]()
+    assert events == _POP + [("exits", "a")] and not box.visible
 
 
 def test_dismissed_and_popped_are_bounded():

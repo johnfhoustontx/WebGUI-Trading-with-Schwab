@@ -63,3 +63,29 @@ def test_the_banner_lives_in_the_private_layout_only():
     assert "idea_banner" in (ROOT / "main.py").read_text(encoding="utf-8")
     for name in ("live_main.py", "shell.py", "frame.py", "live_screens.py"):
         assert "idea_banner" not in (ROOT / name).read_text(encoding="utf-8"), name
+
+
+def test_opening_the_ticket_closes_the_banner(monkeypatch):
+    from collections import OrderedDict
+
+    from nicegui import ui
+
+    opened, clicks = [], {}
+    now = _dt.datetime.now(_dt.timezone.utc).isoformat()
+    monkeypatch.setattr(ib, "_DISMISSED", OrderedDict())
+    monkeypatch.setattr(ib.bus_client, "read", lambda view: _posted(at=now))
+    monkeypatch.setattr(ib.live_orders_config, "mode", lambda: "live")
+    monkeypatch.setattr(ib.live_orders_config, "prompt", lambda: PROMPT)
+    monkeypatch.setattr(ib, "watch_view", lambda *a, **k: None)
+    monkeypatch.setattr(ib.ui, "timer", lambda *a, **k: None)
+    monkeypatch.setattr(ib.kit, "button",
+                        lambda label, on_click=None, **k: clicks.__setitem__(label, on_click))
+    with ui.column() as root:
+        ib.render()
+        box = root.default_slot.children[0]
+        assert box.visible
+        # The window opens while the banner (the button's own slot) still stands.
+        monkeypatch.setattr(ib.send_order, "open_window",
+                            lambda trade: opened.append((trade, box.visible)))
+        clicks["Open order ticket"]()
+    assert opened == [("ab12cd34", True)] and not box.visible

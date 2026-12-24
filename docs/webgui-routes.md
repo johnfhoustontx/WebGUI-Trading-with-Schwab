@@ -2017,7 +2017,9 @@ then Shares / Options / Other tables inside it. The rows are the service's
   mounts `pages/fill_banner.py` on every private page (never `live_main`). It
   watches `live_order:fills` (published by `options_svc`'s fill watch), shows
   the newest fill younger than `[fills] banner_max_age_min` while live orders are
-  not off, and opens the exits dialog by itself once per fill per process.
+  not off, and opens the exits dialog by itself once per fill per process,
+  closing the ticket window that sent that fill (`fill_banner.close_ticket`).
+  Its **Exit orders** button opens the dialog and clears the banner.
 - **Rescue button (2026-12-01).** The Options table's last column, `rescue`.
   `progress.rescue_cells` puts `rescue_spec` (the ad-hoc rescue spec, from
   `portfolio_svc/rescue_spec.py`) and `rescue_title` on a row whose verdict is

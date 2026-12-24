@@ -3,7 +3,9 @@
 When the hourly trade idea posts and is booked into the Paper Ledger,
 ``cache:options:trade_idea`` moves. Every private page's ``_layout`` mounts this
 banner, which offers **Open order ticket** (the ticket for ``trade=<id>``, as a
-window over the page the operator is on) and **Dismiss**. It never sends anything itself.
+window over the page the operator is on) and **Dismiss**. Either one closes the
+banner; the idea's Paper Ledger row opens the ticket again. It never sends
+anything itself.
 
 **In the app only.** Nothing goes to Telegram, Discord, X, ntfy or the site: a
 ticket link in a chat with a wide audience would show who acts on which idea.
@@ -88,6 +90,12 @@ def render() -> None:
     """Mount the banner; it repaints when the idea view moves."""
     box = ui.row().classes("w-full")
 
+    def _open(trade_id):
+        # The window first: closing the banner deletes the button this runs in.
+        send_order.open_window(trade=trade_id)
+        dismiss(trade_id)
+        _paint()
+
     @guard
     def _paint():
         got = banner_for(bus_client.read(VIEW), _dt.datetime.now(_dt.timezone.utc),
@@ -104,7 +112,7 @@ def render() -> None:
             ui.label(got["text"]).classes(f"text-sm font-semibold {_t.LABEL}")
             ui.space()
             kit.button("Open order ticket", kind="primary", icon="send",
-                       on_click=lambda: send_order.open_window(trade=got["trade_id"]))
+                       on_click=lambda: _open(got["trade_id"]))
             kit.button("Dismiss", kind="secondary", icon="close",
                        on_click=lambda: (dismiss(got["trade_id"]), _paint()))
 

@@ -2267,13 +2267,15 @@ round the authenticator code Send asks for.
   Ledger, Calculator) has a **Send Live Order** button under **Copy ThinkorSwim
   order**, for the same trade.
 - When an idea posts and is booked to the Paper Ledger, a banner appears under the
-  page header: *New trade idea: …* with **Open order ticket** and **Dismiss**. It is
-  in the app only (never Telegram or Discord), and it goes away after 30 minutes
+  page header: *New trade idea: …* with **Open order ticket** and **Dismiss**. Either
+  button closes the banner; to open the ticket again, use **Send Live Order** on the
+  idea's Paper Ledger row. It is in the app only (never Telegram or Discord), and it goes away after 30 minutes
   (*No banner for an idea older than*).
 
 **The ticket** opens as a window over the page you are on, so the trade stays in
-view behind it. The ✕ or Esc closes it; a click outside it does not, so a
-half-filled ticket survives a stray click. Closing it does not cancel an order
+view behind it. The ✕ or Esc closes it. A click outside does not while you are
+filling it in, so a half-filled ticket survives a stray click; once Schwab has
+answered the send, a click outside closes it too. Closing it does not cancel an order
 already sent: **Today's live orders** still lists it. (The same ticket is also a
 page at `/send-order`.) It re-prices the trade's legs from a fresh chain and
 shows the live mid beside the price the idea posted at (for a trade idea) or the
@@ -2311,8 +2313,7 @@ depends on the far leg's volatility at the near expiry*: no fixed number exists.
    session (08:30–15:00 CT), the last confirmation opens **by itself**: the size,
    the trade, the limit and the account, Schwab's preview warnings, and *This
    places a real order*. **Send order** places it; **Cancel** closes it without
-   sending, and the ticket's **Send** button opens it again while the preview is
-   still good. The first send of each day in each browser asks for your
+   sending; press **Preview** again to get it back. The first send of each day in each browser asks for your
    **authenticator code** first (another device, or a new sign-in, asks for its
    own). Outside live mode or the session nothing opens, and the page says why.
 3. The page follows the order (*Sent to Schwab: order …*, with Schwab's status)
@@ -2335,7 +2336,8 @@ filled, cancelled or rejected, whether or not the ticket is open. When it fills:
    for the next refresh.
 2. Every page of the app shows an **Order filled** banner under the header (the
    trade, the contracts, the fill price, the account and the time), and the **Exit
-   orders** window opens by itself, once per new fill.
+   orders** window opens by itself, once per new fill. The ticket that sent the
+   order closes as it opens, so one Esc or one click outside clears the screen.
 3. The window holds three **Copy** buttons, **Copy stop**, **Copy limit, profit** and
    **Copy both** (the two lines in one copy), each with its ThinkorSwim text under it:
    the **take-profit**, a limit at the *ThinkorSwim order* target from the fill (a
@@ -2350,7 +2352,8 @@ filled, cancelled or rejected, whether or not the ticket is open. When it fills:
 
 If Schwab does not say what the order filled at, the window says so and prices
 the exits off the order's limit. **Dismiss** clears the banner, with every
-fill it counts, and opens nothing; the next new fill brings it back. To copy an
+fill it counts, and opens nothing; **Exit orders** opens the window and clears the
+banner the same way; the next new fill brings it back. To copy an
 older fill's exits, use the **Exits** button on its Portfolio row. The banner
 leaves on its own after 8 hours (*No banner for a fill older than*).
 

@@ -96,7 +96,7 @@ _PASSED = {"ticket_id": "t1", "status": "previewed", "expires_epoch": 100,
 
 def test_a_passed_live_preview_offers_the_send_once():
     assert so.offers_send(_PASSED, QUOTE, 50, offered=None)
-    # Cancelled once: the Send button is left to reopen it, never a second pop-up.
+    # Cancelled once: never a second pop-up for the same preview.
     assert not so.offers_send(_PASSED, QUOTE, 50, offered="t1")
     # A new preview is a new ticket and is offered again.
     assert so.offers_send({**_PASSED, "ticket_id": "t2"}, QUOTE, 50, offered="t1")
@@ -126,6 +126,62 @@ def test_the_page_offers_the_send_when_the_preview_lands():
     """The ticket watcher, not a click, opens the confirm after a passed preview."""
     tick = SRC[SRC.index("def _tick"):SRC.index("limit_in.on_value_change")]
     assert "offers_send(" in tick and "_ask_send(" in tick
+
+
+def test_the_ticket_has_no_send_button_of_its_own():
+    """The passed preview is the one way to the confirm (2026-12-24)."""
+    assert 'kit.button("Send"' not in SRC and "send_btn" not in SRC
+
+
+@pytest.mark.parametrize("ticket, quote, now, said", [
+    (None, None, 0, ""),                                       # the quote is still coming
+    (None, QUOTE, 0, "then asks before it sends"),
+    ({"status": "refused"}, QUOTE, 0, "then asks before it sends"),
+    (None, {**QUOTE, "mode": "preview"}, 0, "not on"),         # never promises a send
+    (None, {**QUOTE, "in_session": False}, 0, "regular session"),
+    (_PASSED, QUOTE, 50, "Preview again to send"),             # the confirm was cancelled
+    (_PASSED, QUOTE, 100, "expired"),
+    ({**_PASSED, "status": "sent"}, QUOTE, 50, ""),
+])
+def test_the_hint_says_what_preview_leads_to(ticket, quote, now, said):
+    got = so.send_hint(ticket, quote, now)
+    assert said in got and bool(got) is bool(said)
+
+
+@pytest.mark.parametrize("status, want", [
+    ("previewed", False), ("refused", False), ("sending", False),
+    ("sent", True), ("unknown", True), ("rejected", True)])
+def test_a_click_outside_may_close_only_an_answered_ticket(status, want):
+    assert so.answered({"status": status}) is want
+    assert so.answered(None) is False
+
+
+def test_a_window_closes_on_an_outside_click_only_when_told_to():
+    from nicegui import ui
+
+    from pages import ui_kit as kit
+    with ui.column():
+        win = kit.window("x")
+    assert win.dialog.props.get("no-backdrop-dismiss")
+    win.close_on_outside_click()
+    assert "no-backdrop-dismiss" not in win.dialog.props
+
+
+def test_a_fill_closes_only_the_ticket_that_sent_it():
+    from types import SimpleNamespace
+    closed = []
+    win = SimpleNamespace(dialog=SimpleNamespace(is_deleted=False),
+                          close=lambda: closed.append(1))
+    so._close_filled(win, {"ticket": None}, "t1")              # nothing sent from it yet
+    st = {"ticket": {"ticket_id": "t1"}}
+    so._close_filled(win, st, "t2")
+    so._close_filled(win, st, None)
+    assert closed == []
+    so._close_filled(win, st, "t1")
+    assert closed == [1]
+    win.dialog.is_deleted = True                               # already closed by hand
+    so._close_filled(win, st, "t1")
+    assert closed == [1]
 
 
 def test_a_sent_ticket_locks_the_page_and_is_followed_until_final():

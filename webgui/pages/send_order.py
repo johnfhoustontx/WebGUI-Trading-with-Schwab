@@ -17,14 +17,14 @@ will send is worked out here with the SAME pure builder it uses
 2. **Preview**: enqueues ``preview`` with a ticket id made here; Schwab checks
    the order and places nothing. Changing the limit, the size or the account
    drops the preview.
-3. **Send**: lit only while a passed preview is younger than its time limit,
-   live orders are on and the regular session is open. It asks for the
-   authenticator code when ``live_unlock.needed()`` says so, then a final
-   confirm that names the size, the account and the limit and carries Schwab's
-   preview messages, and only then enqueues ``place``. A passed preview opens
-   that step BY ITSELF, once per ticket (``offers_send``), so Preview then
-   *Send order* is the whole path; cancelled, the Send button reopens it. The service sends the order it STORED at the preview,
-   never one from this page.
+3. **Send**: a passed preview opens this step BY ITSELF, once per ticket
+   (``offers_send``), while live orders are on and the regular session is open.
+   It asks for the authenticator code when ``live_unlock.needed()`` says so,
+   then a final confirm that names the size, the account and the limit and
+   carries Schwab's preview messages, and only then enqueues ``place``. Preview
+   then *Send order* is the whole path: the ticket has no Send button of its
+   own, and a cancelled confirm is reached again by previewing again. The
+   service sends the order it STORED at the preview, never one from this page.
 4. **Cancel** (Phase 3): while Schwab has not said the sent order is done, a
    confirm enqueues ``cancel``; the service asks Schwab first and cancels only
    an order Schwab says can be cancelled. **Today's live orders** lists every
@@ -185,7 +185,7 @@ def paste_text(quote, limit, contracts):
 
 
 def send_ready(ticket, quote, now):
-    """``(ready, why not)`` for the Send button."""
+    """``(ready, why not)`` for the Send step."""
     if not isinstance(ticket, dict) or ticket.get("status") != "previewed":
         return False, "Preview the order first."
     if (quote or {}).get("mode") != "live":
@@ -198,11 +198,24 @@ def send_ready(ticket, quote, now):
     return True, ""
 
 
+def send_hint(ticket, quote, now) -> str:
+    """The line beside Preview: what it leads to, or why nothing can be sent."""
+    if not quote or locked(ticket):
+        return ""
+    ready, reason = send_ready({"status": "previewed", "expires_epoch": math.inf}, quote, now)
+    if not ready:                                # live orders off, or the market shut
+        return reason
+    if not isinstance(ticket, dict) or ticket.get("status") != "previewed":
+        return "Preview checks the order with Schwab, then asks before it sends."
+    ready, reason = send_ready(ticket, quote, now)
+    return "Not sent. Preview again to send it." if ready else reason
+
+
 def offers_send(ticket, quote, now, offered) -> bool:
     """True when a preview that has just passed should open the Send step by
     itself: the order could be sent now (``send_ready``) and this ticket has not
     been offered already. ``offered`` is the ticket id last offered; a cancelled
-    offer is never pushed again, the Send button reopens it."""
+    offer is never pushed again, a new preview is."""
     return (send_ready(ticket, quote, now)[0]
             and ticket.get("ticket_id") is not None
             and ticket.get("ticket_id") != offered)
@@ -237,6 +250,15 @@ SENT_STATES = frozenset({"sending", "sent", "unknown", "rejected"})
 
 def locked(ticket) -> bool:
     return isinstance(ticket, dict) and ticket.get("status") in SENT_STATES
+
+
+#: Schwab's answer to the send is in: nothing on the ticket is left to lose, so
+#: a click outside its window may close it. Not ``sending``: a refusal may come.
+ANSWERED_STATES = SENT_STATES - {"sending"}
+
+
+def answered(ticket) -> bool:
+    return isinstance(ticket, dict) and ticket.get("status") in ANSWERED_STATES
 
 
 def still_working(ticket) -> bool:
@@ -304,7 +326,8 @@ def open_window(trade: str | None = None, spec: str | None = None) -> None:
     """The same ticket as a window over the page that asked for it (a detail
     panel's Send Live Order, the New trade idea banner), so the trade stays in
     view behind it. Closing the window drops the ticket's timer with it; an
-    order already sent is still listed on Today's live orders."""
+    order already sent is still listed on Today's live orders. The ✕ and Esc
+    always close it; a click outside does once Schwab has answered the send."""
     win = kit.window("Send Live Order")
     with win.content:
         view_id, source = source_for(trade, spec)
@@ -313,12 +336,27 @@ def open_window(trade: str | None = None, spec: str | None = None) -> None:
         else:
             # The authenticator code's failures count against this address:
             # the same rule as the route's (``visitor_limit`` is its copy).
-            _ticket_page(view_id, source,
-                         visitor_limit.client_key(ui.context.client.request))
+            st = _ticket_page(view_id, source,
+                              visitor_limit.client_key(ui.context.client.request),
+                              on_answered=win.close_on_outside_click)
+            # On the client itself, so it goes when the browser tab does. The
+            # Order filled banner calls it (``fill_banner.close_ticket``): it may
+            # not import this module, which no public page can reach.
+            ui.context.client._ns_close_ticket = \
+                lambda ticket_id: _close_filled(win, st, ticket_id)
     win.open()
 
 
-def _ticket_page(view_id: str, source: dict, client: str) -> None:
+def _close_filled(win, st, ticket_id) -> None:
+    """Close the ticket window ``win`` if it is the one that sent ``ticket_id``."""
+    if ticket_id and not win.dialog.is_deleted \
+            and (st["ticket"] or {}).get("ticket_id") == ticket_id:
+        win.close()
+
+
+def _ticket_page(view_id: str, source: dict, client: str, on_answered=None) -> dict:
+    """Draw the ticket; returns its state. ``on_answered`` runs once Schwab has
+    answered the send."""
     quote_view = _view(live_order.quote_key(view_id))
     st = {"quote": None, "ticket": None, "ticket_view": None, "quote_ver": None,
           "ticket_ver": None, "risk_cls": RISK_CLASS["ok"], "last_status": 0.0,
@@ -358,8 +396,7 @@ def _ticket_page(view_id: str, source: dict, client: str) -> None:
                        "config/local/live_orders.toml (see the tracked file).")
         with ui.row().classes("w-full items-center gap-2 flex-wrap"):
             refresh_btn = kit.button("Refresh price", kind="secondary", icon="refresh")
-            preview_btn = kit.button("Preview", kind="secondary", icon="fact_check")
-            send_btn = kit.button("Send", kind="primary", icon="send")
+            preview_btn = kit.button("Preview", kind="primary", icon="fact_check")
             ui.space()
             why = ui.label("").classes(f"text-sm {_t.MUTED}")
 
@@ -501,12 +538,7 @@ def _ticket_page(view_id: str, source: dict, client: str) -> None:
                 f.disable()
             else:
                 f.enable()
-        ready, reason = send_ready(st["ticket"], q, time.time())
-        if ready:
-            send_btn.enable()
-        else:
-            send_btn.disable()
-        why.text = "" if ready or locked(st["ticket"]) else reason
+        why.text = send_hint(st["ticket"], q, time.time())
 
     @guard
     def _paint_ticket():
@@ -517,6 +549,8 @@ def _ticket_page(view_id: str, source: dict, client: str) -> None:
             for m in (t or {}).get("messages") or ():
                 ui.label(str(m)).classes(f"text-sm {_t.MUTED}")
         cancel_btn.set_visibility(can_cancel(t))
+        if on_answered is not None and answered(t):
+            on_answered()
         _paint_buttons()
 
     # ── actions ─────────────────────────────────────────────────────────────
@@ -553,7 +587,7 @@ def _ticket_page(view_id: str, source: dict, client: str) -> None:
             _paint_buttons()
 
     @guard
-    def _ask_send(_e=None):
+    def _ask_send():
         if not send_ready(st["ticket"], st["quote"], time.time())[0]:
             return
         if live_unlock.needed(session=live_unlock.session_of(ui.context.client.request)):
@@ -644,7 +678,6 @@ def _ticket_page(view_id: str, source: dict, client: str) -> None:
     account_in.on_value_change(_drop_preview)
     refresh_btn.on_click(_refresh)
     preview_btn.on_click(_preview)
-    send_btn.on_click(_ask_send)
     cancel_btn.on_click(_ask_cancel)
 
     # An earlier quote (this trade's, from a previous visit) paints at once; the
@@ -654,3 +687,4 @@ def _ticket_page(view_id: str, source: dict, client: str) -> None:
     _refresh()
     _paint_quote()
     ui.timer(1.0, _tick)
+    return st

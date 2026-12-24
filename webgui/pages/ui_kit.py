@@ -829,7 +829,8 @@ def window(title, *, width="w-[760px]"):
     A click outside does NOT close it (a half-filled form survives a stray
     click); the ✕ and Esc do. Built at the CLIENT's top level, so a panel
     repaint behind it cannot delete it, and deleted once closed: a handle is
-    SINGLE-USE, so build a new one per open."""
+    SINGLE-USE, so build a new one per open. ``handle.close_on_outside_click()``
+    lets a click outside close it too, for a form that is finished with."""
     with ui.context.client.content:
         with ui.dialog().props("no-backdrop-dismiss") as dlg, \
                 ui.card().classes(f"ns-app {_t.CARD} {width} max-w-[95vw] gap-3"):
@@ -846,8 +847,9 @@ def window(title, *, width="w-[760px]"):
             dlg.delete()
 
     dlg.on_value_change(_on_toggle)
-    return SimpleNamespace(dialog=dlg, title=title_lbl, content=content,
-                           open=dlg.open, close=dlg.close)
+    return SimpleNamespace(
+        dialog=dlg, title=title_lbl, content=content, open=dlg.open, close=dlg.close,
+        close_on_outside_click=lambda: dlg.props(remove="no-backdrop-dismiss"))
 
 
 SECTION_TITLE = f"text-subtitle2 font-semibold {_t.LABEL}"

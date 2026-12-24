@@ -1594,14 +1594,14 @@ engine's positions live on **Paper Account**.
 - **Send Live Order — this one is REAL money.** Every row's detail panel has
   **Send Live Order** (options only: not shares, not /ES or /NQ), and a banner
   offers the same when an idea posts. It opens an
-  order ticket in a window over the page (the ✕ or Esc closes it; a click
-  outside does not): the live price, a **Limit**, **Contracts** (opens at the most
+  order ticket in a window over the page (the ✕ or Esc closes it, and
+  so does a click outside once the order has been sent): the live price, a **Limit**, **Contracts** (opens at the most
   that risk at most $1,000; more is allowed, in the warning colour, up to 50
   contracts and $5,000) and the **Account** by name. **Preview** asks Schwab to
   check the order and places nothing; when it passes, the last confirm opens
   by itself (after your authenticator code, once a day in each browser) with
   Schwab's warnings, and **Send order** places it, in the regular session only.
-  **Cancel** there leaves **Send** on the ticket to reopen it. The order
+  After a **Cancel** there, press **Preview** again. The order
   **opens the trade only**: no stop and no take-profit go with it. When it
   fills, every page shows an **Order filled** banner and the **Exit orders**
   window opens by itself: the stop and the take-profit, priced off the fill,
