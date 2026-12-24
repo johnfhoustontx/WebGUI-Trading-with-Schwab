@@ -19,10 +19,16 @@ Design: docs/plans/2026-12-24-plotly-charts-design.md.
 """
 from nicegui.elements.plotly import Plotly
 
+from pages.options.theme import THEME
+
 CONFIG = {"displayModeBar": False, "showSendToCloud": False}
 
 CLEAR = "rgba(0,0,0,0)"
 TEXT = "#e6e6e6"                    # the charts' label colour (gamma.FONT)
+# The app's own font, by name: Plotly's stylesheet sets Open Sans on its charts,
+# so "inherit" would take that.
+FAMILY = THEME["typography"]["family"] or "Roboto, system-ui, sans-serif"
+GRID, AXIS, ZERO = "#333333", "#555555", "#777777"
 SOLID, DASH, SHORT_DASH, DOT = "solid", "dash", "4px,3px", "dot"
 
 
@@ -33,22 +39,33 @@ def layout(height, *, title=None, margin=None, legend=False) -> dict:
         "height": height,
         "paper_bgcolor": CLEAR,
         "plot_bgcolor": CLEAR,
-        "font": {"color": TEXT, "size": 11, "family": "inherit"},
+        "font": {"color": TEXT, "size": 11, "family": FAMILY},
         "margin": margin or {"l": 48, "r": 12, "t": 32 if title else 12, "b": 36},
         "showlegend": bool(legend),
         "hovermode": "closest",
+        "hoverlabel": {"bgcolor": "#222222", "bordercolor": "#444444",
+                       "font": {"color": TEXT, "size": 11}, "align": "left"},
         "dragmode": False,
     }
     if title:
-        out["title"] = {"text": title, "x": 0.5, "font": {"size": 14}}
+        out["title"] = {"text": title, "x": 0.5, "font": {"size": 18, "weight": 700}}
     return out
+
+
+def axis(title=None, **more) -> dict:
+    """A dark axis that cannot be dragged or zoomed; ``more`` overrides."""
+    out = {"gridcolor": GRID, "linecolor": AXIS, "zeroline": False,
+           "fixedrange": True, "automargin": False}
+    if title is not None:
+        out["title"] = {"text": title}
+    return {**out, **more}
 
 
 def empty(height) -> dict:
     """A blank dark figure: what an element holds before its first paint."""
-    axis = {"visible": False}
     return {"data": [],
-            "layout": {**layout(height), "xaxis": dict(axis), "yaxis": dict(axis)}}
+            "layout": {**layout(height), "xaxis": {"visible": False},
+                       "yaxis": {"visible": False}}}
 
 
 def _sent(figure) -> dict:

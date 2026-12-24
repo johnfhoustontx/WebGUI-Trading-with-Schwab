@@ -100,3 +100,12 @@ def test_only_the_kit_creates_the_plotly_element():
         if "ui.plotly(" in src or "elements.plotly" in src:
             offenders.append(rel)
     assert offenders == []
+
+
+def test_the_text_uses_the_apps_own_font_never_inherit():
+    """Plotly's stylesheet gives its own text Open Sans, so ``inherit`` would
+    take that, not the page's font."""
+    from pages.options.theme import THEME
+    family = plot_kit.layout(100)["font"]["family"]
+    assert family == THEME["typography"]["family"] or "Roboto" in family
+    assert family != "inherit"
