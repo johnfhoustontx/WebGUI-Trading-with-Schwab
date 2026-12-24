@@ -393,3 +393,24 @@ def test_the_last_replay_step_is_the_panels_own_latest():
     assert payload["f"]["at"][-1] == payload["n"] - 1
     for sym, steps in zip(payload["syms"], payload["f"]["board"]):
         assert steps is None or steps[-1] == [last[sym]["skew"], last[sym]["net"]]
+
+
+def test_the_chart_opens_on_the_latest_reading_on_a_phone():
+    """Under 620px the chart scrolls sideways. The script puts it at its right
+    end, where the latest reading and the line names are, after every repaint."""
+    html, payload = panel(session())
+    js = p.script("np", payload)
+    assert 'overflow-x:auto' in node(html, "np-side")
+    assert js.index("side=g('side')") < js.index("\n  place(); refocus(); resume();")
+    assert f"x*side.scrollWidth/{p.VB[0]}-" in js
+
+
+def test_a_replay_survives_a_repaint_that_was_already_on_its_way():
+    """Measured in the harness: a repaint sent just before the click replaced the
+    chart 300 ms into the replay and ended it. The new fragment carries on, and
+    the old one then says nothing, or its "off" would end the hold."""
+    js = p.script("np", panel(session())[1])
+    assert "runs[id]={t0:t0,root:root}" in js
+    assert "if(runs[id]&&runs[id].root===root) tell(" in js
+    assert f"performance.now()-last.t0<{replay.CATCH_SEC}*1000" in js
+    assert not re.search(r"__[A-Z_]+__", js)

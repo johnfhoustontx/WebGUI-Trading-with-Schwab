@@ -39,6 +39,7 @@ SIDE = (f"flex:1 0 336px;max-width:100%;box-sizing:border-box;"
 H3 = "margin:0;font-size:15px;line-height:1.3;font-weight:600;letter-spacing:0"
 
 esc = _fx._esc
+CHART_WIDE = 860        # each chart's view box width
 CHART_MIN = 620         # px: under this the chart scrolls sideways, never shrinks
 
 
@@ -179,8 +180,9 @@ def moving_edge(uid, y0, y1):
 
 
 def chart_box(uid, svg):
-    """The chart at no less than ``CHART_MIN``, with the hover box over it."""
-    return (f'<div style="overflow-x:auto;margin-top:12px"><div style="position:relative;'
+    """The chart at no less than ``CHART_MIN``, with the hover box over it. On a
+    phone it scrolls sideways (``-side``; the script opens it on the latest reading)."""
+    return (f'<div id="{uid}-side" style="overflow-x:auto;margin-top:12px"><div style="position:relative;'
             f'min-width:{CHART_MIN}px">{svg}'
             f'<div id="{uid}-tip" style="display:none;position:absolute;pointer-events:none;'
             f'min-width:150px;padding:9px 12px;background:{RAISED};border:1px solid {EDGE};'

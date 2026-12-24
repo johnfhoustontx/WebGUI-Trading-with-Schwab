@@ -18,6 +18,9 @@ from . import net_prem_config as _cfg
 REPLAY_EVENT = "fx_replay"
 PLAY_SEC = _cfg.value("replay", "play_sec")
 REDUCED_STEP_MIN = 15
+# A repaint already on its way when Replay is pressed lands under the replay.
+# The new fragment carries on with one that is younger than this.
+CATCH_SEC = 2
 
 COMMON_JS = r"""
   var g=function(s){return document.getElementById(id+'-'+s);};
@@ -45,7 +48,18 @@ COMMON_JS = r"""
   }
   function tell(ev,v){ if(typeof emitEvent==='function') emitEvent(ev,v); }
 
-  var run=null;
+  var run=null, runs=window.__fxRun=window.__fxRun||{};
+  // On a phone the chart is wider than its box. It opens on the latest reading,
+  // a repaint keeps the reader's own place, and a replay is followed.
+  var side=g('side'), places=window.__fxSide=window.__fxSide||{};
+  function place(){ if(side) side.scrollLeft=none(places[id])?side.scrollWidth:places[id]; }
+  function follow(x){
+    if(side&&side.scrollWidth>side.clientWidth)
+      side.scrollLeft=x*side.scrollWidth/__WIDE__-side.clientWidth*0.6;
+  }
+  if(side) side.addEventListener('scroll', function(){
+    if(!run) places[id]=side.scrollLeft+side.clientWidth>=side.scrollWidth-4?null:side.scrollLeft;
+  }, {passive:true});
   function words(on){
     put('word', on?__STOP__:__PLAY__);
     set('icon', {d: on?__STOP_ICON__:__PLAY_ICON__});
@@ -54,19 +68,23 @@ COMMON_JS = r"""
   function stop(){
     if(!run) return;
     cancelAnimationFrame(run.raf);
-    run=null; words(false); rest(); tell(__REPLAY__,'off');
+    run=null; delete runs[id]; words(false); rest(); place(); tell(__REPLAY__,'off');
   }
   // Every other event goes through here, so a replay never outlives a click.
   function send(ev,v){ stop(); tell(ev,v); }
-  function play(){
-    if(run){ stop(); return; }
+  function play(){ if(run) stop(); else start(performance.now()); }
+  function start(t0){
     var still=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
     var jumps=still ? Math.max(1,Math.ceil(D.span/__JUMP__)) : 0;
-    run={t0:performance.now(),p:-1,raf:0};
+    run={t0:t0,p:-1,raf:0}; runs[id]={t0:t0,root:root};
     words(true); begin(); tell(__REPLAY__,'on');
     (function tick(now){
       if(!run) return;
-      if(!document.body.contains(root)){ run=null; tell(__REPLAY__,'off'); return; }
+      if(!document.body.contains(root)){
+        run=null;                       // unless a new fragment has carried on
+        if(runs[id]&&runs[id].root===root) tell(__REPLAY__,'off');
+        return;
+      }
       var p=Math.max(0,(now-run.t0)/(__SEC__*1000));
       if(p>=1){ stop(); return; }
       if(jumps) p=Math.floor(p*jumps)/jumps;
@@ -79,7 +97,7 @@ COMMON_JS = r"""
     var flip=x>x0+(x1-x0)*0.86;
     set('edge',{x1:x.toFixed(1),x2:x.toFixed(1)});
     set('clock',{x:(flip?x-8:x+8).toFixed(1),'text-anchor':flip?'end':'start'});
-    put('clock',label);
+    put('clock',label); follow(x);
   }
   if(g('play')) g('play').addEventListener('click', play);
 
@@ -93,6 +111,10 @@ COMMON_JS = r"""
       if(document.body.contains(root)&&!root.contains(document.activeElement)) delete kept[id];
     },0);
   });
+  function resume(){
+    var last=runs[id]; delete runs[id];
+    if(last&&g('play')&&performance.now()-last.t0<__CATCH__*1000) start(last.t0);
+  }
   function refocus(){
     var k=kept[id], e=k&&document.getElementById(k.at);
     if(!e||document.activeElement!==document.body) return;
@@ -111,12 +133,12 @@ def _lit(value):
 def script(uid, payload, body):
     """``COMMON_JS`` and the panel's ``body`` with every value inlined as JSON."""
     out = ("(function(){\n  var id=__ID__, D=__DATA__;\n" + COMMON_JS + body
-           + "\n  refocus();\n})();")
+           + "\n  place(); refocus(); resume();\n})();")
     for name, value in (
             ("__STOP__", _p.STOP_LABEL), ("__PLAY__", _p.REPLAY_LABEL),
             ("__STOP_ICON__", _p.STOP_ICON), ("__PLAY_ICON__", _p.PLAY_ICON),
             ("__REPLAY__", REPLAY_EVENT), ("__JUMP__", REDUCED_STEP_MIN),
-            ("__SEC__", PLAY_SEC), ("__ID__", _fx._id(uid)),
+            ("__SEC__", PLAY_SEC), ("__CATCH__", CATCH_SEC), ("__WIDE__", _p.CHART_WIDE), ("__ID__", _fx._id(uid)),
             # last, so nothing inside the data is ever read as a placeholder
             ("__DATA__", payload)):
         out = out.replace(name, _lit(value))

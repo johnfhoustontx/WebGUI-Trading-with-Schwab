@@ -19,7 +19,7 @@ from . import net_prem_model as _m
 
 C, INK, esc = _p.C, _p.INK, _p.esc
 
-VB = (860, 480)
+VB = (_p.CHART_WIDE, 480)
 PLOT = (56.0, 12.0, 736.0, 440.0)       # x0, y0, x1, y1
 LABEL_X = 746.0
 TIME_Y = 458.0

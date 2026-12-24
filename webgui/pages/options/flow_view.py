@@ -20,7 +20,7 @@ from . import net_prem_model as _m
 
 C, INK, esc = _p.C, _p.INK, _p.esc
 
-VB = (860, 580)
+VB = (_p.CHART_WIDE, 580)
 X0, X1 = 56.0, 692.0
 PRICE = (24.0, 196.0)           # top and bottom of the price plot
 PREMIUM = (254.0, 560.0)
