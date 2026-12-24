@@ -58,6 +58,10 @@ PAPER_TOML = REPO_ROOT / "config" / "paper.toml"
 # how long an approval waits, how many may wait at once.
 LOGIN_PUSH_TOML = REPO_ROOT / "config" / "login_push.toml"
 
+# Net Premium & Flow (webgui/pages/options/net_prem_config.py): how many symbols
+# are plotted, how the spotlight chooses, how long a replay takes.
+NET_PREMIUM_TOML = REPO_ROOT / "config" / "net_premium.toml"
+
 # The momentum cascade's GICS sub-industry baskets and the Bull / Bear Map's live
 # quote batching. Read by services/sentiment_svc/momentum_config.py. Edit +
 # restart sentiment_svc.

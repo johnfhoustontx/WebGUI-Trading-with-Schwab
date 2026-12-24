@@ -1,0 +1,25 @@
+# Net Premium & Flow (/options/net-premium-flow): the board, the spotlight and
+# the replay. Read by the web app only (webgui/pages/options/net_prem_config.py).
+# Edit + restart the web app and the public screens.
+
+[board]
+max_plotted = 11         # symbols plotted at once; the largest group has 11
+
+[spotlight]
+# The lit line is the plotted symbol whose skew moved most over the last
+# window_min minutes of the session. It moves on to another symbol only when that
+# one has moved at least margin_pts skew points more.
+window_min = 120
+margin_pts = 5.0
+
+[side_change]
+# A change of side (call-led to put-led, or back) counts once it has held for
+# settle_readings readings in a row. The first skip_min minutes of a symbol's
+# session are ignored: skew swings from end to end on the first few contracts.
+settle_readings = 3
+skip_min = 15
+
+[replay]
+play_sec = 14            # how long a replay of the whole session takes
+hold_sec = 20            # new data waits for a replay at most this long
+min_readings = 10        # no Replay button below this many readings

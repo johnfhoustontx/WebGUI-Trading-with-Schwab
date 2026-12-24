@@ -3869,6 +3869,51 @@ _MARKET_READ = ConfigFile(
 )
 
 # ─────────────────────────────────────────────────────────────────────────────
+# Net Premium & Flow — config/net_premium.toml
+# ─────────────────────────────────────────────────────────────────────────────
+_NET_PREMIUM = ConfigFile(
+    name="net_premium.toml", title="Net Premium & Flow", icon="stacked_line_chart",
+    summary="How the Net Premium board, its lit line and the session replay behave. "
+            "The website follows after a restart of webgui_live on System Status.",
+    restart=(WEBGUI,),
+    sections=(
+        Section("Board", "Symbols are plotted by clicking their row.", (
+            Field("board.max_plotted", "Most symbols plotted",
+                  "At this many, the other rows stop responding.",
+                  kind="int", min=1, max=30, step=1),
+        )),
+        Section("Lit line", "One plotted line is drawn heavier: the symbol whose "
+                "skew moved most.", (
+            Field("spotlight.window_min", "Measured over",
+                  "The last minutes of the session the move is measured over.",
+                  kind="int", unit="min", min=5, max=420, step=5),
+            Field("spotlight.margin_pts", "Lead needed to take over",
+                  "Another symbol must have moved this many skew points more.",
+                  kind="float", unit="pts", min=0, max=100, step=1),
+        )),
+        Section("Change of side", "When a symbol counts as having changed from "
+                "call-led to put-led, or back.", (
+            Field("side_change.settle_readings", "Readings on the new side",
+                  "In a row, one a minute.", kind="int", min=1, max=30, step=1),
+            Field("side_change.skip_min", "Ignore the first",
+                  "The first few contracts swing the skew from end to end.",
+                  kind="int", unit="min", min=0, max=120, step=5),
+        )),
+        Section("Replay", "The Replay session button on both tabs.", (
+            Field("replay.play_sec", "Length",
+                  "How long a replay of the whole session takes.",
+                  kind="int", unit="s", min=4, max=60, step=1),
+            Field("replay.hold_sec", "New data waits at most",
+                  "Keep it above the length, or new data cuts a replay short.",
+                  kind="int", unit="s", min=5, max=120, step=1),
+            Field("replay.min_readings", "Readings needed",
+                  "Below this many there is no Replay button.",
+                  kind="int", min=3, max=120, step=1),
+        )),
+    ),
+)
+
+# ─────────────────────────────────────────────────────────────────────────────
 # Approve a sign-in from the phone — config/login_push.toml
 # ─────────────────────────────────────────────────────────────────────────────
 _LOGIN_PUSH = ConfigFile(
@@ -5027,7 +5072,7 @@ _XFEED = ConfigFile(
 # Each chart pattern's own file, found by its folder (``pattern_catalogue``).
 PATTERNS = _pattern_files(PATTERN_SETTINGS_DIR, ConfigFile, Section, Field)
 
-FILES = (_COMMANDS, _SCANNER, _PAPER, _TRADE_MGMT, _FLOW, _NOTIFY, _LOGIN_PUSH, _TOS_ORDER, _LIVE_ORDERS, _SESSIONS, _SYMBOLS, _NEWS, _BLOG, _XFEED, _SECTORS, _MOMENTUM, _SENTIMENT,
+FILES = (_COMMANDS, _SCANNER, _PAPER, _TRADE_MGMT, _FLOW, _NOTIFY, _NET_PREMIUM, _LOGIN_PUSH, _TOS_ORDER, _LIVE_ORDERS, _SESSIONS, _SYMBOLS, _NEWS, _BLOG, _XFEED, _SECTORS, _MOMENTUM, _SENTIMENT,
          _FINDER_PUBLIC, _LIVE_SITE, _RESCUE_PUBLIC, _TOOLS_PUBLIC, _GAMMA_PUBLIC, _GAMMA_HEAT, _GEX_ARCHIVE, _MODEL_HEALTH, _BACKUP, _STANDBY, _SOCIAL_CARDS, _META_POST, _FEED, _SCALP, _EDGE, _SWING_MODEL, _PATTERN_LAB, *PATTERNS, _LISTED_STOCKS, _COMMISSIONS, _MARKETDATA, _FEEDS,
          _MARKET_READ, _ETF_HOLDINGS, _NEW_HIGHS, _MARKET_CHARTS, _OVERNIGHT, _PORTFOLIO, _BREADTH, _PORTS, _ENVS)
 EDITABLE = tuple(f for f in FILES if f.editable)
