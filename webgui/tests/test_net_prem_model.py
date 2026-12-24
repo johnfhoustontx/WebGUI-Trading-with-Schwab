@@ -298,7 +298,7 @@ def test_a_late_starter_is_absent_until_it_has_data():
 def test_frames_are_two_minutes_apart_and_rounded():
     got = m.frames({"SPY": line([12.3456789] * 60)}, ())
     assert got["t"][1] - got["t"][0] == 120
-    assert got["board"]["SPY"][0] == [12.35, 12.35]
+    assert got["board"]["SPY"][0] == [12.3, 12.35]
     assert m.frames({}, ()) == {"t": [], "board": {}, "heads": []}
 
 

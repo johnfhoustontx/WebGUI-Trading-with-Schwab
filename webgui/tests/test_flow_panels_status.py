@@ -25,22 +25,35 @@ def _ts(y, m, d, hh, mm):
 def test_a_fresh_sample_reads_live():
     now = _ts(2026, 8, 14, 10, 0)
     s = F.session_pill([now - 60], now=now)
-    assert s["live"] is True and s["text"] == "LIVE · STREAMING"
+    assert s["live"] is True and s["text"] == "Live"
 
 
 def test_friday_data_on_saturday_names_the_session():
     """The reported bug: 'LIVE' at 9pm Saturday over Friday's series."""
     s = F.session_pill([_ts(2026, 8, 14, 15, 0)], now=_ts(2026, 8, 15, 20, 54))
     assert s["live"] is False
-    assert s["text"] == "LAST SESSION · FRI AUG 14"
-    assert s["short"] == "FRI AUG 14"
+    assert s["text"] == "Last session: Fri Aug 14"
+    assert s["short"] == "Fri Aug 14"
 
 
 def test_after_the_close_on_the_same_day_says_closed_not_live():
     """Collection stops at 15:20 CT; the page keeps showing the session. Between
     the close and midnight it is neither streaming nor a previous session."""
     s = F.session_pill([_ts(2026, 8, 14, 15, 0)], now=_ts(2026, 8, 14, 19, 0))
-    assert s["live"] is False and s["text"] == "SESSION CLOSED · 15:00 CT"
+    assert s["live"] is False and s["text"] == "Closed 15:00"
+
+
+def test_a_fresh_sample_after_a_half_day_close_is_not_live():
+    """Collection runs all afternoon on a half day, by design, so the sample is
+    seconds old over a flat line."""
+    now = _ts(2026, 12, 24, 12, 54)
+    s = F.session_pill([now - 20], now=now)
+    assert s == {"text": "Closed 12:00", "short": "Closed 12:00", "live": False}
+
+
+def test_a_collector_that_stopped_mid_session_is_not_called_closed():
+    s = F.session_pill([_ts(2026, 8, 14, 10, 0)], now=_ts(2026, 8, 14, 11, 0))
+    assert s["live"] is False and s["text"] == "No reading since 10:00 CT"
 
 
 def test_the_boundary_is_the_documented_age():
@@ -58,7 +71,7 @@ def test_the_pill_reads_the_NEWEST_sample_not_the_first():
 @pytest.mark.parametrize("times", [None, [], ["x"], [None]])
 def test_no_usable_timestamps_is_not_live(times):
     s = F.session_pill(times, now=_ts(2026, 8, 14, 10, 0))
-    assert s["live"] is False and s["text"] == "NO DATA"
+    assert s["live"] is False and s["text"] == "No data"
 
 
 def test_a_stale_pill_drops_the_green_and_the_pulse():
@@ -113,8 +126,8 @@ def _flow_rows(day, n=6):
 def test_divergence_panel_shows_the_session_not_a_live_claim():
     html, _payload = F.divergence_panel(
         _flow_rows(14), [], "$SPX", F.dte_label(0), "u")
-    assert "LAST SESSION" in html or "SESSION CLOSED" in html
-    assert "LIVE · STREAMING" not in html
+    assert "Last session" in html or "Closed 15:00" in html
+    assert ">Live<" not in html
 
 
 def test_the_axis_labels_in_the_rendered_panel_carry_units():
@@ -137,7 +150,7 @@ def test_the_net_premium_pill_dates_its_series_and_keeps_the_count():
             "QQQ": [(_ts(2026, 8, 14, 9, i), -4.0) for i in range(5)]}
     html, _ = F.field_panel(rows, ["SPY", "QQQ"], {}, "dollars", "u")
     assert "2 SYMBOLS" in html
-    assert "FRI AUG 14" in html or "CT" in html
+    assert "Fri Aug 14" in html or "CT" in html
 
 
 def test_skew_mode_keeps_its_percentage_axis():

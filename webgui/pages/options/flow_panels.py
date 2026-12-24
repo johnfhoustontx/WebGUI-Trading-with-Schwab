@@ -37,6 +37,7 @@ allowlist read out of the shipped bundle.
 import datetime as _dt
 from zoneinfo import ZoneInfo
 
+from shared import market_calendar as _mc
 # A bool would plot as 1.0, and nan/inf survive the JSON round-trip through
 # Redis and would render as a break in the line (audit CQ-07).
 from shared.numeric import finite as _num
@@ -260,32 +261,32 @@ LIVE_MAX_AGE_SEC = 300
 def session_pill(times, now=None):
     """``{"text", "short", "live"}`` for the panel's status pill.
 
-    The pill used to be the constant string ``LIVE · STREAMING``, which asserted
-    a live feed at 9pm on a Saturday over Friday's series — the one moment a
-    reader most needs to be told otherwise. Three honest states, derived from
-    the DATA rather than from a clock, so a holiday or a stalled collector reads
-    correctly without this needing to know the calendar:
+    Four honest states, from the newest sample and the session's own close:
 
-    * a sample within ``LIVE_MAX_AGE_SEC`` — genuinely streaming;
-    * an older sample from today — collection has stopped for the session
-      (after the 15:20 CT close, or a stalled collector mid-session);
-    * a sample from an earlier date — the last session, named.
+    * the last sample is from an earlier date: that session, named;
+    * the session has closed: ``Closed 12:00``, however fresh the sample is,
+      because collection runs past the close (all afternoon on a half day);
+    * a sample within ``LIVE_MAX_AGE_SEC``: live;
+    * an older one: the collector has stopped mid-session.
     """
     stamps = [int(t) for t in (times or ()) if _num(t) is not None]
     if not stamps:
-        return {"text": "NO DATA", "short": "NO DATA", "live": False}
+        return {"text": "No data", "short": "No data", "live": False}
     newest = max(stamps)
     now_ts = int(now if now is not None else _dt.datetime.now(_CT).timestamp())
     at = _dt.datetime.fromtimestamp(newest, _CT)
+    if at.date() != _dt.datetime.fromtimestamp(now_ts, _CT).date():
+        from pages import fmt as _fmt_day
+        short = _fmt_day.day(at, weekday=True)          # the one day order (audit UI-06)
+        return {"text": f"Last session: {short}", "short": short, "live": False}
+    close = _mc.session_close_on(at.date())
+    if now_ts >= close.timestamp():
+        text = f"Closed {close:%H:%M}"
+        return {"text": text, "short": text, "live": False}
     if now_ts - newest <= LIVE_MAX_AGE_SEC:
-        return {"text": "LIVE · STREAMING", "short": "LIVE", "live": True}
-    if at.date() == _dt.datetime.fromtimestamp(now_ts, _CT).date():
-        short = f"{at:%H:%M} CT"
-        return {"text": f"SESSION CLOSED · {short}", "short": short,
-                "live": False}
-    from pages import fmt as _fmt_day
-    short = _fmt_day.day(at, weekday=True).upper()      # the one day order (audit UI-06)
-    return {"text": f"LAST SESSION · {short}", "short": short, "live": False}
+        return {"text": "Live", "short": "Live", "live": True}
+    return {"text": f"No reading since {at:%H:%M} CT", "short": f"{at:%H:%M} CT",
+            "live": False}
 
 
 def dte_label(dte):

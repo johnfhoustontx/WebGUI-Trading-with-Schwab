@@ -334,7 +334,8 @@ def frames(points, baskets, step_min=2):
     detail]`` for each step where the wording changes).
 
     A symbol with no reading yet is ``None``. The last step is the latest reading
-    exactly; the others are rounded to four significant digits."""
+    exactly; the others keep a tenth of a point of skew and four significant
+    digits of dollars, as much as is ever shown."""
     if not points:
         return {"t": [], "board": {}, "heads": []}
     first = min(rows[0][0] for rows in points.values())
@@ -353,5 +354,7 @@ def frames(points, baskets, step_min=2):
             heads.append([i, head["title"], head["detail"]])
     end = len(times) - 1
     return {"t": times, "heads": heads, "board": {
-        s: [r and ([r["skew"], r["net"]] if i == end else [_sig(r["skew"]), _sig(r["net"])])
+        s: [r and ([r["skew"], r["net"]] if i == end
+                   else [None if r["skew"] is None else round(r["skew"], 1),
+                         _sig(r["net"])])
             for i, r in enumerate(readings)] for s, readings in seen.items()}}
