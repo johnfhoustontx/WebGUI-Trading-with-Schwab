@@ -396,7 +396,7 @@ def test_the_last_replay_step_is_the_panels_own_latest():
 
 
 def test_the_chart_opens_on_the_latest_reading_on_a_phone():
-    """Under 620px the chart scrolls sideways. The script puts it at its right
+    """Under its minimum width the chart scrolls sideways. The script puts it at its right
     end, where the latest reading and the line names are, after every repaint."""
     html, payload = panel(session())
     js = p.script("np", payload)
@@ -410,7 +410,53 @@ def test_a_replay_survives_a_repaint_that_was_already_on_its_way():
     chart 300 ms into the replay and ended it. The new fragment carries on, and
     the old one then says nothing, or its "off" would end the hold."""
     js = p.script("np", panel(session())[1])
-    assert "runs[id]={t0:t0,root:root}" in js
+    assert "runs[id]={t0:t0,root:root,of:D.of}" in js
     assert "if(runs[id]&&runs[id].root===root) tell(" in js
     assert f"performance.now()-last.t0<{replay.CATCH_SEC}*1000" in js
     assert not re.search(r"__[A-Z_]+__", js)
+
+
+def test_a_repaint_puts_the_latest_reading_back_before_it_binds_again():
+    """An identical fragment keeps the nodes a replay was moving. Without this the
+    next script took the replay's headline for the latest one: "Puts lead in 17 of
+    26" over a session that calls led."""
+    js = p.script("np", panel(session())[1])
+    assert js.index("root.__fxHome();") < js.index("root.cloneNode(true)")
+    assert "root.__fxHome=function(){ if(run) halt(); else if(g('hit')) out(); };" in js
+    assert "function halt(){ cancelAnimationFrame(run.raf); run=null; words(false); rest(); }" in js
+
+
+def test_a_replay_carries_on_only_in_the_panel_it_was_started_in():
+    js = p.script("np", panel(session())[1])
+    assert "if(other!==id) delete runs[other];" in js
+    assert "last.of===D.of" in js
+
+
+def test_pages_on_one_process_share_a_build():
+    held, made, a, b = parts.LastFew(2), [], {"x": 1}, {"x": 1}
+
+    def build():
+        made.append(1)
+        return object()
+
+    first = held.get(a, "k", build)
+    assert held.get(a, "k", build) is first
+    assert held.get(b, "k", build) is not first      # equal, but another payload
+    assert held.get(a, "other", build) is not first
+    held.get({}, "k", build)
+    assert len(made) == 4 and len(held._held) == 2
+
+
+def test_pages_with_the_same_picks_share_a_panel_and_others_do_not():
+    payload = {"series": {"$SPX": line([10] * 30), "SPY": line([-5] * 30)}}
+
+    def page(sel):
+        return {"sel": sel, "group": "all", "mode": "skew", "spot": None, "read": True, "note": ""}
+
+    one = gamma.np_fragment(page(["SPY"]), payload, (), "np")
+    two = gamma.np_fragment(page(["SPY"]), payload, (), "np")
+    other = gamma.np_fragment(page(["$SPX"]), payload, (), "np")
+    assert one[1]["lines"][0]["s"] == two[1]["lines"][0]["s"] and one[0] == two[0]
+    assert other[0] != one[0] and other[1] is not one[1]
+    later = {"series": {"SPY": line([-60] * 30)}}
+    assert gamma.np_fragment(page(["SPY"]), later, (), "np")[0] != one[0]

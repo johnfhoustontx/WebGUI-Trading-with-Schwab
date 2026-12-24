@@ -19,6 +19,7 @@ from . import net_prem_model as _m
 
 C, INK, esc = _p.C, _p.INK, _p.esc
 
+_FRAMES = _p.LastFew(2)      # one replay board per payload, for every page open
 VB = (_p.CHART_WIDE, 480)
 PLOT = (56.0, 12.0, 736.0, 440.0)       # x0, y0, x1, y1
 LABEL_X = 746.0
@@ -449,7 +450,7 @@ def panel(points, *, selected, group, mode, groups, baskets, colours, flow_symbo
                     "row": _p.TRACK},
             "span": (geom["times"][-1] - geom["times"][0]) / 60 if geom["n"] else 0}
         if replay:
-            f = _m.frames(points, baskets)
+            f = _FRAMES.get(points, tuple(baskets), lambda: _m.frames(points, baskets))
             order = geom["times"] or [0]
             payload["f"] = {"at": [min(bisect_left(order, t), len(order) - 1)
                                    for t in f["t"]],

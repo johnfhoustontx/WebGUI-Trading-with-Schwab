@@ -108,28 +108,28 @@ def test_story_when_the_lead_never_changed():
     nets = [10] * 200
     nets[179] = 50                                    # 08:31 + 179 minutes is 11:30
     series = fv.series_of(rows(nets))
-    assert fv.story(series, 199) == ("Puts have not led at any point today. "
+    assert fv.stories(series)[199] == ("Puts have not led at any point today. "
                                      "The gap was widest at 11:30.")
     flipped = fv.series_of(rows([-v for v in nets]))
-    assert fv.story(flipped, 199).startswith("Calls have not led at any point today.")
+    assert fv.stories(flipped)[199].startswith("Calls have not led at any point today.")
 
 
 def test_story_counts_changes_and_names_the_last():
     series = fv.series_of(rows([10] * 60 + [-10] * 60 + [10] * 60))
-    assert "The lead has changed hands twice, last at 10:31." in fv.story(series, 179)
-    assert "The lead has changed hands once, at 09:31." in fv.story(series, 119)
+    assert "The lead has changed hands twice, last at 10:31." in fv.stories(series)[179]
+    assert "The lead has changed hands once, at 09:31." in fv.stories(series)[119]
     # As of an earlier reading, the later changes have not happened.
-    assert "Puts have not led" in fv.story(series, 50)
+    assert "Puts have not led" in fv.stories(series)[50]
 
 
 def test_story_never_denies_a_lead_it_only_ignored():
     """The first 15 minutes are not counted as a change, but they happened."""
-    story = fv.story(fv.series_of(rows([-10] * 5 + [10] * 100)), 104)
+    story = fv.stories(fv.series_of(rows([-10] * 5 + [10] * 100)))[104]
     assert "not led" not in story and "has not changed hands" in story
 
 
 def test_story_with_no_lead_at_all():
-    assert fv.story(fv.series_of(rows([0] * 20)), 19) == "Neither side has led today."
+    assert fv.stories(fv.series_of(rows([0] * 20)))[19] == "Neither side has led today."
 
 
 def test_caveat_is_on_screen():
@@ -325,3 +325,22 @@ def test_empty_state_keeps_the_frame():
 def test_a_symbol_is_escaped():
     html, _payload = panel(FLOW, symbol='<img src=x onerror="1">')
     assert "<img" not in html
+
+
+def test_each_story_is_what_that_reading_alone_would_say():
+    """One pass, and no hindsight: a change is told only once it has settled."""
+    nets = [5] * 40 + [-8] * 7 + [3] * 2 + [-9] * 30 + [12] * 60
+    series = fv.series_of(rows(nets))
+    told = fv.stories(series)
+    for i in range(len(nets)):
+        cut = {k: v[:i + 1] for k, v in series.items()}
+        assert told[i] == fv.stories(cut)[-1], i
+
+
+def test_the_session_is_read_once_for_every_story(monkeypatch):
+    """It was read again for each replay step: 28 ms of a 49 ms paint."""
+    calls, real = [], fv._m.settled_changes
+    monkeypatch.setattr(fv._m, "settled_changes",
+                        lambda *a, **k: calls.append(1) or real(*a, **k))
+    fv.panel(rows([5] * 120), [], "$SPX", 0, now=0, uid="fl")
+    assert len(calls) == 1

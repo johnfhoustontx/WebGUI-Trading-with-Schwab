@@ -256,7 +256,13 @@ def close_of(ts):
 
 
 def side_changes(pairs, settle=SETTLE, skip_min=SKIP_MIN):
-    """``[(ts, side)]``: when the lead changed, ``side`` +1 for calls, -1 for puts.
+    """``[(ts, side)]`` of :func:`settled_changes`."""
+    return [(ts, side) for _i, ts, side in settled_changes(pairs, settle, skip_min)]
+
+
+def settled_changes(pairs, settle=SETTLE, skip_min=SKIP_MIN):
+    """``[(i, ts, side)]``: when the lead changed, ``side`` +1 for calls, -1 for
+    puts. ``i`` is the reading that settled it: before that, nobody could know.
 
     A change counts once ``settle`` readings in a row are on the new side, and is
     stamped at the first of them. The first ``skip_min`` minutes, counted from the
@@ -266,7 +272,7 @@ def side_changes(pairs, settle=SETTLE, skip_min=SKIP_MIN):
     first = pairs[0][0]
     start = max(first, _mc.regular_open_on(_date_of(first)).timestamp()) + skip_min * 60
     out, side, run, run_from, run_len = [], None, 0, None, 0
-    for ts, v in pairs:
+    for i, (ts, v) in enumerate(pairs):
         if ts < start or v is None:
             continue
         now = (v > 0) - (v < 0)
@@ -279,7 +285,7 @@ def side_changes(pairs, settle=SETTLE, skip_min=SKIP_MIN):
             run, run_from, run_len = now, ts, 1
         if run_len >= settle:
             if side is not None:
-                out.append((run_from, now))
+                out.append((i, run_from, now))
             side, run_len = now, 0
     return out
 

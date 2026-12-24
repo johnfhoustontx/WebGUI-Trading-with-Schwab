@@ -40,7 +40,7 @@ H3 = "margin:0;font-size:15px;line-height:1.3;font-weight:600;letter-spacing:0"
 
 esc = _fx._esc
 CHART_WIDE = 860        # each chart's view box width
-CHART_MIN = 620         # px: under this the chart scrolls sideways, never shrinks
+CHART_MIN = 600         # px: under this the chart scrolls sideways, never shrinks
 
 
 def text(x, y, body, *, size=12, fill=None, anchor="start", weight=None, node_id=None):
@@ -187,6 +187,24 @@ def chart_box(uid, svg):
             f'<div id="{uid}-tip" style="display:none;position:absolute;pointer-events:none;'
             f'min-width:150px;padding:9px 12px;background:{RAISED};border:1px solid {EDGE};'
             f'border-radius:6px;font-size:13px"></div></div></div>')
+
+
+class LastFew:
+    """What was built from the last few payloads, so every page open on one
+    process shares ONE build of each. A payload is matched by identity, which
+    ``bus_client.read_shared`` keeps for as long as its version stands. What
+    comes back is shared too: treat it as read-only."""
+
+    def __init__(self, keep):
+        self._keep, self._held = keep, []
+
+    def get(self, source, key, build):
+        for held, held_key, made in self._held:
+            if held is source and held_key == key:
+                return made
+        made = build()
+        self._held = [(source, key, made), *self._held][:self._keep]
+        return made
 
 
 def empty_box(message):

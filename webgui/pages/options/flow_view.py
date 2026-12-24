@@ -72,26 +72,33 @@ def lead(call_m, put_m, symbol):
     return f"{symbol}: {'calls' if net > 0 else 'puts'} lead by {amount}"
 
 
-def story(series, upto):
-    """The line under the headline, as of reading ``upto``: whether the lead has
-    changed hands, and when the gap was widest."""
-    pairs = [(ts, c - p) for ts, c, p in
-             zip(series["ts"][:upto + 1], series["call"], series["put"])]
-    last = next((v for _ts, v in reversed(pairs) if v), None)
-    if last is None:
-        return "Neither side has led today."
-    changes = _m.side_changes(pairs)
-    if changes:
-        times = {1: "once,", 2: "twice, last"}.get(len(changes),
-                                                   f"{len(changes)} times, last")
-        first = f"The lead has changed hands {times} at {_fx.fmt_time(changes[-1][0])}."
-    elif any(v * last < 0 for _ts, v in pairs):
-        # The other side was ahead, but only in the opening minutes or in passing.
-        first = "The lead has not changed hands today."
-    else:
-        first = f"{'Puts' if last > 0 else 'Calls'} have not led at any point today."
-    widest = max(pairs, key=lambda p: abs(p[1]))[0]
-    return f"{first} The gap was widest at {_fx.fmt_time(widest)}."
+def stories(series):
+    """The line under the headline as of EACH reading: whether the lead has
+    changed hands, and when the gap was widest. One pass over the session."""
+    pairs = [(ts, c - p) for ts, c, p in zip(series["ts"], series["call"], series["put"])]
+    settled = {i: ts for i, ts, _side in _m.settled_changes(pairs)}
+    out, led, count, changed, last, widest = [], set(), 0, None, 0, None
+    for i, (ts, net) in enumerate(pairs):
+        if i in settled:
+            count, changed = count + 1, settled[i]
+        if net:
+            last = 1 if net > 0 else -1
+            led.add(last)
+        if widest is None or abs(net) > widest[1]:
+            widest = (ts, abs(net))
+        if not last:
+            out.append("Neither side has led today.")
+            continue
+        if count:
+            times = {1: "once,", 2: "twice, last"}.get(count, f"{count} times, last")
+            first = f"The lead has changed hands {times} at {_fx.fmt_time(changed)}."
+        elif len(led) == 2:
+            # The other side was ahead, but only in the opening minutes or in passing.
+            first = "The lead has not changed hands today."
+        else:
+            first = f"{'Puts' if last > 0 else 'Calls'} have not led at any point today."
+        out.append(f"{first} The gap was widest at {_fx.fmt_time(widest[0])}.")
+    return out
 
 
 def top_strikes(rows):
@@ -409,13 +416,14 @@ def _side(uid, series, ladder, dte):
             f'<dl style="margin:10px 0 0">{facts}</dl>{body}</div>'), slots
 
 
-def heads(series, symbol, step=2):
+def heads(series, symbol, told, step=2):
     """``[[reading, title, detail or None]]`` for the replay, every ``step``
-    readings: a detail is sent only when it changes."""
+    readings, with ``told`` from :func:`stories`: a detail is sent only when it
+    changes."""
     out, said = [], None
     n = len(series["ts"])
     for i in sorted({*range(0, n, step), n - 1}):
-        detail = story(series, i)
+        detail = told[i]
         out.append([i, lead(series["call"][i], series["put"][i], symbol),
                     None if detail == said else detail])
         said = detail
@@ -437,9 +445,10 @@ def panel(rows, ladder, symbol, dte, *, now, uid):
     svg, geom = chart(series, clean, u)
     side, slots = _side(u, series, clean, dte)
     replay = n >= _m.MIN_READINGS
+    told = stories(series)
     pill = _fx.session_pill(series["ts"], now=now)
     main = (_p.headline(u, lead(series["call"][-1], series["put"][-1], symbol),
-                        story(series, n - 1), right=_p.status(pill))
+                        told[-1], right=_p.status(pill))
             + f'<div style="display:flex;flex-wrap:wrap;align-items:flex-end;'
               f'justify-content:space-between;gap:12px 20px;margin-top:14px">'
               f'<dl style="display:flex;flex-wrap:wrap;gap:10px 28px;margin:0">'
@@ -449,7 +458,7 @@ def panel(rows, ladder, symbol, dte, *, now, uid):
             f'<div style="{_p.MAIN}">{main}</div>{side}</div>')
     sig = _m._sig
     payload = {
-        "n": n, "t": [_fx.fmt_time(ts) for ts in series["ts"]],
+        "of": symbol, "n": n, "t": [_fx.fmt_time(ts) for ts in series["ts"]],
         "spot": [None if s is None else round(s, 2) for s in series["spot"]],
         # Exact at the last reading, so the figures match the headline.
         "call": [*(sig(v, 5) for v in series["call"][:-1]), series["call"][-1]],
@@ -461,7 +470,7 @@ def panel(rows, ladder, symbol, dte, *, now, uid):
         "hiAt": geom["hi_at"], "loAt": geom["lo_at"], "dim": DIM, "near": _p.RAISED,
         "col": {"call": INK["call_ink"], "put": INK["put_ink"], "ink": C["ink"]},
         "span": (series["ts"][-1] - series["ts"][0]) / 60,
-        "heads": heads(series, symbol) if replay else []}
+        "heads": heads(series, symbol, told) if replay else []}
     return html, payload
 
 

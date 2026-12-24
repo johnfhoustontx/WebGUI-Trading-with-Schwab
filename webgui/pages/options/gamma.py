@@ -48,6 +48,7 @@ from . import gamma_well as _well
 from . import gamma_shared_fig as _gfig  # one heatmap per process (IO-02)
 from . import net_prem_model as _npm
 from . import net_prem_panel as _npp
+from . import flow_parts as _parts
 from . import flow_replay as _replay
 from . import flow_view as _flow
 from .replay_hold import ReplayHold
@@ -1211,19 +1212,26 @@ def np_note(np_state, payload):
     return net_prem_trouble(payload, _dt.datetime.now(_dt.timezone.utc)) if np_state["read"] else ""
 
 
+# One build per payload for every page open on this process (``LastFew``).
+_NP_POINTS, _NP_BUILT, _FLOW_BUILT = _parts.LastFew(2), _parts.LastFew(8), _parts.LastFew(8)
+
+
 def np_fragment(np_state, payload, flow_symbols, uid):
     """``(html, script data, strip summary)`` of the Net Prem view, and moves
     ``np_state``'s spotlight and note on to what is drawn."""
     series = payload.get("series") if isinstance(payload, dict) else None
-    points = _npm.points_of(series, _np_rows)
+    points = _NP_POINTS.get(payload, None, lambda: _npm.points_of(series, _np_rows))
     np_state["spot"] = _npm.spotlight(points, np_state["sel"], np_state["spot"])
     np_state["note"] = np_note(np_state, payload)
-    html, data = _npp.panel(
-        points, selected=np_state["sel"], group=np_state["group"], mode=np_state["mode"],
-        groups=NET_PREM_GROUPS, baskets=NET_PREM_BASKETS, colours=NET_PREM_COLORS,
-        flow_symbols=flow_symbols, spot=np_state["spot"], note=np_state["note"],
-        state="loading" if not np_state["read"] else "ready" if payload else "never",
-        now=_dt.datetime.now(_dt.timezone.utc).timestamp(), uid=uid)
+    now = _dt.datetime.now(_dt.timezone.utc).timestamp()
+    shown = dict(selected=tuple(np_state["sel"]), group=np_state["group"], mode=np_state["mode"],
+                 flow_symbols=tuple(flow_symbols), spot=np_state["spot"], note=np_state["note"],
+                 state="loading" if not np_state["read"] else "ready" if payload else "never",
+                 uid=uid)
+    # Pages showing the same picks share a build; the pill reads the clock, so for a minute.
+    html, data = _NP_BUILT.get(payload, (*shown.values(), int(now // 60)), lambda: _npp.panel(
+        points, groups=NET_PREM_GROUPS, baskets=NET_PREM_BASKETS, colours=NET_PREM_COLORS,
+        now=now, **shown))
     return html, data, net_prem_summary_text(series, np_state["sel"], np_state["mode"])
 
 
@@ -1278,9 +1286,11 @@ def flow_fragment(snap, symbol, uid):
     shows Friday's 0-DTE series while the live read says 2-DTE. Falls back to
     ``dte`` for a snapshot published before options_svc carried the new field."""
     dte = snap.get("session_dte")
-    return _flow.panel(snap.get("flow") or [], snap.get("prem_ladder") or [],
-                       snap.get("symbol") or symbol, snap.get("dte") if dte is None else dte,
-                       now=_dt.datetime.now(_dt.timezone.utc).timestamp(), uid=uid)
+    now, symbol = _dt.datetime.now(_dt.timezone.utc).timestamp(), snap.get("symbol") or symbol
+    # The status pill reads the clock, so a build is shared for that minute only.
+    return _FLOW_BUILT.get(snap, (symbol, uid, int(now // 60)), lambda: _flow.panel(
+        snap.get("flow") or [], snap.get("prem_ladder") or [], symbol,
+        snap.get("dte") if dte is None else dte, now=now, uid=uid))
 
 
 def summary_text(summary, view):
@@ -2962,8 +2972,7 @@ def render(symbol: str | None = None, view: str | None = None,
         # GET + JSON parse, and the visible view's history follows it) is read
         # OFF the event loop via run.io_bound so it never blocks other clients.
         if version == seen["gamma"] or state.get("fetching"):
-            # Unchanged, or a prior big read is still in flight — don't stack them.
-            return
+            return              # unchanged, or a prior big read is in flight
         seen["gamma"] = version
         state["fetching"] = True
         try:
@@ -2981,7 +2990,8 @@ def render(symbol: str | None = None, view: str | None = None,
         # back only the view actually on screen.
         state["hist"], state["fwd"] = {}, {}
         await _load_history(view_toggle.value)
-        _paint_data()
+        if view_toggle.value != "Net Prem":     # that view draws nothing from it
+            _paint_data()
         chart_busy.hide()
         await clock.report(ui.run_javascript, lambda: bus_client.read_meta(_sv())[1])
 
