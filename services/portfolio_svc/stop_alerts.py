@@ -95,10 +95,20 @@ def _px(value) -> str:
     return f"{value:.2f}"
 
 
+def now_words(side, mark) -> str:
+    """Where the trade stands, for a reader. A backspread's mark can be below
+    zero: closing it then moves the money the other way."""
+    if mark < 0:
+        return (f"Now pays {_px(-mark)} to close" if side == "credit"
+                else f"Now costs {_px(-mark)} to close")
+    return f"Now {_px(mark)} {'to buy back' if side == 'credit' else 'to sell'}"
+
+
 def _trade(account, group):
     """One option group as a watched trade, or None when it cannot be watched
     (no expiration, no opening price). ``mark`` is None when it has no usable
-    reading."""
+    reading. Zero or below is no reading, except for a backspread, which can
+    really be worth that."""
     if not group.get("expiry") or not group.get("strikes"):
         return None
     legs = group.get("legs") or []
@@ -106,7 +116,7 @@ def _trade(account, group):
     if not legs or not contracts:
         return None
     if group.get("kind") in grouping.COMBINED_KINDS:
-        # A butterfly or an iron condor: one trade, priced as its net.
+        # A butterfly, a condor or a backspread: one trade, priced as its net.
         side = "credit" if group.get("credit") else "debit"
         entry = grouping.net_entry(group)
     elif group.get("kind") == "spread":
@@ -129,7 +139,7 @@ def _trade(account, group):
     if all(v is not None for v in values):
         per_share = sum(values) / (contracts * grouping.OPTION_MULTIPLIER)
         mark = -per_share if side == "credit" else per_share
-        if not mark > 0:
+        if not mark > 0 and group.get("kind") != "backspread":
             mark = None
 
     parts = []
@@ -485,6 +495,8 @@ def stop_level(side, entry, best, rule):
     if rule["unit"] == "value":
         return (best + rule["offset"] if up else best - rule["offset"]), best
     pct = rule["offset"] / 100.0
+    if best < 0:                # a backspread past even: the trail still sits
+        return best + abs(best) * pct * (1 if up else -1), best     # behind it
     return best * (1 + pct if up else 1 - pct), best
 
 
@@ -602,7 +614,6 @@ def message(alert) -> tuple:
     title = {"breached": f"Stop reached: {name}", "filled": f"Stop filled: {name}"
              }.get(alert["level"], f"Close to the stop: {name}")
     count = _count(alert["contracts"])
-    now_words = "to buy back" if credit else "to sell"
     opened = (f"opened for a {_px(alert['entry'])} credit" if credit
               else f"opened for a {_px(alert['entry'])} debit")
     if alert["level"] == "filled":
@@ -611,7 +622,7 @@ def message(alert) -> tuple:
                 if alert["closed"] < alert["contracts"] else "")
         says = f"Your stop order at Schwab filled at {at} Central{part}. The trade {opened}."
     else:
-        says = (f"Now {_px(alert['mark'])} {now_words}. Stop {_px(alert['stop'])} "
+        says = (f"{now_words(alert['side'], alert['mark'])}. Stop {_px(alert['stop'])} "
                 f"({stop_words(alert['rule'])}), {opened}.")
     return title, [
         f"{alert['account']}: {alert['underlying']} {alert['expiry']} "

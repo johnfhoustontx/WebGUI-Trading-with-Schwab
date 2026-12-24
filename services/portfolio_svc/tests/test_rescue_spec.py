@@ -155,3 +155,11 @@ def test_the_stop_monitor_reads_a_combined_trade_at_its_net_price():
     ic = sa._trade("Trading", _ic())
     assert (ic["side"], ic["entry"]) == ("credit", pytest.approx(1.80))
     assert ic["mark"] == pytest.approx(1.80) and len(ic["symbols"]) == 4
+
+
+@pytest.mark.parametrize("sold", [5.0, 3.0])            # for a credit, for a debit
+def test_a_backspread_has_no_rescue_spec(sold):
+    """The rescue engine has no family for one: no button, never a guess."""
+    group = _combined(_pos("P", 600, -1, sold), _pos("P", 590, 2, 2.00))
+    assert group["kind"] == "backspread"
+    assert rs.spec_for(group) is None

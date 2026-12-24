@@ -30,10 +30,12 @@ last = ["IRA"]
 # Two vertical spreads that are one trade are shown, and judged, as ONE row:
 # a debit and a credit spread sharing their short strike with equal wings is a
 # butterfly; a put credit spread and a call credit spread is an iron condor.
+# A credit spread and one more of its long leg per contract is a ratio
+# backspread (short one, long two); it has no Rescue or Review button.
 # Same account, underlying, expiration and number of contracts only. Progress,
 # the stop notices and Rescue then read the combined trade at its net price,
 # and a working stop order on just one of the two spreads no longer matches
-# it. false shows the two spreads apart again.
+# it. false shows the parts apart again.
 combine = true
 # A contract held in two spreads (one short put sold twice, with two different
 # long puts) is split between them by its LOTS: each spread gets the contracts

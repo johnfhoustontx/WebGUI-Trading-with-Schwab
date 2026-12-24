@@ -8,7 +8,7 @@ Holdings / Sectors / Performance — plus a per-position suggestion detail pane.
 
 **Holdings is by account** (2026-11-24): one card per linked Schwab account,
 named by its alias, each with a Shares table and an Options table (whose last
-column is each trade's progress), and a vertical spread is ONE options row, as is a butterfly or an iron condor
+column is each trade's progress), and a vertical spread is ONE options row, as is a butterfly, a backspread or an iron condor
 made of two spreads (the pairing is the service's,
 ``portfolio-analyzer/src/grouping.py``). Sectors and Performance stay
 whole-book, keyed by symbol.

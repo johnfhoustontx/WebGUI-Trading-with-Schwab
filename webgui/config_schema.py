@@ -4521,10 +4521,11 @@ _PORTFOLIO = ConfigFile(
                   "Roth IRA. The names are the ones you gave your accounts for "
                   "live orders. Leave it empty to keep Schwab's order.",
                   kind="phrases", optional=True),
-            Field("holdings.combine", "Show a butterfly or iron condor as one row",
+            Field("holdings.combine", "Show a butterfly, iron condor or backspread as one row",
                   "Two spreads that are one trade become one row: a debit and "
                   "a credit spread sharing their short strike is a butterfly, "
-                  "a put and a call credit spread an iron condor. Progress, "
+                  "a put and a call credit spread an iron condor. Short one "
+                  "and long two further out is a backspread. Progress, "
                   "the stop notices and Rescue then read it as one trade, and "
                   "a stop order on just one of the two spreads no longer "
                   "matches it.", kind="bool"),

@@ -377,3 +377,63 @@ def test_an_order_pairs_no_more_contracts_than_it_names():
 
 def test_an_order_naming_a_contract_that_is_not_held_changes_nothing():
     assert _spreads([_put(600, -1, [(500, 1, 0)]), _put(595, 1)]) == [((595.0, 600.0), 1)]
+
+
+# --- a ratio backspread (short one, long two further out) -----------------------
+
+def _spx_backspread(n=1, mark_short=19.70, mark_long=9.10, avg_short=21.30, avg_long=10.05):
+    """The $SPX trade of 2026-12-24, which showed as a call credit spread and
+    a lone long call: sold one 7430 call, bought two 7455 calls."""
+    return [
+        _opt("SPXW  261228C07430000", -n, avg_short, -n * mark_short * 100, day=-10.0,
+             total=(avg_short - mark_short) * 100 * n, underlying="$SPX"),
+        _opt("SPXW  261228C07455000", 2 * n, avg_long, 2 * n * mark_long * 100, day=4.0,
+             total=(mark_long - avg_long) * 200 * n, underlying="$SPX"),
+    ]
+
+
+def test_one_short_and_two_longs_further_out_are_one_backspread():
+    (g,) = pair_options(_spx_backspread(2), combine=True)
+    assert (g["kind"], g["label"], g["right"]) == ("backspread", "Call Backspread", "C")
+    assert g["strikes"] == (7430.0, 7455.0) and g["contracts"] == 2
+    assert g["credit"] is True                      # 21.30 - 2 x 10.05 taken in
+    assert [p["quantity"] for p in g["legs"]] == [-2, 4]
+    v = group_value(g)
+    assert v["entry"] == pytest.approx(1.20)
+    assert v["mark"] == pytest.approx(1.50)         # what it costs to buy back
+    assert v["day_pl"] == pytest.approx(-6.0)
+    assert v["total_pl"] == pytest.approx(-60.0)
+
+
+def test_a_backspread_that_pays_to_close_has_a_negative_buy_back():
+    (g,) = pair_options(_spx_backspread(mark_short=60.0, mark_long=40.0), combine=True)
+    assert group_value(g)["mark"] == pytest.approx(-20.0)
+
+
+def test_a_put_backspread_opened_for_a_debit():
+    (g,) = pair_options([_opt("SPY   261218P00600000", -1, 5.0, -450.0),
+                         _opt("SPY   261218P00590000", 2, 3.0, 640.0)], combine=True)
+    assert (g["label"], g["credit"]) == ("Put Backspread", False)
+    v = group_value(g)
+    assert v["entry"] == pytest.approx(1.0) and v["mark"] == pytest.approx(1.9)
+
+
+def test_what_is_not_one_by_two_is_not_a_backspread():
+    # three longs for one short
+    legs = _spx_backspread()
+    legs[1]["quantity"] = 3
+    assert [g["kind"] for g in pair_options(legs, combine=True)] == ["spread", "single"]
+    # the two longs NEARER the money: a debit spread and a spare long
+    near = [_opt("SPY   261218C00600000", 2, 3.0, 600.0),
+            _opt("SPY   261218C00610000", -1, 1.0, -100.0)]
+    assert sorted(g["kind"] for g in pair_options(near, combine=True)) == ["single", "spread"]
+    # a front ratio, short two, is naked: it stays apart
+    front = [_opt("SPY   261218C00600000", 1, 3.0, 300.0),
+             _opt("SPY   261218C00610000", -2, 1.0, -200.0)]
+    assert sorted(g["kind"] for g in pair_options(front, combine=True)) == ["single", "spread"]
+    # no opening price, so credit or debit cannot be told
+    blind = _spx_backspread()
+    blind[0]["avg_price"] = None
+    assert len(pair_options(blind, combine=True)) == 2
+    # the switch is off
+    assert len(pair_options(_spx_backspread())) == 2

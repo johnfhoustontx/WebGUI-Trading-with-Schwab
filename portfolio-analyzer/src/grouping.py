@@ -51,7 +51,18 @@ underlying and expiration, and only with the SAME number of contracts:
   longs in the middle it is a short condor, a credit. Unequal wings stay two
   spreads.
 
-A combined group has ``kind`` ``"butterfly"`` or ``"condor"``, its ``strikes``
+**A credit spread and as many more of its long leg are a ratio backspread**
+(2026-12-24; the same switch): short one, long two further out of the money,
+the Strategy Finder's Backspread. The pairs above take the two longs one at a
+time, so it showed as a credit spread and a lone long option, and the stop
+order on the whole trade was judged against the half. Exactly one to two; any
+other count stays apart, and so does a front ratio (short two), whose spare
+short is naked. Unlike every other group its credit or debit is read from the
+OPENING PRICES (the strikes cannot say), and what it is worth can change sign,
+so its mark is SIGNED (:func:`group_value`).
+
+A combined group has ``kind`` ``"butterfly"``, ``"condor"`` or
+``"backspread"``, its ``strikes``
 ascending, ``right`` None for an iron structure (a one-right condor keeps
 its right), and ``legs`` with the two
 halves of a shared contract merged back into one position part.
@@ -73,8 +84,8 @@ SHARE_TYPES = ("EQUITY", "COLLECTIVE_INVESTMENT", "ETF")
 #: Contract multiplier: an option's quoted price is per share of 100.
 OPTION_MULTIPLIER = 100
 
-#: The kinds :func:`combine_spreads` makes from two spreads.
-COMBINED_KINDS = ("butterfly", "condor")
+#: The kinds :func:`combine_spreads` makes from two groups.
+COMBINED_KINDS = ("butterfly", "condor", "backspread")
 
 # OCC option symbol as Schwab sends it: root padded to six, YYMMDD, C/P, the
 # strike times 1000 in eight digits ("SPY   261218P00600000").
@@ -325,8 +336,11 @@ def _same_trade(a, b) -> bool:
 
 def combine_spreads(groups: list) -> list:
     """``groups`` with each pair of spreads that is one trade made one group:
-    a butterfly, an iron condor or an iron butterfly (module docstring). A
-    spread joins at most one other; butterflies are looked for first."""
+    a butterfly, an iron condor or an iron butterfly, and each credit spread
+    with its spare long leg made a backspread (module docstring). A group
+    joins at most one other; backspreads are looked for first, then
+    butterflies."""
+    groups = _combine_backspreads(groups)
     spreads = [g for g in groups if g.get("kind") == "spread"]
     used: set = set()
     out = [g for g in groups if g.get("kind") != "spread"]
@@ -373,6 +387,29 @@ def combine_spreads(groups: list) -> list:
                     d["right"], not longs_out, d, c))
                 break
     out.extend(g for g in spreads if id(g) not in used)
+    return out
+
+
+def _combine_backspreads(groups: list) -> list:
+    """``groups`` with each credit spread and an equal number of spare
+    contracts of its LONG leg made one ratio backspread."""
+    out = list(groups)
+    for spread in groups:
+        if spread.get("kind") != "spread" or spread["credit"] is not True:
+            continue
+        long_symbol = spread["legs"][1].get("symbol")
+        spare = next((g for g in out if g.get("kind") == "single"
+                      and g["legs"][0].get("symbol") == long_symbol
+                      and _num(g["contracts"]) == spread["contracts"]), None)
+        if spare is None:
+            continue
+        made = _combined("backspread", f"{_RIGHT_WORD[spread['right']]} Backspread",
+                         spread["right"], None, spread, spare)
+        if net_entry(made) is None:
+            continue                    # no opening price: credit or debit unknown
+        made["credit"] = sum(_num(p.get("avg_price")) * _num(p.get("quantity"))
+                             for p in made["legs"]) <= 0
+        out = [g for g in out if g is not spread and g is not spare] + [made]
     return out
 
 
@@ -524,7 +561,9 @@ def group_value(group: dict) -> dict:
     the debit paid, from the legs' average prices) and ``mark`` is the net it
     is worth now from the legs' market values (for a credit spread, what it
     costs to buy back). Both are per share like a quote, and both are
-    magnitudes: the group's ``credit`` flag says which way the money went. For
+    magnitudes: the group's ``credit`` flag says which way the money went. A
+    backspread's ``mark`` alone is signed: below zero, closing it moves the
+    money the other way (a credit one PAYS to close). For
     a single option they are its own average price and its mark per share.
     """
     legs = group.get("legs") or []
@@ -536,6 +575,8 @@ def group_value(group: dict) -> dict:
     if group.get("kind") in COMBINED_KINDS:
         entry = net_entry(group)
         mark = (abs(mv) / per) if per else None
+        if per and group["kind"] == "backspread":
+            mark = (-mv if group.get("credit") else mv) / per
     elif group.get("kind") == "spread":
         short, long_ = legs[0], legs[1]
         entry = _num(short.get("avg_price")) - _num(long_.get("avg_price"))

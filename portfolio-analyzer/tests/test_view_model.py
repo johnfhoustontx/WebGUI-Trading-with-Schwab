@@ -426,3 +426,16 @@ def test_a_butterfly_and_a_condor_are_one_row_with_every_strike():
     condor = by_name["SPY Iron Condor"]
     assert [p["short"] for p in condor["strike_parts"]] == [False, True, True, False]
     assert (condor["price"], condor["trade_price"]) == ("1.60", "2.30")
+
+
+def test_a_backspread_is_one_row_that_says_two_longs():
+    (row,) = format_account_groups(_acct_model([
+        _pos("SPXW  261228C07430000", "OPTION", qty=-1, mv=-1970.0, total=160.0, avg=21.30),
+        _pos("SPXW  261228C07455000", "OPTION", qty=2, mv=1820.0, total=-190.0, avg=10.05),
+    ]), today="2026-12-24")[0]["option_rows"]
+    assert row["name"].endswith("Call Backspread")
+    assert row["strikes"] == "7,430.00 / 7,455.00 ×2"
+    assert row["strike_parts"] == [{"text": "7,430.00", "short": True},
+                                   {"text": "7,455.00 ×2", "short": False}]
+    assert (row["contracts"], row["price"], row["trade_price"]) == ("1", "1.50", "1.20")
+    assert row["total_pl"] == "-$30.00"

@@ -952,3 +952,45 @@ def test_exits_of_is_unknown_while_the_orders_are_unread(tmp_path, settings, lab
     assert mon.exits_of(trade, settings) is None          # the read failed
     settings["stop"] = "fixed"
     assert mon.exits_of(trade, settings) is None          # orders not read at all
+
+
+# ── a ratio backspread: one trade, and its value can change sign ─────────────
+
+def _backspread(mark_short, mark_long):
+    """Sold one 600 put at 5.00, bought two 590 puts at 2.00: a 1.00 credit."""
+    return [_leg(600, -1, 5.00, mark_short), _leg(590, 2, 2.00, mark_long)]
+
+
+def _watch_one(positions):
+    (trade,) = sa.watched_trades(_accounts(positions), ["IRA"], _DAY)
+    return trade
+
+
+def test_a_backspread_is_one_trade_and_takes_the_whole_trades_stop():
+    trade = _watch_one(_backspread(5.50, 2.00))
+    assert (trade["side"], trade["label"]) == ("credit", "Put Backspread")
+    assert trade["entry"] == pytest.approx(1.00)
+    assert trade["mark"] == pytest.approx(1.50)
+    order = _stop_order(2.50, symbols=("SPY   261218P00600000", "SPY   261218P00590000"),
+                        quantity=1)
+    rule = sa.order_rule(trade, sa.working_stops([order]))
+    assert rule == {"kind": "order", "source": "schwab", "price": 2.50}
+
+
+def test_a_backspread_that_pays_to_close_is_priced_not_missing():
+    trade = _watch_one(_backspread(12.00, 8.00))
+    assert trade["mark"] == pytest.approx(-4.00)
+    # a credit spread at or below zero is still a bad quote
+    assert _watch_one(_credit_spread(1.0, 1.5))["mark"] is None
+
+
+def test_a_trail_from_a_best_mark_below_zero_sits_above_it():
+    stop, best = sa.stop_level("credit", 1.0, -4.0, _TRAIL["credit"])
+    assert best == -4.0 and stop == pytest.approx(0.0)
+
+
+def test_the_words_for_a_mark_on_the_other_side_of_zero():
+    assert sa.now_words("credit", 1.5) == "Now 1.50 to buy back"
+    assert sa.now_words("credit", -4.0) == "Now pays 4.00 to close"
+    assert sa.now_words("debit", 1.5) == "Now 1.50 to sell"
+    assert sa.now_words("debit", -0.4) == "Now costs 0.40 to close"

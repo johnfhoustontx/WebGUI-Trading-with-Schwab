@@ -10,7 +10,8 @@ show except the structure code and the signed opening price, and never an
 account.
 
 A butterfly goes up as the engine's range family (per-contract ``legs``), an
-iron condor or iron butterfly as ``IC``.
+iron condor or iron butterfly as ``IC``. A ratio backspread has no family in
+the engine, so its row gets neither button.
 
 PURE: reads nothing but its argument.
 """
@@ -55,6 +56,8 @@ def spec_for(group):
             or quantity is None:
         return None
     out = {"symbol": symbol, "expiration": expiry, "quantity": quantity}
+    if group.get("kind") == "backspread":
+        return None                     # the engine has no family for it
     if group.get("kind") in _COMBINED:
         return _combined_spec(group, out)
     if group.get("kind") == "spread":

@@ -304,15 +304,17 @@ def _strike_cells(group) -> dict:
 
     A butterfly or an iron condor has three or four strikes, so it carries
     ``strike_parts`` instead (``[{"text", "short"}]``, ascending) and leaves
-    the two halves empty."""
+    the two halves empty. So does a backspread, whose long strike also says
+    it is held twice (``7,455.00 ×2``)."""
     if group.get("kind") in COMBINED_KINDS:
         parts = []
         for leg in group.get("legs") or []:
             occ = parse_option_symbol(leg.get("symbol")) or {}
             if occ.get("strike") is None:
                 continue
-            parts.append({"text": f"{occ['strike']:,.2f}",
-                          "short": float(leg.get("quantity") or 0) < 0})
+            short = float(leg.get("quantity") or 0) < 0
+            twice = " ×2" if group["kind"] == "backspread" and not short else ""
+            parts.append({"text": f"{occ['strike']:,.2f}{twice}", "short": short})
         return {"strikes": " / ".join(p["text"] for p in parts),
                 "strike_short": "", "strike_long": "", "strike_parts": parts}
     if group.get("kind") == "spread":

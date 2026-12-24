@@ -4,7 +4,19 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-24 (**The tastytrade card says why a sign-in was refused, and refused credentials are not tried for ever.**)
+**Last updated:** 2026-12-24 (**A ratio backspread is one row on Portfolio.**)
+
+- **What happened.** An $SPX call backspread (short one 7430, long two 7455) showed as a
+  Call Credit Spread and a lone Long Call: legs pair one for one. The 2.50 stop order on
+  the whole trade was judged against the spread's 10.60, so the row read "Past its stop".
+- **The fix.** `grouping._combine_backspreads` makes them one "Call Backspread" at its net
+  price, under the existing `[holdings] combine` switch, so Progress, the stop notices, the
+  summary and Exits read the whole trade. Its mark is signed: a winning one pays to close.
+- No Review or Rescue button on the row: the rescue engine has no family for a backspread.
+
+---
+
+**Prior —** 2026-12-24 (**The tastytrade card says why a sign-in was refused, and refused credentials are not tried for ever.**)
 
 - **What happened.** A password reset at tastytrade on 2026-12-23 cancelled the refresh
   token and the client secret. The card said only "HTTP 400", the proxy signed in every

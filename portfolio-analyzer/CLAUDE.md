@@ -84,7 +84,8 @@ access or a local token file.
 - **`grouping.py`** — one account's positions into Shares / Options /
   Other, option legs paired into vertical spreads (credit or debit by strikes),
   and two spreads that are one trade combined into a butterfly, an iron
-  condor or a one-right (put / call) condor (`combine_spreads`; `group_positions` reads the `[holdings] combine`
+  condor or a one-right (put / call) condor, and a credit spread with its spare
+  long leg into a 1x2 backspread, whose mark is signed (`combine_spreads`; `group_positions` reads the `[holdings] combine`
   switch itself so every caller groups alike).
 - **`day_pl.py`** — an option leg's day P/L rebuilt from its market value,
   yesterday's close and the day's fills. ⚠ Schwab's `currentDayProfitLoss` is

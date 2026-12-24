@@ -115,7 +115,7 @@ def read(trade, stop, stop_words, target, today, settings) -> dict:
         return out("No price", "No usable price for this trade right now.")
 
     credit = side == "credit"
-    now = f"Now {_px(mark)} {'to buy back' if credit else 'to sell'}"
+    now = stop_alerts.now_words(side, mark)
     opened = f"opened at {_px(entry)}"
     gain = (entry - mark) if credit else (mark - entry)      # > 0 is profit
     past_stop = (mark >= stop) if credit else (mark <= stop)

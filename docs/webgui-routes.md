@@ -1910,6 +1910,13 @@ then Shares / Options / Other tables inside it. The rows are the service's
   (`grouping.net_entry`). `stop_alerts._trade`, `rescue_spec` (a butterfly as
   the range family with `legs`, an iron condor as `IC`) and
   `tos_rescue.held_legs` read the new kinds.
+- **Backspreads (2026-12-24).** A credit spread and an equal number of spare
+  contracts of its long leg (short one, long two) is `kind = "backspread"`,
+  under the same switch. Credit or debit comes from the opening prices, and its
+  mark is SIGNED: below zero, a credit one pays to close, which every other kind
+  treats as a bad quote. The strikes cell reads `7,430.00 / 7,455.00 ×2`. The
+  rescue engine has no family for it, so no Rescue or Review button. Any other
+  ratio, and a front ratio (short two), stays apart.
 - **Live.** `live.apply_tick` updates `model["accounts"]` by the same rule as
   the holdings, so a card and the whole-book rows cannot disagree between
   rebuilds. ⚠ The stream is Schwab's EQUITY stream: `stream_symbols` leaves
