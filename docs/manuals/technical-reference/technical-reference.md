@@ -96,7 +96,7 @@ Load-bearing runtime packages:
 
 | Package | Role |
 |---------|------|
-| `nicegui[highcharts]>=2.0.0` | The web GUI and every chart/gauge. |
+| `nicegui[highcharts]>=2.0.0` | The web GUI and its charts. Dealer Positioning draws with Plotly (plotly.js, MIT licence, shipped inside NiceGUI); the other pages draw with Highcharts. |
 | `fastapi==0.137.0`, `uvicorn==0.49.0`, `starlette==1.3.1` | The proxy + the eight services. |
 | `redis==8.0.0` | Client for the Redis backbone. `fakeredis>=2.20` backs the tests (no live server needed). |
 | `pydantic>=2.0` | The typed cross-tier contracts. |
@@ -111,7 +111,8 @@ Load-bearing runtime packages:
 
 > **Licensing — read this.** `nicegui[highcharts]` pulls in **Highcharts**, which is
 > free for **personal / non-commercial use only**. Commercial use requires a paid
-> Highcharts license. This is a licensing prerequisite, not a technical one.
+> Highcharts license. This is a licensing prerequisite, not a technical one. The charts
+> are moving to Plotly page by page; the restriction lasts until the last one has moved.
 
 ## Redis (the bus backbone)
 
@@ -2821,8 +2822,7 @@ every later build while those three numbers are left alone (changing one mid-ses
 moves the lock within a minute). The page could not compute it: the rows it receives are cropped to
 a window that follows spot, and a lock taken from them would drift.
 
-The by-strike bars take the lock as a **soft** axis extent (Highcharts
-`softMin` / `softMax`): the axis holds at the lock while the data fits and widens for
+The by-strike bars take the lock as a **soft** axis extent: the axis holds at the lock while the data fits and widens for
 a larger bar. In Size the bars' extent is the larger of the call and put locks.
 
 The strip beside the controls prints the maximum in use. The unit follows the
@@ -2880,17 +2880,12 @@ was not measured. A line spanning fewer than `[contours] min_columns` minutes (3
 left out as a speck, and past `[contours] max_points` (6,000 a sign) the shortest
 lines are dropped. Measured on a stored `$SPX` session the lines cost about 27 ms and
 35 KB a repaint. They are traced across the collected minutes and the projected
-afternoon as one grid, and the part past **now** is drawn dashed (a Highcharts zone on
-the x axis, so the series count does not change).
+afternoon as one grid, and the part past **now** is drawn dashed.
 
-The lines and the colours share one geometry. The chart paints the heat map as one
-picture with a pixel per cell, and that picture puts a strike on its own place on the
-axis only when the axis ends on a strike. So the strike range both panels share is
-widened to the strike ladder (`gamma_heat.raster_range`: down to the strike at or below
-its bottom, up to the one at or above its top), the spot frame runs exactly `n_side`
-steps each side, and the time axis runs from the first minute's column to the last.
-Before 2026-10-14 neither was so, and a colour could sit up to a strike above its
-strike while its contour line sat where the value is.
+The bars, the lines and the colours share one strike range: the strike ladder on
+screen, plus half a row past its first and last strike, so every row is drawn whole
+and a strike is at one height in both panels (`gamma_heat.row_range`). The spot frame
+runs `n_side` strikes each side, plus the same half row.
 
 **Smoothing.** With a **Smooth** strength chosen, each heat-map cell is replaced
 by a weighted average of its neighbours before the colour scale is applied

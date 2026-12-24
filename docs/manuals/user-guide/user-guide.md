@@ -1174,7 +1174,10 @@ line summary (spot, strike count, net exposure).
   colours: you can choose your own in **Settings → Appearance → Dealer
   Positioning**. The spot price is
   overlaid. **Press and hold** the left mouse button to read a cell — plain hovering
-  shows nothing.
+  shows nothing. It gives the time, the strike and the value.
+
+On a phone the bars have no strike labels, so that the bars themselves have room: the
+heat map beside them names the same levels at the same heights.
 
 **Value** (a picker beside Spot, on the Gamma, Charm, Delta and Vanna views) chooses
 what both panels draw:

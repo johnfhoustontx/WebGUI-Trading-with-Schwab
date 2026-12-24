@@ -73,7 +73,7 @@ does not import from it or depend on it at runtime.
 | Layer            | Technology                                                        |
 |------------------|-------------------------------------------------------------------|
 | Web GUI          | **NiceGUI** (`>=2.0`) — single multi-page app, Python-only        |
-| Charts / gauges  | **Highcharts** via `nicegui[highcharts]` (`ui.highchart`) — all webgui charts + gauges |
+| Charts / gauges  | **Highcharts** (`ui.highchart`) and **Plotly** (`pages/plot_kit.py`), migrating page by page: Dealer Positioning is on Plotly ([design](docs/plans/2026-12-24-plotly-charts-design.md)) |
 | API gateway      | FastAPI + uvicorn (`schwab-proxy`)                                |
 | Brokerage SDK    | `schwab-py` (`schwab` package) — auth, market data, streaming     |
 | Data / numerics  | pandas, numpy, scipy                                              |
@@ -336,7 +336,7 @@ shrink-only count per file. The Dealer
 Positioning colours are the operator's (`[gamma]`, Settings → Appearance): a
 new colour on that page comes from `gamma.palette`, never a hex literal. The one
 escape hatch is `ui.add_css` for Quasar-internal or teleported DOM. Out of scope:
-raw `HTMLResponse` documents, `ui.html` fragments, Highcharts option dicts.
+raw `HTMLResponse` documents, `ui.html` fragments, Highcharts option dicts, Plotly figures.
 ⚠ The bundled Tailwind JIT does not generate a class containing `var(...)`.
 The public site shares the App's look: its colours and fonts are
 `deploy/site/assets/tokens.css`, GENERATED from the tracked `theme.toml` by
@@ -378,14 +378,15 @@ event loop (`run.io_bound`).
   it an explicit height and reflow it when shown.
 - A PLAIN chart that updates in place must not load the Highcharts `stock` module
   (it blanks the chart). `type="stockChart"` elements are a separate case.
-- An interpolated heatmap needs a uniform strike grid (`gamma.uniform_strike_grid`),
-  and its picture lands on its axis only when the axis ENDS sit on that grid
-  (`gamma_heat.raster_range`, `_pin_time_axis` at 0 … n−1); off it, colours part
-  from the contours, bars and walls by up to a row and a strike can vanish.
-- A series drawn in the ORDER of its points (a scatter with a line width) is
-  scrambled by an in-place update, even one with the SAME data: Highcharts
-  matches old and new points by x. Give it a `pointStart` that is new on every
-  build (`gamma._CONTOUR_BUILD`), and check it with a repaint, not a toggle.
+- **A Plotly chart is made through `pages/plot_kit.py`** (`chart`, `set_figure`), and
+  its `config` is ONE constant: NiceGUI rebuilds the plot when it changes. It resizes
+  itself, so it needs no reflow. A figure is a plain dict from a pure builder
+  (`pages/options/gamma_plot.py`) and may be shared between tabs: never write to it.
+- A blended Plotly heatmap (`zsmooth: "fast"`) needs even rows, or it is refused:
+  `gamma.uniform_strike_grid`.
+- A Highcharts series drawn in the ORDER of its points (a scatter with a line width) is
+  scrambled by an in-place update, even one with the SAME data: points are matched by
+  x. Give it a `pointStart` that is new on every build, and check it with a repaint.
 - `ui.slider` keeps `min`/`max` in `_props`; assigning `slider.max` does nothing.
 - A server-paged `ui.table` announces its own pagination when it mounts and
   NiceGUI writes it over the element's. Keep the pagination the page last sent in

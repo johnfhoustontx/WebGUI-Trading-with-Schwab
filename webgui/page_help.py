@@ -817,7 +817,9 @@ accelerate price.
   own page, **Net Premium & Flow**, the row under this one.
 - **Bars + heat map** — show ±20 strikes around spot, so the size stays steady as
   the day moves. **Press and hold** the left mouse button on the heat map to read a
-  strike's value (it follows the cursor while held); plain hovering shows nothing.
+  strike's time and value (it follows the cursor while held); plain hovering shows
+  nothing. On a phone the bars have no strike labels, to leave room for the bars:
+  the heat map beside them names the same levels at the same heights.
   If Schwab sends a chain with **no Greeks** (every one marked "not computed"),
   a sentence replaces the bars and no walls are drawn. Every value would be zero,
   so the page says so instead of showing empty bars and made-up walls.

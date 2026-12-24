@@ -204,17 +204,17 @@ module-level functions (TDD them with sample dicts); keep `render()` thin
   instance). See `pages/options/simulator.py`. ⚠ **A tab panel is not the only way
   to mount hidden — `set_visibility(False)` at build does it too**, and that one is
   easier to miss because the element looks unconditional in the layout code. The
-  Gamma page's hedge-pressure panel is created then immediately hidden (a symbol
-  with no 0-DTE book never shows it), so it mounted at **8px wide inside a 689px
+  Gamma page's hedge-pressure panel (Highcharts until 2026-12-24) is created then
+  immediately hidden (a symbol with no 0-DTE book never shows it), so it mounted at **8px wide inside a 689px
   column** and stayed there once shown — a panel whose entire job is to read
   vertically against the heatmap above it. Any element that mounts hidden belongs
   in the page's reflow set, called AFTER the repaint's `set_visibility` (reflowing
   a hidden element just re-measures zero).
 - Charts: **Highcharts** via `ui.highchart(options)` (the `nicegui-highcharts`
-  element) — NOT Plotly. Build the options dict in a pure function so it's
+  element) on every page but Dealer Positioning, which is on Plotly (see
+  "Plotly" below). Build the options dict in a pure function so it's
   unit-testable; update in place with `el.options = fig; el.update()` (replaces the
-  old `update_figure`). Heatmaps/bars in Gamma,
-  line/column in Simulator, spline RRG in Sector Rotation, history line in Sentiment.
+  old `update_figure`). Line/column in Simulator, spline RRG in Sector Rotation, history line in Sentiment.
   **Gotchas (cost real time):** the `gauge` type auto-loads via `loadMore`, so pass
   NO `extras` — `extras=["highcharts-more"]` THROWS; `solid-gauge`/`heatmap` ARE
   valid explicit extras (both bundled). **Candlestick** is a Highcharts **Stock**
@@ -262,7 +262,7 @@ module-level functions (TDD them with sample dicts); keep `render()` thin
   series did not rescue it. Treat the gamma prohibition as standing and unmeasured
   until someone repeats this probe on a heatmap. Draw bars from CORE series instead: a `columnrange` body +
   an `errorbar` wick, each point carrying its own `color` (see
-  `gamma.candle_points` — one series then holds both up and down bars). `columnrange`
+  `candle_points`, retired with Gamma's Highcharts candles — one series then holds both up and down bars). `columnrange`
   /`errorbar` need **no `extras` at all** (the `more` module auto-loads, same as
   `gauge`), so nothing patches `update`. For a NON-updating chart, `type="stockChart"`
   remains fine (see the Expected Move page); pack time gaps with a synthetic category
@@ -274,7 +274,7 @@ module-level functions (TDD them with sample dicts); keep `render()` thin
   Highcharts `bar` reverses its xAxis by default (`reversed:False` = high values at
   top). `chart.update()` MERGES options, so a series-TYPE switch leaks the old type's
   plotLines/colorAxis — RECREATE the element on kind-change (bar↔heatmap), don't
-  update in place (see `gamma._set_chart`). A **green-above-zero / red-below-zero P&L
+  update in place (Gamma's `_set_chart` did, until it moved to Plotly). A **green-above-zero / red-below-zero P&L
   payoff** = an `area` series with `threshold:0` + `color`/`negativeColor` (line) +
   `fillColor`/`negativeFillColor` (fill); you MUST set an explicit base `color`/
   `fillColor` or Highcharts paints a default-blue (`#2caffe`) base path UNDER the
@@ -282,24 +282,34 @@ module-level functions (TDD them with sample dicts); keep `render()` thin
   `accessibility.enabled:False` silences
   the a11y-module console nag (house pattern). (`plotly` was never a Python dep —
   `ui.plotly(dict)` rendered via bundled plotly.js.)
-- **Blended heatmap + colorAxis alpha:** `series.interpolation:True` (Highcharts 12,
-  in the bundled `heatmap` module) renders the heatmap as ONE smooth interpolated
-  `<image>` (no per-cell `<rect>`s, so no borders/separator mesh) — the "blended"
-  look. **colorAxis `stops` honor rgba alpha** through the interpolated image, so a
-  `rgba(...,0)` stop at the zero-point makes net≈0 fade to transparent and the dark
-  page shows through (`gamma.HEAT_STOPS` + `chart.backgroundColor:"transparent"`).
-  Set `borderWidth:0`. **`states:{inactive:
-  {enabled:False},hover:{enabled:False}}`** stops the hover-dim/fade.
-  **`plotBackgroundColor` is NOT banned here — that instruction was narrower than it
-  read, and it was corrected 2026-08-15.** This line said "drop `plotBackgroundColor`
-  (the mesh)" because at the time (commit `e6ef342`) it held a FLAT grey
-  (`HEATMAP_SEP`) that showed through the gaps between individually-bordered cells
-  and read as a separator mesh. `interpolation: True` renders ONE continuous image
-  with no cell gaps at all, so nothing can show BETWEEN cells any more — a fill here
-  is a wash painted BEHIND the image. `gamma._wash_background()` uses exactly that
-  for the plasma blue→magenta wash. What must not come back is a **flat opaque**
-  plot background, which would defeat the `rgba(...,0)` zero stop by putting a solid
-  colour where the page used to show through.
+- **Plotly (2026-12-24; the kit is `pages/plot_kit.py`, the first page Dealer
+  Positioning, `pages/options/gamma_plot.py`).** What the first page taught:
+  - NiceGUI brings plotly.js and takes the figure as a plain dict; no `plotly` Python
+    package. It redraws in place (`Plotly.react`) while `config` is unchanged. A
+    redraw replaces a trace's data whole, so the point-matching trap below is
+    Highcharts' alone.
+  - The element watches its own box, so a chart that mounts hidden is right when it is
+    shown. It also resizes when it is HIDDEN, and Plotly rejects that ("Resize must be
+    passed a displayed plot div element"): the kit swallows that one message.
+  - A range is drawn exactly as given. Two panels line up when they share `range` and
+    the top and bottom margins; an axis whose rows must be whole ends half a row past
+    them (`gamma_heat.row_range`).
+  - Bars take one explicit `width`: without it each trace sizes its bars from its own
+    closest pair.
+  - There is no gradient background and no per-bar gradient. The heatmap's wash is an
+    image behind the cells, and the bevel is an SVG gradient named by CSS
+    (`gamma_plot.bevel_css`), found by the panel's own class.
+  - A line has one colour. `plot_kit.split_by_sign` and `split_by_bands` cut it.
+  - **Hover only while pressed:** Plotly treats a press as a drag and answers no hover
+    during one. So the press is stopped before Plotly sees it, a class goes on `body`,
+    and CSS shows `.hoverlayer` only under that class (`gamma_plot.press_js`).
+  - A title is one line until `<br>`; pinned to the top edge, its `pad` places the
+    first BASELINE of a broken title, not its top.
+  - **A phone needs its own layout.** Highcharts dropped axis labels that did not fit;
+    Plotly keeps them, and an 80 px column was all label and no bar. `NarrowFit`
+    redraws below a 560 px row. ⚠ Quasar's `q-resize-observer` read that row before
+    the page was laid out (217 px for 1369); `gamma_plot.width_js` reads it later and
+    then watches it.
 - **A series drawn in the ORDER of its points must not be updated in place
   (2026-10-10, cost: the heatmap's contour lines, reported by the user the day they
   shipped).** On `chart.update()` Highcharts does not replace a series' data. With
@@ -318,7 +328,8 @@ module-level functions (TDD them with sample dicts); keep `render()` thin
   rebuilds a series, instead of keeping its points, when its `pointStart` (or
   `keys`, `pointInterval`) changes. `pointStart` means nothing to points that carry
   their own x, so each contour series sets it to a number that is new on EVERY
-  build of the figure (`next(gamma._CONTOUR_BUILD)`, 0 when it has no lines). The
+  build of the figure (a counter, 0 when it has no lines; Gamma's contours are Plotly now, but any
+  Highcharts scatter with a line needs this). The
   first fix, shipped the same afternoon, used a CRC-32 of the points instead: it
   rebuilt changed lines and still merged unchanged ones, and the user sent back
   the same picture. Read from the bundled build
@@ -332,66 +343,14 @@ module-level functions (TDD them with sample dicts); keep `render()` thin
   `getElement(id).chart.series[k].points` with
   `getElement(id).options.series[k].data`, and the number of `M` commands in
   `series[k].graph.element.getAttribute('d')` with the number of lines sent.
-- **An interpolated heatmap's picture lands on its axis ONLY when the axis ends sit on
-  the data grid (2026-10-14).** `interpolation:True` paints one canvas pixel per point
-  and stretches the canvas over the plot; it never draws a cell at its own coordinates.
-  The bundled `heatmap` module (`drawPoints`) makes the canvas `round(D/rowsize)+1` rows
-  by `round(X/colsize)+1` columns (`D`, `X` = the axis max − min) and puts a point in row
-  `floor(C − C/D·(y − min))`, column `ceil(v/X·(x − min))`; the axis meanwhile pads
-  itself half a cell each end. So the picture is exact only when `min`/`max` are grid
-  points. Off the grid it is not: the strike range (the bars' 4% pad, the spot path's
-  1%) drew every colour up to a strike HIGHER than its strike, and `0.2·15 =
-  3.0000000000000004` floored `$SPX` 5970 into 5975's row so it was never drawn; the time
-  axis pinned at −0.5 … n−0.5 gave n+1 pixels to n minutes and drew each minute half a
-  column right. The contour lines are a plain series on the axis, so they sat where the
-  values are and visibly parted from the colours. Measured in the browser by decoding
-  the series image's `href` into a canvas and comparing each lit row's middle with
-  `yAxis.toPixels`. Fix: `heat_yrange` → `gamma_heat.raster_range` widens the range to
-  the strike ladder and nudges the top up by 1e-6 of a row (on the grid the floor's
-  argument is an exact whole number and rounding could tip it), the spot frame is
-  ±`half` steps (no extra half row: the axis adds it), and `_pin_time_axis` pins
-  0 … n−1 on BOTH the heatmap and the hedge panel. `test_gamma_heat.py` mirrors the
-  module's arithmetic line for line (Python floats are the browser's doubles, so its
-  floors are the browser's). The Term heatmap needed nothing: its axes are categorical
-  and unpinned, so its extremes are already the first and last index.
-- **An interpolated heatmap needs a UNIFORM data grid, or it combs (2026-08-11, cost:
-  a long misdiagnosis).** `interpolation:True` rasterizes onto a canvas laid out on ONE
-  row height — `rowsize`, which `gamma._strike_step` derives as the MEDIAN strike gap.
-  Feed it a chain whose strikes are unevenly spaced and the finer strikes collide
-  two-into-one canvas row while the cells between them are never written; upscaled, that
-  reads as a **comb of vertical stripes**, not a smooth field. **$NDX is the only symbol
-  in this app that hits it** — it quotes **5-wide near the money among 10-wide** (measured
-  live: 28 gaps of 5 among 56 of 10), where $SPX is uniformly 5, SPY/QQQ/IWM 1, AMD 2.5.
-  Fix = `gamma.uniform_strike_grid(strikes, z)`: fill the ladder to the FINEST gap,
-  linearly interpolating inserted rows between their bracketing real strikes (it invents
-  nothing the chart wasn't already implying — an interpolated heatmap shades between
-  samples regardless; it just does it on a grid the rasterizer can represent). Real
-  strikes pass through untouched, a row bracketed by a missing sample stays `None` so
-  genuine holes stay holes, an already-even ladder returns the SAME objects (no cost),
-  and `_MAX_UNIFORM_ROWS`=240 stops one stray half-strike exploding the window. Applied
-  to the collected cells AND the projection band; run on the VISIBLE strikes only (the
-  full chain spans ~3000–9800 with wide wing gaps → the cap would refuse it).
-  **The Term heatmap is immune** — its axes are CATEGORICAL and points are addressed by
-  row INDEX, so an uneven ladder cannot collide rows (the trade-off being that its y axis
-  is ordinal, not proportional to price). **Diagnosing this class:** the tell is *smooth
-  stored values under striped pixels* — read the series out of the cache and compare it
-  to the rendered PNG's per-column alpha (`canvas.getImageData`). Rule out the overlay
-  series first by hiding them in the DOM; a full-rectangle source grid plus a striped
-  image means the rasterizer, never the data.
-- **Tooltip ONLY on press-and-hold (or click), not hover** (the `nicegui-highcharts`
-  way): you can't do it purely in config, and the component **clobbers**
-  `plotOptions.series.point.events.click` (it wires its own `pointClick` `$emit`). The
-  trick (`gamma._HEAT_PRESS_TOOLTIP_JS`, shipped as a `:`-dynamic `chart.events.load`
-  function): monkeypatch `chart.tooltip.refresh` to a gated no-op, then a container
-  `mousedown` opens the gate + `runPointActions` shows the point under the cursor
-  (Highcharts' own mousemove keeps it following while held), and a `document`
-  `mouseup` closes the gate + `tooltip.hide(0)`. **Gotcha:** `chart.events.load` fires
-  ONCE at element creation, and a persistent `ui.highchart` (created with one fig,
-  then `el.options=…` BEFORE the client mounts) mounts with the LAST-set options — so
-  the load hook must be on the figure the element actually mounts with (carry it in
-  the figure BUILDER, e.g. `heatmap_figure`/`term_heatmap`, not just the init fig).
-  Don't re-set the global `tooltip`/`chart.events` on in-place updates or you rebuild
-  the tooltip and lose the runtime monkeypatch.
+- **A blended heatmap needs a UNIFORM strike grid (2026-08-11).** Plotly refuses
+  `zsmooth: "fast"` on uneven rows, and Highcharts' raster drew a comb of stripes. **$NDX
+  is the only symbol in this app that hits it**: 5-wide near the money among 10-wide.
+  `gamma.uniform_strike_grid(strikes, z)` fills the ladder to the FINEST gap, linearly
+  between the real strikes on either side; real strikes pass through untouched, a row
+  beside a missing sample stays `None`, an already-even ladder returns the SAME objects,
+  and `_MAX_UNIFORM_ROWS` stops one stray half-strike exploding the window. Run it on the
+  VISIBLE strikes only. **The tell** is smooth stored values under striped pixels.
 - **`ui.slider` keeps `min`/`max`/`step` in `_props`, so `slider.max = n` does NOTHING in the browser** — it sets a plain Python attribute. The Simulator's Replay scrubber sat on bars 0–1 for months that way, with a green suite. For a range that changes at runtime write `slider._props["max"] = n` then `slider.update()`; not `.props("max=n")`, whose parser sends the number as a STRING.
 - **A server-paged `ui.table` announces its own pagination when it mounts, and
   NiceGUI writes it over the element's (2026-10-04, found in a browser, not by

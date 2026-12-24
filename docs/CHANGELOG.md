@@ -4,7 +4,26 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-24 (**The order ticket: no second Send button, and it closes when you expect it to.**)
+**Last updated:** 2026-12-24 (**Dealer Positioning draws with Plotly.**)
+
+- **What moved.** The strike bars, heatmap, hedge strip, gravity well and ridge plot, in the
+  app and on the public site. It is the first page of the move off Highcharts, whose free
+  licence is for personal use only; Plotly is MIT. Every other page still uses Highcharts.
+  [Design](plans/2026-12-24-plotly-charts-design.md), [plan](plans/2026-12-24-plotly-charts-plan.md).
+- **Speed** (local harness, 240 collected and 150 projected minutes): the page opened in
+  3.8 s before and 1.6 to 1.7 s after. One redraw takes about 15 ms for the bars and 24 ms
+  for the heatmap; the Highcharts heatmap took 159 to 613 ms.
+- **What looks different.** The exposure axis has fewer labels, and billions print as B, not
+  G. Strike labels are slightly smaller. Time labels fall on round clock times. The hover
+  gives the time. A ridge meets its baseline where its sign changes.
+- **On a phone** the bars have no strike labels, so the bars keep the room; the heatmap
+  beside them names the levels. Titles break onto several lines instead of overlapping.
+- **New setting** `config/gamma_heat.toml [plot] blend`: how the heatmap blends its cells.
+- **Shared code.** `webgui/pages/plot_kit.py` is the one place a Plotly chart is made.
+
+---
+
+**Prior —** 2026-12-24 (**The order ticket: no second Send button, and it closes when you expect it to.**)
 
 - **Send button removed.** A passed Preview already opens *Send this order?* by itself, so
   the ticket's own Send button was a second way to the same step. Preview is now the

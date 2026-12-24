@@ -120,8 +120,8 @@ appended to `_NAV_CSS` as its own f-string, since the main block is a plain
 literal whose CSS braces would otherwise all need escaping).
 **Quasar's LAYOUT still uses 68, so `.q-page-container`'s padding never changes —
 the expanded menu OVERLAYS content rather than reflowing it.** That is deliberate:
-this app's Highcharts have no ResizeObserver, so a reflow on every hover would
-leave charts mis-sized. No Quasar mini-mode, no JS, no hover round-trips. Because
+the Highcharts pages have no ResizeObserver, so a reflow on every hover would
+leave their charts mis-sized. No Quasar mini-mode, no JS, no hover round-trips. Because
 only the icon is visible when collapsed, **the icon is the affordance** (the
 `icon` arg is live again — the earlier colored-dot indicator is retired; a test
 guards that the 17 drawer icons stay non-empty + mutually distinct). Labels/title
