@@ -1819,7 +1819,7 @@ def show_no_greeks(entry, chart_el, msg, symbol, set_summary) -> bool:
 # symbol must not). Net Prem joined on 2026-12-04, reversing D3: with the app's
 # own frame on the website the separate /net-premium screen had no menu entry,
 # and the view reads the published net-premium payload, so it costs nothing. Its
-# tick-boxes are per tab: the frozen settings store ignores the save. Every view
+# picks are per tab: the frozen settings store ignores the save. Every view
 # the WEBSITE may show; since 2026-12-05 each page shows its own share of them.
 PUBLIC_VIEW_ORDER = ["GEX", "Charm", "DEX", "Vanna", "Flow", "Net Prem"]
 

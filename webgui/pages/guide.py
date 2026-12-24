@@ -172,12 +172,12 @@ MARKETS = MenuSection(
                   "Where the money in options is going today: is more being spent "
                   "on calls (bets on a rise) or on puts (bets on a fall)?",
                   ("Net Premium (the first tab) draws one line per symbol: above zero "
-                   "means more money in calls, below zero more in puts. Tick the "
-                   "boxes to choose which symbols to plot.",
-                   "Switch Dollars to Skew % to compare a big name with a small one "
-                   "on the same scale.",
-                   "The Flow tab shows the same idea for one symbol through the "
-                   "day.")),
+                   "means more money in calls, below zero more in puts. Click a "
+                   "symbol on the Board to plot it or take it off.",
+                   "Skew % compares a big name with a small one on the same scale; "
+                   "Dollars shows the real money.",
+                   "The Flow tab shows the same idea for one symbol through the day, "
+                   "with its price above. Replay session plays the day back.")),
         PageGuide("/options/matrix",
                   "A one-glance grid of every stock the system follows, so you can "
                   "scan the whole list without opening each page.",

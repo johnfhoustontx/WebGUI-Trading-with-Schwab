@@ -1100,7 +1100,7 @@ pressure panel. And any time you are choosing strikes.
   the next contract's join at the 17:00 roll, so the page is blank from 15:00 to the
   16:00 halt on a quarterly expiry day.
 - **Flow, Net Prem and Open Interest each carry their own caveats** — see
-  [Net Premium & Flow](#net-premium-flow). The two that catch people out: Net Prem's group tabs filter the *tick-boxes*
+  [Net Premium & Flow](#net-premium-flow). The two that catch people out: Net Prem's filter shortens the *board*
   and not the chart, and Open Interest's columns are expirations, not time, so nothing
   on it moves during the session except the price line.
 
@@ -1134,58 +1134,79 @@ the refresh countdown work as they do on Dealer Positioning.
 **On the public site** (`live.neuralstrike.co/net-premium-flow`; the old `/net-premium`
 address forwards there) the page offers Net Prem and Flow. Open Interest is left out
 because its wider chain costs Schwab calls. The public Net Prem shows SPY, QQQ and
-BIG10 in Dollars to start, and a visitor's changes last only for that visit.
+BIG10 in Skew % to start, and a visitor's changes last only for that visit.
 
 ### Net Prem — many symbols at once
 
 The only view on this page that shows **more than one symbol**. It plots **net
-premium** — call dollars minus put dollars — as one line per name, from a menu of
-**28**.
+premium**, call premium minus put premium, as one line per name: up to **11** at once
+from a menu of **28**. The headline counts how many symbols calls lead, and the line
+under it names those that lean the other way.
 
-**The symbol picker** is grouped into three tabs — **Indices & Broad**,
-**SPDR Sectors**, and **Mega-caps**. Two behaviours are worth knowing because they
-are not obvious:
+**The Board** beside the chart lists all 28 with today's figures: a bar of puts against
+calls, the skew and the net. It is also the picker.
 
-- **The group tab only filters the tick-boxes, it does not filter the chart.** Your
-  selection **persists across tabs**, so you can plot `SPX` next to `XLK` by
-  ticking one in each group.
+- **Click a row to plot it or take it off.** A plotted row is marked and its line
+  carries its name and value at the right-hand end.
+- **The filter above the board shortens the list; it does not change the chart.** You
+  can plot `SPX` next to `XLK`. With a group chosen, **Plot this group** plots it.
+- **Clear** empties the chart; **Reset** goes back to the starting symbols.
 - **Each symbol keeps a fixed colour** whatever else is on the chart, so a line
   means the same thing between sessions.
 
-Instead of a legend, lines carry **terminus labels** at their right-hand end, and a
-live **leaderboard** rail ranks the current selection.
+**The lit line.** One line is bright and the rest are thin. It is the plotted symbol
+whose skew moved most over the last **120 minutes** of the session, and the light moves
+on only when another symbol has moved at least 5 points more, so it does not flicker
+between two. Point at a row or a line to light another. These figures are in Settings →
+Configuration → Net Premium & Flow.
 
-**DOLLARS / SKEW % — the toggle that makes the view usable.** In the panel header.
-The magnitudes span roughly four orders: measured live, SPY at −$375M sat beside DIA
-at +$0.1M on the same axis, which renders DIA as a flat line on zero.
+**A change of side** (call-led to put-led, or back) is called only after it has held for
+three readings, and the first 15 minutes of a symbol's session are ignored, because skew
+swings from end to end on the first few contracts.
+
+**Skew % / Dollars.** The magnitudes span roughly four orders: measured live, SPY at
+−$375M sat beside DIA at +$0.1M on the same axis, which renders DIA as a flat line on
+zero.
 
 | Setting | Shows | Use it to |
 |---|---|---|
-| **Dollars ($M)** | The real money | Judge whether a flow is big enough to matter |
-| **Skew %** | Net as a share of **that symbol's own** premium | Compare a large name and a small one side by side — the same two symbols read −46.6% and +2.5% |
+| **Skew %** (the start) | Net as a share of **that symbol's own** premium | Compare a large name and a small one side by side: the same two symbols read −46.6% and +2.5% |
+| **Dollars** | The real money, on one scale | Judge whether a figure is big enough to matter |
 
-Group, ticks and scale are all remembered. **Explain** works per selected symbol.
+**Calls against puts**, under the chart, sets out each plotted symbol's calls, puts and
+net, and **Open SPX flow** opens the lit symbol on the Flow tab. Symbols, filter and
+scale are all remembered.
+
+**Replay session**, here and on Flow, plays the day back in about 14 seconds. Nothing
+plays by itself, new data waits until the replay ends, and a click ends it. It is not
+offered in the first ten minutes, when there is little to play.
 
 > Sector history begins the day the feature shipped, so those lines fill in going
 > forward rather than showing a long back-history.
 
-> The status line distinguishes **"not collected yet"** from **"the publisher is
-> failing"** — an empty chart otherwise looks identical in both cases.
+> An empty chart says why: still **loading**, **nothing collected yet** today, or the
+> data has **never been published**. When the readings stop arriving, the line under
+> the chart says so.
 
-### Flow — premium divergence
+### Flow — price above premium
 
 Where Dealer Positioning's exposure views ask *where are dealers positioned*, Flow asks *where is
 today's money actually going*, for the one symbol you are viewing.
 
-**What it draws.** Call premium and put premium through the session as a two-tone
-ribbon, with the spot price as a white line on its own scale. **The crossover is the
-read** — the moment call dollars overtake put dollars, or the reverse. That is the
-same event the [Flow Alerts](#flow-alerts) page logs as a *Crossover*, shown here in
-context so you can see whether it was a decisive break or a wobble around the line.
+**What it draws.** The symbol's price on top and, on the same clock below it, call
+premium and put premium, with the gap between them filled in the colour of the side that
+leads. Price has its own panel so the two can be read against each other minute by
+minute. **The crossover is the read**: the moment call premium overtakes put premium, or
+the reverse. That is the same event the [Flow Alerts](#flow-alerts) page logs as a
+*Crossover*, shown here in context so you can see whether it was a decisive break or a
+wobble around the line. The headline says who leads and by how much, and the line under
+it says when the lead last changed hands.
 
-**The other elements:** status chips summarising the current state, a **strike
-ladder** showing where in the chain the premium is concentrated, and a readout rail
-with the numbers.
+**The other elements:** the figures for one minute (price, calls, puts, net, skew and
+contracts), and **Premium by strike**, a ladder of puts and calls at the strikes around
+the price. The strike with the most call premium and the one with the most put premium
+are marked on the price panel. Point at any minute and all of it goes to that minute; a
+minute whose ladder was not collected says so rather than showing an older one.
 
 > **Premium here is mid-based, unsigned and forward-only.** *Unsigned* matters:
 > Schwab publishes no time-and-sales tape for options, so this is

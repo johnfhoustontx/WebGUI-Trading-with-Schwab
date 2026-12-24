@@ -939,27 +939,30 @@ These three views moved here from Dealer Positioning on 5 December 2026.
   a bookmark reopens it.
 - **Symbol dropdown** — Flow and Open Interest are one symbol at a time; Net Premium
   plots many at once and hides the dropdown.
-- **Net Premium** — the one tab that shows **many symbols at once**: the day's net
-  options premium (call dollars **minus** put dollars) as one line per name,
-  from a menu of 28. The group tabs (**Indices & Broad**, **SPDR Sectors**,
-  **Mega-caps**) only filter the tick-boxes — your picks **stay selected** when
-  you switch groups, so you can plot `$SPX` next to `XLK`. Each symbol keeps the
-  same colour whatever else is on the chart.
-- **Dollars ($M) / Skew %** — the sizes are wildly apart (SPY can run hundreds of
-  millions on a day DIA barely reaches one), so **Dollars** shows the real money
-  and **Skew %** rescales each line to net as a share of that symbol's own
-  premium — use it to compare a big name and a small one side by side. Premium
-  here is **today's volume valued at the current option prices**, re-priced every
-  minute. It is **not** a running total of what traded: it falls when option
-  prices fall, and because calls gain and puts lose as a stock rises, the net
-  line follows the stock's own price closely even when little is trading. It is
-  also unsigned (Schwab serves no time-&-sales tape), so read it as a
-  **money-weighted put/call picture, NOT net buying**. Group, ticks and
-  scale are remembered. Sector history starts the day this shipped, so those
-  lines fill in from here on.
-- **Flow** — one symbol's session: price, plus call and put premium (today's
-  volume at the current option prices) and the net, call minus put. The same
-  caution applies: it falls when option prices fall, so it is **not** net buying.
+- **Net Premium** — the one tab that shows **many symbols at once**: call premium
+  **minus** put premium as one line per name, up to 11 lines from a menu of 28. The
+  headline says which side leads and names the symbols that lean the other way.
+- **The Board** beside the chart holds all 28 with today's figures. **Click a row to
+  plot it or take it off**; the filter above the list only shortens the list, and
+  **Plot this group** plots the group you filtered to. **Clear** empties the chart
+  and **Reset** goes back to the starting symbols. Point at a row to light its line.
+- **The one bright line** is the plotted symbol whose skew moved most in the last
+  two hours of the session. It moves on only when another has clearly moved more.
+- **Skew % / Dollars** — **Skew %** (the start) is net as a share of that symbol's own
+  premium, so a big name and a small one compare side by side. **Dollars** shows the
+  real money on one scale.
+- **Flow** — one symbol: its price on top and, on the same clock below, its call and
+  put premium with the gap between them filled in the colour of the side that leads.
+  Beside it, the premium at each strike for the minute you point at.
+- **Replay session** (both tabs) plays the day back in a few seconds. Nothing plays by
+  itself, and new data waits until the replay ends.
+- **What premium means here** — **today's volume valued at the current option
+  prices**, re-priced every minute. It is **not** a running total of what traded: it
+  falls when option prices fall, and because calls gain and puts lose as a stock
+  rises, the net follows the stock's own price closely even when little is trading.
+  It is also unsigned (Schwab serves no time-&-sales tape), so read it as a
+  **money-weighted put/call picture, NOT net buying**. Your symbols, filter and
+  scale are remembered.
 - **Open Interest** — where the open contracts sit, by strike and expiry, across
   every expiration the symbol has ($SPX shows its nearest twelve; scroll sideways
   for the rest). The cells and the put and call bars share one strike axis, and a
@@ -2753,11 +2756,12 @@ SUBTAB_HELP: dict[str, dict[str, str]] = {
                  "Matters most on big IV moves.",
     },
     "/options/net-premium-flow": {  # Net Premium & Flow (moved 2026-12-05)
-        "Flow": "Intraday options flow for this symbol — price plus call vs put "
-                "premium (today's volume at current option prices), and the net "
-                "(call minus put).",
+        "Flow": "One symbol through the session: its price and, on the same clock, "
+                "its call and put premium (today's volume at current option prices) "
+                "with the gap between them filled, plus the premium by strike.",
         "Net Prem": "Net options premium (call $ minus put $) for many symbols at "
-                    "once — pick from 28 across indices, sectors and mega-caps.",
+                    "once — pick from the board of 28 across indices, sectors and "
+                    "mega-caps.",
         "Open Interest": "Open interest by strike and expiry — where the open "
                          "contracts sit across every expiration the symbol has "
                          "($SPX shows its nearest twelve; scroll sideways for "
@@ -2765,13 +2769,6 @@ SUBTAB_HELP: dict[str, dict[str, str]] = {
                          "cells and the put and call bars share one strike "
                          "axis, and a rail on top places the price among the "
                          "walls and max pain for the expiry you click.",
-        # Net Prem group sub-tabs (they filter the symbol picker):
-        "indices": "Filter the symbol list to indices & broad ETFs ($SPX, $NDX, "
-                   "BIG10, SPY, QQQ, IWM, DIA). Your ticked symbols stay selected.",
-        "sectors": "Filter the list to the 11 SPDR sector ETFs (XLB…XLY). Your "
-                   "ticked symbols stay selected across groups.",
-        "megacaps": "Filter the list to the ten mega-caps (NVDA, AAPL, MSFT…). "
-                    "Your ticked symbols stay selected across groups.",
     },
     "/options/simulator": {
         "Price & Time": "Price & Time — slide the price up/down and fast-forward "

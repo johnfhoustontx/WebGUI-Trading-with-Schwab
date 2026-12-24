@@ -220,9 +220,10 @@ Routes:
 | `/terminate` | Stop All Services — confirm-gated `systemctl --user --no-block stop trading-<env>.target`. ⚠ Since 2026-09-07 that stops **both** web apps, so the public live screens go dark too. Redis survives structurally: it is a system unit the user target cannot reach. | built |
 
 The `pages/options/` subpackage shares `detail.py` (collapsible Trade detail panel, reused by all signal
-tables), **`flow_panels.py`** (PURE builders for the two Options Flow console
-panels on Net Premium & Flow's **Flow** + **Net Prem** subtabs — see the dedicated
-section below), `svg.py` (gradient-bar / range-marker SVG — the composite-score
+tables), the **Net Premium & Flow** builders (all PURE: `net_prem_model.py` / `net_prem_panel.py` for
+Net Prem, `flow_view.py` for Flow, `flow_parts.py` for their common chrome, `flow_replay.py`
+for the replay script, and `flow_panels.py` for the primitives those and `gamma_oi.py`
+share), `svg.py` (gradient-bar / range-marker SVG — the composite-score
 bar the Trade detail panel draws), `inputs.py`
 (`select_all_on_focus` + `should_load` symbol-input helpers — `should_load` dedups
 the symbol tab-out/Enter Load trigger), **`overlay.py`** (the shared full-screen

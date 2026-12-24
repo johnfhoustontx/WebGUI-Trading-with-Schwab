@@ -1097,29 +1097,40 @@ buttons and the refresh countdown work as they do there.
 | View | What it shows | When to use it |
 |------|---------------|----------------|
 | **Net Premium** | Net premium (call dollars − put dollars) for **many symbols at once**. The default. | Comparing where money is going across names. |
-| **Flow** | Today's call premium vs put premium for this symbol, as a ribbon. | Confirming a directional bias intraday. |
+| **Flow** | One symbol's price and, on the same clock, its call and put premium, with a strike ladder. | Confirming a directional bias intraday. |
 | **Open Interest** | Where the open contracts sit, by strike, across **every expiration** the symbol has (SPX: its nearest twelve), with put and call bars for one expiry on the same strike rows and a rail placing the price among the walls and max pain. | Finding the strikes and the expiry that hold the positions. |
 
 Each view has its own address: `/options/net-premium-flow?tab=net-prem`,
 `?tab=flow` and `?tab=open-interest`. The bare address starts on **Net Premium**.
 
-**Flow** — the **crossover** is the read: the moment call dollars overtake put
-dollars, or the reverse. That is the same event the **Flow Alerts** page logs, shown
-here in context so you can tell a decisive break from a wobble. A strike ladder shows
-where in the chain the premium sits.
+**Flow** — price on top, premium below, on one clock. The gap between the call and put
+lines is filled in the colour of the side that leads, and the headline says which side
+that is and when the lead last changed hands. That change is the **crossover** the
+**Flow Alerts** page logs, shown here in context so you can tell a decisive break from a
+wobble. **Premium by strike** beside the chart shows the premium at the strikes around
+the price. Point at any minute and the figures, the ladder and the marked price level
+all go to that minute.
 
-**Net Premium** — the only view showing more than one symbol, with a menu of **28** in
-three group tabs (**Indices & Broad**, **SPDR Sectors**, **Mega-caps**). Two things
-are easy to get wrong:
+**Net Premium** — the only view showing more than one symbol: up to **11** lines from a
+**Board** of **28** in three groups (**Indices & Broad**, **SPDR Sectors**,
+**Mega-caps**). The board shows every symbol's figures whether or not it is plotted.
 
-- The group tabs filter the **tick-boxes, not the chart**, and your selection
-  **persists across them** — so you can plot `SPX` next to `XLK`.
-- **Dollars ($M) / Skew %** in the panel header. The sizes differ enormously (SPY can
-  run hundreds of millions on a day DIA barely reaches one), so **Dollars** shows the
-  real money and **Skew %** rescales each line to that symbol's own premium, which is
-  what lets you compare a big name with a small one.
+- **Click a row to plot it or take it off.** At 11 lines, take one off before adding
+  another.
+- **The filter above the board shortens the list, not the chart**, so you can plot `SPX`
+  next to `XLK`. With a group chosen, **Plot this group** plots that whole group.
+- **Clear** empties the chart. **Reset** goes back to the starting symbols.
+- **One line is lit**: the plotted symbol whose skew moved most in the last two hours of
+  the session. Point at a row or a line to light another.
+- **Skew % / Dollars** above the chart. **Skew %** is each symbol's net as a share of its
+  own premium, so a big name and a small one compare. **Dollars** shows the real money
+  on one scale, where SPY can dwarf DIA.
+- **Open SPX flow** (it names the lit symbol) opens that symbol on the Flow tab.
 
-Each symbol keeps the same colour, and your group, ticks and scale are remembered.
+Each symbol keeps the same colour, and your symbols, filter and scale are remembered.
+
+**Replay session**, on both tabs, plays the day back in about 14 seconds. Nothing plays
+by itself. New data waits until the replay ends, and any click ends it.
 
 **Open Interest** — three parts, all for the expiry you click (its button or any cell
 in its column). **Where the price sits**, on top, is a line with the price, the **put
@@ -4880,8 +4891,8 @@ Preferences, all saved on your machine:
   scale, largest put on the left to largest call on the right, before you
   save. **Restart now** restarts both the app and the public live screens, so
   the two show the same colours. The Flow and
-  Net Prem tabs follow the same colours: their call and put lines, the strike
-  ladder and the frame around them.
+  Net Prem tabs follow the same colours: their call and put lines and the strike
+  ladder. A colour too dark to read on their background is lightened there.
 - **API usage** — how many calls the app has made to **Schwab** (counted at the
   gateway) and to **Claude** (counted at each call site), for today, the last 7 days
   and the last 30. Under the Schwab counts, **Answered locally today** is the number

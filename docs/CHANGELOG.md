@@ -4,7 +4,29 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-24 (**Dealer Positioning: close levels no longer print over each other.**)
+**Last updated:** 2026-12-24 (**Net Premium & Flow, redesigned.**)
+
+- **Net Premium** has a board of all 28 symbols beside the chart. The board is the picker;
+  the tick-boxes above the chart are gone. It opens on Skew %, one line is lit, and at most
+  11 are plotted. A choice saved under the old page still applies, cut to 11.
+- **Flow** draws price above premium on one clock, with the gap between calls and puts
+  filled, and the strike ladder follows the minute pointed at.
+- **Replay session** on both. New data waits for it to end.
+- **Wording.** The panels say today's volume at current prices, not money spent, and say
+  that it moves with the stock's price.
+- **Faults fixed.** "Live" after the close and all afternoon on a half day; "Session
+  Regular" beside "Post-market"; "never been published" while still loading; small amounts
+  printed as 0; three heat map controls and a projection guide on a page with no heat map.
+- **Colours** still follow Settings → Appearance, lightened where they would not read.
+  Open Interest takes the same flat ground.
+- **New settings** `config/net_premium.toml`; `[flow] panel_from` is gone.
+- **Checked** on the local page harness, app and public, not on a dev stack (there is none).
+  [Design](plans/2026-12-24-net-premium-flow-redesign-design.md),
+  [plan](plans/2026-12-24-net-premium-flow-redesign-plan.md).
+
+---
+
+**Prior —** 2026-12-24 (**Dealer Positioning: close levels no longer print over each other.**)
 
 - **What was wrong.** With the walls, the flip and price a few points apart, their labels
   printed on one another in the bars and the heatmap.

@@ -133,7 +133,7 @@ CEILING = {
     "pages/options/entry_panel.py": {"heading": 1, "off_scale": 1},
     "pages/options/finder_live.py": {"heading": 1},
     "pages/options/flow.py": {"expansion": 1, "slot": 2},
-    "pages/options/gamma.py": {"expansion": 1, "field": 12, "switch": 4, "tooltip": 16},
+    "pages/options/gamma.py": {"expansion": 1, "field": 11, "switch": 4, "tooltip": 15},
     "pages/options/income.py": {"slot": 1},
     "pages/options/leg_editor.py": {"field": 11, "tooltip": 3},
     "pages/options/matrix.py": {"slot": 6},

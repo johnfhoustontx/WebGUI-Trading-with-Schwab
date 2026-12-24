@@ -259,13 +259,15 @@ answers 308 here.
 - **Flow** follows the Dealer Positioning notes above: the symbol dropdown,
   the per-symbol public data, the 8-symbol live cap and the 30-changes-an-hour
   limit, and the controls missing on the Website.
-- **Net Prem starting selection.** Website: pinned to group "indices", SPY, QQQ
-  and BIG10, in Dollars, for the whole process (`gamma_netprem_*`). App: the
-  owner's saved group, symbols and mode (defaults indices, $SPX / SPY / QQQ,
-  Dollars). It reads the published net-premium view, so it costs nothing.
-- **Changing the selection.** The group tabs, checkboxes, Select all / Only
-  this group / Clear all and the Dollars / Skew % toggle work on both. Website:
-  forgotten on reload. App: saved.
+- **Net Prem starting selection.** Website: pinned to the filter "all", SPY, QQQ
+  and BIG10, in Skew %, for the whole process (`gamma_netprem_*`). App: the
+  owner's saved filter, symbols and mode (defaults all, $SPX / SPY / QQQ,
+  Skew %). It reads the published net-premium view, so it costs nothing.
+- **Changing the selection.** The board's rows and filter, Plot this group,
+  Clear, Reset and the Skew % / Dollars control work on both. Website: forgotten
+  on reload, and Reset returns to its pins. App: saved.
+- **Open SPX flow.** Website: a symbol pick like any other, so it counts against
+  the visitor's hourly limit, and only a published symbol is taken.
 - **Updated stamp.** Website: the age of the net-premium view itself. App: the
   age of the Gamma snapshot, even on this subtab (a documented quirk).
 - **Website: no refresh countdown and no History row**; the App shows both on

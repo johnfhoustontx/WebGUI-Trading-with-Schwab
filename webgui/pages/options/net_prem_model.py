@@ -16,6 +16,7 @@ import math
 from bisect import bisect_right
 from zoneinfo import ZoneInfo
 
+from pages import fmt as _fmt
 from shared import market_calendar as _mc
 from shared.numeric import finite
 
@@ -112,10 +113,11 @@ def headline(latest, baskets):
 
 
 def money(v_millions, signed=True):
-    """``+$1.02B``, ``+$433M``, ``−$18.2M``, ``+$920K``, ``$0``."""
+    """``+$1.02B``, ``+$433M``, ``−$18.2M``, ``+$920K``, ``$0``: three figures, as the
+    page's design asks, not the app's two decimals (``fmt.money_short``)."""
     v = finite(v_millions)
     if v is None:
-        return "—"
+        return _fmt.NO_READING
     a = abs(v)
     if a < 0.0005:
         return "$0"
@@ -134,7 +136,7 @@ def money(v_millions, signed=True):
 def percent(v):
     """A skew with its sign and one decimal: ``+59.3%``."""
     v = finite(v)
-    return "—" if v is None else f"{'−' if v < 0 else '+'}{abs(v):.1f}%"
+    return _fmt.NO_READING if v is None else f"{'−' if v < 0 else '+'}{abs(v):.1f}%"
 
 
 def axis_label(v, mode):
@@ -143,7 +145,7 @@ def axis_label(v, mode):
         return "0"
     a = abs(v)
     if mode == "skew":
-        return f"{'−' if v < 0 else '+'}{a:g}%"
+        return f"{'−' if v < 0 else '+'}{_fmt.plain(a)}%"
     n, unit = (a / 1000, "B") if a >= 1000 else (a, "M") if a >= 1 else (a * 1000, "K")
     return f"{'−' if v < 0 else ''}${n:.4g}{unit}"
 

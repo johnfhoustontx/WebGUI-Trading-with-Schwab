@@ -6,6 +6,7 @@ Pure string builders, inline styles only: these are raw ``ui.html`` fragments
 
 Design: docs/plans/2026-12-24-net-premium-flow-redesign-design.md
 """
+from pages import fmt as _fmt
 from pages.options import theme as _theme
 
 from . import flow_panels as _fx
@@ -69,7 +70,7 @@ def trace(xs, ys):
             for (ax, ay), (bx, by) in zip(run, run[1:]):
                 for step in (_tenths(bx - ax), _tenths(by - ay)):
                     steps.append(step if step[0] == "-" or not steps else f" {step}")
-            out.append(f"M{x0 / 10:g} {y0 / 10:g}l{''.join(steps)}")
+            out.append(f"M{_fmt.plain(x0 / 10)} {_fmt.plain(y0 / 10)}l{''.join(steps)}")
         run = []
     return "".join(out)
 

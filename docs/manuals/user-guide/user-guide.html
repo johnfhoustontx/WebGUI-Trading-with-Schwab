@@ -1426,7 +1426,7 @@ buttons and the refresh countdown work as they do there.</p>
 </tr>
 <tr>
 <td><strong>Flow</strong></td>
-<td>Today's call premium vs put premium for this symbol, as a ribbon.</td>
+<td>One symbol's price and, on the same clock, its call and put premium, with a strike ladder.</td>
 <td>Confirming a directional bias intraday.</td>
 </tr>
 <tr>
@@ -1438,22 +1438,32 @@ buttons and the refresh countdown work as they do there.</p>
 </table>
 <p>Each view has its own address: <code>/options/net-premium-flow?tab=net-prem</code>,
 <code>?tab=flow</code> and <code>?tab=open-interest</code>. The bare address starts on <strong>Net Premium</strong>.</p>
-<p><strong>Flow</strong> — the <strong>crossover</strong> is the read: the moment call dollars overtake put
-dollars, or the reverse. That is the same event the <strong>Flow Alerts</strong> page logs, shown
-here in context so you can tell a decisive break from a wobble. A strike ladder shows
-where in the chain the premium sits.</p>
-<p><strong>Net Premium</strong> — the only view showing more than one symbol, with a menu of <strong>28</strong> in
-three group tabs (<strong>Indices &amp; Broad</strong>, <strong>SPDR Sectors</strong>, <strong>Mega-caps</strong>). Two things
-are easy to get wrong:</p>
+<p><strong>Flow</strong> — price on top, premium below, on one clock. The gap between the call and put
+lines is filled in the colour of the side that leads, and the headline says which side
+that is and when the lead last changed hands. That change is the <strong>crossover</strong> the
+<strong>Flow Alerts</strong> page logs, shown here in context so you can tell a decisive break from a
+wobble. <strong>Premium by strike</strong> beside the chart shows the premium at the strikes around
+the price. Point at any minute and the figures, the ladder and the marked price level
+all go to that minute.</p>
+<p><strong>Net Premium</strong> — the only view showing more than one symbol: up to <strong>11</strong> lines from a
+<strong>Board</strong> of <strong>28</strong> in three groups (<strong>Indices &amp; Broad</strong>, <strong>SPDR Sectors</strong>,
+<strong>Mega-caps</strong>). The board shows every symbol's figures whether or not it is plotted.</p>
 <ul>
-<li>The group tabs filter the <strong>tick-boxes, not the chart</strong>, and your selection
-  <strong>persists across them</strong> — so you can plot <code>SPX</code> next to <code>XLK</code>.</li>
-<li><strong>Dollars ($M) / Skew %</strong> in the panel header. The sizes differ enormously (SPY can
-  run hundreds of millions on a day DIA barely reaches one), so <strong>Dollars</strong> shows the
-  real money and <strong>Skew %</strong> rescales each line to that symbol's own premium, which is
-  what lets you compare a big name with a small one.</li>
+<li><strong>Click a row to plot it or take it off.</strong> At 11 lines, take one off before adding
+  another.</li>
+<li><strong>The filter above the board shortens the list, not the chart</strong>, so you can plot <code>SPX</code>
+  next to <code>XLK</code>. With a group chosen, <strong>Plot this group</strong> plots that whole group.</li>
+<li><strong>Clear</strong> empties the chart. <strong>Reset</strong> goes back to the starting symbols.</li>
+<li><strong>One line is lit</strong>: the plotted symbol whose skew moved most in the last two hours of
+  the session. Point at a row or a line to light another.</li>
+<li><strong>Skew % / Dollars</strong> above the chart. <strong>Skew %</strong> is each symbol's net as a share of its
+  own premium, so a big name and a small one compare. <strong>Dollars</strong> shows the real money
+  on one scale, where SPY can dwarf DIA.</li>
+<li><strong>Open SPX flow</strong> (it names the lit symbol) opens that symbol on the Flow tab.</li>
 </ul>
-<p>Each symbol keeps the same colour, and your group, ticks and scale are remembered.</p>
+<p>Each symbol keeps the same colour, and your symbols, filter and scale are remembered.</p>
+<p><strong>Replay session</strong>, on both tabs, plays the day back in about 14 seconds. Nothing plays
+by itself. New data waits until the replay ends, and any click ends it.</p>
 <p><strong>Open Interest</strong> — three parts, all for the expiry you click (its button or any cell
 in its column). <strong>Where the price sits</strong>, on top, is a line with the price, the <strong>put
 wall</strong> (the strike with the most put interest below the price), <strong>max pain</strong> (the strike
@@ -5674,8 +5684,8 @@ have been read.</p>
   scale, largest put on the left to largest call on the right, before you
   save. <strong>Restart now</strong> restarts both the app and the public live screens, so
   the two show the same colours. The Flow and
-  Net Prem tabs follow the same colours: their call and put lines, the strike
-  ladder and the frame around them.</li>
+  Net Prem tabs follow the same colours: their call and put lines and the strike
+  ladder. A colour too dark to read on their background is lightened there.</li>
 <li><strong>API usage</strong> — how many calls the app has made to <strong>Schwab</strong> (counted at the
   gateway) and to <strong>Claude</strong> (counted at each call site), for today, the last 7 days
   and the last 30. Under the Schwab counts, <strong>Answered locally today</strong> is the number
