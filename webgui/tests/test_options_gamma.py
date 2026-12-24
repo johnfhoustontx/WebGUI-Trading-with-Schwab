@@ -760,7 +760,7 @@ def test_net_prem_collection_window_matches_the_scheduler():
     window, and only agreement makes the gate honest.
 
     If the service window ever NARROWS, the page raises a daily false STALE —
-    exactly the cry-wolf outcome net_prem_status_text exists to avoid, which
+    exactly the cry-wolf outcome net_prem_trouble exists to avoid, which
     would poison the one diagnostic this view adds. If it WIDENS, the page goes
     blind during the extra minutes instead. The GEX start has already moved once
     (08:30 -> 08:00), so this is a live risk, not a hypothetical.
@@ -843,66 +843,6 @@ def test_net_prem_group_symbols_is_total_over_an_unknown_key():
         assert gamma.net_prem_group_symbols(junk) == []
 
 
-def test_only_this_group_drops_out_of_group_symbols():
-    """The one case where the group tab touches the CHART rather than visibility.
-
-    The tab filters which tick-boxes you see — that is what lets $SPX plot beside
-    XLK — so switching to Mega-caps leaves ticked indices on the chart. This
-    reduces the selection to the active group in one click.
-    """
-    out = gamma.net_prem_only_group(
-        ["$SPX", "$NDX", "SPY", "NVDA", "AAPL"], "megacaps")
-    assert out == ["NVDA", "AAPL"]
-
-
-def test_only_this_group_keeps_ticks_rather_than_selecting_the_whole_group():
-    """A narrowing, not a set-to-all: pressing it can only REMOVE lines. If it
-    selected the whole group it would silently add nine symbols you never asked
-    for whenever one mega-cap happened to be ticked."""
-    out = gamma.net_prem_only_group(["$SPX", "NVDA"], "megacaps")
-    assert out == ["NVDA"]
-
-
-def test_only_this_group_is_total_over_junk():
-    assert gamma.net_prem_only_group([], "megacaps") == []
-    assert gamma.net_prem_only_group(["NVDA"], "gone") == []
-    # Hostile persisted selections must not raise (settings.json is editable).
-    assert gamma.net_prem_only_group([123, None, "NVDA"], "megacaps") == ["NVDA"]
-
-
-def test_select_all_adds_the_active_group():
-    out = gamma.net_prem_with_group(["$SPX"], "megacaps")
-    assert out[0] == "$SPX"                      # other groups survive
-    assert set(gamma.net_prem_group_symbols("megacaps")) <= set(out)
-
-
-def test_select_all_is_group_scoped_not_all_28():
-    """The tick-boxes on screen ARE the active group, so ticking a hidden 28
-    would plot lines whose source the reader cannot see."""
-    out = gamma.net_prem_with_group([], "sectors")
-    assert set(out) == set(gamma.net_prem_group_symbols("sectors"))
-    assert "NVDA" not in out and "$SPX" not in out
-
-
-def test_select_all_returns_group_order_and_dedupes():
-    out = gamma.net_prem_with_group(["AMD", "AMD", "NVDA"], "megacaps")
-    assert out == gamma.net_prem_group_symbols("megacaps")   # order, no dupes
-
-
-def test_select_all_is_total_over_junk():
-    assert gamma.net_prem_with_group([123, None], "gone") == []
-    assert gamma.net_prem_with_group([123, None, "NVDA"], "gone") == ["NVDA"]
-
-
-def test_select_all_is_wired_to_the_button():
-    import inspect
-    src = inspect.getsource(gamma.render)
-    assert "np_all_btn.on_click(_np_select_all)" in src
-    sel = src[src.index("def _np_select_all("):]
-    sel = sel[:sel.index("\n    @guard\n    def _np_only_group(")]
-    assert "net_prem_with_group(_np_current(), np_group_tabs.value)" in sel, sel
-
-
 def test_symbol_scoped_controls_hide_on_net_prem():
     """Symbol / Refresh / Level movement / Spot / Bar drive the
     symbol-scoped views. Net Prem plots a fixed universe from its own cache key
@@ -922,16 +862,6 @@ def test_symbol_scoped_controls_hide_on_net_prem():
     assert "spot_style_sel.value != \"line\"" in sync, sync
     # ...and the view switch must actually call it.
     assert "_sync_spot_controls()" in src[src.index("def _on_view_change("):]
-
-
-def test_only_this_group_is_wired_to_the_button():
-    import inspect
-    src = inspect.getsource(gamma.render)
-    assert "np_only_btn.on_click(_np_only_group)" in src
-    only = src[src.index("def _np_only_group("):]
-    only = only[:only.index("\n    np_group_tabs.on_value_change")]
-    # It must read the ACTIVE tab, not a hardcoded group.
-    assert "net_prem_only_group(_np_current(), np_group_tabs.value)" in only, only
 
 
 def test_net_prem_missing_names_selected_symbols_without_rows():
@@ -979,30 +909,30 @@ def _iso(when):
     return when.astimezone(_dt.timezone.utc).isoformat()
 
 
-def test_net_prem_status_text_never_published():
+def test_net_prem_trouble_never_published():
     now = _ct(2026, 8, 5, 10, 0)          # Wednesday, mid-window
     for payload in (None, {}):
-        assert "never been published" in gamma.net_prem_status_text(payload, now)
+        assert "never been published" in gamma.net_prem_trouble(payload, now)
 
 
-def test_net_prem_status_text_fresh_but_empty_is_not_collected_yet():
+def test_net_prem_trouble_fresh_but_empty_is_not_collected_yet():
     now = _ct(2026, 8, 5, 8, 5)
     payload = {"session_date": "2026-08-05", "ts": _iso(_ct(2026, 8, 5, 8, 4)),
                "series": {}, "error": None}
-    txt = gamma.net_prem_status_text(payload, now)
-    assert "not collected yet" in txt
+    txt = gamma.net_prem_trouble(payload, now)
+    assert "Not collected yet" in txt
     assert "stale" not in txt.lower()
 
 
-def test_net_prem_status_text_stale_inside_the_collection_window_is_an_error():
+def test_net_prem_trouble_stale_inside_the_collection_window_is_an_error():
     now = _ct(2026, 8, 5, 11, 0)          # Wednesday, inside 08:00-15:20 CT
     payload = {"session_date": "2026-08-05", "ts": _iso(_ct(2026, 8, 5, 10, 50)),
                "series": _np_series(), "error": None}
-    txt = gamma.net_prem_status_text(payload, now)
+    txt = gamma.net_prem_trouble(payload, now)
     assert "stale" in txt.lower()
 
 
-def test_net_prem_status_text_stale_outside_the_window_is_not_an_error():
+def test_net_prem_trouble_stale_outside_the_window_is_not_an_error():
     # Off-hours the key legitimately holds the last tick -- correct persistence,
     # matching the heatmap/Flow views. Never flag it.
     payload = {"session_date": "2026-08-05", "ts": _iso(_ct(2026, 8, 5, 15, 19)),
@@ -1010,43 +940,39 @@ def test_net_prem_status_text_stale_outside_the_window_is_not_an_error():
     for now in (_ct(2026, 8, 5, 19, 0),        # same evening
                 _ct(2026, 8, 8, 11, 0),        # Saturday, inside the clock window
                 _ct(2026, 8, 5, 7, 30)):       # weekday, before the window opens
-        txt = gamma.net_prem_status_text(payload, now)
+        txt = gamma.net_prem_trouble(payload, now)
         assert "stale" not in txt.lower(), now
 
 
-def test_net_prem_status_text_not_stale_on_a_market_holiday():
+def test_net_prem_trouble_not_stale_on_a_market_holiday():
     # Jan 1 2027 is an NYSE full closure that falls on a Friday inside the clock
     # window -- nothing collects, so a day-old payload is correct, not broken.
     payload = {"session_date": "2026-12-31", "ts": _iso(_ct(2026, 12, 31, 15, 19)),
                "series": _np_series(), "error": None}
-    txt = gamma.net_prem_status_text(payload, _ct(2027, 1, 1, 11, 0))
+    txt = gamma.net_prem_trouble(payload, _ct(2027, 1, 1, 11, 0))
     assert "stale" not in txt.lower()
 
 
-def test_net_prem_status_text_normal_publish_reports_the_symbol_count():
+def test_net_prem_trouble_says_nothing_about_a_normal_publish():
     now = _ct(2026, 8, 5, 11, 0)
     payload = {"session_date": "2026-08-05", "ts": _iso(_ct(2026, 8, 5, 10, 59)),
                "series": _np_series(), "error": None}
-    txt = gamma.net_prem_status_text(payload, now)
-    # "collected", not "symbols": the summary line beside this one counts the
-    # SELECTION ("N symbols plotted"), so the two must not look like one number.
-    assert "2 collected" in txt
-    assert "2026-08-05" in txt and "stale" not in txt.lower()
+    assert gamma.net_prem_trouble(payload, now) == ""
 
 
-def test_net_prem_status_text_renders_the_service_error_verbatim():
+def test_net_prem_trouble_renders_the_service_error_verbatim():
     # House pattern (matrix.status_text): the error string is user-facing UI copy
     # rendered as-is -- never matched on.
     now = _ct(2026, 8, 5, 11, 0)
     payload = {"session_date": "2026-08-05", "ts": _iso(_ct(2026, 8, 5, 10, 59)),
                "series": {}, "error": "net premium unavailable"}
-    assert "net premium unavailable" in gamma.net_prem_status_text(payload, now)
+    assert "net premium unavailable" in gamma.net_prem_trouble(payload, now)
 
 
-def test_net_prem_status_text_tolerates_a_junk_timestamp():
+def test_net_prem_trouble_tolerates_a_junk_timestamp():
     now = _ct(2026, 8, 5, 11, 0)
     for ts in (None, "", "not-a-date", 12345):
-        assert gamma.net_prem_status_text({"ts": ts, "series": {}}, now)
+        assert gamma.net_prem_trouble({"ts": ts, "series": {}}, now)
 
 
 def test_net_prem_modes_label_both_axes():
@@ -1112,25 +1038,25 @@ def test_net_prem_selection_drops_junk_and_unknown_entries():
     assert gamma.net_prem_summary_text(series, ["FB"]).startswith("Select")
 
 
-def test_net_prem_status_text_staleness_boundary_is_two_minutes():
+def test_net_prem_trouble_staleness_boundary_is_two_minutes():
     import datetime as _dt
     now = _ct(2026, 8, 5, 11, 0)
 
     def at(age_sec):
         payload = {"session_date": "2026-08-05", "series": _np_series(),
                    "ts": _iso(now - _dt.timedelta(seconds=age_sec)), "error": None}
-        return gamma.net_prem_status_text(payload, now).lower()
+        return gamma.net_prem_trouble(payload, now).lower()
 
     assert "stale" not in at(119)      # inside 2x the 1-min publish cadence
     assert "stale" in at(121)
 
 
-def test_net_prem_status_text_window_boundaries():
+def test_net_prem_trouble_window_boundaries():
     payload = {"session_date": "2026-08-05", "series": _np_series(),
                "ts": _iso(_ct(2026, 8, 5, 5, 0)), "error": None}   # hours stale
 
     def stale_at(hh, mm):
-        return "stale" in gamma.net_prem_status_text(
+        return "stale" in gamma.net_prem_trouble(
             payload, _ct(2026, 8, 5, hh, mm)).lower()
 
     assert not stale_at(7, 59)      # before the window opens
@@ -1139,13 +1065,13 @@ def test_net_prem_status_text_window_boundaries():
     assert not stale_at(15, 20)     # close is EXCLUSIVE
 
 
-def test_net_prem_status_text_tolerates_a_naive_now_and_a_non_dict_payload():
+def test_net_prem_trouble_tolerates_a_naive_now_and_a_non_dict_payload():
     import datetime as _dt
     payload = {"session_date": "2026-08-05", "series": _np_series(),
                "ts": _iso(_ct(2026, 8, 5, 10, 59)), "error": None}
-    assert gamma.net_prem_status_text(payload, _dt.datetime(2026, 8, 5, 16, 0))
+    assert gamma.net_prem_trouble(payload, _dt.datetime(2026, 8, 5, 16, 0)) == ""
     for junk in ("notadict", [1, 2], 42):
-        assert "never been published" in gamma.net_prem_status_text(
+        assert "never been published" in gamma.net_prem_trouble(
             junk, _ct(2026, 8, 5, 11, 0)), junk
 
 
@@ -1198,10 +1124,7 @@ def test_every_view_is_registered_for_the_chart_kind_guard():
 
 
 def test_net_prem_groups_are_disjoint():
-    """np_boxes is keyed by SYMBOL, so a symbol in two groups would overwrite its
-    own checkbox — orphaning the first widget, which is then never wired to
-    on_value_change nor visibility-toggled and would sit visible on every view.
-    net_prem_symbols() already dedupes, so the two paths must not disagree."""
+    """The board gives each symbol one row and one colour, in one group."""
     seen = {}
     for group in gamma.NET_PREM_GROUPS:
         for sym in group["symbols"]:
@@ -1212,23 +1135,6 @@ def test_net_prem_groups_are_disjoint():
 
 # --- closure-bound wiring (guarded by source inspection: these live inside
 # --- render()'s closure and cannot be called directly).
-
-def test_tick_refreshes_the_net_prem_status_line():
-    """Staleness is a CLOCK function, but np_status_lbl was only recomputed on a
-    repaint — whose drivers are all cache-version bumps. So the one failure the
-    line exists to report (the whole options service down, no key bumping at all)
-    would freeze it at its last-good "updated HH:MM" forever. The 1 s _tick, which
-    is already running, must recompute it."""
-    import inspect
-    src = inspect.getsource(gamma.render)
-    tick = src[src.index("def _tick("):]
-    tick = tick[:tick.index("\n    @guard_async")]
-    assert "_paint_np_status()" in tick, tick
-    # ...and it must be a pure recompute, not a bus read on a 1 s timer.
-    paint = src[src.index("def _paint_np_status("):]
-    paint = paint[:paint.index("\n    def _render_net_prem(")]
-    assert "bus_client" not in paint and "io_bound" not in paint, paint
-
 
 def test_auto_refresh_skips_the_chain_fetch_on_net_prem():
     """Net Prem never reads the gamma snapshot, so the 120 s gamma_refresh would
@@ -1580,9 +1486,7 @@ def test_a_pinned_view_builds_no_view_picker():
 def test_a_pinned_page_still_draws_the_view_it_was_pinned_to():
     """Hiding the picker must not take the view with it."""
     kids = _rendered(view="Net Prem")
-    # The Net Prem group tabs live inside the block that view alone shows.
-    assert {e.props.get("name") for e in kids if type(e).__name__ == "Tab"} \
-        >= {"indices"}
+    assert any('id="npfield-root"' in str(getattr(e, "content", "")) for e in kids)
 
 
 def test_the_bare_page_still_schedules_its_120s_refresh():

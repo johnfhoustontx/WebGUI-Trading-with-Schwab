@@ -41,9 +41,9 @@ class Screen:
     symbol_param: bool = False
 
 
-_NETPREM = {"gamma_netprem_group": "indices",
+_NETPREM = {"gamma_netprem_group": "all",
             "gamma_netprem_symbols": ["SPY", "QQQ", "BIG10"],
-            "gamma_netprem_mode": "dollars"}
+            "gamma_netprem_mode": "skew"}
 
 SCREENS = (
     Screen("desk", "/desk", name("/desk"), "desk", "/desk"),

@@ -45,6 +45,8 @@ from . import gamma_ridge as _ridge
 from . import gamma_timing as _timing
 from . import gamma_well as _well
 from . import gamma_shared_fig as _gfig  # one heatmap per process (IO-02)
+from . import net_prem_model as _npm
+from . import net_prem_panel as _npp
 from .inputs import select_all_on_focus
 from . import theme as _theme
 from .theme import FLOW_KEYFRAMES_CSS, MUTED
@@ -822,7 +824,7 @@ NET_PREM_MODES = {"dollars": "Dollars ($M)", "skew": "Skew %"}
 _NP_CT = ZoneInfo("America/Chicago")
 # The service's GEX collection window + a staleness bound at 2× its 1-min publish
 # cadence. Only INSIDE this window is a stale publish evidence of a failure — see
-# net_prem_status_text.
+# net_prem_trouble.
 #
 # Read from ``shared.market_calendar`` (backed by ``config/sessions.toml``), which
 # is what options_svc's scheduler now gates on too — so the two CANNOT drift. This
@@ -853,36 +855,12 @@ _NET_PREM_KNOWN = frozenset(net_prem_symbols())
 def net_prem_group_symbols(group_key):
     """The symbols belonging to one group, or ``[]`` for an unknown key.
 
-    Backs the "Only this group" button, which is the single place the group tab
-    is allowed to change what is PLOTTED rather than merely what is visible.
-    Total over junk so a persisted group key that no longer exists degrades to
-    "no group" instead of raising."""
+    Backs "Plot this group". Total over junk, so a persisted group key that no
+    longer exists degrades to "no group" instead of raising."""
     for group in NET_PREM_GROUPS:
         if group["key"] == group_key:
             return list(group["symbols"])
     return []
-
-
-def net_prem_only_group(selected, group_key):
-    """``selected`` reduced to the symbols of ``group_key``, order preserved.
-
-    Backs the "Only this group" button. It KEEPS that group's existing ticks
-    rather than selecting the whole group, so the button is a narrowing — the
-    chart can only lose lines by pressing it, never gain ones you didn't ask
-    for. Unknown group → ``[]`` (see net_prem_group_symbols)."""
-    active = set(net_prem_group_symbols(group_key))
-    return [s for s in _np_selected(selected) if s in active]
-
-
-def net_prem_with_group(selected, group_key):
-    """``selected`` plus every symbol of ``group_key``, in group order.
-
-    Backs "Select all", which is scoped to the ACTIVE group rather than all 28:
-    the tick-boxes on screen ARE that group, so ticking a hidden 28 would put
-    lines on the chart whose source the reader cannot see. Other groups' ticks
-    survive — pair it with "Only this group" to get exactly one whole group."""
-    keep = set(_np_selected(selected)) | set(net_prem_group_symbols(group_key))
-    return [s for s in net_prem_symbols() if s in keep]
 
 
 def net_prem_color(symbol):
@@ -971,8 +949,8 @@ def _np_selected(symbols):
 
     The two filters are both load-bearing, because the selection is **persisted**
     to ``webgui/data/settings.json`` — a tracked, hand-editable file with no type
-    validation on read — so it is untrusted input, not something the checkbox UI
-    fully controls:
+    validation on read — so it is untrusted input, not something the board fully
+    controls:
 
     - **non-``str`` entries are dropped**, or a hand-edited ``[123]`` reaches
       ``", ".join(missing)`` and raises TypeError, 500-ing the whole page;
@@ -1027,11 +1005,9 @@ def net_prem_missing(series, symbols, mode="dollars"):
     return [sym for sym in picked if sym not in latest]
 
 
-# The Net Prem view is drawn by ``flow_panels.field_panel`` (an SVG console
-# panel), not by a Highcharts figure. ``net_prem_figure`` is gone with it; the
-# readers it stood on (``_np_selected`` / ``_np_rows`` / ``net_prem_value``) are
-# unchanged and now feed the panel directly, so the data path is the same one
-# the old chart used and its tests still cover it.
+# The Net Prem view is drawn by ``net_prem_panel.panel`` from what these readers
+# (``_np_selected`` / ``_np_rows``) let through, and its words and scales come from
+# ``net_prem_model``.
 
 
 def _np_fmt(value, mode):
@@ -1120,71 +1096,133 @@ def _np_in_window(now):
     return _NP_WINDOW_OPEN <= (ct.hour, ct.minute) < _NP_WINDOW_CLOSE
 
 
-def net_prem_status_text(payload, now=None):
-    """Status line for the Net Prem view, separating the three service outcomes
-    the page otherwise cannot tell apart.
+def net_prem_trouble(payload, now=None):
+    """What is wrong with the feed, for the panel's last line; ``""`` when nothing is.
 
     ``publish_net_premium`` ends three ways: a valid publish; a contract-validation
-    failure; an outer failure. The latter two are LOGGED, not cached — so from
-    here they look exactly like "collection has not started yet": a stale or absent
-    key. Eleven sector lines will legitimately be empty for a while after ship, so
-    "the service is broken" must not be indistinguishable from "nothing collected".
-    The payload's own ``ts`` (already in the contract, already validated) separates
-    them:
+    failure; an outer failure. The latter two are LOGGED, not cached, so from here
+    they look exactly like "collection has not started yet". The payload's own
+    ``ts`` separates them:
 
     - absent payload  → never published (service down, or first boot)
     - fresh ts, empty series → published fine, nothing collected yet
-    - ts older than ~2 min while INSIDE the 08:00–15:20 CT collection window on a
-      trading day → the publisher is failing
+    - ts older than ~2 min while INSIDE the collection window on a trading day →
+      the publisher is failing
 
     A stale ``ts`` OUTSIDE that window is deliberately NOT flagged: off-hours the
-    key legitimately holds the last tick of the session, which is correct
-    persistence for this view and matches how the heatmap and Flow views behave.
-    Flagging it would cry wolf every evening and all weekend.
+    key legitimately holds the last tick of the session. Flagging it would cry
+    wolf every evening and all weekend.
 
     ``now`` is a parameter rather than read from the clock so this stays PURE and
     testable; the page supplies it.
     """
-    import datetime as dt
     # isinstance, not `payload or {}`: a non-dict payload would otherwise survive
     # the guard and blow up on the first .get() — total intent, carried through.
     p = payload if isinstance(payload, dict) else {}
     if not p:
         # Neutral about the cause: an absent key means EITHER the options service
-        # never published OR Memurai is down, and this branch cannot tell which.
-        return ("Net premium has never been published — check the options "
-                "service and Memurai on /status")
+        # never published OR Redis is down, and this branch cannot tell which.
+        return ("Net premium has never been published. Check the options service "
+                "and Redis on System Status.")
 
-    now = now or dt.datetime.now(dt.timezone.utc)
+    now = now or _dt.datetime.now(_dt.timezone.utc)
     if now.tzinfo is None:                       # never crash on a naive caller
-        now = now.replace(tzinfo=dt.timezone.utc)
-    raw = p.get("series")
-    n = len(raw) if isinstance(raw, dict) else 0
+        now = now.replace(tzinfo=_dt.timezone.utc)
     when = _np_parse_ts(p.get("ts"))
     age = (now - when).total_seconds() if when is not None else None
-
     parts = []
-    if p.get("session_date"):
-        parts.append(f"session {p['session_date']}")
-    # "collected", not a bare count: the summary line beside this one says
-    # "N symbols plotted" (the SELECTION), so an unqualified "27 symbols" here
-    # reads as a contradiction rather than as the published universe.
-    parts.append(f"{n} collected")
-    if when is not None:
-        parts.append("updated "
-                     + _fmt.clock(when.astimezone(_NP_CT)))
-    text = " · ".join(parts)
-
     if age is not None and age > _NP_STALE_SEC and _np_in_window(now):
-        text += (f" · STALE — nothing published for {int(age // 60)} min inside "
-                 "the collection window; check the options service")
-    elif n == 0 and not p.get("error"):
-        text += " · not collected yet (fills from the next 1-min poll)"
+        parts.append(f"Stale: nothing published for {int(age // 60)} min inside the "
+                     "collection window. Check the options service.")
+    elif not p.get("series") and not p.get("error"):
+        parts.append("Not collected yet. It fills in with the next one-minute poll.")
     if p.get("error"):
         # Rendered VERBATIM, never matched on — the house pattern
         # (matrix.status_text): these strings are user-facing UI copy.
-        text += f" · {p['error']}"
-    return text
+        parts.append(str(p["error"]))
+    return " ".join(parts)
+
+
+# ── the Net Prem board's state: what is plotted, the filter and the scale ──
+# One dict per page render, so two tabs (or two visitors) never share a pick.
+NET_PREM_BASKETS = ("BIG10",)     # the sum of symbols that are counted already
+NP_KEYS = {_npp.PICK_EVENT: ("sel", "gamma_netprem_symbols"),
+           _npp.DO_EVENT: ("sel", "gamma_netprem_symbols"),
+           _npp.GROUP_EVENT: ("group", "gamma_netprem_group"),
+           _fx.MODE_EVENT: ("mode", "gamma_netprem_mode")}
+NP_ALLOWED = {_npp.PICK_EVENT: _NET_PREM_KNOWN,
+              _npp.DO_EVENT: _npp.ACTIONS,
+              _npp.GROUP_EVENT: (_npm.ALL_GROUPS, *(g["key"] for g in NET_PREM_GROUPS)),
+              _fx.MODE_EVENT: tuple(NET_PREM_MODES)}
+
+
+def _np_fit(symbols):
+    """A selection as the chart can draw it: known, in group order, at the limit."""
+    chosen = set(_np_selected(symbols if isinstance(symbols, (list, tuple)) else ()))
+    return [s for s in net_prem_symbols() if s in chosen][:_npm.MAX_PLOTTED]
+
+
+def np_start():
+    """A page's opening state, from the settings. A saved selection over the
+    limit is cut for the page and left alone in the file."""
+    group, mode = (app_settings.get(k) for k in ("gamma_netprem_group", "gamma_netprem_mode"))
+    return {"sel": _np_fit(app_settings.get("gamma_netprem_symbols")),
+            "group": np_event_value(group, NP_ALLOWED[_npp.GROUP_EVENT]) or _npm.ALL_GROUPS,
+            "mode": np_event_value(mode, NP_ALLOWED[_fx.MODE_EVENT]) or "skew",
+            "spot": None,         # the last spotlight, so it does not hop
+            "read": False,        # the first read has come back, whatever it held
+            "note": ""}           # the feed's trouble line, as last shown
+
+
+def np_event_value(args, allowed):
+    """An event's payload when it is one of ``allowed``, else ``None``. It is
+    BROWSER input, and arrives bare or as a one-element list."""
+    if isinstance(args, (list, tuple)) and len(args) == 1:
+        args = args[0]
+    return args if isinstance(args, str) and args in allowed else None
+
+
+def np_apply(np_state, event, value):
+    """Apply one checked click to ``np_state``; True when it changed something."""
+    key = NP_KEYS[event][0]
+    if event == _npp.PICK_EVENT:
+        new = _npm.toggle(np_state["sel"], value, net_prem_symbols())
+    elif event != _npp.DO_EVENT:
+        new = value
+    elif value == "clear":
+        new = []
+    elif value == "reset":
+        new = _np_fit(app_settings.starting("gamma_netprem_symbols"))
+    else:                                 # "group"; with All chosen there is none
+        new = _np_fit(net_prem_group_symbols(np_state["group"])) or np_state["sel"]
+    changed, np_state[key] = new != np_state[key], new
+    return changed
+
+
+def np_note(np_state, payload):
+    """The trouble line NOW: nothing until the first read has come back."""
+    return net_prem_trouble(payload, _dt.datetime.now(_dt.timezone.utc)) if np_state["read"] else ""
+
+
+def np_fragment(np_state, payload, flow_symbols, uid):
+    """``(html, script data, strip summary)`` of the Net Prem view, and moves
+    ``np_state``'s spotlight and note on to what is drawn."""
+    series = payload.get("series") if isinstance(payload, dict) else None
+    points = _npm.points_of(series, _np_rows)
+    np_state["spot"] = _npm.spotlight(points, np_state["sel"], np_state["spot"])
+    np_state["note"] = np_note(np_state, payload)
+    html, data = _npp.panel(
+        points, selected=np_state["sel"], group=np_state["group"], mode=np_state["mode"],
+        groups=NET_PREM_GROUPS, baskets=NET_PREM_BASKETS, colours=NET_PREM_COLORS,
+        flow_symbols=flow_symbols, spot=np_state["spot"], note=np_state["note"],
+        state="loading" if not np_state["read"] else "ready" if payload else "never",
+        now=_dt.datetime.now(_dt.timezone.utc).timestamp(), uid=uid)
+    return html, data, net_prem_summary_text(series, np_state["sel"], np_state["mode"])
+
+
+# A console panel's script, by the kind of fragment ``_show_panel`` is given.
+_PANEL_JS = {"oi": _oi.bind_js, "field": _npp.script,
+             "div": lambda uid, payload: _fx.scrub_js(uid, "div", payload)}
 
 
 def summary_text(summary, view):
@@ -2261,7 +2299,7 @@ def render(symbol: str | None = None, view: str | None = None,
     # OWN key on demand and CLEARED whenever the gamma version moves. The page draws
     # one view at a time, so only the views actually looked at are ever paid for.
     state: dict = {"snap": None, "countdown": 120, "fetching": False,
-                   "netprem": None, "np_fetching": False, "np_bulk": False,
+                   "netprem": None, "np_fetching": False, "np": np_start(),
                    "hist": {}, "fwd": {}, "hist_fetching": False}
     # Last-seen bus cache versions for the fetch-free repaint/dialog timers.
     seen = {"gamma": None, "explain": None, "analyze": None, "status": None,
@@ -2465,91 +2503,6 @@ def render(symbol: str | None = None, view: str | None = None,
                         if _public else None)
             fut_note = ui.label("").classes(f"text-xs {MUTED}")   # a future's band
 
-    # --- Net Prem controls (this view only) ---------------------------------
-    # Shown/hidden as one block by _sync_np_controls, the same way the Bar-size
-    # picker hides for the line spot style: a control that does nothing on the
-    # active view is worse than no control.
-    #
-    # The persisted selection only SEEDS the checkboxes. Everything downstream
-    # derives the plotted list from the checkbox map (_np_current), so a
-    # hand-edited settings.json naming a retired ticker simply matches no
-    # checkbox and self-heals — there is no `list.index()` to raise, which
-    # @guard would re-raise into a 500.
-    _np_seed = app_settings.get("gamma_netprem_symbols")
-    _np_seed = {s for s in (_np_seed if isinstance(_np_seed, (list, tuple)) else [])
-                if isinstance(s, str)}
-    _np_group_labels = {g["key"]: g["label"] for g in NET_PREM_GROUPS}
-    _np_group0 = app_settings.get("gamma_netprem_group")
-    if _np_group0 not in _np_group_labels:
-        _np_group0 = NET_PREM_GROUPS[0]["key"]
-    _np_mode0 = app_settings.get("gamma_netprem_mode")
-    if _np_mode0 not in NET_PREM_MODES:
-        _np_mode0 = "dollars"
-
-    with page_col:
-        np_boxes: dict = {}          # symbol -> ui.checkbox (built once, all groups)
-        with tour_mark(ui.column().classes("w-full gap-1"), family, None, "net-premium-flow-symbols") as np_box:
-            with ui.row().classes("items-center gap-3 flex-wrap w-full"):
-                np_group_tabs = ui.tabs(value=_np_group0).classes("compact-subtabs").props(
-                    "dense no-caps inline-label align=left")
-                with np_group_tabs:
-                    for _g in NET_PREM_GROUPS:
-                        _gtab = ui.tab(_g["key"], label=_g["label"])
-                        _gh = _page_help.subtab_help(FAMILY_ROUTE[family], _g["key"])
-                        if _gh:
-                            with _gtab:
-                                ui.tooltip(_gh).props("delay=350 max-width=340px")
-                # The scale control now lives IN the Flow Field panel (its DOLLARS /
-                # SKEW % toggle). This select is kept, hidden, as the state HOLDER:
-                # every reader already goes through np_mode_sel.value and the
-                # persist-and-repaint path hangs off its on_value_change, so the
-                # toggle sets this and one code path still owns the change. Two
-                # VISIBLE controls for one setting would be the real problem.
-                np_mode_sel = ui.select(dict(NET_PREM_MODES), value=_np_mode0,
-                                        label="Scale").props(
-                    "dense options-dense").classes("w-36")
-                np_mode_sel.set_visibility(False)
-                ui.space()
-                np_count_lbl = ui.label("").classes(f"text-xs {MUTED}")
-                # ⚠ MEASURED, because the plan predicted otherwise: ``dense
-                # flat`` + the filled BTN token is NOT a contradiction — Quasar
-                # adds no background of its own when ``color`` is None, so
-                # ``flat`` never touched the Tailwind fill and both spellings
-                # render rgb(23,30,57). What the kit really changes here is
-                # ``dense``: padding 4px → 16px, so the three go 69/107/63 →
-                # 93/131/87 wide at an unchanged 34px tall, in a wrapping row
-                # with no overflow either way.
-                np_all_btn = kit.button(
-                    "Select all",
-                    tooltip="Tick every symbol in the group you are on. Other "
-                            "groups' selections are left alone — use \"Only this "
-                            "group\" to drop them.")
-                np_only_btn = kit.button(
-                    "Only this group",
-                    tooltip="Unplot everything outside the group tab you are on. "
-                            "The tab filters the tick-boxes, not the chart — so "
-                            "symbols ticked in another group keep plotting until "
-                            "you drop them here.")
-                np_clear_btn = kit.button("Clear all")
-            # One checkbox per symbol, all built up front and toggled by VISIBILITY
-            # per group — so the group tab filters what you SEE without touching what
-            # is plotted (tick $SPX on Indices, switch to Sectors, tick XLK: both plot).
-            with ui.row().classes("items-center gap-x-3 gap-y-0 flex-wrap w-full"):
-                for _g in NET_PREM_GROUPS:
-                    for _sym in _g["symbols"]:
-                        _cb = ui.checkbox(_sym, value=_sym in _np_seed)
-                        # One fixed hex per symbol from a 28-entry map = a finite
-                        # palette, so an arbitrary-value class is Tailwind-first legal.
-                        _cb.props("dense").classes(
-                            f"text-xs text-[{net_prem_color(_sym)}]")
-                        np_boxes[_sym] = _cb
-            # The publisher-health line lives HERE rather than in the shared bottom
-            # strip: it is about the SERVICE, not the chart, it is view-specific, and
-            # the strip already merges three sources into one tiny overlay.
-            np_status_lbl = ui.label("").classes(f"text-xs {MUTED}")
-
-    state["netprem_sel"] = [s for s in net_prem_symbols() if s in _np_seed]
-
     # The collector status + detail strip is rendered as a TINY overlay pinned to the
     # bottom-right of the heatmap panel (created inside the chart row below), so it no
     # longer takes a full row above the charts. status_lbl / detail_lbl are created
@@ -2699,31 +2652,6 @@ def render(symbol: str | None = None, view: str | None = None,
     # symbol you are no longer on.
     chart_busy = _busy.build_busy(chart_row, "Loading…")
 
-    def _np_current():
-        """The plotted symbols, in group order, derived from the checkboxes.
-
-        Total by construction — it filters a KNOWN symbol list rather than
-        ordering a caller-supplied one, so nothing here can raise on an
-        unrecognised name."""
-        return [s for s in net_prem_symbols() if np_boxes[s].value]
-
-    def _paint_np_status():
-        """Recompute the publisher-health line from the cached payload.
-
-        Driven by the 1 s ``_tick`` as well as by repaints, because staleness is
-        a function of the CLOCK, not of any cache version — and the one failure
-        this line exists to report is exactly the one that stops every version
-        bump. If it were only recomputed on a repaint, a whole-service outage
-        would freeze it at "updated 5:20 PM" forever and the reader would never
-        see "check the options service". Pure over state the page already holds:
-        no bus read, no I/O."""
-        import datetime as _dt
-        payload = state.get("netprem")
-        payload = payload if isinstance(payload, dict) else None
-        # net_prem_status_text renders the payload's own error verbatim.
-        np_status_lbl.text = net_prem_status_text(
-            payload, _dt.datetime.now(_dt.timezone.utc))
-
     def _show_panel(html, kind, payload, uid):
         """Swap the console panel's markup in and (re)bind its client-side scrub.
 
@@ -2742,65 +2670,20 @@ def render(symbol: str | None = None, view: str | None = None,
         heat_msg.set_visibility(False)
         chart_msg.set_visibility(False)
         _apply_flex(0, term=True)          # full width, no heatmap panel
-        # Both scripts are deferred to the SAME tick: el.content is applied on
-        # the client asynchronously, so binding immediately would attach to the
-        # previous fragment's nodes (or to none at all on the first paint).
-        # toggle_js runs even without a scrub payload — the scale toggle exists
-        # in the empty state too, and must stay clickable there.
-        scripts = [s for s in (_oi.bind_js(uid, payload) if kind == "oi"
-                               else _fx.scrub_js(uid, kind, payload),
-                               _fx.toggle_js(uid) if kind == "field" else "")
-                   if s]
-        if scripts:
-            @guard
-            def _bind():
-                for script in scripts:
-                    ui.run_javascript(script)
-            ui.timer(0.05, _bind, once=True)
+        script = _PANEL_JS[kind](uid, payload)
+        if script:
+            ui.timer(0.05, guard(lambda: ui.run_javascript(script)), once=True)
 
     def _hide_panel():
         """Return the row to the chart elements (every non-panel view)."""
         panel_el.set_visibility(False)
 
     def _render_net_prem():
-        """Paint the Net Prem view as the Flow Field console panel."""
-        payload = state.get("netprem")
-        payload = payload if isinstance(payload, dict) else {}
-        series = payload.get("series")
-        series = series if isinstance(series, dict) else {}
-        sel = state["netprem_sel"]
-        mode = np_mode_sel.value
-        mode = mode if mode in NET_PREM_MODES else "dollars"
-
-        # Reuse the existing, well-tested readers: _np_selected guards the
-        # persisted selection, _np_rows drops unreadable rows per symbol, and
-        # net_prem_value applies the mode. The panel only changes how this is
-        # DRAWN — the data path underneath is untouched.
-        picked = _np_selected(sel)
-        rows_by = {}
-        for sym in picked:
-            # A point with no value in this mode is SKIPPED, and that can never
-            # hide an interior gap. The stored premiums are the DAY'S volume at
-            # the current mark (build_series accumulates nothing downstream).
-            # They rise and FALL with marks, but day volume never falls, so once
-            # call+put exceeds 0 it stays above 0 for the rest of the session.
-            # An unreportable skew point is therefore only ever possible in a
-            # LEADING run, before anything traded — skipping trims a meaningless
-            # prefix and cannot connect a line across a hole. (All marks going
-            # unusable at once would break this; nothing else does.)
-            pairs = [(ts, value) for ts, row in _np_rows(series, sym)
-                     if (value := net_prem_value(row, mode)) is not None]
-            if pairs:
-                rows_by[sym] = pairs
-        html, scrub = _fx.field_panel(rows_by, picked, NET_PREM_COLORS,
-                                      mode, "fxfield")
-        _show_panel(html, "field", scrub, "fxfield")
-        # net_prem_summary_text already folds in the mode-aware "no data yet"
-        # names (it shares net_prem_missing's definition), so the header can
-        # never disagree with what the chart draws.
-        _set_summary(net_prem_summary_text(series, sel, mode))
-        _paint_np_status()
-        np_count_lbl.text = f"Selected: {len(sel)}"
+        """Paint the Net Prem view: its own board, chart and controls."""
+        html, data, summary = np_fragment(state["np"], state["netprem"],
+                                          getattr(symbol_in, "options", ()), "npfield")
+        _show_panel(html, "field", data, "npfield")
+        _set_summary(summary)
 
     def _render_view():
         """Paint the active view from the cached snapshot (no fetch, no teardown).
@@ -3002,8 +2885,13 @@ def render(symbol: str | None = None, view: str | None = None,
         if _public:
             _paint_public_line()      # "asking…" ages into its answer by the clock
         if view_toggle.value == "Net Prem":
-            # Staleness is a clock function — see _paint_np_status.
-            _paint_np_status()
+            # Staleness is a function of the CLOCK, and the failure this line
+            # reports is the one that stops every version bump: so it is judged
+            # here, from what the page already holds, and only its text is sent.
+            note = np_note(state["np"], state["netprem"])
+            if note != state["np"]["note"]:
+                state["np"]["note"] = note
+                ui.run_javascript(_npp.note_js("npfield", note))
 
     @guard_async
     async def _maybe_repaint(version):
@@ -3060,18 +2948,21 @@ def render(symbol: str | None = None, view: str | None = None,
         state.setdefault("fwd", {})[view] = history_forward(payload, sym)
 
     @guard_async
-    async def _maybe_repaint_netprem(version):
+    async def _maybe_repaint_netprem(version, first=False):
         # Same shape as _maybe_repaint: version-gated, with its OWN in-flight
         # guard, and the payload (~500 KB) read OFF the event loop. Repaint only
         # when this view is showing — the other views don't read it, and the
         # cached payload is already up to date for when the user switches over.
-        if version == seen["netprem"] or state.get("np_fetching"):
+        # ``first``: read even with no version, or a page whose view was never
+        # published would say "Loading" for ever.
+        if state.get("np_fetching") or (version == seen["netprem"] and not first):
             return
         seen["netprem"] = version
         state["np_fetching"] = True
         try:
             state["netprem"] = await run.io_bound(clock.timed("netprem", bus_client.read_shared),
                                                   "options:net_premium")
+            state["np"]["read"] = True
         finally:
             state["np_fetching"] = False
         if view_toggle.value == "Net Prem":
@@ -3350,11 +3241,7 @@ def render(symbol: str | None = None, view: str | None = None,
     @guard_async
     async def _on_view_change(e):
         clock.start("tab")      # ends when the clicked view is drawn
-        # _sync_np_controls FIRST so the Net Prem block is shown/hidden before the
-        # repaint (the checkbox visibility feeds nothing but the eye, but showing a
-        # stale block for a frame reads as a glitch).
-        _sync_np_controls()
-        # ...and the symbol-scoped cluster hides/shows with the same switch.
+        # The symbol-scoped cluster hides/shows before the repaint.
         _sync_spot_controls()
         # This view's history is its own key — fetch it the first time the user
         # lands on the view (no-op once cached for this gamma version).
@@ -3397,106 +3284,20 @@ def render(symbol: str | None = None, view: str | None = None,
         overlay_handler("gamma_spot_interval", int, _render_view))
     _sync_spot_controls()
 
-    def _sync_np_controls():
-        """Show the Net Prem block only on that view, and only the active group's
-        checkboxes within it (the selection itself is untouched — see np_boxes)."""
-        on = view_toggle.value == "Net Prem"
-        np_box.set_visibility(on)
-        active = np_group_tabs.value
-        for g in NET_PREM_GROUPS:
-            visible = on and g["key"] == active
-            for sym in g["symbols"]:
-                np_boxes[sym].set_visibility(visible)
+    def _wire_np(event):
+        """A click inside the Net Prem fragment, arriving via ``emitEvent``."""
+        def _on(e):
+            value = np_event_value(e.args, NP_ALLOWED[event])
+            if value is None or view_toggle.value != "Net Prem":
+                return
+            if np_apply(state["np"], event, value):
+                _render_view()
+                key, setting = NP_KEYS[event]
+                app_settings.set(setting, state["np"][key])
+        ui.on(event, guard(_on))
 
-    @guard
-    def _on_np_group(e):
-        # Filters which checkboxes are SHOWN; the plotted set is unchanged, so
-        # there is nothing to repaint.
-        app_settings.set("gamma_netprem_group", e.value)
-        _sync_np_controls()
-
-    def _np_commit():
-        """Adopt the checkbox state as the plotted selection, persist, repaint."""
-        state["netprem_sel"] = _np_current()
-        app_settings.set("gamma_netprem_symbols", state["netprem_sel"])
-        _render_view()
-
-    @guard
-    def _on_np_symbol():
-        if state.get("np_bulk"):
-            return          # a bulk set (Clear all) commits once at the end
-        _np_commit()
-
-    @guard
-    def _on_np_mode(e):
-        app_settings.set("gamma_netprem_mode", e.value)
-        _render_view()
-
-    @guard
-    def _on_panel_mode(e):
-        """The Flow Field panel's scale toggle, arriving via ``emitEvent``.
-
-        Writes through the hidden select so the persist + repaint path stays
-        single-source (``_on_np_mode`` fires on the value change).
-
-        ``e.args`` is BROWSER input — it is persisted to settings.json and read
-        back on the next page build, so it is normalized against the known keys
-        before it reaches ``app_settings``. It also arrives as a bare string or
-        as a one-element list depending on how emitEvent was called, so both
-        shapes are unwrapped rather than assumed.
-        """
-        raw = e.args
-        if isinstance(raw, (list, tuple)):
-            raw = raw[0] if raw else None
-        mode = _fx.normalize_mode(raw if isinstance(raw, str) else None)
-        if mode != np_mode_sel.value:
-            np_mode_sel.value = mode          # -> _on_np_mode -> persist+repaint
-
-    ui.on(_fx.MODE_EVENT, _on_panel_mode)
-
-    def _np_bulk_set(keep):
-        """Set every checkbox to ``keep(symbol)``, then commit ONCE.
-
-        Latched so 28 programmatic value sets don't fire 28 repaints. ``keep`` is
-        called for a symbol before that symbol is written, so it may read the
-        current value of the box it is deciding about."""
-        state["np_bulk"] = True
-        try:
-            for sym, cb in np_boxes.items():
-                cb.value = bool(keep(sym))
-        finally:
-            state["np_bulk"] = False
-        _np_commit()
-
-    @guard
-    def _np_clear():
-        _np_bulk_set(lambda sym: False)
-
-    @guard
-    def _np_select_all():
-        keep = set(net_prem_with_group(_np_current(), np_group_tabs.value))
-        _np_bulk_set(lambda sym: sym in keep)
-
-    @guard
-    def _np_only_group():
-        """Drop everything outside the active group; leave its own ticks alone.
-
-        The group tab filters which checkboxes are VISIBLE, not what is plotted —
-        deliberately, so a cross-group selection ($SPX beside XLK) is possible at
-        all. The cost of that model is that "just show me this group" would
-        otherwise be a two-step (Clear all, then re-tick). This is that step in
-        one click, and it is the only place the tab affects the chart."""
-        keep = set(net_prem_only_group(_np_current(), np_group_tabs.value))
-        _np_bulk_set(lambda sym: sym in keep)
-
-    np_group_tabs.on_value_change(_on_np_group)
-    np_mode_sel.on_value_change(_on_np_mode)
-    np_all_btn.on_click(_np_select_all)
-    np_only_btn.on_click(_np_only_group)
-    np_clear_btn.on_click(_np_clear)
-    for _cb in np_boxes.values():
-        _cb.on_value_change(lambda e: _on_np_symbol())
-    _sync_np_controls()
+    for _event in NP_KEYS:
+        _wire_np(_event)
 
     # Initial paint from the bus cache (graceful-empty if the service is cold).
     # The cheap :ver probes + the small gex_status/sched reads stay inline; the big
@@ -3543,7 +3344,8 @@ def render(symbol: str | None = None, view: str | None = None,
         # The Net Prem tab's payload, read off the loop now (shared by every tab
         # at one version) so switching to it paints at once, as the private
         # page's _initial_load does. It repaints only if that tab is on screen.
-        await _maybe_repaint_netprem(bus_client.read_version("options:net_premium"))
+        await _maybe_repaint_netprem(bus_client.read_version("options:net_premium"),
+                                     first=True)
 
     @guard_async
     async def _initial_load():
@@ -3566,6 +3368,7 @@ def render(symbol: str | None = None, view: str | None = None,
             try:
                 state["netprem"] = await run.io_bound(
                     clock.timed("netprem", bus_client.read_shared), "options:net_premium")
+                state["np"]["read"] = True
             finally:
                 state["np_fetching"] = False
         # Sync the dropdown to the symbol actually in the cache so a page (re)build

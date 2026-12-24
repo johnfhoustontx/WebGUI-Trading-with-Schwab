@@ -95,15 +95,15 @@ def test_the_pins_name_real_settings_keys():
 
 
 def test_the_net_prem_pin_matches_the_requested_screen():
-    """SPY, QQQ and BIG10 in Dollars. BIG10 is a SYMBOL inside the `indices`
+    """SPY, QQQ and BIG10 in Skew %, on the whole board. BIG10 is a SYMBOL inside the `indices`
     group in config/symbols.toml, not a group of its own."""
     import live_screens
     # The pins rode the /net-premium screen until 2026-12-05; they ride Net
     # Premium & Flow now, whose Net Prem tab they seed.
     np = next(s for s in live_screens.SCREENS if s.slug == "net-premium-flow")
-    assert np.settings["gamma_netprem_group"] == "indices"
+    assert np.settings["gamma_netprem_group"] == "all"
     assert np.settings["gamma_netprem_symbols"] == ["SPY", "QQQ", "BIG10"]
-    assert np.settings["gamma_netprem_mode"] == "dollars"
+    assert np.settings["gamma_netprem_mode"] == "skew"
 
 
 def test_the_public_macro_board_opens_on_the_instrument_skin():

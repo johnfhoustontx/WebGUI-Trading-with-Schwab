@@ -382,9 +382,21 @@ def _payload_values(line):
     return v
 
 
+def _last_line(uid, reading, note):
+    return (f'<p style="margin:14px 0 0;font-size:12px;color:{C["ink_3"]}">{reading} '
+            f'<span id="{uid}-note" style="color:{C["ink"]}">{esc(note)}</span></p>')
+
+
+def note_js(uid, note):
+    """Change the feed's trouble line without repainting the panel."""
+    return (f"(function(){{var e=document.getElementById({_replay._lit(_fx._id(uid) + '-note')});"
+            f"if(e) e.textContent={_replay._lit(note)};}})();")
+
+
 def panel(points, *, selected, group, mode, groups, baskets, colours, flow_symbols,
-          spot, state, now, uid):
-    """``(html, payload)``. ``state`` is ``"loading"``, ``"never"`` or ``"ready"``;
+          spot, state, now, uid, note=""):
+    """``(html, payload)``. ``note`` is what is wrong with the feed, if anything,
+    and ends the last line (``note_js`` changes it in place). ``state`` is ``"loading"``, ``"never"`` or ``"ready"``;
     ``spot`` is ``net_prem_model.spotlight``'s answer, which the page remembers."""
     u = _fx._id(uid)
     mode = mode if mode in MODE_WORDS else "skew"
@@ -421,8 +433,8 @@ def panel(points, *, selected, group, mode, groups, baskets, colours, flow_symbo
         main = (_p.headline(u, head["title"], head["detail"], right=_p.status(pill))
                 + _scale_row(u, mode, replay) + _p.chart_box(u, svg)
                 + _split_table(u, rows, colours, flow)
-                + f'<p style="margin:14px 0 0;font-size:12px;color:{C["ink_3"]}">'
-                  f'Last reading {_fx.fmt_time(max(stamps))} CT, one a minute.</p>')
+                + _last_line(u, f"Last reading {_fx.fmt_time(max(stamps))} CT, "
+                                "one a minute.", note))
         payload |= {
             "n": geom["n"], "t": geom["labels"], "flow": flow, "spot": spot,
             "x0": PLOT[0], "x1": PLOT[2], "y0": PLOT[1], "y1": PLOT[3], "vb": VB[0],
@@ -446,7 +458,7 @@ def panel(points, *, selected, group, mode, groups, baskets, colours, flow_symbo
     else:
         title, detail = EMPTY.get(state, EMPTY["ready"])
         main = (_p.headline(u, title, detail) + _scale_row(u, mode, False)
-                + _p.empty_box(title))
+                + _p.empty_box(title) + _last_line(u, "", note))
     html = (f'<div id="{u}-root" style="{_p.PANEL}">'
             f'<div style="{_p.MAIN}">{main}</div>{side}</div>')
     return html, payload

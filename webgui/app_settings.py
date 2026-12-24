@@ -46,9 +46,8 @@ DEFAULTS = {
     "gamma_heat_smooth": "medium",   # heatmap values averaged: off | light | medium | strong
     "gamma_well": False,             # GEX: the gravity-well panel under the charts
     "gamma_ridge": False,            # Greek views: the ridge plot under the charts
-    "gamma_netprem_group": "indices",          # Net Prem picker: which group tab
-    "gamma_netprem_mode": "dollars",           # Net Prem y-axis: dollars | skew
-    # Comparable magnitudes in Dollars mode, so the three read as one chart.
+    "gamma_netprem_group": "all",              # Net Prem board: all | a group key
+    "gamma_netprem_mode": "skew",              # Net Prem scale: skew | dollars
     "gamma_netprem_symbols": ["$SPX", "SPY", "QQQ"],   # plotted symbols
     # Flow Alerts: the alert types the reader switched OFF. Stored as the HIDDEN
     # set, not the shown one, so a type added later is shown by default.
@@ -168,6 +167,12 @@ def reset_cache():
 def get(key):
     """Single setting value (None for unknown keys)."""
     return load().get(key)
+
+
+def starting(key):
+    """What ``key`` holds before anyone changes it: the public screens' pin, or
+    the shipped default. What a page's own Reset goes back to."""
+    return (DEFAULTS if _frozen is None else _frozen).get(key)
 
 
 def all():

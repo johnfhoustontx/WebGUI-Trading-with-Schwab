@@ -528,30 +528,24 @@ _PAGES: dict[str, tuple[Step, ...]] = {
     ),
     "/options/net-premium-flow": (
         Step("net-premium-flow-header",
-             "This is Net Premium and Flow. It shows where the money in "
-             "options is going today: whether more is being spent on "
-             "calls, which are bets on a rise, or on puts, which are bets "
-             "on a fall."),
+             "This is Net Premium and Flow. It takes today's option "
+             "volume at current prices and compares the two sides: calls, "
+             "which gain when a stock rises, and puts, which gain when it "
+             "falls."),
         Step("net-premium-flow-views",
              "These two tabs show the same idea two ways. Net Premium, "
              "where the page opens, plots many symbols at once. Flow "
-             "follows one symbol through the day: its price, the money in "
-             "its calls and in its puts, and the difference between the "
-             "two."),
-        Step("net-premium-flow-symbols",
-             "On the Net Premium tab, these boxes choose which symbols to "
-             "plot. The group tabs, Indices and Broad, SPDR Sectors and "
-             "Mega-caps, only filter the list, so your picks stay ticked "
-             "when you switch groups. Select all, Only this group and "
-             "Clear all change the picks quickly, and each symbol keeps "
-             "its own colour."),
+             "follows one symbol through the day: its price on top, and "
+             "under it, on the same clock, the premium in its calls and "
+             "in its puts, with the gap between them filled."),
         Step("net-premium-flow-chart",
-             "The chart draws one line per symbol. Above zero means more "
-             "money in calls, below zero more in puts. Switch Dollars to "
-             "Skew percent to compare a big name with a small one on the "
-             "same scale. Premium here is today's trading valued at "
-             "current option prices, so read it as a picture of where the "
-             "money sits, not as a count of buying and selling."),
+             "The headline says which side leads. In the chart, a line "
+             "above zero means more premium in calls, below zero more in "
+             "puts. Click a symbol on the Board to plot it or take it "
+             "off, and point at one to light its line. The line lit on "
+             "its own is the one that moved most in the last two hours. "
+             "Replay session plays the day back. Premium moves with the "
+             "stock's price, so it is not a count of buying."),
         _closing("Net Premium and Flow"),
     ),
     "/options/expected-move": (

@@ -23,6 +23,10 @@ COMMON_JS = r"""
   var g=function(s){return document.getElementById(id+'-'+s);};
   var root=g('root');
   if(!root) return;
+  // A repaint with the same markup keeps the old nodes, and their listeners: a
+  // second set would answer every click twice. A copy has none.
+  if(root.__fxBound){ var copy=root.cloneNode(true); root.replaceWith(copy); root=copy; }
+  root.__fxBound=true;
   function put(s,v){ var e=g(s); if(e&&e.textContent!==v) e.textContent=v; }
   function set(s,o){ var e=g(s); if(e) for(var k in o) e.setAttribute(k,o[k]); }
   function show(s,on){ var e=g(s); if(e) e.style.display=on?'':'none'; }

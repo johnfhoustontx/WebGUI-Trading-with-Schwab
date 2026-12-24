@@ -7,12 +7,22 @@ the website the new page has Net Prem and Flow (Open Interest stays private:
 its wider chain costs Schwab calls). One render, ``gamma.render(family=...)``,
 draws both pages, so neither can drift from the other.
 """
+import asyncio
 import contextlib
+import datetime as dt
+import re
+import types
+from zoneinfo import ZoneInfo
 
 import pytest
 
+import app_settings
 import bus_client
 from pages.options import gamma
+from pages.options import net_prem_model as npm
+from pages.options import net_prem_panel as npp
+
+CT = ZoneInfo("America/Chicago")
 
 NPF = "/options/net-premium-flow"
 
@@ -220,3 +230,211 @@ def test_the_website_publishes_the_new_page_and_forwards_the_old_one():
     assert live_screens.RETIRED_ROUTES["/net-premium"] == "/net-premium-flow"
     assert live_screens.PUBLIC_ROUTES[NPF] == "/net-premium-flow"
     assert live_screens.PUBLIC_ROUTES["/options/gamma"] == "/gamma"
+
+
+# ── the Net Prem board's clicks (2026-12-24) ─────────────────────────────────
+
+PICK, GROUP, DO, MODE = (npp.PICK_EVENT, npp.GROUP_EVENT, npp.DO_EVENT, "fx_net_prem_mode")
+
+
+@pytest.fixture
+def saved(monkeypatch):
+    """The settings store in memory: ``saved`` is what the page wrote."""
+    wrote = {}
+    monkeypatch.setattr(app_settings, "get",
+                        lambda k: wrote.get(k, app_settings.DEFAULTS.get(k)))
+    monkeypatch.setattr(app_settings, "set", wrote.__setitem__)
+    return wrote
+
+
+def _series(minutes=30):
+    t0 = int(dt.datetime(2026, 12, 23, 9, 0, tzinfo=CT).timestamp())
+    return {s: [[t0 + 60 * i, (net + 100 + i / 10) * 1e6, 100e6] for i in range(minutes)]
+            for s, net in (("$SPX", 40), ("SPY", 20), ("QQQ", -30), ("NVDA", 10))}
+
+
+class _Page:
+    """One render of the page, its events and its timers."""
+
+    def __init__(self, **kw):
+        from nicegui import context, ui
+        layout = context.client.layout
+        before = set(layout._event_listeners)
+        with ui.card() as self.card:
+            gamma.render(**{"family": "flow", **kw})
+        self.kids = list(self.card.descendants())
+        self.on = {e.type: e.handler for k, e in layout._event_listeners.items()
+                   if k not in before}
+
+    def send(self, event, args):
+        with self.card:
+            self.on[event](types.SimpleNamespace(args=args))
+
+    def run(self, name):
+        found = [t.callback for t in self.card.descendants() if type(t).__name__ == "Timer"
+                 and getattr(t.callback, "__qualname__", "") == f"render.<locals>.{name}"
+                 and t.callback.__module__ == gamma.__name__]
+        assert len(found) == 1, name
+
+        async def go():
+            with self.card:
+                got = found[0]()
+                if got is not None:
+                    await got
+        asyncio.run(go())
+
+    @property
+    def html(self):
+        return " ".join(str(getattr(e, "content", "")) for e in self.card.descendants()
+                        if type(e).__name__ == "Html")
+
+    def plotted(self):
+        """The board's pressed rows, by symbol, in the panel's own order."""
+        known = gamma.net_prem_symbols()
+        return [known[int(i)] for i in re.findall(
+            r'id="npfield-r(\d+)"[^>]*aria-pressed="true"', self.html)]
+
+
+def _loaded(series=None, **kw):
+    bus_client.reset()
+    if series is not None:
+        bus_client.bus().cache_set("cache:options:net_premium", {
+            "series": series, "ts": dt.datetime.now(dt.timezone.utc).isoformat()})
+    page = _Page(**kw)
+    page.run("_initial_load")
+    return page
+
+
+def test_unread_payload_says_loading(saved):
+    bus_client.reset()
+    page = _Page()
+    assert "Loading today" in page.html
+    assert "never been published" not in page.html
+
+
+def test_read_but_absent_payload_says_never_published(saved):
+    page = _loaded()
+    assert "Loading today" not in page.html
+    assert "Net premium has never been published" in page.html
+
+
+def test_the_website_says_never_published_too(saved):
+    bus_client.reset()
+    page = _Page(public=True)
+    assert "Loading today" in page.html
+    page.run("_initial_load_public")
+    assert "Net premium has never been published" in page.html
+
+
+def test_a_click_plots_removes_and_saves(saved):
+    page = _loaded(_series())
+    assert set(page.plotted()) == {"$SPX", "SPY", "QQQ"}
+    page.send(PICK, "NVDA")
+    assert set(page.plotted()) == {"$SPX", "SPY", "QQQ", "NVDA"}
+    page.send(PICK, ["SPY"])                       # emitEvent may wrap it
+    assert saved["gamma_netprem_symbols"] == ["$SPX", "QQQ", "NVDA"]
+    page.send(GROUP, "megacaps")
+    page.send(DO, "group")
+    assert saved["gamma_netprem_symbols"] == gamma.net_prem_group_symbols("megacaps")
+    page.send(DO, "clear")
+    assert saved["gamma_netprem_symbols"] == [] == page.plotted()
+    page.send(DO, "reset")
+    assert saved["gamma_netprem_symbols"] == ["$SPX", "SPY", "QQQ"]
+
+
+JUNK = ["NOPE", {}, None, ["SPY", "QQQ"], "x" * 10_000, 7, True, [], [["SPY"]]]
+
+
+@pytest.mark.parametrize("junk", JUNK, ids=range(len(JUNK)))
+def test_pick_ignores_unknown_payloads(saved, junk):
+    page = _loaded(_series())
+    before = page.html
+    for event in (PICK, GROUP, DO, MODE):
+        page.send(event, junk)
+    assert page.html == before and saved == {}
+
+
+def test_a_click_that_changes_nothing_writes_nothing(saved):
+    page = _loaded(_series())
+    page.send(GROUP, "all")
+    page.send(MODE, "skew")
+    page.send(DO, "group")                         # All is chosen: no group to plot
+    page.send(DO, "reset")
+    assert saved == {}
+
+
+def test_a_saved_selection_over_the_limit_is_cut_and_not_rewritten(saved):
+    everything = gamma.net_prem_symbols()
+    saved["gamma_netprem_symbols"] = list(everything)
+    page = _loaded({s: _series()["SPY"] for s in everything})
+    assert len(page.plotted()) == npm.MAX_PLOTTED
+    assert saved["gamma_netprem_symbols"] == everything
+
+
+def test_a_damaged_saved_choice_still_opens_the_page(saved):
+    saved.update(gamma_netprem_symbols=[123, None, "FB", "SPY"],
+                 gamma_netprem_group=["x"], gamma_netprem_mode=5)
+    assert _loaded(_series()).plotted() == ["SPY"]
+    saved["gamma_netprem_symbols"] = 9
+    assert _loaded(_series()).plotted() == []
+
+
+def test_selection_is_per_page(saved):
+    one = _loaded(_series())
+    two = _Page()
+    two.run("_initial_load")
+    one.send(PICK, "NVDA")
+    assert "NVDA" in one.plotted() and "NVDA" not in two.plotted()
+
+
+def test_skew_is_the_default_on_both_origins():
+    import live_screens
+    screen = next(s for s in live_screens.SCREENS if s.slug == "net-premium-flow")
+    assert app_settings.DEFAULTS["gamma_netprem_mode"] == "skew"
+    assert screen.settings["gamma_netprem_mode"] == "skew"
+    assert screen.settings["gamma_netprem_group"] == "all"
+
+
+def test_a_saved_dollars_choice_still_wins(saved):
+    saved["gamma_netprem_mode"] = "dollars"
+    assert re.search(r'id="npfield-m-dollars" aria-pressed="true"', _loaded(_series()).html)
+
+
+def test_reset_on_the_website_goes_back_to_its_pins():
+    app_settings.freeze({"gamma_netprem_symbols": ["SPY", "QQQ", "BIG10"]})
+    try:
+        state = gamma.np_start()
+        assert gamma.np_apply(state, DO, "clear") and state["sel"] == []
+        assert gamma.np_apply(state, DO, "reset")
+        assert set(state["sel"]) == {"SPY", "QQQ", "BIG10"}
+    finally:
+        app_settings.unfreeze()
+
+
+def test_stale_line_updates_without_a_repaint(saved, monkeypatch):
+    from nicegui import ui
+    page = _loaded(_series())
+    sent = []
+    monkeypatch.setattr(ui, "run_javascript", sent.append)
+    before = page.html
+    page.run("_tick")
+    assert sent == []                              # nothing wrong, nothing sent
+    monkeypatch.setattr(gamma, "net_prem_trouble", lambda p, now=None: "Stale: 3 min </script>")
+    page.run("_tick")
+    page.run("_tick")
+    assert len(sent) == 1 and "npfield-note" in sent[0] and "Stale: 3 min" in sent[0]
+    assert "</script>" not in sent[0]
+    assert page.html == before
+
+
+def test_the_spotlight_is_remembered_between_repaints(saved, monkeypatch):
+    asked = []
+    monkeypatch.setattr(npm, "spotlight",
+                        lambda points, sel, previous=None: asked.append(previous) or "QQQ")
+    page = _loaded(_series())
+    page.send(GROUP, "indices")
+    assert asked[0] is None and asked[-1] == "QQQ"
+
+
+def test_the_tick_boxes_are_gone(saved):
+    assert not [e for e in _loaded(_series()).kids if type(e).__name__ == "Checkbox"]

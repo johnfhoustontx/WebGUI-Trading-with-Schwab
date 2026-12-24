@@ -74,12 +74,12 @@ def test_manual_paper_lifecycle_defaults_off():
 def test_net_prem_defaults_exist():
     """The Net Prem view's group/mode/selection persist across page loads.
 
-    The default trio is deliberate: $SPX/SPY/QQQ have comparable magnitudes in
-    Dollars mode (measured live: -$244M / -$375M / -$275M), so they read as one
-    chart — unlike DIA (+$0.1M), which would be a flat line beside them.
+    Skew % is the scale any two symbols compare on, and the board opens on all of
+    them (docs/plans/2026-12-24-net-premium-flow-redesign-design.md). The trio
+    also has comparable magnitudes in Dollars.
     """
-    assert app_settings.DEFAULTS["gamma_netprem_group"] == "indices"
-    assert app_settings.DEFAULTS["gamma_netprem_mode"] == "dollars"
+    assert app_settings.DEFAULTS["gamma_netprem_group"] == "all"
+    assert app_settings.DEFAULTS["gamma_netprem_mode"] == "skew"
     assert app_settings.DEFAULTS["gamma_netprem_symbols"] == ["$SPX", "SPY", "QQQ"]
 
 

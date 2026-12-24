@@ -197,7 +197,7 @@ def _show_net_prem(kids):
 
 
 def test_the_net_prem_tab_draws_the_published_net_premium_after_the_first_load(writes):
-    """The tab joined on 2026-12-04 and drew "Nothing to plot yet" on the live
+    """The tab joined on 2026-12-04 and drew an empty panel on the live
     site: the public build never read the view. The first load reads it."""
     bus_client.reset()
     _seed_list()
@@ -205,9 +205,7 @@ def test_the_net_prem_tab_draws_the_published_net_premium_after_the_first_load(w
     card, kids = _rendered_in_card()
     _show_net_prem(kids)
     _run_in(card, _timer(kids, "_initial_load_public"))
-    html = _panel_html(kids)
-    assert "SPY" in html
-    assert "Nothing to plot yet" not in html
+    assert "Calls lead in 1 of 1 symbol" in _panel_html(kids)
 
 
 def test_the_net_prem_tab_repaints_when_the_poll_sees_a_new_version(writes):
@@ -217,10 +215,10 @@ def test_the_net_prem_tab_repaints_when_the_poll_sees_a_new_version(writes):
     card, kids = _rendered_in_card()
     _show_net_prem(kids)
     _run_in(card, _timer(kids, "_initial_load_public"))
-    assert "Nothing to plot yet" in _panel_html(kids)
+    assert "No premium collected yet" in _panel_html(kids)
     _seed_net_premium()
     _run_in(card, _timer(kids, "_poll"))
-    assert "Nothing to plot yet" not in _panel_html(kids)
+    assert "Calls lead in 1 of 1 symbol" in _panel_html(kids)
 
 
 # ── what it sends ───────────────────────────────────────────────────────────

@@ -19,7 +19,7 @@ import pytest
 
 # module -> (most lines, most nested functions) for its ``render``.
 CEILINGS = {
-    "pages.options.gamma": (1381, 54),
+    "pages.options.gamma": (1146, 43),
     "pages.desk": (570, 18),
     "pages.options.calculator": (1027, 40),
 }
