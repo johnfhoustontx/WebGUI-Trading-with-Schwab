@@ -2185,7 +2185,7 @@ class NarrowFit:
         ui.on(_plot.WIDTH_EVENT, guard(self.resized))
 
     def resized(self, e):
-        width = _fmt.num((e.args or {}).get("width"))
+        width = _fmt.num(e.args.get("width")) if isinstance(e.args, dict) else None
         if not width:                   # a hidden page measures nothing
             return
         on = width < _NARROW_ROW_PX

@@ -200,3 +200,15 @@ def test_a_narrow_title_ends_above_the_plot():
     size, pad = title["font"]["size"], title["pad"]["t"]
     assert pad >= size
     assert out["margin"]["t"] >= pad + (lines - 1) * size * 1.3 + 3
+
+
+@pytest.mark.parametrize("args", [None, [1, 2], "x", 5, {}, {"width": "wide"}, {"width": None}])
+def test_a_malformed_width_is_ignored(args):
+    """On the public site this message comes from any visitor's browser."""
+    painted = []
+    fit = gamma.NarrowFit.__new__(gamma.NarrowFit)
+    fit.on, fit.repaint = False, lambda: painted.append(1)
+    event = _Resize(0)
+    event.args = args
+    fit.resized(event)
+    assert painted == [] and fit.on is False
