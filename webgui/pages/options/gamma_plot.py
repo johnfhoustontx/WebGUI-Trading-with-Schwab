@@ -18,6 +18,7 @@ from pages import plot_kit
 
 from . import gamma as _g
 from . import gamma_heat as _heat
+from .theme import contrast_ratio
 
 # The by-strike bars and the heatmap use the SAME top and bottom margins, so one
 # strike is at one height in both. The bottom fits the heatmap's time labels.
@@ -77,6 +78,32 @@ def _change_bars(b, data, mode, basis):
         else:
             (pos if moved[0] >= 0 else neg).append((s, moved[0], hover))
     return pos, neg
+
+
+# Behind a level's label: a wall is drawn in the heat's own colour, and a label
+# moved off its line can sit on another one.
+LABEL_BASE = "#0b1020"
+LABEL_BACK = _heat.rgba(LABEL_BASE, 0.85)
+_LABEL_CONTRAST = 4.5
+
+
+def _label_colour(colour):
+    """A level's colour as text: lightened only until it reads on ``LABEL_BASE``.
+    The wall colours are the operator's, and a deep blue or maroon does not."""
+    for step in range(20):
+        shown = _heat.tint(colour, step / 20) if step else colour
+        if contrast_ratio(shown, LABEL_BASE) >= _LABEL_CONTRAST:
+            break
+    return shown
+
+
+def _level_labels(lines, yrange, height):
+    """The labels of the levels across the strike axis, none over another."""
+    notes = [{**note, "bgcolor": LABEL_BACK, "borderpad": 0,
+              "font": {**note["font"], "color": _label_colour(note["font"]["color"])}}
+             for _, note in lines]
+    return plot_kit.space_labels(notes, yrange,
+                                 height - PLOT_MARGIN_TOP - PLOT_MARGIN_BOTTOM)
 
 
 def bar_figure(data, spot, view="GEX", walls=None, flip=None, n_side=None, height=680,
@@ -152,7 +179,7 @@ def bar_figure(data, spot, view="GEX", walls=None, flip=None, n_side=None, heigh
                                range=list(yr), tickformat=".2f",
                                showgrid=False),
         "shapes": [shape for shape, _ in lines],
-        "annotations": [note for _, note in lines],
+        "annotations": _level_labels(lines, yr, height),
     }}
 
 
@@ -539,8 +566,11 @@ def heatmap_figure(rows, view="GEX", height=680, yrange=None, forward=None,
     lines = [plot_kit.level_line(pl["value"], pl["color"], text=pl["text"])
              for pl in _g.wall_plot_lines(spot, walls, flip, projected_flip, balanced,
                                           origin=spot if from_spot else None)]
+    labels = _level_labels(lines, yrange, height)
     if projected:
-        lines.append(plot_kit.level_line(now, "#8a93a3", axis="x", text="now"))
+        divider, note = plot_kit.level_line(now, "#8a93a3", axis="x", text="now")
+        lines.append((divider, note))
+        labels = [*labels, note]
     frame_box = {"type": "rect", "xref": "paper", "yref": "paper", "x0": 0, "x1": 1,
                  "y0": 0, "y1": 1, "line": {"color": _g.PANEL_BORDER, "width": 1}}
 
@@ -568,7 +598,7 @@ def heatmap_figure(rows, view="GEX", height=680, yrange=None, forward=None,
         "images": [_wash_image()],
         "xaxis": xaxis, "yaxis": yaxis,
         "shapes": [frame_box, *(shape for shape, _ in lines)],
-        "annotations": [note for _, note in lines],
+        "annotations": labels,
     }}
 
 

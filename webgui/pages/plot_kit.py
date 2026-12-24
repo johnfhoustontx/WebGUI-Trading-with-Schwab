@@ -126,6 +126,43 @@ def level_line(value, color, *, axis="y", dash=DASH, width=1, text=None):
     return shape, note
 
 
+LABEL_PX = 13                       # one level label's line
+
+
+def space_labels(notes, axis_range, plot_px):
+    """``notes`` (``level_line``'s, on the y axis) moved up or down just far enough
+    that none prints over another. New dicts; the lines do not move.
+
+    Labels keep the order of their levels, stay inside the plot, and a crowd is
+    centred on its own levels. A level outside ``axis_range`` moves nothing:
+    Plotly does not draw its label."""
+    if not axis_range or axis_range[1] <= axis_range[0]:
+        return notes
+    low, high = axis_range
+    shown = sorted((i for i, n in enumerate(notes) if low <= n["y"] <= high),
+                   key=lambda i: notes[i]["y"])
+    wanted = [(notes[i]["y"] - low) / (high - low) * plot_px for i in shown]
+    # Less a line for each label under it, a crowd is a run that would fall: it
+    # is merged into one block at its mean, and the lines are added back.
+    blocks = []                         # [sum, how many]
+    for k, px in enumerate(wanted):
+        blocks.append([px - k * LABEL_PX, 1])
+        while len(blocks) > 1 and (blocks[-2][0] / blocks[-2][1]
+                                   > blocks[-1][0] / blocks[-1][1]):
+            total, count = blocks.pop()
+            blocks[-1][0] += total
+            blocks[-1][1] += count
+    top = max(0, plot_px - len(shown) * LABEL_PX)
+    bases = [min(max(total / count, 0), top) for total, count in blocks
+             for _ in range(count)]
+    out = list(notes)
+    for k, (i, px, base) in enumerate(zip(shown, wanted, bases)):
+        shift = round(base + k * LABEL_PX - px, 1)
+        if shift:
+            out[i] = {**notes[i], "yshift": shift}
+    return out
+
+
 def split_by_bands(xs, ys, bounds):
     """One line cut into ``len(bounds) + 1`` pieces, lowest band first.
 

@@ -56,6 +56,54 @@ def test_a_level_line_on_the_x_axis_runs_top_to_bottom():
     assert shape["x0"] == shape["x1"] == 5 and shape["line"]["dash"] == "solid"
 
 
+def _placed(values, axis_range, plot_px=100):
+    """``{value: pixels above the plot's bottom}`` after the labels are spaced."""
+    lo, hi = axis_range
+    notes = [plot_kit.level_line(v, "#abc", text=str(v))[1] for v in values]
+    out = plot_kit.space_labels(notes, axis_range, plot_px)
+    assert [n["y"] for n in out] == values            # each still belongs to its level
+    return {n["y"]: (n["y"] - lo) / (hi - lo) * plot_px + n.get("yshift", 0) for n in out}
+
+
+def test_labels_with_room_stay_on_their_lines():
+    assert _placed([20.0, 50.0, 80.0], (0, 100)) == {20.0: 20, 50.0: 50, 80.0: 80}
+
+
+@pytest.mark.parametrize("values", [
+    [50.0, 52.0, 51.0],                               # close, given out of order
+    [50.0, 50.0 + 1e-9, 50.0 + 2e-9],                 # on one level
+    [97.0, 98.0, 99.0],                               # against the top
+    [0.0, 1.0, 2.0, 60.0],                            # against the bottom, one apart
+])
+def test_close_labels_are_a_line_apart_in_level_order_and_inside_the_plot(values):
+    placed = _placed(values, (0, 100))
+    ys = [placed[v] for v in sorted(values)]
+    assert all(b - a >= plot_kit.LABEL_PX - 0.2 for a, b in zip(ys, ys[1:]))
+    assert ys[0] >= 0 and ys[-1] <= 100 - plot_kit.LABEL_PX
+
+
+def test_two_close_labels_move_equally():
+    placed = _placed([50.0, 51.0], (0, 100))
+    assert 50.0 - placed[50.0] == pytest.approx(placed[51.0] - 51.0, abs=0.2)
+
+
+def test_a_level_off_the_axis_pushes_no_label():
+    """Plotly draws no label for a level outside the range."""
+    notes = [plot_kit.level_line(v, "#abc", text="x")[1] for v in (99.0, 101.0, 50.0)]
+    out = plot_kit.space_labels(notes, (0, 100), 1000)
+    assert not any("yshift" in n for n in (out[1], out[2]))
+
+
+def test_spacing_labels_needs_a_real_axis_and_changes_nothing_given():
+    notes = [plot_kit.level_line(v, "#abc", text="x")[1] for v in (1.0, 1.1)]
+    before = [dict(n) for n in notes]
+    assert plot_kit.space_labels(notes, None, 100) == before
+    assert plot_kit.space_labels(notes, (5, 5), 100) == before
+    assert plot_kit.space_labels([], (0, 1), 100) == []
+    plot_kit.space_labels(notes, (0, 100), 100)
+    assert notes == before
+
+
 def test_layout_is_dark_and_has_no_legend_unless_asked():
     lay = plot_kit.layout(300)
     assert lay["height"] == 300

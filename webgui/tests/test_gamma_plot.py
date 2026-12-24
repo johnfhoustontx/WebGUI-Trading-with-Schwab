@@ -7,7 +7,9 @@ import re
 
 import pytest
 
+from pages import plot_kit
 from pages.options import gamma, gamma_plot
+from pages.options.theme import contrast_ratio
 
 GEX = {"spot": 450.0, "gex": {
     448.0: {"call": 100.0, "put": -40.0, "net": 60.0},
@@ -233,3 +235,50 @@ def test_no_gridline_runs_along_the_strikes():
     """A gridline at a wall's strike hides the wall's dotted line under it."""
     axis = gamma_plot.bar_figure(GEX, 450.0)["layout"]["yaxis"]
     assert axis["showgrid"] is False
+
+
+def _heights(fig):
+    """``{label: pixels above the plot's bottom}`` of the level labels."""
+    lay = fig["layout"]
+    lo, hi = lay["yaxis"]["range"]
+    plot_px = lay["height"] - lay["margin"]["t"] - lay["margin"]["b"]
+    return {n["text"]: (n["y"] - lo) / (hi - lo) * plot_px + n.get("yshift", 0)
+            for n in lay["annotations"] if n["yref"] == "y"}
+
+
+@pytest.mark.parametrize("frame", ["strike", "spot"])
+def test_close_levels_have_readable_labels_in_both_panels(frame):
+    """2026-12-24, SPX at the close: a wall each side of price, 5 points apart,
+    and the flip between them printed on top of each other."""
+    spot = 7430.93
+    yr = [-110.0, 110.0] if frame == "spot" else [7322.5, 7542.5]
+    kw = {"walls": [7435.0, 7430.0], "flip": 7434.52, "yrange": yr, "frame": frame}
+    data = {"spot": spot, "gex": {7430.0: {"net": 1.0}, 7435.0: {"net": 2.0}}}
+    rows = [(1_700_000_000 + 60 * i, spot, None, None, None, 0, data["gex"])
+            for i in range(2)]
+    bar_fig = gamma_plot.bar_figure(data, spot, **kw)
+    heat_fig = gamma_plot.heatmap_figure(rows, "GEX", spot=spot, half=22,
+                                         projected_flip=7434.0, **kw)
+    bars, heat = _heights(bar_fig), _heights(heat_fig)
+    # A wall's colour is the heat's own, and a moved label can sit on another line.
+    assert all(n["bgcolor"] == gamma_plot.LABEL_BACK
+               for f in (bar_fig, heat_fig) for n in f["layout"]["annotations"])
+    assert len(bars) == 4 and len(heat) == 4
+    for placed in (bars, heat):
+        ys = sorted(placed.values())
+        assert all(b - a >= plot_kit.LABEL_PX - 0.2 for a, b in zip(ys, ys[1:])), placed
+
+
+@pytest.mark.parametrize("colour", ["#0000ff", "#ff0000", "#800080", "#800000", "#000000"])
+def test_a_dark_level_colour_is_lightened_for_its_label_only(monkeypatch, colour):
+    monkeypatch.setattr(gamma, "CALL_WALL_COLOR", colour)
+    fig = gamma_plot.bar_figure(GEX, 450.0, walls=[452.0])
+    note = next(n for n in fig["layout"]["annotations"] if n["text"].startswith("Call"))
+    assert contrast_ratio(note["font"]["color"], gamma_plot.LABEL_BASE) >= 4.5
+    line = next(s for s in fig["layout"]["shapes"] if s["y0"] == 452.0)
+    assert line["line"]["color"] == colour
+
+
+def test_a_level_colour_that_reads_already_is_kept():
+    fig = gamma_plot.bar_figure(GEX, 450.0)
+    assert fig["layout"]["annotations"][0]["font"]["color"] == gamma.SPOT_COLOR

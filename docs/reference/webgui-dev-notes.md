@@ -299,6 +299,8 @@ module-level functions (TDD them with sample dicts); keep `render()` thin
   - There is no gradient background and no per-bar gradient. The heatmap's wash is an
     image behind the cells, and the bevel is an SVG gradient named by CSS
     (`gamma_plot.bevel_css`), found by the panel's own class.
+  - Plotly does not keep annotations apart. Labels of levels that can sit close go
+    through `plot_kit.space_labels`.
   - A line has one colour. `plot_kit.split_by_sign` and `split_by_bands` cut it.
   - **Hover only while pressed:** Plotly treats a press as a drag and answers no hover
     during one. So the press is stopped before Plotly sees it, a class goes on `body`,

@@ -4,7 +4,18 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-24 (**Dealer Positioning draws with Plotly.**)
+**Last updated:** 2026-12-24 (**Dealer Positioning: close levels no longer print over each other.**)
+
+- **What was wrong.** With the walls, the flip and price a few points apart, their labels
+  printed on one another in the bars and the heatmap.
+- **Now** close labels are spaced a line apart, in the order of their levels
+  (`plot_kit.space_labels`). The lines stay at their levels. Each label has a dark backing,
+  and a dark level colour is lightened for its text only, so a wall reads over the heat it
+  shares a colour with.
+
+---
+
+**Prior —** 2026-12-24 (**Dealer Positioning draws with Plotly.**)
 
 - **What moved.** The strike bars, heatmap, hedge strip, gravity well and ridge plot, in the
   app and on the public site. It is the first page of the move off Highcharts, whose free
