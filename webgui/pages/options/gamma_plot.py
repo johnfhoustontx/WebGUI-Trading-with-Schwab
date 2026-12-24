@@ -435,3 +435,177 @@ def heatmap_figure(rows, view="GEX", height=680, yrange=None, forward=None,
         "shapes": [frame_box, *(shape for shape, _ in lines)],
         "annotations": [note for _, note in lines],
     }}
+
+
+# --- the panels under the charts ---------------------------------------------------
+
+def hedge_figure(hedge_rows, times, height=150, col_ts=None):
+    """The 0-DTE hedge pressure strip: one column a minute, in billions.
+
+    It is its own chart because its height is dollars, and it is read against the
+    heatmap above it. So ``times`` is the heatmap's full list of columns
+    (``gamma.heatmap_categories``), and ``col_ts`` places each reading on the
+    column that holds its time."""
+    points = _g.hedge_points(hedge_rows, col_ts)
+    traces = []
+    for name, color in (("Dealers buy", _g.HEDGE_BUY_COLOR),
+                        ("Dealers sell", _g.HEDGE_SELL_COLOR)):
+        side = [(x, y) for x, y, c in points if c == color]
+        if side:
+            traces.append({
+                "type": "bar", "name": name, "width": 0.96,
+                "x": [x for x, _ in side], "y": [y for _, y in side],
+                "marker": {"color": color, "line": {"width": 0}},
+                "hovertext": [f"{times[x]} · Hedge {y:+,.2f}B" for x, y in side],
+                "hoverinfo": "text", "textposition": "none"})
+    xaxis = plot_kit.axis(showgrid=False, showticklabels=False)
+    if times:
+        xaxis["range"] = [-0.5, len(times) - 0.5]
+    return {"data": traces, "layout": {
+        **plot_kit.layout(height, margin={"l": 0, "r": 0, "t": 8, "b": 8}),
+        "barmode": "overlay", "xaxis": xaxis,
+        "yaxis": plot_kit.axis(showticklabels=False, zeroline=True,
+                               zerolinecolor="#42506b"),
+    }}
+
+
+def _strike_panel(title, height, window, yrange):
+    """The layout the well and the ridge plot share. They are stacked, so one
+    strike is at one place in both: ``window`` exactly, in the same margins."""
+    out = plot_kit.layout(height, title=title, margin={
+        "l": _g.UNDER_MARGIN_LEFT, "r": _g.UNDER_MARGIN_RIGHT, "t": 36, "b": 32})
+    out["title"]["font"] = {"size": 13}
+    out["xaxis"] = plot_kit.axis(tickformat=",.0f")
+    if window:
+        out["xaxis"]["range"] = list(window)
+    out["yaxis"] = plot_kit.axis(showgrid=False, showticklabels=False, range=yrange)
+    return out
+
+
+def _marker(name, xs, ys, color, size, **more):
+    return {"type": "scatter", "mode": "markers", "name": name, "x": xs, "y": ys,
+            "marker": {"color": color, "size": size,
+                       "line": {"color": "#0b1020", "width": 1}},
+            "hoverinfo": "skip", **more}
+
+
+def well_figure(points, spot, flip=None, height=None):
+    """The gravity well: net gamma by strike drawn as ground (``gamma_well``),
+    price as a ball on it, and the low point the ground slopes to.
+
+    Below the zero line is positive gamma, above it negative. Each is shaded to
+    the zero line only, so a colour always means that sign. The line between two
+    strikes is straight, not curved: the ball sits on it."""
+    # No ball on ground with no shape (every net zero): see gamma_well.empty.
+    result = _g._well.read(points, spot) if not _g._well.empty(points) else None
+    strikes = [k for k, _h, _n in points]
+    heights = [h for _k, h, _n in points]
+    nets = {k: n for k, _h, n in points}
+    traces = []
+    for name, (xs, ys), color, fill in zip(
+            ("Hill", "Valley"), plot_kit.split_by_sign(strikes, heights),
+            (_g.NEG_COLOR, _g.POS_COLOR), (_g.WELL_HILL_FILL, _g.WELL_VALLEY_FILL)):
+        if xs:
+            traces.append(_line(
+                name, xs, ys, color, width=1.5, fill="tozeroy", fillcolor=fill,
+                hoverinfo="text",
+                # A point that is not a strike is where the ground crosses zero.
+                hovertext=["" if x is None else
+                           f"Strike {x:,.2f} · net gamma {nets.get(x, 0.0):,.0f}"
+                           for x in xs]))
+    if result:
+        if result["direction"]:
+            traces.append(_marker("Low point", [result["floor"]],
+                                  [result["floor_height"]], _g.BALANCED_COLOR, 10))
+            traces[-1]["marker"]["symbol"] = "diamond"
+        traces.append(_marker(
+            "Price", [spot], [result["height"]], _g.PRICE_LINE, 14,
+            mode="markers+text", text=[_g._well.arrow(result)],
+            textposition="top center", hoverinfo="text",
+            hovertext=[f"Price {_fmt.price(spot)}"]))
+
+    zero, note = plot_kit.level_line(0, "#6b7890", text="zero gamma")
+    note.update(x=0, xanchor="left", font={"color": "#8a97ad", "size": 10})
+    lines = [(zero, note)]
+    if _g._is_level(flip) and strikes and strikes[0] <= flip <= strikes[-1]:
+        lines.append(plot_kit.level_line(flip, _g.FLIP_COLOR, axis="x", width=2,
+                                         text=f"Gamma flip {_fmt.price(flip)}"))
+    low, high = min([0.0, *heights]), max([0.0, *heights])
+    span = (high - low) or 1.0
+    title = "GAMMA as ground · valleys damp moves, hills amplify them"
+    if _heat_cfg.well_height() == "root":
+        title += " · square-root height"
+    return {"data": traces, "layout": {
+        # Headroom, so the ball's label clears the ball at a peak.
+        **_strike_panel(title, height or _g.WELL_HEIGHT,
+                        (strikes[0], strikes[-1]) if strikes else None,
+                        [low - 0.12 * span, high + 0.3 * span]),
+        "shapes": [shape for shape, _ in lines],
+        "annotations": [n for _, n in lines],
+    }}
+
+
+def _ridge_shapes(ridge):
+    """``{sign: [(x, y, hover), …]}``: a ridge's hill, cut where its value
+    crosses zero, each run a closed shape on the baseline."""
+    base, time = ridge["baseline"], _g._fmt_ts(ridge["ts"])
+    points, out, start = ridge["points"], {1: [], -1: []}, None
+    if not points:
+        return out
+    for upto, sign in ridge["zones"]:
+        run = [(k, high, f"{time} · strike {k:,.2f} · {v:,.0f}")
+               for k, _low, high, v in points
+               if (start is None or k > start) and (upto is None or k <= upto)]
+        left = points[0][0] if start is None else start
+        right = points[-1][0] if upto is None else upto
+        if out[sign]:
+            out[sign].append((None, None, ""))
+        out[sign] += [(left, base, ""), *run, (right, base, "")]
+        start = upto
+    return out
+
+
+def ridge_figure(ridges, view="GEX", mode="net", height=None, window=None):
+    """The ridge plot: one hill a moment, the earliest first so the latest is
+    drawn in front, with price as a dot on each baseline.
+
+    A ridge is coloured along the strikes by the sign of its value; its height
+    is the value's size, so a negative strike is a hill too. ``window`` is the
+    bars' ``(lowest, highest)`` strike, whether or not a ridge reaches it."""
+    cfg = _heat_cfg.ridge()
+    ridges = list(ridges)
+    tints = {1: (_g.POS_COLOR, _g.RIDGE_ABOVE_FILL), -1: (_g.NEG_COLOR, _g.RIDGE_BELOW_FILL)}
+    traces, lines = [], []
+    for r in ridges:
+        time = _g._fmt_ts(r["ts"])
+        for sign, points in _ridge_shapes(r).items():
+            if points:
+                color, fill = tints[sign]
+                traces.append(_line(
+                    time, [x for x, _y, _h in points], [y for _x, y, _h in points],
+                    color, fill="toself", fillcolor=fill, hoveron="points",
+                    hoverinfo="text", hovertext=[h for _x, _y, h in points]))
+        shape, note = plot_kit.level_line(r["baseline"], "#26324a", dash=plot_kit.SOLID,
+                                          text=time)
+        shape["layer"] = "below"
+        note.update(x=0, xanchor="right", xshift=-6, yanchor="middle",
+                    font={"color": plot_kit.TEXT, "size": 10})
+        lines.append((shape, note))
+    dots = [(r["spot"], r["baseline"]) for r in ridges if r["spot"] is not None]
+    if dots:
+        traces.append(_marker("Price", [x for x, _ in dots], [y for _, y in dots],
+                              _g.PRICE_LINE, 6))
+    rows = max(len(ridges) - 1, 0)
+    top = max((high for r in ridges for _k, _low, high, _v in r["points"]),
+              default=rows + cfg["overlap"])
+    top = min(top, rows + _g.RIDGE_HEADROOM * cfg["overlap"])
+    value = "" if mode == "net" else " " + _heat.VALUES.get(mode, "").lower()
+    title = (f"{_g._view_label(view)}{value} by strike through the session"
+             f" · a profile every {cfg['every_min']} min · white dot = price")
+    if cfg["height"] == "root":
+        title += " · square-root height"
+    return {"data": traces, "layout": {
+        **_strike_panel(title, height or _g.RIDGE_HEIGHT, window, [-0.4, top + 0.4]),
+        "shapes": [shape for shape, _ in lines],
+        "annotations": [note for _, note in lines],
+    }}
