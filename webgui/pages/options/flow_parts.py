@@ -81,7 +81,7 @@ def rule(x0, x1, y, colour, node_id=None, dash=None, width=1):
             f'stroke="{colour}" stroke-width="{width}"{extra}></line>')
 
 
-def time_marks(times, xs, min_gap=46):
+def time_marks(times, xs, min_gap=58):
     """``[(x, "HH:MM")]``: the first reading, each whole hour, the last. An hour
     too close to either end is left out."""
     if not times:

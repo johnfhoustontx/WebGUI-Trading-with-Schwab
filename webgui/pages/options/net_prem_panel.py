@@ -95,7 +95,7 @@ def _ring_box(x, label):
     """``(x, width)`` of a ring's label: left of the ring, or right of it when
     there is no room."""
     # The page drops an index symbol's "$", so it takes no width.
-    w = len(label.replace("$", "")) * 6.3 + 18
+    w = len(label.replace("$", "")) * 5.9 + 18
     left = x - 14 - w
     return (left if left > PLOT[0] else x + 14), w
 
@@ -196,10 +196,10 @@ def chart(points, selected, ghosts, colours, mode, spot, uid):
                    + _p.text(show["bx"] + 8, ly, show["label"], fill=C["ink"],
                              node_id=f"{u}-ringtext") + "</g>")
 
+    out.append(_p.close_label(shut, x1, y0 + 12))
     out.append(f'<rect id="{u}-cover" x="{x0}" y="{y0 - 6}" width="0" '
                f'height="{y1 - y0 + 12}" fill="{C["ground"]}" style="display:none"></rect>')
     out.append(_p.moving_edge(u, y0, y1))
-    out.append(_p.close_label(shut, x1, y0 + 12))
 
     ends = [next(y for y in reversed(ln["y"]) if y is not None) for ln in lines
             if any(y is not None for y in ln["y"])]
@@ -283,9 +283,9 @@ def _board(uid, tables, index, colours, full):
         out.append(
             f'<table style="width:100%;border-collapse:separate;border-spacing:0;'
             f'table-layout:fixed;margin-top:8px"><thead><tr style="color:{C["ink_3"]}">'
-            f'<th scope="col" style="{head}width:27%;text-align:left;font-weight:500;'
+            f'<th scope="col" style="{head}width:31%;text-align:left;font-weight:500;white-space:nowrap;'
             f'color:{C["ink_2"]}">{esc(table["label"])}</th>'
-            f'<th scope="col" style="{head}width:31%"><span style="display:flex;'
+            f'<th scope="col" style="{head}width:27%"><span style="display:flex;'
             f'justify-content:space-between;padding:0 4px"><span>Puts</span>'
             f'<span>Calls</span></span></th>'
             f'<th scope="col" style="{head}width:20%;text-align:right">Skew</th>'
@@ -504,7 +504,10 @@ _BODY_JS = r"""
     D.ghosts.forEach(function(q,k){
       set('g'+k,{stroke:q===s?D.col.ink2:D.col.ghost,'stroke-width':q===s?2:1});
     });
-    var pts=s?pointsOf(s):null, d=pts?area(pts):{up:'',dn:''};
+    var pts=s?pointsOf(s):null, d=pts?area(pts):{up:'',dn:''}, f=pts?D.ghosts.indexOf(s):-1;
+    // A lit faint line is redrawn from the points its area is drawn from.
+    if(f>=0) set('g'+f,{d:pts.map(function(p,k){
+      return p?(k&&pts[k-1]?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1):'';}).join('')});
     set('aup',{d:d.up}); set('adn',{d:d.dn});
     lit=s; ringLabel();
   }
