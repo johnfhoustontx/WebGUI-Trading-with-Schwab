@@ -101,7 +101,7 @@ def test_a_chosen_colour_reaches_the_flow_panels():
     assert got["call"] == "#00ff88" and got["put"] == "#ff6a00"
     assert got["call_deep"] == "#10803c" and got["put_deep"] == "#a03c00"
     # Nothing else on those panels is a call or put colour.
-    for key in ("spot", "live", "panel_from", "panel_mid", "panel_to",
+    for key in ("spot", "live", "panel_mid", "panel_to",
                 "title", "label", "ice", "grid"):
         assert got[key] == theme._DEFAULTS["flow"][key]
 

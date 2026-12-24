@@ -224,8 +224,7 @@ _DEFAULTS = {
         "call_deep": "#BF54BF",  # far stop of the call ribbon gradient
         "put_deep": "#BF5454",
         "live": "#5EF0B8",       # the streaming pill + its pulsing dot
-        "panel_from": "#0B1A2C",  # 150deg panel wash, three stops
-        "panel_mid": "#060E1A",
+        "panel_mid": "#060E1A",  # Open Interest's own grounds
         "panel_to": "#04080F",
         "title": "#E8F7FF",
         "label": "#AECDE8",      # every muted label, used at several alphas
@@ -959,7 +958,7 @@ def gamma_colors(theme):
 # and the Gamma Explain block already use). Alphas are applied at the use site,
 # so this stays a plain hex vocabulary the Settings colour contract could accept.
 _FLOW_KEYS = ("call", "put", "spot", "call_line", "put_line", "call_deep",
-              "put_deep", "live", "panel_from", "panel_mid", "panel_to",
+              "put_deep", "live", "panel_mid", "panel_to",
               "title", "label", "ice", "grid", "ground", "ground_board",
               "rule", "rule_zero", "ink", "ink_2", "ink_3", "ghost")
 

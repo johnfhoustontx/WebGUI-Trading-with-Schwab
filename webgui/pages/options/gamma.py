@@ -49,6 +49,7 @@ from . import gamma_shared_fig as _gfig  # one heatmap per process (IO-02)
 from . import net_prem_model as _npm
 from . import net_prem_panel as _npp
 from . import flow_replay as _replay
+from . import flow_view as _flow
 from .replay_hold import ReplayHold
 from .inputs import select_all_on_focus
 from . import theme as _theme
@@ -756,10 +757,9 @@ def track_points(values):
             for i, v in enumerate(values or [])]
 
 
-# The Flow view is drawn by ``flow_panels.divergence_panel`` (an SVG console
-# panel), not by a Highcharts figure — see that module's docstring for why. The
-# old ``flow_figure`` and its FLOW_PRICE/FLOW_CALL/FLOW_PUT palette are gone with
-# it; the summary line below survives because it feeds the shared status strip.
+# The Flow view is drawn by ``flow_view.panel``, one SVG fragment (see
+# ``flow_panels``' docstring for why). The summary line below feeds the shared
+# status strip.
 
 
 def _flow_num(v):
@@ -1254,7 +1254,21 @@ def wire_panel_events(np_state, hold, view, paint):
 
 # A console panel's script, by the kind of fragment ``_show_panel`` is given.
 _PANEL_JS = {"oi": _oi.bind_js, "field": _npp.script,
-             "div": lambda uid, payload: _fx.scrub_js(uid, "div", payload)}
+             "div": _flow.script}
+
+
+def flow_fragment(snap, symbol, uid):
+    """``(html, script data)`` of the Flow view from the gamma snapshot.
+
+    ``session_dte`` is the tenor the SERIES was collected against; ``dte`` is the
+    live chain's and describes right now. They agree during market hours and
+    diverge the moment the page outlives its session: over a weekend the panel
+    shows Friday's 0-DTE series while the live read says 2-DTE. Falls back to
+    ``dte`` for a snapshot published before options_svc carried the new field."""
+    dte = snap.get("session_dte")
+    return _flow.panel(snap.get("flow") or [], snap.get("prem_ladder") or [],
+                       snap.get("symbol") or symbol, snap.get("dte") if dte is None else dte,
+                       now=_dt.datetime.now(_dt.timezone.utc).timestamp(), uid=uid)
 
 
 def summary_text(summary, view):
@@ -2761,22 +2775,8 @@ def render(symbol: str | None = None, view: str | None = None,
             _set_summary(_oi.summary(mdl))
             return
         if view == "Flow":
-            # Premium Divergence console panel — the call/put ribbon, the strike
-            # ladder and the readout rail, full width (no heatmap). A raw ui.html
-            # fragment rather than a Highcharts figure; see flow_panels.
-            # ``session_dte`` is the tenor the SERIES was collected against;
-            # ``dte`` is the live chain's and describes right now. They agree
-            # during market hours and diverge the moment the page outlives its
-            # session — over a weekend the panel shows Friday's 0DTE-dominated
-            # series while the live read says 2DTE. Falls back to ``dte`` for a
-            # snapshot published before options_svc carried the new field.
-            _sdte = snap.get("session_dte")
-            html, scrub = _fx.divergence_panel(
-                snap.get("flow") or [], snap.get("prem_ladder") or [],
-                snap.get("symbol") or _current_symbol(),
-                _fx.dte_label(snap.get("dte") if _sdte is None else _sdte),
-                "fxdiv")
-            _show_panel(html, "div", scrub, "fxdiv")
+            html, data = flow_fragment(snap, _current_symbol(), "flowfx")
+            _show_panel(html, "div", data, "flowfx")
             _set_summary(flow_summary_text(snap.get("flow")))
             return
 

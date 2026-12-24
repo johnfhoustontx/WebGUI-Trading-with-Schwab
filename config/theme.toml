@@ -197,8 +197,8 @@ regime_breakout_zero  = "#6a5c33"   # the dormant / 0.0% muted state
 regime_choppy         = "#c3ccd6"
 regime_crisis         = "#f2646b"
 
-[flow]                         # ── Options Flow panels (/options/gamma ONLY) ─
-# The Premium Divergence (Flow view) + Flow Field (Net Prem view) redesign.
+[flow]                         # ── Net Premium & Flow (/options/net-premium-flow)
+# The Net Premium, Flow and Open Interest panels.
 # Page-scoped like [console] and [macro], and NOT surfaced in Settings →
 # Appearance for the same reason: that editor's sections are single-kind.
 #
@@ -207,7 +207,7 @@ regime_crisis         = "#f2646b"
 # "call" on one tab and something else on the next would be worse than no
 # colour coding at all — change them together or not at all.
 #
-# The per-symbol line colours on Flow Field are NOT here: they live in
+# The per-symbol line colours on Net Premium are NOT here: they live in
 # gamma.NET_PREM_COLORS, one fixed hue per symbol across all 28, pinned by tests
 # for mutual distinctness. A 15-colour section could not cover them.
 call       = "#800080"         # call premium (= gamma POS_COLOR)
@@ -219,8 +219,7 @@ put_line   = "#B97373"
 call_deep  = "#BF54BF"         # far stop of the call ribbon gradient
 put_deep   = "#BF5454"
 live       = "#5EF0B8"         # streaming pill + its pulsing dot
-panel_from = "#0B1A2C"         # 150deg panel wash, three stops
-panel_mid  = "#060E1A"
+panel_mid  = "#060E1A"         # Open Interest's own grounds
 panel_to   = "#04080F"
 title      = "#E8F7FF"
 label      = "#AECDE8"         # every muted label, used at several alphas
