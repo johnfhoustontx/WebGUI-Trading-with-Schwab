@@ -379,6 +379,14 @@ def intraday_slot_cut(day, slot, stop_min=None) -> bool:
     return intraday_entry_ts(day, slot) + stop * 60 > close.timestamp()
 
 
+def intraday_slot_after_close(day, slot) -> bool:
+    """True when ``day`` closes early and ``slot`` falls at or after that close:
+    the slot is not run at all (no call, no note, no reading). A slot before the
+    close whose trade would pass it is ``intraday_slot_cut``'s, and still runs."""
+    close = early_close_on(day)
+    return close is not None and intraday_slot_time(day, slot) >= close
+
+
 def intraday_slot_time(day, slot):
     """The slot's wall-clock instant on ``day`` as an aware Central datetime.
     A ``slot`` that is not ``"HH:MM"`` is the caller's bug and raises."""

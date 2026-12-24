@@ -2193,6 +2193,21 @@ def _alert_now():
     return _dt.datetime.now(mc.CT)
 
 
+def _half_day_flow_stop(now):
+    """When flow detection stops on ``now``'s day if it is a half day, else
+    ``None``: the early close plus the tail an ordinary day has between its
+    15:00 close and the collection stop (20 minutes as shipped; index options
+    trade for 15 of them). Exclusive, as the collection stop is. A naive ``now``
+    is Central."""
+    day = (now.replace(tzinfo=mc.CT) if now.tzinfo is None else now.astimezone(mc.CT)).date()
+    early = mc.early_close_on(day)
+    if early is None:
+        return None
+    _start, stop = mc.window_bounds("collection")
+    tail = _dt.datetime.combine(day, stop, tzinfo=mc.CT) - mc.regular_close_on(day)
+    return early + max(tail, _dt.timedelta(0))
+
+
 def _flow_window_open(now=None) -> bool:
     """Whether flow DETECTION (and the flow-skew publish) may run right now.
 
@@ -2223,8 +2238,17 @@ def _flow_window_open(now=None) -> bool:
     destroys the alert; gating detection defers it.
 
     ``[alerts].fire_in_extended_hours = true`` (``config/sessions.toml``,
-    default false) opts back in for GTH and Curb."""
+    default false) opts back in for GTH and Curb.
+
+    **A half day** (``[early_close]``) ends the window with its close: the same
+    tail past the close as any other day (``_half_day_flow_stop``), 12:20 CT for
+    a 12:00 close, and no Curb after it. Collection itself still runs to 15:20
+    on a half day, so without this the detectors read a closed market's chains
+    for three hours (2026-12-24: alerts pushed until past 13:15)."""
     now = now if now is not None else _alert_now()
+    stop = _half_day_flow_stop(now)
+    if stop is not None and now >= stop:
+        return False
     if mc.in_collection_window(now):
         return True
     return mc.alerts_fire_in_extended_hours() and mc.is_extended_hours(now)

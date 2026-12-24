@@ -94,6 +94,27 @@ def test_weekend_and_holiday_are_closed():
     assert handlers._flow_window_open(_at(dt.date(2026, 7, 3), 10, 0)) is False
 
 
+HALF_DAY = dt.date(2026, 11, 27)  # closes 12:00 CT ([early_close] in sessions.toml)
+
+
+def test_a_half_day_stops_with_its_early_close():
+    """On a half day the window keeps its usual 20 minutes past the close (index
+    options trade 15 minutes after it) and ends there, 12:20 CT, not at 15:20.
+    On 2026-12-24 alerts fired until past 13:15 off a closed market's chains."""
+    assert mc.early_close_on(HALF_DAY) == _at(HALF_DAY, 12, 0)
+    for h, m in [(8, 0), (11, 59), (12, 0), (12, 19)]:
+        assert handlers._flow_window_open(_at(HALF_DAY, h, m)) is True, f"{h}:{m}"
+    for h, m in [(12, 20), (12, 35), (13, 15), (15, 0), (15, 19)]:
+        assert handlers._flow_window_open(_at(HALF_DAY, h, m)) is False, f"{h}:{m}"
+
+
+def test_a_half_day_afternoon_stays_closed_with_extended_hours_on(monkeypatch):
+    """The Curb opt-in is a session after a 15:00 close; a half day has none."""
+    monkeypatch.setattr(mc, "alerts_fire_in_extended_hours", lambda: True)
+    assert handlers._flow_window_open(_at(HALF_DAY, 15, 5)) is False
+    assert handlers._flow_window_open(_at(HALF_DAY, 7, 0)) is True     # its GTH still opts in
+
+
 def test_config_opt_in_reopens_extended_hours(monkeypatch):
     """``[alerts].fire_in_extended_hours = true`` re-enables GTH detection."""
     assert handlers._flow_window_open(_at(ACTIVE, 7, 0)) is False

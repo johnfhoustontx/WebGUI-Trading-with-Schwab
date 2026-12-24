@@ -1311,7 +1311,8 @@ closed) and is frozen once shown; the next slot is a new call, not an edit.
   it is not today's, and is drawn without the edge colours.
 - **Half days.** When the market closes early (12:00 CT the day after
   Thanksgiving and on Christmas Eve) no call is made whose hour would run past
-  the close; a later slot says *the market closes early today*.
+  the close; a later slot before the close says *the market closes early
+  today*, and after the close no slot runs.
 - **The chance of target on a 15-minute call** is built the same way as at 08:36,
   from what was known at that slot, and is the same figure in every place it
   appears: the table at the top, the trades' table in each symbol's section and

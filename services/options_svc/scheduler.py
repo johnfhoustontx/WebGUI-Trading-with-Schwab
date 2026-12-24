@@ -655,13 +655,16 @@ def scalp_intraday_due(now, ran_slots):
 
     Fires each slot once per trading day when ``target <= now < target + grace``
     (``[intraday] grace_min``) and that ``(date, slot)`` is not in ``ran_slots``;
-    the caller records it. Mirrors ``scalp_call_due``."""
+    the caller records it. Mirrors ``scalp_call_due``. On a half day no slot at
+    or after the early close fires (``scalp_config.intraday_slot_after_close``)."""
     if not _is_trading_day(now):
         return None
     import datetime as _dt
     day = now.date()
     for name in scalp_config.intraday_slots(day):
         if (day.isoformat(), name) in ran_slots:
+            continue
+        if scalp_config.intraday_slot_after_close(day, name):
             continue
         target = scalp_config.intraday_slot_time(day, name).astimezone(now.tzinfo) \
             if now.tzinfo else scalp_config.intraday_slot_time(day, name).replace(tzinfo=None)
