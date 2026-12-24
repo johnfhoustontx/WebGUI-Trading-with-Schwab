@@ -711,6 +711,20 @@ def test_an_early_close_leaves_the_slots_before_it_alone(db, bus, monkeypatch):
     assert sic._next_slot(DAY, AT) == dt.datetime(2026, 10, 19, 9, 21, tzinfo=CT).isoformat()
 
 
+def test_no_slot_is_made_after_an_early_close(db, bus, monkeypatch):
+    # A half day that closed at 09:00: the 09:06 slot is after it. Nothing is
+    # built, fetched or published, and a slot before the close still has a window.
+    _seeded(db)
+    _half_day(monkeypatch, close="09:00")
+    client = FakeClient()
+    assert sic.current_slot(AT) is None
+    assert sic.run_slot(bus, SLOT, now=AT, db_path=db, client=client) is False
+    assert client.calls == []
+    assert bus.cache_get(sic.VIEW) is None
+    assert scalp_store.intraday_calls_on(ISO, db_path=db) == {}
+    assert sic._in_window(DAY, "08:51", dt.datetime(2026, 10, 19, 8, 52, tzinfo=CT)) is True
+
+
 # ── the confirmation is shown, never in the probability ─────────────────────
 
 def _views(bus, state, call_wall):

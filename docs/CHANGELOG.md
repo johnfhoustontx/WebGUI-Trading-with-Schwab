@@ -4,7 +4,23 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-24 (**The order ticket: no second Send button, and it closes when you expect it to.**)
+**Last updated:** 2026-12-24 (**A half day ends the flow alerts and the Opening Scalp slots.**)
+
+- **What happened.** On 2026-12-24 (close 12:00 CT) flow alerts kept firing and pushing
+  until past 13:15 (ten after the close), and the Opening Scalp ran every 15-minute slot
+  through the afternoon. Neither gate knew about half days: the flow gate is the
+  collection window (to 15:20), and the scalp schedule is the same 21 slots every day.
+- **Flow alerts.** `handlers._flow_window_open` now ends on a half day at the early close
+  plus the usual tail past the close (`_half_day_flow_stop`: 12:20 for a 12:00 close), with
+  no Curb after it. The flow-skew publish shares the gate and holds its last view.
+- **Opening Scalp.** A slot at or after the early close does not run
+  (`scalp_config.intraday_slot_after_close`, read by the scheduler and by `run_slot`). A
+  slot before the close whose hour would pass it still shows *the market closes early today*.
+- **Not changed.** GEX collection still runs to 15:20 on a half day.
+
+---
+
+**Prior —** 2026-12-24 (**The order ticket: no second Send button, and it closes when you expect it to.**)
 
 - **Send button removed.** A passed Preview already opens *Send this order?* by itself, so
   the ticket's own Send button was a second way to the same step. Preview is now the

@@ -899,6 +899,15 @@ def test_scalp_intraday_due_fires_each_slot_once():
     assert scheduler.scalp_intraday_due(_ct(2026, 6, 15, 13, 57), set()) is None   # after the end
 
 
+def test_scalp_intraday_due_fires_no_slot_after_a_half_days_close():
+    # 2026-11-27 closes at 12:00 CT. On 2026-12-24 every slot to 13:51 still ran.
+    assert scheduler.scalp_intraday_due(_ct(2026, 11, 27, 11, 51), set()) == "11:51"
+    for hh, mm in ((12, 6), (12, 21), (13, 6), (13, 51)):
+        assert scheduler.scalp_intraday_due(_ct(2026, 11, 27, hh, mm), set()) is None
+    # an ordinary day's afternoon is untouched
+    assert scheduler.scalp_intraday_due(_ct(2026, 11, 30, 12, 6), set()) == "12:06"
+
+
 def test_not_on_a_holiday():
     assert scheduler.scalp_intraday_due(_ct(2026, 6, 13, 9, 6), set()) is None   # Saturday
     assert scheduler.scalp_intraday_due(_ct(2026, 1, 1, 9, 6), set()) is None    # holiday

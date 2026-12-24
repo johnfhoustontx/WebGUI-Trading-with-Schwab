@@ -47,7 +47,8 @@ Rules, each from the design or a review ruling:
   a symbol gets no roles and the note ``MISSED``, its reading kept; nothing is
   fetched for it. On an early close (``[early_close]`` in config/sessions.toml) a slot
   whose entry + ``time_stop_min`` would pass the close is the same, with the
-  note ``EARLY_CLOSE``, and ``next_slot`` skips it.
+  note ``EARLY_CLOSE``, and ``next_slot`` skips it. A slot at or after that close
+  is not run at all (``scalp_config.intraday_slot_after_close``).
 * **Fetch only what a new call needs, on the normal lane**: today's 5-minute bars
   for every bar symbol (``scalp_fetch.top_up_today``: one request each), then the
   0DTE chain of each symbol being built that HAS a direction.
@@ -130,8 +131,11 @@ def current_slot(now=None):
 
 
 def _in_window(day, slot, now) -> bool:
-    """``slot`` is one of ``day``'s slots and ``now`` is inside its window."""
+    """``slot`` is one of ``day``'s slots and ``now`` is inside its window. A
+    slot at or after a half day's early close has no window."""
     if slot not in scalp_config.intraday_slots(day):
+        return False
+    if scalp_config.intraday_slot_after_close(day, slot):
         return False
     at = scalp_config.intraday_slot_time(day, slot)
     return at <= now < at + _dt.timedelta(minutes=scalp_config.intraday_grace_min())
