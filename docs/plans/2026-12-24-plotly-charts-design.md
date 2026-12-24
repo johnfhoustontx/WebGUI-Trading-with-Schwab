@@ -321,5 +321,5 @@ Notes:
 - For scale, every page already downloads about 470 KB compressed of NiceGUI's
   own scripts.
 
-The download check failed the design's stop rule, so work stopped here for the
-owner's decision.
+The download check failed the design's stop rule, so work stopped for the
+owner, who accepted the heavier first download on 2026-12-24.

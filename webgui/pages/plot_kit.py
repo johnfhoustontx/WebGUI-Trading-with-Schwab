@@ -1,0 +1,138 @@
+"""The Plotly kit: the one place a page makes and updates a Plotly chart.
+
+A page builds its figure as a plain dict, ``{"data": [...], "layout": {...}}``,
+in a pure function, and hands it to ``chart`` / ``set_figure``. No ``plotly``
+Python package is needed or installed: NiceGUI's element takes the dict and
+brings plotly.js (MIT) with it.
+
+⚠ ``CONFIG`` is ONE constant on purpose. NiceGUI redraws in place while the
+config is unchanged and rebuilds the whole plot when it is not, so a config
+built per figure would throw the in-place redraw away. The kit adds it; a figure
+builder never does. ``tests/test_plot_kit.py`` fails on a Plotly element made
+anywhere else.
+
+Plotly cannot colour one line by value, so a line that is green above zero and
+red below is two traces. ``split_by_sign`` and ``split_by_bands`` are where a
+line is cut, once, with the crossing point on both sides so the pieces meet.
+
+Design: docs/plans/2026-12-24-plotly-charts-design.md.
+"""
+from nicegui.elements.plotly import Plotly
+
+CONFIG = {"displayModeBar": False, "showSendToCloud": False}
+
+CLEAR = "rgba(0,0,0,0)"
+TEXT = "#e6e6e6"                    # the charts' label colour (gamma.FONT)
+SOLID, DASH, SHORT_DASH, DOT = "solid", "dash", "4px,3px", "dot"
+
+
+def layout(height, *, title=None, margin=None, legend=False) -> dict:
+    """The base layout every chart starts from: transparent, light text, no
+    legend unless asked."""
+    out = {
+        "height": height,
+        "paper_bgcolor": CLEAR,
+        "plot_bgcolor": CLEAR,
+        "font": {"color": TEXT, "size": 11, "family": "inherit"},
+        "margin": margin or {"l": 48, "r": 12, "t": 32 if title else 12, "b": 36},
+        "showlegend": bool(legend),
+        "hovermode": "closest",
+        "dragmode": False,
+    }
+    if title:
+        out["title"] = {"text": title, "x": 0.5, "font": {"size": 14}}
+    return out
+
+
+def empty(height) -> dict:
+    """A blank dark figure: what an element holds before its first paint."""
+    axis = {"visible": False}
+    return {"data": [],
+            "layout": {**layout(height), "xaxis": dict(axis), "yaxis": dict(axis)}}
+
+
+def _sent(figure) -> dict:
+    """What the element is given: a NEW dict, because a figure may be shared by
+    several tabs (``gamma_shared_fig``) and must not be written to."""
+    return {"data": figure["data"], "layout": figure["layout"], "config": CONFIG}
+
+
+def chart(figure=None, *, height=300):
+    """The Plotly element, full width, holding ``figure`` or a blank one."""
+    return Plotly(_sent(figure or empty(height))).classes("w-full")
+
+
+def set_figure(element, figure) -> None:
+    """Redraw ``element`` with ``figure``, in place. Plotly REPLACES the figure,
+    so nothing of the previous one is left behind."""
+    element.update_figure(_sent(figure))
+
+
+def level_line(value, color, *, axis="y", dash=DASH, width=1, text=None):
+    """``(shape, annotation)`` for a line across the whole plot at ``value`` on
+    ``axis``; the annotation is ``None`` without ``text``."""
+    other = "x" if axis == "y" else "y"
+    shape = {
+        "type": "line", "layer": "above",
+        f"{axis}ref": axis, f"{axis}0": value, f"{axis}1": value,
+        f"{other}ref": "paper", f"{other}0": 0, f"{other}1": 1,
+        "line": {"color": color, "width": width, "dash": dash},
+    }
+    if text is None:
+        return shape, None
+    note = {
+        "text": text, "showarrow": False,
+        "font": {"color": color, "size": 10},
+        f"{axis}ref": axis, axis: value,
+        f"{other}ref": "paper", other: 1,
+        "xanchor": "right" if axis == "y" else "left",
+        "yanchor": "bottom" if axis == "y" else "top",
+    }
+    return shape, note
+
+
+def split_by_bands(xs, ys, bounds):
+    """One line cut into ``len(bounds) + 1`` pieces, lowest band first.
+
+    ``bounds`` ascend. Each piece is ``(xs, ys)``; where the line crosses a
+    bound, the crossing point is in both neighbours, and separate runs within a
+    piece are divided by one ``None``. A ``None`` y ends a run. A stretch lying
+    exactly on a bound belongs to the band above it."""
+    pieces = [([], []) for _ in range(len(bounds) + 1)]
+
+    def band(y):
+        return sum(1 for b in bounds if y >= b)
+
+    def add(k, points):
+        px, py = pieces[k]
+        if px and (px[-1], py[-1]) == points[0]:
+            points = points[1:]
+        elif px:
+            px.append(None)
+            py.append(None)
+        for x, y in points:
+            px.append(x)
+            py.append(y)
+
+    pts = list(zip(xs, ys))
+    for i, (x, y) in enumerate(pts):
+        if y is None:
+            continue
+        nxt = pts[i + 1] if i + 1 < len(pts) else None
+        if nxt is None or nxt[1] is None:
+            if i == 0 or pts[i - 1][1] is None:      # a lone point
+                add(band(y), [(x, y)])
+            continue
+        x2, y2 = nxt
+        cuts = sorted(
+            ((b - y) / (y2 - y), b) for b in bounds if min(y, y2) < b < max(y, y2))
+        stops = [(x, y)] + [(x + t * (x2 - x), b) for t, b in cuts] + [(x2, y2)]
+        for a, b in zip(stops, stops[1:]):
+            add(band((a[1] + b[1]) / 2), [a, b])
+    return pieces
+
+
+def split_by_sign(xs, ys):
+    """``(above, below)`` zero, each ``(xs, ys)``: ``split_by_bands`` at 0."""
+    below, above = split_by_bands(xs, ys, [0])
+    return above, below
