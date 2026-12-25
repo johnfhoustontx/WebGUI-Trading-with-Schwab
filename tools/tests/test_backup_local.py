@@ -26,6 +26,31 @@ sys.path.insert(0, str(ROOT))
 from tools import backup_local as bl  # noqa: E402
 
 
+@pytest.fixture(autouse=True)
+def _nothing_real_leaves_or_is_copied(monkeypatch):
+    """No test here may reach the real Drive or the real neighbouring projects.
+
+    On 2026-12-25 two tests ran ``bl.main`` without ``--no-offsite``, on a box
+    with a real age key and a real rclone remote: an upload began, and a finished
+    one goes on to delete older archives past the trash. ``pytest.fail`` raises a
+    BaseException, so ``upload``'s ``except Exception`` cannot swallow it.
+    """
+    real_run = bl.subprocess.run
+
+    def run(cmd, *args, **kw):
+        if cmd[0] == "rclone":
+            pytest.fail(f"a test called the real rclone: {cmd}")
+        return real_run(cmd, *args, **kw)
+
+    monkeypatch.setattr(bl.subprocess, "run", run)
+    monkeypatch.setattr(bl.standby_config, "neighbours", lambda: ())
+
+
+def test_the_guard_stops_an_upload(tmp_path):
+    with pytest.raises(pytest.fail.Exception, match="real rclone"):
+        bl.upload(tmp_path / "prod_2026-01-01_2000.tar.zst.age")
+
+
 def test_the_data_trees_are_swept_not_listed():
     """A directory, not a file, is the unit of coverage."""
     assert bl.DATA_TREES, "no data trees configured"
@@ -74,12 +99,13 @@ def test_a_file_nested_deep_in_a_tree_is_picked_up(tmp_path, monkeypatch):
     monkeypatch.setattr(bl, "DATA_TREES", ("webgui/data",))
     monkeypatch.setattr(bl, "SWEEP_EXCLUDE", ())
     monkeypatch.setattr(bl, "EXTRA_FILES", ())
+    monkeypatch.setattr(bl, "backup_redis", lambda dst: (True, "stubbed"))
     deep = tmp_path / "webgui" / "data" / "eod" / "2026-08-28" / "summary.html"
     deep.parent.mkdir(parents=True)
     deep.write_text("<html>report</html>", encoding="utf-8")
 
     dest = tmp_path / "out"
-    bl.main(["--dest", str(dest)])
+    bl.main(["--dest", str(dest), "--no-offsite"])
 
     gen = next(dest.iterdir())
     assert (gen / "webgui/data/eod/2026-08-28/summary.html").read_text(
@@ -106,7 +132,7 @@ def test_databases_are_not_swept_as_plain_files(tmp_path, monkeypatch):
     con.close()
 
     dest = tmp_path / "out"
-    bl.main(["--dest", str(dest)])
+    bl.main(["--dest", str(dest), "--no-offsite"])
     gen = next(dest.iterdir())
     copied = gen / "webgui/data/store.db"
     assert copied.exists()
