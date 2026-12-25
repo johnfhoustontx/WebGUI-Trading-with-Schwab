@@ -4,12 +4,25 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-25 (**x-poster, a standalone Node.js app that posts to X.**)
+**Last updated:** 2026-12-25 (**Open in X, on Social Cards.**)
 
-- **`x-poster/`** posts text, images and generated tags to X from a webhook or the
-  command line. No dependencies, and a dry run until `DRY_RUN=false`. The stack does not
-  start or call it, and its daily cap is its own ([README](../x-poster/README.md)).
-- **Checked** against a stand-in for X, not a live account.
+- **Open in X** in the Social Cards composer opens X's own post window with the
+  Preview filled in and the image on the clipboard; the person presses Post. It needs
+  no X keys. **Post** (through the X API) is unchanged.
+- **Fixed:** the Preview dropped the `$` from a cashtag.
+- **Checked** in Chrome on the page harness with X blocked: the tab's text and the
+  clipboard image were right. Not yet used against X itself.
+
+---
+
+**Prior —** 2026-12-25 (**x-poster, a standalone Node.js app that prepares posts for X.**)
+
+- **`x-poster/`** prepares posts with text, images and generated tags, from a webhook or
+  the command line. It opens X's own compose window filled in, with the image on the
+  clipboard, and the person presses Post (Windows only). `MODE=api` posts through the X
+  API instead, and is a dry run until `DRY_RUN=false`. No dependencies. The stack does
+  not start or call it, and its daily cap is its own ([README](../x-poster/README.md)).
+- **Checked** against stand-ins for X, the clipboard and the browser, not on Windows.
 
 ---
 

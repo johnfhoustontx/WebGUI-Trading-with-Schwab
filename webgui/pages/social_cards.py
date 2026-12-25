@@ -2,8 +2,9 @@
 
 One row per card, newest first: the card image, what it is and when, and three
 buttons - Download (the JPEG), Copy caption, and Post to X, which FILLS the
-composer below with the card, the caption and the link. Nothing is posted until
-the composer's own confirm. The composer and Recent posts are Post to X's
+composer below with the card, the caption and the link. Nothing is posted from
+there until its Open in X (X's own window, where the reader presses Post) or its
+Post and confirm. The composer and Recent posts are Post to X's
 (``x_post.build``), absorbed into this page.
 
 Tier-1: the card list is two cache views (``shared.social_cards``, the module

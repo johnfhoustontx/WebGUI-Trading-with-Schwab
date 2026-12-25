@@ -2435,8 +2435,8 @@ a one-off post of your own, and the log of everything the app has posted.
   Instagram or anywhere else. If your browser refuses, allow clipboard access for
   this site and try again.
 - **Post to X** fills the box below with the card, its caption and its link, and
-  scrolls down to it. **Nothing is sent** until you press **Post** there and
-  confirm.
+  scrolls down to it. **Nothing is sent** until you use one of the two buttons
+  there.
 
 **The box below — Post to X**
 
@@ -2450,9 +2450,15 @@ posted there.
   exactly what will be sent, unless `x.max_tags` is set to something other
   than 4 (the page previews four hashtags at most).
 - **Image** — optionally attach one PNG or JPEG of up to 5 MB.
+- **Open in X** opens X's own post window in a new tab, filled in with the
+  Preview, and puts the image on your clipboard. Click in the post, press
+  **Ctrl+V** to add the image, then press **Post** in X. It needs no X keys, only
+  that this browser is signed in to X. The image replaces what was on your
+  clipboard. The app cannot see whether you posted, so nothing appears in the log
+  below. If your browser blocks the tab, allow pop-ups for this site.
 - **Post** asks first, then hands the post to the options service, which sends
   it. The result lands in the log below a moment later.
-- **X is off, and dry, until you set it up.** Nothing reaches X until the `x`
+- **Post is off, and dry, until you set it up.** Nothing it sends reaches X until the `x`
   block in `shared/notifications.json` has its keys filled in and is enabled;
   while `x.dry_run` is on, every post is logged as *Dry run* and nothing is
   sent.

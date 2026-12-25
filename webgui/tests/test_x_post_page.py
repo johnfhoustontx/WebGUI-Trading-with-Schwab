@@ -222,3 +222,49 @@ def test_the_meta_log_renders_under_recent_posts(monkeypatch):
     assert titles.index("Facebook and Instagram") > titles.index("Recent posts")
     (table,) = _one(host, ui.table)
     assert table.rows[0]["network"] == "Instagram"
+
+
+# ── Open in X: the reader's own browser, and the reader presses Post ─────────
+_PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 8
+
+
+def test_open_in_x_is_held_until_there_is_something_to_post(monkeypatch):
+    from nicegui import ui
+    host, sent = _render(monkeypatch)
+    btn = _button(host, "Open in X")
+    assert not btn.enabled
+    (body,) = _one(host, ui.textarea)
+    body.value = "Hello"
+    assert btn.enabled
+    _fire_click(btn)
+    assert sent == []                # it never reaches the options service
+
+
+def test_open_in_x_reads_the_preview_and_the_attached_image(monkeypatch):
+    from nicegui import ui
+    with ui.card() as host:
+        composer = page.build()
+    composer.fill("Hello", "", "", _PNG, "card.png")
+    (thumb,) = [e for e in host.descendants() if e.tag == "img"]
+    assert thumb._props["src"] == page.image_src(_PNG)
+    (shown,) = [e for e in _one(host, ui.label) if e.text == "Hello"]
+    import symbol_display
+    assert symbol_display.RAW_CLASS in shown.classes     # "$SPY" must stay a cashtag
+    btn = _button(host, "Open in X")
+    (js,) = [li.js_handler for li in btn._event_listeners.values() if li.js_handler]
+    assert shown.html_id in js and thumb.html_id in js and page.COMPOSE_URL in js
+    composer.fill("Hello", "", "", None, "")
+    assert "src" not in thumb._props
+
+
+def test_image_src_is_typed_by_the_bytes():
+    assert page.image_src(_PNG).startswith("data:image/png;base64,")
+    assert page.image_src(b"\xff\xd8\xff").startswith("data:image/jpeg;base64,")
+
+
+def test_opened_toast_says_what_the_browser_did():
+    assert page.opened_toast({"opened": True, "image": None}) == ("ok", page.OPENED_TEXT)
+    assert page.opened_toast({"opened": True, "image": True}) == ("ok", page.OPENED_IMAGE_TEXT)
+    assert page.opened_toast({"opened": True, "image": False}) == ("warn", page.OPENED_NO_IMAGE_TEXT)
+    for bad in ({"opened": False, "image": True}, None, {}):
+        assert page.opened_toast(bad) == ("warn", page.BLOCKED_TEXT)

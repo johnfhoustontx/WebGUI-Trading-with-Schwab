@@ -1,6 +1,10 @@
 """The Post to X composer and the log of every X post (drawn on /social).
 
-The page composes; the options service posts. ``Post`` enqueues an ``x_post``
+``Open in X`` opens X's own compose window in the reader's browser, filled in,
+with the image on their clipboard: they press Post there. It needs no X keys,
+reaches no service and is not logged (the page cannot see whether they posted).
+
+``Post`` hands the post to the options service instead. It enqueues an ``x_post``
 command on ``cmd:options`` and the service fits the text, attaches the image
 and posts through ``shared/notify/x_post`` — which logs every attempt (market
 reports, hourly trade ideas and posts from here) to ``cache:options:x_log``,
@@ -18,12 +22,14 @@ from __future__ import annotations
 
 import base64
 import datetime as _dt
+import json
 import re
 from zoneinfo import ZoneInfo
 
 from nicegui import ui
 
 import bus_client
+import symbol_display
 from pages import ui_kit as kit
 from pages.options import theme as _t
 from pages.ui_guard import guard, guard_async
@@ -36,6 +42,14 @@ DEFAULT_LINK = "https://neuralstrike.co"
 DEFAULT_TAGS = "#options #trading"
 IMAGE_MAX_BYTES = 5_000_000
 TEXT_MAX_CHARS = 80
+COMPOSE_URL = "https://x.com/intent/tweet"
+OPENED_TEXT = "X is open in a new tab. Check the post there and press Post."
+OPENED_IMAGE_TEXT = ("X is open in a new tab. Click in the post and press Ctrl+V "
+                     "to add the image, then press Post.")
+OPENED_NO_IMAGE_TEXT = ("X is open in a new tab, but the browser would not copy "
+                        "the image. Allow clipboard access for this site, or "
+                        "download the image and attach it there.")
+BLOCKED_TEXT = "The browser blocked the X tab. Allow pop-ups for this site and try again."
 _CT = ZoneInfo("America/Chicago")
 
 _KIND = {"report": "Market report", "trade_idea": "Trade idea", "marketing": "Marketing"}
@@ -177,6 +191,52 @@ def command(text, tags, link, image):
     return {"type": "x_post", "args": args}
 
 
+def open_js(text_id, image_id):
+    """The click's browser handler for Open in X.
+
+    It runs IN THE BROWSER, inside the click: a clipboard write or a new tab
+    sent from the server afterwards has lost the click and is refused. The image
+    is copied BEFORE the tab opens, because a page that lost focus may not write
+    to the clipboard. It is redrawn as PNG, the one image type a clipboard takes."""
+    return f"""() => {{
+      const text = document.getElementById({json.dumps(text_id)}).textContent;
+      const img = document.getElementById({json.dumps(image_id)});
+      const open = () => {{
+        const url = {json.dumps(COMPOSE_URL)} + '?text=' + encodeURIComponent(text);
+        const tab = window.open(url, '_blank');
+        if (tab) tab.opener = null;
+        return !!tab;
+      }};
+      if (!img.getAttribute('src')) {{ emit({{opened: open(), image: null}}); return; }}
+      const copy = async () => {{
+        const png = img.decode().then(() => new Promise((ok, no) => {{
+          const c = document.createElement('canvas');
+          c.width = img.naturalWidth; c.height = img.naturalHeight;
+          c.getContext('2d').drawImage(img, 0, 0);
+          c.toBlob(b => b ? ok(b) : no(new Error('no image')), 'image/png');
+        }}));
+        await navigator.clipboard.write([new ClipboardItem({{'image/png': png}})]);
+      }};
+      copy().then(() => true, () => false)
+        .then(image => emit({{opened: open(), image}}));
+    }}"""
+
+
+def opened_toast(args):
+    """``(kind, text)`` for what the browser reported back. PURE."""
+    if not isinstance(args, dict) or args.get("opened") is not True:
+        return "warn", BLOCKED_TEXT
+    if args.get("image") is None:
+        return "ok", OPENED_TEXT
+    return ("ok", OPENED_IMAGE_TEXT) if args["image"] is True else ("warn", OPENED_NO_IMAGE_TEXT)
+
+
+def image_src(data):
+    """A data URI for the attached image, typed by its bytes. PURE."""
+    kind = "png" if data.startswith(b"\x89PNG") else "jpeg"
+    return f"data:image/{kind};base64,{base64.b64encode(data).decode('ascii')}"
+
+
 # ── page ────────────────────────────────────────────────────────────────────
 class Composer:
     """The composer ``build`` drew: its fields and the one way to fill them.
@@ -206,9 +266,11 @@ def build() -> Composer:
     current container. The caller owns the page and its header."""
     state = {"image": None, "name": None, "count_cls": COUNT_OK, "sending": False}
 
-    kit.notice("Posts go out from the options service with the settings in "
-               "shared/notifications.json (x). While x.dry_run is on nothing "
-               "reaches X - the log below shows what would have been posted.")
+    kit.notice("Open in X fills in X's own post window in your browser, where you "
+               "press Post; it needs no X keys. Post sends from the options service "
+               "instead, with the keys in shared/notifications.json (x). While "
+               "x.dry_run is on that one reaches nothing - the log below shows "
+               "what would have been posted.")
 
     with ui.column().classes(f"{_t.CARD} w-full gap-3") as card:
         with kit.field("Post", grow=True):
@@ -225,14 +287,17 @@ def build() -> Composer:
                 .props('accept="image/png,image/jpeg" flat bordered') \
                 .classes("w-72")
             with ui.column().classes("gap-1") as image_box:
+                thumb = ui.element("img").classes("w-48 rounded")
                 image_name = ui.label("").classes(f"text-sm {_t.LABEL}")
                 remove = kit.button("Remove image", kind="secondary", icon="close")
             image_box.set_visibility(False)
             ui.space()
-            post_btn = kit.button("Post", kind="primary", icon="send")
+            post_btn = kit.button("Post", kind="secondary", icon="send")
+            open_btn = kit.button("Open in X", kind="primary", icon="open_in_new")
         kit.section_title("Preview")
+        # Raw: Open in X posts this label's text, so a cashtag must keep its "$".
         shown = ui.label("").classes(
-            f"text-sm whitespace-pre-wrap break-words {_t.LABEL}")
+            f"{symbol_display.RAW_CLASS} text-sm whitespace-pre-wrap break-words {_t.LABEL}")
 
     kit.section_title("Recent posts")
     log_box = ui.column().classes("w-full gap-2")
@@ -254,9 +319,11 @@ def build() -> Composer:
             count.classes(remove=state["count_cls"], add=cls)
             state["count_cls"] = cls
         shown.text = post
+        ready = bool(text.strip() or state["image"])
+        open_btn.set_enabled(ready)
         if state["sending"]:
             return                    # the button is held until the log moves
-        if text.strip() or state["image"]:
+        if ready:
             post_btn.enable()
         else:
             post_btn.disable()
@@ -280,12 +347,21 @@ def build() -> Composer:
         """Attach ``data`` (or, with None, clear the image) and show its name."""
         state["image"], state["name"] = data, name
         image_name.text = name or ""
+        if data:
+            thumb._props["src"] = image_src(data)
+        else:
+            thumb._props.pop("src", None)
+        thumb.update()
         image_box.set_visibility(bool(data))
 
     @guard
     def _remove_image(_e=None):
         _set_image(None, None)
         _repaint_preview()
+
+    @guard
+    def _opened(e):
+        kit.toast(*opened_toast(getattr(e, "args", None)))
 
     def _send():
         text, lnk, tg = _values()
@@ -346,6 +422,7 @@ def build() -> Composer:
     upload.on_rejected(_on_rejected)
     remove.on_click(_remove_image)
     post_btn.on_click(_ask)
+    open_btn.on("click", _opened, js_handler=open_js(shown.html_id, thumb.html_id))
 
     _repaint_preview()
     _repaint_log()
