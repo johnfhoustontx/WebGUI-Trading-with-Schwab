@@ -134,6 +134,8 @@ The greeks measure how an option's price reacts to different things changing.
 
 **Probability of touch** — The chance price *ever* trades through the strike before expiration, roughly double the probability of finishing ITM. This is the number that matters if you'll be forced to manage or close the position early.
 
+**Probability of profit (PoP)** — The estimated chance a trade finishes on the profitable side of its break-even at expiration. The app works it from implied volatility with a standard bell-curve assumption about where the price ends up; it is a model figure, it ignores exits taken before expiration, and the scanner and the Calculator use slightly different assumptions, so their figures for the same trade need not match. Model Health checks stated chances against what happened (see *calibration*).
+
 **Gamma scalping** — Holding long gamma (long options) and repeatedly re-hedging delta as price swings: sell into rallies, buy into dips, bank the difference. You're trying to earn more from the scalps than you pay in theta. The whole trade is a bet that realized volatility beats implied.
 
 **Vega notional** — Dollar P/L per 1-point IV move for a whole position or book, rather than per contract.
@@ -153,6 +155,8 @@ The greeks measure how an option's price reacts to different things changing.
 **IV rank** — Where today's IV sits between its 52-week low and high, on a 0–100 scale. IV rank of 80 means IV is near the top of its yearly range.
 
 **IV percentile** — What percentage of days over the past year had *lower* IV than today. Different from IV rank: rank uses only the two extremes, percentile uses the whole distribution. A single spike can distort rank but barely moves percentile.
+
+**Vol Rank** — The app's own column (Option Signals, Strategy Finder, the detail panels, the Symbol page). It places today's at-the-money *implied* volatility inside the last year's range of *realized* volatility, on a 0–100 scale. That makes it a reading of how rich options are against how much the stock has actually moved (see *variance risk premium*), not an IV rank in the textbook sense above, which compares IV with its own history. A high Vol Rank says premium is expensive next to realized movement; the premium-selling scans refuse a candidate under their Vol Rank floor.
 
 **Volatility skew** — The fact that different strikes carry different IVs. In equities, downside puts almost always price at higher IV than upside calls, because crash protection is in demand.
 
@@ -306,6 +310,10 @@ These describe what market makers are forced to do to stay hedged, and why that 
 
 **Put/call ratio** — Put volume or open interest divided by call. A crude sentiment gauge; high readings suggest fear. The Open Interest tab on Net Premium & Flow shows the open-interest ratio for the expiry you pick and for the whole chain, beside the calls / puts split.
 
+**Net premium** — Call premium minus put premium traded today in a symbol, in dollars: positive when more money went through calls. On Net Premium & Flow each contract's premium is today's volume priced at the contract's *current* mark, so the figure falls when option prices fall even though nothing was sold back. Read its level and its split, not its minute-to-minute falls.
+
+**Traded premium** — A running total of the dollars that actually changed hands in a symbol's options today: each minute's new volume priced at that minute's mark and added on. Unlike *net premium* it can only rise during a session.
+
 **Sweep** — An aggressive order split across multiple exchanges to fill immediately. Often read as urgent, informed buying.
 
 **Block trade** — A single large negotiated trade, usually institutional.
@@ -354,7 +362,7 @@ These describe what market makers are forced to do to stay hedged, and why that 
 
 **Time in force (DAY / GTC)** — How long an unfilled order stays working. A DAY order is cancelled at the close if it has not filled; a GTC (good till cancelled) order stays until it fills or you cancel it. In the copied ThinkorSwim order the opening order is DAY and the profit target and stop are GTC, so the exits keep working on later days.
 
-**Bracket order (OCO)** — An opening order sent with a profit target and a stop attached. Neither exit works until the opening order fills, and when one exit fills the other is cancelled (OCO, *one cancels other*). Schwab's interface for programs refuses a stop on any spread, so a live spread from the app goes in as opening plus target, and you set its stop in ThinkorSwim; a single option can carry both.
+**Bracket order (OCO)** — An opening order sent with a profit target and a stop attached. Neither exit works until the opening order fills, and when one exit fills the other is cancelled (OCO, *one cancels other*). The app's live-order ticket does not send one: it sends the opening order alone and, once that fills, offers the stop and the target as ThinkorSwim order text priced off the fill, for you to paste and place there.
 
 **Order preview** — Asking the broker to check an order (prices, your account's approval level, buying power) without placing it. Every live order in the app is previewed first, and only that previewed, unexpired, unchanged order can then be sent, once, during the regular session.
 
@@ -483,6 +491,12 @@ Relevant if you're calculating any of this yourself rather than reading it off a
 **RSI (relative strength index)** — A momentum reading from 0 to 100 built from the average size of recent up closes against down closes (here 14 bars, Wilder's smoothing). Above 50 means recent moves have been mostly up, below 50 mostly down; near 100 or 0 is stretched. The chance of target uses its distance from 50, read for the call's direction, on 5-minute, 15-minute and hourly bars.
 
 **Breadth** — How many names in a group are doing the same thing. In the Opening Scalp's price reading it is the share of the ten big stocks, among those that moved over the last 15 minutes, that moved the same way as the call; a stock that barely moved is left out rather than counted against it. High breadth means the move is broad, not one stock's.
+
+**Market breadth** — The same idea for the whole market: how many stocks are taking part in a move. The Macro Board and the Desk read it from how many names are advancing against declining, the share of volume in rising names, and *new highs / new lows*. An index rising on thin breadth is being carried by a few names.
+
+**New highs / new lows** — The count of stocks whose high today passed their highest price of the previous 52, 13 or 4 weeks, and the count whose low fell under their lowest. More new lows than new highs while the index holds up is a classic sign of weakening breadth. The Macro Board shows the counts and, on hover, the stocks behind them by sector.
+
+**RRG (relative rotation graph)** — A chart that places each sector by two readings against a benchmark (SPY): how strong it is relative to the benchmark (left to right) and whether that relative strength is rising or falling (bottom to top). The four corners are *Leading* (strong and gaining), *Weakening* (strong but fading), *Lagging* (weak and fading) and *Improving* (weak but gaining); sectors tend to rotate through them clockwise. Sentiment → RRG draws it with a trail of each sector's last readings.
 
 **In sample / out of sample** — A model is *in sample* on the data it was fitted to and *out of sample* on data it never saw. Almost every model looks good in sample; only out-of-sample results say whether it learned something real. *Walk-forward* testing is the standard way of getting them.
 

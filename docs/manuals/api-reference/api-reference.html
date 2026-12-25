@@ -71,7 +71,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 <div class="titleblock">
   <div class="lockup"><svg class="mark" viewBox="0 0 64 64" width="34" height="34" aria-hidden="true"><rect x="5" y="30.75" width="54" height="2.5" rx="1.25" fill="#5d5294"/><path d="M20 11 L32 23 L44 11" fill="none" stroke="#5d5294" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 53 L32 41 L44 53" fill="none" stroke="#5d5294" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="word">NeuralStrike</span></div>
   <h1>API / Developer Reference</h1>
-  <div class="meta">NeuralStrike · Generated 2026-12-24</div>
+  <div class="meta">NeuralStrike · Generated 2026-12-25</div>
 </div>
 <div class="toc"><span class="toctitle">Contents</span><ul>
 <li><a href="#about-this-document">About this document</a><ul>
@@ -96,11 +96,18 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 <li><a href="#sentiment-service-8210">Sentiment service — :8210</a></li>
 <li><a href="#options-service-8211">Options service — :8211</a><ul>
 <li><a href="#live-orders-to-thinkorswim-cmdlive_order">Live orders to ThinkorSwim (cmd:live_order)</a></li>
+<li><a href="#public-request-streams">Public request streams</a></li>
 </ul>
 </li>
 <li><a href="#portfolio-service-8212">Portfolio service — :8212</a></li>
 <li><a href="#trade-service-8213">Trade service — :8213</a></li>
-<li><a href="#market-service-8215">Market service — :8215</a></li>
+<li><a href="#market-service-8215">Market service — :8215</a><ul>
+<li><a href="#the-market-read-view">The Market read view</a></li>
+<li><a href="#the-fund-holdings-view">The fund holdings view</a></li>
+<li><a href="#the-overnight-view">The overnight view</a></li>
+<li><a href="#the-traded-volume-view">The traded volume view</a></li>
+</ul>
+</li>
 <li><a href="#news-service-8216">News service — :8216</a></li>
 <li><a href="#blog-service-8217">Blog service — :8217</a><ul>
 <li><a href="#commands-cmdblog">Commands (cmd:blog)</a></li>
@@ -112,10 +119,10 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 <li><a href="#the-private-social-cards-routes-webgui">The private Social Cards routes (webgui)</a></li>
 </ul>
 </li>
+<li><a href="#x-feed-service-8219">X Feed service — :8219</a></li>
 </ul>
 </li>
 <li><a href="#schwab-proxy">Schwab Proxy</a><ul>
-<li><a href="#x-feed-service-8219">X Feed service — :8219</a></li>
 <li><a href="#health-auth">Health &amp; auth</a></li>
 <li><a href="#market-data">Market data</a></li>
 <li><a href="#two-data-feeds">Two data feeds</a></li>
@@ -123,10 +130,6 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 <li><a href="#trader-api">Trader API</a></li>
 <li><a href="#trade-stream-tracker">Trade-stream tracker</a></li>
 <li><a href="#streaming-server-sent-events">Streaming (server-sent events)</a></li>
-<li><a href="#the-market-read-view">The Market read view</a></li>
-<li><a href="#the-fund-holdings-view">The fund holdings view</a></li>
-<li><a href="#the-overnight-view">The overnight view</a></li>
-<li><a href="#the-traded-volume-view">The traded volume view</a></li>
 </ul>
 </li>
 <li><a href="#cache-key-index">Cache Key Index</a></li>
@@ -147,9 +150,10 @@ extending the stack or wiring a new client to it.</p>
 end-user view, see the <em>User Guide</em> and the <em>Reference Guide</em>.</p>
 <h2 id="finding-the-service-behind-a-screen">Finding the service behind a screen</h2>
 <p><strong>This document is organised by tier and service, not by menu</strong>, because a service
-is not a menu item: <code>options_svc</code> alone backs nine screens, and several screens read
-more than one domain. Use this map to get from a screen to the service and cache
-keys that feed it. Menu order matches the rail.</p>
+is not a menu item: <code>options_svc</code> alone backs more than twenty screens, and several
+screens read more than one domain. Use this map to get from a screen to the service
+and cache keys that feed it. Rows follow the rail; a screen's name is the one in
+<code>webgui/screen_names.py</code>.</p>
 <table>
 <thead>
 <tr>
@@ -159,6 +163,16 @@ keys that feed it. Menu order matches the rail.</p>
 </tr>
 </thead>
 <tbody>
+<tr>
+<td><strong>Desk</strong></td>
+<td>several: <code>options_svc</code>, <code>sentiment_svc</code>, <code>market_svc</code>, <code>news_svc</code></td>
+<td><code>cache:options:matrix</code>, <code>:flow_alerts</code>, <code>:flow_sides</code>, <code>:gex_status</code>, <code>cache:sentiment:composite</code>, <code>:history</code>, <code>:regime</code>, <code>:bullbear</code>, <code>cache:market:read</code>, <code>:summary</code>, <code>:overnight</code> (the overnight line), <code>cache:news:feed</code> (the Headlines panel)</td>
+</tr>
+<tr>
+<td><strong>Macro Board</strong></td>
+<td><code>market_svc</code> :8215</td>
+<td><code>cache:market:dashboard</code>, <code>:summary</code>, <code>:read</code> (the Desk's Market read), <code>:volume</code> (traded volume, for the Market read and the reports), <code>:holdings</code> (each fund tile's top holdings, quoted, for the hover card), <code>:new_highs</code> and <code>:new_highs_detail</code> (the new highs / new lows bar and the lists behind its counts)</td>
+</tr>
 <tr>
 <td><strong>Symbol</strong></td>
 <td><code>options_svc</code> (+ <code>sentiment_svc</code> for context)</td>
@@ -185,7 +199,7 @@ keys that feed it. Menu order matches the rail.</p>
 <td><code>cache:options:flow_alerts</code>, <code>:flow_sides</code>, <code>:flow_followup</code></td>
 </tr>
 <tr>
-<td><strong>Market News</strong></td>
+<td><strong>Headlines</strong> (Market News)</td>
 <td><code>news_svc</code> :8216</td>
 <td><code>cache:news:feed</code>, <code>:sec</code>, <code>:calendar</code>, <code>:status</code> (the public copy reads <code>:feed_public</code>, <code>:sec_public</code>, <code>:calendar_public</code>); also the Desk's Headlines panel (<code>:feed</code>) and the Symbol page's news band (<code>:feed</code> + <code>:sec</code>)</td>
 </tr>
@@ -195,14 +209,14 @@ keys that feed it. Menu order matches the rail.</p>
 <td><code>cache:xfeed:latest</code>, <code>:accounts</code>; the page asks <code>query</code> (and <code>add_account</code> / <code>remove_account</code> / <code>set_group</code>) on <code>cmd:xfeed</code> and reads the answer at <code>cache:xfeed:answer:&lt;id&gt;</code></td>
 </tr>
 <tr>
-<td><strong>Macro Board</strong></td>
-<td><code>market_svc</code> :8215</td>
-<td><code>cache:market:dashboard</code>, <code>:summary</code>, <code>:read</code> (the Desk's Market read), <code>:volume</code> (traded volume, for the Market read and the reports), <code>:holdings</code> (each fund tile's top holdings, quoted, for the hover card)</td>
-</tr>
-<tr>
 <td><strong>Sentiment</strong></td>
 <td><code>sentiment_svc</code> :8210</td>
-<td><code>cache:sentiment:composite</code>, <code>:regime</code>, <code>:regime_history</code>, <code>:intraday_history</code></td>
+<td><code>cache:sentiment:composite</code>, <code>:history</code>, <code>:sectors</code>, <code>:regime</code>, <code>:regime_history</code>, <code>:intraday_history</code></td>
+</tr>
+<tr>
+<td><strong>Bull / Bear Map</strong></td>
+<td><code>sentiment_svc</code></td>
+<td><code>cache:sentiment:bullbear</code></td>
 </tr>
 <tr>
 <td><strong>Sector &amp; Industry</strong></td>
@@ -230,19 +244,19 @@ keys that feed it. Menu order matches the rail.</p>
 <td><code>cache:options:sim_meta</code>, <code>:sim_chain</code>, <code>:sim_result</code>, <code>:sim_replay</code></td>
 </tr>
 <tr>
+<td><strong>Expected Move</strong></td>
+<td><code>options_svc</code></td>
+<td><code>cache:options:em_chain</code>, <code>:expected_move</code></td>
+</tr>
+<tr>
 <td><strong>Option Signals</strong></td>
 <td><code>options_svc</code></td>
 <td><code>cache:options:scan_day</code> (rendered), <code>:scan</code> (live counts)</td>
 </tr>
 <tr>
-<td><strong>Strategy Finder</strong></td>
+<td><strong>Income Window</strong></td>
 <td><code>options_svc</code></td>
-<td><code>cache:options:swing</code></td>
-</tr>
-<tr>
-<td><strong>Expected Move</strong></td>
-<td><code>options_svc</code></td>
-<td><code>cache:options:em_chain</code>, <code>:expected_move</code></td>
+<td><code>cache:options:income</code> (the once-a-day board), <code>:income_open</code> (the Open button's answer)</td>
 </tr>
 <tr>
 <td><strong>Captured Signals</strong></td>
@@ -260,9 +274,14 @@ keys that feed it. Menu order matches the rail.</p>
 <td><code>cache:options:paper_account</code>, <code>:paper_analytics</code></td>
 </tr>
 <tr>
+<td><strong>Shares</strong></td>
+<td><code>options_svc</code></td>
+<td><code>cache:options:paper_account</code> (the Account's equity lots)</td>
+</tr>
+<tr>
 <td><strong>Rescue</strong></td>
 <td><code>options_svc</code></td>
-<td><code>cache:options:rescue:&lt;position_id&gt;</code>, <code>:rescue_summary</code></td>
+<td><code>cache:options:rescue:&lt;position_id&gt;</code> (<code>:rescue:adhoc</code> for a trade typed into the form), <code>:rescue_summary</code>, <code>:paper_account</code>, <code>:captured</code></td>
 </tr>
 <tr>
 <td><strong>Opening Scalp</strong></td>
@@ -270,14 +289,24 @@ keys that feed it. Menu order matches the rail.</p>
 <td><code>cache:options:scalp</code></td>
 </tr>
 <tr>
-<td><strong>Trade Analyzer</strong></td>
+<td><strong>Strategy Finder</strong></td>
+<td><code>options_svc</code></td>
+<td><code>cache:options:swing</code></td>
+</tr>
+<tr>
+<td><strong>Overview</strong> · <strong>Evidence</strong> · <strong>Trade Plan</strong> (Trade Analyzer)</td>
 <td><code>trade_svc</code> :8213</td>
 <td><code>cache:trade:analysis</code>, <code>:deepdive</code>, <code>:deepdive_query</code></td>
 </tr>
 <tr>
+<td><strong>Rank Board</strong> (Trade Analyzer)</td>
+<td><code>trade_svc</code></td>
+<td><code>cache:trade:rank_board</code>, <code>:model_book</code></td>
+</tr>
+<tr>
 <td><strong>Portfolio</strong></td>
 <td><code>portfolio_svc</code> :8212</td>
-<td><code>cache:portfolio:positions</code></td>
+<td><code>cache:portfolio:positions</code>; from <code>options_svc</code>: <code>cache:live_order:fills</code> (today's filled orders, for the ThinkorSwim exits), <code>cache:options:rescue:portfolio</code> (the Rescue button) and <code>cache:options:trade_review</code> (the Review button)</td>
 </tr>
 <tr>
 <td><strong>EOD Report</strong></td>
@@ -288,6 +317,16 @@ keys that feed it. Menu order matches the rail.</p>
 <td><strong>Blog</strong></td>
 <td><code>blog_svc</code> :8217</td>
 <td><code>cache:blog:drafts</code>, <code>:posts</code>, <code>:result</code>; the preview reads the service's data folder through <code>shared.blog_inbox</code></td>
+</tr>
+<tr>
+<td><strong>Social Cards</strong></td>
+<td><code>blog_svc</code> + <code>options_svc</code></td>
+<td><code>cache:blog:social_cards</code>, <code>cache:options:social_cards</code>; the composer's logs <code>cache:options:x_log</code>, <code>:meta_log</code></td>
+</tr>
+<tr>
+<td><strong>Model Health</strong></td>
+<td><code>options_svc</code></td>
+<td><code>cache:options:model_health</code></td>
 </tr>
 <tr>
 <td><strong>System Status</strong></td>
@@ -865,7 +904,8 @@ z
 <ul>
 <li>The GUI imports <code>nicegui</code> and <code>shared.bus</code> (never <code>redis</code> directly), plus a short
   allow-list: <code>shared.market_calendar</code>, <code>shared.symbols</code>, <code>shared.calibration</code>
-  (only <code>bucket_key</code>), <code>repo_paths</code>, <code>requests</code> (only for the <code>/health</code> fan-out),
+  (only <code>bucket_key</code>), <code>repo_paths</code>, <code>requests</code> (only for the <code>/health</code> fan-out
+  and the proxy helper's loopback calls),
   <code>fastapi.responses</code> (report routes) and a lazy <code>edge_tts</code> (spoken alerts), and
   the shared request modules a page and its service must agree on, such as
   <code>shared.blog_inbox</code> (the Blog page). The complete list, with the test that pins
@@ -873,6 +913,9 @@ z
   does <strong>not</strong> import <code>shared.contracts</code> — contracts are validated service-side on
   write. It never imports an engine, never calls Schwab, and never computes domain
   results.</li>
+<li>Tier 1 has two entrypoints: <code>webgui/main.py</code> (the app, behind the login) and
+  <code>webgui/live_main.py</code> (the public read-only screens, on a Redis user that can
+  read <code>cache:*</code> and XADD only to the five public request streams).</li>
 <li>Services never call each other. They communicate only by reading/writing Redis.</li>
 <li>All market data flows through the proxy; no service holds Schwab credentials.</li>
 <li>Every cache write <strong>increments a version counter</strong>; the GUI polls versions
@@ -905,16 +948,20 @@ under pytest). Connection from <code>repo_paths.MEMURAI_URL</code> (default
 <td>ISO freshness stamp, <code>SET</code> by <code>cache_set</code> in the same pipeline.</td>
 </tr>
 <tr>
+<td><code>cache:{domain}:{view}:sig</code></td>
+<td>Digest of the stored payload, kept only by <code>skip_unchanged</code> writes (below).</td>
+</tr>
+<tr>
 <td><code>events:{domain}:{view}</code></td>
 <td>Pub/sub channel, <code>{"version": int}</code>. Only THREE are published, for the cos-hub outside this repo: <code>events:options:flow_alerts</code>, <code>events:sentiment:regime</code>, <code>events:market:summary</code>. Nothing in this repo subscribes; a page learns of a change from <code>:ver</code>.</td>
 </tr>
 <tr>
 <td><code>cmd:{domain}</code></td>
-<td>Redis Stream of commands (GUI → service RPC).</td>
+<td>Redis Stream of commands (GUI → service RPC). <code>options_svc</code> reads six more besides <code>cmd:options</code>: <code>cmd:live_order</code> and the public site's five (<code>cmd:finder_public</code>, <code>cmd:rescue_public</code>, <code>cmd:tools_public</code>, <code>cmd:tools_public_math</code>, <code>cmd:gamma_public</code>).</td>
 </tr>
 <tr>
-<td><code>dead:{domain}</code></td>
-<td>Dead-letter list for commands that could not be parsed or handled.</td>
+<td><code>cmd:{domain}:dead</code></td>
+<td>Dead-letter list for commands that could not be parsed or handled (<code>Bus.dead_letter_key(stream)</code> = <code>{stream}:dead</code>).</td>
 </tr>
 </tbody>
 </table>
@@ -925,14 +972,20 @@ is republished byte-identically does <strong>not</strong> bump <code>:ver</code>
 repaint) but <strong>does</strong> refresh <code>:ts</code> (so freshness monitoring still sees a live
 publisher). The <code>/status</code> page's freshness table reads <code>:ts</code>.</p>
 <h2 id="cache-methods">Cache methods</h2>
-<p><strong><code>cache_set(key, payload, event=None, skip_unchanged=False) -&gt; int</code></strong>
+<p><strong><code>cache_set(key, payload, event=None, skip_unchanged=False, ttl=None) -&gt; int</code></strong>
 Atomically increments <code>{key}:ver</code>, stores a <code>CacheEnvelope</code> (version + ISO ts +
 payload) at <code>key</code>, and returns the new version.
+- <code>ttl</code> — seconds after which the key expires, with its <code>:ver</code> and <code>:ts</code> side
+  keys. It is refreshed on every write. Used for per-request and per-entity keys
+  (a Paper answer, a dossier, a rescue board, a live-order ticket), which would
+  otherwise pile up: the bus has no delete. ⚠ When such a key expires its <code>:ver</code>
+  starts again at 1, so a reader compares versions with <code>!=</code>, never <code>&gt;</code>.
 - <code>event</code> — when given, publishes <code>{"version": v}</code> on that channel in the same
   pipeline.
 - <code>skip_unchanged=True</code> — if the payload is the one already stored, the
   whole write <em>and</em> publish are skipped (no version bump, so GUI pollers don't
-  repaint). Used by tick republishers (header, GEX status). The check reads a
+  repaint); only <code>{key}:ts</code> is refreshed. Used by tick republishers (the matrix,
+  GEX status, the Macro Board). The check reads a
   third side key, <code>{key}:sig</code> (a digest of the stored payload), so the payload is
   not fetched back to be compared. A write without <code>skip_unchanged</code> deletes the
   digest; a key that has none yet is compared in full once.</p>
@@ -949,7 +1002,7 @@ existed.</p>
 <p><strong><code>enqueue_command</code></strong> validates before writing, but a malformed or unhandleable
 message that reaches a consumer is moved aside rather than retried forever:</p>
 <p><strong><code>dead_letter(stream, raw_fields, reason) -&gt; None</code></strong> — records the raw message and
-why it failed under <code>dead_letter_key(stream)</code> (<code>dead:{domain}</code>). The list keeps the
+why it failed under <code>dead_letter_key(stream)</code> (<code>{stream}:dead</code>). The list keeps the
 newest <code>[dead_letters] keep</code> records (200) per stream. Never raises.</p>
 <p>A record is <code>{"ts", "reason", "fields"}</code>. <strong>A text field larger than
 <code>[dead_letters] max_field_kb</code></strong> (<code>config/services.toml</code>; shipped 64, range 1 to
@@ -962,9 +1015,18 @@ recorded exactly as before, with no <code>truncated</code> key. ⚠ A truncated 
 as commands, and a replay tool would have to check <code>truncated</code>. <code>reason</code> is cut
 at 2,048 characters and ends <code>...[truncated, N characters total]</code>. The setting is
 read each time a command is dead-lettered, so a change needs no restart.</p>
-<p><strong><code>drain_pending(stream, group, consumer) -&gt; int</code></strong> — reclaims messages left
-pending by a consumer that died mid-handler, returning how many were recovered.
-The service scaffold calls this at startup.</p>
+<p><strong><code>drain_pending(stream, group, consumer, on_entry=None) -&gt; int</code></strong> — claims the
+messages a consumer that died mid-handler left pending, <strong>dead-letters and acks
+each one</strong> (reason <code>stranded in PEL (&lt;id&gt;)</code>), and returns how many it moved. It
+never runs them again: a re-run command that opens a trade could open it twice.
+<code>on_entry(fields)</code> is called for each, so the service can answer a page that is
+still waiting. The service scaffold calls this once per stream at startup.</p>
+<p><strong><code>dead_letter_len(stream) -&gt; int</code></strong> — how many records the stream's dead-letter
+list holds (0 on any fault); <code>/health</code> reports it as <code>dead_letters</code>.</p>
+<p><strong><code>persistence() -&gt; str</code></strong> — what Redis is set to keep across a restart:
+<code>snapshots</code>, <code>append-only file</code>, <code>none</code> or <code>unknown</code>. The Status page shows it,
+because some day state (alert cooldowns, the day's post counts) lives only in
+Redis.</p>
 <h2 id="pubsub">Pub/sub</h2>
 <p><strong><code>publish(channel, message) -&gt; None</code></strong> — JSON-publish a dict.</p>
 <p><strong><code>subscribe(channel)</code></strong> — context manager yielding a subscription;
@@ -1024,16 +1086,33 @@ comes back to the newest N. The trim is approximate (<code>MAXLEN ~</code>): a s
 small commands can run about a hundred over; a stream of documents, an entry or
 two.</p>
 <p><strong><code>consume_commands(stream, group, consumer, block_ms=50, count=10) -&gt; list[(msg_id, Command)]</code></strong>
-— reads up to <code>count</code> pending messages for a consumer group, blocking up to
-<code>block_ms</code>. The consumer group is auto-created on first call.</p>
+— reads up to <code>count</code> new messages for a consumer group, blocking up to
+<code>block_ms</code> (the scaffold passes 1,000). The consumer group is auto-created on
+first call, at the START of the stream: a new group is handed the stream's whole
+history, which is why every command carries its enqueue time and old ones are
+dropped (below). An entry that cannot be decoded is dead-lettered and acked in
+place, and the rest of the batch is returned.</p>
 <p><strong><code>ack(stream, group, msg_id) -&gt; None</code></strong> — acknowledges a message (the service
-scaffold auto-acks after the handler returns).</p>
+scaffold acks after the handler returns, whether it ran, was dropped or raised).</p>
+<p><strong>Command age.</strong> <code>Command.ts</code> is stamped at enqueue (ISO, UTC). The scaffold
+drops a command on a service's own stream that is older than
+<code>config/services.toml [age] replay_max_sec</code> (900 s) unless the service lists its
+type as safe to run late; the options dispatcher also refuses its side-effect
+commands older than <code>side_effect_max_sec</code> (180 s). <code>cmd:live_order</code> and the
+public streams apply stricter limits of their own. This is an age gate, not
+idempotency.</p>
 <hr />
 <h1 id="contracts">Contracts</h1>
-<p><strong>Folder:</strong> <code>shared/contracts/</code>. Pydantic models validated <strong>before</strong> <code>cache_set</code>,
-so gross shape drift fails loudly. The strictly-typed domain contracts are below;
-several options/sentiment views are validated defensively in compute rather than by
-a contract (listed in <em>Cache Key Index</em>).</p>
+<p><strong>Folder:</strong> <code>shared/contracts/</code>. Pydantic models a service builds <strong>before</strong>
+<code>cache_set</code>, so gross shape drift fails on the write side. Every model is listed
+below with the view it gates.</p>
+<p>⚠ <strong>A contract is a write-side gate on SOME views, not a typed API both tiers
+share.</strong> The webgui imports <code>shared.contracts</code> nowhere and nothing validates on
+read. Most cache views have no model at all: their shape is whatever the builder
+last emitted, checked defensively in compute. Treat a contract as a guarantee
+only for the views in this table. Most models check the envelope (the containers
+exist and have the right types) and leave rows as loose dicts, and every field
+carries a default, so a payload Redis kept across a restart still validates.</p>
 <h2 id="envelope-types-envelopepy">Envelope types (<code>envelope.py</code>)</h2>
 <table>
 <thead>
@@ -1049,7 +1128,7 @@ a contract (listed in <em>Cache Key Index</em>).</p>
 </tr>
 <tr>
 <td><code>Command</code></td>
-<td><code>type: str</code>, <code>args: dict = {}</code></td>
+<td><code>type: str</code>, <code>args: dict = {}</code>, <code>ts: str</code> (ISO UTC, stamped when the command is enqueued; a command decoded without one is stamped then, so it reads as fresh)</td>
 </tr>
 </tbody>
 </table>
@@ -1095,22 +1174,130 @@ a contract (listed in <em>Cache Key Index</em>).</p>
 <td><code>headline</code> (the latest published market report's verdict title), <code>highlights</code> (its section headlines in report order, at most 5; the headline alone when the report has no sections), <code>slot</code> (<code>premarket</code> / <code>open</code> / <code>first_hour</code> / <code>midday</code> / <code>close</code>), <code>slot_label</code> (the report's own name for the slot, e.g. "Market close"), <code>report_date</code> (<code>YYYY-MM-DD</code>), <code>as_of</code> (the report's own time stamp, e.g. "16:20 CT"), <code>report_url</code> (<code>https://&lt;SITE_HOST&gt;/report.html</code>, the site's page for the report), <code>frame_url</code> (<code>https://&lt;SITE_HOST&gt;/reports/latest.html?v=&lt;report_date&gt;-&lt;slot&gt;</code>, the report itself, which the Desk frames in a dialog; the version changes with the report and is omitted when the stamp is unknown), <code>published_ts</code> (unix seconds <code>latest.html</code> was written, so a restart republishing the same report keeps its time; <code>0</code> = unknown). Since 2026-12-19 a six-page report also fills its page 1: <code>thesis</code>, <code>why</code>, <code>wrong_if</code> (strings) and <code>calls</code> (<code>[{call, confidence 0..100, invalidated_if}]</code>); for one, <code>highlights</code> are "Thesis: …", "Why: …", "Wrong if: …" then each call with its confidence, still at most 5. An older report leaves those four empty. Empty until a report has been published.</td>
 </tr>
 <tr>
+<td><code>RankBoard</code></td>
+<td><code>trade.py</code></td>
+<td><code>cache:trade:rank_board</code></td>
+<td><code>status</code> (<code>ok</code> / <code>no_snapshot</code> / <code>legacy_snapshot</code> / <code>no_artifact</code> / <code>unscoreable</code>: why the board is empty when it is), <code>as_of</code>, <code>model_version</code>, <code>regime_key</code>, <code>risk_share</code>, <code>horizon_days</code>, <code>n</code>, <code>thin_cross_section</code>, <code>rows[]</code>, <code>long_pool[]</code>, <code>short_pool[]</code>, <code>market_filter{}</code>, <code>short_expression</code>, <code>gates_evaluated[]</code></td>
+</tr>
+<tr>
+<td><code>ModelBook</code></td>
+<td><code>trade.py</code></td>
+<td><code>cache:trade:model_book</code></td>
+<td><code>as_of</code>, <code>positions[]</code>, <code>summary{}</code> (long and short apart). The swing model's own paper book: the underlying, never an options structure</td>
+</tr>
+<tr>
+<td><code>MarketRead</code></td>
+<td><code>market.py</code></td>
+<td><code>cache:market:read</code></td>
+<td>see <em>The Market read view</em></td>
+</tr>
+<tr>
+<td><code>MarketVolume</code></td>
+<td><code>market.py</code></td>
+<td><code>cache:market:volume</code></td>
+<td>see <em>The traded volume view</em></td>
+</tr>
+<tr>
+<td><code>MarketHoldings</code></td>
+<td><code>market.py</code></td>
+<td><code>cache:market:holdings</code></td>
+<td>see <em>The fund holdings view</em></td>
+</tr>
+<tr>
+<td><code>MarketOvernight</code></td>
+<td><code>market.py</code></td>
+<td><code>cache:market:overnight</code></td>
+<td>see <em>The overnight view</em></td>
+</tr>
+<tr>
+<td><code>MarketNewHighs</code></td>
+<td><code>market.py</code></td>
+<td><code>cache:market:new_highs</code></td>
+<td><code>enabled</code>, <code>source</code>, <code>universe</code>, <code>session</code>, <code>min_price</code>, <code>exchanges[]</code>, <code>public</code>, <code>stale_after_sec</code>, <code>delay_min</code>, <code>counts</code> (<code>{window: {highs, lows}}</code>, window <code>52w</code> / <code>13w</code> / <code>4w</code>, each a whole number). A payload carrying the old <code>rows</code> key is refused</td>
+</tr>
+<tr>
+<td><code>MarketNewHighsDetail</code></td>
+<td><code>market.py</code></td>
+<td><code>cache:market:new_highs_detail</code></td>
+<td><code>enabled</code>, <code>session</code>, <code>public</code>, <code>lists</code> (<code>{window: {side: {total, listed, sectors: [{sector, count, stocks[]}]}}}</code>)</td>
+</tr>
+<tr>
+<td><code>SummaryCall</code></td>
+<td><code>market.py</code></td>
+<td>(embedded in <code>MarketSummary.calls</code>)</td>
+<td><code>call</code>, <code>confidence</code> (0..100), <code>invalidated_if</code></td>
+</tr>
+<tr>
 <td><code>CompositeSnapshot</code></td>
 <td><code>sentiment.py</code></td>
-<td>(validation only)</td>
+<td>none of its own: built in <code>sentiment_svc</code> as a gate on the composite before <code>cache:sentiment:composite</code> is written (skipped when the producer says there is no reading)</td>
 <td><code>total: float</code>, <code>bias: str</code>, <code>components{}</code></td>
+</tr>
+<tr>
+<td><code>RegimeState</code></td>
+<td><code>sentiment.py</code></td>
+<td><code>cache:sentiment:regime</code></td>
+<td><code>ts</code>, <code>as_of</code>, <code>memberships{}</code> and <code>raw{}</code> (exactly the five regime keys, each a number), <code>confidence</code>, <code>unclear</code>, <code>label</code>, <code>committed_label</code>, <code>transition</code> (<code>{from, to, progress}</code> or <code>null</code>), <code>evidence[]</code>, <code>evidence_detail[]</code>, <code>direction</code> (-1 / 0 / +1), <code>direction_strong</code>, <code>version_info{}</code></td>
+</tr>
+<tr>
+<td><code>MomentumSnapshot</code></td>
+<td><code>sentiment.py</code></td>
+<td><code>cache:sentiment:momentum</code></td>
+<td><code>schema</code>, <code>computed_at</code>, <code>session_date</code>, <code>regime{}</code>, <code>levels</code> (exactly <code>sector</code> / <code>industry</code> / <code>stock</code>, each a list), <code>rank_history{}</code>, <code>excluded[]</code>. The nightly momentum cascade: its own view, never part of the composite</td>
+</tr>
+<tr>
+<td><code>IncomeScan</code></td>
+<td><code>options.py</code></td>
+<td><code>cache:options:income</code></td>
+<td><code>candidates[]</code> (heterogeneous rows: credit spreads and cash-secured puts in one ranked list), <code>scanned_symbols</code>, <code>vol_filtered</code>, <code>errors[]</code>, <code>warnings[]</code>, <code>ts</code></td>
+</tr>
+<tr>
+<td><code>MatrixSnapshot</code></td>
+<td><code>options.py</code></td>
+<td><code>cache:options:matrix</code></td>
+<td><code>date</code>, <code>session_date</code>, <code>ts</code>, <code>rows[]</code>, <code>premium{}</code>, <code>error</code></td>
+</tr>
+<tr>
+<td><code>NetPremiumSnapshot</code></td>
+<td><code>options.py</code></td>
+<td><code>cache:options:net_premium</code></td>
+<td><code>session_date</code>, <code>ts</code>, <code>series</code> (<code>{symbol: [[ts, call_prem, put_prem], …]}</code>), <code>error</code></td>
+</tr>
+<tr>
+<td><code>ScanFunnel</code></td>
+<td><code>options.py</code></td>
+<td><code>cache:options:scan_funnel</code></td>
+<td><code>timestamp</code>, <code>symbols{}</code></td>
+</tr>
+<tr>
+<td><code>ScalpView</code></td>
+<td><code>options.py</code></td>
+<td><code>cache:options:scalp</code></td>
+<td>see the Options service's <code>cache:options:scalp</code></td>
+</tr>
+<tr>
+<td><code>PaperAccountView</code> · <code>RescueSummary</code> · <code>PaperTradesView</code> · <code>LedgerCaps</code> · <code>PaperCreateResult</code></td>
+<td><code>options.py</code></td>
+<td>the five money-path views: <code>cache:options:paper_account</code>, <code>:rescue_summary</code>, <code>:paper_trades</code>, <code>:ledger_caps</code>, <code>:paper_create</code></td>
+<td>Small on purpose: the container shapes and the few numbers a wrong value of would be read as a real one. The service publishes the payload it validated (not <code>model_dump()</code>), so extra keys pass through. A payload that fails is <strong>not published</strong>, the last good view stays, and the failure is counted as a degrade (<code>options.contract.&lt;view&gt;</code>)</td>
 </tr>
 <tr>
 <td><code>RescueAdvisory</code></td>
 <td><code>options.py</code></td>
 <td><code>cache:options:rescue:&lt;position_id&gt;</code></td>
-<td><code>position_id</code>, <code>symbol</code>, <code>strategy</code>, <code>state</code>, <code>heat</code>, <code>mark</code>, <code>context[]</code>, <code>candidates[]</code>, <code>error</code></td>
+<td><code>position_id</code> (a paper id, a captured <code>signal_id</code>, or a slot name such as <code>adhoc</code>), <code>source</code> (<code>paper</code> / <code>captured</code>), <code>symbol</code>, <code>strategy</code>, <code>state</code> (<code>ok</code> / <code>watch</code> / <code>tested</code> / <code>critical</code>), <code>heat</code>, <code>mark</code>, <code>context[]</code>, <code>candidates[]</code>, <code>hold</code>, <code>verdict</code>, <code>priced_from_version</code>, <code>ts</code>, <code>error</code></td>
 </tr>
 <tr>
 <td><code>RescueCandidate</code></td>
 <td><code>options.py</code></td>
 <td>(embedded in <code>RescueAdvisory.candidates</code>)</td>
-<td><code>action</code>, <code>label</code>, <code>apply_kind</code> (<code>execute</code>|<code>advisory</code>), <code>gross_cash</code>, <code>commission</code>, <code>net_cash</code>, <code>new_max_loss</code>, <code>breakeven</code>, <code>short_delta</code>, <code>width</code>, <code>expiry</code>, <code>dte_after</code>, <code>est_fill_legs[]</code>, <code>rationale[]</code>, <code>context[]</code>, <code>warnings[]</code>, <code>score</code></td>
+<td><code>action</code>, <code>label</code>, <code>applies</code>, <code>apply_kind</code> (<code>execute</code>|<code>advisory</code>), <code>gross_cash</code>, <code>commission</code>, <code>net_cash</code>, <code>realized_pnl</code>, <code>new_max_loss</code>, <code>new_breakeven</code>, <code>new_short_delta</code>, <code>new_width</code>, <code>new_expiry</code>, <code>dte_after</code>, <code>est_fill_legs[]</code>, <code>rationale[]</code>, <code>context[]</code>, <code>warnings[]</code>, <code>score</code>, <code>outcome</code> (the whole trade after this choice, or <code>null</code>)</td>
+</tr>
+<tr>
+<td><code>RescueLeg</code> · <code>RescueMark</code></td>
+<td><code>options.py</code></td>
+<td>(embedded in <code>RescueCandidate.est_fill_legs</code> and <code>RescueAdvisory.mark</code>)</td>
+<td>one estimated fill leg; the position's current mark</td>
 </tr>
 </tbody>
 </table>
@@ -1130,16 +1317,33 @@ function that raises is counted in <code>degrades</code> and leaves the body as 
 <p>Each command stream has a thread of its own for its blocking read and its
 handler; scheduled work shares a pool of <code>[pool] workers</code> threads
 (<code>config/services.toml</code>). On <code>cmd:options</code> the long, self-contained commands
-(<code>rescan</code>, <code>swing_scan</code>, <code>gamma_analyze</code>, <code>gamma_explain</code>, <code>gamma_history</code>,
-<code>calc_rate</code>, <code>dossier</code>, <code>x_post</code>, <code>x_post_report</code>, <code>scalp_refresh</code>) run on a second, serial
-<strong>slow lane</strong>, so a paper, reprice or rescue command never waits behind one.</p>
+(<code>handlers.SLOW_LANE</code>: <code>rescan</code>, <code>swing_scan</code>, <code>gamma_analyze</code>, <code>gamma_explain</code>,
+<code>gamma_history</code>, <code>calc_rate</code>, <code>dossier</code>, <code>x_post</code>, <code>x_post_report</code>,
+<code>scalp_refresh</code>, <code>scalp_prob_refit</code>, <code>model_health_rebuild</code>, <code>trade_review</code>) run
+on a second, serial <strong>slow lane</strong>, so a paper, reprice or rescue command never
+waits behind one. Nothing that changes a paper book is on it. <code>cmd:xfeed</code> has a
+slow lane too (its three account commands).</p>
 <p>The consumer drops a command older than <code>[age] replay_max_sec</code> (900 s) unless the
-service lists it as safe to run late; the options service also refuses fourteen
-side-effect commands older than <code>side_effect_max_sec</code> (180 s). A dropped
-<code>paper_create</code> or <code>x_post</code> is answered on its result view.</p>
+service lists it as safe to run late (<code>make_app(late_ok=...)</code>; the options
+service's <code>SAFE_LATE</code> is <code>refresh_paper</code>, <code>paper_reload</code>, <code>captured_reload</code> and
+<code>calibration_refresh</code>, which only re-read a local store). The options dispatcher
+also refuses its replay-guarded commands (<code>handlers._REPLAY_GUARDED</code>) once they
+are older than <code>side_effect_max_sec</code> (180 s): <code>rescue_apply</code>, <code>gamma_analyze</code>,
+<code>calc_rate</code>, <code>dossier</code>, <code>trade_review</code>, <code>x_post</code>, <code>x_post_report</code>,
+<code>scalp_refresh</code>, <code>scalp_prob_refit</code>, <code>paper_reset</code>, <code>paper_close</code>,
+<code>paper_delete</code>, <code>paper_delete_closed</code>, <code>captured_close</code>, <code>set_autoclose</code> and
+<code>set_manual_paper_lifecycle</code>. <code>paper_create</code> and <code>income_open</code> keep a check of
+their own on the same 180 s, because they answer the page with a <code>stale</code>
+outcome. A dropped <code>paper_create</code> or <code>x_post</code> is answered on its result view
+(<code>make_app(on_dropped=...)</code>). A command whose handler raises is dead-lettered
+(reason <code>handler raised</code>) and acked; it is never retried.</p>
 <h2 id="sentiment-service-8210">Sentiment service — :8210</h2>
 <p><strong>Entry:</strong> <code>services/sentiment_svc/app.py</code>. <strong>Scheduler:</strong> full refresh at startup,
-composite-only every 120 s, trend recompute gated to 15 min, rotation at startup.
+composite-only every 120 s in the regular session (at most once per 15 minutes
+outside it), trend recompute gated to 15 min, the blended regime every 5 minutes,
+the Bull / Bear Map's day moves and the streamed order flow every 30 s (the map
+every 5 minutes while the market is closed), rotation at startup, and the momentum
+cascade once a night (<code>config/sessions.toml [slots.momentum]</code>).
 After the session close (<code>config/sentiment.toml [after_close] hold</code>, on by
 default) the composite view is republished unchanged with <code>held: true</code> until
 the next trading day's pre-market start (03:00 Central), and the trend is not recomputed
@@ -1163,6 +1367,16 @@ outside the session.</p>
 <td><code>refresh_rotation</code></td>
 <td>—</td>
 <td>Rotation assessment + S&amp;P weights + risk threshold.</td>
+</tr>
+<tr>
+<td><code>refresh_momentum</code></td>
+<td>—</td>
+<td>The Momentum page's manual button: a forced run of the momentum cascade (a multi-minute job), then <code>cache:sentiment:momentum</code>. One run at a time.</td>
+</tr>
+<tr>
+<td><code>refresh_bullbear</code></td>
+<td>—</td>
+<td>Republishes <code>cache:sentiment:bullbear</code> now: the stored momentum tree with live day moves.</td>
 </tr>
 </tbody>
 </table>
@@ -1196,15 +1410,59 @@ outside the session.</p>
 <td>—</td>
 <td><code>{assessment, weights, risk_threshold, error}</code></td>
 </tr>
+<tr>
+<td><code>cache:sentiment:intraday_history</code></td>
+<td>—</td>
+<td><code>{points[]}</code>: the composite's intraday samples, recorded in the regular session</td>
+</tr>
+<tr>
+<td><code>cache:sentiment:regime</code></td>
+<td><code>events:sentiment:regime</code></td>
+<td>The <code>RegimeState</code> contract: the blended five-regime read. <code>skip_unchanged</code></td>
+</tr>
+<tr>
+<td><code>cache:sentiment:regime_history</code></td>
+<td>—</td>
+<td><code>{points[]}</code>: the regime's samples</td>
+</tr>
+<tr>
+<td><code>cache:sentiment:momentum</code></td>
+<td>—</td>
+<td>The <code>MomentumSnapshot</code> contract. A payload that fails it is not published and the last good one stays</td>
+</tr>
+<tr>
+<td><code>cache:sentiment:bullbear</code></td>
+<td>—</td>
+<td>The Bull / Bear Map: the nightly momentum tree plus live day moves. <code>skip_unchanged</code>; <code>quoted_at</code> is when the moves last changed</td>
+</tr>
+<tr>
+<td><code>cache:sentiment:order_flow</code></td>
+<td>—</td>
+<td><code>{&lt;symbol&gt;: {aggressor_ratio, n, ...}, ...}</code>: the streamed aggressor ratio, an input to the market-state classifier. No page reads it</td>
+</tr>
 </tbody>
 </table>
 <h2 id="options-service-8211">Options service — :8211</h2>
-<p><strong>Entry:</strong> <code>services/options_svc/app.py</code>. <strong>Scheduler:</strong> auto-scan (15-min slots,
-08:00–15:15 CT), GEX collection (1-min slots, 08:00–15:20 CT; from 06:30 for
-ETH-eligible symbols), Paper Portfolio entry + manage (hourly at the top of the
-hour, 09:00–14:00 CT, no 15:00 run — also refreshes the Paper Ledger), captured-signal auto-manage (5-min
-slots, 08:00–15:15 CT, when auto-close is on), header tick (each 30 s,
-skip-unchanged), the Opening Scalp's morning call (08:36 CT, <code>[slots.scalp]</code>), its 15-minute
+<p><strong>Entry:</strong> <code>services/options_svc/app.py</code>. Besides <code>cmd:options</code> it reads six more
+streams, each on a loop and consumer group of its own (<code>make_app(extra_consumers=...)</code>):
+<code>cmd:live_order</code> (below) and the public site's five (<em>Public request streams</em>,
+below). <strong>Scheduler:</strong> auto-scan (15-min slots,
+08:00–15:15 CT, each started <code>[windows.scan] offset_min</code> = 2 minutes after the
+quarter hour), GEX collection (1-min slots, 08:00–15:20 CT; from 06:30 for
+ETH-eligible symbols; <code>/ES</code> and <code>/NQ</code> on the Globex week when <code>[futures] gamma</code>
+is on), Paper Account entry + manage (hourly at the top of the
+hour, 09:00–14:00 CT, no 15:00 run — also refreshes the Paper Ledger), the paper
+books' settle-only pass just after the close (<code>[slots.paper_settle]</code>, 15:05 CT,
+moved with a half day's close), captured-signal auto-manage (5-min
+slots, 08:00–15:15 CT, when auto-close is on), the tracked structures' cycle
+(every 15 minutes in session), the periodic tick (every tick in market hours,
+every 5 minutes outside them: the Opportunity Board's spot overlay,
+<code>handlers.refresh_matrix_spots</code>, and <code>publish_gex_status</code>, both
+skip-unchanged), the once-a-day income scan (<code>[slots.income]</code>), the scheduled
+Dealer Positioning briefings (<code>[slots.analyze]</code>: premarket, open, midday, close;
+each a Claude call), the trade idea slots (<code>[slots.trade_idea]</code>) with the
+self-managed rows' 5-minute marks, the daily 0-DTE condor (<code>[slots.daily_condor]</code>),
+the nightly calibration and Model Health, the Opening Scalp's morning call (08:36 CT, <code>[slots.scalp]</code>), its 15-minute
 calls (08:51, 09:06 ... 13:51 CT, <code>[intraday]</code>) and its nightly pass (16:20 CT,
 <code>[slots.scalp_bars]</code>: bar top-up, study rebuild, grading, intraday grading, the scorecard
 republished into <code>cache:options:scalp</code>, then the intraday study rebuild) and its weekly refit
@@ -1604,9 +1862,19 @@ z
 <td><code>cache:options:scan</code></td>
 </tr>
 <tr>
+<td><code>calibration_refresh</code></td>
+<td>—</td>
+<td><code>cache:options:calibration</code> — rebuilds the realized-outcome calibration from <code>signals.db</code>. Also run by the scheduler at start and nightly; a command as well so it can be filled where schedulers are off. Safe to run late</td>
+</tr>
+<tr>
 <td><code>swing_scan</code></td>
 <td><code>{symbol, dte_min, dte_max, put_d_min, put_d_max, call_d_min, call_d_max, min_cr_fraction, expiry_choice?}</code> — <code>dte_max: null</code> is <strong>no upper limit</strong> (every listed expiry). A MISSING key takes the handler default, each on its own, and the defaults are the Strategy Finder's untouched scan: <code>dte_min</code> 0, <code>dte_max</code> null (no limit, so a large chain answers with the choices), the Balanced bands ±0.10–0.20, <code>min_cr_fraction</code> 0.10, every group. The page always sends every key but <code>families</code>. Every listed expiry in the range is built, a report is flagged rather than dropped, and the best 25 rows of each <code>type</code> are kept. <strong>A large range asks first:</strong> more than 30 listed expirations inside <code>dte_min</code>..<code>dte_max</code> (counted on Schwab's <code>daysToExpiration</code>) and no <code>expiry_choice</code>, and the answer is the choices — no chain is fetched. <code>expiry_choice</code> is one of <code>next_30</code> (DTE ≤ 30) · <code>next_90</code> (DTE ≤ 90) · <code>monthly</code> (Schwab <code>expirationType</code> <code>S</code> only) · <code>all</code>, and builds only those expirations; it is <strong>ignored</strong> on a range of 30 or fewer (the whole range is scanned); an unknown key is refused and answers with <code>error</code> set. The Income Window never asks. Measured live, whole chain: NVDA 13.5 s, SPY 26–27 s, <code>$SPX</code> 40.1 s</td>
 <td><code>cache:options:swing</code> — <code>{signals[], view, filtered_out, vol_filtered, not_shown, spot, chain_missing, no_expiries_in_range, expiries_failed, needs_choice, expiration_count, expirations_scanned, choices, expiry_choice, symbol, params, error?}</code>. Published for <strong>every</strong> request: a scan that raises still answers, with <code>signals: []</code> and <code>error</code> = the exception's class name (test it for truthiness). <code>spot</code> is <code>null</code> when no price was read, never 0; <code>expiries_failed</code> is <code>null</code> when the expiration list was unavailable (not counted, which is not zero), and on a choice counts only the <strong>chosen</strong> expirations that failed. <code>needs_choice: true</code> marks the chooser answer (<code>signals: []</code>, <code>expiries_failed</code> 0). <code>expiration_count</code> is the in-range count (<code>null</code> with no expiration list). <code>choices</code> (a large range only, else <code>null</code>) is <code>[{key, label, count, est_seconds}]</code> in the order above, <code>est_seconds</code> = <code>count × 0.75</code> rounded half up; a count of 0 is still listed. <code>expiry_choice</code> is the key applied and <code>expirations_scanned</code> how many it kept — both <code>null</code> unless a choice was applied. The IV analysis and expected move stay the whole chain's under any choice. Each row carries <code>earnings_status</code>, and a row open through a report adds <code>spans_earnings: true</code> + <code>earnings_date</code></td>
+</tr>
+<tr>
+<td><code>income_open</code></td>
+<td><code>{row, qty}</code> — opens one Income Window candidate (a cash-secured put or a covered call) into the Paper <strong>Account</strong>, not the Ledger. A command older than 180 s is answered <code>stale</code></td>
+<td><code>cache:options:income_open</code> (TTL 600 s), written on <strong>every</strong> outcome, a refusal included; <code>cache:options:paper_account</code> on a successful open only</td>
 </tr>
 <tr>
 <td><code>refresh_paper</code></td>
@@ -1650,7 +1918,7 @@ z
 </tr>
 <tr>
 <td><code>paper_delete_closed</code></td>
-<td>— (deletes every CLOSED / EXPIRED row <strong>except trade-idea rows</strong>, which are the weekly review's evidence; <code>paper_delete</code> of a single idea row still removes it)</td>
+<td>— (deletes every CLOSED / EXPIRED row <strong>except the self-managed rows</strong>: a trade idea, the daily condor, a shadow idea or a vetted idea, by <code>source</code>. Those are evidence, so a closed one is stamped <code>cleared_at</code> and kept, and the Ledger's list hides it; <code>paper_delete</code> of a single such row still removes it). Replay-guarded</td>
 <td><code>cache:options:paper_trades</code></td>
 </tr>
 <tr>
@@ -1674,6 +1942,11 @@ z
 <td><code>cache:options:scalp</code> — runs the Opening Scalp's <code>scalp_call.run</code> now: before the 08:36 CT call time or on a closed day it republishes the last call under a <code>waiting</code> / <code>closed</code> state and fetches nothing. A call already published today is reused whole, so it only fills in a symbol with none, and no new call is built after entry + <code>time_stop_min</code> (09:35 CT). It then runs <code>scalp_intraday_call.run_slot</code> for the 15-minute slot whose window is open (<code>current_slot()</code>): inside a slot's window (its time up to <code>[intraday] grace_min</code>, 5 min) it fills only the symbols that slot has not frozen; outside every window it republishes the slots already published today and makes <strong>no call</strong>, so no <code>entry_ts</code> falls between slots. Replay-guarded and on the slow lane (it can fetch bars and three chains, about 30 Schwab calls, and a slot adds about 26 more)</td>
 </tr>
 <tr>
+<td><code>model_health_rebuild</code></td>
+<td>—</td>
+<td><code>cache:options:model_health</code> and the dated report — Model Health's Recompute button: scores the stated chances against their outcomes now, as the nightly step does, whatever <code>[model_health] enabled</code> says. Slow lane; not replay-guarded (a replay republishes the same view and bumps no version)</td>
+</tr>
+<tr>
 <td><code>scalp_prob_refit</code></td>
 <td>—</td>
 <td>none published: fits the Opening Scalp's eight chance-of-target models (the 08:36 call and the 15-minute calls, each x four trades) from the stored history, walk-forward checks each and stores them in <code>scalp.db</code> <code>prob_models</code> under a <strong>new version</strong> (<code>scalp_prob_fit.refit</code>; older versions are never touched). The next call reads the new weights; no published call changes. Logs the version, the rows read per kind and the seconds. A failure stores nothing and is counted as a degrade (<code>options.scalp_prob</code>). The Saturday 08:00 CT scheduler slot runs the same refit. Replay-guarded (a replay would store another version for nothing) and on the slow lane</td>
@@ -1694,6 +1967,16 @@ z
 <td><code>cache:options:captured</code></td>
 </tr>
 <tr>
+<td><code>set_autoclose</code></td>
+<td><code>{enabled}</code> (default true) — the Settings switch for the scheduled captured-signal auto-manage cycle; also saved to disk. Replay-guarded</td>
+<td><code>cache:options:autoclose_enabled</code></td>
+</tr>
+<tr>
+<td><code>set_manual_paper_lifecycle</code></td>
+<td><code>{enabled}</code> (default false) — the Settings switch for the Paper Account's opt-in break-even lifecycle; also saved to disk. Replay-guarded</td>
+<td><code>cache:options:manual_paper_lifecycle</code></td>
+</tr>
+<tr>
 <td><code>gamma_refresh</code></td>
 <td><code>{symbol}</code></td>
 <td><code>cache:options:gamma</code> + <code>cache:options:gamma_hist_{view}</code></td>
@@ -1705,8 +1988,13 @@ z
 </tr>
 <tr>
 <td><code>gamma_analyze</code></td>
-<td>—</td>
-<td><code>cache:options:gamma_analyze</code></td>
+<td>— (a paid Claude call; replay-guarded)</td>
+<td><code>cache:options:gamma_analyze</code>; the briefing is also stored to history under an <code>adhoc-HHMM</code> slot and <code>cache:options:gamma_briefings</code> republished</td>
+</tr>
+<tr>
+<td><code>gamma_history</code></td>
+<td><code>{date, slot?}</code> — rebuilds the briefing history report for that day (one slot, or all of them) from the stored briefings; no Claude call</td>
+<td><code>cache:options:gamma_history</code> (the HTML)</td>
 </tr>
 <tr>
 <td><code>sim_fetch</code></td>
@@ -1744,14 +2032,24 @@ z
 <td><code>cache:options:calc_result</code></td>
 </tr>
 <tr>
+<td><code>calc_iv</code></td>
+<td><code>{spot, strike, option_type, mark, expiry, rate?}</code> — implies the volatility from an option's mark at the intraday time to expiry</td>
+<td><code>cache:options:calc_iv</code></td>
+</tr>
+<tr>
 <td><code>calc_rate</code></td>
 <td>(a command older than 180 s is dropped, as for <code>dossier</code>) <code>{request_id, symbol, structure, legs[]}</code> — <code>legs</code> in the Calculator's shape (<code>option_type</code>, <code>side</code>, <code>strike</code>, <code>expiry</code>, <code>qty</code>, <code>premium</code>); <code>structure</code> a Calculator template code or <code>"CUSTOM"</code>. Grades against <code>cache:options:calc_chain</code> (no chain fetch) with the Strategy Finder's <code>score_all</code> and <code>stamp_candidate</code>, without the quality cut or the volatility drop. Replay-guarded</td>
 <td><code>cache:options:calc_rating</code> — <code>{request_id, symbol, legs, row, error}</code>: <code>row</code> is a Strategy Finder candidate plus <code>grade</code>, <code>composite_score</code>, the checklist stamps, <code>vol_gate_blocks</code> and <code>structure_known</code>; <code>error</code> is a sentence when <code>row</code> is None (no chain, another symbol's chain, a contract the chain lacks, a failure). Always written, so a request is never left unanswered</td>
 </tr>
 <tr>
 <td><code>expected_move</code></td>
-<td><code>{symbol, expiry, legs[], lookback}</code></td>
+<td><code>{symbol, expiry, legs[], lookback}</code> (<code>lookback</code> defaults to <code>auto</code>)</td>
 <td><code>cache:options:expected_move</code></td>
+</tr>
+<tr>
+<td><code>em_chain</code></td>
+<td><code>{symbol}</code> (default <code>SPY</code>)</td>
+<td><code>cache:options:em_chain</code> — the expirations and strike ladders behind the Expected Move page's dropdowns</td>
 </tr>
 <tr>
 <td><code>dossier</code></td>
@@ -1760,18 +2058,28 @@ z
 </tr>
 <tr>
 <td><code>rescue</code></td>
-<td><code>{position_id}</code></td>
-<td><code>cache:options:rescue:&lt;position_id&gt;</code></td>
+<td><code>{position_id, source?}</code> — <code>source</code> is <code>paper</code> (default; the id is the paper position's integer id) or <code>captured</code> (a captured <code>signal_id</code>, advisory only)</td>
+<td><code>cache:options:rescue:&lt;position_id&gt;</code> (TTL 6 h)</td>
+</tr>
+<tr>
+<td><code>rescue_adhoc</code></td>
+<td><code>{spec, slot?}</code> — the same ranked advisory for a trade the paper book does not hold, described by <code>spec</code>; advisory only, never an Apply. <code>slot</code> is <code>adhoc</code> (the Rescue page's form, the default) or <code>portfolio</code> (the Portfolio page's Rescue button); any other value is answered on <code>adhoc</code></td>
+<td><code>cache:options:rescue:&lt;slot&gt;</code></td>
+</tr>
+<tr>
+<td><code>trade_review</code></td>
+<td><code>{spec, request_id}</code> — the Portfolio page's Review: the rescue menu, the gain-side moves, the symbol's dossier and headlines and the market regime, then ONE Claude call whose figures are checked against the app's facts (a reply that writes a figure of its own is withheld). Nothing is sent to Schwab. Replay-guarded, slow lane. Off while <code>config/portfolio.toml</code> review is disabled (answered <code>ok: false</code>)</td>
+<td><code>cache:options:trade_review</code> — one answer at a time; match <code>request_id</code></td>
 </tr>
 <tr>
 <td><code>rescue_apply</code></td>
-<td><code>{position_id, candidate}</code> — the service applies <strong>its own</strong> candidate from the menu it published for the position, found by the echoed candidate's action and contracts; the echo's prices, cash and risk are ignored. No menu, or no matching row, applies nothing</td>
+<td><code>{position_id, candidate}</code> — replay-guarded; the service applies <strong>its own</strong> candidate from the menu it published for the position, found by the echoed candidate's action and contracts; the echo's prices, cash and risk are ignored. No menu, or no matching row, applies nothing</td>
 <td><code>cache:options:rescue:&lt;position_id&gt;</code></td>
 </tr>
 </tbody>
 </table>
-<p><strong>Scheduled (not command-driven):</strong> <code>rescan</code> (auto-scan window), <code>refresh_header</code>
-(per tick, skip-unchanged), <code>collect_gex_snapshots</code> + <code>publish_gex_status</code> +
+<p><strong>Scheduled (not command-driven):</strong> <code>rescan</code> (auto-scan window), <code>refresh_matrix_spots</code>
+(the periodic tick, skip-unchanged), <code>collect_gex_snapshots</code> + <code>publish_gex_status</code> +
 <code>publish_gamma_symbols</code> (GEX window), <code>run_manage_and_refresh</code> (paper-manage window).
 The paper-manage cycle also overlays <code>rescue_state</code> / <code>heat</code> onto
 <code>cache:options:paper_account</code> and publishes <code>cache:options:rescue_summary</code> (tested +
@@ -1924,9 +2232,10 @@ version and fires no event), under a lock, at the end of every <code>refresh_pap
 <code>paper_delete</code>, <code>paper_delete_closed</code>; not <code>paper_analyze</code>, which publishes only
 <code>cache:options:paper_analyze</code>) and the paper-manage cycle — even when that view's
 own publish raises, and once at service start. A failure is a degrade
-(<code>options.ledger_caps</code>), never a raise. No TTL. <strong>Trade-idea rows are not in it</strong>: they
-are left out of <code>open</code> and out of <code>realized_pnl</code> (so out of <code>equity</code>), because they
-are not held to the caps.</p>
+(<code>options.ledger_caps</code>), never a raise. No TTL. <strong>Self-managed rows are not in it</strong>
+(<code>idea_ledger.SELF_MANAGED_SOURCES</code>: <code>trade_idea</code>, <code>daily_condor</code>, <code>idea_shadow</code>,
+<code>idea_vetted</code>): they are left out of <code>open</code> and out of <code>realized_pnl</code> (so out of
+<code>equity</code>), because they are not held to the caps.</p>
 <p><strong>Trade-idea rows on <code>cache:options:paper_trades</code>.</strong> The trade idea
 (<code>handlers.run_trade_idea</code>) books each posted idea as an ordinary row of <code>trades.db</code>
 with <code>source = "trade_idea"</code> (the only marker; <code>notes</code> reads "Trade idea") through
@@ -1939,7 +2248,14 @@ until a mark goes negative; a settlement or a hand close lowers it too), <code>e
 <code>MANUAL</code>), <code>exit_debit</code> and <code>exit_debit_total</code>. An OPEN idea row's <code>unrealized_pnl</code> is
 <code>last_mark_pnl x quantity</code> at any hour. The 5-minute cycle (<code>scheduler.idea_marks_due</code> →
 <code>handlers.run_idea_marks_and_publish</code>, gated by <code>[idea_trades] mark_interval_min</code>)
-republishes the view without a chain reprice, and a mark appends no <code>trade_events</code> row.</p>
+republishes the view without a chain reprice, and a mark appends no <code>trade_events</code> row.
+Three more sources book and are followed the same way, and are told apart by
+<code>source</code> alone: <code>daily_condor</code> (the 0-DTE iron condor booked at 08:45 CT by
+<code>daily_condor.py</code>), <code>idea_shadow</code> (booked after a scan by <code>idea_shadow.py</code>, never
+posted) and <code>idea_vetted</code> (booked after each hourly idea by <code>idea_vetted.py</code>, only
+when its pick differs from the hourly's, never posted). A reader that means "any
+row the app manages itself" tests <code>idea_ledger.is_self_managed</code>; <code>is_idea</code> is the
+narrower "a posted idea".</p>
 <p><strong><code>cache:options:scalp</code></strong> — the Opening Scalp page's
 only view. Validated on write by <code>shared.contracts.options.ScalpView</code>; one that fails is
 not published and is counted as a degrade (<code>options.scalp_view</code>). Published at 08:36 CT,
@@ -1978,7 +2294,9 @@ next_call, intraday}</code>. <code>intraday</code> is the 15-minute calls' secti
   are <code>{days, wins, rate, p_base}</code> (<code>rate</code> and <code>p_base</code> are <code>null</code> with no days);
   <code>roles</code> is keyed by role, each <code>{n, win, loss, timeout, win_rate, chain_n,
   chain_win_rate}</code>. A win is the model's result; the chain's is beside it.</p>
-<p><code>symbols</code> is keyed by the symbol (<code>$SPX</code>, <code>SPY</code>, <code>QQQ</code>). An entry:</p>
+<p><code>symbols</code> is keyed by the symbol (<code>config/scalp.toml [universe] symbols</code>: <code>$SPX</code>, <code>SPY</code>,
+<code>QQQ</code>, <code>/ES</code>, <code>/NQ</code>; a future is called on its own 0-DTE options, whose chain the proxy
+serves from tastytrade, so it has a call only while that feed is running). An entry:</p>
 <table>
 <thead>
 <tr>
@@ -2387,12 +2705,95 @@ no time or is older than <code>max_command_age_sec</code> (30).</p>
 service on each send (<code>[[accounts]]</code> in the operator's <code>config/local/live_orders.toml</code>), and
 Schwab's answers pass through <code>live_order.scrub</code> first. The public Redis user can read
 <code>cache:*</code>, so this is the rule, not a courtesy; no public module reads these keys.</p>
+<p><strong>The opening order goes alone</strong> (<code>attach_exits = false</code>, the shipped value): no target
+and no stop ride on it. A fill watch (<code>live_order_handlers.watch_fills</code>, a thread of its
+own started by the scheduler) reads each sent order every <code>[fills] poll_sec</code> (5) until
+Schwab says it is done; every read is a read, and nothing is sent. On a fill it records
+the net fill price per unit (<code>live_order.fill_price</code>, worked out from the executions),
+publishes <strong><code>cache:live_order:fills</code></strong> and asks the Portfolio service to rebuild
+(<code>cmd:portfolio</code> <code>refresh</code>). The view is <code>{checked_at, fills: [...]}</code>, every ticket
+filled since midnight Central, newest first; a fill is <code>{ticket_id, alias, symbol,
+structure, contracts, debit, limit, fill_price, fill_source, filled_at, filled_epoch,
+legs}</code>. <code>fill_source</code> is <code>fill</code> or, when the executions could not be read, <code>limit</code>
+(the order's own limit price); <code>legs</code> is <code>null</code> for a ticket stored before the legs
+were kept. The Portfolio page and the "Order filled" banner write the ThinkorSwim
+exit orders from it, priced off the fill: text for the operator to paste, never an
+order the app places.</p>
 <p><strong>Store:</strong> <code>services/options_svc/data/live_orders.db</code> (<code>tickets</code>), kept and backed up: it is
 the record of what was sent.</p>
+<h3 id="public-request-streams">Public request streams</h3>
+<p>The public site (<code>webgui/live_main.py</code>, <code>live.neuralstrike.co</code>) is read-only but for
+five streams, each XADD-only for its Redis user and each read by <code>options_svc</code> on a
+loop of its own, so a visitor's request never queues with the owner's commands on
+<code>cmd:options</code> or with another public tool's. The request builders, validators, key
+helpers and config loaders are in <code>shared/public_scan.py</code>, <code>public_rescue.py</code>,
+<code>public_tools.py</code> and <code>public_gamma.py</code>; <code>webgui/bus_client.py</code> holds the only
+writers (<code>request_public_scan</code>, <code>request_public_ladder</code>, <code>request_public_rescue</code>,
+<code>request_public_tool</code>, <code>request_public_math</code>, <code>request_public_gamma</code>).</p>
+<table>
+<thead>
+<tr>
+<th>Stream</th>
+<th>Command <code>type</code></th>
+<th>Handler</th>
+<th>Answers on</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>cmd:finder_public</code></td>
+<td><code>public_scan</code> <code>{symbol}</code></td>
+<td><code>finder_public.handle</code> — one Strategy Finder scan with the pinned public filters</td>
+<td><code>cache:options:swing_pub:&lt;SYMBOL&gt;</code> (a result is written only by a scan that ran); every outcome per symbol in <code>cache:options:finder_public_status</code></td>
+</tr>
+<tr>
+<td><code>cmd:rescue_public</code></td>
+<td><code>public_rescue_ladder</code> <code>{symbol, expiry?}</code> · <code>public_rescue</code> <code>{spec}</code></td>
+<td><code>rescue_public.handle</code> — the strikes list, and the private form's own advisory (never an Apply)</td>
+<td><code>cache:options:pub_chain:&lt;SYMBOL&gt;</code> (the ONE public chain per symbol, shared with the Calculator and Simulator); <code>cache:options:rescue_pub:&lt;hash of the trade&gt;</code>; each request's outcome at <code>cache:options:rescue_pub_answer:&lt;request key&gt;</code>; counts only in <code>cache:options:rescue_public_status</code></td>
+</tr>
+<tr>
+<td><code>cmd:tools_public</code></td>
+<td><code>public_tool</code>, kind <code>chain</code> · <code>expiry</code> · <code>rate</code> · <code>sim_snapshot</code> · <code>sim_expiry</code> · <code>em</code></td>
+<td><code>tools_public.handle_tools</code> — the requests that spend Schwab calls</td>
+<td><code>cache:options:tools_pub:&lt;request key&gt;</code> and <code>cache:options:tools_pub_answer:&lt;request key&gt;</code>; <code>cache:options:tools_public_status</code></td>
+</tr>
+<tr>
+<td><code>cmd:tools_public_math</code></td>
+<td><code>public_math</code>, kind <code>price</code> · <code>iv</code> · <code>sweep</code></td>
+<td><code>tools_public.handle_math</code> — pure pricing over data already held</td>
+<td>the same two key families</td>
+</tr>
+<tr>
+<td><code>cmd:gamma_public</code></td>
+<td><code>gamma_public</code> <code>{symbol}</code></td>
+<td><code>gamma_public.handle</code> — leases the symbol into the hot set the one-minute GEX branch publishes; it spends no Schwab call itself</td>
+<td><code>cache:options:gamma_pub:&lt;SYMBOL&gt;</code> and <code>cache:options:gamma_pub_hist_&lt;SYMBOL&gt;_&lt;view&gt;</code> from the next tick (a TTL on a visitor-picked symbol; <code>$SPX</code>, <code>SPY</code> and <code>QQQ</code> are always published); <code>cache:options:gamma_public_status</code>; the dropdown's list is <code>cache:options:gamma_pub_symbols</code></td>
+</tr>
+</tbody>
+</table>
+<p>Every request ends in exactly one outcome from the module's <code>OUTCOMES</code>, and the
+refusals are decided before any Schwab call, in a fixed order: <code>invalid</code> (the shared
+validator, the ticker allow-list), <code>expired</code> (older than <code>max_wait_sec</code>, or stamped
+in the future; this is also the replay guard for a new consumer group), <code>cached</code>,
+<code>duplicate</code>, <code>closed</code> (outside the tool's <code>[windows.*_public]</code> in
+<code>config/sessions.toml</code>) and <code>budget</code>. The Rescue form, the Calculator, the Simulator
+and Expected Move share ONE daily Schwab budget, counted in
+<code>cache:options:public_budget</code> (<code>public_budget.spend</code>); the Finder has its own
+(<code>daily_budget</code>). A result key is a hash of the clean request, so two visitors
+making the same request share one run, and no list of visitors' trades is kept.</p>
+<p>⚠ A figure read off a contract's own quote is published only while
+<code>public_scan.show_leg_quotes()</code> is on: the public chain carries expirations and
+strikes always, and bid, ask and mark only then.</p>
 <h2 id="portfolio-service-8212">Portfolio service — :8212</h2>
-<p><strong>Entry:</strong> <code>services/portfolio_svc/app.py</code>. <strong>Scheduler:</strong> initial rebuild + SSE
-quote-stream worker; throttled publish ≤ every 2 s while ticks pending; full rebuild
-every 10 min or on a queued refresh.</p>
+<p><strong>Entry:</strong> <code>services/portfolio_svc/app.py</code>. <strong>Scheduler:</strong> initial rebuild, then two
+SSE stream workers (stocks on the proxy's <code>/stream/quotes</code>, the option legs' marks on
+<code>/stream/options</code>); throttled publish ≤ every 2 s while ticks are pending; a full
+rebuild (the positions read again from Schwab) every <code>config/portfolio.toml [refresh]
+positions_sec</code> (120) in the regular session and every <code>offhours_sec</code> outside it, or
+at once on a queued refresh. The streams restart only when a position opened or
+closed. The same loop runs the trade monitor's stop notices (<code>stop_alerts.py</code>) and
+digest (<code>digest.py</code>).</p>
 <p><strong>Commands (<code>cmd:portfolio</code>):</strong></p>
 <table>
 <thead>
@@ -2406,7 +2807,7 @@ every 10 min or on a queued refresh.</p>
 <tr>
 <td><code>refresh</code></td>
 <td>—</td>
-<td>Sets <code>state.rebuild_requested</code>; the scheduler performs the rebuild and restarts the stream.</td>
+<td>Sets <code>state.rebuild_requested</code>; the scheduler performs the rebuild at once. Sent by the page's Refresh button and by <code>options_svc</code> when a live order fills.</td>
 </tr>
 </tbody>
 </table>
@@ -2414,10 +2815,14 @@ every 10 min or on a queued refresh.</p>
 the <code>PortfolioModel</code> contract.</p>
 <h2 id="trade-service-8213">Trade service — :8213</h2>
 <p><strong>Entry:</strong> <code>services/trade_svc/app.py</code>. <strong>Scheduler:</strong> <code>services/trade_svc/scheduler.py</code>,
-one job — the watchlist dividend pull (<code>dividends.refresh</code>), once a trading day at or
+three daily jobs. The dividend pull (<code>dividends.refresh</code>: the watchlist plus the
+stocks under the open option trades), once a trading day at or
 after <code>[calendar.dividends] refresh_at</code> (06:40 CT) in <code>config/news.toml</code>, one proxy
 <code>/quotes</code> passthrough call per followed symbol, into <code>services/trade_svc/data/dividends.db</code>
-(<code>shared/dividends.py</code>). Gated by the environment's <code>schedulers</code> flag.</p>
+(<code>shared/dividends.py</code>). The earnings-calendar pull (<code>earnings_step</code>), the calendar
+every earnings gate reads. And the Rank Board rebuild, then the model book, before
+the open on trading days (<code>board_step</code>, <code>config/swing_model.toml [board]</code>). Gated by
+the environment's <code>schedulers</code> flag.</p>
 <p><strong>Commands (<code>cmd:trade</code>):</strong></p>
 <table>
 <thead>
@@ -2432,6 +2837,26 @@ after <code>[calendar.dividends] refresh_at</code> (06:40 CT) in <code>config/ne
 <td><code>analyze</code></td>
 <td><code>{symbol}</code></td>
 <td>MTF technical + fundamental analysis, plus the <strong>validated swing model</strong> verdict (Position) and the Investor verdict → <code>cache:trade:analysis</code>.</td>
+</tr>
+<tr>
+<td><code>deepdive</code></td>
+<td><code>{symbol}</code></td>
+<td>Runs the EquityDeepDive quant report for the symbol → <code>cache:trade:deepdive</code> (<code>{html, symbol, ts}</code>), which the webgui serves raw at <code>/trade/deepdive</code>.</td>
+</tr>
+<tr>
+<td><code>deepdive_query</code></td>
+<td><code>{symbol}</code></td>
+<td>Builds the chat-prompt query for the symbol → <code>cache:trade:deepdive_query</code> (markdown, served in a copyable page).</td>
+</tr>
+<tr>
+<td><code>rank_board</code></td>
+<td>none</td>
+<td>Rebuilds the ranked cross-section from the day's universe snapshot → <code>cache:trade:rank_board</code> (<code>RankBoard</code>, <code>skip_unchanged</code>). The scheduler runs the same rebuild before the open.</td>
+</tr>
+<tr>
+<td><code>model_book</code></td>
+<td>none</td>
+<td>Ticks the swing model's own paper book and publishes it → <code>cache:trade:model_book</code> (<code>ModelBook</code>, <code>skip_unchanged</code>). Paper only, the underlying, isolated from the other paper books.</td>
 </tr>
 <tr>
 <td><code>dividends_refresh</code></td>
@@ -2454,6 +2879,21 @@ after <code>[calendar.dividends] refresh_at</code> (06:40 CT) in <code>config/ne
 <td><code>cache:trade:analysis</code></td>
 <td>—</td>
 <td><code>TradeAnalysis</code> — verdicts + momentum + sector + fundamentals + the optional <code>swing_model</code> block.</td>
+</tr>
+<tr>
+<td><code>cache:trade:rank_board</code></td>
+<td>—</td>
+<td><code>RankBoard</code> — today's whole cross-section, ranked, with <code>status</code> saying why it is empty when it is.</td>
+</tr>
+<tr>
+<td><code>cache:trade:model_book</code></td>
+<td>—</td>
+<td><code>ModelBook</code> — <code>{as_of, positions[], summary}</code>.</td>
+</tr>
+<tr>
+<td><code>cache:trade:deepdive</code> · <code>cache:trade:deepdive_query</code></td>
+<td>—</td>
+<td>Loose <code>{html \| markdown, symbol, ts}</code> dicts, not projected onto a contract.</td>
 </tr>
 <tr>
 <td><code>cache:trade:universe_factors</code></td>
@@ -2593,7 +3033,145 @@ environment's <code>allow_claude</code> flag.</p>
 <p><strong>Commands (<code>cmd:market</code>):</strong> none. <code>handle_command</code> dispatches nothing and ignores
 every command type, including a replayed <code>enable_summary</code> / <code>disable_summary</code> from
 an older webgui — those, and the <code>cache:market:summary_enabled</code> key they wrote,
-were retired 2026-09-10. The ticker toggle only hides the marquee.</p>
+were retired 2026-09-10. The ticker toggle only hides the marquee. The service
+SENDS one command: when the published market report changes it enqueues
+<code>x_post_report</code> on <code>cmd:options</code> (above).</p>
+<p><strong>Beside the poll.</strong> Five more refreshes run from the same loop, each off the poll
+(a slow fetch never delays the board), at most one of each at a time, each
+returning at once when it is not due and never raising:</p>
+<table>
+<thead>
+<tr>
+<th>Module</th>
+<th>Publishes</th>
+<th>When</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>volume_read.py</code></td>
+<td><code>cache:market:volume</code></td>
+<td>every 5 minutes in the session, once for each other part of the day</td>
+</tr>
+<tr>
+<td><code>holdings.py</code></td>
+<td><code>cache:market:holdings</code></td>
+<td><code>config/etf_holdings.toml</code>: every 15 s in the session, 300 s outside it</td>
+</tr>
+<tr>
+<td><code>new_highs.py</code></td>
+<td><code>cache:market:new_highs_detail</code>, then <code>cache:market:new_highs</code></td>
+<td><code>config/new_highs.toml rth_refresh_sec</code> (60) in the session, and once after the close. <strong>The one request this service makes outside the proxy</strong>: TradingView's unofficial screener (no sign-in). A refresh publishes every count or none</td>
+</tr>
+<tr>
+<td><code>breadth_daily.py</code></td>
+<td>no view: one row per series per session in <code>shared/data/breadth.db</code></td>
+<td>after the close, and a correction the next morning (<code>config/breadth.toml</code>)</td>
+</tr>
+<tr>
+<td><code>overnight.py</code></td>
+<td><code>cache:market:overnight</code></td>
+<td>every 5 minutes from 20:00 CT to the open</td>
+</tr>
+</tbody>
+</table>
+<p><code>cache:market:futures_ref</code> (<code>{contracts: {...}}</code>, <code>skip_unchanged</code>) keeps each
+futures contract's final price from the last halt, so a futures tile's change
+survives a restart; it is the service's own memory and no page reads it. The Market
+read (<code>market_read.py</code>, <code>cache:market:read</code>) is built on the poll's clock slots.</p>
+<h3 id="the-market-read-view">The Market read view</h3>
+<p><strong><code>cache:market:read</code></strong> is one reading of the Desk's scorecard, replaced on each clock
+slot in the regular session:</p>
+<pre><code>{enabled, date, ts, slot, interval_min, glow_min, next_slot, final, public, tally, rows, history}
+</code></pre>
+<ul>
+<li>
+<p><code>enabled: false</code> is a <strong>retraction</strong>: the operator switched the Market read off. It
+  has no rows, and a reader must show nothing, not "no reading yet".</p>
+</li>
+<li>
+<p><code>slot</code> and <code>next_slot</code> are <code>"HH:MM"</code> Central; <code>next_slot</code> is <code>null</code> after the close
+  reading, which has <code>final: true</code>.</p>
+</li>
+<li><code>glow_min</code> is how many minutes the Desk's two header buttons glow after a new
+  reading or report (<code>config/market_read.toml</code>); <code>0</code> = never.</li>
+<li><code>tally</code> is <code>{tailwind, headwind, neutral, none}</code> counts.</li>
+<li><code>rows</code> is seven objects in a fixed order — <code>direction</code>, <code>breadth</code>, <code>structure</code>,
+  <code>volatility</code>, <code>flow</code>, <code>cross_asset</code>, <code>volume</code> — each <code>{key, verdict, facts, prev}</code>. <code>verdict</code>
+  is <code>tailwind</code>, <code>headwind</code>, <code>neutral</code> or <code>none</code>. <strong><code>none</code> means no reading and must
+  never be shown or counted as <code>neutral</code>.</strong> <code>facts</code> are the numbers the verdict was
+  decided from, and differ per row; <code>prev</code> is the same row's <code>{verdict, facts}</code> at the
+  previous slot, or <code>null</code>. The <code>flow</code> row carries <code>estimate: true</code> and its own
+  <code>public</code>, which is the bought/sold estimate's switch and can be <code>false</code> while the
+  reading's is <code>true</code>. The <code>structure</code> row's facts carry <code>stale: true</code> when the dealer
+  levels were not current.</li>
+<li><code>history</code> is <code>[{slot, verdicts: {key: code}}]</code> for the day.</li>
+</ul>
+<p>A reader must check <code>date</code> against today, treat a reading older than two
+<code>interval_min</code> in the session as stopped, and on the public origin show it only when
+<code>public</code> is exactly <code>true</code>, and a row that carries its own <code>public</code> only when that is
+exactly <code>true</code> too (recounting <code>tally</code> without it). The rules and thresholds are in the Technical Reference,
+<em>Market read</em>.</p>
+<h3 id="the-fund-holdings-view">The fund holdings view</h3>
+<p><strong><code>cache:market:holdings</code></strong> (<code>MarketHoldings</code>) is built by
+<code>services/market_svc/holdings.py</code> from <code>config/etf_holdings.toml</code>, every
+<code>rth_refresh_sec</code> (15) seconds in the session and <code>offhours_refresh_sec</code> (300)
+outside it, with ONE proxy <code>/quotes</code> request for every holding at once:</p>
+<pre><code>{enabled, ts, as_of, funds: {&lt;fund&gt;: {rows: [{symbol, name, last, change_pct, stale, traded}], note}}}
+</code></pre>
+<ul>
+<li><code>&lt;fund&gt;</code> is the tile's display symbol. The Macro Board draws a holdings card on any
+  tile whose symbol is a key here, and the one-line description on every other.</li>
+<li><code>change_pct</code> is the quote's own percent change from the previous close, as a tile's.</li>
+<li><code>stale</code> is true when the line's last trade is older than <code>stale_after_h</code> (96):
+  <code>change_pct</code> is then <code>null</code> and <code>traded</code> is that trade's <code>YYYY-MM-DD</code>. A line with
+  no trade on record at all is <code>stale</code> with <code>last</code>, <code>change_pct</code> and <code>traded</code> all
+  <code>null</code>. A holding Schwab returned nothing for has <code>last</code> and <code>change_pct</code> <code>null</code>
+  and <code>stale</code> false.</li>
+<li><code>as_of</code> is the date the lists were checked by hand; <code>ts</code> when the quotes were fetched.</li>
+<li>Switched off (<code>enabled = false</code>), the view is published once as <code>{enabled: false,
+  funds: {}}</code> and the cards go.</li>
+</ul>
+<h3 id="the-overnight-view">The overnight view</h3>
+<p><strong><code>cache:market:overnight</code></strong> (<code>MarketOvernight</code>) is built by
+<code>services/market_svc/overnight.py</code>, every 5 minutes from 20:00 to the open:</p>
+<pre><code>{active, session, as_of, since, until, stale_after_sec, rolled,
+ moves: [{symbol, pct, at}], range_pct, range_word, nights, path}
+</code></pre>
+<ul>
+<li><code>active: false</code> is a reading taken down (the open, or the switch). A reader also
+  stops at <code>until</code>, so a service that died in the night leaves nothing up.</li>
+<li>Instants are unix seconds: <code>as_of</code> the last finished bar, <code>since</code> the close the
+  moves are measured from, <code>until</code> the open.</li>
+<li><code>rolled</code> nights carry no <code>/ES</code> entry in <code>moves</code>. <code>range_word</code> is null with too few
+  nights to compare.</li>
+</ul>
+<h3 id="the-traded-volume-view">The traded volume view</h3>
+<p><strong><code>cache:market:volume</code></strong> (<code>MarketVolume</code>) is built by
+<code>services/market_svc/volume_read.py</code>, every 5 minutes in the session and once for each
+other part of the day:</p>
+<pre><code>{enabled, date, ts, phase, session_date, through, symbols, sectors, range_hint, statements}
+</code></pre>
+<ul>
+<li><code>date</code> is the Central day it was built. <code>session_date</code> is the session its figures
+  describe, an <strong>earlier</strong> one when <code>phase</code> is <code>before_open</code> or <code>closed</code> (<code>session</code> and
+  <code>after_close</code> are the other two).</li>
+<li><code>through</code> is <code>"HH:MM"</code> Central, the end of the last finished five-minute bar.</li>
+<li><code>symbols</code> is <code>[{symbol, pace, up_share, word, bars, baseline_sessions}]</code>. <code>pace</code> is
+  volume so far over the median of the last <code>baseline_sessions</code> sessions by the same
+  time of day. <code>up_share</code> is volume in rising bars over volume in rising and falling
+  bars. <code>word</code> is <code>heavy</code>, <code>usual</code>, <code>light</code> or <code>null</code>.</li>
+<li><code>sectors</code> is <code>{up_share, funds}</code>, the share of the dollars traded across the sector
+  funds in rising sectors, or <code>null</code>. It is present only in the session and at the close.</li>
+<li><code>range_hint</code> is <code>wider</code> or <code>narrower</code> when every symbol reads heavy or every one
+  reads light, in the session only, else <code>null</code>.</li>
+<li><code>statements</code> are the figures as finished sentences. The market reports print them
+  word for word.</li>
+<li><strong>A missing figure is <code>null</code>, never 0</strong>, and must not be shown as light volume.</li>
+<li>⚠ <code>pace</code> and <code>up_share</code> are on the basis of the five-minute bars, and a sector's
+  <code>totalVolume</code> is not: a bar series sums to about 0.6 to 0.7 of a daily bar. Do not
+  compare across them.</li>
+</ul>
 <h2 id="news-service-8216">News service — :8216</h2>
 <p><strong>Entry:</strong> <code>services/news_svc/app.py</code> (<code>make_app("news", scheduler=scheduler.loop,
 command_handler=handlers.handle_command)</code>). Polls free public feeds —
@@ -3019,21 +3597,6 @@ degrade areas: <code>blog.handlers</code>, <code>blog.clean</code>, <code>blog.c
 </tbody>
 </table>
 <p>Both are behind the login and exist only in the private process.</p>
-<hr />
-<h1 id="schwab-proxy">Schwab Proxy</h1>
-<p><strong>Entry:</strong> <code>schwab-proxy/schwab_proxy.py</code>, port <strong>8100</strong>. Central token manager +
-HTTP gateway. Market-data calls are spaced ~200 ms apart (5 a second) and
-retried up to 3× with backoff (0.25 / 0.5 / 1.0 s). Every call to Schwab is a
-GET except one: <strong>no route places an order</strong>. <code>trader_request</code> refuses any
-method but GET, and the one write, <code>POST /orders/preview</code>, only asks Schwab to
-check an order (below).</p>
-<p><strong>Request header: <code>X-Priority: 1</code></strong> on <code>/chains</code>, <code>/quotes</code> or <code>/quote</code> — send
-this request ahead of ordinary ones that are waiting for a slot. It is for the
-one-minute collection poll (<code>gex_collector</code>, through
-<code>get_option_chain(..., priority=True)</code> / <code>get_quotes(..., priority=True)</code>).
-After <code>[limiter] priority_run</code> marked requests (4 as shipped) have gone ahead of
-a waiting ordinary one, an ordinary one is sent; <code>0</code> switches the lane off. The
-rate is unchanged. A request answered from the local store never waits.</p>
 <h2 id="x-feed-service-8219">X Feed service — :8219</h2>
 <p><strong>Entry:</strong> <code>services/xfeed_svc/app.py</code> (<code>make_app("xfeed", scheduler=scheduler.loop,
 command_handler=handlers.handle_command, slow_commands=handlers.SLOW)</code>). Polls the FxEmbed API (<code>api.fxtwitter.com</code>,
@@ -3147,6 +3710,33 @@ the master <code>enabled</code> (so off outside prod) and with the <code>x_feed<
 <code>config/notify.toml</code>. Only an exception's type is logged, because a <code>requests</code>
 exception's text holds the webhook URL and its token. A post still queued at shutdown
 is not sent later.</p>
+<hr />
+<h1 id="schwab-proxy">Schwab Proxy</h1>
+<p><strong>Entry:</strong> <code>schwab-proxy/schwab_proxy.py</code>, port <strong>8100</strong>. Central token manager +
+HTTP gateway. Market-data calls are spaced ~200 ms apart (5 a second, shared by
+every service) and a retryable failure (a timeout, a dropped connection, a 5xx)
+is tried up to 3 times in all, with a jittered backoff from 0.25 s that doubles.
+A market-data <strong>429</strong> is tried once more after about 5 s
+(<code>config/marketdata.toml [retry] rate_limited_retries</code> = 1,
+<code>rate_limited_wait_sec</code> = 5, the wait jittered by 0.75 to 1.25); a 429 that is
+still refused is returned as a 429. A deterministic 4xx is never retried.</p>
+<p>Every read of Schwab is a GET: <code>trader_request</code> refuses any other method. There
+are exactly <strong>three brokerage writes</strong>, each a route of its own with a single
+attempt and its own switch in <code>config/live_orders.toml</code> (<code>mode</code>, read by the proxy
+on every request, shipped <code>off</code>): <code>POST /orders/preview</code> (checks an order, places
+nothing), <code>POST /orders/place</code> and <code>DELETE /orders/{account_hash}/{order_id}</code>
+(<em>Trader API</em>, below). Until the operator sets <code>mode = "live"</code> nothing can place
+an order.</p>
+<p>The proxy binds loopback and is never on the public domain. Its access log holds
+failed requests only, unless <code>config/marketdata.toml [access_log] successes</code> is
+on.</p>
+<p><strong>Request header: <code>X-Priority: 1</code></strong> on <code>/chains</code>, <code>/quotes</code> or <code>/quote</code> — send
+this request ahead of ordinary ones that are waiting for a slot. It is for the
+one-minute collection poll (<code>gex_collector</code>, through
+<code>get_option_chain(..., priority=True)</code> / <code>get_quotes(..., priority=True)</code>).
+After <code>[limiter] priority_run</code> marked requests (4 as shipped) have gone ahead of
+a waiting ordinary one, an ordinary one is sent; <code>0</code> switches the lane off. The
+rate is unchanged. A request answered from the local store never waits.</p>
 <h2 id="health-auth">Health &amp; auth</h2>
 <table>
 <thead>
@@ -3438,7 +4028,8 @@ week-wide refetch failed records the outcome <code>wide_failed</code> before its
 </tbody>
 </table>
 <h2 id="trader-api">Trader API</h2>
-<p>Read-only, and closed unless the caller proves itself. Each route needs the
+<p>Account reads, and the three order writes. All of it is closed unless the caller
+proves itself. Each route needs the
 header <strong><code>X-Proxy-Secret</code></strong> equal to <code>PROXY_SHARED_SECRET</code>. With no secret
 configured they answer <strong>503</strong> with a <code>detail</code> naming the variable (they refuse
 everyone, where before 2026-10-03 they answered everyone); with a wrong or
@@ -3457,6 +4048,11 @@ missing header, <strong>401</strong>. <code>proxy_client._apply_secret(session)<
 <td><code>/accounts</code></td>
 <td>GET</td>
 <td><code>[{hashValue, accountNumber, ...}]</code></td>
+</tr>
+<tr>
+<td><code>/positions</code></td>
+<td>GET</td>
+<td><code>{positions}</code> merged across ALL linked accounts, same-symbol holdings folded into one row. One account's failure is logged and skipped; <strong>502</strong> when every account failed, <strong>404</strong> with no linked account</td>
 </tr>
 <tr>
 <td><code>/positions/{account_hash}</code></td>
@@ -3588,151 +4184,70 @@ connection and reconnect.</p>
   streamed option symbols, shared with paper-trade tracking.</li>
 <li>A flow subscription can never drop a leg the paper-trade tracker is following.</li>
 </ul>
-<p>Consumers today: <code>portfolio_svc</code> and <code>sentiment_svc</code> (<code>/stream/quotes</code>),
-<code>sentiment_svc</code> and <code>options_svc/flow_stream.py</code> (<code>/stream/options</code>).
+<p>Consumers today: <code>portfolio_svc</code> and <code>sentiment_svc</code> (<code>/stream/quotes</code>);
+<code>sentiment_svc</code>, <code>portfolio_svc</code>, <code>options_svc/flow_stream.py</code> (the bought / sold
+estimate) and <code>options_svc/ledger_live.py</code> (the Paper Ledger's live marks)
+(<code>/stream/options</code>).
 <code>services/_sse.py</code> has the line parser and the reconnect backoff.</p>
 <hr />
-<h2 id="the-market-read-view">The Market read view</h2>
-<p><strong><code>cache:market:read</code></strong> is one reading of the Desk's scorecard, replaced on each clock
-slot in the regular session:</p>
-<pre><code>{enabled, date, ts, slot, interval_min, glow_min, next_slot, final, public, tally, rows, history}
-</code></pre>
-<ul>
-<li>
-<p><code>enabled: false</code> is a <strong>retraction</strong>: the operator switched the Market read off. It
-  has no rows, and a reader must show nothing, not "no reading yet".</p>
-</li>
-<li>
-<p><code>slot</code> and <code>next_slot</code> are <code>"HH:MM"</code> Central; <code>next_slot</code> is <code>null</code> after the close
-  reading, which has <code>final: true</code>.</p>
-</li>
-<li><code>glow_min</code> is how many minutes the Desk's two header buttons glow after a new
-  reading or report (<code>config/market_read.toml</code>); <code>0</code> = never.</li>
-<li><code>tally</code> is <code>{tailwind, headwind, neutral, none}</code> counts.</li>
-<li><code>rows</code> is seven objects in a fixed order — <code>direction</code>, <code>breadth</code>, <code>structure</code>,
-  <code>volatility</code>, <code>flow</code>, <code>cross_asset</code>, <code>volume</code> — each <code>{key, verdict, facts, prev}</code>. <code>verdict</code>
-  is <code>tailwind</code>, <code>headwind</code>, <code>neutral</code> or <code>none</code>. <strong><code>none</code> means no reading and must
-  never be shown or counted as <code>neutral</code>.</strong> <code>facts</code> are the numbers the verdict was
-  decided from, and differ per row; <code>prev</code> is the same row's <code>{verdict, facts}</code> at the
-  previous slot, or <code>null</code>. The <code>flow</code> row carries <code>estimate: true</code> and its own
-  <code>public</code>, which is the bought/sold estimate's switch and can be <code>false</code> while the
-  reading's is <code>true</code>. The <code>structure</code> row's facts carry <code>stale: true</code> when the dealer
-  levels were not current.</li>
-<li><code>history</code> is <code>[{slot, verdicts: {key: code}}]</code> for the day.</li>
-</ul>
-<p>A reader must check <code>date</code> against today, treat a reading older than two
-<code>interval_min</code> in the session as stopped, and on the public origin show it only when
-<code>public</code> is exactly <code>true</code>, and a row that carries its own <code>public</code> only when that is
-exactly <code>true</code> too (recounting <code>tally</code> without it). The rules and thresholds are in the Technical Reference,
-<em>Market read</em>.</p>
-<h2 id="the-fund-holdings-view">The fund holdings view</h2>
-<p><strong><code>cache:market:holdings</code></strong> (<code>MarketHoldings</code>) is built by
-<code>services/market_svc/holdings.py</code> from <code>config/etf_holdings.toml</code>, every
-<code>rth_refresh_sec</code> (15) seconds in the session and <code>offhours_refresh_sec</code> (300)
-outside it, with ONE proxy <code>/quotes</code> request for every holding at once:</p>
-<pre><code>{enabled, ts, as_of, funds: {&lt;fund&gt;: {rows: [{symbol, name, last, change_pct, stale, traded}], note}}}
-</code></pre>
-<ul>
-<li><code>&lt;fund&gt;</code> is the tile's display symbol. The Macro Board draws a holdings card on any
-  tile whose symbol is a key here, and the one-line description on every other.</li>
-<li><code>change_pct</code> is the quote's own percent change from the previous close, as a tile's.</li>
-<li><code>stale</code> is true when the line's last trade is older than <code>stale_after_h</code> (96):
-  <code>change_pct</code> is then <code>null</code> and <code>traded</code> is that trade's <code>YYYY-MM-DD</code>. A line with
-  no trade on record at all is <code>stale</code> with <code>last</code>, <code>change_pct</code> and <code>traded</code> all
-  <code>null</code>. A holding Schwab returned nothing for has <code>last</code> and <code>change_pct</code> <code>null</code>
-  and <code>stale</code> false.</li>
-<li><code>as_of</code> is the date the lists were checked by hand; <code>ts</code> when the quotes were fetched.</li>
-<li>Switched off (<code>enabled = false</code>), the view is published once as <code>{enabled: false,
-  funds: {}}</code> and the cards go.</li>
-</ul>
-<h2 id="the-overnight-view">The overnight view</h2>
-<p><strong><code>cache:market:overnight</code></strong> (<code>MarketOvernight</code>) is built by
-<code>services/market_svc/overnight.py</code>, every 5 minutes from 20:00 to the open:</p>
-<pre><code>{active, session, as_of, since, until, stale_after_sec, rolled,
- moves: [{symbol, pct, at}], range_pct, range_word, nights, path}
-</code></pre>
-<ul>
-<li><code>active: false</code> is a reading taken down (the open, or the switch). A reader also
-  stops at <code>until</code>, so a service that died in the night leaves nothing up.</li>
-<li>Instants are unix seconds: <code>as_of</code> the last finished bar, <code>since</code> the close the
-  moves are measured from, <code>until</code> the open.</li>
-<li><code>rolled</code> nights carry no <code>/ES</code> entry in <code>moves</code>. <code>range_word</code> is null with too few
-  nights to compare.</li>
-</ul>
-<h2 id="the-traded-volume-view">The traded volume view</h2>
-<p><strong><code>cache:market:volume</code></strong> (<code>MarketVolume</code>) is built by
-<code>services/market_svc/volume_read.py</code>, every 5 minutes in the session and once for each
-other part of the day:</p>
-<pre><code>{enabled, date, ts, phase, session_date, through, symbols, sectors, range_hint, statements}
-</code></pre>
-<ul>
-<li><code>date</code> is the Central day it was built. <code>session_date</code> is the session its figures
-  describe, an <strong>earlier</strong> one when <code>phase</code> is <code>before_open</code> or <code>closed</code> (<code>session</code> and
-  <code>after_close</code> are the other two).</li>
-<li><code>through</code> is <code>"HH:MM"</code> Central, the end of the last finished five-minute bar.</li>
-<li><code>symbols</code> is <code>[{symbol, pace, up_share, word, bars, baseline_sessions}]</code>. <code>pace</code> is
-  volume so far over the median of the last <code>baseline_sessions</code> sessions by the same
-  time of day. <code>up_share</code> is volume in rising bars over volume in rising and falling
-  bars. <code>word</code> is <code>heavy</code>, <code>usual</code>, <code>light</code> or <code>null</code>.</li>
-<li><code>sectors</code> is <code>{up_share, funds}</code>, the share of the dollars traded across the sector
-  funds in rising sectors, or <code>null</code>. It is present only in the session and at the close.</li>
-<li><code>range_hint</code> is <code>wider</code> or <code>narrower</code> when every symbol reads heavy or every one
-  reads light, in the session only, else <code>null</code>.</li>
-<li><code>statements</code> are the figures as finished sentences. The market reports print them
-  word for word.</li>
-<li><strong>A missing figure is <code>null</code>, never 0</strong>, and must not be shown as light volume.</li>
-<li>⚠ <code>pace</code> and <code>up_share</code> are on the basis of the five-minute bars, and a sector's
-  <code>totalVolume</code> is not: a bar series sums to about 0.6 to 0.7 of a daily bar. Do not
-  compare across them.</li>
-</ul>
-<hr />
 <h1 id="cache-key-index">Cache Key Index</h1>
-<p>Every Redis key by domain. Views without a strict contract are validated
-defensively in compute.</p>
+<p>Every Redis key by domain, with the contract that gates it on write where there
+is one (<em>Contracts</em>). A view with none is checked defensively in compute. A key
+with a <code>&lt;...&gt;</code> part is one key per symbol, position or request, and carries a TTL
+unless it says otherwise.</p>
 <p><strong>Sentiment:</strong></p>
 <pre><code>cache:sentiment:composite
 cache:sentiment:history
 cache:sentiment:intraday_history
 cache:sentiment:sectors
 cache:sentiment:rotation
-cache:sentiment:regime             events:sentiment:regime
+cache:sentiment:regime             events:sentiment:regime   (RegimeState; every 5 min)
 cache:sentiment:regime_history
-cache:sentiment:momentum
-cache:sentiment:order_flow
+cache:sentiment:momentum           (MomentumSnapshot; the nightly cascade)
+cache:sentiment:bullbear           (Bull / Bear Map: the momentum tree + live day moves, every 30 s)
+cache:sentiment:order_flow         (streamed aggressor ratio, every 30 s; read by the service itself)
 cmd:sentiment
 </code></pre>
 <p><strong>Options:</strong></p>
 <pre><code>cache:options:scan                                          (ScanResult contract)
 cache:options:scan_day                                      (the DAY UNION the Scanner renders, + setups)
-cache:options:scan_funnel                                   (per-symbol &quot;why no trade?&quot; account)
+cache:options:scan_funnel                                   (ScanFunnel; per-symbol &quot;why no trade?&quot; account)
+cache:options:income                                        (IncomeScan; the Income Window's once-a-day board)
+cache:options:income_open                                   (TTL 600 s; the Income Window's Open answer)
+cache:options:tracked                                       (the scanner's tracked structures: measured, never traded)
+cache:options:calibration                                   (realized-outcome calibration by bucket; nightly + calibration_refresh; read by the detail panels' checklist)
 cache:options:dossier:&lt;SYMBOL&gt;                                   (TTL 900 s; the Symbol Dossier's look-up)
-cache:options:matrix                                        (Opportunity Board)
+cache:options:matrix                                        (MatrixSnapshot; Opportunity Board; each 1-min GEX tick, spots overlaid by the periodic tick)
 cache:options:flow_alerts      events:options:flow_alerts   (Flow Alerts, today only)
 cache:options:flow_alert_cooldowns  (uncapped seen-map behind the per-symbol counts)
 cache:options:flow_sides                                    (bought/sold estimate per contract alert, today)
 cache:options:flow_followup                                 (previous session's flagged contracts + next-day open interest)
 cache:options:hiro                                          (HIRO-model hedging flow, per-symbol summary; no reader yet)
-cache:options:flow_skew
-cache:options:net_premium                                   (Net Premium &amp; Flow's Net Prem tab, 28 symbols)
-cache:options:header
+cache:options:flow_skew                                     (per-index 25-delta skew; read by sentiment_svc)
+cache:options:net_premium                                   (NetPremiumSnapshot; Net Premium &amp; Flow's Net Prem tab; each 1-min GEX tick)
 cache:options:swing
-cache:options:paper_account
-cache:options:paper_trades
-cache:options:paper_create                                   (TTL 600 s; the Paper button's answer)
-cache:options:ledger_caps                                    (the Paper Ledger's book, for the Paper dialog preview)
+cache:options:paper_account                                 (PaperAccountView)
+cache:options:paper_trades                                  (PaperTradesView)
+cache:options:paper_live                                    (the open Ledger trades' live P/L, every 3 s in session)
+cache:options:paper_create                                   (PaperCreateResult; TTL 600 s; the Paper button's answer)
+cache:options:ledger_caps                                    (LedgerCaps; the Paper Ledger's book, for the Paper dialog preview)
 cache:options:paper_analyze
 cache:options:captured
 cache:options:captured_flags
 cache:options:gamma
 cache:options:gamma_hist_gex | _charm | _dex | _vanna   (per-view intraday history)
+cache:options:gamma_futures_last:&lt;ES | NQ&gt;              (a future's last snapshot that built, shown while it is not trading; private; no TTL)
 cache:options:gamma_explain
 cache:options:gamma_analyze
 cache:options:gamma_symbols
 cache:options:gamma_history
 cache:options:gamma_briefings
-cache:options:gamma_analyze_premarket | _midday | _close    (per-slot auto briefings)
+cache:options:gamma_analyze_premarket | _open | _midday | _close   (per-slot auto briefings)
 cache:options:gamma_regime_state
 cache:options:trade_idea                                    (scheduled post: last result + today's posted set)
+cache:options:idea_shadow                                   (the shadow ideas' state: the last scan's keys and the last decision; no page reads it)
+cache:options:idea_vetted                                   (the vetted picker's state for the day's slots; no page reads it)
+cache:options:model_health                                  (Model Health: stated chances against outcomes; nightly + model_health_rebuild)
 cache:feed:shadow                                           (config/feed.toml mode &quot;tee&quot; only: the shadow check's counts and timings)
 cache:options:x_log                                         (every X post attempt, newest first, last 100)
 cache:options:x_count                                       (X posts made today, CT day - the daily cap)
@@ -3747,6 +4262,7 @@ cache:options:calc_iv
 cache:options:calc_rating                                   (Rate my trade)
 cache:options:paper_analytics
 cache:options:captured_closed
+cache:options:captured_perf                                 (the captured score's rows, for the EOD Report)
 cache:options:autoclose_enabled           (Settings toggle)
 cache:options:manual_paper_lifecycle      (Settings toggle)
 cache:options:notified_scan | :notified_captured    (alert de-duplication)
@@ -3759,10 +4275,35 @@ cache:options:calc_chain
 cache:options:calc_result
 cache:options:gex_status
 cache:options:expected_move
-cache:options:rescue:&lt;position_id&gt;                                         (RescueAdvisory contract)
-cache:options:rescue_summary
+cache:options:rescue:&lt;position_id | adhoc | portfolio&gt;                    (RescueAdvisory contract; TTL 6 h)
+cache:options:rescue_summary                                (RescueSummary; the nav badge's counts)
+cache:options:trade_review                                  (TTL 6 h; the Portfolio page's Review answer, matched on request_id)
 cache:options:scalp                                        (Opening Scalp; ScalpView contract)
 cmd:options
+</code></pre>
+<p><strong>Live orders</strong> (written by <code>options_svc</code>, read by the private app only; 24-hour TTL):</p>
+<pre><code>cache:live_order:quote:&lt;trade_id | quote_id&gt;                (a ticket's live price)
+cache:live_order:ticket:&lt;ticket_id&gt;                         (one previewed or sent ticket)
+cache:live_order:today                                      (the day's sent orders)
+cache:live_order:fills                                      (the day's filled tickets, with the fill price)
+cmd:live_order
+</code></pre>
+<p><strong>The public site's keys</strong> (written by <code>options_svc</code> for <code>live.neuralstrike.co</code>; see <em>Public request streams</em>):</p>
+<pre><code>cache:options:swing_pub:&lt;SYMBOL&gt;                            (a public Strategy Finder scan)
+cache:options:finder_public_status                          (each symbol's last outcome, the newest 200)
+cache:options:pub_chain:&lt;SYMBOL&gt;                            (the one public chain: Rescue, Calculator, Simulator, Expected Move)
+cache:options:rescue_pub:&lt;hash&gt;                             (a public Rescue advisory)
+cache:options:rescue_pub_answer:&lt;request key&gt;               (how that request ended)
+cache:options:rescue_public_status                          (counts only)
+cache:options:tools_pub:&lt;request key&gt;                       (a public tools result)
+cache:options:tools_pub_answer:&lt;request key&gt;                (how that request ended)
+cache:options:tools_public_status
+cache:options:public_budget                                 (the day's shared Schwab budget, spent by kind)
+cache:options:gamma_pub:&lt;SYMBOL&gt;                            (a published Gamma snapshot; no TTL for $SPX, SPY, QQQ)
+cache:options:gamma_pub_hist_&lt;SYMBOL&gt;_&lt;view&gt;                (its per-view history)
+cache:options:gamma_pub_symbols                             (the public dropdown's list)
+cache:options:gamma_public_status                           (the hot set: which symbols are live, the cap, the window)
+cmd:finder_public   cmd:rescue_public   cmd:tools_public   cmd:tools_public_math   cmd:gamma_public
 </code></pre>
 <p><strong>Facebook and Instagram</strong> go through <code>shared/notify/meta_post.post</code>, the only
 caller of Meta's Graph API (<code>https://graph.facebook.com/&lt;version&gt;</code>), called only
@@ -3799,7 +4340,7 @@ pushed, and the Desk does not speak it) and <strong><code>public</code></strong>
 off — hidden on the public live screens). A reader that
 shows flow-alert rows must go through <code>webgui/pages/options/flow.alert_rows</code> (its
 <code>_shown</code> filter does the hiding); an alert with no <code>public</code> key is shown. The
-<code>hiro_*</code> alerts are not counted in <code>flow_alert_cooldowns</code>-derived counts (Hotness,
+<code>hiro_*</code> alerts are not counted in <code>flow_alert_cooldowns</code>-derived counts (the board's Score,
 <code>n_alerts</code>) while the model is unvalidated. A <code>uoa</code> or <code>big_delta</code> alert also carries
 <strong><code>osi</code></strong>, the contract's own Schwab symbol (<code>null</code> when the chain row had none).</p>
 <p><strong><code>cache:options:flow_sides</code></strong> is <code>{date, public, contracts: {&lt;alert id&gt;: {poll,
@@ -3836,6 +4377,8 @@ collector also leaves a today-dated view.</p>
 <pre><code>cache:trade:analysis                                          (TradeAnalysis)
 cache:trade:deepdive
 cache:trade:deepdive_query
+cache:trade:rank_board                                        (RankBoard - the Rank Board; daily before the open + rank_board)
+cache:trade:model_book                                        (ModelBook - the swing model's paper book)
 cache:trade:universe_factors
 cache:portfolio:positions                                     (PortfolioModel)
 cache:market:dashboard                                        (MarketDashboard)
@@ -3844,6 +4387,9 @@ cache:market:read                                             (MarketRead - the 
 cache:market:volume                                           (MarketVolume - traded volume, also read by the market reports)
 cache:market:overnight                                        (MarketOvernight - the overnight line)
 cache:market:holdings                                         (MarketHoldings - the Macro Board's fund hover card)
+cache:market:new_highs                                        (MarketNewHighs - new highs / lows made today, 52 / 13 / 4 weeks; every 60 s in session)
+cache:market:new_highs_detail                                 (MarketNewHighsDetail - the stocks behind each count, by sector)
+cache:market:futures_ref                                      (each futures contract's final price from the last halt; the service's own memory)
 cache:news:feed                                               (headlines - every kind but the SEC ones)
 cache:news:feed_public                                        (public feeds only - a live-origin key)
 cache:news:sec                                                (Form 4s and offering filings)
@@ -3870,16 +4416,32 @@ cmd:trade   cmd:portfolio   cmd:market   cmd:news   cmd:blog   cmd:xfeed
     &quot;trade&quot;,
     scheduler=scheduler.loop,              # optional async def loop(bus)
     command_handler=handlers.handle_command,  # optional callable(bus, command)
+    # all optional:
+    late_ok=frozenset(),          # command types that may run at any age
+    on_dropped=None,              # callable(bus, command, why): a command that will never run
+    slow_commands=frozenset(),    # command types that run on the stream's slow lane
+    extra_consumers=(),           # ((stream, handler), ...): more streams, each on its own loop
+    health_extra=None,            # callable(bus) -&gt; dict: more keys for /health
 )
 </code></pre>
 <p>The scaffold provides:</p>
 <ol>
 <li><strong>Lifespan</strong> — creates the <code>Bus</code> (Redis, or <code>fakeredis</code> under pytest), spawns the
-   scheduler task and the command-consumer loop, and cancels both on shutdown.</li>
-<li><strong>Command consumer</strong> — <code>consume_commands("cmd:{domain}", group="{domain}-svc",
-   consumer="c1")</code>, blocking 50 ms per poll, up to 10 messages per batch; dispatches
-   to the handler via an executor; acks after the handler returns; swallows and logs
-   handler exceptions.</li>
+   scheduler task and one command-consumer loop per stream, and cancels them on
+   shutdown. The scheduler is not started where the environment's <code>schedulers</code> flag
+   is off; one that dies is restarted after a pause, up to a cap, after which
+   <code>/health</code> reports <code>scheduler_alive: false</code>.</li>
+<li><strong>Command consumer</strong> — per stream, a thread of its own. At start it drains what
+   a crashed consumer left pending to the dead-letter list (never re-running it,
+   and telling <code>on_dropped</code> with <code>"restart"</code>). Then
+   <code>consume_commands(stream, group="{domain}-svc", consumer="c1")</code>, blocking up to
+   <code>poll_block_ms</code> (1,000 ms) per read, up to 10 messages per batch. On the
+   service's own stream a command older than <code>[age] replay_max_sec</code> and not in
+   <code>late_ok</code> is dropped (<code>on_dropped</code> with <code>"expired"</code>); an extra stream answers an
+   expired request itself. A command in <code>slow_commands</code> runs on the stream's serial
+   slow lane and is not waited for. A handler that raises is logged, the command is
+   dead-lettered (<code>handler raised</code>), and the loop goes on. Every command is acked
+   exactly once, whatever happened to it.</li>
 <li><strong>Health</strong> — <code>GET /health</code> → <code>{"domain": ..., "up": true}</code> plus the keys listed under
    <em>Per-Service Reference</em>. A service may add keys of its own with
    <code>make_app(health_extra=lambda bus: {...})</code>; it can add and never change one the body
@@ -4070,7 +4632,8 @@ z
 <figcaption>One request, from a click to the repaint</figcaption></figure>
 <p><strong>User clicks "Analyze SPY" on the Trade page:</strong></p>
 <ol>
-<li>GUI: <code>bus.enqueue_command("cmd:trade", {"type": "analyze", "args": {"symbol": "SPY"}})</code>.</li>
+<li>GUI: <code>bus_client.request("trade", {"type": "analyze", "args": {"symbol": "SPY"}})</code>,
+   which is <code>Bus.enqueue_command("cmd:trade", ...)</code>.</li>
 <li>The command lands in Redis Stream <code>cmd:trade</code>; the consumer group <code>trade-svc</code>
    is auto-created on first poll.</li>
 <li>The trade service consumer reads it and dispatches to
@@ -4082,8 +4645,8 @@ z
 <li><code>bus.cache_set("cache:trade:analysis", payload)</code> increments
    <code>cache:trade:analysis:ver</code> and stores the envelope.</li>
 <li>The message is acked.</li>
-<li>The GUI's 1 s version-poll sees the new version, reads <code>cache:trade:analysis</code>, and
-   repaints the verdict cards.</li>
+<li>The page's version poll (<code>view_watch.watch_view</code>, every 2 s on this page) sees
+   the new version, reads <code>cache:trade:analysis</code>, and repaints the verdict cards.</li>
 </ol>
 <p>A developer can drive this entire path headlessly — bypassing the browser — with:</p>
 <pre><code class="language-python">from shared.bus import Bus
@@ -4096,7 +4659,8 @@ print(env.payload)
 <hr />
 <h1 id="ports-paths">Ports &amp; Paths</h1>
 <p><code>repo_paths.py</code> (reading <code>config/ports.toml</code>) is the single source of truth — never
-hard-code ports or <code>D:\</code> paths.</p>
+hard-code a port or an absolute path. There is no 8214 (the removed driver's) and
+no 8218.</p>
 <table>
 <thead>
 <tr>
@@ -4173,7 +4737,9 @@ hard-code ports or <code>D:\</code> paths.</p>
 entry was removed from <code>config/ports.toml</code> in September 2026.)</p>
 </blockquote>
 <h2 id="environments-the-ports-above-are-the-prod-profile">Environments — the ports above are the <em>prod</em> profile</h2>
-<p>Two checkouts of this repo run simultaneously on one machine. <code>repo_paths.py</code>
+<p>⚠ <strong>The box runs ONE checkout and it is prod.</strong> There is no dev environment
+running: the dev profile below is working code with nothing using it (it exists so
+a second checkout could run beside prod without colliding). <code>repo_paths.py</code>
 resolves the identity and every port consumer follows it with no edit of its own:</p>
 <table>
 <thead>
@@ -4209,17 +4775,28 @@ resolves the identity and every port consumer follows it with no edit of its own
 <td><strong>owns</strong> it on 8100</td>
 <td><strong>borrows</strong> prod's — starts none</td>
 </tr>
+<tr>
+<td>schedulers, Claude calls, notifications</td>
+<td>on</td>
+<td><strong>off</strong> (<code>schedulers</code>, <code>allow_claude</code>, <code>allow_notifications</code> in <code>config/environments.toml</code>)</td>
+</tr>
 </tbody>
 </table>
-<p>Identity comes from <code>config/env.local.toml</code> (<strong>gitignored</strong>, so <code>git pull</code> can never
+<p>Identity comes from <code>config/env.local.toml</code> (<strong>gitignored</strong>, so a deploy can never
 carry it between checkouts); a missing marker resolves to <strong>prod</strong>, which is why the
 table above is the default. Exports: <code>ENV_NAME</code>, <code>ENV_FLAGS</code>, <code>IS_DEV</code>,
-<code>OWNS_PROXY</code>, <code>REDIS_DB</code>, <code>PEER_ROOT</code>.</p>
+<code>OWNS_PROXY</code>, <code>REDIS_DB</code>, <code>PEER_ROOT</code>. Which BOX is prod (prod or the warm
+standby) is a separate question, answered by <code>~/.config/neuralstrike/box.toml</code>.</p>
+<p>The stack runs on Linux as <code>systemd --user</code> units generated by
+<code>deploy/systemd/generate_units.py</code> (Redis → proxy → the eight services → webgui;
+<code>webgui_live</code> needs only Redis). Every process binds <code>127.0.0.1</code>; Caddy fronts the
+two web apps, and the proxy and the services are never on the public domain. Code
+reaches prod only through <code>tools/promote.sh</code>. See <code>docs/dev-prod-environments.md</code>.</p>
 <blockquote>
 <p><strong><code>[services]</code> ports are offset automatically; a top-level port is not.</strong> That is
 correct for a process this repo does not start, and a bug for one it does.</p>
 <p><strong>Under pytest the process presents as PROD</strong> regardless of the marker — ports,
-Redis DB, <code>owns_proxy</code> and <code>ENV_NAME</code> — with all four behaviour suppressions
+Redis DB, <code>owns_proxy</code> and <code>ENV_NAME</code> — with every behaviour suppression
 forced on. Consequence for anyone writing tests: a dev-only branch is only ever
 reached by monkeypatch. Patch a flag with
 <code>monkeypatch.setitem(repo_paths.ENV_FLAGS, …)</code>, but patch a by-value export like
@@ -4254,6 +4831,16 @@ reached by monkeypatch. Patch a flag with
 <td><code>shared/sentiment_bridge.json</code></td>
 <td>Sentiment bridge (legacy shim)</td>
 <td>gitignored</td>
+</tr>
+<tr>
+<td><code>shared/notifications.json</code></td>
+<td>Telegram / Discord / SMS push credentials, the X keys and the Meta token</td>
+<td>gitignored (template <code>*.example.json</code>)</td>
+</tr>
+<tr>
+<td>the stack's <code>.env</code></td>
+<td><code>PROXY_SHARED_SECRET</code>, <code>FRED_API_KEY</code>, the three <code>TASTY_*</code> keys</td>
+<td>gitignored; the public site's unit loads <code>.env.live</code>, never this file</td>
 </tr>
 <tr>
 <td><code>repo_paths.REPO_ROOT</code></td>

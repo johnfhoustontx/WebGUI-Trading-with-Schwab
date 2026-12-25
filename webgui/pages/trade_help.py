@@ -667,11 +667,12 @@ _GENERAL = {
         "screen shows. If nothing appears, check that your browser did not "
         "block the new tab."),
     "deepdive_query": (
-        "Sends this symbol's data to Claude for a written second opinion, and "
-        "opens the answer in a new browser tab.\n\n"
-        "This is the one control here that costs money per click, and its "
-        "answer is generated text — useful for framing, never a source of new "
-        "facts. If nothing appears, check for a blocked pop-up."),
+        "Writes a chat prompt describing this symbol from the app's own data, "
+        "and opens it in a new browser tab with a Copy button.\n\n"
+        "Nothing is sent anywhere and no click costs money: you paste the "
+        "prompt into a chat with Claude yourself. What comes back there is "
+        "generated text — useful for framing, never a source of new facts. If "
+        "nothing appears, check for a blocked pop-up."),
     "model_stamp": (
         "Which fitted model produced these numbers, shown as the date it was "
         "built.\n\n"

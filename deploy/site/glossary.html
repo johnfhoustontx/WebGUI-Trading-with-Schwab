@@ -69,7 +69,7 @@
 
   <div class="ns-wrap gl-wrap">
     <header class="gl-head">
-      <span class="ns-eyebrow">Options glossary · <span class="ns-count">233 terms</span></span>
+      <span class="ns-eyebrow">Options glossary · <span class="ns-count">240 terms</span></span>
       <h1 class="ns-h2">The words, in plain English.</h1>
       <p class="ns-body">Every term the app puts on screen, defined without the jargon:
         from what a contract is, to what dealer gamma means and why it moves price.
@@ -223,6 +223,8 @@
           <dd>The model&#x27;s actual estimate of finishing in the money. Close to delta but not identical — delta is a hedge ratio that happens to approximate it. For skewed names the two can diverge meaningfully.</dd>
           <dt>Probability of touch</dt>
           <dd>The chance price <em>ever</em> trades through the strike before expiration, roughly double the probability of finishing ITM. This is the number that matters if you&#x27;ll be forced to manage or close the position early.</dd>
+          <dt>Probability of profit (PoP)</dt>
+          <dd>The estimated chance a trade finishes on the profitable side of its break-even at expiration. The app works it from implied volatility with a standard bell-curve assumption about where the price ends up; it is a model figure, it ignores exits taken before expiration, and the scanner and the Calculator use slightly different assumptions, so their figures for the same trade need not match. Model Health checks stated chances against what happened (see <em>calibration</em>).</dd>
           <dt>Gamma scalping</dt>
           <dd>Holding long gamma (long options) and repeatedly re-hedging delta as price swings: sell into rallies, buy into dips, bank the difference. You&#x27;re trying to earn more from the scalps than you pay in theta. The whole trade is a bet that realized volatility beats implied.</dd>
           <dt>Vega notional</dt>
@@ -244,6 +246,8 @@
           <dd>Where today&#x27;s IV sits between its 52-week low and high, on a 0–100 scale. IV rank of 80 means IV is near the top of its yearly range.</dd>
           <dt>IV percentile</dt>
           <dd>What percentage of days over the past year had <em>lower</em> IV than today. Different from IV rank: rank uses only the two extremes, percentile uses the whole distribution. A single spike can distort rank but barely moves percentile.</dd>
+          <dt>Vol Rank</dt>
+          <dd>The app&#x27;s own column (Option Signals, Strategy Finder, the detail panels, the Symbol page). It places today&#x27;s at-the-money <em>implied</em> volatility inside the last year&#x27;s range of <em>realized</em> volatility, on a 0–100 scale. That makes it a reading of how rich options are against how much the stock has actually moved (see <em>variance risk premium</em>), not an IV rank in the textbook sense above, which compares IV with its own history. A high Vol Rank says premium is expensive next to realized movement; the premium-selling scans refuse a candidate under their Vol Rank floor.</dd>
           <dt>Volatility skew</dt>
           <dd>The fact that different strikes carry different IVs. In equities, downside puts almost always price at higher IV than upside calls, because crash protection is in demand.</dd>
           <dt>Volatility smile</dt>
@@ -397,6 +401,10 @@
           <dd>The strike where the largest dollar amount of options would expire worthless. Some traders treat it as a magnet into expiration; the evidence is mixed.</dd>
           <dt>Put/call ratio</dt>
           <dd>Put volume or open interest divided by call. A crude sentiment gauge; high readings suggest fear. The Open Interest tab on Net Premium &amp; Flow shows the open-interest ratio for the expiry you pick and for the whole chain, beside the calls / puts split.</dd>
+          <dt>Net premium</dt>
+          <dd>Call premium minus put premium traded today in a symbol, in dollars: positive when more money went through calls. On Net Premium &amp; Flow each contract&#x27;s premium is today&#x27;s volume priced at the contract&#x27;s <em>current</em> mark, so the figure falls when option prices fall even though nothing was sold back. Read its level and its split, not its minute-to-minute falls.</dd>
+          <dt>Traded premium</dt>
+          <dd>A running total of the dollars that actually changed hands in a symbol&#x27;s options today: each minute&#x27;s new volume priced at that minute&#x27;s mark and added on. Unlike <em>net premium</em> it can only rise during a session.</dd>
           <dt>Sweep</dt>
           <dd>An aggressive order split across multiple exchanges to fill immediately. Often read as urgent, informed buying.</dd>
           <dt>Block trade</dt>
@@ -447,7 +455,7 @@
           <dt>Time in force (DAY / GTC)</dt>
           <dd>How long an unfilled order stays working. A DAY order is cancelled at the close if it has not filled; a GTC (good till cancelled) order stays until it fills or you cancel it. In the copied ThinkorSwim order the opening order is DAY and the profit target and stop are GTC, so the exits keep working on later days.</dd>
           <dt>Bracket order (OCO)</dt>
-          <dd>An opening order sent with a profit target and a stop attached. Neither exit works until the opening order fills, and when one exit fills the other is cancelled (OCO, <em>one cancels other</em>). Schwab&#x27;s interface for programs refuses a stop on any spread, so a live spread from the app goes in as opening plus target, and you set its stop in ThinkorSwim; a single option can carry both.</dd>
+          <dd>An opening order sent with a profit target and a stop attached. Neither exit works until the opening order fills, and when one exit fills the other is cancelled (OCO, <em>one cancels other</em>). The app&#x27;s live-order ticket does not send one: it sends the opening order alone and, once that fills, offers the stop and the target as ThinkorSwim order text priced off the fill, for you to paste and place there.</dd>
           <dt>Order preview</dt>
           <dd>Asking the broker to check an order (prices, your account&#x27;s approval level, buying power) without placing it. Every live order in the app is previewed first, and only that previewed, unexpired, unchanged order can then be sent, once, during the regular session.</dd>
           <dt>Working order</dt>
@@ -576,6 +584,12 @@
           <dd>A momentum reading from 0 to 100 built from the average size of recent up closes against down closes (here 14 bars, Wilder&#x27;s smoothing). Above 50 means recent moves have been mostly up, below 50 mostly down; near 100 or 0 is stretched. The chance of target uses its distance from 50, read for the call&#x27;s direction, on 5-minute, 15-minute and hourly bars.</dd>
           <dt>Breadth</dt>
           <dd>How many names in a group are doing the same thing. In the Opening Scalp&#x27;s price reading it is the share of the ten big stocks, among those that moved over the last 15 minutes, that moved the same way as the call; a stock that barely moved is left out rather than counted against it. High breadth means the move is broad, not one stock&#x27;s.</dd>
+          <dt>Market breadth</dt>
+          <dd>The same idea for the whole market: how many stocks are taking part in a move. The Macro Board and the Desk read it from how many names are advancing against declining, the share of volume in rising names, and <em>new highs / new lows</em>. An index rising on thin breadth is being carried by a few names.</dd>
+          <dt>New highs / new lows</dt>
+          <dd>The count of stocks whose high today passed their highest price of the previous 52, 13 or 4 weeks, and the count whose low fell under their lowest. More new lows than new highs while the index holds up is a classic sign of weakening breadth. The Macro Board shows the counts and, on hover, the stocks behind them by sector.</dd>
+          <dt>RRG (relative rotation graph)</dt>
+          <dd>A chart that places each sector by two readings against a benchmark (SPY): how strong it is relative to the benchmark (left to right) and whether that relative strength is rising or falling (bottom to top). The four corners are <em>Leading</em> (strong and gaining), <em>Weakening</em> (strong but fading), <em>Lagging</em> (weak and fading) and <em>Improving</em> (weak but gaining); sectors tend to rotate through them clockwise. Sentiment → RRG draws it with a trail of each sector&#x27;s last readings.</dd>
           <dt>In sample / out of sample</dt>
           <dd>A model is <em>in sample</em> on the data it was fitted to and <em>out of sample</em> on data it never saw. Almost every model looks good in sample; only out-of-sample results say whether it learned something real. <em>Walk-forward</em> testing is the standard way of getting them.</dd>
           <dt>Shadow (model or rule)</dt>
