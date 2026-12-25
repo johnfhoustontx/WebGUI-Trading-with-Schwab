@@ -1,6 +1,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
 import { pathToFileURL } from 'node:url';
+import { Browser } from './browser.js';
 import { loadConfig } from './config.js';
 import { PostError, invalid } from './errors.js';
 import { MAX_IMAGE_BYTES } from './images.js';
@@ -46,13 +47,13 @@ export function createHookServer({ config, poster }) {
     let outcome;
     try {
       const path = req.url.split('?')[0];
-      if (req.method === 'GET' && path === '/health') return reply(200, { up: true, dryRun: config.dryRun });
+      if (req.method === 'GET' && path === '/health') return reply(200, { up: true, mode: config.mode, dryRun: config.dryRun });
       if (path !== '/hook') throw new PostError('not_found', 'not found', 404);
       if (req.method !== 'POST') throw new PostError('method', 'use POST', 405);
       if (!authorized(req, config.hookSecret)) throw new PostError('unauthorized', 'missing or wrong bearer token', 401);
       const result = await poster.post(await readJson(req, bodyLimit));
       outcome = `${result.status} ${result.url ?? ''}`;
-      reply(result.status === 'posted' ? 201 : 200, { ok: true, ...result });
+      reply({ posted: 201, prepared: 202 }[result.status] ?? 200, { ok: true, ...result });
     } catch (err) {
       const known = err instanceof PostError;
       outcome = known ? `${err.code}: ${err.message}` : 'internal error';
@@ -71,11 +72,11 @@ export function createHookServer({ config, poster }) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     const config = loadConfig();
-    const poster = new Poster({ config, client: new XClient(config.credentials), store: new Store(config.dataDir) });
+    const poster = new Poster({ config, client: new XClient(config.credentials), browser: new Browser(config.dataDir), store: new Store(config.dataDir) });
     const server = createHookServer({ config, poster });
     server.on('error', (err) => { console.error(`cannot listen: ${err.message}`); process.exit(1); });
     server.listen(config.port, config.host, () => {
-      console.log(`x-poster on http://${config.host}:${config.port}/hook (${config.dryRun ? 'DRY RUN: nothing is sent to X' : 'LIVE'})`);
+      console.log(`x-poster on http://${config.host}:${config.port}/hook (${config.dryRun ? 'DRY RUN: nothing is sent to X' : config.mode === 'browser' ? 'opens the browser; you press Post' : 'LIVE'})`);
     });
     // Let a post in flight finish, so its result is recorded.
     for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => { server.close(); server.closeIdleConnections(); });

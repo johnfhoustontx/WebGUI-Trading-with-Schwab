@@ -1,29 +1,47 @@
 # x-poster
 
-Posts text, images and generated tags to X, from a webhook or the command line.
-Plain Node.js 22 or later, with no packages to install.
+Prepares posts for X with text, images and generated tags, from the command line or a
+webhook. X's own compose window opens in your browser with the post filled in, and
+**you press Post**. Plain Node.js 22 or later, with no packages to install.
 
 It is separate from the trading stack, which posts to X through
 `shared/notify/x_post.py`. The two do not share a daily cap or a log.
 
-## Set up
+## Set up (Windows)
 
-1. In the [X developer portal](https://developer.x.com), create an app. Set its
-   permission to **Read and write** first, then generate the access token and
-   secret. A token made before the change stays read-only.
-2. Copy `.env.example` to `.env`, and fill in the four `X_*` values and `HOOK_SECRET`.
-3. Start it with `npm start`. It listens on `http://127.0.0.1:8787/hook`.
-4. Send some test posts. When the answers look right, set `DRY_RUN=false` and restart.
+1. Install Node.js 22 or later from [nodejs.org](https://nodejs.org).
+2. Sign in to X in your default browser.
+3. Open PowerShell in this folder and run:
 
-To take calls from another machine, put it behind an HTTPS proxy such as Caddy
-rather than changing `HOST`: the secret travels with every request.
+   ```powershell
+   node src/cli.js --text 'New npm release' --image C:\path\to\chart.png
+   ```
 
-## Post from the webhook
+4. In the window that opens, click in the post, press **Ctrl+V** to add the image, and
+   press **Post**.
 
-```bash
-curl http://127.0.0.1:8787/hook \
-  -H "Authorization: Bearer $HOOK_SECRET" \
-  -d '{"text": "We now support Claude Code", "tags": ["release"], "idempotencyKey": "release-42"}'
+Use single quotes around the text: in double quotes PowerShell replaces `$AAPL`
+with nothing.
+
+Good to know:
+
+- X's compose link cannot carry an image, so the image goes on your clipboard. It
+  replaces what was there, and a second post replaces the first one's image: finish
+  one post before you prepare the next.
+- If pasting fails, attach the files listed under `files` by hand. They are kept for a day.
+- x-poster cannot see whether you pressed Post. Its log says `prepared`, and a prepared
+  post counts toward `DAILY_CAP`.
+
+## The webhook
+
+1. Copy `.env.example` to `.env` and set `HOOK_SECRET`.
+2. Start it with `npm start`. It listens on `http://127.0.0.1:8787/hook`, for programs
+   on the same PC. Start it from your own desktop, not as a Windows service: a service
+   has no desktop to open a browser on.
+
+```powershell
+$body = '{"text": "We now support Claude Code", "tags": ["release"], "idempotencyKey": "release-42"}'
+Invoke-RestMethod http://127.0.0.1:8787/hook -Method Post -Headers @{ Authorization = 'Bearer YOUR_HOOK_SECRET' } -Body $body
 ```
 
 | Field | Meaning |
@@ -41,11 +59,14 @@ this server to reach private addresses.
 
 | Status | Meaning | Send it again? |
 |---|---|---|
-| 201 | Posted; `url` is the post | |
-| 200 | A dry run, or this key was already posted | |
+| 202 | The compose window is open; `next` lists what is left for you | |
+| 201 | Posted (API mode); `url` is the post | |
+| 200 | A dry run, or this key was already used | |
 | 400, 401, 413 | The request is wrong; `message` says why | After fixing it |
 | 429 | Your daily cap, or X's rate limit (`retryAt`) | Later |
 | 502 | X refused it or could not be reached; nothing was posted | Yes |
+| 500 `browser_failed` | The window did not open | Yes |
+| 501 | Not running on Windows | No |
 | 503 | Another post is still being sent | Yes |
 | 504, 409 | X never confirmed. **The post may be live** | Only after checking the account, with a new key |
 
@@ -70,8 +91,11 @@ At most `MAX_TAGS`, in this order:
 Tags already in the text are skipped, and the last ones are dropped if the post would
 run over 280. Restart after editing `tags.json`.
 
-## Limits and cost
+## Posting through the API instead
 
+`MODE=api` posts without you, using the four `X_*` keys in `.env`. It stays a dry run
+until `DRY_RUN=false`. It signs in with OAuth 1.0a, which X has turned off for new apps
+and ends for all apps on March 31, 2027, so it works only with an app you already have.
 From X's documentation in December 2026:
 
 - A post costs $0.015, or **$0.20 if it contains a link**. Alt text costs $0.005 an
@@ -83,7 +107,7 @@ From X's documentation in December 2026:
 
 ## Records
 
-`data/posts.jsonl` holds every attempt sent to X. The daily cap and the
+`data/posts.jsonl` holds every post prepared or sent to X. The daily cap and the
 `idempotencyKey` check read it, so keep it.
 
-Run the tests with `npm test`. They use a stand-in for X and never contact it.
+Run the tests with `npm test`. They use stand-ins for X and the browser.

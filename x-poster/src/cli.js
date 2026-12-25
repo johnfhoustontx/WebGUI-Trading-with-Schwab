@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { text as readAll } from 'node:stream/consumers';
 import { parseArgs } from 'node:util';
+import { Browser } from './browser.js';
 import { loadConfig } from './config.js';
 import { PostError } from './errors.js';
 import { Poster } from './poster.js';
@@ -48,7 +49,7 @@ try {
   };
   if (v['dry-run']) request.dryRun = true;
   const config = loadConfig();
-  const poster = new Poster({ config, client: new XClient(config.credentials), store: new Store(config.dataDir) });
+  const poster = new Poster({ config, client: new XClient(config.credentials), browser: new Browser(config.dataDir), store: new Store(config.dataDir) });
   console.log(JSON.stringify(await poster.post(request, { allowPaths: true }), null, 2));
 } catch (err) {
   console.error(err instanceof PostError ? `${err.code}: ${err.message}` : err.message);

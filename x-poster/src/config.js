@@ -39,11 +39,16 @@ export function loadConfig(env = process.env) {
     accessToken: env.X_ACCESS_TOKEN?.trim() ?? '',
     accessSecret: env.X_ACCESS_SECRET?.trim() ?? '',
   };
-  const dryRun = env.DRY_RUN?.trim().toLowerCase() !== 'false';
-  if (!dryRun && !Object.values(credentials).every(Boolean)) {
+  const mode = env.MODE?.trim().toLowerCase() || 'browser';
+  if (!['browser', 'api'].includes(mode)) throw new Error(`MODE must be browser or api, got "${env.MODE}"`);
+  const dry = env.DRY_RUN?.trim().toLowerCase();
+  // The API posts for real, so it needs an explicit "false". In browser mode a person presses Post.
+  const dryRun = mode === 'api' ? dry !== 'false' : Boolean(dry) && dry !== 'false';
+  if (mode === 'api' && !dryRun && !Object.values(credentials).every(Boolean)) {
     throw new Error('DRY_RUN is false, but one of the four X_* credentials is empty');
   }
   return {
+    mode,
     credentials,
     dryRun,
     hookSecret: env.HOOK_SECRET?.trim() ?? '',

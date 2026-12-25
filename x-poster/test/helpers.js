@@ -37,7 +37,7 @@ export async function setup(t, overrides = {}) {
   const dir = mkdtempSync(path.join(tmpdir(), 'x-poster-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const config = {
-    dryRun: false, hookSecret: SECRET, dailyCap: 15, maxTags: 3, maxImages: 4,
+    mode: 'api', dryRun: false, hookSecret: SECRET, dailyCap: 15, maxTags: 3, maxImages: 4,
     imageHosts: ['img.example.com'], tags: { rules: [], defaults: [] }, ...overrides,
   };
   const make = (extra = {}) => new Poster({ config, store: new Store(dir), client: new XClient(CREDS, { baseUrl: x.baseUrl }), ...extra });

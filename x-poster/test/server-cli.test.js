@@ -33,7 +33,7 @@ test('the webhook posts for a caller with the secret, and only then', async (t) 
   assert.equal((await send('{nope')).status, 400);
   assert.equal((await fetch(`${base}/hook`)).status, 405);
   assert.equal((await fetch(`${base}/other`)).status, 404);
-  assert.deepEqual(await (await fetch(`${base}/health`)).json(), { up: true, dryRun: false });
+  assert.deepEqual(await (await fetch(`${base}/health`)).json(), { up: true, mode: 'api', dryRun: false });
 });
 
 test('an oversized body is refused', async (t) => {
@@ -49,10 +49,14 @@ test('a short or missing secret stops the server from starting', async (t) => {
   assert.throws(() => createHookServer(s), /HOOK_SECRET/);
 });
 
-test('config is a dry run unless told otherwise, and rejects bad values', () => {
-  assert.equal(loadConfig({}).dryRun, true);
-  assert.equal(loadConfig({ DRY_RUN: 'no' }).dryRun, true);
-  assert.throws(() => loadConfig({ DRY_RUN: 'false' }), /credentials/);
+test('the API is a dry run unless told otherwise, and bad settings are rejected', () => {
+  assert.equal(loadConfig({ MODE: 'api' }).dryRun, true);
+  assert.equal(loadConfig({ MODE: 'api', DRY_RUN: 'no' }).dryRun, true);
+  assert.throws(() => loadConfig({ MODE: 'api', DRY_RUN: 'false' }), /credentials/);
+  assert.throws(() => loadConfig({ MODE: 'apj' }), /MODE/);
+  assert.equal(loadConfig({}).mode, 'browser');
+  assert.equal(loadConfig({}).dryRun, false);
+  assert.equal(loadConfig({ DRY_RUN: 'true' }).dryRun, true);
   assert.throws(() => loadConfig({ DAILY_CAP: 'lots' }), /DAILY_CAP/);
 });
 

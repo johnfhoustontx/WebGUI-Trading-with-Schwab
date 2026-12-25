@@ -13,7 +13,7 @@ function validate(request, maxImages) {
   if (!isObject(request)) throw invalid('the request must be a JSON object');
   for (const key of Object.keys(request)) if (!FIELDS.has(key)) throw invalid(`unknown field "${key}"`);
   const { text = '', images = [], tags = [], autoTags = true, madeWithAi = false, dryRun = false, idempotencyKey } = request;
-  if (typeof text !== 'string') throw invalid('text must be a string');
+  if (typeof text !== 'string' || !text.isWellFormed()) throw invalid('text must be a string of valid characters');
   for (const [name, value] of Object.entries({ autoTags, madeWithAi, dryRun })) {
     if (typeof value !== 'boolean') throw invalid(`${name} must be true or false`);
   }
@@ -42,8 +42,8 @@ function validate(request, maxImages) {
 }
 
 export class Poster {
-  constructor({ config, client, store, fetch = globalThis.fetch }) {
-    Object.assign(this, { config, client, store, fetch });
+  constructor({ config, client, browser, store, fetch = globalThis.fetch }) {
+    Object.assign(this, { config, client, browser, store, fetch });
   }
 
   /** The text that would be posted, with as many tags as fit. The text itself is never cut. */
@@ -51,7 +51,7 @@ export class Poster {
     const { maxTags, tags: { rules, defaults } } = this.config;
     const length = weightedLength(text);
     if (length > LIMIT) throw invalid(`text is ${length} characters by X's count; the limit is ${LIMIT}`);
-    if (new Set(cashtagsIn(text)).size > 1) throw invalid('X allows one cashtag ($TICKER) per API post');
+    if (this.config.mode === 'api' && new Set(cashtagsIn(text)).size > 1) throw invalid('X allows one cashtag ($TICKER) per API post');
     const chosen = buildTags(text, { explicit: tags, auto: autoTags, rules, defaults, max: maxTags });
     while (chosen.length && weightedLength(withTags(text, chosen)) > LIMIT) chosen.pop();
     const full = withTags(text, chosen);
@@ -72,6 +72,24 @@ export class Poster {
     return this.store.locked(() => this.#send(r, composed, images));
   }
 
+  /** The person presses Post, so the log can say `prepared` and never `posted`. */
+  async #prepare(r, composed, images) {
+    const files = await this.browser.open({ text: composed.text, images });
+    const next = [];
+    if (files.length) next.push('Click in the post and press Ctrl+V to add the image');
+    images.forEach(({ alt }, i) => { if (alt) next.push(`Add this description to image ${i + 1}: ${alt}`); });
+    if (r.madeWithAi) next.push("Turn on X's label for AI-made media");
+    next.push('Check the post, then press Post');
+    const warnings = [];
+    try {
+      this.store.append({ id: randomUUID(), status: 'prepared', key: r.idempotencyKey, text: composed.text, images: files.length });
+    } catch (err) {
+      console.error(`post log write failed: ${err.message}`);
+      warnings.push('the post log could not be written');
+    }
+    return { status: 'prepared', ...composed, images: files.length, files, next, ...(warnings.length && { warnings }) };
+  }
+
   async #send(r, composed, images) {
     const { store, client, config } = this;
     if (r.idempotencyKey) {
@@ -79,6 +97,7 @@ export class Poster {
       if (earlier?.status === 'posted') {
         return { status: 'duplicate', postId: earlier.postId, url: earlier.url, text: earlier.text };
       }
+      if (earlier?.status === 'prepared') return { status: 'duplicate', earlier: 'prepared', text: earlier.text };
       if (earlier) {
         throw new PostError('unconfirmed',
           'An earlier attempt with this idempotencyKey may be live. Check the account; to send it anyway, use a new key.', 409);
@@ -87,6 +106,8 @@ export class Poster {
     if (config.dailyCap && store.countToday() >= config.dailyCap) {
       throw new PostError('daily_cap', `the daily cap of ${config.dailyCap} posts is reached`, 429);
     }
+
+    if (config.mode === 'browser') return this.#prepare(r, composed, images);
 
     const warnings = [];
     const mediaIds = [];
