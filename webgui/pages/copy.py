@@ -25,7 +25,7 @@ import at any depth.
 # distinction is the whole reason this app must never print a zero it did not
 # read, and every page drawing this one also carries its own quiet-market line:
 # a dead service and a still tape must never render the same words. See
-# ``desk.EMPTY_*`` and ``flow.status_text``'s empty branch.
+# ``desk.EMPTY_*`` and ``flow_alerts_panel.QUIET``.
 #
 # It names no service. "Waiting for the options service" is what it said until
 # 2026-09-04, and off-hours — when it is the most-read text on three screens —

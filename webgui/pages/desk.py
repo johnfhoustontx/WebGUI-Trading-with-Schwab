@@ -99,6 +99,9 @@ from pages.structure import walls_trustworthy as _walls_trustworthy
 from pages.panel_scroll import (COL_GAP_PX, PANEL_PAD_PX,  # noqa: F401
                                 grid_min_width_px, track_floors)
 from pages.options import flow as _flow
+from pages.options import flow_alerts_model as _flow_model
+from pages.options import flow_alerts_panel as _flow_panel
+from pages.options import flow_parts as _flow_parts
 from pages.options import handoff as _handoff
 from pages.options.matrix import signal_class as _signal_class
 from pages.options.matrix import signal_summary as _signal_summary
@@ -348,6 +351,10 @@ def opportunity_rows(matrix_view, limit=BOARD_ROWS_N):
 
 
 # ── flow feed ────────────────────────────────────────────────────────────────
+# The panel is the top of the Flow Alerts page's "By time" list (the owner's
+# call, 2026-12-24): the same columns, words and neutral estimate bar, newest
+# first, from that page's own model (``flow.newest``, ``flow_alerts_model.words``).
+#
 # How many alerts the panel carries. It is a CONSTANT rather than a literal at
 # the call site because the tests assert against it: the count and the assertion
 # have to move together, and a bare 5 in both places is how they stop doing so.
@@ -362,64 +369,15 @@ def opportunity_rows(matrix_view, limit=BOARD_ROWS_N):
 FLOW_ROWS_N = 9
 
 
-def flow_rows(flow_view, limit=FLOW_ROWS_N, sides=None):
-    """The newest ``limit`` flow alerts, newest first.
-
-    Delegates wholesale to ``pages.options.flow.alert_rows`` — it already
-    reverses the service's oldest-first list, formats the clock time and the
-    per-type detail line, and picks the tone class. Re-deriving any of that here
-    would give the Desk a second, drifting copy of the Flow Alerts page.
-
-    Note what the alert itself deliberately does NOT say: which side INITIATED.
-    Schwab exposes no time-and-sales tape to this app, so "call side, 4.4x OI"
-    is the whole of what is KNOWN — ``flow_alerts.alert_text`` carries the same
-    restraint ("No buy/sell claim"), and the Desk must not add one by paraphrase.
-    Two things on a row do speak of buying and selling, and both are marked as
-    estimates in their own text, which the Desk prints unchanged:
-
-    * the two HIRO rows (Hedging surge / reversal), whose ``detail`` carries
-      ``≈`` and ends in "model" (``flow._hiro_detail``);
-    * ``sides`` / ``sides_after`` (2026-10-04), the bought / sold / unlabelled
-      share of a contract alert's volume from the options service's own tally.
-      ``sides`` is the ``cache:options:flow_sides`` payload, already passed
-      through ``flow.sides_view_shown`` by the caller; the text opens with
-      ``≈`` (``flow.sides_parts``).
-
-    The Desk adds no stronger claim of its own.
-    """
-    return _flow.alert_rows(flow_view, sides)[:max(0, int(limit))]
-
-
-def flow_estimate_line(row):
-    """The row's bought/sold estimate on one line, or ``""``: the session's
-    share, then what has traded since the alert. The two texts are the Flow
-    Alerts page's own (``flow.sides_parts``); this only joins them."""
-    return " · ".join(p for p in (row.get("sides"), row.get("sides_after")) if p)
-
-
-# The Desk's own, narrower drawing of the Flow Alerts page's bought / sold bar.
-# Which segments there are, their order, tone, width and what text fits are all
-# ``flow.sides_bar``'s; only the size is the Desk's, and the character count is
-# what that size holds (it moves only with these two classes).
-# ``min-w-0`` and no ``shrink-0``: in a track narrower than the bar, the bar
-# gives way (its segments clip their own text) rather than widening the panel.
-FLOW_BAR_TRACK = "flex h-4 w-[190px] min-w-0 overflow-hidden rounded-[2px]"
-FLOW_BAR_SEG = ("h-full min-w-0 overflow-hidden whitespace-nowrap text-center "
-                "text-[10px] font-medium leading-4 tabular-nums")
-FLOW_BAR_CHARS = 32
-
-
-def flow_estimate_bars(row):
-    """``[(label, bar)]`` for the row's estimate: the session's share, then
-    what has traded since the alert, each only when the row has it. The labels
-    are the Flow Alerts page's own. PURE."""
-    out = []
-    for label, key, volume in ((_flow.SESSION_LABEL, "sides_shares", False),
-                               (_flow.AFTER_LABEL, "sides_after_shares", True)):
-        bar = _flow.sides_bar(row.get(key), chars=FLOW_BAR_CHARS, volume=volume)
-        if bar is not None:
-            out.append((label, bar))
-    return out
+def flow_estimate_words(shares):
+    """The hover of a row's bar: the session's estimate, then what has traded
+    since the alert, each only when there is one."""
+    session, since = shares
+    parts = [f"Estimate for the session: {_flow_parts.estimate_text(session)}"] if session else []
+    if since:
+        parts.append(f"Since the alert: {_flow_parts.estimate_text(since)} "
+                     f"of {since['volume']:,.0f} contracts")
+    return ". ".join(parts)
 
 
 # ── the headlines panel (news feed) ─────────────────────────────────────────
@@ -2706,11 +2664,12 @@ DEALER_GRID = ("grid grid-cols-[78px_minmax(77px,1fr)_minmax(75px,1fr)_"
 BOARD_GRID = ("grid grid-cols-[52px_minmax(77px,1fr)_minmax(200px,5fr)_"
               "minmax(116px,1.2fr)_minmax(88px,1fr)_minmax(37px,0.8fr)_"
               f"minmax(60px,1fr)_minmax(77px,1fr)] {_GAP} w-full")
-# Four tracks now, not three: the flow rows went flat (one line per alert), so
-# DETAIL takes a column of its own instead of riding under the symbol. The 3fr
-# weight is still on DETAIL because it is the only cell here that can be long —
-# the other three are a clock time, a ticker, and a two-word kind.
-FLOW_GRID = ("grid grid-cols-[54px_minmax(70px,1fr)_minmax(192px,4fr)_"
+# The By time list's columns, less its last: the estimate is a thin bar under
+# WHAT TRADED here, so the panel needs no seventh track. The floors hold the
+# common figure at 11px ("6,810 call, Dec 28", "$89.45K vs $134.58K",
+# "24.3× open interest"); a longer one ellipses.
+FLOW_GRID = ("grid grid-cols-[44px_minmax(70px,1fr)_minmax(104px,1.4fr)_"
+             "minmax(120px,1.8fr)_minmax(118px,1.6fr)_"
              f"minmax(126px,2fr)] {_GAP} w-full")
 
 # ── which leading cells of a row are its IDENTITY ────────────────────────────
@@ -2725,7 +2684,7 @@ FLOW_GRID = ("grid grid-cols-[54px_minmax(70px,1fr)_minmax(192px,4fr)_"
 # So each panel says how deep its identity runs, and the answer everywhere is
 # "through the symbol, and not one track further": every pinned pixel is width
 # the reader can no longer scroll out of the way. The cost is modest — 137px on
-# the Board (SCORE + gap + SYMBOL) and 132px on Flow, against the 508-805px
+# the Board (SCORE + gap + SYMBOL) and 122px on Flow, against the 664-805px
 # those panels need — and it is only ever spent while a panel is too narrow
 # to show everything at once, which is the only case this exists for.
 #
@@ -3114,7 +3073,7 @@ PANEL_HEADS = {
     # vocabulary has always been careful about this; now the panel says so.
     "flow": ("Flow alerts",
              f"The {FLOW_ROWS_N} newest unusual trades. Which side traded, not "
-             f"who initiated; ≈ marks an estimate."),
+             f"who initiated; the bar is an estimate."),
     # A headline opens the ORIGINAL article; the panel itself is not a verdict.
     "news": ("Headlines",
              f"The {NEWS_ROWS_N} newest stories. Each opens the original "
@@ -3146,7 +3105,10 @@ DEALER_HEADS = ("SYMBOL", "PRICE", "FLOOR", "PRICE VS WALLS",
 # vocabulary rather than shorthand for it.
 BOARD_HEADS = ("SCORE", "SYMBOL", "WHY IT'S HOT", "ATM IV", "NET PREMIUM",
                "P/C", "SIGNAL", "SETUP")
-FLOW_HEADS = ("TIME", "SYMBOL", "WHAT TRADED", "ALERT TYPE")
+FLOW_HEADS = ("TIME", "SYMBOL", "ALERT TYPE", "WHAT TRADED", "SIZE", "HOW UNUSUAL")
+# Which side traded, as the By time list marks it. Hedging has no side.
+_FLOW_DOT = {side: f"w-[8px] h-[8px] rounded-[2px] shrink-0 bg-[{ink}]"
+             for side, ink in _flow_panel.MARK.items()}
 
 
 def _panel(title, use_line="", tour=None):
@@ -3164,7 +3126,7 @@ def _panel(title, use_line="", tour=None):
     ``use_line`` gets its OWN line UNDER the title row, and that is not a
     layout preference. The slot beside the title is ``whitespace-nowrap``,
     which is right for a short fact and would push a sentence straight out of
-    the narrowest panel (Flow's floor is 508px); it also wears the small-caps
+    the narrowest panel (Flow's floor is 664px); it also wears the small-caps
     ``.2em`` tracking, which is unreadable on prose.
     """
     # ``CARD``'s own px-4 py-3.5 replaces the page's px-4 pt-4 pb-4, so the
@@ -3438,25 +3400,6 @@ def _board_row(row, glow):
     el.on("click", lambda _e: _shell.navigate_to(MATRIX_ROUTE))
 
 
-def _flow_bar(label, bar):
-    """One labelled bought / sold bar (``flow_estimate_bars``)."""
-    # Two items of the one-line row in ``_flow_row``: the labelled bar, then the
-    # text printed beside it. Apart, so that where the bar fits and its text
-    # does not, only the text is left off.
-    with ui.element("div").classes(
-            "flex flex-nowrap items-center gap-[6px] h-4 min-w-0 max-w-full"):
-        ui.label(label).classes(
-            f"text-[10px] leading-4 whitespace-nowrap shrink-0 {MUTED}")
-        with ui.element("div").classes(FLOW_BAR_TRACK):
-            for seg in bar["segs"]:
-                # ``seg['cls']`` is the tone (a fixed class per part) and the
-                # width, the documented continuous-value exception.
-                ui.label(seg["text"]).classes(f"{FLOW_BAR_SEG} {seg['cls']}")
-    if bar["beside"]:
-        ui.label(bar["beside"]).classes(
-            f"text-[10px] leading-4 h-4 whitespace-nowrap {MUTED}")
-
-
 def _flow_row(row, glow):
     # The glow class is applied at BUILD time and never touched again on a
     # live element. Changing ``animation-delay`` on a running animation
@@ -3464,54 +3407,33 @@ def _flow_row(row, glow):
     # ``.clear()`` and rebuild, which is the path the resume trick is
     # designed for (see the ``GLOW_SEC`` notes). ``glow`` is computed by the
     # painter off the paint's single clock — not a fresh ``monotonic()`` per row.
+    alert, shares = row
+    words = _flow_model.words(alert)
+    text = f"text-[11px] min-w-0 truncate tabular-nums {LABEL}"
     el = ui.element("div").classes(
         f"{FLOW_GRID} {_row_shell(FLOW_GRID)} {_ROW} "
         f"hover:bg-[{_HOVER}]/[0.06] "
         + glow)
     with el:
-        ui.label(row["time"] or _DASH).classes(
+        ui.label(_flow_model.clock(alert.ts) or _DASH).classes(
             f"text-[11px] tabular-nums {MUTED}")
         # TIME alone does not name an alert — two can share a minute — so
         # the pin runs through the symbol (see ``_PIN_DEPTHS``).
-        ui.label(row["symbol"]).classes(
+        ui.label(alert.symbol).classes(
             f"text-[14px] font-bold tracking-[.08em] {REF_TXT_STRONG} "
             f"{_pin_cell_class(FLOW_GRID, 1)}")
-        # `min-w-0` is what lets `truncate` bite: a grid item's automatic
-        # minimum is its content, so without it a long detail line widens
-        # the track past the panel instead of ellipsing inside it.
-        detail = row["detail"] or row["text"] or _DASH
-        # The bought/sold ESTIMATE rides under the detail, as the Flow Alerts
-        # page's own bar. Only a row that HAS one is stacked: the rest keep
-        # their one-line height, which is what lets this panel carry so many.
-        estimate = flow_estimate_line(row)
-        if estimate:
-            # ``w-full`` on both: inside the stack a label is as wide as its
-            # text, so without a bounded width ``truncate`` never bites and a
-            # long detail runs over the alert-type cell (seen on the harness).
-            with _stack():
-                ui.label(detail).classes(
-                    f"text-[11px] w-full min-w-0 truncate {MUTED}")
-                # ONE line, whatever the row holds: the row is one bar tall,
-                # it wraps, and it hides what wrapped. So a piece that does
-                # not fit is left off WHOLE (first the text beside a bar, then
-                # the since-alert bar) instead of being cut mid-figure, and a
-                # row with an estimate is two lines tall as it always was.
-                # Stacking the bars instead made a row five lines tall
-                # (measured on the harness), on the panel whose point is how
-                # many rows it carries. The hover has every figure in words.
-                with ui.element("div").classes(
-                        "flex flex-wrap content-start items-center gap-x-[10px] "
-                        "h-4 w-full min-w-0 overflow-hidden"):
-                    for label, bar in flow_estimate_bars(row):
-                        _flow_bar(label, bar)
-                    ui.tooltip(estimate)    # all three shares, in words
-        else:
-            ui.label(detail).classes(f"text-[11px] min-w-0 truncate {MUTED}")
-        # ``_tone_class`` is stamped by the Flow Alerts page from its own
-        # finite (type, side) map — borrowed here rather than re-derived,
-        # and shared by the kind and the side it qualifies.
-        ui.label(flow_kind_text(row)).classes(
-            f"text-[10px] min-w-0 truncate {row['_tone_class']}")
+        ui.label(_flow_model.TYPE_LABEL[alert.type]).classes(text)
+        with ui.element("div").classes("flex flex-col justify-center gap-[3px] min-w-0"):
+            with ui.element("div").classes(
+                    "flex flex-nowrap items-center gap-[6px] w-full min-w-0"):
+                ui.element("div").classes(_FLOW_DOT[alert.side])
+                ui.label(words["what"]).classes(text)
+            if shares[0]:       # the session's bought / sold / unknown ESTIMATE
+                with ui.element("div").classes("w-full"):
+                    ui.html(_flow_parts.estimate_bar(shares[0], 5))
+                    ui.tooltip(flow_estimate_words(shares))
+        ui.label(f"{words['size']} {words['unit']}".strip() or _DASH).classes(text)
+        ui.label(words["odd"] or _DASH).classes(text)
     el.on("click", lambda _e: _shell.navigate_to(FLOW_ROUTE))
 
 
@@ -3719,7 +3641,7 @@ def render():
         #
         # At the 1920px window this page is read at, ``PANEL_BUDGET_PX`` hands
         # each panel 860px, so the Board clears its floor by 55px and the
-        # others by more (Dealer 757px, Flow 508px; Headlines has no grid and
+        # others by more (Dealer 757px, Flow 664px; Headlines has no grid and
         # no floor - a long headline truncates).
         #
         # ⚠ **1809 is the PRIVATE app's number** — see ``DESK_CHROME_PX``, whose
@@ -3886,26 +3808,14 @@ def render():
             if view is None:
                 kit.empty(WAITING_OPTIONS)
                 return
-            rows = flow_rows(view, sides=_flow.sides_view_shown(_view("options:flow_sides")))
+            rows = _flow.newest(view, _flow.sides_view_shown(_view("options:flow_sides")),
+                                FLOW_ROWS_N)
             if not rows:
                 kit.empty(EMPTY_FLOW)
                 return
-            # Four labels for four tracks, ONE line per alert. Every other panel
-            # here stacks a qualifier under its value because it is short of
-            # WIDTH; this panel is not — three of its five fields are a clock
-            # time, a ticker and a two-word kind — so stacking bought nothing
-            # and cost a line of height per alert. Flat, the same panel carries
-            # nearly twice as many alerts (see ``FLOW_ROWS_N``).
-            #
-            # SIDE rides with KIND in the last track ("Unusual volume ·
-            # Call"), which is where it was already being read from. It is
-            # still "Call"/"Put", never bought/sold: Schwab publishes no
-            # time-and-sales tape to this app, so nobody here knows who
-            # initiated. DETAIL carries the premium the alert fired on, in the
-            # Flow Alerts page's own wording.
             _grid_head(FLOW_GRID, FLOW_HEADS)
             for row in rows:
-                _flow_row(row, _glow(row.get("id")))
+                _flow_row(row, _glow(row[0].id))
 
     def _paint_news():
         news_body.clear()
@@ -3939,7 +3849,7 @@ def render():
     # Thin: read the cache, build the rows, hand them to the module-level fold.
     # Everything that DECIDES anything lives up there, where a test can reach it.
     def _detect_flow(now):
-        # ``_flow.alert_rows``, not ``flow_rows`` — the FULL list, not the nine
+        # ``_flow.alert_rows``, not ``_flow.newest`` — the FULL list, not the nine
         # the panel draws. A burst of ten would otherwise push arrivals off the
         # bottom unseen and announce them later, when the list shortened.
         rows = _flow.alert_rows(_view("options:flow_alerts"))

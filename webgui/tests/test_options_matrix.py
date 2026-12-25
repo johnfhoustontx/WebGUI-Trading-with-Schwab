@@ -180,10 +180,12 @@ def test_the_waiting_line_is_the_ONE_copy_every_screen_shows():
     from pages import copy as shared_copy
     from pages import desk
     from pages.options import flow
+    from html import unescape
     assert matrix.status_text(None) == shared_copy.WAITING_OPTIONS
     assert matrix.status_text({}) == shared_copy.WAITING_OPTIONS
     assert desk.WAITING_OPTIONS == shared_copy.WAITING_OPTIONS
-    assert flow.status_text(None) == shared_copy.WAITING_OPTIONS
+    html, _data, _known = flow.fragment(None, None, None, flow._picks.start(), linked=False)
+    assert shared_copy.WAITING_OPTIONS in unescape(html)
     assert "service" not in shared_copy.WAITING_OPTIONS.lower()
 
 

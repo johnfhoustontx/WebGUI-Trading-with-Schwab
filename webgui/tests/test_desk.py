@@ -293,7 +293,7 @@ def test_opportunity_rows_is_empty_for_a_missing_view():
     assert d.opportunity_rows({"rows": ["junk", None]}) == []
 
 
-# ── flow_rows ────────────────────────────────────────────────────────────────
+# ── the flow panel ────────────────────────────────────────────────────────────────
 def _alert(i, **over):
     a = {"id": f"a{i}", "ts": 1_700_000_000 + i, "symbol": "SPY",
          "type": "uoa", "side": "call", "strike": 500.0, "volume": 4000,
@@ -303,30 +303,31 @@ def _alert(i, **over):
     return a
 
 
-def test_flow_rows_takes_the_newest_n_newest_first():
-    """Asserted against ``FLOW_ROWS_N``, never a bare literal: the panel's row
-    cap and this expectation have to move together, and two independent numbers
-    are exactly how they stop doing so."""
-    n = d.FLOW_ROWS_N
-    view = {"alerts": [_alert(i) for i in range(n + 4)]}  # service is oldest-first
-    rows = d.flow_rows(view)
-    assert [r["id"] for r in rows] == [f"a{i}" for i in range(n + 3, 3, -1)]
-    assert len(rows) == n
-
-
-def test_flow_rows_caps_at_the_row_count_the_panel_advertises():
-    """The panel subtitle reads "NEWEST {FLOW_ROWS_N}", so a cap that did not
-    match it would make the card lie about itself."""
-    view = {"alerts": [_alert(i) for i in range(d.FLOW_ROWS_N * 3)]}
-    assert len(d.flow_rows(view)) == d.FLOW_ROWS_N
-
-
-def test_flow_rows_delegates_to_the_flow_pages_own_builder():
-    """The Desk composes; it never re-formats. If these two ever diverge, the
-    Desk's feed is contradicting the page it links to."""
+def _spoken_rows(view):
+    """What the speech reads: every alert, not the panel's nine."""
     from pages.options import flow
-    view = {"alerts": [_alert(i) for i in range(3)]}
-    assert d.flow_rows(view) == flow.alert_rows(view)[:d.FLOW_ROWS_N]
+    return flow.alert_rows(view)
+
+
+def _newest(view, sides=None, limit=None):
+    from pages.options import flow
+    return flow.newest(view, sides, d.FLOW_ROWS_N if limit is None else limit)
+
+
+def _day_of_alerts(n):
+    return {"date": "2023-11-14", "alerts": [_alert(i) for i in range(n)]}  # oldest first
+
+
+def test_the_panel_is_the_top_of_the_by_time_list():
+    """The first rows of the Flow Alerts page's own list, as many as the panel
+    advertises: the Desk composes, it never re-orders or re-words."""
+    from pages.options import flow_alerts_model as m
+    n = d.FLOW_ROWS_N
+    view = _day_of_alerts(n * 3)
+    rows = [a for a, _shares in _newest(view)]
+    assert [a.id for a in rows] == [f"a{i}" for i in range(n * 3 - 1, n * 2 - 1, -1)]
+    listed = m.sorted_list(m.alerts_of(view["alerts"], m.day_of(view)), "time", True, {})
+    assert rows == listed[:n]
 
 
 def test_flow_kind_text_joins_the_kind_and_the_side_it_fired_on():
@@ -349,17 +350,13 @@ def test_flow_kind_text_never_claims_who_initiated():
     assert "buy" not in blob and "sell" not in blob
 
 
-def test_flow_rows_never_claims_a_buy_or_sell_side():
+def test_a_flow_row_never_claims_a_buy_or_sell_side():
     """Schwab gives this app no time-and-sales tape, so nothing here knows who
-    initiated. ``flow_alerts.alert_text``'s own docstring says: no buy/sell
-    claim — and the Desk must not add one by paraphrase.
-
-    Since 2026-10-04 a row MAY carry a bought/sold ESTIMATE, but only from the
-    options service's own tally (the next two tests). With no such view, as
-    here, the row still says nothing about who initiated."""
-    rows = d.flow_rows({"alerts": [{"type": "uoa", "side": "call", "symbol": "SPY",
-                                    "ts": 1, "id": "a", "text": "x"}]})
-    blob = " ".join(str(v) for v in rows[0].values()).lower()
+    initiated: the only bought or sold on a row is the marked estimate."""
+    from pages.options import flow_alerts_model as m
+    ((alert, shares),) = _newest({"alerts": [_alert(1)]})
+    assert shares == (None, None)
+    blob = " ".join(m.words(alert).values()).lower()
     assert "buy" not in blob and "sell" not in blob
     assert "bought" not in blob and "sold" not in blob
 
@@ -372,79 +369,29 @@ _SIDES_VIEW = {"date": "2026-10-05", "public": True, "contracts": {"a": {
     "stream": {"bought": 710.0, "sold": 200.0, "unlabelled": 90.0}}}}
 
 
-def test_flow_rows_carry_the_estimate_in_the_flow_pages_own_words():
-    """The Desk composes: the estimate is the Flow Alerts page's text, passed
-    through, never a second wording of the same numbers."""
-    from pages.options import flow
+def test_a_flow_row_carries_both_estimates_and_says_so():
     view = {"date": "2026-10-05", "alerts": [_SIDES_ALERT]}
-    rows = d.flow_rows(view, sides=_SIDES_VIEW)
-    assert rows == flow.alert_rows(view, _SIDES_VIEW)[:d.FLOW_ROWS_N]
-    assert rows[0]["sides"].startswith("≈ bought 62.00%")
-    assert rows[0]["sides_after"].startswith("since the alert: bought 71.00%")
+    ((_alert_, shares),) = _newest(view, _SIDES_VIEW)
+    assert [s["bought"] for s in shares] == [.62, .71]
+    assert d.flow_estimate_words(shares) == (
+        "Estimate for the session: bought 62.0%, sold 30.0%, unknown 8.0%. "
+        "Since the alert: bought 71.0%, sold 20.0%, unknown 9.0% of 1,000 contracts")
+    assert d.flow_estimate_words((shares[0], None)).endswith("unknown 8.0%")
+    assert d.flow_estimate_words((None, None)) == ""
 
 
-def test_the_only_bought_or_sold_claim_on_a_row_is_the_marked_estimate():
-    """Everything else on the row stays as it was: which side traded, never
-    who initiated. The estimate is the one exception, and it says "≈": in its
-    words, and on the label of each bar drawn from it."""
-    from pages.options import flow
-    view = {"date": "2026-10-05", "alerts": [_SIDES_ALERT]}
-    row = d.flow_rows(view, sides=_SIDES_VIEW)[0]
-    # The estimate's own fields: the words, the bars, the shares behind them.
-    estimate = {"sides", "sides_after", "sides_bar", "sides_after_bar",
-                "sides_shares", "sides_after_shares", "sides_bought"}
-    assert estimate <= set(row)
-    rest = " ".join(str(v) for k, v in row.items() if k not in estimate).lower()
-    assert "bought" not in rest and "sold" not in rest
-    assert "buy" not in rest and "sell" not in rest
-    assert row["sides"].startswith("≈")
-    labels = [label for label, _bar in d.flow_estimate_bars(row)]
-    assert labels == [flow.SESSION_LABEL, flow.AFTER_LABEL]
-    assert all(label.startswith("≈") for label in labels)
+def test_an_estimate_from_another_day_is_not_drawn():
+    view = {"date": "2026-10-06", "alerts": [_SIDES_ALERT]}
+    assert [s for _a, s in _newest(view, _SIDES_VIEW)] == [(None, None)]
 
 
-def test_the_desk_draws_the_flow_pages_bar_at_its_own_width():
-    """The segments are the Flow Alerts page's; only the size is the Desk's,
-    so a segment that holds a word there may hold only its figure here."""
-    from pages.options import flow
-    view = {"date": "2026-10-05", "alerts": [_SIDES_ALERT]}
-    row = d.flow_rows(view, sides=_SIDES_VIEW)[0]
-    (_, session), (_, after) = d.flow_estimate_bars(row)
-    assert session == flow.sides_bar(row["sides_shares"], chars=d.FLOW_BAR_CHARS)
-    assert after == flow.sides_bar(row["sides_after_shares"],
-                                   chars=d.FLOW_BAR_CHARS, volume=True)
-    assert [s["text"] for s in session["segs"]] == ["Buy 62.00%", "30.00%", ""]
-    assert session["beside"] == "Unknown 8.00%"
-    assert after["beside"].endswith("of 1,000")
-    assert d.FLOW_BAR_CHARS < flow.BAR_CHARS
-
-
-def test_a_row_with_no_estimate_has_no_bars():
-    assert d.flow_estimate_bars({}) == []
-    assert d.flow_estimate_bars({"sides_shares": None,
-                                 "sides_after_shares": None}) == []
-    # A session figure with nothing traded since: one bar, not an empty second.
-    view = {"date": "2026-10-05", "alerts": [_SIDES_ALERT]}
-    only_poll = {**_SIDES_VIEW, "contracts": {"a": {
-        "poll": _SIDES_VIEW["contracts"]["a"]["poll"], "stream": None}}}
-    row = d.flow_rows(view, sides=only_poll)[0]
-    assert len(d.flow_estimate_bars(row)) == 1
-
-
-def test_flow_rows_limit_still_applies_with_an_estimate():
-    view = {"date": "2026-10-05",
-            "alerts": [dict(_SIDES_ALERT, id=f"a{i}", ts=i) for i in range(30)]}
-    assert len(d.flow_rows(view, sides=_SIDES_VIEW)) == d.FLOW_ROWS_N
-    assert len(d.flow_rows(view, 3, sides=_SIDES_VIEW)) == 3
-
-
-def test_flow_estimate_line_joins_what_is_there():
-    assert d.flow_estimate_line({"sides": "≈ a", "sides_after": "since b"}) \
-        == "≈ a · since b"
-    assert d.flow_estimate_line({"sides": "≈ a", "sides_after": ""}) == "≈ a"
-    assert d.flow_estimate_line({"sides": "", "sides_after": "since b"}) == "since b"
-    assert d.flow_estimate_line({}) == ""
-    assert d.flow_estimate_line({"sides": None}) == ""
+def test_the_flow_panel_hides_a_held_alert_on_the_website(monkeypatch):
+    import shell
+    view = {"date": "2026-10-05", "alerts": [dict(_SIDES_ALERT, id="held", public=False),
+                                             _SIDES_ALERT]}
+    assert len(_newest(view)) == 2
+    monkeypatch.setattr(shell, "is_public", lambda: True)
+    assert [a.id for a, _s in _newest(view)] == ["a"]
 
 
 def test_the_flow_region_repaints_when_the_estimate_moves():
@@ -462,47 +409,23 @@ def test_the_flow_painter_filters_the_estimate_for_the_public_origin():
     assert '_flow.sides_view_shown(_view("options:flow_sides"))' in painter
 
 
-def test_a_flow_row_with_no_estimate_is_built_exactly_as_before():
-    """Only a row that HAS an estimate gets the second line, so the others
-    keep their one-line height."""
-    src = inspect.getsource(d._flow_row)
-    assert "flow_estimate_line(row)" in src
-    stacked = src[src.index("if estimate:"):]
-    assert "_stack()" in stacked[:stacked.index("else:")]
-    assert "_stack()" not in stacked[stacked.index("else:"):]
-    # The bars are drawn only in the stacked branch, with the words as the hover.
-    assert "flow_estimate_bars(row)" in stacked[:stacked.index("else:")]
-    assert "ui.tooltip(estimate)" in stacked[:stacked.index("else:")]
-    assert "flow_estimate_bars" not in stacked[stacked.index("else:"):]
+def test_a_flow_row_draws_the_lists_words_and_a_bar_only_with_an_estimate(monkeypatch):
+    from nicegui import ui
+    view = {"date": "2026-10-05", "alerts": [_SIDES_ALERT]}
+    for sides, bars in ((None, 0), (_SIDES_VIEW, 1)):
+        with ui.card() as card:
+            d._flow_row(_newest(view, sides)[0], "")
+        kids = list(card.descendants())
+        texts = [e.text for e in kids if type(e).__name__ == "Label"]
+        assert texts[1:] == ["SPY", "Unusual volume", "770 call, Oct 9",
+                             "$5.00M premium", "10.0× open interest"]
+        drawn = [e.content for e in kids if type(e).__name__ == "Html"]
+        assert len(drawn) == bars and all("Estimate: bought 62.0%" in h for h in drawn)
 
 
-def test_the_estimate_line_is_bounded_so_it_can_ellipse():
-    """Inside the stack a label is as wide as its text. Without ``w-full`` the
-    ``truncate`` never bites, and a long estimate ran over the alert-type cell
-    (measured on the page harness: a 497 px line in a 389 px track). The
-    estimate is a row of bars now, and the same bound holds for it: the row is
-    as wide as the cell and clips, and each bar may shrink inside it."""
-    src = inspect.getsource(d._flow_row)
-    stacked = src[src.index("with _stack():"):src.index("else:")]
-    classes = [line for line in stacked.splitlines() if "truncate" in line]
-    assert len(classes) == 1, classes           # the detail line
-    assert all("w-full" in c and "min-w-0" in c for c in classes), classes
-    bars = stacked[stacked.index("flex flex-wrap"):]
-    bars = bars[:bars.index("):")]
-    assert "w-full min-w-0 overflow-hidden" in bars
-    # One bar tall, wrapping, and hiding what wrapped: a row with an estimate
-    # stays two lines however much the estimate holds.
-    assert "flex-wrap" in bars and "h-4" in bars and "h-4" in d.FLOW_BAR_TRACK
-    assert "ui.tooltip(estimate)" in stacked
-    # A bar gives way before it pushes the track wider than the panel.
-    assert "min-w-0" in d.FLOW_BAR_TRACK and "shrink-0" not in d.FLOW_BAR_TRACK
-    assert "min-w-0" in inspect.getsource(d._flow_bar)
-
-
-def test_flow_rows_is_empty_for_a_missing_view():
-    assert d.flow_rows(None) == []
-    assert d.flow_rows({}) == []
-    assert d.flow_rows({"alerts": "nonsense"}) == []
+def test_the_flow_panel_is_empty_for_a_missing_view():
+    for junk in (None, {}, "nonsense", {"alerts": "nonsense"}, {"alerts": [None, 5, {}]}):
+        assert _newest(junk) == []
 
 
 # ── position vocabulary (kept for the Symbol Dossier) ────────────────────────
@@ -1726,13 +1649,8 @@ def test_render_paints_all_four_panels_from_a_full_payload_set(monkeypatch):
     assert desk.WAITING_NEWS not in texts
     assert "$SPX" in texts                       # a dealer row AND a board row
     assert "LONG GAMMA · PINS" in texts          # the dealer regime chip
-    # The flow kind, now carrying the side it fired on in the same cell — the
-    # rows are one line each, so the side is a qualifier rather than a column.
-    # Built from the flow page's OWN labels, never restated: the Desk
-    # prints whatever that module stamps, so a rename there shows up here
-    # as agreement rather than as a stale literal for someone to chase.
-    assert (_flow_page.alert_kind_label({"type": "uoa"}) + " · "
-            + _flow_page.side_label({"side": "call"})) in texts
+    # Built from the flow page's OWN labels, never restated.
+    assert _flow_page.alert_kind_label({"type": "uoa"}) in texts
     assert "Fed holds rates" in texts            # the fourth panel: a headline
     # ...and no position panel: no flag chip, no book summary line.
     assert "AT RISK" not in texts
@@ -2491,7 +2409,7 @@ def test_the_deep_pin_lands_on_the_symbol_cell_and_nothing_else():
         hits = [s for s in segs if s and "_pin_cell_class(" in s]
         assert hits, f"{func} declares a deep pin it never applies"
         innermost = min(hits, key=len)
-        assert 'row["symbol"]' in innermost, (func, innermost)
+        assert 'row["symbol"]' in innermost or "alert.symbol" in innermost, (func, innermost)
         assert f"_pin_cell_class({grid}, 1)" in " ".join(innermost.split()), \
             (func, innermost)
 
@@ -2832,7 +2750,7 @@ def test_a_new_flow_alert_speaks_its_contract_from_the_raw_payload():
            "id": "QQQ|uoa|call|737|2026-08-09"}
     s = d.arrival_state()
     s["first"] = False
-    said = d.fold_flow_arrivals(s, d.flow_rows({"alerts": [raw]}), now=1.0)
+    said = d.fold_flow_arrivals(s, _spoken_rows({"alerts": [raw]}), now=1.0)
     assert said == "Q Q Q. Unusual volume, 0-D T E 7 37 Call."
 
 
@@ -2849,7 +2767,7 @@ def test_a_quiet_alert_glows_but_the_desk_does_not_speak_it():
     s = d.arrival_state()
     s["first"] = False
     raw = {**_RAW_HIRO, "quiet": True}
-    assert d.fold_flow_arrivals(s, d.flow_rows({"alerts": [raw]}), now=1.0) is None
+    assert d.fold_flow_arrivals(s, _spoken_rows({"alerts": [raw]}), now=1.0) is None
     assert s["glow"] == {raw["id"]: (d.GLOW_NEW, 1.0)}
 
 
@@ -2857,7 +2775,7 @@ def test_the_same_alert_with_quiet_false_is_spoken():
     s = d.arrival_state()
     s["first"] = False
     raw = {**_RAW_HIRO, "quiet": False}
-    said = d.fold_flow_arrivals(s, d.flow_rows({"alerts": [raw]}), now=1.0)
+    said = d.fold_flow_arrivals(s, _spoken_rows({"alerts": [raw]}), now=1.0)
     assert said == "S P Y. Hedging surge alert, dealers buying."
 
 
@@ -2867,7 +2785,7 @@ def test_an_alert_with_no_quiet_key_still_speaks():
     s["first"] = False
     raw = {"type": "crossover", "side": "calls_over", "symbol": "SPY",
            "call_prem": 1.2e6, "put_prem": 4e5, "ts": 1, "id": "x"}
-    said = d.fold_flow_arrivals(s, d.flow_rows({"alerts": [raw]}), now=1.0)
+    said = d.fold_flow_arrivals(s, _spoken_rows({"alerts": [raw]}), now=1.0)
     assert said == "S P Y. Premium shift alert, calls over."
 
 
@@ -2879,7 +2797,7 @@ def test_a_burst_names_and_counts_only_the_speakable_alerts():
             "id": "loud"}
     quiet = {**_RAW_HIRO, "quiet": True}
     # The service appends oldest-first, so the QUIET one is the newest row.
-    said = d.fold_flow_arrivals(s, d.flow_rows({"alerts": [loud, quiet]}), now=1.0)
+    said = d.fold_flow_arrivals(s, _spoken_rows({"alerts": [loud, quiet]}), now=1.0)
     assert said == "Q Q Q. Premium shift alert, calls over."
     assert set(s["glow"]) == {"loud", quiet["id"]}
 
@@ -3363,7 +3281,9 @@ def test_headers_name_the_use_not_the_mechanism():
                               "DEALER MODE")
     assert d.BOARD_HEADS == ("SCORE", "SYMBOL", "WHY IT'S HOT", "ATM IV",
                              "NET PREMIUM", "P/C", "SIGNAL", "SETUP")
-    assert d.FLOW_HEADS == ("TIME", "SYMBOL", "WHAT TRADED", "ALERT TYPE")
+    # The By time list's own headings, in its order, less the bar's column.
+    from pages.options.flow_alerts_panel import LIST_HEADS
+    assert d.FLOW_HEADS == tuple(label.upper() for _k, label, _w in LIST_HEADS[:-1])
 
 
 def test_trader_acronyms_survive_the_reword():
@@ -3964,7 +3884,6 @@ def test_news_rows_are_the_newest_few_and_none_for_a_cold_feed():
     assert len(rows) == d.NEWS_ROWS_N == 9
     assert rows[0]["title"] == "headline 0"
     assert rows[0]["source"] == "S"
-
 
 
 @pytest.mark.parametrize("limit", [0, -1, -5])

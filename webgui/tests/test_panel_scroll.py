@@ -60,7 +60,7 @@ def test_track_floors_reads_every_desk_grid_at_its_real_track_count():
     """
     assert len(ps.track_floors(d.DEALER_GRID)) == 7
     assert len(ps.track_floors(d.BOARD_GRID)) == 8
-    assert len(ps.track_floors(d.FLOW_GRID)) == 4
+    assert len(ps.track_floors(d.FLOW_GRID)) == 6
     assert len(ps.track_floors(MEASURED_POS_GRID)) == 10
 
 
@@ -232,7 +232,7 @@ def test_the_gap_constant_is_load_bearing_not_decorative():
 DESK_PANELS = {
     "dealer": (d.DEALER_GRID, 757),
     "board": (d.BOARD_GRID, 805),
-    "flow": (d.FLOW_GRID, 508),
+    "flow": (d.FLOW_GRID, 664),
 }
 
 

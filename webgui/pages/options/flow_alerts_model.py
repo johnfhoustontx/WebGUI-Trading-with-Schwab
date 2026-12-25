@@ -33,6 +33,10 @@ KINDS = {"outsized": ("big_delta",), "unusual": ("uoa",), "shift": ("crossover",
          "hedging": ("gamma_flip", "hiro_surge", "hiro_flip")}
 CHIP_LABEL = {"outsized": "Outsized bet", "unusual": "Unusual volume",
               "shift": "Premium shift", "hedging": "Hedging"}
+# The one set of words for an alert type, on every screen and in the spoken
+# alert. They name the EVENT, not the detector, and each is a NOUN PHRASE:
+# ``voice.flow_phrase`` says f"{kind} alert". The hedging model's turn is a
+# "reversal", never a "flip", which is the gamma flip's word.
 TYPE_LABEL = {"big_delta": "Outsized bet", "uoa": "Unusual volume",
               "crossover": "Premium shift", "gamma_flip": "Hedging flip",
               "hiro_surge": "Hedging surge", "hiro_flip": "Hedging reversal"}

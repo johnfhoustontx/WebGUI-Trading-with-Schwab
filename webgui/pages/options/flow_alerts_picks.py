@@ -16,6 +16,10 @@ SORT_EVENT, SYMBOL_EVENT = "fx_alerts_sort", "fx_alerts_symbol"
 CELL_EVENT, OPEN_EVENT = "fx_alerts_cell", "fx_alerts_open"
 MORE_EVENT, GAMMA_EVENT = "fx_alerts_more", "fx_alerts_gamma"
 
+# What ``apply`` handles; GAMMA_EVENT leaves the page and changes no pick.
+PICK_EVENTS = (VIEW_EVENT, SIDE_EVENT, KIND_EVENT, ORDER_EVENT, SORT_EVENT, SYMBOL_EVENT,
+               CELL_EVENT, OPEN_EVENT, MORE_EVENT)
+
 VIEWS = {"symbol": "By symbol", "time": "By time"}
 SIDES = {"all": "All", "call": "Calls", "put": "Puts"}
 ORDERS = {"count": "Most alerts", "latest": "Latest", "name": "A to Z"}

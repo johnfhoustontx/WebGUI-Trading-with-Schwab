@@ -237,13 +237,13 @@ def test_flow_phrase_cases_are_complete_against_the_flow_pages_own_labels():
     documented sectors-vs-rotation failure in a new place.
 
     Same shape as ``test_desk.py``'s
-    ``test_flow_rows_delegates_to_the_flow_pages_own_builder``: import the real
+    ``test_the_panel_is_the_top_of_the_by_time_list``: import the real
     module and compare against it, never against a copy.
     """
     from pages.options import flow
     tested_kinds = {kind for _sym, kind, _side in _FLOW_CASES}
     tested_sides = {side for _sym, _kind, side in _FLOW_CASES}
-    assert tested_kinds >= set(flow._KIND_LABEL.values())
+    assert tested_kinds >= set(flow._model.TYPE_LABEL.values())
     assert tested_sides >= set(flow._SIDE_LABEL.values())
 
 
