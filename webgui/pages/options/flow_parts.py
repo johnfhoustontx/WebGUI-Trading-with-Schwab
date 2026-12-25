@@ -33,9 +33,16 @@ PANEL = (f"font:400 13px/1.4 {SANS};font-variant-numeric:tabular-nums;"
          f"color:{C['ink']};background:{C['ground']};width:100%;"
          f"display:flex;flex-wrap:wrap;align-items:stretch")
 MAIN = "flex:999 1 560px;min-width:0;box-sizing:border-box;padding:20px 24px 22px"
-SIDE = (f"flex:1 0 336px;max-width:100%;box-sizing:border-box;"
-        f"padding:20px 20px 22px;border-left:1px solid {C['rule']};"
-        f"background:{C['ground_board']}")
+
+
+def side(px):
+    """The right-hand column at ``px`` wide; it wraps under the main one."""
+    return (f"flex:1 0 {px}px;max-width:100%;box-sizing:border-box;"
+            f"padding:20px 20px 22px;border-left:1px solid {C['rule']};"
+            f"background:{C['ground_board']}")
+
+
+SIDE = side(336)
 H3 = "margin:0;font-size:15px;line-height:1.3;font-weight:600;letter-spacing:0"
 
 esc = _fx._esc
@@ -138,7 +145,7 @@ def close_label(mark, x1, y):
     return text(x + 8 if inside else x - 6, y, label, anchor="start" if inside else "end")
 
 
-def headline(uid, title, detail, *, right=""):
+def headline(uid, title, detail, *, right="", caveat=CAVEAT):
     """The conclusion, the sentence under it, and the caveat, always on screen."""
     return (f'<div style="display:flex;flex-wrap:wrap;justify-content:space-between;'
             f'align-items:flex-start;gap:6px 20px">'
@@ -147,7 +154,7 @@ def headline(uid, title, detail, *, right=""):
             f'{right}</div>'
             f'<p id="{uid}-detail" style="margin:4px 0 0;color:{C["ink_2"]}">'
             f'{esc(detail)}</p>'
-            f'<p style="margin:3px 0 0;color:{C["ink_3"]}">{esc(CAVEAT)}</p>')
+            f'<p style="margin:3px 0 0;color:{C["ink_3"]}">{esc(caveat)}</p>')
 
 
 def status(pill):
@@ -205,6 +212,70 @@ class LastFew:
         made = build()
         self._held = [(source, key, made), *self._held][:self._keep]
         return made
+
+
+#############################################
+# FLOW ALERTS: A CELL AND AN ESTIMATE
+#############################################
+
+STRENGTHS = (.15, .3, .45, .7, 1.0)     # the last three are one, two, three or more
+
+
+def _mix(colour, share):
+    """``share`` of ``colour`` over the panel's ground, as a hex."""
+    top, under = _theme.hex_rgb(_theme.hex6(colour)), _theme.hex_rgb(C["ground_board"])
+    return "#" + "".join(f"{round(t * share + u * (1 - share)):02x}"
+                         for t, u in zip(top, under))
+
+
+def cell_tone(calls, hedging, puts, inks=INK):
+    """How a grid cell looks: ``{"background", "ink", "shadow"}``.
+
+    The fill is split in proportion, calls then hedging then puts, and gets
+    stronger with the count. The number is black or white, whichever reads better
+    on every fill under it; when neither reaches 4.5:1 on all of them the cell
+    drops a strength. The edge lines (calls on top, puts at the bottom) tell the
+    side without the colour."""
+    total = calls + hedging + puts
+    parts = [(n, colour) for n, colour in ((calls, inks["call_fill"]), (hedging, C["ink_3"]),
+                                           (puts, inks["put_fill"])) if n]
+    for step in range(min(total, 3) + 1, -1, -1):
+        fills = [_mix(colour, STRENGTHS[step]) for _n, colour in parts]
+        worst = {ink: min(_theme.contrast_ratio(ink, f) for f in fills)
+                 for ink in ("#ffffff", "#000000")}
+        ink = max(worst, key=worst.get)
+        if worst[ink] >= 4.5:
+            break
+    if len(fills) == 1:
+        background = fills[0]
+    else:
+        stops, at = [], 0
+        for i, ((n, _c), fill) in enumerate(zip(parts, fills)):
+            start = "" if i == 0 else f" {at / total * 100:.4g}%"
+            at += n
+            end = "" if i == len(fills) - 1 else f" {at / total * 100:.4g}%"
+            stops += [f"{fill}{start}{end}"]
+        background = f"linear-gradient(90deg,{','.join(stops)})"
+    shadow = ",".join(f"inset 0 {y}px {C['ink']}" for n, y in ((calls, 2), (puts, -2)) if n)
+    return {"background": background, "ink": ink, "shadow": shadow}
+
+
+def estimate_text(share):
+    """All three shares in words, unknown included."""
+    return (f"bought {share['bought'] * 100:.1f}%, sold {share['sold'] * 100:.1f}%, "
+            f"unknown {share['unlabelled'] * 100:.1f}%")
+
+
+def estimate_bar(share, height=8):
+    """``flow.shares``' result as one bar: bought, sold, unknown. Not green and
+    red: these are amounts, not directions."""
+    if share is None:
+        return ""
+    a = share["bought"] * 100
+    b = a + share["sold"] * 100
+    return (f'<div role="img" aria-label="Estimate: {estimate_text(share)}" '
+            f'style="height:{height}px;background:linear-gradient(90deg,{C["ink"]} {a:.1f}%,'
+            f'{C["ink_3"]} 0 {b:.1f}%,{TRACK} 0)"></div>')
 
 
 def empty_box(message):
