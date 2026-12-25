@@ -917,8 +917,9 @@ accelerate price.
   same extent too, and only widen for a bar larger than the lock.
 - Positive gamma → price tends to **stick** near the walls; negative gamma →
   moves get **amplified**. Auto-refreshes every 2 minutes.
-- After the close the **last session's** chart stays on screen until midnight
-  (Friday's holds through the weekend), then clears for the next trading day.
+- After the close the **last session's** chart stays on screen, overnight and
+  before the open (Friday's holds through the weekend), until the next trading
+  day's own readings take over at the open.
 - **Analyze** asks Claude to read the live $SPX / SPY / QQQ dealer positioning and
   opens an **infographic** in a new tab — a regime + bias gauge, a price-level
   ladder + key levels per index, a per-symbol **what-if** (rally / sell-off / chop),
@@ -1192,12 +1193,10 @@ public live screens while **Show
 hedging-flow alerts on the public screens** is on (it ships on). They never
 count toward the Opportunity Board's **Flow alerts** or its score.
 
-**Age** tells you whether this just happened or is this morning's news. Pick a
-symbol, or click the **Alert type** chips — each shows today's count — to switch a
-type off or back on; **All** brings every type back. The page remembers which types
-you switched off, and the line above the table says how many rows are shown when
-some are hidden. **Click a symbol** (the dotted underline) to open Dealer
-Positioning for that symbol.
+The **Time** of an alert tells you whether this just happened or is this morning's
+news. Each alert type button shows today's count; **Hedging** is one button for its
+three types. Click a button to switch that type off or back on. The line above the
+grid says how many alerts are shown when some are hidden.
 
 Covers today only; the list resets overnight.
 """,
@@ -1425,7 +1424,7 @@ stack in that order. All times are Central, on a 24-hour clock.
   title), an insider buy's dollar total in green, and the time. A name opens
   the filing on sec.gov and nowhere else.
 
-The headlines refresh themselves — every 5 minutes in market hours, less often
+The headlines refresh themselves — every 2 minutes in regular hours, less often
 after the close and at weekends; the calendar keeps its own, slower schedule.
 **Refresh** checks every feed and re-checks the calendar right now; its button
 spins until the check finishes, usually within a few minutes.

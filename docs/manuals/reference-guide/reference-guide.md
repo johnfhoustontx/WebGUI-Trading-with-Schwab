@@ -786,7 +786,7 @@ Opportunity Board refreshes every minute, a look-up is a snapshot.
 
 # MARKETS
 
-The four entries in this section answer *what is the market doing right now*. Nothing
+The six entries in this section answer *what is the market doing right now*. Nothing
 here proposes a trade; it establishes the conditions a trade would be taken in.
 
 ## Dealer Positioning
@@ -854,15 +854,15 @@ old `/options/gamma?tab=flow` address opens that page on the same tab.
 **On the public site** (`live.neuralstrike.co/gamma`) the same page offers the same
 four views.
 
-**Bars (top chart).** Net exposure at each strike, ±20 strikes around the current
+**Bars (the left panel).** Net exposure at each strike, ±20 strikes around the current
 price. The window is fixed so bar width stays constant all day. Call-heavy bars
 are drawn in the Call colour and put-heavy ones in the Put colour (purple
 and maroon as shipped; Settings → Appearance → Dealer Positioning
 changes them). A tall bar is a strike where a lot of hedging
 pressure is concentrated.
 
-**Heat map (below).** The same thing over time — strike on the vertical axis, clock on
-the horizontal. Colour intensity is the size of the exposure; near-zero fades to
+**Heat map (the right panel, three quarters of the row).** The same thing over time —
+strike on the vertical axis, lined up with the bars, and the clock on the horizontal. Colour intensity is the size of the exposure; near-zero fades to
 transparent so quiet strikes read as empty rather than as a colour. This is where you
 see pressure *building* at a level during the session.
 
@@ -1087,9 +1087,9 @@ pressure panel. And any time you are choosing strikes.
   `SPX` and `NDX`. The strikes are those within the percentage the note above the chart shows
   (5 % as shipped) of the future's price, over the next 7 days, the options are valued at 50 (/ES) or 20 (/NQ) a point, and
   the session runs 17:00 to 16:00 Central, so the page may show a session dated tomorrow
-  evening. The chain is read every minute by day and every 5 minutes overnight. The Flow,
-  Open Interest and Term panels say "Futures options carry no … here (/ES), so this panel
-  is not drawn", and there is no projected afternoon. At the 16:00-17:00 halt, over a
+  evening. The chain is read every minute by day and every 5 minutes overnight. The Flow
+  and Open Interest panels (on Net Premium & Flow) say "Futures options carry no … here
+  (/ES), so this panel is not drawn", and there is no projected afternoon. At the 16:00-17:00 halt, over a
   weekend and on a holiday the page keeps the last picture it built and names its session
   in the note; while it is trading, a gap in the feed leaves the page blank rather than
   showing an older picture; if the app's cache was cleared it is blank until the future
@@ -1108,7 +1108,7 @@ pressure panel. And any time you are choosing strikes.
 ### Related pages
 
 [Flow Alerts](#flow-alerts) (its Dealer Positioning link opens this page on the chosen symbol) ·
-[Opportunity Board](#opportunity-board) (the GEX regime column is this page's flip,
+[Opportunity Board](#opportunity-board) (its **Vs flip** column is this page's flip,
 per symbol) · [Expected Move](#expected-move) (whether your strike is reachable at all).
 
 ---
@@ -1199,7 +1199,7 @@ premium and put premium, with the gap between them filled in the colour of the s
 leads. Price has its own panel so the two can be read against each other minute by
 minute. **The crossover is the read**: the moment call premium overtakes put premium, or
 the reverse. That is the same event the [Flow Alerts](#flow-alerts) page logs as a
-*Crossover*, shown here in context so you can see whether it was a decisive break or a
+*Premium shift*, shown here in context so you can see whether it was a decisive break or a
 wobble around the line. The headline says who leads and by how much, and the line under
 it says when the lead last changed hands.
 
@@ -1289,8 +1289,8 @@ Dealer Positioning heatmap → Open Interest tab**.
 ### Related pages
 
 [Dealer Positioning](#dealer-positioning) (the positioning these flows are read
-against) · [Flow Alerts](#flow-alerts) (the crossovers and sweeps, logged as they
-happen).
+against) · [Flow Alerts](#flow-alerts) (the premium shifts and unusual volume, logged
+as they happen).
 
 ---
 
@@ -1317,20 +1317,20 @@ this board and open the two that stand out.
 
 | Column | Meaning | How to read it |
 |---|---|---|
-| **Ticker** | The symbol. | |
-| **Spot** | Last price. | |
-| **Day %** | Change on the session. | |
-| **Trend** | Intraday direction arrow. | ▲ up, ▬ flat, ▼ down. |
-| **Call** / **Put** | Whether call and put premium are *accelerating*. | Both arrows the same way is a stronger signal than either alone. |
+| **Symbol** | The symbol. A small **ETH** badge marks one whose options trade in Cboe extended hours. | |
+| **Price** | Last price. | |
+| **Day %** | Change since the session's open. | |
+| **Trend** | Intraday direction arrow. | ▲▲ strongly up, ▲ up, ▬ flat, ▼ down, ▼▼ strongly down. |
+| **Call flow** / **Put flow** | Whether call and put premium are *accelerating*. These are arrows, not prices. | ▲ heating up, ▼ cooling off, ▬ steady. Both arrows the same way is a stronger signal than either alone. |
 | **P/C** | Put/call ratio. | Below ~0.7 is call-heavy (bullish tilt); above ~1.0 is put-heavy. Extremes are often contrarian. |
-| **Net $M** | Net premium in millions — call dollars minus put dollars. | Large positive = money through calls. Size matters more than sign on small names. |
-| **GEX** | Whether spot sits **above** or **below** the dealer gamma flip. | *above* = expect pinning; *below* = expect momentum; *na* = not computable. |
-| **Sig** | How many live scanner signals this symbol has. | |
-| **Flow** | How many flow alerts fired today, not counting the hedging-flow alerts (an unvalidated model). | |
+| **Net premium $M** | Net premium in millions — call dollars minus put dollars. | Large positive = money through calls. Size matters more than sign on small names. |
+| **Vs flip** | Whether the price sits **above** or **below** the dealer gamma flip. | *above* = expect pinning; *below* = expect momentum; *na* = not computable. |
+| **Open signals** | How many live scanner signals this symbol has. | |
+| **Flow alerts** | How many flow alerts fired today, not counting the hedging-flow alerts (an unvalidated model). | |
 | **Signal** | An overall Buy / Neutral / Sell from the flow composite. | |
-| **Hot** | **Hotness**, the default sort. A blend of the above. | Highest first. This is a measure of *activity*, not of *quality*. |
+| **Score** | How much is going on altogether (the service calls it *hotness*): a blend of the above, and the default sort. | Highest first. This is a measure of *activity*, not of *quality*. |
 
-The three tiles at the top count how many symbols are currently Buy, Neutral and Sell.
+The three chips at the top count how many symbols are currently Buy, Neutral and Sell.
 
 **Click a symbol** — it carries a dotted underline — to open its [Symbol](#symbol)
 dossier. The public copy of this board (`/opportunity` on live.neuralstrike.co) opens
@@ -1339,11 +1339,11 @@ the public Symbol page, `/ticker?symbol=<ticker>`.
 ### Why it matters
 
 Options activity clusters. On most days, three or four names carry the unusual flow and
-the rest are noise. This board finds them in one glance, and the **Hot** sort is
+the rest are noise. This board finds them in one glance, and the **Score** sort is
 specifically tuned to surface where something is happening rather than where a signal
 scored well.
 
-**Where it is weak.** Hotness rewards *activity*, and activity is not edge. A name can
+**Where it is weak.** The Score rewards *activity*, and activity is not edge. A name can
 be hot because of a single large hedge that means nothing directional. Use this board
 to decide **where to look**, never as a trade signal on its own.
 
@@ -1359,7 +1359,7 @@ credit-spread filters exclude.
   last session's numbers. The header states the session it is showing.
 - **P/C here is volume-based**, while the Macro Board's Put/Call tile is
   cap-weighted across sectors. They are different measures and will disagree.
-- `na` in the GEX column is normal for names with thin option chains.
+- `na` in the **Vs flip** column is normal for names with thin option chains.
 
 ### Related pages
 
@@ -1376,7 +1376,7 @@ credit-spread filters exclude.
 
 A readable log of every unusual options event the app detected today — kept somewhere
 you can actually review it, because a toast you miss is gone. Some of these alerts
-also chime, toast or push to your phone; the big-delta and hedging-flow ones never
+also chime, toast or push to your phone; the Outsized bet and hedging-flow ones never
 chime or toast.
 
 ### Where the data comes from
@@ -1495,12 +1495,13 @@ you already follow is worth more than a strong alert on a name you have never tr
 
 ### Caveats and gotchas
 
-- **Unusual-activity rows may show a blank time** if they were published before an
-  `options_svc` restart added timestamps. Crossover and gamma-flip rows always have one.
-- `VIX` is deliberately excluded from crossover detection — its premium crossovers are
-  noise.
+- **Unusual volume rows may show a blank time** if they were published before an
+  `options_svc` restart added timestamps. Premium shift and Hedging flip rows always
+  have one.
+- `VIX` is deliberately excluded from Premium shift detection — its premium crossovers
+  are noise.
 - Alerts fire on 0-DTE contracts heavily. A 0-DTE alert decays in relevance within
-  minutes; check the Age column before acting.
+  minutes; check the **Time** column before acting.
 
 ### Related pages
 
@@ -1538,7 +1539,7 @@ this, and what is scheduled?"* without leaving the app.
 |---|---|
 | Service | `news_svc` (:8216): `cache:news:feed` (headlines), `cache:news:sec` (the SEC filings), `cache:news:calendar` (the hero and the agenda) |
 | Sources | Public RSS feeds (MarketWatch, CNBC, Benzinga, AP, the press-release wires, the White House, USTR and the SEC, investingLive, The Fly, StockStory, Techmeme, the biotech trade press and others), Yahoo Finance per-ticker headlines, and **SEC EDGAR** — Form 4 insider purchases and share-offering filings. The list is `config/news.toml [[feeds]]`. The calendar reads the **Federal Reserve**'s calendar, the **BLS** and **BEA** release schedules, **FRED** (release dates and the values), **Nasdaq**'s IPO calendar, and a dividends store the **trade service** fills once a day. |
-| Refresh | Headlines every **5 minutes** in regular hours, **15** off-hours, **60** at weekends and holidays. The calendar on its own cadence: Fed events hourly, the release schedules twice a day, IPOs every 4 hours, the values every 4 hours — and every **2 minutes** for up to an hour after a report is due |
+| Refresh | Headlines every **2 minutes** in regular hours, **5** in the extended sessions, **30** at other times, weekends and holidays. The calendar on its own cadence: Fed events hourly, the release schedules twice a day, IPOs every 4 hours, the values every 4 hours — and every **2 minutes** for up to an hour after a report is due |
 | Retention | The newest 300 headlines and 100 SEC items are published; the store keeps 7 days |
 | Settings | **Settings → Configuration → Market news** — poll intervals, extra tickers, the Trending window, how many headlines the Desk shows, each feed's **Enabled** / **Show on the public site** switch, the **Impact** rules, and the **Calendar** (sources, Fed events, IPOs, dividends, indicators). The feed list itself is read-only there; feeds are added in `config/news.toml` |
 
@@ -1872,7 +1873,9 @@ and not a promise that price will rise.
 | 7 to 9 | Leans Bullish | 1.10x |
 | 5 to 7 | Neutral | 1.00x |
 | 3 to 5 | Leans Bearish | 0.85x |
-| below 3 | Bearish | 0.70x | Below them sit
+| below 3 | Bearish | 0.70x |
+
+On the Signals card, below YESTERDAY and CHANGE, sit
 rate-of-change readings (3-day, 5-day, 20-day z-score) and a **divergence** line that
 names which two components disagree — a divergence is a low-conviction warning, not a
 signal.
@@ -1966,10 +1969,10 @@ does not really know — and a 0.2-point lead should change how much you weight
 everything else on the page.
 
 **Where it is weak.** The composite blends inputs that can each be individually stale,
-and its confidence figure is the honest guard against that. There is also a documented
-open issue: an all-missing read of the structural price inputs scores near-maximum
-bullish rather than neutral. Watch the confidence number, and cross-check against
-[Macro Board](#macro-board) when a reading looks surprising.
+and its confidence figure is the honest guard against that. A price input that fails to
+arrive is scored as neutral and its weight is taken out of the confidence, so a data
+gap lowers the confidence instead of printing an extreme. Watch the confidence number,
+and cross-check against [Macro Board](#macro-board) when a reading looks surprising.
 
 ### When to use it
 
@@ -1998,7 +2001,7 @@ can genuinely change within a session — the share table shows that happening.
 
 ### What it is
 
-A three-level tree — sector, industry, stock — answering one question directly:
+A three-level tree — sector, GICS sub-industry, stock — answering one question directly:
 where is the market bullish, and where is it bearish. It exists because "bullish" is
 **two facts, not one**, and every other rotation screen in this app collapses them.
 
@@ -2007,7 +2010,7 @@ where is the market bullish, and where is it bearish. It exists because "bullish
 | | |
 |---|---|
 | Service | `sentiment_svc` (:8210), `cache:sentiment:bullbear` |
-| Scores | The nightly momentum cascade, 16:20 CT — 11 sectors, ~69 industries, ~296 stocks |
+| Scores | The nightly momentum cascade, 16:20 CT — 11 sectors (their SPDR ETFs), the 163 GICS sub-industries and several hundred stocks. A sub-industry has no ETF, so it is scored as an equal-weight basket of the stocks listed for it; one with fewer than two usable stocks is left out (**Settings → Configuration**, `config/momentum.toml`) |
 | Day moves | One batched `/quotes` call covering every symbol at once, republished about every 30 seconds while the tape is open — **any** open session, extended hours and curb included — and throttled to once every 5 minutes once it is genuinely closed |
 | Refresh | Re-pulls quotes and republishes; the scores are untouched until the next cascade |
 
@@ -2033,7 +2036,7 @@ not "leading".
 **Breadth** is participation — the share of a group's constituents confirming its move.
 It is a third and independent dimension, drawn beside the quadrant rather than folded
 into it, and it separates two rows that look identical on trend alone. Sector and
-industry rows carry it; **stock rows do not**, because a stock has no constituents, and
+sub-industry rows carry it; **stock rows do not**, because a stock has no constituents, and
 a dash there is the absence of a reading rather than 0%.
 
 **The headline counts, it does not judge.** "5 of 11 sectors rising and leading" is an
@@ -2047,15 +2050,18 @@ what a count implies; they cannot disagree with the count.
 the day-move column. When the quote call fails the page says so and still renders the
 tree — the cost is one column, not the page.
 
-**Expansion is lazy.** The default screen is eleven sector rows; industries build when
-you open a sector and stocks when you open an industry, so several hundred rows are never
-all on screen at once. More than one branch can be open at a time.
+**Expansion is lazy.** The default screen is eleven sector rows; sub-industries build
+when you open a sector and stocks when you open a sub-industry, so several hundred rows
+are never all on screen at once. More than one branch can be open at a time. A
+sub-industry row shows its eight-digit GICS code where a ticker would be, and its
+**Today** move is the average of its members' moves. Stocks whose sub-industry was not
+scored are listed under **Not in a scored sub-industry**.
 
 ### Why it matters
 
 The market-wide picture differs by level, and a single blended score averages that away.
-Measured on 2026-08-19: 5 of 11 sectors were constructive while 105 of 296 stocks were in
-outright decline — and 19 stocks plus one industry sat in the falling-but-leading bucket
+Measured on 2026-08-19, on the universe of that time: 5 of 11 sectors were constructive
+while 105 of 296 stocks were in outright decline — and 19 stocks plus one industry sat in the falling-but-leading bucket
 that a relative-only screen would have painted bullish.
 
 **Where it is weak.** The scores are nightly and cannot be otherwise — trend and relative
@@ -2348,8 +2354,10 @@ picture, but different axes — see that page for the distinction).
 
 ### What it is
 
-A three-level momentum screen — sectors, ~70 industry ETFs, and 311 stocks — that also
-tells you whether momentum is currently *worth trading at all*.
+A three-level momentum screen — sectors, the 163 GICS sub-industries, and several
+hundred stocks — that also tells you whether momentum is currently *worth trading at
+all*. A sub-industry has no ETF, so it is scored as an equal-weight basket of the stocks
+listed for it.
 
 ### Where the data comes from
 
@@ -2357,7 +2365,7 @@ tells you whether momentum is currently *worth trading at all*.
 |---|---|
 | Service | `sentiment_svc` (:8210), `cache:sentiment:momentum` |
 | Refresh | **Once nightly at 16:20 CT.** Not live, and deliberately so. |
-| Why | It is built on daily bars, which change once a day. Recomputing ~390 regressions every two minutes would be pure waste. |
+| Why | It is built on daily bars, which change once a day. Recomputing several hundred regressions every two minutes would be pure waste. |
 
 ### Reading the screen
 
@@ -2384,11 +2392,11 @@ score still computes, it just matters less.
 
 **2 · Three levels, and where they agree.** One track per level showing how many of its
 names are in their own top quartile. Track width scales with the *square root* of
-universe size, so all three stay legible instead of the 296-stock bar dwarfing the
-11-sector one. Beside it, the count of **stocks whose industry and sector both confirm** —
+universe size, so all three stay legible instead of the stock bar dwarfing the
+11-sector one. Beside it, the count of **stocks whose sub-industry and sector both confirm** —
 the highest-conviction rows on the page — **and the names themselves, listed by rank**.
 Click one to decompose it in section 4; since these are stocks, that switches the level
-selector to Stocks. Hovering a ticker shows its sector and industry.
+selector to Stocks. Hovering a ticker shows its sector and sub-industry.
 
 **3 · Where the names sit.** The four quadrants as counts and shares, with the strongest
 few named in each and **+N more** opening that quadrant's full membership — this is the
@@ -2421,13 +2429,13 @@ than the top twenty.
 | **RS** | Relative strength versus the benchmark. |
 | **ACCELERATION** | Whether the momentum is still building or fading. |
 | **PATH** | Path quality — how smooth the advance was. A smooth climb is more durable than a spike. |
-| **PARTICIPATION** | for an industry, how many of its five constituents are above their own 50-day average. Leadership its own members do not confirm is thin. |
+| **PARTICIPATION** | For a sub-industry, how many of its stocks are above their own 50-day average. Leadership its own members do not confirm is thin. |
 | **QUADRANT** | Where it sits on the scatter. |
 | **Δ** | Rank change since the previous session. |
 
-**Alignment** shows three blocks — sector, industry, stock — filled when each is in its top
+**Alignment** shows three blocks — sector, sub-industry, stock — filled when each is in its top
 quartile. **Three filled blocks is the highest-conviction row on the page**: the stock
-is strong, its industry is strong, and its sector is strong.
+is strong, its sub-industry is strong, and its sector is strong.
 
 **The excluded count** in the footer lists names dropped for illiquidity, insufficient
 history, or no quote. This exists so a renamed or delisted ticker becomes *visible*
@@ -2446,7 +2454,7 @@ candidates worth taking to [Overview](#overview) or
 thing per row, as three blocks, but only for the names inside its top/bottom slice.
 
 **Where it is weak.** It is nightly, so it cannot react to today's news. Participation is
-measured on only five constituents per industry, which is a coarse sample. And a
+measured on the few stocks listed for each sub-industry, which is a coarse sample. And a
 momentum score says nothing about valuation or event risk — an earnings date overrides
 everything on this page.
 
@@ -2458,10 +2466,10 @@ because *suppressed* is a genuine stand-aside signal.
 ### Caveats and gotchas
 
 - The page shows the **last computed session**, which after a weekend means Friday.
-- It is explicitly **not** a component of the sentiment composite — it feeds nothing
-  else in the app.
-- Switch between industries and stocks with the dropdown; the leaderboards change with
-  it.
+- It is explicitly **not** a component of the sentiment composite. The same nightly
+  scores feed the [Bull / Bear Map](#bull-bear-map) and nothing else.
+- Switch between **Sub-industries** and **Stocks** with the dropdown; the leaderboards
+  change with it.
 
 ### Related pages
 

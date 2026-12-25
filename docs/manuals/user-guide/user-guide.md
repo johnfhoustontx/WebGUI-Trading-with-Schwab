@@ -1061,7 +1061,7 @@ related measures.
 
 **Controls:**
 
-- A **Symbol** dropdown (default `SPX`; the list is the collected watchlist, plus **/ES** and **/NQ** when futures gamma is switched on). A future shows the strikes within 5 % of its price, no Flow, Open Interest or Term data, and no projected afternoon. While the future is not trading (the 16:00–17:00 CT halt, a weekend, a holiday) the page keeps the last picture it built and names its session in the note above the chart. While the future is trading, a gap in its feed leaves the page blank rather than showing an older picture, and at each session start (17:00, and the Sunday open) the page can be blank for up to one overnight interval until the new session's first reading; if the app's Redis cache has been cleared it stays blank until the future next trades.
+- A **Symbol** dropdown (default `SPX`; the list is the collected watchlist, plus **/ES** and **/NQ** when futures gamma is switched on). A future shows the strikes within 5 % of its price, no Flow or Open Interest data, and no projected afternoon. While the future is not trading (the 16:00–17:00 CT halt, a weekend, a holiday) the page keeps the last picture it built and names its session in the note above the chart. While the future is trading, a gap in its feed leaves the page blank rather than showing an older picture, and at each session start (17:00, and the Sunday open) the page can be blank for up to one overnight interval until the new session's first reading; if the app's Redis cache has been cleared it stays blank until the future next trades.
 - **Refresh**, an **Explain** button, an **Analyze** button and a **Briefings**
   menu, all on the page's header line, plus a **Next refresh** countdown in the
   strip under the charts. Explain, Analyze and Briefings' items each open their
@@ -1086,99 +1086,13 @@ does the same. Flow, Net Prem and Open Interest moved to their own rail entry,
 **Net Premium & Flow** (next section); an old bookmark such as
 `/options/gamma?tab=flow` opens that page on the same tab.
 
-## Net Premium & Flow
-
-**Route:** `/options/net-premium-flow`, directly under Dealer Positioning in the rail.
-
-Where the option money is going, and where the open contracts sit. It uses the same
-data as Dealer Positioning and adds no Schwab calls. The Symbol dropdown, the header
-buttons and the refresh countdown work as they do there.
-
-| View | What it shows | When to use it |
-|------|---------------|----------------|
-| **Net Premium** | Net premium (call dollars − put dollars) for **many symbols at once**. The default. | Comparing where money is going across names. |
-| **Flow** | One symbol's price and, on the same clock, its call and put premium, with a strike ladder. | Confirming a directional bias intraday. |
-| **Open Interest** | Where the open contracts sit, by strike, across **every expiration** the symbol has (SPX: its nearest twelve), with put and call bars for one expiry on the same strike rows and a rail placing the price among the walls and max pain. | Finding the strikes and the expiry that hold the positions. |
-
-Each view has its own address: `/options/net-premium-flow?tab=net-prem`,
-`?tab=flow` and `?tab=open-interest`. The bare address starts on **Net Premium**.
-
-**Flow** — price on top, premium below, on one clock. The gap between the call and put
-lines is filled in the colour of the side that leads, and the headline says which side
-that is and when the lead last changed hands. That change is the **crossover** the
-**Flow Alerts** page logs, shown here in context so you can tell a decisive break from a
-wobble. **Premium by strike** beside the chart shows the premium at the strikes around
-the price. Point at any minute and the figures, the ladder and the marked price level
-all go to that minute.
-
-**Net Premium** — the only view showing more than one symbol: up to **11** lines from a
-**Board** of **28** in three groups (**Indices & Broad**, **SPDR Sectors**,
-**Mega-caps**). The board shows every symbol's figures whether or not it is plotted.
-
-- **Click a row to plot it or take it off.** At 11 lines, take one off before adding
-  another.
-- **The filter above the board shortens the list, not the chart**, so you can plot `SPX`
-  next to `XLK`. With a group chosen, **Plot this group** plots that whole group.
-- **Clear** empties the chart. **Reset** goes back to the starting symbols.
-- **One line is lit**: the plotted symbol whose skew moved most in the last two hours of
-  the session. Point at a row or a line to light another.
-- **Skew % / Dollars** above the chart. **Skew %** is each symbol's net as a share of its
-  own premium, so a big name and a small one compare. **Dollars** shows the real money
-  on one scale, where SPY can dwarf DIA.
-- **Open SPX flow** (it names the lit symbol) opens that symbol on the Flow tab.
-
-Each symbol keeps the same colour, and your symbols, filter and scale are remembered.
-
-**Replay session**, on both tabs, plays the day back in about 14 seconds. Nothing plays
-by itself. New data waits until the replay ends, and any click ends it.
-
-**Open Interest** — three parts, all for the expiry you click (its button or any cell
-in its column). **Where the price sits**, on top, is a line with the price, the **put
-wall** (the strike with the most put interest below the price), **max pain** (the strike
-at which the open contracts would be worth the least at expiry) and the **call wall**
-(the most call interest above the price), each with its distance from the price in
-points and per cent, on a line coloured for puts below the price and calls above it.
-The **strike map** below has one strike axis:
-each row holds that strike's cell in each expiration (as many as fit, the rest by the
-scroll bar under them; brighter where more
-contracts are open) and, beside them, the chosen expiry's puts to the left and calls to
-the right. The walls and max pain are named on their rows and the dashed line is the
-price. **Total** draws each side's count; **Net calls less puts** draws only the larger
-side's excess. To the right, **The read** states the same counts and distances in
-sentences, **Levels** lists them, the expiry's **open interest** card gives its calls
-and puts in per cent with its **put / call ratio**, and **Whole chain** gives the same
-over every expiration. Hover a cell or a bar for the exact counts.
-
-The columns are a **list of expirations, not a time scale**: open interest is published
-once a day, so nothing here moves during the session except the price line. A count of
-open contracts says where positions sit, not who holds which side. The figures cover
-the whole chain; only the rows are cut to the strikes near the price, and a chain with
-very many strikes is drawn in wider steps, each row the sum of the strikes it holds
-(the note under the map says when). Index open interest reads zero outside the session,
-and the tab says so when that happens.
-
-> **Premium is unsigned.** Schwab publishes no options tape, so Flow and Net Prem
-> show **dollars through calls versus puts** — a money-weighted put/call read,
-> **not** net buying. A big call number is equally consistent with someone buying
-> calls and someone selling covered calls.
->
-> **Premium is also re-priced every minute.** The figure is today's volume so far
-> valued at the *current* option prices, not a running total of what traded. So a
-> line can fall with no trade behind it, and it usually ends the day below its
-> peak as same-day options decay. Calls gain and puts lose value as a stock rises,
-> so the two lines, and the gap between them, follow the stock's own price closely.
-> On stored sessions the net line stepped the same way as price in about nine
-> minutes out of ten on the indexes. Read a crossover with that in mind: it can
-> come from a price move alone.
-
 **Status row:** a collector status dot, last-scan and next-scan times, and a one-
 line summary (spot, strike count, net exposure).
 
 **Panels:**
 
 - **Left** — a horizontal bar chart of net exposure by strike near spot, with the
-  spot line, a gamma-flip line, and call/put **wall** lines. (The **Open Interest**
-  view is one full-width panel instead.)
+  spot line, a gamma-flip line, and call/put **wall** lines.
 - **Right** — an **intraday heat map** of strike × time. Call-heavy (positive)
   strikes grade from a light purple to purple; put-heavy (negative) from a light
   maroon to maroon; near zero fades to transparent so quiet strikes read as empty. Those are the shipped
@@ -1344,14 +1258,15 @@ fainter. It is not drawn before the open, after the close, or on a day the marke
 shut, and Settings → Configuration → Dealer Positioning heatmap → **Projected
 afternoon** can turn it off.
 
-**The buttons at the top right open separate screens, each in a new browser tab:**
+**These buttons open separate screens, each in a new browser tab.** Explain, Analyze
+and Briefings are at the top right; History is a row under the charts:
 
 | Button | Opens |
 |--------|-------|
 | **Explain** | A plain-language infographic interpreting the **current symbol's** positioning. |
 | **Analyze** | Asks Claude to read the live `SPX` / `SPY` / `QQQ` positioning and opens a report — a regime and bias gauge, a price-level ladder per index, a per-symbol what-if (rally / sell-off / chop), and a "why is this happening" section. |
 | **Briefings** | The four **automatic** Analyze runs — premarket, ~18 minutes after the open, midday, and the close. |
-| **History** | A date and slot picker that regenerates any earlier day's briefing. |
+| **History** | Pick a date and a slot, then **Open**: it rebuilds that earlier day's briefing. |
 
 Below the chart, a collapsed **"How to read the 0-DTE close projection"** panel
 explains the projected-close overlay and the projected-flip line.
@@ -1364,6 +1279,91 @@ doesn't re-fetch.
 > fall back to the API only when that fails. The running count of billed API calls is
 > on the **Settings** page under *API usage*.
 
+## Net Premium & Flow
+
+**Route:** `/options/net-premium-flow`, directly under Dealer Positioning in the rail.
+
+Where the option money is going, and where the open contracts sit. It uses the same
+data as Dealer Positioning and adds no Schwab calls. The Symbol dropdown, the header
+buttons and the refresh countdown work as they do there.
+
+| View | What it shows | When to use it |
+|------|---------------|----------------|
+| **Net Premium** | Net premium (call dollars − put dollars) for **many symbols at once**. The default. | Comparing where money is going across names. |
+| **Flow** | One symbol's price and, on the same clock, its call and put premium, with a strike ladder. | Confirming a directional bias intraday. |
+| **Open Interest** | Where the open contracts sit, by strike, across **every expiration** the symbol has (SPX: its nearest twelve), with put and call bars for one expiry on the same strike rows and a rail placing the price among the walls and max pain. | Finding the strikes and the expiry that hold the positions. |
+
+Each view has its own address: `/options/net-premium-flow?tab=net-prem`,
+`?tab=flow` and `?tab=open-interest`. The bare address starts on **Net Premium**.
+
+**Flow** — price on top, premium below, on one clock. The gap between the call and put
+lines is filled in the colour of the side that leads, and the headline says which side
+that is and when the lead last changed hands. That change is the crossover the
+**Flow Alerts** page logs as a **Premium shift**, shown here in context so you can tell
+a decisive break from a wobble. **Premium by strike** beside the chart shows the premium at the strikes around
+the price. Point at any minute and the figures, the ladder and the marked price level
+all go to that minute.
+
+**Net Premium** — the only view showing more than one symbol: up to **11** lines from a
+**Board** of **28** in three groups (**Indices & Broad**, **SPDR Sectors**,
+**Mega-caps**). The board shows every symbol's figures whether or not it is plotted.
+
+- **Click a row to plot it or take it off.** At 11 lines, take one off before adding
+  another.
+- **The filter above the board shortens the list, not the chart**, so you can plot `SPX`
+  next to `XLK`. With a group chosen, **Plot this group** plots that whole group.
+- **Clear** empties the chart. **Reset** goes back to the starting symbols.
+- **One line is lit**: the plotted symbol whose skew moved most in the last two hours of
+  the session. Point at a row or a line to light another.
+- **Skew % / Dollars** above the chart. **Skew %** is each symbol's net as a share of its
+  own premium, so a big name and a small one compare. **Dollars** shows the real money
+  on one scale, where SPY can dwarf DIA.
+- **Open SPX flow** (it names the lit symbol) opens that symbol on the Flow tab.
+
+Each symbol keeps the same colour, and your symbols, filter and scale are remembered.
+
+**Replay session**, on both tabs, plays the day back in about 14 seconds. Nothing plays
+by itself. New data waits until the replay ends, and any click ends it.
+
+**Open Interest** — three parts, all for the expiry you click (its button or any cell
+in its column). **Where the price sits**, on top, is a line with the price, the **put
+wall** (the strike with the most put interest below the price), **max pain** (the strike
+at which the open contracts would be worth the least at expiry) and the **call wall**
+(the most call interest above the price), each with its distance from the price in
+points and per cent, on a line coloured for puts below the price and calls above it.
+The **strike map** below has one strike axis:
+each row holds that strike's cell in each expiration (as many as fit, the rest by the
+scroll bar under them; brighter where more
+contracts are open) and, beside them, the chosen expiry's puts to the left and calls to
+the right. The walls and max pain are named on their rows and the dashed line is the
+price. **Total** draws each side's count; **Net calls less puts** draws only the larger
+side's excess. To the right, **The read** states the same counts and distances in
+sentences, **Levels** lists them, the expiry's **open interest** card gives its calls
+and puts in per cent with its **put / call ratio**, and **Whole chain** gives the same
+over every expiration. Hover a cell or a bar for the exact counts.
+
+The columns are a **list of expirations, not a time scale**: open interest is published
+once a day, so nothing here moves during the session except the price line. A count of
+open contracts says where positions sit, not who holds which side. The figures cover
+the whole chain; only the rows are cut to the strikes near the price, and a chain with
+very many strikes is drawn in wider steps, each row the sum of the strikes it holds
+(the note under the map says when). Index open interest reads zero outside the session,
+and the tab says so when that happens.
+
+> **Premium is unsigned.** Schwab publishes no options tape, so Flow and Net Prem
+> show **dollars through calls versus puts** — a money-weighted put/call read,
+> **not** net buying. A big call number is equally consistent with someone buying
+> calls and someone selling covered calls.
+>
+> **Premium is also re-priced every minute.** The figure is today's volume so far
+> valued at the *current* option prices, not a running total of what traded. So a
+> line can fall with no trade behind it, and it usually ends the day below its
+> peak as same-day options decay. Calls gain and puts lose value as a stock rises,
+> so the two lines, and the gap between them, follow the stock's own price closely.
+> On stored sessions the net line stepped the same way as price in about nine
+> minutes out of ten on the indexes. Read a crossover with that in mind: it can
+> come from a price move alone.
+
 ## Opportunity Board
 
 **Route:** `/options/matrix`. In the rail under **MARKETS**, not in the Options tab
@@ -1372,20 +1372,23 @@ strip — it is a market-wide read rather than a step in the per-signal workflow
 Every watchlist symbol as one sortable row, so you can triage the whole board
 without opening a page per ticker.
 
-Columns: **Ticker · Spot · Day % · Trend** (an arrow) **· Call / Put** (whether
-premium is accelerating) **· P/C · Net $M · GEX** (whether spot is above or below
-the dealer gamma flip) **· Sig** (live scanner signals) **· Flow** (flow alerts
+Columns: **Symbol · Price · Day % · Trend** (an arrow) **· Call flow · Put flow**
+(arrows for whether call and put premium is heating up or cooling off, not prices)
+**· P/C · Net premium $M · Vs flip** (whether the price is above or below the dealer
+gamma flip) **· Open signals** (live scanner signals) **· Flow alerts** (flow alerts
 today, not counting the hedging-flow alerts, which are an unvalidated model)
-**· Signal** (buy/neutral/sell) **· Hot**.
+**· Signal** (Buy / Neutral / Sell) **· Score** (how much is going on altogether).
 
-**Hot** is the default sort. Click any column header to re-sort. Three tiles at the
-top count how many symbols are currently Buy, Neutral and Sell.
+The board opens sorted by **Score**, highest first. Click any column header to
+re-sort. Three chips at the top count how many symbols are currently Buy, Neutral and
+Sell. A small **ETH** badge beside a symbol means its options trade in Cboe extended
+hours.
 
 **Click a symbol** (it carries a dotted underline) to open its [Symbol](#symbol)
 dossier at `/symbol?symbol=<ticker>`. On live.neuralstrike.co it opens the
 public Symbol page, `/ticker?symbol=<ticker>`.
 
-> **Hotness measures activity, not quality.** Use it to decide *where to look*,
+> **The Score measures activity, not quality.** Use it to decide *where to look*,
 > then open Dealer Positioning or Strategy Finder for that symbol. It is not a
 > trade signal.
 
@@ -1547,12 +1550,13 @@ HIRO, not SpotGamma's number. Trades exactly at the midpoint, or on a quote that
 cannot be read, get no label; a surge does not fire when more than half of the
 window's volume had none.
 
-They ship **quiet and private**, because nobody has yet shown that they lead price:
+They ship **quiet**, because nobody has yet shown that they lead price:
 
 - They **never chime or pop up a toast**, whatever the settings.
 - They **do not reach your phone** and the **Desk does not speak them** (the row still
   glows).
-- They are **hidden on the public live screens**.
+- They **are shown on the public live screens**, as shipped; a switch (below) hides
+  them there.
 - They **do not count** toward the Opportunity Board's **Flow alerts** column or its
   score, or the end-of-day mover counts.
 
@@ -1568,9 +1572,9 @@ model)**:
   default), while only surges at or above the push bar reach the phone. Which channels
   they go to is the **Hedging flow** row under **Settings → General → Push
   notifications**.
-- **Show hedging-flow alerts on the public screens** — shows them on the public
-  Flow Alerts and Desk screens. Turning it off again leaves alerts already shown there
-  until the list resets overnight.
+- **Show hedging-flow alerts on the public screens** — on as shipped, so they appear
+  on the public Flow Alerts and Desk screens. Turning it off leaves alerts already
+  shown there until the list resets overnight.
 
 Either switch applies to alerts fired **after** the change: each alert carries the
 setting it was fired under, so the rows already on today's list keep theirs.
@@ -1668,7 +1672,8 @@ a 24-hour clock.
   company and what it filed (hover for the full title) — an insider buy's dollar total
   in green, and the time. A name opens the filing on **sec.gov** and nowhere else.
 - **Refresh** checks every feed now instead of waiting for the next scheduled poll
-  (every 5 minutes in market hours, 15 off-hours, 60 at weekends and holidays), and
+  (every 2 minutes in regular hours, 5 in the extended sessions, 30 at other times,
+  weekends and holidays), and
   re-checks the calendar — though each calendar source still keeps its own schedule.
 - The **Desk** shows the nine newest headlines and each **Symbol** page an
   *In the news* band (headlines and SEC items); the public site has its own copy of
@@ -1728,6 +1733,11 @@ The channel gets the same posts the app gets, when it gets them: not an account'
 earlier posts when you add it, and not a post more than an hour old (**Oldest post
 sent**), so a catch-up after a long pause stays in the app. **Settings → General → X
 feed posts → Discord** stops it too.
+
+**On the public site.** `live.neuralstrike.co/x-feed` shows the same list to anyone,
+read-only: no filters, no **Load older posts** and no account controls. It shows only
+the account groups named in **Settings → Configuration → X feed → Public site** (all
+of them as shipped), and never an account's error.
 
 > A post is its author's words, not a verified fact, and nothing here is a trade
 > recommendation.
@@ -1791,8 +1801,8 @@ five coloured segments with a needle, and five lit regime panels.
 > sector moves (thin extended-hours trading), rotation and VIX against its
 > 10-day average.
 
-> **An arc drawn as a plain track with an em-dash means "no usable reading", not
-> zero.** Likewise a regime of **Unclear** means the evidence is genuinely weak.
+> **A dash in place of a number, or a dial with no needle, means "no usable
+> reading", not zero.** Likewise a regime of **Unclear** means the evidence is genuinely weak.
 > The app prefers to say nothing over stating a confident wrong number.
 
 > **Read the LEAD figure in the regime footer.** It is the leader's margin over the
@@ -1804,8 +1814,13 @@ five coloured segments with a needle, and five lit regime panels.
 **Route:** `/sentiment/bullbear`.
 
 Where the market is strong and weak, as a tree you open one level at a time:
-eleven sectors, the industries inside each, then the stocks inside those.
+eleven sectors, the GICS sub-industries inside each, then the stocks inside those.
 
+- **A sub-industry has no ETF**, so its row is an equal-weight basket of the stocks
+  listed for it, and its eight-digit code sits where a ticker would. Its **Today**
+  move is the average of its members' moves. A sub-industry with fewer than two
+  usable stocks is left out, and its stocks show under **Not in a scored
+  sub-industry**.
 - **The page keeps two questions apart.** **Trend** is whether price is genuinely
   rising — the annualised slope of a regression through months of closes, scaled
   by how well the line fits. **vs SPY** is whether it is beating the index. A name
@@ -1835,7 +1850,7 @@ eleven sectors, the industries inside each, then the stocks inside those.
   genuinely closed it throttles to about once every 5 minutes, which costs
   nothing, because closed quotes do not move. If the quote line reports quotes
   unavailable, only the Today column is affected — the scores below it are fine.
-- **Click a sector** to build its industries, **an industry** to build its
+- **Click a sector** to build its sub-industries, **a sub-industry** to build its
   stocks. Nothing below the sector level is loaded until you ask for it, and
   more than one can be open at a time.
 - **Refresh** re-pulls the quotes and republishes the map.
@@ -1918,9 +1933,10 @@ Refresh-only, like Sector Rotation.
 
 **Route:** `/sentiment/momentum`.
 
-A momentum screen across three levels — sectors, about 70 industry ETFs, and 311
-stocks. **Recomputed once nightly at 16:20 CT**, not live, because it is built on
-daily bars.
+A momentum screen across three levels — sectors, the 163 GICS sub-industries, and
+several hundred stocks. A sub-industry has no ETF, so it is scored as an equal-weight
+basket of the stocks listed for it. **Recomputed once nightly at 16:20 CT**, not live,
+because it is built on daily bars.
 
 The page reads as **five numbered steps**, top to bottom.
 
@@ -1931,11 +1947,11 @@ The page reads as **five numbered steps**, top to bottom.
    **dispersion** as a percentile — low dispersion means everything is moving together,
    so a relative-strength screen has little to separate.
 2. **Three levels, and where they agree.** How many names in each universe are in their
-   own top quartile, plus the **stocks whose industry and sector both confirm** — the
+   own top quartile, plus the **stocks whose sub-industry and sector both confirm** — the
    highest-conviction rows on the page. The green panel gives the count *and lists every
    one of them by rank*. Click a ticker to decompose it in step 4; because these are
    stocks, that also switches the dropdown to Stocks. Hover a ticker for its sector and
-   industry.
+   sub-industry.
 3. **Where the names sit** — the four quadrants as counts, with the strongest names in
    each and **+N more** opening the full membership of that quadrant. This is where you
    get the list of what is Leading, Improving, Weakening or Lagging.
@@ -1951,8 +1967,8 @@ Then **limits** cards spelling out what this page cannot tell you, and a footer 
 silently vanishing.
 
 **Full leaderboard** at the bottom is collapsed — open it for the ranked top/bottom-15
-table with every component column. Use the dropdown to switch between industries and
-stocks.
+table with every component column. Use the dropdown to switch between
+**Sub-industries** and **Stocks**.
 
 ---
 
