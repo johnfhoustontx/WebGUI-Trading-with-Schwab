@@ -2838,9 +2838,11 @@ since 2026-09-13 so do butterflies and condors. Since 2026-10-20 it also holds t
 app's own **trade ideas**, tagged and followed separately (see *Trade ideas in the
 ledger* below).
 
-- **Action buttons:** Reload, **Close selected**, **Analyze selected** (live
-  Greeks + P/L overlay), **Delete selected**, **Delete all closed**.
-- ⚠ **Close selected asks for a different number depending on the trade.** For a
+- **Header buttons:** **Refresh** and **Delete all closed**.
+- **The selected trade's buttons** sit at the foot of the detail panel, and show
+  only while a row is selected: **Delete**, **Expected Move**, **Analyze** (live
+  Greeks + P/L overlay) and **Close trade**.
+- ⚠ **Close trade asks for a different number depending on the trade.** For a
   credit spread it is the **debit you pay** to close; for a long option or debit
   spread it is the **credit you receive**. The dialog's label says which. Both are
   **per spread** (i.e. per share — type `2.00`, not `200`).
@@ -2848,8 +2850,9 @@ ledger* below).
   (your own trades and the SPY condor), **Trade ideas**, then **Shadow ideas**. A
   frame with no rows is not shown. Clicking a row in any frame loads it into the
   one detail panel. (They replaced the All / My trades / Trade ideas buttons.)
-- **Table:** Trade ID, Symbol, Strategy, Strikes, Expiration, Qty, Entry Credit,
-  Max Loss, P/L, Status, Entry Time.
+- **Table:** Symbol, Strategy, Strikes, Expiry, Contracts, **Entry** (the credit
+  taken in; a debit paid shows as a negative number), Max loss, P/L, Stop, Stop
+  rule, Target, Status, Opened.
 - **P/L by account** (in its own frame, under the three): one line each for **My trades**, **Trade
   idea**, **SPY condor** and **Shadow idea**, plus a **Total**, over every row on
   the ledger. Columns: Trades,
@@ -2858,8 +2861,8 @@ ledger* below).
   trades that made money). An open trade not yet priced is left out of Open P/L,
   and a note under the table says how many, rather than counting it as zero.
 - Click a row to load its **detail panel**; the app automatically runs a live
-  analysis and overlays current Greeks and P/L.
-- Each row also has an **Expected Move** button.
+  analysis and overlays current Greeks and P/L. **Expected Move** in the panel's
+  foot opens that screen on the selected trade.
 
 **Live P/L.** In the regular session (08:30–15:00 CT) every open trade is priced
 from the option stream every **3 seconds**, the way the Portfolio is, and the
@@ -2867,7 +2870,7 @@ count line above the table ends *open P/L live from the option stream*. The
 price is the one the hourly check would take from the same quotes: the middle of
 each leg's bid and ask for a long option, a debit spread and the self-managed
 rows, and a realistic buy-back for a credit spread. Outside the session, or while
-the stream is down, the P/L is the last hourly price or the one **Reload** took.
+the stream is down, the P/L is the last hourly price or the one **Refresh** took.
 
 **Your own trades' exits run on the live prices too.** A credit spread's +50%
 target and profit trail, and a long option's or debit spread's rules, are checked
@@ -2881,8 +2884,8 @@ them), the 3 seconds and the 10 seconds. ⚠ The exit rules' settings were measu
 on 5-minute and hourly prices; on live prices a target or a trail fires sooner
 and more often than those measurements assumed.
 
-**Risk limits on new trades.** A trade sent with **Send to Paper trade** (Market
-Scanner) or **Paper** (Strategy Finder) is checked against this ledger's own open
+**Risk limits on new trades.** A trade sent with **Paper trade** (Option Signals
+or the Strategy Finder) is checked against this ledger's own open
 trades before it is written. If it would break a limit, nothing is written and a
 message says why. The limits:
 
@@ -2940,10 +2943,12 @@ are what bound one trade: a $1,500 trade by itself fills both. The limits apply 
 engine has its own, higher ones: $1,500 per trade, $1,500 per symbol and
 $3,000 per sector.
 
-**Automatic exits (long options, debit spreads, butterflies and condors only).** Checked **hourly,
-09:00–14:00 CT** on the same run as the paper account — so a target reached at
-09:15 is acted on at 10:00, or immediately if you press **Run manage cycle** on
-Paper Account.
+**Automatic exits (long options, debit spreads, butterflies and condors only).** Checked
+on the live prices every few seconds in the regular session (above), and again
+**hourly, 09:00–14:00 CT** on the same run as the paper account. With *exits on
+live prices* switched off, the hourly run is the only check — so a target reached
+at 09:15 is acted on at 10:00, or immediately if you press **Run manage cycle**
+on Paper Account.
 
 - **Profit target, +50%** — of the trade's **maximum profit** for a debit spread,
   of **what you paid** for a single long option, which has no maximum profit to
@@ -2959,7 +2964,7 @@ Paper Account.
 - **No automatic loss stop.** The research this follows closes debit spreads out
   before expiry rather than stopping them; your risk is capped at the premium paid
   regardless. Close any row by hand whenever you like.
-- **Credit spreads here have two automatic exits**, checked hourly: they **take
+- **Credit spreads here have two automatic exits**, checked the same way: they **take
   the profit at +50% of the credit**, and once the best profit reaches 25% of the
   credit they close if they give back 10 points of the credit from that best (the
   profit trail). There is **no loss stop**: cutting a loser on your own trades
@@ -2981,8 +2986,9 @@ Paper Account.
 > in this app. They live in a config file so they can be changed once there is
 > something to measure.
 
-**Trade ideas in the ledger.** The app posts one graded trade idea an hour (Discord,
-Telegram and the public site). While **Book the posted ideas** is on (Settings →
+**Trade ideas in the ledger.** The app posts a graded trade idea ten times a
+session: every half hour from 08:40 to 11:40 CT, then at 12:40, 13:40 and 14:40
+(Discord, Telegram and the public site). While **Book the posted ideas** is on (Settings →
 Configuration → *Trade ideas in the Paper Ledger*; it ships on), each idea that is
 posted is also booked here as a row tagged **Trade idea**, so the ideas are measured
 by the same books as everything else. No idea that could lose more than **$1,500 a
@@ -2993,7 +2999,10 @@ or failing that the next-best idea under it on any stock; with none, nothing pos
 that hour and the reason says *nothing under the $1,500 risk cap*. The shadow ideas
 are held to the same limit. These rows behave differently from yours:
 
-- **Booked as posted.** One contract (the *Contracts per idea* setting), at the
+- **Booked as posted.** As many contracts as a live order of it would open at:
+  the most whose max loss is $1,000 or less, and 1 when one contract risks more
+  (*Contracts per idea from*: *live*; set it to *fixed* to book *Contracts per
+  idea* instead), at the
   idea's own entry price, which already includes the commission for opening and
   closing. The same post is never booked twice. Turning the switch off stops new
   bookings only; ideas already open keep being followed until they close.
@@ -3016,14 +3025,15 @@ are held to the same limit. These rows behave differently from yours:
   stop are the same levels the public site shows for the idea; a debit idea the exit
   rules give no stop is stopped at 60% of the debit it paid (*Debit idea stop-out*).
   A stop or target closes at the mark that crossed it.
-- **A hand close is recorded as MANUAL.** **Close selected** works on an idea row,
+- **A hand close is recorded as MANUAL.** **Close trade** works on an idea row,
   and the weekly review counts it as *closed by hand*. The price you close at counts
   as a mark too: if it is the worst point the trade reached, the row's worst point
   moves down to it.
-- **Delete all closed leaves them.** The weekly review reads these rows, so **Delete
-  all closed** keeps every closed idea. Deleting one yourself, with **Delete
-  selected**, removes it and drops it out of the weekly review; the confirmation says
-  so.
+- **Delete all closed hides them, and keeps them.** The weekly review and the EOD
+  Report read these rows, so **Delete all closed** takes every closed idea off
+  this page's list but keeps it on file. Deleting one yourself, with the detail
+  panel's **Delete**, removes it for good and drops it out of the weekly review;
+  the confirmation says so.
 - Idea rows are also kept out of the automatic exit rules above (including the 21-day
   time exit) and out of the *expiring today* list in the scheduled action alerts: they
   close themselves.
@@ -3056,12 +3066,12 @@ under *Daily SPY condor* in the schedule.
   exactly $5 out; a leg with no quote). The reason is in the service log; the day is
   not retried. The row's note records the two deltas the shorts were picked at.
 - **Like an idea row, but not an idea.** It is not held to the risk limits, the
-  automatic exit rules or the expiry pass above, and **Delete all closed** keeps it
-  on file. It sits in the **Trades** frame, beside your own trades but tagged; the
+  automatic exit rules or the expiry pass above, and **Delete all closed** hides a
+  closed one from the list but keeps it on file. It sits in the **Trades** frame, beside your own trades but tagged; the
   weekly idea review never rates it, and the EOD Report and the Symbol dossier do
   not count it as yours.
 
-**Shadow ideas.** A test of posting trade ideas on quality instead of on the clock
+**Shadow ideas.** A test of posting trade ideas on quality instead of on the
 clock. After every scan (four an hour), the app looks for a trade that was not a
 candidate in the previous scan and is graded **Strong**. If one fits the limits, it
 is booked into this ledger tagged **Shadow idea**, in the **Shadow ideas** frame
@@ -3112,12 +3122,24 @@ is not the hourly pick, it is booked into this ledger tagged **Vetted idea**, in
 
 The account view for the automated paper-trading engine.
 
-- **Account cards:** Equity, Cash, Buying-power reserved, Session P/L, Total P/L,
-  Open count, and engine status (RUNNING / HALTED).
-- **Action buttons:** Reload, **Run entry cycle** (open positions for eligible
-  captured signals), **Run manage cycle** (re-price and auto-close), **Reset**
-  (set a new starting balance).
-- **Open Positions** table and a **Fills log** (last 100 orders).
+- **Account cards:** Equity, Cash, BP Reserved (buying power reserved), Session
+  P/L, Total P/L, Open (the count of open positions), and Engine (RUNNING /
+  HALTED).
+- **Two lines under the cards:** the book's track record (closed trades, win rate,
+  profit factor) and its **net Greeks** — theta in dollars a day, and which way
+  the book leans in delta and vega. The delta is a direction, not a hedge ratio:
+  it adds positions in different symbols. The line is blank until something is
+  priced, and says *priced N of M* when it covers only part of the book.
+- **Action buttons:** **Reset** (set a new starting balance), **Refresh**, **Run
+  entry cycle** (open positions for eligible captured signals), **Run manage
+  cycle** (re-price and auto-close).
+- **Open positions** table (ID, Symbol, Strategy, Strikes, Expiry, Contracts,
+  Entry, Mark, Open P/L, Stop, Stop rule, Target, Status) and a **Fills log**
+  (last 100 orders). A position Rescue has flagged as tested or critical has its
+  symbol marked.
+- **Analytics**, at the foot: the realized equity curve with each day's P/L, and
+  how far trades ran for and against before closing. It fills in as positions
+  close.
 - **Profit trail** (both settings of the break-even lifecycle switch). Once a trade's best profit reaches **25% of the credit**, it is
   closed if it falls **10 points of the credit** below that best (a $1.00 credit
   that reached +$30 closes at +$20), never below break-even plus commissions. The
@@ -3252,10 +3274,12 @@ a different way to adjust the position:
 **Applying an adjustment.** Cards that the engine can execute show an **Apply**
 button (behind a confirmation). Advisory cards (broken-wing, an iron condor's
 rolls, leg out, inverted, futures hedge)
-instead say **"manual — place it yourself."** When you Apply, the app re-prices the
-candidate's legs live and **only proceeds if the economics still hold**; if prices
+instead say **"Manual — you place this one yourself."** When you Apply, the service
+takes its own copy of that candidate from the menu it published (the page only
+says which card you pressed), re-prices its legs live and **only proceeds if the
+economics still hold**; if prices
 have moved past tolerance, or the position is no longer open, it aborts without
-changing anything and tells you **"prices moved — re-review."** Rolls close the old
+changing anything and the headline reads **"Nothing applied — prices moved."** Rolls close the old
 position and open a new, linked one. Every applied adjustment is recorded in an audit
 log.
 
@@ -3269,10 +3293,22 @@ log.
 
 **Route:** `/options/scalp`. A rail item under **STRATEGY**, directly below the Options group.
 
-A morning read for `SPX`, SPY and QQQ, published at **08:36 CT** once the first
+A morning read for `SPX`, SPY, QQQ and the two futures, `/ES` and `/NQ`,
+published at **08:36 CT** once the first
 five minutes are in. For each symbol it shows which way the market opened, how many of
 your premarket inputs agree, and how often four same-day (0DTE) scalps have worked on
 past mornings that looked like this one. **It does not place trades** — you decide.
+
+`/ES` and `/NQ` are called on their own same-day options. `/ES` reads the same
+premarket inputs as `SPX` and `/NQ` the same as QQQ, and their option chains come
+from the tastytrade feed (Settings → Configuration → Market-data feeds), so
+while that feed is off a futures call's **Entry** reads **modelled**.
+
+**What the study behind the page found.** Measured on the stored mornings, the
+opening direction says almost nothing about the next hour: buying with the first
+five minutes and buying against them win about equally often, and the 15-minute
+calls were measured the same way with the same answer. The page is a record of
+that, kept honest day by day, not a method that has been shown to make money.
 
 **The top of the page is one table, a row per symbol.** Above it a line names the call
 it shows ("Latest call at 09:21 · next at 09:36"), counts down to the next one ("next
@@ -3353,7 +3389,7 @@ heading to open it; a section you opened stays open when a new call arrives.
 ### Calls every 15 minutes
 
 After the 08:36 call the page makes **a new call every 15 minutes, from 08:51 to
-13:51 CT** (21 a day), for the same three symbols. Each is a scalp you would enter *at
+13:51 CT** (21 a day), for the same five symbols. Each is a scalp you would enter *at
 that moment*, with the same trade rules (+50% before −50% of the price paid, closed
 after 60 minutes at the latest). A call is frozen the moment it is shown: the next one
 is a new call, not an edit of the last.
@@ -3811,12 +3847,14 @@ which collapses a calendar.
 
 ## Overview
 
-**Route:** `/trade`. The first tab of the Trade Analyzer group, and the screen the
-**Signal desk** command bar sits above on all four tabs.
+**Route:** `/trade`. The first tab of the Trade Analyzer group. The same command
+bar sits at the top of all four tabs (Overview, Evidence, Rank Board, Trade
+Plan), so the symbol you commit on one is the symbol on the others.
 
 The command bar is persistent: a **Symbol** box, the company's name, its
 **Sector**, **Industry** and **Sub-industry**, the last price and its change, and the
-multi-timeframe bias. Type a ticker and press **Enter** (or tab out) to commit it -
+multi-timeframe bias (**MTF bias**). The header line above it names the fitted
+model the numbers came from. Type a ticker and press **Enter** (or tab out) to commit it -
 the box is ringed in amber while your typing differs from the committed symbol, so a
 half-typed ticker never looks like the thing on screen.
 
@@ -3829,7 +3867,7 @@ it is not always a finer cut of the industry.
 Clearing the box and leaving it reverts to the last good symbol rather than blanking
 the desk.
 
-Two report buttons sit in the command bar beside the bias, and each opens a separate
+Two report buttons sit in the header line, at its right, and each opens a separate
 screen in a new browser tab once its report is ready:
 
 | Button | Opens |
@@ -3897,9 +3935,9 @@ Two cards sit alongside, and they answer different questions:
 
 ## Rank Board
 
-**Route:** `/trade/board`. The second tab of the Trade Analyzer group.
+**Route:** `/trade/board`. The third tab of the Trade Analyzer group.
 
-Where **Analyze** judges one stock you already have in mind, the **Rank Board**
+Where the **Overview** judges one stock you already have in mind, the **Rank Board**
 runs the same model across every name in its universe and sorts them — so you can
 start a session by seeing what is best and worst today, then analyze the ones worth
 a closer look.
@@ -3920,8 +3958,9 @@ acting on the list:
 
 **Gated rows stay on the board** with their reasons shown, because "the top-ranked
 name reports earnings in two days" is exactly what you want to see. The line under the
-header tells you which gates were checked here; it is fewer than the Analyze card
-tests, so an unmarked row has not passed everything.
+header tells you which gates were checked here; it is fewer than the Overview
+tests, so an unmarked row has not passed everything. **Hide gated** leaves only
+the ungated rows on screen; press it again to bring the rest back.
 
 ⚠ **Read the amber line before you read the ranking.** It states how much of the
 model's weight sits on volatility, and that is currently about half — meaning **the top
@@ -3965,6 +4004,12 @@ zone, stop, target, **time stop** and events. The time stop is highlighted in in
 because it is the model's own 20-trading-day horizon and nothing else in the app
 enforces it - past that date the read is unmodelled.
 
+The plan names a structure and a tenor, never strikes, so the card ends in two
+buttons that take it the last step. **Find strikes** opens the Strategy Finder on
+the symbol, which builds concrete trades you can paper-trade. **Open in
+calculator** opens the Calculator with the plan's structure selected; it is
+greyed out when the plan names no options structure.
+
 The right card is the other half, and it is always shown. It states plainly why
 there is no trade (or why one side is refused), lists **what would change it**, and
 tells you **how to express the view anyway** if you want the exposure - usually as a
@@ -3978,8 +4023,8 @@ Three buttons appear on signal rows across the Options section:
 
 | Action | Available on | Effect |
 |--------|--------------|--------|
-| **Send to Calculator** | Option Signals, Strategy Finder | Opens the Calculator pre-filled (strategy, symbol, expiry, strikes, premiums, IV) and runs it. |
-| **Send to Paper trade** | Option Signals, Strategy Finder | Asks for a quantity, showing each of the ledger's risk limits in green (fits) or red (breaks) for that quantity, then creates a Paper Ledger trade if it fits. A message a moment later says it opened, or why not. Stays on the current page. |
+| **Calculator** | Option Signals, Strategy Finder | Opens the Calculator pre-filled (strategy, symbol, expiry, strikes, premiums, IV) and runs it. |
+| **Paper trade** | Option Signals, Strategy Finder | Asks for a quantity, showing each of the ledger's risk limits in green (fits) or red (breaks) for that quantity, then creates a Paper Ledger trade if it fits. A message a moment later says it opened, or why not. Stays on the current page. |
 | **Expected Move** | Option Signals, Strategy Finder, Paper Ledger, Captured, Calculator | Opens the Expected Move chart in a new browser tab, pre-filled and drawn. |
 
 ---
@@ -3997,13 +4042,15 @@ Your live Schwab portfolio, with sector context and a performance scorecard.
 - A **status bar** — Refresh button, proxy up/down, live-stream on/off, holding
   count.
 - **Holdings** tab — one card per Schwab account (named by its live-order alias,
-  else *Account 1*, *Account 2*), led by its **Free Cash** and **Net Liquidity**
+  else *Account 1*, *Account 2*; an account with *IRA* in its name is shown
+  after the others), led by its **Free Cash** and **Net Liquidity**
   (Free Cash + Market Value), then the account's totals and its **Shares** and
   **Options** in separate tables. Shares: Symbol, Name, Shares, Current price,
   Trade Price, Unrealized P/L $ and %, Day P/L. Options: a credit or debit
-  **vertical spread is one row** (Name, Strikes, Expiration, Contracts, Current
-  price, Trade Price, Unrealized P/L $ and %, Day P/L); an unpaired leg is its
-  own row. Click a column heading to sort a table (again to reverse it, a third time
+  **vertical spread is one row** (Name, Strikes, Expiry, Contracts, Current
+  price, Trade Price, Unrealized P/L $ and %, Day P/L, Progress); an unpaired leg is its
+  own row. An option's **Day P/L** runs from yesterday's close for what was held
+  overnight and from the fill for what was traded today. Click a column heading to sort a table (again to reverse it, a third time
   for the original order); each table keeps its sort through a refresh and a page
   reload. Two spreads that are one trade are also **one row**: a debit and a
   credit spread that share their short strike, with equal wings, show as a
@@ -4012,7 +4059,9 @@ Your live Schwab portfolio, with sector context and a performance scorecard.
   condor** (an *iron butterfly* when the two short strikes are the same). A
   debit and a credit spread of the same right with equal wings, side by side
   (bought 330 / sold 327.50 and sold 322.50 / bought 320 puts), show as a **put
-  condor** (or **call condor**), the trade Schwab fills as one condor order. They
+  condor** (or **call condor**), the trade Schwab fills as one condor order. A
+  credit spread with as many more of its long leg again shows as a
+  **backspread**. They
   must be in the same account, on the same expiration, with the same number of
   contracts. The row's prices are the net of all its legs, and its strikes are
   listed low to high, red where you are short and green where you are long.
@@ -4020,7 +4069,7 @@ Your live Schwab portfolio, with sector context and a performance scorecard.
   price. A working stop order you placed on just one of the two spreads no
   longer counts as the combined trade's stop, so it is measured against the
   computed stop instead. To see the two spreads apart again, switch off *Show
-  a butterfly or iron condor as one row* under Settings → Configuration →
+  a butterfly, iron condor or backspread as one row* under Settings → Configuration →
   *Portfolio* → *Holdings*. Option marks and P/L update live; gains are green and losses red,
   and an option expiring today has its expiration highlighted in amber.
 - **Sectors** tab — your sector weights vs the benchmark.
@@ -4308,6 +4357,9 @@ trade bought for 2.00 with its stop order at 1.00 is "close" from 1.20.
   its stop at 2.00. The notice says *computed* so you know no order is
   working. Set *A trade with no stop order* to *none* to leave such trades
   alone.
+- **When a stop order fills**, one more notice says so, and the trade is judged
+  no further: a closed trade is never measured against a computed stop while
+  the positions catch up.
 - If Schwab's orders cannot be read for about five minutes, no trade is judged
   until they can be: the app does not guess.
 - A stop order entered more than 60 days ago is not found.
@@ -4330,7 +4382,8 @@ read, and the on/off switch are under Settings → Configuration → *Portfolio*
 
 An end-of-day rollup of the day's Options activity.
 
-**Two views**, reached by the link at the foot of the summary:
+**Two views.** The summary is the page itself; the detailed view is reached by the
+link at the foot of the summary:
 
 | View | Route | Contents |
 |------|-------|----------|
@@ -4343,10 +4396,12 @@ which keeps working in the exported file as well as in the app.
 **It runs itself at 3:15 pm CT.** Every trading day, a quarter of an hour after the
 cash close, the app archives the day's report for you — the same two files the
 **Generate** button writes. You only need the button to take an extra snapshot, or to
-recover a day the machine was off for. Weekends and market holidays are skipped.
+recover a day the machine was off for. Weekends and market holidays are skipped,
+and on a half day it runs at 12:15 pm CT, a quarter of an hour after the noon close.
 
 **The buttons:**
 
+- **Weekly idea review** opens the week's review of the trade ideas (below).
 - **Generate** snapshots the current data into standalone `summary.html` and
   `detail.html` archived by date under `webgui/data/eod/<date>/`. Pressing it after
   the automatic run replaces that day's files with a fresh snapshot, so **it asks

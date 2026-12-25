@@ -1031,7 +1031,8 @@ spreads, and the Income board's cash-secured puts and covered calls.
 
 - **At-risk board** — paper positions scored **tested** or **critical**, ranked by
   a 0–100 **heat** (green = calm, red = danger).
-- **Click a row** to see ranked **rescue options** — roll, widen, or close — each
+- **Click a row** to see ranked **rescue options** — close or part close, narrow,
+  convert to an iron condor or butterfly, roll, or leg out — each
   with its cash cost/credit and the new risk numbers.
 - **Max loss after** is the risk of the position you would be left holding: its
   width less the credit it carries. What the action itself costs is the cash
@@ -1066,7 +1067,7 @@ spreads, and the Income board's cash-secured puts and covered calls.
 - **Not every option has an Apply button.** One marked *Manual* is a trade you
   place yourself — the app will not do it for you.
 - **If prices move while you're deciding, Apply is refused** and nothing is
-  changed: you'll see *"Prices moved — nothing was applied."* The numbers on the
+  changed: you'll see *"Nothing applied — prices moved"*. The numbers on the
   card were priced a moment ago, and it will not fill you at them once they're
   stale. Re-read the card and press it again.
 """,
@@ -1204,7 +1205,8 @@ Covers today only; the list resets overnight.
 **Opening Scalp — the simple version**
 
 At **08:36 CT** each trading morning, after the first five minutes of the
-session, the app shows what the opening looked like for **$SPX, SPY and QQQ** and
+session, the app shows what the opening looked like for **SPX, SPY, QQQ, /ES and
+/NQ** (the two futures are called on their own same-day options) and
 how often each of four same-day (0DTE) scalps has worked on past mornings that
 looked like this one. It is a **reading, not a signal**: there are no trade
 buttons, and you decide.
@@ -1304,7 +1306,7 @@ bullish and bearish flow in the window before the call. The headlines and the re
 link are in neither the rates nor the chance.
 
 **Calls every 15 minutes.** After the 08:36 call the page shows a new call
-every 15 minutes from **08:51 to 13:51 CT**, for the same three symbols. Each
+every 15 minutes from **08:51 to 13:51 CT**, for the same five symbols. Each
 is a scalp entered **at that moment** (on the last five-minute bar that has
 closed) and is frozen once shown; the next slot is a new call, not an edit.
 - **Latest call** is read from the **last 15 minutes' price move** (up, down, or
@@ -1596,7 +1598,7 @@ engine's positions live on **Paper Account**.
   every 5 minutes with the ideas and
   closes when its loss reaches 2x the credit (buy-back at 3x); otherwise it is
   settled at the close. It sits in the **Trades** frame, and **Delete all closed**
-  keeps it on file. Settings -> Configuration -> *Daily SPY condor in the Paper
+  takes a closed one off this list but keeps it on file. Settings -> Configuration -> *Daily SPY condor in the Paper
   Ledger*.
 - **Shadow ideas are a test of posting on quality.** After every scan, a trade
   that is new in that scan, graded **Strong**, and fits the shadow's own limits
@@ -2082,7 +2084,8 @@ press Enter.
   **Trade Plan** turns a cleared read into a structure, an entry zone and a time
   stop.
 - **Deep Dive** opens a full technical + fundamental + options report in a new tab;
-  **AI Query** opens a written second opinion. Both need pop-ups allowed.
+  **AI Query** opens a ready-written chat prompt about the symbol, with a **Copy**
+  button, for you to paste into Claude. Both need pop-ups allowed.
 """,
     # The three Signal Desk screens below /trade. They had NO guide of their own
     # until 2026-09-20 — the coverage test re-listed the nav lists by hand and
@@ -2112,7 +2115,7 @@ Same symbol as Overview — the command bar is shared.
 **Rank Board — the simple version**
 
 The whole universe ranked, both sides at once, with the safety checks showing.
-This is the one Signal Desk screen that is **not** about the symbol in the box.
+This is the one Trade Analyzer screen that is **not** about the symbol in the box.
 
 - **Two tables side by side** — the model's preferred longs and its preferred
   shorts. They sit together because the board's question is which side it prefers
@@ -2334,7 +2337,8 @@ An end-of-day summary of the day's options activity and paper trading.
   there is one the app computed; whether Claude used it with the right subject is
   not checked.
 - **It saves itself at 3:15 pm CT** every trading day, a quarter of an hour after
-  the close. You don't have to be here, and you don't have to press anything.
+  the close (12:15 pm CT on a half day). You don't have to be here, and you don't
+  have to press anything.
 - **Generate** saves a dated HTML snapshot you can reopen later — use it for an
   extra snapshot, or to catch up a day the machine was off for. It **replaces that
   day's saved files**, so it asks first and names the date.
@@ -2809,7 +2813,7 @@ SUBTAB_HELP: dict[str, dict[str, str]] = {
     },
     "/portfolio": {
         "Holdings": "Each account's shares and options, a spread as one row, with "
-                    "live P/L and each stock versus its sector.",
+                    "live P/L and each option trade's progress.",
         "Sectors": "Your sector weights versus the S&P benchmark (over/under-weight).",
         "Performance": "Per-position letter grades and a composite; click a row for "
                        "advice.",
