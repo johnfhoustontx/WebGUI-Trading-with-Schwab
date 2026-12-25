@@ -188,14 +188,14 @@ MARKETS = MenuSection(
                    "board is sorted by it. Click any heading to sort another way.",
                    "Click a symbol to open its Symbol page.")),
         PageGuide("/options/flow",
-                  "Today's list of unusual options activity, newest first.",
-                  ("Each row is one alert: money swinging from puts to calls (or "
-                   "back), a contract trading far more than usual, one very large "
-                   "bet, or price crossing the dealers' flip level.",
-                   "Green alerts lean bullish, red lean bearish. Age tells you "
-                   "whether it just happened or is this morning's news.",
-                   "Click the Alert type chips to switch a kind of alert off or "
-                   "back on; All brings every kind back. The list starts fresh "
+                  "Today's unusual options activity, stock by stock and half hour by half hour.",
+                  ("The sentence at the top says whether calls or puts have led "
+                   "the alerts, and whether that changed during the day.",
+                   "Each number in the grid is how many alerts one stock had in "
+                   "one half hour. Click it, or the stock, to read them beside "
+                   "the grid.",
+                   "An alert says something large traded, not which way. The "
+                   "bought and sold bar is an estimate. The list starts fresh "
                    "each day.")),
         PageGuide("/news",
                   "Market News: the latest headlines on the left; the economic "

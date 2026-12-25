@@ -229,16 +229,14 @@ ticker and the contract is not one.
   forbids the retired `options:header` field of that name on this page.
 - **The flow rows carry the bought / sold estimate (2026-10-04).**
   `options:flow_sides` joined `VIEWS` and `_REGION_VIEWS["flow"]`, so
-  the panel repaints when the estimate moves. `flow_rows(view, sides=...)` passes it
-  to `flow.alert_rows`, filtered through `flow.sides_view_shown` INSIDE `_paint_flow`
-  (the event loop). `_flow_row` draws `flow_estimate_line(row)` as a second line
-  under "What traded" **only for a row that has one**, so the others keep their
-  one-line height. ⚠ Both stacked labels are `w-full`: inside `_stack()` a label is
-  as wide as its text, and without a bounded width `truncate` never bit — a 497 px
-  estimate ran over the alert-type cell in a 389 px track. The line carries a tooltip
-  with the whole text. The Symbol page's flow band calls `alert_rows` with no
-  estimate and is unchanged. Speech is unchanged: a moving estimate brings no new
-  alert id, so `fold_flow_arrivals` says nothing.
+  the panel repaints when the estimate moves. Since 2026-12-24 the rows come from
+  `flow.newest(view, sides, FLOW_ROWS_N)`, the top of Flow Alerts' By time list, which
+  filters both views INSIDE `_paint_flow` (the event loop). `_flow_row` draws the
+  session estimate as a thin bar under "What traded" **only for a row that has one**,
+  with `flow_estimate_words` (session and since the alert) as its hover. Colour marks
+  call or put on the square alone, never the text. The Symbol page's flow band calls
+  `alert_rows` with no estimate and is unchanged, and speech still reads `alert_rows`:
+  a moving estimate brings no new alert id, so `fold_flow_arrivals` says nothing.
 - **The prewarm SHRANK to the contract-less kinds** — `voice.FLOW_CAUSES` is derived
   as `_ALL_CAUSES` minus `CONTRACT_KINDS`, 8 pairs → 4. A uoa phrase's space is the
   option chain, so warming it synthesized sentences no live alert can produce. A burst says the **newest only, plus a count**
@@ -702,18 +700,40 @@ process's import closure.
 
 ## `/options/flow`
 
-Flow Alerts (**NEW 2026-08-09** — a **main-menu (left-rail) item under the Options group** (`main.OPTIONS_RAIL`, standalone page, NOT an Options tab-strip entry — it's a market-wide read, not a step in that strip's per-signal find→analyze→track→repair workflow): the **durable view of today's options-flow alerts**, which until now only chimed + toasted (miss the toast and the alert was gone; the only trace was the Opportunity Board's per-symbol count). Pure Tier-1 reader of **`cache:options:flow_alerts`** (`webgui/pages/options/flow.py`) — **no new service, command, or cache key** — version-polling ~2 s: a chronological table **newest first** (the service appends oldest-first) — Time (CT) / **Age** / Symbol / Type / Side / Detail / Alert — over the FOUR detector types (**Crossover** premium-lead flip · **Unusual activity** contract vol-vs-OI · **Gamma flip** spot crossing the dealer flip · **Big delta** one contract holding an outsized share of the symbol's gross exposure, which carries the **Share** column), with per-type `alert_detail` cells and rows tinted from a finite `(type, side)` → Tailwind class map bound via `:class` (Tailwind-first, no `:style`). Kind + symbol filters run **client-side** over already-read rows, so toggling is instant. **ONE 2 s timer serves two cadences**: the payload is re-read only when the cache VERSION moves, while the **Age** column recomputes against the rows already on screen — age stays live without churning the table. **Row click → Dealer Positioning for that symbol** (`handoff.send_to_gamma` + a one-shot stash consumed at `gamma.render()`'s build-time symbol sync, which already sets the dropdown BEFORE wiring `on_value_change` — so the handed symbol beats the cached one without a spurious refresh, then one explicit `_request_refresh()` moves the snapshot to it). **Two Tier-2 lines came with it** (both confirmed against the live key, which held exactly 50 alerts of which only 18 had a timestamp): `_FLOW_ALERTS_MAX` **50 → 300** (50 dropped the morning's alerts on a busy day) and a **`ts` stamped on UOA alerts** in the drain loop — `flow_alerts.detect_uoa` never emitted one, so unusual-activity alerts had **no time at all** while crossover/gamma_flip did. ⚠ UOA timestamps appear only on alerts published AFTER an `options_svc` restart; older rows legitimately render a blank Time. **Today only**, resets overnight; no badge, no history, and the toast/chime/phone-push/Settings toggle are unchanged)
+Flow Alerts (since 2026-08-09; **by symbol since 2026-12-24**, design
+[`plans/2026-12-24-flow-alerts-by-symbol-design.md`](plans/2026-12-24-flow-alerts-by-symbol-design.md)):
+the durable view of today's options-flow alerts, a standalone page under MARKETS and the
+same render on the website (`/flow`). Pure Tier-1 reader of three views, probed together
+on one 2 s timer: `cache:options:flow_alerts`, `:flow_sides`, `:flow_followup`.
+
+One `ui.html` fragment, one script, no table element:
+
+- `flow_alerts_model.py` is pure: alerts to a half-hour grid, totals, the headline, the
+  sorted list, yesterday's sentence and the replay's frames. `TYPE_LABEL` there is the
+  one place an alert type's screen words live.
+- `flow_alerts_picks.py` holds what the reader picked. Every value from the browser is
+  checked against today's shown alerts before it is used.
+- `flow_alerts_panel.py` draws the fragment and its script, on `flow_parts` and
+  `flow_replay` (shared with Net Premium & Flow). Repeated looks sit in its `CSS`,
+  added once with `ui.add_css`.
+- `flow.py` wires it. A paint sends nothing when neither the html nor the data changed,
+  and new data waits for a running replay (`ReplayHold`).
+
+⚠ The headline counts `big_delta` and `uoa` alerts only, before any filter; its limits
+are `config/net_premium.toml [alerts_headline]`. ⚠ An empty grid cell carries no id: a
+replay fills only cells that end filled. ⚠ By time with only the newest rows on the page
+replays through a table body of its own (`film` in the script), because those rows are
+all from the last minutes. The **Dealer Positioning** link goes through `clean_symbol`
+and `handoff.send_to_gamma`, and is drawn only where that page is published.
 
 **The two hedging-flow kinds (2026-10-01).** Two more alert types from a HIRO-style
 **model** of dealer hedging flow (`services/options_svc/hiro.py`, design
 [`plans/2026-10-01-hiro-alert-design.md`](plans/2026-10-01-hiro-alert-design.md)):
 **Hedging surge** (`hiro_surge`, sides **Dealers buying** / **Dealers selling**) and
 **Hedging reversal** (`hiro_flip`, **Now buying** / **Now selling**) — never "flip",
-which is the gamma flip's word. Green for buying, red for selling, from the same
-finite `(type, side)` tone map. They are the one buy/sell claim on this page, and a
-modelled one, so every surface says so: the dollar figure carries `≈` and the detail
-ends in "model" (`flow._hiro_detail`), on this page, the Desk's flow panel and the
-Symbol band alike. Behaviour turns on two flags the SERVICE stamps on each alert, so
+which is the gamma flip's word. They are the one buy/sell claim on this page, and a
+modelled one, so every surface says so: the dollar figure carries `≈`, and the Symbol
+band's detail ends in "model" (`flow._hiro_detail`). Behaviour turns on two flags the SERVICE stamps on each alert, so
 Tier 1 never reads `[hiro]` itself:
 
 - **`quiet`** (true while `[hiro].push` is off, the ship state): no phone push, and

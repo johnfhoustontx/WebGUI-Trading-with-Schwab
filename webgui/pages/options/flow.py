@@ -553,8 +553,9 @@ def render():
 
     ui.add_css(_panel.CSS)
     with kit.page():
-        kit.header(screen_names.name("/options/flow"), view=VIEW)
-        box = kit.tour_mark(ui.html("").classes("w-full"), "flow-table")
+        kit.tour_mark(kit.header(screen_names.name("/options/flow"), view=VIEW).row, "flow-header")
+        with kit.tour_mark(ui.element("div").classes("w-full"), "flow-detail"):
+            box = kit.tour_mark(ui.html("").classes("w-full"), "flow-table")
 
     def _paint():
         hold.stop()         # whatever asked, this paint is the one that was due

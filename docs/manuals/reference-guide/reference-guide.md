@@ -321,8 +321,9 @@ decoration. Implied volatility's **direction** is published instead, and it is t
 more useful half: it is what separates a volatility-crush setup from a
 negative-gamma cascade.
 
-**Live Flow Alerts.** The nine newest unusual-options events — crossover, unusual
-activity, gamma flip, large delta.
+**Live Flow Alerts.** The nine newest unusual-options events, one line each: time,
+symbol, alert type, what traded, size, and how unusual it was. It is the top of the
+**By time** list on [Flow Alerts](#flow-alerts).
 
 The alert itself says **call or put**, never *bought* or *sold*. Schwab publishes no
 time-and-sales tape, so no one knows which side initiated. Any product that tells you
@@ -330,10 +331,10 @@ time-and-sales tape, so no one knows which side initiated. Any product that tell
 that inference is often wrong.
 
 This app now makes the same inference, and labels it as one. Under a row that names
-one contract (unusual activity, large delta) a bar marked **≈** gives the estimated
-share of that contract's volume that was bought (green), sold (red), or **unknown**
-(grey; the service's word for it is *unlabelled*). The unknown share is always
-shown, so the estimate never looks better measured than it was. See [Flow Alerts](#flow-alerts) for how it is made and how far to trust
+one contract (unusual volume, outsized bet) a thin bar gives the estimated
+share of that contract's volume that was bought (white) or sold (grey). The empty rest
+is **unknown** (the service's word for it is *unlabelled*) and is always
+left showing, so the estimate never looks better measured than it was. See [Flow Alerts](#flow-alerts) for how it is made and how far to trust
 it.
 
 **Headlines.** The fourth panel, beside Live Flow Alerts: the nine newest items from
@@ -1106,7 +1107,7 @@ pressure panel. And any time you are choosing strikes.
 
 ### Related pages
 
-[Flow Alerts](#flow-alerts) (row click jumps here for that symbol) ·
+[Flow Alerts](#flow-alerts) (its Dealer Positioning link opens this page on the chosen symbol) ·
 [Opportunity Board](#opportunity-board) (the GEX regime column is this page's flip,
 per symbol) · [Expected Move](#expected-move) (whether your strike is reachable at all).
 
@@ -1397,7 +1398,7 @@ detector behind each):
 
 | Type | What triggered it | What it may mean |
 |---|---|---|
-| **Premium shift** (crossover) | Call premium overtook put premium for a symbol, or the reverse. | Possibly a shift in where the day's option money is going: calls over reads bullish, puts over bearish. But premium is today's volume at current option prices, so a move in the stock alone can cause it. Check it against price. |
+| **Premium shift** (crossover) | Call premium overtook put premium for a symbol, or the reverse. | Possibly a shift in where the day's option money is going: calls over is more premium in calls, puts over more in puts. But premium is today's volume at current option prices, so a move in the stock alone can cause it. Check it against price. |
 | **Unusual volume** (unusual activity) | One contract traded far more than its open interest (e.g. 21×). | Someone opened a large new position — the volume cannot be existing holders closing, because there were not that many to close. |
 | **Hedging flip** (gamma flip) | Spot crossed the dealer gamma flip level. | The market just switched between move-damping and move-amplifying behaviour. See [Dealer Positioning](#dealer-positioning). |
 | **Outsized bet** (big delta) | A single contract carries an outsized share of the symbol's total directional exposure. | A concentrated bet or hedge large enough to matter to that symbol's hedging flow. |
@@ -1407,68 +1408,70 @@ detector behind each):
 **The two hedging-flow types are a model and ship quiet.** They watch `SPX`, SPY, QQQ
 and IWM in regular hours, and label each option trade bought or sold from where it
 printed against the quote — Schwab publishes no tape, so that label is inferred, and
-the rows say so with **≈** and **model**. They never chime or toast, whatever the
+the rows say so with **≈**. They never chime or toast, whatever the
 settings. Until a daily report shows they lead price, they also do not push to your
 phone, are not spoken on the Desk, and do not count toward the Opportunity Board. They
 are shown on the public screens while their public switch is on, as it ships. The
 **User Guide** says how to turn the push and the public
 display on; the Technical Reference has the formula.
 
-**Columns.** Time (CT) · **Age** · Symbol · Alert type · **Side** (call or put, or for
-the hedging types the modelled dealer direction) · **What traded** ·
-**Bought / sold (estimate)** · **Share of flow** (for big-delta, the percentage of the
-symbol's gross exposure) · **Summary** (the full sentence, as it was pushed).
+**The headline.** What the day's alerts add up to: calls or puts leading, a change of
+side and when, or about even. It counts the two types that name one contract, needs at
+least 10 of them (10 on each side of a change), 60% for a lead, and a 40-point move in
+the share on calls for a change of side. Filters do not alter it. The limits are
+`config/net_premium.toml [alerts_headline]`.
 
-**Bought / sold (estimate).** Filled for the two types that name one contract, and
-drawn as a bar split in proportion: green **Buy**, red **Sell**, grey **Unknown**
-(green and red mean bought and sold, not bullish and bearish). A segment prints its
-word and share where it is wide enough, the share alone where it is narrower, and a
-sliver's share is written after the bar; hovering a bar gives all three in words. The
-column sorts by the bought share. The **≈ Session** bar is the contract's whole day:
-each minute its new volume is labelled **bought** if the latest trade printed at the
-ask, **sold** if at the bid, and **unknown** (*unlabelled*) if that cannot be told. The three always
-add up to the day's volume. Volume that traded while the app was not watching — before
-a restart, across a missed minute — is unlabelled, never guessed. The second bar,
-**≈ Since alert**, is a tick-by-tick reading that starts when the contract is flagged;
-the two are kept apart because they sample different stretches of the day at different
-resolutions.
+**By symbol.** A grid of symbols by half hour. The number is how many alerts fired; the
+colour is calls, puts or (grey) hedging, stronger with more alerts, and split when a
+cell has more than one. A line along the top of a cell also means calls and along the
+bottom puts. **Biggest alert** ranks Outsized bets first by exposure, then Unusual volume by
+premium, then Premium shifts: the first two sizes are different measures and do not compare.
 
-**Previous session.** A second table under the alerts, folded until you open it: yesterday's flagged contracts,
-their open interest before and after, and a reading — *mostly opened* when open
-interest rose by at least half of that day's volume, *mostly closed* when it fell by as
-much, *mixed, or traded within the day* in between. This is the only part of the page
-that speaks to **opening versus closing**, and it can only arrive a day late, because
-open interest is published once a day. A contract that expired on its alert day has no
-next-day figure and reads *Expired — no reading*.
+**By time.** The plain list, newest first, sortable by any heading: Time (CT) · Symbol ·
+Alert type · What traded · Size · How unusual · Bought / sold (est.).
 
-The **Age** column recomputes live against the rows already on screen, so it stays
-current without the table churning.
+**The side column.** The chosen symbol's alerts, newest first, one open at a time. Click
+a symbol, a number or a list row to choose; the **Dealer Positioning** link opens
+[that page](#dealer-positioning) on the symbol.
 
-**Filters.** A Symbol picker and a row of **Alert type** chips, each carrying
-today's count; a click switches that type off or back on, and **All** shows every
-type. Filters run instantly, on rows already loaded. The types you switch off are
-remembered across reloads, and the status line adds "· N shown" whenever the
-filters hide rows. On the public site every visit starts with all types on, and a
-hedging-flow chip (**Hedging reversal**, **Big delta**) is offered there too, reading 0
-on a quiet day; it is left out only when today's alerts of that type are held off the
-public screens.
+**Bought / sold (estimate).** Filled for the two types that name one contract, and drawn
+as one bar: white bought, grey sold, the empty rest unknown, with the shares written
+under it or in its hover. The **whole session** bar is the contract's whole day: each
+minute its new volume is labelled **bought** if the latest trade printed at the ask,
+**sold** if at the bid, and **unknown** (*unlabelled*) if that cannot be told. The three
+always add up to the day's volume. Volume that traded while the app was not watching —
+before a restart, across a missed minute — is unlabelled, never guessed. **Since the
+alert** is a tick-by-tick reading that starts when the contract is flagged; the two are
+kept apart because they sample different stretches of the day at different resolutions.
 
-**Click a symbol** (the dotted underline) to open [Dealer Positioning](#dealer-positioning) for it.
+**Yesterday's alerts, one day on.** The contracts flagged in the session before, their
+open interest before and after, and a reading — *mostly opened* when open interest rose
+by at least half of that day's volume, *mostly closed* when it fell by as much, *mixed*
+in between. This is the only part of the page that speaks to **opening versus closing**,
+and it can only arrive a day late, because open interest is published once a day. A
+contract that expired on its alert day has no next-day figure and is only counted.
+
+**Filters.** All / Calls / Puts and one button for each alert type, with today's count;
+Hedging is one button for its three types. The types you switch off are remembered in
+the app; on the public site every visit starts with all of them on.
+
+**Replay session** plays the day in about 14 seconds, in the browser, on data already
+there. New alerts wait for it to end.
 
 ### Why it matters
 
 Unusual-activity detection is the closest thing retail has to seeing institutional
 positioning. A contract trading at 20× its open interest is, arithmetically, mostly new
-risk being put on. Combined with the **Side** column and the symbol's gamma regime, it
+risk being put on. Combined with which side it was on and the symbol's gamma regime, it
 gives you a directional hypothesis you can test on other pages.
 
 **Where it is weak, and this matters.** The app does not *know* a **buy** from a
 **sell**. Schwab publishes no time-and-sales tape for options, so a large call print may
 be someone opening a bullish bet — or an institution selling covered calls, which is
 mildly bearish. Treat every alert as *"something large happened here"*, then use price
-action and gamma to decide direction. Do not read the Side column as a direction.
+action and gamma to decide direction. Do not read *call* or *put* as a direction.
 
-The **Bought / sold** column narrows that gap without closing it:
+The **Bought / sold** bar narrows that gap without closing it:
 
 - It is an inference from where trades printed against the quote, the same inference
   the paragraph above warns about in other products. Once a minute, a whole minute's
@@ -6042,7 +6045,7 @@ workflow.
 | Option Signals · Strategy Finder | **Send to Paper trade** | Paper Ledger | The trade, as a paper entry — if it fits the ledger's risk limits; a message answers either way |
 | Option Signals · Strategy Finder · Paper · Captured · Calculator | **Expected Move** | Expected Move (new tab) | Symbol, expiry and strikes |
 | Calculator ⇄ Simulator ⇄ Expected Move | *(nothing to press)* | the other pages | One shared position: symbol, strategy, legs, selected expiration — whichever page was edited last (the Expected Move shares the symbol, expiry and strikes) |
-| Flow Alerts | **click a row** | Dealer Positioning | That row's symbol |
+| Flow Alerts | **Dealer Positioning** (beside the chosen symbol) | Dealer Positioning | The chosen symbol |
 | Symbol | **→ Dealer Positioning** (names the app collects only) | Dealer Positioning | The dossier's symbol |
 | Opportunity Board | **click a symbol** | Symbol | That row's symbol |
 

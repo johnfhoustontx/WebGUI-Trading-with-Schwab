@@ -132,28 +132,23 @@ _PAGES: dict[str, tuple[Step, ...]] = {
         _closing("the Opportunity Board"),
     ),
     "/options/flow": (
-        Step("flow-filters",
-             "These are the filters for today's flow alerts. The Symbol "
-             "box narrows the list to one stock. Each Alert type chip is "
-             "one kind of alert, with today's count beside it: a premium "
-             "shift, where money swings between calls and puts; unusual "
-             "volume, where a contract trades far more than usual; an "
-             "outsized bet; and a hedging flip. Click a chip to hide that "
-             "kind, and All to bring every kind back."),
+        Step("flow-header",
+             "This is Flow Alerts. Every unusually large options trade the "
+             "system flagged today is here, and the list starts fresh each "
+             "day. An alert says that something large traded. It does not "
+             "say which way the price will go."),
         Step("flow-table",
-             "Each row is one alert, newest first. Time and Age say when "
-             "it fired, so you can tell fresh news from this morning's. "
-             "What traded names the contract, and, when it is shown, the "
-             "bought or sold bar estimates which way the trading leaned. "
-             "Green alerts lean bullish, meaning a rise, and red lean "
-             "bearish, meaning a fall. Summary puts the alert in one "
-             "plain sentence. The list starts fresh each day."),
-        Step("flow-followup",
-             "Previous session looks back at yesterday's flagged "
-             "contracts, the morning after. If the number of open "
-             "contracts rose, the trading mostly opened new positions; if "
-             "it fell, it mostly closed old ones. Open the section to see "
-             "each contract. It is an estimate."),
+             "The sentence at the top sums the day up: whether the alerts "
+             "have been mostly on calls or mostly on puts, and whether that "
+             "changed. Below it, each row is a stock and each column is half "
+             "an hour. A number is how many alerts fired then, and its colour "
+             "says calls, puts or dealer hedging."),
+        Step("flow-detail",
+             "Click a stock, or one number, to list its alerts in the column "
+             "beside the grid. Click an alert to open it. The bar inside is an "
+             "estimate of how much was bought and how much was sold. By time "
+             "turns the grid into a plain list, newest first, and Replay "
+             "session plays the day back from the start."),
         _closing("Flow Alerts"),
     ),
     "/options/scanner": (

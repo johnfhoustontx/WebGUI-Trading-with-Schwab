@@ -297,7 +297,7 @@ def _seed_desk(monkeypatch):
         "options:matrix": {"rows": [{"symbol": "$SPX", "hotness": 50,
                                      "signal": "buy", "spot": 5000.0}]},
         "options:flow_alerts": {"alerts": [{"id": "f1", "symbol": "SPY",
-                                            "type": "crossover", "side": "call",
+                                            "type": "crossover", "side": "calls_over",
                                             "text": "x", "ts": 1}]},
         "sentiment:bullbear": {"levels": {"sector": [
             {"symbol": "XLK", "name": "Technology", "trend": 1.0, "rs": 0.4,

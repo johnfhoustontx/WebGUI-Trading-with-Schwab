@@ -126,18 +126,17 @@ on · what is being said.*
   — not just the few rows listed beneath them. So "Buy 12" over six rows is not
   a contradiction: twelve names are rated Buy, and you are looking at the
   hottest handful of all of them.
-- **Flow alerts** — the newest unusual-options events. The alert itself says
-  **call or put**: Schwab publishes no time-and-sales tape, so nobody *knows*
-  who started a trade. Under an **unusual volume** or **outsized bet** row there
-  may be a bar marked **≈ Session**: the app's **estimate** of how much of
-  that contract's volume today was **bought** (green), **sold** (red), or
-  **unknown** (grey: it could not tell). It is read from where trades printed
-  against the bid and the ask, so treat it as a lean, not a fact, and when the
-  grey share is large the estimate is thin. Hover the bar to read all three
-  shares in words, with what has traded since the alert; where the panel is
-  wide enough that second figure is drawn as a bar of its own. A **hedging**
-  row (surge or reversal) is the other estimate on this
-  panel, and it also says so.
+- **Flow alerts** — the newest unusual-options events, one line each: when,
+  which symbol, what kind, what traded, its size and how unusual it was. It is the
+  top of the **By time** list on Flow Alerts. The small square says **call**,
+  **put** or, in grey, dealer hedging: Schwab publishes no time-and-sales tape,
+  so nobody *knows* who started a trade. Under a row that names one contract
+  there may be a thin bar: the app's **estimate** of how much of that contract's
+  volume today was **bought** (white), **sold** (grey) or **unknown** (the empty
+  rest). It is read from where trades printed against the bid and the ask, so
+  treat it as a lean, not a fact, and when the unknown part is large the estimate
+  is thin. Hover the bar to read it in words, with what has traded since the
+  alert. A **hedging** row is the other estimate on this panel; its **≈** says so.
 - **Headlines** — the newest stories from **Market News**, one line each: the
   time (Central), the feed, and the headline. **Click a headline** to open the
   original article in a new tab; **All headlines →** opens Market News, where
@@ -1095,25 +1094,56 @@ without opening each page.
     "/options/flow": """
 **Flow Alerts — the simple version**
 
-Everything the options service flagged **today**, newest first, kept somewhere you
-can actually read it. Some of these also chime or reach your phone; the
-**Outsized bet** and **hedging** rows never chime, and a row only reaches your
-phone when its push is switched on in Settings.
+Everything the options service flagged **today**, kept somewhere you can read it.
+
+**The headline** says whether calls or puts have led the alerts, and whether that
+changed. It counts **Outsized bet** and **Unusual volume** alerts only, the two
+that name one contract, and it always counts all of them, whatever you filter.
+- *Puts led the alerts until 09:00, then calls* needs at least 10 alerts on each
+  side of that time, a different side in front on each, and the share on calls to
+  differ by 40 points or more.
+- *Calls lead the alerts* needs 60% or more of them on calls. In between it says
+  they are about even, and under 10 it names no side.
+- It counts alerts. It does not say who bought, or where the price is going.
+
+**By symbol** is a grid: one row for each symbol, one column for each half hour.
+- A number is how many alerts that symbol had then. More alerts, stronger colour.
+- The colour says **calls**, **puts** or, in grey, **hedging**; a cell with more
+  than one is split. A line along the **top** of a cell means calls and along the
+  **bottom** means puts, so it reads without colour.
+- **All** adds every symbol up. **Biggest alert** takes the largest Outsized
+  bet first, then Unusual volume, then a Premium shift. **Exposure** and **premium**
+  are different measures: do not compare one with the other.
+- Order the rows by **Most alerts**, **Latest** or **A to Z**.
+
+**By time** is the plain list, newest first. Click a heading to sort by it, and
+again to turn it round.
+
+**Click a symbol, a number or a row** to read that symbol's alerts in the column at
+the side. Click an alert there to open or close it. **Dealer Positioning** opens
+that page on the symbol.
+
+**All / Calls / Puts** and the alert type buttons narrow both views. A type you
+switch off stays off next time; on the website it is for that visit only.
+
+**Replay session** plays the day in about 14 seconds. Nothing plays by itself, any
+click stops it, and new alerts wait until it ends.
+
+The six types:
 
 - **Premium shift** — call premium overtook put premium on a symbol, or the
   reverse. Premium is today's volume at the current option prices, so a move
   in the stock can cause this with no new trading: on stored sessions about one
   alert in four needed one side's figure to fall, which only a price change does.
 - **Unusual volume** — one contract traded far more than its open interest.
-- **Hedging flip** — spot crossed the dealer gamma flip, so dealer hedging starts
-  damping the move instead of amplifying it (or the reverse). The side says which
-  way: **now damping** or **now amplifying**.
 - **Outsized bet** — one contract carries an outsized share of that symbol's
-  whole directional exposure; **Share of flow** is how big a share.
+  whole directional exposure.
+- **Hedging flip** — spot crossed the dealer gamma flip, so dealer hedging starts
+  damping the move instead of amplifying it (or the reverse): **now damping** or
+  **now amplifying**.
 - **Hedging surge** — the stock that dealers would have to buy or sell to hedge
-  the last few minutes of option trades ran several times its normal size. The
-  side says which way: **dealers buying** (upward pressure, green) or **dealers
-  selling** (downward, red).
+  the last few minutes of option trades ran several times its normal size:
+  **dealers buying** (upward pressure) or **dealers selling** (downward).
 - **Hedging reversal** — that running hedging total for the day changed sign:
   **now buying** or **now selling**.
 
@@ -1121,48 +1151,40 @@ The first four do not *know* a **buy** from a **sell** — Schwab publishes no o
 tape — so read the alert itself as "something large happened here", not as a
 direction.
 
-**Bought / sold (estimate)** is the app's best guess for the two rows that name
-one contract, **Unusual volume** and **Outsized bet**. Each minute it looks at the
-contract's new volume and where the latest trade printed: at the ask counts as
-**bought**, at the bid as **sold**, and anything it cannot tell is **unknown**.
-The three shares always add up to the contract's volume for the day.
-- It is drawn as one bar, split in proportion: **green** is bought (**Buy**),
-  **red** is sold (**Sell**), **grey** is **Unknown**. A segment wide enough
-  prints its word and its share, a narrower one only the share, and a sliver's
-  share is printed just after the bar. Hover the bar to read all three in words.
-- Green and red mean bought and sold, not bullish and bearish: a put that was
-  mostly bought is a red **Put** beside a green bar.
-- Each bar is marked **≈** because it is an estimate. A whole minute's volume
-  gets one label, so it is coarse.
-- A large **Unknown** share means the estimate is thin. Volume that traded
-  before the app was watching (for example before a restart) is always unknown.
-- **≈ Since alert**, the second bar, is a finer reading of what has traded in
-  that contract after it was flagged, and **of 1,016** after it is how many
-  contracts that covers. It appears once there is something to show, and it is
-  kept apart from the day's share on purpose.
-- Click the column heading to sort by the bought share.
+**The bought and sold bar** is the app's best guess for the two types that name one
+contract. Each minute it looks at the contract's new volume and where the latest
+trade printed: at the ask counts as **bought**, at the bid as **sold**, and
+anything it cannot tell is **unknown**. The three always add up to the contract's
+volume for the day.
+- White is bought, grey is sold, and the empty rest is unknown. The words under
+  the bar, or its hover in the list, give the three shares.
+- A whole minute's volume gets one label, so it is coarse. A large **unknown**
+  share means the estimate is thin. Volume that traded before the app was watching
+  (for example before a restart) is always unknown.
+- **Since the alert** is a second, finer reading of what has traded in that
+  contract after it was flagged, with how many contracts it covers. It is kept
+  apart from the whole session's share on purpose.
 - Bought is not the same as bullish: buying a call to close a short call looks
   the same here as buying one to open.
 
-**Previous session**, under the table and folded until you click its heading,
-answers that last point a day late. For
-each contract flagged yesterday it shows the **open interest** before and after.
+**Yesterday's alerts, one day on**, at the foot of the page, answers that last
+point a day late. For each contract flagged in the session before it shows the
+**open interest** before and after, biggest change first.
 If open interest rose by at least half of that day's volume, the volume **mostly
 opened** new positions; if it fell by as much, it **mostly closed** old ones; in
-between it was **mixed, or traded within the day**. *Waiting for today's open
-interest* means the new figure has not been read yet. A contract that **expired
+between it was **mixed**. The sentence above the table also counts the ones still
+waiting for today's open interest. A contract that **expired
 on its alert day** can never have a reading, and on a busy day that is most of
 them.
 
-Both the estimate and the Previous session table also appear on the public live
+Both the estimate and yesterday's table also appear on the public live
 screens while **Show the estimate on the public screens** is on in Settings →
 Configuration (it ships on). Neither changes what chimes, what is spoken on the
 Desk, or what reaches your phone.
 
 The two hedging rows also name a direction, and it too is a **model's estimate**:
 each trade's buyer or seller is inferred from where it printed against the quote,
-never observed — which is why their dollar figures carry a **≈** and their
-detail ends in **model**. They appear here, in the Desk's flow panel and on the
+never observed — which is why their dollar figures carry a **≈**. They appear here, in the Desk's flow panel and on the
 Symbol page. They never chime or pop up a toast. While **Send hedging-flow
 pushes to the phone** is off in Settings → Configuration (it ships off) they do
 not reach your phone and the Desk does not speak them. They are shown on the

@@ -189,19 +189,15 @@ App `/options/matrix` · Website `/opportunity` · same page (`pages/options/mat
 
 App `/options/flow` · Website `/flow` · same page (`pages/options/flow.py`).
 
-- **HIRO alerts.** Website: alerts marked non-public are dropped and left out
-  of the "N alerts today" count, and a HIRO type chip (Hedging reversal, Big
-  delta) is withheld only when the service actually held that type's alerts
-  back today (`flow.held_kinds`). On a quiet day every chip is offered, as in
-  the App, reading 0. Ships public, so they show today. App: always shown, all
-  six type chips always offered.
-- **Alert-type chips.** App: the owner's choice of hidden types is saved
+- **HIRO alerts.** Website: alerts marked non-public are dropped before anything is
+  counted, drawn or sent to the browser. Ships public, so they show today. Both
+  offer the same four type buttons; Hedging covers three types.
+- **Alert type buttons.** App: the owner's choice of hidden types is saved
   (`flow_hidden_kinds`) and survives a reload. Website: every visit starts with
   all types shown; clicking filters that tab only.
-- **Bought / sold (estimate) column and the folded Previous session panel.**
-  Website: filled only if the estimate is marked public; otherwise the cells
-  are empty and the panel is not drawn. Ships public.
-- **Clicking a symbol.** Both link to Dealer Positioning. Website: `/gamma`,
+- **Bought / sold estimate and yesterday's table.** Website: shown only if the
+  estimate is marked public. Ships public.
+- **The Dealer Positioning link.** Website: `/gamma`,
   on that symbol only if it is in the public dropdown (otherwise $SPX), and
   with no fetch asked for.
 - **The same on both:** the Symbol filter, the columns, the ticking Age.

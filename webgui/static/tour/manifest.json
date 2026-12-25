@@ -113,19 +113,19 @@
     "clip": "95362aaf18ec6902.mp3"
    },
    {
-    "key": "flow-filters",
-    "text": "These are the filters for today's flow alerts. The Symbol box narrows the list to one stock. Each Alert type chip is one kind of alert, with today's count beside it: a premium shift, where money swings between calls and puts; unusual volume, where a contract trades far more than usual; an outsized bet; and a hedging flip. Click a chip to hide that kind, and All to bring every kind back.",
-    "clip": "2ae41eb621dc61ed.mp3"
+    "key": "flow-header",
+    "text": "This is Flow Alerts. Every unusually large options trade the system flagged today is here, and the list starts fresh each day. An alert says that something large traded. It does not say which way the price will go.",
+    "clip": "4f40931a8bf6d073.mp3"
    },
    {
     "key": "flow-table",
-    "text": "Each row is one alert, newest first. Time and Age say when it fired, so you can tell fresh news from this morning's. What traded names the contract, and, when it is shown, the bought or sold bar estimates which way the trading leaned. Green alerts lean bullish, meaning a rise, and red lean bearish, meaning a fall. Summary puts the alert in one plain sentence. The list starts fresh each day.",
-    "clip": "f856b24257837726.mp3"
+    "text": "The sentence at the top sums the day up: whether the alerts have been mostly on calls or mostly on puts, and whether that changed. Below it, each row is a stock and each column is half an hour. A number is how many alerts fired then, and its colour says calls, puts or dealer hedging.",
+    "clip": "018d638c28f3fb34.mp3"
    },
    {
-    "key": "flow-followup",
-    "text": "Previous session looks back at yesterday's flagged contracts, the morning after. If the number of open contracts rose, the trading mostly opened new positions; if it fell, it mostly closed old ones. Open the section to see each contract. It is an estimate.",
-    "clip": "0bfa42e6b1749115.mp3"
+    "key": "flow-detail",
+    "text": "Click a stock, or one number, to list its alerts in the column beside the grid. Click an alert to open it. The bar inside is an estimate of how much was bought and how much was sold. By time turns the grid into a plain list, newest first, and Replay session plays the day back from the start.",
+    "clip": "f5f0623a6c69ca17.mp3"
    },
    {
     "key": "tour-button",

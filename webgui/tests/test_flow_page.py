@@ -530,17 +530,28 @@ def test_alert_rows_carry_the_bars_the_shares_and_a_number_to_sort_by():
         assert rows[_XO["id"]][key] is None
 
 
-def test_the_help_names_the_bar_in_the_words_on_the_bar():
-    """Present-and-absent: the bar says Buy / Sell / Unknown, so the hover
-    guides must, and must not still describe the text line it replaced."""
+def test_the_help_names_the_estimate_in_the_words_on_the_screen():
+    """Present-and-absent: the bar is white and grey and says bought / sold /
+    unknown, so neither hover guide may still describe the green and red one."""
     import page_help
-    text = page_help.HELP_MD["/options/flow"]
-    for _key, word, _tone in flow._BAR_PARTS:
-        assert f"**{word}**" in text, word
-    assert f"**{flow.AFTER_LABEL}**" in text
     for page in ("/options/flow", "/desk"):
-        for gone in ("unlabelled", "second line", "cut short"):
-            assert gone not in page_help.HELP_MD[page], (page, gone)
+        text = page_help.HELP_MD[page]
+        for word in ("bought", "sold", "unknown", "estimate"):
+            assert word in text, (page, word)
+        for gone in ("unlabelled", "≈ Session", flow.AFTER_LABEL, "**Buy**", "**Sell**",
+                     "**bought** (green)", "**sold** (red)", "folded"):
+            assert gone not in text, (page, gone)
+
+
+def test_the_flow_help_names_the_controls_and_the_headline_limits():
+    import page_help
+    from pages.options import flow_alerts_picks as picks
+    text = page_help.HELP_MD["/options/flow"]
+    for name in [*picks.VIEWS.values(), *picks.SIDES.values(), *picks.ORDERS.values(),
+                 "Replay session", "Yesterday's alerts, one day on"]:
+        assert name in text, name
+    for limit in ("at least 10 alerts", "by 40 points", "60% or more"):
+        assert limit in text
 
 
 def test_alert_rows_without_a_sides_view_are_unchanged_but_for_the_empty_field():

@@ -115,8 +115,14 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 <li><a href="#net-premium-flow">Net Premium &amp; Flow</a></li>
 <li><a href="#opportunity-board">Opportunity Board</a></li>
 <li><a href="#flow-alerts">Flow Alerts</a><ul>
+<li><a href="#the-headline">The headline</a></li>
+<li><a href="#by-symbol">By symbol</a></li>
+<li><a href="#by-time">By time</a></li>
+<li><a href="#one-symbols-alerts">One symbol's alerts</a></li>
+<li><a href="#filters-and-replay">Filters and replay</a></li>
+<li><a href="#the-six-kinds-of-alert">The six kinds of alert</a></li>
 <li><a href="#bought-sold-estimate">Bought / sold (estimate)</a></li>
-<li><a href="#previous-session-opened-or-closed">Previous session: opened or closed</a></li>
+<li><a href="#yesterdays-alerts-one-day-on">Yesterday's alerts, one day on</a></li>
 <li><a href="#the-two-hedging-flow-alerts">The two hedging-flow alerts</a></li>
 </ul>
 </li>
@@ -915,7 +921,7 @@ structure · what should I act on · what is being said.</em></p>
 </tr>
 <tr>
 <td><strong>Live Flow Alerts</strong></td>
-<td>The newest unusual-options events. A row that names one contract can carry a bar under it: the estimated share of its volume that was bought (green), sold (red), or could not be told (grey)</td>
+<td>The nine newest unusual-options events, the top of the <strong>By time</strong> list on <a href="#flow-alerts">Flow Alerts</a>: time, symbol, alert type, what traded, size and how unusual it was. The square before <em>what traded</em> says call, put or, in grey, dealer hedging. A row that names one contract can carry a thin bar under it: the estimated share of its volume that was bought (white) or sold (grey); the empty rest could not be told</td>
 </tr>
 <tr>
 <td><strong>Headlines</strong></td>
@@ -978,9 +984,9 @@ as the scanner chime.</p>
 <li><strong>A flow alert says "call" or "put"; anything about bought or sold is an estimate
   and is marked ≈.</strong> Schwab publishes no time-and-sales tape, so nobody — including
   this app — knows which side started a trade. Two things on the panel estimate it
-  and say so: the second line under an unusual-volume or outsized-bet row (see
-  <a href="#bought-sold-estimate">Bought / sold (estimate)</a>), and a <strong>hedging</strong> row, whose
-  detail ends in "model". If the second line is cut short, hover it.</li>
+  and say so: the thin bar under an unusual-volume or outsized-bet row (see
+  <a href="#bought-sold-estimate">Bought / sold (estimate)</a>; hover it for the figures), and a
+  <strong>hedging</strong> row, whose dollar figure carries <strong>≈</strong>.</li>
 <li><strong>The top strip shows no prices at all.</strong> SPX and QQQ sit in the panel directly
   below with more context; showing them twice from two separately-updating sources
   could briefly display two different prices for the same symbol. (VIX used to be
@@ -1790,9 +1796,76 @@ trade signal.</p>
 </blockquote>
 <h2 id="flow-alerts">Flow Alerts</h2>
 <p><strong>Route:</strong> <code>/options/flow</code>. Also a rail item under <strong>MARKETS</strong>.</p>
-<p>Every unusual options event the app detected <strong>today</strong>, newest first, kept somewhere
-you can read it — whether or not it chimed or reached your phone.</p>
-<p>Six kinds of alert. The screen names each by what happened:</p>
+<p>Every unusual options event the app detected <strong>today</strong>, kept somewhere you can read
+it — whether or not it chimed or reached your phone. It covers <strong>today only</strong> and
+starts fresh overnight.</p>
+<h3 id="the-headline">The headline</h3>
+<p>The page opens with what the day's alerts add up to, for example <em>Puts led the alerts
+until 09:00, then calls</em>. It counts the two types that name one contract, <strong>Outsized
+bet</strong> and <strong>Unusual volume</strong>, and it always counts all of them, whatever you filter.</p>
+<table>
+<thead>
+<tr>
+<th>It says</th>
+<th>When</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><em>Puts led the alerts until 09:00, then calls</em></td>
+<td>At least 10 alerts on each side of that time, a different side in front on each, and the share on calls differs by 40 points or more.</td>
+</tr>
+<tr>
+<td><em>Calls lead the alerts</em></td>
+<td>60% or more of them are on calls. The same for puts.</td>
+</tr>
+<tr>
+<td><em>Calls and puts are about even</em></td>
+<td>Neither of the above.</td>
+</tr>
+<tr>
+<td><em>N alerts so far today</em></td>
+<td>Fewer than 10 of them, too few to compare.</td>
+</tr>
+</tbody>
+</table>
+<p>It counts alerts. It does not say who bought, or where the price is going. The limits
+are under <strong>Settings → Configuration → Net Premium &amp; Flow</strong> → <em>Flow Alerts headline</em>.</p>
+<h3 id="by-symbol">By symbol</h3>
+<p>One row for each symbol, one column for each half hour, from before the open to the
+last half hour. A number is how many alerts that symbol had then.</p>
+<ul>
+<li><strong>Colour</strong> says calls, puts or, in grey, dealer hedging, in the colours set in
+  Settings → Appearance. A cell with more than one is split. More alerts make the
+  colour stronger.</li>
+<li><strong>A line along the top</strong> of a cell means calls, <strong>along the bottom</strong> means puts, so
+  the grid reads without colour.</li>
+<li><strong>All</strong> adds every symbol up. <strong>Biggest alert</strong> takes the largest Outsized
+  bet first, then Unusual volume, then a Premium shift, then a hedging alert.</li>
+<li><strong>Most alerts</strong>, <strong>Latest</strong> and <strong>A to Z</strong> order the rows. <strong>Show all</strong> opens the
+  rest.</li>
+</ul>
+<blockquote>
+<p><strong>Exposure and premium are different measures.</strong> An Outsized bet is sized by its
+directional exposure and Unusual volume by the premium that traded. Do not compare
+one with the other.</p>
+</blockquote>
+<h3 id="by-time">By time</h3>
+<p>The plain list, newest first: <strong>Time · Symbol · Alert type · What traded · Size · How
+unusual · Bought / sold (est.)</strong>. Click a heading to sort by it, and again to turn it
+round. The Desk's Flow alerts panel is the top nine rows of this list.</p>
+<h3 id="one-symbols-alerts">One symbol's alerts</h3>
+<p>Click a symbol, a number in the grid or a row of the list. Its alerts open in the
+column at the side (below the grid on a phone); a click on a number shows only that
+half hour's. Click an alert to open or close it. <strong>Dealer Positioning</strong> opens that page
+on the symbol.</p>
+<h3 id="filters-and-replay">Filters and replay</h3>
+<p><strong>All / Calls / Puts</strong> and the alert type buttons narrow both views, and the line above
+the grid says how many alerts are showing. A type you switch off stays off next time;
+on the website it lasts for that visit.</p>
+<p><strong>Replay session</strong> plays the day in about 14 seconds. Nothing plays by itself. Any
+click stops it, and new alerts wait until it ends. It needs at least 10 alerts.</p>
+<h3 id="the-six-kinds-of-alert">The six kinds of alert</h3>
 <table>
 <thead>
 <tr>
@@ -1815,11 +1888,11 @@ you can read it — whether or not it chimed or reached your phone.</p>
 </tr>
 <tr>
 <td><strong>Outsized bet</strong></td>
-<td>One contract holds an outsized share of the symbol's directional exposure (the <strong>Share</strong> column).</td>
+<td>One contract holds an outsized share of the symbol's directional exposure.</td>
 </tr>
 <tr>
 <td><strong>Hedging surge</strong></td>
-<td>The stock dealers would have to buy or sell to hedge the last 15 minutes of option trades ran several times its normal size. Side: <strong>Dealers buying</strong> (upward pressure, green) or <strong>Dealers selling</strong> (downward, red).</td>
+<td>The stock dealers would have to buy or sell to hedge the last 15 minutes of option trades ran several times its normal size: <strong>Dealers buying</strong> (upward pressure) or <strong>Dealers selling</strong> (downward).</td>
 </tr>
 <tr>
 <td><strong>Hedging reversal</strong></td>
@@ -1827,13 +1900,7 @@ you can read it — whether or not it chimed or reached your phone.</p>
 </tr>
 </tbody>
 </table>
-<p>Columns: <strong>Time · Age · Symbol · Alert type · Side · What traded · Bought / sold
-(estimate) · Share of flow · Summary</strong>. Filter by symbol, or click the <strong>Alert type</strong>
-chips to switch a type off or on (<strong>All</strong> shows every type) — filtering is instant,
-and the types you switch off are remembered. <strong>Click a symbol</strong> (the dotted
-underline) to open Dealer Positioning for it.</p>
 <blockquote>
-<p>The alert list covers <strong>today only</strong> and resets overnight.</p>
 <p><strong>The first four do not know a buy from a sell</strong> — Schwab publishes no options
 tape. Read the alert itself as "something large happened here", then use price and
 gamma to decide direction.</p>
@@ -1842,51 +1909,38 @@ gamma to decide direction.</p>
 <p>For the two alerts that name one contract — <strong>Unusual volume</strong> and <strong>Outsized bet</strong> —
 the app estimates how much of that contract's volume today was bought and how much
 was sold.</p>
-<p><strong>How to read it.</strong> A cell holds one or two bars, each split in proportion into three
-colours. <strong>Green</strong> is bought, <strong>red</strong> is sold, <strong>grey</strong> is unknown. For example:</p>
-<blockquote>
-<p>≈ Session — <strong>Buy 56.67%</strong> (green) · <strong>Sell 29.95%</strong> (red) · <strong>13.38%</strong> (grey)
-≈ Since alert — <strong>Buy 71.05%</strong> (green) · <strong>20.00%</strong> (red) · a grey sliver, then
-<em>Unknown 8.95% · of 12,400</em> printed after the bar</p>
-</blockquote>
+<p><strong>How to read it.</strong> One bar, always in the same order: <strong>white</strong> is bought, <strong>grey</strong> is
+sold, and the empty rest is <strong>unknown</strong>. In the side column the figures are written
+under it, for example <em>Bought 34.0%, sold 55.4%, unknown 10.6%</em>; in the list and on the
+Desk, hover it. White and grey are used because bought is not a good thing and sold a
+bad one.</p>
 <ul>
-<li>A segment wide enough prints its word and its share; a narrower one prints only the
-  share, and its colour says which it is; a sliver prints nothing inside, and its
-  share is written just after the bar. No share that traded is ever left off. Hover a
-  bar to read all three shares in words.</li>
-<li><strong>Green and red mean bought and sold, not bullish and bearish.</strong> A put that was
-  mostly bought shows a red <strong>Put</strong> in the Side column beside a mostly green bar.</li>
-<li>The <strong>≈ Session</strong> bar covers the contract's whole day. Once a minute the app takes
+<li><strong>Whole session</strong> covers the contract's whole day. Once a minute the app takes
   the contract's new volume and looks at where its latest trade printed: at the ask is
   <strong>bought</strong>, at the bid is <strong>sold</strong>. The three shares always add up to the day's
   volume, including the volume that caused the alert.</li>
 <li><strong>Unknown</strong> is volume the app could not tell (the technical manuals call it
   <em>unlabelled</em>): a trade at the exact midpoint, a quote it could not read, or volume
   that printed while the app was not watching (a restart, a missed minute). When the
-  grey share is large, the estimate is thin.</li>
-<li>The <strong>≈ Since alert</strong> bar appears once the contract has traded after its alert. From
+  unknown share is large, the estimate is thin.</li>
+<li><strong>Since the alert</strong> appears once the contract has traded after its alert. From
   the moment a contract is flagged the app follows it tick by tick, which is finer than
   once a minute. It is shown apart from the day's share because it is a different
-  sample of a different stretch of the day; "of 12,400" is the number of contracts
-  it covers.</li>
-<li>Click the column heading to sort the table by the bought share.</li>
-<li>On the <strong>Desk</strong>, the same bar sits under the alert's detail line, a little shorter.
-  The Desk keeps each row to two lines, so the text after a bar and the since-alert
-  bar are drawn only where the panel is wide enough; hovering shows every figure.</li>
+  sample of a different stretch of the day; "of 2,175 contracts" is how many it covers.</li>
+<li>In the list, click <strong>Bought / sold (est.)</strong> to sort by the bought share.</li>
 </ul>
 <p><strong>What it is not.</strong> It is an estimate: a whole minute's volume takes one label, and
 the tick-by-tick stream still merges rapid trades. And <strong>bought is not the same as
 bullish</strong> — a call bought to close a short call looks exactly like one bought to open.
-The table below is what speaks to that.</p>
+Yesterday's table below is what speaks to that.</p>
 <p><strong>To turn it off, or keep it off the public screens:</strong> Settings → Configuration →
 <strong>Flow alerts</strong> → <em>Bought or sold (estimate)</em>. <strong>Stream a contract after its alert</strong>
-switches off the second line only.</p>
-<h3 id="previous-session-opened-or-closed">Previous session: opened or closed</h3>
-<p>Under the alert table, a second table lists the contracts flagged in the <strong>previous
-session</strong> and what their <strong>open interest</strong> did overnight. Open interest is the number
-of contracts still open, and it is only published once a day, which is why this
-reading arrives the morning after. The panel starts <strong>folded</strong>: click its heading to
-open it, and it stays open until you close it or reload the page.</p>
+switches off the second bar only.</p>
+<h3 id="yesterdays-alerts-one-day-on">Yesterday's alerts, one day on</h3>
+<p>At the foot of the page, a table lists the contracts flagged in the <strong>session before</strong>
+and what their <strong>open interest</strong> did overnight, biggest change first. Open interest is
+the number of contracts still open, and it is only published once a day, which is why
+this reading arrives the morning after.</p>
 <table>
 <thead>
 <tr>
@@ -1904,28 +1958,19 @@ open it, and it stays open until you close it or reload the page.</p>
 <td>Open interest fell by at least half of that day's volume. The volume mostly took old positions off.</td>
 </tr>
 <tr>
-<td><strong>Mixed, or traded within the day</strong></td>
+<td><strong>Mixed</strong></td>
 <td>Neither. Much of the volume opened and closed inside the same session.</td>
-</tr>
-<tr>
-<td><strong>Waiting for today's open interest</strong></td>
-<td>The new figure has not been read yet. It is read during regular hours and re-read through the session.</td>
-</tr>
-<tr>
-<td><strong>Expired — no reading</strong></td>
-<td>The contract expired on its alert day, so there is no next-day figure.</td>
-</tr>
-<tr>
-<td><strong>No reading</strong></td>
-<td>A figure was missing or unusable. The app does not guess.</td>
 </tr>
 </tbody>
 </table>
+<p>The sentence above the table counts the rest: contracts that <strong>expired that day</strong> and
+can never have a reading, and those still <strong>waiting for today's open interest</strong>, which
+is read during regular hours and re-read through the session.</p>
 <p>Read it together with the estimate: <em>mostly bought</em> and <em>mostly opened</em> is new long
 exposure; <em>mostly sold</em> and <em>mostly opened</em> is new short exposure; either one with
 <em>mostly closed</em> is somebody leaving a position.</p>
 <blockquote>
-<p><strong>Most rows will say "Expired — no reading".</strong> On Friday 2 October 2026, 152 of the
+<p><strong>Most of a day's contracts have no reading.</strong> On Friday 2 October 2026, 152 of the
 175 contract alerts (87%) were on contracts expiring that same day. The reading is
 for the minority that had days left to run, which are also the ones where opened
 versus closed matters most.</p>

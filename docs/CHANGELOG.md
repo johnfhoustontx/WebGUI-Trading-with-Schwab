@@ -4,7 +4,31 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-24 (**Net Premium & Flow, redesigned.**)
+**Last updated:** 2026-12-24 (**Flow Alerts, by symbol.**)
+
+- **Flow Alerts** opens with a sentence saying whether calls or puts led the day's
+  contract alerts and whether that changed, then a grid of symbols by half hour, with
+  the chosen symbol's alerts beside it. **By time** is the plain list. The same page on
+  the website.
+- **Replay session** plays the day in either view.
+- **The bought and sold bar** is white and grey instead of green and red, and its words
+  say it is an estimate. No alert is coloured or worded as bullish or bearish.
+- **Yesterday's contracts** are in the open under the grid, biggest change first; the
+  ones that expired or are still waiting are counted in a sentence.
+- **The Desk's Flow alerts panel** is the top nine rows of By time: six columns, one
+  line each, with the estimate as a thin bar and its figures on hover. Speech is unchanged.
+- **Gone:** the Age and Summary columns, the symbol search box, the row tints, and the
+  click on a symbol that left the page (a Dealer Positioning link replaces it).
+- **New setting** `config/net_premium.toml [alerts_headline]`. No service, cache key or
+  command changed.
+- **Checked** on the local page harness, app and public, on two stored sessions with
+  made-up bought and sold figures, not on a dev stack (there is none).
+  [Design](plans/2026-12-24-flow-alerts-by-symbol-design.md),
+  [plan](plans/2026-12-24-flow-alerts-by-symbol-plan.md).
+
+---
+
+**Prior —** 2026-12-24 (**Net Premium & Flow, redesigned.**)
 
 - **Net Premium** has a board of all 28 symbols beside the chart. The board is the picker;
   the tick-boxes above the chart are gone. It opens on Skew %, one line is lit, and at most
