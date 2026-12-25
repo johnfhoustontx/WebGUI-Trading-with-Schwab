@@ -3304,7 +3304,7 @@ not speak it) and `public` (`[hiro].public` is `true`; otherwise the row is hidd
 the public live screens). Both fail closed. With `push` on, a
 reversal is always pushed and a surge only at `mult` ≥ `push_k` (4), through the
 `flow_hiro` push category. Neither ever chimes or toasts in the browser. Neither
-counts toward the Opportunity Board's flow count or Hotness
+counts toward the Opportunity Board's flow count or Score
 (`compute._count_flow_alerts` skips `hiro_*` cooldown keys) or the EOD mover counts
 (`compute._notable_movers`).
 

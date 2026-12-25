@@ -1983,7 +1983,7 @@ pushed, and the Desk does not speak it) and **`public`** (false while `public` i
 off — hidden on the public live screens). A reader that
 shows flow-alert rows must go through `webgui/pages/options/flow.alert_rows` (its
 `_shown` filter does the hiding); an alert with no `public` key is shown. The
-`hiro_*` alerts are not counted in `flow_alert_cooldowns`-derived counts (Hotness,
+`hiro_*` alerts are not counted in `flow_alert_cooldowns`-derived counts (the board's Score,
 `n_alerts`) while the model is unvalidated. A `uoa` or `big_delta` alert also carries
 **`osi`**, the contract's own Schwab symbol (`null` when the chain row had none).
 
