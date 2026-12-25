@@ -416,6 +416,8 @@ def test_replay_headline_names_the_time_the_count_and_the_latest():
     got = alerts(raw("big_delta", when="10:42"), raw("uoa", when="11:00"))
     f = m.frames(got, m.columns_of(HALF), "count")
     assert f["heads"][0][1:] == ["10:42 CT, 1 alert so far", "Latest: QQQ 681 call, outsized bet"]
+    f = m.frames(alerts(raw("crossover"), raw("uoa", when="11:00")), m.columns_of(HALF), "count")
+    assert f["heads"][0][2] == "Latest: QQQ puts over calls, premium shift"
 
 
 def test_no_frames_without_a_time():

@@ -55,11 +55,12 @@ def test_the_all_row_adds_up_to_the_alerts_with_a_time():
 
 def test_a_full_day_labels_whole_hours_and_speaks_every_half_hour():
     html, _ = build(alerts(raw(day=FULL), day=FULL), day=FULL)
-    heads = re.findall(r'<th scope="col" aria-label="([^"]*)"[^>]*>([^<]*)</th>', html)
+    heads = re.findall(r'<th scope="col" aria-label="([^"]*)"[^>]*>(?:<span[^>]*>)?([^<]*)<', html)
     assert len(heads) == 15 and all(spoken for spoken, _t in heads)
     assert [t for _s, t in heads if t] == ["Pre-open", "09:00", "10:00", "11:00", "12:00",
-                                           "13:00", "14:00", "15:00 on"]
-    half = re.findall(r'<th scope="col" aria-label="[^"]*"[^>]*>([^<]*)</th>', build(day())[0])
+                                           "13:00", "14:00", "15:00"]
+    half = re.findall(r'<th scope="col" aria-label="[^"]*"[^>]*>(?:<span[^>]*>)?([^<]*)<',
+                      build(day())[0])
     assert len(half) == 9 and all(half)
 
 
@@ -301,10 +302,25 @@ def test_replay_steps_match_the_model():
         tone = fp._p.cell_tone(*counts)
         assert looks[r, c] == (tone["background"], tone["ink"], tone["shadow"])
     assert len(f["steps"]) == len(got)
-    assert f["rest"][1] in html and f["heads"][-1][1] == "Puts over calls, premium shift"
+    assert f["rest"][1] in html and f["heads"][-1][1] == "puts over calls, premium shift"
     last = {}
     for _i, r, _side, what, size in f["big"]:
         last[r] = (what, size)
     assert last == {i: (m.words(r.biggest)["what"], fp._size(m.words(r.biggest)))
                     for i, r in enumerate(rows[:fp.GRID_ROWS])}
     assert len(f["am"]) == len(data["side"])
+
+
+def test_a_capped_list_replays_the_whole_day_and_not_only_its_last_rows():
+    assert crowded("time")[1]["f"]["win"] is None       # every row is on the page already
+    many = day(60)
+    _html, data = build(many, view="time")
+    win = data["f"]["win"]
+    assert len(win) == len(many) > fp.LIST_ROWS == len(data["ids"])
+    assert [row[1] for row in win[:fp.LIST_ROWS]] == data["ids"]
+    assert [row[0] for row in win] == sorted((row[0] for row in win), reverse=True)
+    first = win[0]
+    w = m.words(next(a for a in many if a.id == first[1]))
+    assert first[3] in m.TYPE_LABEL.values() and first[5:] == [w["what"], fp._size(w), w["odd"]]
+    assert build(many, view="time", sort=("size", True))[1]["f"]["win"] is None
+    assert build(many)[1]["f"]["win"] is None

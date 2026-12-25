@@ -40,6 +40,7 @@ MARK = {"call": INK["call_fill"], "put": INK["put_fill"], None: C["ink_3"]}
 
 CSS = f"""
 .fa i{{display:inline-block;width:8px;height:8px;margin-right:7px}}
+.fa [id$=chosen]{{scroll-margin-top:44px}}
 .fa table button{{font:inherit;color:inherit;border:0;padding:0;cursor:pointer}}
 .fa button:focus-visible{{outline:2px solid currentColor;outline-offset:1px}}
 .fa-g td{{padding:0;white-space:nowrap}}
@@ -158,10 +159,13 @@ def _bar(cell):
 
 def _col_head(i, column, wide, last):
     whole = column.key in ("pre", "close") or column.label.endswith(":00")
-    text = column.label if whole or not wide else ""
+    text = esc(column.label if whole or not wide else "")
+    if i == last:       # wider than its half hour: it hangs into the one before
+        short = text.removesuffix(" on") if wide else text      # the spoken name has it whole
+        text = f'<span style="display:block;margin-left:-48px">{short}</span>'
     return (f'<th scope="col" aria-label="{esc(column.spoken)}" style="{_HEAD}'
             f'background:{C["ground"]};white-space:nowrap;'
-            f'text-align:{"right" if i == last else "left"}">{esc(text)}</th>')
+            f'text-align:{"right" if i == last else "left"}">{text}</th>')
 
 
 def _cell(uid, i, j, row, column, picked):
@@ -352,10 +356,12 @@ def _before(uid, before, picks):
 # THE FRAGMENT
 #############################################
 
-def _replay_data(kept, columns, order, rest, drawn, listed, side_list):
+def _replay_data(kept, columns, order, rest, drawn, listed, side_list, window):
     """What the script replays, or None below ``MIN_TIMED`` alerts with a time.
     Each step carries the look of its cell at that count: colour stays here.
-    ``drawn`` grid rows are on the page; the others' biggest alert is not sent."""
+    ``drawn`` grid rows are on the page; the others' biggest alert is not sent.
+    ``window`` is every alert newest first when the page holds only the newest:
+    the replay then shows the newest there were at its own time."""
     if sum(a.ts is not None for a in kept) < MIN_TIMED:
         return None
     f = _m.frames(kept, columns, order, rest)
@@ -383,7 +389,11 @@ def _replay_data(kept, columns, order, rest, drawn, listed, side_list):
     def minutes(alerts):
         clocks = [_m.clock(a.ts) for a in alerts]
         return [int(t[:2]) * 60 + int(t[3:]) if t else last for t in clocks]
-    return {"m0": first, "span": max(last - first, 1), "steps": steps, "tones": list(tones),
+    win = None if window is None else [
+        [minute, a.id, a.symbol, _m.TYPE_LABEL[a.type], {"call": 0, None: 1, "put": 2}[a.side],
+         w["what"], _size(w), w["odd"]]
+        for minute, a, w in zip(minutes(window), window, map(_m.words, window))]
+    return {"win": win, "m0": first, "span": max(last - first, 1), "steps": steps, "tones": list(tones),
             "heads": heads, "rest": f["heads"][-1], "big": big, "lm": minutes(listed), "am": minutes(side_list),
             "mark": [MARK["call"], MARK[None], MARK["put"]], "track": _p.TRACK,
             "kinds": list(_m.KINDS)}
@@ -400,8 +410,7 @@ def panel(alerts, sides, before, *, day, state, picks, linked, uid):
     if state != "ready" or not alerts:
         title, detail = ((_copy.WAITING_OPTIONS, "") if state == "waiting" else
                          (QUIET, "Alerts appear here within a minute of the trade."))
-        main = (_p.headline(u, title, detail, caveat=CAVEAT) + _p.empty_box(title)
-                + _before(u, before, picks))
+        main = _p.headline(u, title, detail, caveat=CAVEAT) + _before(u, before, picks)
         return (f'<div id="{u}-root" class="fa" style="{_p.PANEL}"><div style="{_p.MAIN}">{main}</div></div>',
                 payload)
 
@@ -433,10 +442,12 @@ def panel(alerts, sides, before, *, day, state, picks, linked, uid):
         drawn = 0 if every else len(rows) if "grid" in picks["more"] else GRID_ROWS
         side = _chosen(u, symbol, mine, listed, sides, columns, picks, opened_id, linked)
         shown = every if "list" in picks["more"] else every[:LIST_ROWS]
+        window = every if picks["sort"] == ("time", True) and len(shown) < len(every) else None
         payload |= {"cols": [c.key for c in columns], "syms": [r.symbol for r in rows],
                     "ids": [a.id for a in shown], "side": [a.id for a in listed],
                     "open": opened_id, "cell": "|".join(picks["cell"]) if picks["cell"] else None,
-                    "f": _replay_data(kept, columns, picks["order"], rest, drawn, shown, listed)}
+                    "f": _replay_data(kept, columns, picks["order"], rest, drawn, shown, listed,
+                                      window)}
         if payload["f"]:
             play, payload["span"] = _p.replay_button(u), payload["f"]["span"]
     main = (_p.headline(u, title, detail, right=play, caveat=CAVEAT) + controls + line + body
@@ -481,6 +492,7 @@ _BODY_JS = r"""
       case 'all': send(__CELL__,D.cell); break;
       case 'a': send(__OPEN__,D.side[+v]); break;
       case 's': pick(__SYMBOL__,D.syms[+v]); break;
+      case 'r': pick(__OPEN__,F.win[+v][1]); break;
       case 'l': pick(__OPEN__,D.ids[+v]); break;
       case 'c': v=v.split('-'); pick(__CELL__,D.syms[+v[0]]+'|'+D.cols[+v[1]]); break;
     }
@@ -526,7 +538,8 @@ _BODY_JS = r"""
       var e=g('k-'+q); if(!e||e.getAttribute('aria-pressed')!=='true') return;
       keep(e,[e.lastElementChild]); e.lastElementChild.textContent='0';
     });
-    each(F.lm,'l',function(e){ e=e.closest('tr'); keep(e,[]); e.style.display='none'; });
+    if(F.win) load();
+    else each(F.lm,'l',function(e){ e=e.closest('tr'); keep(e,[]); e.style.display='none'; });
     each(F.am,'a',function(e){ e=e.parentNode; keep(e,[]); e.style.display='none'; });
     put('total','0'); put('tally','0 alerts so far');
   }
@@ -537,6 +550,30 @@ _BODY_JS = r"""
     e.firstElementChild.textContent=n;
     e.lastElementChild.style.background='linear-gradient(90deg,'+F.mark[0]+' '+a+'%,'+F.mark[1]
       +' 0 '+b+'%,'+F.mark[2]+' 0)';
+  }
+  // By time with only the newest rows on the page: a body of its own, showing
+  // the newest there were at the replay's time.
+  var film=null, filmAt;
+  function reel(now){
+    var from=0, r, q;
+    while(from<F.win.length&&F.win[from][0]>now) from++;
+    if(from===filmAt) return;
+    filmAt=from;
+    for(var i=0;i<film.rows.length;i++){
+      r=film.rows[i]; q=F.win[from+i]; r.style.display=q?'':'none';
+      if(!q) continue;
+      var c=r.cells, b=c[1].firstElementChild;
+      c[0].textContent=two(q[0]/60)+':'+two(q[0]%60);
+      b.id=id+'-r'+(from+i); b.textContent=q[2]; c[2].textContent=q[3];
+      c[3].firstElementChild.style.background=F.mark[q[4]]; c[3].lastChild.textContent=q[5];
+      c[4].textContent=q[6]; c[5].textContent=q[7];
+    }
+  }
+  function load(){
+    var was=g('l0').closest('tbody'), body=was.cloneNode(true);
+    film={was:was,body:body,rows:[].slice.call(body.rows)}; filmAt=-1;
+    film.rows.forEach(function(r){ r.style.background=''; r.cells[6].textContent=''; });
+    was.parentNode.replaceChild(body,was);
   }
   function step(s){
     var r=s[1], c=s[2], e;
@@ -572,11 +609,13 @@ _BODY_JS = r"""
       e.style.visibility=''; e.children[0].style.background=F.mark[q[2]];
       e.children[1].textContent=q[3]; e.children[2].textContent=q[4];
     }
-    each(F.lm,'l',function(e,m){ if(m<=now) e.closest('tr').style.display=''; });
+    if(film) reel(now);
+    else each(F.lm,'l',function(e,m){ if(m<=now) e.closest('tr').style.display=''; });
     each(F.am,'a',function(e,m){ if(m<=now){ n++; e.parentNode.style.display=''; } });
     put('tally',n+(n===1?' alert':' alerts')+' so far');
   }
   function rest(){
+    if(film){ film.body.parentNode.replaceChild(film.was,film.body); film=null; }
     saved.forEach(function(s){
       s[1].forEach(function(q){ if(q[0].textContent!==q[1]) q[0].textContent=q[1]; });
       s[2].forEach(function(q){ q[0].style.cssText=q[1]; });

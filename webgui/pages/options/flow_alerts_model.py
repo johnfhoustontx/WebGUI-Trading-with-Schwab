@@ -565,8 +565,9 @@ def frames(alerts, columns, order, rest=None):
         if best.get(r) != (top,):
             best[r] = (top,)
             out["big"].append([i, r, top.id])
+        what = words(a)["what"]
         head = [i, f"{minute // 60:02d}:{minute % 60:02d} CT, {_so_far(i + 1)}",
-                f"Latest: {a.symbol} {words(a)['what']}, {TYPE_LABEL[a.type].lower()}"]
+                f"Latest: {a.symbol} {what[0].lower()}{what[1:]}, {TYPE_LABEL[a.type].lower()}"]
         if out["t"] and out["t"][-1] == minute:     # one head a minute, its last
             out["heads"][-1] = head
         else:
