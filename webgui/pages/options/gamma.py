@@ -51,6 +51,7 @@ from . import net_prem_panel as _npp
 from . import flow_parts as _parts
 from . import flow_replay as _replay
 from . import flow_view as _flow
+from .panel_events import event_value as np_event_value
 from .replay_hold import ReplayHold
 from .inputs import select_all_on_focus
 from . import theme as _theme
@@ -1180,14 +1181,6 @@ def np_start():
             "spot": None,         # the last spotlight, so it does not hop
             "read": False,        # the first read has come back, whatever it held
             "note": ""}           # the feed's trouble line, as last shown
-
-
-def np_event_value(args, allowed):
-    """An event's payload when it is one of ``allowed``, else ``None``. It is
-    BROWSER input, and arrives bare or as a one-element list."""
-    if isinstance(args, (list, tuple)) and len(args) == 1:
-        args = args[0]
-    return args if isinstance(args, str) and args in allowed else None
 
 
 def np_apply(np_state, event, value):

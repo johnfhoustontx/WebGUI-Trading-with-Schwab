@@ -268,13 +268,14 @@ def estimate_text(share):
 
 def estimate_bar(share, height=8):
     """``flow.shares``' result as one bar: bought, sold, unknown. Not green and
-    red: these are amounts, not directions."""
+    red: these are amounts, not directions. ``height`` 0 leaves it to the page."""
     if share is None:
         return ""
     a = share["bought"] * 100
     b = a + share["sold"] * 100
+    size = f"height:{height}px;" if height else ""
     return (f'<div role="img" aria-label="Estimate: {estimate_text(share)}" '
-            f'style="height:{height}px;background:linear-gradient(90deg,{C["ink"]} {a:.1f}%,'
+            f'style="{size}background:linear-gradient(90deg,{C["ink"]} {a:.1f}%,'
             f'{C["ink_3"]} 0 {b:.1f}%,{TRACK} 0)"></div>')
 
 
