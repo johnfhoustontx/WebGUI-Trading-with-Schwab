@@ -21,15 +21,24 @@ concepts the app assumes but never teaches.
 
 Each folder contains `<name>.md` (the source), `<name>.html`, and `<name>.docx`.
 
+The app serves the built HTML at **More → User Manuals**. That page's list
+(`webgui/pages/manuals.py:MANUALS`) is also the whitelist of files it will serve,
+so a new manual is added in two places: `build_docs.py:MANUALS` to build it and
+`pages/manuals.py:MANUALS` to show it. The per-page hover guides in
+`webgui/page_help.py` are documentation too, and change with the manuals.
+
 ## Rebuilding
 
 The source of truth is the `.md` file in each folder. After editing it, rebuild:
 
-```powershell
-cd docs\manuals
+```bash
+cd docs/manuals
 python build_docs.py                 # build all five
 python build_docs.py user-guide      # build just one
 ```
+
+The build is plain Python and runs the same on the Linux box the stack runs on and
+on a Windows or macOS machine with the project's dependencies installed.
 
 `build_docs.py` converts Markdown → HTML (via the `markdown` package, with a styled
 template) and HTML → .docx (via a BeautifulSoup walk into python-docx). No pandoc
@@ -54,8 +63,9 @@ Draw what runs; draw anything not built yet dashed and labelled "planned".
 
 ### Dependencies
 
-`markdown`, `beautifulsoup4`, `lxml`, and `python-docx` (all already in the project
-venv). Run with the project interpreter.
+`markdown`, `beautifulsoup4` and `python-docx` for the manuals, and `matplotlib` for
+`diagrams/make_diagrams.py` (all already in the project venv). Run with the project
+interpreter.
 
 ## Notes
 
