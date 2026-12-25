@@ -2700,7 +2700,7 @@ reopen to re-read.
 > symbol with a full stage list genuinely lost its candidates to a market
 > condition; a symbol with a sentence and no list never got that far.
 
-## Income
+## Income Window
 
 **Route:** `/options/income`.
 

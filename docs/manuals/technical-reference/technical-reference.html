@@ -71,7 +71,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 <div class="titleblock">
   <div class="lockup"><svg class="mark" viewBox="0 0 64 64" width="34" height="34" aria-hidden="true"><rect x="5" y="30.75" width="54" height="2.5" rx="1.25" fill="#5d5294"/><path d="M20 11 L32 23 L44 11" fill="none" stroke="#5d5294" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 53 L32 41 L44 53" fill="none" stroke="#5d5294" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="word">NeuralStrike</span></div>
   <h1>Technical Reference</h1>
-  <div class="meta">NeuralStrike · Generated 2026-12-24</div>
+  <div class="meta">NeuralStrike · Generated 2026-12-25</div>
 </div>
 <div class="toc"><span class="toctitle">Contents</span><ul>
 <li><a href="#about-this-document">About this document</a><ul>
@@ -161,6 +161,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 <li><a href="#fundamentals-parsing">Fundamentals parsing</a></li>
 <li><a href="#validated-swing-model-position-18-wk">Validated swing model (Position, 1–8 wk)</a></li>
 <li><a href="#sector-industry-sub-industry-and-the-industrys-leaders">Sector, industry, sub-industry and the industry's leaders</a></li>
+<li><a href="#chart-pattern-research-no-confirmed-edge">Chart-pattern research (no confirmed edge)</a></li>
 </ul>
 </li>
 <li><a href="#portfolio-analytics">Portfolio Analytics</a></li>
@@ -168,6 +169,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 <li><a href="#pricing-and-greeks">Pricing and Greeks</a></li>
 <li><a href="#spread-metrics-and-pl-grid">Spread metrics and P/L grid</a></li>
 <li><a href="#thinkorswim-bracket-order-trade-detail-panel">ThinkorSwim bracket order (Trade detail panel)</a></li>
+<li><a href="#live-orders-the-ticket-page">Live orders (the ticket page)</a></li>
 <li><a href="#simulator-engines">Simulator engines</a></li>
 </ul>
 </li>
@@ -185,6 +187,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 <li><a href="#traded-volume">Traded volume</a></li>
 <li><a href="#tile-charts-macro-board">Tile charts (Macro Board)</a></li>
 <li><a href="#new-highs-new-lows-macro-board">New highs / new lows (Macro Board)</a></li>
+<li><a href="#the-breadth-history">The breadth history</a></li>
 <li><a href="#market-read">Market read</a><ul>
 <li><a href="#the-homepage-weather-card">The homepage weather card</a></li>
 </ul>
@@ -268,6 +271,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 <li><a href="#the-workers-time-limit">The worker's time limit</a></li>
 <li><a href="#the-typeface-copy">The typeface copy</a></li>
 <li><a href="#cadence">Cadence</a></li>
+<li><a href="#social-cards">Social cards</a></li>
 </ul>
 </li>
 <li><a href="#known-issues">Known issues</a><ul>
@@ -348,6 +352,10 @@ would mean writing the same formulas out four times and letting the copies drift
 <td><em>Sentiment Calculations</em>, including the composite blend, the intraday trend, and the blended market regime</td>
 </tr>
 <tr>
+<td><strong>Bull / Bear Map</strong></td>
+<td>The nightly momentum cascade's scores (<em>Sentiment Calculations</em>, and the cadence table) with the day's live moves merged in from one batched quote read (<code>sentiment_svc/compute.bullbear_view</code>); it derives no score of its own</td>
+</tr>
+<tr>
 <td><strong>Sector &amp; Industry</strong></td>
 <td><em>Sentiment Calculations</em> → <strong>Sector Performance</strong></td>
 </tr>
@@ -368,8 +376,8 @@ would mean writing the same formulas out four times and letting the copies drift
 <td><em>Options Scoring</em> · <em>Technical Indicators</em></td>
 </tr>
 <tr>
-<td><strong>Strategy Finder</strong></td>
-<td><em>Options Scoring</em> (the Fit + Quality score)</td>
+<td><strong>Strategy Finder</strong> · <strong>Income Window</strong></td>
+<td><em>Options Scoring</em> (the Fit + Quality score; the Income board scores through the same call)</td>
 </tr>
 <tr>
 <td><strong>Expected Move</strong></td>
@@ -377,7 +385,11 @@ would mean writing the same formulas out four times and letting the copies drift
 </tr>
 <tr>
 <td><strong>Captured Signals</strong> · <strong>Paper Ledger</strong> · <strong>Paper Account</strong></td>
-<td><em>Options Scoring</em> (entry quality) · <em>Rescue Tested Trades</em> (the management rules) · <em>Debit exit rules</em> (the Ledger's debit rows) · <em>Trade ideas in the Paper Ledger</em> (its tagged idea rows) · <em>The daily 0-DTE condor in the Paper Ledger</em> (its SPY condor rows)</td>
+<td><em>Options Scoring</em> (entry quality) · <em>Rescue Tested Trades</em> (the management rules) · <em>Debit exit rules</em> (the Ledger's debit rows) · <em>Trade ideas in the Paper Ledger</em> (its tagged idea rows) · <em>The daily 0-DTE condor in the Paper Ledger</em> (its SPY condor rows) · <em>Shadow trade ideas</em> and <em>Vetted trade ideas</em> (the two measured-only books) · <em>The profit trail</em> (every paper book, and the Ledger's live marks)</td>
+</tr>
+<tr>
+<td><strong>Shares</strong></td>
+<td>A second reader of the Paper Account's view (<code>cache:options:paper_account</code>): the equity lots a put assignment created. It derives nothing and prices no share</td>
 </tr>
 <tr>
 <td><strong>Rescue</strong></td>
@@ -388,7 +400,15 @@ would mean writing the same formulas out four times and letting the copies drift
 <td><em>Opening Scalp</em> — the direction, the alignment buckets, the modelled outcomes, the walk-forward verdict, the 08:36 call and the grading; <em>The 15-minute calls</em> — the slots and blocks, the price reading, the day-unit study, the confirmation reading, the recording and the intraday grading; <em>The chance of target</em> — the factors, the scaling, the priors, the fit, the weekly walk-forward check and the Saturday refit · <em>Black-Scholes &amp; the Simulator</em> (the pricer it reuses)</td>
 </tr>
 <tr>
-<td><strong>Trade Analyzer</strong></td>
+<td><strong>Model Health</strong></td>
+<td><em>Opening Scalp</em> → <strong>Model Health</strong></td>
+</tr>
+<tr>
+<td><strong>Headlines</strong> · <strong>X Feed</strong></td>
+<td><em>Market News</em> (sources, impact, the calendar); the X Feed's polling is in the cadence table (<code>xfeed_svc</code>)</td>
+</tr>
+<tr>
+<td><strong>Trade Analyzer</strong> (Overview · Evidence · Rank Board · Trade Plan)</td>
 <td><em>Trade Analyzer</em> · <em>Technical Indicators</em></td>
 </tr>
 <tr>
@@ -402,6 +422,10 @@ would mean writing the same formulas out four times and letting the copies drift
 <tr>
 <td><strong>Blog</strong></td>
 <td><em>Site Blog</em> — the limits, what cleaning removes, the typeface copy, the cadence</td>
+</tr>
+<tr>
+<td><strong>Social Cards</strong></td>
+<td><em>Site Blog</em> → <strong>Social cards</strong>; the page lists drawn cards and derives nothing</td>
 </tr>
 </tbody>
 </table>
@@ -423,7 +447,7 @@ degrades rather than crashes.</p>
 <tbody>
 <tr>
 <td><strong>Operating system</strong></td>
-<td><strong>Ubuntu Server 24.04 LTS.</strong> The stack runs as ten <code>systemd --user</code> units; there are no launcher scripts. <code>loginctl enable-linger</code> is what makes them start at boot and survive logout.</td>
+<td><strong>Ubuntu Server 24.04 LTS.</strong> The stack runs as eleven <code>systemd --user</code> units (the proxy, the eight services, <code>webgui</code> and <code>webgui_live</code>); there are no launcher scripts. <code>loginctl enable-linger</code> is what makes them start at boot and survive logout.</td>
 <td>Required</td>
 </tr>
 <tr>
@@ -433,7 +457,7 @@ degrades rather than crashes.</p>
 </tr>
 <tr>
 <td><strong>Virtual environment</strong></td>
-<td>A venv at the repo root: <strong><code>.venv</code></strong>. The launchers resolve <code>\.venv/bin/python.exe</code> explicitly and abort if it's missing.</td>
+<td>A venv at the repo root: <strong><code>.venv</code></strong>. Every generated unit runs <code>.venv/bin/python</code> by its full path (<code>generate_units.py</code>), so a missing venv is a unit that fails to start.</td>
 <td>Required</td>
 </tr>
 <tr>
@@ -449,22 +473,23 @@ degrades rather than crashes.</p>
 </tbody>
 </table>
 <p>Create the environment:</p>
-<pre><code class="language-powershell">python -m venv .venv
-.\.venv/bin/python -m pip install -r requirements.txt
+<pre><code class="language-bash">python3.11 -m venv .venv
+.venv/bin/python -m pip install -r requirements.lock
 </code></pre>
 <h2 id="python-dependencies">Python dependencies</h2>
 <p><code>requirements.txt</code> is the human-readable <strong>direct-dependency</strong> list (the union of
-all apps). <code>requirements.lock</code> is a fully-pinned, byte-identical environment
-(<code>pip freeze</code>) — install that for reproducibility. <code>requirements-dev.txt</code> holds
-tooling (<code>ruff</code>, <code>pre-commit</code>, <code>pip-audit</code>, <code>pytest-cov</code>) and is <strong>not needed to
-run</strong> the app.</p>
-<p>⚠ <strong>Regenerate the lock with <code>pip freeze --all</code>, not plain <code>pip freeze</code>.</strong> The lock pins
-<strong><code>setuptools</code></strong> and <strong><code>pip</code></strong> even though nothing imports them at runtime, because
-<code>pip-audit</code> audits the whole environment and an unpinned tool is a package whose version
-differs between machines — which is how four setuptools CVEs sat unnoticed until
-2026-08-19, and how prod was still on <strong>pip 24.0 (six advisories)</strong> that same day while
-dev audited clean. Plain <code>pip freeze</code> <strong>omits both by default</strong> (verified), so
-regenerating the lock that way silently drops the pins and quietly reopens the gap.</p>
+all apps). <code>requirements.lock</code> is the fully-pinned environment prod installs:
+every package <code>requirements.txt</code> declares, with its dependencies, and nothing
+else. <code>tools/promote.sh</code> reinstalls only when the lock moved, so a new dependency
+goes in <strong>both</strong> files. <code>requirements-dev.txt</code> holds tooling (<code>ruff</code>,
+<code>pre-commit</code>, <code>pip-audit</code>, <code>pytest-cov</code>) and is <strong>not needed to run</strong> the app.</p>
+<p>⚠ <strong>The lock is edited by hand; never regenerate it with <code>pip freeze</code>.</strong> A
+wholesale freeze sweeps whatever the local venv happens to hold into the lock
+(the dev toolchain, on one occasion) and drops what that venv lacks. Add or
+remove a pin by hand and check <code>pip show &lt;pkg&gt;</code> → <code>Required-by:</code> before pruning
+one. The lock also pins <strong><code>setuptools</code></strong> although nothing imports it at runtime,
+because <code>pip-audit</code> audits the whole environment. Detail:
+<code>docs/reference/running-and-environments.md</code>.</p>
 <p>Load-bearing runtime packages:</p>
 <table>
 <thead>
@@ -479,12 +504,12 @@ regenerating the lock that way silently drops the pins and quietly reopens the g
 <td>The web GUI and its charts. Dealer Positioning draws with Plotly (plotly.js, MIT licence, shipped inside NiceGUI); the other pages draw with Highcharts.</td>
 </tr>
 <tr>
-<td><code>fastapi==0.137.0</code>, <code>uvicorn==0.49.0</code>, <code>starlette==1.3.1</code></td>
+<td><code>fastapi==0.168.3</code>, <code>uvicorn==0.58.0</code>, <code>starlette==1.11.2</code></td>
 <td>The proxy + the eight services.</td>
 </tr>
 <tr>
-<td><code>redis==8.0.0</code></td>
-<td>Client for the Redis backbone. <code>fakeredis&gt;=2.20</code> backs the tests (no live server needed).</td>
+<td><code>redis==8.2.1</code></td>
+<td>Client for the Redis backbone. <code>fakeredis&gt;=2.41</code> backs the tests (no live server needed).</td>
 </tr>
 <tr>
 <td><code>pydantic&gt;=2.0</code></td>
@@ -511,16 +536,32 @@ regenerating the lock that way silently drops the pins and quietly reopens the g
 <td><code>news_svc</code> parses the public RSS / Atom feeds it polls.</td>
 </tr>
 <tr>
-<td><code>lxml==6.1.1</code>, <code>tinycss2==1.5.1</code> (+ <code>webencodings</code>)</td>
+<td><code>lxml==6.2.1</code>, <code>tinycss2==1.5.1</code> (+ <code>webencodings</code>)</td>
 <td><code>blog_svc</code> parses a submitted entry and tokenizes its CSS. Both were already installed as dependencies of NiceGUI; they are named because the cleaner now imports them itself.</td>
 </tr>
 <tr>
-<td><code>anthropic==0.112.0</code></td>
+<td><code>anthropic==2.23.0</code></td>
 <td>Claude tool-use calls (imported lazily — the suite runs without it configured).</td>
 </tr>
 <tr>
-<td><code>matplotlib</code>, <code>Pillow</code>, <code>yfinance</code></td>
-<td>Charts/imaging, optional fallback data. Notifications are Telegram / Discord / SMS-over-SMTP / X — all HTTP or SMTP, no OS hooks.</td>
+<td><code>argon2-cffi==25.1.0</code>, <code>pyotp==2.10.0</code>, <code>itsdangerous</code></td>
+<td>The web app's sign-in: password hashing, the TOTP second factor, the signed session cookies.</td>
+</tr>
+<tr>
+<td><code>requests-oauthlib&gt;=2.0</code></td>
+<td>OAuth 1.0a for posts to X (<code>shared/notify/x_post.py</code>).</td>
+</tr>
+<tr>
+<td><code>edge-tts&gt;=7.4.2</code></td>
+<td>The Desk's spoken alerts (<code>webgui/voice.py</code>; absent, the Desk does not speak).</td>
+</tr>
+<tr>
+<td><code>Markdown</code>, <code>beautifulsoup4</code>, <code>python-docx</code></td>
+<td><code>docs/manuals/build_docs.py</code> builds these manuals; a repo test imports it, so they are locked.</td>
+</tr>
+<tr>
+<td><code>matplotlib</code>, <code>Pillow</code></td>
+<td>Charts and the drawn cards (trade ideas, social cards, the snapshot fallback). Notifications are Telegram / Discord / SMS-over-SMTP / X / Facebook and Instagram — all HTTP or SMTP, no OS hooks.</td>
 </tr>
 </tbody>
 </table>
@@ -547,8 +588,8 @@ are moving to Plotly page by page; the restriction lasts until the last one has 
 </tr>
 <tr>
 <td><code>MEMURAI_PASSWORD</code></td>
-<td>Optional AUTH. Unset = no AUTH (the default, unchanged behavior).</td>
-<td>Optional</td>
+<td>The Redis password (the variable keeps its Windows-era name), read by <code>shared/bus/client.py</code>. Unset = no AUTH. The prod box runs <code>requirepass</code>, so there it lives in the stack's <code>.env</code> and the bus cannot connect without it. The public screens use their own read-only Redis user instead (<code>REDIS_LIVE_URL</code>, in <code>.env.live</code>).</td>
+<td>Optional (required where Redis has a password)</td>
 </tr>
 </tbody>
 </table>
@@ -742,7 +783,7 @@ were removed in September 2026 — nothing in the stack talks to those processes
 </tr>
 <tr>
 <td><strong>Proxy hardening</strong></td>
-<td><code>PROXY_SHARED_SECRET</code> (<strong>required</strong> by the account routes <code>/accounts</code>, <code>/positions</code>, <code>/transactions</code>: with none set they refuse every caller. The two writes are <code>/orders/preview</code>, which only asks Schwab to check an order and is off unless <code>config/live_orders.toml mode</code> is <code>preview</code> or <code>live</code>, and <code>/orders/place</code>, which places one, once, and is off unless the mode is <code>live</code>) and <code>PROXY_CORS_ORIGINS</code> (overrides the local allowlist). See <code>docs/SECURITY.md</code>.</td>
+<td><code>PROXY_SHARED_SECRET</code> (<strong>required</strong> by the account routes <code>/accounts</code>, <code>/positions</code>, <code>/transactions</code>: with none set they refuse every caller, as do <code>/track</code> and <code>/untrack</code>. The three writes are <code>POST /orders/preview</code>, which only asks Schwab to check an order and is off unless <code>config/live_orders.toml mode</code> is <code>preview</code> or <code>live</code>; <code>POST /orders/place</code>, which places one, once, never retried, and is off unless the mode is <code>live</code>; and <code>DELETE /orders/{hash}/{order_id}</code>, which cancels one, once, and is off only while the mode is <code>off</code>) and <code>PROXY_CORS_ORIGINS</code> (overrides the local allowlist). See <code>docs/SECURITY.md</code>.</td>
 </tr>
 </tbody>
 </table>
@@ -998,6 +1039,22 @@ ten in dev, which runs no proxy) must stay <strong>separate OS processes</strong
 Python process would re-introduce the top-level module-name collisions
 (<code>config</code> / <code>scoring</code> / <code>notifier</code> / <code>src</code>) that the 3-tier split exists to prevent.</p>
 </blockquote>
+<p>Three things every generated unit carries, each added in one place in
+<code>generate_units.py</code> so a unit written tomorrow has them too:</p>
+<ul>
+<li><strong>The start fence.</strong> Every service <code>Requires=</code> and starts <code>After=</code> a oneshot
+  unit that runs <code>tools/standby_fence.py</code>. It refuses on a box whose identity
+  file (<code>~/.config/neuralstrike/box.toml</code>: <code>self</code>, <code>role</code>, <code>taking_over</code>) says it
+  is not prod, and allows on any doubt and on a box with no identity file, so a
+  warm standby holding the same checkout and data cannot start the stack by
+  accident. A refusal fails the fence and the stack stays down.</li>
+<li><strong>The failure alert.</strong> <code>OnFailure=</code> names the notifier (see the timers table in
+  <em>Service cadences</em>).</li>
+<li><strong>A memory cap, on three units only</strong>: <code>MemoryHigh</code> (the kernel slows the
+  process) below <code>MemoryMax</code> (it is killed), from <code>config/services.toml [memory]</code>:
+  <code>options_svc</code> 3072 / 3584 MB, <code>webgui</code> 1536 / 2048 MB, <code>webgui_live</code> 768 /
+  1024 MB. No other service and not the proxy has one.</li>
+</ul>
 <h2 id="verifying-the-install">Verifying the install</h2>
 <ol>
 <li>Open <strong><code>http://127.0.0.1:8500/status</code></strong> — the System Status page probes Redis,
@@ -1008,8 +1065,8 @@ Python process would re-introduce the top-level module-name collisions
 <li>Run the tests <strong>one folder at a time</strong> (never <code>pytest services</code> across all of
    them — that re-triggers the module-name collisions):</li>
 </ol>
-<pre><code class="language-powershell">.venv/bin/python -m pytest services\options_svc
-cd webgui ; ..\.venv/bin/python -m pytest -q
+<pre><code class="language-bash">.venv/bin/python -m pytest services/options_svc
+cd webgui &amp;&amp; ../.venv/bin/python -m pytest -q
 </code></pre>
 <h2 id="operational-notes">Operational notes</h2>
 <ul>
@@ -1690,7 +1747,7 @@ z
 <tr>
 <td>webgui_live</td>
 <td>8501</td>
-<td>The eighteen public screens, on their own origin.</td>
+<td>The twenty-eight public screens (<code>webgui/live_screens.py</code>), on their own origin.</td>
 </tr>
 </tbody>
 </table>
@@ -2280,6 +2337,17 @@ are meant to be switched on one at a time, each after the one before it has been
 read: shadow → daily bars → chains → quotes → the wide scan fetch → the 3-minute
 tail. Shadow mode's counts replace the first estimate, and
 <code>tools/measure_chain_carry.py</code> is the gate for the last step.</p>
+<p><strong>Retries</strong> (<code>config/marketdata.toml [retry]</code>, read per request). A market-data or
+account read that times out or gets a 5xx from Schwab is tried three times in all,
+each attempt waiting at most <code>attempt_timeout_sec</code> (30) and none starting past the
+caller's own deadline (<code>X-Deadline-Sec</code>, at most <code>max_client_deadline_sec</code>, 300).
+A market-data request Schwab refuses with a 429 is a separate case: it is tried
+<code>rate_limited_retries</code> (1) more time after about <code>rate_limited_wait_sec</code> (5 s,
+jittered by a quarter either way) when the deadline leaves room, and does not use
+up one of the three attempts. Those refusals come from Schwab being busy on the
+clock marks rather than from the proxy's own rate, which is why the collector
+also starts later on the 5-minute marks (see <em>Service cadences</em>). An order is
+never retried (see <em>Live orders</em>).</p>
 <h2 id="the-one-minute-gex-collection-and-the-raw-feed">The one-minute GEX collection and the raw feed</h2>
 <p><strong>Files:</strong> <code>options-scanner/gex_collector.py</code> (<code>fetch_minute</code>, <code>derive_minute</code>),
 <code>shared/raw_minute.py</code>, <code>services/options_svc/collect_derive.py</code> (the per-chain
@@ -3124,7 +3192,7 @@ silent.</p>
 </tr>
 <tr>
 <td><code>shared/</code></td>
-<td><code>analysis_lib/</code> (technical, market data), <code>contracts/</code>, <code>bus/</code>.</td>
+<td><code>analysis_lib/</code> (technical, sector analysis, config), <code>contracts/</code>, <code>bus/</code>, <code>notify/</code>, <code>ml/</code>, the market calendar and the pure modules both tiers read.</td>
 </tr>
 <tr>
 <td><code>services/</code></td>
@@ -3132,7 +3200,19 @@ silent.</p>
 </tr>
 <tr>
 <td><code>webgui/</code></td>
-<td>The NiceGUI front end.</td>
+<td>The NiceGUI front end: <code>main.py</code> (the app) and <code>live_main.py</code> (the public screens).</td>
+</tr>
+<tr>
+<td><code>config/</code></td>
+<td>The tracked <code>*.toml</code> settings; <code>config/local/</code> holds the operator's overrides.</td>
+</tr>
+<tr>
+<td><code>deploy/</code></td>
+<td>The systemd unit and Caddyfile generators, and the public site's files.</td>
+</tr>
+<tr>
+<td><code>tools/</code></td>
+<td>Maintenance, backup, promote and study scripts.</td>
 </tr>
 </tbody>
 </table>
@@ -3204,6 +3284,15 @@ aggregate_confidence  = Σ(wᵢ · confᵢ)
 Put/Call. <code>credit_pulse.py</code> still <em>computes</em> a score for display, but it is not
 in <code>WEIGHTS</code> and does not enter the blend.</p>
 </blockquote>
+<p><strong>Held after the close.</strong> With <code>config/sentiment.toml [after_close] hold</code> on
+(shipped), the composite is scored from live quotes only from the pre-market
+start (03:00 Central, <code>config/sessions.toml [day_phases] premarket_start</code>) on a
+trading day until that session's close, a half day's early close included
+(<code>scheduler.live_window</code>). Outside those hours the refresh republishes the
+reading scored in the session that last closed (<code>handlers._held_composite</code>), and
+the directional trend is not recomputed (<code>_trend_is_held</code>). The reason for 03:00
+and not midnight: until about 02:30 Schwab leaves a stock's <code>lastPrice</code> at the
+evening's last trade, so an overnight score would read frozen prices as live.</p>
 <h2 id="vix-complex">VIX Complex</h2>
 <p><strong>File:</strong> <code>scoring/vix.py</code> · <code>score_complex(...)</code></p>
 <p>The 20% VIX slot is itself a blend of three sub-scores
@@ -3570,10 +3659,13 @@ and the <code>regime_intraday</code> DB columns.</p>
 </tr>
 </tbody>
 </table>
-<p><code>REGIME_DISPLAY</code> in that module is the source. The mapping is <strong>duplicated</strong> in
-<code>webgui/pages/sentiment.py</code> and <code>options_svc/market_snapshot.py</code> because none of those may import the package —
-Tier 1 takes no engine imports, and the services would hit the documented
-cross-app <code>scoring</code> name collision. Keep them in step.</p>
+<p><code>REGIME_DISPLAY</code> in that module is the source. The mapping is <strong>mirrored once</strong>,
+in <code>shared/console_read.py</code> (<code>REGIME_LABELS</code>), which the page
+(<code>webgui/pages/regime_mix.py</code>) and the pushed image
+(<code>options_svc/market_console.py</code>) both read, because neither may import the
+package — Tier 1 takes no engine imports, and the services would hit the
+documented cross-app <code>scoring</code> name collision. <code>shared/tests/test_cross_tier_mirrors.py</code>
+pins the mirror to the source.</p>
 <h3 id="the-direction-axis">The direction axis</h3>
 <p><code>trending</code> and <code>breakout</code> additionally render a direction word — <strong>Rallying</strong> /
 <strong>Firming</strong> (up), <strong>Retreating</strong> / <strong>Softening</strong> (down), <strong>Breakdown</strong>. Balanced,
@@ -3650,7 +3742,7 @@ which is unchanged.</p>
 <tbody>
 <tr>
 <td>Risk/Reward</td>
-<td>15</td>
+<td>16</td>
 <td>Value</td>
 <td><code>norm_rr</code></td>
 </tr>
@@ -3662,31 +3754,31 @@ which is unchanged.</p>
 </tr>
 <tr>
 <td>Theta efficiency</td>
-<td>10</td>
+<td>11</td>
 <td>Value</td>
 <td><code>norm_theta</code></td>
 </tr>
 <tr>
 <td>Vol Rank</td>
-<td>12</td>
+<td>13</td>
 <td>Context</td>
 <td><code>norm_iv_rank</code></td>
 </tr>
 <tr>
 <td>IV/HV ratio</td>
-<td>10</td>
+<td>11</td>
 <td>Context</td>
 <td><code>norm_iv_hv_ratio</code></td>
 </tr>
 <tr>
 <td>Vega risk</td>
-<td>8</td>
+<td>9</td>
 <td>Context</td>
 <td><code>norm_vega_risk</code></td>
 </tr>
 <tr>
 <td>Expected-move buffer</td>
-<td>12</td>
+<td>6</td>
 <td>Context</td>
 <td><code>norm_em_buffer</code></td>
 </tr>
@@ -3698,9 +3790,9 @@ which is unchanged.</p>
 </tr>
 <tr>
 <td>Trend alignment</td>
-<td>10</td>
+<td>11</td>
 <td>Execution</td>
-<td><code>score_trend</code></td>
+<td><code>norm_trend</code></td>
 </tr>
 <tr>
 <td>GEX wall proximity</td>
@@ -3716,6 +3808,10 @@ which is unchanged.</p>
 </tr>
 </tbody>
 </table>
+<p>The expected-move buffer carries 6, not the 12 it once did: it and the
+probability of profit both measure how far out of the money the short strike
+sits (rank correlation +0.93 on live chains), so at 12 + 10 one axis was counted
+twice. The freed 6 points were spread over every factor except the probability.</p>
 <pre><code>score = Σ(weightᵢ · normalized_factorᵢ) / 100
 </code></pre>
 <h2 id="factor-normalizers">Factor normalizers</h2>
@@ -3752,9 +3848,14 @@ em_ratio &lt;= 0  -&gt; 0                              (short strike ITM/ATM)
 em_ratio &gt;= 1  -&gt; min(100, 50 + (em_ratio-1)·50) (outside EM, rewarded)
 </code></pre>
 <p><strong>Liquidity</strong> — <code>norm_liquidity(bid, ask, mark)</code>: <code>spread_pct = (ask−bid)/mark·100</code>;
-<code>max(0, min(100, (1 − spread_pct/5)·100))</code> (≤1% spread → 100, ≥5% → 0).</p>
-<p><strong>Trend alignment</strong> — <code>score_trend(...)</code>: market regime maps to ±10, normalized to
-<code>[0, 100]</code>.</p>
+100 at a spread of 1% or less, 0 at 5% or more, and <code>(5 − spread_pct) / 4 · 100</code>
+between them.</p>
+<p><strong>Trend alignment</strong> — <code>norm_trend(trend, spread_type, rsi)</code>: the symbol's trend
+word against the spread's side. A put credit spread scores BULLISH 100,
+RECOVERING 75, NEUTRAL 50, WEAKENING 25, BEARISH 0; a call credit spread is the
+mirror; an iron condor is always 50. An RSI above 70 cuts a put credit spread's
+score by <code>min(0.5, (rsi − 70) / 40)</code> of itself, and an RSI below 30 cuts a call
+credit spread's the same way.</p>
 <p><strong>GEX / DEX wall proximity</strong> — <code>norm_gex_proximity</code> / <code>norm_dex_proximity</code>: distance
 of the short strike to the nearest wall as % of spot; <code>min(100, min_dist_pct / 1.0 ·
 100)</code> (≥1% away → 100, at the wall → 0).</p>
@@ -3972,9 +4073,10 @@ scans measured live the same day (~12:30 CT, range <em>All</em>, every expiry, n
 </tr>
 </tbody>
 </table>
-<p>The per-type limit of 25 did not bind on any of them. <code>cmd:options</code> is consumed one
-command at a time, so a Calculator or Simulator load enqueued during a <code>$SPX</code> scan waits
-behind it — and those pages' wait overlay gives up at 30 s.</p>
+<p>The per-type limit of 25 did not bind on any of them. <code>swing_scan</code> runs on the
+command queue's <strong>slow lane</strong> (<code>handlers.SLOW_LANE</code>, with the other scans, the
+briefings and the Symbol look-up), so a Calculator or Simulator load enqueued
+during a <code>$SPX</code> scan does not wait behind it; a second slow command does.</p>
 <p><strong>A large chain asks first (the Strategy Finder, 2026-09-14).</strong> <code>swing_scan</code> lists the
 expirations ONCE (<code>option_expiration_rows</code> → <code>parse_expiration_rows</code>, rows of
 <code>(date, expirationType, dte)</code>) and <code>_plan_fetch</code> decides the fetch before any chain call.
@@ -4159,9 +4261,10 @@ strike) and interpolates breakevens on a fine grid.</p>
   test (so a protective put is unbounded upside and a covered call is bounded), and its
   structure's capital is the cash it ties up (below).</li>
 </ul>
-<p>PoP (<code>pop_from_payoff</code>) integrates a <strong>zero-drift normal</strong> over ±6σ,
-<code>σ = spot · atm_iv · √(max(dte, 0.5)/365)</code>, counting the prices where that same P/L is
-positive; <code>dte</code> is the <strong>front</strong> leg's.</p>
+<p>PoP (<code>pop_from_payoff</code>) adds up the <strong>lognormal</strong> probability (see <em>Probability
+of Profit</em> above) of the prices where that same P/L is positive, over the time
+left to the <strong>front</strong> leg's expiry; with no time left the outcome is where the
+stock is now.</p>
 <p><strong>Commission</strong> is round-trip (open + close) <strong>per option contract</strong>:
 <code>contracts × rate × 2</code>, where a leg's contracts are its <code>qty</code> — a butterfly body counts
 two — and <strong>share legs cost nothing</strong>. It is subtracted from max profit and added to max
@@ -4280,8 +4383,8 @@ most ladder-dependent row: the wing is whichever listed distance is nearest half
 expected move, so one step changes the structure.</p>
 <h2 id="signal-age-and-score-trend">Signal age and score trend</h2>
 <p><strong>Files:</strong> <code>services/options_svc/compute.py</code> (<code>setup_key</code>, <code>merge_setups</code>) ·
-<code>webgui/pages/options/persistence.py</code> (the display vocabulary). Shown in the Market
-Scanner's <strong>Seen since</strong> and <strong>Score trend</strong> columns and on the Symbol Dossier's
+<code>webgui/pages/options/persistence.py</code> (the display vocabulary). Shown in Option
+Signals' <strong>Seen since</strong> and <strong>Score trend</strong> columns and on the Symbol Dossier's
 signal rows.</p>
 <p><strong>The setup key.</strong> A signal's <code>id</code> encodes its strikes, and strikes are chosen by a
 delta band, so one increment of spot mints a new <code>id</code> for what is economically the
@@ -4999,6 +5102,27 @@ analysis; nothing here is fetched from Schwab.</p>
   picked up by a running service. <code>[display] industry_top</code> is read on every
   analysis.</li>
 </ul>
+<h2 id="chart-pattern-research-no-confirmed-edge">Chart-pattern research (no confirmed edge)</h2>
+<p><code>trade-analyzer/research/patterns/</code> is a research pipeline run by hand
+(<code>run.py fetch</code> / <code>regime-plot</code> / <code>ablation --pattern &lt;name&gt;</code>), never by a
+service, and no page or trade reads its output. It asks whether a chart pattern
+adds anything to a trade in a rising stock in a favourable market, by comparing
+the pattern's trades with matched trades that lack it. Settings are
+<code>config/pattern_lab.toml</code> (bars, the market and trend labels, entry, the stop at
+2 ATR, the target at 2 R, the time limit) and one file per pattern in
+<code>config/patterns/</code>; each pattern is a plug-in in <code>plugins/</code> that describes the
+bullish half only, the bearish half being the same code on the chart turned
+upside down (<code>docs/reference/pattern-plugins.md</code>).</p>
+<p>Two rules keep the result honest. Every <code>ablation</code> is a numbered trial, logged
+with its settings and the code's commit. And the older five years (<code>[sealed]</code>)
+are opened once per pattern, only after it passes on the recent five
+(<code>seal.py</code>); a fail on the same settings keeps them shut.</p>
+<p><strong>The measured result: none of the patterns tested has a confirmed edge.</strong> The
+bull flag, the pullback, the double bottom, the bearish triangle, the bear flag,
+the rally and both candlestick halves failed on the recent years. The bullish
+triangle and the double top passed there and then failed on the sealed years.
+None goes into Trade Ideas. Volume may add weight to a signal in the report; no
+trade and no verdict reads it.</p>
 <hr />
 <h1 id="portfolio-analytics">Portfolio Analytics</h1>
 <p><strong>File:</strong> <code>portfolio-analyzer/src/</code>.</p>
@@ -5023,6 +5147,25 @@ quadrant rule as the sentiment RRG.</p>
 and refreshed on a cadence, plus a fast <strong>live</strong> P/L update per tick —
 producing per-position letter grades (Return / Capital / Risk / Entry), a composite,
 annualized return, and drawdown, with advisory suggestions.</p>
+<p><strong>An option leg's Day P/L</strong> (<code>portfolio-analyzer/src/day_pl.py</code>,
+<code>services/portfolio_svc/compute._rebuild_day_pl</code>). Schwab's
+<code>currentDayProfitLoss</code> is wrong on an option leg whose quantity changed today, so
+the figure is rebuilt from three things Schwab reports reliably:</p>
+<pre><code>held overnight = quantity now − today's signed fills        (buys +, sells −)
+day P/L        = market value now
+                 − held overnight × the prior close × 100
+                 − today's net cost                         (buys +, sells −)
+</code></pre>
+<p>which is (mark − close) on what was held overnight plus (mark − fill) on what was
+traded today. When a part is missing (no close for a leg held overnight, a fill
+that cannot be read, the fills not fetched at all) Schwab's own figure stands; a
+figure is never guessed. A stock row is never rebuilt. The prior close is the
+quote's <code>closePrice</code>, which Schwab moves to TODAY's close some time after the
+close: <code>services/portfolio_svc/prior_closes.py</code> therefore keeps the closes read
+during the session (in a small gitignored file, so a restart keeps them) and
+only those are used after the session's close (<code>session_close_on</code>, a half day's
+early close included). The fills are each account's of the last
+<code>[holdings] lots_lookback_days</code> (90), which also split a leg into its lots.</p>
 <p><strong>Trade progress</strong> (<code>services/portfolio_svc/progress.py</code>, <code>config/portfolio.toml
 [progress]</code>). For each trade the stop monitor would watch (all accounts), on
 every publish:</p>
@@ -5439,6 +5582,77 @@ smallest whole ratio, and names the structure from that geometry:</p>
   Friday, or the session before it when that Friday is a closure
   (<code>shared/market_calendar</code>). A <code>$</code> is stripped from an index symbol (<code>$SPX</code> →
   <code>SPX</code>).</p>
+<h2 id="live-orders-the-ticket-page">Live orders (the ticket page)</h2>
+<p><code>shared/live_order.py</code> (the arithmetic both tiers share),
+<code>services/options_svc/live_order_handlers.py</code> (the <code>cmd:live_order</code> commands),
+<code>shared/live_orders_config.py</code> + <code>config/live_orders.toml</code>. Design:
+<code>docs/plans/2026-11-05-live-order-to-thinkorswim-design.md</code>. Everything else in
+the app is paper; this is the one path that can reach the brokerage account.</p>
+<p><strong>The switch.</strong> <code>mode</code> is read by the proxy itself on every request and ships
+<code>off</code>:</p>
+<table>
+<thead>
+<tr>
+<th><code>mode</code></th>
+<th>Preview (<code>POST /orders/preview</code>)</th>
+<th>Place (<code>POST /orders/place</code>)</th>
+<th>Cancel (<code>DELETE /orders/{hash}/{order_id}</code>)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>off</code></td>
+<td>refused</td>
+<td>refused</td>
+<td>refused</td>
+</tr>
+<tr>
+<td><code>preview</code></td>
+<td>allowed: Schwab checks the order and places nothing</td>
+<td>refused</td>
+<td>allowed</td>
+</tr>
+<tr>
+<td><code>live</code></td>
+<td>allowed</td>
+<td>allowed</td>
+<td>allowed</td>
+</tr>
+</tbody>
+</table>
+<p>Cancel stays allowed in <code>preview</code> so that turning <code>live</code> back leaves a way to pull
+an order that is already working.</p>
+<p><strong>What a Send must pass</strong> (<code>_place</code>, in this order). The mode is <code>live</code>; the
+command carries a valid unlock proof; the regular session is open; the ticket is
+still <code>previewed</code>; the preview is not older than <code>ticket_ttl_sec</code> (120 s); the
+stored order's digest still equals the one previewed; and the size is inside
+<code>max_contracts</code> (50) and <code>max_risk_usd</code> ($5,000). A command older than
+<code>max_command_age_sec</code> (30 s) is refused unread. The ticket is then claimed, so a
+second delivery of the same Send sends nothing.</p>
+<p><strong>The unlock proof.</strong> The page asks for the authenticator code (<code>totp</code>: <code>daily</code>
+is once per Central day, <code>every_send</code> each time), then signs the ticket id and
+the moment of the Send (<code>shared/live_unlock_proof.py</code>, an HMAC keyed from the
+proxy's shared secret). The service refuses a proof that is missing, signed for
+another ticket, or older than <code>max_command_age_sec</code>. With no secret nothing is
+signed and nothing verifies.</p>
+<p><strong>One attempt.</strong> The order is sent once and never retried. An answer with an order
+id is <code>sent</code>. A timeout, no answer or a 5xx is not a failure: the service reads
+the account's orders and, if exactly one matches the stored order, records it as
+<code>sent</code>; otherwise the ticket is <code>unknown</code> and the page says to check ThinkorSwim
+before sending again. Any other answer is <code>rejected</code> with Schwab's reason.</p>
+<p><strong>The opening order goes alone</strong> (<code>attach_exits = false</code>, shipped). Once it
+fills, the fill watch (every <code>[fills] poll_sec</code>, 5 s, published on
+<code>cache:live_order:fills</code>) offers the ThinkorSwim stop and target as text priced
+off the fill; the app places neither. The percentages are
+<code>config/tos_order.toml</code>'s (<code>live_order.exit_prices</code>): a debit's target is
+<code>fill × (1 + target_pct)</code> and its stop <code>fill × (1 − stop_pct)</code>, a credit's the
+mirror, each rounded to the contract's tick (<code>[ticks]</code>).</p>
+<p><strong>Sizing.</strong> The Contracts box opens at the most contracts whose maximum loss is
+at most <code>default_risk_usd</code> ($1,000), or 1 when one contract risks more.</p>
+<p><strong>A cancel</strong> reaches only an order a ticket of this app sent, and only after
+Schwab's own copy of the order says <code>cancelable</code>. No account number or hash
+reaches the page or a cache view: the page sends an alias, the service looks the
+hash up per send, and Schwab's answers are scrubbed before they are published.</p>
 <h2 id="simulator-engines">Simulator engines</h2>
 <p><strong>File:</strong> <code>options-scanner/options_simulator/</code>.</p>
 <p>Positions are <strong>multi-leg</strong>: <code>Position(legs=[Leg(contract, sign, ratio), …])</code>, and
@@ -5523,8 +5737,10 @@ and <code>mult</code> it priced so the page never pairs new legs with the previo
 <pre><code>GEX_strike = gamma · open_interest · 100 · spot²
 </code></pre>
 <p>In code (<code>gamma_tool.py</code>) the per-strike value is computed as
-<code>gamma · OI · 100 · spot · spot · 0.01</code> (the <code>· 0.01</code> scales the result for
-display). A <strong>Volume</strong> variant substitutes total volume for open interest. The
+<code>gamma · OI · multiplier · spot · spot · 0.01</code> (the <code>· 0.01</code> scales the result for
+display). The multiplier is the contract's own (<code>gamma_tool.contract_multiplier</code>):
+100 for a stock, fund or index option, and what the chain carries for a futures
+option (/ES 50, /NQ 20). A <strong>Volume</strong> variant substitutes total volume for open interest. The
 engine returns, per strike, the call, put, and net values.</p>
 <h3 id="what-a-bar-or-a-heat-map-cell-draws">What a bar or a heat-map cell draws</h3>
 <p>The Dealer Positioning <strong>Value</strong> picker chooses one of four numbers from each
@@ -5720,8 +5936,20 @@ cells, and the projected afternoon is smoothed with them, so nothing steps at
 <strong>now</strong>. Consequences: a peak is lower and wider,
 and the last column is a one-sided average, so new moves lag by about σ minutes.
 Measured on a stored <code>$SPX</code> session: 27, 37 and 59 ms a repaint at Light, Medium
-and Strong. Without it the only smoothing is the browser interpolating the image
-(one pixel a cell) as it scales it to the panel.</p>
+and Strong. Without it the only smoothing is the heatmap's own blend between
+cells (<code>config/gamma_heat.toml [plot] blend</code>): <code>fast</code> stretches a picture of one
+dot a cell over the panel, <code>best</code> works out every screen dot and redraws slower.</p>
+<p><strong>How the panels are drawn.</strong> Dealer Positioning's charts are Plotly figures.
+<code>webgui/pages/options/gamma_plot.py</code> holds pure builders that return a plain
+<code>{"data", "layout"}</code> dict and decide nothing: what a cell, a bar or a level is
+comes from <code>gamma.py</code> and <code>gamma_heat.py</code>. <code>webgui/pages/plot_kit.py</code> puts a
+figure on the page (<code>chart</code>, <code>set_figure</code>) with one fixed <code>config</code>. The by-strike
+bars and the heatmap share their top and bottom margins, so a strike sits at the
+same height in both. The <code>fast</code> blend needs evenly spaced rows, and <code>$NDX</code> lists
+5-wide strikes near the money among 10-wide ones, so <code>gamma.uniform_strike_grid</code>
+first fills the ladder to its finest gap, interpolating between the two real
+strikes on either side and leaving a hole wherever either is missing. Design:
+<code>docs/plans/2026-12-24-plotly-charts-design.md</code>.</p>
 <p><strong>The gravity well.</strong> With <strong>Gravity well</strong> on (Gamma view), a panel draws the
 by-strike bars' own net values as ground (<code>gamma_well</code>):</p>
 <pre><code>height(strike) = −net gamma                       (`[well] height = &quot;linear&quot;`)
@@ -5910,7 +6138,7 @@ not speak it) and <code>public</code> (<code>[hiro].public</code> is <code>true<
 the public live screens). Both fail closed. With <code>push</code> on, a
 reversal is always pushed and a surge only at <code>mult</code> ≥ <code>push_k</code> (4), through the
 <code>flow_hiro</code> push category. Neither ever chimes or toasts in the browser. Neither
-counts toward the Opportunity Board's flow count or Hotness
+counts toward the Opportunity Board's flow count or Score
 (<code>compute._count_flow_alerts</code> skips <code>hiro_*</code> cooldown keys) or the EOD mover counts
 (<code>compute._notable_movers</code>).</p>
 <p><strong>The summary view <code>cache:options:hiro</code></strong> (<code>skip_unchanged</code>): <code>{date, symbols: {SYM: {ts, spot, impact, cum,
@@ -6208,8 +6436,37 @@ there. The page re-checks both on every 2 s poll tick, not only on a new version
 tab left open over a weekend greys Friday's counts. The public Macro Board shows the
 counts while <code>[public] show</code> is on; turning the switch, or the service back on, reaches
 the view at once, without waiting for the next refresh.</p>
+<h2 id="the-breadth-history">The breadth history</h2>
+<p><code>shared/breadth_history.py</code> (the store, <code>shared/data/breadth.db</code>),
+<code>services/market_svc/breadth_daily.py</code> (the daily row), <code>tools/breadth_backfill.py</code>
+(twenty years, loaded once), <code>config/breadth.toml</code>. Design:
+<code>docs/plans/2026-11-27-market-cycle-design.md</code>.</p>
+<p>One value per series per session, kept forever and in the nightly backup: NYSE
+advancers and decliners, TRIN, the share of volume in rising stocks, index
+closes, and the app's own new highs / lows, which exist nowhere else once the day
+has passed. It publishes nothing to Redis and nothing reads it yet; the market
+cycle is to be decided from it.</p>
+<p>Each session is written twice, because Schwab's daily history runs a session
+behind:</p>
+<ol>
+<li><code>settle_min</code> (20) minutes after the close, or the early close on a half day:
+   the closing quotes, with the settled new highs / lows.</li>
+<li>From <code>correct_at</code> (07:10) the next morning, until <code>correct_until</code> (12:00):
+   Schwab's own daily bar, which replaces every closing-quote value. A value the
+   bar moved by more than <code>tolerance_pct</code> (2%) is counted as a degrade. A failed
+   write is tried again after <code>retry_min</code> (30).</li>
+</ol>
+<p>Rules the store keeps: a value at or below 0 is absent (<code>$TRIN</code> carries bars with
+a close of 0); a session is a day <code>$SPX</code> has a bar, because the breadth symbols
+carry weekend-dated repeats; only the up-volume SHARE is kept, never the raw
+<code>$UVOL</code> / <code>$DVOL</code> scale, and a volume at the feed's ceiling is refused, the share
+then coming from <code>$TRIN</code>; fewer than <code>min_issues</code> (1,000) advancers plus
+decliners is no reading; a row more than two sessions old is locked. A <code>tv_</code>
+series is TradingView's, kept for study only: it never reaches a cache view or a
+site file, and it is never spliced with the app's own counts, whose universe
+differs.</p>
 <h2 id="market-read">Market read</h2>
-<p><strong>Files:</strong> <code>services/market_svc/market_read.py</code> (pure: the six rows, the slots, the
+<p><strong>Files:</strong> <code>services/market_svc/market_read.py</code> (pure: the seven rows, the slots, the
 assembly), <code>scheduler.refresh_read</code> (reads the sources and publishes),
 <code>shared/market_read_config.py</code> + <code>config/market_read.toml</code>, <code>webgui/pages/desk.py</code>
 (<code>read_rows</code>, <code>read_header</code>, <code>paint_read</code>). Design:
@@ -6217,7 +6474,7 @@ assembly), <code>scheduler.refresh_read</code> (reads the sources and publishes)
 <p>Seven readings, each given a verdict <strong>for stocks</strong>: <code>tailwind</code>, <code>headwind</code>, <code>neutral</code>,
 or <code>none</code>. The verdict is absolute, not relative to the day's move. No Claude call. Every
 input is a published view; only <code>cache:market:volume</code> costs Schwab calls, and that is
-counted under <em>Traded volume</em> below.</p>
+counted under <em>Traded volume</em> above.</p>
 <table>
 <thead>
 <tr>
@@ -6657,11 +6914,18 @@ Design: <code>docs/plans/2026-10-18-opening-scalp-design.md</code>,
 <code>docs/plans/2026-10-20-scalp-intraday-calls-design.md</code> and
 <code>docs/plans/2026-10-22-scalp-weighted-probability-design.md</code>; the first verdict, with its
 full report: <code>docs/reference/opening-scalp-study.md</code>.</p>
-<p>The page answers one question per symbol (<code>$SPX</code>, SPY, QQQ) at 08:36 CT: <em>given how
+<p>The page answers one question per symbol (<code>$SPX</code>, SPY, QQQ, <code>/ES</code>, <code>/NQ</code>) at 08:36 CT: <em>given how
 this morning set up, how often has a same-day (0DTE) scalp in each direction reached
 +50% on its premium before -50%, within an hour?</em> It is a <strong>measured</strong> answer: a
 probability is shown as a call only if it beat the plain base rate on mornings it was
 not fitted to, and the study's first verdict was that it almost never does.</p>
+<p>The two futures are called on their own 0DTE options. Their chains come from the
+proxy's tastytrade futures chain, so they need <code>config/feeds.toml</code> <code>mode</code> at
+<code>shadow</code> or <code>on</code> and <code>[futures] gamma</code> not <code>off</code>; Schwab serves no futures chain.
+<code>/ES</code> reads the <code>$SPX</code> inputs (the sector funds and <code>$VIX</code>) and <code>/NQ</code> the QQQ
+inputs (<code>[inputs.&lt;symbol&gt;]</code>), and the "overnight futures" input of each is its own
+overnight move. The study's measured tables in this chapter were taken on the
+first three symbols.</p>
 <h2 id="the-trade-being-measured">The trade being measured</h2>
 <p>Entry is the close of the 08:30-08:35 bar. The exit is the first of: the <strong>target</strong>
 (<code>[trade] target_pct</code>, 50), the <strong>stop</strong> (<code>stop_pct</code>, 50) or the <strong>time stop</strong>
@@ -6697,7 +6961,7 @@ not fitted to, and the study's first verdict was that it almost never does.</p>
 </tr>
 </tbody>
 </table>
-<p>Strikes use the symbol's <code>[strike_step]</code> ($SPX 5, SPY 1, QQQ 1): a call at or above
+<p>Strikes use the symbol's <code>[strike_step]</code> ($SPX 5, SPY 1, QQQ 1, /ES 5, /NQ 10): a call at or above
 spot, a put at or below it, so a spot exactly on a strike uses that strike.</p>
 <h2 id="four-roles-not-four-structures">Four roles, not four structures</h2>
 <p>Whether the market opened up or down, the study pools both into one sample by naming
@@ -6735,8 +6999,8 @@ each trade <strong>relative to the opening move</strong> (the first bar's direct
 </table>
 <p>This doubles each sample (about 140 mornings per symbol rather than 70 per
 direction). Up-only and down-only rates are printed in the study report as a
-diagnostic and never shown on the page. The three symbols are <strong>not</strong> pooled: they
-share one tape, so pooling would triple the count without tripling the evidence.</p>
+diagnostic and never shown on the page. The symbols are <strong>not</strong> pooled: they
+share one tape, so pooling would multiply the count without multiplying the evidence.</p>
 <h2 id="the-direction-and-the-inputs">The direction and the inputs</h2>
 <p><strong>Direction.</strong> The first 5-minute bar's move, <code>(close - open) / open</code>, is up or down
 only if it is at least <code>[direction] open_dead_zone_pct</code> (0.03%). A flatter open names
@@ -6937,7 +7201,8 @@ carries its own walk-forward verdict beside it.</p>
   defaults the last call of a half day is 10:51.</li>
 <li><strong>Blocks.</strong> Slots are pooled into <code>morning</code> (08:51-09:51), <code>midday</code> (10:06-12:21) and
   <code>afternoon</code> (12:36-13:51) so that the study's cells are few enough for the sample:
-  3 symbols x 3 blocks x 4 roles x 3 buckets = <strong>108 cells</strong>. A block table that is bad
+  symbols x 3 blocks x 4 roles x 3 buckets (<strong>108 cells</strong> with the first three
+  symbols, 180 with the five called now). A block table that is bad
   or overlapping reads as these defaults whole.</li>
 <li><strong>The entry convention.</strong> The call's <code>entry_ts</code> is the slot minute <strong>floored to the
   5-minute boundary</strong>: the close of the last complete bar (08:51 enters at 08:50, on the
@@ -7313,8 +7578,8 @@ The discrete factors are not rescaled. The scaling is stored with the weights so
 is scaled exactly as its history was.</p>
 <h3 id="the-model">The model</h3>
 <p>One <strong>logistic regression per call kind and trade</strong>: <code>morning</code> and <code>intraday</code> x <code>long_with</code>,
-<code>long_against</code>, <code>credit_with</code>, <code>credit_against</code>, eight models, each pooled over the three
-symbols with a per-symbol intercept. The label is the stored outcome at the current
+<code>long_against</code>, <code>credit_with</code>, <code>credit_against</code>, eight models, each pooled over the
+symbols called, with a per-symbol intercept. The label is the stored outcome at the current
 <code>iv_scale</code>: a win is 1, a loss or a timeout 0, a skip is left out; the 08:36 call learns
 from the 5-minute outcomes (<code>outcomes.interval = 5</code>, the study's verdict interval), the
 15-minute calls from <code>intraday_outcomes</code>. A row the studies would skip today (a short
@@ -7577,12 +7842,12 @@ carries its data date, not a clock) and a dated <code>report.md</code>, using <c
 <tr>
 <td>15-minute call</td>
 <td><strong>08:51, 09:06 ... 13:51 CT</strong> (<code>[intraday]</code> <code>start</code> / <code>end</code> / <code>interval_min</code>, grace <code>grace_min</code> 5 min; <code>scalp_intraday_due</code>)</td>
-<td>Under the shared run lock: today's bars topped up, up to three 0DTE chains, the slot's call built, published and frozen, then the confirmation inputs recorded. About 26 requests, normal lane.</td>
+<td>Under the shared run lock: today's bars topped up, one 0DTE chain per symbol called, the slot's call built, published and frozen, then the confirmation inputs recorded. About 26 requests, normal lane.</td>
 </tr>
 <tr>
 <td>Morning call</td>
 <td><strong>08:36 CT</strong> (<code>[slots.scalp]</code>, grace 20 min)</td>
-<td>Today's bars topped up, three chains captured, the call built and published. 08:36 and not 08:35: the autoscan fetches 08:32-08:35 and Schwab refuses the first minute after the half hour.</td>
+<td>Today's bars topped up, one chain per symbol captured, the call built and published. 08:36 and not 08:35: the autoscan fetches 08:32-08:35 and Schwab refuses the first minute after the half hour.</td>
 </tr>
 <tr>
 <td>Nightly pass</td>
@@ -7609,7 +7874,11 @@ backup: it holds 1-minute history (about 6 weeks at Schwab) and 5-minute history
 (futures, funds, volatility index); <code>[trade]</code> <code>otm_steps</code>, <code>target_pct</code>, <code>stop_pct</code>,
 <code>time_stop_min</code>, <code>iv_scale</code>, <code>min_premium</code>, <code>chain_strikes</code>; <code>[direction]</code>
 <code>dead_zone_pct</code>, <code>dead_zone_frac</code>, <code>open_dead_zone_pct</code>, <code>buckets</code>; <code>[study]</code>
-<code>iv_scales</code>, <code>min_samples</code>, <code>scorecard_days</code>; <code>[news] items</code>; <code>[context] report_url</code>.
+<code>iv_scales</code>, <code>min_samples</code>, <code>scorecard_days</code>; <code>[news] items</code>; <code>[context] report_url</code>;
+<code>[regime]</code>, the declared settings of the net-gamma regime study of the 15-minute
+calls (<code>scalp_regime_study.py</code>, design
+<code>docs/plans/2026-10-25-scalp-gamma-regime-study-design.md</code>): they were fixed before
+any outcome of the test window was read, and changing one is a new study.
 For the 15-minute calls: <code>[intraday]</code> <code>start</code>, <code>end</code>, <code>interval_min</code>, <code>grace_min</code>,
 <code>dead_zone_pct</code> (0.03), <code>breadth_agree</code> (0.6), <code>vwap_max_missing</code> (0.25),
 <code>min_brier_margin</code> (0.005), and
@@ -8035,6 +8304,23 @@ caller that passes no mark time gets no windows.</p>
 <p>Each book has its own switch (<code>captured</code>, <code>account</code>, <code>ledger</code>,
 <code>ledger_self_managed</code>); a book that is off passes no inputs, and every rule is
 then what it was before the trail.</p>
+<p><strong>The Ledger's own rows exit through one decision.</strong> The hourly pass
+(<code>compute.manage_ledger_trades</code>, on a chain it fetched) and the live pass
+(<code>options_svc/ledger_live.py</code>, on streamed level-one quotes) both ask
+<code>options_svc/ledger_exits.py</code>, so the same mark gets the same answer from either.
+The live pass (<code>config/paper.toml [live_marks]</code>: <code>enabled</code>, and <code>exits</code> for
+whether its marks may close a trade) builds a chain-shaped dict from the stream
+and hands it to the repricers' own valuation, so a live mark is the hourly
+mark's arithmetic on newer quotes. Its rules: a contract's symbol is read off a
+real chain, never built; a mark that cannot be made (a leg with no market, the
+stream down) is no mark, never a zero, and the page falls back to the Ledger
+view's figure; an exit fires only after the rule has held for <code>confirm_sec</code>, under
+the book lock, on a row re-read and still open; and the self-managed rows are
+marked for display only, their stops staying with the 5-minute cycle. A CREDIT
+row has no stored <code>legs</code>, so it is priced from its strikes (<code>reprice_swing</code>);
+pricing it with <code>reprice_legs</code> marks it 0.00. The marks are published on
+<code>cache:options:paper_live</code>. Design:
+<code>docs/plans/2026-11-24-ledger-live-marks-design.md</code>.</p>
 <p><strong>The measurement</strong> (2026-11-13 prod backup, 388 closed captured PCS/CCS/IC on
 their own 5-minute marks, 10% of the credit as slippage on every replayed exit,
 against the real outcome of -$6.30 a trade): taking the profit at +50% scored
@@ -9032,6 +9318,19 @@ names any more is deleted after a publish, a discard or an unpublish.</p>
 </table>
 <p>Times shown for an entry are Central: the Blog's list and each entry page date an
 entry by the day it was published in <code>America/Chicago</code>.</p>
+<h2 id="social-cards">Social cards</h2>
+<p>Every published blog entry and every posted trade idea has one preview image and
+a caption. <code>shared/card_draw.py</code> draws it on the service side (never in the web
+tier) at 2400 × 1260, with its essentials inside the middle 3:4 strip so that
+Instagram's grid crop keeps them, as a PNG with a JPEG copy
+(<code>config/social_cards.toml [cards] jpeg_quality</code>, 90). <code>blog_svc</code> and
+<code>options_svc</code> publish their lists as <code>blog:social_cards</code> and
+<code>options:social_cards</code> (<code>shared/social_cards.py</code>, which both tiers import so the
+keys and the caption wording cannot drift); the private <strong>Social Cards</strong> page
+merges the two and posts nothing itself. A card dated before <code>[cards]
+listed_from</code> is still drawn for the site and never listed. A caption carries at
+most <code>[caption] max_hashtags</code> (4). Design:
+<code>docs/plans/2026-11-08-social-cards-design.md</code>.</p>
 <h1 id="known-issues">Known issues</h1>
 <p>Documented defects a maintainer should know about before trusting a number. These
 are recorded rather than silently carried.</p>
@@ -9150,7 +9449,7 @@ grids and arbitrary wall levels. Index gamma is only meaningful during the sessi
 </tr>
 <tr>
 <td>Options score weights</td>
-<td>rr15 pop10 theta10 iv12 iv_hv10 vega8 em12 liq5 trend10 gex4 dex4 (=100)</td>
+<td>rr16 pop10 theta11 iv13 iv_hv11 vega9 em6 liq5 trend11 gex4 dex4 (=100)</td>
 <td><code>options-scanner/scoring.py:DEFAULT_WEIGHTS</code></td>
 </tr>
 <tr>
@@ -9180,7 +9479,7 @@ grids and arbitrary wall levels. Index gamma is only meaningful during the sessi
 </tr>
 <tr>
 <td>GEX per strike</td>
-<td><code>gamma·OI·100·spot²</code> (calls +, puts −)</td>
+<td><code>gamma·OI·multiplier·spot²·0.01</code> (calls +, puts −); multiplier 100, or a futures option's own (/ES 50, /NQ 20)</td>
 <td><code>gamma_tool.py</code></td>
 </tr>
 <tr>
@@ -9271,11 +9570,11 @@ the source; this table is a summary of them.</p>
 <tbody>
 <tr>
 <td>sentiment_svc</td>
-<td>Composite refresh every <strong>120 s</strong> (<code>REFRESH_INTERVAL_SEC</code>) in session, one per <strong>15 min</strong> off-hours (<code>_OFFHOURS_INTERVAL_MIN</code>); from the session close until the next trading day's pre-market start (03:00 Central, <code>config/sessions.toml [day_phases] premarket_start</code>) that refresh republishes the closing reading instead of scoring a new one (<code>config/sentiment.toml [after_close] hold</code>); directional trend recompute every <strong>900 s</strong> (<code>TREND_INTERVAL_SEC</code>), in session only while the hold is on; market-regime recompute every <strong>5 min</strong> (<code>REGIME_INTERVAL_MIN</code>); order-flow publish every <strong>30 s</strong> (<code>ORDER_FLOW_PUBLISH_SEC</code>); <strong>momentum cascade once nightly at 16:20</strong> (<code>momentum_due</code>); rotation at startup / on demand.</td>
+<td>Composite refresh every <strong>120 s</strong> (<code>REFRESH_INTERVAL_SEC</code>) in session, one per <strong>15 min</strong> off-hours (<code>_OFFHOURS_INTERVAL_MIN</code>); from the session close until the next trading day's pre-market start (03:00 Central, <code>config/sessions.toml [day_phases] premarket_start</code>) that refresh republishes the closing reading instead of scoring a new one (<code>config/sentiment.toml [after_close] hold</code>); directional trend recompute every <strong>900 s</strong> (<code>TREND_INTERVAL_SEC</code>), in session only while the hold is on; market-regime recompute every <strong>5 min</strong> (<code>REGIME_INTERVAL_MIN</code>); order-flow publish every <strong>30 s</strong> (<code>ORDER_FLOW_PUBLISH_SEC</code>); the Bull / Bear Map's live day moves every <strong>30 s</strong> while any session is open, one per <strong>5 min</strong> on a closed tape (<code>BULLBEAR_PUBLISH_SEC</code>, <code>BULLBEAR_CLOSED_INTERVAL_MIN</code>, <code>bullbear_due</code>); the sector and industry recompute once an hour in the regular session, at <strong>:38</strong> past it (<code>SECTORS_MINUTE</code>, <code>sectors_due</code>: about 80 chains, kept off the top of the hour); <strong>momentum cascade once nightly at 16:20</strong> (<code>momentum_due</code>, <code>[slots.momentum]</code>); rotation at startup / on demand.</td>
 </tr>
 <tr>
 <td>options_svc</td>
-<td>Loop tick <strong>30 s</strong> (<code>POLL_INTERVAL_SEC</code>), landing on second <strong>15</strong> of the minute and 30 seconds after it (<code>collection.start_sec</code> in <code>config/marketdata.toml</code>, 0 to 29), so the one-minute collection starts on that second whatever second the service was restarted on; on the 5-minute marks (:00, :05, :10 ...) the first tick is at second <strong>20</strong> instead (<code>collection.mark_start_sec</code>, <code>mark_every_min</code> 5; 0 turns it off), past the first twenty seconds in which Schwab refuses most requests. A watchlist-only symbol whose chain Schwab still refuses after the proxy's one retry is carried from the proxy's stored copy (<code>collection.refused_carry</code>); a core symbol loses that minute. Auto-scan 15-min slots, 08:00–15:15 (<code>autoscan_due</code>); <strong>GEX collection every 1 min</strong>, 08:00–15:20 (<code>_GEX_INTERVAL_MIN</code>, mirroring <code>gex_collector.POLL_INTERVAL_MIN</code>); term structure every <strong>5 min</strong> (<code>TERM_POLL_INTERVAL_MIN</code>); <strong>captured-signal</strong> management every <strong>5 min</strong> (<code>_CAPTURED_MANAGE_INTERVAL_MIN</code>); <strong>manual</strong> paper entry+manage <strong>hourly at the top of the hour, 09:00–14:00</strong> (<code>_PAPER_HOURS</code>, <code>_PAPER_GRACE_MIN</code> = 20); paper <strong>expiry settlement at 15:05</strong> — a settle-only pass over the Account and the Ledger, and over the posted trade ideas' Ledger rows (<code>paper_settle_due</code>, <code>[slots.paper_settle]</code>, grace 120 min); the <strong>trade ideas' Ledger rows</strong> are marked every <strong>5 min</strong> (<code>idea_marks_due</code>, <code>[idea_trades] mark_interval_min</code>) inside 08:30–15:00 CT at minutes clear of the proxy's busy ones (the scan burst follows <code>[windows.scan] offset_min</code>), one slot at most per interval — see <em>Trade ideas in the Paper Ledger</em>; header + GEX status each tick in market hours, throttled to one per <strong>5 min</strong> off-hours (<code>periodic_refresh_due</code>, skip-unchanged); <strong>Opening Scalp</strong> morning call at <strong>08:36</strong> (<code>scalp_call_due</code>, <code>[slots.scalp]</code>, grace 20 min), a new 15-minute Opening Scalp call at each of <strong>08:51, 09:06 ... 13:51</strong> (<code>scalp_intraday_due</code>, <code>[intraday]</code>, grace 5 min) and, at <strong>16:20</strong>, a nightly pass of bar top-up, both study rebuilds, both gradings, the scorecard republish and Model Health (<code>scalp_bars_due</code>, <code>[slots.scalp_bars]</code>, grace 120 min) and, on <strong>Saturday at 08:00</strong>, the weekly refit of the chance-of-target weights (<code>scalp_prob_due</code>, <code>[slots.scalp_prob]</code>, grace 180 min) — see <em>Opening Scalp</em>.</td>
+<td>Loop tick <strong>30 s</strong> (<code>POLL_INTERVAL_SEC</code>), landing on second <strong>15</strong> of the minute and 30 seconds after it (<code>collection.start_sec</code> in <code>config/marketdata.toml</code>, 0 to 29), so the one-minute collection starts on that second whatever second the service was restarted on; on the 5-minute marks (:00, :05, :10 ...) the first tick is at second <strong>20</strong> instead (<code>collection.mark_start_sec</code>, <code>mark_every_min</code> 5; 0 turns it off), past the first twenty seconds in which Schwab refuses most requests. A watchlist-only symbol whose chain Schwab still refuses after the proxy's one retry is carried from the proxy's stored copy (<code>collection.refused_carry</code>); a core symbol loses that minute. Auto-scan 15-min slots, 08:00–15:15 (<code>autoscan_due</code>); <strong>GEX collection every 1 min</strong>, 08:00–15:20 (<code>_GEX_INTERVAL_MIN</code>, mirroring <code>gex_collector.POLL_INTERVAL_MIN</code>); term structure every <strong>5 min</strong> (<code>TERM_POLL_INTERVAL_MIN</code>); <strong>captured-signal</strong> management every <strong>5 min</strong> (<code>_CAPTURED_MANAGE_INTERVAL_MIN</code>); <strong>manual</strong> paper entry+manage <strong>hourly at the top of the hour, 09:00–14:00</strong> (<code>_PAPER_HOURS</code>, <code>_PAPER_GRACE_MIN</code> = 20); paper <strong>expiry settlement at 15:05</strong> — a settle-only pass over the Account and the Ledger, and over the posted trade ideas' Ledger rows (<code>paper_settle_due</code>, <code>[slots.paper_settle]</code>, grace 120 min); the <strong>trade ideas' Ledger rows</strong> are marked every <strong>5 min</strong> (<code>idea_marks_due</code>, <code>[idea_trades] mark_interval_min</code>) inside 08:30–15:00 CT at minutes clear of the proxy's busy ones (the scan burst follows <code>[windows.scan] offset_min</code>), one slot at most per interval — see <em>Trade ideas in the Paper Ledger</em>; header + GEX status each tick in market hours, throttled to one per <strong>5 min</strong> off-hours (<code>periodic_refresh_due</code>, skip-unchanged); <strong>Opening Scalp</strong> morning call at <strong>08:36</strong> (<code>scalp_call_due</code>, <code>[slots.scalp]</code>, grace 20 min), a new 15-minute Opening Scalp call at each of <strong>08:51, 09:06 ... 13:51</strong> (<code>scalp_intraday_due</code>, <code>[intraday]</code>, grace 5 min) and, at <strong>16:20</strong>, a nightly pass of bar top-up, both study rebuilds, both gradings, the scorecard republish and Model Health (<code>scalp_bars_due</code>, <code>[slots.scalp_bars]</code>, grace 120 min) and, on <strong>Saturday at 08:00</strong>, the weekly refit of the chance-of-target weights (<code>scalp_prob_due</code>, <code>[slots.scalp_prob]</code>, grace 180 min) — see <em>Opening Scalp</em>. Also on this loop, each a slot in <code>config/sessions.toml</code>: the <strong>/ES and /NQ gamma poll</strong> while <code>config/feeds.toml [futures] gamma</code> is not <code>off</code> and Globex is open, every <code>day_interval_min</code> from <code>night_end</code> to the 16:00 halt and every <code>night_interval_min</code> at night (<code>futures_gex_due</code>); the <strong>tracked rows'</strong> marks every <strong>15 min</strong> at 10 past (<code>tracked_manage_due</code>, <code>config/trade_mgmt.toml</code> <code>mark_interval_min</code> / <code>mark_offset_min</code>); the scheduled <strong>Analyze</strong> briefings at <strong>08:00, 08:48, 11:30 and 15:15</strong> (<code>[slots.analyze]</code>) and the <strong>action alerts</strong> at <strong>10:00, 13:00 and 15:00</strong> (<code>[slots.action_alert]</code>); the <strong>Income Window</strong> scan at <strong>08:52</strong> (<code>[slots.income]</code>); the public Strategy Finder's warm scan at <strong>09:08</strong> (<code>[slots.finder_public]</code>); the <strong>Market Snapshot</strong> on each <strong>:00 and :30</strong> from 08:30 to 15:00 (<code>[windows.market_snapshot]</code>, grace 10 min); the <strong>trade idea</strong> at <strong>08:40, 09:10, 09:40, 10:10, 10:40, 11:10, 11:40, 12:40, 13:40 and 14:40</strong> (<code>[slots.trade_idea]</code>, grace 10 min), followed by the vetted idea; the <strong>daily condor</strong> at <strong>08:45</strong> (<code>[slots.daily_condor]</code>); the shadow ideas after each scan that published; and the <strong>score calibration</strong> at <strong>16:30</strong> (<code>[slots.calibration]</code>). The Ledger's <strong>live marks</strong> are not on the loop: two threads of their own price every open row every <strong>3 s</strong> in the regular session (<code>config/paper.toml [live_marks] interval_sec</code>) — see <em>The profit trail</em>.</td>
 </tr>
 <tr>
 <td>portfolio_svc</td>
@@ -9283,7 +9582,7 @@ the source; this table is a summary of them.</p>
 </tr>
 <tr>
 <td>trade_svc</td>
-<td>Analysis on demand. One scheduled job: the watchlist <strong>dividend pull</strong>, once a trading day at or after <strong>06:40 CT</strong> (<code>[calendar.dividends] refresh_at</code> in <code>config/news.toml</code>); the loop wakes every <strong>60 s</strong> and retries a failed pull after <strong>15 min</strong>.</td>
+<td>Analysis on demand. Three scheduled jobs, each once a trading day: the <strong>earnings calendar</strong> pull at or after <strong>06:25 CT</strong> (<code>[calendar.earnings] refresh_at</code> in <code>config/news.toml</code>; a pull that stored nothing is retried after <code>retry_min</code>, 240), the <strong>dividend pull</strong> for the watchlist and the stocks under the open option trades at or after <strong>06:40 CT</strong> (<code>[calendar.dividends] refresh_at</code>; a failed pull is retried after <strong>15 min</strong>), and the <strong>Rank Board</strong> rebuild, then the model book, at or after <strong>07:10 CT</strong> (<code>config/swing_model.toml [board] rebuild_at</code>, retry 30 min). The loop wakes every <strong>60 s</strong> (<code>TICK_S</code>).</td>
 </tr>
 <tr>
 <td>market_svc</td>
@@ -9429,7 +9728,7 @@ twice baseline.</p>
 </tr>
 <tr>
 <td>Wait before <strong>QUEUED</strong></td>
-<td><strong>30 s</strong> — the overlay drops and the chip reads QUEUED; the request stays on the stream and the poll picks up the answer. <code>cmd:options</code> has one consumer, so a look-up can sit behind a 26–40 s whole-chain Strategy Finder scan</td>
+<td><strong>30 s</strong> — the overlay drops and the chip reads QUEUED; the request stays on the stream and the poll picks up the answer. A look-up runs on <code>cmd:options</code>' slow lane (<code>handlers.SLOW_LANE</code>), which runs one command at a time, so it can sit behind a 26–40 s whole-chain Strategy Finder scan</td>
 <td><code>overlay.LOAD_TIMEOUT_SEC</code></td>
 </tr>
 </tbody>
@@ -9473,7 +9772,7 @@ both have a silent failure mode behind them.</p>
 </tr>
 <tr>
 <td>Synthesis bound</td>
-<td><strong>20 s</strong> whole-call timeout; measured <strong>~0.9–2.4 s</strong> on a cache miss, <strong>~110 µs</strong> on a hit, ~22–28 KB a clip</td>
+<td><strong>20 s</strong> whole-call timeout for the prewarm, <strong>3 s</strong> for a clip the Desk's own poll is waiting on (<code>LIVE_SYNTH_TIMEOUT_SEC</code>); measured <strong>~0.9–2.4 s</strong> on a cache miss, <strong>~110 µs</strong> on a hit, ~22–28 KB a clip</td>
 <td><code>voice.py:SYNTH_TIMEOUT_SEC</code></td>
 </tr>
 <tr>

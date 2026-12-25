@@ -336,7 +336,7 @@ STRATEGY = MenuSection(
                   "Help with a trade that has gone against you.",
                   ("Enter the trade - the symbol, its strikes and expiration - and "
                    "the page ranks ways to repair it: roll it to a later date, "
-                   "widen it, or close it.",
+                   "narrow it, or close it.",
                    "Each choice shows what it costs and the risk you would be left "
                    "with.")),
         PageGuide("/options/scalp",

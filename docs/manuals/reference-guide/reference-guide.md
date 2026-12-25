@@ -888,7 +888,7 @@ level on this page. Above it, expect mean-reversion; below it, expect momentum.
 | Service | `options_svc` (:8211) |
 | Cache keys | `cache:options:gamma`, `:gamma_symbols`, `:net_premium`, `:gamma_analyze*`, `:gamma_briefings` |
 | Collection | One snapshot **every minute**, 08:00–15:20 CT on trading days, across ~45 watchlist symbols |
-| Page refresh | Every 2 minutes; the symbol dropdown refreshes on change |
+| Page refresh | With each collected minute (the page checks for a new one every 2 seconds); the symbol dropdown refreshes on change |
 | Storage | `gex_history.db` — five series per symbol per minute (gamma, charm, delta, vanna, premium) |
 | Off-hours | The **last available session** stays on screen 24/7. Friday's chart holds all weekend. |
 

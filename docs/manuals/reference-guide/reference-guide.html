@@ -71,7 +71,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 <div class="titleblock">
   <div class="lockup"><svg class="mark" viewBox="0 0 64 64" width="34" height="34" aria-hidden="true"><rect x="5" y="30.75" width="54" height="2.5" rx="1.25" fill="#5d5294"/><path d="M20 11 L32 23 L44 11" fill="none" stroke="#5d5294" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 53 L32 41 L44 53" fill="none" stroke="#5d5294" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="word">NeuralStrike</span></div>
   <h1>Reference Guide</h1>
-  <div class="meta">NeuralStrike · Generated 2026-12-24</div>
+  <div class="meta">NeuralStrike · Generated 2026-12-25</div>
 </div>
 <div class="toc"><span class="toctitle">Contents</span><ul>
 <li><a href="#the-app-in-one-page">The app in one page</a><ul>
@@ -82,6 +82,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 <li><a href="#markets-what-is-the-market-doing">MARKETS — what is the market doing?</a></li>
 <li><a href="#strategy-what-should-i-trade">STRATEGY — what should I trade?</a></li>
 <li><a href="#account-what-do-i-own-and-how-did-i-do">ACCOUNT — what do I own, and how did I do?</a></li>
+<li><a href="#help-how-do-i-use-this">HELP — how do I use this?</a></li>
 </ul>
 </li>
 <li><a href="#a-trading-day-page-by-page">A trading day, page by page</a></li>
@@ -484,13 +485,18 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 <h1 id="the-app-in-one-page">The app in one page</h1>
 <p>Read this section first. Everything after it is detail.</p>
 <h2 id="what-this-app-is">What this app is</h2>
-<p>This is a <strong>local options-trading workbench</strong>. It runs on your own computer, talks to
+<p>This is a <strong>single-user options-trading workbench</strong>. It runs on your own server, talks to
 your Charles Schwab account through a small gateway program, and puts everything you
 need to make an options decision on one screen — market conditions, trade candidates,
-pricing models, a practice account, and your real holdings.</p>
-<p>It does not place real orders. Every trade the app opens is <strong>paper</strong> — a simulated
-position priced against real market data. The only real money on screen is your Schwab
-portfolio, which is read-only.</p>
+pricing models, a practice account, and your real holdings. You open it in a browser
+at <code>https://app.neuralstrike.co</code>, behind a password and an authenticator code; a
+second, read-only copy of most screens is public at <code>https://live.neuralstrike.co</code>.</p>
+<p>As shipped it places no real orders. Every trade the app opens by itself is <strong>paper</strong> —
+a simulated position priced against real market data — and your Schwab portfolio is
+read-only. The one exception is the <strong>order ticket</strong> (<strong>Send Live Order</strong> on a trade's
+detail panel): once you switch live orders on, by hand, on the server, it sends that one
+trade to Schwab after Schwab has previewed it, behind your authenticator code. Nothing
+else in the app can place an order, and it can cancel only an order it sent itself.</p>
 <h2 id="the-one-idea-behind-it">The one idea behind it</h2>
 <p>Most retail options tools show you <em>prices</em>. This app is built around a different
 question: <strong>who has to trade next, and why?</strong></p>
@@ -509,7 +515,7 @@ predictable, and visible in the options chain if you measure it.</p>
 <p>If you only ever learn one concept from this guide, make it dealer gamma — it is
 explained in plain language under <a href="#dealer-positioning">Dealer Positioning</a>.</p>
 <h2 id="how-the-app-is-put-together">How the app is put together</h2>
-<p>Three layers, running as separate programs on your machine:</p>
+<p>Three layers, running as separate programs on your server:</p>
 <table>
 <thead>
 <tr>
@@ -537,14 +543,25 @@ explained in plain language under <a href="#dealer-positioning">Dealer Positioni
 </tbody>
 </table>
 <p>Between them sits a small in-memory database (Redis).
-Services write their results into it; the web app reads them and repaints.</p>
+Services write their results into it; the web app reads them and repaints. The
+public live screens are a second copy of the web app, on port 8501, which can
+only read: it holds no login and nothing a visitor does there reaches your app.
+They start in that order — Redis, the gateway, the services, the web app — as
+<code>systemd</code> units behind one target, and start again by themselves when the server
+boots.</p>
 <p>The practical consequence: <strong>a page showing stale or missing data is almost always a
 service problem, not a page problem.</strong> <a href="#system-status">System Status</a> tells you which
 one. Refreshing your browser will not help; restarting the service will.</p>
 <h2 id="the-three-questions-the-menu-answers">The three questions the menu answers</h2>
-<p>The left menu is grouped into three captioned sections. Each answers one question.
-Above them sit the two entry points, with no caption: <strong>Desk</strong> (<em>what is happening
-right now?</em>) and <strong>Symbol</strong> (<em>tell me everything about this one ticker</em>).</p>
+<p>The left menu is grouped into captioned sections. Three of them each answer one
+question; the fourth, <strong>HELP</strong>, holds <a href="#how-to-use-this-app">How to Use This App</a>.
+Above them sit the three entry points, with no caption: <strong>Desk</strong> (<em>what is happening
+right now?</em>), <strong>Macro Board</strong> (<em>what is the whole market doing?</em>) and <strong>Symbol</strong>
+(<em>tell me everything about this one ticker</em>).</p>
+<p>Each screen has one name, and the menu, the page header, the browser tab and the
+public site all use it (the public Rescue form, <em>Rescue my Sh*tty trade</em>, is the
+one exception). On a phone (a window narrower than 960 pixels) the menu
+is hidden: tap the logo to slide it out.</p>
 <h3 id="markets-what-is-the-market-doing">MARKETS — <em>what is the market doing?</em></h3>
 <table>
 <thead>
@@ -571,12 +588,20 @@ right now?</em>) and <strong>Symbol</strong> (<em>tell me everything about this 
 <td>You want to see the unusual option activity the app flagged today.</td>
 </tr>
 <tr>
-<td><strong>Market News</strong></td>
+<td><strong>Market News</strong> ▸ Headlines</td>
 <td>You want today's headlines, SEC filings and insider buys, tagged by ticker.</td>
+</tr>
+<tr>
+<td>▸ X Feed</td>
+<td>You want the posts of the market accounts you watch on X, in one list.</td>
 </tr>
 <tr>
 <td><strong>Trend &amp; Sentiment</strong> ▸ Sentiment</td>
 <td>You want one number for market mood, plus what <em>character</em> the tape has.</td>
+</tr>
+<tr>
+<td>▸ Bull / Bear Map</td>
+<td>You want to see which sectors, industries and stocks are rising or falling, and leading or lagging.</td>
 </tr>
 <tr>
 <td>▸ Sector &amp; Industry</td>
@@ -614,36 +639,60 @@ right now?</em>) and <strong>Symbol</strong> (<em>tell me everything about this 
 <td>You want to know how that trade behaves as price, time and volatility change.</td>
 </tr>
 <tr>
-<td><strong>Options</strong> ▸ Option Signals</td>
-<td>You want today's ranked credit-spread and directional candidates.</td>
-</tr>
-<tr>
 <td>▸ Expected Move</td>
 <td>You want to see whether your strikes sit outside the market's expected range.</td>
 </tr>
 <tr>
+<td><strong>Options</strong> ▸ Option Signals</td>
+<td>You want today's ranked credit-spread and directional candidates.</td>
+</tr>
+<tr>
+<td>▸ Income Window</td>
+<td>You want the morning's ranked income trades, 30 to 45 days out.</td>
+</tr>
+<tr>
 <td>▸ Captured Signals</td>
-<td>You want to follow signals you bookmarked and see if they worked.</td>
+<td>You want to follow the signals the app recorded and see if they worked.</td>
 </tr>
 <tr>
 <td>▸ Paper Ledger</td>
-<td>You want your own hand-kept practice trades.</td>
+<td>You want your own hand-kept practice trades, and the posted trade ideas the app tracks there.</td>
 </tr>
 <tr>
 <td>▸ Paper Account</td>
 <td>You want the automated practice engine's account.</td>
 </tr>
 <tr>
+<td>▸ Shares</td>
+<td>You want the stock the practice account holds after an assignment.</td>
+</tr>
+<tr>
 <td>▸ Rescue</td>
 <td>You have a credit spread going wrong and want ranked repair options.</td>
+</tr>
+<tr>
+<td><strong>Opening Scalp</strong></td>
+<td>You want the 08:36 read of the open, and the 15-minute reads after it, for SPX, SPY, QQQ, /ES and /NQ.</td>
 </tr>
 <tr>
 <td><strong>Strategy Finder</strong></td>
 <td>You have one symbol and want the best structure for it.</td>
 </tr>
 <tr>
-<td><strong>Trade Analyzer</strong></td>
-<td>You want a Buy/Hold/Sell read on one stock, or a ranked shortlist to pick one from.</td>
+<td><strong>Trade Analyzer</strong> ▸ Overview</td>
+<td>You want a read on one stock over the next weeks and the longer term.</td>
+</tr>
+<tr>
+<td>▸ Evidence</td>
+<td>You want to know why that read says what it says, and how often it has been right.</td>
+</tr>
+<tr>
+<td>▸ Rank Board</td>
+<td>You want a ranked shortlist to pick a stock from.</td>
+</tr>
+<tr>
+<td>▸ Trade Plan</td>
+<td>You want the read as a plan: structure, entry, stop, target and time stop.</td>
 </tr>
 </tbody>
 </table>
@@ -670,8 +719,31 @@ right now?</em>) and <strong>Symbol</strong> (<em>tell me everything about this 
 <td>You want to put an entry on the public site's Blog, or take one off.</td>
 </tr>
 <tr>
+<td>▸ Social Cards</td>
+<td>You want the picture card of a blog entry or a posted trade idea, to share it.</td>
+</tr>
+<tr>
+<td>▸ Model Health</td>
+<td>You want to know whether the chances the app states have matched what happened.</td>
+</tr>
+<tr>
 <td>▸ User Manuals</td>
 <td>You want this guide and the other four.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="help-how-do-i-use-this">HELP — <em>how do I use this?</em></h3>
+<table>
+<thead>
+<tr>
+<th>Page</th>
+<th>Reach for it when…</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>How to Use This App</strong></td>
+<td>You are new to the app, or showing it to someone who is: a plain-English tour of every page, with a narrated tour of each.</td>
 </tr>
 </tbody>
 </table>
@@ -690,9 +762,10 @@ Positioning</strong> on <code>SPX</code> or <code>SPY</code>: note the gamma fli
 because those are the levels price will interact with all day. The app has already run
 a <strong>premarket Claude briefing</strong> you can open from the <strong>Briefings</strong> dropdown.</p>
 <p><strong>At the open (08:30–09:00 CT).</strong>
-The first fifteen minutes are deliberately skipped by the automated trader, and you
-should treat them the same way — opening prints distort every measure on these screens.
-Watch <strong>Flow Alerts</strong> for early unusual activity.</p>
+The paper engine does nothing before its first hourly cycle at 09:00, and you should
+treat the first minutes the same way — opening prints distort every measure on these
+screens. <strong>Opening Scalp</strong> gives its read of the open at 08:36, and a fresh one every
+15 minutes from 08:51. Watch <strong>Flow Alerts</strong> for early unusual activity.</p>
 <p><strong>Finding a trade (09:00 CT onward).</strong>
 <strong>Option Signals</strong> auto-scans every 15 minutes and ranks candidates 0–100. Or start
 from <strong>Opportunity Board</strong>, pick the hottest symbol, and run <strong>Strategy Finder</strong> on it
@@ -701,7 +774,9 @@ risk and breakeven, <strong>Simulator</strong> to see how it behaves, and <stron
 your short strike sits outside the expected range.</p>
 <p><strong>Committing.</strong>
 Send it to <strong>Paper Ledger</strong> (your own book) or let the engine work in <strong>Paper Account</strong>.
-<strong>Captured Signals</strong> tracks anything you bookmark without committing to it.</p>
+<strong>Captured Signals</strong> follows the signals the app recorded, whether or not you took them.
+With live orders switched on, <strong>Send Live Order</strong> on the trade's detail panel opens the
+order ticket for a real order instead.</p>
 <p><strong>Managing.</strong>
 <strong>Rescue</strong> flags credit spreads that have gone against you and ranks the repairs.</p>
 <p><strong>After the close.</strong>
@@ -731,7 +806,10 @@ Send it to <strong>Paper Ledger</strong> (your own book) or let the engine work 
 <h2 id="conventions-used-throughout-this-guide">Conventions used throughout this guide</h2>
 <ul>
 <li><strong>All times are US Central (CT)</strong> unless stated. The regular session is
-  08:30–15:00 CT (09:30–16:00 ET).</li>
+  08:30–15:00 CT (09:30–16:00 ET); on a half day it closes at 12:00 CT.</li>
+<li><strong>Index symbols are shown without Schwab's <code>$</code></strong> — SPX, NDX, VIX — and typed
+  the same way. A future keeps its slash: /ES, /NQ.</li>
+<li><strong>Prices, strikes, ratios, percentages and dollar totals print two decimals.</strong></li>
 <li><strong>DTE</strong> means days to expiration. <strong>0-DTE</strong> as a <em>term</em> means expiring today; the
   Option Signals' <strong>0-DTE tab</strong> is a wider bucket covering <strong>0–4 DTE</strong>, so check the
   Expiry column rather than assuming same-day.</li>
@@ -752,13 +830,13 @@ Send it to <strong>Paper Ledger</strong> (your own book) or let the engine work 
 </ul>
 <hr />
 <h2 id="desk">Desk</h2>
-<p><em>Menu: pinned at the top of the rail · Route <code>/desk</code> — also the app's home page,
-so plain <code>http://127.0.0.1:8500</code> lands here</em></p>
+<p><em>Menu: pinned at the top of the rail, above Macro Board and Symbol · Route <code>/desk</code> —
+also the app's home page, so plain <code>http://127.0.0.1:8500</code> lands here</em></p>
 <h3 id="what-it-is">What it is</h3>
 <p>One screen that answers, in order down the page, the four questions a trading
 session actually opens with:</p>
 <ol>
-<li><strong>What is the market doing?</strong> — the top strip</li>
+<li><strong>What is the market doing?</strong> — the top strip and the Bull / Bear Map strip</li>
 <li><strong>Where is the structure?</strong> — Dealer Positioning</li>
 <li><strong>What should I act on?</strong> — the Opportunity Board and Flow Alerts</li>
 <li><strong>What is being said?</strong> — Headlines</li>
@@ -880,10 +958,22 @@ never show or explain one reading two different ways.</p>
 <p>Note the strip shows <em>no price at all</em>, and that is deliberate. SPX and QQQ appear
 in Dealer Positioning immediately below with more context, and the two panels read
 from different caches with independent update counters — so showing both could
-display two different prices for one symbol on one screen. VIX used to be the one
-exception (it is excluded from the dealer-row universe and cannot appear below); it
-was replaced by Bias and Signal on 2026-08-24.</p>
-<p><strong>Dealer Positioning.</strong> One row each for <strong>SPX, SPY, QQQ, NDX</strong>: price and day
+display two different prices for one symbol on one screen.</p>
+<p><strong>The Bull / Bear Map strip.</strong> Between the top strip and the panels: one chip for
+each of the eleven sectors, under a count line such as <em>4 of 11 sectors rising and
+leading today</em>. Every chip shows two time frames at once. Its <strong>colour, and its
+place in the row, are today's move</strong>, the best sector first; the <strong>thin line down
+its left edge is the last three months</strong>. The two often disagree, and that is the
+useful part: a sector that has led all quarter but is red today is being sold into,
+and one that has lagged all quarter but is green today is where money went this
+morning. The line under the count says what the strip is sorted by. Before the
+open and at weekends there is no session move to read, so every chip falls back to
+the three-month view and the strip says so; a colour seen then is not a statement
+about today. Chips change places only when a move is big enough to matter. Click
+one to open the <a href="#bull-bear-map">Bull / Bear Map</a>, which always shows the
+three-month view.</p>
+<p><strong>Dealer Positioning.</strong> One row each for <strong>SPX, SPY, NDX, QQQ</strong> (each index beside
+its fund): price and day
 change, the <strong>gamma flip</strong> with the signed distance to it, the <strong>call and put
 walls</strong>, net gamma exposure, and a regime chip. The small bar shows where price
 sits <em>between the two walls</em>.
@@ -898,15 +988,18 @@ from price-versus-flip and nothing else. Net gamma exposure is shown beside it a
 magnitude only. The two can legitimately disagree, and when they do that is real
 information — but the screen will never print two conflicting regime claims in one
 row. See <em>Dealer Positioning</em> below for what these levels mean.</p>
-<p><strong>Opportunity Board.</strong> The six hottest names, each with a one-line reason, its
-at-the-money implied volatility <strong>and whether that is rising or falling</strong>, signal
-strength, put/call ratio, net premium, and a setup tag when one is active.</p>
+<p><strong>Opportunity Board.</strong> The six hottest names, each with its score, a one-line reason,
+its at-the-money implied volatility <strong>and whether that is rising or falling</strong>, net
+premium, put/call ratio, its Buy / Neutral / Sell signal, and a setup tag when one is
+active. The <strong>Buy / Neutral / Sell</strong> counts in the panel's head are the Opportunity
+Board page's own, so they cover the whole watchlist and not only the six rows under
+them.</p>
 <p>There is no "edge" column. Edge normally means implied volatility minus <em>realized</em>
-volatility, and this app has no realized-volatility series — so the column would be
-decoration. Implied volatility's <strong>direction</strong> is published instead, and it is the
+volatility, and the board's rows carry no realized-volatility series — so the column
+would be decoration. Implied volatility's <strong>direction</strong> is published instead, and it is the
 more useful half: it is what separates a volatility-crush setup from a
 negative-gamma cascade.</p>
-<p><strong>Live Flow Alerts.</strong> The nine newest unusual-options events, one line each: time,
+<p><strong>Flow alerts.</strong> The nine newest unusual-options events, one line each: time,
 symbol, alert type, what traded, size, and how unusual it was. It is the top of the
 <strong>By time</strong> list on <a href="#flow-alerts">Flow Alerts</a>.</p>
 <p>The alert itself says <strong>call or put</strong>, never <em>bought</em> or <em>sold</em>. Schwab publishes no
@@ -919,7 +1012,7 @@ share of that contract's volume that was bought (white) or sold (grey). The empt
 is <strong>unknown</strong> (the service's word for it is <em>unlabelled</em>) and is always
 left showing, so the estimate never looks better measured than it was. See <a href="#flow-alerts">Flow Alerts</a> for how it is made and how far to trust
 it.</p>
-<p><strong>Headlines.</strong> The fourth panel, beside Live Flow Alerts: the nine newest items from
+<p><strong>Headlines.</strong> The fourth panel, beside Flow alerts: the nine newest items from
 <a href="#market-news">Market News</a>, one line each — the time in Central, the feed, and the
 headline, which opens the article itself in a new tab (so the row is not a
 click-through the way the other panels' rows are). <strong>All headlines →</strong> opens Market
@@ -979,12 +1072,12 @@ human voice and the row glows cyan for ten seconds. Tickers are always spelled
 letter by letter rather than read as words, which is squawk-box convention and also
 the only rule that survives an unbounded symbol list: "SPY" read aloud as <em>spy</em> is
 actively misleading.</p>
-<p><strong>Two of the four flow detectors name a contract, and the announcement says it.</strong>
-Unusual activity and large delta are about one option, so the sentence carries its
-expiry, strike and side: <em>"N D X. Unusual activity, 0-D T E 7 15 Put."</em> A crossover
-is a fact about a symbol's whole premium tape and a gamma flip about the whole
+<p><strong>Two kinds of alert name a contract, and the announcement says it.</strong>
+<strong>Unusual volume</strong> and <strong>Outsized bet</strong> are about one option, so the sentence carries its
+expiry, strike and side: <em>"N D X. Unusual volume, 0-D T E 7 15 Put."</em> A <strong>Premium shift</strong>
+is a fact about a symbol's whole premium tape and a <strong>Hedging flip</strong> about the whole
 dealer book — neither has a contract to name, so both keep the short form: <em>"S P Y.
-Crossover alert, calls over."</em></p>
+Premium shift alert, calls over."</em></p>
 <p>Numbers are spoken the way a trader hears them, not the way a computer reads them:
 leading digits one at a time and the last two as a pair, so 715 is <em>"seven
 fifteen"</em>, 21500 is <em>"two one five hundred"</em> and 207.5 is <em>"two oh seven point
@@ -1000,7 +1093,7 @@ that.</p>
 <p>Three more rules are worth knowing, because each is a decision rather than an
 accident:</p>
 <ul>
-<li><strong>All four flow detectors speak, large-delta included</strong> — even though the scanner
+<li><strong>All four of those kinds speak, Outsized bet included</strong> — even though the scanner
   chime deliberately ignores that one. The reason the chime ignores it is that a
   <em>chime</em> carrying no information is noise at that detector's frequency. An
   announcement that names the ticker and the contract is not: if it does not concern
@@ -1019,7 +1112,7 @@ accident:</p>
 </li>
 </ul>
 <p>Everything about it is switchable under <em>Settings → Spoken alerts (Desk)</em> —
-including <strong>one switch per section</strong> (Opportunity Board, Live Flow Alerts)
+including <strong>one switch per section</strong> (Opportunity Board, Flow Alerts)
 under the main one. A section switched off still glows; only its
 sentence is dropped. It obeys the <strong>same</strong> market-hours restriction as the scanner
 chime — there is deliberately no second switch to fall out of step with the first.</p>
@@ -1048,7 +1141,7 @@ chime — there is deliberately no second switch to fall out of step with the fi
 <code>/market</code> — a page of its own since 5 December 2026 (it was the first Trend &amp;
 Sentiment tab)</em></p>
 <h3 id="what-it-is_1">What it is</h3>
-<p>A live wall of roughly 48 macro instruments, grouped into framed panels. It is the
+<p>A live wall of about 80 macro instruments, grouped into fourteen framed panels. It is the
 app's widest lens — the tape everything else happens inside.</p>
 <h3 id="where-the-data-comes-from">Where the data comes from</h3>
 <table>
@@ -1181,8 +1274,10 @@ especially over 52 weeks, is a broad uptrend; lows outnumbering highs is a broad
 decline under whatever the indexes say. Stocks under $5 are left out because nearly
 all new lows are penny stocks (on 2026-11-27, 85 stocks at a 52-week low across all
 prices, 12 at $5 and up). The counts come from
-TradingView's screener every minute while the market is open and once just after
-the close; 13 weeks is its 3-month window and 4 weeks its 1-month window. From an
+TradingView's screener, which runs 15 minutes behind the market: every minute from
+08:45 CT (15 minutes after the open) until 15 minutes after the close, and once
+more just after that. Until 08:45 the board still shows the last session's counts,
+greyed. 13 weeks is its 3-month window and 4 weeks its 1-month window. From an
 earlier session they are greyed and marked <em>as of the close</em>; when the refreshes stop
 during the session (TradingView not answering) they are greyed and marked with the
 time of the last good count, <em>as of 10:00 CT</em>.</p>
@@ -1397,7 +1492,7 @@ the ticker, not that nothing happened. Headlines open the article in a new tab.<
 <tbody>
 <tr>
 <td>Views</td>
-<td><code>options:matrix</code>, <code>options:scan_funnel</code>, <code>options:scan_day</code>, <code>options:gex_status</code> (whether the walls are current), <code>options:flow_alerts</code>, the four paper books, <code>sentiment:regime</code>, <code>sentiment:bullbear</code>, <code>news:feed</code>, <code>news:sec</code> — one batched poll every 2 s</td>
+<td><code>options:matrix</code>, <code>options:scan_funnel</code>, <code>options:scan_day</code>, <code>options:gex_status</code> (whether the walls are current), <code>options:flow_alerts</code>, the three books (paper account, paper ledger, captured signals), <code>sentiment:regime</code>, <code>sentiment:bullbear</code>, <code>news:feed</code>, <code>news:sec</code> — one batched poll every 2 s</td>
 </tr>
 <tr>
 <td>On-demand</td>
@@ -1484,7 +1579,7 @@ Opportunity Board refreshes every minute, a look-up is a snapshot.</p>
 <a href="#flow-alerts">Flow Alerts</a></p>
 <hr />
 <h1 id="markets">MARKETS</h1>
-<p>The four entries in this section answer <em>what is the market doing right now</em>. Nothing
+<p>The six entries in this section answer <em>what is the market doing right now</em>. Nothing
 here proposes a trade; it establishes the conditions a trade would be taken in.</p>
 <h2 id="dealer-positioning">Dealer Positioning</h2>
 <p><em>Menu: MARKETS → Dealer Positioning · Route <code>/options/gamma</code></em></p>
@@ -1539,7 +1634,7 @@ will not match another service's, and the <em>shape</em> is what you should read
 </tr>
 <tr>
 <td>Page refresh</td>
-<td>Every 2 minutes; the symbol dropdown refreshes on change</td>
+<td>With each collected minute (the page checks for a new one every 2 seconds); the symbol dropdown refreshes on change</td>
 </tr>
 <tr>
 <td>Storage</td>
@@ -1590,14 +1685,14 @@ will not match another service's, and the <em>shape</em> is what you should read
 old <code>/options/gamma?tab=flow</code> address opens that page on the same tab.</p>
 <p><strong>On the public site</strong> (<code>live.neuralstrike.co/gamma</code>) the same page offers the same
 four views.</p>
-<p><strong>Bars (top chart).</strong> Net exposure at each strike, ±20 strikes around the current
+<p><strong>Bars (the left panel).</strong> Net exposure at each strike, ±20 strikes around the current
 price. The window is fixed so bar width stays constant all day. Call-heavy bars
 are drawn in the Call colour and put-heavy ones in the Put colour (purple
 and maroon as shipped; Settings → Appearance → Dealer Positioning
 changes them). A tall bar is a strike where a lot of hedging
 pressure is concentrated.</p>
-<p><strong>Heat map (below).</strong> The same thing over time — strike on the vertical axis, clock on
-the horizontal. Colour intensity is the size of the exposure; near-zero fades to
+<p><strong>Heat map (the right panel, three quarters of the row).</strong> The same thing over time —
+strike on the vertical axis, lined up with the bars, and the clock on the horizontal. Colour intensity is the size of the exposure; near-zero fades to
 transparent so quiet strikes read as empty rather than as a colour. This is where you
 see pressure <em>building</em> at a level during the session.</p>
 <blockquote>
@@ -1797,9 +1892,9 @@ pressure panel. And any time you are choosing strikes.</p>
   <code>SPX</code> and <code>NDX</code>. The strikes are those within the percentage the note above the chart shows
   (5 % as shipped) of the future's price, over the next 7 days, the options are valued at 50 (/ES) or 20 (/NQ) a point, and
   the session runs 17:00 to 16:00 Central, so the page may show a session dated tomorrow
-  evening. The chain is read every minute by day and every 5 minutes overnight. The Flow,
-  Open Interest and Term panels say "Futures options carry no … here (/ES), so this panel
-  is not drawn", and there is no projected afternoon. At the 16:00-17:00 halt, over a
+  evening. The chain is read every minute by day and every 5 minutes overnight. The Flow
+  and Open Interest panels (on Net Premium &amp; Flow) say "Futures options carry no … here
+  (/ES), so this panel is not drawn", and there is no projected afternoon. At the 16:00-17:00 halt, over a
   weekend and on a holiday the page keeps the last picture it built and names its session
   in the note; while it is trading, a gap in the feed leaves the page blank rather than
   showing an older picture; if the app's cache was cleared it is blank until the future
@@ -1817,7 +1912,7 @@ pressure panel. And any time you are choosing strikes.</p>
 </ul>
 <h3 id="related-pages_2">Related pages</h3>
 <p><a href="#flow-alerts">Flow Alerts</a> (its Dealer Positioning link opens this page on the chosen symbol) ·
-<a href="#opportunity-board">Opportunity Board</a> (the GEX regime column is this page's flip,
+<a href="#opportunity-board">Opportunity Board</a> (its <strong>Vs flip</strong> column is this page's flip,
 per symbol) · <a href="#expected-move">Expected Move</a> (whether your strike is reachable at all).</p>
 <hr />
 <h2 id="net-premium-flow">Net Premium &amp; Flow</h2>
@@ -1906,7 +2001,7 @@ premium and put premium, with the gap between them filled in the colour of the s
 leads. Price has its own panel so the two can be read against each other minute by
 minute. <strong>The crossover is the read</strong>: the moment call premium overtakes put premium, or
 the reverse. That is the same event the <a href="#flow-alerts">Flow Alerts</a> page logs as a
-<em>Crossover</em>, shown here in context so you can see whether it was a decisive break or a
+<em>Premium shift</em>, shown here in context so you can see whether it was a decisive break or a
 wobble around the line. The headline says who leads and by how much, and the line under
 it says when the lead last changed hands.</p>
 <p><strong>The other elements:</strong> the figures for one minute (price, calls, puts, net, skew and
@@ -1991,8 +2086,8 @@ and the rank at which the colour scale tops out, are in <strong>Settings → Con
 Dealer Positioning heatmap → Open Interest tab</strong>.</p>
 <h3 id="related-pages_3">Related pages</h3>
 <p><a href="#dealer-positioning">Dealer Positioning</a> (the positioning these flows are read
-against) · <a href="#flow-alerts">Flow Alerts</a> (the crossovers and sweeps, logged as they
-happen).</p>
+against) · <a href="#flow-alerts">Flow Alerts</a> (the premium shifts and unusual volume, logged
+as they happen).</p>
 <hr />
 <h2 id="opportunity-board">Opportunity Board</h2>
 <p><em>Menu: MARKETS → Opportunity Board · Route <code>/options/matrix</code></em></p>
@@ -2038,29 +2133,29 @@ this board and open the two that stand out.</p>
 </thead>
 <tbody>
 <tr>
-<td><strong>Ticker</strong></td>
-<td>The symbol.</td>
+<td><strong>Symbol</strong></td>
+<td>The symbol. A small <strong>ETH</strong> badge marks one whose options trade in Cboe extended hours.</td>
 <td></td>
 </tr>
 <tr>
-<td><strong>Spot</strong></td>
+<td><strong>Price</strong></td>
 <td>Last price.</td>
 <td></td>
 </tr>
 <tr>
 <td><strong>Day %</strong></td>
-<td>Change on the session.</td>
+<td>Change since the session's open.</td>
 <td></td>
 </tr>
 <tr>
 <td><strong>Trend</strong></td>
 <td>Intraday direction arrow.</td>
-<td>▲ up, ▬ flat, ▼ down.</td>
+<td>▲▲ strongly up, ▲ up, ▬ flat, ▼ down, ▼▼ strongly down.</td>
 </tr>
 <tr>
-<td><strong>Call</strong> / <strong>Put</strong></td>
-<td>Whether call and put premium are <em>accelerating</em>.</td>
-<td>Both arrows the same way is a stronger signal than either alone.</td>
+<td><strong>Call flow</strong> / <strong>Put flow</strong></td>
+<td>Whether call and put premium are <em>accelerating</em>. These are arrows, not prices.</td>
+<td>▲ heating up, ▼ cooling off, ▬ steady. Both arrows the same way is a stronger signal than either alone.</td>
 </tr>
 <tr>
 <td><strong>P/C</strong></td>
@@ -2068,22 +2163,22 @@ this board and open the two that stand out.</p>
 <td>Below ~0.7 is call-heavy (bullish tilt); above ~1.0 is put-heavy. Extremes are often contrarian.</td>
 </tr>
 <tr>
-<td><strong>Net $M</strong></td>
+<td><strong>Net premium $M</strong></td>
 <td>Net premium in millions — call dollars minus put dollars.</td>
 <td>Large positive = money through calls. Size matters more than sign on small names.</td>
 </tr>
 <tr>
-<td><strong>GEX</strong></td>
-<td>Whether spot sits <strong>above</strong> or <strong>below</strong> the dealer gamma flip.</td>
+<td><strong>Vs flip</strong></td>
+<td>Whether the price sits <strong>above</strong> or <strong>below</strong> the dealer gamma flip.</td>
 <td><em>above</em> = expect pinning; <em>below</em> = expect momentum; <em>na</em> = not computable.</td>
 </tr>
 <tr>
-<td><strong>Sig</strong></td>
+<td><strong>Open signals</strong></td>
 <td>How many live scanner signals this symbol has.</td>
 <td></td>
 </tr>
 <tr>
-<td><strong>Flow</strong></td>
+<td><strong>Flow alerts</strong></td>
 <td>How many flow alerts fired today, not counting the hedging-flow alerts (an unvalidated model).</td>
 <td></td>
 </tr>
@@ -2093,22 +2188,22 @@ this board and open the two that stand out.</p>
 <td></td>
 </tr>
 <tr>
-<td><strong>Hot</strong></td>
-<td><strong>Hotness</strong>, the default sort. A blend of the above.</td>
+<td><strong>Score</strong></td>
+<td>How much is going on altogether (the service calls it <em>hotness</em>): a blend of the above, and the default sort.</td>
 <td>Highest first. This is a measure of <em>activity</em>, not of <em>quality</em>.</td>
 </tr>
 </tbody>
 </table>
-<p>The three tiles at the top count how many symbols are currently Buy, Neutral and Sell.</p>
+<p>The three chips at the top count how many symbols are currently Buy, Neutral and Sell.</p>
 <p><strong>Click a symbol</strong> — it carries a dotted underline — to open its <a href="#symbol">Symbol</a>
 dossier. The public copy of this board (<code>/opportunity</code> on live.neuralstrike.co) opens
 the public Symbol page, <code>/ticker?symbol=&lt;ticker&gt;</code>.</p>
 <h3 id="why-it-matters_2">Why it matters</h3>
 <p>Options activity clusters. On most days, three or four names carry the unusual flow and
-the rest are noise. This board finds them in one glance, and the <strong>Hot</strong> sort is
+the rest are noise. This board finds them in one glance, and the <strong>Score</strong> sort is
 specifically tuned to surface where something is happening rather than where a signal
 scored well.</p>
-<p><strong>Where it is weak.</strong> Hotness rewards <em>activity</em>, and activity is not edge. A name can
+<p><strong>Where it is weak.</strong> The Score rewards <em>activity</em>, and activity is not edge. A name can
 be hot because of a single large hedge that means nothing directional. Use this board
 to decide <strong>where to look</strong>, never as a trade signal on its own.</p>
 <h3 id="when-to-use-it_2">When to use it</h3>
@@ -2121,7 +2216,7 @@ credit-spread filters exclude.</p>
   last session's numbers. The header states the session it is showing.</li>
 <li><strong>P/C here is volume-based</strong>, while the Macro Board's Put/Call tile is
   cap-weighted across sectors. They are different measures and will disagree.</li>
-<li><code>na</code> in the GEX column is normal for names with thin option chains.</li>
+<li><code>na</code> in the <strong>Vs flip</strong> column is normal for names with thin option chains.</li>
 </ul>
 <h3 id="related-pages_4">Related pages</h3>
 <p><a href="#dealer-positioning">Dealer Positioning</a> · <a href="#flow-alerts">Flow Alerts</a> ·
@@ -2132,7 +2227,7 @@ credit-spread filters exclude.</p>
 <h3 id="what-it-is_6">What it is</h3>
 <p>A readable log of every unusual options event the app detected today — kept somewhere
 you can actually review it, because a toast you miss is gone. Some of these alerts
-also chime, toast or push to your phone; the big-delta and hedging-flow ones never
+also chime, toast or push to your phone; the Outsized bet and hedging-flow ones never
 chime or toast.</p>
 <h3 id="where-the-data-comes-from_5">Where the data comes from</h3>
 <table>
@@ -2292,12 +2387,13 @@ other two numbers are worth.</p>
 you already follow is worth more than a strong alert on a name you have never traded.</p>
 <h3 id="caveats-and-gotchas_4">Caveats and gotchas</h3>
 <ul>
-<li><strong>Unusual-activity rows may show a blank time</strong> if they were published before an
-  <code>options_svc</code> restart added timestamps. Crossover and gamma-flip rows always have one.</li>
-<li><code>VIX</code> is deliberately excluded from crossover detection — its premium crossovers are
-  noise.</li>
+<li><strong>Unusual volume rows may show a blank time</strong> if they were published before an
+  <code>options_svc</code> restart added timestamps. Premium shift and Hedging flip rows always
+  have one.</li>
+<li><code>VIX</code> is deliberately excluded from Premium shift detection — its premium crossovers
+  are noise.</li>
 <li>Alerts fire on 0-DTE contracts heavily. A 0-DTE alert decays in relevance within
-  minutes; check the Age column before acting.</li>
+  minutes; check the <strong>Time</strong> column before acting.</li>
 </ul>
 <h3 id="related-pages_5">Related pages</h3>
 <p><a href="#dealer-positioning">Dealer Positioning</a> · <a href="#opportunity-board">Opportunity Board</a>
@@ -2338,7 +2434,7 @@ this, and what is scheduled?"</em> without leaving the app.</p>
 </tr>
 <tr>
 <td>Refresh</td>
-<td>Headlines every <strong>5 minutes</strong> in regular hours, <strong>15</strong> off-hours, <strong>60</strong> at weekends and holidays. The calendar on its own cadence: Fed events hourly, the release schedules twice a day, IPOs every 4 hours, the values every 4 hours — and every <strong>2 minutes</strong> for up to an hour after a report is due</td>
+<td>Headlines every <strong>2 minutes</strong> in regular hours, <strong>5</strong> in the extended sessions, <strong>30</strong> at other times, weekends and holidays. The calendar on its own cadence: Fed events hourly, the release schedules twice a day, IPOs every 4 hours, the values every 4 hours — and every <strong>2 minutes</strong> for up to an hour after a report is due</td>
 </tr>
 <tr>
 <td>Retention</td>
@@ -2777,23 +2873,12 @@ and not a promise that price will rise.</p>
 <td>Bearish</td>
 <td>0.70x</td>
 </tr>
-<tr>
-<td>rate-of-change readings (3-day, 5-day, 20-day z-score) and a <strong>divergence</strong> line that</td>
-<td></td>
-<td></td>
-</tr>
-<tr>
-<td>names which two components disagree — a divergence is a low-conviction warning, not a</td>
-<td></td>
-<td></td>
-</tr>
-<tr>
-<td>signal.</td>
-<td></td>
-<td></td>
-</tr>
 </tbody>
 </table>
+<p>On the Signals card, below YESTERDAY and CHANGE, sit
+rate-of-change readings (3-day, 5-day, 20-day z-score) and a <strong>divergence</strong> line that
+names which two components disagree — a divergence is a low-conviction warning, not a
+signal.</p>
 <p><strong>The regime block.</strong> This is the second half of the screen and it answers a different
 question: not <em>which way</em>, but <em>what kind of market is this</em>.</p>
 <table>
@@ -2939,10 +3024,10 @@ evidence separates the candidates. Publishing the margin is the app admitting wh
 does not really know — and a 0.2-point lead should change how much you weight
 everything else on the page.</p>
 <p><strong>Where it is weak.</strong> The composite blends inputs that can each be individually stale,
-and its confidence figure is the honest guard against that. There is also a documented
-open issue: an all-missing read of the structural price inputs scores near-maximum
-bullish rather than neutral. Watch the confidence number, and cross-check against
-<a href="#macro-board">Macro Board</a> when a reading looks surprising.</p>
+and its confidence figure is the honest guard against that. A price input that fails to
+arrive is scored as neutral and its weight is taken out of the confidence, so a data
+gap lowers the confidence instead of printing an extreme. Watch the confidence number,
+and cross-check against <a href="#macro-board">Macro Board</a> when a reading looks surprising.</p>
 <h3 id="when-to-use-it_6">When to use it</h3>
 <p>Premarket, to set expectations. Again after any large intraday move, because the regime
 can genuinely change within a session — the share table shows that happening.</p>
@@ -2962,7 +3047,7 @@ can genuinely change within a session — the share table shows that happening.<
 <h2 id="bull-bear-map">Bull / Bear Map</h2>
 <p><em>Menu: MARKETS → Trend &amp; Sentiment → Bull / Bear Map · Route <code>/sentiment/bullbear</code></em></p>
 <h3 id="what-it-is_10">What it is</h3>
-<p>A three-level tree — sector, industry, stock — answering one question directly:
+<p>A three-level tree — sector, GICS sub-industry, stock — answering one question directly:
 where is the market bullish, and where is it bearish. It exists because "bullish" is
 <strong>two facts, not one</strong>, and every other rotation screen in this app collapses them.</p>
 <h3 id="where-the-data-comes-from_9">Where the data comes from</h3>
@@ -2980,7 +3065,7 @@ where is the market bullish, and where is it bearish. It exists because "bullish
 </tr>
 <tr>
 <td>Scores</td>
-<td>The nightly momentum cascade, 16:20 CT — 11 sectors, ~69 industries, ~296 stocks</td>
+<td>The nightly momentum cascade, 16:20 CT — 11 sectors (their SPDR ETFs), the 163 GICS sub-industries and several hundred stocks. A sub-industry has no ETF, so it is scored as an equal-weight basket of the stocks listed for it; one with fewer than two usable stocks is left out (<strong>Settings → Configuration</strong>, <code>config/momentum.toml</code>)</td>
 </tr>
 <tr>
 <td>Day moves</td>
@@ -3033,7 +3118,7 @@ not "leading".</p>
 <p><strong>Breadth</strong> is participation — the share of a group's constituents confirming its move.
 It is a third and independent dimension, drawn beside the quadrant rather than folded
 into it, and it separates two rows that look identical on trend alone. Sector and
-industry rows carry it; <strong>stock rows do not</strong>, because a stock has no constituents, and
+sub-industry rows carry it; <strong>stock rows do not</strong>, because a stock has no constituents, and
 a dash there is the absence of a reading rather than 0%.</p>
 <p><strong>The headline counts, it does not judge.</strong> "5 of 11 sectors rising and leading" is an
 arithmetic fact about the rows on screen. There is <strong>deliberately no risk-on / risk-off
@@ -3044,13 +3129,16 @@ what a count implies; they cannot disagree with the count.</p>
 <p><strong>The two clocks are not decoration.</strong> <em>Scores as of</em> dates the cascade, <em>Quotes</em> dates
 the day-move column. When the quote call fails the page says so and still renders the
 tree — the cost is one column, not the page.</p>
-<p><strong>Expansion is lazy.</strong> The default screen is eleven sector rows; industries build when
-you open a sector and stocks when you open an industry, so several hundred rows are never
-all on screen at once. More than one branch can be open at a time.</p>
+<p><strong>Expansion is lazy.</strong> The default screen is eleven sector rows; sub-industries build
+when you open a sector and stocks when you open a sub-industry, so several hundred rows
+are never all on screen at once. More than one branch can be open at a time. A
+sub-industry row shows its eight-digit GICS code where a ticker would be, and its
+<strong>Today</strong> move is the average of its members' moves. Stocks whose sub-industry was not
+scored are listed under <strong>Not in a scored sub-industry</strong>.</p>
 <h3 id="why-it-matters_7">Why it matters</h3>
 <p>The market-wide picture differs by level, and a single blended score averages that away.
-Measured on 2026-08-19: 5 of 11 sectors were constructive while 105 of 296 stocks were in
-outright decline — and 19 stocks plus one industry sat in the falling-but-leading bucket
+Measured on 2026-08-19, on the universe of that time: 5 of 11 sectors were constructive
+while 105 of 296 stocks were in outright decline — and 19 stocks plus one industry sat in the falling-but-leading bucket
 that a relative-only screen would have painted bullish.</p>
 <p><strong>Where it is weak.</strong> The scores are nightly and cannot be otherwise — trend and relative
 strength need months of history, so there is no such thing as an intraday reading of them.
@@ -3350,8 +3438,10 @@ picture, but different axes — see that page for the distinction).</p>
 <h2 id="momentum">Momentum</h2>
 <p><em>Menu: MARKETS → Trend &amp; Sentiment → Momentum · Route <code>/sentiment/momentum</code></em></p>
 <h3 id="what-it-is_14">What it is</h3>
-<p>A three-level momentum screen — sectors, ~70 industry ETFs, and 311 stocks — that also
-tells you whether momentum is currently <em>worth trading at all</em>.</p>
+<p>A three-level momentum screen — sectors, the 163 GICS sub-industries, and several
+hundred stocks — that also tells you whether momentum is currently <em>worth trading at
+all</em>. A sub-industry has no ETF, so it is scored as an equal-weight basket of the stocks
+listed for it.</p>
 <h3 id="where-the-data-comes-from_13">Where the data comes from</h3>
 <table>
 <thead>
@@ -3371,7 +3461,7 @@ tells you whether momentum is currently <em>worth trading at all</em>.</p>
 </tr>
 <tr>
 <td>Why</td>
-<td>It is built on daily bars, which change once a day. Recomputing ~390 regressions every two minutes would be pure waste.</td>
+<td>It is built on daily bars, which change once a day. Recomputing several hundred regressions every two minutes would be pure waste.</td>
 </tr>
 </tbody>
 </table>
@@ -3417,11 +3507,11 @@ everything is moving together, so a relative-strength screen has little to separ
 score still computes, it just matters less.</p>
 <p><strong>2 · Three levels, and where they agree.</strong> One track per level showing how many of its
 names are in their own top quartile. Track width scales with the <em>square root</em> of
-universe size, so all three stay legible instead of the 296-stock bar dwarfing the
-11-sector one. Beside it, the count of <strong>stocks whose industry and sector both confirm</strong> —
+universe size, so all three stay legible instead of the stock bar dwarfing the
+11-sector one. Beside it, the count of <strong>stocks whose sub-industry and sector both confirm</strong> —
 the highest-conviction rows on the page — <strong>and the names themselves, listed by rank</strong>.
 Click one to decompose it in section 4; since these are stocks, that switches the level
-selector to Stocks. Hovering a ticker shows its sector and industry.</p>
+selector to Stocks. Hovering a ticker shows its sector and sub-industry.</p>
 <p><strong>3 · Where the names sit.</strong> The four quadrants as counts and shares, with the strongest
 few named in each and <strong>+N more</strong> opening that quadrant's full membership — this is the
 answer to "which names are Leading right now?". Every name is clickable. Same four quadrant names as <a href="#rrg">RRG</a> — Leading, Improving,
@@ -3475,7 +3565,7 @@ than the top twenty.</p>
 </tr>
 <tr>
 <td><strong>PARTICIPATION</strong></td>
-<td>for an industry, how many of its five constituents are above their own 50-day average. Leadership its own members do not confirm is thin.</td>
+<td>For a sub-industry, how many of its stocks are above their own 50-day average. Leadership its own members do not confirm is thin.</td>
 </tr>
 <tr>
 <td><strong>QUADRANT</strong></td>
@@ -3487,9 +3577,9 @@ than the top twenty.</p>
 </tr>
 </tbody>
 </table>
-<p><strong>Alignment</strong> shows three blocks — sector, industry, stock — filled when each is in its top
+<p><strong>Alignment</strong> shows three blocks — sector, sub-industry, stock — filled when each is in its top
 quartile. <strong>Three filled blocks is the highest-conviction row on the page</strong>: the stock
-is strong, its industry is strong, and its sector is strong.</p>
+is strong, its sub-industry is strong, and its sector is strong.</p>
 <p><strong>The excluded count</strong> in the footer lists names dropped for illiquidity, insufficient
 history, or no quote. This exists so a renamed or delisted ticker becomes <em>visible</em>
 rather than silently vanishing from the universe.</p>
@@ -3503,7 +3593,7 @@ candidates worth taking to <a href="#overview">Overview</a> or
 <a href="#strategy-finder">Strategy Finder</a>. The leaderboard's <strong>Alignment</strong> column shows the same
 thing per row, as three blocks, but only for the names inside its top/bottom slice.</p>
 <p><strong>Where it is weak.</strong> It is nightly, so it cannot react to today's news. Participation is
-measured on only five constituents per industry, which is a coarse sample. And a
+measured on the few stocks listed for each sub-industry, which is a coarse sample. And a
 momentum score says nothing about valuation or event risk — an earnings date overrides
 everything on this page.</p>
 <h3 id="when-to-use-it_11">When to use it</h3>
@@ -3512,10 +3602,10 @@ because <em>suppressed</em> is a genuine stand-aside signal.</p>
 <h3 id="caveats-and-gotchas_8">Caveats and gotchas</h3>
 <ul>
 <li>The page shows the <strong>last computed session</strong>, which after a weekend means Friday.</li>
-<li>It is explicitly <strong>not</strong> a component of the sentiment composite — it feeds nothing
-  else in the app.</li>
-<li>Switch between industries and stocks with the dropdown; the leaderboards change with
-  it.</li>
+<li>It is explicitly <strong>not</strong> a component of the sentiment composite. The same nightly
+  scores feed the <a href="#bull-bear-map">Bull / Bear Map</a> and nothing else.</li>
+<li>Switch between <strong>Sub-industries</strong> and <strong>Stocks</strong> with the dropdown; the leaderboards
+  change with it.</li>
 </ul>
 <h3 id="related-pages_13">Related pages</h3>
 <p><a href="#rrg">RRG</a> · <a href="#sector-industry">Sector &amp; Industry</a> ·
@@ -3560,20 +3650,23 @@ option chain. This is where you find out what a trade actually risks before you 
 <h3 id="reading-the-screen_12">Reading the screen</h3>
 <p><strong>The top of the screen is the shared entry panel</strong> (the Simulator mounts the same
 one); the pricing assumptions, six metric cards and P/L matrix sit below it at full
-width. The page wears its own near-black palette rather than the app-wide navy — that
-is deliberate, not a theming accident. <strong>There are no action buttons</strong> (since
-2026-09-12): no Load, Fetch Premiums, IV Update or Calculate. Every edit re-prices a
-moment after you stop.</p>
+width. The page wears the app's own colours (its near-black palette was retired on
+2026-09-20). <strong>There are no pricing buttons</strong> (since
+2026-09-12): no Fetch Premiums, IV Update or Calculate. Every edit re-prices a
+moment after you stop. The page header holds two buttons, <strong>Expected move</strong> and
+<strong>Rate my trade</strong>.</p>
 <ol>
 <li><strong>Symbol</strong> — type it and press Enter, or just tab out of the field. A full-screen
-   wait overlay shows while the chain loads (30-second timeout), and the pill in the
-   title bar reads AWAITING SYMBOL → LOADING CHAIN → CHAIN LOADED · SYM. The status
-   line reports how many strikes and expiries the chain actually carried — which is
-   what explains a leg whose strike will not snap where you expect. <strong>Refresh</strong>
+   wait overlay shows while the chain loads (30-second timeout), and the status line
+   under the page header reads AWAITING SYMBOL → LOADING CHAIN → CHAIN LOADED · SYM.
+   The line beside the <strong>Load</strong> button reports how many strikes and expiries the
+   chain actually carried — which is
+   what explains a leg whose strike will not snap where you expect. <strong>Load</strong>
    re-pulls the same symbol. A landed chain lays the strategy on real strikes, prices
    every leg from the chain's mark, and implies the volatility from those prices.</li>
 <li><strong>Strategy</strong> — a cascading menu of templates: singles, verticals (credit and
-   debit), iron condors, butterflies (long and iron), calendars, diagonals,
+   debit), straddles and strangles (long and short), condors (iron, call and
+   put), butterflies (long and iron), calendars, diagonals,
    backspreads, and <strong>Stock + options</strong> (covered call, protective put, collar). Tag chips name the
    cash-flow direction (<strong>credit</strong> or <strong>debit</strong>), the leg count and the lean; only the
    credit/debit chip is coloured, because the rest are descriptions rather than
@@ -3813,7 +3906,7 @@ particularly around dividends, and this page will not warn you.</p>
 and a position.</p>
 <h3 id="caveats-and-gotchas_9">Caveats and gotchas</h3>
 <ul>
-<li><strong>When a trade is sent here from the Scanner or Strategy Finder</strong>, the chain loads
+<li><strong>When a trade is sent here from Option Signals or the Strategy Finder</strong>, the chain loads
   first and <em>then</em> the legs apply. If you set legs before a chain exists, the strike
   ladder is empty and the strikes get wiped — the app handles this for you, but it is
   why there is a brief pause on hand-off.</li>
@@ -3821,7 +3914,7 @@ and a position.</p>
   check the ratio, not just the credit.</li>
 <li><strong>Loading a different symbol clears the cards and the matrix.</strong> They belonged to the
   symbol they were calculated for, and leaving them on screen under a status pill
-  naming a new one would state two symbols at once. <strong>Refresh</strong> on the <em>same</em> symbol
+  naming a new one would state two symbols at once. <strong>Load</strong> on the <em>same</em> symbol
   keeps them — which is also what happens every time you navigate back to
   the page, since it restores and re-loads on its own.</li>
 </ul>
@@ -3864,8 +3957,9 @@ changes.</p>
 </tbody>
 </table>
 <h3 id="reading-the-screen_13">Reading the screen</h3>
-<p>The top is the Calculator's <strong>entry panel</strong>, in this page's navy rather than the
-Calculator's near-black: enter a symbol, pick a <strong>Strategy</strong>, and build the legs from
+<p>The top is the Calculator's <strong>entry panel</strong>: enter a symbol (<strong>Load</strong> re-pulls
+it), pick a <strong>Strategy</strong> (the Calculator's menu without the three stock
+structures), and build the legs from
 the chain grid (<strong>Bid → SELL, Ask → BUY</strong>) or the leg rows (BUY/SELL and CALL/PUT
 toggles, a strike dropdown, the expiry strip for every leg at once). A grid click
 moves the leg already on that side rather than adding another. Each leg
@@ -3949,7 +4043,7 @@ outcomes fall inside one standard deviation.</p>
 </tr>
 <tr>
 <td>History</td>
-<td>6 months of daily candles</td>
+<td>Sized by <strong>Look-back</strong>. On Auto: about three times the days to expiry in daily candles (never fewer than 20 or more than 252), or 30-minute candles over three days when the expiry is two days away or less. The other choices force 1, 3, 6 or 12 months of daily candles</td>
 </tr>
 <tr>
 <td>Today's bar</td>
@@ -3962,13 +4056,14 @@ outcomes fall inside one standard deviation.</p>
 </tbody>
 </table>
 <h3 id="reading-the-screen_14">Reading the screen</h3>
-<p><strong>The candles</strong> are the daily price history the <strong>Look-back</strong> asks for. <strong>The cone</strong>
+<p><strong>The candles</strong> are the price history the <strong>Look-back</strong> asks for (daily, except
+on Auto within two days of the expiry, where they are 30-minute candles). <strong>The cone</strong>
 fans forward from today to expiration, green above and red below, widening with the
 square root of time.</p>
 <p><strong>Strike lines</strong> are overlaid — short strikes solid, long strikes dashed, coloured by
 put or call.</p>
 <p><strong>Expiry and strike are dropdowns</strong> driven by the real chain. The expiry list carries a
-DTE suffix (<code>2026-08-12 (0d)</code>) so weeklies stay readable. Strikes are deduplicated
+days-to-expiry suffix (<code>2026-08-12 (0)</code>) so weeklies stay readable. Strikes are deduplicated
 across calls and puts.</p>
 <p><strong>Look-back</strong> controls how much history shows. <strong>A wider cone means higher implied
 volatility.</strong></p>
@@ -4058,7 +4153,7 @@ candidates 0–100, split across three tabs by trade type.</p>
 </table>
 <p><strong>Why the day union matters.</strong> The table shows every signal that qualified <em>at any point
 today</em>, not only those qualifying right now. A signal that has dropped out renders
-<strong>dimmed and frozen</strong>, with a "Dropped HH:MM" timestamp and <strong>no Paper button</strong>. This is
+<strong>dimmed and frozen</strong>, with its time in the <strong>Dropped at</strong> column and <strong>no Paper trade button</strong>. This is
 deliberate: a dropped signal's frozen price and stale credit would make any paper entry
 fictional. The status bar separately reports the count of <em>live</em> signals so the two can
 never be confused.</p>
@@ -4155,42 +4250,57 @@ premium through one are dropped, as every credit spread is.</p>
 <tr>
 <td><strong>SYMBOL</strong></td>
 <td>The underlying.</td>
+<td>A <strong>new</strong> badge marks a signal you have not seen yet.</td>
+</tr>
+<tr>
+<td><strong>STRATEGY</strong></td>
+<td>The structure in words: Put Credit Spread, Call Credit Spread, Iron Condor, and every other structure by its name.</td>
+<td>An <em>Earnings 10/29</em> tag means the trade would be open through that report.</td>
+</tr>
+<tr>
+<td><strong>BIAS</strong></td>
+<td>Bullish, bearish or neutral.</td>
+<td>A put credit spread is mildly bullish, a call credit spread mildly bearish, an iron condor neutral.</td>
+</tr>
+<tr>
+<td><strong>LEGS</strong></td>
+<td>Each leg in short form: <code>S 145.00P / L 140.00P</code>. <code>S</code> is sold, <code>L</code> is bought; <code>2×</code> is two contracts; a leg on a later expiration carries its date.</td>
+<td>For a spread, the gap between the strikes is the width, and the width is your risk.</td>
+</tr>
+<tr>
+<td><strong>EXPIRY</strong> / <strong>DTE</strong></td>
+<td>The expiration as a full date with its days to expiry, <code>2026-10-16 (8)</code>, and the days alone.</td>
 <td></td>
 </tr>
 <tr>
-<td><strong>TYPE</strong></td>
-<td>PCS (put credit spread), CCS (call credit spread), IC (iron condor).</td>
-<td>PCS is mildly bullish, CCS mildly bearish, IC neutral.</td>
-</tr>
-<tr>
-<td><strong>EXP</strong> / <strong>DTE</strong></td>
-<td>Expiration and days to it.</td>
+<td><strong>DEBIT/CREDIT</strong></td>
+<td>What one contract takes in or costs, in dollars: <em>+60.00 credit</em>, <em>-180.00 debit</em>.</td>
 <td></td>
 </tr>
 <tr>
-<td><strong>STRIKES</strong></td>
-<td>Short and long strike.</td>
-<td>The gap between them is the width, and the width is your risk.</td>
-</tr>
-<tr>
-<td><strong>CREDIT</strong></td>
-<td>Premium collected per spread.</td>
-<td></td>
+<td><strong>MAX PROFIT</strong></td>
+<td>The most one contract can make, in dollars.</td>
+<td>For a credit spread it is the credit.</td>
 </tr>
 <tr>
 <td><strong>MAX LOSS</strong></td>
-<td>Width minus credit. <strong>This is what you actually risk.</strong></td>
-<td>Always compare it to the credit, not to the account.</td>
+<td>The most one contract can lose, in dollars. <strong>This is what you actually risk.</strong></td>
+<td>Always compare it to the credit, not to the account. A naked short reads ∞ with an <em>undefined risk</em> badge.</td>
 </tr>
 <tr>
-<td><strong>R/R %</strong></td>
-<td>Reward-to-risk.</td>
-<td>Higher is better, but high R/R usually means low probability.</td>
+<td><strong>R:R</strong></td>
+<td>Reward to risk, as a ratio (max profit ÷ max loss).</td>
+<td>Higher is better, but a high ratio usually means low probability.</td>
 </tr>
 <tr>
-<td><strong>POP %</strong></td>
-<td>Probability of profit.</td>
+<td><strong>POP</strong></td>
+<td>Probability of profit, in percent.</td>
 <td>Model-derived. Treat it as a ranking aid, not a forecast.</td>
+</tr>
+<tr>
+<td><strong>BREAKEVEN</strong></td>
+<td>The price or prices at which the trade breaks even at expiry.</td>
+<td></td>
 </tr>
 <tr>
 <td><strong>VOL RANK</strong></td>
@@ -4204,8 +4314,13 @@ premium through one are dropped, as every credit spread is.</p>
 </tr>
 <tr>
 <td><strong>GRADE</strong></td>
-<td>A quality letter.</td>
+<td>A quality word: Strong, Good, Marginal or Weak.</td>
 <td>Quality-gated separately from the score.</td>
+</tr>
+<tr>
+<td><strong>CHECKS</strong></td>
+<td>The Go / No-Go checklist's verdict in one chip (next section).</td>
+<td>Does not sort.</td>
 </tr>
 <tr>
 <td><strong>SEEN SINCE</strong></td>
@@ -4227,8 +4342,10 @@ premium through one are dropped, as every credit spread is.</p>
 <p><strong>New signals</strong> are badged. "New" means <em>unseen since you last viewed this page</em> — it is
 acknowledged on first paint, keyed on the signal's unique id. Restarting the web app
 re-marks everything as new; that is page-side state, and deliberate.</p>
-<p><strong>Row actions</strong> send a signal to the <a href="#calculator">Calculator</a>, open its
-<a href="#expected-move">Expected Move</a>, or paper-trade it. A paper trade goes to the
+<p><strong>The three buttons at the foot of the detail panel</strong> (<strong>Expected Move</strong>,
+<strong>Calculator</strong>, <strong>Paper trade</strong>) act on the row you clicked: they open its
+<a href="#expected-move">Expected Move</a>, send it to the <a href="#calculator">Calculator</a>, or
+paper-trade it. A paper trade goes to the
 <a href="#paper-ledger">Paper Ledger</a> only if it fits that ledger's risk limits (per
 symbol, sector, expiration and for the whole ledger; no per-trade limit unless one
 is set). The
@@ -4312,8 +4429,8 @@ detail panel.</p>
 </table>
 <p><strong>Two rules decide what you see.</strong> A check that does not apply to a structure is
 <strong>omitted, never shown as passing</strong> — a long call has no short strike, so it gets no
-expected-move or wall line, which is why the chip counts (<em>Clear · 7 of 9</em>) rather
-than claiming nine passes. And <strong>only the paper-book line can be red</strong>: the other
+expected-move or wall line, and its chip counts out of fewer than nine (<em>Clear · 3
+of 4</em>). And <strong>only the paper-book line can be red</strong>: the other
 eight are judgment, and an amber line is a reason to look, not a refusal.</p>
 <p><strong>Which lines a row does not get:</strong></p>
 <table>
@@ -4360,7 +4477,7 @@ number, so reading that sign would call every credit spread a premium <em>purcha
 <tbody>
 <tr>
 <td><strong>Clear · 7 of 9</strong></td>
-<td>every check that ran passed; nine exist, seven applied</td>
+<td>nine lines applied to this trade; seven reached a verdict and all seven passed. The other two are grey: they had nothing to judge (<em>No earnings coverage</em>, <em>Not enough history for this score</em>)</td>
 </tr>
 <tr>
 <td><strong>2 cautions</strong></td>
@@ -4504,6 +4621,10 @@ from it.</p>
 <td>the dealer-gamma regime does not veto index premium</td>
 </tr>
 <tr>
+<td><strong>Inside regular trading hours</strong></td>
+<td>the scan finished between 08:30 and 15:00 CT. A scan that finishes outside the session holds every signal back here</td>
+</tr>
+<tr>
 <td><strong>Reached the board</strong></td>
 <td>it is in the list you are looking at</td>
 </tr>
@@ -4512,7 +4633,7 @@ from it.</p>
 <p><strong>Directional</strong> has no strike ladder of its own — the single-leg pass runs its own
 delta band, and mixing two passes' strike counts would make neither readable. Its
 stages are <strong>Candidates built · Past the volatility gate · Above the quality bar ·
-Kept by the per-symbol cap · Reached the board</strong>.</p>
+Kept by the per-symbol cap · Inside regular trading hours · Reached the board</strong>.</p>
 <p><strong>The two "other structures" cards</strong> (<em>0-DTE, other structures</em> and <em>Swing, other
 structures</em>) read the same way with one more step: <strong>Structures built · Past the
 volatility gate · Past the earnings gate · Above the quality bar · Kept by the
@@ -4573,6 +4694,10 @@ card says which:</p>
 <tr>
 <td><em>the single-leg build failed for this symbol; the scan logged the error</em></td>
 <td>the Directional pass raised. A fault, not a market condition — without this line a crash would read as an honest bucket of zeros</td>
+</tr>
+<tr>
+<td><em>the other-structures build failed for this symbol; the scan logged the error</em></td>
+<td>the same, for the other structures on that tab</td>
 </tr>
 </tbody>
 </table>
@@ -4643,15 +4768,15 @@ mid-morning less than half of that is left.</p>
   largely vanish because of a documented scoring artifact around unbounded profit.</li>
 <li><strong>Index signals are rare by design.</strong> <code>SPX</code>, <code>SPY</code> and <code>QQQ</code> usually have implied
   volatility too low to clear the credit floor. Their absence is not a fault.</li>
-<li><strong>Naked short options</strong> show <code>Max L = ∞</code> with an undefined-risk badge and no Paper
-  button.</li>
+<li><strong>Naked short options</strong> show <strong>Max loss</strong> as ∞ with an <em>undefined risk</em> badge and
+  no Paper trade button.</li>
 <li>Weekends and off-hours produce sparse or empty results.</li>
 <li>The alert chime and nav badge count <strong>credit spreads only</strong>.</li>
 </ul>
 <h3 id="on-the-public-site_1">On the public site</h3>
 <p><code>live.neuralstrike.co/signals</code> is this page, published as <strong>Option Signals</strong>
-under Strategy in the website's menu. It shows the same three tabs, both
-tables under 0-DTE and Swing, the Checks column, <strong>Only clear</strong>, <strong>Why no
+under Strategy in the website's menu. It shows the same three tabs, the one
+table and its family boxes under 0-DTE and Swing, the Checks column, <strong>Only clear</strong>, <strong>Why no
 trade?</strong> and the Trade detail panel. What it leaves out is everything that is
 yours:</p>
 <ul>
@@ -4752,7 +4877,7 @@ two ratios above are what you rank these on instead.</p>
 Capital is its maximum loss; for a cash-secured put it is the strike down to zero —
 genuinely the cash committed, not a margin figure.</p>
 <p><strong>Return on capital</strong> is Credit divided by Capital. It exists because dollars alone
-cannot rank these three structures against each other: a $60 credit on a $441 spread
+cannot rank these structures against each other: a $60 credit on a $441 spread
 and a $640 credit on a $39,361 cash-secured put are 13.3% and 1.6% respectively, and
 the second number is the one that decides.</p>
 <p><strong>Earnings</strong> carries the three-state result of the earnings-calendar check, which is
@@ -4808,8 +4933,11 @@ only: no Actions column and no open-in-account button.</p>
 <h2 id="captured-signals">Captured Signals</h2>
 <p><em>Menu: STRATEGY → Options → Captured Signals · Route <code>/options/captured</code></em></p>
 <h3 id="what-it-is_20">What it is</h3>
-<p>A watchlist for trade ideas. Bookmark a scanner signal here and the app tracks it over
-time, re-pricing it and telling you whether it worked — without committing to a position.</p>
+<p>A record of the signals the app wrote down by itself. A credit-spread signal that
+scores <strong>58</strong> or more in a regular-session scan is captured (<code>[scores] capture_min</code>
+in <code>config/scanner.toml</code>), and so is each morning's Income Window board. The app then
+tracks each one over time, re-pricing it and telling you whether it worked — without
+committing to a position. Nothing on the page captures a signal by hand.</p>
 <h3 id="where-the-data-comes-from_19">Where the data comes from</h3>
 <table>
 <thead>
@@ -4879,6 +5007,10 @@ time, re-pricing it and telling you whether it worked — without committing to 
 <td>The paper result if you had taken it.</td>
 </tr>
 <tr>
+<td><strong>Stop</strong> / <strong>Stop rule</strong> / <strong>Target</strong></td>
+<td>The Open P/L, in dollars for the whole position, at which the exit rules close the signal now, and which stop is in force: <strong>Loss stop</strong>, <strong>Break-even</strong> or <strong>Trailing</strong>. The stop rises as the trade gains. A dash means no level of that kind. The time and delta stops fire on time and delta, so no column shows them.</td>
+</tr>
+<tr>
 <td><strong>Entry grade</strong></td>
 <td>Quality at capture — <strong>Good</strong> or <strong>Marginal</strong>. It never moves.</td>
 </tr>
@@ -4933,7 +5065,7 @@ single calls and puts. Each row is written down when a scan finishes during
 regular hours and followed until it closes.</p>
 <p><strong>What it is for.</strong> The app has years of results for its credit spreads and none
 for these structures. This section is how it gets some: the same trade ideas you
-see on the Scanner, followed to a result, so that a year from now the app can say
+see on Option Signals, followed to a result, so that a year from now the app can say
 which kinds are worth your attention.</p>
 <p><strong>What it is not.</strong> A book. None of these rows is in the paper Account or the
 Paper Ledger, nothing opens one automatically, and you cannot close one by hand.
@@ -4948,7 +5080,7 @@ and <em>5.60 to sell</em> is a bought position that has gained 0.20; <em>1.35 re
 and <em>1.40 to buy back</em> is a sold one that has lost 0.05. <strong>Max loss</strong> and <strong>Open
 result</strong> are dollars for one contract. <strong>Not capped</strong> means the structure has no
 worst case.</p>
-<p><strong>How a row closes</strong>, first rule met: a calendar or diagonal from 2:00 CT on the
+<p><strong>How a row closes</strong>, first rule met: a calendar or diagonal from 14:00 CT on the
 day its near leg expires; a loss of twice the credit, for a short straddle,
 strangle or call and for an iron butterfly; a gain of half the most it can make
 (half the debit paid, for a bought call, put, straddle or strangle); otherwise
@@ -4970,7 +5102,7 @@ expiry. A backspread is always held to expiry.</p>
 <li><strong>Return on risk is not comparable across rows marked <em>Loss not capped</em>.</strong> Their
   risk is a margin estimate.</li>
 <li><strong>Few rows, for a long time.</strong> With ten open per family and a quality bar on
-  the Scanner, a structure may close a handful of times a month. Read the Closed
+  Option Signals, a structure may close a handful of times a month. Read the Closed
   column before reading anything beside it.</li>
 <li><strong>Ten per family is a cost limit, not a statistical one.</strong> Every open row is
   priced every 15 minutes. Without the limit, one measured session would have
@@ -4978,16 +5110,16 @@ expiry. A backspread is always held to expiry.</p>
 </ul>
 <h3 id="why-it-matters_17">Why it matters</h3>
 <p>This is the app's learning loop, and it is the most valuable page for a trader who is
-still calibrating. Capturing every signal you <em>considered</em> — not just the ones you took
-— builds an honest record of whether the scoring actually predicts outcomes, free of the
-selection bias in your own trade history.</p>
-<p>Compare the <strong>GRADE</strong> column against realised P/L over a few weeks. If "Good" signals do
+still calibrating. Because every signal over the capture floor is written down — not
+just the ones you took — it builds an honest record of whether the scoring actually
+predicts outcomes, free of the selection bias in your own trade history.</p>
+<p>Compare the <strong>Entry grade</strong> column against realised P/L over a few weeks. If "Good" signals do
 not outperform "Marginal" ones, the grading is not adding value for your style, and you
 should weight it less.</p>
 <p><strong>Where it is weak.</strong> Captured signals are priced at the mark, with no slippage or
 commission. Real fills are worse. The P/L column is an upper bound.</p>
 <h3 id="when-to-use-it_16">When to use it</h3>
-<p>Capture liberally during the session; review weekly.</p>
+<p>Glance at it during the session for the <strong>Action</strong> column; review the results weekly.</p>
 <h3 id="related-pages_19">Related pages</h3>
 <p><a href="#option-signals">Option Signals</a> · <a href="#paper-ledger">Paper Ledger</a> ·
 <a href="#rescue">Rescue</a> (which reads these positions) · <a href="#settings">Settings</a>.</p>
@@ -5000,10 +5132,11 @@ in the detail panel, and no stop or target toasts.</p>
 <h3 id="what-it-is_21">What it is</h3>
 <p>Your <strong>hand-kept</strong> practice book. Trades you sent here yourself, with live unrealized
 P/L. No real money.</p>
-<p>⚠ <strong>Since 2026-09-12 it is not entirely hand-kept.</strong> Long options and debit
-spreads here now <strong>close themselves</strong> on two rules (see <em>Automatic exits</em> below).
-Credit spreads are still tracked only, and every row remains closable by hand at
-any time.</p>
+<p>⚠ <strong>It is not entirely hand-kept.</strong> Long options and debit
+spreads here <strong>close themselves</strong> on two rules, and a credit spread takes its
+profit at +50% of the credit or on the profit trail (see <em>Automatic exits</em>
+below). No row is ever stopped out at a loss for you, and every row remains
+closable by hand at any time.</p>
 <p><strong>This is one of two separate paper books</strong>, and confusing them is the most common
 source of "why does this number not match" in the app:</p>
 <table>
@@ -5018,7 +5151,7 @@ source of "why does this number not match" in the app:</p>
 <tr>
 <td><strong>Paper Ledger</strong></td>
 <td>this page</td>
-<td><strong>You</strong> — you open every row. Long options and debit spreads then exit automatically</td>
+<td><strong>You</strong> — you open every row. Its profit-taking rules then close it automatically; cutting a loser stays yours</td>
 </tr>
 <tr>
 <td><strong>Paper Account</strong></td>
@@ -5028,8 +5161,9 @@ source of "why does this number not match" in the app:</p>
 </tbody>
 </table>
 <p>They are fully isolated. Nothing crosses between them. (The ledger also holds the
-app's own tagged <em>trade idea</em> rows, which are kept out of your limits, equity and exit
-rules — see <em>Trade ideas in the ledger</em> below.)</p>
+app's own tagged rows — the posted <em>trade ideas</em>, the daily <em>SPY condor</em>, the
+<em>shadow ideas</em> and the <em>vetted ideas</em> — which are kept out of your limits, equity
+and exit rules; see <em>Trade ideas in the ledger</em> below.)</p>
 <h3 id="where-the-data-comes-from_20">Where the data comes from</h3>
 <table>
 <thead>
@@ -5061,7 +5195,7 @@ rules — see <em>Trade ideas in the ledger</em> below.)</p>
 </tr>
 <tr>
 <td>Expiry settlement</td>
-<td><strong>15:05 CT</strong> on trading days: a settle-only pass closes each expired trade at intrinsic value against that day's close. One missed is settled later against the expiration day's daily close, never a later day's price</td>
+<td><strong>15:05 CT</strong> on trading days (<strong>12:05 CT</strong> on a half day, which closes at noon): a settle-only pass closes each expired trade at intrinsic value against that day's close. One missed is settled later against the expiration day's daily close, never a later day's price</td>
 </tr>
 </tbody>
 </table>
@@ -5123,10 +5257,16 @@ in the summary either.</p>
 </tr>
 <tr>
 <td>Credit spread (<code>PCS</code> / <code>CCS</code> / <code>IC</code>)</td>
-<td><strong>expiry settlement only</strong> — tracked, not managed</td>
+<td>profit target (+50% of the credit) · profit trail · expiry settlement — <strong>no loss, time or delta stop</strong></td>
 </tr>
 </tbody>
 </table>
+<p><strong>The profit trail</strong> applies to every row above: once a trade's best profit
+reaches 25% of the credit (for a debit trade, of the figure its target is
+measured against), it closes if it gives back 10 points from that best. The target and the trail each have a
+switch under Settings → Configuration → <em>Exits &amp; trade management</em> → <em>Profit
+trail</em>. The <strong>Stop</strong>, <strong>Stop rule</strong> and <strong>Target</strong> columns show the P/L at which
+these rules would close a row now.</p>
 <p><strong>The profit target is +50%, but of two different things</strong>, because a debit
 spread and a single long option do not have the same ceiling:</p>
 <ul>
@@ -5162,17 +5302,23 @@ mostly converts recoverable trades into realised losses. Your whole risk is
 already the premium you paid. One line in <code>config/trade_mgmt.toml</code> turns a
 percent-of-premium stop on if you want one.</p>
 <blockquote>
-<p>⚠ <strong>Six checks a trading day is the real resolution of these rules.</strong> A target
-reached at 09:15 is acted on at 10:00. Press <strong>Run manage cycle</strong> on <a href="#paper-account">Paper
-Account</a> to check immediately.</p>
+<p>⚠ <strong>How often the rules are checked.</strong> In the regular session they are checked
+on the live prices every few seconds, and a rule must keep saying <em>close</em> for
+10 seconds before the trade is closed, at the live price that triggered it.
+The hourly run (09:00–14:00 CT) checks them again. With <em>exits on live prices</em>
+switched off (Settings → Configuration → Paper books → <em>Live Paper Ledger
+marks</em>) the six hourly checks are the real resolution: a target reached at
+09:15 is acted on at 10:00, unless you press <strong>Run manage cycle</strong> on <a href="#paper-account">Paper
+Account</a>. The rules' settings were measured on 5-minute and
+hourly prices, so on live prices a target or a trail fires sooner.</p>
 <p>⚠ <strong>No results exist yet to judge these levels by.</strong> Nothing in this app has
 ever recorded a closed long option or debit spread, so 50% and 21 days come
 from published practitioner guidance rather than from this book's own history.
 They live in a config file for exactly that reason.</p>
 </blockquote>
 <h3 id="risk-limits-on-new-trades">Risk limits on new trades</h3>
-<p><strong>Since 2026-09-15 the ledger can say no.</strong> A trade sent from the <a href="#option-signals">Market
-Scanner</a> or <a href="#strategy-finder">Strategy Finder</a> is checked against
+<p><strong>Since 2026-09-15 the ledger can say no.</strong> A trade sent from <a href="#option-signals">Option
+Signals</a> or the <a href="#strategy-finder">Strategy Finder</a> is checked against
 this ledger's <strong>own</strong> open trades before anything is written. Before then it had no
 limit at all — the quantity you typed was the quantity booked.</p>
 <table>
@@ -5279,18 +5425,18 @@ and it sits in its own <strong>Trade ideas</strong> frame, under your own trades
 </tr>
 <tr>
 <td>Exits</td>
-<td>Hourly rules on debit rows; credit rows only expire</td>
-<td>Its own: <strong>stop, target or expiry</strong>, checked every 5 minutes</td>
+<td>The rules under <em>Automatic exits</em>, on live prices and hourly</td>
+<td>Its own: <strong>stop, target, profit trail or expiry</strong>, checked every 5 minutes</td>
 </tr>
 <tr>
 <td>Marks</td>
-<td>On page load and the hourly cycle</td>
-<td>Every 5 minutes in the regular session, from real option quotes</td>
+<td>Live in the regular session; on <strong>Refresh</strong> and the hourly cycle otherwise</td>
+<td>Every 5 minutes in the regular session, from real option quotes (the page also shows a live price between them)</td>
 </tr>
 <tr>
 <td><strong>Delete all closed</strong></td>
 <td>Removes it</td>
-<td><strong>Keeps it</strong></td>
+<td><strong>Hides it from this page and keeps it on file</strong>, for the weekly review and the EOD Report</td>
 </tr>
 <tr>
 <td>EOD Report</td>
@@ -5308,12 +5454,22 @@ and it sits in its own <strong>Trade ideas</strong> frame, under your own trades
 An idea is a posted call being measured, and one the limits would have refused is
 exactly what a fair scorecard must still include.</p>
 <p><strong>What closes it.</strong> The first of: the <strong>stop</strong> (checked first when one mark satisfies
-both), the <strong>target</strong>, or <strong>expiry</strong> at the legs' intrinsic value in the 15:05 CT
-settlement pass. The levels are the ones the public site shows for that idea; a debit
+both), the <strong>target</strong>, the <strong>profit trail</strong> (shown as <em>Trailing stop</em> in the weekly
+review and the EOD Report), or <strong>expiry</strong> at the legs' intrinsic value in the 15:05 CT
+settlement pass (12:05 CT on a half day). The levels are the ones the public site shows for that idea; a debit
 idea the exit rules give no stop is stopped at 60% of the debit paid. A stop or target
 closes at the value of the mark that crossed it, and the opening price already carries
-the round-trip commission, so closing adds none. Pressing <strong>Close</strong> by hand is recorded
+the round-trip commission, so closing adds none. Pressing <strong>Close trade</strong> by hand is recorded
 as <strong>MANUAL</strong>.</p>
+<p><strong>The three other tagged rows</strong> are booked and followed the same way, and none
+is ever posted or held to the limits. The <strong>SPY condor</strong> is one 0-DTE iron
+condor booked every trading morning at 08:45 CT (short strikes nearest 0.15
+delta, $5 wings), stopped when its loss reaches twice the credit and otherwise
+held to the close; it sits in the <strong>Trades</strong> frame. A <strong>Shadow idea</strong> is a new
+candidate graded Strong, booked after a scan to test posting on quality instead
+of on the clock. A <strong>Vetted idea</strong> is the pick left after the hourly idea's
+candidates are checked against the market, booked only when it differs from the
+idea that was posted. Both sit in the <strong>Shadow ideas</strong> frame.</p>
 <p><strong>The worst point.</strong> Each mark that is lower than any before it is kept as the row's
 <em>worst point</em> (dollars per contract); the closing value counts too, a hand close
 included. It is what lets the weekly review tell a target
@@ -5324,8 +5480,8 @@ review too. Reading across pages: the <a href="#eod-report">EOD Report</a> talli
 book of their own (its <em>Paper Trades</em> table and <em>Paper trades</em> tile are yours only) and
 its <strong>Weekly idea review</strong> summarises them; the Symbol dossier never lists one as held.</p>
 <h3 id="sending-a-trade-to-the-real-account">Sending a trade to the real account</h3>
-<p><strong>Any row can become a real order.</strong> Every Trade detail panel (here, and on the Market
-Scanner, Swing, Captured Signals and the Calculator) has a <strong>Send Live Order</strong> button
+<p><strong>Any row can become a real order.</strong> Every Trade detail panel (here, and on Option
+Signals, the Strategy Finder, Captured Signals and the Calculator) has a <strong>Send Live Order</strong> button
 (and a banner offers the same when an idea is booked), which opens the order ticket as
 a window over the page, with the trade still behind it (the same ticket is a page at
 <code>/send-order</code>). It works for a single option, a vertical, an iron condor, a straddle, a
@@ -5392,11 +5548,17 @@ a Copy button. The Portfolio page is rebuilt at the same moment, and its <strong
 button stays on the trade's row until a stop and a take-profit are both working at
 Schwab. The two pasted orders are not linked: link them in ThinkorSwim.</p>
 <h3 id="reading-the-screen_18">Reading the screen</h3>
-<p>Columns: <strong>SYMBOL · STRAT · STRIKES · EXP · QTY · CREDIT · RISK · P/L · STATUS ·
-ENTRY</strong>, newest first. P/L shows realized for closed trades and live unrealized for open
+<p>Three frames, one table each, top to bottom: <strong>Trades</strong> (your own and the SPY
+condor), <strong>Trade ideas</strong> and <strong>Shadow ideas</strong>; a frame with no rows is not shown.
+Under them sits <strong>P/L by account</strong>, and the one detail panel is at the right.</p>
+<p>Columns: <strong>Symbol · Strategy · Strikes · Expiry · Contracts · Entry · Max loss ·
+P/L · Stop · Stop rule · Target · Status · Opened</strong>, newest first. <strong>Entry</strong> is the
+credit taken in, and a debit paid shows as a negative number. P/L shows realized for closed trades and live unrealized for open
 ones, coloured green or red.</p>
-<p><strong>Buttons:</strong> <strong>Reload</strong> · <strong>Close</strong> (records an exit) · <strong>Analyze</strong> · <strong>Delete</strong> ·
-<strong>Delete all closed</strong>.</p>
+<p><strong>Buttons:</strong> <strong>Refresh</strong> and <strong>Delete all closed</strong> in the header. The selected
+trade's own buttons are at the foot of the detail panel, and show only while a
+row is selected: <strong>Delete</strong> · <strong>Expected Move</strong> · <strong>Analyze</strong> · <strong>Close trade</strong>
+(records an exit).</p>
 <p><strong>Analyze</strong> opens a dialog with a verdict, a written rationale, and the metrics behind
 it — unrealized P/L and percentage, current price, DTE, target and breakeven. Clicking a
 row updates the detail panel silently instead.</p>
@@ -5450,17 +5612,32 @@ closes positions on its own from captured signals. Distinct from the hand-kept
 </table>
 <h3 id="reading-the-screen_19">Reading the screen</h3>
 <p><strong>Cards:</strong> Equity · Cash · <strong>BP Reserved</strong> (buying power held against open positions) ·
-Session P/L · Total P/L · Open count · Engine status.</p>
-<p><strong>Open positions:</strong> ID · Symbol · Strat · Strikes · Exp · Qty · <strong>Credit</strong> (collected at
-entry) · <strong>CurVal</strong> (cost to close now) · <strong>P/L$</strong> · Status.</p>
+Session P/L · Total P/L · Open (the count) · Engine (RUNNING or HALTED).</p>
+<p><strong>Two lines under the cards:</strong> the book's track record, and its <strong>net Greeks</strong>:
+theta in dollars a day, and which way the book leans in delta and vega. The delta
+is a direction, not a hedge ratio, because it adds positions in different
+symbols. The line is blank until something is priced.</p>
+<p><strong>Open positions:</strong> ID · Symbol · Strategy · Strikes · Expiry · Contracts · <strong>Entry</strong>
+(the credit collected; a debit paid is negative) · <strong>Mark</strong> (cost to close now) ·
+<strong>Open P/L</strong> · <strong>Stop</strong> · <strong>Stop rule</strong> · <strong>Target</strong> · Status. A position
+<a href="#rescue">Rescue</a> has flagged has its symbol marked.</p>
 <blockquote>
-<p>Read Credit against CurVal. A credit spread is profitable when CurVal is <em>below</em> the
+<p>Read Entry against Mark. A credit spread is profitable when Mark is <em>below</em> the
 credit collected — you sold high and can buy back lower.</p>
 </blockquote>
+<p><strong>Stop, Stop rule and Target</strong> are the P/L, in dollars for the whole position, at
+which the rules would close it now. <strong>Stop rule</strong> names the stop in force (Loss
+stop, Break-even, Trailing), and the stop rises as the trade gains: once the best
+profit reaches 25% of the credit, the position closes if it gives back 10 points
+of the credit from that best (the <strong>profit trail</strong>). A dash means no level. The
+time and delta stops fire on time and delta, so no column shows them.</p>
 <p><strong>Fills log (last 100):</strong> every simulated fill — order id, time, side
 (<code>SELL_TO_OPEN</code> / <code>BUY_TO_CLOSE</code>), symbol, qty, type (<code>NET_CREDIT</code> / <code>NET_DEBIT</code>), fill
 price, status and reason.</p>
-<p><strong>Reset</strong> sets a new starting balance.</p>
+<p><strong>Buttons:</strong> <strong>Reset</strong> (sets a new starting balance), <strong>Refresh</strong>, <strong>Run entry
+cycle</strong> and <strong>Run manage cycle</strong>.</p>
+<p><strong>Analytics</strong>, at the foot: the realized equity curve with each day's P/L, and
+how far trades ran for and against before closing.</p>
 <h3 id="what-the-engine-will-refuse">What the engine will refuse</h3>
 <p>Eight limits. The first seven each refuse a single trade; the last
 stops the day.</p>
@@ -5521,7 +5698,9 @@ name while clearing both ends — which is what happened: fourteen open position
 ORCL, all expiring the same Friday, over an earnings report scheduled the day before.</p>
 <p>The expiry limit counts <strong>across symbols on purpose</strong>. Five positions expiring the same
 Friday is a bet on one date even when no single name is over its own cap.</p>
-<p>All of these live in <code>options-scanner/config_paper.py</code> — edit and restart <code>options_svc</code>.</p>
+<p>The three dollar limits (per trade, per symbol, per sector) are under Settings →
+Configuration → <em>Paper books</em>; the position counts, the 20% and the drawdown
+live in <code>options-scanner/config_paper.py</code>. Either way, restart <code>options_svc</code>.</p>
 <h3 id="why-it-matters_19">Why it matters</h3>
 <p>This is the app's mechanical baseline. The engine applies the same rules every time
 without hesitation, fear or improvisation — so comparing it against your hand-kept
@@ -5700,33 +5879,41 @@ fix them, each costed including commissions.</p>
 </thead>
 <tbody>
 <tr>
-<td><strong>SYMBOL</strong> / <strong>STRAT</strong> / <strong>STRIKES</strong> / <strong>STRIKE DATE</strong></td>
+<td><strong>Symbol</strong> / <strong>Strategy</strong> / <strong>Strikes</strong> / <strong>Expiry</strong></td>
 <td>The position.</td>
 </tr>
 <tr>
-<td><strong>Δ SHORT</strong></td>
+<td><strong>Short delta</strong></td>
 <td>The short strike's delta — the closest thing to a live probability that it finishes in the money. Rising delta is the warning.</td>
 </tr>
 <tr>
-<td><strong>P/L</strong></td>
+<td><strong>Open P/L</strong></td>
 <td>Current unrealized result.</td>
 </tr>
 <tr>
-<td><strong>HEAT</strong></td>
+<td><strong>Heat</strong></td>
 <td>A 0–100 danger score. Green is calm, red is danger.</td>
 </tr>
 <tr>
-<td><strong>STATE</strong></td>
+<td><strong>Risk state</strong></td>
 <td><strong>tested</strong> (price has reached the short strike) or <strong>critical</strong>.</td>
 </tr>
 </tbody>
 </table>
-<p><strong>Click a row</strong> for ranked repair candidates — <strong>roll</strong> (out in time, or down/up in
-strike), <strong>widen</strong>, or <strong>close</strong> — each showing its cash cost or credit and the resulting
-risk profile.</p>
+<p><strong>Click a row</strong> for ranked repair candidates — <strong>close</strong> or <strong>partial close</strong>,
+<strong>narrow</strong>, <strong>convert</strong> to an iron condor or iron butterfly, <strong>roll</strong> (out in
+time to up to three later expiries, down or up in strike by one or two widths, or
+both), and <strong>leg out</strong> — each showing its gross cash, commission and net, and the
+resulting risk profile. A card that raises the trade's worst case carries a
+<em>Raises the worst case</em> tag.</p>
 <p><strong>Apply</strong> dispatches a simulated adjustment, behind a <strong>stale-price guard</strong>: if the
 market has moved since the candidate was priced, the app refuses rather than applying at
-a price that no longer exists.</p>
+a price that no longer exists, and the headline reads <em>Nothing applied — prices
+moved</em>. What is applied is the service's own candidate from the menu it
+published, re-priced at that moment; the page only says which card you pressed.
+A card the app will not execute (an iron condor's rolls, leg out, a broken-wing
+butterfly, inverted, a futures hedge) reads <em>Manual — you place this one
+yourself</em> where the button would be.</p>
 <p><strong>Ad-hoc Trade</strong> lets you evaluate a position you enter manually rather than one from
 the books. Loading a symbol there lists <strong>every expiration the symbol has</strong>, not just the
 next couple of months (from 2026-09-20) — a repair is usually a roll <em>out in time</em>, so the
@@ -5771,10 +5958,20 @@ in a symbol you are short premium in.</p>
 <p><em>Menu: STRATEGY → Opening Scalp · Route <code>/options/scalp</code></em></p>
 <h3 id="what-it-is_25">What it is</h3>
 <p>A morning read, not a signal. At <strong>08:36 CT</strong> on each trading day — after the first
-five minutes of the session — the app shows, for <code>SPX</code>, SPY and QQQ, which way the
+five minutes of the session — the app shows, for <code>SPX</code>, SPY, QQQ and the two
+futures <code>/ES</code> and <code>/NQ</code>, which way the
 open went, how many of your premarket inputs agree with it, and how often each of
 four same-day (0DTE) scalps has worked on past mornings that looked like this one.
 There are no trade buttons: you read it and decide.</p>
+<p><code>/ES</code> and <code>/NQ</code> are called on their own same-day options: <code>/ES</code> reads the inputs
+<code>SPX</code> reads and <code>/NQ</code> the ones QQQ reads. Their option chains come from the
+tastytrade feed (Settings → Configuration → <em>Market-data feeds</em>).</p>
+<p><strong>What the study found.</strong> Measured on the stored days, neither the opening five
+minutes nor the last fifteen say anything usable about the next hour: buying
+with the move and buying against it win about equally often, and no bucket has
+passed the declared test at every volatility setting. So "No measured edge" is
+the expected answer, and the page is a daily record of that, not a method shown
+to make money.</p>
 <h3 id="where-the-data-comes-from_24">Where the data comes from</h3>
 <table>
 <thead>
@@ -5903,7 +6100,7 @@ time, not a fit to the whole history. A bucket needs at least <code>[study] min_
 <h3 id="the-15-minute-calls">The 15-minute calls</h3>
 <p><strong>What they are for.</strong> The 08:36 card answers one question about one entry. If you scalp
 all morning and into the afternoon, the same question comes up every quarter hour; from
-<strong>08:51 to 13:51 CT</strong> the page answers it again at each slot, for the same three
+<strong>08:51 to 13:51 CT</strong> the page answers it again at each slot, for the same five
 symbols, as a <strong>new call for a trade entered at that moment</strong>. The last entry (13:51)
 runs out by 14:51, before the close. On a <strong>half day</strong> (the day after Thanksgiving and
 Christmas Eve close at 12:00 CT; the dates are a setting) no call is made whose hour
@@ -6119,7 +6316,7 @@ Change to pick another.</em> Two consequences worth knowing:</p>
   expiration they are read from is fetched for that alone when the pick leaves it out.</li>
 </ul>
 <p>The Income Window scans through the same service and never asks.</p>
-<p><strong>Every scan builds all seven strategy groups</strong> — the chips below choose what you see,
+<p><strong>Every scan builds all eight strategy groups</strong> — the chips below choose what you see,
 not what is built:</p>
 <table>
 <thead>
@@ -6236,7 +6433,7 @@ cards and the list follow it. A new symbol starts back at All.</p>
 <p><strong>Only clear</strong>, the switch beside the chips, hides every idea that is not fully
 clear on the <a href="#the-go-no-go-checklist">Go / No-Go checklist</a> — the same nine checks
 the Option Signals screen shows, read against the same live feeds. Two differences from
-the Scanner's copy, both deliberate: it filters the <strong>ranked list only</strong>, leaving
+that screen's copy, both deliberate: it filters the <strong>ranked list only</strong>, leaving
 the top-pick cards to go on showing the best of each group (the cards exist to
 compare structures, and hiding one would remove the comparison rather than a
 candidate), and the summary's count line reports the hiding — <em>3 of 40 shown · 37
@@ -6250,7 +6447,7 @@ best-scoring idea onto a card before any group gets a second — the cards exist
 structures, and four spreads in a row would be one idea shown four times. When fewer than
 four groups are showing (a single chip clicked, say), the spare cards go to the next-best
 ideas by score, so the row still fills. A card carries the score and grade, the
-expiration and days to go (with an <em>Earnings Nov 19</em> warning badge when a report lands
+expiration as a full date with its days to expiry, <code>2026-10-16 (8)</code> (with an <em>Earnings Nov 19</em> warning badge when a report lands
 before it expires — see <strong>Earnings</strong> below), the legs, the cost, <strong>Calculator</strong> and — where the Paper
 Ledger can record it — <strong>Paper</strong>, plus three pictures:</p>
 <table>
@@ -6298,11 +6495,11 @@ mistaken for a contract's worth.</p>
 </tr>
 <tr>
 <td><strong>Strikes</strong></td>
-<td>each leg, as on the cards: <code>L 765P / S 761P</code>; a leg on a later expiration adds its date (<code>S 220P / L 220P 10/16</code>), a share leg reads <code>L 100 shares</code></td>
+<td>each leg, as on the cards: <code>L 765.00P / S 761.00P</code>; a leg on a later expiration adds its date (<code>S 220.00P / L 220.00P 2026-10-16 (36)</code>), a share leg reads <code>L 100 shares</code></td>
 </tr>
 <tr>
 <td><strong>Expiry</strong></td>
-<td>expiration and days to go</td>
+<td>the expiration as a full date with its days to expiry, <code>2026-10-16 (8)</code></td>
 </tr>
 <tr>
 <td><strong>Cost</strong></td>
@@ -6327,7 +6524,7 @@ mistaken for a contract's worth.</p>
 </tbody>
 </table>
 <p>The row's actions are in the detail panel's footer, as on every other table:
-<strong>Expected Move</strong>, <strong>Calculator</strong> and <strong>Paper trade</strong> (where allowed). The number columns sort on their values. The list is paged, <strong>50 rows a
+<strong>Expected Move</strong>, <strong>Calculator</strong> and <strong>Paper trade</strong> (where allowed). The Strategy, Score, Expiry, Max profit, Max loss and Probability of profit columns sort. The list is paged, <strong>50 rows a
 page</strong> — a sort orders the whole list before it is paged, so page 2 continues page 1 — and
 a new scan or chip click starts back on page 1 in the sort last chosen. The list grows
 with the page rather than scrolling in a short box. Breakevens and bias are not columns — they are in the
@@ -6336,12 +6533,12 @@ detail panel, along with each leg written out in full.</p>
 per-family hard gates, and carries a tooltip explaining the reason. A high score with a
 poor grade means "fits your view, but badly constructed".</p>
 <p><strong>The legs line on a card</strong> prints a share lot as <code>L 100 shares</code>, a leg of more than one
-contract as <code>S 2×100C</code> (a butterfly's body), and a leg on a later expiration with its
-date — <code>S 100C / L 100C 11/13</code> is a calendar.</p>
+contract as <code>S 2×100.00C</code> (a butterfly's body), and a leg on a later expiration with its
+date — <code>S 100.00C / L 100.00C 2026-11-13 (36)</code> is a calendar.</p>
 <p><strong>The Trade detail panel</strong> starts <strong>closed</strong>, so the list keeps its width, opens whenever
 a card or row is clicked, and is cleared by a new scan. It follows the same rules in
 words: <code>Buy 100
-shares</code> for a share lot, <code>Sell 2× 100 C</code> for a butterfly's body, each leg on its own line
+shares</code> for a share lot, <code>Sell 2× 100.00 C</code> for a butterfly's body, each leg on its own line
 with its own date when the legs span more than one expiration (the single "Exp" caption is
 then left off, since it would name only the near month), <strong>every</strong> breakeven joined with
 <code>/</code>, and dollars stated <strong>per position</strong> rather than per contract when shares are part
@@ -6415,11 +6612,12 @@ point. A calendar or diagonal is checked against its <strong>latest</strong> exp
 month is still open through a report that lands after the front expires. The
 <a href="#option-signals">Option Signals</a> and the <a href="#income-window">Income</a> window <strong>drop</strong> such
 trades instead.</p>
-<p><strong>Calculator</strong> (on a card) and the list's <strong>Send to Calculator</strong> and <strong>Expected Move</strong>
-work for all types — a calendar arrives with both expirations and a share leg as the Calculator's
+<p><strong>Calculator</strong> (on a card, and in the detail panel's footer) and <strong>Expected Move</strong>
+(in the footer) work for all types — a calendar arrives with both expirations and a share leg as the Calculator's
 stock leg. ⚠ Clicking an expiration pill on the Calculator afterwards moves <strong>every</strong>
 option leg to that one date, which collapses a calendar into a single-expiry trade.</p>
-<p><strong>Send to Paper trade</strong> appears for credit structures (PCS, CCS, IC), defined-risk debit
+<p><strong>Paper</strong> (on a card) and <strong>Paper trade</strong> (in the detail panel's footer) appear for
+credit structures (put and call credit spreads, iron condors), defined-risk debit
 structures (long call/put, call debit, put debit) and the <strong>call and put butterflies and
 condors</strong>. The ledger refuses a debit structure that arrives with no positive debit,
 rather than opening it as a free trade whose every later mark would overstate the
@@ -6477,7 +6675,7 @@ symbol, and any time you have a directional opinion and want the best way to exp
 <h2 id="overview">Overview</h2>
 <p><em>Menu: STRATEGY -&gt; Trade Analyzer -&gt; Overview · Route <code>/trade</code></em></p>
 <h3 id="what-it-is_27">What it is</h3>
-<p>The Signal desk's landing screen: market state, both verdicts, dealer positioning and
+<p>The Trade Analyzer's landing screen: market state, both verdicts, dealer positioning and
 the leading stocks of the symbol's industry, under a command bar shared by all four
 tabs.</p>
 <h3 id="where-the-data-comes-from_26">Where the data comes from</h3>
@@ -6515,7 +6713,7 @@ by default, with the symbol's own place on the heading line. Use it to see who e
 is in the industry before settling on one name. The rank is popularity (dollar
 volume and market value, refreshed on Saturdays); the model's ranking of names
 against each other is the Rank Board.</p>
-<p><strong>Deep Dive</strong> and <strong>AI Query</strong> sit in the command bar. Each enqueues its report for the
+<p><strong>Deep Dive</strong> and <strong>AI Query</strong> sit in the header line, at its right. Each enqueues its report for the
 committed symbol and opens the result in a new tab when it lands; the cache version is
 baselined at click time, so a stale report from an earlier run never opens a tab.</p>
 <p><strong>Hover anything you do not recognise.</strong> Every tile on these four screens
@@ -6625,7 +6823,7 @@ surprises you.</p>
 <p><em>Menu: STRATEGY → Trade Analyzer → Rank Board · Route <code>/trade/board</code></em></p>
 <h3 id="what-it-is_29">What it is</h3>
 <p>The same swing model as <a href="#overview">Overview</a>, run over <strong>every name in the
-model's universe at once</strong> and sorted. Analyze answers "what about this stock?"; the
+model's universe at once</strong> and sorted. The Overview answers "what about this stock?"; the
 Rank Board answers "of everything the model can see, what is best and worst today?" —
 the shortlist you start from rather than the verdict you end on.</p>
 <h3 id="where-the-data-comes-from_28">Where the data comes from</h3>
@@ -6647,14 +6845,14 @@ the shortlist you start from rather than the verdict you end on.</p>
 </tr>
 <tr>
 <td>Scoring</td>
-<td>The <em>same</em> scorer the Analyze card uses — one code path, so the two can never disagree about a symbol</td>
+<td>The <em>same</em> scorer the Overview uses — one code path, so the two can never disagree about a symbol</td>
 </tr>
 </tbody>
 </table>
 <h3 id="reading-the-screen_26">Reading the screen</h3>
 <p><strong>Deciles are today's ranking, not a historical grade.</strong> A name in decile 10 is
 the best of <em>this</em> cross-section right now. That is a different question from the
-calibration band shown on the Analyze card, which asks where the score sat against
+calibration band shown on the Overview, which asks where the score sat against
 five years — a universe where every name is mid-band still has a best and a worst.</p>
 <p><strong>Long candidates / Short candidates</strong> are the top and bottom deciles. Each carries a
 note explaining its own state, because a thin short list has three quite different
@@ -6671,8 +6869,9 @@ causes:</p>
 <p><strong>Gates mark rows; they never remove them.</strong> A gated row stays visible with its reasons,
 because "the top-ranked name reports earnings in two days" is exactly what you opened
 the board to find out. The line beneath the header names <strong>which</strong> gates were checked
-here — the board evaluates a <em>subset</em> of the Analyze card's, so a row with no gates has
-not cleared everything the card would test.</p>
+here — the board evaluates a <em>subset</em> of the Overview's, so a row with no gates has
+not cleared everything the Overview would test. <strong>Hide gated</strong> leaves only the
+ungated rows on screen; press it again to bring the rest back.</p>
 <h3 id="what-the-ranking-is-actually-sorted-by">⚠ What the ranking is actually sorted by</h3>
 <p>An amber line states what share of the model's weight sits on <strong>volatility factors</strong> —
 currently about half. That matters more here than anywhere else in the app: it means
@@ -6758,13 +6957,19 @@ the model had nothing to say.</p>
 <p>⚠ Where the tape has not cleared a directional short, the alternative offered is a
 <strong>pair against SPY</strong>. The model predicts excess return versus the index, so that is
 the expression the prediction actually supports.</p>
+<p><strong>Two buttons end the plan card.</strong> The plan names a structure and a tenor, never
+strikes. <strong>Find strikes</strong> opens the <a href="#strategy-finder">Strategy Finder</a> on the
+symbol, which builds concrete trades you can paper-trade; <strong>Open in calculator</strong>
+opens the Calculator with the plan's structure selected, and is greyed out when
+the plan names no options structure.</p>
 <h3 id="when-to-open-it_5">When to open it</h3>
 <p>After Overview and Evidence, when you have decided the read is worth acting on.</p>
 <h3 id="related-pages_28">Related pages</h3>
 <p><a href="#overview">Overview</a> · <a href="#evidence">Evidence</a> · <a href="#rank-board">Rank Board</a>.</p>
 <hr />
 <h1 id="account">ACCOUNT</h1>
-<p>Two entries: your real holdings, and the day's results.</p>
+<p>Your real holdings, then the <strong>More</strong> group: the day's results, the site's Blog,
+the Social Cards and Model Health.</p>
 <h2 id="portfolio">Portfolio</h2>
 <p><em>Menu: ACCOUNT → Portfolio · Route <code>/portfolio</code></em></p>
 <h3 id="what-it-is_31">What it is</h3>
@@ -6789,7 +6994,7 @@ is strictly read-only; no action on this page can affect your account.</p>
 </tr>
 <tr>
 <td>Full rebuild</td>
-<td>Every <strong>10 minutes</strong> during market hours (hourly off-hours), or on <strong>Refresh</strong></td>
+<td>Every <strong>2 minutes</strong> in the regular session, hourly outside it (Settings → Configuration → <em>Portfolio</em>), or on <strong>Refresh</strong></td>
 </tr>
 </tbody>
 </table>
@@ -6801,8 +7006,8 @@ hover over it for where its price stands between the price it opened at, its tar
 its stop. Read it to see at a glance which trades need a look; it describes, it does not advise.
 A change of progress (to <em>Near target</em>, <em>Target reached</em>, <em>Behind</em> or <em>At risk</em>) also
 sends one push while the market is open, and a summary of every open trade is pushed
-half an hour after the open and half an hour before the close. Its <strong>Coming up</strong> column
-lists earnings before the trade expires, an ex-dividend date for a short call, and a
+half an hour after the open and half an hour before the close. The same hover text
+lists what is <strong>coming up</strong>: earnings before the trade expires, an ex-dividend date for a short call, and a
 short leg that could be assigned; a warning there is also pushed.</p>
 <p><strong>Rescue.</strong> A trade that reads <em>At risk</em> has a <strong>Rescue</strong> button at the far right of its
 row. It opens the rescue choices for that trade (close, roll, narrow and so on) in a
@@ -6850,7 +7055,9 @@ Under the name is one line of figures, then up to three tables. The line leads w
 <strong>Free Cash</strong> (the account's cash balance, from Schwab) and <strong>Net Liquidity</strong> (Free
 Cash + Market Value, so it moves with the live marks), then the Market value, Day P/L
 and Unrealized P/L summed over the account's positions. A dash means Schwab sent no
-cash figure; Net Liquidity is then a dash too, never the market value alone.</p>
+cash figure; Net Liquidity is then a dash too, never the market value alone. An
+account with <em>IRA</em> in its name is shown after the others (<em>Accounts shown last</em>,
+under Settings → Configuration → <em>Portfolio</em> → <em>Holdings</em>).</p>
 <p><strong>Shares</strong> — stocks and ETFs, one row each:</p>
 <table>
 <thead>
@@ -6871,10 +7078,6 @@ cash figure; Net Liquidity is then a dash too, never the market value alone.</p>
 <tr>
 <td><strong>CURRENT PRICE</strong></td>
 <td>The price now (the position's value per share). Streams live.</td>
-</tr>
-<tr>
-<td><strong>CHANGE %</strong></td>
-<td>Today's move in the price.</td>
 </tr>
 <tr>
 <td><strong>TRADE PRICE</strong></td>
@@ -6901,7 +7104,9 @@ sharing their short strike with equal wings is a <strong>butterfly</strong>, and
 with a call credit spread is an <strong>iron condor</strong>; a debit and a credit spread of the
 same call/put with equal wings, side by side, is a <strong>put (or call) condor</strong>. All of
 these need the same number of
-contracts. Its prices are the net of all its legs.</p>
+contracts. A credit spread with as many more of its long leg again is a
+<strong>backspread</strong>. Its prices are the net of all its legs. Click a column heading to
+sort a table; each table keeps its sort through a refresh and a page reload.</p>
 <table>
 <thead>
 <tr>
@@ -6919,7 +7124,7 @@ contracts. Its prices are the net of all its legs.</p>
 <td>The short strike in red, then the long strike in green; a single option shows its one strike in the colour of the side you hold.</td>
 </tr>
 <tr>
-<td><strong>EXPIRATION</strong></td>
+<td><strong>EXPIRY</strong></td>
 <td>The expiration date, then the days left in parentheses: <em>2026-12-18 (19)</em>. An option that expires <strong>today</strong> (0 DTE) shows it as an amber badge.</td>
 </tr>
 <tr>
@@ -6993,11 +7198,15 @@ it as a standalone file you can reopen later.</p>
 of its own and calls no external service.</p>
 <h3 id="reading-the-screen_29">Reading the screen</h3>
 <p><strong>Summary tiles:</strong> paper session P/L · scanner signals · captured signals · paper trades ·
-trade idea P/L today (closed ideas, with the count closed).</p>
-<p><strong>Performance blocks, one per book</strong> — <em>Manual paper</em>, <em>Captured signals</em> and <em>Trade
-ideas</em>. The manual book leads with equity, session P/L, open unrealized and open count and
-excludes the Ledger's trade-idea rows; the captured book has no account behind it, and its
-figures assume one contract per signal; the trade-ideas book is those idea rows alone. Then
+trade idea P/L today (closed ideas, with the count closed), and the same tile for
+the shadow ideas and for the vetted ideas.</p>
+<p><strong>Performance blocks, one per book</strong> — <em>Manual paper</em>, <em>Captured signals</em>, <em>Trade
+ideas</em>, <em>Shadow ideas</em> and <em>Vetted ideas</em>. The manual book leads with equity, session P/L, open unrealized and open count and
+excludes every tagged row of the Ledger (the trade ideas, the daily SPY condor, the
+shadow ideas and the vetted ideas); the captured book has no account behind it, and its
+figures assume one contract per signal; the trade-ideas book is the posted idea rows
+alone, and the shadow and vetted books are the rows booked in shadow and never
+posted. The SPY condor has no block of its own. Then
 a table:</p>
 <table>
 <thead>
@@ -7037,9 +7246,13 @@ section: ideas posted today, ideas closed today that were posted earlier, and op
 at their last mark (structure by name, entry and exit with which way the money went, the
 reason in words, time held in words, worst point in dollars and as a percent of maximum
 loss), then closed P/L for the day, week and
-month, with the open trades' unrealized total on its own line, never in those totals. Both
+month, with the open trades' unrealized total on its own line, never in those totals. A
+<strong>Shadow ideas</strong> section and a <strong>Vetted ideas</strong> section follow, each with the same
+three tables. Both
 views use a jump-link table of contents and collapsible sections that work in the exported
 file as well as in the app.</p>
+<p><strong>The header buttons</strong> are <strong>Weekly idea review</strong>, <strong>Open summary file</strong>, <strong>Open
+detail file</strong> (today's archived files, in a new tab) and <strong>Generate</strong>.</p>
 <p><strong>Generate</strong> snapshots the current caches into standalone <code>summary.html</code> and
 <code>detail.html</code> under <code>webgui/data/eod/&lt;date&gt;/</code>. It is <strong>confirm-gated</strong> — the dialog
 names the date it replaces — and it <strong>refuses a cold cache</strong>: if every options cache
@@ -7275,8 +7488,15 @@ every attempt from any source is recorded to the <code>options:x_log</code> cach
 </tr>
 </tbody>
 </table>
-<p>Posting to Instagram is by hand: download the card, copy the caption, and post both
-from Instagram. The app does not post to Instagram or Facebook.</p>
+<p>A <strong>blog</strong> card reaches Instagram or Facebook only by hand: download the card, copy
+the caption, and post both there. <strong>Trade ideas and market reports</strong> are different:
+once the <code>meta</code> block of <code>shared/notifications.json</code> is set up, the options service
+posts each one to the business's Facebook Page and Instagram account by itself,
+right after X, once per network. Each has a page of its own on the site
+(<code>neuralstrike.co/t/…</code> for a trade, <code>neuralstrike.co/r/…</code> for a report): the
+Facebook post links it, and the Instagram caption writes its address out. Nothing
+on this page sends those posts. The User Guide's Social Cards section has the
+setup steps.</p>
 <p>The composer: <strong>Post</strong>, <strong>Link</strong> and <strong>Hashtags</strong> make up the post: the text, then a
 blank line, then the link and the hashtags on the lines beneath it. The <strong>counter</strong>
 measures it the way X does (a link is 23 characters and an emoji or other wide
@@ -7286,7 +7506,8 @@ ellipsis. The link always survives. An optional <strong>Image</strong> (PNG or J
 travels with the post.</p>
 <p><strong>Recent posts</strong> shows, per post, when it was attempted, its source (<em>Market report</em>,
 <em>Trade idea</em> or <em>Marketing</em>), its status and the link to the post, or, where nothing
-went out, the reason.</p>
+went out, the reason. The <strong>Facebook and Instagram</strong> table under it logs each
+attempt there the same way, one row per network.</p>
 <table>
 <thead>
 <tr>
@@ -7336,6 +7557,10 @@ did not go out is listed with the reason, rather than simply not appearing.</p>
   <code>x.dry_run</code> is on every post is logged as <em>Dry run</em>. The default hashtags for each kind
   of post live in <code>x.hashtags</code>, <code>max_tags</code> caps how many any post carries, and
   <code>daily_cap</code> limits how many posts go out per day across all sources.</li>
+<li><strong>Facebook and Instagram ship off and dry too.</strong> The <code>meta</code> block ships with
+  <code>enabled</code> off and <code>dry_run</code> on; the hashtags, daily caps and caption wording are
+  under Settings → Configuration → <em>Facebook and Instagram</em>. With trade ideas off
+  the public site an idea has no page, and is not posted to either network.</li>
 <li><strong>A post is public.</strong> The confirm dialog shows the exact text before anything is sent.</li>
 <li>This page exists only in the private app; the public live screens have no way to post.</li>
 </ul>
@@ -7494,7 +7719,7 @@ published on the public site as well as in the app.</p>
 </tr>
 <tr>
 <td><strong>Every page, and how to use it</strong></td>
-<td>Each page under its menu heading: what it is, how to use it, and an <em>Open this page</em> link. A page the site does not publish is left out.</td>
+<td>Each page under its menu heading: what it is, how to use it, where it sits in the menu, and an <em>Open this page</em> link. In the app that is every page of the menu, the ACCOUNT section included; on the public site a page it does not publish is left out.</td>
 </tr>
 <tr>
 <td><strong>Words you will see</strong></td>
@@ -7521,8 +7746,8 @@ so the site calls no speech service while you watch. The words live in
 <code>webgui/tours.py</code>; <code>tools/build_tour_audio.py</code> re-records them.</p>
 <hr />
 <h1 id="system">SYSTEM</h1>
-<p>Three machine-level controls, pinned to the bottom of the menu. None of them is part of
-a trading workflow, which is exactly why they are separated.</p>
+<p>Three machine-level controls and <strong>Sign out</strong>, pinned to the bottom of the menu. None
+of them is part of a trading workflow, which is exactly why they are separated.</p>
 <h2 id="system-status">System Status</h2>
 <p><em>Menu: bottom of the rail · Route <code>/status</code></em></p>
 <h3 id="what-it-is_36">What it is</h3>
@@ -7555,6 +7780,11 @@ had a bad day; it is read-only.</p>
 <td>schwab-proxy (market data / auth)</td>
 <td>1</td>
 <td>8100</td>
+</tr>
+<tr>
+<td>tastytrade API (second market data feed)</td>
+<td>1</td>
+<td>none of its own: it is read through the gateway, and says <em>Off</em> while the feed is switched off</td>
 </tr>
 <tr>
 <td>sentiment_svc</td>
@@ -7731,7 +7961,7 @@ last five is deleted before the compaction runs.</p>
 <h3 id="why-it-matters_28">Why it matters</h3>
 <p><strong>API usage is the section to actually look at.</strong> The app makes on the order of tens of
 thousands of Schwab calls per day, dominated by the 1-minute gamma collection and the
-market dashboard's ~3-second polling. Schwab rate-limits, and a stack that trips the
+Macro Board's ~3-second polling. Schwab rate-limits, and a stack that trips the
 limit degrades in ways that look like unrelated bugs. This page tells you the real
 number before that happens. The Claude counter does the same for money.</p>
 <p><strong>Minimum score to alert</strong> is the difference between an app that helps and one you mute.</p>
@@ -7755,7 +7985,9 @@ with it. <strong>Redis is deliberately left running</strong>, because it is a <e
 this app does not own.</p>
 <p>After confirming, this page stops responding. That is expected: it has just stopped the
 program serving it.</p>
-<p>Restart with <code>systemctl --user start trading-prod.target</code>.</p>
+<p>Restart with <code>systemctl --user start trading-prod.target</code>. Once the public site runs
+as a system unit under its own user, it is started with
+<code>sudo systemctl start trading-prod-webgui_live</code> as well.</p>
 <p><strong>The confirmation is a step-up, not just a click.</strong> The dialog asks for the current
 6-digit code from your authenticator app — press <strong>Enter</strong> in that box or click
 <strong>Stop everything</strong> — and the stop runs only when that code verifies. A wrong,
@@ -7804,7 +8036,7 @@ in the rail is the one that stops things.</p>
 <tbody>
 <tr>
 <td><strong>Option Signals</strong></td>
-<td><strong>0-DTE</strong> (expiring today) · <strong>Swing</strong> (multi-day credit spreads) · <strong>Directional</strong> (single-leg longs and shorts, scored on a <em>different</em>, non-comparable scale)</td>
+<td><strong>0-DTE</strong> (expiring in 0 to 4 days) · <strong>Swing</strong> (multi-day credit spreads) · <strong>Directional</strong> (single-leg longs and shorts, scored on a <em>different</em>, non-comparable scale)</td>
 </tr>
 <tr>
 <td><strong>Dealer Positioning</strong></td>
@@ -7817,6 +8049,10 @@ in the rail is the one that stops things.</p>
 <tr>
 <td><strong>Simulator</strong></td>
 <td><strong>Price &amp; Time</strong> (price and time sliders) · <strong>Volatility</strong> (volatility multiplier) · <strong>History</strong> (real historical path)</td>
+</tr>
+<tr>
+<td><strong>Trade Analyzer</strong></td>
+<td><strong>Overview</strong> · <strong>Evidence</strong> · <strong>Rank Board</strong> · <strong>Trade Plan</strong> (four screens sharing one symbol bar)</td>
 </tr>
 <tr>
 <td><strong>Portfolio</strong></td>
@@ -7886,9 +8122,9 @@ in the rail is the one that stops things.</p>
 </tr>
 <tr>
 <td>Dealer Positioning page</td>
-<td><strong>2 min</strong></td>
+<td><strong>with each collected minute</strong></td>
 <td></td>
-<td>The page; the data collects every minute</td>
+<td>The page checks for new data every 2 s and repaints only when there is some</td>
 </tr>
 <tr>
 <td>Option Signals auto-scan</td>
@@ -7937,6 +8173,36 @@ in the rail is the one that stops things.</p>
 <td><strong>once daily</strong></td>
 <td>08:52</td>
 <td>After the 08:45 scan finishes</td>
+</tr>
+<tr>
+<td>Opening Scalp</td>
+<td><strong>once daily, then every 15 min</strong></td>
+<td>08:36, then 08:51–13:51</td>
+<td>The 08:36 call, then a fresh call every quarter hour</td>
+</tr>
+<tr>
+<td>Trade idea posts</td>
+<td><strong>10 a session</strong></td>
+<td>08:40–11:40 half-hourly, then 12:40, 13:40, 14:40</td>
+<td></td>
+</tr>
+<tr>
+<td>Market read (Desk)</td>
+<td><strong>15 min</strong></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>New highs / lows (Macro Board)</td>
+<td><strong>1 min</strong></td>
+<td>08:45 to 15 min after the close</td>
+<td>Runs 15 minutes behind the market; once more just after that</td>
+</tr>
+<tr>
+<td>System Status</td>
+<td><strong>15 s</strong></td>
+<td></td>
+<td>The page re-checks every component by itself</td>
 </tr>
 <tr>
 <td>Gamma Analyze briefings</td>
@@ -7991,13 +8257,13 @@ workflow.</p>
 <tbody>
 <tr>
 <td>Option Signals · Strategy Finder</td>
-<td><strong>Send to Calculator</strong></td>
+<td><strong>Calculator</strong></td>
 <td>Calculator</td>
 <td>Symbol and all legs (the chain loads first, then the legs apply)</td>
 </tr>
 <tr>
 <td>Option Signals · Strategy Finder</td>
-<td><strong>Send to Paper trade</strong></td>
+<td><strong>Paper trade</strong></td>
 <td>Paper Ledger</td>
 <td>The trade, as a paper entry — if it fits the ledger's risk limits; a message answers either way</td>
 </tr>
@@ -8031,6 +8297,36 @@ workflow.</p>
 <td>Symbol</td>
 <td>That row's symbol</td>
 </tr>
+<tr>
+<td>Symbol</td>
+<td><strong>Find trades</strong></td>
+<td>Strategy Finder</td>
+<td>The dossier's symbol; the scan starts straight away</td>
+</tr>
+<tr>
+<td>Calculator</td>
+<td><strong>Open in Simulator</strong></td>
+<td>Simulator</td>
+<td>The position on screen</td>
+</tr>
+<tr>
+<td>Trade Plan</td>
+<td><strong>Find strikes</strong> · <strong>Open in calculator</strong></td>
+<td>Strategy Finder · Calculator</td>
+<td>The symbol and horizon; the plan's own legs</td>
+</tr>
+<tr>
+<td>Desk</td>
+<td><strong>click the Regime tile, a sector chip, an Opportunity board row or a Flow alerts row</strong></td>
+<td>Sentiment · Bull / Bear Map · Opportunity Board · Flow Alerts</td>
+<td>Nothing: each opens the full page</td>
+</tr>
+<tr>
+<td>A trade's detail panel</td>
+<td><strong>Send Live Order</strong> (only while live orders are switched on)</td>
+<td>The order ticket</td>
+<td>That trade, to be previewed by Schwab before anything is sent</td>
+</tr>
 </tbody>
 </table>
 <p>Calculator and Simulator both <strong>persist their full state</strong> across navigation — symbol,
@@ -8038,8 +8334,8 @@ strategy, legs, slider positions and active tab — so moving away and back does
 your work.</p>
 <h1 id="appendix-d-glossary">Appendix D — Glossary</h1>
 <p>Terms the app uses without defining them on screen.</p>
-<p><strong>0-DTE</strong> — expiring today. Maximum time decay, maximum gamma risk. ⚠ The Market
-Scanner's <strong>0-DTE tab</strong> is named for this but spans <strong>0–4 DTE</strong>, so a position opened
+<p><strong>0-DTE</strong> — expiring today. Maximum time decay, maximum gamma risk. ⚠ Option
+Signals' <strong>0-DTE tab</strong> is named for this but spans <strong>0–4 DTE</strong>, so a position opened
 from it is not necessarily flat by the close.</p>
 <p><strong>ADX</strong> — Average Directional Index. Trend <em>strength</em> regardless of direction. Above
 ~25 is generally read as trending.</p>
