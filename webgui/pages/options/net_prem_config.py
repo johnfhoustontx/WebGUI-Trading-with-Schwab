@@ -11,6 +11,7 @@ DEFAULTS = {
     "spotlight": {"window_min": 120, "margin_pts": 5.0},
     "side_change": {"settle_readings": 3, "skip_min": 15},
     "replay": {"play_sec": 14, "hold_sec": 20, "min_readings": 10},
+    "alerts_headline": {"min_alerts": 10, "turn_points": 40, "lead_share": 60},
 }
 # (section, key) -> lowest and highest usable value.
 BOUNDS = {
@@ -22,6 +23,9 @@ BOUNDS = {
     ("replay", "play_sec"): (4, 60),
     ("replay", "hold_sec"): (5, 120),
     ("replay", "min_readings"): (3, 120),
+    ("alerts_headline", "min_alerts"): (2, 200),
+    ("alerts_headline", "turn_points"): (5, 100),
+    ("alerts_headline", "lead_share"): (51, 100),
 }
 
 load, reset_cache = toml_loader(NET_PREMIUM_TOML, DEFAULTS, label="net_premium.toml")

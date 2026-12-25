@@ -1,6 +1,7 @@
 # Net Premium & Flow (/options/net-premium-flow): the board, the spotlight and
-# the replay. Read by the web app only (webgui/pages/options/net_prem_config.py).
-# Edit + restart the web app and the public screens.
+# the replay; and what the Flow Alerts headline needs before it speaks.
+# Read by the web app only (webgui/pages/options/net_prem_config.py). Edit + restart the web app
+# and the public screens.
 
 [board]
 max_plotted = 11         # symbols plotted at once; the largest group has 11
@@ -23,3 +24,12 @@ skip_min = 15
 play_sec = 14            # how long a replay of the whole session takes
 hold_sec = 20            # new data waits for a replay at most this long
 min_readings = 10        # no Replay button below this many readings
+
+[alerts_headline]
+# Flow Alerts (/options/flow) opens with a sentence about its contract alerts.
+# Under min_alerts of them it names no side. "Calls led until 11:30, then puts"
+# needs min_alerts on each part, a majority that changed side, and the call share
+# to differ by turn_points between the parts. "Calls lead" needs lead_share %.
+min_alerts = 10
+turn_points = 40
+lead_share = 60

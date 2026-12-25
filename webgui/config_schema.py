@@ -3910,6 +3910,20 @@ _NET_PREMIUM = ConfigFile(
                   "Below this many there is no Replay button.",
                   kind="int", min=3, max=120, step=1),
         )),
+        Section("Flow Alerts headline", "The sentence Flow Alerts opens with counts "
+                "contract alerts only: Outsized bet and Unusual volume.", (
+            Field("alerts_headline.min_alerts", "Alerts needed",
+                  "Below this many it names no side. A change of side needs this "
+                  "many both before and after.",
+                  kind="int", min=2, max=200, step=1),
+            Field("alerts_headline.turn_points", "A change of side needs",
+                  "How far the calls' share must move between the two parts of the day.",
+                  kind="int", unit="points", min=5, max=100, step=1),
+            Field("alerts_headline.lead_share", "A lead needs",
+                  "One side's share of the day's contract alerts. Below it the page "
+                  "says calls and puts are about even.",
+                  kind="int", unit="%", min=51, max=100, step=1),
+        )),
     ),
 )
 
