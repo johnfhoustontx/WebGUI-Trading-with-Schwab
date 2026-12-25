@@ -24,6 +24,7 @@ SIDE_PX = 384
 GRID_ROWS, LIST_ROWS, BEFORE_ROWS = 18, 20, 6
 WIDE_FROM = 12                  # columns: from here only whole hours are labelled
 CELL_MIN = 26                   # px a half hour never goes under
+CELL_LABELLED = 56              # when every half hour wears its label: "Pre-open"
 GRID_FIXED = (78, 48, 212)      # px: symbol, alerts, biggest alert
 GRID_MIN = 600
 LIST_MIN = 820
@@ -178,7 +179,7 @@ def _cell(uid, i, j, row, column, picked):
     shadow = f"box-shadow:{tone['shadow']};" if tone["shadow"] else ""
     return (f'<td><button id="{uid}-c{i}-{j}" '
             f'{_pressed(True) + " " if picked else ""}'
-            f'aria-label="{esc(row.symbol)}, {esc(column.spoken)}: {_said(counts)}" '
+            f'aria-label="{esc(row.symbol.lstrip("$"))}, {esc(column.spoken)}: {_said(counts)}" '
             f'style="{ring}{shadow}color:{tone["ink"]};background:{tone["background"]}">{n}</button></td>')
 
 
@@ -189,7 +190,8 @@ def _size(words):
 def _grid(uid, rows, columns, all_cells, n, picks):
     wide, last = len(columns) >= WIDE_FROM, len(columns) - 1
     sym, count, big = GRID_FIXED
-    least = max(GRID_MIN, sym + count + big + (CELL_MIN + 2) * len(columns))
+    cell = CELL_MIN if wide else CELL_LABELLED
+    least = max(GRID_MIN, sym + count + big + (cell + 2) * len(columns))
     heads = "".join(_col_head(i, c, wide, last) for i, c in enumerate(columns))
     every = "".join(
         f'<td id="{uid}-t{j}" style="background:{C["ground"]};text-align:center;'
@@ -427,7 +429,7 @@ def panel(alerts, sides, before, *, day, state, picks, linked, uid):
         body = _p.empty_box(NO_MATCH)
     else:
         symbol = picks["shown"]
-        mine = sorted((a for a in kept if a.symbol == symbol), key=lambda a: _m._newest(a.ts))
+        mine = _m.sorted_list([a for a in kept if a.symbol == symbol], "time", True, {})
         at = {c.key: i for i, c in enumerate(columns)}
         listed = mine if not picks["cell"] else [
             a for a in mine if _m.column_index(a, columns) == at[picks["cell"][1]]]
@@ -492,13 +494,13 @@ _BODY_JS = r"""
       case 'all': send(__CELL__,D.cell); break;
       case 'a': send(__OPEN__,D.side[+v]); break;
       case 's': pick(__SYMBOL__,D.syms[+v]); break;
-      case 'r': pick(__OPEN__,F.win[+v][1]); break;
-      case 'l': pick(__OPEN__,D.ids[+v]); break;
+      case 'r': pick(__ROW__,F.win[+v][1]); break;
+      case 'l': pick(__ROW__,D.ids[+v]); break;
       case 'c': v=v.split('-'); pick(__CELL__,D.syms[+v[0]]+'|'+D.cols[+v[1]]); break;
     }
   });
   root.addEventListener('mouseover',function(e){
-    var b=e.target.closest('button[aria-label]'); if(b&&!b.title) b.title=b.getAttribute('aria-label');
+    var b=e.target.closest('button[aria-label],[role=img][aria-label]'); if(b&&!b.title) b.title=b.getAttribute('aria-label');
   });
 
   // ---- a repaint keeps the grid's own sideways place -----------------------
@@ -631,6 +633,6 @@ def script(uid, payload):
                         ("__KIND__", _k.KIND_EVENT), ("__ORDER__", _k.ORDER_EVENT),
                         ("__SORT__", _k.SORT_EVENT), ("__MORE__", _k.MORE_EVENT),
                         ("__GAMMA__", _k.GAMMA_EVENT), ("__CELL__", _k.CELL_EVENT),
-                        ("__OPEN__", _k.OPEN_EVENT), ("__SYMBOL__", _k.SYMBOL_EVENT)):
+                        ("__OPEN__", _k.OPEN_EVENT), ("__ROW__", _k.ROW_EVENT), ("__SYMBOL__", _k.SYMBOL_EVENT)):
         body = body.replace(name, _replay._lit(value))
     return _replay.script(uid, payload, body)

@@ -13,7 +13,7 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 - **Replay session** plays the day in either view.
 - **The bought and sold bar** is white and grey instead of green and red, and its words
   say it is an estimate. No alert is coloured or worded as bullish or bearish.
-- **Yesterday's contracts** are in the open under the grid, biggest change first; the
+- **Yesterday's contracts** are in the open under the grid, biggest fall first; the
   ones that expired or are still waiting are counted in a sentence.
 - **The Desk's Flow alerts panel** is the top nine rows of By time: six columns, one
   line each, with the estimate as a thin bar and its figures on hover. Speech is unchanged.

@@ -1507,7 +1507,7 @@ switches off the second bar only.
 ### Yesterday's alerts, one day on
 
 At the foot of the page, a table lists the contracts flagged in the **session before**
-and what their **open interest** did overnight, biggest change first. Open interest is
+and what their **open interest** did overnight, biggest fall first and biggest rise last. Open interest is
 the number of contracts still open, and it is only published once a day, which is why
 this reading arrives the morning after.
 

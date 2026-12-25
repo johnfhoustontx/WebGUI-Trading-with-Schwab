@@ -283,7 +283,7 @@ def test_script_runs_in_every_state(state):
 def test_every_event_name_is_wired():
     js = fp.script("fx", build(day())[1])
     names = [v for k, v in vars(pk).items() if k.endswith("_EVENT")]
-    assert len(names) == 10
+    assert len(names) == 11
     for name in names:
         assert json.dumps(name) in js
 
@@ -324,3 +324,17 @@ def test_a_capped_list_replays_the_whole_day_and_not_only_its_last_rows():
     assert first[3] in m.TYPE_LABEL.values() and first[5:] == [w["what"], fp._size(w), w["odd"]]
     assert build(many, view="time", sort=("size", True))[1]["f"]["win"] is None
     assert build(many)[1]["f"]["win"] is None
+
+
+def test_a_half_days_headings_have_room_on_a_phone():
+    """Every half hour is labelled there, and "Pre-open" is 50px wide."""
+    html, _ = build(day())
+    least = int(re.search(r'class="fa-g".*?min-width:(\d+)px', html).group(1))
+    assert (least - sum(fp.GRID_FIXED)) / 9 >= 52
+
+
+def test_hovers_name_the_bar_and_drop_the_dollar():
+    html, _ = build(alerts(raw(symbol="$SPX")))
+    label = re.search(r'id="fx-c\d+-\d+" [^>]*aria-label="([^"]*)"', html).group(1)
+    assert label.startswith("SPX, ")
+    assert "[role=img][aria-label]" in fp._BODY_JS      # the estimate's figures, on hover

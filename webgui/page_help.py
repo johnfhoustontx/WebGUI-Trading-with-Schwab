@@ -1169,7 +1169,7 @@ volume for the day.
 
 **Yesterday's alerts, one day on**, at the foot of the page, answers that last
 point a day late. For each contract flagged in the session before it shows the
-**open interest** before and after, biggest change first.
+**open interest** before and after, biggest fall first and biggest rise last.
 If open interest rose by at least half of that day's volume, the volume **mostly
 opened** new positions; if it fell by as much, it **mostly closed** old ones; in
 between it was **mixed**. The sentence above the table also counts the ones still

@@ -14,11 +14,12 @@ VIEW_EVENT, SIDE_EVENT = "fx_alerts_view", "fx_alerts_side"
 KIND_EVENT, ORDER_EVENT = "fx_alerts_kind", "fx_alerts_order"
 SORT_EVENT, SYMBOL_EVENT = "fx_alerts_sort", "fx_alerts_symbol"
 CELL_EVENT, OPEN_EVENT = "fx_alerts_cell", "fx_alerts_open"
+ROW_EVENT = "fx_alerts_row"     # a row of the list: opens its alert, never closes it
 MORE_EVENT, GAMMA_EVENT = "fx_alerts_more", "fx_alerts_gamma"
 
 # What ``apply`` handles; GAMMA_EVENT leaves the page and changes no pick.
 PICK_EVENTS = (VIEW_EVENT, SIDE_EVENT, KIND_EVENT, ORDER_EVENT, SORT_EVENT, SYMBOL_EVENT,
-               CELL_EVENT, OPEN_EVENT, MORE_EVENT)
+               CELL_EVENT, OPEN_EVENT, ROW_EVENT, MORE_EVENT)
 
 VIEWS = {"symbol": "By symbol", "time": "By time"}
 SIDES = {"all": "All", "call": "Calls", "put": "Puts"}
@@ -52,7 +53,8 @@ def allowed(event, known):
     """The values ``event`` may carry; empty for an event nobody knows."""
     return {VIEW_EVENT: VIEWS, SIDE_EVENT: SIDES, KIND_EVENT: _m.KINDS, ORDER_EVENT: ORDERS,
             SORT_EVENT: _m.SORTS, MORE_EVENT: PARTS, SYMBOL_EVENT: known.symbols,
-            GAMMA_EVENT: known.symbols, OPEN_EVENT: known.ids}.get(event, ())
+            GAMMA_EVENT: known.symbols, OPEN_EVENT: known.ids,
+            ROW_EVENT: known.ids}.get(event, ())
 
 
 def _cell(args, known):
@@ -92,11 +94,11 @@ def apply(picks, event, args, known, opened=None):
     elif event == CELL_EVENT:
         new |= {"symbol": value[0], "open": None,
                 "cell": None if value == picks["cell"] else value}
-    elif event == OPEN_EVENT:
+    elif event in (OPEN_EVENT, ROW_EVENT):
         symbol = known.ids[value]
         if symbol != picks["shown"] or picks["view"] == "time":     # a row may be of any half hour
             new |= {"symbol": symbol, "cell": None}
-        new["open"] = CLOSED if value == opened else value
+        new["open"] = CLOSED if value == opened and event == OPEN_EVENT else value
     else:
         new[{VIEW_EVENT: "view", SIDE_EVENT: "side", ORDER_EVENT: "order"}[event]] = value
     changed = new != picks

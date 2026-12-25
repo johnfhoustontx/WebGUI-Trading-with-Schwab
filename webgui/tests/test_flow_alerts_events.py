@@ -388,3 +388,27 @@ def test_the_first_alerts_arrive_on_an_open_page():
     publish(*three())
     page.poll()
     assert "3 alerts in 2 symbols" in page.text
+
+
+def test_the_desk_lists_a_burst_in_the_order_speech_names_it():
+    """Alerts of one poll share a time: the last appended is the newest, or the
+    voice names an alert that is nowhere on the panel."""
+    rows = [raw("uoa", when="10:00", symbol=f"SY{i:02d}") for i in range(14)]
+    view = {"date": DATE, "alerts": rows}
+    spoken = [r["id"] for r in flow.alert_rows(view)]
+    assert [a.id for a, _s in flow.newest(view, None, 9)] == spoken[:9]
+
+
+def test_a_row_of_the_list_always_opens_its_alert():
+    from pages.options import flow_alerts_model as model
+    rows = [raw("uoa", when="10:00"), raw("big_delta", when="11:00")]
+    got = model.alerts_of(rows, model.day_of({"date": DATE}))
+    picks = pk.start() | {"view": "time"}
+    known = pk.settle(picks, got, model.columns_of(model.day_of({"date": DATE})))
+    biggest = model.biggest(got).id         # open at the side though nobody picked it
+    assert pk.apply(picks, pk.ROW_EVENT, biggest, known, biggest)
+    assert picks["open"] == biggest
+    pk.apply(picks, pk.ROW_EVENT, biggest, known, biggest)
+    assert picks["open"] == biggest
+    pk.apply(picks, pk.OPEN_EVENT, biggest, known, biggest)
+    assert picks["open"] == pk.CLOSED       # the side column's own button still closes

@@ -347,7 +347,8 @@ def sorted_list(alerts, key, reverse, bought):
     value = {"time": lambda a: a.ts, "symbol": lambda a: _name(a.symbol),
              "kind": lambda a: TYPE_LABEL[a.type], "what": lambda a: words(a)["what"],
              "bought": lambda a: bought.get(a.id), **inside}[key]
-    out = sorted(alerts, key=lambda a: _newest(a.ts))
+    # One poll's alerts share a time; the last one appended is the newest.
+    out = sorted(reversed(list(alerts)), key=lambda a: _newest(a.ts))
     known = [a for a in out if value(a) is not None]
     known.sort(key=value, reverse=reverse)
     out = known + [a for a in out if value(a) is None]
