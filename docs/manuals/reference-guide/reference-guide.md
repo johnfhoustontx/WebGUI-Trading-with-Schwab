@@ -6,14 +6,19 @@ Read this section first. Everything after it is detail.
 
 ## What this app is
 
-This is a **local options-trading workbench**. It runs on your own computer, talks to
+This is a **single-user options-trading workbench**. It runs on your own server, talks to
 your Charles Schwab account through a small gateway program, and puts everything you
 need to make an options decision on one screen — market conditions, trade candidates,
-pricing models, a practice account, and your real holdings.
+pricing models, a practice account, and your real holdings. You open it in a browser
+at `https://app.neuralstrike.co`, behind a password and an authenticator code; a
+second, read-only copy of most screens is public at `https://live.neuralstrike.co`.
 
-It does not place real orders. Every trade the app opens is **paper** — a simulated
-position priced against real market data. The only real money on screen is your Schwab
-portfolio, which is read-only.
+As shipped it places no real orders. Every trade the app opens by itself is **paper** —
+a simulated position priced against real market data — and your Schwab portfolio is
+read-only. The one exception is the **order ticket** (**Send Live Order** on a trade's
+detail panel): once you switch live orders on, by hand, on the server, it sends that one
+trade to Schwab after Schwab has previewed it, behind your authenticator code. Nothing
+else in the app can place an order, and it can cancel only an order it sent itself.
 
 ## The one idea behind it
 
@@ -38,7 +43,7 @@ explained in plain language under [Dealer Positioning](#dealer-positioning).
 
 ## How the app is put together
 
-Three layers, running as separate programs on your machine:
+Three layers, running as separate programs on your server:
 
 | Layer | What it is | Why you care |
 |---|---|---|
@@ -47,7 +52,12 @@ Three layers, running as separate programs on your machine:
 | **The web app** | What you look at, on port 8500. | It **only displays**. It never calculates anything itself. |
 
 Between them sits a small in-memory database (Redis).
-Services write their results into it; the web app reads them and repaints.
+Services write their results into it; the web app reads them and repaints. The
+public live screens are a second copy of the web app, on port 8501, which can
+only read: it holds no login and nothing a visitor does there reaches your app.
+They start in that order — Redis, the gateway, the services, the web app — as
+`systemd` units behind one target, and start again by themselves when the server
+boots.
 
 The practical consequence: **a page showing stale or missing data is almost always a
 service problem, not a page problem.** [System Status](#system-status) tells you which
@@ -55,9 +65,16 @@ one. Refreshing your browser will not help; restarting the service will.
 
 ## The three questions the menu answers
 
-The left menu is grouped into three captioned sections. Each answers one question.
-Above them sit the two entry points, with no caption: **Desk** (*what is happening
-right now?*) and **Symbol** (*tell me everything about this one ticker*).
+The left menu is grouped into captioned sections. Three of them each answer one
+question; the fourth, **HELP**, holds [How to Use This App](#how-to-use-this-app).
+Above them sit the three entry points, with no caption: **Desk** (*what is happening
+right now?*), **Macro Board** (*what is the whole market doing?*) and **Symbol**
+(*tell me everything about this one ticker*).
+
+Each screen has one name, and the menu, the page header, the browser tab and the
+public site all use it (the public Rescue form, *Rescue my Sh\*tty trade*, is the
+one exception). On a phone (a window narrower than 960 pixels) the menu
+is hidden: tap the logo to slide it out.
 
 ### MARKETS — *what is the market doing?*
 
@@ -67,8 +84,10 @@ right now?*) and **Symbol** (*tell me everything about this one ticker*).
 | **Net Premium & Flow** | You want to see where today's option money is going, or where the open contracts sit. |
 | **Opportunity Board** | You want the whole watchlist ranked on one screen. |
 | **Flow Alerts** | You want to see the unusual option activity the app flagged today. |
-| **Market News** | You want today's headlines, SEC filings and insider buys, tagged by ticker. |
+| **Market News** ▸ Headlines | You want today's headlines, SEC filings and insider buys, tagged by ticker. |
+| ▸ X Feed | You want the posts of the market accounts you watch on X, in one list. |
 | **Trend & Sentiment** ▸ Sentiment | You want one number for market mood, plus what *character* the tape has. |
+| ▸ Bull / Bear Map | You want to see which sectors, industries and stocks are rising or falling, and leading or lagging. |
 | ▸ Sector & Industry | You want to know which sectors and industries are working. |
 | ▸ Sector Rotation | You want to know whether money is moving to offense or defense. |
 | ▸ RRG | You want the same rotation picture as a map with trails. |
@@ -80,14 +99,20 @@ right now?*) and **Symbol** (*tell me everything about this one ticker*).
 |---|---|
 | **Strategy Tools** ▸ Calculator | You have a specific trade in mind and want its risk, reward and breakeven. |
 | ▸ Simulator | You want to know how that trade behaves as price, time and volatility change. |
-| **Options** ▸ Option Signals | You want today's ranked credit-spread and directional candidates. |
 | ▸ Expected Move | You want to see whether your strikes sit outside the market's expected range. |
-| ▸ Captured Signals | You want to follow signals you bookmarked and see if they worked. |
-| ▸ Paper Ledger | You want your own hand-kept practice trades. |
+| **Options** ▸ Option Signals | You want today's ranked credit-spread and directional candidates. |
+| ▸ Income Window | You want the morning's ranked income trades, 30 to 45 days out. |
+| ▸ Captured Signals | You want to follow the signals the app recorded and see if they worked. |
+| ▸ Paper Ledger | You want your own hand-kept practice trades, and the posted trade ideas the app tracks there. |
 | ▸ Paper Account | You want the automated practice engine's account. |
+| ▸ Shares | You want the stock the practice account holds after an assignment. |
 | ▸ Rescue | You have a credit spread going wrong and want ranked repair options. |
+| **Opening Scalp** | You want the 08:36 read of the open, and the 15-minute reads after it, for SPX, SPY, QQQ, /ES and /NQ. |
 | **Strategy Finder** | You have one symbol and want the best structure for it. |
-| **Trade Analyzer** | You want a Buy/Hold/Sell read on one stock, or a ranked shortlist to pick one from. |
+| **Trade Analyzer** ▸ Overview | You want a read on one stock over the next weeks and the longer term. |
+| ▸ Evidence | You want to know why that read says what it says, and how often it has been right. |
+| ▸ Rank Board | You want a ranked shortlist to pick a stock from. |
+| ▸ Trade Plan | You want the read as a plan: structure, entry, stop, target and time stop. |
 
 The autonomous Claude paper trader (*Claude Trades*) was removed on 2026-09-22.
 
@@ -98,7 +123,15 @@ The autonomous Claude paper trader (*Claude Trades*) was removed on 2026-09-22.
 | **Portfolio** | You want your real Schwab holdings with live P/L and sector context. |
 | **More** ▸ EOD Report | You want the day's results across every book. |
 | ▸ Blog | You want to put an entry on the public site's Blog, or take one off. |
+| ▸ Social Cards | You want the picture card of a blog entry or a posted trade idea, to share it. |
+| ▸ Model Health | You want to know whether the chances the app states have matched what happened. |
 | ▸ User Manuals | You want this guide and the other four. |
+
+### HELP — *how do I use this?*
+
+| Page | Reach for it when… |
+|---|---|
+| **How to Use This App** | You are new to the app, or showing it to someone who is: a plain-English tour of every page, with a narrated tour of each. |
 
 At the very bottom of the menu sit the machine-level controls — **System Status**,
 **Settings**, a red-outlined **Stop All Services** button, and **Sign out** last of all. They
@@ -119,9 +152,10 @@ because those are the levels price will interact with all day. The app has alrea
 a **premarket Claude briefing** you can open from the **Briefings** dropdown.
 
 **At the open (08:30–09:00 CT).**
-The first fifteen minutes are deliberately skipped by the automated trader, and you
-should treat them the same way — opening prints distort every measure on these screens.
-Watch **Flow Alerts** for early unusual activity.
+The paper engine does nothing before its first hourly cycle at 09:00, and you should
+treat the first minutes the same way — opening prints distort every measure on these
+screens. **Opening Scalp** gives its read of the open at 08:36, and a fresh one every
+15 minutes from 08:51. Watch **Flow Alerts** for early unusual activity.
 
 **Finding a trade (09:00 CT onward).**
 **Option Signals** auto-scans every 15 minutes and ranks candidates 0–100. Or start
@@ -132,7 +166,9 @@ your short strike sits outside the expected range.
 
 **Committing.**
 Send it to **Paper Ledger** (your own book) or let the engine work in **Paper Account**.
-**Captured Signals** tracks anything you bookmark without committing to it.
+**Captured Signals** follows the signals the app recorded, whether or not you took them.
+With live orders switched on, **Send Live Order** on the trade's detail panel opens the
+order ticket for a real order instead.
 
 **Managing.**
 **Rescue** flags credit spreads that have gone against you and ranks the repairs.
@@ -162,7 +198,10 @@ Three things are worth knowing before you trust a screen:
 ## Conventions used throughout this guide
 
 - **All times are US Central (CT)** unless stated. The regular session is
-  08:30–15:00 CT (09:30–16:00 ET).
+  08:30–15:00 CT (09:30–16:00 ET); on a half day it closes at 12:00 CT.
+- **Index symbols are shown without Schwab's `$`** — SPX, NDX, VIX — and typed
+  the same way. A future keeps its slash: /ES, /NQ.
+- **Prices, strikes, ratios, percentages and dollar totals print two decimals.**
 - **DTE** means days to expiration. **0-DTE** as a *term* means expiring today; the
   Option Signals' **0-DTE tab** is a wider bucket covering **0–4 DTE**, so check the
   Expiry column rather than assuming same-day.
@@ -185,15 +224,15 @@ Three things are worth knowing before you trust a screen:
 
 ## Desk
 
-*Menu: pinned at the top of the rail · Route `/desk` — also the app's home page,
-so plain `http://127.0.0.1:8500` lands here*
+*Menu: pinned at the top of the rail, above Macro Board and Symbol · Route `/desk` —
+also the app's home page, so plain `http://127.0.0.1:8500` lands here*
 
 ### What it is
 
 One screen that answers, in order down the page, the four questions a trading
 session actually opens with:
 
-1. **What is the market doing?** — the top strip
+1. **What is the market doing?** — the top strip and the Bull / Bear Map strip
 2. **Where is the structure?** — Dealer Positioning
 3. **What should I act on?** — the Opportunity Board and Flow Alerts
 4. **What is being said?** — Headlines
@@ -290,11 +329,24 @@ never show or explain one reading two different ways.
 Note the strip shows *no price at all*, and that is deliberate. SPX and QQQ appear
 in Dealer Positioning immediately below with more context, and the two panels read
 from different caches with independent update counters — so showing both could
-display two different prices for one symbol on one screen. VIX used to be the one
-exception (it is excluded from the dealer-row universe and cannot appear below); it
-was replaced by Bias and Signal on 2026-08-24.
+display two different prices for one symbol on one screen.
 
-**Dealer Positioning.** One row each for **SPX, SPY, QQQ, NDX**: price and day
+**The Bull / Bear Map strip.** Between the top strip and the panels: one chip for
+each of the eleven sectors, under a count line such as *4 of 11 sectors rising and
+leading today*. Every chip shows two time frames at once. Its **colour, and its
+place in the row, are today's move**, the best sector first; the **thin line down
+its left edge is the last three months**. The two often disagree, and that is the
+useful part: a sector that has led all quarter but is red today is being sold into,
+and one that has lagged all quarter but is green today is where money went this
+morning. The line under the count says what the strip is sorted by. Before the
+open and at weekends there is no session move to read, so every chip falls back to
+the three-month view and the strip says so; a colour seen then is not a statement
+about today. Chips change places only when a move is big enough to matter. Click
+one to open the [Bull / Bear Map](#bull-bear-map), which always shows the
+three-month view.
+
+**Dealer Positioning.** One row each for **SPX, SPY, NDX, QQQ** (each index beside
+its fund): price and day
 change, the **gamma flip** with the signed distance to it, the **call and put
 walls**, net gamma exposure, and a regime chip. The small bar shows where price
 sits *between the two walls*.
@@ -311,17 +363,20 @@ magnitude only. The two can legitimately disagree, and when they do that is real
 information — but the screen will never print two conflicting regime claims in one
 row. See *Dealer Positioning* below for what these levels mean.
 
-**Opportunity Board.** The six hottest names, each with a one-line reason, its
-at-the-money implied volatility **and whether that is rising or falling**, signal
-strength, put/call ratio, net premium, and a setup tag when one is active.
+**Opportunity Board.** The six hottest names, each with its score, a one-line reason,
+its at-the-money implied volatility **and whether that is rising or falling**, net
+premium, put/call ratio, its Buy / Neutral / Sell signal, and a setup tag when one is
+active. The **Buy / Neutral / Sell** counts in the panel's head are the Opportunity
+Board page's own, so they cover the whole watchlist and not only the six rows under
+them.
 
 There is no "edge" column. Edge normally means implied volatility minus *realized*
-volatility, and this app has no realized-volatility series — so the column would be
-decoration. Implied volatility's **direction** is published instead, and it is the
+volatility, and the board's rows carry no realized-volatility series — so the column
+would be decoration. Implied volatility's **direction** is published instead, and it is the
 more useful half: it is what separates a volatility-crush setup from a
 negative-gamma cascade.
 
-**Live Flow Alerts.** The nine newest unusual-options events, one line each: time,
+**Flow alerts.** The nine newest unusual-options events, one line each: time,
 symbol, alert type, what traded, size, and how unusual it was. It is the top of the
 **By time** list on [Flow Alerts](#flow-alerts).
 
@@ -337,7 +392,7 @@ is **unknown** (the service's word for it is *unlabelled*) and is always
 left showing, so the estimate never looks better measured than it was. See [Flow Alerts](#flow-alerts) for how it is made and how far to trust
 it.
 
-**Headlines.** The fourth panel, beside Live Flow Alerts: the nine newest items from
+**Headlines.** The fourth panel, beside Flow alerts: the nine newest items from
 [Market News](#market-news), one line each — the time in Central, the feed, and the
 headline, which opens the article itself in a new tab (so the row is not a
 click-through the way the other panels' rows are). **All headlines →** opens Market
@@ -407,12 +462,12 @@ letter by letter rather than read as words, which is squawk-box convention and a
 the only rule that survives an unbounded symbol list: "SPY" read aloud as *spy* is
 actively misleading.
 
-**Two of the four flow detectors name a contract, and the announcement says it.**
-Unusual activity and large delta are about one option, so the sentence carries its
-expiry, strike and side: *"N D X. Unusual activity, 0-D T E 7 15 Put."* A crossover
-is a fact about a symbol's whole premium tape and a gamma flip about the whole
+**Two kinds of alert name a contract, and the announcement says it.**
+**Unusual volume** and **Outsized bet** are about one option, so the sentence carries its
+expiry, strike and side: *"N D X. Unusual volume, 0-D T E 7 15 Put."* A **Premium shift**
+is a fact about a symbol's whole premium tape and a **Hedging flip** about the whole
 dealer book — neither has a contract to name, so both keep the short form: *"S P Y.
-Crossover alert, calls over."*
+Premium shift alert, calls over."*
 
 Numbers are spoken the way a trader hears them, not the way a computer reads them:
 leading digits one at a time and the last two as a pair, so 715 is *"seven
@@ -431,7 +486,7 @@ that.
 Three more rules are worth knowing, because each is a decision rather than an
 accident:
 
-- **All four flow detectors speak, large-delta included** — even though the scanner
+- **All four of those kinds speak, Outsized bet included** — even though the scanner
   chime deliberately ignores that one. The reason the chime ignores it is that a
   *chime* carrying no information is noise at that detector's frequency. An
   announcement that names the ticker and the contract is not: if it does not concern
@@ -447,7 +502,7 @@ accident:
   at sixth would talk on every refresh.
 
 Everything about it is switchable under *Settings → Spoken alerts (Desk)* —
-including **one switch per section** (Opportunity Board, Live Flow Alerts)
+including **one switch per section** (Opportunity Board, Flow Alerts)
 under the main one. A section switched off still glows; only its
 sentence is dropped. It obeys the **same** market-hours restriction as the scanner
 chime — there is deliberately no second switch to fall out of step with the first.
@@ -481,7 +536,7 @@ Sentiment tab)*
 
 ### What it is
 
-A live wall of roughly 48 macro instruments, grouped into framed panels. It is the
+A live wall of about 80 macro instruments, grouped into fourteen framed panels. It is the
 app's widest lens — the tape everything else happens inside.
 
 ### Where the data comes from
@@ -541,8 +596,10 @@ especially over 52 weeks, is a broad uptrend; lows outnumbering highs is a broad
 decline under whatever the indexes say. Stocks under $5 are left out because nearly
 all new lows are penny stocks (on 2026-11-27, 85 stocks at a 52-week low across all
 prices, 12 at $5 and up). The counts come from
-TradingView's screener every minute while the market is open and once just after
-the close; 13 weeks is its 3-month window and 4 weeks its 1-month window. From an
+TradingView's screener, which runs 15 minutes behind the market: every minute from
+08:45 CT (15 minutes after the open) until 15 minutes after the close, and once
+more just after that. Until 08:45 the board still shows the last session's counts,
+greyed. 13 weeks is its 3-month window and 4 weeks its 1-month window. From an
 earlier session they are greyed and marked *as of the close*; when the refreshes stop
 during the session (TradingView not answering) they are greyed and marked with the
 time of the last good count, *as of 10:00 CT*.
@@ -726,7 +783,7 @@ the ticker, not that nothing happened. Headlines open the article in a new tab.
 
 | | |
 |---|---|
-| Views | `options:matrix`, `options:scan_funnel`, `options:scan_day`, `options:gex_status` (whether the walls are current), `options:flow_alerts`, the four paper books, `sentiment:regime`, `sentiment:bullbear`, `news:feed`, `news:sec` — one batched poll every 2 s |
+| Views | `options:matrix`, `options:scan_funnel`, `options:scan_day`, `options:gex_status` (whether the walls are current), `options:flow_alerts`, the three books (paper account, paper ledger, captured signals), `sentiment:regime`, `sentiment:bullbear`, `news:feed`, `news:sec` — one batched poll every 2 s |
 | On-demand | `cmd:options` → `dossier` → `cache:options:dossier:<SYMBOL>`, kept 15 minutes |
 | Cost | Nothing for a scanned symbol. **4–5 Schwab calls** per on-demand look-up |
 
@@ -5826,7 +5883,7 @@ published on the public site as well as in the app.
 | **Getting around** | The menu and its headings, group tabs, the top bar, the countdown and market pill, live updating, sorting and symbol links, and the website links at the menu's foot. |
 | **What the colours mean** | Green, red, amber and grey. |
 | **A good first visit** | Six pages in a sensible order, each a link. |
-| **Every page, and how to use it** | Each page under its menu heading: what it is, how to use it, and an *Open this page* link. A page the site does not publish is left out. |
+| **Every page, and how to use it** | Each page under its menu heading: what it is, how to use it, where it sits in the menu, and an *Open this page* link. In the app that is every page of the menu, the ACCOUNT section included; on the public site a page it does not publish is left out. |
 | **Words you will see** | A short glossary of the trading terms the pages use. |
 
 It reads no data and writes nothing. The text is written for the public site's
@@ -5854,8 +5911,8 @@ so the site calls no speech service while you watch. The words live in
 
 # SYSTEM
 
-Three machine-level controls, pinned to the bottom of the menu. None of them is part of
-a trading workflow, which is exactly why they are separated.
+Three machine-level controls and **Sign out**, pinned to the bottom of the menu. None
+of them is part of a trading workflow, which is exactly why they are separated.
 
 ## System Status
 
@@ -5882,6 +5939,7 @@ had a bad day; it is read-only.
 |---|---|---|
 | Redis (bus backbone) | 3 | 6379 |
 | schwab-proxy (market data / auth) | 1 | 8100 |
+| tastytrade API (second market data feed) | 1 | none of its own: it is read through the gateway, and says *Off* while the feed is switched off |
 | sentiment_svc | 2 | 8210 |
 | options_svc | 2 | 8211 |
 | portfolio_svc | 2 | 8212 |
@@ -6040,7 +6098,7 @@ last five is deleted before the compaction runs.
 
 **API usage is the section to actually look at.** The app makes on the order of tens of
 thousands of Schwab calls per day, dominated by the 1-minute gamma collection and the
-market dashboard's ~3-second polling. Schwab rate-limits, and a stack that trips the
+Macro Board's ~3-second polling. Schwab rate-limits, and a stack that trips the
 limit degrades in ways that look like unrelated bugs. This page tells you the real
 number before that happens. The Claude counter does the same for money.
 
@@ -6073,7 +6131,9 @@ this app does not own.
 After confirming, this page stops responding. That is expected: it has just stopped the
 program serving it.
 
-Restart with `systemctl --user start trading-prod.target`.
+Restart with `systemctl --user start trading-prod.target`. Once the public site runs
+as a system unit under its own user, it is started with
+`sudo systemctl start trading-prod-webgui_live` as well.
 
 **The confirmation is a step-up, not just a click.** The dialog asks for the current
 6-digit code from your authenticator app — press **Enter** in that box or click
@@ -6128,10 +6188,11 @@ Pages carrying their own subtab row, and what each subtab does.
 
 | Page | Subtabs |
 |---|---|
-| **Option Signals** | **0-DTE** (expiring today) · **Swing** (multi-day credit spreads) · **Directional** (single-leg longs and shorts, scored on a *different*, non-comparable scale) |
+| **Option Signals** | **0-DTE** (expiring in 0 to 4 days) · **Swing** (multi-day credit spreads) · **Directional** (single-leg longs and shorts, scored on a *different*, non-comparable scale) |
 | **Dealer Positioning** | **Gamma** (hedging intensity) · **Charm** (time decay of hedges) · **Delta** (directional exposure) · **Vanna** (volatility sensitivity) |
 | **Net Premium & Flow** | **Net Premium** (net premium, up to 28 symbols) · **Flow** (call vs put premium ribbon) · **Open Interest** (open contracts by strike and expiration) |
 | **Simulator** | **Price & Time** (price and time sliders) · **Volatility** (volatility multiplier) · **History** (real historical path) |
+| **Trade Analyzer** | **Overview** · **Evidence** · **Rank Board** · **Trade Plan** (four screens sharing one symbol bar) |
 | **Portfolio** | **Holdings** · **Sectors** (weights vs S&P) · **Performance** (graded positions) |
 | **Rescue** | **At-Risk Board** · **Ad-hoc Trade** |
 | **EOD Report** | **Summary** · **Detailed** (`/eod/detail`) · **Weekly idea review** (`/eod/weekly`, a button on the report) |
@@ -6149,7 +6210,7 @@ What updates when. All times US Central.
 | Flow-alert detection | **1 min** | With the gamma collection | |
 | Opportunity Board | **1 min** | With the gamma collection | Spot/Day % overlaid on the ~30 s header tick |
 | Sentiment composite | **2 min** | Market hours | Kept at the closing reading after the close; 15 min before the open |
-| Dealer Positioning page | **2 min** | | The page; the data collects every minute |
+| Dealer Positioning page | **with each collected minute** | | The page checks for new data every 2 s and repaints only when there is some |
 | Option Signals auto-scan | **15 min** | 08:00–15:15 | |
 | Market Trend | **15 min** | | |
 | Market Regime | **5 min** | Market hours | Holds the last read outside them |
@@ -6158,6 +6219,11 @@ What updates when. All times US Central.
 | Manual Paper Account cycle | **hourly** | 09:00–14:00 | No 15:00 run |
 | Sector & industry refresh (P/C, trends) | **hourly** | 08:38–14:38 | At :38, clear of the scanner's :30 and :45 runs |
 | Income Window board | **once daily** | 08:52 | After the 08:45 scan finishes |
+| Opening Scalp | **once daily, then every 15 min** | 08:36, then 08:51–13:51 | The 08:36 call, then a fresh call every quarter hour |
+| Trade idea posts | **10 a session** | 08:40–11:40 half-hourly, then 12:40, 13:40, 14:40 | |
+| Market read (Desk) | **15 min** | | |
+| New highs / lows (Macro Board) | **1 min** | 08:45 to 15 min after the close | Runs 15 minutes behind the market; once more just after that |
+| System Status | **15 s** | | The page re-checks every component by itself |
 | Gamma Analyze briefings | **4× daily** | Premarket · ~18 min after open · midday · close | |
 | Momentum cascade | **nightly** | 16:20 | Daily bars change once a day |
 | Sector Rotation / RRG | **manual** | | Cached; press Refresh |
@@ -6172,13 +6238,18 @@ workflow.
 
 | From | Action | To | What carries across |
 |---|---|---|---|
-| Option Signals · Strategy Finder | **Send to Calculator** | Calculator | Symbol and all legs (the chain loads first, then the legs apply) |
-| Option Signals · Strategy Finder | **Send to Paper trade** | Paper Ledger | The trade, as a paper entry — if it fits the ledger's risk limits; a message answers either way |
+| Option Signals · Strategy Finder | **Calculator** | Calculator | Symbol and all legs (the chain loads first, then the legs apply) |
+| Option Signals · Strategy Finder | **Paper trade** | Paper Ledger | The trade, as a paper entry — if it fits the ledger's risk limits; a message answers either way |
 | Option Signals · Strategy Finder · Paper · Captured · Calculator | **Expected Move** | Expected Move (new tab) | Symbol, expiry and strikes |
 | Calculator ⇄ Simulator ⇄ Expected Move | *(nothing to press)* | the other pages | One shared position: symbol, strategy, legs, selected expiration — whichever page was edited last (the Expected Move shares the symbol, expiry and strikes) |
 | Flow Alerts | **Dealer Positioning** (beside the chosen symbol) | Dealer Positioning | The chosen symbol |
 | Symbol | **→ Dealer Positioning** (names the app collects only) | Dealer Positioning | The dossier's symbol |
 | Opportunity Board | **click a symbol** | Symbol | That row's symbol |
+| Symbol | **Find trades** | Strategy Finder | The dossier's symbol; the scan starts straight away |
+| Calculator | **Open in Simulator** | Simulator | The position on screen |
+| Trade Plan | **Find strikes** · **Open in calculator** | Strategy Finder · Calculator | The symbol and horizon; the plan's own legs |
+| Desk | **click the Regime tile, a sector chip, an Opportunity board row or a Flow alerts row** | Sentiment · Bull / Bear Map · Opportunity Board · Flow Alerts | Nothing: each opens the full page |
+| A trade's detail panel | **Send Live Order** (only while live orders are switched on) | The order ticket | That trade, to be previewed by Schwab before anything is sent |
 
 Calculator and Simulator both **persist their full state** across navigation — symbol,
 strategy, legs, slider positions and active tab — so moving away and back does not lose
@@ -6188,8 +6259,8 @@ your work.
 
 Terms the app uses without defining them on screen.
 
-**0-DTE** — expiring today. Maximum time decay, maximum gamma risk. ⚠ The Market
-Scanner's **0-DTE tab** is named for this but spans **0–4 DTE**, so a position opened
+**0-DTE** — expiring today. Maximum time decay, maximum gamma risk. ⚠ Option
+Signals' **0-DTE tab** is named for this but spans **0–4 DTE**, so a position opened
 from it is not necessarily flat by the close.
 
 **ADX** — Average Directional Index. Trend *strength* regardless of direction. Above

@@ -109,7 +109,7 @@ on · what is being said.*
   read yet**, so every chip falls back to the three-month view and the strip says
   so under the count. A colour you see pre-open is **not** a statement about
   today.
-- **Dealer positioning** — one row each for **$SPX, SPY, $NDX, QQQ**: price, the
+- **Dealer positioning** — one row each for **SPX, SPY, NDX, QQQ**: price, the
   **floor**, a little bar showing where price sits **between the walls**, the
   **ceiling** (the put and call walls — each coloured like its marker on the bar,
   and the ceiling only caps price while price is below it), the **flip level**
@@ -250,9 +250,11 @@ own each fact, so this is an index, not a replacement.
   first showed up**, how many scans it has survived, and whether its score is
   rising or fading (the small line is the score across the day), beside its flow
   alerts, newest first.
+- **In the news** — the eight newest **Market News** items tagged with this
+  ticker; a headline opens the article in a new tab. A story that never writes
+  the ticker is not tagged, so an empty band is not proof of no news.
 - **Your position** — anything open in this name across the paper account, the
-  ledger, Claude's book and captured signals, with the rescue flag where one
-  exists.
+  paper ledger and captured signals, with the rescue flag where one exists.
 
 **Find trades** (top right, beside Refresh) opens the **Strategy Finder** on this
 name and starts its scan straight away — the step from "tell me about this
@@ -2268,11 +2270,11 @@ A live grid of macro tickers, grouped into framed panels by category.
   counted. It reads the whole market, not the board's tiles: more highs than
   lows is a broad uptrend. Stocks under $5 are left out, because most new lows
   are penny stocks. The counts come from TradingView's screener, which runs
-  **15 minutes behind** the market: every minute from 8:45 AM CT (15 minutes
+  **15 minutes behind** the market: every minute from 08:45 CT (15 minutes
   after the open) until 15 minutes after the close, and once more just after
-  that; 13 weeks is its 3-month window and 4 weeks its 1-month. Until 8:45 the
+  that; 13 weeks is its 3-month window and 4 weeks its 1-month. Until 08:45 the
   board still shows the last session's counts, greyed. Greyed and marked **as of the close** when they
-  are from an earlier session, and **as of** a time (*as of 10:00 AM CT*) when the
+  are from an earlier session, and **as of** a time (*as of 10:00 CT*) when the
   refreshes have stopped during the session. **Hover a count** for its
   sectors (the 11 GICS sectors), the most stocks first; **click a sector** for
   its stocks, the biggest move first, with each one's industry, price, change
@@ -2296,8 +2298,8 @@ A live grid of macro tickers, grouped into framed panels by category.
   runs about **15 minutes behind**, even for stocks and funds; the price on the
   tile is Schwab's live one. TradingView's free chart refuses the CME futures and
   the CBOE, S&P and Nasdaq indices, so **VIX, VIX1D, VIX3M, SKEW, SPX, NDX,
-  $DXY, /ES, /NQ, /YM and /RTY** show their text and **Expand** only. The app's
-  own Put/Call, Net Prem, BIG10 and $ADVN-$DECN, plus DSPX, MGTN and $DECN, have no
+  DXY, /ES, /NQ, /YM and /RTY** show their text and **Expand** only. The app's
+  own Put/Call, Net Prem, BIG10 and ADVN-DECN, plus DSPX, MGTN and DECN, have no
   TradingView equivalent and show text only. Settings → Configuration → Tile
   charts turns it off or changes the bar size, theme and delay.
 - **Skin toggle** (top right) switches between the two board looks; your choice
@@ -2310,7 +2312,8 @@ A live grid of macro tickers, grouped into framed panels by category.
   day-before close for a while after the 17:00 CT reopen, so the board uses the
   last price it saw during the 16:00–17:00 halt until Schwab catches up.
 - **Auto-updates** every ~3 seconds during market hours, ~15 outside them —
-  futures trade nearly around the clock, so off-hours stays live.
+  futures trade nearly around the clock, so off-hours stays live — and every 60
+  seconds at the weekend, when futures are closed too.
 """,
     "/eod": """
 **EOD Report — the simple version**
@@ -2624,8 +2627,8 @@ The General tab controls the alert chimes, notifications and the ticker.
   published. It makes no Schwab or Claude call. Switching it off only hides
   the bar.
 - **API usage** — how many calls the app made to Schwab (counted at the
-  gateway) and to the Claude API (counted at each call site), today / this
-  week / this month. **Answered locally today** counts the requests the gateway
+  gateway) and to the Claude API (counted at each call site), for today, the
+  last 7 days and the last 30 days. **Answered locally today** counts the requests the gateway
   answered from data it already held; they never went to Schwab, so they are
   not in the Schwab counts. It stays at zero while Local market data is on
   Shadow. The four automatic gamma briefings run on the Claude
@@ -2662,7 +2665,9 @@ under **HELP**.
 - **Getting around** — how the menu, the tabs, the top bar and the market pill work.
 - **What the colours mean** and **a good first visit** — six pages in a sensible order.
 - **Every page, and how to use it** — each page under its menu heading: what it is
-  for, how to use it, and a link to open it.
+  for, how to use it, where it sits in the menu, a link to open it and, where
+  the page has one, a link to watch its narrated tour. In the app that is every
+  page of the menu; the public site leaves out the pages it does not publish.
 - **Words you will see** — a short list of the trading terms the pages use.
 """,
     "/terminate": """

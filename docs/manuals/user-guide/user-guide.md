@@ -19,8 +19,11 @@ From this one interface you can:
 - **Read the market's mood** through a sentiment composite, Day/Week/Month trend
   rings, a market-regime console, and a sector-rotation map.
 - **Review** your live brokerage portfolio and an end-of-day report.
+- **Send** a trade to your Schwab account as a real order, from an order ticket
+  that asks for your authenticator code. This is switched off as shipped; until
+  you turn it on, every trade in the app is paper.
 
-> **This is a single-user application.** It runs on your own machine and talks
+> **This is a single-user application.** It runs on your own server and talks
 > to Schwab through a local gateway. Reaching it from anywhere else goes through
 > a sign-in — your password and an authenticator code — and the app itself still
 > listens only on the host.
@@ -36,8 +39,8 @@ the plain-English checklist — the *Technical Reference* has the full detail
 ## The essentials (required)
 
 - **A Linux host.** The stack runs on Ubuntu Server 24.04 LTS as `systemd` user
-  services. You do not need a desktop on it — you reach the app from your own
-  computer over an SSH tunnel (see *Opening the app*, below).
+  services. You do not need a desktop on it — you reach the app from any
+  browser at its web address (see *Opening the app*, below).
 - **Python 3.11 or newer.** Install it from python.org if you don't have it.
 - **A one-time setup** in the project folder, which creates the virtual
   environment the units expect and installs everything:
@@ -63,24 +66,25 @@ The app reads market data and your positions from Schwab, so you need:
   Key** and **App Secret** (register the callback URL as `https://127.0.0.1:8182`).
 - Those keys saved into **`shared/appsettings.json`** (copy the provided
   `shared/appsettings.example.json` and fill in your keys).
-- A **one-time Schwab login**: after starting the app, open **System Status → Schwab
-  Authorization → Authorize** and sign in. This creates your token file. The
+- A **Schwab login**: after starting the app, open **System Status** and press
+  **Authorize** on the Schwab gateway card. This creates your token file. The
   button opens a dialog in the app with three steps: log in at Schwab (a new
   tab), copy the address of the page Schwab then sends you to (it will not
   load, which is expected), and paste it into the dialog. It works from any
   browser signed in to the app; Tailscale is not needed.
 
-> **Good to know:** the app refreshes your Schwab login automatically most of the
-> time. If live data stops and **System Status** shows the Schwab login expired,
-> just click **Authorize** again.
+> **Good to know:** the Schwab login lasts **7 days** from the day you sign in,
+> and only you can renew it. The gateway card on **System Status** counts down
+> what is left, and a push reaches your phone when two days or fewer remain.
+> Press **Re-authorize** there (or **Authorize** once it has lapsed) to renew it.
 
 ## Nice-to-have (optional)
 
-- **An Anthropic (Claude) API key** — only needed for the AI features: the Gamma
-  **Analyze**/**Explain** infographics.
+- **An Anthropic (Claude) API key** — only needed for the AI features, such as
+  Dealer Positioning's **Analyze** and **Explain** infographics.
   Set it as the `ANTHROPIC_API_KEY` environment variable
   (or in a `shared/anthropic_key.txt` file). Without it, those features simply stay
-  quiet — nothing else is affected, and the auto-trader safely stands down.
+  quiet — nothing else is affected.
 - **Push notifications** (Telegram / Discord / text message) — configured in
   `shared/notifications.json` if you want alerts on your phone. Skip it and the app
   is silent on those channels. Each **new scanner signal** (a put or call credit
@@ -155,7 +159,7 @@ The app reads market data and your positions from Schwab, so you need:
 
 ## Ports the app uses
 
-The app runs entirely on your own machine and needs these local ports free:
+The app runs entirely on your own server and needs these local ports free:
 **6379** (Redis), **8100** (Schwab gateway), **8210–8213**, **8215–8217** and **8219** (the eight services),
 **8500** (the web app) and **8501** (the public live screens). If another program
 is already using one of them, the matching piece won't start.
@@ -166,8 +170,9 @@ is already using one of them, the matching piece won't start.
 
 ## Starting the application
 
-The app is made of several background services plus the web interface. Start them
-all together with one of the launcher scripts in the project root:
+The app is made of several background services plus the web interface. They run
+as `systemd` user units behind one target, so one command starts them all, in
+order (Redis, then the gateway, then the services, then the web app):
 
 | Command | What it does |
 |----------|--------------|
@@ -236,17 +241,19 @@ sign-in; there is no exception for the machine's own browser.
 
 ## The public live screens
 
-Twenty-seven of the app's screens are also published **without any sign-in** on
-a second address, `https://live.neuralstrike.co` — the Desk, **Symbol**,
-Opportunity Board, Flow Alerts, Macro Board, Sentiment, Bull / Bear Map, Sector &
-Industry, Sector Rotation, RRG, Momentum, **Net Premium & Flow**, **Gamma**, the Option Signals screen
-(published as **Option Signals**), the **Strategy Finder**, the Rescue ad-hoc
-form (published as **Rescue my Sh\*tty trade**), the **Calculator**, the
-**Simulator**, the **Expected Move**, the **Opening Scalp**, Trade Analyzer's
-**Rank Board**, the Options **Income Window**, **Captured Signals**, **Paper Ledger** and
-**Shares** pages, **Market News** and the **X Feed**. Gamma shows Dealer
-Positioning's four views there, and Net Premium & Flow shows Net Prem and Flow:
-Open Interest is left out because its wider chain costs Schwab calls.
+Twenty-eight of the app's screens are also published **without any sign-in** on
+a second address, `https://live.neuralstrike.co` — the Desk, **Macro Board**,
+**Symbol**, **Dealer Positioning**, **Net Premium & Flow**, Opportunity Board,
+Flow Alerts, **Market News** (Headlines) and the **X Feed**, Sentiment, Bull /
+Bear Map, Sector & Industry, Sector Rotation, RRG, Momentum, the **Calculator**,
+the **Simulator**, the **Expected Move**, **Option Signals**, the Options
+**Income Window**, **Captured Signals**, **Paper Ledger** and **Shares** pages,
+the Rescue ad-hoc form (published as **Rescue my Sh\*tty trade**), the
+**Opening Scalp**, the **Strategy Finder**, Trade Analyzer's **Rank Board**, and
+**How to Use This App**. Each keeps the name it has in the app. Dealer
+Positioning shows its four views there, and Net Premium & Flow shows Net
+Premium and Flow: Open Interest is left out because its wider chain costs
+Schwab calls.
 
 They wear the **same menu and header as the app**: the rail on the left, the
 breadcrumb, the session countdown and the market status at the top, and the tab
@@ -283,8 +290,8 @@ controls, and never sees an account's error. It shows only the groups you name i
 **Publish posts** off to show none). A change applies on the service's next poll, with
 no restart.
 
-**Option Signals** (`/signals`, under Strategy in the website's menu) is your Market
-Scanner with nothing of yours on it. A visitor sees the 0-DTE, Swing and
+**Option Signals** (`/signals`, under Strategy in the website's menu) is your
+Option Signals screen with nothing of yours on it. A visitor sees the 0-DTE, Swing and
 Directional tabs, the family tick boxes on 0-DTE and Swing, the Checks
 column, **Only clear**, **Why no trade?** and the Trade detail panel. They do
 not get **Run scan**, the **Paper trade**, **Calculator** or **Expected Move**
@@ -298,9 +305,9 @@ max loss, reward to risk or breakeven: those are that option's price. Its
 probability and score still show. The page spends no Schwab
 call: it shows the scans your stack already runs every 15 minutes.
 
-The public **Gamma** page is Dealer Positioning with its symbol dropdown: a
+The public **Dealer Positioning** page (`/gamma`) keeps its symbol dropdown: a
 visitor picks any symbol your collector gathers (the `symbols.toml` lists plus
-your Top 20 list) and switches between Gamma, Charm, Delta and Vanna. Net Prem
+your Top 20 list) and switches between Gamma, Charm, Delta and Vanna. Net Premium
 and Flow are on the public **Net Premium & Flow** screen (`/net-premium-flow`; the
 old `/net-premium` address forwards there), which has no Open Interest tab. SPX, SPY
 and QQQ are always live; any other symbol goes live when a visitor picks it and
@@ -309,10 +316,8 @@ stays live while someone watches it, up to 8 at once (Settings → Configuration
 the collector already downloads every minute. The addresses of the old pinned
 Gamma screens (`/charm`, `/gamma/spy`, `/premium-divergence/spy` and so on) now
 open this page.
-Each one shows the same scrolling market-summary ticker along the bottom that
-your own app does.
 
-The public Strategy Finder is one of four screens a visitor can act on: they type a
+The public Strategy Finder is one of five screens a visitor can act on: they type a
 symbol and press Scan, and it ranks strategies for that symbol with one fixed
 set of filters (expirations up to 90 days, short legs between 10 and 20 delta,
 a credit of at least 10% of a spread's width). They cannot change the filters,
@@ -435,17 +440,13 @@ Three things to know:
   after **Stop All Services** it comes back with
   `sudo systemctl start trading-prod-webgui_live`.
 
-The thumbnails on the menu page are refreshed on a **15-minute timer**, on trading
-days between 15:25 and 15:50 Central, so each tile shows the end of the session
-rather than the moment you open the menu. The screen behind it is always live.
-
 ## What runs behind the scenes
 
 You don't interact with these directly, but it helps to know they exist:
 
 - **Schwab gateway (proxy)** — handles the Schwab connection and market data.
-  Everything else depends on it. **It must be running first** (the launcher
-  handles ordering for you).
+  Everything else depends on it. **It must be running first** (the units'
+  start order handles that for you).
 - **Eight services** — Sentiment, Options, Portfolio, Trade, Market, News, Blog and
   X Feed. Each one powers its matching page(s).
 - **The public live screens** — a second, read-only copy of the web app serving
@@ -462,8 +463,9 @@ restart components.
 ## "Waiting for … service" placeholders
 
 Each page is powered by its service. If a page shows a *"Waiting for … service"*
-message, that service hasn't started or has stopped. Start the full stack with a
-launcher, or restart the specific service from the **System Status** page.
+message, that service hasn't started or has stopped. Start the full stack
+(`systemctl --user start trading-prod.target`), or restart the specific service
+from the **System Status** page.
 
 ## Stopping everything
 
@@ -483,11 +485,21 @@ left running — it is a *system* service the app's own units cannot reach.)
 Every page shares the same frame:
 
 - A **left icon rail** that widens on hover, with groups and standalone pages.
-- A **header** at the top with a menu toggle and the current page title.
+  At its foot, a small **status card** says whether the data feed is live and
+  how many services are answering.
+- A **header** at the top: the logo (which pins the rail open), the trail of
+  where you are (*Markets › Dealer Positioning*), and on the right the **Play
+  tour** button, the **countdown** to the close or the next open, and the
+  **market pill** (Overnight, Pre-market, Market open, Post-market or Market
+  closed).
 - **Hover help** on every menu item and tab — rest the mouse on one for two
   seconds and a plain-language "idiot's guide" to that page pops up (see
   *Getting help on any page* below).
 - The **page content** in the main area.
+- Up to three **banners** under the header, on every page: a red one when the
+  Schwab gateway cannot be reached (see *The proxy-down banner*), and, while
+  live orders are switched on, *New trade idea* and *Order filled* (see
+  [Sending a live order](#sending-a-live-order-send-live-order)).
 
 ### What every data screen looks like
 
@@ -532,7 +544,7 @@ In every tab strip, the group's and a page's own view tabs alike, the tab you ar
 on **glows** in the menu accent, so you can find it at a glance. A strip of one
 tab does not glow.
 
-The rail is organised into **three captioned sections**, each answering one
+The rail is organised into **four captioned sections**, each answering one
 question, plus a block of machine controls pinned to the bottom. Above the
 captions sit the three entry points: **Desk** (the home page — what is
 happening), **Macro Board** (the macro tape at a glance) and **Symbol** (one
@@ -546,7 +558,7 @@ screen about one ticker).
 | **Net Premium & Flow** (standalone) | — |
 | **Opportunity Board** (standalone) | — |
 | **Flow Alerts** (standalone) | — |
-| **Market News** (standalone) | — |
+| **Market News** (group) | Headlines · X Feed |
 | **Trend & Sentiment** (group) | Sentiment · Bull / Bear Map · Sector & Industry · Sector Rotation · RRG · Momentum |
 
 **STRATEGY — what should I trade?**
@@ -554,10 +566,10 @@ screen about one ticker).
 | Rail item | Pages |
 |-----------|-------|
 | **Strategy Tools** (group) | Calculator · Simulator · Expected Move |
-| **Options** (group) | Option Signals · Income · Captured Signals · Paper Ledger · Paper Account · Shares · Rescue |
+| **Options** (group) | Option Signals · Income Window · Captured Signals · Paper Ledger · Paper Account · Shares · Rescue |
 | **Opening Scalp** (standalone) | — |
 | **Strategy Finder** (standalone) | — |
-| **Trade Analyzer** (group) | Analyze · Rank Board |
+| **Trade Analyzer** (group) | Overview · Evidence · Rank Board · Trade Plan |
 
 The autonomous Claude paper trader (*Claude Trades*) was removed on 2026-09-22.
 
@@ -566,7 +578,7 @@ The autonomous Claude paper trader (*Claude Trades*) was removed on 2026-09-22.
 | Rail item | Pages |
 |-----------|-------|
 | **Portfolio** (standalone) | — |
-| **More** (group) | EOD Report · Blog · Social Cards · User Manuals |
+| **More** (group) | EOD Report · Blog · Social Cards · Model Health · User Manuals |
 
 **HELP — how do I use this?**
 
@@ -608,12 +620,16 @@ signals appear it can:
 - Play a **chime** (a bundled sound), and optionally
 - Fire a **desktop notification**.
 
-It also shows red **count badges** on two nav items:
+It also shows red **count badges** on four nav items:
 
-- **Scanner** — number of brand-new signals.
-- **Captured Signals** — new captures.
+- **Option Signals** — number of brand-new signals.
+- **Captured Signals** — a new capture.
+- **Rescue** — paper positions that are tested or critical, when that count has
+  changed since you last opened the page.
+- **System Status** — how many services are down or views are stale. This one
+  clears only when the fault does.
 
-Opening that page clears its badge. A **group's** rail badge is the sum of its
+Opening one of the first three pages clears its badge. A **group's** rail badge is the sum of its
 children's badges, so a count on the collapsed rail still tells you which section
 to open.
 
@@ -625,21 +641,26 @@ to open.
 > link, or use **Test sound** on the Settings page, to unlock audio for the
 > session.
 
-You control all of this on the **Settings** page (see *Reports & System*).
+You control all of this on the **Settings** page (see [Settings](#settings)).
 
 ## Getting help on any page
 
-Three built-in help features are always within reach:
+Five built-in help features are always within reach:
 
 - **Page hover tooltips** — rest the mouse for two seconds on any rail item or top
   tab. A short "idiot's guide" pops up explaining, in plain language, what that
   page is for and how changing its settings changes the result.
 - **Sub-tab hover tooltips** — several pages have a second row of small **view
-  tabs** beneath the main strip (for example Dealer Positioning's **GEX / Charm /
-  DEX / Vanna**, Net Premium & Flow's **Net Prem / Flow / Open Interest**, the Simulator's **Price & Time / Volatility /
-  History**, and the Scanner's **0-DTE / Swing / Directional**). Hover an individual
+  tabs** beneath the main strip (for example Dealer Positioning's **Gamma / Charm /
+  Delta / Vanna**, Net Premium & Flow's **Net Premium / Flow / Open Interest**, the Simulator's **Price & Time / Volatility /
+  History**, and Option Signals' **0-DTE / Swing / Directional**). Hover an individual
   sub-tab and a one-line tip explains what that specific view shows — so you can
   learn what "Charm" or "Vanna" means without leaving the page.
+- **Page tours** — the **Play tour** button in the header (▶ in a circle, beside
+  the countdown) walks a spotlight over the page while a narrator explains each
+  part. See [How to Use This App](#how-to-use-this-app).
+- **How to Use This App** — the one row under **HELP** at the end of the menu: a
+  plain-English tour of every page, for a first visit.
 - **User Manuals** — a tab in the **More** group. It opens this User Guide, the
   **Reference Guide**, the Technical and API references, and the **Options
   Glossary** in your browser.
@@ -657,7 +678,7 @@ Three built-in help features are always within reach:
 
 **Route:** `/desk` — and the app's **home page**, so plain
 `http://127.0.0.1:8500` lands here. In the rail it is pinned above the section
-captions, with **Symbol** directly beneath it.
+captions, with **Macro Board** and **Symbol** directly beneath it.
 
 One screen aggregating the most useful element of every other page, laid out as
 the four questions you ask in order: *what is the market doing · where is the
@@ -669,10 +690,11 @@ structure · what should I act on · what is being said.*
 |-------|-------------------|
 | **Top strip** | Three gauges, each a half dial of five coloured segments with a needle: **Sentiment** (Bearish … Bullish), **Trend** (Strong Down … Strong Up) and **Momentum** (Falling Fast … Rising Fast). Then **Regime**: five panels (Balanced, Whipsaw, Trending, Breakout, Stressed) with the current one lit, and a lit Trending panel green when the trend is up, red when it is down and grey when no direction is named; the light sweeps across all five when the page opens and when the regime changes, then settles. The W and M pointers on Sentiment and Trend are the week and month readings; hover a tile for the reading in words and numbers. The countdown to the close (a half day's early close on a half day) or the next open is at the very top right of every page, beside the market pill: Overnight, Pre-market, Market open, Post-market or Market closed. After Overnight, Post-market and Market closed the pill adds what starts next and when (*Overnight 20:00*, *Pre-market 03:00*, *Ends 19:00*); in Pre-market and Market open it adds nothing, because the countdown already counts to that open or close |
 | **Overnight** | Shown from 20:00 to the open (Central), in the private app only: how far /ES, SPY and QQQ have moved since the close; whether the night's range is Quiet, Usual or Wide against the 20 nights before; and whether /ES has been Rising, Falling or Sideways. A wide night has tended to go before a wider day. Which way it moved has not told which way the day went |
-| **Dealer Positioning** | One row each for **SPX, SPY, QQQ, NDX** — price, gamma flip and distance to it, call and put walls, net gamma, and a pins-or-runs chip. When futures gamma is switched on, six rows: **SPX, SPY, /ES, NDX, QQQ, /NQ**; a future shows when it was captured instead of a day change |
-| **Opportunity Board** | The six hottest names, with implied volatility and whether it is rising or falling, and a setup tag |
-| **Live Flow Alerts** | The nine newest unusual-options events, the top of the **By time** list on [Flow Alerts](#flow-alerts): time, symbol, alert type, what traded, size and how unusual it was. The square before *what traded* says call, put or, in grey, dealer hedging. A row that names one contract can carry a thin bar under it: the estimated share of its volume that was bought (white) or sold (grey); the empty rest could not be told |
-| **Headlines** | The nine newest stories from Market News, one line each — time (Central), feed, and the headline, which opens the article in a new tab. **All headlines →** opens Market News. It sits beside Live Flow Alerts. How many it shows is a setting: **Settings → Configuration → Market news → Headlines on the Desk** |
+| **Bull / Bear Map** | One chip for each of the eleven sectors, under a count line such as "4 of 11 sectors rising and leading today". A chip's colour and its place in the row are **today's** move, the best sector first; the thin line down its left edge is the **last three months**. Before the open and at weekends there is no session move, so every chip shows the three-month view and the line under the count says so. Click a chip to open the Bull / Bear Map |
+| **Dealer positioning** | One row each for **SPX, SPY, NDX, QQQ** (each index beside its fund) — price, gamma flip and distance to it, call and put walls, net gamma, and a pins-or-runs chip. When futures gamma is switched on, six rows: **SPX, SPY, /ES, NDX, QQQ, /NQ**; a future shows when it was captured instead of a day change |
+| **Opportunity board** | The six hottest names: score, why each is hot, at-the-money implied volatility and whether it is rising or falling, net premium, put/call, signal and a setup tag. The **Buy / Neutral / Sell** counts in the panel's head cover the whole watchlist, not only the six rows |
+| **Flow alerts** | The nine newest unusual-options events, the top of the **By time** list on [Flow Alerts](#flow-alerts): time, symbol, alert type, what traded, size and how unusual it was. The square before *what traded* says call, put or, in grey, dealer hedging. A row that names one contract can carry a thin bar under it: the estimated share of its volume that was bought (white) or sold (grey); the empty rest could not be told |
+| **Headlines** | The nine newest stories from Market News, one line each — time (Central), feed, and the headline, which opens the article in a new tab. **All headlines →** opens Market News. It sits beside Flow alerts. How many it shows is a setting: **Settings → Configuration → Market news → Headlines on the Desk** |
 | **Market read** (button, top right) | Opens a popup of seven readings, each marked Tailwind, Headwind or Neutral for stocks, retaken every 15 minutes in the session. The time and the count are the button's second line, and the button glows for five minutes after a new reading. See [The Market read](#the-market-read) |
 | **Market report** (button, top right) | Opens the latest published market report, in full, in a popup. Which report it is is the button's second line, and the button glows for five minutes after a new report |
 | **Trade idea** (button, top right) | Opens the website's Trade ideas page in a new tab. When the newest idea posted is the button's second line, for example "Last idea · 4 Dec · 14:40 CT", and the button glows for ten minutes after a new idea |
@@ -682,12 +704,15 @@ panel Headlines now occupies. Open paper trades are on **Paper Account**, captur
 signals on **Captured Signals**, and the **Symbol** page shows anything open in one
 name.
 
-**Hover Bias, Signal or the market regime word** and a sentence explains what it
-means and, for Bias, what position size it implies.
+**Hover a gauge or the Regime tile** for the reading in words, its numbers and a
+sentence on what it means. The small **dot** beside the page's Updated stamp is
+green while the dealer data is live and amber when it is stale or its age is
+unknown; hover it for the age.
 
 **Clicking any row** opens the page it came from, already set to that symbol — a
 dealer row opens Dealer Positioning on that symbol, a flow alert opens Flow
 Alerts. (A headline row is the exception: its headline opens the article itself.)
+Clicking the Regime tile opens Sentiment.
 
 **Nothing on this page can place or change a trade.** It reads and links only.
 
@@ -697,13 +722,13 @@ lands where the voice pointed. Tickers are spelled letter by letter, squawk-box 
 If several arrive together it names the newest and counts the rest ("plus 5 more")
 rather than reading out a list.
 
-**It names the contract when there is one.** An unusual-activity or big-delta alert is
-about a specific option, so the announcement says which — *"N D X. Unusual activity,
-0-D T E 7 15 Put."* Numbers are spoken the way they are said at a desk rather than the
+**It names the contract when there is one.** An **Unusual volume** or **Outsized bet**
+alert is about a specific option, so the announcement says which — *"N D X. Unusual
+volume, 0-D T E 7 15 Put."* Numbers are spoken the way they are said at a desk rather than the
 way a computer reads them: 715 is "seven fifteen", 4500 is "forty-five hundred", 207.5
-is "two oh seven point five". A crossover or a gamma flip is a fact about the whole
-book with no contract to name, so it stays short: *"S P Y. Crossover alert, calls
-over."*
+is "two oh seven point five". A **Premium shift** or a **Hedging flip** is a fact about
+the whole book with no contract to name, so it stays short: *"S P Y. Premium shift
+alert, calls over."*
 
 A **hedging-flow** alert (a hedging surge or reversal — see
 [Flow Alerts](#flow-alerts)) glows but stays **silent** while its phone push is off,
@@ -715,12 +740,12 @@ hour glows when it comes back but stays silent, so two names swapping places at
 the bottom of the board do not talk on every refresh.
 
 Switch it off, change the voice or set its volume under **Settings → Spoken alerts
-(Desk)**. Each section — **Opportunity Board** and **Live Flow Alerts** —
+(Desk)**. Each section — **Opportunity Board** and **Flow Alerts** —
 also has its own switch there, so you can keep one talking and silence the other; a
 silenced section still glows. It obeys the same *only during market hours* setting
 as the scanner chime.
 
-**Four things that will look like faults and are not:**
+**Five things that will look like faults and are not:**
 
 - **After the close the walls vanish and the panel greys out with a timestamp.**
   Index option open interest reads 0 overnight, which would otherwise produce
@@ -734,11 +759,10 @@ as the scanner chime.
   **hedging** row, whose dollar figure carries **≈**.
 - **The top strip shows no prices at all.** SPX and QQQ sit in the panel directly
   below with more context; showing them twice from two separately-updating sources
-  could briefly display two different prices for the same symbol. (VIX used to be
-  the one exception; Bias and Signal took its tile on 2026-08-24.)
-- **Bias and Strength can look like the same word said twice.** They are two reads of
-  one number: Bias is how to be *positioned*, Signal is how *strong* the reading is.
-  A dash in either means the sentiment service has not published — not "Neutral".
+  could briefly display two different prices for the same symbol.
+- **A dimmed gauge with no needle is not a reading of zero.** It means the
+  sentiment service has not published that score yet. After the close the gauges
+  hold the session's last reading until the pre-market starts at 03:00.
 - **The Desk goes silent on a fresh tab, and an *Enable spoken alerts* button
   appears.** Browsers refuse to play audio until you have interacted with the page,
   and they refuse silently — nothing is logged and no error is shown. That button is
@@ -759,9 +783,9 @@ same report on the website. Three things are easy to misread:
 - **Before any report has been published there is no Market report button.**
 
 Until 6 October 2026 this was a **Market Summary** frame across the bottom of the
-page: five highlight points from the report over six chips (Sentiment, Trend,
-Bias, Signal, Regime, Bull/Bear). The full report replaced the highlights, and all
-six readings are still on the strip at the top of the page.
+page: five highlight points from the report over six chips. The full report
+replaced the highlights, and the readings those chips repeated are on the gauges,
+the Regime tile and the Bull / Bear Map strip at the top of the page.
 
 ---
 
@@ -817,10 +841,11 @@ Anything in between is **Neutral**.
 
 **What it is not**
 
-- **Not a forecast and not advice.** It counts six rules. Nobody has yet measured
+- **Not a forecast and not advice.** It counts seven rules. Nobody has yet measured
   whether more tailwinds than headwinds means anything about what happens next.
-- **Not the same as Bias and Strength.** Those come from the sentiment score at the
-  top of the page. The two can disagree, and when they do, that is information.
+- **Not the same as the Sentiment and Momentum gauges.** Those come from the
+  sentiment score at the top of the page. The two can disagree, and when they do,
+  that is information.
 - **The Flow row is the weakest.** It rests on an estimate, and on its first live
   day that estimate was nearly even between bought and sold. Expect it to read
   Neutral most of the time.
@@ -894,9 +919,10 @@ the switch, the three sky thresholds, and how often an open homepage re-reads it
 December 2026 it was the first Trend & Sentiment tab). (The app's landing page is the **Desk** — opening
 `http://127.0.0.1:8500` redirects there.)
 
-A live wall of about 77 macro instruments in framed panels — volatility, options
-sentiment, breadth internals, currency, cash indices, futures, broad ETFs, the top
-ten mega-caps, sectors, thematic ETFs, credit, crypto, metals and countries.
+A live wall of about 80 macro instruments in fourteen framed panels — sectors,
+broad-market funds, the top ten mega-caps, industries, countries, index futures,
+cash indices, commodities, breadth internals, volatility, options sentiment,
+currency, credit and crypto.
 
 - **Tile colour means risk-on (green) / risk-off (red) / no data (grey)**, not
   simply up and down. Fear gauges are flipped: VIX, SKEW, put/call, TLT and UUP
@@ -913,8 +939,10 @@ ten mega-caps, sectors, thematic ETFs, credit, crypto, metals and countries.
   52-week, 13-week and 4-week high today (the top line, green) and a new low today
   (the second line, red). A new high means today's high went above the stock's
   highest high of the window before today; a stock that only matched it, or has not
-  traded today, is not counted. The counts refresh every minute while the market is open, from TradingView's
-  screener, and are greyed (*as of the close*) when they are from an earlier session,
+  traded today, is not counted. The counts come from TradingView's screener, which
+  runs 15 minutes behind the market: they refresh every minute from 08:45 CT (15
+  minutes after the open) until 15 minutes after the close, and once more just
+  after that. They are greyed (*as of the close*) when they are from an earlier session,
   or marked with the time of the last good count (*as of 10:00 CT*) when the
   refreshes have stopped during the session.
   **Hover a count** to see which sectors it comes from, the most stocks first: the 11
@@ -926,8 +954,8 @@ ten mega-caps, sectors, thematic ETFs, credit, crypto, metals and countries.
   the public board, open **Settings → Configuration → New highs / lows**. Its
   **Industry → sector** section says which sector each industry is counted in; change
   a row to move an industry.
-- The two **futures tiles** name their contract in brackets: `/ES[Z26]` is the
-  December 2026 E-mini S&P 500. They move to the next quarterly contract by
+- The four **futures tiles** (/ES, /NQ, /YM, /RTY) name their contract in
+  brackets: `/ES[Z26]` is the December 2026 E-mini S&P 500. They move to the next quarterly contract by
   themselves, 8 days before the old one expires. To change the 8 days, open
   Settings → Configuration → Symbols & watchlists → *Index futures*; it takes
   effect on the next refresh, with no restart.
@@ -937,6 +965,12 @@ ten mega-caps, sectors, thematic ETFs, credit, crypto, metals and countries.
   Schwab catches up. If the board was not running during that halt, it shows
   Schwab's figure, which can be a whole day out until Schwab updates.
 - Tiles **flash** when their value changes.
+- The index, broad-market and mega-cap tiles carry a small **premium line**
+  ("Call 37.00%" or "Put 11.00%"): the share by which the dollars traded in that
+  name's calls exceed its puts, or the reverse. It is a money-weighted put/call
+  reading, not net buying. The **Net Prem** tile in Options Sentiment is the same
+  reading across every collected symbol, and **BIG10** is the ten mega-caps
+  together. A dash means the name is not collected.
 - A **sector tile** is headed by the sector's name (Energy, Technology) and shows
   the fund's symbol (XLE, XLK) under the price.
 - **Hover a fund tile** (Sectors, Broad Market, Industries or Countries) to
@@ -970,8 +1004,8 @@ seconds at weekends.
 ## Symbol
 
 **Route:** `/symbol` — or `/symbol?symbol=MU` to open one name directly, which
-makes a dossier linkable and bookmarkable. In the rail it sits under the Desk,
-above the section captions: the Desk answers *what is happening*, Symbol answers
+makes a dossier linkable and bookmarkable. In the rail it sits under the Desk
+and the Macro Board, above the section captions: the Desk answers *what is happening*, Symbol answers
 *tell me about this one name*.
 
 **How to use it:** type a ticker in the box at the top left and press **Enter**
@@ -4759,8 +4793,8 @@ symbol's usual range at that time of day.
 
 ## User Manuals
 
-**Route:** `/manuals` — a tab in the **More** group, alongside EOD Report. (It used
-to be nested under Settings; it is now a peer tab.)
+**Route:** `/manuals` — the last tab in the **More** group, after EOD Report, Blog,
+Social Cards and Model Health.
 
 A simple index that links the five manuals — each opens in a new browser tab:
 
@@ -4785,7 +4819,9 @@ How to Use This App is a plain-English tour for a first visit: what the site is,
 to get around it (the menu, the tabs, the top bar and the market pill), what the
 colours mean, a good first visit, every page with what it is for and how to use it,
 and a short list of the trading words the pages use. Each page in the tour has an
-*Open this page* link. A page the site does not publish is left out of the tour.
+*Open this page* link and a line saying where it sits in the menu. In the app the
+tour covers every page of the menu, the ACCOUNT pages included; on the public
+site a page it does not publish is left out.
 
 **Page tours.** Every page the public site publishes also has a narrated tour. Press
 the **Play tour** button (▶ in a circle, in the top bar beside the countdown): the
@@ -4808,9 +4844,11 @@ A health board for the whole stack.
 
 - An **overall banner** — green (all up), red (naming what's down), or grey
   (checking).
-- A **component grid** — Redis, the Schwab gateway, the eight services, the web app
-  itself, and the public live screens beside it, each with Online/Offline and its
-  tier. The gateway's card also shows the **Schwab auth** state.
+- A **component grid** — Redis, the Schwab gateway, the **tastytrade API** (the
+  second market data feed; *Off* while it is switched off, which is not a fault),
+  the eight services, the web app itself, and the public live screens beside it,
+  each with Online/Offline and its tier. The gateway's card also shows the
+  **Schwab auth** state.
 - The gateway card's auth line is a clock counting down what the Schwab sign-in
   has left, to the second ("Auth: 6d 22:14:05 left"). It is **green** while it
   runs, **yellow** with under 6 hours left, and **red** once the sign-in has
@@ -4873,7 +4911,8 @@ A health board for the whole stack.
   on the server, followed by a restart of the Schwab gateway. The button is not there while
   the feed is switched off. Redis has no Restart button — it is a system service
   this app does not own.
-- **Refresh** re-checks on demand; the board also re-checks on its own.
+- **Refresh** re-checks on demand; the board also re-checks on its own every 15
+  seconds, and **Updated** in the corner is when the last check ran.
 
 > **`token_expired: true` on the gateway is routine** — it refreshes itself. Only a
 > missing or expired *refresh* token needs **Re-authorize**.
@@ -4932,6 +4971,17 @@ a file on the server — in one place, grouped by what they do:
 | **Sector map** | Which sector each symbol counts toward for the sector cap |
 | **Opening Scalp** | The symbols it calls and the bars it keeps, strike steps and spread widths, the target, stop and time stop, the volatility multipliers the study tries (a list of numbers), the cut points between low, mid and high agreement, and the scorecard window; for the 15-minute calls, their first and last time (not before 08:45, and the last call's hour must end by 15:00), the gap, how late one may still fire, the flat band, the day's three blocks, the margin an edge must clear, and the confirmation's look-back, margins, cut points, the sources it needs for a word and the weight of each source; for the chance of target, whether it is shown at all, the moving-average and RSI lengths, the bar sizes, each factor's assumed starting weight and how tightly it is held, the weeks of history before the honesty test, the margin the chance must beat the usual rate by for its *beats the usual rate* line to read yes (the chance is shown either way), the share of a weight that must be learned from data before it stops reading *assumed*, and the weekday of the refit. The 08:36 call and 16:20 nightly pass times are under *Market hours & schedules* |
 | **Commissions** | Schwab's per-contract rates |
+| **Market read** | Every threshold of the Desk's Market read, the minutes between readings, how long the Desk's buttons glow, and the homepage weather card |
+| **Market news · X feed** | The feeds and their public switches, the Desk's headline count, the watched X accounts and what the public site shows of them |
+| **New highs / lows · Tile charts · Fund holdings** | The Macro Board's new highs and lows (price floor, exchanges, the industry → sector map), the hover charts, and each fund's top holdings |
+| **Sentiment inputs · Overnight reading · Momentum & Bull / Bear Map** | When the live score refuses a pre-open input, the overnight line, and the nightly momentum pass |
+| **Dealer Positioning heatmap · Net Premium & Flow · Market-data feeds** | The heat map's settings, the Net Premium board, and the second (tastytrade) feed |
+| **Portfolio · ThinkorSwim order · Live orders** | The Portfolio page's stop notices and digests, the percentages in a copied ThinkorSwim order, and the live-order switch (shown, not changed, here) |
+| **Sign-in from the phone** | How long an approval waits, the ntfy server and the notification's priority |
+| **Public Strategy Finder · Public Rescue form · Public Calculator and Simulator · Public Gamma page · Website defaults · Public edge limits** | The limits and switches of the public live screens |
+| **Services · Nightly backup · Warm standby** | Thread pools, memory caps and stream lengths; what the backup keeps; the standby box |
+| **Model Health · Swing model refit · Listed-stocks re-rank · Pattern research · Gamma Archive · Raw feed and catch-up · Breadth history** | The measuring and research jobs behind Model Health, the Rank Board and the archives |
+| **Site blog · Social cards · Facebook and Instagram** | The public site's Blog, the cards and the social posts |
 | **Ports / Environments** | Shown for reference only |
 
 How to use it:
@@ -4989,7 +5039,9 @@ Preferences, all saved on your machine:
   unusual options activity, premium crossover, gamma flip, hedging flow, the position action
   digest, the end-of-day summary, the Dealer Positioning briefings, the market
   snapshot, the market state change, the trade idea, **Server
-  alerts** and **X feed posts**), with a **Discord** and a **Telegram** checkbox on
+  alerts**, **X feed posts** and the four Portfolio rows: a trade near its stop,
+  a change in a trade's progress, the scheduled digest, and an earnings,
+  ex-dividend or assignment notice), with a **Discord** and a **Telegram** checkbox on
   each (X feed posts has Discord only). **Ticked means that alert is
   sent there**; untick it to stop it. A change applies to the very next alert —
   no restart. The trade idea also has a **Calendar** checkbox (off until
@@ -5005,10 +5057,10 @@ Preferences, all saved on your machine:
   2026-11-13 replay measured taking the profit better. The profit trail applies
   either way.
 - **Show the ticker** — the scrolling bar at the bottom of every page, with a
-  speed setting. It only shows or hides the marquee — see the note below.
+  **Scroll speed** setting (Slow, Medium or Fast). It only shows or hides the marquee — see the note below.
 - **Appearance** is its own tab now (**Settings → Appearance**): every colour and
-  font, grouped as surfaces, text, fields, buttons, status colours, charts, type
-  and menu, with a live preview. **Save changes**, then **Restart now**, applies
+  font, grouped as surfaces, text, fields, buttons, status colours, charts,
+  Dealer Positioning, type and menu, with a live preview. **Save changes**, then **Restart now**, applies
   it to every screen; **Reset to shipped values** (confirm-gated) goes back.
   The menu's **Tab glow** sets how far the active tab's glow spreads, in pixels
   (12 as shipped; 0 turns it off). It takes the menu **Accent** colour.
@@ -5099,8 +5151,8 @@ Discord and Telegram posts.
 > **Run Vacuum after hours.** It locks the database for minutes, and the tool
 > refuses to run while the collector is active.
 
-**User Manuals** is no longer nested under Settings — it is a tab in the **More**
-group, next to EOD Report.
+**User Manuals** is not under Settings — it is the last tab in the **More**
+group.
 
 ## Stop All Services
 
@@ -5122,7 +5174,10 @@ wait for the next one.
 
 > **This also stops the page you're on** — it will become unresponsive right after
 > you confirm, by design. Redis is left running. Re-launch with
-> `systemctl --user start trading-prod.target`.
+> `systemctl --user start trading-prod.target`. If the public site runs as a
+> system unit under its own user, it also needs
+> `sudo systemctl start trading-prod-webgui_live`, or it comes back at the next
+> boot.
 
 ---
 
@@ -5130,9 +5185,10 @@ wait for the next one.
 
 **Route:** `/logout` — the last item in the rail, below Stop All Services.
 
-Ends this browser's session and returns you to the sign-in page. It also forgets a
-**trusted device**, so the next sign-in asks for your authenticator code again —
-which is the point on a borrowed or shared machine.
+Ends this browser's session and returns you to the sign-in page. It also ends
+**Keep me signed in on this device for 30 days** on this browser, so the next
+sign-in asks for your password and authenticator code again — which is the point
+on a borrowed or shared machine.
 
 - It signs out **this browser only**. Other devices you are signed in on stay
   signed in.
@@ -5149,8 +5205,9 @@ stop-everything button sits above it.
 # FAQ & Troubleshooting
 
 **A red "proxy unreachable" banner is on every page.**
-The Schwab gateway isn't running. Open **More → System Status**, check the
-schwab-proxy card, and use its **Restart** button — or relaunch the whole stack.
+The Schwab gateway isn't running. Open **System Status** (at the foot of the
+rail), check the schwab-proxy card, and use its **Restart** button — or relaunch
+the whole stack.
 
 **A page says "Waiting for … service."**
 That page's service isn't running. Restart it from **System Status**, or relaunch
@@ -5170,10 +5227,19 @@ minimum score.
 A scheduled view hasn't updated recently — usually because its service stopped.
 Restart that service. On-demand views (Trade) are never flagged stale.
 
-**Schwab Authorization shows as not authorized / expired.**
-Open **System Status → Schwab Authorization → Authorize** and follow the three
-steps in the dialog (log in at Schwab, copy the address of the page that fails
-to load, paste it).
+**The Schwab sign-in shows as expired or rejected.**
+Open **System Status**, press **Authorize** on the Schwab gateway card and follow
+the three steps in the dialog (log in at Schwab, copy the address of the page
+that fails to load, paste it). The sign-in lasts 7 days, so this is routine.
+
+**I am on a phone and cannot find the menu.**
+Below 960 pixels wide the rail is hidden. Tap the logo at the top left to slide
+it out (on the public screens, the menu button beside the logo).
+
+**Where did the `$` on index symbols go?**
+Schwab names an index `$SPX`; every screen shows it, and takes it in a symbol
+box, as **SPX** (NDX, VIX …). A future keeps its slash: **/ES**. Settings →
+Configuration and the X Feed are the two places that still show the `$`.
 
 **My live portfolio P/L isn't moving.**
 Check the Portfolio status bar: if the live-stream indicator is off or the proxy is

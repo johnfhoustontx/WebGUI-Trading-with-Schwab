@@ -12,7 +12,10 @@ is left out of the tour rather than drawn as a dead link.
 
 The text is written for the PUBLIC site's visitor - the pages as they appear
 there (no Refresh, no paper-trade buttons). In the private app the same pages
-carry more controls; their hover help (``page_help``) covers those.
+carry more controls; their hover help (``page_help``) covers those. The pages
+only the private app serves (Paper Account, three Trade Analyzer screens and
+the ACCOUNT section) are described too: the website leaves them out by the
+rule above.
 
 ⚠ This is a manual (see CLAUDE.md, "The manuals rot silently"). A change that
 renames a page, moves it in the menu or removes a control it mentions must
@@ -64,21 +67,26 @@ GETTING_AROUND = (
      "The column of pictures down the left edge is the menu. Each picture is a "
      "page. Rest your mouse on the menu and it slides open to show the names; "
      "click one to go there. On a phone the menu is hidden: tap the three-line "
-     "button at the top left to open it."),
+     "button at the top left to open it (in the owner's private app, tap the "
+     "logo)."),
     ("The menu headings",
      "The pages are filed under headings. The first few rows have no heading: "
      "they are the places to start. MARKETS holds the pages about the whole "
      "market, STRATEGY the pages that find, test and track trades, and HELP holds "
-     "this guide. The small number beside a heading is how many pages it holds."),
+     "this guide. The owner's private app also has ACCOUNT, for the real "
+     "portfolio and the reports. The small number beside a heading is how many "
+     "pages it holds."),
     ("Tabs across the top",
      "Some menu rows open a group of related pages. A group shows a row of tabs "
      "across the top of the page - for example Calculator, Simulator and Expected "
      "Move. Click a tab to switch between them. A few pages also have a second, "
      "smaller row of tabs that switches between views of the same page."),
     ("The top bar",
-     "The logo at the top left takes you to the main neuralstrike.co website. "
+     "The logo at the top left takes you to the main neuralstrike.co website "
+     "(in the owner's private app it pins the menu open instead). "
      "Beside it, the trail of words (such as \"Markets > Dealer Positioning\") "
-     "tells you where you are. On the right, a countdown shows the time to the "
+     "tells you where you are. On the right, the round play button starts a "
+     "narrated tour of the page you are on, a countdown shows the time to the "
      "market's close, or to its next opening, and the coloured pill says what the "
      "market is doing now: green while it is open (08:30 to 15:00), amber in the "
      "overnight, pre-market and after-hours sessions, and grey when it is closed."),
@@ -161,9 +169,9 @@ MARKETS = MenuSection(
                   "push it further, so these levels often act as floors and "
                   "ceilings.",
                   ("Pick a symbol from the dropdown - it opens on the S&P 500 index.",
-                   "The small tabs at the top (GEX, Charm, DEX, Vanna) are different "
-                   "ways of measuring the same dealer positions. GEX is the place "
-                   "to start.",
+                   "The small tabs at the top (Gamma, Charm, Delta, Vanna) are "
+                   "different ways of measuring the same dealer positions. Gamma "
+                   "is the place to start.",
                    "The \"walls\" are the strongest levels: the call wall often acts "
                    "as a ceiling, the put wall as a floor. Above the \"flip\" price "
                    "dealers tend to calm moves down; below it they tend to make them "
@@ -310,6 +318,15 @@ STRATEGY = MenuSection(
                   "with their profit or loss.",
                   ("Each row is one trade: its prices, expiration, size and result.",
                    "Click a row to see its details.")),
+        PageGuide("/options/portfolio",
+                  "The practice account the system trades by itself. It opens and "
+                  "closes its own positions; trades sent by hand are on the Paper "
+                  "Ledger.",
+                  ("The cards at the top show the account's value, cash, profit "
+                   "or loss and how many positions are open.",
+                   "It works once an hour, on the hour, from 09:00 to 14:00, so a "
+                   "target reached at 09:15 is acted on at 10:00. A position that "
+                   "reaches its expiration is settled just after the close.")),
         PageGuide("/options/shares",
                   "The shares the practice account owns. Some option trades end by "
                   "turning into 100 shares per contract; those shares land here.",
@@ -328,6 +345,9 @@ STRATEGY = MenuSection(
                   "trades have worked on mornings like it.",
                   ("Read the table at the top first: one row per symbol, its "
                    "direction now, and the trade that fits it.",
+                   "After the 08:36 read a fresh one follows every 15 minutes, "
+                   "from 08:51 to 13:51. The row of round marks shows every read "
+                   "since the open.",
                    "It is a reading, not an order: you decide.")),
         PageGuide("/options/swing",
                   "Strategy Finder: pick one stock and it ranks every options "
@@ -335,16 +355,77 @@ STRATEGY = MenuSection(
                   ("Type a ticker and click Scan (or press Enter).",
                    "The top picks appear first, then the full ranked list. The "
                    "chips filter the list to one kind of strategy.")),
+        PageGuide("/trade",
+                  "Trade Analyzer's first screen: a read on one stock over the "
+                  "next one to eight weeks, and over the longer term.",
+                  ("Type a ticker in the bar at the top and press Enter. The same "
+                   "bar and the same stock are shared by all four Trade Analyzer "
+                   "tabs.",
+                   "The short-term read leads with what to do (buy, sell short, "
+                   "stand aside and so on) and how confident the model is.")),
+        PageGuide("/trade/evidence",
+                  "Why the read on the Overview says what it says, and how often "
+                  "reads like it have been right.",
+                  ("Each bar is one thing the model looks at, scored against "
+                   "today's other stocks.",)),
         PageGuide("/trade/board",
                   "Rank Board: every stock the system follows, ranked, with its "
                   "favourite buys and its favourite sells side by side.",
                   ("Read the GATES column: a stock can rank at the top and still be "
                    "held back by a safety check (an earnings report coming, for "
                    "example). A gated stock is a ranking, not a trade.",)),
+        PageGuide("/trade/plan",
+                  "The read turned into a plan: the kind of trade, where to get "
+                  "in, the stop, the target and how long to hold.",
+                  ("The highlighted row is the time stop: past it the read has "
+                   "run out, whatever the price has done.",
+                   "When a side is blocked the card says what would change that. "
+                   "It is not an error.")),
     ),
 )
 
-SECTIONS = (START_HERE, MARKETS, STRATEGY)
+ACCOUNT = MenuSection(
+    "ACCOUNT",
+    "The owner's own pages. They are in the private app only.",
+    (
+        PageGuide("/portfolio",
+                  "The real Schwab holdings, with live profit and loss. This is "
+                  "the one page that shows real money rather than practice "
+                  "trades.",
+                  ("The tabs at the top switch between Holdings, Sectors and "
+                   "Performance.",
+                   "On Holdings each account has a card: its shares and its "
+                   "options, with a spread shown as one row.")),
+        PageGuide("/eod",
+                  "The end-of-day report: what the scanner found and how each "
+                  "practice book did today, this week and this month.",
+                  ("Read the tiles at the top first, then the table for each "
+                   "book.",)),
+        PageGuide("/blog",
+                  "Puts an entry on the public website's Blog, or takes one off.",
+                  ("Upload an HTML file to make a draft. Nothing is public until "
+                   "you press Publish.",)),
+        PageGuide("/social",
+                  "The picture card of every blog entry and posted trade idea, "
+                  "ready for sharing.",
+                  ("Newest first. Each row shows the card, what it is and when "
+                   "it was published.",)),
+        PageGuide("/model-health",
+                  "A check on the system's own forecasts: have the chances it "
+                  "stated matched what happened?",
+                  ("Each row is one stated chance. A lower Brier score is "
+                   "better.",
+                   "It only reports. Nothing here changes a signal or a "
+                   "setting.")),
+        PageGuide("/manuals",
+                  "Links to the five full manuals: the User Guide, the Reference "
+                  "Guide, the Technical Reference, the API Reference and the "
+                  "Options Glossary.",
+                  ("Click a manual to open it in a new tab.",)),
+    ),
+)
+
+SECTIONS = (START_HERE, MARKETS, STRATEGY, ACCOUNT)
 
 GLOSSARY = (
     ("Ticker / symbol", "The short code for a stock or fund, such as AAPL for Apple. "
