@@ -35,20 +35,25 @@ Use this map to get from a screen to its numbers. Menu order matches the rail.
 | **Flow Alerts** | *GEX / Gamma* (the premium series, **Hedging-flow model (HIRO)** for the two hedging alerts, and **Bought / sold estimate on flow alerts**) · *Constants Appendix* (detector thresholds) |
 | **Macro Board** | *Architecture Overview* — the board normalizes and colours quotes rather than deriving anything |
 | **Sentiment** | *Sentiment Calculations*, including the composite blend, the intraday trend, and the blended market regime |
+| **Bull / Bear Map** | The nightly momentum cascade's scores (*Sentiment Calculations*, and the cadence table) with the day's live moves merged in from one batched quote read (`sentiment_svc/compute.bullbear_view`); it derives no score of its own |
 | **Sector & Industry** | *Sentiment Calculations* → **Sector Performance** |
 | **Sector Rotation** · **RRG** | *Sentiment Calculations* → **Rotation** |
 | **Momentum** | *Sentiment Calculations* (the nightly cascade; see also the cadence table) |
 | **Calculator** · **Simulator** | *Black-Scholes & the Simulator* |
 | **Option Signals** | *Options Scoring* · *Technical Indicators* |
-| **Strategy Finder** | *Options Scoring* (the Fit + Quality score) |
+| **Strategy Finder** · **Income Window** | *Options Scoring* (the Fit + Quality score; the Income board scores through the same call) |
 | **Expected Move** | *Options Scoring* → **Expected move and IV analysis** |
-| **Captured Signals** · **Paper Ledger** · **Paper Account** | *Options Scoring* (entry quality) · *Rescue Tested Trades* (the management rules) · *Debit exit rules* (the Ledger's debit rows) · *Trade ideas in the Paper Ledger* (its tagged idea rows) · *The daily 0-DTE condor in the Paper Ledger* (its SPY condor rows) |
+| **Captured Signals** · **Paper Ledger** · **Paper Account** | *Options Scoring* (entry quality) · *Rescue Tested Trades* (the management rules) · *Debit exit rules* (the Ledger's debit rows) · *Trade ideas in the Paper Ledger* (its tagged idea rows) · *The daily 0-DTE condor in the Paper Ledger* (its SPY condor rows) · *Shadow trade ideas* and *Vetted trade ideas* (the two measured-only books) · *The profit trail* (every paper book, and the Ledger's live marks) |
+| **Shares** | A second reader of the Paper Account's view (`cache:options:paper_account`): the equity lots a put assignment created. It derives nothing and prices no share |
 | **Rescue** | *Rescue Tested Trades* |
 | **Opening Scalp** | *Opening Scalp* — the direction, the alignment buckets, the modelled outcomes, the walk-forward verdict, the 08:36 call and the grading; *The 15-minute calls* — the slots and blocks, the price reading, the day-unit study, the confirmation reading, the recording and the intraday grading; *The chance of target* — the factors, the scaling, the priors, the fit, the weekly walk-forward check and the Saturday refit · *Black-Scholes & the Simulator* (the pricer it reuses) |
-| **Trade Analyzer** | *Trade Analyzer* · *Technical Indicators* |
+| **Model Health** | *Opening Scalp* → **Model Health** |
+| **Headlines** · **X Feed** | *Market News* (sources, impact, the calendar); the X Feed's polling is in the cadence table (`xfeed_svc`) |
+| **Trade Analyzer** (Overview · Evidence · Rank Board · Trade Plan) | *Trade Analyzer* · *Technical Indicators* |
 | **Portfolio** | *Portfolio Analytics* |
 | **EOD Report** | Aggregation only; it computes nothing of its own. The *Trade ideas* book and the **Weekly idea review** read the Paper Ledger's trade-idea rows: *Trade ideas in the Paper Ledger* |
 | **Blog** | *Site Blog* — the limits, what cleaning removes, the typeface copy, the cadence |
+| **Social Cards** | *Site Blog* → **Social cards**; the page lists drawn cards and derives nothing |
 
 ---
 
@@ -63,51 +68,56 @@ degrades rather than crashes.
 
 | Requirement | Detail | Status |
 |-------------|--------|--------|
-| **Operating system** | **Ubuntu Server 24.04 LTS.** The stack runs as ten `systemd --user` units; there are no launcher scripts. `loginctl enable-linger` is what makes them start at boot and survive logout. | Required |
+| **Operating system** | **Ubuntu Server 24.04 LTS.** The stack runs as eleven `systemd --user` units (the proxy, the eight services, `webgui` and `webgui_live`); there are no launcher scripts. `loginctl enable-linger` is what makes them start at boot and survive logout. | Required |
 | **Python** | **3.11+** (developed/tested on **3.11.9**; CI pins **3.11**; `ruff` targets `py311`). | Required |
-| **Virtual environment** | A venv at the repo root: **`.venv`**. The launchers resolve `\.venv/bin/python.exe` explicitly and abort if it's missing. | Required |
+| **Virtual environment** | A venv at the repo root: **`.venv`**. Every generated unit runs `.venv/bin/python` by its full path (`generate_units.py`), so a missing venv is a unit that fails to start. | Required |
 | **Browser** | Any modern browser for the web GUI at `http://127.0.0.1:8500`. | Required |
 | **`uv`** | Installs Python 3.11 alongside the distro's. The lock is resolved against 3.11, and the system Python is externally-managed (PEP 668). | Required |
 
 Create the environment:
 
-```powershell
-python -m venv .venv
-.\.venv/bin/python -m pip install -r requirements.txt
+```bash
+python3.11 -m venv .venv
+.venv/bin/python -m pip install -r requirements.lock
 ```
 
 ## Python dependencies
 
 `requirements.txt` is the human-readable **direct-dependency** list (the union of
-all apps). `requirements.lock` is a fully-pinned, byte-identical environment
-(`pip freeze`) — install that for reproducibility. `requirements-dev.txt` holds
-tooling (`ruff`, `pre-commit`, `pip-audit`, `pytest-cov`) and is **not needed to
-run** the app.
+all apps). `requirements.lock` is the fully-pinned environment prod installs:
+every package `requirements.txt` declares, with its dependencies, and nothing
+else. `tools/promote.sh` reinstalls only when the lock moved, so a new dependency
+goes in **both** files. `requirements-dev.txt` holds tooling (`ruff`,
+`pre-commit`, `pip-audit`, `pytest-cov`) and is **not needed to run** the app.
 
-⚠ **Regenerate the lock with `pip freeze --all`, not plain `pip freeze`.** The lock pins
-**`setuptools`** and **`pip`** even though nothing imports them at runtime, because
-`pip-audit` audits the whole environment and an unpinned tool is a package whose version
-differs between machines — which is how four setuptools CVEs sat unnoticed until
-2026-08-19, and how prod was still on **pip 24.0 (six advisories)** that same day while
-dev audited clean. Plain `pip freeze` **omits both by default** (verified), so
-regenerating the lock that way silently drops the pins and quietly reopens the gap.
+⚠ **The lock is edited by hand; never regenerate it with `pip freeze`.** A
+wholesale freeze sweeps whatever the local venv happens to hold into the lock
+(the dev toolchain, on one occasion) and drops what that venv lacks. Add or
+remove a pin by hand and check `pip show <pkg>` → `Required-by:` before pruning
+one. The lock also pins **`setuptools`** although nothing imports it at runtime,
+because `pip-audit` audits the whole environment. Detail:
+`docs/reference/running-and-environments.md`.
 
 Load-bearing runtime packages:
 
 | Package | Role |
 |---------|------|
 | `nicegui[highcharts]>=2.0.0` | The web GUI and its charts. Dealer Positioning draws with Plotly (plotly.js, MIT licence, shipped inside NiceGUI); the other pages draw with Highcharts. |
-| `fastapi==0.137.0`, `uvicorn==0.49.0`, `starlette==1.3.1` | The proxy + the eight services. |
-| `redis==8.0.0` | Client for the Redis backbone. `fakeredis>=2.20` backs the tests (no live server needed). |
+| `fastapi==0.168.3`, `uvicorn==0.58.0`, `starlette==1.11.2` | The proxy + the eight services. |
+| `redis==8.2.1` | Client for the Redis backbone. `fakeredis>=2.41` backs the tests (no live server needed). |
 | `pydantic>=2.0` | The typed cross-tier contracts. |
 | `schwab-py==1.5.1` | Schwab auth / market data / streaming. |
 | `requests==2.34.2`, `httpx==0.28.1` | HTTP clients. |
 | `pandas>=2.0`, `numpy>=1.24`, `scipy` | Analytics; `scipy.stats.norm` powers Black-Scholes. |
 | `openpyxl` | Reads the sector/watchlist workbooks. |
 | `feedparser==6.0.11` (+ `sgmllib3k`) | `news_svc` parses the public RSS / Atom feeds it polls. |
-| `lxml==6.1.1`, `tinycss2==1.5.1` (+ `webencodings`) | `blog_svc` parses a submitted entry and tokenizes its CSS. Both were already installed as dependencies of NiceGUI; they are named because the cleaner now imports them itself. |
-| `anthropic==0.112.0` | Claude tool-use calls (imported lazily — the suite runs without it configured). |
-| `matplotlib`, `Pillow`, `yfinance` | Charts/imaging, optional fallback data. Notifications are Telegram / Discord / SMS-over-SMTP / X — all HTTP or SMTP, no OS hooks. |
+| `lxml==6.2.1`, `tinycss2==1.5.1` (+ `webencodings`) | `blog_svc` parses a submitted entry and tokenizes its CSS. Both were already installed as dependencies of NiceGUI; they are named because the cleaner now imports them itself. |
+| `anthropic==2.23.0` | Claude tool-use calls (imported lazily — the suite runs without it configured). |
+| `argon2-cffi==25.1.0`, `pyotp==2.10.0`, `itsdangerous` | The web app's sign-in: password hashing, the TOTP second factor, the signed session cookies. |
+| `requests-oauthlib>=2.0` | OAuth 1.0a for posts to X (`shared/notify/x_post.py`). |
+| `edge-tts>=7.4.2` | The Desk's spoken alerts (`webgui/voice.py`; absent, the Desk does not speak). |
+| `Markdown`, `beautifulsoup4`, `python-docx` | `docs/manuals/build_docs.py` builds these manuals; a repo test imports it, so they are locked. |
+| `matplotlib`, `Pillow` | Charts and the drawn cards (trade ideas, social cards, the snapshot fallback). Notifications are Telegram / Discord / SMS-over-SMTP / X / Facebook and Instagram — all HTTP or SMTP, no OS hooks. |
 
 > **Licensing — read this.** `nicegui[highcharts]` pulls in **Highcharts**, which is
 > free for **personal / non-commercial use only**. Commercial use requires a paid
@@ -119,7 +129,7 @@ Load-bearing runtime packages:
 | Requirement | Detail | Status |
 |-------------|--------|--------|
 | **Redis running on `:6379`** | `sudo systemctl enable --now redis-server`. It is the Tier-3 cache, pub/sub, and command bus — **without it none of the eight services can publish and every page shows a "Waiting for … service" placeholder.** It is a **system** unit, so a `systemctl --user` stop of the stack cannot reach it: it survives a Stop All by construction, not by a filter. | Required |
-| `MEMURAI_PASSWORD` | Optional AUTH. Unset = no AUTH (the default, unchanged behavior). | Optional |
+| `MEMURAI_PASSWORD` | The Redis password (the variable keeps its Windows-era name), read by `shared/bus/client.py`. Unset = no AUTH. The prod box runs `requirepass`, so there it lives in the stack's `.env` and the bus cannot connect without it. The public screens use their own read-only Redis user instead (`REDIS_LIVE_URL`, in `.env.live`). | Optional (required where Redis has a password) |
 
 ## Schwab API credentials
 
@@ -192,7 +202,7 @@ were removed in September 2026 — nothing in the stack talks to those processes
 | **Push notifications** | Gitignored `shared/notifications.json` (template: `shared/notifications.example.json`). Telegram needs a bot token + chat id; Discord needs a channel webhook URL; Google Fi SMS needs your 10-digit Fi number plus a Gmail **App Password**. Each channel self-gates — missing creds are a silent no-op. Env vars override file values. **Per-category on/off** lives in `config/notify.toml` (`[channels.<category>] discord / telegram`, all on by default; Settings → General writes `config/local/notify.toml`), enforced in `shared/notify/channels.discord_target` / `telegram_target` and read at send time (mtime-cached, no restart). A new scanner signal is posted as the trade idea's card (`trade_idea_card`, headed SCANNER SIGNAL) while `[signals] image` is on (the default), and as the older text message when it is off or the card cannot draw the row. The trade idea's optional **Google Calendar event** (`channels.trade_idea.calendar`, `[calendar] calendar_id / lead_min / duration_min`) is created by `shared/notify/gcal.py` with the service-account key `shared/google_calendar_sa.json`; it uses the calendar's own default notification (`reminders.useDefault`). Each **posted** trade idea is also written into the public site by `services/options_svc/site_ideas.py` — `deploy/site/ideas/<day>/<HHMM>-<SYMBOL>.{png,webp}` plus the manifest `deploy/site/ideas.json` (gitignored), keeping the newest `[site] keep_days` posting days (default 6); `deploy/site/assets/ideas.js` draws the home page strip and `ideas.html` from it. Each idea's **result** is the **Paper Ledger row's own** wherever one exists (`idea_ledger.site_rows`, matched on symbol + post time; read every refresh, so it overrides an earlier modelled result): its status (`target`, `stop`, `closed` for a hand close, `expired`, or `open`), and its P/L per contract (`realized_pnl` ÷ quantity, or, while open, the Ledger's LIVE mark where there is a fresh one — `cache:options:paper_live`, the TOTAL ÷ quantity, its `:ts` at most `handlers.SITE_LIVE_MAX_AGE_SEC` (60 s) old, `site_ideas.with_live_marks` — and otherwise the last 5-minute mark), tagged `basis: "ledger"`. Between the full refreshes a LIGHT pass (`site_ideas.refresh_ledger`, `scheduler.site_live_due`) re-reads the Ledger and its live marks every `[site] live_sec` (default 30; 0 = off) in the regular session only, rewriting `ideas.json` and each open `t/<id>/trade.json` where a result moved; it fetches nothing, so the stock price beside the result keeps the full refresh's. It stamps `live_sec` on the manifest and on each trade.json, and `ideas.js` re-reads that file at that cadence (never under 15 s, not in a hidden tab) while a trade on the page is open, swapping each card's result line and badge in place. Only the displayed figure is live: the stop, target and closed result stay `idea_ledger.mark_cycle`'s. A single-option idea's figure is withheld while `config/finder_public.toml [display] show_leg_quotes` is off (status and exit only, `withheld: true`); a multi-leg net is shown. An idea with no Ledger row, or none marked yet, is **modelled** instead, under the app's exit rules (`trade_mgmt.structure_rules`): target = `tp_frac` × the debit (single long option; else max profit) or × the credit; stop = `debit_stop_frac` × the debit, or `stop_mult` × the credit where `loss_rules`. A backspread has no target and no stop and is held to expiry, as the app's tracked rows hold it (`structure_marks.open_ended` with a sold leg). The option is modelled — Black-Scholes (`options_calculator`) at the IV solved from the entry price at the post — on every 1-minute stock bar (`/pricehistory`, incremental from `checked_to`); stop before target, a stop gapped through fills at the bar's open, a target at the level. Unhit ideas settle at intrinsic on the expiry-day daily close. Fully refreshed every `[site] refresh_min` (default 15) inside 08:00–15:15 CT: one batched `/quotes` call plus one minute-history call per symbol with modelled open ideas (a Ledger-backed idea needs only its stock quote, for the move shown beside it). The model reads no option quote; the Ledger's figures come from its own option marks. % = result ÷ max loss. |
 | **Facebook and Instagram** | Each **posted** trade idea and each published market report (the `x_post_report` command, after X, whether or not X posts it) also goes to the Facebook Page and the Instagram account (`shared/notify/meta_post.py`), only when it has its own site page (`/t/…`, `/r/…`): Facebook as a link post to the page, Instagram as the page's `card.jpg` (1200 wide) with the caption. **Hashtags** (`shared/meta_text.tags`): the symbol's own tag first (letters and digits only, uppercased: `$SPX` → `#SPX`, `BRK/B` → `#BRKB`), then `config/meta_post.toml [hashtags.<network>] <kind>`, without a repeat ignoring case, cut to `[<network>] max_tags` (Instagram 5, Facebook 2). **Instagram caption**: the body, a blank line, `[caption] link_line_idea` / `link_line_report` with the address written without `https://`, `bio_line`, a blank line, the tags; over `[instagram] max_chars` (2,200) the BODY is cut and ends `…`, never the address or the tags. **Caps**: `[<network>] daily_cap` (20 each) per Central day, counting posted and unknown posts. **Once each**: `cache:options:meta_ideas` / `meta_reports` hold the ids each network has posted or may have; a failed network is tried again only when the same report is enqueued again (market_svc does so on a restart), inside the 45-minute report age gate. An Instagram image is checked `[graph] ig_poll_tries` (5) times, `ig_poll_sec` (2) seconds apart, before it is published; one never ready is a failure and nothing is published. |
 | **Sign-in approval push** | `NTFY_TOPIC` (required) and `NTFY_TOKEN` (optional) in the stack `.env`; settings in `config/login_push.toml` (`enabled`, `server` ntfy.sh, `ttl_sec` 120, `max_pending` 5, `publish_timeout_sec` 5, `priority` 4). With a topic set, an empty code box at sign-in sends an ntfy push whose three numbers link to the gated `/approve-sign-in` page; approving there lets the waiting browser collect its session (`webgui/login_push.py`). No topic = the code is required as before. |
-| **Proxy hardening** | `PROXY_SHARED_SECRET` (**required** by the account routes `/accounts`, `/positions`, `/transactions`: with none set they refuse every caller. The two writes are `/orders/preview`, which only asks Schwab to check an order and is off unless `config/live_orders.toml mode` is `preview` or `live`, and `/orders/place`, which places one, once, and is off unless the mode is `live`) and `PROXY_CORS_ORIGINS` (overrides the local allowlist). See `docs/SECURITY.md`. |
+| **Proxy hardening** | `PROXY_SHARED_SECRET` (**required** by the account routes `/accounts`, `/positions`, `/transactions`: with none set they refuse every caller, as do `/track` and `/untrack`. The three writes are `POST /orders/preview`, which only asks Schwab to check an order and is off unless `config/live_orders.toml mode` is `preview` or `live`; `POST /orders/place`, which places one, once, never retried, and is off unless the mode is `live`; and `DELETE /orders/{hash}/{order_id}`, which cancels one, once, and is off only while the mode is `off`) and `PROXY_CORS_ORIGINS` (overrides the local allowlist). See `docs/SECURITY.md`. |
 
 ## Startup order
 
@@ -225,6 +235,22 @@ GEX collection and the raw feed* below).
 > Python process would re-introduce the top-level module-name collisions
 > (`config` / `scoring` / `notifier` / `src`) that the 3-tier split exists to prevent.
 
+Three things every generated unit carries, each added in one place in
+`generate_units.py` so a unit written tomorrow has them too:
+
+- **The start fence.** Every service `Requires=` and starts `After=` a oneshot
+  unit that runs `tools/standby_fence.py`. It refuses on a box whose identity
+  file (`~/.config/neuralstrike/box.toml`: `self`, `role`, `taking_over`) says it
+  is not prod, and allows on any doubt and on a box with no identity file, so a
+  warm standby holding the same checkout and data cannot start the stack by
+  accident. A refusal fails the fence and the stack stays down.
+- **The failure alert.** `OnFailure=` names the notifier (see the timers table in
+  *Service cadences*).
+- **A memory cap, on three units only**: `MemoryHigh` (the kernel slows the
+  process) below `MemoryMax` (it is killed), from `config/services.toml [memory]`:
+  `options_svc` 3072 / 3584 MB, `webgui` 1536 / 2048 MB, `webgui_live` 768 /
+  1024 MB. No other service and not the proxy has one.
+
 ## Verifying the install
 
 1. Open **`http://127.0.0.1:8500/status`** — the System Status page probes Redis,
@@ -235,9 +261,9 @@ GEX collection and the raw feed* below).
 3. Run the tests **one folder at a time** (never `pytest services` across all of
    them — that re-triggers the module-name collisions):
 
-```powershell
-.venv/bin/python -m pytest services\options_svc
-cd webgui ; ..\.venv/bin/python -m pytest -q
+```bash
+.venv/bin/python -m pytest services/options_svc
+cd webgui && ../.venv/bin/python -m pytest -q
 ```
 
 ## Operational notes
@@ -308,7 +334,7 @@ Redis backbone. No two Tier-2 services talk to each other directly.
 | blog_svc | 8217 | The site Blog: cleans an uploaded HTML document, keeps drafts and entries in `blog.db` and the files beside it, and writes published entries into the served site. No Schwab, no Claude, no proxy; the one outside request is the typeface copy from Google Fonts at upload. |
 | xfeed_svc | 8219 | The X Feed: polls the FxEmbed API for the watched X accounts into `xfeed.db` (the standalone Node feed's schema), publishes the newest posts and the accounts, and answers the page's per-request queries. No Schwab, no Claude, no proxy; the one outside host is `api.fxtwitter.com`. |
 | webgui | 8500 | The web UI. |
-| webgui_live | 8501 | The eighteen public screens, on their own origin. |
+| webgui_live | 8501 | The twenty-eight public screens (`webgui/live_screens.py`), on their own origin. |
 
 Ports come from `config/ports.toml` via `repo_paths.py` — never hard-coded.
 
@@ -634,6 +660,18 @@ read: shadow → daily bars → chains → quotes → the wide scan fetch → th
 tail. Shadow mode's counts replace the first estimate, and
 `tools/measure_chain_carry.py` is the gate for the last step.
 
+**Retries** (`config/marketdata.toml [retry]`, read per request). A market-data or
+account read that times out or gets a 5xx from Schwab is tried three times in all,
+each attempt waiting at most `attempt_timeout_sec` (30) and none starting past the
+caller's own deadline (`X-Deadline-Sec`, at most `max_client_deadline_sec`, 300).
+A market-data request Schwab refuses with a 429 is a separate case: it is tried
+`rate_limited_retries` (1) more time after about `rate_limited_wait_sec` (5 s,
+jittered by a quarter either way) when the deadline leaves room, and does not use
+up one of the three attempts. Those refusals come from Schwab being busy on the
+clock marks rather than from the proxy's own rate, which is why the collector
+also starts later on the 5-minute marks (see *Service cadences*). An order is
+never retried (see *Live orders*).
+
 ## The one-minute GEX collection and the raw feed
 
 **Files:** `options-scanner/gex_collector.py` (`fetch_minute`, `derive_minute`),
@@ -722,9 +760,12 @@ silent.
 | `sentiment-dashboard/` | Sentiment `scoring/` package + live composite + bridge. |
 | `trade-analyzer/` | `src/analysis` — recommendation, scoring, fundamentals, sector. |
 | `portfolio-analyzer/` | `src/` — sector breakdown, comparisons, evaluation. |
-| `shared/` | `analysis_lib/` (technical, market data), `contracts/`, `bus/`. |
+| `shared/` | `analysis_lib/` (technical, sector analysis, config), `contracts/`, `bus/`, `notify/`, `ml/`, the market calendar and the pure modules both tiers read. |
 | `services/` | The eight Tier-2 services. |
-| `webgui/` | The NiceGUI front end. |
+| `webgui/` | The NiceGUI front end: `main.py` (the app) and `live_main.py` (the public screens). |
+| `config/` | The tracked `*.toml` settings; `config/local/` holds the operator's overrides. |
+| `deploy/` | The systemd unit and Caddyfile generators, and the public site's files. |
+| `tools/` | Maintenance, backup, promote and study scripts. |
 
 ## Scoring conventions (shared idioms)
 
@@ -773,6 +814,16 @@ aggregate_confidence  = Σ(wᵢ · confᵢ)
 > **Credit Pulse was removed from the composite (v4.3)** and its 5% reallocated to
 > Put/Call. `credit_pulse.py` still *computes* a score for display, but it is not
 > in `WEIGHTS` and does not enter the blend.
+
+**Held after the close.** With `config/sentiment.toml [after_close] hold` on
+(shipped), the composite is scored from live quotes only from the pre-market
+start (03:00 Central, `config/sessions.toml [day_phases] premarket_start`) on a
+trading day until that session's close, a half day's early close included
+(`scheduler.live_window`). Outside those hours the refresh republishes the
+reading scored in the session that last closed (`handlers._held_composite`), and
+the directional trend is not recomputed (`_trend_is_held`). The reason for 03:00
+and not midnight: until about 02:30 Schwab leaves a stock's `lastPrice` at the
+evening's last trade, so an overnight score would read frozen prices as live.
 
 ## VIX Complex
 
@@ -1195,10 +1246,13 @@ and the `regime_intraday` DB columns.
 | `choppy` | **Whipsaw** | Same "not trending" axis as Balanced; what distinguishes it is *energy* (high ATR with low ADX, failed breaks, two-sided wicks). Balanced/Whipsaw carries that contrast; Mean-Reversion/Choppy did not. |
 | `crisis` | **Stressed** | `VIX_STRESS_LO` is 22 and the fast-attack fires near VIX 30 — stress, not crisis. "Volatile" was also rejected: it equally describes breakout and whipsaw days. |
 
-`REGIME_DISPLAY` in that module is the source. The mapping is **duplicated** in
-`webgui/pages/sentiment.py` and `options_svc/market_snapshot.py` because none of those may import the package —
-Tier 1 takes no engine imports, and the services would hit the documented
-cross-app `scoring` name collision. Keep them in step.
+`REGIME_DISPLAY` in that module is the source. The mapping is **mirrored once**,
+in `shared/console_read.py` (`REGIME_LABELS`), which the page
+(`webgui/pages/regime_mix.py`) and the pushed image
+(`options_svc/market_console.py`) both read, because neither may import the
+package — Tier 1 takes no engine imports, and the services would hit the
+documented cross-app `scoring` name collision. `shared/tests/test_cross_tier_mirrors.py`
+pins the mirror to the source.
 
 ### The direction axis
 
@@ -1281,17 +1335,22 @@ Each signal gets a 0–100 quality score: a weighted sum of eleven normalized fa
 
 | Factor | Weight | Group | Normalizer |
 |--------|--------|-------|-----------|
-| Risk/Reward | 15 | Value | `norm_rr` |
+| Risk/Reward | 16 | Value | `norm_rr` |
 | Probability of Profit | 10 | Value | `norm_pop` |
-| Theta efficiency | 10 | Value | `norm_theta` |
-| Vol Rank | 12 | Context | `norm_iv_rank` |
-| IV/HV ratio | 10 | Context | `norm_iv_hv_ratio` |
-| Vega risk | 8 | Context | `norm_vega_risk` |
-| Expected-move buffer | 12 | Context | `norm_em_buffer` |
+| Theta efficiency | 11 | Value | `norm_theta` |
+| Vol Rank | 13 | Context | `norm_iv_rank` |
+| IV/HV ratio | 11 | Context | `norm_iv_hv_ratio` |
+| Vega risk | 9 | Context | `norm_vega_risk` |
+| Expected-move buffer | 6 | Context | `norm_em_buffer` |
 | Liquidity | 5 | Execution | `norm_liquidity` |
-| Trend alignment | 10 | Execution | `score_trend` |
+| Trend alignment | 11 | Execution | `norm_trend` |
 | GEX wall proximity | 4 | Execution | `norm_gex_proximity` |
 | DEX wall proximity | 4 | Execution | `norm_dex_proximity` |
+
+The expected-move buffer carries 6, not the 12 it once did: it and the
+probability of profit both measure how far out of the money the short strike
+sits (rank correlation +0.93 on live chains), so at 12 + 10 one axis was counted
+twice. The freed 6 points were spread over every factor except the probability.
 
 ```
 score = Σ(weightᵢ · normalized_factorᵢ) / 100
@@ -1344,10 +1403,15 @@ em_ratio >= 1  -> min(100, 50 + (em_ratio-1)·50) (outside EM, rewarded)
 ```
 
 **Liquidity** — `norm_liquidity(bid, ask, mark)`: `spread_pct = (ask−bid)/mark·100`;
-`max(0, min(100, (1 − spread_pct/5)·100))` (≤1% spread → 100, ≥5% → 0).
+100 at a spread of 1% or less, 0 at 5% or more, and `(5 − spread_pct) / 4 · 100`
+between them.
 
-**Trend alignment** — `score_trend(...)`: market regime maps to ±10, normalized to
-`[0, 100]`.
+**Trend alignment** — `norm_trend(trend, spread_type, rsi)`: the symbol's trend
+word against the spread's side. A put credit spread scores BULLISH 100,
+RECOVERING 75, NEUTRAL 50, WEAKENING 25, BEARISH 0; a call credit spread is the
+mirror; an iron condor is always 50. An RSI above 70 cuts a put credit spread's
+score by `min(0.5, (rsi − 70) / 40)` of itself, and an RSI below 30 cuts a call
+credit spread's the same way.
 
 **GEX / DEX wall proximity** — `norm_gex_proximity` / `norm_dex_proximity`: distance
 of the short strike to the nearest wall as % of spot; `min(100, min_dist_pct / 1.0 ·
@@ -1542,9 +1606,10 @@ scans measured live the same day (~12:30 CT, range *All*, every expiry, none fai
 | SPY | 34 | 25.7–27.4 s | 162–167 |
 | `$SPX` | 56 | 40.1 s | 69 |
 
-The per-type limit of 25 did not bind on any of them. `cmd:options` is consumed one
-command at a time, so a Calculator or Simulator load enqueued during a `$SPX` scan waits
-behind it — and those pages' wait overlay gives up at 30 s.
+The per-type limit of 25 did not bind on any of them. `swing_scan` runs on the
+command queue's **slow lane** (`handlers.SLOW_LANE`, with the other scans, the
+briefings and the Symbol look-up), so a Calculator or Simulator load enqueued
+during a `$SPX` scan does not wait behind it; a second slow command does.
 
 **A large chain asks first (the Strategy Finder, 2026-09-14).** `swing_scan` lists the
 expirations ONCE (`option_expiration_rows` → `parse_expiration_rows`, rows of
@@ -1646,9 +1711,10 @@ strike) and interpolates breakevens on a fine grid.
   test (so a protective put is unbounded upside and a covered call is bounded), and its
   structure's capital is the cash it ties up (below).
 
-PoP (`pop_from_payoff`) integrates a **zero-drift normal** over ±6σ,
-`σ = spot · atm_iv · √(max(dte, 0.5)/365)`, counting the prices where that same P/L is
-positive; `dte` is the **front** leg's.
+PoP (`pop_from_payoff`) adds up the **lognormal** probability (see *Probability
+of Profit* above) of the prices where that same P/L is positive, over the time
+left to the **front** leg's expiry; with no time left the outcome is where the
+stock is now.
 
 **Commission** is round-trip (open + close) **per option contract**:
 `contracts × rate × 2`, where a leg's contracts are its `qty` — a butterfly body counts
@@ -1708,8 +1774,8 @@ expected move, so one step changes the structure.
 ## Signal age and score trend
 
 **Files:** `services/options_svc/compute.py` (`setup_key`, `merge_setups`) ·
-`webgui/pages/options/persistence.py` (the display vocabulary). Shown in the Market
-Scanner's **Seen since** and **Score trend** columns and on the Symbol Dossier's
+`webgui/pages/options/persistence.py` (the display vocabulary). Shown in Option
+Signals' **Seen since** and **Score trend** columns and on the Symbol Dossier's
 signal rows.
 
 **The setup key.** A signal's `id` encodes its strikes, and strikes are chosen by a
@@ -2219,6 +2285,31 @@ analysis; nothing here is fetched from Schwab.
   picked up by a running service. `[display] industry_top` is read on every
   analysis.
 
+## Chart-pattern research (no confirmed edge)
+
+`trade-analyzer/research/patterns/` is a research pipeline run by hand
+(`run.py fetch` / `regime-plot` / `ablation --pattern <name>`), never by a
+service, and no page or trade reads its output. It asks whether a chart pattern
+adds anything to a trade in a rising stock in a favourable market, by comparing
+the pattern's trades with matched trades that lack it. Settings are
+`config/pattern_lab.toml` (bars, the market and trend labels, entry, the stop at
+2 ATR, the target at 2 R, the time limit) and one file per pattern in
+`config/patterns/`; each pattern is a plug-in in `plugins/` that describes the
+bullish half only, the bearish half being the same code on the chart turned
+upside down (`docs/reference/pattern-plugins.md`).
+
+Two rules keep the result honest. Every `ablation` is a numbered trial, logged
+with its settings and the code's commit. And the older five years (`[sealed]`)
+are opened once per pattern, only after it passes on the recent five
+(`seal.py`); a fail on the same settings keeps them shut.
+
+**The measured result: none of the patterns tested has a confirmed edge.** The
+bull flag, the pullback, the double bottom, the bearish triangle, the bear flag,
+the rally and both candlestick halves failed on the recent years. The bullish
+triangle and the double top passed there and then failed on the sealed years.
+None goes into Trade Ideas. Volume may add weight to a signal in the report; no
+trade and no verdict reads it.
+
 ---
 
 # Portfolio Analytics
@@ -2254,6 +2345,29 @@ quadrant rule as the sentiment RRG.
 and refreshed on a cadence, plus a fast **live** P/L update per tick —
 producing per-position letter grades (Return / Capital / Risk / Entry), a composite,
 annualized return, and drawdown, with advisory suggestions.
+
+**An option leg's Day P/L** (`portfolio-analyzer/src/day_pl.py`,
+`services/portfolio_svc/compute._rebuild_day_pl`). Schwab's
+`currentDayProfitLoss` is wrong on an option leg whose quantity changed today, so
+the figure is rebuilt from three things Schwab reports reliably:
+
+```
+held overnight = quantity now − today's signed fills        (buys +, sells −)
+day P/L        = market value now
+                 − held overnight × the prior close × 100
+                 − today's net cost                         (buys +, sells −)
+```
+
+which is (mark − close) on what was held overnight plus (mark − fill) on what was
+traded today. When a part is missing (no close for a leg held overnight, a fill
+that cannot be read, the fills not fetched at all) Schwab's own figure stands; a
+figure is never guessed. A stock row is never rebuilt. The prior close is the
+quote's `closePrice`, which Schwab moves to TODAY's close some time after the
+close: `services/portfolio_svc/prior_closes.py` therefore keeps the closes read
+during the session (in a small gitignored file, so a restart keeps them) and
+only those are used after the session's close (`session_close_on`, a half day's
+early close included). The fills are each account's of the last
+`[holdings] lots_lookback_days` (90), which also split a leg into its lots.
 
 **Trade progress** (`services/portfolio_svc/progress.py`, `config/portfolio.toml
 [progress]`). For each trade the stop monitor would watch (all accounts), on
@@ -2658,6 +2772,63 @@ smallest whole ratio, and names the structure from that geometry:
   (`shared/market_calendar`). A `$` is stripped from an index symbol (`$SPX` →
   `SPX`).
 
+## Live orders (the ticket page)
+
+`shared/live_order.py` (the arithmetic both tiers share),
+`services/options_svc/live_order_handlers.py` (the `cmd:live_order` commands),
+`shared/live_orders_config.py` + `config/live_orders.toml`. Design:
+`docs/plans/2026-11-05-live-order-to-thinkorswim-design.md`. Everything else in
+the app is paper; this is the one path that can reach the brokerage account.
+
+**The switch.** `mode` is read by the proxy itself on every request and ships
+`off`:
+
+| `mode` | Preview (`POST /orders/preview`) | Place (`POST /orders/place`) | Cancel (`DELETE /orders/{hash}/{order_id}`) |
+|---|---|---|---|
+| `off` | refused | refused | refused |
+| `preview` | allowed: Schwab checks the order and places nothing | refused | allowed |
+| `live` | allowed | allowed | allowed |
+
+Cancel stays allowed in `preview` so that turning `live` back leaves a way to pull
+an order that is already working.
+
+**What a Send must pass** (`_place`, in this order). The mode is `live`; the
+command carries a valid unlock proof; the regular session is open; the ticket is
+still `previewed`; the preview is not older than `ticket_ttl_sec` (120 s); the
+stored order's digest still equals the one previewed; and the size is inside
+`max_contracts` (50) and `max_risk_usd` ($5,000). A command older than
+`max_command_age_sec` (30 s) is refused unread. The ticket is then claimed, so a
+second delivery of the same Send sends nothing.
+
+**The unlock proof.** The page asks for the authenticator code (`totp`: `daily`
+is once per Central day, `every_send` each time), then signs the ticket id and
+the moment of the Send (`shared/live_unlock_proof.py`, an HMAC keyed from the
+proxy's shared secret). The service refuses a proof that is missing, signed for
+another ticket, or older than `max_command_age_sec`. With no secret nothing is
+signed and nothing verifies.
+
+**One attempt.** The order is sent once and never retried. An answer with an order
+id is `sent`. A timeout, no answer or a 5xx is not a failure: the service reads
+the account's orders and, if exactly one matches the stored order, records it as
+`sent`; otherwise the ticket is `unknown` and the page says to check ThinkorSwim
+before sending again. Any other answer is `rejected` with Schwab's reason.
+
+**The opening order goes alone** (`attach_exits = false`, shipped). Once it
+fills, the fill watch (every `[fills] poll_sec`, 5 s, published on
+`cache:live_order:fills`) offers the ThinkorSwim stop and target as text priced
+off the fill; the app places neither. The percentages are
+`config/tos_order.toml`'s (`live_order.exit_prices`): a debit's target is
+`fill × (1 + target_pct)` and its stop `fill × (1 − stop_pct)`, a credit's the
+mirror, each rounded to the contract's tick (`[ticks]`).
+
+**Sizing.** The Contracts box opens at the most contracts whose maximum loss is
+at most `default_risk_usd` ($1,000), or 1 when one contract risks more.
+
+**A cancel** reaches only an order a ticket of this app sent, and only after
+Schwab's own copy of the order says `cancelable`. No account number or hash
+reaches the page or a cache view: the page sends an alias, the service looks the
+hash up per send, and Schwab's answers are scrubbed before they are published.
+
 ## Simulator engines
 
 **File:** `options-scanner/options_simulator/`.
@@ -2741,8 +2912,10 @@ GEX_strike = gamma · open_interest · 100 · spot²
 ```
 
 In code (`gamma_tool.py`) the per-strike value is computed as
-`gamma · OI · 100 · spot · spot · 0.01` (the `· 0.01` scales the result for
-display). A **Volume** variant substitutes total volume for open interest. The
+`gamma · OI · multiplier · spot · spot · 0.01` (the `· 0.01` scales the result for
+display). The multiplier is the contract's own (`gamma_tool.contract_multiplier`):
+100 for a stock, fund or index option, and what the chain carries for a futures
+option (/ES 50, /NQ 20). A **Volume** variant substitutes total volume for open interest. The
 engine returns, per strike, the call, put, and net values.
 
 ### What a bar or a heat-map cell draws
@@ -2906,8 +3079,21 @@ cells, and the projected afternoon is smoothed with them, so nothing steps at
 **now**. Consequences: a peak is lower and wider,
 and the last column is a one-sided average, so new moves lag by about σ minutes.
 Measured on a stored `$SPX` session: 27, 37 and 59 ms a repaint at Light, Medium
-and Strong. Without it the only smoothing is the browser interpolating the image
-(one pixel a cell) as it scales it to the panel.
+and Strong. Without it the only smoothing is the heatmap's own blend between
+cells (`config/gamma_heat.toml [plot] blend`): `fast` stretches a picture of one
+dot a cell over the panel, `best` works out every screen dot and redraws slower.
+
+**How the panels are drawn.** Dealer Positioning's charts are Plotly figures.
+`webgui/pages/options/gamma_plot.py` holds pure builders that return a plain
+`{"data", "layout"}` dict and decide nothing: what a cell, a bar or a level is
+comes from `gamma.py` and `gamma_heat.py`. `webgui/pages/plot_kit.py` puts a
+figure on the page (`chart`, `set_figure`) with one fixed `config`. The by-strike
+bars and the heatmap share their top and bottom margins, so a strike sits at the
+same height in both. The `fast` blend needs evenly spaced rows, and `$NDX` lists
+5-wide strikes near the money among 10-wide ones, so `gamma.uniform_strike_grid`
+first fills the ladder to its finest gap, interpolating between the two real
+strikes on either side and leaving a hole wherever either is missing. Design:
+`docs/plans/2026-12-24-plotly-charts-design.md`.
 
 **The gravity well.** With **Gravity well** on (Gamma view), a panel draws the
 by-strike bars' own net values as ground (`gamma_well`):
@@ -3367,9 +3553,42 @@ tab left open over a weekend greys Friday's counts. The public Macro Board shows
 counts while `[public] show` is on; turning the switch, or the service back on, reaches
 the view at once, without waiting for the next refresh.
 
+## The breadth history
+
+`shared/breadth_history.py` (the store, `shared/data/breadth.db`),
+`services/market_svc/breadth_daily.py` (the daily row), `tools/breadth_backfill.py`
+(twenty years, loaded once), `config/breadth.toml`. Design:
+`docs/plans/2026-11-27-market-cycle-design.md`.
+
+One value per series per session, kept forever and in the nightly backup: NYSE
+advancers and decliners, TRIN, the share of volume in rising stocks, index
+closes, and the app's own new highs / lows, which exist nowhere else once the day
+has passed. It publishes nothing to Redis and nothing reads it yet; the market
+cycle is to be decided from it.
+
+Each session is written twice, because Schwab's daily history runs a session
+behind:
+
+1. `settle_min` (20) minutes after the close, or the early close on a half day:
+   the closing quotes, with the settled new highs / lows.
+2. From `correct_at` (07:10) the next morning, until `correct_until` (12:00):
+   Schwab's own daily bar, which replaces every closing-quote value. A value the
+   bar moved by more than `tolerance_pct` (2%) is counted as a degrade. A failed
+   write is tried again after `retry_min` (30).
+
+Rules the store keeps: a value at or below 0 is absent (`$TRIN` carries bars with
+a close of 0); a session is a day `$SPX` has a bar, because the breadth symbols
+carry weekend-dated repeats; only the up-volume SHARE is kept, never the raw
+`$UVOL` / `$DVOL` scale, and a volume at the feed's ceiling is refused, the share
+then coming from `$TRIN`; fewer than `min_issues` (1,000) advancers plus
+decliners is no reading; a row more than two sessions old is locked. A `tv_`
+series is TradingView's, kept for study only: it never reaches a cache view or a
+site file, and it is never spliced with the app's own counts, whose universe
+differs.
+
 ## Market read
 
-**Files:** `services/market_svc/market_read.py` (pure: the six rows, the slots, the
+**Files:** `services/market_svc/market_read.py` (pure: the seven rows, the slots, the
 assembly), `scheduler.refresh_read` (reads the sources and publishes),
 `shared/market_read_config.py` + `config/market_read.toml`, `webgui/pages/desk.py`
 (`read_rows`, `read_header`, `paint_read`). Design:
@@ -3378,7 +3597,7 @@ assembly), `scheduler.refresh_read` (reads the sources and publishes),
 Seven readings, each given a verdict **for stocks**: `tailwind`, `headwind`, `neutral`,
 or `none`. The verdict is absolute, not relative to the day's move. No Claude call. Every
 input is a published view; only `cache:market:volume` costs Schwab calls, and that is
-counted under *Traded volume* below.
+counted under *Traded volume* above.
 
 | Row | Source | `tailwind` | `headwind` |
 |---|---|---|---|
@@ -3720,11 +3939,19 @@ Design: `docs/plans/2026-10-18-opening-scalp-design.md`,
 `docs/plans/2026-10-22-scalp-weighted-probability-design.md`; the first verdict, with its
 full report: `docs/reference/opening-scalp-study.md`.
 
-The page answers one question per symbol (`$SPX`, SPY, QQQ) at 08:36 CT: *given how
+The page answers one question per symbol (`$SPX`, SPY, QQQ, `/ES`, `/NQ`) at 08:36 CT: *given how
 this morning set up, how often has a same-day (0DTE) scalp in each direction reached
 +50% on its premium before -50%, within an hour?* It is a **measured** answer: a
 probability is shown as a call only if it beat the plain base rate on mornings it was
 not fitted to, and the study's first verdict was that it almost never does.
+
+The two futures are called on their own 0DTE options. Their chains come from the
+proxy's tastytrade futures chain, so they need `config/feeds.toml` `mode` at
+`shadow` or `on` and `[futures] gamma` not `off`; Schwab serves no futures chain.
+`/ES` reads the `$SPX` inputs (the sector funds and `$VIX`) and `/NQ` the QQQ
+inputs (`[inputs.<symbol>]`), and the "overnight futures" input of each is its own
+overnight move. The study's measured tables in this chapter were taken on the
+first three symbols.
 
 ## The trade being measured
 
@@ -3739,7 +3966,7 @@ Entry is the close of the 08:30-08:35 bar. The exit is the first of: the **targe
 | Put credit spread | short put at or just below spot, long put `[width]` below | the cost to close falls to half the credit | the cost to close rises to 1.5 x the credit |
 | Call credit spread | the mirror on calls | same | same |
 
-Strikes use the symbol's `[strike_step]` ($SPX 5, SPY 1, QQQ 1): a call at or above
+Strikes use the symbol's `[strike_step]` ($SPX 5, SPY 1, QQQ 1, /ES 5, /NQ 10): a call at or above
 spot, a put at or below it, so a spot exactly on a strike uses that strike.
 
 ## Four roles, not four structures
@@ -3756,8 +3983,8 @@ each trade **relative to the opening move** (the first bar's direction):
 
 This doubles each sample (about 140 mornings per symbol rather than 70 per
 direction). Up-only and down-only rates are printed in the study report as a
-diagnostic and never shown on the page. The three symbols are **not** pooled: they
-share one tape, so pooling would triple the count without tripling the evidence.
+diagnostic and never shown on the page. The symbols are **not** pooled: they
+share one tape, so pooling would multiply the count without multiplying the evidence.
 
 ## The direction and the inputs
 
@@ -3947,7 +4174,8 @@ carries its own walk-forward verdict beside it.
   defaults the last call of a half day is 10:51.
 - **Blocks.** Slots are pooled into `morning` (08:51-09:51), `midday` (10:06-12:21) and
   `afternoon` (12:36-13:51) so that the study's cells are few enough for the sample:
-  3 symbols x 3 blocks x 4 roles x 3 buckets = **108 cells**. A block table that is bad
+  symbols x 3 blocks x 4 roles x 3 buckets (**108 cells** with the first three
+  symbols, 180 with the five called now). A block table that is bad
   or overlapping reads as these defaults whole.
 - **The entry convention.** The call's `entry_ts` is the slot minute **floored to the
   5-minute boundary**: the close of the last complete bar (08:51 enters at 08:50, on the
@@ -4227,8 +4455,8 @@ is scaled exactly as its history was.
 ### The model
 
 One **logistic regression per call kind and trade**: `morning` and `intraday` x `long_with`,
-`long_against`, `credit_with`, `credit_against`, eight models, each pooled over the three
-symbols with a per-symbol intercept. The label is the stored outcome at the current
+`long_against`, `credit_with`, `credit_against`, eight models, each pooled over the
+symbols called, with a per-symbol intercept. The label is the stored outcome at the current
 `iv_scale`: a win is 1, a loss or a timeout 0, a skip is left out; the 08:36 call learns
 from the 5-minute outcomes (`outcomes.interval = 5`, the study's verdict interval), the
 15-minute calls from `intraday_outcomes`. A row the studies would skip today (a short
@@ -4459,8 +4687,8 @@ Design `docs/plans/2026-11-14-alert-quality-design.md`.
 
 | Job | When | What |
 |---|---|---|
-| 15-minute call | **08:51, 09:06 ... 13:51 CT** (`[intraday]` `start` / `end` / `interval_min`, grace `grace_min` 5 min; `scalp_intraday_due`) | Under the shared run lock: today's bars topped up, up to three 0DTE chains, the slot's call built, published and frozen, then the confirmation inputs recorded. About 26 requests, normal lane. |
-| Morning call | **08:36 CT** (`[slots.scalp]`, grace 20 min) | Today's bars topped up, three chains captured, the call built and published. 08:36 and not 08:35: the autoscan fetches 08:32-08:35 and Schwab refuses the first minute after the half hour. |
+| 15-minute call | **08:51, 09:06 ... 13:51 CT** (`[intraday]` `start` / `end` / `interval_min`, grace `grace_min` 5 min; `scalp_intraday_due`) | Under the shared run lock: today's bars topped up, one 0DTE chain per symbol called, the slot's call built, published and frozen, then the confirmation inputs recorded. About 26 requests, normal lane. |
+| Morning call | **08:36 CT** (`[slots.scalp]`, grace 20 min) | Today's bars topped up, one chain per symbol captured, the call built and published. 08:36 and not 08:35: the autoscan fetches 08:32-08:35 and Schwab refuses the first minute after the half hour. |
 | Nightly pass | **16:20 CT** (`[slots.scalp_bars]`, grace 120 min) | In order: **bar top-up** (23 symbols - the 13 in `[bars]` plus the big ten - x 2 intervals, from one bar before the store's latest, so a bar stored as a partial is replaced; a missed night is caught up by the next), the **08:36 study rebuild** (one transaction, so a reader sees the old study or the new, never half of each), the **08:36 grading**, the **intraday grading**, the **scorecard republish**, the **intraday study rebuild** (about a minute: 61-68 s measured on a 150-day store, so nothing above waits on it), and last **Model Health** (`model_health.nightly`). Each step is guarded on its own: a failed step does not stop the next. After the 16:00 flow-delta report so it never competes for the proxy's 5 requests a second. |
 | Weekly refit | **Saturday 08:00 CT** (`[slots.scalp_prob] refit`, grace 180 min; the weekday is `[prob] refit_weekday`, 5; `scalp_prob_due`) | Refits the eight chance-of-target models from the stored history, walk-forward checks each and stores them as a new version in `prob_models` (`scalp_prob_fit.refit`). Not gated on a trading day, nothing fetched from Schwab, nothing published. Also on demand as `scalp_prob_refit` (slow lane, replay-guarded). |
 | Refresh | on demand (`scalp_refresh`) | `scalp_call.run`, then `scalp_intraday_call.run_slot` for the slot whose window is open (none open: only today's published slots are put back, never an off-slot call); slow lane, replay-guarded. |
@@ -4474,7 +4702,11 @@ backup: it holds 1-minute history (about 6 weeks at Schwab) and 5-minute history
 (futures, funds, volatility index); `[trade]` `otm_steps`, `target_pct`, `stop_pct`,
 `time_stop_min`, `iv_scale`, `min_premium`, `chain_strikes`; `[direction]`
 `dead_zone_pct`, `dead_zone_frac`, `open_dead_zone_pct`, `buckets`; `[study]`
-`iv_scales`, `min_samples`, `scorecard_days`; `[news] items`; `[context] report_url`.
+`iv_scales`, `min_samples`, `scorecard_days`; `[news] items`; `[context] report_url`;
+`[regime]`, the declared settings of the net-gamma regime study of the 15-minute
+calls (`scalp_regime_study.py`, design
+`docs/plans/2026-10-25-scalp-gamma-regime-study-design.md`): they were fixed before
+any outcome of the test window was read, and changing one is a new study.
 For the 15-minute calls: `[intraday]` `start`, `end`, `interval_min`, `grace_min`,
 `dead_zone_pct` (0.03), `breadth_agree` (0.6), `vwap_max_missing` (0.25),
 `min_brier_margin` (0.005), and
@@ -4789,6 +5021,24 @@ caller that passes no mark time gets no windows.
 Each book has its own switch (`captured`, `account`, `ledger`,
 `ledger_self_managed`); a book that is off passes no inputs, and every rule is
 then what it was before the trail.
+
+**The Ledger's own rows exit through one decision.** The hourly pass
+(`compute.manage_ledger_trades`, on a chain it fetched) and the live pass
+(`options_svc/ledger_live.py`, on streamed level-one quotes) both ask
+`options_svc/ledger_exits.py`, so the same mark gets the same answer from either.
+The live pass (`config/paper.toml [live_marks]`: `enabled`, and `exits` for
+whether its marks may close a trade) builds a chain-shaped dict from the stream
+and hands it to the repricers' own valuation, so a live mark is the hourly
+mark's arithmetic on newer quotes. Its rules: a contract's symbol is read off a
+real chain, never built; a mark that cannot be made (a leg with no market, the
+stream down) is no mark, never a zero, and the page falls back to the Ledger
+view's figure; an exit fires only after the rule has held for `confirm_sec`, under
+the book lock, on a row re-read and still open; and the self-managed rows are
+marked for display only, their stops staying with the 5-minute cycle. A CREDIT
+row has no stored `legs`, so it is priced from its strikes (`reprice_swing`);
+pricing it with `reprice_legs` marks it 0.00. The marks are published on
+`cache:options:paper_live`. Design:
+`docs/plans/2026-11-24-ledger-live-marks-design.md`.
 
 **The measurement** (2026-11-13 prod backup, 388 closed captured PCS/CCS/IC on
 their own 5-minute marks, 10% of the credit as slippage on every replayed exit,
@@ -5455,6 +5705,21 @@ names any more is deleted after a publish, a discard or an unpublish.
 Times shown for an entry are Central: the Blog's list and each entry page date an
 entry by the day it was published in `America/Chicago`.
 
+## Social cards
+
+Every published blog entry and every posted trade idea has one preview image and
+a caption. `shared/card_draw.py` draws it on the service side (never in the web
+tier) at 2400 × 1260, with its essentials inside the middle 3:4 strip so that
+Instagram's grid crop keeps them, as a PNG with a JPEG copy
+(`config/social_cards.toml [cards] jpeg_quality`, 90). `blog_svc` and
+`options_svc` publish their lists as `blog:social_cards` and
+`options:social_cards` (`shared/social_cards.py`, which both tiers import so the
+keys and the caption wording cannot drift); the private **Social Cards** page
+merges the two and posts nothing itself. A card dated before `[cards]
+listed_from` is still drawn for the site and never listed. A caption carries at
+most `[caption] max_hashtags` (4). Design:
+`docs/plans/2026-11-08-social-cards-design.md`.
+
 # Known issues
 
 Documented defects a maintainer should know about before trusting a number. These
@@ -5542,13 +5807,13 @@ A consolidated table of the load-bearing constants. The cited file governs.
 | Rotation lookback | 63 trading days; cash via $IRX | `rotation.py` |
 | RRG windows | rs_window 50, mom_window 20 | `rotation.py` / `portfolio/sectors.py` |
 | Trend-regime constants | bull dd −5, pullback dd −12, bear-rally dd −10, slope ±0.05, hysteresis 2 | `trend_regime.py` |
-| Options score weights | rr15 pop10 theta10 iv12 iv_hv10 vega8 em12 liq5 trend10 gex4 dex4 (=100) | `options-scanner/scoring.py:DEFAULT_WEIGHTS` |
+| Options score weights | rr16 pop10 theta11 iv13 iv_hv11 vega9 em6 liq5 trend11 gex4 dex4 (=100) | `options-scanner/scoring.py:DEFAULT_WEIGHTS` |
 | Expected move | `price·(iv/100)·sqrt(max(dte,0.25)/365)` | `iv_analysis.py:calc_expected_move` |
 | IV rank lookback | 252 trading days (HV-30 distribution) | `iv_analysis.py` |
 | HV window | 30-day rolling, ann. ×sqrt(252) | `iv_analysis.py` |
 | EMA / RSI / ADX / MACD | 14 / 14 / 14 / (12,26,9) | `shared/analysis_lib/technical.py` |
 | Relative volume / vol profile | period 20 / 20 bins, 70% value area | `technical.py` |
-| GEX per strike | `gamma·OI·100·spot²` (calls +, puts −) | `gamma_tool.py` |
+| GEX per strike | `gamma·OI·multiplier·spot²·0.01` (calls +, puts −); multiplier 100, or a futures option's own (/ES 50, /NQ 20) | `gamma_tool.py` |
 | Trade primitives range | integer −100..+100 | `trade-analyzer/src/analysis/scoring.py` |
 | Flow: crossover | band 2% of the larger side, cooldown 30 min, min premium $10k | `config/flow_alerts.toml` `[crossover]` |
 | Flow: unusual activity (UOA) | volume ≥ 3.0 × OI, vol floor 500, premium floor **$5M**, top 3 per symbol | `[uoa]` |
@@ -5587,10 +5852,10 @@ the source; this table is a summary of them.
 
 | Service | Cadence |
 |---------|---------|
-| sentiment_svc | Composite refresh every **120 s** (`REFRESH_INTERVAL_SEC`) in session, one per **15 min** off-hours (`_OFFHOURS_INTERVAL_MIN`); from the session close until the next trading day's pre-market start (03:00 Central, `config/sessions.toml [day_phases] premarket_start`) that refresh republishes the closing reading instead of scoring a new one (`config/sentiment.toml [after_close] hold`); directional trend recompute every **900 s** (`TREND_INTERVAL_SEC`), in session only while the hold is on; market-regime recompute every **5 min** (`REGIME_INTERVAL_MIN`); order-flow publish every **30 s** (`ORDER_FLOW_PUBLISH_SEC`); **momentum cascade once nightly at 16:20** (`momentum_due`); rotation at startup / on demand. |
-| options_svc | Loop tick **30 s** (`POLL_INTERVAL_SEC`), landing on second **15** of the minute and 30 seconds after it (`collection.start_sec` in `config/marketdata.toml`, 0 to 29), so the one-minute collection starts on that second whatever second the service was restarted on; on the 5-minute marks (:00, :05, :10 ...) the first tick is at second **20** instead (`collection.mark_start_sec`, `mark_every_min` 5; 0 turns it off), past the first twenty seconds in which Schwab refuses most requests. A watchlist-only symbol whose chain Schwab still refuses after the proxy's one retry is carried from the proxy's stored copy (`collection.refused_carry`); a core symbol loses that minute. Auto-scan 15-min slots, 08:00–15:15 (`autoscan_due`); **GEX collection every 1 min**, 08:00–15:20 (`_GEX_INTERVAL_MIN`, mirroring `gex_collector.POLL_INTERVAL_MIN`); term structure every **5 min** (`TERM_POLL_INTERVAL_MIN`); **captured-signal** management every **5 min** (`_CAPTURED_MANAGE_INTERVAL_MIN`); **manual** paper entry+manage **hourly at the top of the hour, 09:00–14:00** (`_PAPER_HOURS`, `_PAPER_GRACE_MIN` = 20); paper **expiry settlement at 15:05** — a settle-only pass over the Account and the Ledger, and over the posted trade ideas' Ledger rows (`paper_settle_due`, `[slots.paper_settle]`, grace 120 min); the **trade ideas' Ledger rows** are marked every **5 min** (`idea_marks_due`, `[idea_trades] mark_interval_min`) inside 08:30–15:00 CT at minutes clear of the proxy's busy ones (the scan burst follows `[windows.scan] offset_min`), one slot at most per interval — see *Trade ideas in the Paper Ledger*; header + GEX status each tick in market hours, throttled to one per **5 min** off-hours (`periodic_refresh_due`, skip-unchanged); **Opening Scalp** morning call at **08:36** (`scalp_call_due`, `[slots.scalp]`, grace 20 min), a new 15-minute Opening Scalp call at each of **08:51, 09:06 ... 13:51** (`scalp_intraday_due`, `[intraday]`, grace 5 min) and, at **16:20**, a nightly pass of bar top-up, both study rebuilds, both gradings, the scorecard republish and Model Health (`scalp_bars_due`, `[slots.scalp_bars]`, grace 120 min) and, on **Saturday at 08:00**, the weekly refit of the chance-of-target weights (`scalp_prob_due`, `[slots.scalp_prob]`, grace 180 min) — see *Opening Scalp*. |
+| sentiment_svc | Composite refresh every **120 s** (`REFRESH_INTERVAL_SEC`) in session, one per **15 min** off-hours (`_OFFHOURS_INTERVAL_MIN`); from the session close until the next trading day's pre-market start (03:00 Central, `config/sessions.toml [day_phases] premarket_start`) that refresh republishes the closing reading instead of scoring a new one (`config/sentiment.toml [after_close] hold`); directional trend recompute every **900 s** (`TREND_INTERVAL_SEC`), in session only while the hold is on; market-regime recompute every **5 min** (`REGIME_INTERVAL_MIN`); order-flow publish every **30 s** (`ORDER_FLOW_PUBLISH_SEC`); the Bull / Bear Map's live day moves every **30 s** while any session is open, one per **5 min** on a closed tape (`BULLBEAR_PUBLISH_SEC`, `BULLBEAR_CLOSED_INTERVAL_MIN`, `bullbear_due`); the sector and industry recompute once an hour in the regular session, at **:38** past it (`SECTORS_MINUTE`, `sectors_due`: about 80 chains, kept off the top of the hour); **momentum cascade once nightly at 16:20** (`momentum_due`, `[slots.momentum]`); rotation at startup / on demand. |
+| options_svc | Loop tick **30 s** (`POLL_INTERVAL_SEC`), landing on second **15** of the minute and 30 seconds after it (`collection.start_sec` in `config/marketdata.toml`, 0 to 29), so the one-minute collection starts on that second whatever second the service was restarted on; on the 5-minute marks (:00, :05, :10 ...) the first tick is at second **20** instead (`collection.mark_start_sec`, `mark_every_min` 5; 0 turns it off), past the first twenty seconds in which Schwab refuses most requests. A watchlist-only symbol whose chain Schwab still refuses after the proxy's one retry is carried from the proxy's stored copy (`collection.refused_carry`); a core symbol loses that minute. Auto-scan 15-min slots, 08:00–15:15 (`autoscan_due`); **GEX collection every 1 min**, 08:00–15:20 (`_GEX_INTERVAL_MIN`, mirroring `gex_collector.POLL_INTERVAL_MIN`); term structure every **5 min** (`TERM_POLL_INTERVAL_MIN`); **captured-signal** management every **5 min** (`_CAPTURED_MANAGE_INTERVAL_MIN`); **manual** paper entry+manage **hourly at the top of the hour, 09:00–14:00** (`_PAPER_HOURS`, `_PAPER_GRACE_MIN` = 20); paper **expiry settlement at 15:05** — a settle-only pass over the Account and the Ledger, and over the posted trade ideas' Ledger rows (`paper_settle_due`, `[slots.paper_settle]`, grace 120 min); the **trade ideas' Ledger rows** are marked every **5 min** (`idea_marks_due`, `[idea_trades] mark_interval_min`) inside 08:30–15:00 CT at minutes clear of the proxy's busy ones (the scan burst follows `[windows.scan] offset_min`), one slot at most per interval — see *Trade ideas in the Paper Ledger*; header + GEX status each tick in market hours, throttled to one per **5 min** off-hours (`periodic_refresh_due`, skip-unchanged); **Opening Scalp** morning call at **08:36** (`scalp_call_due`, `[slots.scalp]`, grace 20 min), a new 15-minute Opening Scalp call at each of **08:51, 09:06 ... 13:51** (`scalp_intraday_due`, `[intraday]`, grace 5 min) and, at **16:20**, a nightly pass of bar top-up, both study rebuilds, both gradings, the scorecard republish and Model Health (`scalp_bars_due`, `[slots.scalp_bars]`, grace 120 min) and, on **Saturday at 08:00**, the weekly refit of the chance-of-target weights (`scalp_prob_due`, `[slots.scalp_prob]`, grace 180 min) — see *Opening Scalp*. Also on this loop, each a slot in `config/sessions.toml`: the **/ES and /NQ gamma poll** while `config/feeds.toml [futures] gamma` is not `off` and Globex is open, every `day_interval_min` from `night_end` to the 16:00 halt and every `night_interval_min` at night (`futures_gex_due`); the **tracked rows'** marks every **15 min** at 10 past (`tracked_manage_due`, `config/trade_mgmt.toml` `mark_interval_min` / `mark_offset_min`); the scheduled **Analyze** briefings at **08:00, 08:48, 11:30 and 15:15** (`[slots.analyze]`) and the **action alerts** at **10:00, 13:00 and 15:00** (`[slots.action_alert]`); the **Income Window** scan at **08:52** (`[slots.income]`); the public Strategy Finder's warm scan at **09:08** (`[slots.finder_public]`); the **Market Snapshot** on each **:00 and :30** from 08:30 to 15:00 (`[windows.market_snapshot]`, grace 10 min); the **trade idea** at **08:40, 09:10, 09:40, 10:10, 10:40, 11:10, 11:40, 12:40, 13:40 and 14:40** (`[slots.trade_idea]`, grace 10 min), followed by the vetted idea; the **daily condor** at **08:45** (`[slots.daily_condor]`); the shadow ideas after each scan that published; and the **score calibration** at **16:30** (`[slots.calibration]`). The Ledger's **live marks** are not on the loop: two threads of their own price every open row every **3 s** in the regular session (`config/paper.toml [live_marks] interval_sec`) — see *The profit trail*. |
 | portfolio_svc | Live SSE ticks; throttled publish ≤ every **2 s** (`PUBLISH_INTERVAL_SEC`); full rebuild (the positions read again from Schwab) every **120 s** (`config/portfolio.toml [refresh] positions_sec`), or **3600 s** off-hours (`offhours_sec`), or on demand. Stop notices: checked every **5 s** in the regular session (`config/portfolio.toml [stop_alerts] interval_sec`), sent after **15 s** held (`confirm_sec`); each watched account's orders read every **60 s** (`orders_sec`). |
-| trade_svc | Analysis on demand. One scheduled job: the watchlist **dividend pull**, once a trading day at or after **06:40 CT** (`[calendar.dividends] refresh_at` in `config/news.toml`); the loop wakes every **60 s** and retries a failed pull after **15 min**. |
+| trade_svc | Analysis on demand. Three scheduled jobs, each once a trading day: the **earnings calendar** pull at or after **06:25 CT** (`[calendar.earnings] refresh_at` in `config/news.toml`; a pull that stored nothing is retried after `retry_min`, 240), the **dividend pull** for the watchlist and the stocks under the open option trades at or after **06:40 CT** (`[calendar.dividends] refresh_at`; a failed pull is retried after **15 min**), and the **Rank Board** rebuild, then the model book, at or after **07:10 CT** (`config/swing_model.toml [board] rebuild_at`, retry 30 min). The loop wakes every **60 s** (`TICK_S`). |
 | market_svc | Quote poll **3 s** RTH (`RTH_INTERVAL_SEC`), **15 s** off-hours (`OFFHOURS_INTERVAL_SEC`), **60 s** at weekends (`WEEKEND_INTERVAL_SEC`); report summary re-read when the published market report changes (a stat of `deploy/site/reports/latest.html` + `latest.txt` per poll) — no Claude call. |
 | news_svc | Three branches, launched every **30 s** tick (`TICK_S`) as keyed background tasks, so a slow one delays only itself and one still running is skipped, never doubled. **feeds**: every feed polled every **2 min** 08:30–15:00 CT (`[collector] rth_poll_min`), **5 min** in the extended sessions 06:30–08:25 and 15:00–15:15 CT (`eth_poll_min`), **30 min** otherwise on a trading day (`offhours_poll_min`) and **30 min** at weekends and holidays (`weekend_poll_min`), counted from the END of the last poll; nothing polls faster than **60 s** (`MIN_INTERVAL_S`). **calendar**: every tick, fetching only the sources whose own `refresh_min` is due (Fed 60 min, BLS / BEA / FRED calendar 720, Nasdaq 240, values 240). **watch**: every tick, fetching only a series whose release just passed — every **2 min** for up to **60 min**. All in `config/news.toml`, editable in Settings. One cycle of each at a time: a Refresh during one is skipped. |
 | xfeed_svc | The loop wakes every **5 s** (`[poller] tick_s`) to beat its heartbeat and decide whether a cycle is due: one starts when the last one ENDED at least `interval_s` (**60 s**, minimum 30, re-read every tick) ago, as a background task, never doubled. A cycle polls each watched account in turn (`account_gap_s` 1.0 apart), pages back at most `max_pages` (25) at `page_gap_s` 1.0, and backs off 60/120/300 s after an error. A new post is **live** (marked NEW, sorted at the moment it was seen) when its account's last good check is within `recent_factor` (3) times the interval plus the length of the last full cycle: with 30 accounts a cycle takes about 2 minutes, so the window is about 9 minutes, not 3 (an unexpected fault in one account's poll is counted and recorded on it as `internal error`, with the same backoff). Every cycle ends by republishing both views, so their freshness stamp moves even when no account was due. With `[discord] enabled`, each account's new posts (the ones the page shows, no older than **60 min**) go to a send queue as they are polled, and one thread posts them to Discord **2 s** apart (`send_gap_s`; a 429 waits Discord's `retry_after`, up to `max_retries` 3). Everything else is on demand: `add_account`, `remove_account`, `set_group` (these three on the stream's slow lane, so a `query` never waits behind a poll's account lock) and `query` on `cmd:xfeed`. |
@@ -5639,7 +5904,7 @@ The one paid path on `/symbol`: the `dossier` command on `cmd:options`
 | Duplicate window | **60 s** — a second command for a symbol written this recently fetches nothing, unless that write was a `fetch_failed` | `handlers.DOSSIER_DEDUP_SEC` |
 | Replay window | **180 s** — an older queued command is dropped | `handlers.STALE_OPEN_MAX_AGE_SEC` |
 | Page poll | **2 s**, one batched version read; the poll **never** enqueues a look-up | `pages/symbol.py:POLL_SEC`, `should_enqueue` |
-| Wait before **QUEUED** | **30 s** — the overlay drops and the chip reads QUEUED; the request stays on the stream and the poll picks up the answer. `cmd:options` has one consumer, so a look-up can sit behind a 26–40 s whole-chain Strategy Finder scan | `overlay.LOAD_TIMEOUT_SEC` |
+| Wait before **QUEUED** | **30 s** — the overlay drops and the chip reads QUEUED; the request stays on the stream and the poll picks up the answer. A look-up runs on `cmd:options`' slow lane (`handlers.SLOW_LANE`), which runs one command at a time, so it can sit behind a 26–40 s whole-chain Strategy Finder scan | `overlay.LOAD_TIMEOUT_SEC` |
 
 A symbol the scanner covers costs nothing: every fact is already cached, and where the
 cache and a look-up both hold a fact the cache wins, since the Opportunity Board is a
@@ -5658,7 +5923,7 @@ both have a silent failure mode behind them.
 | Glow hue | cyan `#22d3ee` = a new row (the one glow kind) | `desk.py:SPOT_HEX`, `GLOW_KINDS` |
 | Default voice / rate | `en-US-AriaNeural` / `+8%` | `webgui/voice.py:DEFAULT_VOICE`, `RATE` |
 | Voice cache key | `sha1(voice \| rate \| full sentence)` → `webgui/data/voice/<hex>.mp3`, served at `/voice` | `voice.py:clip_name` |
-| Synthesis bound | **20 s** whole-call timeout; measured **~0.9–2.4 s** on a cache miss, **~110 µs** on a hit, ~22–28 KB a clip | `voice.py:SYNTH_TIMEOUT_SEC` |
+| Synthesis bound | **20 s** whole-call timeout for the prewarm, **3 s** for a clip the Desk's own poll is waiting on (`LIVE_SYNTH_TIMEOUT_SEC`); measured **~0.9–2.4 s** on a cache miss, **~110 µs** on a hit, ~22–28 KB a clip | `voice.py:SYNTH_TIMEOUT_SEC` |
 | Abandoned-temp sweep | `*.part` older than **3600 s**, swept at prewarm | `voice.py:_PART_MAX_AGE_SEC` |
 | Headlines shown | **9** newest (1–30), read at start | `config/news.toml [desk] headlines` → `shared/news_config.desk_headlines` → `desk.py:NEWS_ROWS_N` |
 | Header buttons glow | the Market read / Market report button glows while its reading's `ts` / the report's `published_ts` (latest.html's mtime) is under **5 min** old, up to 60 s ahead of the page's clock; 0 = never. A pulsing box-shadow, static under reduced motion | `config/market_read.toml glow_min`, carried on `cache:market:read` → `desk.py:glow_window_min`, `is_fresh`, `FRESH_CLASS` |
