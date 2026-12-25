@@ -384,8 +384,9 @@ directional trades on their own tab.
   in words rather than showing a column of zeros, because "nothing passed" and
   "nothing was measured" are different answers. It reads the last scan when you
   open it, so reopen it after a new scan.
-- **Click a row** for full details; the row buttons send it to the Calculator,
-  paper-trade it, or chart its Expected Move.
+- **Click a row** for full details; the three buttons at the foot of the detail
+  panel (**Expected Move**, **Calculator**, **Paper trade**) chart its Expected
+  Move, send it to the Calculator, or paper-trade it.
 - **Paper-trading a row is checked against the Paper Ledger's risk limits** (per
   symbol, sector, expiration and for the whole ledger; there is no per-trade limit
   unless you set one in Settings → Configuration → Paper books).
@@ -424,9 +425,9 @@ directional trades on their own tab.
   ones still live. A signal the latest scan no longer finds is dimmed and stamped
   with the time it went, so the day's record stays complete. Its price is frozen
   at that moment, which is why a dropped row **cannot be paper-traded** — the
-  button is disabled rather than filling you at an hours-old credit.
-- It re-scans on its own — **Run scan** (at the right edge of the table) just
-  forces a refresh.
+  Paper trade button is hidden rather than filling you at an hours-old credit.
+- It re-scans on its own every 15 minutes, two minutes after each quarter hour —
+  **Run scan** (at the top right of the page) just forces a refresh.
 """,
     "/options/swing": """
 **Strategy Finder — the simple version**
@@ -469,9 +470,9 @@ four top picks, and the full ranked list.
 
 **A large chain asks first**
 
-- When your range holds **more than 30 expirations** (an index such as $SPX lists
+- When your range holds **more than 30 expirations** (an index such as SPX lists
   56), the Finder asks before it loads anything. One card replaces the top picks —
-  *$SPX lists 56 expirations in this range. Choose what to scan:* — with four
+  *SPX lists 56 expirations in this range. Choose what to scan:* — with four
   buttons, each giving how many expirations it keeps and a rough wait (about
   0.75 s an expiration): *Next 30 days · 23 · ~17 s*.
   - **Next 30 days** — expirations up to 30 days out.
@@ -481,15 +482,15 @@ four top picks, and the full ranked list.
   - **Everything** — every expiration in the range.
 
   A choice that holds none is shown greyed out. The summary reads *56 expirations —
-  choose what to scan* and the list *Choose which expirations to scan for $SPX.*
+  choose what to scan* and the list *Choose which expirations to scan for SPX.*
 - **Your pick is remembered for that symbol** while the page is open, so scanning
-  $SPX again uses it without asking. The count line then ends *Scanned 19 of 56
+  SPX again uses it without asking. The count line then ends *Scanned 19 of 56
   expirations · Monthlies only*, with a **Change** link that brings the card back
   (nothing rescans until you pick). A range of 30 or fewer expirations ignores the
   remembered pick and scans all of them. If the pick holds nothing in the range you
-  now ask for — *Next 30 days* on $SPX with DTE min at 31, say (33 expirations in
+  now ask for — *Next 30 days* on SPX with DTE min at 31, say (33 expirations in
   range, none within 30 days, so *Scanned 0 of 33*) — the list says *Next 30 days
-  holds no expirations in this range for $SPX — use Change to pick another.*
+  holds no expirations in this range for SPX — use Change to pick another.*
 - **A pick builds only its expirations**, so a calendar pairs only within them:
   *Next 30 days* keeps a calendar's later month within 30 days, and *Monthlies
   only* pairs monthlies with monthlies. The **Vol Rank**, the implied volatility
@@ -549,11 +550,13 @@ four top picks, and the full ranked list.
   Click a card to open it in the detail panel.
 - **The ranked list** — every idea the chips show, best score first: Strategy
   (with a small payoff shape) · Score · Strikes · Expiry · Cost · Max profit ·
-  Max loss · Probability of profit · Grade, then the Calculator / Paper /
-  Expected Move buttons. **Strikes** reads like the cards: `L 765P / S 761P`, a
-  leg on a later expiration adds its date (`S 220P / L 220P 10/16`), and a share
+  Max loss · Probability of profit · Checks · Grade. The row's buttons —
+  **Expected Move**, **Calculator** and **Paper trade** — are at the foot of the
+  detail panel. **Strikes** reads like the cards: `L 765.00P / S 761.00P`, a
+  leg on a later expiration adds its date (`S 220.00P / L 220.00P 2026-10-16 (36)`), and a share
   leg reads `L 100 shares`. The list shows **50 rows a page**, with page
-  controls under it. Click a number column's header to sort by it — the sort
+  controls under it. Click the Strategy, Score, Expiry, Max profit, Max loss or
+  Probability of profit header to sort by it — the sort
   covers the whole list, so page 2 carries on from page 1. A naked short's max loss
   carries an **undefined risk** tag, since that figure is a margin estimate, not a
   cap.
@@ -572,14 +575,14 @@ four top picks, and the full ranked list.
   37 hidden by Only clear*. Nothing is re-scanned.
 - **Click a card or a row** for the Trade detail panel, which starts closed so the
   list keeps its width. The full legs, breakevens and bias live there: a share leg reads
-  `Buy 100 shares`, a butterfly's middle `Sell 2× 100 C`, a calendar or diagonal
+  `Buy 100 shares`, a butterfly's middle `Sell 2× 100.00 C`, a calendar or diagonal
   lists each leg with its own expiration date, every breakeven is shown
   (`$95.20 / $104.80`), and a position holding shares states its dollars **per
   position** rather than per contract.
 - **While a scan runs** the cards read *Scanning SPY…* — the symbol you asked for,
   never the one before — and the spinner counts the wait: *Scanning SPY… 12 s*.
   A whole chain takes a while — measured with **All**: NVDA (25 expirations)
-  about 14 s, SPY (34) about 26 s, $SPX (56) about 40 s. The service runs one
+  about 14 s, SPY (34) about 26 s, SPX (56) about 40 s. The service runs one
   request at a time, so a Calculator or Simulator load clicked meanwhile waits
   behind the scan. The spinner stays until the answer lands, a failed scan's included. Only after
   **3 minutes** with nothing back do the cards become one still card saying the
@@ -676,7 +679,7 @@ four top picks, and the full ranked list.
 **Income Window — the simple version**
 
 Premium to **sell** 30 to 45 days out, across the whole watchlist, scanned once
-each morning. Three kinds of trade sit on one ranked board:
+each morning. Four kinds of trade sit on one ranked board:
 
 - **Put spread** — you think it won't fall much. Risk is capped at the spread width.
 - **Call spread** — you think it won't rise much. Also capped.
@@ -701,7 +704,7 @@ each morning. Three kinds of trade sit on one ranked board:
 - **The wallet button** on a cash-secured put or a covered call opens that trade in
   the **paper account** — the book with cash and share lots, so a put assigned there
   really does become stock on the **Shares** tab. The two spreads have no button:
-  their route is *Send to Paper trade* on the Option Signals screen, which writes the paper
+  their route is *Paper trade* on the Option Signals screen or the Strategy Finder, which writes the paper
   *ledger* instead. You are filled at the **live** price, not the morning board's,
   and the account answers in a moment with either a confirmation or a refusal that
   says what stopped it — not enough cash, no lot behind the call, a lot already
@@ -726,14 +729,15 @@ each morning. Three kinds of trade sit on one ranked board:
 
 Shows what an options trade makes or loses **before** you place it — any
 **multi-leg** structure. Type a ticker, build the legs, and the numbers follow
-every change; the one button, **Rate my trade**, asks for a verdict.
+every change. The page header holds two buttons: **Expected move** charts the
+symbol's expected move, and **Rate my trade** asks for a verdict.
 
 - **Type a ticker and press Enter** (or tab out). The chain loads, the strategy's
   legs land on real strikes, every leg is **priced from the chain** (its mark),
   and the volatility is worked out from those prices the way ThinkorSwim does.
   **Load** re-pulls the same symbol for fresh quotes.
-- **Strategy** — pick a template (single, vertical, **iron condor**,
-  **butterfly**, **calendar/diagonal**, **backspread**, and under **Stock +
+- **Strategy** — pick a template (single, vertical, **straddle**, **strangle**,
+  **iron condor**, **butterfly**, **calendar/diagonal**, **backspread**, and under **Stock +
   options** the **covered call**, **protective put** and **collar**). The chips say whether it
   takes in a **credit** or costs a **debit**, how many legs it has, and its lean;
   the line under the panel is the trade's thesis in one sentence.
@@ -977,8 +981,8 @@ These three views moved here from Dealer Positioning on 5 December 2026.
 Re-prices a **multi-leg** option position under different what-ifs (Black-Scholes).
 
 - **Type a ticker and press Enter** (or tab out; **Load** re-pulls it). Pick a
-  **Strategy** and its legs land on real strikes — singles, spreads, condors,
-  butterflies, calendars.
+  **Strategy** and its legs land on real strikes — singles, spreads, straddles,
+  strangles, condors, butterflies, calendars, backspreads.
 - **The chain** — the same grid as the Calculator: **click a Bid to SELL, an Ask
   to BUY** — the click moves the leg already on that side, or adds one if there is
   none. **Columns** picks what it shows. The **expiry
@@ -1691,8 +1695,8 @@ Option Signals, and since 2026-09-11 the once-daily **Income Window** board too.
   together. When a scan offers more, the highest-scoring ones are kept. Once a
   symbol has 2 open, nothing new is captured for it until one closes, so the paper
   Account can't take a third position in it from here either.
-- **Tracked structures** — the section under the signals. These are the Market
-  Scanner's **Other structures** and **Directional** rows, written down so you
+- **Tracked structures** — the section under the signals. These are Option
+  Signals' other structures and **Directional** rows, written down so you
   can see how each kind turns out. They are **not trades**: none is in a paper
   book, none can be closed by hand, and none counts in the footer above or
   against the two-signal limit. They have limits of their own: one open row
@@ -1712,7 +1716,7 @@ Option Signals, and since 2026-09-11 the once-daily **Income Window** board too.
   - **How they close:** at half the most they can make (half the debit paid,
     for a bought call, put, straddle or strangle); at a loss of twice the
     credit, for a short straddle, strangle or call and for an iron butterfly; a
-    calendar or diagonal from 2:00 CT on the day its near leg expires;
+    calendar or diagonal from 14:00 CT on the day its near leg expires;
     everything else, including every backspread, at expiry. These levels are the
     credit spreads' own, used here until there are results to set better ones
     from.

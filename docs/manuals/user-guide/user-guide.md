@@ -1984,20 +1984,21 @@ signals the app finds; and **Trade Analyzer** judges a single stock.
 An options P/L calculator for **any multi-leg structure**, with a price/time matrix.
 The shared **entry panel** runs across the top — symbol, strategy, expiry strip, and
 the option chain beside the legs — with the results (six metric cards over the P/L
-matrix) below it. It wears its own near-black palette rather than the app-wide navy.
+matrix) below it.
 
 **The entry panel (shared with the Simulator).** Across the top of the page:
 
 - **Symbol** — type a ticker and press **Enter** or tab out. A full-screen wait
-  overlay shows while the chain loads; the pill in the title bar reads
-  **AWAITING SYMBOL** → **LOADING CHAIN** → **CHAIN LOADED · SYM**, and the status
-  line reports how many strikes and expiries arrived. **Refresh** re-pulls the
-  same symbol for fresh quotes. There is no Load, Fetch Premiums, IV Update or
-  Calculate button: once the chain lands the strategy's legs are laid on real
+  overlay shows while the chain loads; the status line under the page header reads
+  **AWAITING SYMBOL** → **LOADING CHAIN** → **CHAIN LOADED · SYM**, and the line
+  beside the **Load** button reports how many strikes and expiries arrived.
+  **Load** re-pulls the same symbol for fresh quotes. There is no Fetch Premiums,
+  IV Update or Calculate button: once the chain lands the strategy's legs are laid on real
   strikes, every leg is priced from the chain, the volatility is implied from
   those prices (the way ThinkorSwim does), and the cards and matrix follow.
 - **Strategy** — a cascading menu of templates: **Single** (long/short call/put),
-  **Credit spread** and **Debit spread** (call/put), **Condor** (iron, all-call,
+  **Credit spread** and **Debit spread** (call/put), **Straddle** and **Strangle**
+  (long/short), **Condor** (iron, all-call,
   all-put), **Butterfly** (call, put, iron), **Calendar** and **Diagonal** (call/put),
   **Backspread** (call/put: sell one, buy two further out),
   and **Stock + options** (**covered call**, **protective put**, **collar** — the
@@ -2035,8 +2036,8 @@ matrix) below it. It wears its own near-black palette rather than the app-wide n
   calendars and diagonals price each leg on its own clock) and its own quantity (so
   a 1-2-1 butterfly body trades at 2×). **Add leg**, **Reset to template**, and a
   remove ✕ that locks at the last leg.
-- **Rate my trade** (beside **Expected Move**, available once a chain is loaded and
-  every leg has a strike) grades the legs with the **Strategy Finder's own scorer
+- **Rate my trade** (in the page header beside **Expected move**, available once a
+  chain is loaded and every leg has a strike) grades the legs with the **Strategy Finder's own scorer
   and Go/No-Go checklist** and opens a window:
   - **One word.** **BUY** when the grade is Strong or Good and the checklist is
     clear; **CAUTION** when a Strong or Good trade has cautions (or checks that
@@ -2109,12 +2110,12 @@ one.
   premium received — for a credit spread that is the same number, because the credit
   *is* the maximum return.)
 
-If you arrived here via **Send to Calculator** from a signal table, the form is
+If you arrived here via the **Calculator** button on a signal's detail panel, the form is
 pre-filled and priced once the chain loads. The Calculator, the Simulator and the Expected Move work on **one shared position** — the same symbol, strategy, legs and selected expiration. Whichever page you edited last is what the others open with, so there is nothing to copy between them. The Expected Move shares the symbol, the expiration and the strikes (see [Expected Move](#expected-move)).
 Open the Simulator after building a trade here and it is already loaded; change it
 there and the Calculator shows the change. Your IV, rate and contracts stay on this
 page. Loading a **different** symbol clears
-the cards and matrix — they belonged to the old symbol; **Refresh** on the **same**
+the cards and matrix — they belonged to the old symbol; **Load** on the **same**
 one keeps them.
 
 ## Simulator
@@ -2123,9 +2124,10 @@ one keeps them.
 
 Re-prices a **multi-leg** option position under different scenarios using
 Black-Scholes. The top of the page is the same **entry panel** as the Calculator:
-type a **Symbol** and press Enter or tab out (**Refresh** re-pulls it), pick a
-**Strategy** (the same template menu — singles, verticals, condors, butterflies,
-calendars/diagonals; the three stock structures are not offered here), and build the
+type a **Symbol** and press Enter or tab out (**Load** re-pulls it), pick a
+**Strategy** (the same template menu — singles, verticals, straddles and strangles,
+condors, butterflies, calendars/diagonals and backspreads; the three stock
+structures are not offered here), and build the
 legs. **Click a Bid in the chain to SELL, an Ask to BUY** (the click moves the leg
 already on that side, or adds one), and
 use the **expiry strip** to move every leg to one date. Each leg is a row with
@@ -2195,7 +2197,8 @@ each with its days to expiry), an optional **Strike** with a put/call toggle, an
 **Look-back** dropdown (Auto ≈ 3× DTE, or 1mo / 3mo / 6mo / 1y). Picking an expiry
 draws the chart; **Draw** draws it again.
 
-**The chart** is a daily candlestick with:
+**The chart** is a daily candlestick (on **Auto**, with the expiry two days away or
+less, 30-minute candles over the last three days) with:
 
 - **Upper/lower expected-move** lines (green above, red below) fanning out to
   expiration.
@@ -2225,12 +2228,14 @@ pre-filled and drawn, and that trade becomes the shared position too.
 
 **Route:** `/options/scanner`.
 
-The Option Signals screen continuously looks for credit-spread opportunities and lists them in a
-two-pane layout.
+The Option Signals screen continuously scans the watchlist for option trades (credit
+spreads, the other structures each scan can build, and single calls and puts) and
+lists them in a two-pane layout.
 
 **Left pane — the signal list:**
 
-- A **Run scan** button (forces a refresh) and a status line ("N live signals").
+- A **Run scan** button in the page header (forces a refresh) and a status line
+  ("N live signals · auto-scans every 15 min").
 - Three tabs: **0-DTE**, **Swing** and **Directional**. Directional lists
   single-leg long and short calls and puts, scored on a *different* scale from the
   credit-spread tabs — do not compare their numbers. A **bought** call or put is
@@ -2239,17 +2244,20 @@ two-pane layout.
 - On **0-DTE** and **Swing**, one table holding the credit spreads and the
   **other structures** together, with a tick box per family above it (see
   *Other structures*, below).
-- A table of candidate signals. Columns include Symbol, Type, Expiration, DTE,
-  Short/Long strikes, Credit, Max Loss, Risk/Reward %, Probability of Profit %,
-  a color-coded **Score** chip, and a letter **Grade**.
+- A table of candidate signals, the same columns on all three tabs: **Symbol**,
+  **Strategy**, **Bias**, **Legs** (`S 145.00P / L 140.00P`: `S` is sold, `L` is
+  bought), **Expiry** (the full date with its days to expiry, `2026-10-16 (8)`),
+  **DTE**, **Debit/Credit**, **Max profit**, **Max loss**, **R:R** (reward to risk,
+  as a ratio), **PoP** (probability of profit), **Breakeven**, **Vol Rank**, a
+  color-coded **Score** chip and a **Grade** (Strong, Good, Marginal or Weak, in words). Every dollar figure
+  is for **one contract**: a credit spread taking in 0.60 a share reads
+  *+60.00 credit*, a debit spread *-180.00 debit*.
 - A **Checks** column — the go / no-go checklist's verdict for that row, in one
   chip (see below).
-- An **Only clear** switch beside **Run scan**.
+- An **Only clear** switch at the right of the status line.
 - A **Why no trade?** button left of **Run scan**, which explains where each
   symbol stopped rather than changing what the table shows (see below).
-- A plain-English **VIX term** label (for example, *"VIX term: Contango (near-term
-  calm) · as of 13:32"*).
-- Brand-new signals get a **NEW** badge.
+- Brand-new signals get a **new** badge beside the symbol.
 - Each tab shows **100 rows a page**; the footer's arrows move through the day's
   list, and clicking a column header sorts the whole day, not the page you are on.
 
@@ -2266,7 +2274,7 @@ the clipboard; for a debit vertical:
 
 ```
 BUY +1 VERTICAL SPX 100 (Weeklys) 30 OCT 26 5800/5810 CALL @1.50 LMT [TO OPEN/TO OPEN]
-SELL -1 VERTICAL SPX 100 (Weeklys) 30 OCT 26 5800/5810 CALL @TRG+100.00% LMT GTC TRG BY #1 OCO [TO CLOSE/TO CLOSE]
+SELL -1 VERTICAL SPX 100 (Weeklys) 30 OCT 26 5800/5810 CALL @TRG+70.00% LMT GTC TRG BY #1 OCO [TO CLOSE/TO CLOSE]
 SELL -1 VERTICAL SPX 100 (Weeklys) 30 OCT 26 5800/5810 CALL STP TRG-50.00% MARK GTC TRG BY #1 OCO [TO CLOSE/TO CLOSE]
 ```
 
@@ -2410,7 +2418,7 @@ filled, cancelled or rejected, whether or not the ticket is open. When it fills:
 3. The window holds three **Copy** buttons, **Copy stop**, **Copy limit, profit** and
    **Copy both** (the two lines in one copy), each with its ThinkorSwim text under it:
    the **take-profit**, a limit at the *ThinkorSwim order* target from the fill (a
-   debit: 100% above it; a credit: 50% below it), and the **stop**, a stop at the
+   debit: 70% above it; a credit: 50% below it), and the **stop**, a stop at the
    stop percentage from the fill (50% below a debit, 100% above a credit), a price
    that never moves (`STP 1.20 MARK`), or with **Stop** set to trailing, a
    trailing stop off the mark. Both are GTC unless **Exits last**
@@ -2445,7 +2453,7 @@ that trade, boiled down to a few words.
 
 | Chip | What it means | What to do |
 | --- | --- | --- |
-| **Clear · 7 of 9** | Nothing on the list wants your attention. The count is how many checks actually ran — two of the nine did not apply to this structure | Read on |
+| **Clear · 7 of 9** | Nothing on the list wants your attention. The count is how many of this trade's lines reached a verdict: nine applied, and two had nothing to judge (grey lines such as *No earnings coverage*) | Read on |
 | **2 cautions** | Two checks want you to look | Click the row and read which |
 | **Blocked** | The Paper Ledger would refuse this trade, and the chip says why in short (*Blocked · symbol full*) | Lower the quantity, or pick another name or expiration |
 | **Partly checked** | Something the checks read has not loaded, so the verdict is incomplete | Wait a moment, or check **System Status** |
@@ -2466,8 +2474,8 @@ about how clear a trade is.
 145 put is 0.7 expected moves from the price*. Two rules are worth knowing:
 
 - **A check that does not apply is left out, not shown as passing.** A long call
-  has no short strike, so it gets no expected-move or wall line at all. That is
-  why the count says *7 of 9* rather than claiming nine passes.
+  has no short strike, so it gets no expected-move or wall line at all, and its
+  count is out of fewer than nine (*Clear · 3 of 4*).
 - **Only the paper-book line can be red.** Everything the app treats as a hard
   rule was applied before the row reached the table; the rest are judgment, which
   is why they are amber and never a refusal.
@@ -2488,22 +2496,29 @@ showing a stale verdict, and if the row you have open drops out of the day's sca
 the checklist says *This signal is no longer in today's scan — the details below are
 as it last read* and stops judging it. Click another row to start again.
 
-**Per-row action buttons** (also see *Cross-page actions* below):
+**The action buttons** sit at the foot of the detail panel and act on the row you
+clicked (also see *Cross-page actions* below):
 
-- **Send to Calculator** — open the P/L Calculator pre-filled with this trade.
-- **Send to Paper trade** — create a paper trade from this signal, if it fits the
+- **Expected Move** — open the Expected Move chart for this trade in a new tab.
+- **Calculator** — open the P/L Calculator pre-filled with this trade.
+- **Paper trade** — create a paper trade from this signal, if it fits the
   Paper Ledger's risk limits. The box shows each limit in green or red for the
   quantity you type before you send, and a message a moment later says whether it
-  opened (see *Risk limits on new trades* under **Paper Ledger**).
-- **Expected Move** — open the Expected Move chart for this trade in a new tab.
+  opened (see *Risk limits on new trades* under **Paper Ledger**). The button is
+  hidden on a row that cannot be booked: a dropped signal, a naked short, or a
+  structure the ledger does not record.
 
 The list re-scans itself every 15 minutes between 08:00 and 15:15 CT on trading
 days, starting two minutes after each quarter hour (9:02, 9:17, 9:32, 9:47); you
-rarely need to press **Run scan**.
+rarely need to press **Run scan**. **Signals are listed only from scans that finish
+in the regular session (08:30–15:00 CT).** The runs before the open and after the
+close leave all three tabs empty, because premarket and after-close quotes are not
+prices you could trade at; **Why no trade?** names that step *Inside regular
+trading hours*.
 
 > **The table shows the whole day's signals, not just the current scan.** A signal
 > that has stopped qualifying stays visible but is **dimmed and frozen**, stamped
-> with the time it dropped out, and its **Paper** button is removed — its price is
+> with the time it dropped out, and its **Paper trade** button is hidden — its price is
 > stale, so a paper entry from it would be fictional. The status line's "N live
 > signals" counts only those still qualifying.
 
@@ -2549,7 +2564,7 @@ rest in the same table as its credit spreads:
 3. Click a row for its detail, then **Calculator**, **Expected Move** or, where
    it is offered, **Paper trade**.
 
-Four things to know:
+Things to know:
 
 - **The score is not the credit-spread score.** Credit spreads are scored as
   trades that sell premium. Other structures are scored on how well they fit the
@@ -2578,7 +2593,7 @@ Four things to know:
 - **A backspread sells one option near the money and buys two further out.**
   The call version pays on a large rise and the put version on a large fall.
   The most it can lose is at the strike you bought, and that figure is the
-  **Max L** column. Only backspreads that can be entered for a credit are
+  **Max loss** column. Only backspreads that can be entered for a credit are
   listed. Read their probability of profit with care: about 65% is typical, and
   most of that is the chance of keeping the small credit, not of the large
   payoff. A put backspread usually scores higher than the call backspread on
@@ -2634,7 +2649,8 @@ happened:
 the delta band, does it have a price, is it under the delta ceiling, is it inside
 the expected move, is it liquid, and did a width get built around it); the rest are
 about the spreads that came out of those (the momentum veto, the per-symbol cap,
-the regime filter, the volatility floor, the dealer-gamma gate) and finally how
+the regime filter, the volatility floor, the dealer-gamma gate, and whether the
+scan finished inside regular trading hours) and finally how
 many reached the board. Two of those counts can go **up**, which is not an error:
 iron condors are *built from* the survivors rather than being survivors, and a
 later pass can add trades of its own.
@@ -2659,7 +2675,7 @@ watchlist. The scan runs once each morning on its own schedule — there is no
 Refresh — and the status line tells you how many symbols it covered, when it ran,
 and whether any of them failed.
 
-Three structures share the board:
+Four structures share the board:
 
 - **Put spread** — a put credit spread, for a symbol you do not expect to fall much.
 - **Call spread** — a call credit spread, for one you do not expect to rise much.
@@ -2707,9 +2723,10 @@ ran".
 A **cash-secured put** and a **covered call** carry a wallet button at the end of
 their row. It opens that trade in the **paper account** — the book with cash and
 share lots behind it, which is the one an assignment can turn into stock. The two
-credit spreads do not have the button: their route is **Send to Paper trade** on
-the Option Signals screen, which writes the paper *ledger*, a separate book that tracks
-marks rather than cash.
+credit spreads do not have the button: a credit spread is paper-traded with
+**Paper trade** on the Option Signals screen or the Strategy Finder (the Finder can
+scan the 30 to 45 day range), which writes the paper *ledger*, a separate book that
+tracks marks rather than cash.
 
 Press it, confirm the number of contracts, and the account answers in a moment —
 either a confirmation, or a refusal saying exactly what stopped it. It will refuse
@@ -2738,6 +2755,11 @@ the contract is worth when you press the button.
 **Route:** `/options/captured`.
 
 Signals the system has "captured" to track over time, with live re-pricing.
+Capture is automatic: a credit-spread signal scoring **58** or more in a
+regular-session scan is written down, and so is each morning's Income Window board,
+up to **two** open signals per symbol. Nothing on the page captures one by hand.
+With auto-management on (Settings, the default) the open signals are re-priced and
+their exit rules applied every **5 minutes** during market hours.
 
 - **Buttons:** **Refresh** and **Reprice now** (re-price all open signals) on the
   header line. **Expected Move** and **Close signal** (enter an exit value and
@@ -2805,7 +2827,7 @@ minutes past the hour. **Reprice now** does not reprice them.
 
 How one closes, first rule met:
 
-1. **A calendar or diagonal**, from 2:00 CT on the day its near leg expires, is
+1. **A calendar or diagonal**, from 14:00 CT on the day its near leg expires, is
    closed at its price then.
 2. **A short straddle, strangle or call, or an iron butterfly**, is closed at a
    loss of twice the credit.
@@ -3682,12 +3704,12 @@ the spare cards go to the next-best ideas by score, so a single group still fill
 all four. Each card shows:
 
 - the strategy, its **score** badge and **grade**;
-- the expiration and days to go (`Oct 16 · 8d`), and an **Earnings** badge —
+- the expiration and its days to expiry (`2026-10-16 (8)`), and an **Earnings** badge —
   *Earnings Nov 19* — when the company reports before the trade expires (see
   **Earnings** below);
-- the legs, written like `L 100 shares / S 105C` (`S 2×100C` is two contracts, a
+- the legs, written like `L 100 shares / S 105.00C` (`S 2×100.00C` is two contracts, a
   butterfly's middle; a leg on a later expiration carries its date — a calendar
-  reads `S 100C / L 100C 11/13`);
+  reads `S 100.00C / L 100.00C 2026-11-13 (36)`);
 - a **payoff shape** — a small picture of what the trade makes or loses across a
   range of prices at its (nearest) expiration: **green** where it profits, **red**
   where it loses, a **dashed line** at zero and a small **tick at today's price**.
@@ -3714,8 +3736,8 @@ Every idea the chips show, best score first:
 | --- | --- |
 | **Strategy** | the name, with a small payoff shape beside it, and an *Earnings Nov 19* tag when the trade is open through a report |
 | **Score** | the 0–100 score, coloured by zone |
-| **Strikes** | each leg in short form, e.g. `L 765P / S 761P` (long 765 put, short 761 put); a leg on a later expiration adds its date, and a share leg reads `L 100 shares` |
-| **Expiry** | the expiration and days to go |
+| **Strikes** | each leg in short form, e.g. `L 765.00P / S 761.00P` (long 765 put, short 761 put); a leg on a later expiration adds its date, and a share leg reads `L 100 shares` |
+| **Expiry** | the expiration as a full date with its days to expiry, `2026-10-16 (8)` |
 | **Cost** | debit or credit in dollars, with *for 100 shares* when stock is held |
 | **Max profit** | in dollars, or **∞** when there is no limit |
 | **Max loss** | in dollars, or **∞**; a naked short also carries an *undefined risk* tag |
@@ -3726,7 +3748,7 @@ Every idea the chips show, best score first:
 Click a row to open it in the detail panel; the panel's footer holds the three
 actions, **Expected Move**, **Calculator** and **Paper trade** (only where allowed),
 as on Option Signals.
-Click the Score, Expiry, Max profit, Max loss or Probability of profit header to
+Click the Strategy, Score, Expiry, Max profit, Max loss or Probability of profit header to
 sort by it. The list shows **50 rows a page**, with page controls underneath; a sort
 covers the whole list, not just the page you are on, so page 2 carries on where
 page 1 stopped. A new scan, or a chip click, starts back on page 1 and keeps the
@@ -3758,11 +3780,11 @@ breakevens and bias live here rather than in the list, and they read the way the
 position is held: a share leg is **Buy 100 shares**, a calendar or diagonal lists
 each leg with **its own expiration date** (and drops the single "Exp" line, which
 would name only the near month), **every** breakeven is shown — a straddle or
-butterfly reads `$95.20 / $104.80` — a butterfly's middle reads `Sell 2× 100 C`, and
+butterfly reads `$95.20 / $104.80` — a butterfly's middle reads `Sell 2× 100.00 C`, and
 a position holding shares states its dollars **per position** rather than per
 contract.
 
-**The seven strategy groups**
+**The eight strategy groups**
 
 | Group | Builds | How the strikes are picked |
 | --- | --- | --- |
@@ -3829,7 +3851,8 @@ Things worth knowing before you read the results:
   tested. The Calculator still builds both. Long straddles and strangles usually
   pass only as **Marginal**.
 
-**Paper** (on a card) and **Send to Paper trade** (in the list) appear only for
+**Paper** (on a card) and **Paper trade** (at the foot of the detail panel, for the
+row you clicked) appear only for
 trades the Paper Ledger records correctly: credit spreads, iron condors, long calls
 and puts, debit spreads, and the call and put **butterflies and condors**. A debit
 trade that arrives with no debit to pay is refused rather than booked as free.
@@ -4019,7 +4042,9 @@ pair against SPY, since relative return is what the model actually predicts.
 
 ## Cross-page actions
 
-Three buttons appear on signal rows across the Options section:
+Three buttons act on the signal you clicked. They sit at the foot of the Trade
+detail panel (the Strategy Finder's top-pick cards carry **Calculator** and
+**Paper** as well):
 
 | Action | Available on | Effect |
 |--------|--------------|--------|
