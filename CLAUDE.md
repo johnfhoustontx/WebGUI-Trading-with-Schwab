@@ -692,6 +692,8 @@ places. A cancel reaches only an order a ticket
   (`_scaffold._schedulers_enabled`). X has ONE posting path
   (`shared/notify/x_post.post`), and Facebook and Instagram have ONE
   (`shared/notify/meta_post.post`); both are called only from `options_svc`.
+  `x-poster/` is a separate Node.js app the stack does not run or call; it has its
+  own daily cap, so on the same X account the two caps add up.
 
 ## Tests
 

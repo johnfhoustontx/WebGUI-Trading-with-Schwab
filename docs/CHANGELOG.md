@@ -4,7 +4,16 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-24 (**Flow Alerts, by symbol.**)
+**Last updated:** 2026-12-25 (**x-poster, a standalone Node.js app that posts to X.**)
+
+- **`x-poster/`** posts text, images and generated tags to X from a webhook or the
+  command line. No dependencies, and a dry run until `DRY_RUN=false`. The stack does not
+  start or call it, and its daily cap is its own ([README](../x-poster/README.md)).
+- **Checked** against a stand-in for X, not a live account.
+
+---
+
+**Prior —** 2026-12-24 (**Flow Alerts, by symbol.**)
 
 - **Flow Alerts** opens with a sentence saying whether calls or puts led the day's
   contract alerts and whether that changed, then a grid of symbols by half hour, with

@@ -1,0 +1,9 @@
+{
+  "rules": [
+    { "match": ["node.js", "nodejs", "npm"], "tags": ["#NodeJS"] },
+    { "match": ["javascript", "typescript"], "tags": ["#JavaScript"] },
+    { "match": ["options trading", "call options", "put options"], "tags": ["#OptionsTrading"] },
+    { "match": ["stock market", "s&p 500", "nasdaq"], "tags": ["#StockMarket"] }
+  ],
+  "defaults": []
+}
