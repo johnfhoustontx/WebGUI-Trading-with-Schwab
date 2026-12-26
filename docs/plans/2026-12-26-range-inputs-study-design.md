@@ -19,12 +19,7 @@ Not added. Do not retry it with other cuts of the same days.
 
 ## Dealer positioning: not tested yet, on purpose
 
-The declared gamma regime study (`2026-10-25-scalp-gamma-regime-study-design.md`) has spoken
-for its sessions. The roadmap's rule is that no model is fitted on them before it is read.
-On 2026-12-26 it holds its 40 sessions (2026-10-21 to 2026-12-17), but its precondition,
-the agreement check, has not been run, so it has printed no result.
-
-Order: run the agreement check, read the study once, write it up in
-`docs/reference/scalp-regime-study.md` whatever it says, then add a dealer group to
-`range_inputs.GROUPS`. The roadmap also asks for about 80 archived sessions (47 now,
-roughly February 2027).
+The declared gamma regime study had spoken for these sessions. It was read on 2026-12-26
+([the result](../reference/scalp-regime-study.md)), so they are free. What is left is
+history: the roadmap asks for about 80 archived sessions (47 now, roughly February 2027).
+Then add a dealer group to `range_inputs.GROUPS`.

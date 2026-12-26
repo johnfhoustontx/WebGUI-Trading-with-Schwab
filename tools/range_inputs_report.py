@@ -4,8 +4,8 @@ Reads the stores and writes nothing. Run on a box, or against a backup:
 
     .venv/bin/python tools/range_inputs_report.py [--scalp scalp.db] [--sentiment market_state.db]
 
-Dealer positioning is listed as waiting, never tested, until the declared gamma
-regime study has been read (docs/plans/2026-12-26-range-inputs-study-design.md).
+Dealer positioning is listed as waiting until the Gamma Archive holds about 80
+sessions (docs/plans/2026-12-26-range-inputs-study-design.md).
 """
 import argparse
 import pathlib

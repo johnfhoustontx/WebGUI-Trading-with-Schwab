@@ -8,9 +8,9 @@ loss with a day-clustered interval clear of zero.
 A study, run by hand (``tools/range_inputs_report.py``). Nothing here is scheduled,
 published or read by the live forecast.
 
-⚠ Dealer positioning is not offered (:data:`WAITING`): the declared gamma regime
-study has spoken for those sessions, and a model fitted on them before it is read
-would spoil the one look it allows.
+Dealer positioning is not offered yet (:data:`WAITING`): the Gamma Archive is too
+short. The declared gamma regime study that reserved those sessions was read on
+2026-12-26 (docs/reference/scalp-regime-study.md).
 
 Design: docs/plans/2026-12-26-range-inputs-study-design.md
 """
@@ -38,8 +38,8 @@ GROUPS = {
     "Sentiment components": tuple(f"sent_{k}" for k in _SUBS),
 }
 #: Groups that may not be tested yet, and why.
-WAITING = {"Dealer positioning": "waits for the declared gamma regime study to be read "
-                                 "(tools/scalp_regime_report.py)"}
+WAITING = {"Dealer positioning": "waits for about 80 archived sessions "
+                                 "(options-scanner/gex_archive_months)"}
 #: A reading older than this many calendar days is not "the day before": a long
 #: weekend is four (a convention, not a tunable).
 MAX_AGE_DAYS = 5

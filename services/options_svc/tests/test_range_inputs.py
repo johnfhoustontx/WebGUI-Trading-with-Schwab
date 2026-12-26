@@ -82,7 +82,7 @@ def test_the_report_says_each_result_in_words():
     assert "Dealer positioning: waits for" in text
 
 
-def test_dealer_positioning_is_not_offered_while_the_declared_study_is_unread():
-    """A model fitted on those sessions first would spoil the declared test."""
+def test_dealer_positioning_is_not_offered_while_the_archive_is_short():
+    """It is said to be waiting, never silently missing."""
     assert not [n for g in ri.GROUPS.values() for n in g if "gex" in n or "gamma" in n]
-    assert "gamma regime study" in ri.WAITING["Dealer positioning"]
+    assert "80 archived sessions" in ri.WAITING["Dealer positioning"]

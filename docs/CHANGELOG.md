@@ -4,7 +4,20 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-26 (**Stated chances scored against their own event; sentiment tested as a range input and not added.**)
+**Last updated:** 2026-12-26 (**The gamma regime study, read once: afternoon and midday pass, morning fails.**)
+
+- **Result.** Over the 40 declared sessions (2026-10-21 to 2026-12-17) the 15-minute calls'
+  long options reached their target more often on negative dealer gamma: +7.01 points in the
+  afternoon (p 0.0199), +7.68 at midday (p 0.0018), nothing in the morning. The precondition
+  passed first (99.82% of 563 slots over 7 sessions).
+- **What it is not.** A gap between win rates, not a profit, and about how far price moves
+  rather than which way. The afternoon effect is about half what was first seen.
+- **Nothing changes on screen.** A regime factor in the chance model is a separate step.
+- **Write-up.** `docs/reference/scalp-regime-study.md`, with the report unedited.
+
+---
+
+**Prior —** 2026-12-26 (**Stated chances scored against their own event; sentiment tested as a range input and not added.**)
 
 - **What.** Model Health gains a fifth table, **Stated chances (shadow)**: each chance the
   app states against the event it is about, and whether a correction learned on earlier
