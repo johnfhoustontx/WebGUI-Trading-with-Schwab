@@ -71,7 +71,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 <div class="titleblock">
   <div class="lockup"><svg class="mark" viewBox="0 0 64 64" width="34" height="34" aria-hidden="true"><rect x="5" y="30.75" width="54" height="2.5" rx="1.25" fill="#5d5294"/><path d="M20 11 L32 23 L44 11" fill="none" stroke="#5d5294" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 53 L32 41 L44 53" fill="none" stroke="#5d5294" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="word">NeuralStrike</span></div>
   <h1>User Guide</h1>
-  <div class="meta">NeuralStrike · Generated 2026-12-25</div>
+  <div class="meta">NeuralStrike · Generated 2026-12-26</div>
 </div>
 <div class="toc"><span class="toctitle">Contents</span><ul>
 <li><a href="#introduction">Introduction</a></li>
@@ -598,6 +598,11 @@ no orders.</em> The private app is the only place an order can be sent from.</p>
 default. Turn it on in <strong>Settings → Configuration → Website defaults → Show the
 ticker</strong> (<code>config/live_site.toml</code>); the public process reads it at start, so
 restart <code>webgui_live</code> after changing it.</p>
+<p>The public <strong>Dealer Positioning</strong> page opens on SPX with the <strong>Gravity well</strong>, the
+<strong>Ridge plot</strong> and <strong>Contours</strong> on and the <strong>Adaptive</strong> scale. A visitor can change any
+control for their own visit. To change how it opens, use the <strong>Dealer Positioning</strong>
+settings in the same place, and restart <code>webgui_live</code>. Your own page keeps your own
+choices.</p>
 <p>The public <strong>Market News</strong> page is your Market News page — headlines, the SEC
 filings and the calendar, laid out the same way — with every control that belongs to you taken out: no
 Refresh, no Watchlist only, and a ticker is a filter chip rather than a link to a

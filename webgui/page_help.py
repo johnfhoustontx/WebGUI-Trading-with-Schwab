@@ -868,7 +868,7 @@ accelerate price.
   so a change here is the same positions repricing as price, time and volatility
   move. **It is not new trades.** In the first half hour "Change over 30 min" is
   empty, because nothing is old enough to compare with.
-- **Scale** — what a colour means. **Locked** (the default) keeps one colour
+- **Scale** — what a colour means. **Locked** (the default in the app; the website opens on Adaptive) keeps one colour
   meaning one amount for the whole session: the scale is set from the session's
   first hour and then held, so a cell that gets brighter has grown. Before that
   hour is up the strip says **settling**. **Adaptive** stretches the colours over
@@ -890,14 +890,14 @@ accelerate price.
   wider than the real one, and the newest few minutes show late. It runs across
   the **now** line too, so the colours do not step there. Press and hold then
   gives the smoothed figure and says so; the bars are never smoothed.
-- **Contours** (switch, off by default) draws lines of equal value over the heat
+- **Contours** (switch, off by default in the app, on by default on the website) draws lines of equal value over the heat
   map: one at the top of the colour scale, one at half of it and one at a
   quarter, above and below zero. Lines packed close together mark where the
   positioning changes fast from one strike to the next; a line far from the rest
   shows how far a band reaches. They follow whatever Value, Show, Scale and Frame
   you have chosen, and carry on through the projected afternoon **dashed**, so a
   line you can trust is never mistaken for one that is projected.
-- **Gravity well** (switch, off by default, Gamma only) adds a panel under the
+- **Gravity well** (switch, off by default in the app, on by default on the website, Gamma only) adds a panel under the
   charts that draws the gamma profile as ground. A **valley** is positive gamma,
   where dealer hedging damps moves; a **hill** is negative gamma, where it
   amplifies them. The ball is the price, the arrow points downhill, and the small
@@ -905,7 +905,7 @@ accelerate price.
   same in words. It is a picture of the profile as it stands, **not a forecast**.
   Height is on a square-root scale so the largest strike does not flatten the
   rest; hover a strike for its real figure.
-- **Ridge plot** (switch, off by default, on Gamma, Charm, Delta and Vanna) adds
+- **Ridge plot** (switch, off by default in the app, on by default on the website, on Gamma, Charm, Delta and Vanna) adds
   a panel under the charts with the by-strike profile every half hour, stacked
   front to back: the earliest at the top, now in front. A ridge that gets
   taller down the stack is positioning **building** at that strike; one that

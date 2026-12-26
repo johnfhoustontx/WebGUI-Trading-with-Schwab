@@ -405,6 +405,12 @@ default. Turn it on in **Settings → Configuration → Website defaults → Sho
 ticker** (`config/live_site.toml`); the public process reads it at start, so
 restart `webgui_live` after changing it.
 
+The public **Dealer Positioning** page opens on SPX with the **Gravity well**, the
+**Ridge plot** and **Contours** on and the **Adaptive** scale. A visitor can change any
+control for their own visit. To change how it opens, use the **Dealer Positioning**
+settings in the same place, and restart `webgui_live`. Your own page keeps your own
+choices.
+
 The public **Market News** page is your Market News page — headlines, the SEC
 filings and the calendar, laid out the same way — with every control that belongs to you taken out: no
 Refresh, no Watchlist only, and a ticker is a filter chip rather than a link to a

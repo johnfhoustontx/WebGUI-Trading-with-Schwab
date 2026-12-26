@@ -373,6 +373,13 @@ def test_the_website_freezes_the_ticker_off():
     assert app_settings.get("ticker_enabled") is False
 
 
+def test_the_website_freezes_how_the_gamma_page_opens():
+    import live_main       # noqa: F401
+    import live_site_config
+    for key, value in live_site_config.gamma_pins().items():
+        assert app_settings.get(key) == value, key
+
+
 def test_a_frozen_store_refuses_a_write():
     """The pins have to be pins, not merely initial values: every published page
     still runs the REAL page module, and a page that writes a setting would

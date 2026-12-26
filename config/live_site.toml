@@ -6,3 +6,17 @@
 # The market-summary ticker along the bottom of every website screen.
 # Off since 2026-12-05.
 show = false
+
+[gamma]
+# How the website's Dealer Positioning page (/gamma) opens. A visitor can change
+# any of these for their own visit; nothing they pick is kept.
+level_movement = false      # the flip and walls' path through the session
+spot = "line"               # line | candle | ohlc
+gravity_well = true         # the panel under the charts, Gamma only
+ridge_plot = true           # the panel under the charts, the four Greek views
+value = "net"               # net | call | put | size
+show = "level"              # level | open (change since open) | window
+scale = "adaptive"          # locked | adaptive | share (of column)
+frame = "strike"            # strike | spot (from spot)
+smooth = "medium"           # off | light | medium | strong
+contours = true             # lines of equal value on the heatmap

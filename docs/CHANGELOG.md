@@ -4,7 +4,16 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-25 (**x-poster opens a post for everything the site publishes.**)
+**Last updated:** 2026-12-26 (**How the public Dealer Positioning page opens.**)
+
+- The website's `/gamma` opens with the Gravity well, the Ridge plot and Contours on and
+  the Adaptive scale. The app's own page is unchanged.
+- **New settings** `config/live_site.toml [gamma]` (Settings → Configuration → Website
+  defaults), read when `webgui_live` starts.
+
+---
+
+**Prior —** 2026-12-25 (**x-poster opens a post for everything the site publishes.**)
 
 - **`node src/watch.js`** in `x-poster/`, on the operator's Windows PC, reads the public
   `ideas.json`, `r/sitemap.txt` and `blog.json` once a minute and opens X's post window,

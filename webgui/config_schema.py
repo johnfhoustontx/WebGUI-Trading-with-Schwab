@@ -2111,6 +2111,37 @@ _LIVE_SITE = ConfigFile(
                   "Settings and is not changed by this.",
                   kind="bool"),
         )),
+        Section("Dealer Positioning", "How the website's Dealer Positioning page "
+                "opens. A visitor can change any of these for their own visit. "
+                "The app's own page is not changed. Read when the website "
+                "starts, so a change needs a restart of the website "
+                "(webgui_live on the System Status page).", (
+            Field("gamma.level_movement", "Level movement",
+                  "Draw where the flip and the walls sat through the session.",
+                  kind="bool"),
+            Field("gamma.spot", "Spot", "How the price is drawn over the heatmap.",
+                  kind="choice", choices=("line", "candle", "ohlc")),
+            Field("gamma.gravity_well", "Gravity well",
+                  "The panel under the charts, on Gamma only.", kind="bool"),
+            Field("gamma.ridge_plot", "Ridge plot",
+                  "The panel under the charts, on the four Greek views.",
+                  kind="bool"),
+            Field("gamma.value", "Value", "What a heatmap cell holds.",
+                  kind="choice", choices=("net", "call", "put", "size")),
+            Field("gamma.show", "Show", "The level, the change since the open, "
+                  "or the change over the last few minutes (window).",
+                  kind="choice", choices=("level", "open", "window")),
+            Field("gamma.scale", "Scale", "What the colours are measured "
+                  "against. Share is the share of each column.",
+                  kind="choice", choices=("locked", "adaptive", "share")),
+            Field("gamma.frame", "Frame", "Strikes, or distance from spot.",
+                  kind="choice", choices=("strike", "spot")),
+            Field("gamma.smooth", "Smooth", "How much each heatmap cell is "
+                  "averaged with those around it.",
+                  kind="choice", choices=("off", "light", "medium", "strong")),
+            Field("gamma.contours", "Contours",
+                  "Lines of equal value over the heatmap.", kind="bool"),
+        )),
     ),
 )
 

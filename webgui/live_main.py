@@ -282,7 +282,7 @@ _ACL_URL = resolve_acl_url()
 bus_client.set_url(_ACL_URL)
 bus_client.set_read_only(True)
 # The screens' pins, then the website's own defaults (config/live_site.toml:
-# the ticker, off since 2026-12-05).
+# the ticker, and how the Dealer Positioning page opens).
 app_settings.freeze({**live_screens.SETTINGS_PINS, **live_site_config.pins()})
 
 import frame                                          # noqa: E402 - the seam: never main

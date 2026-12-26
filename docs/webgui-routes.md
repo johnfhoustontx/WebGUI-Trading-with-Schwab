@@ -1326,7 +1326,7 @@ or **From spot**. `heatmap_figure` and `bar_figure` take `frame=` and `half=`.
   30 to 60 ms a repaint on `$SPX` while on. ⚠ `interpolation: True` is NOT this:
   it only scales the one-pixel-a-cell image.
 - **Contours (2026-10-10).** `HeatControls` holds a **Contours** switch
-  (`gamma_heat_contours`, off by default); `read()` hands `contours` to both builders:
+  (`gamma_heat_contours`, off by default; the website opens as `config/live_site.toml [gamma]` says); `read()` hands `contours` to both builders:
   `gamma_heat_config.contours()` while it is on, else None. `heatmap_figure` then
   calls `gamma_heat.contours(vstrikes, vz, zmax, …)` on the grid EXACTLY as drawn
   (value, change, share and frame applied) and draws them as lines above zero and

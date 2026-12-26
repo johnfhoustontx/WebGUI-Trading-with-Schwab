@@ -987,7 +987,7 @@ as its level, so a change cell as bright as a wall is as large as a wall.
 
 **Scale picker.** What a colour on the heat map means.
 
-- **Locked** (the default). One colour is one amount for the whole session. The
+- **Locked** (the default in the app; the website opens on Adaptive). One colour is one amount for the whole session. The
   scale is set from the session's first hour and then held, so when a row brightens
   during the afternoon, the exposure there has grown. This is the scale to use
   for the page's main question: how much pressure is at this level, and is it
@@ -1045,7 +1045,7 @@ the stored reading (the tooltip says so). The contour lines are traced from the
 smoothed cells, so they become fewer and cleaner. The bars, the ridge plot and the
 gravity well always show the raw values.
 
-**Contours** (switch, off by default). Lines of equal value drawn over the heat map,
+**Contours** (switch, off by default in the app, on by default on the website). Lines of equal value drawn over the heat map,
 at the top of the colour scale, half of it and a quarter, each side of zero. Colour
 shows you how much; contours show you where it *changes*. Lines packed together mean
 the exposure steps sharply across a few strikes, the condition for a pin or for a fast
@@ -1053,7 +1053,7 @@ move once price leaves. A lone outer line shows how far a band of positioning re
 They are taken from the heat map exactly as it is drawn, so they work in every Value,
 Show, Scale and Frame.
 
-**Gravity well** (switch, off by default, Gamma view only). A panel under the charts
+**Gravity well** (switch, off by default in the app, on by default on the website, Gamma view only). A panel under the charts
 that redraws the by-strike bars as ground: **valleys** where net gamma is positive and
 dealer hedging damps moves, **hills** where it is negative and hedging amplifies them.
 Price is the ball; the arrow points downhill and the diamond marks the low point the
@@ -1065,7 +1065,7 @@ It is the same data as the bars, not a model, and **not a forecast**. Height is 
 on a square-root scale (a setting) so the largest strike does not flatten the rest; a
 strike's real figure is in its tooltip.
 
-**Ridge plot** (switch, off by default, on the four Greek views). A panel under the
+**Ridge plot** (switch, off by default in the app, on by default on the website, on the four Greek views). A panel under the
 charts with the by-strike profile every half hour, stacked front to back, the
 earliest at the top and now in front. The bars show the profile now and the heat map
 shows every minute as colour; this shows how much each strike has *grown or shrunk*,
