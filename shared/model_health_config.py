@@ -35,6 +35,7 @@ DEFAULTS = {
         "live": {"enabled": True, "max_lag_min": 10},
     },
     "replay": {"target_frac": 0.25, "stop_frac": 1.0, "first_mark_max_min": 60},
+    "stated": {"enabled": True, "min_train_days": 15, "min_days": 40, "penalty": 1.0},
     "entry": {
         "enabled": True,
         "types": ["SWING", "0DTE", "INCOME"],
@@ -385,6 +386,28 @@ def entry_penalty() -> float:
     return _table_number("entry", "penalty", minimum=1e-6, maximum=1e3)
 
 
+# ── [stated]: the stated chances and their correction ──
+#    (docs/plans/2026-12-26-stated-chance-correction-design.md)
+def stated_enabled() -> bool:
+    cfg = load()
+    raw = cfg.get("stated") if isinstance(cfg, dict) else None
+    on = raw.get("enabled") if isinstance(raw, dict) else None
+    return on if isinstance(on, bool) else DEFAULTS["stated"]["enabled"]
+
+
+def stated_min_train_days() -> int:
+    return _table_number("stated", "min_train_days", minimum=5, maximum=120, integer=True)
+
+
+def stated_min_days() -> int:
+    return _table_number("stated", "min_days", minimum=10, maximum=250, integer=True)
+
+
+def stated_penalty() -> float:
+    """How strongly the correction is held towards changing nothing."""
+    return _table_number("stated", "penalty", minimum=1e-6, maximum=1e3)
+
+
 # ── [alerts]: alert quality (docs/plans/2026-11-14-alert-quality-design.md) ──
 # Every type a flow alert can have. ``gamma_flip`` is known but not scored by
 # default: the gamma regime study has spoken for its sessions.
@@ -456,4 +479,5 @@ __all__ = ["DEFAULTS", "load", "reset_cache", "enabled", "min_days", "recent_ses
            "alerts_min_days", "replay_target_frac", "replay_stop_frac",
            "replay_first_mark_max_min",
            "entry_enabled", "entry_types", "entry_ideas", "entry_idea_target_frac",
-           "entry_min_train_days", "entry_min_days", "entry_penalty"]
+           "entry_min_train_days", "entry_min_days", "entry_penalty",
+           "stated_enabled", "stated_min_train_days", "stated_min_days", "stated_penalty"]

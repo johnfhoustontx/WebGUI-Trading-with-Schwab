@@ -200,6 +200,49 @@ def test_entry_drift_names_the_population():
     assert kind == "Trade ideas" and lines[0].startswith(page.INPUT_WORDS["quote_width"])
 
 
+# ── the stated chances (docs/plans/2026-12-26-stated-chance-correction-design.md) ──
+def stated_entry(**kw):
+    e = {"type": "scalp_morning", "said": 0.428, "happened": 0.471, "days": 50,
+         "min_days": 40, "trades_known": 432, "verdict_stated": "beats",
+         "verdict_usual": "matches",
+         "diff_stated": {"mean": -0.032, "lo": -0.055, "hi": -0.011},
+         "diff_usual": {"mean": 0.005, "lo": -0.006, "hi": 0.016}}
+    e.update(kw)
+    return e
+
+
+def test_stated_rows():
+    (row, ideas) = page.stated_rows({"stated": [stated_entry(), stated_entry(
+        type="IDEAS", days=25, verdict_stated="too_few_days", said=None)]})
+    assert row["type"] == "08:36 scalp, target reached"
+    assert (row["said"], row["happened"]) == ("42.80%", "47.10%")
+    assert row["vs_stated"] == "Beats" and row["vs_usual"] == "Matches"
+    assert row["_vs_stated_class"] == page.VERDICT_CLASSES["beats"]
+    assert row["diff_stated"].startswith("-0.032") and row["trades"] == "432"
+    assert ideas["type"] == "Trade ideas, at expiration"
+    assert ideas["vs_stated"] == "Too few days (25 of 40)"
+    assert ideas["said"] == page._fmt.NO_READING
+    assert page.stated_rows({"stated": None}) == [] and page.stated_rows(None) == []
+
+
+def test_stated_words_match_the_service():
+    import ast
+    import pathlib
+    src = pathlib.Path(__file__).resolve().parents[2] / "services/options_svc/model_health.py"
+    node = next(n.value for n in ast.parse(src.read_text(encoding="utf-8")).body
+                if isinstance(n, ast.Assign) and n.targets[0].id == "STATED_WORDS")
+    theirs = {getattr(k, "value", "IDEAS") if isinstance(k, ast.Constant) else "IDEAS": v.value
+              for k, v in zip(node.keys, node.values)}
+    assert theirs == page.STATED_WORDS
+
+
+def test_no_column_offers_a_corrected_chance():
+    """The operator's rule: just flag it on the page, change nothing."""
+    assert [c["name"] for c in page.stated_columns()] == [
+        "type", "said", "happened", "vs_stated", "diff_stated", "vs_usual", "diff_usual",
+        "trades", "days"]
+
+
 # ── alert quality (docs/plans/2026-11-14-alert-quality-design.md) ───────────
 def alert_entry(**kw):
     e = {"type": "uoa", "verdict": "beats", "days": 45, "min_days": 40,

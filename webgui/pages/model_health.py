@@ -422,6 +422,56 @@ def entry_drift(payload) -> list:
             if (lines := drift_lines(e))]
 
 
+# ── the stated chances (shadow) ─────────────────────────────────────────────
+STATED_TITLE = "Stated chances (shadow)"
+STATED_NOTE = ("Each chance the app states, against the event it is about: a scalp "
+               "reaching its target, a short strike finishing out of the money, a "
+               "trade idea ahead at expiration. Then whether a correction learned on "
+               "earlier trades would have been closer. Below zero the correction was "
+               "closer. One that beats the stated chance but not the usual rate has "
+               "found nothing in the chance worth correcting. It only reports: no "
+               "chance on any page changes.")
+STATED_OFF = "The stated chances are switched off or could not be scored."
+#: Mirrors ``services/options_svc/model_health.py`` (pinned by a test).
+STATED_WORDS = {"scalp_morning": "08:36 scalp, target reached",
+                "scalp_intraday": "15-minute scalp, target reached",
+                "SWING": "Swing, finished out of the money",
+                "0DTE": "0-DTE, finished out of the money",
+                "INCOME": "Income, finished out of the money",
+                "IDEAS": "Trade ideas, at expiration"}
+
+
+def stated_rows(payload) -> list:
+    """One row per population, in the service's order."""
+    out = []
+    for e in (payload or {}).get("stated") or []:
+        e = e or {}
+        vs, vu, kind = e.get("verdict_stated"), e.get("verdict_usual"), e.get("type")
+        out.append({
+            "id": str(kind), "type": STATED_WORDS.get(kind, kind) or _fmt.NO_READING,
+            "said": _share(e.get("said")), "happened": _share(e.get("happened")),
+            "vs_stated": _short_verdict(vs, e),
+            "_vs_stated_class": VERDICT_CLASSES.get(vs, MUTED),
+            "diff_stated": diff_text(e.get("diff_stated")),
+            "vs_usual": _short_verdict(vu, e),
+            "_vs_usual_class": VERDICT_CLASSES.get(vu, MUTED),
+            "diff_usual": diff_text(e.get("diff_usual")),
+            "trades": _fmt.fixed(e.get("trades_known"), 0),
+            "days": _fmt.fixed(e.get("days"), 0),
+        })
+    return out
+
+
+def stated_columns():
+    spec = [("type", "Chance"), ("said", "Said"), ("happened", "Happened"),
+            ("vs_stated", "Correction vs stated"), ("diff_stated", "Brier difference (95%)"),
+            ("vs_usual", "Correction vs usual rate"),
+            ("diff_usual", "Brier difference (95%)"), ("trades", "Trades"),
+            ("days", "Days scored")]
+    return [{"name": f, "label": l, "field": f, "sortable": False, "align": "left"}
+            for f, l in spec]
+
+
 # ── alert quality (shadow) ──────────────────────────────────────────────────
 ALERT_TITLE = "Alert quality (shadow)"
 ALERT_NOTE = ("For each flow alert type, how often the next half hour ran wider than "
@@ -542,6 +592,10 @@ def render():
             entry_status = ui.label("").classes(f"text-sm {MUTED}")
             entry_table = kit.table(entry_columns(), rows_per_page=0)
             entry_details = ui.column().classes("w-full gap-1")
+            kit.section_title(STATED_TITLE, level=1).classes("pt-2")
+            ui.label(STATED_NOTE).classes(f"text-sm {MUTED}")
+            stated_status = ui.label("").classes(f"text-sm {MUTED}")
+            stated_table = kit.table(stated_columns(), rows_per_page=0)
             kit.section_title(ALERT_TITLE, level=1).classes("pt-2")
             ui.label(ALERT_NOTE).classes(f"text-sm {MUTED}")
             alert_status = ui.label("").classes(f"text-sm {MUTED}")
@@ -552,6 +606,8 @@ def render():
         entry_table.add_slot("body-cell-vs_usual", _class_slot("_vs_usual_class"))
         entry_table.add_slot("body-cell-vs_score", _class_slot("_vs_score_class"))
         entry_table.add_slot("body-cell-drift", _DRIFT_SLOT)
+        stated_table.add_slot("body-cell-vs_stated", _class_slot("_vs_stated_class"))
+        stated_table.add_slot("body-cell-vs_usual", _class_slot("_vs_usual_class"))
         table.add_slot("body-cell-verdict", _VERDICT_SLOT)
         table.add_slot("body-cell-drift", _DRIFT_SLOT)
         range_table.add_slot("body-cell-vs_yardstick", _class_slot("_vs_yardstick_class"))
@@ -604,6 +660,9 @@ def render():
                 ui.label(f"{kind}: inputs that moved").classes("text-sm font-semibold")
                 for line in lines:
                     ui.label(line).classes("text-sm tabular-nums")
+        stated_table.rows = stated_rows(p)
+        stated_table.update()
+        stated_status.text = "" if p.get("stated") or not p else STATED_OFF
         alert_table.rows = alert_rows(p)
         alert_table.update()
         alert_status.text = "" if p.get("alerts") or not p else ALERT_OFF

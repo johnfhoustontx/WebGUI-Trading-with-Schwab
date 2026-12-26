@@ -204,3 +204,12 @@ def test_replay_first_mark_limit(monkeypatch):
     assert cfg.replay_first_mark_max_min() == 60
     monkeypatch.setattr(cfg, "load", lambda: {"replay": {"first_mark_max_min": 2}})
     assert cfg.replay_first_mark_max_min() == 60
+
+
+def test_stated_defaults_and_values(monkeypatch):
+    monkeypatch.setattr(cfg, "load", lambda: {"stated": {"min_days": 5, "enabled": "x"}})
+    assert cfg.stated_enabled() is True
+    assert (cfg.stated_min_train_days(), cfg.stated_min_days()) == (15, 40)
+    assert cfg.stated_penalty() == 1.0
+    monkeypatch.setattr(cfg, "load", lambda: {"stated": {"enabled": False, "penalty": 4}})
+    assert cfg.stated_enabled() is False and cfg.stated_penalty() == 4

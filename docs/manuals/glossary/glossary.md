@@ -518,6 +518,8 @@ Relevant if you're calculating any of this yourself rather than reading it off a
 
 **Entry chance** — A shadow estimate, from what was known when a trade was entered, of its chance of reaching its profit line before its loss line. It is scored against the usual win rate and against the app's own entry score.
 
+**Stated chance** — A probability the app shows you, such as a trade idea's probability of profit. Model Health compares each one with how often it came true, and with what a correction learned from earlier trades would have said.
+
 **Exit chance** — A shadow estimate, made at every mark of a captured credit signal, of its chance of still reaching its profit line before its loss line. It is scored against a simpler yardstick, the rate by how far the trade had already travelled toward the target.
 
 **Alert quality** — Model Health's score for each flow alert type: how often the half hour after an alert ran wider than that symbol's usual range at that time of day, against the same symbol's other half hours the same day (so a busy day lifts both). Above zero means an alert was followed by a wider range more often than other times were. It measures whether things got bigger, not which way they went.

@@ -4301,6 +4301,22 @@ _MODEL_HEALTH = ConfigFile(
                   "How strongly the fit is held back from large weights.",
                   kind="float", min=1e-6, max=1e3, step=0.5),
         )),
+        Section("Stated chances",
+                "Each chance the app states against the event it is about, and "
+                "whether a correction learned on earlier trades would have been "
+                "closer. It only reports: no chance on any page changes.", (
+            Field("stated.enabled", "Score the stated chances",
+                  "Off leaves the Stated chances table empty.", kind="bool"),
+            Field("stated.min_train_days", "Days before a correction",
+                  "Days with a known outcome needed before the first correction.",
+                  kind="int", unit="days", min=5, max=120, step=1),
+            Field("stated.min_days", "Days before a verdict",
+                  "Scored days needed before a verdict.",
+                  kind="int", unit="days", min=10, max=250, step=1),
+            Field("stated.penalty", "Pull towards no change",
+                  "How strongly the correction is held towards changing nothing.",
+                  kind="float", min=1e-6, max=1e3, step=0.5),
+        )),
         Section("Exit chance",
                 "A shadow score of the chance an open captured signal still reaches "
                 "its profit line, against how far it has already travelled. "

@@ -16,11 +16,13 @@ days) over the same rows, each day counting once:
 * ``signals_<scanner_type>``: the captured signals' delta-implied win rate
   (``1 - |entry delta|``) against whether the signal closed with R above 0.
 
-Beside them, four shadow scores against their own baselines: ``range``
+Beside them, five shadow scores against their own baselines: ``range``
 (``range_forecast``), ``exit`` (``exit_chance``: an open capture's chance of
 still reaching its target, against the distance it has travelled), ``entry``
 (``entry_chance``: a signal's or an idea's chance at entry of reaching its profit
-line first, against the usual rate and against the entry score alone) and
+line first, against the usual rate and against the entry score alone), ``stated``
+(``stated_chance``: each stated chance against the event it is about, and whether
+a learned correction would have been closer; scores only) and
 ``alerts`` (``alert_quality``: how often each flow alert type was followed by a
 wider range than usual, against the same symbol's other times that day).
 
@@ -43,7 +45,7 @@ from shared.numeric import finite
 
 from services import _degrade
 from services.options_svc import (alert_quality, entry_chance, exit_chance, range_forecast, range_live,
-                                  scalp_store, scalp_study)
+                                  scalp_store, scalp_study, stated_chance)
 
 log = logging.getLogger("options_svc.model_health")
 
@@ -409,12 +411,43 @@ def entry_entries(signals_db=None):
     return out
 
 
+def stated_entries(scalp, signals_db=None, scalp_db=None):
+    """The stated chances' rows for the page: ``None`` when switched off or failed
+    (counted as ``options.stated_chance``), else one dict per population with the
+    correction's verdict against the chance as stated and against the usual rate.
+    ``scalp`` is ``{model key: [Row]}``. Scores only, never a corrected chance."""
+    if not cfg.stated_enabled():
+        return None
+    try:
+        raw = stated_chance.evaluate(
+            {key: [stated_chance.Row(r.day, r.day, r.p, r.y) for r in rows_]
+             for key, rows_ in scalp.items()}, signals_db=signals_db, scalp_db=scalp_db)
+    except Exception:
+        _degrade.degraded("options.stated_chance", detail="evaluate")
+        return None
+    min_days = cfg.stated_min_days()
+
+    def word(e, diff):
+        said = verdict(e["days"], min_days, diff)
+        return "too_few_days" if said == "no_data" else said
+
+    return [{**e, "min_days": min_days, "verdict_stated": word(e, e["diff_stated"]),
+             "verdict_usual": word(e, e["diff_usual"])} for e in raw]
+
+
 #: The page's words for each alert type (mirrored on the Model Health page).
 ALERT_WORDS = {"uoa": "Unusual activity", "big_delta": "Big delta",
                "hiro_surge": "HIRO surge", "hiro_flip": "HIRO flip",
                "crossover": "Premium crossover", "gamma_flip": "Gamma flip"}
 #: A population the scanner types do not name (mirrored on the page).
 ENTRY_WORDS = {entry_chance.IDEAS: "Trade ideas"}
+#: What each stated chance claims (mirrored on the page).
+STATED_WORDS = {"scalp_morning": "08:36 scalp, target reached",
+                "scalp_intraday": "15-minute scalp, target reached",
+                "SWING": "Swing, finished out of the money",
+                "0DTE": "0-DTE, finished out of the money",
+                "INCOME": "Income, finished out of the money",
+                entry_chance.IDEAS: "Trade ideas, at expiration"}
 DROP_WORDS = {"horizon": "too late in the session", "history": "too early in the record",
               "price": "with no price", "base": "with no other time that day"}
 
@@ -453,9 +486,10 @@ def build(scalp_db=None, signals_db=None, log_db=None, archive_db=None) -> dict:
     wall-clock field, so an unchanged rerun publishes nothing new."""
     latest = scalp_store.latest_prob_models(db_path=scalp_db) or {}
     stored = latest.get("models") or {}
-    models = []
+    models, scalp = [], {}
     for kind, key in (("morning", "scalp_morning"), ("intraday", "scalp_intraday")):
         rows, inputs = scalp_rows(kind, scalp_db)
+        scalp[key] = rows
         models.append(score(key, LABELS[key], rows, inputs, NOTES["scalp"],
                             history_row(stored, kind)))
     by_type = signal_rows(_load_signal_rows(signals_db))
@@ -474,10 +508,13 @@ def build(scalp_db=None, signals_db=None, log_db=None, archive_db=None) -> dict:
     last += [e.pop("last_day", None) for e in exits or ()]
     entries = entry_entries(signals_db)
     last += [e.pop("last_day", None) for e in entries or ()]
+    stated = stated_entries(scalp, signals_db, scalp_db)
+    last += [e.pop("last_day", None) for e in stated or ()]
     alerts = alert_entries(log_db, archive_db)
     last += [e.pop("last_day", None) for e in alerts or ()]
     return {"data_date": max((d for d in last if d), default=None), "models": models,
-            "range": ranges, "exit": exits, "entry": entries, "alerts": alerts}
+            "range": ranges, "exit": exits, "entry": entries, "stated": stated,
+            "alerts": alerts}
 
 
 # ── the report file ─────────────────────────────────────────────────────────
@@ -613,6 +650,31 @@ def report_markdown(payload) -> str:
                 f"{_f(e.get('brier_usual'))} | {_f(e.get('brier_score'))} | "
                 f"{e['wins']} of {e['trades_known']} | {e['trades']} | {e['days']} | "
                 f"{e['drift_status']} |")
+    stated = payload.get("stated")
+    if stated:
+        short = {k: v.replace(" the usual rate", "") for k, v in WORDS.items()}
+        lines += ["", "## Stated chances (shadow)", "",
+                  "Each chance the app states, against the event it is about, and "
+                  "whether a correction learned on earlier trades would have been "
+                  "closer. A negative difference means the correction was closer. No "
+                  "chance on any page changes.", "",
+                  "| Chance | Said | Happened | Correction vs stated | Difference, "
+                  "stated (95%) | Correction vs usual rate | Difference, usual (95%) "
+                  "| Trades | Days |", "|---|---|---|---|---|---|---|---|---|"]
+        for e in stated:
+            def told(word):
+                text = short.get(word, word)
+                return (f"{text} ({e['days']} of {e['min_days']})"
+                        if word == "too_few_days" else text)
+
+            def band(d):
+                return ("-" if not d else
+                        f"{_f(d['mean'])} ({_f(d['lo'])} to {_f(d['hi'])})")
+            lines.append(
+                f"| {STATED_WORDS.get(e['type'], e['type'])} | {e['said']:.0%} | "
+                f"{e['happened']:.0%} | {told(e['verdict_stated'])} | "
+                f"{band(e.get('diff_stated'))} | {told(e['verdict_usual'])} | "
+                f"{band(e.get('diff_usual'))} | {e['trades_known']} | {e['days']} |")
     alerts = payload.get("alerts")
     if alerts:
         short = {k: v.replace(" the usual rate", "") for k, v in WORDS.items()}

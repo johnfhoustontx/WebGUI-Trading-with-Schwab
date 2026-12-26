@@ -228,6 +228,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 <li><a href="#the-trade-replay-trade_replaypy">The trade replay (trade_replay.py)</a></li>
 <li><a href="#the-exit-chance-exit_chancepy-payload-exit">The exit chance (exit_chance.py, payload exit)</a></li>
 <li><a href="#the-entry-chance-entry_chancepy-payload-entry">The entry chance (entry_chance.py, payload entry)</a></li>
+<li><a href="#the-stated-chances-stated_chancepy-payload-stated">The stated chances (stated_chance.py, payload stated)</a></li>
 <li><a href="#alert-quality-alert_qualitypy-payload-alerts">Alert quality (alert_quality.py, payload alerts)</a></li>
 </ul>
 </li>
@@ -7847,6 +7848,24 @@ minutes after entry have no label. Both lines must sit inside the app's own exit
 <li><strong>Baselines.</strong> The training trades' weighted win rate, and the same fit on the entry
   score alone. One verdict each, at <code>min_days</code> (40).</li>
 <li>A failure is the degrade <code>options.entry_chance</code>; the payload's <code>entry</code> is then <code>null</code>.</li>
+</ul>
+<h3 id="the-stated-chances-stated_chancepy-payload-stated">The stated chances (<code>stated_chance.py</code>, payload <code>stated</code>)</h3>
+<p>Design <code>docs/plans/2026-12-26-stated-chance-correction-design.md</code>.</p>
+<ul>
+<li><strong>Events.</strong> The Opening Scalp's chances against the study's outcomes. A captured credit
+  signal's <code>1 - |short delta|</code> against the short strike finishing out of the money (iron
+  condors left out: one combined delta is stored). A posted idea's probability of profit,
+  read from its archived caption, against being worth more than it cost.</li>
+<li><strong>Prices.</strong> The close on the expiration date: <code>rv_history</code> in <code>iv_history.db</code>; <code>$SPX</code> from
+  the last regular-session 5-minute bar in <code>scalp.db</code>. With no close the row is left out.</li>
+<li><strong>Correction.</strong> <code>sigmoid(a + b * logit(p))</code>, a MAP fit with the prior at <code>a = 0, b = 1</code> and
+  precision <code>[stated] penalty</code> (1.0), refitted before each day on rows settled before it,
+  once those span <code>min_train_days</code> (15). Each day weighs one.</li>
+<li><strong>Baselines.</strong> The chance as stated, and the training rows' weighted rate. One verdict
+  each, at <code>min_days</code> (40).</li>
+<li><strong>Published.</strong> Average said and happened, Brier differences and verdicts. Never a
+  corrected chance.</li>
+<li>A failure is the degrade <code>options.stated_chance</code>; the payload's <code>stated</code> is then <code>null</code>.</li>
 </ul>
 <h3 id="alert-quality-alert_qualitypy-payload-alerts">Alert quality (<code>alert_quality.py</code>, payload <code>alerts</code>)</h3>
 <p>Design <code>docs/plans/2026-11-14-alert-quality-design.md</code>.</p>

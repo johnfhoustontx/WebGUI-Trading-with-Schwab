@@ -4702,6 +4702,25 @@ Design `docs/plans/2026-12-26-trade-outcome-models-design.md`.
   score alone. One verdict each, at `min_days` (40).
 - A failure is the degrade `options.entry_chance`; the payload's `entry` is then `null`.
 
+### The stated chances (`stated_chance.py`, payload `stated`)
+
+Design `docs/plans/2026-12-26-stated-chance-correction-design.md`.
+
+- **Events.** The Opening Scalp's chances against the study's outcomes. A captured credit
+  signal's `1 - |short delta|` against the short strike finishing out of the money (iron
+  condors left out: one combined delta is stored). A posted idea's probability of profit,
+  read from its archived caption, against being worth more than it cost.
+- **Prices.** The close on the expiration date: `rv_history` in `iv_history.db`; `$SPX` from
+  the last regular-session 5-minute bar in `scalp.db`. With no close the row is left out.
+- **Correction.** `sigmoid(a + b * logit(p))`, a MAP fit with the prior at `a = 0, b = 1` and
+  precision `[stated] penalty` (1.0), refitted before each day on rows settled before it,
+  once those span `min_train_days` (15). Each day weighs one.
+- **Baselines.** The chance as stated, and the training rows' weighted rate. One verdict
+  each, at `min_days` (40).
+- **Published.** Average said and happened, Brier differences and verdicts. Never a
+  corrected chance.
+- A failure is the degrade `options.stated_chance`; the payload's `stated` is then `null`.
+
 ### Alert quality (`alert_quality.py`, payload `alerts`)
 
 Design `docs/plans/2026-11-14-alert-quality-design.md`.

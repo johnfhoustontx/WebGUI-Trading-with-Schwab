@@ -5854,9 +5854,19 @@ entry score is the one that matters: a model that beats the first but not the se
 has only relearned the score. It takes *Beats* against both, over 40 days, before a
 chance on a signal or a different order of trade ideas is worth discussing.
 
+### Stated chances (shadow)
+
+The fifth table takes each chance the app states and asks whether it came true, using
+the event the chance is really about: a scalp reaching its target, a short strike
+finishing out of the money, a trade idea ahead at expiration. It then asks whether a
+correction learned from earlier trades would have been closer. The second comparison
+matters as much as the first. A correction that beats the stated chance but not the
+usual rate has only flattened it, which means the chance was telling you nothing. The
+table shows scores, never a corrected chance, and no figure on any other page changes.
+
 ### Alert quality (shadow)
 
-The fifth table is the roadmap's Phase 4, flow half. Every flow alert is now kept
+The sixth table is the roadmap's Phase 4, flow half. Every flow alert is now kept
 for good (the alert list itself lasts a day, and the contract-level history 20
 sessions). For each type it asks whether the half hour after an alert ran wider
 than that symbol's usual range at that time of day, and compares that with the

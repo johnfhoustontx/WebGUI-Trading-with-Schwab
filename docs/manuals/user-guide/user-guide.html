@@ -5564,7 +5564,16 @@ loss line. Swing, 0-DTE and Income signals and the trade ideas each have a row.<
   count those with enough earlier history to be predicted.</li>
 <li>It changes no signal, no trade idea and no order, and nothing in the app reads it.</li>
 </ul>
-<p><strong>Alert quality (shadow)</strong> is the fifth table. For each flow alert type it asks
+<p><strong>Stated chances (shadow)</strong> is the fifth table. It takes each chance the app states
+and compares it with what happened.</p>
+<ul>
+<li><strong>Said</strong> and <strong>Happened</strong> are averages, each day counting once.</li>
+<li><strong>Correction vs stated</strong> asks whether adjusting the chance, from earlier trades
+  only, would have been closer. <strong>Correction vs usual rate</strong> asks whether it would
+  also have beaten simply quoting how often such trades come good.</li>
+<li>It never shows a corrected chance, and no chance on any page changes.</li>
+</ul>
+<p><strong>Alert quality (shadow)</strong> is the sixth table. For each flow alert type it asks
 whether the half hour after an alert was wider (high minus low) than that
 symbol's usual range at that time of day.</p>
 <ul>

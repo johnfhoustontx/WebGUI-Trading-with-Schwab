@@ -4,7 +4,27 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-26 (**Trade outcome models: one replay, the exit chance on it, and the entry chance.**)
+**Last updated:** 2026-12-26 (**Stated chances scored against their own event; sentiment tested as a range input and not added.**)
+
+- **What.** Model Health gains a fifth table, **Stated chances (shadow)**: each chance the
+  app states against the event it is about, and whether a correction learned on earlier
+  trades would have been closer. Scores only: no corrected chance is shown and no page
+  changes.
+- **First run** (prod backup of 2026-12-25). No chance has earned a correction. Delta-implied
+  chances are about right; the 08:36 scalp chance is improved only by flattening it to the
+  usual rate; correcting the trade ideas made them worse.
+- **Range inputs.** The day before's sentiment helped in none of 27 comparisons and hurt in
+  5, so the range forecast is unchanged. Dealer positioning was NOT tested: the declared
+  gamma regime study must be read first.
+- **Pieces.** `services/options_svc/stated_chance.py`, `range_inputs.py`,
+  `tools/range_inputs_report.py`; `[stated]` in `config/model_health.toml` with Settings
+  entries; degrade area `options.stated_chance`.
+- **Design.** `docs/plans/2026-12-26-stated-chance-correction-design.md`,
+  `docs/plans/2026-12-26-range-inputs-study-design.md`.
+
+---
+
+**Prior —** 2026-12-26 (**Trade outcome models: one replay, the exit chance on it, and the entry chance.**)
 
 - **What.** Shadow only; no signal, idea, exit or order reads it. Every closed credit
   capture is now labelled by one fixed exit rule (+25% of the credit before -100%), so

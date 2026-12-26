@@ -2419,7 +2419,12 @@ here changes a chance, a rule or another page.
   what was known at entry, to reach its profit line before its loss line. It is
   scored against the usual win rate and against the app's own entry score; only
   beating both would tell you something new. Nothing uses it.
-- **Alert quality (shadow)**, the fifth table, asks of each flow alert type: was
+- **Stated chances (shadow)**, the fifth table, compares each chance the app
+  states with what happened: a scalp reaching its target, a short strike
+  finishing out of the money, a trade idea ahead at expiration. It then asks
+  whether a correction learned from earlier trades would have been closer. It
+  never shows a corrected chance, and no chance on any page changes.
+- **Alert quality (shadow)**, the sixth table, asks of each flow alert type: was
   the half hour after an alert wider (high minus low) than that symbol's usual
   range at that time of day? **Wider after the alert** is how often it was;
   **Wider at other times** is the same question asked of that symbol's other half

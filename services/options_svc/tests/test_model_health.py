@@ -48,6 +48,8 @@ def _no_signals(monkeypatch):
     monkeypatch.setattr(exit_chance, "evaluate", lambda db_path=None: [])
     from services.options_svc import entry_chance
     monkeypatch.setattr(entry_chance, "evaluate", lambda signals_db=None: [])
+    from services.options_svc import stated_chance
+    monkeypatch.setattr(stated_chance, "evaluate", lambda scalp, **kw: [])
     from services.options_svc import alert_quality
     monkeypatch.setattr(alert_quality, "evaluate",
                         lambda log_path=None, archive_path=None: [])
@@ -600,6 +602,74 @@ def test_report_has_entry_section(db, monkeypatch):
     report = mh.report_markdown(mh.build(scalp_db=db))
     assert "## Entry chance (shadow)" in report
     assert "| Trade ideas | Too few days (12 of 40) | Too few days (12 of 40) |" in report
+
+
+# ── the stated chances (docs/plans/2026-12-26-stated-chance-correction-design.md) ──
+def _stated_entry(kind="scalp_intraday", days=50, last="2026-11-14"):
+    def diff(lo, hi):
+        return {"mean": (lo + hi) / 2, "lo": lo, "hi": hi, "days": days}
+    return {"type": kind, "days": days, "trades": 200, "trades_known": 300,
+            "days_known": 60, "said": 0.50, "happened": 0.57, "brier": 0.24,
+            "brier_stated": 0.25, "brier_usual": 0.24, "last_day": last,
+            "diff_stated": diff(-0.03, -0.01), "diff_usual": diff(-0.01, 0.01)}
+
+
+def _set_stated(monkeypatch, *entries):
+    from services.options_svc import stated_chance
+    seen = {}
+
+    def evaluate(scalp, **kw):
+        seen.update(scalp=scalp, **kw)
+        return list(entries)
+    monkeypatch.setattr(stated_chance, "evaluate", evaluate)
+    return seen
+
+
+def test_build_carries_the_stated_chances_with_both_verdicts(db, monkeypatch):
+    seen = _set_stated(monkeypatch, _stated_entry(), _stated_entry("IDEAS", days=0))
+    first, day = trading_days(2)
+    for d in (first, day):
+        put_morning(db, d, "SPY", {"long_with": 0.6}, {"long_with": "win"})
+    payload = mh.build(scalp_db=db)
+    scalp, ideas = payload["stated"]
+    assert (scalp["verdict_stated"], scalp["verdict_usual"]) == ("beats", "matches")
+    assert ideas["verdict_stated"] == "too_few_days" and "last_day" not in scalp
+    assert set(seen["scalp"]) == {"scalp_morning", "scalp_intraday"} and seen["scalp_db"] == db
+    # The first day has no usual rate before it, so it is not scored.
+    assert [(r.day, r.settled, r.p, r.y) for r in seen["scalp"]["scalp_morning"]] == [
+        (day, day, 0.6, 1)]
+    assert payload["data_date"] == "2026-11-14"
+    json.dumps(payload)
+
+
+def test_the_stated_entries_publish_no_corrected_chance(db, monkeypatch):
+    """The operator's rule: flag it on the page, change nothing."""
+    _set_stated(monkeypatch, _stated_entry())
+    (e,) = mh.build(scalp_db=db)["stated"]
+    assert not [k for k in e if "corrected" in k or k in ("p", "theta", "coef")]
+
+
+def test_stated_off_and_failure_are_none(db, monkeypatch):
+    from services.options_svc import stated_chance
+    _set_stated(monkeypatch, _stated_entry())
+    monkeypatch.setattr(model_health_config, "stated_enabled", lambda: False)
+    assert mh.build(scalp_db=db)["stated"] is None
+    monkeypatch.setattr(model_health_config, "stated_enabled", lambda: True)
+
+    def boom(scalp, **kw):
+        raise RuntimeError("unreadable")
+    monkeypatch.setattr(stated_chance, "evaluate", boom)
+    before = _degrade.counts().get("options.stated_chance", 0)
+    payload = mh.build(scalp_db=db)
+    assert payload["stated"] is None and len(payload["models"]) == 2
+    assert _degrade.counts().get("options.stated_chance", 0) == before + 1
+
+
+def test_report_has_the_stated_section(db, monkeypatch):
+    _set_stated(monkeypatch, _stated_entry("IDEAS", days=12))
+    report = mh.report_markdown(mh.build(scalp_db=db))
+    assert "## Stated chances (shadow)" in report
+    assert "| Trade ideas, at expiration | 50% | 57% | Too few days (12 of 40) |" in report
 
 
 # ── alert quality (docs/plans/2026-11-14-alert-quality-design.md) ───────────
