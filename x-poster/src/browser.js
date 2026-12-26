@@ -5,6 +5,9 @@ import path from 'node:path';
 import { PostError } from './errors.js';
 import { imageType } from './images.js';
 
+/** What Windows calls each browser. `default` is whichever one Windows opens links with. */
+export const BROWSERS = { edge: 'msedge', chrome: 'chrome', default: '' };
+
 const COMPOSE = 'https://x.com/intent/tweet';
 const KEEP_MS = 24 * 3600_000;
 const TIMEOUT_MS = 30_000;
@@ -30,7 +33,11 @@ if ($env:X_POSTER_IMAGES) {
   }
   [System.Windows.Forms.Clipboard]::SetDataObject($data, $true, 10, 100)
 }
-Start-Process $env:X_POSTER_URL
+if ($env:X_POSTER_BROWSER) {
+  Start-Process -FilePath $env:X_POSTER_BROWSER -ArgumentList '--new-window', $env:X_POSTER_URL
+} else {
+  Start-Process $env:X_POSTER_URL
+}
 `;
 
 function runPowerShell(env) {
@@ -44,8 +51,8 @@ function runPowerShell(env) {
 
 /** Opens X's own compose window, filled in. The person presses Post; this never does. */
 export class Browser {
-  constructor(dir, { platform = process.platform, run = runPowerShell } = {}) {
-    Object.assign(this, { outbox: path.join(dir, 'outbox'), platform, run });
+  constructor(dir, { browser = 'edge', platform = process.platform, run = runPowerShell } = {}) {
+    Object.assign(this, { outbox: path.join(dir, 'outbox'), program: BROWSERS[browser], platform, run });
   }
 
   async open({ text, images }) {
@@ -54,7 +61,7 @@ export class Browser {
     }
     const files = this.#save(images);
     try {
-      await this.run({ X_POSTER_URL: composeUrl(text), X_POSTER_IMAGES: files.join('|') });
+      await this.run({ X_POSTER_URL: composeUrl(text), X_POSTER_BROWSER: this.program, X_POSTER_IMAGES: files.join('|') });
     } catch (err) {
       throw new PostError('browser_failed', `could not open the compose window: ${err.message}`, 500);
     }

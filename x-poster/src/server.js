@@ -72,7 +72,7 @@ export function createHookServer({ config, poster }) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     const config = loadConfig();
-    const poster = new Poster({ config, client: new XClient(config.credentials), browser: new Browser(config.dataDir), store: new Store(config.dataDir) });
+    const poster = new Poster({ config, client: new XClient(config.credentials), browser: new Browser(config.dataDir, { browser: config.browser }), store: new Store(config.dataDir) });
     const server = createHookServer({ config, poster });
     server.on('error', (err) => { console.error(`cannot listen: ${err.message}`); process.exit(1); });
     server.listen(config.port, config.host, () => {
