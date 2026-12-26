@@ -212,3 +212,13 @@ def _service_literal(name):
 def test_alert_words_match_the_service():
     assert page.ALERT_WORDS == _service_literal("ALERT_WORDS")
     assert page.DROP_WORDS == _service_literal("DROP_WORDS")
+
+
+def test_range_rows_carry_the_live_score_when_something_was_said():
+    said = {"days": 12, "coverage": 0.75, "verdict_implied": "too_few_days"}
+    out = page.range_rows({"range": [range_entry(live=said), range_entry(live=None)]})
+    assert out[0]["live_implied"] == "Too few days (12 of 40)"
+    assert out[0]["live_coverage"] == "75%" and out[0]["live_days"] == "12"
+    assert out[1]["live_implied"] == page.LIVE_NONE
+    assert {"live_implied", "live_coverage", "live_days"} <= {
+        c["name"] for c in page.range_columns()}

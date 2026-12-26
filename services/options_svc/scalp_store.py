@@ -178,6 +178,15 @@ CREATE TABLE IF NOT EXISTS prob_models (
     json      TEXT    NOT NULL,
     PRIMARY KEY (version, kind, role)
 );
+CREATE TABLE IF NOT EXISTS range_live (
+    day     TEXT    NOT NULL,
+    t_min   INTEGER NOT NULL,
+    symbol  TEXT    NOT NULL,
+    horizon INTEGER NOT NULL,
+    made_at TEXT    NOT NULL,
+    json    TEXT    NOT NULL,
+    PRIMARY KEY (day, t_min, symbol, horizon)
+);
 """
 
 
@@ -479,3 +488,37 @@ def next_prob_version(db_path=None) -> int:
     finally:
         conn.close()
     return 1 if top is None else top + 1
+
+
+def save_range_live(rows, db_path=None) -> int:
+    """Keep the live range forecasts ``(day, t_min, symbol, horizon, made_at,
+    body)``. Write-once: a forecast already stored under the same key stays as
+    first said. Returns how many were new."""
+    encoded = [(day, t_min, sym, horizon, made_at, _dumps(body))
+               for day, t_min, sym, horizon, made_at, body in rows]
+    if not encoded:
+        return 0
+    conn = connect(db_path)
+    try:
+        with conn:
+            before = conn.total_changes
+            conn.executemany(
+                "INSERT OR IGNORE INTO range_live "
+                "(day, t_min, symbol, horizon, made_at, json) VALUES (?, ?, ?, ?, ?, ?)",
+                encoded)
+            return conn.total_changes - before
+    finally:
+        conn.close()
+
+
+def range_live_all(db_path=None) -> list:
+    """Every stored live range forecast as ``(day, t_min, symbol, horizon,
+    body)``, oldest first."""
+    conn = connect(db_path)
+    try:
+        rows = conn.execute("SELECT day, t_min, symbol, horizon, json FROM range_live "
+                            "ORDER BY day, t_min, symbol, horizon").fetchall()
+    finally:
+        conn.close()
+    return [(day, t_min, sym, horizon, json.loads(body))
+            for day, t_min, sym, horizon, body in rows]

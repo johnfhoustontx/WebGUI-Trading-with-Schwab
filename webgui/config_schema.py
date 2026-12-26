@@ -4248,6 +4248,13 @@ _MODEL_HEALTH = ConfigFile(
             Field("range.volume_sessions", "Volume history",
                   "Earlier sessions averaged for the usual volume at each time.",
                   kind="int", unit="sessions", min=5, max=120, step=1),
+            Field("range.live.enabled", "Forecast during the session",
+                  "Makes the forecast every 15 minutes of the session, for the "
+                  "Expected Move page and the market reports. Off stops it; the "
+                  "nightly scoring carries on.", kind="bool"),
+            Field("range.live.max_lag_min", "Oldest bar read",
+                  "No forecast when the newest closed bar is older than this.",
+                  kind="int", unit="min", min=5, max=60, step=5),
             Field("range.symbols.*", "Volatility index",
                   "The index read as each symbol's implied move.", kind="text"),
             Field("range.volume_from.*", "Volume from",

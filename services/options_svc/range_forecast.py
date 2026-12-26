@@ -37,6 +37,8 @@ from services.options_svc import scalp_store
 BAR_MIN = 5
 BAR_SEC = BAR_MIN * 60
 QUANTILES = (0.1, 0.5, 0.9)
+#: Bars a session needs closed before a forecast: the 30 minutes ``rv_30`` reads.
+MIN_BARS = 6
 #: The inputs of each model, by name. The order is the column order.
 YARDSTICK = ("rv_30", "rv_day", "rv_prev", "rv_5", "mins_left", "horizon")
 IMPLIED = ("implied", "mins_left")
@@ -107,8 +109,46 @@ def _returns(bars) -> list:
     return out
 
 
+returns = _returns
+
+
 def _log(v, floor) -> float:
     return math.log(max(v, floor))
+
+
+def base_inputs(k, rets, vbars, volume_so_far, usual, rv_prev, rv_5, gap,
+                mins_left, floor) -> dict:
+    """The inputs every horizon shares, from the first ``k`` bars of a session
+    (the bars closed by the forecast time). ``usual`` is the volume by the same
+    time on each earlier session. The nightly rows and the live forecast
+    (``range_live``) both build theirs here, so they cannot differ."""
+    iv_now, iv_open = vbars[k - 1].close, vbars[0].open
+    usual_mean = sum(usual) / len(usual)
+    return {
+        "rv_30": _log(sum(r * r for r in rets[k - 6:k]), floor),
+        "rv_day": _log(sum(r * r for r in rets[:k]), floor),
+        "rv_prev": _log(rv_prev, floor),
+        "rv_5": _log(rv_5, floor),
+        "gap": gap,
+        "iv": _log(iv_now, floor),
+        "iv_change": math.log(iv_now / iv_open) if iv_now > 0 and iv_open > 0 else 0.0,
+        "volume": _log(volume_so_far / usual_mean, floor) if usual_mean > 0 else 0.0,
+        "mins_left": math.log(mins_left),
+    }
+
+
+def horizon_inputs(base, span) -> dict:
+    """``base`` with the two inputs that depend on the horizon's minutes."""
+    inputs = dict(base)
+    inputs["horizon"] = math.log(span)
+    # The implied move over the span, as a log: annualised volatility times
+    # the square root of the span's share of a year.
+    inputs["implied"] = inputs["iv"] + 0.5 * math.log(span)
+    return inputs
+
+
+def overnight_gap(open_price, prev_close) -> float:
+    return math.log(1.0 + abs(open_price / prev_close - 1.0)) if prev_close > 0 else 0.0
 
 
 def rows(symbol_s, vix_s, volume_s, horizons=None, *, first=None, last=None,
@@ -143,46 +183,40 @@ def rows(symbol_s, vix_s, volume_s, horizons=None, *, first=None, last=None,
         prev = symbol_s[days[i - 1]]
         rv_prev = rv_whole[days[i - 1]]
         rv_5 = sum(rv_whole[d] for d in days[i - 5:i]) / 5.0
-        prev_close = prev.bars[-1].close
-        gap = math.log(1.0 + abs(bars[0].open / prev_close - 1.0)) if prev_close > 0 else 0.0
+        gap = overnight_gap(bars[0].open, prev.bars[-1].close)
         t = first
         while t <= last:
             k = (t - open_min) // BAR_MIN          # bars closed by t
-            if k < 6 or k >= len(bars):
+            if k < MIN_BARS or k >= len(bars):
                 t += step
                 continue
             price = bars[k - 1].close
-            iv_now, iv_open = vbars[k - 1].close, vbars[0].open
-            usual = [cumvol[d][k - 1] for d in prior_vol]
-            usual_mean = sum(usual) / len(usual)
             mins_left = s.close_min - t
-            inputs_base = {
-                "rv_30": _log(sum(r * r for r in rets[k - 6:k]), floor),
-                "rv_day": _log(sum(r * r for r in rets[:k]), floor),
-                "rv_prev": _log(rv_prev, floor),
-                "rv_5": _log(rv_5, floor),
-                "gap": gap,
-                "iv": _log(iv_now, floor),
-                "iv_change": math.log(iv_now / iv_open) if iv_now > 0 and iv_open > 0 else 0.0,
-                "volume": _log(cumvol[day][k - 1] / usual_mean, floor) if usual_mean > 0 else 0.0,
-                "mins_left": math.log(mins_left),
-            }
+            inputs_base = base_inputs(k, rets, vbars, cumvol[day][k - 1],
+                                      [cumvol[d][k - 1] for d in prior_vol],
+                                      rv_prev, rv_5, gap, mins_left, floor)
             for h in horizons:
                 span = mins_left if h == 0 else h
-                if span <= 0 or t + span > s.close_min:
+                y = realised(bars, k, span, s.close_min - open_min, floor)
+                if y is None:
                     continue
-                ahead = bars[k:k + span // BAR_MIN]
-                if not ahead or price <= 0:
-                    continue
-                rng = max(b.high for b in ahead) - min(b.low for b in ahead)
-                inputs = dict(inputs_base)
-                inputs["horizon"] = math.log(span)
-                # The implied move over the span, as a log: annualised
-                # volatility times the square root of the span's share of a year.
-                inputs["implied"] = inputs["iv"] + 0.5 * math.log(span)
-                out.append(Row(day, t, h, _log(rng / price, floor), inputs))
+                out.append(Row(day, t, h, y, horizon_inputs(inputs_base, span)))
             t += step
     return out
+
+
+def realised(bars, k, span, session_min, floor):
+    """The target: the log of the high-to-low range of the bars that start at or
+    after bar ``k`` and end within ``span`` minutes, over the close of bar
+    ``k - 1``. ``None`` when the span is empty or runs past the close."""
+    if span <= 0 or k * BAR_MIN + span > session_min:
+        return None
+    ahead = bars[k:k + span // BAR_MIN]
+    price = bars[k - 1].close
+    if not ahead or price <= 0:
+        return None
+    rng = max(b.high for b in ahead) - min(b.low for b in ahead)
+    return _log(rng / price, floor)
 
 
 # ── fitting and scoring ─────────────────────────────────────────────────────
@@ -197,6 +231,22 @@ def _fit(x, y, w, lam):
     model = linear.ridge(x, y, w, lam)
     resid = y - linear.predict(model, x)
     return model, [metrics.weighted_quantile(resid, w, q) for q in QUANTILES]
+
+
+def fit_predict(rows_, inputs, *, lam=None) -> dict:
+    """``{model: [q10, q50, q90]}`` for one new row's ``inputs``, each model
+    fitted on all of ``rows_`` (one horizon's rows of earlier days) exactly as
+    the walk-forward fits a day."""
+    lam = cfg.range_ridge() if lam is None else lam
+    w = _weights([r.day for r in rows_])
+    y = np.array([r.y for r in rows_])
+    out = {}
+    for m, names in MODELS.items():
+        model, resid_q = _fit(np.array([[r.inputs[c] for c in names] for r in rows_]),
+                              y, w, lam)
+        mu = float(linear.predict(model, np.array([[inputs[c] for c in names]]))[0])
+        out[m] = [mu + float(q) for q in resid_q]
+    return out
 
 
 def walk_forward(rows_, *, min_train_days=None, lam=None) -> dict:
@@ -237,23 +287,28 @@ def score(rows_, *, n_boot=None, **kw) -> dict:
     the forecast's 10th to 90th band, over the out-of-sample rows."""
     wf = walk_forward(rows_, **kw)
     scored = wf["rows"]
-    days = [r.day for r in scored]
-    y = [r.y for r in scored]
-    w = list(_weights(days)) if scored else []
-    loss = {m: [_row_loss(p, yi) for p, yi in zip(wf[m], y)] for m in MODELS}
+    return summarise(wf, [r.y for r in scored], [r.day for r in scored], n_boot=n_boot)
+
+
+def summarise(pred, y, days, *, n_boot=None) -> dict:
+    """:func:`score`'s fields for predictions already made: ``pred`` is
+    ``{model: [[q10, q50, q90] per row]}``, ``y`` the outcomes and ``days`` each
+    row's day. The live forecasts (``range_live``) are scored here too."""
+    w = list(_weights(days)) if days else []
+    loss = {m: [_row_loss(p, yi) for p, yi in zip(pred[m], y)] for m in MODELS}
     total = sum(w)
 
     def mean(xs):
         return sum(a * b for a, b in zip(xs, w)) / total if total > 0 else None
 
     def diff(base):
-        if not scored:
+        if not days:
             return None
         return metrics.day_bootstrap_diff(loss["forecast"], loss[base], days, w,
                                           n_boot=n_boot or cfg.bootstrap_draws())
 
-    inside = [1.0 if p[0] <= yi <= p[2] else 0.0 for p, yi in zip(wf["forecast"], y)]
-    return {"days": len(set(days)), "rows": len(scored),
+    inside = [1.0 if p[0] <= yi <= p[2] else 0.0 for p, yi in zip(pred["forecast"], y)]
+    return {"days": len(set(days)), "rows": len(days),
             "loss": mean(loss["forecast"]), "loss_yardstick": mean(loss["yardstick"]),
             "loss_implied": mean(loss["implied"]),
             "diff_yardstick": diff("yardstick"), "diff_implied": diff("implied"),
@@ -289,4 +344,6 @@ def evaluate(db_path=None) -> list:
 
 
 __all__ = ["Session", "Row", "sessions", "rows", "walk_forward", "score", "evaluate",
-           "QUANTILES", "MODELS", "DRIFT_INPUTS"]
+           "base_inputs", "horizon_inputs", "overnight_gap", "realised",
+           "returns", "fit_predict", "summarise",
+           "QUANTILES", "MODELS", "DRIFT_INPUTS", "MIN_BARS"]

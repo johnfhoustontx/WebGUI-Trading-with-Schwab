@@ -216,8 +216,12 @@ RANGE_NOTE = ("How far each symbol still travels (high minus low) over the next 
               "minutes from bars already closed. Scored against recent realised "
               "volatility and against the implied move from the volatility index. "
               "Loss is the pinball loss of the 10th, 50th and 90th percentiles; "
-              "below zero the forecast was closer. Nothing uses it.")
+              "below zero the forecast was closer. The last three columns score "
+              "the forecasts made during the session, as they were said (they "
+              "show on the Expected Move page). Nothing uses it.")
 RANGE_OFF = "The range forecast is switched off or could not be scored."
+#: The live columns before any forecast said during a session has been scored.
+LIVE_NONE = "Nothing said yet"
 _SHORT = {"beats": "Beats", "matches": "Matches", "does_not_beat": "Does not beat",
           "too_few_days": "Too few days", "no_data": "No results yet"}
 
@@ -245,7 +249,17 @@ def range_rows(payload) -> list:
         e = e or {}
         vy, vi = e.get("verdict_yardstick"), e.get("verdict_implied")
         cover = _fmt.num(e.get("coverage"))
+        # What the forecast said during the session, scored as it was said.
+        said = e.get("live") if isinstance(e.get("live"), dict) else None
+        lv = said.get("verdict_implied") if said else None
+        live_cover = _fmt.num(said.get("coverage")) if said else None
         out.append({
+            "live_implied": (_short_verdict(lv, {**said, "min_days": e.get("min_days")})
+                             if said else LIVE_NONE),
+            "_live_implied_class": VERDICT_CLASSES.get(lv, MUTED),
+            "live_coverage": (_fmt.NO_READING if live_cover is None
+                              else f"{live_cover:.0%}"),
+            "live_days": _fmt.fixed(said.get("days"), 0) if said else _fmt.NO_READING,
             "id": f"{e.get('symbol')}:{e.get('horizon')}",
             "symbol": e.get("symbol") or _fmt.NO_READING,
             "horizon": horizon_text(e.get("horizon")),
@@ -267,7 +281,10 @@ def range_columns():
     spec = [("symbol", "Symbol"), ("horizon", "Horizon"),
             ("vs_yardstick", "vs realised volatility"), ("diff_yardstick", "Loss difference (95%)"),
             ("vs_implied", "vs implied move"), ("diff_implied", "Loss difference (95%)"),
-            ("coverage", "Inside 10th to 90th"), ("days", "Days"), ("drift", "Inputs")]
+            ("coverage", "Inside 10th to 90th"), ("days", "Days"), ("drift", "Inputs"),
+            ("live_implied", "Said live, vs implied move"),
+            ("live_coverage", "Said live, inside 10th to 90th"),
+            ("live_days", "Live days")]
     return [{"name": f, "label": l, "field": f, "sortable": False, "align": "left"}
             for f, l in spec]
 
@@ -464,6 +481,7 @@ def render():
         table.add_slot("body-cell-drift", _DRIFT_SLOT)
         range_table.add_slot("body-cell-vs_yardstick", _class_slot("_vs_yardstick_class"))
         range_table.add_slot("body-cell-vs_implied", _class_slot("_vs_implied_class"))
+        range_table.add_slot("body-cell-live_implied", _class_slot("_live_implied_class"))
         range_table.add_slot("body-cell-drift", _DRIFT_SLOT)
 
     def _paint(payload):

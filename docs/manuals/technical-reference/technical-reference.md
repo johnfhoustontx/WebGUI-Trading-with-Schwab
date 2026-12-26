@@ -4609,6 +4609,33 @@ Design `docs/plans/2026-11-14-range-forecast-design.md`.
 - A failure is the degrade `options.range_forecast`; the payload's `range` is then
   `null` and the other models still publish.
 
+### The live range forecast (`range_live.py`, view `cache:options:range_live`)
+
+Design `docs/plans/2026-12-26-range-forecast-live-design.md`.
+
+- **When.** After each Opening Scalp 15-minute slot (08:51 to 13:51 CT) has topped up
+  today's 5-minute bars, in the same scheduler branch, so it makes no request of its
+  own. Not on a half day. `[range.live] enabled` switches it off.
+- **Bars read.** Today's bars that have closed, in an unbroken run from 08:30, for the
+  symbol, its volatility index and its volume symbol; the forecast time is the end of
+  the last bar all three have. Fewer than six bars (so before 09:00), or a newest bar
+  older than `max_lag_min` (10), is no forecast.
+- **Fit.** The three models of the nightly score, fitted on every earlier complete
+  session through the same row builder, inputs and ridge (`range_forecast.rows`,
+  `base_inputs`, `fit_predict`), on the 15-minute grid the forecast time sits on. A
+  horizon needs `min_train_days` (40) days.
+- **View.** `{day, made_at, symbols: {symbol: {t_min, price, vol_index, horizons:
+  [{horizon, minutes, low, mid, high, implied_mid, usual_mid, q, train_days}]}},
+  statements}`. `low` / `mid` / `high` are the forecast's percentiles times the last
+  close, in points; `q` holds each model's three percentiles of the log target.
+  `statements` are finished sentences the market reports print word for word.
+- **Record.** Each (day, time, symbol, horizon) is kept write-once in `scalp.db`
+  `range_live`. `range_live.evaluate` scores the stored percentiles against the
+  realised range of the completed session with `range_forecast.summarise`; Model
+  Health carries the result as each `range` entry's `live`.
+- A failure is the degrade `options.range_live`. Nothing reads the view to decide
+  anything.
+
 ### The exit chance (`exit_chance.py`, payload `exit`)
 
 Design `docs/plans/2026-11-14-exit-chance-design.md`.

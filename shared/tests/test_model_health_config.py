@@ -160,3 +160,19 @@ def test_min_history_never_above_history(monkeypatch):
     assert cfg.alerts_min_history() == 10
     _with_alerts(monkeypatch, min_history=5, history_sessions=8)
     assert (cfg.alerts_history_sessions(), cfg.alerts_min_history()) == (8, 5)
+
+
+def test_range_live_defaults_and_shipped_file():
+    assert cfg.range_live_enabled() is True
+    assert cfg.range_live_max_lag_min() == 10
+
+
+def test_range_live_is_off_with_the_range_forecast_and_refuses_bad_values(monkeypatch):
+    _with_range(monkeypatch, enabled=False)
+    assert cfg.range_live_enabled() is False
+    _with_range(monkeypatch, live={"enabled": "yes", "max_lag_min": 2})
+    assert cfg.range_live_enabled() is True and cfg.range_live_max_lag_min() == 10
+    _with_range(monkeypatch, live={"enabled": False, "max_lag_min": 20})
+    assert cfg.range_live_enabled() is False and cfg.range_live_max_lag_min() == 20
+    _with_range(monkeypatch, live="x")
+    assert cfg.range_live_enabled() is True

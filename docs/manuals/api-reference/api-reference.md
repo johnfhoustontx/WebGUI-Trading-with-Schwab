@@ -1883,6 +1883,7 @@ cache:options:trade_idea                                    (scheduled post: las
 cache:options:idea_shadow                                   (the shadow ideas' state: the last scan's keys and the last decision; no page reads it)
 cache:options:idea_vetted                                   (the vetted picker's state for the day's slots; no page reads it)
 cache:options:model_health                                  (Model Health: stated chances against outcomes; nightly + model_health_rebuild)
+cache:options:range_live                                    (the live range forecast, shadow: every 15 minutes of the session; the private Expected Move page and the market reports read it)
 cache:feed:shadow                                           (config/feed.toml mode "tee" only: the shadow check's counts and timings)
 cache:options:x_log                                         (every X post attempt, newest first, last 100)
 cache:options:x_count                                       (X posts made today, CT day - the daily cap)

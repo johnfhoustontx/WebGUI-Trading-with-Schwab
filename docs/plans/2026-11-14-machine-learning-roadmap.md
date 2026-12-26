@@ -1,6 +1,6 @@
 # Machine learning roadmap
 
-Date: 2026-11-14. Status: proposal, nothing built.
+Date: 2026-11-14. Status: Phases 0, 1, 2, 3b and the flow half of 4 are built; the Phase 2 forecast is live in shadow since 2026-12-26 (`2026-12-26-range-forecast-live-design.md`). The CHANGELOG has each.
 
 Source: the operator's sheet "Predictive ML Examples for Trading Work" (six
 examples: meta-labeling, day-type classifier, range forecast, dealer-positioning

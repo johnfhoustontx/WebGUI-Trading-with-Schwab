@@ -32,6 +32,7 @@ DEFAULTS = {
         "ridge": 1.0,
         "floor": 1e-8,
         "volume_sessions": 20,
+        "live": {"enabled": True, "max_lag_min": 10},
     },
     "exit": {
         "enabled": True,
@@ -217,6 +218,28 @@ def range_floor() -> float:
 
 def range_volume_sessions() -> int:
     return _range_number("volume_sessions", minimum=5, maximum=120, integer=True)
+
+
+# ── [range.live]: the forecast made during the session (range_live) ─────────
+def _range_live() -> dict:
+    raw = _range().get("live")
+    return raw if isinstance(raw, dict) else {}
+
+
+def range_live_enabled() -> bool:
+    """Off when the whole range forecast is off."""
+    raw = _range_live().get("enabled")
+    on = raw if isinstance(raw, bool) else DEFAULTS["range"]["live"]["enabled"]
+    return on and range_enabled()
+
+
+def range_live_max_lag_min() -> int:
+    """The oldest the newest closed bar may be, in minutes, for a forecast."""
+    default = DEFAULTS["range"]["live"]["max_lag_min"]
+    raw = _range_live().get("max_lag_min", default)
+    if isinstance(raw, bool) or not isinstance(raw, int) or not 5 <= raw <= 60:
+        return default
+    return raw
 
 
 # ── [exit]: the exit chance (docs/plans/2026-11-14-exit-chance-design.md) ────

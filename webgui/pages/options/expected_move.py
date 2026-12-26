@@ -165,6 +165,59 @@ def summary_text(payload):
     return " · ".join(parts)
 
 
+# ── the live range forecast (shadow) ────────────────────────────────────────
+#: The view ``options_svc.range_live`` publishes after each 15-minute slot.
+RANGE_VIEW = "options:range_live"
+RANGE_TITLE = "Range forecast (shadow)"
+RANGE_HELP = ("How far the price is likely to travel, high to low, from the bars "
+              "already closed today. Fitted on earlier sessions and scored on Model "
+              "Health. Shadow: no rule, score or trade uses it.")
+
+
+def _clock(t_min) -> str:
+    m = _fmt.num(t_min)
+    return "" if m is None else f"{int(m) // 60:02d}:{int(m) % 60:02d}"
+
+
+def range_forecast_lines(view, symbol, today) -> list:
+    """The forecast's lines for ``symbol``: a heading with the time it was made,
+    then one line per horizon with the likely range in points, its 10th to 90th
+    band, and the move the volatility index implies for the same stretch. Empty
+    when the view is not today's, holds no forecast for the symbol, or is not a
+    mapping at all. ``symbol`` is matched without its ``$``. Never raises."""
+    v = view if isinstance(view, dict) else {}
+    if not today or v.get("day") != str(today):
+        return []
+    want = str(symbol or "").replace("$", "").upper()
+    symbols = v.get("symbols") if isinstance(v.get("symbols"), dict) else {}
+    entry = next((e for s, e in symbols.items()
+                  if str(s).replace("$", "").upper() == want and isinstance(e, dict)), None)
+    if not want or entry is None:
+        return []
+    lines = []
+    for h in entry.get("horizons") or []:
+        if not isinstance(h, dict):
+            continue
+        low, mid, high = (_fmt.num(h.get(k)) for k in ("low", "mid", "high"))
+        minutes = _fmt.num(h.get("minutes"))
+        if None in (low, mid, high, minutes) or mid <= 0:
+            continue
+        label = ("Rest of session" if h.get("horizon") == 0
+                 else f"Next {minutes:.0f} minutes")
+        line = (f"{label}: {_fmt.price(mid)} points likely "
+                f"({_fmt.price(low)} to {_fmt.price(high)})")
+        implied = _fmt.num(h.get("implied_mid"))
+        if implied is not None and implied > 0:
+            line += (f" · the volatility index implies {_fmt.price(implied)} "
+                     f"({_fmt.pct((implied / mid - 1.0) * 100.0, signed=True)})")
+        lines.append(line)
+    if not lines:
+        return []
+    made = _clock(entry.get("t_min"))
+    head = f"{RANGE_TITLE} · {want}" + (f" · from bars closed by {made} Central" if made else "")
+    return [head] + lines
+
+
 def expected_move_figure(payload, timeframe="daily", legs=None):
     """Highcharts options for the candlestick + EM cone + leg lines.
 
@@ -303,7 +356,8 @@ def render(public=False):
              "payload": None, "chain": {}, "seeding": False,
              "drawn_symbol": None, "strike_touched": False,
              "strike_seeding": False, "preserve_handed_legs": False,
-             "handed_legs": None, "handed_symbol": None}
+             "handed_legs": None, "handed_symbol": None,
+             "range": None, "range_ver": None}
 
     with kit.page():
         # ⚠ ``stale=False``. ``options:expected_move`` is REQUEST/RESPONSE — the
@@ -348,6 +402,12 @@ def render(public=False):
 
         status = kit.status_line()
         summary_lbl = ui.label("").classes(f"text-sm {MUTED}")
+        # The live range forecast for the symbol on screen: private (this
+        # render never runs on the public origin) and hidden until there is
+        # one for today.
+        range_box = ui.column().classes("w-full gap-0")
+        range_box.tooltip(RANGE_HELP)
+        range_box.set_visibility(False)
 
         # stockChart gives an ordinal x-axis (collapses non-trading-day gaps); the
         # stock module also provides candlestick + crosshair label boxes.
@@ -385,6 +445,18 @@ def render(public=False):
         if not waits or not chart_busy.visible():
             waits.clear()
             chart_busy.hide()
+
+    def _paint_range():
+        """Redraw the forecast lines for the symbol the chart is drawn for (the
+        symbol box before any draw)."""
+        import datetime as _dt
+        lines = range_forecast_lines(state["range"], state["drawn_symbol"] or symbol_in.value,
+                                     _dt.date.today().isoformat())
+        range_box.clear()
+        with range_box:
+            for i, text in enumerate(lines):
+                ui.label(text).classes("text-sm" if i == 0 else f"text-sm {MUTED}")
+        range_box.set_visibility(bool(lines))
 
     def _current_legs():
         """The leg list for the CURRENT strike/type selection (may be empty)."""
@@ -621,10 +693,16 @@ def render(public=False):
         # One coalesced 1s tick: read both view versions in a single pipelined
         # round-trip (cheap :ver counters, no payload deserialize) and dispatch
         # only whichever changed — the house pattern (see pages/options/gamma.py).
-        v = bus_client.read_versions(["options:expected_move", "options:em_chain"])
+        v = bus_client.read_versions(["options:expected_move", "options:em_chain",
+                                      RANGE_VIEW])
+        if v[RANGE_VIEW] != state["range_ver"]:
+            state["range_ver"] = v[RANGE_VIEW]
+            state["range"] = bus_client.read(RANGE_VIEW)
+            _paint_range()
         if v["options:expected_move"] != state["ver"]:
             state["ver"] = v["options:expected_move"]
             _repaint(bus_client.read("options:expected_move"))
+            _paint_range()          # the chart may now be for another symbol
             _wait_done("compute")
         if v["options:em_chain"] != state["chain_ver"]:
             _apply_chain(v["options:em_chain"])

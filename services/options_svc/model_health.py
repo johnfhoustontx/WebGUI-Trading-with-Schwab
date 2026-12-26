@@ -40,7 +40,7 @@ from shared.ml import baselines, metrics
 from shared.numeric import finite
 
 from services import _degrade
-from services.options_svc import (alert_quality, exit_chance, range_forecast,
+from services.options_svc import (alert_quality, exit_chance, range_forecast, range_live,
                                   scalp_store, scalp_study)
 
 log = logging.getLogger("options_svc.model_health")
@@ -324,6 +324,13 @@ def range_entries(scalp_db=None):
         _degrade.degraded("options.range_forecast", detail="evaluate")
         return None
     min_days = cfg.range_min_days()
+    # What the live forecast really said, against what followed. Its own guard:
+    # a failure here leaves the nightly rows as they are, with no live figures.
+    try:
+        live = range_live.evaluate(scalp_db)
+    except Exception:
+        _degrade.degraded("options.range_live", detail="evaluate")
+        live = {}
     drift_by_symbol = {}
     out = []
     for e in raw:
@@ -331,7 +338,14 @@ def range_entries(scalp_db=None):
         if e["symbol"] not in drift_by_symbol:
             drift_by_symbol[e["symbol"]] = drift(inputs)
         status, flagged = drift_by_symbol[e["symbol"]]
-        out.append({**e, "min_days": min_days,
+        said = live.get((e["symbol"], e["horizon"]))
+        if said:
+            said = {**said,
+                    "verdict_yardstick": verdict(said["days"], min_days,
+                                                 said["diff_yardstick"]),
+                    "verdict_implied": verdict(said["days"], min_days,
+                                               said["diff_implied"])}
+        out.append({**e, "min_days": min_days, "live": said,
                     "verdict_yardstick": verdict(e["days"], min_days, e["diff_yardstick"]),
                     "verdict_implied": verdict(e["days"], min_days, e["diff_implied"]),
                     "drift_status": status, "drift": flagged})
@@ -497,6 +511,24 @@ def report_markdown(payload) -> str:
                 f"{short[e['verdict_implied']]} {_f(di.get('mean'), 4)} "
                 f"({_f(di.get('lo'), 4)} to {_f(di.get('hi'), 4)}) | "
                 f"{_f(e.get('coverage'), 2)} | {e['days']} | {e['drift_status']} |")
+        said = [e for e in ranges if e.get("live")]
+        if said:
+            lines += ["", "### Said live", "",
+                      "The forecasts made during the session, as they were said, "
+                      "against the range that followed.", "",
+                      "| Symbol | Horizon | Loss | vs realised volatility | vs implied move "
+                      "| Inside 10-90 | Days |", "|---|---|---|---|---|---|---|"]
+            for e in said:
+                v = e["live"]
+                h = "rest of session" if e["horizon"] == 0 else f"{e['horizon']} min"
+                dy, di = v.get("diff_yardstick") or {}, v.get("diff_implied") or {}
+                lines.append(
+                    f"| {e['symbol']} | {h} | {_f(v.get('loss'), 4)} | "
+                    f"{short[v['verdict_yardstick']]} {_f(dy.get('mean'), 4)} "
+                    f"({_f(dy.get('lo'), 4)} to {_f(dy.get('hi'), 4)}) | "
+                    f"{short[v['verdict_implied']]} {_f(di.get('mean'), 4)} "
+                    f"({_f(di.get('lo'), 4)} to {_f(di.get('hi'), 4)}) | "
+                    f"{_f(v.get('coverage'), 2)} | {v['days']} |")
     exits = payload.get("exit")
     if exits:
         short = {k: v.replace(" the usual rate", "") for k, v in WORDS.items()}

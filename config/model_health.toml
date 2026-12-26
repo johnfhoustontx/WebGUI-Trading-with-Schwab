@@ -53,6 +53,18 @@ floor = 1e-8
 # Earlier sessions averaged for "volume so far against its usual level".
 volume_sessions = 20
 
+# The same forecast made DURING the session (services/options_svc/range_live.py,
+# docs/plans/2026-12-26-range-forecast-live-design.md): after each Opening Scalp
+# 15-minute bar top-up, fitted on every earlier complete session, published to
+# cache:options:range_live for the private Expected Move page and kept in
+# scalp.db (range_live) so Model Health can score what was really said. Shadow:
+# no rule, score or trade reads it.
+[range.live]
+# false stops the live forecast; the nightly scoring above carries on.
+enabled = true
+# No forecast when the newest closed bar is older than this many minutes.
+max_lag_min = 10
+
 # Each symbol forecast, and the volatility index read as its implied move.
 [range.symbols]
 SPY = "$VIX"

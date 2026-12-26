@@ -20,7 +20,7 @@ from zoneinfo import ZoneInfo
 
 from services import _heartbeat
 from services.options_svc import live_order_handlers as fill_watch  # the live orders' fill watch
-from services.options_svc import compute, finder_public, flow_stream, handlers, ledger_live, model_health, scalp_call, scalp_fetch, scalp_grade, scalp_intraday_call, scalp_intraday_grade, scalp_intraday_study, scalp_prob_fit, scalp_study
+from services.options_svc import compute, finder_public, flow_stream, handlers, ledger_live, model_health, range_live, scalp_call, scalp_fetch, scalp_grade, scalp_intraday_call, scalp_intraday_grade, scalp_intraday_study, scalp_prob_fit, scalp_study
 from shared import feeds_config as _feeds_config
 from shared import market_calendar as mc
 from shared import paper_limits as _paper_limits
@@ -1431,6 +1431,15 @@ async def loop(bus):
                          "published" if published else "not published")
             except Exception:
                 log.exception("scalp intraday call branch degraded")
+            # The live range forecast (shadow) reads the bars that slot just
+            # topped up, so it makes no request of its own. range_live.run
+            # guards itself; it is guarded here as well.
+            try:
+                said = await loop_.run_in_executor(None, range_live.run, bus, at)
+                if said:
+                    log.info("range forecast (live): %s", ", ".join(said["symbols"]))
+            except Exception:
+                log.exception("live range forecast degraded")
 
         if intraday_slot:
             branches.append(("scalp_intraday", _scalp_intraday_branch()))

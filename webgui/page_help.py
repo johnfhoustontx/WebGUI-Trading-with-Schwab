@@ -1028,6 +1028,13 @@ the ±1 standard-deviation cone.
 - **One position with the Calculator and Simulator** — it opens on their symbol,
   expiry and strikes; a symbol, expiry or strike you pick here is what they open
   with next.
+- **Range forecast (shadow)** — for SPY, QQQ and SPX, during the session, lines
+  under the summary say how far the price is likely to travel, high to low, over
+  the next 30 minutes, 60 minutes and the rest of the session, with the likely
+  low and high in brackets and what the volatility index implies beside it. It
+  is remade every 15 minutes from about 09:05 to 13:50 Central from bars already
+  closed. It says how far, never which way, and nothing in the app uses it; Model
+  Health scores it.
 """,
     "/options/rescue": """
 **Rescue — the simple version**
@@ -2381,6 +2388,9 @@ here changes a chance, a rule or another page.
   the table for which inputs, and whether a reading simply went missing.
 - **Said against happened** lists, for each band of stated chance, the average
   said and the share that came true.
+- **Said live** (the last three columns of the Range forecast table) scores the
+  forecasts made during the session, exactly as they were said on the Expected
+  Move page, against the range that followed. It needs 40 days before a verdict.
 - **The delta win rate** states the odds of expiring out of the money, while the
   app closes trades earlier, so part of any gap is that difference.
 - It is computed **each trading night after the 16:20 scalp job**, and a dated

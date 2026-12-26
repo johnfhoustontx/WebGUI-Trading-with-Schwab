@@ -4,7 +4,37 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-26 (**How to Use This App, redrawn.**)
+**Last updated:** 2026-12-26 (**The range forecast, live in shadow: on Expected Move and in the market reports.**)
+
+- **What.** The range forecast Model Health has scored nightly since 2026-11-14 is now
+  also made during the session: every 15 minutes from about 09:05 to 13:50 CT, for SPY,
+  QQQ and `$SPX`, the range still to come over 30 minutes, 60 minutes and the rest of the
+  session, in points, with the likely low and high and what the volatility index implies.
+  No rule, score or trade reads it.
+- **Pieces.** `services/options_svc/range_live.py` (runs after each Opening Scalp
+  intraday slot's bar top-up, so it makes no request of its own; closed bars only; no
+  forecast on a half day), view `cache:options:range_live`, a new write-once table
+  `range_live` in `scalp.db`. `range_forecast.py` gave up its input arithmetic and its
+  scoring to shared functions (`base_inputs`, `realised`, `fit_predict`, `summarise`) so
+  the live forecast and the nightly score cannot differ. `[range.live]` in
+  `config/model_health.toml`, with Settings entries.
+- **On screen.** The app's Expected Move page: a heading and a line per horizon between
+  the summary and the chart (not on the website). Model Health: three *Said live*
+  columns on the Range forecast table, scoring what was really said once its day is
+  complete; a verdict needs 40 live days.
+- **Market reports.** The view carries finished sentences; the patch
+  `deploy/report_tooling/report_tooling_range.patch` has the collector take them and
+  page 3 print them under the volume sentences in the first-hour and midday reports,
+  with a reading rule in the guide (how far, never which way; never a confirming read).
+  It is applied on the box by hand (`deploy/report_tooling/README.md`).
+- **Verified by.** Unit tests on a synthetic store (the live forecast equals the nightly
+  fit for the same moment; a forming bar is never read), and the patched renderer run on
+  a sample snapshot. Not yet seen on a live session.
+- **Design.** `docs/plans/2026-12-26-range-forecast-live-design.md`.
+
+---
+
+**Prior —** 2026-12-26 (**How to Use This App, redrawn.**)
 
 - The page has the owner's new design, on the website and in the app: a search box, a
   first-visit strip, a clickable picture of the screen, and a tile for every page with

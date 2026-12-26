@@ -2649,6 +2649,20 @@ less, 30-minute candles over the last three days) with:</p>
 <li>A price crosshair and a date-aware tooltip. Non-trading days are collapsed so
   there are no blank weekend gaps.</li>
 </ul>
+<p><strong>Range forecast (shadow).</strong> For SPY, QQQ and SPX, during the session, a few lines
+sit between the summary and the chart:</p>
+<pre><code>Range forecast (shadow) · SPX · from bars closed by 10:05 Central
+Next 30 minutes: 9.40 points likely (6.10 to 14.80) · the volatility index implies 10.90 (+15.96%)
+Next 60 minutes: 13.20 points likely (8.60 to 20.50) · the volatility index implies 15.00 (+13.64%)
+Rest of session: 31.50 points likely (20.40 to 49.00) · the volatility index implies 34.10 (+8.25%)
+</code></pre>
+<p>The first figure is the likely distance from the high to the low of that stretch;
+the brackets are the likely low and high (the real range should land inside them
+about four times in five). The last figure is what the volatility index implies for
+the same stretch, and the percentage is how much more (or less) that is than the
+forecast. It is remade every 15 minutes from about 09:05 to 13:50 Central and is not
+made on a half day. It says how far, never which way, it is still under test, and
+nothing in the app uses it. The app's own page shows it; the website's does not.</p>
 <p><strong>It shares the Calculator's position.</strong> The page opens on the symbol,
 expiration and strikes the Calculator and the Simulator were last showing, and
 draws every leg's strike. What you change here is what they open with next:</p>
@@ -5520,7 +5534,11 @@ and high.</p>
   better).</li>
 <li><strong>Inside 10th to 90th</strong> is how often the real range landed between the likely
   low and high. About 80% is right.</li>
-<li>It forecasts how far, never which way, and nothing in the app uses it yet.</li>
+<li><strong>Said live, vs implied move</strong>, <strong>Said live, inside 10th to 90th</strong> and <strong>Live
+  days</strong> score the forecasts made during the session, exactly as they were shown
+  on the Expected Move page, against the range that followed. They read <em>Nothing
+  said yet</em> until a live day is complete, and <em>Too few days</em> until 40 are.</li>
+<li>It forecasts how far, never which way, and no rule, score or trade uses it.</li>
 </ul>
 <p><strong>Exit chance (shadow)</strong> is the third table. For every closed captured credit
 signal it looks at each mark before the trade first reached its profit target,

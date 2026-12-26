@@ -5823,9 +5823,16 @@ SPY, QQQ and SPX over 30 minutes, 60 minutes and the rest of the session, made e
 recent realised volatility and the implied move from VIX (VXN for QQQ). It is scored
 the night it is computed on every session the store holds, so its verdict needs no
 waiting. Read it as evidence for or against building a live forecast, not as a number
-to trade: it says how far, never which way, and no page or rule reads it. Its inputs
+to trade: it says how far, never which way, and no rule reads it. Its inputs
 check skips the volatility levels, which move in long stretches and would always read
 shifted.
+
+Since 2026-12-26 the same forecast is also made **during** the session, every 15
+minutes, and shown on the app's Expected Move page and in the first-hour and midday
+market reports. The table's last three columns (**Said live**) score those forecasts
+exactly as they were said, against the range that followed. That is the honest test:
+the nightly score replays history, the live one cannot. Until the live columns read
+*Beats* over 40 days the forecast stays a shadow figure.
 
 ### The exit chance (shadow)
 

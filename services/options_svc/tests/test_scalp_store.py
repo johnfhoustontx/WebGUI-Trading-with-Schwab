@@ -595,7 +595,7 @@ def test_prob_tables_are_new_and_old_tables_untouched(tmp_path):
         conn.close()
     for name, sql in before.items():
         assert after[name] == sql, f"{name} was edited"
-    assert set(after) - set(before) == {"prob_sources", "prob_models"}
+    assert set(after) - set(before) == {"prob_sources", "prob_models", "range_live"}
     conn = st.connect(_db(tmp_path))
     try:
         assert [r[1] for r in conn.execute("PRAGMA table_info(prob_sources)")] == [

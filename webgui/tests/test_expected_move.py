@@ -953,3 +953,56 @@ def test_a_chain_for_another_symbol_retires_the_handed_strikes(monkeypatch):
     # get QQQ with the strategy kept and their own template's strikes.
     assert SP.current() == {"symbol": "QQQ", "strategy": "IC", "legs": [],
                             "expiry": "2026-09-18"}
+
+
+# ── the live range forecast (shadow) ────────────────────────────────────────
+def _range_view(**over):
+    h = {"horizon": 30, "minutes": 30, "low": 0.8, "mid": 1.25, "high": 2.0,
+         "implied_mid": 1.5, "usual_mid": 1.3}
+    rest = {"horizon": 0, "minutes": 295, "low": 2.0, "mid": 3.5, "high": 6.0,
+            "implied_mid": 3.15, "usual_mid": 3.4}
+    view = {"day": "2026-12-28", "made_at": "2026-12-28T10:06:00-06:00",
+            "symbols": {"$SPX": {"t_min": 605, "price": 6000.0, "horizons": [h, rest]}}}
+    view.update(over)
+    return view
+
+
+def test_range_forecast_lines_name_the_time_the_range_and_the_implied_move():
+    lines = em.range_forecast_lines(_range_view(), "SPX", "2026-12-28")
+    assert lines[0] == "Range forecast (shadow) · SPX · from bars closed by 10:05 Central"
+    assert lines[1] == ("Next 30 minutes: 1.25 points likely (0.80 to 2.00) · "
+                        "the volatility index implies 1.50 (+20.00%)")
+    assert lines[2].startswith("Rest of session: 3.50 points likely (2.00 to 6.00)")
+    assert lines[2].endswith("(-10.00%)")
+
+
+def test_range_forecast_lines_are_empty_for_another_day_or_symbol():
+    assert em.range_forecast_lines(_range_view(), "SPX", "2026-12-29") == []
+    assert em.range_forecast_lines(_range_view(), "QQQ", "2026-12-28") == []
+    assert em.range_forecast_lines(_range_view(), "", "2026-12-28") == []
+
+
+def test_range_forecast_lines_survive_junk():
+    for junk in (None, [], "x", {"day": "2026-12-28", "symbols": 3},
+                 _range_view(symbols={"SPX": {"horizons": [None, {"mid": "x"}]}})):
+        assert em.range_forecast_lines(junk, "SPX", "2026-12-28") == []
+    # A horizon with no implied move still prints its range.
+    view = _range_view()
+    view["symbols"]["$SPX"]["horizons"][0]["implied_mid"] = None
+    assert em.range_forecast_lines(view, "$SPX", "2026-12-28")[1] == \
+        "Next 30 minutes: 1.25 points likely (0.80 to 2.00)"
+
+
+def test_only_the_private_expected_move_page_reads_the_range_forecast():
+    """The forecast is private until the operator publishes it (the ML
+    roadmap's rule 6): no other page module, and above all not the public
+    Expected Move (``em_live``), may name its view."""
+    import pathlib
+
+    pages = pathlib.Path(em.__file__).resolve().parents[1]
+    readers = sorted(p.relative_to(pages).as_posix() for p in pages.rglob("*.py")
+                     if "range_live" in p.read_text(encoding="utf-8"))
+    assert readers == ["options/expected_move.py"]
+    # ...and the private page never builds on the public origin.
+    src = pathlib.Path(em.__file__).read_text(encoding="utf-8")
+    assert src.index("if public:") < src.index("range_box = ")

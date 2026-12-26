@@ -1,0 +1,153 @@
+diff --git a/tools/REPORT_GUIDE.md b/tools/REPORT_GUIDE.md
+index b112c9b..dd1c6ac 100644
+--- a/tools/REPORT_GUIDE.md
++++ b/tools/REPORT_GUIDE.md
+@@ -82,6 +82,12 @@ Open the JSON and read `calendar`:
+    - `volume` — traded volume, from the market service: `payload.statements` are finished
+      sentences, and `payload.symbols` and `payload.sectors` the figures behind them. Print them
+      render.py prints them on page 3 (section 4), never by hand. See "Reading volume" below.
++   - `range_forecast` — the app's live range forecast, from the options service, present only
++     between about 09:05 and 13:50 Central on a full session (so in the first-hour and midday
++     reports): `payload.statements` are finished sentences, and `payload.symbols` the figures
++     behind them (`low`, `mid`, `high` are the 10th, 50th and 90th percentile range in points;
++     `implied_mid` is what the volatility index implies). render.py prints the sentences on
++     page 3, never by hand. See "Reading the range forecast" below.
+    - `dealer_positioning.rows` — per index + Big 10: spot, day %, gamma flip, call/put walls,
+      net GEX, ATM IV, P/C, net premium ($M). **Regular-session data** — before 08:30 CT it is
+      the prior session's.
+@@ -123,6 +129,17 @@ Open the JSON and read `calendar`:
+     and you do not explain it away.
+   - Before the open the block reports the last session and says pre-market trading is thin. Do
+     not read a pre-market move as having volume behind it, or none.
++- **Reading the range forecast.** A model in the app forecasts how far the S&P 500 and Nasdaq 100
++  will still travel, high to low. On past sessions it was closer than the move the volatility
++  index implies; it has **not yet been proven on live sessions**, which is what "under test"
++  means. So:
++  - It says **how far, never which way**. A direction call never rests on it.
++  - It is never one of the two confirming reads a 70% call needs. A call about the size of the
++    rest of the day's range may cite it as one read, at 60% or below, and must say it is under test.
++  - The figures stay in the sentences render.py prints (page 3). In other text you may say only
++    what they say, in words: "the forecast expects a narrower range than options are pricing".
++  - When the snapshot has no `range_forecast` payload, or it is not today's, there is no forecast:
++    say nothing about it. It is never "a quiet day expected".
+ - **Reading the Desk.** The reports and the app's Desk page must name the same reading. On
+   2026-12-03 the midday report printed the sentiment score as "4.27 of 100" (it is out of 10),
+   gave the trend score with no word and called it a sentiment score, while the Desk showed Leans
+@@ -327,7 +344,7 @@ page edge is clipped in the PDF, so the pages carry short claims, not paragraphs
+ |---|---|---|
+ | 1 | Executive summary | `thesis` (headline, thesis, why, wrong if) · six `headline_numbers` · the Desk's four reads (render.py prints them from the snapshot) · the calls table (call, confidence, invalidated if) |
+ | 2 | Evidence · confluence | a tally render.py counts, then `evidence.rows` (read, what it showed, verdict) and one `split` note |
+-| 3 | Inside the tape | a checkpoint chart (`tape.chart`) or, with fewer than two checkpoints today, rotation bars (`tape.bars`) · the Big Ten table · Standouts · Unusual options activity · the volume sentences (render.py prints them) |
++| 3 | Inside the tape | a checkpoint chart (`tape.chart`) or, with fewer than two checkpoints today, rotation bars (`tape.bars`) · the Big Ten table · Standouts · Unusual options activity · the volume sentences and, when there is one, the range forecast (render.py prints both) |
+ | 4 | Catalysts | the calendar (when, catalyst, why it matters, weight Key / Watch / Quiet) · three unscheduled risks · the S&amp;P 500 level map |
+ | 5 | Calls · risk and invalidation | one card per call: the call, confidence, two evidence bullets of different kinds, invalidated if, early warning · one line on why confidence is capped where it is |
+ | 6 | Scorecard · accountability | hit rate and hit rate by stated-confidence band (render.py counts both) · the biggest misread · the graded calls, one line each |
+@@ -499,7 +516,8 @@ in this format: read it before writing a spec, and copy its shape.
+ - `scorecard.result` is `hit`, `partial`, `miss` or `open`; `confidence` is the stated number.
+ - **What render.py fills in, never the spec:** the Desk's sentiment, trend, momentum and regime
+   tiles on page 1, from the snapshot's `desk` (and the regime model's confidence), word for word
+-  (section 2, "Reading the Desk"); and the volume sentences on page 3, from the snapshot's `volume`.
++  (section 2, "Reading the Desk"); and the volume sentences on page 3, from the snapshot's `volume`, with the range forecast's
++  sentences under them when the snapshot's `range_forecast` holds one for today.
+   Your text may name those reads only in their words.
+ 
+ Big 10 names: NVDA NVIDIA · MSFT Microsoft · GOOGL Alphabet · AMZN Amazon · META Meta ·
+diff --git a/tools/remote_collect.py b/tools/remote_collect.py
+index db750c3..351b89c 100644
+--- a/tools/remote_collect.py
++++ b/tools/remote_collect.py
+@@ -130,6 +130,9 @@ if _desk_strip is not None:
+ # Traded volume, as sentences the market service wrote. render.py prints them word
+ # for word; the model never handles them.
+ out["volume"] = stamp(get("cache:market:volume"))
++# The live range forecast (under test), as sentences the options service wrote.
++# render.py prints them word for word; a checkout from before it has no view.
++out["range_forecast"] = stamp(get("cache:options:range_live"))
+ out["header"] = stamp(get("cache:options:header"))
+ # cache:market:summary is NOT collected: since 2026-09-16 it is the previous
+ # market report's own highlights (market_svc reads reports/latest.html), so
+diff --git a/tools/render.py b/tools/render.py
+index c26aa7d..90b158e 100644
+--- a/tools/render.py
++++ b/tools/render.py
+@@ -264,6 +264,34 @@ def volume_lines(spec):
+     return [str(line) for line in payload["statements"]]
+ 
+ 
++# The options service rewrites the forecast every 15 minutes between about 09:05 and
++# 13:50 Central. Outside that, or on a half day, there is none and nothing is printed.
++RANGE_MAX_AGE_MIN = 30
++
++
++def range_lines(spec):
++    """The options service's range-forecast sentences for this spec's slot, from the
++    newest snapshot, word for word. Empty (nothing printed) when there is no forecast
++    for today or it is older than RANGE_MAX_AGE_MIN: an old forecast is not a reading."""
++    data = pathlib.Path(__file__).resolve().parent.parent / str(spec.get("date")) / "data"
++    snaps = sorted(data.glob(f"{spec.get('slot')}-*.json"), key=lambda p: p.stat().st_mtime)
++    if not snaps:
++        return []
++    try:
++        snap = json.loads(snaps[-1].read_text(encoding="utf-8"))
++    except (OSError, ValueError):
++        return []
++    view = snap.get("range_forecast") if isinstance(snap, dict) else None
++    payload = view.get("payload") if isinstance(view, dict) else None
++    if not isinstance(payload, dict) or not isinstance(payload.get("statements"), list):
++        return []
++    age = view.get("age_min")
++    if payload.get("day") != (snap.get("calendar") or {}).get("today") or not isinstance(
++            age, (int, float)) or age > RANGE_MAX_AGE_MIN:
++        return []
++    return [str(line) for line in payload["statements"]]
++
++
+ def b_volume(b):
+     """No text of its own: see volume_lines."""
+     lines = _volume_lines if _volume_lines is not None else [VOLUME_MISSING]
+@@ -548,7 +576,8 @@ def build(spec, site=False, pdf_href=None):
+         # The six-page format (REPORT_GUIDE.md section 5): its own pages, same volume lines.
+         import sixpage
+         label = spec.get("slot_label") or SLOT_LABEL.get(spec.get("slot", "adhoc"), "Update")
+-        return sixpage.build(spec, label, site=site, pdf_href=pdf_href, volume=volume_lines(spec))
++        return sixpage.build(spec, label, site=site, pdf_href=pdf_href, volume=volume_lines(spec),
++                             range_forecast=range_lines(spec))
+     _volume_lines = volume_lines(spec)
+     _desk_lines = desk_lines(spec)
+     slot = spec.get("slot", "adhoc")
+diff --git a/tools/sixpage.py b/tools/sixpage.py
+index 48df853..7ecaae0 100644
+--- a/tools/sixpage.py
++++ b/tools/sixpage.py
+@@ -332,7 +332,7 @@ def bars(b):
+             f'<div class="bars">{"".join(f"<div>{c}</div>" for c in cols)}</div>')
+ 
+ 
+-def page_tape(spec, volume):
++def page_tape(spec, volume, range_forecast=()):
+     tp = spec.get("tape") or {}
+     top = chart(tp["chart"]) if tp.get("chart") else bars(tp["bars"]) if tp.get("bars") else ""
+     b10 = tp.get("big_ten") or []
+@@ -361,6 +361,9 @@ def page_tape(spec, volume):
+                     if tp.get(k))
+     vol = (f'<div class="panel vol"><div class="lab" style="color:{ACCENT}">Volume \u00b7 from the market service</div>'
+            f'<p>{" ".join(esc(v) for v in volume)}</p></div>') if volume else ""
++    if range_forecast:
++        vol += (f'<div class="panel vol"><div class="lab" style="color:{ACCENT}">Range forecast \u00b7 under test</div>'
++                f'<p>{" ".join(esc(v) for v in range_forecast)}</p></div>')
+     body = (f'<div class="tape">{top}</div><h3>{esc(tp.get("big_ten_title") or "The Big Ten")}</h3>{b10t}'
+             f'<div class="two">{notes}</div>{vol}')
+     return page(spec, 3, "Inside the tape", tp.get("title", ""), body)
+@@ -683,10 +686,10 @@ FONTS = ('<link rel="preconnect" href="https://fonts.googleapis.com">\n'
+          'wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">')
+ 
+ 
+-def build(spec, label, site=False, pdf_href=None, volume=None):
++def build(spec, label, site=False, pdf_href=None, volume=None, range_forecast=None):
+     spec = dict(spec, _label=label)
+     snap = snapshot(spec)
+-    pages = [page_summary(spec, snap), page_evidence(spec), page_tape(spec, volume or []),
++    pages = [page_summary(spec, snap), page_evidence(spec), page_tape(spec, volume or [], range_forecast or []),
+              page_catalysts(spec), page_calls(spec), page_scorecard(spec)]
+     pdf = (f'<p class="pdfl"><a href="{esc(pdf_href)}" download>Download PDF</a></p>'
+            f'<style>.pdfl{{max-width:816px;margin:0 auto 8px;font-family:var(--mono);font-size:12px;'
