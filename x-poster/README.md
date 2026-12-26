@@ -1,7 +1,7 @@
 # x-poster
 
 Prepares posts for X with text, images and generated tags, from the command line or a
-webhook. X's own compose window opens in your browser with the post filled in, and
+webhook. X's own compose window opens in Microsoft Edge with the post filled in, and
 **you press Post**. Plain Node.js 22 or later, with no packages to install.
 
 It is separate from the trading stack, which posts to X through
@@ -10,7 +10,8 @@ It is separate from the trading stack, which posts to X through
 ## Set up (Windows)
 
 1. Install Node.js 22 or later from [nodejs.org](https://nodejs.org).
-2. Sign in to X in your default browser.
+2. Sign in to X in Microsoft Edge. To use another browser, set `X_BROWSER` in `.env`
+   (see `.env.example`).
 3. Open PowerShell in this folder and run:
 
    ```powershell
@@ -25,12 +26,64 @@ with nothing.
 
 Good to know:
 
+- The post opens in a new Edge window. Edge is started if it is closed.
 - X's compose link cannot carry an image, so the image goes on your clipboard. It
   replaces what was there, and a second post replaces the first one's image: finish
   one post before you prepare the next.
 - If pasting fails, attach the files listed under `files` by hand. They are kept for a day.
 - x-poster cannot see whether you pressed Post. Its log says `prepared`, and a prepared
   post counts toward `DAILY_CAP`.
+
+## Open a post for everything the site publishes
+
+The watcher looks at [neuralstrike.co](https://neuralstrike.co) once a minute. When a new
+trade idea, market report or blog entry appears, it opens X's post window with the text
+filled in and the card on your clipboard. You press Ctrl+V and **Post**.
+
+```powershell
+node src/watch.js --test report   # open the newest report now, to try it
+node src/watch.js --install       # run in the background from now on, with no window
+node src/watch.js --status        # is it running, and where is its log?
+node src/watch.js --uninstall     # stop it, and stop starting it
+```
+
+`--install` makes a Windows scheduled task, "x-poster watcher", for your user. It starts
+the watcher after you sign in and starts it again within two minutes if it ever stops.
+Run `--install` again after updating these files or editing `.env`.
+
+- It reads only public pages, so it needs no login, and the app need not be open.
+- The first run only learns what is already on the site. It opens nothing old.
+- Two new items open two minutes apart, because the clipboard holds one image. Finish
+  one post before the next window opens.
+- It replaces whatever is on your clipboard when a window opens.
+- After the PC was off or asleep, ideas and reports older than 45 minutes and blog
+  entries older than a day are skipped.
+- The `WATCH_*` lines in `.env.example` change all of this, such as which kinds to open.
+
+## An alert when the watcher is down
+
+The Chief of Staff hub on the server reads the same public lists. The watcher checks in with
+it once a minute. When something is published and no check-in follows within five
+minutes, the hub adds a follow-up due at once: it rings on the phone and shows as a card
+on the PC. While the watcher stays down, further items are gathered into one alert an
+hour. The watcher also reports an item it could not open five times.
+
+1. On the server, add the check to the hub, restart it and make a token:
+
+   ```bash
+   python3 x-poster/cos-hub/install.py ~/cos-hub && systemctl --user restart cos-hub
+   cd ~/cos-hub && .venv/bin/python -m cos_hub --config ~/cos-hub add-device x-poster --role phone
+   ```
+
+2. Put the token in `.env` on the PC as `COS_TOKEN=...`, and run
+   `node src/watch.js --install` again.
+3. Run `install.py` on the Chief of Staff repository too, or its next deploy to the
+   server takes the check out again.
+
+The hub also sends the phone a notification for each new blog entry, from the moment it is
+installed. It already did so for trade ideas and market reports.
+
+Watcher-down alerts start with the first check-in. `--uninstall` stops them; closing the PC does not.
 
 ## The webhook
 

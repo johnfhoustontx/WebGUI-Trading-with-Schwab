@@ -9,6 +9,7 @@
   "scripts": {
     "start": "node src/server.js",
     "post": "node src/cli.js",
+    "watch": "node src/watch.js",
     "test": "node --test"
   }
 }

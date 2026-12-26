@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, utimesSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { Browser, SCRIPT, composeUrl } from '../src/browser.js';
+import { loadConfig } from '../src/config.js';
 import { Store } from '../src/store.js';
 import { PNG, setup } from './helpers.js';
 
@@ -54,6 +55,20 @@ test('a window that did not open is not logged; a dry run opens none', async (t)
   await assert.rejects(poster.post({ text: 'a' }), { code: 'browser_failed' });
   assert.equal((await poster.post({ text: 'a', dryRun: true })).status, 'dry_run');
   assert.equal(new Store(dir).entries().length, 0);
+});
+
+test('Edge is used unless another browser is chosen', async (t) => {
+  const { dir } = await setup(t);
+  const program = async (options) => {
+    let env;
+    await new Browser(dir, { platform: 'win32', run: async (e) => { env = e; }, ...options }).open({ text: 'a', images: [] });
+    return env.X_POSTER_BROWSER;
+  };
+  assert.equal(await program({}), 'msedge');
+  assert.equal(await program({ browser: loadConfig({}).browser }), 'msedge');
+  assert.equal(await program({ browser: loadConfig({ X_BROWSER: 'Chrome' }).browser }), 'chrome');
+  assert.equal(await program({ browser: 'default' }), '');
+  assert.throws(() => loadConfig({ X_BROWSER: 'opera' }), /X_BROWSER/);
 });
 
 test('other systems are refused, and the script holds no double quotes', async (t) => {
