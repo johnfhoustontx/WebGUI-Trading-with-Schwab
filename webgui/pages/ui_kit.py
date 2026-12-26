@@ -342,6 +342,17 @@ def text_field(label, *, value="", placeholder="", width="w-40", on_change=None)
     return inp
 
 
+def search_field(prompt, *, placeholder="", on_change=None):
+    """A page's one search box: full width, a magnifier in it, reporting as the
+    reader types. The page draws ``prompt`` above it as a heading; here it is
+    the box's name for a screen reader."""
+    inp = ui.input(placeholder=placeholder or None, on_change=on_change).props(
+        f'outlined debounce=200 autocomplete=off aria-label="{prompt}"').classes("w-full")
+    with inp.add_slot("prepend"):
+        ui.icon("search").classes(f"text-[{_t.THEME['palette']['focus']}]")
+    return inp
+
+
 def select_field(label, options, *, value=None, width="w-40", on_change=None, **kw):
     """A labelled dropdown. A filter on what is on screen applies on change."""
     with field(label, grow=width == "w-full"):

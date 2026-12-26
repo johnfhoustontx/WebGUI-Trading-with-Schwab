@@ -34,7 +34,7 @@ def test_every_page_in_the_tour_is_a_real_menu_page():
     for page in _all_pages():
         assert page.route in rail, page.route
         assert screen_names.name(page.route)   # raises on an unknown route
-        assert page.what.strip() and page.how, page.route
+        assert page.short.strip() and page.what.strip() and page.how, page.route
 
 
 def test_no_page_is_described_twice():
@@ -89,6 +89,27 @@ def _texts(host):
     return {e.text for e in host.descendants() if isinstance(e, ui.label)}
 
 
+def _tiles(route):
+    """The tiles with ``route`` picked."""
+    from nicegui import ui
+    with ui.card():
+        tiles = guide._Tiles()
+        tiles.show("")
+    if route != tiles.picked:
+        tiles.pick(route)
+    return tiles
+
+
+def _details(tiles, route):
+    """(what it is, where Open this page goes) from ``route``'s details panel.
+    One set of tiles serves every page: drawing them again for each is slow."""
+    tiles.pick(route)
+    page, _href = tiles.found[route]
+    assert page.what in _texts(tiles.panel)
+    assert set(page.how) <= _texts(tiles.panel)
+    return page.what, _links(tiles.panel)[0]
+
+
 def _links(host):
     from nicegui import ui
     return [e.props.get("href") for e in host.descendants()
@@ -99,35 +120,98 @@ def test_the_private_app_lists_every_page_at_its_own_address():
     shell.unpublish()
     host = _render()
     texts = _texts(host)
+    tiles = _tiles("/desk")
     for page in _all_pages():
         assert screen_names.name(page.route) in texts, page.route
-        assert page.what in texts, page.route
-    hrefs = set(_links(host))
-    for page in _all_pages():
-        assert page.route in hrefs, page.route
+        assert page.short in texts, page.route
+        what, href = _details(tiles, page.route)
+        assert what == page.what, page.route
+        assert href == page.route
 
 
 def test_the_public_site_links_to_its_own_addresses_and_drops_the_rest():
     shell.publish(live_screens.PUBLIC_ROUTES)
     try:
         host = _render()
+        texts = _texts(host)
+        tiles = _tiles("/desk")
+        for page in _all_pages():
+            public = live_screens.PUBLIC_ROUTES.get(page.route)
+            if public is None:
+                assert screen_names.name(page.route) not in texts, page.route
+            else:
+                assert page.short in texts, page.route
+                assert _details(tiles, page.route) == (page.what, public)
+        assert guide.DISCLAIMER in texts
+        assert not {h for h in _links(host) if h.startswith("/")
+                    and h.split("?")[0] not in live_screens.PUBLIC_ROUTES.values()}
     finally:
         shell.unpublish()
-    texts = _texts(host)
-    hrefs = set(_links(host))
-    for page in _all_pages():
-        public = live_screens.PUBLIC_ROUTES.get(page.route)
-        if public is None:
-            assert screen_names.name(page.route) not in texts, page.route
-        else:
-            assert public in hrefs, page.route
-            assert page.route not in hrefs or page.route == public, page.route
 
 
-def test_each_card_says_where_the_page_sits_in_the_menu():
+def test_each_page_says_where_the_page_sits_in_the_menu():
     assert guide.menu_path("/options/income") == \
         "In the menu: Strategy > Options > Income Window"
     shell.unpublish()
-    texts = _texts(_render())
+    tiles = _tiles("/desk")
     for page in _all_pages():
-        assert guide.menu_path(page.route) in texts, page.route
+        tiles.pick(page.route)
+        assert guide.menu_path(page.route) in _texts(tiles.panel)
+
+
+# ── picking and searching ───────────────────────────────────────────────────
+def _shown(element):
+    return "hidden" not in element.classes and element.visible
+
+
+def test_picking_the_open_tile_again_closes_only_the_details_under_it():
+    shell.unpublish()
+    tiles = _tiles("/market")
+    under = tiles.under["/market"]
+    assert _shown(under) and not _shown(tiles.under["/desk"])
+    assert tiles.tiles["/market"].props["aria-pressed"] == "true"
+    assert tiles.tiles["/desk"].props["aria-pressed"] == "false"
+    tiles.pick("/market")
+    assert not _shown(under)
+    assert _shown(tiles.panel) and _texts(tiles.panel)
+    tiles.pick("/market")
+    assert _shown(under)
+
+
+def test_a_search_narrows_the_tiles_and_puts_a_name_match_first():
+    shell.unpublish()
+    found = [p.route for p, _h in guide.find_pages(guide.MARKETS, " Sector ")]
+    assert found[:2] == ["/sentiment/sectors", "/sentiment/rotation"]
+    assert "/sentiment/rrg" in found and "/options/flow" not in found
+    tiles = _tiles("/desk")
+    tiles.show("sector")
+    assert "/options/flow" not in tiles.found
+    assert tiles.note.text == guide.pages_note("sector", len(tiles.found))
+    assert tiles.picked in tiles.found
+
+
+def test_a_search_with_no_match_says_so_and_recovers():
+    shell.unpublish()
+    tiles = _tiles("/desk")
+    tiles.show("zzzz")
+    assert guide.NO_PAGES in _texts(tiles.list)
+    assert not _shown(tiles.panel)
+    tiles.show("")
+    assert _shown(tiles.panel) and len(tiles.found) == len(_all_pages())
+
+
+def test_every_suggested_search_finds_a_page():
+    shell.unpublish()
+    for word in guide.TRIES:
+        assert any(guide.find_pages(s, word) for s in guide.SECTIONS), word
+
+
+def test_the_word_list_is_searched_too():
+    assert guide.find_words("") == list(guide.GLOSSARY)
+    assert [t for t, _d in guide.find_words("strike")] == ["Strike"]
+
+
+def test_every_page_has_a_picture():
+    for page in _all_pages():
+        assert guide.page_icon(page.route), page.route
+    assert guide.page_icon("/news/x") == frame.nav_art("Market News", "")

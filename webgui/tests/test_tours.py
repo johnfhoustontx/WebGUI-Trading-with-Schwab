@@ -190,12 +190,17 @@ def _links(host):
 def test_the_guide_offers_a_tour_only_where_one_exists():
     from nicegui import ui
     shell.publish(live_screens.PUBLIC_ROUTES)
+    watch = []
     try:
-        with ui.card() as host:
-            guide.render()
+        with ui.card():
+            tiles = guide._Tiles()
+            tiles.show("")
+        for route in list(tiles.found):       # one page's details at a time
+            tiles.pick(route)
+            watch += [href for text, href in _links(tiles.panel)
+                      if text == "Watch the tour"]
     finally:
         shell.unpublish()
-    watch = [href for text, href in _links(host) if text == "Watch the tour"]
     expected = sorted(tours.tour_href(r, live_screens.PUBLIC_ROUTES[r])
                       for r in tours.routes())
     assert sorted(watch) == expected

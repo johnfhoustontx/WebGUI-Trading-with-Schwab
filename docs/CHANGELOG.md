@@ -4,7 +4,17 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-26 (**How the public Dealer Positioning page opens.**)
+**Last updated:** 2026-12-26 (**How to Use This App, redrawn.**)
+
+- The page has the owner's new design, on the website and in the app: a search box, a
+  first-visit strip, a clickable picture of the screen, and a tile for every page with
+  its details beside it (under it on a phone).
+- The wording is unchanged but for a new one-line summary per page. The design's own
+  copy of the menu and top bar is not drawn, since the app's frame is already there.
+
+---
+
+**Prior —** 2026-12-26 (**How the public Dealer Positioning page opens.**)
 
 - The website's `/gamma` opens with the Gravity well, the Ridge plot and Contours on and
   the Adaptive scale. The app's own page is unchanged.

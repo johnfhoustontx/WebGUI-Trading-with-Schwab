@@ -2668,9 +2668,11 @@ Word (.docx) copy of each one sits beside the HTML under `docs/manuals/`.
 A plain-English tour of the site for a first visit, and the last row of the menu,
 under **HELP**.
 
-- **Getting around** — how the menu, the tabs, the top bar and the market pill work.
+- **What do you want to do?** — search the pages and the words; the rest hides.
+- **Getting around** — click a part of the small picture of the screen to read how
+  the menu, the tabs, the top bar and the market pill work.
 - **What the colours mean** and **a good first visit** — six pages in a sensible order.
-- **Every page, and how to use it** — each page under its menu heading: what it is
+- **Every page, and how to use it** — click a page's tile for its details: what it is
   for, how to use it, where it sits in the menu, a link to open it and, where
   the page has one, a link to watch its narrated tour. In the app that is every
   page of the menu; the public site leaves out the pages it does not publish.

@@ -2368,7 +2368,7 @@ in [`plans/2026-09-07-public-live-screens-design.md`](plans/2026-09-07-public-li
 | `/paper-ledger` | `options.paper.render()` (`/options/paper`) | **writes nothing**: no Refresh, Delete all closed, Delete, Expected Move, Analyze or Close trade, and no dialogs; a row click opens the detail panel and asks for no live analysis (`options:paper_analyze` never read). |
 | `/shares` | `options.shares.render()` (`/options/shares`) | **writes nothing**; the page has no controls. (The Paper Account, `/options/portfolio`, stays private) |
 | `/news` | `news.render(public=True)` → `news_live` (`/news`) | **writes nothing** — no Refresh, no Watchlist only, no "seen" stamp; reads `cache:news:feed_public` and no other news key. Ticker chips filter instead of linking (no dossier here); `?symbol=` seeds the filter through `clean_symbol`. |
-| `/how-to-use` | `guide.render()` (`/guide`) | **writes nothing and reads nothing**: the plain-English tour, under the menu's HELP caption. Lists only the pages this origin publishes, each linked through `shell.route_for`. Each toured page's card adds *Watch the tour* → the page with `?tour=1` |
+| `/how-to-use` | `guide.render()` (`/guide`) | **writes nothing and reads nothing**: the plain-English tour, under the menu's HELP caption. Lists only the pages this origin publishes, each linked through `shell.route_for`. A tile per page; the picked one's details sit beside the tiles, or under the tile below 1144 px (both are drawn, CSS shows one). Search narrows tiles and words on the server. Each toured page's details add *Watch the tour* → the page with `?tour=1` |
 
 `BIG10` is a symbol inside the `indices` group in `config/symbols.toml`, not a group
 of its own.

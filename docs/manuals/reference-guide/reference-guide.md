@@ -5879,11 +5879,12 @@ published on the public site as well as in the app.
 
 | Part | What it covers |
 |---|---|
-| **What this site is** | What the system does, that every position is paper money, and that times are Central. |
-| **Getting around** | The menu and its headings, group tabs, the top bar, the countdown and market pill, live updating, sorting and symbol links, and the website links at the menu's foot. |
-| **What the colours mean** | Green, red, amber and grey. |
+| **The introduction** | What the system does, that every position is paper money, and that times are Central. |
+| **What do you want to do?** | A search over every page and word below; it hides the rest of the page while it is in use. |
 | **A good first visit** | Six pages in a sensible order, each a link. |
-| **Every page, and how to use it** | Each page under its menu heading: what it is, how to use it, where it sits in the menu, and an *Open this page* link. In the app that is every page of the menu, the ACCOUNT section included; on the public site a page it does not publish is left out. |
+| **Getting around** | A small picture of the screen: click a part to read about it. It covers the menu and its headings, group tabs, the top bar, the countdown and market pill, live updating, sorting and symbol links, and the website links at the menu's foot. |
+| **What the colours mean** | Green, red, amber and grey. |
+| **Every page, and how to use it** | A tile for each page under its menu heading. Click one for its details, beside the tiles or, on a narrow window, under the tile: what it is, how to use it, where it sits in the menu, and an *Open this page* link. In the app that is every page of the menu, the ACCOUNT section included; on the public site a page it does not publish is left out. |
 | **Words you will see** | A short glossary of the trading terms the pages use. |
 
 It reads no data and writes nothing. The text is written for the public site's
@@ -5897,8 +5898,8 @@ Every page the public site publishes has a narrated tour. The **Play tour** butt
 spotlight over each part in turn while a recorded narrator explains it; the
 caption beside the spotlight shows the same words. The card has **Back**,
 **Pause/Play**, **Next**, a sound switch and **✕**; the arrow keys, Space and Esc do
-the same. The tour moves on by itself when each line ends. On this page, each page
-card has a **Watch the tour** link, which opens the page and offers its tour (a
+the same. The tour moves on by itself when each line ends. On this page, each page's
+details have a **Watch the tour** link, which opens the page and offers its tour (a
 browser plays no sound until you click, so it asks first).
 
 A tour only points: it clicks, types and changes nothing, and a part the page is

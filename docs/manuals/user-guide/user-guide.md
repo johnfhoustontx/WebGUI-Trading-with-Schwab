@@ -4824,8 +4824,11 @@ The Word (`.docx`) copies live alongside the HTML under `docs/manuals/`.
 How to Use This App is a plain-English tour for a first visit: what the site is, how
 to get around it (the menu, the tabs, the top bar and the market pill), what the
 colours mean, a good first visit, every page with what it is for and how to use it,
-and a short list of the trading words the pages use. Each page in the tour has an
-*Open this page* link and a line saying where it sits in the menu. In the app the
+and a short list of the trading words the pages use. Type in **What do you want to
+do?**, or click a word under it, to narrow the pages and the words to what matches.
+Under **Getting around**, click a part of the small picture of the screen to read what
+it does. Click a page's tile to see how it works, where it sits in the menu and its
+*Open this page* link: beside the tiles on a wide window, under the tile on a phone. In the app the
 tour covers every page of the menu, the ACCOUNT pages included; on the public
 site a page it does not publish is left out.
 
@@ -4834,7 +4837,7 @@ the **Play tour** button (▶ in a circle, in the top bar beside the countdown):
 page dims, a spotlight moves from part to part, and a narrator explains each one
 while the caption shows the words. Use **Back**, **Pause**, **Next**, the sound
 switch or **✕** (or the arrow keys, Space and Esc). On How to Use This App, each
-page card has a **Watch the tour** link that opens the page and offers its tour.
+page's details have a **Watch the tour** link that opens the page and offers its tour.
 A tour never clicks or changes anything.
 
 # SYSTEM
