@@ -4,7 +4,23 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-25 (**Open in X, on Social Cards.**)
+**Last updated:** 2026-12-25 (**x-poster opens a post for everything the site publishes.**)
+
+- **`node src/watch.js`** in `x-poster/`, on the operator's Windows PC, reads the public
+  `ideas.json`, `r/sitemap.txt` and `blog.json` once a minute and opens X's post window,
+  filled in with the card on the clipboard, for each new item. The person presses Post.
+- **It opens Microsoft Edge**, started if closed; `X_BROWSER` picks another browser.
+- **It runs with no window**, as a Windows scheduled task that restarts it if it stops
+  (`--install`, `--status`, `--uninstall`).
+- **Chief of Staff rings** when something is published and the watcher has not checked in
+  for five minutes. The hub's half is `x-poster/cos-hub/`, put into `~/cos-hub` by its
+  `install.py`; that app is not in this repo. It also notifies the phone of each new blog
+  entry, as the hub already did for trade ideas and market reports.
+- **Checked** with a stand-in browser and against the live lists, not yet on Windows.
+
+---
+
+**Prior —** 2026-12-25 (**Open in X, on Social Cards.**)
 
 - **Open in X** in the Social Cards composer opens X's own post window with the
   Preview filled in and the image on the clipboard; the person presses Post. It needs
