@@ -4423,6 +4423,19 @@ positive number agrees with the call. Nothing at or after the call's `entry_ts` 
 | Flow (`flow`) | the window's bullish minus bearish alerts, as the confirmation counts them | x `d`, capped at `+-flow_cap` (3) and divided by it: -1..+1, never rescaled |
 | Sentiment (`sentiment`) | the sentiment trend state, bullish +1, bearish -1, anything else no side | x `d`, never rescaled |
 | Time of day (`block:midday`, `block:afternoon`) | 15-minute calls only: which block the slot is in; morning is the baseline (both 0) | indicator 0 / 1, never rescaled |
+| Dealer gamma (`regime:midday`, `regime:afternoon`) | 15-minute calls only, and only in the block the slot is in: +1 when the symbol's net dealer gamma was negative at the call, -1 when positive | **not signed by `d`**; -1 / +1, never rescaled |
+
+**Dealer gamma is the one source factor with no direction.** It pushes a
+trade's chance the same way for an up call and a down call. It is there because a study
+declared before its outcomes were read passed for the long trades: they won more often on negative gamma by 7.0 points in the afternoon and 7.7 at
+midday, and no more often in the morning, so a morning call has none
+(`docs/reference/scalp-regime-study.md`). That fits price travelling further on negative
+gamma, which the study did not measure directly. It is a gap between win rates, not a profit.
+Each of the four trades learns its own weight; the study did not pass on the credit trades.
+A reading that is stale, missing or untrusted (net GEX of 0) is a gap. `[prob]
+regime_factor` turns it off. After each refit the service logs both long trades'
+walk-forward Brier score with and without it, for the record: when it was added the
+difference was too small to measure either way.
 
 The dealer read reuses `scalp_confirm`'s own wall view, room and state helpers, so the chance
 reads a wall exactly as the confirmation does: **an untrusted wall** (net GEX of 0 or
@@ -4473,13 +4486,14 @@ value in `[prob.priors]`, written for the trades **with** the move and **negated
 trades against it (long and credit share the sign of their side); the intercepts' prior is
 0. The defaults, in log-odds per scaled unit:
 
-| Factor | `slope_5` | `slope_15` | `slope_60` | `rsi_5` | `rsi_15` | `rsi_60` | `room` | `breadth_room` | `flip_side` | `netprem` | `flow` | `sentiment` | price, time of day |
+| Factor | `slope_5` | `slope_15` | `slope_60` | `rsi_5` | `rsi_15` | `rsi_60` | `room` | `breadth_room` | `flip_side` | `netprem` | `flow` | `sentiment` | price, time of day, dealer gamma |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Assumed weight | 0.15 | 0.10 | 0.05 | 0.10 | 0.07 | 0.04 | 0.15 | 0.05 | 0 | 0.10 | 0.10 | 0.05 | 0 |
 
 **Two spreads.** The factors with about 180 days of history (every `price:`, `slope_`,
-`rsi_` and `block:` factor) and the intercepts get the **wide** spread, `[prob.prior_sd] wide`
-(1.0): their own history decides them. The thin sources (`room`, `breadth_room`, `flip_side`,
+`rsi_` and `block:` factor), dealer gamma (`regime:`, about 77 days when it was added) and
+the intercepts get the **wide** spread, `[prob.prior_sd] wide` (1.0): their own history
+decides them. The thin sources (`room`, `breadth_room`, `flip_side`,
 `netprem`, `flow`, `sentiment`) get the **tight** spread, `tight` (0.10): they stay near the
 assumption until their own days accumulate. A factor no row reads keeps its prior exactly.
 `days[factor]`, stored with the model, is the number of **distinct days on which that factor
@@ -4571,7 +4585,8 @@ carries its data date, not a clock) and a dated `report.md`, using `shared/ml`.
   how often a random set of 5 WHOLE sessions reads an index at least as large
   (`drift_permutations`, 200). An input is flagged at `psi_moved` (0.10), *shifted* at
   `psi_shifted` (0.25), and only when that chance is under `drift_p` (0.05). With
-  fewer than `min_reference_sessions` (8) earlier sessions it reads too little history.
+  fewer than `min_reference_sessions` (8) earlier sessions it reads too little history. An input is judged only over the sessions whose
+  model had it, so a factor a refit adds or drops is not read as one that went missing.
 - **When.** The last guarded step of the 16:20 nightly scalp pass, skipped when
   `enabled` is false; the `model_health_rebuild` command (slow lane) runs it on
   demand. A failure is the degrade `options.model_health` and publishes nothing.
@@ -4794,7 +4809,7 @@ For the 15-minute calls: `[intraday]` `start`, `end`, `interval_min`, `grace_min
 `sentiment` (0.5). For the chance of target, `[prob]`: `ema_period` (20), `slope_bars`
 (3), `rsi_period` (14), `timeframes` ([5, 15, 60]), `lookback_sessions` (10), `cap` (3.0),
 `room_cap` (3.0), `flow_cap` (3), `min_train_weeks` (8), `min_brier_margin` (0.005),
-`refit_weekday` (5), `show` (true) and `assumed_share` (0.5); `[prob.priors]` (the twelve
+`refit_weekday` (5), `show` (true), `regime_factor` (true) and `assumed_share` (0.5); `[prob.priors]` (the twelve
 assumed weights above) and `[prob.prior_sd]` `wide` (1.0) and `tight` (0.10). The 08:36,
 nightly and Saturday refit slot times are in `config/sessions.toml`; the 15-minute slots are
 `[intraday]`.

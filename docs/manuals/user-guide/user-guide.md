@@ -3542,7 +3542,7 @@ carries it too, worked from the premarket inputs. The top table shows it for the
 the row names; the **15-minute call** and **08:36 call** cards show all four, in a
 **Chance of target** column beside the usual win rate.
 
-- **What goes into it.** Every factor is read for the direction of the call, so a positive
+- **What goes into it.** Every factor except dealer gamma is read for the direction of the call, so a positive
   reading means "agrees with the call": the price reading you already see (the move since
   the open, the side of VWAP, futures, the volatility index, the sector funds, the big ten's
   breadth); the **slope of the 20-bar moving average** and **momentum (RSI)**, each on the
@@ -3550,6 +3550,11 @@ the row names; the **15-minute call** and **08:36 call** cards show all four, in
   **dealer read** (room to the wall, the big names' room, and which side of the gamma flip
   the price is on); **net premium**; **options flow**; **market sentiment**; and, for the
   15-minute calls, the part of the day (morning, midday or afternoon).
+- **Dealer gamma, at midday and in the afternoon.** A 15-minute call in those hours also
+  reads whether the dealers' net gamma is negative or positive, shown in words: *negative:
+  moves run* or *positive: price held*. In a study of past calls the long trades, up or
+  down, won more often on negative gamma at those hours, which fits price travelling
+  further. It says nothing about which way, and it is a gap in win rate, not a profit.
 - **Each factor has a weight, and the weights are learned, not set by hand.** The app
   starts every weight at an **assumed** value (a small push the right way for a factor
   that usually helps) and then lets the stored days move it. A factor with months of
@@ -5021,7 +5026,7 @@ a file on the server — in one place, grouped by what they do:
 | **Symbols & watchlists** | What the gamma collector polls, the BIG10 basket, the Net Prem groups |
 | **Local market data** | Whether the app may reuse market data it has already fetched from Schwab instead of asking again, how old that data may be, and how often watchlist symbols are fetched. See the note below |
 | **Sector map** | Which sector each symbol counts toward for the sector cap |
-| **Opening Scalp** | The symbols it calls and the bars it keeps, strike steps and spread widths, the target, stop and time stop, the volatility multipliers the study tries (a list of numbers), the cut points between low, mid and high agreement, and the scorecard window; for the 15-minute calls, their first and last time (not before 08:45, and the last call's hour must end by 15:00), the gap, how late one may still fire, the flat band, the day's three blocks, the margin an edge must clear, and the confirmation's look-back, margins, cut points, the sources it needs for a word and the weight of each source; for the chance of target, whether it is shown at all, the moving-average and RSI lengths, the bar sizes, each factor's assumed starting weight and how tightly it is held, the weeks of history before the honesty test, the margin the chance must beat the usual rate by for its *beats the usual rate* line to read yes (the chance is shown either way), the share of a weight that must be learned from data before it stops reading *assumed*, and the weekday of the refit. The 08:36 call and 16:20 nightly pass times are under *Market hours & schedules* |
+| **Opening Scalp** | The symbols it calls and the bars it keeps, strike steps and spread widths, the target, stop and time stop, the volatility multipliers the study tries (a list of numbers), the cut points between low, mid and high agreement, and the scorecard window; for the 15-minute calls, their first and last time (not before 08:45, and the last call's hour must end by 15:00), the gap, how late one may still fire, the flat band, the day's three blocks, the margin an edge must clear, and the confirmation's look-back, margins, cut points, the sources it needs for a word and the weight of each source; for the chance of target, whether it is shown at all, whether it reads dealer gamma, the moving-average and RSI lengths, the bar sizes, each factor's assumed starting weight and how tightly it is held, the weeks of history before the honesty test, the margin the chance must beat the usual rate by for its *beats the usual rate* line to read yes (the chance is shown either way), the share of a weight that must be learned from data before it stops reading *assumed*, and the weekday of the refit. The 08:36 call and 16:20 nightly pass times are under *Market hours & schedules* |
 | **Commissions** | Schwab's per-contract rates |
 | **Market read** | Every threshold of the Desk's Market read, the minutes between readings, how long the Desk's buttons glow, and the homepage weather card |
 | **Market news · X feed** | The feeds and their public switches, the Desk's headline count, the watched X accounts and what the public site shows of them |

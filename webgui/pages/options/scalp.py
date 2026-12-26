@@ -294,6 +294,8 @@ def _push_label(name, intraday=False):
         return label
     if name.startswith("block:"):
         return "Time of day"
+    if name.startswith("regime:"):
+        return f"Dealer gamma ({name[len('regime:'):]})"
     kind, _sep, size = name.partition("_")
     if size.isdigit() and kind in ("slope", "rsi"):
         head = "Moving-average slope" if kind == "slope" else "Momentum (RSI)"
@@ -301,26 +303,47 @@ def _push_label(name, intraday=False):
     return _PUSH_LABEL.get(name) or name.replace("_", " ").capitalize()
 
 
+def _regime_reading(value):
+    """The dealer gamma regime in words: it has no direction, so a signed number
+    would read as agreeing with the call or not."""
+    value = _fmt.num(value)
+    if not value:
+        return _fmt.NO_READING
+    return "negative: moves run" if value > 0 else "positive: price held"
+
+
+def _outside_block(name, readings):
+    """Whether a ``regime:`` factor belongs to a part of the day the call is not in."""
+    if not name.startswith("regime:"):
+        return False
+    block = "block:" + name[len("regime:"):]
+    return block in readings and _fmt.num(readings[block]) != 1
+
+
 def push_rows(chance, kind=None):
     """One row per factor of ``chance["pushes"]``, largest push first: its name in
     words, its reading signed by the call (how much it agrees with it), its push in
     percentage points, the days its weight rests on, and ``assumed`` where the
-    weight is still the starting one. PURE. ``[]`` with none."""
+    weight is still the starting one. The dealer gamma row reads in words and is
+    left out for the part of the day the call is not in. PURE. ``[]`` with none."""
     pushes = _as_dict(chance).get("pushes")
     if kind is None:
         kind = "intraday" if _is_intraday(
             [p["factor"] for p in pushes if isinstance(p, dict)
              and isinstance(p.get("factor"), str)] if isinstance(pushes, list) else []
         ) else "morning"
+    pushes = [p for p in (pushes if isinstance(pushes, list) else [])
+              if isinstance(p, dict) and isinstance(p.get("factor"), str) and p["factor"]]
+    readings = {p["factor"]: p.get("reading") for p in pushes}
     pairs = []
-    for push in pushes if isinstance(pushes, list) else []:
-        if not isinstance(push, dict) or not isinstance(push.get("factor"), str) \
-                or not push["factor"]:
+    for push in pushes:
+        if _outside_block(push["factor"], readings):
             continue
         points = _fmt.num(push.get("points"))
         pairs.append((abs(points or 0.0), {
             "id": push["factor"], "factor": _push_label(push["factor"], kind == "intraday"),
-            "reading": _fmt.ratio(push.get("reading")),
+            "reading": (_regime_reading if push["factor"].startswith("regime:")
+                        else _fmt.ratio)(push.get("reading")),
             "points": _fmt.NO_READING if points is None else _points(points) + " pts",
             "days": _days_word(push.get("days")),
             "assumed": "assumed" if push.get("assumed") is True else ""}))

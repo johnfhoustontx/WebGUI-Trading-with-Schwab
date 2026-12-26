@@ -292,3 +292,55 @@ def test_wide_and_tight():
     assert pf.is_wide("rsi_60") and pf.is_wide("block:midday")
     assert not any(pf.is_wide(n) for n in ("room", "breadth_room", "flip_side",
                                            "netprem", "flow", "sentiment"))
+
+
+# ── the dealer gamma regime (design 2026-10-25-scalp-gamma-regime-study, section 4) ──
+def _regime_snap(net_gex, name="$SPX", state="ok", age=1.0):
+    snap = _snap({name: _row(net_gex=net_gex)})
+    snap["sources"] = {"matrix": {"state": state, "age_min": age}}
+    return snap
+
+
+def test_regime_reads_only_the_calls_own_block():
+    # The snapshot names the index "$SPX" and the call "SPX": the same symbol.
+    neg = _regime_snap(-1.0e9)
+    assert pf.regime_factors(neg, "SPX", "13:06") == {"regime:midday": None,
+                                                      "regime:afternoon": 1.0}
+    assert pf.regime_factors(neg, "SPX", "10:51") == {"regime:midday": 1.0,
+                                                      "regime:afternoon": None}
+    assert pf.regime_factors(neg, "SPX", "09:06") == {"regime:midday": None,
+                                                      "regime:afternoon": None}
+    assert pf.regime_factors(_regime_snap(1.0e9), "SPX", "13:06")["regime:afternoon"] == -1.0
+
+
+@pytest.mark.parametrize("snap", [None, _regime_snap(0), _regime_snap(-1e9, state="stale"),
+                                  _regime_snap(-1e9, age=99.0),
+                                  _regime_snap(-1e9, name="SPY")])
+def test_a_regime_that_cannot_be_read_is_a_gap(snap):
+    assert pf.regime_factors(snap, "SPX", "13:06")["regime:afternoon"] is None
+
+
+def test_regime_counts_a_backfilled_reading():
+    snap = _regime_snap(-1e9, state="backfill")
+    assert pf.regime_factors(snap, "SPX", "13:06")["regime:afternoon"] == 1.0
+
+
+def test_regime_is_not_signed_by_direction_and_never_in_the_morning_call():
+    snap = _regime_snap(-1.0e9)
+    up, down = (pf.factors("intraday", "SPX", "13:06", d, {}, {}, snap, 10.0, 500.0)
+                for d in (1, -1))
+    assert up["regime:afternoon"] == down["regime:afternoon"] == 1.0
+    out = pf.factors("morning", "SPX", "08:36", 1, {}, {}, snap, 10.0, 500.0)
+    assert not any(k.startswith("regime:") for k in out)
+
+
+def test_regime_is_wide_and_never_rescaled():
+    assert pf.is_wide("regime:midday") and pf.is_wide("regime:afternoon")
+    assert pf.scaled({"regime:midday": -1.0, "regime:afternoon": None}, {}) == {
+        "regime:midday": -1.0, "regime:afternoon": 0.0}
+
+
+def test_the_switch_leaves_the_regime_out(monkeypatch):
+    monkeypatch.setattr(scalp_config, "prob_regime_factor", lambda: False)
+    out = pf.factors("intraday", "SPX", "13:06", 1, {}, {}, _regime_snap(-1e9), 10.0, 500.0)
+    assert not any(k.startswith("regime:") for k in out)

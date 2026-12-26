@@ -627,3 +627,81 @@ def test_training_row_and_live_chance_agree(db, kind, slot):
     expected, _ = scalp_prob_fit.predict(model, "SPY", trained)
     assert live["by_role"]["long_with"] == pytest.approx(expected, rel=1e-12)
     assert 0.0 < expected < 1.0 and expected != pytest.approx(0.5)
+
+
+# ── the dealer gamma regime (design 2026-10-25-scalp-gamma-regime-study, section 4) ──
+def _regime_rows(days, win_negative, win_positive):
+    """One afternoon row a day for each long trade, the regime alternating by day;
+    the wins are spread evenly so each regime's win rate is exact."""
+    out = []
+    seen = {1.0: 0, -1.0: 0}
+    for i, d in enumerate(trading_days(days)):
+        sign = 1.0 if i % 2 == 0 else -1.0
+        rate = win_negative if sign > 0 else win_positive
+        n = seen[sign]
+        seen[sign] += 1
+        win = int((n + 1) * rate + 1e-9) - int(n * rate + 1e-9)
+        for role in ("long_with", "long_against"):
+            out.append(row(d, {"regime:midday": None, "regime:afternoon": sign}, win,
+                           role=role, kind="intraday", slot="13:06"))
+    return out
+
+
+def test_regime_weight_is_learned_and_keeps_its_sign_for_both_long_trades():
+    rows = _regime_rows(120, 0.7, 0.3)
+    for role in ("long_with", "long_against"):
+        model = scalp_prob_fit.fit(rows, role, "intraday", priors(), prior_sd())
+        assert model.weights["regime:afternoon"] > 0.4
+        assert model.data_share["regime:afternoon"] > 0.5
+        assert model.weights["regime:midday"] == pytest.approx(0.0, abs=1e-9)
+
+
+def test_regime_check_scores_the_same_rows_without_the_factor():
+    rows = _regime_rows(120, 0.7, 0.3)
+    scored = scalp_prob_fit.walk_forward(rows, "long_with", "intraday", priors(), prior_sd())
+    got = scalp_prob_fit.regime_check(rows, "long_with", priors(), prior_sd(),
+                                      scored["brier"])
+    assert got["with"] == scored["brier"] < got["without"]
+    assert "regime:afternoon" in rows[0].factors          # the caller's rows are untouched
+
+
+def test_regime_check_with_no_scored_week_has_no_score():
+    rows = _regime_rows(5, 0.7, 0.3)
+    assert scalp_prob_fit.regime_check(rows, "long_with", priors(), prior_sd(), None) == {
+        "with": None, "without": None}
+
+
+def _fake_refit(monkeypatch, tmp_path, check):
+    rows = _regime_rows(5, 0.7, 0.3)
+    monkeypatch.setattr(scalp_prob_fit, "training_rows",
+                        lambda kind, db_path=None: rows if kind == "intraday" else [])
+    monkeypatch.setattr(scalp_prob_fit, "regime_check", check)
+    return scalp_prob_fit.refit(db_path=tmp_path / "s.db")
+
+
+def test_refit_checks_the_two_long_intraday_trades_only(monkeypatch, tmp_path):
+    asked = []
+
+    def check(rows, role, priors, prior_sd, with_brier):
+        asked.append(role)
+        return {"with": 0.24, "without": 0.25}
+    assert _fake_refit(monkeypatch, tmp_path, check)["version"] == 1
+    assert asked == ["long_with", "long_against"]
+
+
+def test_refit_skips_the_check_when_the_factor_is_off(monkeypatch, tmp_path):
+    asked = []
+    monkeypatch.setattr(scalp_config, "prob_regime_factor", lambda: False)
+    out = _fake_refit(monkeypatch, tmp_path, lambda *a: asked.append(a))
+    assert out["version"] == 1 and asked == []
+
+
+def test_a_failed_regime_check_never_stops_the_refit(monkeypatch, tmp_path):
+    counted = []
+    monkeypatch.setattr(_degrade, "degraded",
+                        lambda area, **kw: counted.append((area, kw.get("detail"))))
+
+    def check(*a):
+        raise RuntimeError("no")
+    assert _fake_refit(monkeypatch, tmp_path, check)["version"] == 1
+    assert counted == [("options.scalp_prob", "regime_check")] * 2

@@ -4565,6 +4565,10 @@ symbol in Today's calls. It does not replace the bucket study, its **Measured ed
   price is on.
 - *Net premium*, *options flow* and *market sentiment*, as the confirmation reads them.
 - *Time of day*, on the 15-minute calls only: morning, midday or afternoon.
+- *Dealer gamma*, on the midday and afternoon calls only: whether the dealers' net gamma is
+  negative or positive. It is the one factor that does not depend on the call's direction.
+  In a study of past calls the long trades, up or down, won more often on negative gamma at
+  those hours, which fits price travelling further. That is a gap in win rate, not a profit.
 
 The 15-minute and hourly bars are built from the 5-minute bars of the regular session,
 only complete bars count, and the averages run on across previous sessions, so an
@@ -4573,12 +4577,12 @@ hourly reading at 08:51 is mostly yesterday's, as it would be on an hourly chart
 **Weights, assumed and learned.** Each factor's weight starts at an **assumed** value
 (config `[prob.priors]`: for a trade with the move, +0.15 for the 5-minute slope, 0.10
 15-minute, 0.05 hourly; RSI 0.10, 0.07, 0.04; room to the wall 0.15; the big ten's room
-0.05; net premium 0.10; flow 0.10; sentiment 0.05; the price inputs, the flip and time of
-day 0). A trade *against* the move uses the same numbers with the sign reversed. They are
+0.05; net premium 0.10; flow 0.10; sentiment 0.05; the price inputs, the flip, time of
+day and dealer gamma 0). A trade *against* the move uses the same numbers with the sign reversed. They are
 guesses, written down so that a factor with no history has a defined weight. A weekly
 **refit** then lets the stored days move each one: a factor with about 180 days (price,
-slope, momentum, time of day) is held loosely and follows its data; one with a few
-(dealer, net premium, flow, sentiment) is held tightly and stays near its assumption until
+slope, momentum, time of day), and dealer gamma, is held loosely and follows its data; one with a few
+(dealer read, net premium, flow, sentiment) is held tightly and stays near its assumption until
 its own days build up. **What moved the chance** shows the days each weight rests on and
 marks **assumed** where its weight still rests mostly on the starting assumption (less
 than half of it learned from data), however many days it has: a tightly held factor

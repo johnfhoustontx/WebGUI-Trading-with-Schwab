@@ -226,6 +226,11 @@ min_brier_margin = 0.005
 refit_weekday = 5
 # Show the fitted chance on the page.
 show = true
+# Whether the 15-minute calls' chance reads the dealers' net gamma (negative or
+# positive) at midday and in the afternoon, the two blocks where the declared study
+# passed (docs/reference/scalp-regime-study.md). Off stops its push on new calls
+# after a restart; the next refit drops its weight.
+regime_factor = true
 # A factor's weight is shown as "assumed" while less than this share of it was
 # learned from data (the data's share of the weight's posterior precision;
 # the rest is the starting assumption). Strictly between 0 and 1.

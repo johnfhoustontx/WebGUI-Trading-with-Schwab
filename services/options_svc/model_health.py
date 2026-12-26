@@ -255,12 +255,32 @@ def signal_rows(raw):
 
 
 # ── drift ───────────────────────────────────────────────────────────────────
+def _sessions_of(name, by_day, recent_days):
+    """``({session: [values]}, reference sessions)`` of the input ``name``, over the
+    sessions that had it. A call that carried other inputs but not this one was made
+    by a model without it, which is not a reading that went missing, so it is left
+    out. A session whose calls carried nothing at all counts as missing from the
+    input's first session on. ``None`` when a recent session did not have it."""
+    carried = {day for day, calls in by_day.items() if any(name in r for r in calls)}
+    if not carried:
+        return None
+    first = min(carried)
+    had = {day for day, calls in by_day.items()
+           if day in carried or (day > first and not any(calls))}
+    if not recent_days <= had:
+        return None
+    return ({day: [r.get(name) for r in by_day[day] if name in r or not r]
+             for day in had}, len(had - recent_days))
+
+
 def drift(inputs):
     """``(status, flagged)``: the worst band across inputs (``steady``,
     ``moved``, ``shifted``) or ``too_little_history``, and the moved and shifted
     inputs, worst first. The recent window is the last ``recent_sessions``
-    sessions; the reference is every session before it. An input no reference
-    session carried is not judged. An input is flagged only when its index
+    sessions; the reference is every session before it. An input is judged only over
+    the sessions whose model had it (``_sessions_of``): one a refit added is not
+    judged until it has ``min_reference_sessions`` of its own before the recent
+    window, and one a refit dropped is not judged. An input is flagged only when its index
     reaches ``psi_moved`` AND a shuffle of whole sessions moved that far in
     fewer than ``drift_p`` of the draws: with a handful of recent sessions the
     index alone is mostly sampling noise."""
@@ -273,11 +293,14 @@ def drift(inputs):
     moved, shifted = cfg.psi_moved(), cfg.psi_shifted()
     n_perm, p_max = cfg.drift_permutations(), cfg.drift_p()
     flagged = []
+    by_day = defaultdict(list)
+    for day, r in inputs:
+        by_day[day].append(r)
     for name in names:
-        by_session = defaultdict(list)
-        for day, r in inputs:
-            by_session[day].append(r.get(name))
-        out = metrics.psi_by_session(dict(by_session), recent_n, n_perm=n_perm, seed=0)
+        had = _sessions_of(name, by_day, recent_days)
+        if had is None or had[1] < min_ref:
+            continue
+        out = metrics.psi_by_session(had[0], recent_n, n_perm=n_perm, seed=0)
         if out is None:
             continue
         value = out["psi"]

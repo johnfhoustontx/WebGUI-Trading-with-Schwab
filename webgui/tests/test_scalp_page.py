@@ -1618,7 +1618,7 @@ def test_no_factor_label_is_a_raw_key_for_either_call_kind():
     factors = [f"price:{k}" for _kind, k in cases] + [
         "room", "breadth_room", "flip_side", "netprem", "flow", "sentiment",
         "slope_5", "slope_15", "slope_60", "rsi_5", "rsi_15", "rsi_60",
-        "block:midday", "block:afternoon"]
+        "block:midday", "block:afternoon", "regime:midday", "regime:afternoon"]
     for kind, key in cases:
         label = _label_of(f"price:{key}", kind)
         assert label != key and "_" not in label and ":" not in label, (kind, key, label)
@@ -1628,6 +1628,19 @@ def test_no_factor_label_is_a_raw_key_for_either_call_kind():
             assert label != factor and "_" not in label and ":" not in label, (factor, label)
     # a key nobody has labelled still reads as words, not as the key
     assert _label_of("price:brand_new_input", "intraday") == "Brand new input"
+
+
+def test_the_regime_row_reads_in_words_and_only_for_its_block():
+    def rows(reading, afternoon=1.0):
+        return {r["factor"]: r for r in scalp.push_rows(_chance(pushes=[
+            _push("block:midday", 0.0, 0.0), _push("block:afternoon", afternoon, 0.4),
+            _push("regime:midday", None, 0.0), _push("regime:afternoon", reading, 2.5)]))}
+    assert rows(1.0)["Dealer gamma (afternoon)"]["reading"] == "negative: moves run"
+    assert rows(-1.0)["Dealer gamma (afternoon)"]["reading"] == "positive: price held"
+    assert rows(None)["Dealer gamma (afternoon)"]["reading"] == scalp._fmt.NO_READING
+    assert "Dealer gamma (midday)" not in rows(1.0)
+    # a morning call is in neither block, so it lists neither row
+    assert not any(f.startswith("Dealer gamma") for f in rows(None, afternoon=0.0))
 
 
 def test_the_call_kind_is_inferred_from_its_own_factors():

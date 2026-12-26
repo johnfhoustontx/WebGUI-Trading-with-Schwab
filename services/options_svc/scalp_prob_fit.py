@@ -35,6 +35,11 @@ The rules, each one fixed before any weight was read:
   source under the tight prior can be read on many days and still be mostly
   its assumption; the page marks it so (``scalp_prob``, ``[prob]
   assumed_share``).
+* **The dealer gamma regime is checked, not gated.** After the models are stored,
+  ``regime_check`` scores the two long 15-minute trades again without the
+  ``regime:`` factors and logs both Brier scores, for the record only: its size of
+  effect is smaller than this score can resolve
+  (docs/plans/2026-12-26-scalp-regime-factor-plan.md).
 * **What is stored is finite.** The store refuses NaN; a fit that does not end
   finite raises, and ``refit`` then stores nothing.
 
@@ -56,7 +61,7 @@ import logging
 import threading
 import time
 from collections import defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from zoneinfo import ZoneInfo
 
 import numpy as np
@@ -69,6 +74,7 @@ from services import _degrade
 from services.options_svc import (
     scalp_inputs, scalp_intraday_inputs, scalp_prob_features, scalp_sim, scalp_store,
     scalp_study, scalp_trend)
+from services.options_svc import scalp_regime_study as _regime
 from services.options_svc.scalp_fetch import ct
 
 log = logging.getLogger("options_svc.scalp_prob_fit")
@@ -346,6 +352,18 @@ def walk_forward(rows, role, kind, priors, prior_sd) -> dict:
             "calibration": metrics.reliability(p, y, w)}
 
 
+def regime_check(rows, role, priors, prior_sd, with_brier) -> dict:
+    """The 15-minute ``role`` model's walk-forward Brier ``{"with", "without"}`` the
+    dealer gamma regime: ``with_brier`` is the score already measured, "without" is
+    the same rows scored with their ``regime:`` factors left out. The rows given are
+    not changed. ``None`` where there is no scored week."""
+    plain = [replace(r, factors={n: v for n, v in r.factors.items()
+                                 if not n.startswith("regime:")})
+             for r in rows if r.role == role]
+    return {"with": with_brier,
+            "without": walk_forward(plain, role, "intraday", priors, prior_sd)["brier"]}
+
+
 # ── the refit ────────────────────────────────────────────────────────────────
 def _ct_now(now) -> _dt.datetime:
     if not isinstance(now, _dt.datetime):
@@ -367,6 +385,19 @@ def _body(rows, role, kind, priors, prior_sd) -> dict:
             "priors": {n: sign * float(priors.get(n, 0.0)) for n in sorted(names)},
             "prior_sd": {k: float(v) for k, v in prior_sd.items()},
             "walk_forward": walk_forward(role_rows, role, kind, priors, prior_sd)}
+
+
+def _log_regime_check(rows, models, priors, prior_sd) -> None:
+    """Log ``regime_check`` for the two long 15-minute trades, the ones the study
+    passed on. A failure is counted and never reaches the refit."""
+    for role in _regime.LONG_ROLES:
+        try:
+            got = regime_check(rows, role, priors, prior_sd,
+                               models[("intraday", role)]["walk_forward"]["brier"])
+            log.info("scalp prob regime factor %s: Brier %s with it, %s without",
+                     role, got["with"], got["without"])
+        except Exception:
+            _degrade.degraded("options.scalp_prob", detail="regime_check")
 
 
 def refit(db_path=None, now=None) -> dict:
@@ -398,6 +429,9 @@ def refit(db_path=None, now=None) -> dict:
             _degrade.degraded("options.scalp_prob", detail="refit")
             return {"version": None, "rows": counts,
                     "seconds": round(time.monotonic() - started, 2)}
+        if scalp_config.prob_regime_factor():
+            # ``rows`` is the last kind's, the 15-minute calls'
+            _log_regime_check(rows, models, priors, prior_sd)
     out = {"version": version, "rows": counts,
            "seconds": round(time.monotonic() - started, 2)}
     log.info("scalp prob refit stored: %s", out)
@@ -405,4 +439,4 @@ def refit(db_path=None, now=None) -> dict:
 
 
 __all__ = ["Row", "Model", "KINDS", "training_rows", "fit", "predict", "walk_forward",
-           "refit"]
+           "regime_check", "refit"]

@@ -917,8 +917,9 @@ queue's slow lane; nothing that changes a paper book may be put there.
   original tables, which prod holds. The bucket study's rates stay price only.
   The page's **chance of target** ([design](docs/plans/2026-10-22-scalp-weighted-probability-design.md))
   is a separate fitted weighted model: price, moving-average slope and RSI on
-  5-minute / 15-minute / hourly bars, dealer read, net premium, flow and
-  sentiment, with assumed priors, refitted every Saturday (`scalp_prob_fit`),
+  5-minute / 15-minute / hourly bars, dealer read, net premium, flow,
+  sentiment and, at midday and in the afternoon only, the sign of net dealer
+  gamma (never signed by the call's direction), with assumed priors, refitted every Saturday (`scalp_prob_fit`),
   frozen with each call. No factor is read at or after the entry, and a gap
   scales to 0, never to disagreement. The confirmation word is still recorded
   (`intraday_readings`) but no longer shown. A recorded `intraday_readings` row is

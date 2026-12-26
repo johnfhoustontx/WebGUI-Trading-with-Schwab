@@ -1313,6 +1313,11 @@ assumption on purpose until their history grows, so they can stay assumed even a
 many days: their push is the starting guess, not something measured. A factor with no reading yet (no wall because Schwab sent no
 Greeks, a missing bar) pushes nothing; it is never counted against the call.
 
+**Dealer gamma** is in that list for midday and afternoon 15-minute calls only. It
+reads *negative: moves run* or *positive: price held*. In a study of past
+calls the long trades, up or down, won more often on negative gamma at those hours,
+which fits price travelling further. It says nothing about direction, and it is a gap in win rate, not a profit.
+
 **Context: headlines, flow alerts and the report** is shown for context only. The
 list of flow alerts is not itself fed into anything: the chance reads its own count of
 bullish and bearish flow in the window before the call. The headlines and the report

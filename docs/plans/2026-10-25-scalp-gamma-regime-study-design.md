@@ -1,6 +1,6 @@
 # Opening Scalp: a declared net-gamma regime study — design
 
-**Date:** 2026-10-25 · **Status:** draft for the operator's approval
+**Date:** 2026-10-25 · **Status:** study read 2026-12-26 (afternoon and midday pass); section 4 built 2026-12-26 ([plan](2026-12-26-scalp-regime-factor-plan.md))
 **Builds on:** [the 15-minute calls](2026-10-20-scalp-intraday-calls-design.md) and
 their [first verdict](../reference/scalp-intraday-study.md),
 [the weighted chance](2026-10-22-scalp-weighted-probability-design.md), and the gravity

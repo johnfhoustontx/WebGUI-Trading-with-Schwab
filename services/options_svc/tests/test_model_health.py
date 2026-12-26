@@ -323,6 +323,55 @@ def test_drift_ignores_an_input_the_reference_never_had(monkeypatch):
     assert status == "steady" and flagged == []
 
 
+def _factor_inputs(n_days, carried):
+    """Three calls a day; ``new`` alternates 1 / -1 / gap and is a key only on the
+    days ``carried(i)`` says the model had it."""
+    out = []
+    for i, d in enumerate(trading_days(n_days)):
+        for k in range(3):
+            r = {"x": float(k)}
+            if carried(i):
+                r["new"] = (1.0, -1.0, None)[k]
+            out.append((d, r))
+    return out
+
+
+def test_drift_does_not_read_a_factor_added_by_a_refit_as_missing(monkeypatch):
+    monkeypatch.setattr(model_health_config, "recent_sessions", lambda: 5)
+    monkeypatch.setattr(model_health_config, "min_reference_sessions", lambda: 10)
+    for since in (3, 6, 8, 12, 15, 20):
+        inputs = _factor_inputs(40 + since, lambda i: i >= 40)
+        assert mh.drift(inputs) == ("steady", []), since
+
+
+def test_drift_does_not_read_a_factor_dropped_by_a_refit_as_missing(monkeypatch):
+    monkeypatch.setattr(model_health_config, "recent_sessions", lambda: 5)
+    monkeypatch.setattr(model_health_config, "min_reference_sessions", lambda: 10)
+    for since in (1, 3, 5, 9):
+        inputs = _factor_inputs(40 + since, lambda i: i < 40)
+        assert mh.drift(inputs) == ("steady", []), since
+
+
+def test_drift_judges_an_added_factor_once_it_has_its_own_history(monkeypatch):
+    monkeypatch.setattr(model_health_config, "recent_sessions", lambda: 5)
+    monkeypatch.setattr(model_health_config, "min_reference_sessions", lambda: 10)
+    inputs = _factor_inputs(60, lambda i: i >= 40)
+    last = set(trading_days(60)[-5:])
+    inputs = [(d, dict(r, new=None) if d in last else r) for d, r in inputs]
+    status, flagged = mh.drift(inputs)
+    assert status == "shifted" and [f["input"] for f in flagged] == ["new"]
+
+
+def test_drift_still_flags_sessions_whose_calls_carried_nothing(monkeypatch):
+    # The chance failed outright: no model dropped the inputs, they stopped arriving.
+    monkeypatch.setattr(model_health_config, "recent_sessions", lambda: 5)
+    monkeypatch.setattr(model_health_config, "min_reference_sessions", lambda: 10)
+    inputs = [(d, r if i < 40 * 3 else {})
+              for i, (d, r) in enumerate(_factor_inputs(45, lambda i: True))]
+    status, flagged = mh.drift(inputs)
+    assert status == "shifted" and {f["input"] for f in flagged} == {"x", "new"}
+
+
 def test_drift_lists_worst_first(monkeypatch):
     import random
     monkeypatch.setattr(model_health_config, "recent_sessions", lambda: 3)

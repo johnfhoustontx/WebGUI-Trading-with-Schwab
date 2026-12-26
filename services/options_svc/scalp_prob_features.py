@@ -20,6 +20,12 @@ Rules:
 * **The dealer read reuses ``scalp_confirm``'s own helpers** (``_wall_view``,
   ``_room``, ``_STATE_SENSE``): the chance reads a wall exactly as the confirmation
   does. The snapshot's symbols are matched with ``$`` and case ignored.
+* **The dealer gamma regime has no direction** (design
+  2026-10-25-scalp-gamma-regime-study, section 4). It is the one source factor NOT
+  signed by ``d``: the study's long trades won more often on negative net gamma
+  whichever way the call pointed. It is
+  read by ``scalp_regime_study.regime_of``, the study's own gap rule, and only in
+  the two blocks where the study passed.
 * Pure functions of what they are given: no bus, no store, no import from
   ``compute``.
 """
@@ -30,6 +36,7 @@ from shared import symbols as _symbols
 from shared.numeric import finite as _finite
 
 from services.options_svc import scalp_confirm as _confirm
+from services.options_svc import scalp_regime_study as _regime
 
 #: A trade's sign against the call's own direction: the trades against the move
 #: negate the priors of the trades with it (design section 5).
@@ -37,11 +44,16 @@ ROLE_SIGN = {"long_with": 1, "credit_with": 1, "long_against": -1, "credit_again
 
 #: Factor-name prefixes whose prior is WIDE (they have ~180 days of history);
 #: everything else has the tight prior.
-WIDE = frozenset({"price:", "slope_", "rsi_", "block:"})
+WIDE = frozenset({"price:", "slope_", "rsi_", "block:", "regime:"})
+
+#: The blocks of the 15-minute calls whose chance reads the dealer gamma regime:
+#: the ones where the declared study passed (docs/reference/scalp-regime-study.md).
+REGIME_BLOCKS = ("midday", "afternoon")
 
 #: Never rescaled: already -1 / 0 / +1 (or the flow count over its cap), or an
 #: indicator.
-DISCRETE = frozenset({"flip_side", "sentiment", "flow", "block:midday", "block:afternoon"})
+DISCRETE = frozenset({"flip_side", "sentiment", "flow", "block:midday", "block:afternoon",
+                      *(f"regime:{block}" for block in REGIME_BLOCKS)})
 
 #: Inputs measured as a position in a range, 0..1: centred to -1..+1 and signed.
 _POSITIONS = ("fut_range_pos", "open_close_loc")
@@ -183,13 +195,27 @@ def source_factors(snapshot, symbol, d, win_points, entry_spot) -> dict:
     return {name: out[name] for name in _SOURCE_NAMES}
 
 
+def regime_factors(snapshot, symbol, slot) -> dict:
+    """``regime:<block>`` for each of ``REGIME_BLOCKS``: +1 when the symbol's net
+    gamma was negative at the call, -1 when positive, never signed by the call's
+    direction. ``None`` for the block ``slot`` is not in, and for a gap. A
+    backfilled snapshot counts: the fit's history before the live record is one."""
+    block = scalp_config.intraday_block(slot)
+    value = None
+    if block in REGIME_BLOCKS:
+        regime = _regime.regime_of(snapshot, symbol, allow_backfill=True)
+        value = {_regime.NEGATIVE: 1.0, _regime.POSITIVE: -1.0}.get(regime)
+    return {f"regime:{b}": value if b == block else None for b in REGIME_BLOCKS}
+
+
 # --- the union --------------------------------------------------------------------
 
 def factors(kind, symbol, slot, d, inputs, trend, snapshot, win_points, entry_spot) -> dict:
     """Every factor of one call, signed by ``d``. ``kind`` is ``"morning"`` (the
     08:36 call, which has no time-of-day block) or ``"intraday"`` (the
     15-minute calls, which add the ``block:midday`` and ``block:afternoon``
-    indicators of ``slot``'s block; morning is the baseline, both 0)."""
+    indicators of ``slot``'s block; morning is the baseline, both 0; and, while
+    ``prob_regime_factor()`` is on, ``regime_factors``, which has no sign)."""
     out = price_factors(inputs, d)
     out.update(trend_signed(trend, d))
     out.update(source_factors(snapshot, symbol, d, win_points, entry_spot))
@@ -197,6 +223,8 @@ def factors(kind, symbol, slot, d, inputs, trend, snapshot, win_points, entry_sp
         block = scalp_config.intraday_block(slot)
         out["block:midday"] = 1.0 if block == "midday" else 0.0
         out["block:afternoon"] = 1.0 if block == "afternoon" else 0.0
+        if scalp_config.prob_regime_factor():
+            out.update(regime_factors(snapshot, symbol, slot))
     return out
 
 

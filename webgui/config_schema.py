@@ -1560,6 +1560,11 @@ _SCALP = ConfigFile(
                 "history its weight is the assumed one below.", (
             Field("prob.show", "Show the chance",
                   "Show the fitted chance beside each call.", kind="bool"),
+            Field("prob.regime_factor", "Use the dealer gamma regime",
+                  "Whether the 15-minute calls' chance reads negative or positive "
+                  "dealer gamma, at midday and in the afternoon. Turning it on "
+                  "takes effect at the next weekly refit; turning it off stops "
+                  "its push once the service restarts.", kind="bool"),
             Field("prob.ema_period", "Moving average bars",
                   "Bars in the moving average whose slope is a factor.",
                   kind="int", min=2, max=200, step=1),

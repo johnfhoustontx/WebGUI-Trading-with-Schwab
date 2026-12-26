@@ -716,7 +716,9 @@ each role's own `chance` is that role's figure, copied from `by_role`):
   pushes      [{factor, reading, points, days, assumed}] for the long_with trade, largest
               |points| first: the factor's key (price:<input>, slope_5|15|60, rsi_5|15|60,
               room, breadth_room, flip_side, netprem, flow, sentiment, block:midday,
-              block:afternoon), its raw reading signed for the call (null for a gap),
+              block:afternoon, regime:midday, regime:afternoon), its raw reading signed
+              for the call (null for a gap; regime:<block> is never signed: +1 negative
+              dealer gamma, -1 positive, null outside its block),
               its push in percentage points of chance, the distinct days its weight rests
               on (for display), and true while the model's data_share for that factor
               is under [prob] assumed_share (0.5): its weight still rests mostly on the

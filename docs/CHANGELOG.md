@@ -4,7 +4,26 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-26 (**The gamma regime study, read once: afternoon and midday pass, morning fails.**)
+**Last updated:** 2026-12-26 (**The scalp's chance of target reads dealer gamma at midday and in the afternoon.**)
+
+- **What.** Two new factors in the 15-minute calls' fitted chance, `regime:midday` and
+  `regime:afternoon`: +1 on negative net dealer gamma, -1 on positive, the same for an up
+  and a down call. Learned from a starting weight of 0; none for a morning or 08:36 call.
+- **Why.** The declared regime study passed in those two blocks. Measured first on 39 unseen
+  weeks: no gain or loss in accuracy large enough to see, and the check could not have shown
+  one. The long trade's chance moves by about 3 points, 5 at most.
+- **On screen.** One row under **What moved the chance**, "Dealer gamma (afternoon)", reading
+  "negative: moves run" or "positive: price held".
+- **When.** Nothing changes until the first refit after it ships (Saturday 08:00 CT, or the
+  `scalp_prob_refit` command). `[prob] regime_factor` in `config/scalp.toml` turns it off.
+- **Model Health.** The input check no longer reads a factor that a refit added or dropped as
+  a reading that went missing; it is judged once it has enough sessions of its own.
+- **Record.** Each refit logs the two long trades' Brier score with and without it.
+- **Plan.** `docs/plans/2026-12-26-scalp-regime-factor-plan.md`.
+
+---
+
+**Prior —** 2026-12-26 (**The gamma regime study, read once: afternoon and midday pass, morning fails.**)
 
 - **Result.** Over the 40 declared sessions (2026-10-21 to 2026-12-17) the 15-minute calls'
   long options reached their target more often on negative dealer gamma: +7.01 points in the

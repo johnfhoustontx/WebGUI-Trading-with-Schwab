@@ -230,3 +230,36 @@ def test_an_entry_with_no_roles_still_gets_its_chance():
     out = scalp_prob.chance("morning", "SPY", e, None, DAY, models=models(),
                             trend_cache={})
     assert out["by_role"]["long_with"] == pytest.approx(sigmoid(0.8))
+
+
+# ── the dealer gamma regime ──────────────────────────────────────────────────
+def _regime_snapshot(net_gex=-1.0e9):
+    return {"matrix": {"SPY": {"spot": 500.0, "call_wall": None, "put_wall": None,
+                               "flip": None, "net_gex": net_gex, "walls_untrusted": False}},
+            "netprem": {}, "sentiment": None, "flow": None,
+            "sources": {"matrix": {"state": "ok", "age_min": 1.0}}}
+
+
+def _afternoon():
+    return dict(entry(kind="intraday"), slot="13:06")
+
+
+def test_a_model_from_before_the_regime_reads_the_same_with_and_without_it(tmp_path):
+    m = models("intraday")
+    plain = call(tmp_path, kind="intraday", e=_afternoon(), m=m)
+    read = call(tmp_path, kind="intraday", e=_afternoon(), m=m, snapshot=_regime_snapshot())
+    assert plain["by_role"]["long_with"] is not None
+    assert read["by_role"] == plain["by_role"]
+    assert not any(p["factor"].startswith("regime:") for p in read["pushes"])
+
+
+def test_the_regime_moves_the_chance_and_the_switch_stops_it(tmp_path, monkeypatch):
+    w = body({"price:gap_pct": 0.8, "regime:afternoon": 0.3})
+    m = models("intraday", long_with=w, long_against=w)
+    on = call(tmp_path, kind="intraday", e=_afternoon(), m=m, snapshot=_regime_snapshot())
+    assert on["by_role"]["long_with"] == pytest.approx(sigmoid(0.8 + 0.3))
+    monkeypatch.setattr(scalp_prob.scalp_config, "prob_regime_factor", lambda: False)
+    off = call(tmp_path, kind="intraday", e=_afternoon(), m=m, snapshot=_regime_snapshot())
+    assert off["by_role"]["long_with"] == pytest.approx(sigmoid(0.8))
+    by = {p["factor"]: p for p in off["pushes"]}
+    assert by["regime:afternoon"]["points"] == 0.0

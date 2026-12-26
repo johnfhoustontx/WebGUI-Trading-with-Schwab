@@ -78,7 +78,7 @@ DEFAULTS = {
                    "netprem": 0.10, "flow": 0.10, "sentiment": 0.05},
         "prior_sd": {"wide": 1.0, "tight": 0.10},
         "min_train_weeks": 8, "min_brier_margin": 0.005, "refit_weekday": 5,
-        "show": True, "assumed_share": 0.5,
+        "show": True, "regime_factor": True, "assumed_share": 0.5,
     },
     # The declared net-gamma regime study (design 2026-10-25-scalp-gamma-regime-study).
     "regime": {
@@ -651,6 +651,13 @@ def prob_show() -> bool:
     counts: anything else reads as the default (shown)."""
     raw = _section("prob").get("show")
     return raw if isinstance(raw, bool) else DEFAULTS["prob"]["show"]
+
+
+def prob_regime_factor() -> bool:
+    """Whether the 15-minute calls' chance reads the dealer gamma regime. Only a
+    real ``true`` / ``false`` counts: anything else reads as the default (on)."""
+    raw = _section("prob").get("regime_factor")
+    return raw if isinstance(raw, bool) else DEFAULTS["prob"]["regime_factor"]
 
 
 def prob_assumed_share() -> float:

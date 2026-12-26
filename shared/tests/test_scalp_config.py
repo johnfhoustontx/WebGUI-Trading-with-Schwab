@@ -661,6 +661,19 @@ def test_good_prob_values_are_read(monkeypatch):
             sc.prob_assumed_share()) == (9, 4, 7, 3, 2.0, 1.5, 2, 12, 0.0, 6, False, 0.75)
 
 
+def test_prob_regime_factor_is_a_real_true_or_false(monkeypatch, tmp_path):
+    _point_at(monkeypatch, tmp_path)                    # no file at all
+    assert sc.prob_regime_factor() is True
+    for raw, want in ((False, False), (True, True), ("no", True), (0, True)):
+        monkeypatch.setattr(sc, "load", lambda raw=raw: {"prob": {"regime_factor": raw}})
+        assert sc.prob_regime_factor() is want, raw
+
+
+def test_the_shipped_file_has_the_regime_factor_switch():
+    sc.reset_cache()
+    assert sc.load()["prob"]["regime_factor"] is True
+
+
 def test_prob_assumed_share_is_strictly_between_zero_and_one(monkeypatch):
     for bad in (0, 1, 1.5, -0.1, True, "0.5", float("nan"), None):
         monkeypatch.setattr(sc, "load", lambda bad=bad: {"prob": {"assumed_share": bad}})
