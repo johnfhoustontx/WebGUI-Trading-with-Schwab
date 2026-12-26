@@ -16,9 +16,11 @@ days) over the same rows, each day counting once:
 * ``signals_<scanner_type>``: the captured signals' delta-implied win rate
   (``1 - |entry delta|``) against whether the signal closed with R above 0.
 
-Beside them, three shadow scores against their own baselines: ``range``
+Beside them, four shadow scores against their own baselines: ``range``
 (``range_forecast``), ``exit`` (``exit_chance``: an open capture's chance of
-still reaching its target, against the distance it has travelled) and
+still reaching its target, against the distance it has travelled), ``entry``
+(``entry_chance``: a signal's or an idea's chance at entry of reaching its profit
+line first, against the usual rate and against the entry score alone) and
 ``alerts`` (``alert_quality``: how often each flow alert type was followed by a
 wider range than usual, against the same symbol's other times that day).
 
@@ -40,7 +42,7 @@ from shared.ml import baselines, metrics
 from shared.numeric import finite
 
 from services import _degrade
-from services.options_svc import (alert_quality, exit_chance, range_forecast, range_live,
+from services.options_svc import (alert_quality, entry_chance, exit_chance, range_forecast, range_live,
                                   scalp_store, scalp_study)
 
 log = logging.getLogger("options_svc.model_health")
@@ -378,10 +380,41 @@ def exit_entries(signals_db=None):
     return out
 
 
+def entry_entries(signals_db=None):
+    """The entry chance's rows for the page: ``None`` when it is switched off or
+    failed (counted as ``options.entry_chance``), else one dict per population
+    with a verdict against each of its two baselines and its drift."""
+    if not cfg.entry_enabled():
+        return None
+    try:
+        raw = entry_chance.evaluate(signals_db)
+    except Exception:
+        _degrade.degraded("options.entry_chance", detail="evaluate")
+        return None
+    min_days = cfg.entry_min_days()
+
+    def word(e, diff):
+        # A population is only listed when it has labelled trades, so none
+        # scored yet is too little history before them, never "no results".
+        said = verdict(e["days"], min_days, diff)
+        return "too_few_days" if said == "no_data" else said
+
+    out = []
+    for e in raw:
+        status, flagged = drift(e.pop("inputs"))
+        out.append({**e, "min_days": min_days,
+                    "verdict_usual": word(e, e["diff_usual"]),
+                    "verdict_score": word(e, e["diff_score"]),
+                    "drift_status": status, "drift": flagged})
+    return out
+
+
 #: The page's words for each alert type (mirrored on the Model Health page).
 ALERT_WORDS = {"uoa": "Unusual activity", "big_delta": "Big delta",
                "hiro_surge": "HIRO surge", "hiro_flip": "HIRO flip",
                "crossover": "Premium crossover", "gamma_flip": "Gamma flip"}
+#: A population the scanner types do not name (mirrored on the page).
+ENTRY_WORDS = {entry_chance.IDEAS: "Trade ideas"}
 DROP_WORDS = {"horizon": "too late in the session", "history": "too early in the record",
               "price": "with no price", "base": "with no other time that day"}
 
@@ -439,10 +472,12 @@ def build(scalp_db=None, signals_db=None, log_db=None, archive_db=None) -> dict:
     last += [e.pop("last_day", None) for e in ranges or ()]
     exits = exit_entries(signals_db)
     last += [e.pop("last_day", None) for e in exits or ()]
+    entries = entry_entries(signals_db)
+    last += [e.pop("last_day", None) for e in entries or ()]
     alerts = alert_entries(log_db, archive_db)
     last += [e.pop("last_day", None) for e in alerts or ()]
     return {"data_date": max((d for d in last if d), default=None), "models": models,
-            "range": ranges, "exit": exits, "alerts": alerts}
+            "range": ranges, "exit": exits, "entry": entries, "alerts": alerts}
 
 
 # ── the report file ─────────────────────────────────────────────────────────
@@ -533,11 +568,11 @@ def report_markdown(payload) -> str:
     if exits:
         short = {k: v.replace(" the usual rate", "") for k, v in WORDS.items()}
         lines += ["", "## Exit chance (shadow)", "",
-                  "At each mark of a closed captured credit signal, before it first "
-                  "reached its profit target, the chance it still would before its own "
-                  "exits ended it, against the rate by how far it had already travelled. "
-                  "A negative difference means the model was closer. The labels follow "
-                  "the exit rules running at the time. Nothing uses it.", "",
+                  "At each mark of a closed captured credit signal, the chance it still "
+                  "reaches its profit line before its loss line, against the rate by "
+                  "how far it had already travelled. Every trade is judged by one fixed "
+                  "rule ([replay] in config/model_health.toml). A negative difference "
+                  "means the model was closer. Nothing uses it.", "",
                   "| Type | Verdict vs distance | Brier | Distance | Difference (95%) "
                   "| Rows | Trades | Days | Drift |",
                   "|---|---|---|---|---|---|---|---|---|"]
@@ -550,6 +585,34 @@ def report_markdown(payload) -> str:
             lines.append(f"| {e['type']} | {word} | {_f(e.get('brier'))} | "
                          f"{_f(e.get('brier_distance'))} | {span} | {e['rows']} | "
                          f"{e['trades']} | {e['days']} | {e['drift_status']} |")
+    entries = payload.get("entry")
+    if entries:
+        short = {k: v.replace(" the usual rate", "") for k, v in WORDS.items()}
+        lines += ["", "## Entry chance (shadow)", "",
+                  "From what was known at entry, the chance a trade reached its profit "
+                  "line before its loss line, against the usual win rate and against "
+                  "the app's own score alone, all learned on earlier trades. A negative "
+                  "difference means the model was closer. Nothing uses it.", "",
+                  "| Trades | vs usual rate | vs score alone | Difference, usual (95%) "
+                  "| Difference, score (95%) | Brier | Usual | Score | Won | Scored "
+                  "| Days | Drift |",
+                  "|---|---|---|---|---|---|---|---|---|---|---|---|"]
+        for e in entries:
+            def said(word):
+                text = short.get(word, word)
+                return (f"{text} ({e['days']} of {e['min_days']})"
+                        if word == "too_few_days" else text)
+
+            def span(d):
+                return ("-" if not d else
+                        f"{_f(d['mean'])} ({_f(d['lo'])} to {_f(d['hi'])})")
+            lines.append(
+                f"| {ENTRY_WORDS.get(e['type'], e['type'])} | {said(e['verdict_usual'])} | "
+                f"{said(e['verdict_score'])} | {span(e.get('diff_usual'))} | "
+                f"{span(e.get('diff_score'))} | {_f(e.get('brier'))} | "
+                f"{_f(e.get('brier_usual'))} | {_f(e.get('brier_score'))} | "
+                f"{e['wins']} of {e['trades_known']} | {e['trades']} | {e['days']} | "
+                f"{e['drift_status']} |")
     alerts = payload.get("alerts")
     if alerts:
         short = {k: v.replace(" the usual rate", "") for k, v in WORDS.items()}

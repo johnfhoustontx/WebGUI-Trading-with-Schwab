@@ -186,7 +186,16 @@ INPUT_WORDS = {"rv_30": "realised volatility, last 30 minutes",
                "volume": "volume against its usual level",
                "short_delta": "short delta now",
                "cushion": "distance from the short strike",
-               "entry_iv_rank": "volatility rank at entry"}
+               "entry_iv_rank": "volatility rank at entry",
+               "iv_rank": "volatility rank at entry", "score": "score at entry",
+               "credit_width": "credit against the spread's width",
+               "log_days": "days to expiration", "quote_width": "width of the quote",
+               "entry_hour": "time of day", "is_ic": "share of iron condors",
+               "is_ccs": "share of call credit spreads",
+               "reward_risk": "reward against risk",
+               "breadth_with": "market breadth in the trade's direction",
+               "momentum_with": "stock momentum in the trade's direction",
+               "is_bear": "share of bearish ideas", "is_bull": "share of bullish ideas"}
 
 
 def drift_lines(model) -> list:
@@ -305,11 +314,12 @@ def range_drift(payload) -> list:
 
 # ── the exit chance (shadow) ────────────────────────────────────────────────
 EXIT_TITLE = "Exit chance (shadow)"
-EXIT_NOTE = ("At each mark of a closed captured credit signal, before it first reached "
-             "its profit target, the chance it still would before its own exits ended "
-             "it. Scored against the rate by how far the trade had already travelled, "
-             "learned on earlier trades only. Below zero the model was closer. The "
-             "outcomes follow the exit rules running at the time. Nothing uses it.")
+EXIT_NOTE = ("At each mark of a closed captured credit signal, the chance it still "
+             "reaches its profit line before its loss line. Every trade is judged by "
+             "one fixed rule, whatever exit rules were running; one that "
+             "reached neither line is judged by its real close. Scored against the rate by how far the trade had already "
+             "travelled, learned on earlier trades only. Below zero the model was "
+             "closer. Nothing uses it.")
 EXIT_OFF = "The exit chance is switched off or could not be scored."
 
 
@@ -353,6 +363,63 @@ def exit_drift(payload) -> list:
         if lines:
             out.append(((e or {}).get("type"), lines))
     return out
+
+
+# ── the entry chance (shadow) ───────────────────────────────────────────────
+ENTRY_TITLE = "Entry chance (shadow)"
+ENTRY_NOTE = ("From what was known when a trade was entered, the chance it reached its "
+              "profit line before its loss line. Scored against the usual win rate and "
+              "against the app's own score alone, all learned on earlier trades only: "
+              "a model that beats the first but not the second has only relearned the "
+              "score. Below zero the model was closer. Nothing uses it.")
+ENTRY_OFF = "The entry chance is switched off or could not be scored."
+#: Mirrors ``services/options_svc/model_health.py``.
+ENTRY_WORDS = {"IDEAS": "Trade ideas"}
+
+
+def _entry_type(e) -> str:
+    kind = (e or {}).get("type")
+    return ENTRY_WORDS.get(kind, kind) or _fmt.NO_READING
+
+
+def entry_rows(payload) -> list:
+    """One row per population, in the service's order."""
+    out = []
+    for e in (payload or {}).get("entry") or []:
+        e = e or {}
+        vu, vs = e.get("verdict_usual"), e.get("verdict_score")
+        out.append({
+            "id": str(e.get("type")), "type": _entry_type(e),
+            "vs_usual": _short_verdict(vu, e),
+            "_vs_usual_class": VERDICT_CLASSES.get(vu, MUTED),
+            "diff_usual": diff_text(e.get("diff_usual")),
+            "vs_score": _short_verdict(vs, e),
+            "_vs_score_class": VERDICT_CLASSES.get(vs, MUTED),
+            "diff_score": diff_text(e.get("diff_score")),
+            "brier": brier(e.get("brier")),
+            "won": f"{_fmt.fixed(e.get('wins'), 0)} of {_fmt.fixed(e.get('trades_known'), 0)}",
+            "trades": _fmt.fixed(e.get("trades"), 0),
+            "days": _fmt.fixed(e.get("days"), 0),
+            "drift": drift_text(e),
+            "_drift_class": DRIFT_CLASSES.get(e.get("drift_status"), MUTED),
+        })
+    return out
+
+
+def entry_columns():
+    spec = [("type", "Trades"), ("vs_usual", "vs usual rate"),
+            ("diff_usual", "Brier difference (95%)"), ("vs_score", "vs score alone"),
+            ("diff_score", "Brier difference (95%)"), ("brier", "Brier"),
+            ("won", "Won"), ("trades", "Trades scored"), ("days", "Days"),
+            ("drift", "Inputs")]
+    return [{"name": f, "label": l, "field": f, "sortable": False, "align": "left"}
+            for f, l in spec]
+
+
+def entry_drift(payload) -> list:
+    """``[(population, [lines])]`` for each one whose inputs moved."""
+    return [(_entry_type(e), lines) for e in (payload or {}).get("entry") or []
+            if (lines := drift_lines(e))]
 
 
 # ── alert quality (shadow) ──────────────────────────────────────────────────
@@ -470,6 +537,11 @@ def render():
             exit_status = ui.label("").classes(f"text-sm {MUTED}")
             exit_table = kit.table(exit_columns(), rows_per_page=0)
             exit_details = ui.column().classes("w-full gap-1")
+            kit.section_title(ENTRY_TITLE, level=1).classes("pt-2")
+            ui.label(ENTRY_NOTE).classes(f"text-sm {MUTED}")
+            entry_status = ui.label("").classes(f"text-sm {MUTED}")
+            entry_table = kit.table(entry_columns(), rows_per_page=0)
+            entry_details = ui.column().classes("w-full gap-1")
             kit.section_title(ALERT_TITLE, level=1).classes("pt-2")
             ui.label(ALERT_NOTE).classes(f"text-sm {MUTED}")
             alert_status = ui.label("").classes(f"text-sm {MUTED}")
@@ -477,6 +549,9 @@ def render():
         alert_table.add_slot("body-cell-verdict", _VERDICT_SLOT)
         exit_table.add_slot("body-cell-verdict", _VERDICT_SLOT)
         exit_table.add_slot("body-cell-drift", _DRIFT_SLOT)
+        entry_table.add_slot("body-cell-vs_usual", _class_slot("_vs_usual_class"))
+        entry_table.add_slot("body-cell-vs_score", _class_slot("_vs_score_class"))
+        entry_table.add_slot("body-cell-drift", _DRIFT_SLOT)
         table.add_slot("body-cell-verdict", _VERDICT_SLOT)
         table.add_slot("body-cell-drift", _DRIFT_SLOT)
         range_table.add_slot("body-cell-vs_yardstick", _class_slot("_vs_yardstick_class"))
@@ -518,6 +593,15 @@ def render():
         with exit_details:
             for kind, lines in exit_drift(p):
                 ui.label(f"{kind} inputs that moved").classes("text-sm font-semibold")
+                for line in lines:
+                    ui.label(line).classes("text-sm tabular-nums")
+        entry_table.rows = entry_rows(p)
+        entry_table.update()
+        entry_status.text = "" if p.get("entry") or not p else ENTRY_OFF
+        entry_details.clear()
+        with entry_details:
+            for kind, lines in entry_drift(p):
+                ui.label(f"{kind}: inputs that moved").classes("text-sm font-semibold")
                 for line in lines:
                     ui.label(line).classes("text-sm tabular-nums")
         alert_table.rows = alert_rows(p)

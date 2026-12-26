@@ -75,6 +75,30 @@ QQQ = "$VXN"
 [range.volume_from]
 "$SPX" = "SPY"
 
+# One fixed exit rule replayed over every closed captured credit signal, so trades
+# from before and after an exit-rule change are labelled the same way (ML roadmap
+# Group A, docs/plans/2026-12-26-trade-outcome-models-design.md). Both the exit
+# chance and the entry chance below learn from these labels.
+# Keep both lines INSIDE the app's own exits (config/trade_mgmt.toml): target_frac
+# no higher than [protect] trail_start and stop_frac no higher than [stops]
+# stop_mult. Past them the app closed the trade before the line could be tested.
+[replay]
+target_frac = 0.25      # a win: this share of the credit gained first (0.05 to 1)
+stop_frac = 1.0         # a loss: this multiple of the credit lost first (0.25 to 5)
+first_mark_max_min = 60 # leave out a trade first marked later than this after entry
+
+# The entry chance: from what was known at entry, the chance a trade reached its
+# profit line before its loss line, against the usual win rate and against the
+# app's own score alone. Shadow: nothing reads it.
+[entry]
+enabled = true
+types = ["SWING", "0DTE", "INCOME"]   # scanner types, each scored on its own
+ideas = true            # score the trade ideas too, as a population of their own
+idea_target_frac = 0.5  # an idea wins at this share of its own profit target
+min_train_days = 15     # entry days of closed trades before the first fit
+min_days = 40           # scored days before a verdict
+penalty = 1.0           # prior precision on each weight: larger holds them nearer 0
+
 # The exit chance (ML roadmap Phase 3b, docs/plans/2026-11-14-exit-chance-design.md):
 # at each mark of a closed captured credit signal, the chance it still reaches its
 # take-profit fraction ([stops] tp_frac in trade_mgmt.toml) before its own exits

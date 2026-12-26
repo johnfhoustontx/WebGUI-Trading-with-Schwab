@@ -4793,8 +4793,9 @@ and high.
 - It forecasts how far, never which way, and no rule, score or trade uses it.
 
 **Exit chance (shadow)** is the third table. For every closed captured credit
-signal it looks at each mark before the trade first reached its profit target,
-and asks whether it still got there before its own exits closed it.
+signal it looks at each mark and asks whether the trade still went on to gain a
+quarter of its credit before losing all of it. Every trade is judged by that one
+rule, whatever exit rules were running at the time.
 
 - **vs distance travelled** says whether a model reading the trade's path did
   better than the plain rate by how far the trade had already moved: *Beats*,
@@ -4804,7 +4805,18 @@ and asks whether it still got there before its own exits closed it.
   once, however many trades it held.
 - It changes no exit and nothing in the app reads it.
 
-**Alert quality (shadow)** is the fourth table. For each flow alert type it asks
+**Entry chance (shadow)** is the fourth table. From what was known when a trade
+was entered, it asks how likely the trade was to reach its profit line before its
+loss line. Swing, 0-DTE and Income signals and the trade ideas each have a row.
+
+- **vs usual rate** compares it with how often such trades usually win.
+- **vs score alone** compares it with the app's own entry score. It has to beat
+  both to be telling you something new.
+- **Won** counts the trades that could be judged. **Trades scored** and **Days**
+  count those with enough earlier history to be predicted.
+- It changes no signal, no trade idea and no order, and nothing in the app reads it.
+
+**Alert quality (shadow)** is the fifth table. For each flow alert type it asks
 whether the half hour after an alert was wider (high minus low) than that
 symbol's usual range at that time of day.
 

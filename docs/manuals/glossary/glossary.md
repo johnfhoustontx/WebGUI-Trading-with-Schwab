@@ -500,7 +500,7 @@ Relevant if you're calculating any of this yourself rather than reading it off a
 
 **In sample / out of sample** — A model is *in sample* on the data it was fitted to and *out of sample* on data it never saw. Almost every model looks good in sample; only out-of-sample results say whether it learned something real. *Walk-forward* testing is the standard way of getting them.
 
-**Shadow (model or rule)** — Something the app runs and scores without letting it change anything, so it can earn a track record before anyone relies on it. Model Health's Range forecast, Exit chance and Alert quality are shadow scores, and the *shadow trade ideas* are picked after every scan and booked in the Paper Ledger but never posted.
+**Shadow (model or rule)** — Something the app runs and scores without letting it change anything, so it can earn a track record before anyone relies on it. Model Health's Range forecast, Exit chance, Entry chance and Alert quality are shadow scores, and the *shadow trade ideas* are picked after every scan and booked in the Paper Ledger but never posted.
 
 **Confidence interval (95%)** — The range a measured figure would likely fall in if the measurement were repeated, shown on Model Health as *Difference (95%)*. The app builds it by resampling whole trading days, because results on the same day move together, and treating them as independent would make the range look narrower than it is.
 
@@ -516,7 +516,9 @@ Relevant if you're calculating any of this yourself rather than reading it off a
 
 **Range forecast** — A shadow forecast on Model Health of how far SPY, QQQ and $SPX still travel (high minus low) over the next 30 minutes, 60 minutes and the rest of the session, made every 15 minutes from bars already closed, as 10th, 50th and 90th percentiles. It is scored against recent realised volatility and against the implied move from the volatility index. The same forecast is made live during the session and shown, in points, on the app's Expected Move page and in the first-hour and midday market reports; it is still under test and nothing uses it.
 
-**Exit chance** — A shadow estimate, made at every mark of a captured credit signal, of its chance of still reaching its profit target before its own stops close it. It is scored against a simpler yardstick, the rate by how far the trade had already travelled toward the target.
+**Entry chance** — A shadow estimate, from what was known when a trade was entered, of its chance of reaching its profit line before its loss line. It is scored against the usual win rate and against the app's own entry score.
+
+**Exit chance** — A shadow estimate, made at every mark of a captured credit signal, of its chance of still reaching its profit line before its loss line. It is scored against a simpler yardstick, the rate by how far the trade had already travelled toward the target.
 
 **Alert quality** — Model Health's score for each flow alert type: how often the half hour after an alert ran wider than that symbol's usual range at that time of day, against the same symbol's other half hours the same day (so a busy day lifts both). Above zero means an alert was followed by a wider range more often than other times were. It measures whether things got bigger, not which way they went.
 

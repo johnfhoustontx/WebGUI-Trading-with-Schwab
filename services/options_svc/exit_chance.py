@@ -1,8 +1,8 @@
 """The exit chance, scored out of sample (ML roadmap Phase 3b).
 
 At each mark of a closed captured credit signal (PCS, CCS, IC), before the
-first mark at its take-profit fraction (``[stops] tp_frac``), the chance it
-still reaches that fraction before its own exits ended it. Judged against the
+shared replay (``trade_replay``, ``[replay]``) decided it, the chance it still
+reaches the replay's target before its stop. Judged against the
 rate by how far it had already travelled (its P&L as a share of the credit,
 in buckets), learned on earlier trades only.
 
@@ -30,16 +30,13 @@ from shared import trade_mgmt
 from shared.numeric import parsed_finite
 from shared.ml import logistic, metrics
 
+from services.options_svc import trade_replay
+
 if str(OPTIONS_SCANNER) not in sys.path:
     sys.path.insert(0, str(OPTIONS_SCANNER))
 
 CENTRAL = ZoneInfo("America/Chicago")
 STRATEGIES = ("PCS", "CCS", "IC")
-#: The closes the app's own rules make. Anything else is the operator's: the
-#: Close dialog's reason is free text, so a hand close is not always spelled
-#: MANUAL_CLOSE, and its exit value says nothing about the rules.
-AUTOMATIC = ("MONEY_STOP", "DELTA_STOP", "TIME_STOP", "BREAKEVEN_STOP", "MANAGE_DTE",
-             "TARGET_HIT", "TIME_EXIT", "EXPIRED")
 MINUTES_PER_YEAR = 365 * 24 * 60
 #: The model's inputs, in column order.
 INPUTS = ("pnl_frac", "peak_frac", "worst_frac", "life_used", "log_mins_left",
@@ -126,7 +123,7 @@ def load(db_path=None) -> list:
         conn.close()
     out = []
     for s in sigs:
-        if (s["legs_json"] or "").strip() or str(s["exit_reason"] or "") not in AUTOMATIC:
+        if (s["legs_json"] or "").strip() or str(s["exit_reason"] or "") not in trade_replay.AUTOMATIC:
             continue
         seen, closed = _when(s["first_seen_ts"]), _when(s["close_ts"])
         if seen is None or closed is None or not s["first_seen_date"]:
@@ -187,34 +184,32 @@ def _cushion(strategy, spot, short_strike, call_short) -> float | None:
     return min(sides) if sides else None
 
 
-def _early_time_stop(trade, min_hold) -> bool:
-    if trade.exit_reason != "TIME_STOP" or not min_hold:
-        return False
-    return (trade.closed - trade.first_seen) < timedelta(minutes=min_hold)
+def outcome(tr, *, target=None, stop=None, min_hold=None):
+    """One trade's ``trade_replay.Outcome`` under the shared rule, or None."""
+    return trade_replay.replay(
+        [m[1] for m in tr.marks], tr.close_frac, tr.exit_reason,
+        (tr.closed - tr.first_seen).total_seconds() / 60.0,
+        target=cfg.replay_target_frac() if target is None else target,
+        stop=cfg.replay_stop_frac() if stop is None else stop,
+        min_hold=(trade_mgmt.stops().get("time_stop_min_hold_min", 0)
+                  if min_hold is None else min_hold),
+        first_mark_min=(tr.marks[0][0] - tr.first_seen).total_seconds() / 60.0,
+        first_mark_max=cfg.replay_first_mark_max_min())
 
 
-def rows(trades, *, tp_frac=None, thin_min=None, min_hold=None) -> list:
-    """One row per kept mark before the trade's first mark at ``tp_frac``.
+def rows(trades, *, tp_frac=None, stop_frac=None, thin_min=None, min_hold=None) -> list:
+    """One row per kept mark before the trade's outcome was known.
 
-    ``y`` is 1 when a later mark or the close reaches ``tp_frac``. Marks are
-    thinned to one per ``thin_min`` minutes, the first kept. A ``TIME_STOP``
-    close within ``min_hold`` minutes of capture is left out: that stop fired
-    on the first mark and the trade never had a path."""
-    stops = trade_mgmt.stops()
-    tp = stops["tp_frac"] if tp_frac is None else tp_frac
+    ``y`` is the shared replay's label (``outcome``); a trade it cannot label
+    gives no rows. Marks are thinned to one per ``thin_min`` minutes, the first
+    kept."""
     thin = cfg.exit_thin_min() if thin_min is None else thin_min
-    hold = stops.get("time_stop_min_hold_min", 0) if min_hold is None else min_hold
     out = []
     for tr in trades:
-        if _early_time_stop(tr, hold):
+        done = outcome(tr, target=tp_frac, stop=stop_frac, min_hold=min_hold)
+        if done is None:
             continue
-        fracs = [m[1] for m in tr.marks]
-        first_hit = next((i for i, f in enumerate(fracs) if f >= tp), None)
-        end = len(fracs) if first_hit is None else first_hit
-        if end == 0:
-            continue
-        y = 1 if first_hit is not None or (
-            tr.close_frac is not None and tr.close_frac >= tp) else 0
+        y, end = done.y, done.end
         life = _years_left(tr.first_seen, tr.expiration)
         last_kept = None
         peak = worst = None
@@ -278,12 +273,12 @@ def _weights(rows_) -> list:
     return [1.0 / len(trades_of[r.day]) / rows_of[r.trade] for r in rows_]
 
 
-def _columns(train_rows):
+def _columns(train_rows, inputs=INPUTS):
     """``(means, stds, with_missing)`` for the inputs, from the training rows.
     An input never present in training is centred at 0 with spread 1, so its
     standardised value is 0 and only its missing indicator carries anything."""
     means, stds, missing = {}, {}, []
-    for name in INPUTS:
+    for name in inputs:
         vals = [r.x.get(name) for r in train_rows]
         present = [v for v in vals if v is not None]
         if len(present) < len(vals):
@@ -297,11 +292,11 @@ def _columns(train_rows):
     return means, stds, missing
 
 
-def _matrix(rows_, means, stds, missing) -> np.ndarray:
-    out = np.empty((len(rows_), 1 + len(INPUTS) + len(missing)))
+def _matrix(rows_, means, stds, missing, inputs=INPUTS) -> np.ndarray:
+    out = np.empty((len(rows_), 1 + len(inputs) + len(missing)))
     for i, r in enumerate(rows_):
         vals = [1.0]
-        for name in INPUTS:
+        for name in inputs:
             v = r.x.get(name)
             vals.append(0.0 if v is None else (v - means[name]) / stds[name])
         vals.extend(1.0 if r.x.get(name) is None else 0.0 for name in missing)
@@ -309,16 +304,17 @@ def _matrix(rows_, means, stds, missing) -> np.ndarray:
     return out
 
 
-def _fit(train_rows, w, penalty, *, test_day=None):
+def _fit(train_rows, w, penalty, *, inputs=INPUTS, test_day=None):
     """The fitted model as a function of a list of rows. ``test_day`` names the
     day it is for (only for tests that look at what each fit trained on)."""
-    means, stds, missing = _columns(train_rows)
-    x = _matrix(train_rows, means, stds, missing)
+    means, stds, missing = _columns(train_rows, inputs)
+    x = _matrix(train_rows, means, stds, missing, inputs)
     y = np.array([r.y for r in train_rows], dtype=float)
     prec = np.full(x.shape[1], float(penalty))
     prec[0] = INTERCEPT_PREC
     theta = logistic.map_fit(x, y, np.asarray(w, dtype=float), np.zeros(x.shape[1]), prec)
-    return lambda rows_: logistic.sigmoid(_matrix(rows_, means, stds, missing) @ theta)
+    return lambda rows_: logistic.sigmoid(
+        _matrix(rows_, means, stds, missing, inputs) @ theta)
 
 
 def _day_start(day) -> datetime:

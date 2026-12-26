@@ -4636,6 +4636,16 @@ Design `docs/plans/2026-12-26-range-forecast-live-design.md`.
 - A failure is the degrade `options.range_live`. Nothing reads the view to decide
   anything.
 
+### The trade replay (`trade_replay.py`)
+
+Design `docs/plans/2026-12-26-trade-outcome-models-design.md`. The label the exit chance
+and the entry chance share: `y = 1` when a trade's marks reach `[replay] target_frac`
+(0.25 of the credit) before `-stop_frac` (1.0), `0` the other way round, and otherwise the
+close decides. A hand close, a `TIME_STOP` within `[stops] time_stop_min_hold_min`, a
+`TRAIL_STOP` before either line, and a first mark more than `first_mark_max_min` (60)
+minutes after entry have no label. Both lines must sit inside the app's own exits
+(`[protect] trail_start`, `[stops] stop_mult`), because no mark exists past the close.
+
 ### The exit chance (`exit_chance.py`, payload `exit`)
 
 Design `docs/plans/2026-11-14-exit-chance-design.md`.
@@ -4645,10 +4655,8 @@ Design `docs/plans/2026-11-14-exit-chance-design.md`.
   mark's fraction is its `pnl_pct_of_credit` / 100; the close's is `realized_pnl`
   over the scale the marks imply (`unrealized_pnl` per percent, median), so an Income
   capture stored per share is read right. `entry_credit * 100` is the fallback.
-- **Rows and label.** Every mark before the first at `[stops] tp_frac` (0.5), thinned
-  to one per `[exit] thin_min` (30) minutes. `y = 1` when a later mark or the close
-  reaches `tp_frac`. A `TIME_STOP` close within `[stops] time_stop_min_hold_min` of
-  capture is left out.
+- **Rows and label.** Every mark before the trade replay's outcome was known, thinned
+  to one per `[exit] thin_min` (30) minutes; `y` is the replay's label.
 - **Inputs (at the mark).** `pnl_frac`, `peak_frac`, `worst_frac`, `life_used`
   (1 minus years left over years at capture, through
   `options_calculator.expiry_time_to_years`), `log_mins_left`, `short_delta`
@@ -4670,6 +4678,29 @@ Design `docs/plans/2026-11-14-exit-chance-design.md`.
   `metrics.day_bootstrap_diff` (clustered by entry day) and Model Health's verdict rule
   with `[exit] min_days` (40). Drift: `short_delta`, `cushion`, `entry_iv_rank`.
 - A failure is the degrade `options.exit_chance`; the payload's `exit` is then `null`.
+
+### The entry chance (`entry_chance.py`, payload `entry`)
+
+Design `docs/plans/2026-12-26-trade-outcome-models-design.md`.
+
+- **Populations.** Each `[entry] types` scanner type, labelled by the trade replay, and
+  the trade ideas (`IDEAS`, switched by `[entry] ideas`). An idea keeps no marks, only its
+  best (`mfe_pnl`): it wins when that best, or its settlement per contract, reached
+  `idea_target_frac` (0.5) of `target_pnl`. Ideas entered before the first recorded best
+  mark are left out, and a shadow copy of a posted idea counts once.
+- **Signal inputs.** Entry score, absolute short delta, credit over width, cushion,
+  volatility rank, log of days to expiration, quote width over credit, time of day, IC
+  and CCS indicators.
+- **Idea inputs.** Idea score, max profit over max loss (none when unbounded), log of
+  days, time of day, bearish and bullish indicators, and two readings of the PRIOR
+  session signed by the idea's side: NYSE up-volume share and the stock's momentum
+  percentile.
+- **Model and walk-forward.** The exit chance's fit, `[entry] penalty` (1.0), one row a
+  trade, each entry day weighing one. A day is predicted from trades that CLOSED before
+  it began, once those span `min_train_days` (15).
+- **Baselines.** The training trades' weighted win rate, and the same fit on the entry
+  score alone. One verdict each, at `min_days` (40).
+- A failure is the degrade `options.entry_chance`; the payload's `entry` is then `null`.
 
 ### Alert quality (`alert_quality.py`, payload `alerts`)
 

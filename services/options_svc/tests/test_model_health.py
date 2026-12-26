@@ -46,6 +46,8 @@ def _no_signals(monkeypatch):
     monkeypatch.setattr(mh, "_load_signal_rows", lambda db_path=None: [])
     from services.options_svc import exit_chance
     monkeypatch.setattr(exit_chance, "evaluate", lambda db_path=None: [])
+    from services.options_svc import entry_chance
+    monkeypatch.setattr(entry_chance, "evaluate", lambda signals_db=None: [])
     from services.options_svc import alert_quality
     monkeypatch.setattr(alert_quality, "evaluate",
                         lambda log_path=None, archive_path=None: [])
@@ -529,7 +531,7 @@ def test_report_has_exit_section(db, monkeypatch):
     report = mh.report_markdown(mh.build(scalp_db=db))
     assert "## Exit chance (shadow)" in report
     assert "| SWING | Too few days (12 of 40)" in report
-    assert "rules running at the time" in report
+    assert "one fixed rule" in report
 
 
 def test_exit_with_rows_but_no_scored_day_reads_too_few_days(db, monkeypatch):
@@ -539,6 +541,65 @@ def test_exit_with_rows_but_no_scored_day_reads_too_few_days(db, monkeypatch):
     monkeypatch.setattr(exit_chance, "evaluate", lambda db_path=None: [entry])
     (out,) = mh.build(scalp_db=db)["exit"]
     assert out["verdict"] == "too_few_days"
+
+
+# ── the entry chance (docs/plans/2026-12-26-trade-outcome-models-design.md) ──
+def _entry_entry(kind="SWING", days=50, last="2026-11-14"):
+    def diff(lo, hi):
+        return {"mean": (lo + hi) / 2, "lo": lo, "hi": hi, "days": days}
+    return {"type": kind, "days": days, "trades": days * 4, "trades_known": 300,
+            "wins": 150, "brier": 0.20, "brier_usual": 0.25, "brier_score": 0.21,
+            "diff_usual": diff(-0.06, -0.04), "diff_score": diff(-0.03, 0.01),
+            "reliability": [[0.0, 0.1, None, None, 0]] * 10, "last_day": last,
+            "inputs": [(d, {"iv_rank": 1.0}) for d in trading_days(3)]}
+
+
+def _set_entry(monkeypatch, *entries):
+    from services.options_svc import entry_chance
+    monkeypatch.setattr(entry_chance, "evaluate", lambda signals_db=None: list(entries))
+
+
+def test_build_carries_entry_with_a_verdict_per_baseline(db, monkeypatch):
+    _set_entry(monkeypatch, _entry_entry(), _entry_entry("IDEAS", days=12))
+    payload = mh.build(scalp_db=db)
+    swing, ideas = payload["entry"]
+    assert (swing["verdict_usual"], swing["verdict_score"]) == ("beats", "matches")
+    assert ideas["verdict_usual"] == ideas["verdict_score"] == "too_few_days"
+    assert swing["min_days"] == model_health_config.entry_min_days()
+    assert "inputs" not in swing and "last_day" not in swing
+    assert payload["data_date"] == "2026-11-14"
+    json.dumps(payload)
+
+
+def test_entry_with_trades_but_no_scored_day_reads_too_few_days(db, monkeypatch):
+    e = _entry_entry(days=0)
+    e["diff_usual"] = e["diff_score"] = None
+    _set_entry(monkeypatch, e)
+    (out,) = mh.build(scalp_db=db)["entry"]
+    assert out["verdict_usual"] == out["verdict_score"] == "too_few_days"
+
+
+def test_entry_off_and_failure_are_none(db, monkeypatch):
+    from services.options_svc import entry_chance
+    _set_entry(monkeypatch, _entry_entry())
+    monkeypatch.setattr(model_health_config, "entry_enabled", lambda: False)
+    assert mh.build(scalp_db=db)["entry"] is None
+    monkeypatch.setattr(model_health_config, "entry_enabled", lambda: True)
+
+    def boom(signals_db=None):
+        raise RuntimeError("unreadable")
+    monkeypatch.setattr(entry_chance, "evaluate", boom)
+    before = _degrade.counts().get("options.entry_chance", 0)
+    payload = mh.build(scalp_db=db)
+    assert payload["entry"] is None and len(payload["models"]) == 2
+    assert _degrade.counts().get("options.entry_chance", 0) == before + 1
+
+
+def test_report_has_entry_section(db, monkeypatch):
+    _set_entry(monkeypatch, _entry_entry("IDEAS", days=12))
+    report = mh.report_markdown(mh.build(scalp_db=db))
+    assert "## Entry chance (shadow)" in report
+    assert "| Trade ideas | Too few days (12 of 40) | Too few days (12 of 40) |" in report
 
 
 # ── alert quality (docs/plans/2026-11-14-alert-quality-design.md) ───────────

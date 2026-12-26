@@ -441,6 +441,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 <li><a href="#reading-the-screen_32">Reading the screen</a></li>
 <li><a href="#the-range-forecast-shadow">The range forecast (shadow)</a></li>
 <li><a href="#the-exit-chance-shadow">The exit chance (shadow)</a></li>
+<li><a href="#the-entry-chance-shadow">The entry chance (shadow)</a></li>
 <li><a href="#alert-quality-shadow">Alert quality (shadow)</a></li>
 </ul>
 </li>
@@ -7642,14 +7643,22 @@ the nightly score replays history, the live one cannot. Until the live columns r
 <em>Beats</em> over 40 days the forecast stays a shadow figure.</p>
 <h3 id="the-exit-chance-shadow">The exit chance (shadow)</h3>
 <p>The third table is the roadmap's Phase 3b. At each mark of a closed captured credit
-signal before it first reached its profit target, it scores the chance it still did
-before its own exits closed it, against the rate by how far the trade had already
-travelled. That opponent is hard on purpose: for 0-DTE, distance alone explains most
+signal, it scores the chance the trade still reaches its profit line before its loss
+line, against the rate by how far it had already travelled. That opponent is hard on purpose: for 0-DTE, distance alone explains most
 of the outcome. A <em>Beats</em> here is the evidence an advice chip on open positions would
-need; until then the table is a record, and no exit rule reads it. Its outcomes follow
-the exit rules running at the time, which changed between September and November.</p>
+need; until then the table is a record, and no exit rule reads it. Every trade is judged
+by one fixed rule (up a quarter of the credit before losing all of it), so outcomes from
+before and after a change to the exit rules can be compared.</p>
+<h3 id="the-entry-chance-shadow">The entry chance (shadow)</h3>
+<p>The fourth table asks the earlier question: from what was known when a trade was
+entered, how likely was it to reach its profit line before its loss line? It scores
+Swing, 0-DTE and Income signals and the trade ideas separately, because they behave
+differently. It has two opponents. The usual win rate is the easy one. The app's own
+entry score is the one that matters: a model that beats the first but not the second
+has only relearned the score. It takes <em>Beats</em> against both, over 40 days, before a
+chance on a signal or a different order of trade ideas is worth discussing.</p>
 <h3 id="alert-quality-shadow">Alert quality (shadow)</h3>
-<p>The fourth table is the roadmap's Phase 4, flow half. Every flow alert is now kept
+<p>The fifth table is the roadmap's Phase 4, flow half. Every flow alert is now kept
 for good (the alert list itself lasts a day, and the contract-level history 20
 sessions). For each type it asks whether the half hour after an alert ran wider
 than that symbol's usual range at that time of day, and compares that with the

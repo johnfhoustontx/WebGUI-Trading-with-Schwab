@@ -42,6 +42,7 @@ OWN_QUERIES = {
     "tools/replay_debate.py": "not_tracked_sql",
     "tools/replay_profit_trail.py": "not_tracked_sql",
     "services/options_svc/exit_chance.py": "not_tracked_sql",
+    "services/options_svc/entry_chance.py": "not_tracked_sql",
 }
 
 

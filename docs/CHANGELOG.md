@@ -4,7 +4,26 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-26 (**The range forecast, live in shadow: on Expected Move and in the market reports.**)
+**Last updated:** 2026-12-26 (**Trade outcome models: one replay, the exit chance on it, and the entry chance.**)
+
+- **What.** Shadow only; no signal, idea, exit or order reads it. Every closed credit
+  capture is now labelled by one fixed exit rule (+25% of the credit before -100%), so
+  trades from before and after an exit-rule change count the same way. The exit chance
+  learns from those labels, and a new **entry chance** scores Swing, 0-DTE, Income and the
+  trade ideas from what was known at entry.
+- **Fixed.** The exit chance left out every trade the profit trail closed: `TRAIL_STOP`
+  was missing from its list of the app's own exits.
+- **Pieces.** `services/options_svc/trade_replay.py`, `entry_chance.py`; `[replay]` and
+  `[entry]` in `config/model_health.toml`, with Settings entries; a fourth table on Model
+  Health and in its nightly report; degrade area `options.entry_chance`.
+- **First run** (prod backup of 2026-12-25). Swing beats both baselines so far, over 25
+  of the 40 days a verdict needs, mostly through volatility rank and largely one stretch
+  of November. Income and the trade ideas do worse than the usual rate.
+- **Design.** `docs/plans/2026-12-26-trade-outcome-models-design.md`.
+
+---
+
+**Prior —** 2026-12-26 (**The range forecast, live in shadow: on Expected Move and in the market reports.**)
 
 - **What.** The range forecast Model Health has scored nightly since 2026-11-14 is now
   also made during the session: every 15 minutes from about 09:05 to 13:50 CT, for SPY,

@@ -34,6 +34,16 @@ DEFAULTS = {
         "volume_sessions": 20,
         "live": {"enabled": True, "max_lag_min": 10},
     },
+    "replay": {"target_frac": 0.25, "stop_frac": 1.0, "first_mark_max_min": 60},
+    "entry": {
+        "enabled": True,
+        "types": ["SWING", "0DTE", "INCOME"],
+        "ideas": True,
+        "idea_target_frac": 0.5,
+        "min_train_days": 15,
+        "min_days": 40,
+        "penalty": 1.0,
+    },
     "exit": {
         "enabled": True,
         "types": ["SWING", "0DTE", "INCOME"],
@@ -252,9 +262,12 @@ def _exit() -> dict:
     return raw if isinstance(raw, dict) else {}
 
 
-def _exit_number(key, *, minimum, maximum, integer=False):
-    default = DEFAULTS["exit"][key]
-    raw = _exit().get(key, default)
+def _table_number(table, key, *, minimum, maximum, integer=False):
+    """``[table] key`` as a number in range, else the shipped default."""
+    default = DEFAULTS[table][key]
+    cfg = load()
+    raw = cfg.get(table) if isinstance(cfg, dict) else None
+    raw = raw.get(key, default) if isinstance(raw, dict) else default
     if isinstance(raw, bool) or not isinstance(raw, (int, float)):
         return default
     if integer and raw != int(raw):
@@ -264,6 +277,10 @@ def _exit_number(key, *, minimum, maximum, integer=False):
     return int(raw) if integer else float(raw)
 
 
+def _exit_number(key, *, minimum, maximum, integer=False):
+    return _table_number("exit", key, minimum=minimum, maximum=maximum, integer=integer)
+
+
 def exit_enabled() -> bool:
     raw = _exit().get("enabled")
     return raw if isinstance(raw, bool) else DEFAULTS["exit"]["enabled"]
@@ -271,14 +288,17 @@ def exit_enabled() -> bool:
 
 def exit_types() -> list:
     """Scanner types scored, in the file's order; a bad entry is dropped."""
-    raw = _exit().get("types")
+    return _types(_exit().get("types"), DEFAULTS["exit"]["types"])
+
+
+def _types(raw, default) -> list:
     if not isinstance(raw, list):
-        return list(DEFAULTS["exit"]["types"])
+        return list(default)
     out = []
     for v in raw:
         if isinstance(v, str) and _TYPE_OK.match(v) and v not in out:
             out.append(v)
-    return out or list(DEFAULTS["exit"]["types"])
+    return out or list(default)
 
 
 def exit_thin_min() -> int:
@@ -307,6 +327,62 @@ def exit_buckets() -> list:
     if not ok:
         return list(DEFAULTS["exit"]["buckets"])
     return sorted({float(v) for v in raw})
+
+
+# ── [replay] and [entry]: the shared label and the entry chance ─────────────
+# (docs/plans/2026-12-26-trade-outcome-models-design.md)
+def replay_target_frac() -> float:
+    """The replay's profit line, a share of the credit."""
+    return _table_number("replay", "target_frac", minimum=0.05, maximum=1.0)
+
+
+def replay_stop_frac() -> float:
+    """The replay's loss line, a multiple of the credit."""
+    return _table_number("replay", "stop_frac", minimum=0.25, maximum=5.0)
+
+
+def replay_first_mark_max_min() -> int:
+    """The latest a trade's first mark may come after its entry, in minutes."""
+    return _table_number("replay", "first_mark_max_min", minimum=5, maximum=1440,
+                         integer=True)
+
+
+def _entry() -> dict:
+    cfg = load()
+    raw = cfg.get("entry") if isinstance(cfg, dict) else None
+    return raw if isinstance(raw, dict) else {}
+
+
+def entry_enabled() -> bool:
+    raw = _entry().get("enabled")
+    return raw if isinstance(raw, bool) else DEFAULTS["entry"]["enabled"]
+
+
+def entry_ideas() -> bool:
+    """Score the trade ideas beside the scanner's signals."""
+    raw = _entry().get("ideas")
+    return raw if isinstance(raw, bool) else DEFAULTS["entry"]["ideas"]
+
+
+def entry_types() -> list:
+    return _types(_entry().get("types"), DEFAULTS["entry"]["types"])
+
+
+def entry_idea_target_frac() -> float:
+    """The share of an idea's own profit target that counts as a win."""
+    return _table_number("entry", "idea_target_frac", minimum=0.1, maximum=1.0)
+
+
+def entry_min_train_days() -> int:
+    return _table_number("entry", "min_train_days", minimum=5, maximum=120, integer=True)
+
+
+def entry_min_days() -> int:
+    return _table_number("entry", "min_days", minimum=10, maximum=250, integer=True)
+
+
+def entry_penalty() -> float:
+    return _table_number("entry", "penalty", minimum=1e-6, maximum=1e3)
 
 
 # ── [alerts]: alert quality (docs/plans/2026-11-14-alert-quality-design.md) ──
@@ -377,4 +453,7 @@ __all__ = ["DEFAULTS", "load", "reset_cache", "enabled", "min_days", "recent_ses
            "exit_thin_min", "exit_min_train_days", "exit_min_days", "exit_penalty",
            "exit_buckets", "ALERT_TYPES", "alerts_enabled", "alerts_types",
            "alerts_horizon_min", "alerts_history_sessions", "alerts_min_history",
-           "alerts_min_days"]
+           "alerts_min_days", "replay_target_frac", "replay_stop_frac",
+           "replay_first_mark_max_min",
+           "entry_enabled", "entry_types", "entry_ideas", "entry_idea_target_frac",
+           "entry_min_train_days", "entry_min_days", "entry_penalty"]

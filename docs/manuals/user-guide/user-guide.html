@@ -5541,8 +5541,9 @@ and high.</p>
 <li>It forecasts how far, never which way, and no rule, score or trade uses it.</li>
 </ul>
 <p><strong>Exit chance (shadow)</strong> is the third table. For every closed captured credit
-signal it looks at each mark before the trade first reached its profit target,
-and asks whether it still got there before its own exits closed it.</p>
+signal it looks at each mark and asks whether the trade still went on to gain a
+quarter of its credit before losing all of it. Every trade is judged by that one
+rule, whatever exit rules were running at the time.</p>
 <ul>
 <li><strong>vs distance travelled</strong> says whether a model reading the trade's path did
   better than the plain rate by how far the trade had already moved: <em>Beats</em>,
@@ -5552,7 +5553,18 @@ and asks whether it still got there before its own exits closed it.</p>
   once, however many trades it held.</li>
 <li>It changes no exit and nothing in the app reads it.</li>
 </ul>
-<p><strong>Alert quality (shadow)</strong> is the fourth table. For each flow alert type it asks
+<p><strong>Entry chance (shadow)</strong> is the fourth table. From what was known when a trade
+was entered, it asks how likely the trade was to reach its profit line before its
+loss line. Swing, 0-DTE and Income signals and the trade ideas each have a row.</p>
+<ul>
+<li><strong>vs usual rate</strong> compares it with how often such trades usually win.</li>
+<li><strong>vs score alone</strong> compares it with the app's own entry score. It has to beat
+  both to be telling you something new.</li>
+<li><strong>Won</strong> counts the trades that could be judged. <strong>Trades scored</strong> and <strong>Days</strong>
+  count those with enough earlier history to be predicted.</li>
+<li>It changes no signal, no trade idea and no order, and nothing in the app reads it.</li>
+</ul>
+<p><strong>Alert quality (shadow)</strong> is the fifth table. For each flow alert type it asks
 whether the half hour after an alert was wider (high minus low) than that
 symbol's usual range at that time of day.</p>
 <ul>

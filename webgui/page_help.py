@@ -2408,14 +2408,18 @@ here changes a chance, a rule or another page.
   The volatility LEVELS are left out on purpose: they move in weeks-long
   stretches, so they would always look shifted.
 - **Exit chance (shadow)**, the third table, asks of every mark of a closed
-  captured credit signal, before it first reached its profit target: did it
-  still get there before its own exits closed it? A model reading the trade's
+  captured credit signal: did it still gain a quarter of its credit before
+  losing all of it? Every trade is judged by that one rule. A model reading the trade's
   path (best and worst so far, time used, short delta, distance from the short
   strike) is scored against the plain rate by how far the trade had already
   travelled. **Beats** would mean the path tells more than the distance; until
   enough days are scored it reads **Too few days**. Nothing uses it, and no exit
   changes.
-- **Alert quality (shadow)**, the fourth table, asks of each flow alert type: was
+- **Entry chance (shadow)**, the fourth table, asks how likely a trade was, from
+  what was known at entry, to reach its profit line before its loss line. It is
+  scored against the usual win rate and against the app's own entry score; only
+  beating both would tell you something new. Nothing uses it.
+- **Alert quality (shadow)**, the fifth table, asks of each flow alert type: was
   the half hour after an alert wider (high minus low) than that symbol's usual
   range at that time of day? **Wider after the alert** is how often it was;
   **Wider at other times** is the same question asked of that symbol's other half

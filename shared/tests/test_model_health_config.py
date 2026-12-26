@@ -176,3 +176,31 @@ def test_range_live_is_off_with_the_range_forecast_and_refuses_bad_values(monkey
     assert cfg.range_live_enabled() is False and cfg.range_live_max_lag_min() == 20
     _with_range(monkeypatch, live="x")
     assert cfg.range_live_enabled() is True
+
+
+def test_replay_rule_defaults_and_bad_values(monkeypatch):
+    monkeypatch.setattr(cfg, "load", lambda: {})
+    assert (cfg.replay_target_frac(), cfg.replay_stop_frac()) == (0.25, 1.0)
+    monkeypatch.setattr(cfg, "load", lambda: {"replay": {"target_frac": 0, "stop_frac": True}})
+    assert (cfg.replay_target_frac(), cfg.replay_stop_frac()) == (0.25, 1.0)
+    monkeypatch.setattr(cfg, "load", lambda: {"replay": {"target_frac": 0.4, "stop_frac": 1.5}})
+    assert (cfg.replay_target_frac(), cfg.replay_stop_frac()) == (0.4, 1.5)
+
+
+def test_entry_defaults_and_values(monkeypatch):
+    monkeypatch.setattr(cfg, "load", lambda: {"entry": {"types": "SWING", "min_days": 5}})
+    assert cfg.entry_enabled() is True and cfg.entry_ideas() is True
+    assert cfg.entry_types() == ["SWING", "0DTE", "INCOME"]
+    assert (cfg.entry_min_train_days(), cfg.entry_min_days()) == (15, 40)
+    assert (cfg.entry_penalty(), cfg.entry_idea_target_frac()) == (1.0, 0.5)
+    monkeypatch.setattr(cfg, "load", lambda: {"entry": {
+        "enabled": False, "ideas": False, "types": ["SWING"], "idea_target_frac": 0.6}})
+    assert cfg.entry_enabled() is False and cfg.entry_ideas() is False
+    assert cfg.entry_types() == ["SWING"] and cfg.entry_idea_target_frac() == 0.6
+
+
+def test_replay_first_mark_limit(monkeypatch):
+    monkeypatch.setattr(cfg, "load", lambda: {})
+    assert cfg.replay_first_mark_max_min() == 60
+    monkeypatch.setattr(cfg, "load", lambda: {"replay": {"first_mark_max_min": 2}})
+    assert cfg.replay_first_mark_max_min() == 60

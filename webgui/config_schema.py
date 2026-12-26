@@ -4261,9 +4261,49 @@ _MODEL_HEALTH = ConfigFile(
                   "For a symbol whose bars carry no volume, the symbol read instead.",
                   kind="text"),
         )),
+        Section("Trade replay",
+                "One fixed exit rule that labels every past trade a win or a loss, "
+                "whatever rules were running then. The exit chance and the entry "
+                "chance learn from it. It never closes a trade.", (
+            Field("replay.target_frac", "A win at",
+                  "Share of the credit gained first. Keep it at or under where the "
+                  "profit trail arms, or the app closed trades before it could be "
+                  "tested.", kind="float", min=0.05, max=1.0, step=0.05),
+            Field("replay.stop_frac", "A loss at",
+                  "Multiple of the credit lost first. Keep it at or under the money "
+                  "stop.", kind="float", min=0.25, max=5.0, step=0.25),
+            Field("replay.first_mark_max_min", "First mark within",
+                  "A trade first marked later than this after entry is left out: only "
+                  "the end of its life was recorded.",
+                  kind="int", unit="min", min=5, max=1440, step=5),
+        )),
+        Section("Entry chance",
+                "A shadow score of the chance, at entry, that a trade reaches its "
+                "profit line before its loss line, against the usual win rate and "
+                "against the app's own score. Nothing uses it.", (
+            Field("entry.enabled", "Score the entry chance",
+                  "Off leaves the Entry chance table empty.", kind="bool"),
+            Field("entry.types", "Scanner types",
+                  "SWING, 0DTE or INCOME; each is scored on its own.",
+                  kind="symbols"),
+            Field("entry.ideas", "Score the trade ideas",
+                  "Adds the trade ideas as a population of their own.", kind="bool"),
+            Field("entry.idea_target_frac", "An idea wins at",
+                  "Share of the idea's own profit target.",
+                  kind="float", min=0.1, max=1.0, step=0.05),
+            Field("entry.min_train_days", "Days before a fit",
+                  "Entry days of closed trades needed before the first fit.",
+                  kind="int", unit="days", min=5, max=120, step=1),
+            Field("entry.min_days", "Days before a verdict",
+                  "Scored days needed before a verdict.",
+                  kind="int", unit="days", min=10, max=250, step=1),
+            Field("entry.penalty", "Weight penalty",
+                  "How strongly the fit is held back from large weights.",
+                  kind="float", min=1e-6, max=1e3, step=0.5),
+        )),
         Section("Exit chance",
                 "A shadow score of the chance an open captured signal still reaches "
-                "its profit target, against how far it has already travelled. "
+                "its profit line, against how far it has already travelled. "
                 "Nothing uses it.", (
             Field("exit.enabled", "Score the exit chance",
                   "Off leaves the Exit chance table empty.", kind="bool"),

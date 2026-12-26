@@ -1006,3 +1006,13 @@ def test_only_the_private_expected_move_page_reads_the_range_forecast():
     # ...and the private page never builds on the public origin.
     src = pathlib.Path(em.__file__).read_text(encoding="utf-8")
     assert src.index("if public:") < src.index("range_box = ")
+
+
+def test_the_range_forecast_keeps_its_hover_help_after_a_repaint():
+    """A tooltip is a CHILD of its element, so ``clear()`` deletes it: the help
+    must be built with the lines, on every paint."""
+    import inspect
+
+    src = inspect.getsource(em.render)
+    paint = src[src.index("range_box.clear()"):]
+    assert "kit.tip(RANGE_HELP)" in paint[:paint.index("set_visibility")]

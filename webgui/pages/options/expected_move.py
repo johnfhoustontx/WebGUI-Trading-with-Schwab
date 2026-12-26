@@ -406,7 +406,6 @@ def render(public=False):
         # render never runs on the public origin) and hidden until there is
         # one for today.
         range_box = ui.column().classes("w-full gap-0")
-        range_box.tooltip(RANGE_HELP)
         range_box.set_visibility(False)
 
         # stockChart gives an ordinal x-axis (collapses non-trading-day gaps); the
@@ -454,6 +453,7 @@ def render(public=False):
                                      _dt.date.today().isoformat())
         range_box.clear()
         with range_box:
+            kit.tip(RANGE_HELP)       # a child, so clear() above removed the last one
             for i, text in enumerate(lines):
                 ui.label(text).classes("text-sm" if i == 0 else f"text-sm {MUTED}")
         range_box.set_visibility(bool(lines))

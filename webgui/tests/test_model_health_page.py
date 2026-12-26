@@ -152,6 +152,54 @@ def test_exit_drift_names_inputs_in_words():
     assert kind == "SWING" and lines[0].startswith("distance from the short strike")
 
 
+# ── the entry chance ────────────────────────────────────────────────────────
+def entry_entry(**kw):
+    e = {"type": "SWING", "verdict_usual": "beats", "verdict_score": "matches",
+         "days": 50, "min_days": 40, "trades": 95, "trades_known": 155, "wins": 73,
+         "brier": 0.157, "diff_usual": {"mean": -0.117, "lo": -0.189, "hi": -0.051},
+         "diff_score": {"mean": -0.01, "lo": -0.03, "hi": 0.02},
+         "drift_status": "steady", "drift": []}
+    e.update(kw)
+    return e
+
+
+def test_entry_rows():
+    (row, ideas) = page.entry_rows({"entry": [entry_entry(), entry_entry(type="IDEAS")]})
+    assert row["type"] == "SWING" and ideas["type"] == "Trade ideas"
+    assert row["vs_usual"] == "Beats" and row["vs_score"] == "Matches"
+    assert row["_vs_usual_class"] == page.VERDICT_CLASSES["beats"]
+    assert row["diff_usual"].startswith("-0.117") and row["diff_score"].startswith("-0.010")
+    assert row["won"] == "73 of 155" and row["trades"] == "95" and row["days"] == "50"
+
+
+def test_entry_too_few_days_and_none():
+    (row,) = page.entry_rows({"entry": [entry_entry(verdict_score="too_few_days", days=12)]})
+    assert row["vs_score"] == "Too few days (12 of 40)"
+    assert page.entry_rows({"entry": None}) == [] and page.entry_rows(None) == []
+
+
+def test_entry_inputs_have_words_and_columns_use_whole_words():
+    import ast
+    import pathlib
+    src = pathlib.Path(__file__).resolve().parents[2] / "services/options_svc/entry_chance.py"
+    named = {t.id: ast.literal_eval(n.value) for n in ast.parse(
+        src.read_text(encoding="utf-8")).body if isinstance(n, ast.Assign)
+        for t in n.targets if getattr(t, "id", "") in ("SIGNAL_INPUTS", "IDEA_INPUTS")}
+    assert len(named) == 2
+    # is_ic and the like are the trade's own shape, still named in words.
+    assert not [i for names in named.values() for i in names if i not in page.INPUT_WORDS]
+    labels = " ".join(c["label"] for c in page.entry_columns())
+    for short in ("DTE", "TP", "PnL", "P/L"):
+        assert short not in labels
+
+
+def test_entry_drift_names_the_population():
+    moved = [{"input": "quote_width", "band": "moved", "psi": 0.14, "p": 0.01,
+              "missing_before": 0.0, "missing_after": 0.0}]
+    ((kind, lines),) = page.entry_drift({"entry": [entry_entry(type="IDEAS", drift=moved)]})
+    assert kind == "Trade ideas" and lines[0].startswith(page.INPUT_WORDS["quote_width"])
+
+
 # ── alert quality (docs/plans/2026-11-14-alert-quality-design.md) ───────────
 def alert_entry(**kw):
     e = {"type": "uoa", "verdict": "beats", "days": 45, "min_days": 40,

@@ -281,3 +281,37 @@ def test_load_keeps_only_the_apps_own_exits(tmp_path):
     conn.commit()
     conn.close()
     assert [t.signal_id for t in ec.load(path)] == ["auto"]
+
+
+def test_a_trade_the_trail_closed_is_kept():
+    out = ec.rows([_trade([0.1, 0.3, 0.15], close_frac=0.15, reason="TRAIL_STOP")],
+                  tp_frac=0.25, stop_frac=1.0, thin_min=5, min_hold=30)
+    assert [r.y for r in out] == [1]
+
+
+def test_load_keeps_trail_closes(tmp_path):
+    path = _db(tmp_path)
+    conn = sqlite3.connect(path)
+    _insert(conn, "trail", reason="TRAIL_STOP", marks=[(10, 10.0), (30, 30.0)])
+    conn.commit()
+    conn.close()
+    assert [t.signal_id for t in ec.load(path)] == ["trail"]
+
+
+def test_rows_end_at_the_stop():
+    out = ec.rows([_trade([-0.5, -1.2, 0.4], close_frac=0.4)],
+                  tp_frac=0.25, stop_frac=1.0, thin_min=5, min_hold=30)
+    assert [r.y for r in out] == [0]
+
+
+def test_rows_default_to_the_shared_rule(monkeypatch):
+    monkeypatch.setattr(ec.cfg, "replay_target_frac", lambda: 0.25)
+    monkeypatch.setattr(ec.cfg, "replay_stop_frac", lambda: 1.0)
+    assert [r.y for r in ec.rows([_trade([0.1, 0.3], close_frac=-0.5)])] == [1]
+
+
+def test_a_trade_first_marked_days_after_capture_gives_no_rows():
+    tr = _trade([0.1, 0.4], close_frac=0.4)
+    assert ec.rows([tr])
+    tr.first_seen = T0 - timedelta(days=5)
+    assert ec.rows([tr]) == []
