@@ -46,6 +46,7 @@ from services.options_svc import tracked
 from services.options_svc import trade_review
 # X (design 2026-09-22): the image card posted with each market report.
 from services.options_svc import report_card
+from services.options_svc import report_pictures
 import os
 import json as _json
 from repo_paths import OPTIONS_TOGGLES as _OPTIONS_TOGGLES  # noqa: E402
@@ -3977,7 +3978,7 @@ def _report_page(report, png):
         return None
 
 
-def run_x_post_report(bus, args, now=None):
+def run_x_post_report(bus, args, now=None, picture=None, asked=None):
     """Post one published market report to X, once. Never raises.
 
     market_svc enqueues this whenever the published report file changes - and
@@ -3987,7 +3988,11 @@ def run_x_post_report(bus, args, now=None):
     so is one of unknown age (fail closed: it may be yesterday's). A dry run
     counts as done, and so does an UNCONFIRMED post (it may already be live);
     only a definite failure is retried by the next command. Returns
-    ``x_post.post``'s result, or None when nothing was attempted."""
+    ``x_post.post``'s result, or None when nothing was attempted.
+
+    ``picture`` is the report's own picture (``report_pictures``); None draws the
+    plain card. ``asked`` is when the command came in, so the minutes a picture took
+    do not age the report."""
     try:
         args = args if isinstance(args, dict) else {}
         report = args.get("report")
@@ -3999,7 +4004,7 @@ def run_x_post_report(bus, args, now=None):
         ident = _report_identity(report)
         x_done = ident in done
         try:
-            age_min = (time.time() - float(args.get("mtime"))) / 60.0
+            age_min = ((asked or time.time()) - float(args.get("mtime"))) / 60.0
         except (TypeError, ValueError):
             age_min = None
         max_age = _report_max_age_min(x)
@@ -4016,7 +4021,7 @@ def run_x_post_report(bus, args, now=None):
             return None
         label = str(report.get("slot_label") or "").strip() or "Market report"
         headline = str(report["headline"]).strip()
-        png = report_card.render_report_png(report, now=now)
+        png = picture or report_card.render_report_png(report, now=now)
         # The report's own page (report_pages.py): report.html shows a newer
         # report by the next slot, so a post links the page when it has one.
         address = _report_page(report, png)
@@ -4038,6 +4043,25 @@ def run_x_post_report(bus, args, now=None):
     except Exception:
         _degrade.degraded("options.x_post_report")
         return None
+
+
+def _finish_report(bus, asked):
+    def finish(args, png):
+        run_x_post_report(bus, args, picture=png, asked=asked)
+        report_pictures.publish_cards(bus)
+    return finish
+
+
+def hand_off_report(bus, args):
+    """Make the report's picture, then its page and posts (``report_pictures``)."""
+    report_pictures.hand_off(bus, args, _finish_report(bus, time.time()),
+                             max_age_min=_report_max_age_min(_x_config()[1]))
+
+
+def start_report_pictures(bus):
+    """At start: list the reports' cards and pick up a picture a restart cut short."""
+    report_pictures.publish_cards(bus)
+    report_pictures.resume(bus, _finish_report(bus, time.time()))
 
 
 def _post_report_meta(bus, report, address, ident, body, now):
@@ -4575,8 +4599,9 @@ def _cmd_x_post(bus, command):
 
 @_command("x_post_report")
 def _cmd_x_post_report(bus, command):
-    # A public post on X. Replay-guarded (see _REPLAY_GUARDED).
-    run_x_post_report(bus, command.args or {})
+    # A public post on X. Replay-guarded (see _REPLAY_GUARDED). The report's picture
+    # is made first, on a thread of its own, so this lane never waits on it.
+    hand_off_report(bus, command.args or {})
 
 
 @_command("expected_move")

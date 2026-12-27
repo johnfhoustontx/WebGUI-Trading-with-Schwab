@@ -954,6 +954,10 @@ async def loop(bus):
         await loop_.run_in_executor(None, handlers.write_site_sitemaps)
     except Exception:
         log.exception("startup site sitemaps degraded")
+    try:
+        await loop_.run_in_executor(None, handlers.start_report_pictures, bus)
+    except Exception:
+        log.exception("startup report pictures degraded")
     last_gex_slot = None  # 1-min GEX history-collection slot (see gex_due)
     last_futures_gex_slot = None  # /ES and /NQ gamma slot (see futures_gex_due)
     last_captured_manage_slot = None  # 5-min captured auto-manage slot (see captured_manage_due)

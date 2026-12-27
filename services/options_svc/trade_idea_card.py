@@ -1,39 +1,36 @@
-"""Draw the hourly trade idea as a branded PNG, with Pillow.
+"""Draw the hourly trade idea as a glass card over the stock's own price chart.
 
-The third consumer of :mod:`card_kit`, and the first meant for a PUBLIC feed, so
-two things differ from the snapshot and briefing cards:
+Drawn with the generated pictures' kit (``services/pictures/kit.py``), at 2x
+natively: this card is reposted, and an upscaled image goes soft exactly where a
+social feed zooms in.
 
-* **It is drawn at 2x natively** rather than drawn small and upscaled. Those cards
-  are read once on a phone; this one is reposted, and an upscaled LANCZOS image
-  goes soft exactly where a social feed zooms in -- the payoff curve and the
-  strike figures.
-* **It carries the brand lockup**: THE FLIP mark and the NEURAL / STRIKE wordmark,
-  drawn from the same geometry and the same two hexes as
-  ``webgui/static/img/neuralstrike-mark.svg`` and ``config/theme.toml`` [brand].
-  They are literals here for the reason card_kit gives: Tier 2 does not read the
-  web GUI's theme, and a post that fails because a colour file moved would be a
-  poor trade. ⚠ If the mark or the brand hexes change, this copy does not follow.
+It is 1200 x 630 layout px in three columns. Instagram's profile grid crops a post
+to its centre strip (``card_draw.GRID_STRIP``), so the MIDDLE column holds what must
+read on its own there -- ticker, strategy, payoff, grade -- and the two WINGS hold
+the figures, which the feed, the site, X, Discord and Telegram show whole. The
+company's logo and name sit in the left wing (``services/pictures/logos.py``).
 
-The card is 1200 x 630 layout px and is built in three columns. Instagram's profile
-grid crops a post to its centre strip (``card_draw.GRID_STRIP``), so the MIDDLE
-column holds what must read on its own there -- ticker, strategy, payoff, grade --
-and the two WINGS hold the figures, which the feed, the site, X, Discord and
-Telegram show whole.
+``extras`` (``look_up``) is what the card shows that is not the trade: the logo,
+the plain name and the stock's daily bars. Without them the same card is drawn
+with the name alone, or with neither.
 
-The face is Inter, the public site's own font (``deploy/site/assets``), a variable
-font whose weights are selected by name. A host without it falls back to
-Pillow's built-in default font (``shared.card_draw.font``) -- an ugly card beats no post.
+The brand hexes are literals here for the reason card_kit gives: Tier 2 does not
+read the web GUI's theme, and a post that fails because a colour file moved would
+be a poor trade. The faces fall back to Pillow's own when a font file is missing
+-- an ugly card beats no post.
 
 CONTRACT: **never raises.** A card that cannot be drawn returns None, and the push
 falls back to its text caption.
 """
 import datetime as _dt
+import io
 import logging
 
 from services.options_svc import card_kit as K
 from services.options_svc import trade_idea as T
+from services.pictures import kit
 from shared import card_draw as D
-from shared.card_draw import SCALE, Canvas, _box, _s  # noqa: F401 -- SCALE is read by report_card and the tests
+from shared.card_draw import SCALE  # noqa: F401 -- SCALE is read by report_card and the tests
 
 log = logging.getLogger(__name__)
 
@@ -70,118 +67,215 @@ def card_facts(idea):
     return out
 
 
-def _header(c, now, label="TRADE IDEA"):
-    """The lockup at the left, ``label`` centred in brand blue and the date at the
-    right. ``label`` lets the market report card share it."""
-    D.mark(c, PAD, 34, 30, rule=BRAND_ACCENT, chevrons=BRAND_TITLE)
-    x = PAD + 42
-    x += c.text(x, 40, "NEURAL", 17, "semibold", BRAND_TITLE, spacing=3.4) + 3.4
-    c.text(x, 40, "STRIKE", 17, "bold", BRAND_ACCENT, spacing=3.4)
-    lab = label.upper()
-    c.text(CX - c.width(lab, 13, "bold", 2.0) / 2, 40, lab, 13, "bold", BRAND_ACCENT,
-           spacing=2.0)
-    when = f"{now:%a %b} {now.day}  ·  {now:%H:%M} CT".upper()
-    c.text(WIDTH - PAD - c.width(when, 12, "semibold", 1.6), 42, when, 12, "semibold",
-           K.EYEBROW, spacing=1.6)
+LAB = "#aebfd8"
+SOFT = "#c0cde2"
+PALE = "#f3f7ff"
+UP, DOWN = "#4be08d", "#ff7272"
+_BAR_PERIOD = "3 months"
 
 
-def _fit_size(c, s, size, weight, max_w, floor=12):
-    while size > floor and c.width(s, size, weight) > max_w:
+def look_up(symbol):
+    """``{"logo", "name", "bars"}`` for ``extras``. Never raises; any may be None."""
+    out = {"logo": None, "name": None, "bars": None}
+    try:
+        from services.pictures import bars, logos
+        out["logo"], out["name"] = logos.identity(str(symbol))
+        out["bars"] = (bars.fetch(str(symbol), _BAR_PERIOD) or {}).get("rows")
+    except Exception:  # noqa: BLE001 -- the card is drawn without them
+        log.warning("trade idea card: extras for %s failed", symbol, exc_info=True)
+    return out
+
+
+def card_facts(idea):
+    """The fields the card draws, as plain data. ``render_trade_idea_png`` of this is
+    byte-identical to its render of ``idea`` itself."""
+    out = {k: idea.get(k) for k in CARD_FIELDS}
+    out["legs"] = [{k: lg[k] for k in _LEG_FIELDS if k in lg}
+                   for lg in (idea.get("legs") or [])]
+    return out
+
+
+def _put(c, x, y, s, size, paint=PALE, weight=600, **kw):
+    return c.text(x, y, s, size, paint, weight, family="inter", **kw)
+
+
+def _fit(c, s, size, weight, max_w, floor=12, family="inter"):
+    while size > floor and c.width(s, size, weight, family) > max_w:
         size -= 1
     return size
 
 
-def _tile(c, x0, y0, x1, y1, label, value, tone, size=44):
-    """A labelled figure tile: the label small and tracked, the value large."""
-    c.rrect(x0, y0, x1, y1, 10, fill=K.CARD, outline=K.EDGE)
-    c.text(x0 + 18, y0 + 20, label, 11, "bold", K.EYEBROW, spacing=1.8)
-    size = _fit_size(c, value, size, "bold", (x1 - x0) - 36)
-    c.text(x0 + 18, y0 + (y1 - y0) * 0.5 + size * 0.62 + 4, value, size, "bold", tone,
-           anchor="ls")
+def _glass(c, x, y, w, h, bright=False):
+    """One small glass tile with a lit top edge."""
+    box = kit.rect(x, y, w, h, 11)
+    m, at = c._mask(box)
+    c.shadow(m, at, 0, 8, 8, (0, 0, 0), 0.35)
+    c.fill(box, ("#36629f", "#1e3a68", "v") if bright else ("#405880", "#1a2a46", "v"),
+           alpha=0.72 if bright else 0.55)
+    c.stroke(box, 1.4, "#5f97dd" if bright else "#4b678f")
+    m, at = c._mask([([(x + w * 0.2, y), (x + w * 0.8, y)], False)], stroke=2.4)
+    c.shadow(m, at, 0, 0, 4, "#6ab4ff", 0.9)
+    c.line([(x + w * 0.24, y), (x + w * 0.76, y)], 1.8, "#cfe8ff")
+
+
+def _pill(c, x, y, s, tone, size=14, pad=11, h=26):
+    w = c.width(s, size, 700, "inter", 0.04) + 2 * pad
+    box = kit.rect(x, y, w, h, h / 2)
+    c.fill(box, D.mix(kit.rgb(tone), (14, 26, 46), 0.3))
+    c.stroke(box, 1.4, tone)
+    _put(c, x + pad, y + h / 2 - size * 0.56, s, size, tone, 700, ls=0.04)
+    return w
+
+
+def _screens(c, bars, blur, alpha):
+    spots = ((-150, 130), (-150, 370), (170, 190), (170, 410), (760, 170), (760, 400), (1068, 130), (1068, 370))
+
+    def draw(s):
+        for x, y in spots:
+            s.fill(kit.rect(x, y, 290, 196, 4), "#0a1626")
+            s.stroke(kit.rect(x, y, 290, 196, 4), 3, "#20344f")
+            if bars:
+                s.candles(bars[-36:], x + 8, x + 282, y + 16, y + 180)
+    c.layer(draw, blur=blur, alpha=alpha)
+
+
+def _ground(c, bars):
+    _screens(c, bars, 0.6, 0.95)
+    box = kit.rect(32, 40, 1134, 556, 20)
+    m, at = c._mask(box)
+    c.shadow(m, at, 0, 14, 16, (0, 0, 0), 0.6)
+    c.shadow(m, at, 0, 0, 15, "#4682d2", 0.3)
+    c.fill(box, ("#10203a", "#0c182c", "v"))
+    c.clip(box, lambda s: (_screens(s, bars, 3.2, 0.3), s.halo(600, 40, 520, 330, "#36689f", 0.5)))
+    c.stroke(box, 2, "#5c7ba6")
+
+
+def _header(c, now, label="TRADE IDEA"):
+    """The lockup at the left, ``label`` centred and the date at the right."""
+    x, y = 62, 68
+    for pts, w, colour in (([(4, 32), (60, 32)], 2.0, "#7d95ff"), ([(20, 11), (32, 23), (44, 11)], 2.6, PALE),
+                           ([(20, 53), (32, 41), (44, 53)], 3.2, PALE)):
+        c.line([(x + a / 2, y + b / 2) for a, b in pts], w, colour)
+    x += 45
+    x += c.text(x, 74, "NEURAL", 19, PALE, 800, family="montserrat", ls=0.14) + 2.7
+    c.text(x, 74, "STRIKE", 19, "#8b9fff", 800, family="montserrat", ls=0.14)
+    lab = label.upper()
+    size = _fit(c, lab, 22, 700, 380)
+    _put(c, MID[0], 74, lab, size, "#7fc2ff", 700, align="center", w=432, ls=0.12,
+         effects=((0, 0, 8, "#5aaaff", 0.8),))
+    when = f"{now:%a %b} {now.day}  ·  {now:%H:%M} CT".upper()
+    _put(c, 810, 78, when, 15, SOFT, 600, align="right", w=326, ls=0.05)
 
 
 def _middle_head(c, idea):
     """Ticker, ``<label> · $<spot>`` and the bias pill, centred in the strip."""
     width = MID[1] - MID[0]
     sym = str(idea["symbol"])
-    size = _fit_size(c, sym, 96, "extrabold", width)
-    c.text(CX, 82 + size * 0.86, sym, size, "extrabold", K.TITLE, anchor="ms")
-
+    size = _fit(c, sym, 100, 800, width)
+    _put(c, MID[0], 154 - size * 0.55, sym, size, ("#ffffff", "#dfe6f2", "v"), 800, align="center", w=width,
+         effects=((0, 12, 10, (0, 0, 0), 0.6), (2, 5, 0, "#66748c", 1), (2, 4, 0, "#77859d", 1),
+                  (2, 3, 0, "#8794aa", 1), (1, 2, 0, "#aeb9ca", 1), (0, 1, 0, "#cfd7e3", 1)))
     label = str(idea["label"])
-    spot = f"${idea['spot']:,.2f}" if idea.get("spot") is not None else ""
-    sep = "  ·  " if spot else ""
-    size = 26
-    while size > 14 and c.width(label + sep + spot, size, "medium") > width:
-        size -= 1
-    x = CX - c.width(label + sep + spot, size, "medium") / 2
-    base = 186 + size * 0.97
-    x += c.text(x, base, label, size, "medium", K.TEXT, anchor="ls")
+    dot, spot = ("  ·  ", f"${idea['spot']:,.2f}") if idea.get("spot") is not None else ("", "")
+    size = _fit(c, label + dot + spot, 27, 600, width, 14)
+    x = CX - c.width(label + dot + spot, size, 600, "inter") / 2
+    y = 226 - size * 0.56
+    x += _put(c, x, y, label, size, "#f0f5ff")
     if spot:
-        x += c.text(x, base, sep, size, "medium", K.MUTED, anchor="ls")
-        c.text(x, base, spot, size, "medium", K.MUTED, anchor="ls")
-
+        x += _put(c, x, y, dot, size, "#a9b8d0")
+        _put(c, x, y, spot, size, "#a9b8d0")
     bias = str(idea.get("bias") or "neutral").upper()
-    pw = c.width(bias, 12, "bold", 1.8) + 28
-    c.pill(CX - pw / 2, 226, bias, 12, BIAS_TONE.get(bias.lower(), FLAT), K.BG, pad_x=14,
-           spacing=1.8)
+    tone = {"bullish": UP, "bearish": DOWN}.get(bias.lower(), SOFT)
+    w = c.width(bias, 15, 700, "inter", 0.04) + 28
+    _pill(c, CX - w / 2, 247, bias, tone, 15, 14, 28)
 
 
-def _left(c, idea):
-    """The legs, the expiry line under them, and the breakeven tile."""
-    x0, x1 = LEFT
-    c.text(x0, 104, "LEGS", 11, "bold", K.EYEBROW, spacing=1.8)
-    y = 132
+def _company(c, extras, top, floor):
+    """The logo and the company's name in the space the legs leave."""
+    x, w = 62, 292
+    name, raw = str(extras.get("name") or "").strip(), extras.get("logo")
+    room = floor - top
+    if raw:
+        from PIL import Image
+        with Image.open(io.BytesIO(raw)) as im:
+            im = im.convert("RGBA")
+        words = 30 if name and room >= 104 else 0
+        size = min(116, room - words)
+        if size >= 44:
+            pad = size * 0.13
+            # A wide logo (most are a word) gets a wide tile, not a tiny strip.
+            ratio = im.width / im.height
+            tw = min(w - 40, max(size, (size - 2 * pad) * ratio + 2 * pad))
+            k = min((tw - 2 * pad) / im.width, (size - 2 * pad) / im.height)
+            y = top + (room - words - size) / 2
+            box = kit.rect(x + (w - tw) / 2, y, tw, size, size * 0.2)
+            m, at = c._mask(box)
+            c.shadow(m, at, 0, 0, 11, "#6eaaff", 0.45)
+            c.solid(box, "#ffffff", "#8fa3c2", 4, edge="#86aee0", edge_width=1.4)
+            im = im.resize((max(1, int(im.width * k * SCALE)), max(1, int(im.height * k * SCALE))),
+                           Image.Resampling.LANCZOS)
+            c.im.paste(im, (int((x + w / 2) * SCALE - im.width / 2), int((y + size / 2) * SCALE - im.height / 2)), im)
+            if words:
+                fs = _fit(c, name, 18, 600, w)
+                _put(c, x, y + size + 13, name, fs, "#e6eefc", align="center", w=w)
+            return
+    if name and room >= 34:
+        size, lines = c.fit(name, range(34, 15, -1), 700, w, min(room, 84), lh=1.12, most=2, family="inter")
+        c.block(x, top + (room - len(lines) * size * 1.12) / 2, w, lines, size, "#e6eefc", 700, lh=1.12,
+                family="inter")
+
+
+def _left(c, idea, extras):
+    """The legs, the expiry line under them, the company and the breakeven tile."""
+    x0, w = 62, 292
+    _put(c, x0, 132, "LEGS", 15, LAB, ls=0.05)
+    y = 154
     for lg in idea["legs"][:4]:
-        c.rrect(x0, y, x1, y + 38, 8, fill=K.CARD, outline=K.EDGE)
+        _glass(c, x0, y, w, 40)
         long_ = lg["side"] == "long"
-        tone = POS if long_ else NEG
-        pw = c.pill(x0 + 10, y + 7, "BUY" if long_ else "SELL", 10, tone, K.CARD, pad_x=9,
-                    h=24, spacing=1.0)
-        sx = x0 + 10 + pw + 12
-        sx += c.text(sx, y + 25.5, f"{lg['qty']}×", 16, "medium", K.MUTED, anchor="ls") + 10
-        c.text(sx, y + 26, T.strike_text(lg["strike"]), 19, "bold", K.TITLE, anchor="ls")
-        kind = lg["kind"].upper()
-        c.text(x1 - 12 - c.width(kind, 15, "semibold", 1.0), y + 12, kind, 15, "semibold",
-               K.TEXT, spacing=1.0)
-        y += 46
+        sx = x0 + 10
+        sx += _pill(c, sx, y + 7, "BUY" if long_ else "SELL", UP if long_ else DOWN) + 12
+        sx += _put(c, sx, y + 9, f"{lg['qty']}×", 20, "#b9c7dc", 500) + 10
+        _put(c, sx, y + 9, T.strike_text(lg["strike"]), 20, PALE, 700)
+        _put(c, x0, y + 11, lg["kind"].upper(), 17, PALE, 700, align="right", w=w - 10)
+        y += 48
     dte = idea.get("dte")
     note = T.expiry_text(idea["expiration"]) + (f" · {dte} DTE" if dte is not None else "")
-    c.text(x0, y + 4, note, 14, "medium", K.MUTED)
+    _put(c, x0, y + 5, note, 17, SOFT, 500)
+    _company(c, extras, y + 34, 426)
 
     be = idea.get("breakevens") or []
     value = " / ".join(T.strike_text(b) for b in be[:2]) or "-"
-    c.rrect(x0, 440, x1, 532, 10, fill=K.CARD, outline=K.EDGE)
-    c.text(x0 + 16, 456, "BREAKEVEN", 11, "bold", K.EYEBROW, spacing=1.8)
-    size = _fit_size(c, value, 26, "bold", (x1 - x0) - 32)
-    c.text(x0 + 16, 512, value, size, "bold", K.TITLE, anchor="ls")
+    _glass(c, x0, 436, w, 92)
+    _put(c, x0 + 18, 452, "BREAKEVEN", 15, LAB, ls=0.05)
+    _put(c, x0 + 18, 482, value, _fit(c, value, 28, 700, w - 36), PALE, 700)
 
 
 def _stats(c, idea):
     """The right wing: max risk, max profit, probability of profit."""
-    x0, x1 = RIGHT
     pop = idea.get("pop_pct")
-    _tile(c, x0, 104, x1, 234, "MAX RISK", T.money(idea["max_loss"]), NEG)
-    _tile(c, x0, 250, x1, 380, "MAX PROFIT", T.money(idea["max_profit"]), POS)
-    _tile(c, x0, 396, x1, 532, "PROBABILITY OF PROFIT",
-          f"{pop:.0f}%" if pop is not None else "-", K.TITLE)
+    for y, h, name, value, tone in (
+            (132, 118, "MAX RISK", T.money(idea["max_loss"]), "#ff7a76"),
+            (262, 118, "MAX PROFIT", T.money(idea["max_profit"]), "#4fe293"),
+            (392, 136, "PROBABILITY OF PROFIT", f"{pop:.0f}%" if pop is not None else "-", "#ffffff")):
+        _glass(c, 846, y, 290, h)
+        _put(c, 864, y + 18, name, 15, LAB, ls=0.05)
+        size = _fit(c, value, 44, 700, 254)
+        _put(c, 864, y + 70 - size * 0.5, value, size, tone, 700, effects=((0, 0, 9, tone, 0.4),))
 
 
 def _grade(c, idea):
     x0, x1 = MID
-    y0, y1 = 460, 544
-    tone = GRADE_TONE.get(idea.get("grade"), FLAT)
-    c.rrect(x0, y0, x1, y1, 10, fill=D.mix(tone, K.CARD, 0.10),
-            outline=D.mix(tone, K.CARD, 0.5))
-    c.text(x0 + 18, y0 + 14, "GRADE", 11, "bold", K.EYEBROW, spacing=1.8)
-    c.text(x0 + 18, y0 + 66, str(idea.get("grade") or "-"), 38, "extrabold", tone,
-           anchor="ls")
+    grade = str(idea.get("grade") or "-")
+    tone = {"Strong": UP, "Good": "#6cb4ff", "Marginal": "#e8c45e"}.get(grade, SOFT)
+    _glass(c, x0, 460, x1 - x0, 80, True)
+    _put(c, x0 + 18, 474, "GRADE", 14, "#c3d3ea", ls=0.05)
+    _put(c, x0 + 18, 495, grade, 36, tone, 700, effects=((0, 0, 8, tone, 0.5),))
     if idea.get("score") is not None:
-        s = f"{idea['score']:.0f}"
-        tail = " / 100"
-        tw = c.width(tail, 15, "medium")
-        c.text(x1 - 18 - tw, y0 + 66, tail, 15, "medium", K.MUTED, anchor="ls")
-        c.text(x1 - 18 - tw - c.width(s, 38, "extrabold"), y0 + 66, s, 38, "extrabold",
-               K.TITLE, anchor="ls")
+        s, tail = f"{idea['score']:.0f}", " / 100"
+        tw = c.width(tail, 17, 500, "inter")
+        _put(c, x1 - 18 - tw, 508, tail, 17, SOFT, 500)
+        _put(c, x1 - 18 - tw - c.width(s, 39, 700, "inter"), 489, s, 39, PALE, 700)
 
 
 def chart_window(idea):
@@ -197,21 +291,19 @@ def chart_window(idea):
     return max(0.0, centre - half), centre + half
 
 
-def _chart(c, idea, x0, y0, x1, y1):
-    from PIL import Image, ImageDraw
-
-    c.rrect(x0, y0, x1, y1, 10, fill=K.CARD, outline=K.EDGE)
-    c.text(x0 + 16, y0 + 12, "PAYOFF AT EXPIRATION", 11, "bold", K.EYEBROW, spacing=1.8)
-
-    px0, px1, py0, py1 = x0 + 20, x1 - 20, y0 + 40, y1 - 34
+def _chart(c, idea):
+    """The payoff at expiration, green over the zero line and red under it."""
+    x0, y0, w, h = MID[0], 284, MID[1] - MID[0], 166
+    _glass(c, x0, y0, w, h)
+    _put(c, x0 + 16, y0 + 13, "PAYOFF AT EXPIRATION", 15, LAB, ls=0.05)
+    px0, px1, py0, py1 = x0 + 20, x0 + w - 20, y0 + 42, y0 + h - 32
     lo, hi = chart_window(idea)
     n = 240
     prices = [lo + (hi - lo) * i / n for i in range(n + 1)]
     vals = [T.payoff(idea["legs"], idea["entry_cash"], p) for p in prices]
     vmax, vmin = max(vals + [0.0]), min(vals + [0.0])
     span = (vmax - vmin) or 1.0
-    vmax += span * 0.12
-    vmin -= span * 0.12
+    vmax, vmin = vmax + span * 0.04, vmin - span * 0.04
 
     def X(p):
         return px0 + (px1 - px0) * (p - lo) / ((hi - lo) or 1.0)
@@ -220,84 +312,82 @@ def _chart(c, idea, x0, y0, x1, y1):
         return py0 + (py1 - py0) * (vmax - v) / (vmax - vmin)
 
     zero = Y(0.0)
-    pts = [(X(p), Y(v)) for p, v in zip(prices, vals)]
-
-    # Fills: an RGBA overlay per sign, clipped at the zero line, composited once.
-    overlay = Image.new("RGBA", c.im.size, (0, 0, 0, 0))
-    od = ImageDraw.Draw(overlay)
-    for tone, keep in ((POS, lambda v: v > 0), (NEG, lambda v: v < 0)):
-        poly = []
-        for (p, v), (xx, yy) in zip(zip(prices, vals), pts):
-            poly.append((xx, yy if keep(v) else zero))
-        poly = [(px0, zero)] + poly + [(px1, zero)]
-        od.polygon([(_s(a), _s(b)) for a, b in poly], fill=tone + (46,))
-    c.im.paste(Image.alpha_composite(c.im.convert("RGBA"), overlay).convert("RGB"))
-    c.d = ImageDraw.Draw(c.im)
-
-    c.line([(px0, zero), (px1, zero)], K.EDGE, 1.2)
-    # Line coloured by sign, split at each crossing so no segment straddles zero.
-    for (p0, v0), (p1, v1) in zip(zip(prices, vals), zip(prices[1:], vals[1:])):
-        if v0 * v1 < 0:
-            pm = p0 + (p1 - p0) * (-v0) / (v1 - v0)
-            c.line([(X(p0), Y(v0)), (X(pm), zero)], POS if v0 > 0 else NEG, 3)
-            c.line([(X(pm), zero), (X(p1), Y(v1))], POS if v1 > 0 else NEG, 3)
-        else:
-            tone = POS if (v0 + v1) > 0 else NEG if (v0 + v1) < 0 else FLAT
-            c.line([(X(p0), Y(v0)), (X(p1), Y(v1))], tone, 3)
+    # Runs of one sign, each closed at the price where the payoff crosses zero.
+    runs, cur, sign = [], [], 0
+    for i, (p, v) in enumerate(zip(prices, vals)):
+        s = (v > 0) - (v < 0)
+        if s and sign and s != sign:
+            p0, v0 = prices[i - 1], vals[i - 1]
+            pm = p0 + (p - p0) * (-v0) / ((v - v0) or 1.0)
+            cur.append((X(pm), zero))
+            runs.append((sign, cur))
+            cur = [(X(pm), zero)]
+        sign = s or sign
+        cur.append((X(p), Y(v)))
+    runs.append((sign, cur))
+    for sign, pts in runs:
+        if len(pts) > 1:
+            shape = [([(pts[0][0], zero)] + pts + [(pts[-1][0], zero)], True)]
+            c.fill(shape, UP if sign > 0 else DOWN, alpha=0.32)
+    c.line([(px0, zero), (px1, zero)], 1.3, "#8fa3c2")
+    for sign, pts in runs:
+        if len(pts) > 1:
+            tone = UP if sign > 0 else DOWN if sign < 0 else SOFT
+            c.line(pts, 3.4, tone, glow=tone)
 
     spot = idea.get("spot")
     if spot is not None and lo <= spot <= hi:
-        sx = X(spot)
-        yy = py0 - 6
-        while yy < py1:
-            c.line([(sx, yy), (sx, min(yy + 6, py1))], K.MUTED, 1.2)
-            yy += 11
+        sx, y = X(spot), py0 - 6
+        while y < py1 + 4:
+            c.line([(sx, y), (sx, min(y + 6, py1 + 4))], 1.5, "#d6e2f5")
+            y += 11
         label = f"Spot {T.strike_text(spot)}"
-        lw = c.width(label, 11, "semibold")
-        lx = min(max(sx - lw / 2, px0), px1 - lw)
-        c.text(lx, y1 - 26, label, 11, "semibold", K.TEXT)
-
+        tw = c.width(label, 14, 600, "inter")
+        _put(c, min(max(sx - tw / 2, px0), px1 - tw), y0 + h - 24, label, 14, "#e6eefc")
     for b in idea.get("breakevens") or []:
         if lo <= b <= hi:
-            bx = X(b)
-            c.d.ellipse(_box(bx - 4.5, zero - 4.5, bx + 4.5, zero + 4.5), fill=K.TITLE,
-                        outline=K.CARD, width=_s(1.5))
-
+            c.fill(kit.circle(X(b), zero, 5), "#ffffff")
     # Only the zero line is labelled. The drawn window's own extremes are NOT the
     # trade's max profit or loss (a long put's floor sits far off the left edge),
-    # and a corner label reading +$10,758 beside a MAX PROFIT tile reading $91,484
-    # looks like the card contradicting itself.
-    c.text(px0 + 2, zero - 16, "$0", 10, "semibold", K.MUTED)
+    # and a corner label beside a MAX PROFIT tile looks like the card contradicting
+    # itself. It sits on the end where the payoff is under the line.
+    at = px0 + 2 if vals[0] < 0 else px1 - 24
+    if vals[0] >= 0 and vals[-1] >= 0:
+        _put(c, at, zero + 5, "$0", 14, SOFT)
+    else:
+        _put(c, at, zero - 20, "$0", 14, SOFT)
 
 
-def layout(idea, now, footer="neuralstrike.co", label="TRADE IDEA"):
-    """Draw the card and return the canvas, so a test reads ``drawn``. ``label``
+def layout(idea, now, footer="neuralstrike.co", label="TRADE IDEA", extras=None):
+    """Draw the card and return the scene, so a test reads ``drawn``. ``label``
     is the header's centred word: a new scanner signal's push draws the same card
     under "SCANNER SIGNAL"."""
-    c = Canvas(D.new_image(K.BG, WIDTH, HEIGHT))
+    extras = extras if isinstance(extras, dict) else {}
+    c = kit.Scene((6, 11, 22), glow="#16304f", centre=(0.5, 0.2))
+    _ground(c, extras.get("bars"))
     _header(c, now, label)
     _middle_head(c, idea)
-    _chart(c, idea, MID[0], 268, MID[1], 448)
+    _chart(c, idea)
     _grade(c, idea)
-    _left(c, idea)
+    _left(c, idea, extras)
     _stats(c, idea)
-    c.text(PAD, 572, "Per contract, at expiration, after commissions.", 13, "regular",
-           K.MUTED)
+    _put(c, 62, 564, "Per contract, at expiration, after commissions.", 15, "#b4c2d8", 500)
     if footer:
-        c.text(WIDTH - PAD - c.width(footer, 13, "semibold", 0.6), 572, footer, 13,
-               "semibold", K.MUTED, spacing=0.6)
+        _put(c, 836, 563, footer, 16, "#c9d6ea", align="right", w=300)
     return c
 
 
-def _render(idea, now, footer, label="TRADE IDEA"):
-    return D.png_bytes(layout(idea, now, footer, label).im)
+def _render(idea, now, footer, label="TRADE IDEA", extras=None):
+    return layout(idea, now, footer, label, extras).png()
 
 
-def render_trade_idea_png(idea, *, now=None, footer="neuralstrike.co", label="TRADE IDEA"):
-    """PNG bytes for one normalized idea, or None. Never raises."""
-    try:
-        now = now or _dt.datetime.now()
-        return _render(idea, now, footer, label)
-    except Exception as exc:  # noqa: BLE001 -- best-effort on the hourly tick
-        log.warning("trade idea card render failed: %s", exc, exc_info=True)
-        return None
+def render_trade_idea_png(idea, *, now=None, footer="neuralstrike.co", label="TRADE IDEA", extras=None):
+    """PNG bytes for one normalized idea, or None. Never raises. A logo or price
+    chart that will not draw is left out rather than costing the card."""
+    now = now or _dt.datetime.now()
+    for more in ((extras, None) if extras else (None,)):
+        try:
+            return _render(idea, now, footer, label, more)
+        except Exception as exc:  # noqa: BLE001 -- best-effort on the hourly tick
+            log.warning("trade idea card render failed: %s", exc, exc_info=True)
+    return None
