@@ -79,7 +79,7 @@ def _render(monkeypatch, payload=None):
     monkeypatch.setattr(bus_client, "read_version", lambda view: 1)
     monkeypatch.setattr(bus_client, "request", lambda domain, cmd: sent.append((domain, cmd)))
     with ui.card() as host:
-        page.build()
+        page.build(ui.column())
     return host, sent
 
 
@@ -124,21 +124,21 @@ def _confirm_post():
 def test_post_is_held_until_there_is_something_to_post(monkeypatch):
     from nicegui import ui
     host, _sent = _render(monkeypatch)
-    post = _button(host, "Post")
+    post = _button(host, "Post from the server")
     assert not post.enabled
     (body,) = _one(host, ui.textarea)
     body.value = "Hello"
     assert post.enabled
     labels = [e.text for e in _one(host, ui.label)]
     _, n = page.preview("Hello", page.DEFAULT_LINK, page.parse_tags(page.DEFAULT_TAGS))
-    assert f"{n} / 280" in labels
+    assert f"{n} of 280 characters" in labels
 
 
 def test_the_counter_turns_red_over_the_limit(monkeypatch):
     from nicegui import ui
     host, _sent = _render(monkeypatch)
     (body,) = _one(host, ui.textarea)
-    counter = [e for e in _one(host, ui.label) if e.text.endswith("/ 280")][0]
+    counter = [e for e in _one(host, ui.label) if e.text.endswith("of 280 characters")][0]
     assert page.COUNT_OVER not in counter.classes
     body.value = "z" * 400
     assert page.COUNT_OVER in counter.classes
@@ -151,7 +151,7 @@ def test_confirming_sends_the_command_and_holds_the_button(monkeypatch):
     host, sent = _render(monkeypatch)
     (body,) = _one(host, ui.textarea)
     body.value = "Hello"
-    post = _button(host, "Post")
+    post = _button(host, "Post from the server")
     _fire_click(post)
     _confirm_post()
     assert sent == [("options", page.command(
@@ -216,10 +216,10 @@ def test_the_meta_log_renders_under_recent_posts(monkeypatch):
     _render(monkeypatch)    # installs the read_version / request stubs; its page is not checked
     monkeypatch.setattr(bus_client, "read", lambda view: payloads.get(view))
     with ui.card() as host:
-        page.build()
+        page.build(ui.column())
     titles = [e.text for e in _one(host, ui.label)]
     assert "Facebook and Instagram" in titles
-    assert titles.index("Facebook and Instagram") > titles.index("Recent posts")
+    assert titles.index("Facebook and Instagram") > titles.index("X")
     (table,) = _one(host, ui.table)
     assert table.rows[0]["network"] == "Instagram"
 

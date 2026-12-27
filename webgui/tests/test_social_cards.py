@@ -32,6 +32,10 @@ IDEAS = {"site_enabled": True,
          "cards": [_row("idea:2026-11-10-spy", "idea", AT_NEW, "SPY iron condor",
                         caption="SPY iron condor idea #0DTE",
                         x_text='SPY "condor"\n\n$SPY', meta_text="SPY & more\n\n#SPY")]}
+AT_REPORT = "2026-11-09T15:10:00-06:00"
+REPORTS = {"cards": [cards.row("report:2026-11-09-5-close", "report", AT_REPORT, "Chips sank", "Chips sank",
+                               "https://example.test/r", None, "r/2026-11-09-5-close/card.jpg",
+                               x_text="Chips sank $SPY", meta_text="Chips sank #SPY")]}
 
 
 @pytest.fixture
@@ -45,20 +49,29 @@ def site(tmp_path, monkeypatch):
 
 
 def _serve(site, key, fmt, download=False, blog=BLOG, ideas=IDEAS):
-    return page.serve(key, fmt, download, blog, ideas, site)
+    return page.serve(key, fmt, download, [blog, ideas, REPORTS], site)
 
 
 # ── the list ────────────────────────────────────────────────────────────────
 def test_rows_merge_and_hide_unlisted():
-    rows = page.rows_for(BLOG, IDEAS)
-    assert [r["key"] for r in rows] == ["idea:2026-11-10-spy", "blog:alpha"]   # newest first
-    assert page.rows_for(None, None) == []
+    rows = cards.merged(BLOG, IDEAS, REPORTS)
+    assert [r["key"] for r in rows] == ["idea:2026-11-10-spy", "report:2026-11-09-5-close",
+                                        "blog:alpha"]                          # newest first
+    assert cards.merged(None, None) == []
 
 
 # ── the image route ─────────────────────────────────────────────────────────
 def test_route_serves_listed_png_and_jpg(site):
     assert _serve(site, "blog:alpha", "png") == (PNG, "image/png", None)
     assert _serve(site, "idea:2026-11-10-spy", "jpg") == (JPG, "image/jpeg", None)
+
+
+def test_route_serves_a_reports_card(site):
+    folder = site / "r" / "2026-11-09-5-close"
+    folder.mkdir(parents=True)
+    (folder / "card.jpg").write_bytes(JPG)
+    assert _serve(site, "report:2026-11-09-5-close", "jpg") == (JPG, "image/jpeg", None)
+    assert _serve(site, "report:2026-11-09-5-close", "png") is None            # it has only the JPEG
 
 
 def test_route_404s_unknown_key_and_traversal(site):
@@ -90,7 +103,7 @@ def test_the_main_route_is_registered_and_answers(site, monkeypatch):
     import main
     from nicegui import app
 
-    monkeypatch.setattr(bus_client, "read", lambda view: BLOG if view == cards.VIEW_BLOG else IDEAS)
+    monkeypatch.setattr(bus_client, "read", lambda view: {cards.VIEW_BLOG: BLOG, cards.VIEW_IDEAS: IDEAS}.get(view))
     paths = {getattr(r, "path", None) for r in app.routes}
     assert "/social/card/{key}/{fmt}" in paths
     resp = main._serve_social_card("blog:alpha", "png", _Req(""))
@@ -120,13 +133,16 @@ def test_x_redirects_to_social():
 
 
 # ── the page ────────────────────────────────────────────────────────────────
-def _render(monkeypatch, blog=BLOG, ideas=IDEAS):
+def _render(monkeypatch, blog=BLOG, ideas=IDEAS, reports=None, opened=None):
     from nicegui import run, ui
 
     sent = []
+    kept = {page.OPENED_KEY: opened or {}}
+    monkeypatch.setattr(page.app_settings, "get", kept.get)
+    monkeypatch.setattr(page.app_settings, "set", kept.__setitem__)
 
     def read(view):
-        return {cards.VIEW_BLOG: blog, cards.VIEW_IDEAS: ideas}.get(view)
+        return {cards.VIEW_BLOG: blog, cards.VIEW_IDEAS: ideas, cards.VIEW_REPORTS: reports}.get(view)
 
     async def inline(fn, *a, **k):
         return fn(*a, **k)
@@ -175,7 +191,7 @@ def _click(btn):
 def test_each_card_has_the_three_buttons_in_row_order(site, monkeypatch):
     host, _ = _render(monkeypatch)
     for text in ("Download", "Post to X", "Post to Meta"):
-        assert len(_buttons(host, text)) == 2, text
+        assert len(_buttons(host, text)) == 3, text       # the open card's, then one a tile
     labels = [e.text for e in _all(host, __import__("nicegui").ui.label)]
     assert labels.index("SPY iron condor") < labels.index("Alpha entry")      # newest first
     assert "Too old to list" not in labels
@@ -190,8 +206,9 @@ def _js(btn):
 
 def test_post_to_x_opens_xs_window_with_the_card(site, monkeypatch):
     host, sent = _render(monkeypatch)
-    idea, blog = _buttons(host, "Post to X")               # newest first
+    top, idea, blog = _buttons(host, "Post to X")          # the open card, then newest first
     js = _js(idea)
+    assert _js(top) == js                                  # the newest is the open one
     assert x_post.COMPOSE_URL in js and page.WINDOW in js
     assert json.dumps('SPY "condor"\n\n$SPY') in js
     assert '"/social/card/idea:2026-11-10-spy/jpg"' in js and "navigator.clipboard" in js
@@ -231,7 +248,7 @@ def test_download_button_points_at_the_jpeg(site, monkeypatch):
     host, _ = _render(monkeypatch)
     calls = []
     monkeypatch.setattr(ui, "download", lambda *a, **k: calls.append(a))
-    _click(_buttons(host, "Download")[1])
+    _click(_buttons(host, "Download")[2])
     assert calls == [("/social/card/blog:alpha/jpg?download=1",)]
 
 
@@ -259,3 +276,61 @@ def test_empty_state_explains_site_switch(site, monkeypatch):
     host3, _ = _render(monkeypatch, blog=None, ideas=None)    # nothing published at all
     assert not any("published to the site" in t
                    for t in [e.text for e in _all(host3, ui.label)])
+
+
+# ── the filters, and what was opened ────────────────────────────────────────
+def test_filters():
+    idea, blog = IDEAS["cards"][0], BLOG["cards"][0]
+    assert page.shown_in(idea, "all", {}) and page.shown_in(idea, "idea", {})
+    assert not page.shown_in(blog, "idea", {})
+    assert page.shown_in(idea, "todo", {}) and page.shown_in(idea, "todo", {idea["key"]: "x"})
+    assert not page.shown_in(idea, "todo", {idea["key"]: "mx"})
+
+
+def test_status_words():
+    assert page.status("") == ("Not opened yet", False)
+    assert page.status("x") == ("Opened in X, not in Meta", False)
+    assert page.status("m") == ("Opened in Meta, not in X", False)
+    assert page.status("mx") == ("Opened in X and Meta", True)
+
+
+def test_opened_is_noted_once_and_capped():
+    got = page.with_opened(page.with_opened({}, "a", "x"), "a", "x")
+    assert got == {"a": "x"} and page.with_opened(got, "a", "m") == {"a": "xm"}
+    assert page.with_opened(None, "a", "x") == {"a": "x"}
+    many = {str(i): "x" for i in range(page.KEEP_OPENED)}
+    out = page.with_opened(many, "new", "m")
+    assert len(out) == page.KEEP_OPENED and "0" not in out and out["new"] == "m"
+
+
+def _report_back(btn, args):
+    from nicegui.events import GenericEventArguments
+    for li in list(btn._event_listeners.values()):
+        if li.type == "click" and li.handler is not None:
+            li.handler(GenericEventArguments(sender=btn, client=btn.client, args=args))
+
+
+def test_only_a_window_that_opened_is_noted(site, monkeypatch):
+    from nicegui import ui
+    host, _ = _render(monkeypatch)
+    _report_back(_buttons(host, "Post to X")[1], {"opened": False, "image": None})
+    assert page.app_settings.get(page.OPENED_KEY) == {}
+    _report_back(_buttons(host, "Post to X")[1], {"opened": True, "image": True})
+    assert page.app_settings.get(page.OPENED_KEY) == {"idea:2026-11-10-spy": "x"}
+    assert "Opened in X, not in Meta" in [e.text for e in _all(host, ui.label)]
+
+
+def test_reports_are_on_the_page(site, monkeypatch):
+    from nicegui import ui
+    host, _ = _render(monkeypatch, reports=REPORTS)
+    labels = [e.text for e in _all(host, ui.label)]
+    assert "Chips sank" in labels and "Market report" in labels
+
+
+def test_older_cards_come_a_page_at_a_time(site, monkeypatch):
+    many = {"cards": [_row(f"blog:e{i}", "blog", AT_NEW, f"Entry {i}") for i in range(page.PAGE_SIZE + 3)]}
+    host, _ = _render(monkeypatch, blog=many, ideas=None)
+    assert len(_buttons(host, "Download")) == page.PAGE_SIZE + 1
+    _click(_buttons(host, "Show older cards")[0])
+    assert len(_buttons(host, "Download")) == page.PAGE_SIZE + 4
+    assert not _buttons(host, "Show older cards")
