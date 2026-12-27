@@ -4,7 +4,18 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-26 (**x-poster opens each new item in Meta Business Suite too.**)
+**Last updated:** 2026-12-27 (**Social Cards: Download, Post to X and Post to Meta on every card.**)
+
+- **What.** Each card's **Post to X** opens X's own window, and **Post to Meta** opens Business
+  Suite, with the post prepared as x-poster's watcher prepares it. The operator presses the last
+  button. **Copy caption** is gone, and Post to X no longer fills the composer below.
+- **How.** The services put the finished posts on each card row (`x_text`, `meta_text`), written
+  by `shared/social_posts.py`, a port of x-poster's wording; a test pins the two together. Post
+  to Meta needs the x-poster add-on in the browser that opens it.
+
+---
+
+**Prior —** 2026-12-26 (**x-poster opens each new item in Meta Business Suite too.**)
 
 - **What.** For every new trade idea, market report and blog entry the watcher also opens one
   post for Facebook and Instagram, text and image filled in. The operator presses Publish. No

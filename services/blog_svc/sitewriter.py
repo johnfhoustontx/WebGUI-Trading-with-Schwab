@@ -73,7 +73,7 @@ from zoneinfo import ZoneInfo
 import repo_paths
 from services import _degrade
 from services.blog_svc import _trace, card as card_mod
-from shared import blog_inbox, card_draw, site_nav, social_cards
+from shared import blog_inbox, card_draw, site_nav, social_cards, social_posts
 
 log = logging.getLogger("blog_svc.sitewriter")
 
@@ -473,7 +473,9 @@ def card_rows(root, store, entries=None) -> list:
             entry.get("title"),
             social_cards.blog_caption(entry.get("title"), entry.get("summary"), address,
                                       entry.get("tags"), cap),
-            address, f"{BLOG_DIR}/{slug}/{CARD_PNG}", f"{BLOG_DIR}/{slug}/{CARD_JPG}"))
+            address, f"{BLOG_DIR}/{slug}/{CARD_PNG}", f"{BLOG_DIR}/{slug}/{CARD_JPG}",
+            **social_posts.blog_posts(entry.get("title"), entry.get("summary"), address,
+                                      entry.get("tags"))))
     return out
 
 

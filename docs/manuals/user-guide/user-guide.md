@@ -4636,25 +4636,29 @@ Every blog entry and every trade idea the app posts has a picture card. The same
 card is what X, Discord and Telegram show, what the website shows (a blog entry's
 card is at the top of its page and of its box on the Blog list), and what a link
 to a blog entry previews as when you paste it into a message. This page
-lists the cards, newest first, so you can post them to Instagram, Facebook or X
+lists the cards, newest first, so you can post them to X, Facebook and Instagram
 from one place.
 
 - Each row shows the card, whether it is a **Blog** entry or a **Trade idea**,
   when it was published (Central time) and its title. A card appears here within
   a minute of the entry or idea going public.
 - **Download** saves the card as a JPEG file, the format Instagram accepts.
-- **Copy caption** puts the caption on your clipboard, ready to paste into
-  Instagram or anywhere else. If your browser refuses, allow clipboard access
-  for the site and try again.
-- **Post to X** fills the box underneath with the card, its caption and its
-  link, and scrolls down to it. **Nothing is sent** until you press **Post**
-  there and confirm.
+- **Post to X** opens X's own post window with the text, link and hashtags filled
+  in, and puts the card on your clipboard. Click in the post, press **Ctrl+V** to
+  add the card, then press **Post**.
+- **Post to Meta** opens Meta Business Suite with the caption and the card filled
+  in for both Facebook and Instagram. Wait for the green note at the top of that
+  window, then press **Publish**. A red note says what is missing.
 
-**To post a card to Instagram by hand:** press **Download**, press **Copy
-caption**, then open Instagram on your phone or computer, choose the downloaded
-file and paste the caption. Trade ideas and market reports do not need this:
-once Facebook and Instagram are set up (below), the app posts each one there by
-itself. A blog card is only ever posted by hand.
+Neither button posts by itself: you press the last button, and the app cannot see
+whether you did. If no window opens, allow pop-ups for the site. You must be signed
+in to X and to Business Suite in that browser. **Post to Meta** also needs the
+x-poster add-on loaded there (`x-poster/README.md` has the steps); without it
+Business Suite opens with an empty post and no note.
+
+If Facebook and Instagram posting is set up (below), the app already posts each
+trade idea and market report there by itself, and **Post to Meta** would post it a
+second time.
 
 Only cards for posts made after the cards launched are listed. Older blog
 entries and trade ideas have cards on the website so it looks the same

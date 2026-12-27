@@ -71,7 +71,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 <div class="titleblock">
   <div class="lockup"><svg class="mark" viewBox="0 0 64 64" width="34" height="34" aria-hidden="true"><rect x="5" y="30.75" width="54" height="2.5" rx="1.25" fill="#5d5294"/><path d="M20 11 L32 23 L44 11" fill="none" stroke="#5d5294" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 53 L32 41 L44 53" fill="none" stroke="#5d5294" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="word">NeuralStrike</span></div>
   <h1>API / Developer Reference</h1>
-  <div class="meta">NeuralStrike · Generated 2026-12-26</div>
+  <div class="meta">NeuralStrike · Generated 2026-12-27</div>
 </div>
 <div class="toc"><span class="toctitle">Contents</span><ul>
 <li><a href="#about-this-document">About this document</a><ul>
@@ -3462,7 +3462,9 @@ that has a card on the site. <code>skip_unchanged</code>. A row is <code>shared.
 <code>key</code> (<code>blog:&lt;address&gt;</code>), <code>kind</code> (<code>blog</code>), <code>at</code> (the publish time), <code>title</code>,
 <code>caption</code>, <code>link</code> (the entry's address), <code>png</code> and <code>jpg</code> (paths under the site
 folder) and <code>listed</code> (true when the post is on or after <code>[cards] listed_from</code>;
-the Social Cards page shows only listed rows). The sibling view
+the Social Cards page shows only listed rows), and <code>x_text</code> and <code>meta_text</code>, the
+finished posts the page's Post to X and Post to Meta open (<code>shared/social_posts.py</code>).
+The sibling view
 <code>cache:options:social_cards</code> has the same rows for posted trade ideas, plus
 <code>site_enabled</code>: false when trade ideas are not published to the site, in which
 case <code>cards</code> is empty.</p>

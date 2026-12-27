@@ -1,7 +1,8 @@
 """The Social Cards page (/social): the card list, the image route, and the
-buttons that hand a card to the absorbed Post to X composer."""
+buttons that open a card's post in X or in Business Suite."""
 import asyncio
 import json
+import pathlib
 
 import pytest
 
@@ -18,13 +19,10 @@ AT_OLD = "2026-11-09T09:00:00-06:00"
 AT_BEFORE = "2026-10-01T09:00:00-05:00"        # before [cards] listed_from
 
 
-SCRIPTS = []          # what the page asked the browser to run
-
-
-def _row(key, kind, at, title, caption="cap", link="https://example.test/x"):
+def _row(key, kind, at, title, caption="cap", link="https://example.test/x", **posts):
     stem = key.replace(":", "-")
     return cards.row(key, kind, at, title, caption, link,
-                     f"social/{stem}.png", f"social/{stem}.jpg")
+                     f"social/{stem}.png", f"social/{stem}.jpg", **posts)
 
 
 BLOG = {"cards": [_row("blog:alpha", "blog", AT_OLD, "Alpha entry",
@@ -32,7 +30,8 @@ BLOG = {"cards": [_row("blog:alpha", "blog", AT_OLD, "Alpha entry",
                   _row("blog:old", "blog", AT_BEFORE, "Too old to list")]}
 IDEAS = {"site_enabled": True,
          "cards": [_row("idea:2026-11-10-spy", "idea", AT_NEW, "SPY iron condor",
-                        caption="SPY iron condor idea #0DTE")]}
+                        caption="SPY iron condor idea #0DTE",
+                        x_text='SPY "condor"\n\n$SPY', meta_text="SPY & more\n\n#SPY")]}
 
 
 @pytest.fixture
@@ -136,8 +135,6 @@ def _render(monkeypatch, blog=BLOG, ideas=IDEAS):
     monkeypatch.setattr(bus_client, "read_version", lambda view: 1)
     monkeypatch.setattr(bus_client, "request", lambda domain, cmd: sent.append((domain, cmd)))
     monkeypatch.setattr(run, "io_bound", inline)
-    SCRIPTS.clear()
-    monkeypatch.setattr(ui, "run_javascript", lambda js, **k: SCRIPTS.append(js))
     with ui.card() as host:
         page.render()
     return host, sent
@@ -177,7 +174,7 @@ def _click(btn):
 
 def test_each_card_has_the_three_buttons_in_row_order(site, monkeypatch):
     host, _ = _render(monkeypatch)
-    for text in ("Download", "Copy caption", "Post to X"):
+    for text in ("Download", "Post to X", "Post to Meta"):
         assert len(_buttons(host, text)) == 2, text
     labels = [e.text for e in _all(host, __import__("nicegui").ui.label)]
     assert labels.index("SPY iron condor") < labels.index("Alpha entry")      # newest first
@@ -185,71 +182,48 @@ def test_each_card_has_the_three_buttons_in_row_order(site, monkeypatch):
     assert "Trade idea" in labels and "Blog" in labels
 
 
-def test_post_to_x_fills_composer_without_sending(site, monkeypatch):
-    from nicegui import ui
+def _js(btn):
+    (js,) = [li.js_handler for li in btn._event_listeners.values()
+             if li.type == "click" and li.js_handler]
+    return js
+
+
+def test_post_to_x_opens_xs_window_with_the_card(site, monkeypatch):
     host, sent = _render(monkeypatch)
-    # The first button is the newest row's (the trade idea).
-    first = _buttons(host, "Post to X")[0]
-    _click(first)
-    (body,) = _all(host, ui.textarea)
-    assert body.value == "SPY iron condor idea #0DTE"
-    values = [i.value for i in _all(host, ui.input)]
-    assert values == ["SPY iron condor idea #0DTE", "https://example.test/x", ""]   # post, Link, Hashtags (emptied)
-    assert sent == []                                   # nothing sent, no request at all
-    assert len(SCRIPTS) == 1 and "scrollIntoView" in SCRIPTS[0]
-    # Only the composer's own confirm sends - with the card attached.
-    _click(_buttons(host, "Post")[0])
-    assert sent == []                                   # opening the confirm sends nothing
-    from nicegui import context
-    dlg = [d for d in context.client.layout.descendants() if isinstance(d, ui.dialog)
-           and any(isinstance(b, ui.button) and b.text == "Post" for b in d.descendants())][-1]
-    body_lbl = [e for e in dlg.descendants() if isinstance(e, ui.label)
-                and "[with image]" in (e.text or "")]
-    assert body_lbl, "the confirm should say the post carries the image"
-    _confirm(dlg)
-    assert len(sent) == 1
-    domain, cmd = sent[0]
-    assert domain == "options" and cmd["type"] == "x_post"
-    import base64
-    assert base64.b64decode(cmd["args"]["image_b64"]) == PNG
-    assert cmd["args"]["text"] == "SPY iron condor idea #0DTE"
+    idea, blog = _buttons(host, "Post to X")               # newest first
+    js = _js(idea)
+    assert x_post.COMPOSE_URL in js and page.WINDOW in js
+    assert json.dumps('SPY "condor"\n\n$SPY') in js
+    assert '"/social/card/idea:2026-11-10-spy/jpg"' in js and "navigator.clipboard" in js
+    assert json.dumps(BLOG["cards"][0]["caption"]) in _js(blog)   # a row with no post yet
+    _click(idea)
+    assert sent == []                                      # never through the service
 
 
-def _confirm(dlg):
-    (run_,) = [li.handler for li in dlg._event_listeners.values()
-               if li.type == "keydown.enter"]
-
-    async def _drive(slot):
-        with slot:
-            await run_(None)
-
-    asyncio.run(_drive(dlg.parent_slot))
-
-
-def test_composer_fill_refuses_an_oversize_image(monkeypatch):
-    from nicegui import ui
-    toasts = []
-    monkeypatch.setattr(x_post.kit, "toast", lambda kind, text: toasts.append((kind, text)))
-    monkeypatch.setattr(bus_client, "read", lambda view: None)
-    monkeypatch.setattr(bus_client, "read_version", lambda view: 1)
-    with ui.card() as host:
-        composer = x_post.build()
-    composer.fill("t", "l", "", b"x" * (x_post.IMAGE_MAX_BYTES + 1), "big.png")
-    assert toasts and toasts[0][0] == "warn" and "5 MB" in toasts[0][1]
-    assert composer.body.value == "t"
-    ok = b"x" * 10
-    composer.fill("t2", "l", "", ok, "small.png")
-    names = [e.text for e in _all(host, ui.label)]
-    assert "small.png" in names
+def test_post_to_meta_opens_business_suite_for_the_add_on(site, monkeypatch):
+    import urllib.parse
+    host, sent = _render(monkeypatch)
+    js = _js(_buttons(host, "Post to Meta")[0])
+    url = json.loads(js.split("window.open(", 1)[1].split(", '_blank'", 1)[0])
+    address, _, raw = url.partition("#x-poster=")
+    assert address == "https://business.facebook.com/latest/composer"
+    # The format edge-extension/content.js reads, and an image background.js takes.
+    assert json.loads(urllib.parse.unquote(raw)) == {
+        "text": "SPY & more\n\n#SPY",
+        "image": f"https://{repo_paths.SITE_HOST}/social/idea-2026-11-10-spy.jpg"}
+    assert sent == []
 
 
-def test_copy_caption_writes_the_caption_in_the_browser(site, monkeypatch):
-    host, _ = _render(monkeypatch)
-    btn = _buttons(host, "Copy caption")[1]            # the blog row, second
-    js = [li.js_handler for li in btn._event_listeners.values()
-          if li.type == "click" and li.js_handler]
-    assert js and json.dumps(BLOG["cards"][0]["caption"]) in js[0]
-    assert "navigator.clipboard" in js[0]
+def test_the_meta_link_matches_the_add_on():
+    ext = pathlib.Path(__file__).resolve().parents[2] / "x-poster" / "edge-extension"
+    assert "const MARK = '#x-poster=';" in (ext / "content.js").read_text(encoding="utf-8")
+    assert "const SITE = 'https://neuralstrike.co';" in (ext / "background.js").read_text(encoding="utf-8")
+
+
+def test_meta_toast_says_what_the_browser_did():
+    assert page.meta_toast({"opened": True}) == ("ok", page.META_OPENED_TEXT)
+    for bad in ({"opened": False}, None, {}):
+        assert page.meta_toast(bad) == ("warn", x_post.BLOCKED_TEXT)
 
 
 def test_download_button_points_at_the_jpeg(site, monkeypatch):

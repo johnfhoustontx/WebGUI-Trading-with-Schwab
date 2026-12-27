@@ -2445,7 +2445,8 @@ here changes a chance, a rule or another page.
 **Social Cards — the simple version**
 
 Every blog entry and trade idea has a picture card for sharing. This page lists
-them, newest first, and lets you post one to X. Underneath is the box for writing
+them, newest first, and opens each one ready to post on X, or on Facebook and
+Instagram. Underneath is the box for writing
 a one-off post of your own, and the log of everything the app has posted.
 
 - **The cards.** Each row shows the card, whether it is a *Blog* entry or a
@@ -2455,12 +2456,15 @@ a one-off post of your own, and the log of everything the app has posted.
   switch is off the page says so above the list, even while blog cards are listed.
   Posts made before launch have cards on the site but are never listed here.
 - **Download** saves the card as a JPEG file.
-- **Copy caption** puts the caption on your clipboard, ready to paste into
-  Instagram or anywhere else. If your browser refuses, allow clipboard access for
-  this site and try again.
-- **Post to X** fills the box below with the card, its caption and its link, and
-  scrolls down to it. **Nothing is sent** until you use one of the two buttons
-  there.
+- **Post to X** opens X's own post window with the text, link and hashtags filled in
+  and puts the card on your clipboard. Click in the post, press **Ctrl+V**, then
+  press **Post**.
+- **Post to Meta** opens Meta Business Suite with the caption and the card filled in
+  for Facebook and Instagram. Wait for the green note there, then press **Publish**.
+  It needs the x-poster add-on in this browser (Edge on your PC): without it the post
+  opens empty.
+- Neither button posts anything by itself, and the app cannot see whether you did, so
+  nothing appears in the logs below. If no window opens, allow pop-ups for this site.
 
 **The box below — Post to X**
 

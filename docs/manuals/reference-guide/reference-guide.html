@@ -71,7 +71,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 <div class="titleblock">
   <div class="lockup"><svg class="mark" viewBox="0 0 64 64" width="34" height="34" aria-hidden="true"><rect x="5" y="30.75" width="54" height="2.5" rx="1.25" fill="#5d5294"/><path d="M20 11 L32 23 L44 11" fill="none" stroke="#5d5294" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 53 L32 41 L44 53" fill="none" stroke="#5d5294" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="word">NeuralStrike</span></div>
   <h1>Reference Guide</h1>
-  <div class="meta">NeuralStrike · Generated 2026-12-26</div>
+  <div class="meta">NeuralStrike · Generated 2026-12-27</div>
 </div>
 <div class="toc"><span class="toctitle">Contents</span><ul>
 <li><a href="#the-app-in-one-page">The app in one page</a><ul>
@@ -7465,7 +7465,7 @@ still reads on its own.</p>
 card when the entry is published; the options service draws a trade idea's card when it
 posts the idea. Each publishes a list of its cards (<code>blog:social_cards</code> and
 <code>options:social_cards</code>), and the page reads both. The image files are served to the
-page by the private app from the site's own folder. <strong>Post to X</strong> sends an <code>x_post</code>
+page by the private app from the site's own folder. The composer's <strong>Post</strong> sends an <code>x_post</code>
 command to the options service, which fits the text, attaches the image and posts it;
 every attempt from any source is recorded to the <code>options:x_log</code> cache (the newest
 100), which the log table reads.</p>
@@ -7485,17 +7485,20 @@ every attempt from any source is recorded to the <code>options:x_log</code> cach
 <td>Saves the card as a JPEG, the format Instagram takes.</td>
 </tr>
 <tr>
-<td><strong>Copy caption</strong></td>
-<td>Copies the caption to the clipboard, to paste into Instagram, Facebook or anywhere else.</td>
+<td><strong>Post to X</strong></td>
+<td>Opens X's own post window with the text, link and hashtags filled in, and copies the card to the clipboard. You paste it and press <strong>Post</strong> there.</td>
 </tr>
 <tr>
-<td><strong>Post to X</strong></td>
-<td>Fills the composer below with the card, its caption and its link and scrolls to it. Nothing is sent until you press <strong>Post</strong> and confirm.</td>
+<td><strong>Post to Meta</strong></td>
+<td>Opens Meta Business Suite with the caption and the card filled in for Facebook and Instagram. You press <strong>Publish</strong> there. It needs the x-poster add-on in that browser.</td>
 </tr>
 </tbody>
 </table>
-<p>A <strong>blog</strong> card reaches Instagram or Facebook only by hand: download the card, copy
-the caption, and post both there. <strong>Trade ideas and market reports</strong> are different:
+<p>Neither button posts anything itself, and neither is logged: the page cannot see
+whether you posted. The wording is the same as x-poster's when it opens a new item by
+itself.</p>
+<p>A <strong>blog</strong> card reaches Instagram or Facebook only through <strong>Post to Meta</strong> (or
+x-poster). <strong>Trade ideas and market reports</strong> are different:
 once the <code>meta</code> block of <code>shared/notifications.json</code> is set up, the options service
 posts each one to the business's Facebook Page and Instagram account by itself,
 right after X, once per network. Each has a page of its own on the site

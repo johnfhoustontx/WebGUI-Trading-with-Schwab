@@ -67,10 +67,12 @@ def listed(at_iso, cfg=None):
     return t.astimezone(CENTRAL).date() >= first
 
 
-def row(key, kind, at, title, caption, link, png, jpg):
-    """One card's list entry, with its ``listed`` flag computed."""
+def row(key, kind, at, title, caption, link, png, jpg, *, x_text=None, meta_text=None):
+    """One card's list entry, with its ``listed`` flag computed. ``x_text`` and
+    ``meta_text`` are the finished posts (``shared.social_posts``) its buttons open."""
     return {"key": key, "kind": kind, "at": at, "title": title, "caption": caption,
-            "link": link, "png": png, "jpg": jpg, "listed": listed(at)}
+            "link": link, "png": png, "jpg": jpg, "listed": listed(at),
+            "x_text": x_text, "meta_text": meta_text}
 
 
 def hashtag(tag):

@@ -1381,7 +1381,9 @@ that has a card on the site. `skip_unchanged`. A row is `shared.social_cards.row
 `key` (`blog:<address>`), `kind` (`blog`), `at` (the publish time), `title`,
 `caption`, `link` (the entry's address), `png` and `jpg` (paths under the site
 folder) and `listed` (true when the post is on or after `[cards] listed_from`;
-the Social Cards page shows only listed rows). The sibling view
+the Social Cards page shows only listed rows), and `x_text` and `meta_text`, the
+finished posts the page's Post to X and Post to Meta open (`shared/social_posts.py`).
+The sibling view
 `cache:options:social_cards` has the same rows for posted trade ideas, plus
 `site_enabled`: false when trade ideas are not published to the site, in which
 case `cards` is empty.

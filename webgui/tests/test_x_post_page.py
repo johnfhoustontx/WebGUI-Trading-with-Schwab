@@ -242,19 +242,16 @@ def test_open_in_x_is_held_until_there_is_something_to_post(monkeypatch):
 
 def test_open_in_x_reads_the_preview_and_the_attached_image(monkeypatch):
     from nicegui import ui
-    with ui.card() as host:
-        composer = page.build()
-    composer.fill("Hello", "", "", _PNG, "card.png")
+    host, _ = _render(monkeypatch)
+    (body,) = _one(host, ui.textarea)
+    body.value = "Hello"
     (thumb,) = [e for e in host.descendants() if e.tag == "img"]
-    assert thumb._props["src"] == page.image_src(_PNG)
-    (shown,) = [e for e in _one(host, ui.label) if e.text == "Hello"]
+    (shown,) = [e for e in _one(host, ui.label) if (e.text or "").startswith("Hello")]
     import symbol_display
     assert symbol_display.RAW_CLASS in shown.classes     # "$SPY" must stay a cashtag
     btn = _button(host, "Open in X")
     (js,) = [li.js_handler for li in btn._event_listeners.values() if li.js_handler]
     assert shown.html_id in js and thumb.html_id in js and page.COMPOSE_URL in js
-    composer.fill("Hello", "", "", None, "")
-    assert "src" not in thumb._props
 
 
 def test_image_src_is_typed_by_the_bytes():

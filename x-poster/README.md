@@ -86,6 +86,8 @@ add-on (`edge-extension/`) fills the page in. Set it up once:
 - The caption uses hashtags, never `$` tags, and at most five: Instagram's limit.
 - The post window for X opens last and in front, because its image is on the clipboard.
 - After an update of these files, press the reload arrow on the add-on's card.
+- **Post to Meta** on the app's Social Cards page uses the same add-on. The wording there is
+  `shared/social_posts.py`, a copy of `src/feeds.js`: change both together.
 - `WATCH_NETWORKS=x` in `.env` turns this off.
 - The app can also post to both through Meta's API (`shared/notify/meta_post.py`). Use one
   or the other, or everything is posted twice.

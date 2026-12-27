@@ -250,12 +250,25 @@ def test_card_rows_from_manifest(tmp_path):
     import repo_paths
     S.publish(_card_idea(), _png(), "Trade idea: SPY", NOW, root=tmp_path)
     manifest, _ = _first_row(tmp_path)
-    assert S.card_rows(manifest) == [{
+    (row,) = S.card_rows(manifest)
+    ideas = f"https://{repo_paths.SITE_HOST}/ideas.html"        # it has no page of its own
+    assert f"\n\n{ideas}\n$SPY" in row.pop("x_text")
+    assert f"Full trade: {ideas}\n\n#SPY" in row.pop("meta_text")
+    assert [row] == [{
         "key": "idea:2026-09-29-1436-SPY", "kind": "idea",
         "at": "2026-09-29T14:36:00-05:00", "title": "SPY Iron Condor",
         "caption": "Trade idea: SPY", "link": f"https://{repo_paths.SITE_HOST}/ideas.html",
         "png": "ideas/2026-09-29/1436-SPY.png", "jpg": "ideas/2026-09-29/1436-SPY.jpg",
         "listed": False}]
+
+
+def test_card_rows_link_the_trades_own_page():
+    import repo_paths
+    row = dict(_entry("10:35", "2026-11-10"), jpg="ideas/2026-11-10/1035-MU.jpg",
+               page="t/2026-11-10-1035-MU/")
+    (out,) = S.card_rows({"days": [{"date": "2026-11-10", "ideas": [row]}]})
+    for text in (out["x_text"], out["meta_text"]):
+        assert f"https://{repo_paths.SITE_HOST}/t/2026-11-10-1035-MU/" in text
 
 
 def test_card_rows_skip_old_rows_without_jpg():

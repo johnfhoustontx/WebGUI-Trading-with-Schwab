@@ -965,4 +965,6 @@ def test_card_rows_shape(site, monkeypatch):
     assert (r["png"], r["jpg"]) == ("blog/first/card.png", "blog/first/card.jpg")
     assert r["caption"].startswith("Why the gamma flip moved" + chr(10) * 2 + "What it did." + chr(10) * 2)
     assert f"Read it at {address}" in r["caption"] and r["caption"].endswith("#Gamma #0DTE")
+    assert r["x_text"].endswith(f"{address}\n#Gamma #0DTE #stocks #investing")
+    assert f"Read it: {address}" in r["meta_text"]
     assert r["listed"] is False      # 2026-10-05 is before [cards] listed_from
