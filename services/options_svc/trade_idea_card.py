@@ -58,15 +58,6 @@ RIGHT = (856, WIDTH - PAD)
 CX = WIDTH / 2
 
 
-def card_facts(idea):
-    """The fields the card draws, as plain data. ``render_trade_idea_png`` of this is
-    byte-identical to its render of ``idea`` itself."""
-    out = {k: idea.get(k) for k in CARD_FIELDS}
-    out["legs"] = [{k: lg[k] for k in _LEG_FIELDS if k in lg}
-                   for lg in (idea.get("legs") or [])]
-    return out
-
-
 LAB = "#aebfd8"
 SOFT = "#c0cde2"
 PALE = "#f3f7ff"
