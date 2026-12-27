@@ -147,7 +147,7 @@ test('a same-day expiry adds #0DTE', async (t) => {
   const { site, start } = await rig(t);
   site.ideas = [idea('0910', 1, { expiration: '2026-12-28' })];
   const [item] = await start().feeds.idea();
-  assert.match((await item.post()).text, /\$SPY #0DTE #options #optionstrading$/);
+  assert.match((await item.x()).text, /\$SPY #0DTE #options #optionstrading$/);
 });
 
 test('a long body gives up tags first, then words; the link stays', () => {
