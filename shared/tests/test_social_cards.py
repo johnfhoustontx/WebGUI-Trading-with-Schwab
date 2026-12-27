@@ -80,7 +80,8 @@ def _row(key, at, **kw):
 
 def test_row_has_exactly_its_keys_and_a_listed_flag():
     r = S.row("blog:a", "blog", "2026-11-09T09:00:00-06:00", "t", "c", "l", "p.png", "p.jpg")
-    assert set(r) == {"key", "kind", "at", "title", "caption", "link", "png", "jpg", "listed"}
+    assert set(r) == {"key", "kind", "at", "title", "caption", "link", "png", "jpg", "listed",
+                      "x_text", "meta_text"}
     assert r["listed"] is True
 
 
