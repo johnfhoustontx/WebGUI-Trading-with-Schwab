@@ -117,7 +117,7 @@ Load-bearing runtime packages:
 | `requests-oauthlib>=2.0` | OAuth 1.0a for posts to X (`shared/notify/x_post.py`). |
 | `edge-tts>=7.4.2` | The Desk's spoken alerts (`webgui/voice.py`; absent, the Desk does not speak). |
 | `Markdown`, `beautifulsoup4`, `python-docx` | `docs/manuals/build_docs.py` builds these manuals; a repo test imports it, so they are locked. |
-| `matplotlib`, `Pillow` | Charts and the drawn cards (trade ideas, social cards, the snapshot fallback). Notifications are Telegram / Discord / SMS-over-SMTP / X / Facebook and Instagram — all HTTP or SMTP, no OS hooks. |
+| `matplotlib`, `Pillow` | Charts and the drawn cards (trade ideas, report and blog pictures, social cards, the snapshot fallback). Notifications are Telegram / Discord / SMS-over-SMTP / X / Facebook and Instagram — all HTTP or SMTP, no OS hooks. |
 
 > **Licensing — read this.** `nicegui[highcharts]` pulls in **Highcharts**, which is
 > free for **personal / non-commercial use only**. Commercial use requires a paid
@@ -208,7 +208,7 @@ were removed in September 2026 — nothing in the stack talks to those processes
 
 The dependency chain is strict: **Redis → schwab-proxy → the eight services → webgui.**
 Services wait on the proxy because they resolve market data through it (`news_svc`
-and `blog_svc` call no proxy — one reads public feeds, the other a local store — but
+calls no proxy, and `blog_svc` only for the price chart in an entry's picture, but
 both are ordered with the others).
 `webgui_live` sits outside that chain: it reads Redis and nothing else — no proxy
 call, no Schwab call, no service call — so it is ordered after nothing in the target.
@@ -315,9 +315,10 @@ Redis backbone. No two Tier-2 services talk to each other directly.
   engines, owns its scheduler and command consumer, and validates, caches and
   publishes its results. Five of them fetch market data through `schwab-proxy`
   (:8100), the only process that talks to Schwab. `news_svc` reads public feeds
-  and `blog_svc` its own store; neither calls the proxy. `xfeed_svc` polls the FxEmbed
+  and never calls the proxy; `blog_svc` keeps its own store and asks the proxy only for
+  the price chart in an entry's picture. `xfeed_svc` polls the FxEmbed
   API (no key) into its own store and calls neither the proxy nor Claude. The scheduled briefings
-  call Claude.
+  call Claude, and so do the pictures for market reports and blog entries.
 
 ## Process map and ports
 
@@ -331,7 +332,7 @@ Redis backbone. No two Tier-2 services talk to each other directly.
 | trade_svc | 8213 | On-demand single-symbol analysis + deep dive; the daily watchlist dividend pull. |
 | market_svc | 8215 | Live macro-ticker Macro Board (~3 s RTH poll), and its fund tiles' top holdings for the hover card (`cache:market:holdings`, one quote request every 15 s in the session, 300 s outside it). Its /ES, /NQ, /YM and /RTY tiles quote the front-month contract: quarterly (H, M, U, Z), expiring the third Friday of the month or the session before when that Friday is a closure, and switched `[futures] roll_days_before_expiry` days (8) before expiry — `shared/futures.py`. Their change is last − the prior session's close. Schwab's quote keeps the PREVIOUS session's `closePrice`/`netChange` after the 17:00 CT reopen, so `market_svc/futures_ref.py` records each contract's last price during the halt (16:00–17:00 CT; Friday 16:00 → Sunday 17:00) in `cache:market:futures_ref`, and while the quote still carries the reference seen in that halt the change is measured from the recorded price. No record → Schwab's figure and a `market.futures_prior_close` degrade on `/health`. Schwab's daily bars cannot be used: `/pricehistory` returns the front contract's candles for any contract month. Each published tile also carries `chart_symbol` and `chart_embed` for the hover chart (see *Tile charts (Macro Board)*). |
 | news_svc | 8216 | Market News: polls free public RSS / Google News / Yahoo / SEC EDGAR feeds and the economic calendar (Fed, BLS, BEA, FRED, Nasdaq) into `news.db`. No Schwab, no Claude, no proxy. |
-| blog_svc | 8217 | The site Blog: cleans an uploaded HTML document, keeps drafts and entries in `blog.db` and the files beside it, and writes published entries into the served site. No Schwab, no Claude, no proxy; the one outside request is the typeface copy from Google Fonts at upload. |
+| blog_svc | 8217 | The site Blog: cleans an uploaded HTML document, keeps drafts and entries in `blog.db` and the files beside it, and writes published entries into the served site. No Schwab. It copies typefaces from Google Fonts at upload, and asks Claude (the subscription) and the proxy's price history only for an entry's picture. |
 | xfeed_svc | 8219 | The X Feed: polls the FxEmbed API for the watched X accounts into `xfeed.db` (the standalone Node feed's schema), publishes the newest posts and the accounts, and answers the page's per-request queries. No Schwab, no Claude, no proxy; the one outside host is `api.fxtwitter.com`. |
 | webgui | 8500 | The web UI. |
 | webgui_live | 8501 | The twenty-eight public screens (`webgui/live_screens.py`), on their own origin. |
@@ -5799,18 +5800,33 @@ entry by the day it was published in `America/Chicago`.
 
 ## Social cards
 
-Every published blog entry and every posted trade idea has one preview image and
-a caption. `shared/card_draw.py` draws it on the service side (never in the web
+Every market report, published blog entry and posted trade idea has one preview image and
+a caption. It is drawn on the service side (never in the web
 tier) at 2400 × 1260, with its essentials inside the middle 3:4 strip so that
-Instagram's grid crop keeps them, as a PNG with a JPEG copy
+Instagram's grid crop keeps them, as a PNG with a JPEG copy (a report has the JPEG alone)
 (`config/social_cards.toml [cards] jpeg_quality`, 90). `blog_svc` and
 `options_svc` publish their lists as `blog:social_cards` and
-`options:social_cards` (`shared/social_cards.py`, which both tiers import so the
+`options:social_cards` and `options:report_cards` (`shared/social_cards.py`, which both tiers import so the
 keys and the caption wording cannot drift); the private **Social Cards** page
-merges the two and posts nothing itself. A card dated before `[cards]
+merges them and posts nothing itself. A card dated before `[cards]
 listed_from` is still drawn for the site and never listed. A caption carries at
 most `[caption] max_hashtags` (4). Design:
 `docs/plans/2026-11-08-social-cards-design.md`.
+
+**A report's or entry's picture** (`services/pictures/`). Claude Opus, on the
+subscription and with no tools, returns a plan: headline, one object, one panel of
+figures, a colour, a price chart. `plan.check` turns down any number that is not in the
+text, as itself or rounded, and the app draws the plan with Pillow. A second run is
+shown the picture alone and says what it is about; a third is given the text and that
+answer and passes or fails it on topic, numbers and readability. At most `[pictures]
+rounds` (3) pictures are looked at and `hold_min` (15) minutes spent; then the plain card
+is used. The price bars are the proxy's `/pricehistory`, labelled by their own dates.
+
+**A company's logo** (`services/pictures/logos.py`) is looked up on Wikidata by the
+listed name and used only when the entity carries the same ticker on a US exchange with
+no end date, and the file on Wikimedia Commons is public domain or CC0. It is kept for
+`[logos] keep_days` (90); a company with none is asked about again after `retry_days`
+(14). Design: `docs/plans/2026-12-27-generated-pictures-design.md`.
 
 # Known issues
 

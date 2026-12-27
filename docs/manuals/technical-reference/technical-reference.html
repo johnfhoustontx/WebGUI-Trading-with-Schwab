@@ -71,7 +71,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 <div class="titleblock">
   <div class="lockup"><svg class="mark" viewBox="0 0 64 64" width="34" height="34" aria-hidden="true"><rect x="5" y="30.75" width="54" height="2.5" rx="1.25" fill="#5d5294"/><path d="M20 11 L32 23 L44 11" fill="none" stroke="#5d5294" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 53 L32 41 L44 53" fill="none" stroke="#5d5294" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="word">NeuralStrike</span></div>
   <h1>Technical Reference</h1>
-  <div class="meta">NeuralStrike · Generated 2026-12-26</div>
+  <div class="meta">NeuralStrike · Generated 2026-12-27</div>
 </div>
 <div class="toc"><span class="toctitle">Contents</span><ul>
 <li><a href="#about-this-document">About this document</a><ul>
@@ -565,7 +565,7 @@ because <code>pip-audit</code> audits the whole environment. Detail:
 </tr>
 <tr>
 <td><code>matplotlib</code>, <code>Pillow</code></td>
-<td>Charts and the drawn cards (trade ideas, social cards, the snapshot fallback). Notifications are Telegram / Discord / SMS-over-SMTP / X / Facebook and Instagram — all HTTP or SMTP, no OS hooks.</td>
+<td>Charts and the drawn cards (trade ideas, report and blog pictures, social cards, the snapshot fallback). Notifications are Telegram / Discord / SMS-over-SMTP / X / Facebook and Instagram — all HTTP or SMTP, no OS hooks.</td>
 </tr>
 </tbody>
 </table>
@@ -794,7 +794,7 @@ were removed in September 2026 — nothing in the stack talks to those processes
 <h2 id="startup-order">Startup order</h2>
 <p>The dependency chain is strict: <strong>Redis → schwab-proxy → the eight services → webgui.</strong>
 Services wait on the proxy because they resolve market data through it (<code>news_svc</code>
-and <code>blog_svc</code> call no proxy — one reads public feeds, the other a local store — but
+calls no proxy, and <code>blog_svc</code> only for the price chart in an entry's picture, but
 both are ordered with the others).
 <code>webgui_live</code> sits outside that chain: it reads Redis and nothing else — no proxy
 call, no Schwab call, no service call — so it is ordered after nothing in the target.</p>
@@ -1679,9 +1679,10 @@ z
   engines, owns its scheduler and command consumer, and validates, caches and
   publishes its results. Five of them fetch market data through <code>schwab-proxy</code>
   (:8100), the only process that talks to Schwab. <code>news_svc</code> reads public feeds
-  and <code>blog_svc</code> its own store; neither calls the proxy. <code>xfeed_svc</code> polls the FxEmbed
+  and never calls the proxy; <code>blog_svc</code> keeps its own store and asks the proxy only for
+  the price chart in an entry's picture. <code>xfeed_svc</code> polls the FxEmbed
   API (no key) into its own store and calls neither the proxy nor Claude. The scheduled briefings
-  call Claude.</li>
+  call Claude, and so do the pictures for market reports and blog entries.</li>
 </ul>
 <h2 id="process-map-and-ports">Process map and ports</h2>
 <table>
@@ -1736,7 +1737,7 @@ z
 <tr>
 <td>blog_svc</td>
 <td>8217</td>
-<td>The site Blog: cleans an uploaded HTML document, keeps drafts and entries in <code>blog.db</code> and the files beside it, and writes published entries into the served site. No Schwab, no Claude, no proxy; the one outside request is the typeface copy from Google Fonts at upload.</td>
+<td>The site Blog: cleans an uploaded HTML document, keeps drafts and entries in <code>blog.db</code> and the files beside it, and writes published entries into the served site. No Schwab. It copies typefaces from Google Fonts at upload, and asks Claude (the subscription) and the proxy's price history only for an entry's picture.</td>
 </tr>
 <tr>
 <td>xfeed_svc</td>
@@ -9413,18 +9414,31 @@ names any more is deleted after a publish, a discard or an unpublish.</p>
 <p>Times shown for an entry are Central: the Blog's list and each entry page date an
 entry by the day it was published in <code>America/Chicago</code>.</p>
 <h2 id="social-cards">Social cards</h2>
-<p>Every published blog entry and every posted trade idea has one preview image and
-a caption. <code>shared/card_draw.py</code> draws it on the service side (never in the web
+<p>Every market report, published blog entry and posted trade idea has one preview image and
+a caption. It is drawn on the service side (never in the web
 tier) at 2400 × 1260, with its essentials inside the middle 3:4 strip so that
-Instagram's grid crop keeps them, as a PNG with a JPEG copy
+Instagram's grid crop keeps them, as a PNG with a JPEG copy (a report has the JPEG alone)
 (<code>config/social_cards.toml [cards] jpeg_quality</code>, 90). <code>blog_svc</code> and
 <code>options_svc</code> publish their lists as <code>blog:social_cards</code> and
-<code>options:social_cards</code> (<code>shared/social_cards.py</code>, which both tiers import so the
+<code>options:social_cards</code> and <code>options:report_cards</code> (<code>shared/social_cards.py</code>, which both tiers import so the
 keys and the caption wording cannot drift); the private <strong>Social Cards</strong> page
-merges the two and posts nothing itself. A card dated before <code>[cards]
+merges them and posts nothing itself. A card dated before <code>[cards]
 listed_from</code> is still drawn for the site and never listed. A caption carries at
 most <code>[caption] max_hashtags</code> (4). Design:
 <code>docs/plans/2026-11-08-social-cards-design.md</code>.</p>
+<p><strong>A report's or entry's picture</strong> (<code>services/pictures/</code>). Claude Opus, on the
+subscription and with no tools, returns a plan: headline, one object, one panel of
+figures, a colour, a price chart. <code>plan.check</code> turns down any number that is not in the
+text, as itself or rounded, and the app draws the plan with Pillow. A second run is
+shown the picture alone and says what it is about; a third is given the text and that
+answer and passes or fails it on topic, numbers and readability. At most <code>[pictures]
+rounds</code> (3) pictures are looked at and <code>hold_min</code> (15) minutes spent; then the plain card
+is used. The price bars are the proxy's <code>/pricehistory</code>, labelled by their own dates.</p>
+<p><strong>A company's logo</strong> (<code>services/pictures/logos.py</code>) is looked up on Wikidata by the
+listed name and used only when the entity carries the same ticker on a US exchange with
+no end date, and the file on Wikimedia Commons is public domain or CC0. It is kept for
+<code>[logos] keep_days</code> (90); a company with none is asked about again after <code>retry_days</code>
+(14). Design: <code>docs/plans/2026-12-27-generated-pictures-design.md</code>.</p>
 <h1 id="known-issues">Known issues</h1>
 <p>Documented defects a maintainer should know about before trusting a number. These
 are recorded rather than silently carried.</p>
