@@ -4,7 +4,23 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-27 (**Social Cards: Download, Post to X and Post to Meta on every card.**)
+**Last updated:** 2026-12-27 (**Social Cards redesigned; pictures made from each report and entry; logos on trade ideas.**)
+
+- **What.** `/social` has three tabs, with the market reports now among the cards, a preview of
+  each post's exact text, filters, and what has been opened. Each new report and blog entry gets
+  a picture made from its own text. The trade idea card is redrawn over the stock's price chart
+  with the company's logo and name.
+- **How.** `services/pictures/`: Claude (the subscription, no tools) plans, the code holds every
+  number to the text, Pillow draws, and a second Claude looks blind and then judges. Up to three
+  looks, then the plain card. Nothing new to install.
+- **Order.** A report's page and posts wait for its picture (one to four minutes); a new entry's
+  page does not, but its place in the list does. The watcher reads an image once.
+- **Logos.** Wikidata by name, accepted only on the same live US ticker; Wikimedia Commons, public
+  domain or CC0 files only; kept 90 days.
+
+---
+
+**Prior —** 2026-12-27 (**Social Cards: Download, Post to X and Post to Meta on every card.**)
 
 - **What.** Each card's **Post to X** opens X's own window, and **Post to Meta** opens Business
   Suite, with the post prepared as x-poster's watcher prepares it. The operator presses the last
