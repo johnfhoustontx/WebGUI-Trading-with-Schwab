@@ -53,6 +53,9 @@ DEFAULTS = {
     # set, not the shown one, so a type added later is shown by default.
     "flow_hidden_kinds": [],
     "macro_skin": "A",               # Macro Board skin: A (Instrument) | B (Heat Lattice)
+    # Social Cards: which posts were opened from the page, {card key: "x" | "m" |
+    # "xm"}, newest last and capped (pages/social_cards.py).
+    "social_opened": {},
     # Portfolio: each table's last sort, {"OPTION:<account>": {"sortBy",
     # "descending"}, ...} (pages/portfolio.py), so a reload keeps it.
     "portfolio_sort": {},

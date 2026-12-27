@@ -790,8 +790,7 @@ def _serve_social_card(key: str, fmt: str, request: Request):
     from shared import social_cards as cards
     found = social_cards.serve(
         key, fmt, request.query_params.get("download") == "1",
-        bus_client.read(cards.VIEW_BLOG), bus_client.read(cards.VIEW_IDEAS),
-        repo_paths.SITE_ROOT)
+        [bus_client.read(view) for view in cards.VIEWS], repo_paths.SITE_ROOT)
     if found is None:
         return _blog_not_found()
     data, media_type, disposition = found
