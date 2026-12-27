@@ -60,6 +60,36 @@ Run `--install` again after updating these files or editing `.env`.
   entries older than a day are skipped.
 - The `WATCH_*` lines in `.env.example` change all of this, such as which kinds to open.
 
+## Facebook and Instagram
+
+For each new item the watcher also opens [Meta Business Suite](https://business.facebook.com)
+with one post for both networks. The text **and the image** are filled in; you press
+**Publish**. No Meta API or key is used.
+
+Business Suite takes no text from a link and ignores a pasted image, so a small Edge
+add-on (`edge-extension/`) fills the page in. Set it up once:
+
+1. In Edge, sign in at business.facebook.com. Facebook and Instagram must both be
+   ticked under **Post to**.
+2. Open `edge://extensions`, turn on **Developer mode**, press **Load unpacked** and
+   choose the `edge-extension` folder. Edge uses that folder from then on, so leave it there.
+3. Try it: `node src/watch.js --test idea meta`
+
+- A green note says the post is ready. A red one says what is missing. Without an image
+  Business Suite publishes to Facebook only.
+- An empty post with **no note at all** means the add-on is not loaded in this Edge profile. Load
+  it, close the window and open the post again.
+- The add-on works only on business.facebook.com, takes images only from neuralstrike.co,
+  never writes over a draft, and has no code that presses Publish.
+- It finds the page's parts by their English names. If Meta changes the page, the note
+  turns red or does not appear, and the post can be made by hand.
+- The caption uses hashtags, never `$` tags, and at most five: Instagram's limit.
+- The post window for X opens last and in front, because its image is on the clipboard.
+- After an update of these files, press the reload arrow on the add-on's card.
+- `WATCH_NETWORKS=x` in `.env` turns this off.
+- The app can also post to both through Meta's API (`shared/notify/meta_post.py`). Use one
+  or the other, or everything is posted twice.
+
 ## An alert when the watcher is down
 
 The Chief of Staff hub on the server reads the same public lists. The watcher checks in with
@@ -160,7 +190,7 @@ From X's documentation in December 2026:
 
 ## Records
 
-`data/posts.jsonl` holds every post prepared or sent to X. The daily cap and the
+`data/posts.jsonl` holds every post prepared or sent to X, and `data/meta/posts.jsonl` those for Facebook and Instagram. The daily cap and the
 `idempotencyKey` check read it, so keep it.
 
 Run the tests with `npm test`. They use stand-ins for X and the browser.
