@@ -1,11 +1,12 @@
 """Social Cards (/social) - every blog and trade idea card, and the X composer.
 
 One row per card, newest first: the card image, what it is and when, and three
-buttons - Download (the JPEG), Copy caption, and Post to X, which FILLS the
-composer below with the card, the caption and the link. Nothing is posted from
-there until its Open in X (X's own window, where the reader presses Post) or its
-Post and confirm. The composer and Recent posts are Post to X's
-(``x_post.build``), absorbed into this page.
+buttons - Download (the JPEG), Post to X and Post to Meta. The last two open X's
+or Business Suite's own window with the post prepared, in the wording the services
+put on the row (``shared.social_posts``, the watcher's own); the reader presses the
+last button there and nothing here posts. Business Suite is filled in by the Edge
+add-on in ``x-poster/edge-extension``. The composer for a one-off post and Recent
+posts are Post to X's (``x_post.build``), absorbed into this page.
 
 Tier-1: the card list is two cache views (``shared.social_cards``, the module
 ``blog_svc`` and ``options_svc`` publish them with); image bytes reach the
@@ -36,10 +37,12 @@ FORMATS = {"png": "image/png", "jpg": "image/jpeg"}
 EMPTY_TEXT = "No cards yet."
 SITE_OFF_TEXT = ("Trade idea cards appear here only while trade ideas are "
                  "published to the site (Settings → General).")
-COPIED_TEXT = "Caption copied."
-REFUSED_TEXT = ("The browser would not write to the clipboard. Allow "
-                "clipboard access for this site and try again.")
-NO_IMAGE_TEXT = "That card's image could not be read - the composer has the caption only."
+META_COMPOSE_URL = "https://business.facebook.com/latest/composer"
+META_OPENED_TEXT = ("Business Suite is open and fills itself in. Wait for the green "
+                    "note there, then press Publish. If the post stays empty with no "
+                    "note, the x-poster add-on is not loaded in this browser.")
+# A window of its own, as the watcher opens one. A phone opens a tab instead.
+WINDOW = "popup,width=1280,height=900"
 
 _KIND_LABEL = {"blog": "Blog", "idea": "Trade idea"}
 # A finite state -> a FIXED class (never a runtime-built colour).
@@ -91,20 +94,32 @@ def serve(key, fmt, download, blog_payload, ideas_payload, site_root):
     return data, FORMATS[fmt], disposition
 
 
-def copy_js(text):
-    """The click's browser handler: writes ``text`` to the clipboard IN THE
-    BROWSER, inside the click (a write sent from the server after the round
-    trip has lost the click, and Safari and a phone refuse it), and reports
-    back whether it could."""
-    return ("() => { const c = navigator.clipboard; "
-            "if (!c || !c.writeText) { emit({ok: false}); return; } "
-            f"c.writeText({json.dumps(text)}).then(() => emit({{ok: true}}), "
-            "() => emit({ok: false})); }")
+def x_js(row):
+    """Post to X's browser handler for one card: its image on the clipboard, then
+    X's window with the post's text. PURE."""
+    return x_post.compose_js(json.dumps(row.get("x_text") or row.get("caption") or ""),
+                             json.dumps(card_url(row["key"], "jpg")), WINDOW)
 
 
-def copied(args):
-    """Whether the browser handler reported a successful write. PURE."""
-    return isinstance(args, dict) and args.get("ok") is True
+def meta_js(row):
+    """Post to Meta's browser handler for one card. PURE.
+
+    Business Suite takes nothing from its address, so the post travels after the
+    ``#``, which never reaches a server, and the add-on reads it (the format is
+    ``composerUrl`` in ``x-poster/src/meta.js``). The add-on takes the image from the
+    public site only."""
+    post = {"text": row.get("meta_text") or row.get("caption") or "",
+            "image": f"https://{repo_paths.SITE_HOST}/{row['jpg']}" if row.get("jpg") else None}
+    url = f"{META_COMPOSE_URL}#x-poster={urllib.parse.quote(json.dumps(post), safe='')}"
+    return (f"() => {{ const w = window.open({json.dumps(url)}, '_blank', {json.dumps(WINDOW)}); "
+            "if (w) w.opener = null; emit({opened: !!w}); }")
+
+
+def meta_toast(args):
+    """``(kind, text)`` for what the browser reported back. PURE."""
+    if isinstance(args, dict) and args.get("opened") is True:
+        return "ok", META_OPENED_TEXT
+    return "warn", x_post.BLOCKED_TEXT
 
 
 def _when(at):
@@ -119,41 +134,25 @@ def _when(at):
 
 # ── page ────────────────────────────────────────────────────────────────────
 def render() -> None:
-    state = {"rows": []}
-
     with kit.page():
         kit.header(screen_names.name("/social"))
         kit.section_title("Cards")
         box = ui.column().classes("w-full gap-2")
         kit.section_title("Post to X")
-        composer = x_post.build()
+        x_post.build()
 
     @guard
-    def _copied(e):
-        if copied(getattr(e, "args", None)):
-            kit.toast("ok", COPIED_TEXT)
-        else:
-            kit.toast("warn", REFUSED_TEXT)
+    def _x_opened(e):
+        kit.toast(*x_post.opened_toast(getattr(e, "args", None)))
+
+    @guard
+    def _meta_opened(e):
+        kit.toast(*meta_toast(getattr(e, "args", None)))
 
     def _download(row):
         @guard
         def go(_e=None):
             ui.download(card_url(row["key"], "jpg", download=True))
-        return go
-
-    def _post(row):
-        @guard_async
-        async def go(_e=None):
-            png = await run.io_bound(cards.read_card, repo_paths.SITE_ROOT,
-                                     row.get("png"), state["rows"])
-            if png is None:
-                kit.toast("warn", NO_IMAGE_TEXT)
-            composer.fill(row.get("caption") or "", row.get("link") or "", "", png,
-                          filename(row["key"], "png"))
-            ui.run_javascript(
-                # html_id, never a hand-built 'c<id>': NiceGUI 4 renamed it 'ng-<id>'.
-                f"document.getElementById('{composer.card.html_id}')"
-                ".scrollIntoView({behavior: 'smooth'})")
         return go
 
     def _row(row):
@@ -167,17 +166,16 @@ def render() -> None:
                     ui.label(_when(row.get("at"))).classes(f"text-xs {_t.MUTED}")
                 ui.label(str(row.get("title") or "")).classes(
                     f"text-sm font-semibold break-words {_t.LABEL}")
-            with ui.column().classes("gap-2 shrink-0"):
+            with ui.column().classes("gap-2 shrink-0 items-stretch"):
                 kit.button("Download", kind="secondary", icon="download",
                            on_click=_download(row))
-                kit.button("Copy caption", kind="secondary", icon="content_copy") \
-                    .on("click", _copied, js_handler=copy_js(row.get("caption") or ""))
-                kit.button("Post to X", kind="primary", icon="send",
-                           on_click=_post(row))
+                kit.button("Post to X", kind="primary", icon="open_in_new") \
+                    .on("click", _x_opened, js_handler=x_js(row))
+                kit.button("Post to Meta", kind="primary", icon="open_in_new") \
+                    .on("click", _meta_opened, js_handler=meta_js(row))
 
     def _paint(blog_payload, ideas_payload):
         rows = rows_for(blog_payload, ideas_payload)
-        state["rows"] = rows
         box.clear()
         with box:
             if not rows:

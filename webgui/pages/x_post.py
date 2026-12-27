@@ -43,13 +43,13 @@ DEFAULT_TAGS = "#options #trading"
 IMAGE_MAX_BYTES = 5_000_000
 TEXT_MAX_CHARS = 80
 COMPOSE_URL = "https://x.com/intent/tweet"
-OPENED_TEXT = "X is open in a new tab. Check the post there and press Post."
-OPENED_IMAGE_TEXT = ("X is open in a new tab. Click in the post and press Ctrl+V "
+OPENED_TEXT = "X is open. Check the post there and press Post."
+OPENED_IMAGE_TEXT = ("X is open. Click in the post and press Ctrl+V "
                      "to add the image, then press Post.")
-OPENED_NO_IMAGE_TEXT = ("X is open in a new tab, but the browser would not copy "
+OPENED_NO_IMAGE_TEXT = ("X is open, but the browser would not copy "
                         "the image. Allow clipboard access for this site, or "
                         "download the image and attach it there.")
-BLOCKED_TEXT = "The browser blocked the X tab. Allow pop-ups for this site and try again."
+BLOCKED_TEXT = "The browser blocked the new window. Allow pop-ups for this site and try again."
 _CT = ZoneInfo("America/Chicago")
 
 _KIND = {"report": "Market report", "trade_idea": "Trade idea", "marketing": "Marketing"}
@@ -192,23 +192,33 @@ def command(text, tags, link, image):
 
 
 def open_js(text_id, image_id):
-    """The click's browser handler for Open in X.
+    """Open in X: the Preview's text and the attached image, as they are now."""
+    return compose_js(
+        f"document.getElementById({json.dumps(text_id)}).textContent",
+        f"document.getElementById({json.dumps(image_id)}).getAttribute('src')")
+
+
+def compose_js(text_js, image_js, window=""):
+    """The click's browser handler that opens X's own post window. ``text_js`` and
+    ``image_js`` are JavaScript expressions for the post and the image's address;
+    ``window`` is ``window.open``'s features, "" for a tab.
 
     It runs IN THE BROWSER, inside the click: a clipboard write or a new tab
     sent from the server afterwards has lost the click and is refused. The image
     is copied BEFORE the tab opens, because a page that lost focus may not write
     to the clipboard. It is redrawn as PNG, the one image type a clipboard takes."""
     return f"""() => {{
-      const text = document.getElementById({json.dumps(text_id)}).textContent;
-      const img = document.getElementById({json.dumps(image_id)});
+      const text = {text_js}, src = {image_js};
       const open = () => {{
         const url = {json.dumps(COMPOSE_URL)} + '?text=' + encodeURIComponent(text);
-        const tab = window.open(url, '_blank');
+        const tab = window.open(url, '_blank', {json.dumps(window)});
         if (tab) tab.opener = null;
         return !!tab;
       }};
-      if (!img.getAttribute('src')) {{ emit({{opened: open(), image: null}}); return; }}
+      if (!src) {{ emit({{opened: open(), image: null}}); return; }}
       const copy = async () => {{
+        const img = new Image();
+        img.src = src;
         const png = img.decode().then(() => new Promise((ok, no) => {{
           const c = document.createElement('canvas');
           c.width = img.naturalWidth; c.height = img.naturalHeight;
@@ -238,30 +248,7 @@ def image_src(data):
 
 
 # ── page ────────────────────────────────────────────────────────────────────
-class Composer:
-    """The composer ``build`` drew: its fields and the one way to fill them.
-
-    ``fill`` is what a Social Cards row's Post to X does - it only FILLS the
-    fields and the image; nothing is sent until the composer's own confirm."""
-
-    def __init__(self, *, card, body, link, tags, set_image, repaint):
-        self.card, self.body, self.link, self.tags = card, body, link, tags
-        self._set_image, self._repaint = set_image, repaint
-
-    def fill(self, text: str, link: str, tags: str, image: bytes | None,
-             name: str) -> None:
-        """Replace the post, the link, the hashtags and the image. An image
-        over ``IMAGE_MAX_BYTES`` is not attached (X would refuse it) and a
-        toast says so, as the composer's own upload does."""
-        self.body.value, self.link.value, self.tags.value = text or "", link or "", tags or ""
-        if image and len(image) > IMAGE_MAX_BYTES:
-            kit.toast("warn", "That image is over 5 MB - X will not take it")
-            image = None
-        self._set_image(image or None, name if image else None)
-        self._repaint()
-
-
-def build() -> Composer:
+def build() -> None:
     """Draw the composer, its preview, the confirm and Recent posts into the
     current container. The caller owns the page and its header."""
     state = {"image": None, "name": None, "count_cls": COUNT_OK, "sending": False}
@@ -272,7 +259,7 @@ def build() -> Composer:
                "x.dry_run is on that one reaches nothing - the log below shows "
                "what would have been posted.")
 
-    with ui.column().classes(f"{_t.CARD} w-full gap-3") as card:
+    with ui.column().classes(f"{_t.CARD} w-full gap-3"):
         with kit.field("Post", grow=True):
             body = ui.textarea(placeholder="What do you want to say?") \
                 .props(f"{kit.FIELD_PROPS} autogrow").classes("w-full")
@@ -429,5 +416,3 @@ def build() -> Composer:
     _repaint_meta()
     watch_view(VIEW, _repaint_log)
     watch_view(META_VIEW, _repaint_meta)
-    return Composer(card=card, body=body, link=link, tags=tags,
-                    set_image=_set_image, repaint=_repaint_preview)
