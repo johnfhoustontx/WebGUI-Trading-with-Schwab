@@ -188,6 +188,8 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 </li>
 <li><a href="#blog">Blog</a></li>
 <li><a href="#social-cards">Social Cards</a><ul>
+<li><a href="#where-the-pictures-come-from">Where the pictures come from</a></li>
+<li><a href="#write-a-post-and-post-history">Write a post, and Post history</a></li>
 <li><a href="#facebook-and-instagram">Facebook and Instagram</a></li>
 </ul>
 </li>
@@ -5384,16 +5386,19 @@ under Settings → Configuration → Site blog (0 turns the tag off).</p>
 <h2 id="social-cards">Social Cards</h2>
 <p><strong>Route:</strong> <code>/social</code> — a tab in the <strong>More</strong> group, after Blog. (The old
 <code>/x</code> address still works: it takes you here.)</p>
-<p>Every blog entry and every trade idea the app posts has a picture card. The same
-card is what X, Discord and Telegram show, what the website shows (a blog entry's
-card is at the top of its page and of its box on the Blog list), and what a link
-to a blog entry previews as when you paste it into a message. This page
-lists the cards, newest first, so you can post them to X, Facebook and Instagram
-from one place.</p>
+<p>Every market report, trade idea and blog entry has a picture card. The same card is
+what X, Discord and Telegram show for a trade idea, what the website shows (a blog
+entry's card is at the top of its page and of its box on the Blog list), and what a
+link previews as when you paste it into a message. This page has them all, newest
+first, so you can post them to X, Facebook and Instagram from one place. It has three
+tabs: <strong>Cards</strong>, <strong>Write a post</strong> and <strong>Post history</strong>.</p>
+<p><strong>Cards</strong> has one card open at the top, with the exact text that will be posted:
+switch between <strong>X</strong> and <strong>Facebook and Instagram</strong> to see each. Click any picture in
+the grid below to open that card instead. The filters show <strong>All</strong>, <strong>Market reports</strong>,
+<strong>Trade ideas</strong> or <strong>Blog</strong>, or only the ones <strong>Still to open</strong>, and <strong>Show older
+cards</strong> adds the next twelve. A card appears within a minute of going public.</p>
+<p>Every card has the same three buttons:</p>
 <ul>
-<li>Each row shows the card, whether it is a <strong>Blog</strong> entry or a <strong>Trade idea</strong>,
-  when it was published (Central time) and its title. A card appears here within
-  a minute of the entry or idea going public.</li>
 <li><strong>Download</strong> saves the card as a JPEG file, the format Instagram accepts.</li>
 <li><strong>Post to X</strong> opens X's own post window with the text, link and hashtags filled
   in, and puts the card on your clipboard. Click in the post, press <strong>Ctrl+V</strong> to
@@ -5403,7 +5408,8 @@ from one place.</p>
   window, then press <strong>Publish</strong>. A red note says what is missing.</li>
 </ul>
 <p>Neither button posts by itself: you press the last button, and the app cannot see
-whether you did. If no window opens, allow pop-ups for the site. You must be signed
+whether you did. <strong>Opened in X</strong> under a card means only that its window was opened
+from this page. If no window opens, allow pop-ups for the site. You must be signed
 in to X and to Business Suite in that browser. <strong>Post to Meta</strong> also needs the
 x-poster add-on loaded there (<code>x-poster/README.md</code> has the steps); without it
 Business Suite opens with an empty post and no note.</p>
@@ -5415,10 +5421,31 @@ entries and trade ideas have cards on the website so it looks the same
 throughout, but this page does not offer them. Trade idea cards also appear here
 only while trade ideas are published to the site (Settings, General). Whenever
 that switch is off, the page says so above the list, even while blog cards are listed.</p>
-<p><strong>Post to X</strong> (the box below the cards) is also where you write a one-off post
-of your own, and where you see every post the app has made on X.</p>
+<h3 id="where-the-pictures-come-from">Where the pictures come from</h3>
+<p>Each new <strong>market report</strong> and <strong>blog entry</strong> gets a picture made from what it says.</p>
+<ol>
+<li>Claude reads the whole text and plans the picture: one headline, one object, the
+   figures that matter and a colour that fits the news. The app draws it, and refuses
+   any number that is not in the text.</li>
+<li>A second Claude, which did not make it, looks at the picture without the text and
+   says what it is about. Then it gets the text and checks that the picture is on
+   topic, that every number is right and that it reads easily.</li>
+<li>A picture that fails is made again with the checker's notes, up to three times. If
+   none passes, the plain card is used.</li>
+</ol>
+<p>This takes about one to four minutes. A report's page and its post wait for it. A new
+blog entry's page is up at once, but the entry joins the Blog list when its picture is
+ready; the picture is started when you upload the file, so it is usually done before
+you publish. The pictures use your Claude subscription. Turn them off, or change how
+many tries are allowed, in <strong>Settings → Configuration → Social cards</strong>.</p>
+<p>A <strong>trade idea</strong> card shows the trade over the stock's own price chart, with the
+company's logo and name. The logos come from Wikimedia Commons, and only files that
+are free to use are taken, so some companies show their name alone.</p>
+<h3 id="write-a-post-and-post-history">Write a post, and Post history</h3>
+<p><strong>Write a post</strong> is for a one-off post of your own. <strong>Post history</strong> lists every post
+the app has made on X.</p>
 <ul>
-<li><strong>Post</strong> is the text of the post. <strong>Link</strong> and <strong>Hashtags</strong> go on the lines
+<li><strong>Text</strong> is the post itself. <strong>Link</strong> and <strong>Hashtags</strong> go on the lines
   under it, the way every post from the app is laid out.</li>
 <li>The <strong>counter</strong> shows the length the way X counts it: a link always counts
   as 23 characters and an emoji as 2. It turns <strong>red</strong> when the post is too long,
@@ -5427,9 +5454,10 @@ of your own, and where you see every post the app has made on X.</p>
   <code>x.max_tags</code> is set to something other than 4, since the page previews four
   hashtags at most.</li>
 <li><strong>Image</strong> attaches one PNG or JPEG of up to 5 MB; <strong>Remove image</strong> takes it off.</li>
-<li><strong>Post</strong> asks you to confirm, then hands the post to the options service, which
-  sends it. The result appears in the log a moment later.</li>
-<li><strong>Recent posts</strong> lists every post the app makes to X (the market reports, the
+<li><strong>Open in X</strong> opens X's own window with the post filled in, and you press Post there.</li>
+<li><strong>Post from the server</strong> asks you to confirm, then hands the post to the options
+  service, which sends it. The result appears in Post history a moment later.</li>
+<li>The <strong>X</strong> table in Post history lists every post the app makes to X (the market reports, the
   trade ideas and posts from this page), with a link to each one that went
   out, or the reason it did not (refused, failed, over the daily cap).</li>
 </ul>
@@ -5446,7 +5474,7 @@ neuralstrike.co link) are built into the page, and it does not read
 <h3 id="facebook-and-instagram">Facebook and Instagram</h3>
 <p>Every trade idea and every market report also goes to the business's Facebook
 Page and Instagram account <strong>by itself</strong>, right after X. Nothing on this page
-sends it; the <strong>Facebook and Instagram</strong> table under Recent posts logs each
+sends it; the <strong>Facebook and Instagram</strong> table in Post history logs each
 attempt, one row per network: when, which network, a trade idea or a market
 report, the status (<em>Posted</em>, <em>Dry run</em>, <em>Refused</em>, <em>Failed</em> or <em>Unknown</em>), why
 it did not go out, and a link.</p>
