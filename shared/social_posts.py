@@ -148,3 +148,10 @@ def blog_posts(title, summary, link, tags):
     return {"x_text": fit(body, link, _tags([*own, "#stocks", "#investing"], X_TAGS)),
             "meta_text": caption(body, f"Read it: {link}",
                                  _tags([*own, "#stocks", "#investing", "#stockmarket"], META_TAGS))}
+
+
+def report_posts(title, link):
+    """``{"x_text", "meta_text"}`` for one market report; ``title`` is its page's."""
+    return {"x_text": fit(title, link, ["$SPY", "$QQQ", "#stocks", "#StockMarket"]),
+            "meta_text": caption(title, f"Full report: {link}",
+                                 ["#stockmarket", "#trading", "#stocks", "#investing", "#SPY"])}
