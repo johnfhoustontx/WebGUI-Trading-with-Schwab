@@ -22,7 +22,9 @@ the interval, so an edit applies without a restart. A pass that fails (the bus
 is down, the store cannot be opened) is counted and tried again at the next
 wake; the first pass stays the first pass until one has finished.
 
-No Schwab, no Claude, no network: this reads the store and writes local files.
+No Schwab and no network of its own: a pass reads the store and writes local
+files. It also starts any entry picture that is missing (``pictures.ensure``),
+which is made on a thread of its own.
 
 ⚠ Schedulers do not run outside prod or under pytest
 (``_scaffold._schedulers_enabled``), so the two passes are plain functions the
@@ -90,6 +92,7 @@ def first_pass(bus) -> None:
     """Repair, rebuild, publish the views. Run once, at start."""
     with handlers.open_store() as store:
         _note_repair(store.repair())
+        handlers.make_pictures(bus, store)
         _rebuild(store)
         handlers.publish_views(bus, store)
 
@@ -104,6 +107,7 @@ def later_pass(bus) -> None:
     ``sitewriter.rebuild`` is idempotent - it rewrites no file that already
     agrees with the store - so on a site that is right this costs a read."""
     with handlers.open_store() as store:
+        handlers.make_pictures(bus, store)
         _rebuild(store)
         handlers.publish_views(bus, store)
 
