@@ -82,7 +82,7 @@ def test_leg_counts_fit(row):
     pytest.importorskip("PIL.Image")
     idea = T.normalize(row)
     c = C.layout(idea, NOW)
-    rows_bottom = 132 + 46 * len(idea["legs"]) - 8
+    rows_bottom = 154 + 48 * len(idea["legs"]) - 8
     expiry = T.expiry_text(idea["expiration"])
     notes = [d for d in c.drawn if d[0].startswith(expiry)]
     assert notes, "no expiry line"
@@ -99,3 +99,52 @@ def test_card_facts_render_identically():
     facts = C.card_facts(idea)
     assert set(facts) == set(C.CARD_FIELDS)
     assert C.render_trade_idea_png(idea, now=NOW) == C.render_trade_idea_png(facts, now=NOW)
+
+
+# ── what the card shows that is not the trade ───────────────────────────────
+def _logo(size):
+    Image = pytest.importorskip("PIL.Image")
+    buf = io.BytesIO()
+    Image.new("RGBA", size, (230, 20, 20, 255)).save(buf, "PNG")
+    return buf.getvalue()
+
+
+BARS = [[100 + i, 103 + i, 98 + i, 101 + i] for i in range(60)]
+
+
+def _red(c):
+    """How many logo-red pixels the left wing holds."""
+    wing = c.im.convert("RGB").crop((124, 400, 708, 860)).resize((146, 115))
+    return sum(1 for r, g, b in wing.getdata() if r > 200 and g < 60 and b < 60)
+
+
+@pytest.mark.parametrize("size", [(500, 60), (300, 300), (60, 400)], ids=["wide", "square", "tall"])
+@pytest.mark.parametrize("row", [pcs(), long_put()], ids=["2 legs", "1 leg"])
+def test_the_logo_and_the_name_are_drawn(size, row):
+    c = C.layout(T.normalize(row), NOW, extras={"logo": _logo(size), "name": "Comcast", "bars": BARS})
+    ((_s, x0, y0, x1, y1),) = _entries(c, "Comcast")
+    assert 62 <= x0 and x1 <= 354 and y1 <= 434
+    assert _red(c) > 20
+
+
+def test_without_a_logo_the_name_stands_alone():
+    c = C.layout(T.normalize(pcs()), NOW, extras={"name": "TeraWulf"})
+    assert _entries(c, "TeraWulf") and _red(c) == 0
+    assert not _entries(C.layout(T.normalize(pcs()), NOW), "TeraWulf")
+
+
+def test_four_legs_leave_no_room_and_nothing_overlaps():
+    c = C.layout(ic_idea(), NOW, extras={"logo": _logo((300, 300)), "name": "Comcast"})
+    for _s, _x0, _y0, _x1, y1 in _entries(c, "Comcast"):
+        assert y1 <= 436
+
+
+def test_a_bad_logo_or_bars_never_costs_the_card():
+    for extras in ({"logo": b"not an image", "name": "X"}, {"bars": [["a"]]}, {"bars": 3}):
+        assert C.render_trade_idea_png(ic_idea(), now=NOW, extras=extras)
+
+
+def test_look_up_never_raises(monkeypatch):
+    from services.pictures import logos
+    monkeypatch.setattr(logos, "identity", lambda s: 1 / 0)
+    assert C.look_up("SPY") == {"logo": None, "name": None, "bars": None}
