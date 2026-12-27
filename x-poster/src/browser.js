@@ -49,19 +49,19 @@ function runPowerShell(env) {
   });
 }
 
-/** Opens X's own compose window, filled in. The person presses Post; this never does. */
+/** Opens X's own compose window, filled in, or `url` when it is given. The person presses Post; this never does. */
 export class Browser {
   constructor(dir, { browser = 'edge', platform = process.platform, run = runPowerShell } = {}) {
     Object.assign(this, { outbox: path.join(dir, 'outbox'), program: BROWSERS[browser], platform, run });
   }
 
-  async open({ text, images }) {
+  async open({ text, images, url = composeUrl(text) }) {
     if (this.platform !== 'win32') {
-      throw new PostError('unsupported', 'browser mode works on Windows only; run x-poster on the PC where you are signed in to X', 501);
+      throw new PostError('unsupported', 'browser mode works on Windows only; run x-poster on the PC where you are signed in', 501);
     }
     const files = this.#save(images);
     try {
-      await this.run({ X_POSTER_URL: composeUrl(text), X_POSTER_BROWSER: this.program, X_POSTER_IMAGES: files.join('|') });
+      await this.run({ X_POSTER_URL: url, X_POSTER_BROWSER: this.program, X_POSTER_IMAGES: files.join('|') });
     } catch (err) {
       throw new PostError('browser_failed', `could not open the compose window: ${err.message}`, 500);
     }

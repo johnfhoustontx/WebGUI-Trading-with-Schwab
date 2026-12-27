@@ -5,9 +5,10 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { ask, claim, fileLog, install, uninstall } from './background.js';
 import { Browser } from './browser.js';
-import { loadConfig } from './config.js';
+import { NETWORKS, loadConfig } from './config.js';
 import { Cos } from './cos.js';
 import { Feeds, KINDS } from './feeds.js';
+import { MetaPoster } from './meta.js';
 import { Poster } from './poster.js';
 import { Store } from './store.js';
 
@@ -34,13 +35,14 @@ export class Seen {
   }
 }
 
+/** Opens the site's new items on ONE network. Each network has its own, so one failing never holds up or repeats the other. */
 export class Watcher {
   #tries = new Map();
   #failing = new Set();
   #openedAt = -Infinity;
 
-  constructor({ watch, feeds, poster, seen, now = Date.now, log = console.log }) {
-    Object.assign(this, { watch, feeds, poster, seen, now, log });
+  constructor({ network = 'x', watch, feeds, poster, seen, now = Date.now, log = console.log }) {
+    Object.assign(this, { network, watch, feeds, poster, seen, now, log });
   }
 
   /**
@@ -106,9 +108,9 @@ export class Watcher {
   }
 
   async open(item, { withImage = true, idempotencyKey } = {}) {
-    const { text, image } = await item.post();
+    const { text, image } = await item[this.network]();
     return this.poster.post({
-      text, autoTags: false, images: withImage && image ? [{ url: image }] : [], ...(idempotencyKey && { idempotencyKey }),
+      text, ...(this.network === 'x' && { autoTags: false }), images: withImage && image ? [{ url: image }] : [], ...(idempotencyKey && { idempotencyKey }),
     });
   }
 }
@@ -117,11 +119,12 @@ const USAGE = `Usage:
   node src/watch.js --install      run in the background from now on, with no window
   node src/watch.js --status       is it running?
   node src/watch.js --uninstall    stop it, and stop starting it
-  node src/watch.js --test [kind]  open the newest idea, report or blog entry once, now
+  node src/watch.js --test [kind] [x|meta]
+                                   open the newest idea, report or blog entry once, now
   node src/watch.js                watch in this window instead
 `;
 
-async function main([flag, kind = 'idea']) {
+async function main([flag, kind = 'idea', only]) {
   if (flag && !['--install', '--uninstall', '--status', '--test', '--background'].includes(flag)) {
     process.stdout.write(USAGE);
     process.exitCode = flag === '--help' ? 0 : 2;
@@ -158,15 +161,27 @@ async function main([flag, kind = 'idea']) {
 
   config.imageHosts.push(new URL(config.watch.site).hostname);
   const feeds = new Feeds(config.watch.site);
-  const poster = new Poster({ config, browser: new Browser(config.dataDir, { browser: config.browser }), store: new Store(config.dataDir) });
-  const watcher = new Watcher({ watch: config.watch, feeds, poster, seen: new Seen(config.dataDir), log });
+  const browser = new Browser(config.dataDir, { browser: config.browser });
+  const make = {
+    // Its own log and daily cap, beside X's.
+    meta: () => {
+      const dir = path.join(config.dataDir, 'meta');
+      return new Watcher({ network: 'meta', watch: config.watch, feeds, seen: new Seen(dir),
+        poster: new MetaPoster({ config, browser, store: new Store(dir) }), log: (line) => log(`Meta: ${line}`) });
+    },
+    x: () => new Watcher({ watch: config.watch, feeds, seen: new Seen(config.dataDir),
+      poster: new Poster({ config, browser, store: new Store(config.dataDir) }), log }),
+  };
+  // X opens last, so its window is in front while its image is on the clipboard.
+  const watchers = ['meta', 'x'].filter((n) => (only ? n === only : config.watch.networks.includes(n))).map((n) => make[n]());
   if (flag === '--test') {
     if (!KINDS.includes(kind)) throw new Error(`--test takes one of ${KINDS.join(', ')}`);
+    if (only && !NETWORKS.includes(only)) throw new Error(`--test takes one of ${NETWORKS.join(', ')} after the kind`);
     const items = await feeds.list(kind);
     if (!items.length) throw new Error(`the site has no ${kind} yet`);
     // Reports are listed newest first and carry no time in the list.
     const newest = kind === 'report' ? items[0] : items.reduce((a, b) => (b.at > a.at ? b : a));
-    console.log(JSON.stringify(await watcher.open(newest), null, 2));
+    for (const watcher of watchers) console.log(JSON.stringify(await watcher.open(newest), null, 2));
     return;
   }
 
@@ -176,12 +191,12 @@ async function main([flag, kind = 'idea']) {
     stop: () => process.exit(0),
   });
   if (!held) { if (!background) console.log('The watcher is already running.'); return; }
-  log(`Watching ${config.watch.site} for: ${config.watch.kinds.join(', ')}. Chief of Staff alerts: ${cos.on ? 'on' : 'off'}.`);
+  log(`Watching ${config.watch.site} for: ${config.watch.kinds.join(', ')}. Opening on: ${config.watch.networks.join(', ')}. Chief of Staff alerts: ${cos.on ? 'on' : 'off'}.`);
   if (!background) console.log('Keep this window open; press Ctrl+C to stop.');
   for (;;) {
     let problem = null;
     try {
-      problem = await watcher.tick();
+      for (const watcher of watchers) problem = await watcher.tick() ?? problem;
       checked = new Date().toLocaleTimeString();
     } catch (err) {
       problem = `unexpected: ${err.message}`;
