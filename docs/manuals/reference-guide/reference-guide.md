@@ -5693,7 +5693,7 @@ The page draws nothing and posts nothing itself. The blog service draws a blog e
 card when the entry is published; the options service draws a trade idea's card when it
 posts the idea. Each publishes a list of its cards (`blog:social_cards` and
 `options:social_cards`), and the page reads both. The image files are served to the
-page by the private app from the site's own folder. **Post to X** sends an `x_post`
+page by the private app from the site's own folder. The composer's **Post** sends an `x_post`
 command to the options service, which fits the text, attaches the image and posts it;
 every attempt from any source is recorded to the `options:x_log` cache (the newest
 100), which the log table reads.
@@ -5706,11 +5706,15 @@ Each **card row** shows the image, a *Blog* or *Trade idea* label, the publish t
 | Button | What it does |
 |---|---|
 | **Download** | Saves the card as a JPEG, the format Instagram takes. |
-| **Copy caption** | Copies the caption to the clipboard, to paste into Instagram, Facebook or anywhere else. |
-| **Post to X** | Fills the composer below with the card, its caption and its link and scrolls to it. Nothing is sent until you press **Post** and confirm. |
+| **Post to X** | Opens X's own post window with the text, link and hashtags filled in, and copies the card to the clipboard. You paste it and press **Post** there. |
+| **Post to Meta** | Opens Meta Business Suite with the caption and the card filled in for Facebook and Instagram. You press **Publish** there. It needs the x-poster add-on in that browser. |
 
-A **blog** card reaches Instagram or Facebook only by hand: download the card, copy
-the caption, and post both there. **Trade ideas and market reports** are different:
+Neither button posts anything itself, and neither is logged: the page cannot see
+whether you posted. The wording is the same as x-poster's when it opens a new item by
+itself.
+
+A **blog** card reaches Instagram or Facebook only through **Post to Meta** (or
+x-poster). **Trade ideas and market reports** are different:
 once the `meta` block of `shared/notifications.json` is set up, the options service
 posts each one to the business's Facebook Page and Instagram account by itself,
 right after X, once per network. Each has a page of its own on the site
