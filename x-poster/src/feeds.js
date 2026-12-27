@@ -3,6 +3,9 @@ import { LIMIT, weightedLength } from './text.js';
 
 export const KINDS = ['idea', 'report', 'blog'];
 const MAX_TAGS = 4;
+// Instagram's limits. Facebook's are far higher, and both get the same text.
+const META_LIMIT = 2200;
+const META_TAGS = 5;
 const MAX_REPORTS = 20;
 const TIMEOUT_MS = 20_000;
 const HOUR = 3600_000;
@@ -19,6 +22,14 @@ export function fit(body, link, tags) {
   return join(`${words.join(' ')}…`, []);
 }
 
+/** The Facebook and Instagram caption. Neither has cashtags, so $SPY becomes #SPY. */
+export function caption(body, linkLine, tags) {
+  const own = new Map(tags.map((t) => t.replace(/^\$/, '#').replace(/[^#\p{L}\p{N}_]/gu, '')).map((t) => [t.toLowerCase(), t]));
+  const tail = `\n\n${linkLine}\n\n${[...own.values()].slice(0, META_TAGS).join(' ')}`;
+  const room = META_LIMIT - tail.length;
+  return (body.length > room ? `${body.slice(0, room - 1).toWellFormed().trimEnd()}…` : body) + tail;
+}
+
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
 const unescape = (s) => s.replace(/&(?:#x([\da-f]+)|#(\d+)|(\w+));/gi, (all, hex, dec, name) => (
   hex || dec ? String.fromCodePoint(parseInt(hex ?? dec, hex ? 16 : 10)) : ENTITIES[name] ?? all));
@@ -29,7 +40,7 @@ export function ogTitle(html) {
   return found ? unescape(found[1]).trim() : '';
 }
 
-/** What the public site has published, newest or not: `{key, at, post()}` per item. */
+/** What the public site has published, newest or not: `{key, at, x(), meta()}` per item. */
 export class Feeds {
   #cache = new Map();
 
@@ -67,7 +78,12 @@ export class Feeds {
     return days.flatMap(({ ideas }) => ideas).filter((i) => i.jpg && i.alt && i.posted).map((i) => ({
       key: `idea:${i.jpg.split('/').slice(1).join('-').replace(/\.jpg$/, '')}`,
       at: Date.parse(i.posted),
-      post: async () => {
+      meta: async () => ({
+        text: caption(i.alt, `Full trade: ${this.#url(i.page ?? 'ideas.html')}`,
+          [`$${i.symbol}`, '#optionstrading', '#stockmarket', '#trading', '#options']),
+        image: this.#url(i.jpg),
+      }),
+      x: async () => {
         const tags = [`$${i.symbol.replace(/^\$/, '')}`];
         if (Date.parse(i.expiration) - Date.parse(i.posted.slice(0, 10)) <= 24 * HOUR) tags.push('#0DTE');
         tags.push('#options', '#optionstrading', '#trading');
@@ -82,33 +98,40 @@ export class Feeds {
     return pages.map((page) => {
       const link = this.#url(page);
       const id = new URL(link).pathname.split('/').filter(Boolean).at(-1);
+      const title = async () => {
+        const found = ogTitle((await this.#get(link)).body);
+        if (!found) throw new Error(`no headline on ${link}`);
+        return found;
+      };
       return {
         key: `report:${id}`,
         at: async () => Date.parse((await this.#get(link)).modified),
-        post: async () => {
-          const title = ogTitle((await this.#get(link)).body);
-          if (!title) throw new Error(`no headline on ${link}`);
-          return { text: fit(title, link, ['$SPY', '$QQQ', '#stocks', '#StockMarket']), image: `${link}card.jpg` };
-        },
+        meta: async () => ({
+          text: caption(await title(), `Full report: ${link}`, ['#stockmarket', '#trading', '#stocks', '#investing', '#SPY']),
+          image: `${link}card.jpg`,
+        }),
+        x: async () => ({ text: fit(await title(), link, ['$SPY', '$QQQ', '#stocks', '#StockMarket']), image: `${link}card.jpg` }),
       };
     });
   }
 
   async blog() {
     const { entries } = JSON.parse((await this.#get(this.#url('blog.json'))).body);
-    return entries.map((e) => ({
-      key: `blog:${e.slug}`,
-      at: Date.parse(e.published),
-      post: async () => {
-        const link = this.#url(`blog/${encodeURIComponent(e.slug)}/`);
-        const body = [e.title, e.summary].filter(Boolean).join('\n\n');
-        // Names and acronyms in the summary. Not the title, where every word is
-        // capitalised, and not a word the summary merely repeats.
-        const names = extractTags(e.summary ?? '').filter((tag) => /^#\p{Lu}/u.test(tag));
-        const own = (e.tags ?? []).filter(normalizeTag);
-        const tags = buildTags('', { explicit: [...own, ...names, '#stocks', '#investing'], auto: false, max: MAX_TAGS });
-        return { text: fit(body, link, tags), image: e.card ? `${link}card.jpg` : null };
-      },
-    }));
+    return entries.map((e) => {
+      const link = this.#url(`blog/${encodeURIComponent(e.slug)}/`);
+      const image = e.card ? `${link}card.jpg` : null;
+      const body = [e.title, e.summary].filter(Boolean).join('\n\n');
+      // Names and acronyms in the summary. Not the title, where every word is
+      // capitalised, and not a word the summary merely repeats.
+      const names = extractTags(e.summary ?? '').filter((tag) => /^#\p{Lu}/u.test(tag));
+      const own = (e.tags ?? []).filter(normalizeTag);
+      const tags = (max, ...more) => buildTags('', { explicit: [...own, ...names, ...more], auto: false, max });
+      return {
+        key: `blog:${e.slug}`,
+        at: Date.parse(e.published),
+        meta: async () => ({ text: caption(body, `Read it: ${link}`, tags(META_TAGS, '#stocks', '#investing', '#stockmarket')), image }),
+        x: async () => ({ text: fit(body, link, tags(MAX_TAGS, '#stocks', '#investing')), image }),
+      };
+    });
   }
 }

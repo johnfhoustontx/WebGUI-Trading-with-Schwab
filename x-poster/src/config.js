@@ -13,6 +13,13 @@ function whole(env, name, fallback) {
   return Number(raw);
 }
 
+function choices(env, name, allowed) {
+  const picked = (env[name]?.trim() || allowed.join(',')).split(',').map((k) => k.trim().toLowerCase()).filter(Boolean);
+  const unknown = picked.find((k) => !allowed.includes(k));
+  if (unknown) throw new Error(`${name} takes ${allowed.join(', ')}; got "${unknown}"`);
+  return picked;
+}
+
 export function loadTagRules(file) {
   if (!existsSync(file)) return { rules: [], defaults: [] };
   let parsed;
@@ -29,15 +36,18 @@ export function loadTagRules(file) {
   return { rules, defaults };
 }
 
+/** Where the watcher opens a post for each new item. Meta is Facebook and Instagram together. */
+export const NETWORKS = ['x', 'meta'];
+
 function watchSettings(env) {
   const site = env.WATCH_SITE?.trim() || 'https://neuralstrike.co';
   if (!URL.canParse(site) || new URL(site).protocol !== 'https:') throw new Error(`WATCH_SITE must be an https address, got "${site}"`);
-  const kinds = (env.WATCH_KINDS?.trim() || KINDS.join(',')).split(',').map((k) => k.trim().toLowerCase()).filter(Boolean);
-  const unknown = kinds.find((k) => !KINDS.includes(k));
-  if (unknown) throw new Error(`WATCH_KINDS takes ${KINDS.join(', ')}; got "${unknown}"`);
+  const kinds = choices(env, 'WATCH_KINDS', KINDS);
+  const networks = choices(env, 'WATCH_NETWORKS', NETWORKS);
   return {
     site,
     kinds,
+    networks,
     everySec: Math.max(15, whole(env, 'WATCH_EVERY_SEC', 60)),
     gapSec: whole(env, 'WATCH_GAP_SEC', 120),
     maxAgeMin: whole(env, 'WATCH_MAX_AGE_MIN', 45),

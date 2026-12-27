@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "x-poster for Meta Business Suite",
+  "version": "1.0.0",
+  "description": "Fills in the Facebook and Instagram post that x-poster opened. You press Publish.",
+  "permissions": ["scripting", "storage"],
+  "host_permissions": ["https://business.facebook.com/*", "https://neuralstrike.co/*"],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "content_scripts": [
+    { "matches": ["https://business.facebook.com/*"], "js": ["content.js"], "run_at": "document_start" }
+  ]
+}

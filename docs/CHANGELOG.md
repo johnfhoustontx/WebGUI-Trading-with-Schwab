@@ -4,7 +4,20 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-26 (**The scalp's chance of target reads dealer gamma at midday and in the afternoon.**)
+**Last updated:** 2026-12-26 (**x-poster opens each new item in Meta Business Suite too.**)
+
+- **What.** For every new trade idea, market report and blog entry the watcher also opens one
+  post for Facebook and Instagram, text and image filled in. The operator presses Publish. No
+  Meta API; `shared/notify/meta_post.py` is separate and unchanged.
+- **How.** Business Suite takes no text from its address and ignores a pasted image, so an
+  Edge add-on (`x-poster/edge-extension/`) reads the post from after the address's `#`
+  (never sent to a server) and answers the page's own file picker. ⚠ That picker listens to
+  the `input` event, not `change`.
+- **Apart from X.** Its own record of what was opened, its own cap. `WATCH_NETWORKS` in `.env`.
+
+---
+
+**Prior —** 2026-12-26 (**The scalp's chance of target reads dealer gamma at midday and in the afternoon.**)
 
 - **What.** Two new factors in the 15-minute calls' fitted chance, `regime:midday` and
   `regime:afternoon`: +1 on negative net dealer gamma, -1 on positive, the same for an up
