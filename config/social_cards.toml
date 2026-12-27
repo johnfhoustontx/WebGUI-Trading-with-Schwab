@@ -15,3 +15,23 @@ summary_max_lines = 3
 
 [caption]
 max_hashtags = 4              # the most a caption carries
+
+[pictures]
+# The picture made for each market report and blog entry. Claude reads the text and
+# plans it, the app draws it, and a second Claude look checks it against the text.
+# Both run on the Claude subscription. A picture that does not pass is not used: the
+# plain card is. Read each time a picture is made.
+enabled        = true
+model          = "opus"       # the maker
+check_model    = "opus"       # the checker
+rounds         = 3            # tries before the plain card is used
+timeout_sec    = 240          # the longest one Claude answer may take
+max_text_chars = 60000        # how much of the text Claude reads
+hold_min       = 15           # the longest a new report's page or a new blog entry's place in the list waits for its picture
+
+[logos]
+# The company logo on a trade idea card, from Wikimedia Commons (public domain files
+# only; services/pictures/logos.py). With no logo the card shows the company's name.
+enabled    = true
+keep_days  = 90               # how long a found logo is kept before it is looked up again
+retry_days = 14               # how long a company with no logo is left alone
