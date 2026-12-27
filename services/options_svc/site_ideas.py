@@ -36,6 +36,7 @@ from services import _degrade
 from services.options_svc import trade_idea as _ti
 from shared import card_draw as _card_draw
 from shared import social_cards as _social_cards
+from shared import social_posts as _social_posts
 from shared.numeric import parsed_finite as _finite  # noqa: E402 - one shared definition (audit CQ-07)
 
 log = logging.getLogger(__name__)
@@ -789,7 +790,11 @@ def card_rows(manifest) -> list:
                 _social_cards.idea_key(d.get("date"), stem), "idea", at,
                 f"{i.get('symbol', '')} {i.get('label', '')}".strip(),
                 i.get("alt", ""), f"https://{repo_paths.SITE_HOST}/ideas.html",
-                i["full"], i["jpg"]))
+                i["full"], i["jpg"],
+                **_social_posts.idea_posts(
+                    i.get("alt", ""), i.get("symbol"),
+                    f"https://{repo_paths.SITE_HOST}/{i.get('page') or 'ideas.html'}",
+                    at, i.get("expiration"))))
     return out
 
 
