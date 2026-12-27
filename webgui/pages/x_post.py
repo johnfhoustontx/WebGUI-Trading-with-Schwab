@@ -1,14 +1,14 @@
-"""The Post to X composer and the log of every X post (drawn on /social).
+"""The Write a post and Post history tabs of Social Cards (/social).
 
 ``Open in X`` opens X's own compose window in the reader's browser, filled in,
 with the image on their clipboard: they press Post there. It needs no X keys,
 reaches no service and is not logged (the page cannot see whether they posted).
 
-``Post`` hands the post to the options service instead. It enqueues an ``x_post``
+``Post from the server`` hands the post to the options service instead. It enqueues an ``x_post``
 command on ``cmd:options`` and the service fits the text, attaches the image
 and posts through ``shared/notify/x_post`` — which logs every attempt (market
 reports, hourly trade ideas and posts from here) to ``cache:options:x_log``,
-the table at the foot of the composer. Under it, ``cache:options:meta_log``:
+the first table of Post history. Under it, ``cache:options:meta_log``:
 the Facebook and Instagram posts ``shared/notify/meta_post`` makes by itself
 for each trade idea and market report (this page sends nothing there).
 
@@ -248,48 +248,52 @@ def image_src(data):
 
 
 # ── page ────────────────────────────────────────────────────────────────────
-def build() -> None:
-    """Draw the composer, its preview, the confirm and Recent posts into the
-    current container. The caller owns the page and its header."""
+def build(history) -> None:
+    """Draw the composer, its preview and the confirm into the current container,
+    and the two logs into ``history``. The caller owns the page and its header."""
     state = {"image": None, "name": None, "count_cls": COUNT_OK, "sending": False}
 
-    kit.notice("Open in X fills in X's own post window in your browser, where you "
-               "press Post; it needs no X keys. Post sends from the options service "
-               "instead, with the keys in shared/notifications.json (x). While "
-               "x.dry_run is on that one reaches nothing - the log below shows "
-               "what would have been posted.")
-
-    with ui.column().classes(f"{_t.CARD} w-full gap-3"):
-        with kit.field("Post", grow=True):
-            body = ui.textarea(placeholder="What do you want to say?") \
-                .props(f"{kit.FIELD_PROPS} autogrow").classes("w-full")
-        with ui.row().classes("w-full items-end gap-x-4 gap-y-2 flex-wrap"):
-            link = kit.text_field("Link", value=DEFAULT_LINK, width="w-72")
-            tags = kit.text_field("Hashtags", value=DEFAULT_TAGS, width="w-72")
-            ui.space()
-            count = ui.label("").classes(f"text-sm font-semibold {COUNT_OK}")
-        with ui.row().classes("w-full items-center gap-3 flex-wrap"):
+    with ui.element("div").classes("w-full grid grid-cols-1 lg:grid-cols-2 gap-6 items-start"):
+        with ui.column().classes(f"{_t.CARD} w-full gap-4"):
+            kit.section_title("Your post")
+            with kit.field("Text", grow=True):
+                body = ui.textarea(placeholder="What do you want to say?") \
+                    .props(f"{kit.FIELD_PROPS} autogrow").classes("w-full")
+            with ui.row().classes("w-full items-end gap-x-4 gap-y-2 flex-wrap"):
+                link = kit.text_field("Link", value=DEFAULT_LINK, width="w-64")
+                tags = kit.text_field("Hashtags", value=DEFAULT_TAGS, width="w-64")
             upload = ui.upload(auto_upload=True, max_file_size=IMAGE_MAX_BYTES,
                                label="Image (PNG or JPEG, up to 5 MB)") \
                 .props('accept="image/png,image/jpeg" flat bordered') \
                 .classes("w-72")
-            with ui.column().classes("gap-1") as image_box:
+        with ui.column().classes(f"{_t.CARD} w-full gap-4"):
+            with ui.row().classes("w-full items-center justify-between"):
+                kit.section_title("Preview")
+                count = ui.label("").classes(f"text-sm font-semibold {COUNT_OK}")
+            # Raw: Open in X posts this label's text, so a cashtag must keep its "$".
+            shown = ui.label("").classes(
+                f"{symbol_display.RAW_CLASS} text-sm whitespace-pre-wrap break-words {_t.LABEL}")
+            with ui.row().classes("items-center gap-3 flex-wrap") as image_box:
                 thumb = ui.element("img").classes("w-48 rounded")
                 image_name = ui.label("").classes(f"text-sm {_t.LABEL}")
                 remove = kit.button("Remove image", kind="secondary", icon="close")
             image_box.set_visibility(False)
-            ui.space()
-            post_btn = kit.button("Post", kind="secondary", icon="send")
-            open_btn = kit.button("Open in X", kind="primary", icon="open_in_new")
-        kit.section_title("Preview")
-        # Raw: Open in X posts this label's text, so a cashtag must keep its "$".
-        shown = ui.label("").classes(
-            f"{symbol_display.RAW_CLASS} text-sm whitespace-pre-wrap break-words {_t.LABEL}")
+            with ui.row().classes("items-center gap-3 flex-wrap"):
+                open_btn = kit.button("Open in X", kind="primary", icon="open_in_new")
+                post_btn = kit.button("Post from the server", kind="secondary", icon="send")
+            ui.label("Open in X fills in the post and you press Post. The other button sends "
+                     "it from the server, which needs X keys; in a dry run it posts nothing "
+                     "and Post history shows what would have gone out.") \
+                .classes(f"text-sm {_t.MUTED}")
 
-    kit.section_title("Recent posts")
-    log_box = ui.column().classes("w-full gap-2")
-    kit.section_title("Facebook and Instagram")
-    meta_box = ui.column().classes("w-full gap-2")
+    with history:
+        ui.label("Posts the server sent by itself. A post you finish in X or Business Suite "
+                 "is not listed, because the app cannot see you press the button.") \
+            .classes(f"text-sm {_t.MUTED}")
+        kit.section_title("X")
+        log_box = ui.column().classes("w-full gap-2")
+        kit.section_title("Facebook and Instagram")
+        meta_box = ui.column().classes("w-full gap-2")
 
     confirm = kit.confirm("Post to X?", "", confirm_text="Post", on_confirm=lambda: _send())
 
@@ -300,7 +304,7 @@ def build() -> None:
     def _repaint_preview(_e=None):
         text, lnk, tg = _values()
         post, n = preview(text, lnk, tg)
-        count.text = f"{n} / {x_text.LIMIT}"
+        count.text = f"{n} of {x_text.LIMIT} characters"
         cls = COUNT_OVER if over_limit(text, lnk, tg) else COUNT_OK
         if cls != state["count_cls"]:
             count.classes(remove=state["count_cls"], add=cls)
@@ -360,7 +364,7 @@ def build() -> None:
         # Held until the log moves (the service's answer) or the kit's backstop.
         state["sending"] = True
         kit.set_busy(post_btn)
-        kit.toast("info", "Sent to the options service - the log below shows the result")
+        kit.toast("info", "Sent to the options service - Post history shows the result")
 
     def _release():
         state["sending"] = False

@@ -567,7 +567,15 @@ Each published entry carries a card, drawn by `services/blog_svc/card.py`
 what the entry's page shows at the top (`<img class="ns-blog-hero">`), what each
 entry on the Blog list shows at the top of its box (`blog.js`, `.ns-blog-card-img`),
 what the page names as its `og:image` and `twitter:card` preview, and what the
-private Social Cards page lists with a Download, a caption and a Post to X.
+private Social Cards page lists.
+
+**Its picture (2026-12-27).** `pictures.py` has one made from the entry's text
+(`services/pictures/`), started at upload and stored by the document's digest in
+`data/pictures/`: `<digest>.png`, or `<digest>.none` when none passed. The card is that
+picture when there is one (`pictures.render`, `pictures.card_digest`), else the drawing
+below. A new entry's page goes up at once, but the entry is held out of `blog.json` and
+`blog:social_cards` until its picture is settled or `[pictures] hold_min` passes. A
+replacement is never held, and entries from before keep their plain cards.
 
 - **The Blog list.** `blog.json` carries `card: true` for an entry whose card on
   disk was drawn from it as it is now (`_card_current`, the rule `card_rows` lists

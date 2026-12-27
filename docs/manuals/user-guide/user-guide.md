@@ -4632,16 +4632,21 @@ under Settings → Configuration → Site blog (0 turns the tag off).
 **Route:** `/social` — a tab in the **More** group, after Blog. (The old
 `/x` address still works: it takes you here.)
 
-Every blog entry and every trade idea the app posts has a picture card. The same
-card is what X, Discord and Telegram show, what the website shows (a blog entry's
-card is at the top of its page and of its box on the Blog list), and what a link
-to a blog entry previews as when you paste it into a message. This page
-lists the cards, newest first, so you can post them to X, Facebook and Instagram
-from one place.
+Every market report, trade idea and blog entry has a picture card. The same card is
+what X, Discord and Telegram show for a trade idea, what the website shows (a blog
+entry's card is at the top of its page and of its box on the Blog list), and what a
+link previews as when you paste it into a message. This page has them all, newest
+first, so you can post them to X, Facebook and Instagram from one place. It has three
+tabs: **Cards**, **Write a post** and **Post history**.
 
-- Each row shows the card, whether it is a **Blog** entry or a **Trade idea**,
-  when it was published (Central time) and its title. A card appears here within
-  a minute of the entry or idea going public.
+**Cards** has one card open at the top, with the exact text that will be posted:
+switch between **X** and **Facebook and Instagram** to see each. Click any picture in
+the grid below to open that card instead. The filters show **All**, **Market reports**,
+**Trade ideas** or **Blog**, or only the ones **Still to open**, and **Show older
+cards** adds the next twelve. A card appears within a minute of going public.
+
+Every card has the same three buttons:
+
 - **Download** saves the card as a JPEG file, the format Instagram accepts.
 - **Post to X** opens X's own post window with the text, link and hashtags filled
   in, and puts the card on your clipboard. Click in the post, press **Ctrl+V** to
@@ -4651,7 +4656,8 @@ from one place.
   window, then press **Publish**. A red note says what is missing.
 
 Neither button posts by itself: you press the last button, and the app cannot see
-whether you did. If no window opens, allow pop-ups for the site. You must be signed
+whether you did. **Opened in X** under a card means only that its window was opened
+from this page. If no window opens, allow pop-ups for the site. You must be signed
 in to X and to Business Suite in that browser. **Post to Meta** also needs the
 x-poster add-on loaded there (`x-poster/README.md` has the steps); without it
 Business Suite opens with an empty post and no note.
@@ -4666,10 +4672,35 @@ throughout, but this page does not offer them. Trade idea cards also appear here
 only while trade ideas are published to the site (Settings, General). Whenever
 that switch is off, the page says so above the list, even while blog cards are listed.
 
-**Post to X** (the box below the cards) is also where you write a one-off post
-of your own, and where you see every post the app has made on X.
+### Where the pictures come from
 
-- **Post** is the text of the post. **Link** and **Hashtags** go on the lines
+Each new **market report** and **blog entry** gets a picture made from what it says.
+
+1. Claude reads the whole text and plans the picture: one headline, one object, the
+   figures that matter and a colour that fits the news. The app draws it, and refuses
+   any number that is not in the text.
+2. A second Claude, which did not make it, looks at the picture without the text and
+   says what it is about. Then it gets the text and checks that the picture is on
+   topic, that every number is right and that it reads easily.
+3. A picture that fails is made again with the checker's notes, up to three times. If
+   none passes, the plain card is used.
+
+This takes about one to four minutes. A report's page and its post wait for it. A new
+blog entry's page is up at once, but the entry joins the Blog list when its picture is
+ready; the picture is started when you upload the file, so it is usually done before
+you publish. The pictures use your Claude subscription. Turn them off, or change how
+many tries are allowed, in **Settings → Configuration → Social cards**.
+
+A **trade idea** card shows the trade over the stock's own price chart, with the
+company's logo and name. The logos come from Wikimedia Commons, and only files that
+are free to use are taken, so some companies show their name alone.
+
+### Write a post, and Post history
+
+**Write a post** is for a one-off post of your own. **Post history** lists every post
+the app has made on X.
+
+- **Text** is the post itself. **Link** and **Hashtags** go on the lines
   under it, the way every post from the app is laid out.
 - The **counter** shows the length the way X counts it: a link always counts
   as 23 characters and an emoji as 2. It turns **red** when the post is too long,
@@ -4678,9 +4709,10 @@ of your own, and where you see every post the app has made on X.
   `x.max_tags` is set to something other than 4, since the page previews four
   hashtags at most.
 - **Image** attaches one PNG or JPEG of up to 5 MB; **Remove image** takes it off.
-- **Post** asks you to confirm, then hands the post to the options service, which
-  sends it. The result appears in the log a moment later.
-- **Recent posts** lists every post the app makes to X (the market reports, the
+- **Open in X** opens X's own window with the post filled in, and you press Post there.
+- **Post from the server** asks you to confirm, then hands the post to the options
+  service, which sends it. The result appears in Post history a moment later.
+- The **X** table in Post history lists every post the app makes to X (the market reports, the
   trade ideas and posts from this page), with a link to each one that went
   out, or the reason it did not (refused, failed, over the daily cap).
 
@@ -4697,7 +4729,7 @@ of your own, and where you see every post the app has made on X.
 
 Every trade idea and every market report also goes to the business's Facebook
 Page and Instagram account **by itself**, right after X. Nothing on this page
-sends it; the **Facebook and Instagram** table under Recent posts logs each
+sends it; the **Facebook and Instagram** table in Post history logs each
 attempt, one row per network: when, which network, a trade idea or a market
 report, the status (*Posted*, *Dry run*, *Refused*, *Failed* or *Unknown*), why
 it did not go out, and a link.

@@ -109,8 +109,8 @@ in the tiers rather than migrated. **`news_svc`** (2026-09-26) polls free public
 feeds and calls neither the proxy nor Claude, and reads one optional credential,
 `FRED_API_KEY` (from the stack `.env`, never `.env.live` or config; without it the
 calendar's values come from FRED's key-free CSV). **`blog_svc`** (2026-10-06)
-keeps the public site's Blog; it calls neither Schwab, the proxy nor Claude, and
-its one outside request is a typeface copy from Google Fonts. **`xfeed_svc`**
+keeps the public site's Blog; it never calls Schwab, copies typefaces from Google
+Fonts, and asks Claude and the proxy only for an entry's picture (`services/pictures/`). **`xfeed_svc`**
 (2026-11-13, :8219) polls the FxEmbed API for the X accounts the operator watches
 (Market News → X Feed, `/news/x`); no Schwab, proxy or Claude call, no key. The shape:
 
@@ -281,7 +281,7 @@ open migration item. Full design:
 | `sentiment-dashboard/` | Market sentiment `scoring/` + `history_backfill` + `live_composite.py` (live intraday composite + bridge payload) + `publish_bridge.py` (headless bridge writer) + bridge + `sectors_ref.py`. **Its `market_calendar.py` was absorbed into `shared/market_calendar.py` and DELETED (2026-08-02)** — same module name and same three function names, but *inclusive* `prev/next_trading_day` vs the shared module's *exclusive*, an invisible one-day trap. | ported to NiceGUI `/sentiment` |
 | `trade-analyzer/`      | `src/analysis` — fundamentals, recommendation, scoring, sector. | engines only (Tk UI dropped) |
 | `portfolio-analyzer/`  | `src/` — sector breakdown, vs-sector perf, live streaming.  | engines only (Tk UI dropped) |
-| `services/`            | The eight Tier-2 services — `sentiment`/`options`/`portfolio`/`trade`/`market`/`news`/`blog`/`xfeed` `_svc` (:8210–8213, 8215–8217, 8219) — plus `_scaffold`/`_degrade`/`_heartbeat`. **`news_svc`** and **`blog_svc`** are the two with no copied engine and no Schwab or Claude call: `news_svc` is RSS/EDGAR and economic-calendar adapters → `services/news_svc/data/news.db` → eight views; `blog_svc` cleans an uploaded document into `services/blog_svc/data/` and is the only writer of the site's blog files; `xfeed_svc` (also no Schwab or Claude call) polls FxEmbed → `services/xfeed_svc/data/xfeed.db` → two views, a public pair for `live.`'s X Feed (only the `[public]` accounts, no error text), per-request answers on `cmd:xfeed`, and (when `config/xfeed.toml [discord]` is on) each new post's FxEmbed link to Discord, once (the posts the page shows, never the baseline), through `channels.discord_route_only` (its own `routes.x_feed` webhook, never a fall back to another channel's), with `shared/http_watchdog.py` (shared with `news_svc`) as its fetch deadline. `market_svc` makes one outside call besides the proxy: TradingView's unofficial screener, for the Macro Board's new highs / lows (`new_highs.py`, no sign-in). **`trade_svc` runs a scheduler** with two daily pulls: dividends (the watchlist plus the stocks under the open option trades) through the proxy into `shared/dividends.py`'s store, and the earnings calendar every earnings gate reads; `news_svc` opens that store read-only and never calls the proxy. It also rebuilds the Rank Board (then the model book) before the open on trading days (`config/swing_model.toml [board]`). | backend          |
+| `services/`            | The eight Tier-2 services — `sentiment`/`options`/`portfolio`/`trade`/`market`/`news`/`blog`/`xfeed` `_svc` (:8210–8213, 8215–8217, 8219) — plus `_scaffold`/`_degrade`/`_heartbeat`. **`news_svc`** and **`blog_svc`** are the two with no copied engine and no Schwab call (`blog_svc` asks Claude for pictures only): `news_svc` is RSS/EDGAR and economic-calendar adapters → `services/news_svc/data/news.db` → eight views; `blog_svc` cleans an uploaded document into `services/blog_svc/data/` and is the only writer of the site's blog files; `xfeed_svc` (also no Schwab or Claude call) polls FxEmbed → `services/xfeed_svc/data/xfeed.db` → two views, a public pair for `live.`'s X Feed (only the `[public]` accounts, no error text), per-request answers on `cmd:xfeed`, and (when `config/xfeed.toml [discord]` is on) each new post's FxEmbed link to Discord, once (the posts the page shows, never the baseline), through `channels.discord_route_only` (its own `routes.x_feed` webhook, never a fall back to another channel's), with `shared/http_watchdog.py` (shared with `news_svc`) as its fetch deadline. `market_svc` makes one outside call besides the proxy: TradingView's unofficial screener, for the Macro Board's new highs / lows (`new_highs.py`, no sign-in). **`trade_svc` runs a scheduler** with two daily pulls: dividends (the watchlist plus the stocks under the open option trades) through the proxy into `shared/dividends.py`'s store, and the earnings calendar every earnings gate reads; `news_svc` opens that store read-only and never calls the proxy. It also rebuilds the Rank Board (then the model book) before the open on trading days (`config/swing_model.toml [board]`). | backend          |
 | `services/options_svc/data/scalp.db` | The Opening Scalp's store: price bars, the 08:36 chain slices, the study, the published calls and their grades, the `intraday_*` tables of the 15-minute calls and their recorded readings, and `range_live`, each live range forecast as it was said (write-once; Model Health scores it). **Kept forever and in the nightly backup**: it holds price history Schwab no longer serves (1-minute about 6 weeks, 5-minute about 7 months), so never add it to `DB_EXCLUDE`. | backend |
 | `services/options_svc/data/idea_context.db` | The vetted idea's store: each hourly slot's two picks (the hourly's and the vetted), their verdicts (the facts as text) and the per-rule counts (`idea_context_db.py`). **Kept forever and in the nightly backup**: those verdicts are the only record of what the market said at each slot (breadth, dealer, flow are not otherwise kept), and the comparison needs them. Never add it to `DB_EXCLUDE` ([design](docs/plans/2026-12-19-trade-idea-market-context-design.md), [first study](docs/reference/idea-context-study.md)). | backend |
 | `services/options_svc/data/alert_log.db` | The alert record: every flow alert of every type, written once when it fires (`alert_log.py`). **Kept forever and in the nightly backup**: the alert list lasts a day and `flow_contract_days` 20 sessions, so this is the only alert history Model Health's Alert quality can score past them. Never add it to `DB_EXCLUDE` ([design](docs/plans/2026-11-14-alert-quality-design.md)). | backend |
@@ -450,12 +450,20 @@ report) carries the site's top bar and has its own `.lockup` hidden
 (`shared/site_nav.inject_into_document`); a frame must load it through
 `site_nav.framed_src` (`…#ns-framed`), which hides that bar, or the page shows two.
 
-**Social cards.** Every published blog entry and posted trade idea has one card:
-drawn at 2400 x 1260 by `shared/card_draw.py` (service side only, never Tier 1),
+**Social cards.** Every market report, published blog entry and posted trade idea has
+one card, drawn at 2400 x 1260 on the service side, never in Tier 1,
 its essentials inside the middle 3:4 strip for Instagram's grid. The private
-`/social` page lists the cards from `blog:social_cards` and `options:social_cards`
+`/social` page lists the cards from `blog:social_cards`, `options:social_cards` and
+`options:report_cards`
 and posts nothing by itself. A card from before `[cards] listed_from` is drawn for
 the site but never listed ([design](docs/plans/2026-11-08-social-cards-design.md)).
+A report's or entry's picture is made from its text by `services/pictures/`
+([design](docs/plans/2026-12-27-generated-pictures-design.md)): Claude only PLANS it,
+the app draws it, and `studio.make` returns nothing unless a separate checker passed
+it; the caller then uses the plain card. It runs on the worker's own thread, never a
+command lane, and must be settled BEFORE a report's page is written or a new entry
+joins `blog.json`: the watcher takes a card's image once. A logo comes only from
+`services/pictures/logos.py` (same ticker on Wikidata, public domain file).
 
 ## Sentiment and regime scoring
 

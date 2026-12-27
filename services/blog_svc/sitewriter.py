@@ -72,7 +72,7 @@ from zoneinfo import ZoneInfo
 
 import repo_paths
 from services import _degrade
-from services.blog_svc import _trace, card as card_mod
+from services.blog_svc import _trace, pictures
 from shared import blog_inbox, card_draw, site_nav, social_cards, social_posts
 
 log = logging.getLogger("blog_svc.sitewriter")
@@ -421,10 +421,10 @@ def _card_current(folder, digest) -> bool:
 
 def _draw_card(folder, row, report) -> bool:
     """``_write_card``'s body: the digest check, the drawing and the three writes."""
-    digest = card_mod.digest(row)
+    digest = pictures.card_digest(row)
     if _card_current(folder, digest):
         return True
-    png = card_mod.render_blog_card(row)
+    png = pictures.render(row)
     if not png:
         _fail(report, "an entry's card could not be drawn; it was published without one")
         return False
@@ -465,7 +465,7 @@ def card_rows(root, store, entries=None) -> list:
         slug = entry.get("slug") if isinstance(entry, dict) else None
         if not (isinstance(slug, str) and blog_inbox.existing_slug(slug) == slug):
             continue
-        if not _card_current(base / slug, card_mod.digest(entry)):
+        if pictures.waiting(entry) or not _card_current(base / slug, pictures.card_digest(entry)):
             continue
         address = f"https://{repo_paths.SITE_HOST}/{BLOG_DIR}/{slug}/"
         out.append(social_cards.row(
@@ -526,7 +526,7 @@ def _write_lists(root, listed, updated, report) -> None:
     marked as having a card only when the card on disk was drawn from it as it is
     now, the rule ``card_rows`` lists by."""
     cards = {row["slug"] for row in listed
-             if _card_current(root / BLOG_DIR / row["slug"], card_mod.digest(row))}
+             if _card_current(root / BLOG_DIR / row["slug"], pictures.card_digest(row))}
     listing = manifest(listed, updated, cards, blog_inbox.site()["new_badge_hours"])
     lines = "".join(f"https://{repo_paths.SITE_HOST}/{BLOG_DIR}/{row['slug']}/\n"
                     for row in listing["entries"])
@@ -592,7 +592,10 @@ def _rebuild(root, store, updated, report) -> None:
     known = {row["slug"] for row in rows}
     used = {name for row in rows for name in _font_names(row)}
     _write_fonts(blog / FONTS_DIR, store, sorted(used), report)
-    listed = [row for row in rows if _write_entry(blog, parts, store, row, report)]
+    # A new entry's page goes up at once; the LIST waits for its picture, because
+    # whatever reads the list takes the card once (``pictures.waiting``).
+    listed = [row for row in rows if _write_entry(blog, parts, store, row, report)
+              and not pictures.waiting(row)]
     _write_lists(root, listed, updated, report)
     # After the list. An unpublish is a take-down, so it goes ahead even when
     # the list could not be rewritten: a link to a page that is gone is the

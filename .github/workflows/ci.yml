@@ -198,6 +198,9 @@ jobs:
           - name: xfeed_svc
             dir: "."
             cmd: python -m pytest services/xfeed_svc -q
+          - name: pictures
+            dir: "."
+            cmd: python -m pytest services/pictures -q
           - name: shared-notify
             dir: "."
             cmd: python -m pytest shared/notify/tests -q

@@ -663,7 +663,8 @@ def trade_idea_png(idea: dict, *, now, config: dict | None = None):
     None when the render fails (the renderer never raises)."""
     block = trade_idea_config(config or load_config())
     return trade_idea_card.render_trade_idea_png(
-        idea, now=now, footer=str(block.get("footer") or ""))
+        idea, now=now, footer=str(block.get("footer") or ""),
+        extras=trade_idea_card.look_up(idea.get("symbol")))
 
 
 def _calendar_trade_idea(caption: str) -> None:
@@ -704,7 +705,8 @@ def send_trade_idea(idea: dict, *, now, config: dict | None = None,
     webhook = discord_target(cfg, "trade_idea")
     if not png:
         png = trade_idea_card.render_trade_idea_png(
-            idea, now=now, footer=str(block.get("footer") or ""))
+            idea, now=now, footer=str(block.get("footer") or ""),
+            extras=trade_idea_card.look_up(idea.get("symbol")))
     if not png:
         log.warning("trade idea %s: render failed - pushing text only", idea.get("id"))
         send_telegram(tok, chat, _html.escape(caption))
@@ -747,7 +749,8 @@ def signal_card(s: dict, *, now=None, footer: str = "neuralstrike.co"):
             return None
         now = now or datetime.now(_TZ)
         png = trade_idea_card.render_trade_idea_png(
-            idea, now=now, footer=footer, label=SIGNAL_CARD_LABEL)
+            idea, now=now, footer=footer, label=SIGNAL_CARD_LABEL,
+            extras=trade_idea_card.look_up(idea.get("symbol")))
         if not png or len(png) > _MS_MAX_BYTES:
             return None
         return (png, trade_idea.caption(idea, lead=SIGNAL_CAPTION_LEAD),

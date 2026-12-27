@@ -51,7 +51,7 @@ and cache keys that feed it. Rows follow the rail; a screen's name is the one in
 | **Portfolio** | `portfolio_svc` :8212 | `cache:portfolio:positions`; from `options_svc`: `cache:live_order:fills` (today's filled orders, for the ThinkorSwim exits), `cache:options:rescue:portfolio` (the Rescue button) and `cache:options:trade_review` (the Review button) |
 | **EOD Report** | none — pure Tier-1 reader | aggregates the `options:*` keys |
 | **Blog** | `blog_svc` :8217 | `cache:blog:drafts`, `:posts`, `:result`; the preview reads the service's data folder through `shared.blog_inbox` |
-| **Social Cards** | `blog_svc` + `options_svc` | `cache:blog:social_cards`, `cache:options:social_cards`; the composer's logs `cache:options:x_log`, `:meta_log` |
+| **Social Cards** | `blog_svc` + `options_svc` | `cache:blog:social_cards`, `cache:options:social_cards`, `cache:options:report_cards`; the composer's logs `cache:options:x_log`, `:meta_log` |
 | **Model Health** | `options_svc` | `cache:options:model_health` |
 | **System Status** | none — probes `/health` directly | reads every domain's `:ver` / `:ts` side keys |
 
@@ -1386,7 +1386,9 @@ finished posts the page's Post to X and Post to Meta open (`shared/social_posts.
 The sibling view
 `cache:options:social_cards` has the same rows for posted trade ideas, plus
 `site_enabled`: false when trade ideas are not published to the site, in which
-case `cards` is empty.
+case `cards` is empty. `cache:options:report_cards` has them for the market reports
+(`key` `report:<page id>`, `kind` `report`, `png` null). A blog entry whose picture is
+still being made is left out of its list, for at most `[pictures] hold_min` minutes.
 
 **`cache:blog:result`** — how the last command ended. Written plainly, so the same
 answer twice is two events.
@@ -1466,7 +1468,7 @@ Both are behind the login and exist only in the private process.
 
 | Route | Serves |
 |---|---|
-| `GET /social` | The Social Cards page: the cards from `cache:blog:social_cards` and `cache:options:social_cards`, newest first, over the X composer. `GET /x` answers 308 to it. |
+| `GET /social` | The Social Cards page: the cards from `cache:blog:social_cards`, `cache:options:social_cards` and `cache:options:report_cards`, newest first, with the X composer and the post logs on tabs of their own. `GET /x` answers 308 to it. |
 | `GET /social/card/{key}/{fmt}` | One card's image, `fmt` `png` (`image/png`) or `jpg` (`image/jpeg`); `?download=1` sets `Content-Disposition: attachment`. 404 unless the key is a listed card and the file is the one that row names under the site folder. |
 
 Both are behind the login and exist only in the private process.
@@ -1897,6 +1899,8 @@ cache:options:meta_count                                    (Facebook and Instag
 cache:options:meta_ideas                                    ({facebook: [page ids], instagram: [...]}: trade ideas already posted, last 100)
 cache:options:meta_reports                                  ({facebook: [report ids], instagram: [...]}: market reports already posted, last 100)
 cache:options:social_cards                                  (posted trade ideas' social cards; site_enabled)
+cache:options:report_cards                                  (market reports' social cards)
+cache:options:report_picture_pending                        (the report whose picture is being made; for a restart)
 cache:options:em_chain                                      (Expected Move ladders)
 cache:options:calc_iv
 cache:options:calc_rating                                   (Rate my trade)

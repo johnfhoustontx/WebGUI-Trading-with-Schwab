@@ -123,7 +123,7 @@ The autonomous Claude paper trader (*Claude Trades*) was removed on 2026-09-22.
 | **Portfolio** | You want your real Schwab holdings with live P/L and sector context. |
 | **More** ▸ EOD Report | You want the day's results across every book. |
 | ▸ Blog | You want to put an entry on the public site's Blog, or take one off. |
-| ▸ Social Cards | You want the picture card of a blog entry or a posted trade idea, to share it. |
+| ▸ Social Cards | You want to post a market report, trade idea or blog entry to X, Facebook or Instagram. |
 | ▸ Model Health | You want to know whether the chances the app states have matched what happened. |
 | ▸ User Manuals | You want this guide and the other four. |
 
@@ -5675,12 +5675,12 @@ without passing through cleaning, a draft you can look at, and your own Publish.
 
 ### What it is
 
-The list of every picture card the app has made for the public, with the buttons to
-post them, over the composer for one-off posts on the app's X account and the log of
-everything the app has posted there. It replaces the old Post to X page: `/x` now
+Every picture card the app has made for the public, with the buttons to post them. Two
+more tabs hold the composer for one-off posts on the app's X account (**Write a post**)
+and the log of everything the app has posted (**Post history**). It replaces the old Post to X page: `/x` now
 forwards here.
 
-A card is one image per published blog entry or posted trade idea. The same image is
+A card is one image per market report, published blog entry or posted trade idea. The same image is
 what X, Discord and Telegram show, what the website's trade ideas strip and each blog
 entry page show, and what a pasted link to a blog entry previews as. The essentials of
 each card (ticker or title, the strategy or summary, the payoff or grade) sit in the
@@ -5689,19 +5689,24 @@ still reads on its own.
 
 ### Where the data comes from
 
-The page draws nothing and posts nothing itself. The blog service draws a blog entry's
-card when the entry is published; the options service draws a trade idea's card when it
-posts the idea. Each publishes a list of its cards (`blog:social_cards` and
-`options:social_cards`), and the page reads both. The image files are served to the
-page by the private app from the site's own folder. The composer's **Post** sends an `x_post`
+The page draws nothing and posts nothing itself. The blog service makes a blog entry's
+picture from the uploaded text; the options service makes a market report's picture
+before it puts the report's page up, and draws a trade idea's card when it posts the
+idea. A report's or entry's picture is planned by Claude, drawn by the app and checked
+by a second Claude against the text; one that does not pass is replaced by a plain card.
+The lists are `blog:social_cards`, `options:social_cards` and `options:report_cards`,
+and the page reads all three. The image files are served to the
+page by the private app from the site's own folder. The composer's **Post from the server** sends an `x_post`
 command to the options service, which fits the text, attaches the image and posts it;
 every attempt from any source is recorded to the `options:x_log` cache (the newest
 100), which the log table reads.
 
 ### Reading the screen
 
-Each **card row** shows the image, a *Blog* or *Trade idea* label, the publish time
-(Central) and the title, with three buttons.
+One card is open at the top, with its text as X and as Facebook and Instagram will get
+it. Under it are the filters and the grid. Each card shows its image, its kind, the
+publish time (Central), the title and whether its windows were opened from this page,
+with three buttons.
 
 | Button | What it does |
 |---|---|
@@ -5723,7 +5728,7 @@ Facebook post links it, and the Instagram caption writes its address out. Nothin
 on this page sends those posts. The User Guide's Social Cards section has the
 setup steps.
 
-The composer: **Post**, **Link** and **Hashtags** make up the post: the text, then a
+The composer: **Text**, **Link** and **Hashtags** make up the post: the text, then a
 blank line, then the link and the hashtags on the lines beneath it. The **counter**
 measures it the way X does (a link is 23 characters and an emoji or other wide
 character 2) and turns red when the post as written is over 280. The **Preview** is the
@@ -5731,7 +5736,7 @@ fitted post: hashtags drop from the end first, and only then is the text cut wit
 ellipsis. The link always survives. An optional **Image** (PNG or JPEG, up to 5 MB)
 travels with the post.
 
-**Recent posts** shows, per post, when it was attempted, its source (*Market report*,
+**Post history**'s **X** table shows, per post, when it was attempted, its source (*Market report*,
 *Trade idea* or *Marketing*), its status and the link to the post, or, where nothing
 went out, the reason. The **Facebook and Instagram** table under it logs each
 attempt there the same way, one row per network.

@@ -4497,7 +4497,8 @@ _SOCIAL_CARDS = ConfigFile(
     name="social_cards.toml", title="Social cards", icon="image",
     summary="The preview images drawn for each blog entry and each trade idea: "
             "how the title is fitted, how many hashtags the caption carries, and "
-            "the first day a card is listed for posting.",
+            "the first day a card is listed for posting. Also how the pictures for "
+            "market reports and blog entries are made.",
     restart=(),
     sections=(
         Section("Cards", "", (
@@ -4526,6 +4527,37 @@ _SOCIAL_CARDS = ConfigFile(
         Section("Caption", "", (
             Field("caption.max_hashtags", "Hashtags", "The most a caption carries.",
                   kind="int", min=0, max=15, step=1),
+        )),
+        Section("Report and blog pictures", "Each market report and blog entry gets a "
+                "picture made from what it says. Claude plans it, a second Claude looks "
+                "at it and checks it against the text, and a picture that does not pass "
+                "is made again with the notes.", (
+            Field("pictures.enabled", "Make pictures",
+                  "Off: every report and entry gets the plain card.", kind="bool"),
+            Field("pictures.model", "Maker's model", "", kind="text"),
+            Field("pictures.check_model", "Checker's model", "", kind="text"),
+            Field("pictures.rounds", "Tries",
+                  "How many pictures the checker may look at before the plain card is used.",
+                  kind="int", min=1, max=6, step=1),
+            Field("pictures.timeout_sec", "Longest answer",
+                  "How long one question to Claude may take.", kind="int", unit="s",
+                  min=30, max=900, step=10),
+            Field("pictures.max_text_chars", "Text read",
+                  "The most of a report or entry that is read.", kind="int",
+                  unit="characters", min=5000, max=200000, step=1000),
+            Field("pictures.hold_min", "Longest wait",
+                  "A report's page, and a new entry's place in the Blog list, wait this "
+                  "long for the picture and then go ahead with the plain card.",
+                  kind="int", unit="min", min=1, max=40, step=1),
+        )),
+        Section("Company logos", "The logo on a trade idea card, from Wikimedia Commons, "
+                "public domain files only. Without one the card shows the company's name.", (
+            Field("logos.enabled", "Show logos", "", kind="bool"),
+            Field("logos.keep_days", "Keep a logo", "Then it is looked up again.",
+                  kind="int", unit="days", min=1, max=365, step=1),
+            Field("logos.retry_days", "Try again",
+                  "How long a company with no logo is left alone.", kind="int",
+                  unit="days", min=1, max=365, step=1),
         )),
     ),
 )

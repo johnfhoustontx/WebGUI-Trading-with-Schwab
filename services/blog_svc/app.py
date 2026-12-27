@@ -9,8 +9,10 @@ by the private app's Blog page: ``draft_submit`` (an upload becomes a draft),
 rebuild at start, then the rebuild and the views again on ``[site]
 republish_min``.
 
-No Schwab, no Claude. The one thing that leaves the box is the typeface copy at
-upload (``fonts.localize``, Google Fonts only).
+No Schwab. Two things leave the box: the typeface copy at upload
+(``fonts.localize``, Google Fonts only), and an entry's own words, to Claude on the
+subscription, for its picture (``pictures``; that also reads price bars from the
+proxy).
 
 It reads one stream, ``cmd:blog``, which only the private app's Blog page writes.
 

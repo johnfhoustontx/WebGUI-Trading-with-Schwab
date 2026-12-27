@@ -722,7 +722,7 @@ is hidden: tap the logo to slide it out.</p>
 </tr>
 <tr>
 <td>▸ Social Cards</td>
-<td>You want the picture card of a blog entry or a posted trade idea, to share it.</td>
+<td>You want to post a market report, trade idea or blog entry to X, Facebook or Instagram.</td>
 </tr>
 <tr>
 <td>▸ Model Health</td>
@@ -7450,28 +7450,33 @@ without passing through cleaning, a draft you can look at, and your own Publish.
 <h2 id="social-cards">Social Cards</h2>
 <p><em>Menu: ACCOUNT → More → Social Cards · Route <code>/social</code></em></p>
 <h3 id="what-it-is_34">What it is</h3>
-<p>The list of every picture card the app has made for the public, with the buttons to
-post them, over the composer for one-off posts on the app's X account and the log of
-everything the app has posted there. It replaces the old Post to X page: <code>/x</code> now
+<p>Every picture card the app has made for the public, with the buttons to post them. Two
+more tabs hold the composer for one-off posts on the app's X account (<strong>Write a post</strong>)
+and the log of everything the app has posted (<strong>Post history</strong>). It replaces the old Post to X page: <code>/x</code> now
 forwards here.</p>
-<p>A card is one image per published blog entry or posted trade idea. The same image is
+<p>A card is one image per market report, published blog entry or posted trade idea. The same image is
 what X, Discord and Telegram show, what the website's trade ideas strip and each blog
 entry page show, and what a pasted link to a blog entry previews as. The essentials of
 each card (ticker or title, the strategy or summary, the payoff or grade) sit in the
 middle strip of the image, so Instagram's profile grid, which crops to that strip,
 still reads on its own.</p>
 <h3 id="where-the-data-comes-from_33">Where the data comes from</h3>
-<p>The page draws nothing and posts nothing itself. The blog service draws a blog entry's
-card when the entry is published; the options service draws a trade idea's card when it
-posts the idea. Each publishes a list of its cards (<code>blog:social_cards</code> and
-<code>options:social_cards</code>), and the page reads both. The image files are served to the
-page by the private app from the site's own folder. The composer's <strong>Post</strong> sends an <code>x_post</code>
+<p>The page draws nothing and posts nothing itself. The blog service makes a blog entry's
+picture from the uploaded text; the options service makes a market report's picture
+before it puts the report's page up, and draws a trade idea's card when it posts the
+idea. A report's or entry's picture is planned by Claude, drawn by the app and checked
+by a second Claude against the text; one that does not pass is replaced by a plain card.
+The lists are <code>blog:social_cards</code>, <code>options:social_cards</code> and <code>options:report_cards</code>,
+and the page reads all three. The image files are served to the
+page by the private app from the site's own folder. The composer's <strong>Post from the server</strong> sends an <code>x_post</code>
 command to the options service, which fits the text, attaches the image and posts it;
 every attempt from any source is recorded to the <code>options:x_log</code> cache (the newest
 100), which the log table reads.</p>
 <h3 id="reading-the-screen_31">Reading the screen</h3>
-<p>Each <strong>card row</strong> shows the image, a <em>Blog</em> or <em>Trade idea</em> label, the publish time
-(Central) and the title, with three buttons.</p>
+<p>One card is open at the top, with its text as X and as Facebook and Instagram will get
+it. Under it are the filters and the grid. Each card shows its image, its kind, the
+publish time (Central), the title and whether its windows were opened from this page,
+with three buttons.</p>
 <table>
 <thead>
 <tr>
@@ -7506,14 +7511,14 @@ right after X, once per network. Each has a page of its own on the site
 Facebook post links it, and the Instagram caption writes its address out. Nothing
 on this page sends those posts. The User Guide's Social Cards section has the
 setup steps.</p>
-<p>The composer: <strong>Post</strong>, <strong>Link</strong> and <strong>Hashtags</strong> make up the post: the text, then a
+<p>The composer: <strong>Text</strong>, <strong>Link</strong> and <strong>Hashtags</strong> make up the post: the text, then a
 blank line, then the link and the hashtags on the lines beneath it. The <strong>counter</strong>
 measures it the way X does (a link is 23 characters and an emoji or other wide
 character 2) and turns red when the post as written is over 280. The <strong>Preview</strong> is the
 fitted post: hashtags drop from the end first, and only then is the text cut with an
 ellipsis. The link always survives. An optional <strong>Image</strong> (PNG or JPEG, up to 5 MB)
 travels with the post.</p>
-<p><strong>Recent posts</strong> shows, per post, when it was attempted, its source (<em>Market report</em>,
+<p><strong>Post history</strong>'s <strong>X</strong> table shows, per post, when it was attempted, its source (<em>Market report</em>,
 <em>Trade idea</em> or <em>Marketing</em>), its status and the link to the post, or, where nothing
 went out, the reason. The <strong>Facebook and Instagram</strong> table under it logs each
 attempt there the same way, one row per network.</p>

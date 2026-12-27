@@ -40,7 +40,7 @@ import logging
 import threading
 
 from services import _degrade
-from services.blog_svc import _trace, clean_bound, fonts, sitewriter
+from services.blog_svc import _trace, clean_bound, fonts, pictures, sitewriter
 from services.blog_svc import store as store_mod
 from shared import blog_inbox, social_cards
 
@@ -119,6 +119,8 @@ MESSAGES = {
     # how a command that worked ended
     "filed": "The file is waiting as a draft.",
     "published": "The entry is published.",
+    "published_picture": ("The entry is published. It joins the Blog list as soon as its "
+                          "picture is ready, usually within a few minutes."),
     "published_site_off": ("The entry is published, but the site is switched off in the "
                            "settings, so nothing was written to it."),
     "published_site_failed": ("Published, but the site could not be written. "
@@ -279,6 +281,18 @@ def _write_site(store, now) -> bool:
     return bool(report.get("ok"))
 
 
+def _picture_ready(bus):
+    """A picture settled: the site and the views again. Runs on the picture thread."""
+    with open_store() as store:
+        _write_site(store, _now())
+        publish_views(bus, store)
+
+
+def make_pictures(bus, store) -> None:
+    """Start any missing entry picture (``pictures.ensure``). Never raises."""
+    pictures.ensure(store, lambda: _picture_ready(bus))
+
+
 # ── the commands ─────────────────────────────────────────────────────────────
 
 SUBMIT, PUBLISH, DISCARD, UNPUBLISH = blog_inbox.SUBMIT_TYPE, "publish", "discard", "unpublish"
@@ -340,6 +354,7 @@ def _cmd_submit(bus, store, request_id, args) -> None:
         store.add_draft(draft, staged, copied.files)
     except ValueError as exc:
         return refuse(_code(exc))
+    make_pictures(bus, store)
     publish_views(bus, store)
     answer(bus, request_id, SUBMIT, True, MESSAGES["filed"],
            draft_id=draft["id"], slug=draft["slug"])
@@ -381,6 +396,7 @@ def _cmd_publish(bus, store, request_id, args) -> None:
     if entry is None:
         return refuse("not_published")
 
+    make_pictures(bus, store)
     written = _write_site(store, now)
     publish_views(bus, store)
     if not written:
@@ -388,7 +404,7 @@ def _cmd_publish(bus, store, request_id, args) -> None:
     elif not blog_inbox.site()["enabled"]:
         code = "published_site_off"
     else:
-        code = "published"
+        code = "published_picture" if pictures.waiting(entry) else "published"
     answer(bus, request_id, PUBLISH, written, MESSAGES[code], draft_id=draft_id, slug=slug)
 
 

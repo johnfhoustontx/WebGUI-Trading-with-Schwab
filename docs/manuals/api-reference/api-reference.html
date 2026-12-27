@@ -321,7 +321,7 @@ and cache keys that feed it. Rows follow the rail; a screen's name is the one in
 <tr>
 <td><strong>Social Cards</strong></td>
 <td><code>blog_svc</code> + <code>options_svc</code></td>
-<td><code>cache:blog:social_cards</code>, <code>cache:options:social_cards</code>; the composer's logs <code>cache:options:x_log</code>, <code>:meta_log</code></td>
+<td><code>cache:blog:social_cards</code>, <code>cache:options:social_cards</code>, <code>cache:options:report_cards</code>; the composer's logs <code>cache:options:x_log</code>, <code>:meta_log</code></td>
 </tr>
 <tr>
 <td><strong>Model Health</strong></td>
@@ -3467,7 +3467,9 @@ finished posts the page's Post to X and Post to Meta open (<code>shared/social_p
 The sibling view
 <code>cache:options:social_cards</code> has the same rows for posted trade ideas, plus
 <code>site_enabled</code>: false when trade ideas are not published to the site, in which
-case <code>cards</code> is empty.</p>
+case <code>cards</code> is empty. <code>cache:options:report_cards</code> has them for the market reports
+(<code>key</code> <code>report:&lt;page id&gt;</code>, <code>kind</code> <code>report</code>, <code>png</code> null). A blog entry whose picture is
+still being made is left out of its list, for at most <code>[pictures] hold_min</code> minutes.</p>
 <p><strong><code>cache:blog:result</code></strong> — how the last command ended. Written plainly, so the same
 answer twice is two events.</p>
 <pre><code class="language-json">{&quot;request_id&quot;: &quot;…&quot;, &quot;command&quot;: &quot;publish&quot;, &quot;ok&quot;: true,
@@ -3592,7 +3594,7 @@ degrade areas: <code>blog.handlers</code>, <code>blog.clean</code>, <code>blog.c
 <tbody>
 <tr>
 <td><code>GET /social</code></td>
-<td>The Social Cards page: the cards from <code>cache:blog:social_cards</code> and <code>cache:options:social_cards</code>, newest first, over the X composer. <code>GET /x</code> answers 308 to it.</td>
+<td>The Social Cards page: the cards from <code>cache:blog:social_cards</code>, <code>cache:options:social_cards</code> and <code>cache:options:report_cards</code>, newest first, with the X composer and the post logs on tabs of their own. <code>GET /x</code> answers 308 to it.</td>
 </tr>
 <tr>
 <td><code>GET /social/card/{key}/{fmt}</code></td>
@@ -4262,6 +4264,8 @@ cache:options:meta_count                                    (Facebook and Instag
 cache:options:meta_ideas                                    ({facebook: [page ids], instagram: [...]}: trade ideas already posted, last 100)
 cache:options:meta_reports                                  ({facebook: [report ids], instagram: [...]}: market reports already posted, last 100)
 cache:options:social_cards                                  (posted trade ideas' social cards; site_enabled)
+cache:options:report_cards                                  (market reports' social cards)
+cache:options:report_picture_pending                        (the report whose picture is being made; for a restart)
 cache:options:em_chain                                      (Expected Move ladders)
 cache:options:calc_iv
 cache:options:calc_rating                                   (Rate my trade)

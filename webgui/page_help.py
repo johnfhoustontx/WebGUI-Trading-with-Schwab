@@ -2444,17 +2444,16 @@ here changes a chance, a rule or another page.
     "/social": """
 **Social Cards — the simple version**
 
-Every blog entry and trade idea has a picture card for sharing. This page lists
-them, newest first, and opens each one ready to post on X, or on Facebook and
-Instagram. Underneath is the box for writing
-a one-off post of your own, and the log of everything the app has posted.
+Every market report, trade idea and blog entry has a picture card for sharing. This
+page has them all, newest first, each ready to post on X, or on Facebook and Instagram.
 
-- **The cards.** Each row shows the card, whether it is a *Blog* entry or a
-  *Trade idea*, when it was published (Central time) and its title. A card only
-  appears once its entry or idea is public. Trade idea cards appear only while
-  trade ideas are published to the site (Settings → General). Whenever that
-  switch is off the page says so above the list, even while blog cards are listed.
-  Posts made before launch have cards on the site but are never listed here.
+**Cards**
+
+- **The open card** is at the top: its picture, and the exact text that will be posted.
+  Switch between **X** and **Facebook and Instagram** to see each one. Click any picture
+  below to open that card instead.
+- **The filters** show one kind at a time. **Still to open** leaves out every card
+  you have already opened in both X and Meta.
 - **Download** saves the card as a JPEG file.
 - **Post to X** opens X's own post window with the text, link and hashtags filled in
   and puts the card on your clipboard. Click in the post, press **Ctrl+V**, then
@@ -2463,15 +2462,28 @@ a one-off post of your own, and the log of everything the app has posted.
   for Facebook and Instagram. Wait for the green note there, then press **Publish**.
   It needs the x-poster add-on in this browser (Edge on your PC): without it the post
   opens empty.
-- Neither button posts anything by itself, and the app cannot see whether you did, so
-  nothing appears in the logs below. If no window opens, allow pop-ups for this site.
+- **Opened in X** means its window was opened from this page. Neither button posts
+  anything by itself, and the app cannot see whether you pressed Post. If no window
+  opens, allow pop-ups for this site.
 
-**The box below — Post to X**
+**Where the pictures come from**
+
+- **Market reports and blog entries**: Claude reads the whole text and plans a picture
+  of its main point. A second Claude then looks at the picture without the text and
+  says what it is about, and only after that checks it against the text, number by
+  number. One that fails is made again; if none passes, the plain card is used. It
+  takes one to four minutes, and a report's page and post wait for it.
+- **Trade ideas**: the trade over the stock's own price chart, with the company's logo.
+  Only logos that are free to use are shown; without one the card shows the name.
+- Trade idea cards appear only while trade ideas are published to the site (Settings →
+  General); the page says so when they are not. Posts made before launch are not listed.
+
+**Write a post**
 
 Write a one-off post for the app's X account, and see everything the app has
 posted there.
 
-- **Post** is the text; **Link** and **Hashtags** go on the lines under it. The
+- **Text** is the post; **Link** and **Hashtags** go on the lines under it. The
   counter shows the length the way X counts it (a link is always 23, an emoji
   2). It turns **red** when the post is too long — the service will then drop
   hashtags from the end first, and only then cut the text. The **Preview** is
@@ -2482,11 +2494,11 @@ posted there.
   Preview, and puts the image on your clipboard. Click in the post, press
   **Ctrl+V** to add the image, then press **Post** in X. It needs no X keys, only
   that this browser is signed in to X. The image replaces what was on your
-  clipboard. The app cannot see whether you posted, so nothing appears in the log
-  below. If your browser blocks the tab, allow pop-ups for this site.
-- **Post** asks first, then hands the post to the options service, which sends
-  it. The result lands in the log below a moment later.
-- **Post is off, and dry, until you set it up.** Nothing it sends reaches X until the `x`
+  clipboard. The app cannot see whether you posted, so nothing appears in Post
+  history. If your browser blocks the tab, allow pop-ups for this site.
+- **Post from the server** asks first, then hands the post to the options service,
+  which sends it. The result lands in Post history a moment later.
+- **That button is off, and dry, until you set it up.** Nothing it sends reaches X until the `x`
   block in `shared/notifications.json` has its keys filled in and is enabled;
   while `x.dry_run` is on, every post is logged as *Dry run* and nothing is
   sent.
@@ -2495,7 +2507,10 @@ posted there.
   neuralstrike.co link) are built in; it does not read `x.hashtags.marketing`.
   `max_tags` caps how many hashtags any post carries. A **daily cap** (`daily_cap`)
   limits how many posts go out per day; past it a post is refused.
-- **Recent posts** logs every post the app makes to X — market reports, the
+
+**Post history**
+
+- **X** logs every post the app makes to X — market reports, the
   trade ideas and posts from this page — with a link to each one that
   went out, or the reason it did not (refused, failed, over the daily cap).
 
@@ -2503,7 +2518,7 @@ posted there.
 
 Every trade idea and every market report also posts **by itself** to the
 Facebook Page and the Instagram account: nothing on this page sends it. The
-table under Recent posts logs each one, one row per network.
+second table logs each one, one row per network.
 
 - **Facebook** posts the caption with the trade's or report's own page as its
   link, so Facebook shows the card. A row that went out links the Facebook post.

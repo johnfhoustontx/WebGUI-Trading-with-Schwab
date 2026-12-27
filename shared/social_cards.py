@@ -1,8 +1,9 @@
 """The Social Cards contract: view names, config, captions and the card list.
 
-A blog entry and a trade idea each get a preview image (a PNG and a JPEG copy)
-and a caption. ``blog_svc`` and ``options_svc`` draw and publish them as the
-views below; the private ``/social`` page reads both, merges them with
+A blog entry, a trade idea and a market report each get a preview image (a JPEG,
+and for the first two a PNG) and a caption. ``blog_svc`` and ``options_svc`` draw
+and publish them as the views below; the private ``/social`` page reads them all,
+merges them with
 ``merged`` and serves the files through ``read_card``. Both tiers import this
 module, so the keys, the caption wording and the file-serving rule cannot drift.
 
@@ -21,6 +22,8 @@ from shared.config_toml import toml_loader
 
 VIEW_BLOG = "blog:social_cards"
 VIEW_IDEAS = "options:social_cards"
+VIEW_REPORTS = "options:report_cards"
+VIEWS = (VIEW_BLOG, VIEW_IDEAS, VIEW_REPORTS)
 
 CENTRAL = ZoneInfo("America/Chicago")
 
@@ -29,11 +32,14 @@ DEFAULTS = {
     "blog": {"title_max_px": 50, "title_min_px": 34, "title_max_lines": 4,
              "summary_px": 20, "summary_max_lines": 3},
     "caption": {"max_hashtags": 4},
+    "pictures": {"enabled": True, "model": "opus", "check_model": "opus", "rounds": 3,
+                 "timeout_sec": 240, "max_text_chars": 60000, "hold_min": 15},
+    "logos": {"enabled": True, "keep_days": 90, "retry_days": 14},
 }
 
 config, reset_cache = toml_loader(SOCIAL_CARDS_TOML, DEFAULTS, label="social_cards.toml")
 
-KEY_RE = re.compile(r"^(blog|idea):[A-Za-z0-9][A-Za-z0-9._-]*$")
+KEY_RE = re.compile(r"^(blog|idea|report):[A-Za-z0-9][A-Za-z0-9._-]*$")
 
 
 def blog_key(slug):
@@ -42,6 +48,10 @@ def blog_key(slug):
 
 def idea_key(day, stem):
     return f"idea:{day}-{stem}"
+
+
+def report_key(page_id):
+    return f"report:{page_id}"
 
 
 def _parse(at_iso):
@@ -98,10 +108,10 @@ def _payload_rows(payload):
     return rows if isinstance(rows, list) else []
 
 
-def merged(blog_payload, ideas_payload):
-    """Listed rows from both payloads, newest first; malformed rows are dropped."""
+def merged(*payloads):
+    """Listed rows from every payload, newest first; malformed rows are dropped."""
     keep = []
-    for r in _payload_rows(blog_payload) + _payload_rows(ideas_payload):
+    for r in (r for p in payloads for r in _payload_rows(p)):
         if not isinstance(r, dict) or not r.get("listed"):
             continue
         if not isinstance(r.get("key"), str) or not isinstance(r.get("at"), str):

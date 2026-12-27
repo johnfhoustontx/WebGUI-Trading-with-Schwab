@@ -22,7 +22,10 @@ def test_defaults_without_file(monkeypatch, tmp_path):
             "cards": {"jpeg_quality": 90, "listed_from": "2026-11-09"},
             "blog": {"title_max_px": 50, "title_min_px": 34, "title_max_lines": 4,
                      "summary_px": 20, "summary_max_lines": 3},
-            "caption": {"max_hashtags": 4}}
+            "caption": {"max_hashtags": 4},
+            "pictures": {"enabled": True, "model": "opus", "check_model": "opus", "rounds": 3,
+                         "timeout_sec": 240, "max_text_chars": 60000, "hold_min": 15},
+            "logos": {"enabled": True, "keep_days": 90, "retry_days": 14}}
     finally:
         monkeypatch.undo()
         importlib.reload(S)
@@ -149,3 +152,9 @@ def test_import_set():
     stray = {m for m in new if m not in EXPECTED and m.split(".")[0] != "tzdata"}
     assert not stray, sorted(stray)
     assert "shared.social_cards" in new
+
+
+def test_a_reports_key_is_a_card_key():
+    key = S.report_key("2026-12-24-5-close")
+    assert key == "report:2026-12-24-5-close" and S.KEY_RE.fullmatch(key)
+    assert not S.KEY_RE.fullmatch("report:../x")

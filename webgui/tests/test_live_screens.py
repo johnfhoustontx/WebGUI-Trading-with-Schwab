@@ -198,6 +198,8 @@ PUBLIC_UNSAFE_DEFAULTS = {
 #   * or ``flow_hidden_kinds`` -- the Flow Alerts page's switched-off alert
 #     types, read purely to choose which rows to draw; on this origin it is
 #     the default (nothing hidden) and a visitor's chip click writes nothing;
+#   * or ``social_opened`` -- which cards were opened from Social Cards, a private
+#     page that is not published here;
 #   * or ``portfolio_sort`` -- the Portfolio tables' last sort, read only by
 #     the Portfolio page (never published here) purely to choose the row order
 #     (and its write is a no-op on a frozen store).
@@ -217,7 +219,7 @@ PUBLIC_SAFE_DEFAULTS = {
     "gamma_netprem_group",
     "gamma_netprem_mode",
     "gamma_netprem_symbols", "macro_skin", "chain_grid_columns",
-    "flow_hidden_kinds", "portfolio_sort",
+    "flow_hidden_kinds", "portfolio_sort", "social_opened",
 }
 
 

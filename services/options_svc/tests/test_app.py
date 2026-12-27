@@ -65,6 +65,7 @@ def test_autoscan_due_logic():
 # Every handler ``scheduler.loop`` can hand to an executor. Stubbed wholesale in
 # the loop test below — see there for why this list has to be complete.
 _BRANCH_HANDLERS = (
+    "start_report_pictures",
     "refresh_paper_account", "refresh_paper_trades", "refresh_captured",
     "publish_captured_closed", "publish_captured_performance",
     "refresh_gamma", "publish_gamma_symbols",

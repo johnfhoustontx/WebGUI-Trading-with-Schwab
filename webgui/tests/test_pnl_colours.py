@@ -52,7 +52,7 @@ CEILING = {
     "pages/xfeed_parts.py": 6,
     "pages/xfeed.py": 1,
     "pages/x_post.py": 1,
-    "pages/social_cards.py": 2,
+    "pages/social_cards.py": 1,
 }
 
 
