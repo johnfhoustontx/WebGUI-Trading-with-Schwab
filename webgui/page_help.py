@@ -251,7 +251,7 @@ about that one name**: the company's figures beside the live options read.
   year of *realised* movement, not a true IV rank), implied and historical
   volatility, and **IV vs HV**. The one-year IV rank reads *No reading* for now.
 - **Flow** — today's unusual options activity in this name: how many call and
-  put alerts, and the newest few with their time and premium.
+  put alerts, and the newest few with their strike, expiry and premium.
 - **Bull case / Bear case** — reserved for a daily written case; until that is
   switched on, both cards say *No case yet*.
 

@@ -151,3 +151,24 @@ def test_the_build_itself_reads_no_payload_on_the_event_loop(monkeypatch, addres
                             lambda *a, n=name, **k: reads.append(n))
     symbol.render(address)
     assert reads == []
+
+
+def test_a_price_tick_updates_the_tiles_in_place():
+    """Rebuilding the grid every few seconds resends every tile and can eat a
+    click; a moved price changes two labels."""
+    from nicegui import ui
+    with ui.column():
+        grid = symbol._Tiles()
+    rows = _rows()
+    grid.paint(rows)
+    before = dict(grid.cards)
+    moved = [dict(r) for r in rows]
+    moved[0].update(price="$400.00", change_pct="-1.00%", tone="neg")
+    grid.paint(moved)
+    assert grid.cards == before and list(grid.cards) == ["TSLA", "$SPX", "NVDA"]
+    assert grid.price["TSLA"].text == "$400.00"
+    assert grid.change["TSLA"].text == "-1.00%"
+    assert symbol.TXT_NEG in grid.change["TSLA"].classes
+    assert symbol.TXT_POS not in grid.change["TSLA"].classes
+    grid.paint(moved[:2])                       # the held set changed: rebuild
+    assert list(grid.cards) == ["TSLA", "$SPX"] and grid.cards["TSLA"] is not before["TSLA"]

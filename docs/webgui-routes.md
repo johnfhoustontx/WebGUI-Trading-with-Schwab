@@ -367,8 +367,11 @@ Pinned beside the Desk in the caption-less leading rail block. Design + plan:
   (`symbol.board_links`, empty on the public process) and an `<iframe>` whose
   source is `symbol.board_src` (`/symbol/board` or `/ticker/board`, through
   `shell.route_for`);
-- a string `clean_symbol` refuses → a Not covered notice over the grid. It
-  never reaches an address.
+- a string `clean_symbol` refuses, or a clean ticker outside a known held set →
+  a Not covered notice over the grid. It never reaches an address.
+
+The grid is `symbol._Tiles`: a moved price sets two labels in place, and the
+grid is rebuilt only when the set of tiles changes.
 
 **The board is a document of its own**, not NiceGUI elements:
 `webgui/snapshot_routes.register(app, base=, public=)` adds two plain GET

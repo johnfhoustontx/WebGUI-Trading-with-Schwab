@@ -5258,10 +5258,6 @@ _SYMBOL_SNAPSHOT = ConfigFile(
             Field("board.revenue_years", "Years of revenue drawn",
                   "Besides the trailing twelve months.", kind="int", min=1,
                   max=10, step=1, restart=()),
-            Field("stale.price_sec", "Price is stale after", "", kind="int",
-                  unit="s", min=1, max=86400, step=1, restart=()),
-            Field("stale.levels_sec", "Dealer levels are stale after", "",
-                  kind="int", unit="s", min=1, max=86400, step=1, restart=()),
         )),
     ),
 )

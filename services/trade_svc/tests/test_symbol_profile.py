@@ -195,6 +195,7 @@ class _Step:
     def __init__(self, monkeypatch, *, now, ran=None, stored=3, enabled=True):
         self.now, self.ran, self.stored = now, ran, stored
         self.calls, self.published, self.memo, self.mono = 0, 0, {}, 0.0
+        self.held = 3
         self.bus = object()
         monkeypatch.setattr(scheduler, "_utcnow", lambda: self.now)
         monkeypatch.setattr(scheduler, "_monotonic", lambda: self.mono)
@@ -213,6 +214,7 @@ class _Step:
 
     def publish(self, bus):
         self.published += 1
+        return self.held
 
     def step(self):
         async def go():
@@ -269,3 +271,15 @@ def test_disabled_never_refreshes(monkeypatch):
     s = _Step(monkeypatch, now=ct("2026-12-07 07:00"), enabled=False)
     s.step()
     assert s.calls == 0
+
+
+def test_the_first_publish_is_tried_again_until_the_held_set_is_known(monkeypatch):
+    """Every service starting together: the options matrix is not there yet.
+    An empty publish must not be the last one until tomorrow's refresh."""
+    s = _Step(monkeypatch, now=ct("2026-12-12 09:00"))       # Saturday
+    s.held = 0
+    s.step(), s.step()
+    assert s.published == 2
+    s.held = 4
+    s.step(), s.step()
+    assert s.published == 3

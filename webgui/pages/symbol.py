@@ -447,51 +447,100 @@ def _read_tiles():
                        _cfg.config()["scope"]["exclude"])
 
 
-def _tile(row):
-    """One tile: the whole card opens the symbol's board."""
-    card = ui.column().classes(
-        f"{CARD} gap-1 min-w-0 cursor-pointer hover:brightness-125 transition")
-    card.on("click", guard(lambda *_: _shell.navigate_to(
-        f"{ROUTE}?symbol={_quote(row['symbol'], safe='')}")))
-    with card:
-        with ui.row().classes("w-full items-baseline justify-between gap-2 no-wrap"):
-            ui.label(row["display"]).classes(
-                f"text-[20px] font-bold tracking-[.04em] leading-none {LABEL}")
-            ui.label(row["change_pct"]).classes(
-                f"text-[13px] tabular-nums leading-none {_TONE_CLASS[row['tone']]}")
-        ui.label(row["name"] or _DASH).classes(f"text-[12px] truncate w-full {MUTED}")
-        ui.label(row["price"]).classes(
-            f"text-[22px] tabular-nums leading-tight {LABEL}")
-        ui.label(row["sector"]).classes(f"text-[11px] truncate w-full {MUTED}")
-    return card
+_TONES = (TXT_POS, TXT_NEG, MUTED)
+
+
+class _Tiles:
+    """The tile grid. A moved price sets two labels in place; the grid is
+    rebuilt only when the set of tiles (or what a tile is called) changes.
+    Rebuilding it on every quote tick resent every tile every few seconds, and
+    a click that landed during a rebuild could be lost."""
+
+    def __init__(self):
+        self.grid = kit.tour_mark(ui.element("div").classes(
+            "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3 w-full"),
+            "ticker-grid")
+        self.cards, self.price, self.change = {}, {}, {}
+        self._fixed = None      # what a rebuild is decided on
+        self._moving = None     # what a tick may change
+
+    @staticmethod
+    def _split(rows):
+        fixed = [(r["symbol"], r["display"], r["name"], r["sector"]) for r in rows]
+        moving = [(r["price"], r["change_pct"], r["tone"]) for r in rows]
+        return fixed, moving
+
+    def paint(self, rows, empty_text=""):
+        fixed, moving = self._split(rows)
+        if fixed != self._fixed or not rows:
+            self._fixed, self._moving = fixed, moving
+            self._rebuild(rows, empty_text)
+            return
+        if moving == self._moving:
+            return
+        self._moving = moving
+        for row in rows:
+            sym = row["symbol"]
+            self.price[sym].set_text(row["price"])
+            label = self.change[sym]
+            label.set_text(row["change_pct"])
+            label.classes(remove=" ".join(_TONES), add=_TONE_CLASS[row["tone"]])
+
+    def _rebuild(self, rows, empty_text):
+        self.cards, self.price, self.change = {}, {}, {}
+        self.grid.clear()
+        with self.grid:
+            if not rows and empty_text:
+                kit.empty(empty_text)
+            for row in rows:
+                self._tile(row)
+
+    def _tile(self, row):
+        """One tile: the whole card opens the symbol's board."""
+        sym = row["symbol"]
+        card = ui.column().classes(
+            f"{CARD} gap-1 min-w-0 cursor-pointer hover:brightness-125 transition")
+        card.on("click", guard(_open_board(sym)))
+        with card:
+            with ui.row().classes("w-full items-baseline justify-between gap-2 no-wrap"):
+                ui.label(row["display"]).classes(
+                    f"text-[20px] font-bold tracking-[.04em] leading-none {LABEL}")
+                self.change[sym] = ui.label(row["change_pct"]).classes(
+                    f"text-[13px] tabular-nums leading-none {_TONE_CLASS[row['tone']]}")
+            ui.label(row["name"] or _DASH).classes(f"text-[12px] truncate w-full {MUTED}")
+            self.price[sym] = ui.label(row["price"]).classes(
+                f"text-[22px] tabular-nums leading-tight {LABEL}")
+            ui.label(row["sector"]).classes(f"text-[11px] truncate w-full {MUTED}")
+        self.cards[sym] = card
+
+
+def _open_board(sym):
+    return lambda *_: _shell.navigate_to(f"{ROUTE}?symbol={_quote(sym, safe='')}")
+
+
+def _tiles_now():
+    """The rows, and what to say when there are none (off the event loop)."""
+    rows = _read_tiles()
+    text = ""
+    if not rows:
+        text = (NO_TILES if bus_client.read_version(MATRIX_VIEW) is None
+                else _copy.WAITING_OPTIONS)
+    return rows, text
 
 
 def _build_tiles():
     """The grid, and the three watches that keep it current."""
-    grid = kit.tour_mark(ui.element("div").classes(
-        "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3 w-full"),
-        "ticker-grid")
-    state = {"rows": None}
+    tiles = _Tiles()
 
     @guard_async
     async def _paint():
-        rows = await run.io_bound(_read_tiles)
-        if rows == state["rows"]:
-            return
-        state["rows"] = rows
-        grid.clear()
-        with grid:
-            if not rows:
-                kit.empty(NO_TILES if bus_client.read_version(MATRIX_VIEW) is None
-                          else _copy.WAITING_OPTIONS)
-            for row in rows:
-                _tile(row)
+        tiles.paint(*await run.io_bound(_tiles_now))
 
     ui.timer(0.01, _paint, once=True)
     poll = float(_cfg.config()["board"]["poll_sec"])
     for view in (QUOTES_VIEW, TILES_VIEW, MATRIX_VIEW):
         watch_view(view, _paint, interval=poll)
-    return grid
+    return tiles.grid
 
 
 def _build_board(sym):

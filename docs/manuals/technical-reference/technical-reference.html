@@ -9870,21 +9870,23 @@ the nightly backup.</p>
 <td><code>[board] revenue_years</code></td>
 </tr>
 <tr>
-<td>Price called stale after</td>
-<td><strong>60 s</strong></td>
-<td><code>[stale] price_sec</code></td>
-</tr>
-<tr>
-<td>Dealer levels called stale after</td>
-<td><strong>180 s</strong></td>
-<td><code>[stale] levels_sec</code></td>
+<td>Dealer levels called stale</td>
+<td>on the Desk's own threshold for <code>options:gex_status</code>; an open board is sent the withheld walls on its next poll</td>
+<td><code>pages/symbol.gex_freshness</code>, <code>snapshot_routes.payload</code></td>
 </tr>
 </tbody>
 </table>
 <p>A missing figure is <code>None</code> through every layer and prints as <em>No reading</em>; it is
 never coerced to zero. A ticker is cleaned by <code>shared.symbols.clean_symbol</code>
 before it names a view, and a symbol outside the held set answers <em>Not covered</em>
-without reading any per-symbol view.</p>
+without reading or probing any per-symbol view. With no options matrix published
+the held set is unknown, and the board answers <em>Waiting for data</em> (<code>state: cold</code>)
+instead.</p>
+<p>The board's version string is the views' <code>:ver</code> counters plus the dealer
+collector's freshness (<code>live</code> / <code>stopped</code> / <code>unknown</code>): the stage's state is read
+off the clock, so the counters alone would leave an open board showing old walls
+as live after the collector stops. A built board is kept per (symbol, version,
+origin), 64 entries, so every viewer of one board at one version shares one build.</p>
 <p>The Portfolio <strong>Review</strong> button still uses <code>services/options_svc/dossier.py</code>
 for its own look-up; the page no longer does.</p>
 <h2 id="desk-spoken-alerts-and-the-arrival-glow">Desk spoken alerts and the arrival glow</h2>

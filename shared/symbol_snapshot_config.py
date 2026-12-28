@@ -18,7 +18,6 @@ DEFAULTS = {
     "performance": {"periods_days": [21, 63, 126, 252]},
     "board": {"poll_sec": 3, "signals_shown": 3, "alerts_shown": 3,
               "revenue_years": 5},
-    "stale": {"price_sec": 60, "levels_sec": 180},
 }
 
 # (section, key) -> (minimum, maximum) for every whole-number setting.
@@ -29,8 +28,6 @@ _INT_RANGES = {
     ("board", "signals_shown"): (0, 6),
     ("board", "alerts_shown"): (0, 6),
     ("board", "revenue_years"): (1, 10),
-    ("stale", "price_sec"): (1, 86400),
-    ("stale", "levels_sec"): (1, 86400),
 }
 
 load, reset_config = toml_loader(SYMBOL_SNAPSHOT_TOML, DEFAULTS,

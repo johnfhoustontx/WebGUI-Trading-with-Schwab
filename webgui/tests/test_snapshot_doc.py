@@ -100,3 +100,10 @@ def test_fragments_of_a_board_that_is_not_covered():
     board = sn.board("NOPE", _views(), public=False,
                      now=dt.datetime(2026, 12, 28, 10, 0, tzinfo=ZoneInfo("America/Chicago")))
     assert doc.fragments(board) == {}
+
+
+def test_the_document_has_a_cold_state_of_its_own():
+    html = doc.document(data_url="/symbol/board/data?symbol=TSLA", asset_base="/static/snapshot",
+                        poll_sec=3, pos_hex="#00aa00", neg_hex="#aa0000")
+    assert 'id="cold"' in html and "Waiting for data" in html
+    assert "d.state === 'cold'" in html

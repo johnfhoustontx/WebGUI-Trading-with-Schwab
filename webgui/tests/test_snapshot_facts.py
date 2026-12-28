@@ -182,7 +182,7 @@ def test_expected_move_bars_span_the_price():
 
 def test_a_cold_options_feed_is_a_cold_stage():
     b = _board(**{"options:matrix": None})
-    assert b["state"] == "not_covered"          # nothing says the symbol is held
+    assert b["state"] == "cold"       # nothing says whether the symbol is held
     b = sn.board("TSLA", _views(**{"options:gex_status": None}), public=False, now=NOW)
     assert b["stage"]["state"] == "cold"
     assert b["stage"]["levels"]["put_wall"] is None     # walls withheld
@@ -353,3 +353,19 @@ def test_the_board_is_json_and_holds_no_nan():
     text = json.dumps(_board(**{"options:matrix": _matrix(flip=float("nan"))}),
                       allow_nan=False)
     assert "NaN" not in text
+
+
+def test_only_this_symbols_alerts_are_formatted(monkeypatch):
+    """A day can hold a thousand alerts; a board needs one symbol's."""
+    from pages.options import flow
+    seen = []
+    real = flow.alert_rows
+    monkeypatch.setattr(flow, "alert_rows",
+                        lambda view, *a, **k: seen.append(len(view["alerts"])) or real(view, *a, **k))
+    views = _views()
+    mine = sum(1 for a in views["options:flow_alerts"]["alerts"] if a.get("symbol") == "TSLA")
+    views["options:flow_alerts"]["alerts"] += [
+        {"id": f"x{i}", "symbol": "AMD", "type": "crossover", "side": "call",
+         "text": "AMD", "ts": i} for i in range(50)]
+    sn.board("TSLA", views, public=False, now=NOW)
+    assert seen and max(seen) == mine

@@ -274,7 +274,14 @@ def alerts_for(symbol, flow_env):
     sym = _sym(symbol)
     if sym is None:
         return []
-    return [r for r in _flow.alert_rows(flow_env)
+    alerts = flow_env.get("alerts") if isinstance(flow_env, dict) else None
+    if not isinstance(alerts, list):
+        return []
+    # Filtered BEFORE the rows are built: a day can hold a thousand alerts and
+    # a caller wants one symbol's. A copy, never the shared view.
+    mine = [a for a in alerts
+            if isinstance(a, dict) and _sym(a.get("symbol")) == sym]
+    return [r for r in _flow.alert_rows(dict(flow_env, alerts=mine))
             if _sym(r.get("symbol")) == sym]
 
 

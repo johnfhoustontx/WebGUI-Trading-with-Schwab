@@ -19,8 +19,10 @@ def empty(monkeypatch):
     bus = Bus(fake=True)
     monkeypatch.setattr(bus_client, "_bus", bus)
     bus_client._shared.clear()
+    routes._built.clear()
     yield bus
     bus_client._shared.clear()
+    routes._built.clear()
 
 
 @pytest.fixture
@@ -51,12 +53,42 @@ def test_lower_case_is_the_same_board(seeded):
     assert a == b
 
 
-def test_an_unchanged_version_reads_no_payload(seeded, monkeypatch):
+def test_an_unchanged_version_builds_nothing(seeded, monkeypatch):
+    """Two shared reads (each parsed once per version for the whole process):
+    the matrix, for the held set, and the collector's status, for its AGE (a
+    clock, not a version). No per-symbol view, and no board."""
     first = routes.payload("TSLA", None, public=False)
-    reads = []
-    monkeypatch.setattr(routes, "_read", lambda view: reads.append(view))
+    reads, real = [], routes._read
+    monkeypatch.setattr(routes, "_read", lambda view: reads.append(view) or real(view))
     again = routes.payload("TSLA", first["ver"], public=False)
-    assert again == {"ver": first["ver"], "unchanged": True} and reads == []
+    assert again == {"ver": first["ver"], "unchanged": True}
+    assert set(reads) == {sn.MATRIX, sn.GEX_STATUS}
+
+
+def test_an_open_board_turns_stale_when_the_collector_stops(seeded, monkeypatch):
+    """No view moves when the collector dies: the clock does. An open board
+    must then be sent the board that withholds its walls."""
+    from pages import symbol as sp
+    first = routes.payload("TSLA", None, public=False)
+    assert first["stage"]["state"] == "live"
+    monkeypatch.setattr(sp, "gex_freshness", lambda view: sp.STOPPED)
+    again = routes.payload("TSLA", first["ver"], public=False)
+    assert "unchanged" not in again and again["stage"]["state"] == "stale"
+    assert routes.payload("TSLA", again["ver"], public=False).get("unchanged") is True
+
+
+def test_a_board_is_built_once_per_version_whoever_asks(seeded, monkeypatch):
+    built = []
+    real = sn.board
+    monkeypatch.setattr(sn, "board", lambda *a, **k: built.append(a[0]) or real(*a, **k))
+    a = routes.payload("TSLA", None, public=False)
+    b = routes.payload("TSLA", None, public=False)
+    assert built == ["TSLA"] and a == b
+    seeded.cache_set("cache:market:held_quotes", {"quotes": {"TSLA": {
+        "last": 402.0, "change": 12.66, "change_pct": 3.2}}})
+    routes.payload("TSLA", None, public=False)
+    assert built == ["TSLA", "TSLA"]
+    assert len(routes._built) <= routes.BUILT_KEEP
 
 
 def test_a_new_version_is_a_new_board(seeded):
@@ -84,13 +116,20 @@ def test_a_ticker_the_app_does_not_hold_reads_only_the_matrix(seeded, raw, monke
     monkeypatch.setattr(routes, "_read", lambda view: read.append(view) or real(view))
     p = routes.payload(raw, None, public=False)
     assert p["state"] == "not_covered" and "svg" not in p
-    assert read == [sn.MATRIX]
+    assert set(read) <= {sn.MATRIX, sn.GEX_STATUS} and sn.MATRIX in read
     assert routes.payload(raw, p["ver"], public=False) == {"ver": p["ver"],
                                                            "unchanged": True}
 
 
-def test_a_cold_bus_answers_not_covered_and_does_not_raise(empty):
-    assert routes.payload("TSLA", None, public=False)["state"] == "not_covered"
+def test_a_cold_bus_answers_cold_never_not_covered(empty):
+    """With no matrix nothing says the symbol is NOT held: say the feed is
+    cold, and turn into the board when it arrives."""
+    p = routes.payload("TSLA", None, public=False)
+    assert p["state"] == "cold" and "svg" not in p
+    for view, payload in _views().items():
+        if payload is not None:
+            empty.cache_set(f"cache:{view}", payload)
+    assert routes.payload("TSLA", p["ver"], public=False)["state"] == "ok"
 
 
 def test_the_three_routes(seeded):

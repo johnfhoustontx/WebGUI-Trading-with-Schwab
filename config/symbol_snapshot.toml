@@ -32,9 +32,3 @@ signals_shown = 3
 alerts_shown = 3
 # Fiscal years of revenue drawn, besides the trailing twelve months.
 revenue_years = 5
-
-[stale]
-# A price older than this many seconds shows its own time.
-price_sec = 60
-# Dealer levels older than this many seconds show their own time.
-levels_sec = 180

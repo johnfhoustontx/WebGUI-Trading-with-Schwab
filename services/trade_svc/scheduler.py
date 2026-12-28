@@ -319,11 +319,14 @@ def _profile_ran():
         store.close_db(conn)
 
 
-def _profile_publish(bus) -> None:
+def _profile_publish(bus) -> int:
+    """Put the store on the bus; how many symbols were held (0: no matrix yet)."""
     from services.trade_svc import symbol_profile, symbol_profile_store as store
     conn = store.init_db()
     try:
-        symbol_profile.publish(bus, conn, symbol_profile.held_symbols(bus))
+        symbols = symbol_profile.held_symbols(bus)
+        symbol_profile.publish(bus, conn, symbols)
+        return len(symbols)
     finally:
         store.close_db(conn)
 
@@ -348,8 +351,11 @@ async def profile_step(ev, bus, memo) -> None:
     ``retry_min``."""
     try:
         if not memo.get("published"):
-            memo["published"] = True
-            await ev.run_in_executor(None, _profile_publish, bus)
+            # Done only once the held set is known: with every service
+            # starting together the options matrix may not be there yet, and
+            # an empty publish must not stand until tomorrow's refresh.
+            memo["published"] = bool(
+                await ev.run_in_executor(None, _profile_publish, bus))
         cfg = profile_config()
         now = _utcnow()
         if not dividends_due(now, memo.get("ran"),

@@ -6027,13 +6027,20 @@ the nightly backup.
 | Board poll | **3 s**; the board asks `…/board/data?symbol=&ver=` and gets `unchanged` when no view's version moved | `[board] poll_sec`, `webgui/snapshot_routes.py` |
 | Signals and alerts shown | **3** each | `[board] signals_shown`, `alerts_shown` |
 | Revenue years | **5** | `[board] revenue_years` |
-| Price called stale after | **60 s** | `[stale] price_sec` |
-| Dealer levels called stale after | **180 s** | `[stale] levels_sec` |
+| Dealer levels called stale | on the Desk's own threshold for `options:gex_status`; an open board is sent the withheld walls on its next poll | `pages/symbol.gex_freshness`, `snapshot_routes.payload` |
 
 A missing figure is `None` through every layer and prints as *No reading*; it is
 never coerced to zero. A ticker is cleaned by `shared.symbols.clean_symbol`
 before it names a view, and a symbol outside the held set answers *Not covered*
-without reading any per-symbol view.
+without reading or probing any per-symbol view. With no options matrix published
+the held set is unknown, and the board answers *Waiting for data* (`state: cold`)
+instead.
+
+The board's version string is the views' `:ver` counters plus the dealer
+collector's freshness (`live` / `stopped` / `unknown`): the stage's state is read
+off the clock, so the counters alone would leave an open board showing old walls
+as live after the collector stops. A built board is kept per (symbol, version,
+origin), 64 entries, so every viewer of one board at one version shares one build.
 
 The Portfolio **Review** button still uses `services/options_svc/dossier.py`
 for its own look-up; the page no longer does.

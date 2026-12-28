@@ -19,11 +19,21 @@ CACHE = "cache:market:held_quotes"
 MATRIX_KEY = "cache:options:matrix"
 
 
+# The last answer and what it was read at. The poll asks every few seconds and
+# the matrix is hundreds of KB, so the payload is parsed once per VERSION; a
+# poll in between costs one small counter read.
+_memo = {}
+
+
 def symbols(bus) -> list:
     """The held symbols: the options matrix's rows less ``[scope] exclude``."""
-    env = bus.cache_get(MATRIX_KEY)
-    return cfg.held_from_matrix(env.payload if env is not None else None,
-                                cfg.config()["scope"]["exclude"])
+    exclude = tuple(cfg.config()["scope"]["exclude"])
+    key = (bus, bus.cache_version(MATRIX_KEY), exclude)
+    if _memo.get("key") != key or key[1] is None:
+        env = bus.cache_get(MATRIX_KEY)
+        _memo.update(key=key, held=cfg.held_from_matrix(
+            env.payload if env is not None else None, list(exclude)))
+    return list(_memo["held"])
 
 
 def build(raw, held) -> dict:

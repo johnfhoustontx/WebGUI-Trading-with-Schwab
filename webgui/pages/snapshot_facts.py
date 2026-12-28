@@ -384,6 +384,10 @@ def board(symbol, d, *, public, now) -> dict:
     conf = _cfg.config()
     sym = clean_symbol(symbol)
     matrix = d.get(MATRIX)
+    if sym is not None and not isinstance(matrix, dict):
+        # No matrix: nothing says whether the symbol is held. "Not covered"
+        # would be a claim the page cannot make.
+        return {"state": "cold", "symbol": sym, "display": display_symbol(sym)}
     if sym is None or not held(sym, matrix, conf["scope"]["exclude"]):
         return {"state": "not_covered", "symbol": sym or "",
                 "display": display_symbol(sym) if sym else ""}

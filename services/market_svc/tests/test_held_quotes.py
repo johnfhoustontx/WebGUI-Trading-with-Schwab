@@ -71,3 +71,19 @@ def test_a_failing_publish_never_breaks_the_dashboard(monkeypatch):
         raise RuntimeError("redis")
     monkeypatch.setattr(held_quotes, "symbols", boom)
     assert "categories" in compute.collect(Bus(fake=True))
+
+
+def test_the_matrix_is_parsed_once_per_version_not_once_per_poll(monkeypatch):
+    """The poll runs every 3 seconds; the matrix is hundreds of KB."""
+    monkeypatch.setattr(held_quotes.cfg, "config",
+                        lambda: {"scope": {"exclude": ["$VIX"]}})
+    bus = _bus(["TSLA", "$VIX"])
+    gets = []
+    real = bus.cache_get
+    monkeypatch.setattr(bus, "cache_get", lambda key: gets.append(key) or real(key))
+    assert held_quotes.symbols(bus) == ["TSLA"]
+    assert held_quotes.symbols(bus) == ["TSLA"] and len(gets) == 1
+    bus.cache_set("cache:options:matrix", {"rows": [{"symbol": "TSLA"}, {"symbol": "PLTR"}]})
+    assert held_quotes.symbols(bus) == ["TSLA", "PLTR"] and len(gets) == 2
+    held_quotes.symbols(bus).append("JUNK")     # a caller's list is its own
+    assert held_quotes.symbols(bus) == ["TSLA", "PLTR"]

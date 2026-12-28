@@ -43,25 +43,52 @@ _read = bus_client.read_shared
 _versions = bus_client.read_versions
 
 
-def _not_covered(sym, ver=""):
-    return {"state": "not_covered", "symbol": sym or "",
+# Built boards by (symbol, version, origin): every viewer of one board polls
+# at the same version, so the second asker gets the first one's work. Small and
+# bounded; an entry is never changed once stored.
+BUILT_KEEP = 64
+_built: dict = {}
+
+
+def _state(state, sym, ver=""):
+    return {"state": state, "symbol": sym or "",
             "display": display_symbol(sym) if sym else "", "ver": ver}
+
+
+def _version(views, snapshot_facts) -> str:
+    """One string that moves when a view does, OR when the dealer collector's
+    age crosses its threshold: the stage's state is read off the clock, so the
+    versions alone would leave an open board showing old walls as live."""
+    found = _versions(views)
+    fresh = snapshot_facts._symbol.gex_freshness(_read(snapshot_facts.GEX_STATUS))
+    return ".".join(["-" if found.get(v) is None else str(found[v]) for v in views]
+                    + [str(fresh)])
 
 
 def payload(raw_symbol, ver, *, public) -> dict:
     """The board's data for one poll. See the module docstring."""
     sym = clean_symbol(raw_symbol)
     if sym is None:
-        return _not_covered(None)
+        return _state("not_covered", None)
     from pages import snapshot_doc, snapshot_facts, snapshot_svg
+    matrix = _read(snapshot_facts.MATRIX)
+    cold = not isinstance(matrix, dict)
+    if not cold and not snapshot_facts.held(sym, matrix,
+                                           _cfg.config()["scope"]["exclude"]):
+        # Before any per-symbol key is probed: a stranger's ticker names none.
+        now_ver = _version((snapshot_facts.MATRIX,), snapshot_facts)
+        if ver and ver == now_ver:
+            return {"ver": now_ver, "unchanged": True}
+        return _state("not_covered", sym, now_ver)
     views = snapshot_facts.views(sym, public=public)
-    found = _versions(views)
-    now_ver = ".".join("-" if found.get(v) is None else str(found[v]) for v in views)
+    now_ver = _version(views, snapshot_facts)
     if ver and ver == now_ver:
         return {"ver": now_ver, "unchanged": True}
-    matrix = _read(snapshot_facts.MATRIX)
-    if not snapshot_facts.held(sym, matrix, _cfg.config()["scope"]["exclude"]):
-        return _not_covered(sym, now_ver)
+    if cold:
+        return _state("cold", sym, now_ver)
+    key = (sym, now_ver, bool(public))
+    if key in _built:
+        return dict(_built[key])     # the caller's own top level
     data = {snapshot_facts.MATRIX: matrix}
     for view in views:
         if view not in data:
@@ -77,7 +104,10 @@ def payload(raw_symbol, ver, *, public) -> dict:
     }
     board["html"] = snapshot_doc.fragments(board)
     board["ver"] = now_ver
-    return board
+    while len(_built) >= BUILT_KEEP:
+        _built.pop(next(iter(_built)), None)
+    _built[key] = board
+    return dict(board)
 
 
 def board_url(base, symbol) -> str:

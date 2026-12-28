@@ -115,6 +115,7 @@ h1{margin:0;font-size:1.625rem;line-height:1.1;font-weight:600;white-space:nowra
 _BODY = """
 <div class="wrap">
 <div class="none" id="none" hidden><b>Not covered</b>This symbol is not one the app holds. Go back to the tiles and pick one.</div>
+<div class="none" id="cold" hidden><b>Waiting for data</b>The options service has not published its board yet. This page fills in on its own when it does.</div>
 <main class="g" id="grid" hidden>
 <header class="hd card">
 <div class="who"><div class="logo" data-k="display"></div><div><h1 data-k="header.name"></h1><div class="sector" data-k="header.sector_line"></div></div></div>
@@ -169,7 +170,7 @@ _SCRIPT = """
   function each(attr, fn) { Array.prototype.forEach.call(document.querySelectorAll('[' + attr + ']'), function (e) { fn(e, e.getAttribute(attr)); }); }
   function draw(d) {
     var ok = d.state === 'ok';
-    $('grid').hidden = !ok; $('none').hidden = ok;
+    $('grid').hidden = !ok; $('cold').hidden = !(d.state === 'cold'); $('none').hidden = ok || d.state === 'cold';
     if (!ok) { return; }
     each('data-k', function (e, k) { var v = at(d, k); e.textContent = v == null ? '' : v; });
     each('data-tone', function (e, k) { e.setAttribute('data-t', at(d, k) || ''); });

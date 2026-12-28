@@ -1354,8 +1354,11 @@ figures current while it is open:</p>
 <li><strong>No reading</strong> — the app has no figure for that slot. It is never shown as zero.</li>
 <li><strong>Not covered</strong> — the symbol is not one the app holds. The page looks nothing
   up: it covers the held symbols only, so opening a board costs no Schwab call.</li>
+<li><strong>Waiting for data</strong> — the options service has not published its board yet
+  (just after a restart). The page fills in on its own when it does.</li>
 <li><strong>Stale</strong> or withheld walls — the dealer collector has stopped or its data is
-  old; the stage says so instead of drawing old walls as current.</li>
+  old; the stage says so instead of drawing old walls as current. A board that
+  is already open changes over on its next refresh.</li>
 </ul>
 <p><strong>The links beside Back to tiles</strong> (the app only) open the pages that own what
 the board summarizes: Dealer Positioning, already set to this symbol, Option

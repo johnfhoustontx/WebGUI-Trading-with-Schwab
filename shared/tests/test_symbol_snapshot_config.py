@@ -79,3 +79,8 @@ def test_import_set_is_closed():
     allowed = {"repo_paths", "shared.config_toml"}
     assert all(n in allowed or n.split(".")[0] in sys.stdlib_module_names
                for n in names), names
+
+
+def test_no_setting_is_offered_that_nothing_reads():
+    """``[stale]`` was two knobs no code read: the stage's age is the Desk's."""
+    assert "stale" not in cfg.config()
