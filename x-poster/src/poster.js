@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { PostError, invalid } from './errors.js';
 import { loadImage } from './images.js';
-import { buildTags, cashtagsIn, normalizeTag } from './tags.js';
+import { BRAND, buildTags, cashtagsIn, normalizeTag } from './tags.js';
 import { LIMIT, findUrls, weightedLength, withTags } from './text.js';
 
 const FIELDS = new Set(['text', 'images', 'tags', 'autoTags', 'madeWithAi', 'dryRun', 'idempotencyKey']);
@@ -52,8 +52,11 @@ export class Poster {
     const length = weightedLength(text);
     if (length > LIMIT) throw invalid(`text is ${length} characters by X's count; the limit is ${LIMIT}`);
     if (this.config.mode === 'api' && new Set(cashtagsIn(text)).size > 1) throw invalid('X allows one cashtag ($TICKER) per API post');
-    const chosen = buildTags(text, { explicit: tags, auto: autoTags, rules, defaults, max: maxTags });
-    while (chosen.length && weightedLength(withTags(text, chosen)) > LIMIT) chosen.pop();
+    const chosen = buildTags(text, { explicit: tags, auto: autoTags, rules, defaults, max: maxTags })
+      .filter((t) => t.toLowerCase() !== BRAND);
+    // BRAND is the last to go. A post that already holds it gets no second one.
+    chosen.push(...buildTags(text, { explicit: [BRAND], auto: false }));
+    while (chosen.length && weightedLength(withTags(text, chosen)) > LIMIT) chosen.splice(-2, 1);
     const full = withTags(text, chosen);
     return { text: full, tags: chosen, length: weightedLength(full), hasUrl: findUrls(full).length > 0 };
   }

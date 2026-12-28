@@ -1,5 +1,9 @@
 import { findUrls } from './text.js';
 
+/** On every post, after the other tags and never dropped to make room for them. */
+export const BRAND = '#neuralstrike';
+export const branded = (tags) => [...tags.filter((t) => t.toLowerCase() !== BRAND), BRAND];
+
 const HASHTAG = /(?<![\p{L}\p{N}_&])#([\p{L}\p{N}_]*\p{L}[\p{L}\p{N}_]*)/gu;
 const CASHTAG = /(?<![\p{L}\p{N}_$])\$([A-Za-z]{1,6}(?:[._][A-Za-z]{1,2})?)(?![\p{L}\p{N}_])/gu;
 

@@ -1,4 +1,4 @@
-import { buildTags, extractTags, normalizeTag } from './tags.js';
+import { BRAND, branded, buildTags, extractTags, normalizeTag } from './tags.js';
 import { LIMIT, weightedLength } from './text.js';
 
 export const KINDS = ['idea', 'report', 'blog'];
@@ -10,22 +10,31 @@ const MAX_REPORTS = 20;
 const TIMEOUT_MS = 20_000;
 const HOUR = 3600_000;
 
-/** body, link and tags in the app's own layout. Tags go first to make room, then the body is cut. */
+/** body, link and tags in the app's own layout, BRAND always among them. The other tags go first to make room, then the body is cut. */
 export function fit(body, link, tags) {
   const join = (b, t) => [b, [link, t.join(' ')].filter(Boolean).join('\n')].filter(Boolean).join('\n\n');
   const fits = (s) => weightedLength(s) <= LIMIT;
-  const kept = [...tags];
-  while (kept.length && !fits(join(body, kept))) kept.pop();
+  const kept = branded(tags);
+  while (kept.length > 1 && !fits(join(body, kept))) kept.splice(-2, 1);
   if (fits(join(body, kept))) return join(body, kept);
   const words = body.split(' ');
-  while (words.length > 1 && !fits(join(`${words.join(' ')}…`, []))) words.pop();
-  return join(`${words.join(' ')}…`, []);
+  while (words.length > 1 && !fits(join(`${words.join(' ')}…`, kept))) words.pop();
+  return join(`${words.join(' ')}…`, kept);
 }
 
-/** The Facebook and Instagram caption. Neither has cashtags, so $SPY becomes #SPY. */
-export function caption(body, linkLine, tags) {
+// Meta limits a Page's posts with links, and turns a bare "name.com" into one too.
+const LINK = /(?:https?:\/\/|www\.)\S+/gi;
+const DOMAIN = /\b([a-z0-9-]+)\.(?:com|co|net|org|io|ai)\b(?:\/\S*)?/gi;
+const noLinks = (s) => s.replace(LINK, '').replace(DOMAIN, '$1').replace(/ {2,}/g, ' ').trim();
+const ON_PICTURE = 'on our website. The address is on the picture.';
+
+/** The Facebook and Instagram caption. It never holds a link: the Edge add-on puts the
+ *  site's address on the picture. Neither network has cashtags, so $SPY becomes #SPY. */
+export function caption(body, where, tags) {
+  body = noLinks(body);
   const own = new Map(tags.map((t) => t.replace(/^\$/, '#').replace(/[^#\p{L}\p{N}_]/gu, '')).map((t) => [t.toLowerCase(), t]));
-  const tail = `\n\n${linkLine}\n\n${[...own.values()].slice(0, META_TAGS).join(' ')}`;
+  own.delete(BRAND);
+  const tail = `\n\n${where}\n\n${[...[...own.values()].slice(0, META_TAGS - 1), BRAND].join(' ')}`;
   const room = META_LIMIT - tail.length;
   return (body.length > room ? `${body.slice(0, room - 1).toWellFormed().trimEnd()}…` : body) + tail;
 }
@@ -79,7 +88,7 @@ export class Feeds {
       key: `idea:${i.jpg.split('/').slice(1).join('-').replace(/\.jpg$/, '')}`,
       at: Date.parse(i.posted),
       meta: async () => ({
-        text: caption(i.alt, `Full trade: ${this.#url(i.page ?? 'ideas.html')}`,
+        text: caption(i.alt, `Full trade ${ON_PICTURE}`,
           [`$${i.symbol}`, '#optionstrading', '#stockmarket', '#trading', '#options']),
         image: this.#url(i.jpg),
       }),
@@ -107,7 +116,7 @@ export class Feeds {
         key: `report:${id}`,
         at: async () => Date.parse((await this.#get(link)).modified),
         meta: async () => ({
-          text: caption(await title(), `Full report: ${link}`, ['#stockmarket', '#trading', '#stocks', '#investing', '#SPY']),
+          text: caption(await title(), `Full report ${ON_PICTURE}`, ['#stockmarket', '#trading', '#stocks', '#investing', '#SPY']),
           image: `${link}card.jpg`,
         }),
         x: async () => ({ text: fit(await title(), link, ['$SPY', '$QQQ', '#stocks', '#StockMarket']), image: `${link}card.jpg` }),
@@ -129,7 +138,7 @@ export class Feeds {
       return {
         key: `blog:${e.slug}`,
         at: Date.parse(e.published),
-        meta: async () => ({ text: caption(body, `Read it: ${link}`, tags(META_TAGS, '#stocks', '#investing', '#stockmarket')), image }),
+        meta: async () => ({ text: caption(body, image ? `Read it ${ON_PICTURE}` : 'Read it on our website.', tags(META_TAGS, '#stocks', '#investing', '#stockmarket')), image }),
         x: async () => ({ text: fit(body, link, tags(MAX_TAGS, '#stocks', '#investing')), image }),
       };
     });
