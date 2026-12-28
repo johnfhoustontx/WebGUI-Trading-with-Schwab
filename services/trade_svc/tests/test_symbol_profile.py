@@ -287,3 +287,23 @@ def test_the_first_publish_is_tried_again_until_the_held_set_is_known(monkeypatc
 
 def test_a_future_is_its_own_kind():
     assert sp.profile_fields("/ES", None, None, None, None)["kind"] == "future"
+
+
+def test_a_symbol_whose_rows_cannot_be_stored_does_not_stop_the_others(
+        tmp_path, seams, monkeypatch):
+    """Seen on prod: one company's financial rows broke a store constraint and
+    the whole refresh died on it, so nothing after it was stored or published."""
+    seen = []
+    monkeypatch.setattr(sp._degrade, "degraded",
+                        lambda area, **kw: seen.append((area, kw.get("detail"))))
+    dup = {"period": "2022", "revenue": 1.0, "net_income": 1.0,
+           "fcf": None, "cash": None, "debt": None}
+    monkeypatch.setattr(sp, "_financials", lambda symbol, years: (
+        [dup, dict(dup)] if symbol == "BAD" else [dict(dup, period="2025")]))
+    monkeypatch.setattr(sp, "_fundamentals", lambda symbol: dict(RAW))
+    conn = store.init_db(tmp_path / "p.db")
+    assert sp.refresh(conn, ["BAD", "TSLA"], today="2026-12-28") == 2
+    assert store.get(conn, "BAD")["profile"]["pe"] == 397.5     # its profile stored
+    assert store.financials_day(conn, "BAD") is None            # asked again tomorrow
+    assert store.get(conn, "TSLA")["financials"][0]["period"] == "2025"
+    assert seen == [("trade.symbol_financials", "BAD")]

@@ -131,3 +131,28 @@ def test_fetch_parses_the_facts(monkeypatch):
     monkeypatch.setattr(ef.edgar, "_ticker_map", lambda conn: {"TSLA": "0001318605"})
     monkeypatch.setattr(ef.edgar, "_fetch_facts", lambda cik: _full())
     assert [r["period"] for r in ef.fetch(object(), "tsla", years=2)] == ["2024", "2025"]
+
+
+def _fy(start, end, val):
+    return {"start": start, "end": end, "val": val, "form": "10-K", "filed": end}
+
+
+def test_a_52_week_year_ending_in_early_january_is_the_year_it_covered():
+    """A 52/53-week filer: one year ends 2022-01-01, the next 2022-12-31. Both
+    end in calendar 2022, and two rows named 2022 broke the store on prod."""
+    rows = ef.parse_financials(_body(**{REV: [
+        _fy("2020-01-05", "2021-01-02", 1.0), _fy("2021-01-03", "2022-01-01", 2.0),
+        _fy("2022-01-02", "2022-12-31", 3.0), _fy("2023-01-01", "2023-12-30", 4.0)]}), 5)
+    assert [(r["period"], r["revenue"]) for r in rows] == [
+        ("2020", 1.0), ("2021", 2.0), ("2022", 3.0), ("2023", 4.0)]
+
+
+def test_two_years_that_still_share_a_name_keep_the_newer_one():
+    """A changed fiscal year end: a stub year and a full year inside one
+    calendar year. A period is named once, whatever the filings say."""
+    rows = ef.parse_financials(_body(**{REV: [
+        _fy("2023-07-01", "2024-06-30", 5.0), _fy("2024-01-01", "2024-12-31", 6.0),
+        _fy("2025-01-01", "2025-12-31", 7.0)]}), 5)
+    periods = [r["period"] for r in rows]
+    assert periods == ["2024", "2025"] and len(set(periods)) == len(periods)
+    assert rows[0]["revenue"] == 6.0

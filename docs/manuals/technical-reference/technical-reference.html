@@ -9800,6 +9800,11 @@ publishes, or from the profile store below.</p>
 the symbols in <code>cache:options:matrix</code>, in its order, less
 <code>config/symbol_snapshot.toml [scope] exclude</code> (ships <code>["$VIX"]</code>). The page, the
 quote poll and the daily refresh all use it.</p>
+<p><strong>How a fiscal year is named.</strong> By the year it covered: its end date is stepped
+back 15 days before the year is read, so a 52/53-week year ending in the first
+days of January keeps the earlier year's name. Two years that still share a name
+(a changed fiscal year end) keep the newer one. A symbol whose rows the store
+refuses loses only its own financials for that run.</p>
 <p><strong>Which of them get a tile.</strong> <code>[tiles] kinds</code> (ships <code>["stock"]</code>; any of <code>stock</code>,
 <code>fund</code>, <code>index</code>, <code>future</code>). The kind is the stored profile's (<code>trade_svc</code>'s
 <code>symbol_profile._kind</code>: <code>$</code> is an index, <code>/</code> a future, a ticker in the

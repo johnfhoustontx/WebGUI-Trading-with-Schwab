@@ -6010,6 +6010,12 @@ the symbols in `cache:options:matrix`, in its order, less
 `config/symbol_snapshot.toml [scope] exclude` (ships `["$VIX"]`). The page, the
 quote poll and the daily refresh all use it.
 
+**How a fiscal year is named.** By the year it covered: its end date is stepped
+back 15 days before the year is read, so a 52/53-week year ending in the first
+days of January keeps the earlier year's name. Two years that still share a name
+(a changed fiscal year end) keep the newer one. A symbol whose rows the store
+refuses loses only its own financials for that run.
+
 **Which of them get a tile.** `[tiles] kinds` (ships `["stock"]`; any of `stock`,
 `fund`, `index`, `future`). The kind is the stored profile's (`trade_svc`'s
 `symbol_profile._kind`: `$` is an index, `/` a future, a ticker in the

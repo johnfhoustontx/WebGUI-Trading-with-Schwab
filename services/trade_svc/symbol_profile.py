@@ -215,13 +215,15 @@ def _refresh_financials(conn, symbol, today, conf):
     last = store.financials_day(conn, symbol)
     if last and _days_between(last, today) < conf["refresh"]["financials_after_days"]:
         return
+    # The store write is inside the guard too: rows the store refuses (seen on
+    # prod: one period named twice) must cost that one symbol its financials,
+    # never the rest of the refresh. A refused write keeps what is stored.
     try:
         rows = _financials(symbol, conf["board"]["revenue_years"])
+        if rows is not None:      # None is a failed fetch: keep what is stored
+            store.put_financials(conn, symbol, rows, today)
     except Exception:
         _degrade.degraded("trade.symbol_financials", detail=symbol)
-        return
-    if rows is not None:      # None is a failed fetch: keep what is stored
-        store.put_financials(conn, symbol, rows, today)
 
 
 # ── publish ─────────────────────────────────────────────────────────────────

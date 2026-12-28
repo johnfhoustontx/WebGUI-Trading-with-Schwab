@@ -129,6 +129,26 @@ def _trailing(gaap, concepts, annual, last_end):
     return annual[last_end][0] + cur[1] - prior, cur[0]
 
 
+# A 52/53-week year can end in the first days of January: it is named for the
+# year it covered, so its end is stepped back this far before the year is read.
+_YEAR_END_SLACK_DAYS = 15
+
+
+def _year_name(end) -> str:
+    day = dt.date.fromisoformat(end) - dt.timedelta(days=_YEAR_END_SLACK_DAYS)
+    return str(day.year)
+
+
+def _named_years(ends) -> list:
+    """``[(name, end)]`` oldest first, each name once. Two years that still
+    share a name (a changed fiscal year end leaves a stub) keep the NEWER end:
+    the store keys a row on its name, and a period is named once."""
+    by_name = {}
+    for end in sorted(ends):
+        by_name[_year_name(end)] = end
+    return sorted(by_name.items(), key=lambda pair: pair[1])
+
+
 def parse_financials(body, years):
     """Company facts JSON → rows ``{"period", "revenue", "net_income", "fcf",
     "cash", "debt"}``, oldest first: the last ``years`` fiscal years, then a
@@ -144,12 +164,13 @@ def parse_financials(body, years):
     income = edgar._annual_by_period(gaap, _NET_INCOME)
     fcf = {r["period_end"]: r["fcf"] for r in edgar.parse_annual_fcf(body)}
     cash, debt = _instants(gaap, _CASH), _debt(gaap)
-    ends = sorted(set(revenue) | set(income))[-max(int(years), 1):]
-    rows = [{"period": str(dt.date.fromisoformat(end).year),
+    named = _named_years(set(revenue) | set(income))[-max(int(years), 1):]
+    ends = [end for _, end in named]
+    rows = [{"period": name,
              "revenue": revenue[end][0] if end in revenue else None,
              "net_income": income[end][0] if end in income else None,
              "fcf": fcf.get(end), "cash": cash.get(end), "debt": debt.get(end)}
-            for end in ends]
+            for name, end in named]
     if ends and ends[-1] in revenue:
         ttm = _trailing(gaap, _REVENUE, revenue, ends[-1])
         if ttm is not None:
