@@ -13,12 +13,12 @@ ig_poll_sec   = 2         # seconds between those checks
 [facebook]
 enabled   = true          # post to the Facebook Page
 daily_cap = 20            # the most posts in a Central day
-max_tags  = 2             # hashtags on a Facebook post, the symbol's included
+max_tags  = 3             # hashtags on a Facebook post, the symbol's and #neuralstrike included
 
 [instagram]
 enabled   = true          # post to the Instagram account
 daily_cap = 20            # the most posts in a Central day (Instagram allows 100)
-max_tags  = 5             # Instagram allows 5
+max_tags  = 5             # Instagram allows 5; #neuralstrike is one of them
 max_chars = 2200          # Instagram's caption limit
 
 [kinds]
