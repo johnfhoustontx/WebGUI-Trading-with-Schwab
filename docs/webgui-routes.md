@@ -432,7 +432,8 @@ routes on each origin.
   checks nothing about the wording: `symbol_case.check` did, before it was
   stored.
 - The pre-market or post-market move is worded once, `snapshot_tiles.ext_move`,
-  for the tile and the board's header, from the quote's `ext`. It is part of
+  for the tile and the board's header, from the quote's `ext`. In the header it sits under
+  the day change, never beside it. It is part of
   what a tick may change, so it never rebuilds a tile.
 - A tile's logo and verdict are part of what `_Tiles` rebuilds on, so a new
   one redraws the tile and a moved price still does not. A tile asks for a

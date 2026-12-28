@@ -130,3 +130,12 @@ def test_each_case_card_has_its_reason_its_date_and_a_dimmed_look():
         assert f'data-k="{side}.why"' in DOC and f'data-k="{side}.date"' in DOC
         assert f'id="{side}card"' in DOC
     assert ".cs.dim" in DOC and "classList.toggle('dim'" in DOC
+
+
+def test_the_extended_move_sits_under_the_day_change_not_beside_it():
+    """One stacked holder for the two: the price stays on its own line."""
+    found = re.search(r'<div class="chg">(.*?)</div>', DOC)
+    assert found, "no stacked holder"
+    assert re.findall(r'data-k="([\w.]+)"', found.group(1)) == [
+        "header.change", "header.ext"]
+    assert re.search(r"\.chg\{[^}]*flex-direction:column", DOC)

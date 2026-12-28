@@ -55,6 +55,7 @@ h1{margin:0;font-size:1.625rem;line-height:1.1;font-weight:600;white-space:nowra
 .px b{font-size:3.625rem;line-height:1;font-weight:600;letter-spacing:-.01em}
 .px span{font-size:1.3125rem;font-weight:600;white-space:nowrap}
 .px span.ext{font-size:1rem}.px span:empty{display:none}
+.chg{display:flex;flex-direction:column;gap:.1875rem;line-height:1.1;align-self:center}
 .rng{width:14.75rem}
 .rng .ends{display:flex;justify-content:space-between;font-size:.875rem}
 .rng .ends b{font-weight:600}
@@ -126,7 +127,7 @@ _BODY = """
 <main class="g" id="grid" hidden>
 <header class="hd card">
 <div class="who"><div class="logo" id="lg"><span id="lgt" data-k="display"></span><img id="lgi" alt="" hidden></div><div><h1 data-k="header.name"></h1><div class="sector" data-k="header.sector_line"></div></div></div>
-<div class="px sc"><b data-k="header.price"></b><span data-k="header.change" data-tone="header.tone"></span><span class="ext" data-k="header.ext" data-tone="header.ext_tone"></span></div>
+<div class="px sc"><b data-k="header.price"></b><div class="chg"><span data-k="header.change" data-tone="header.tone"></span><span class="ext" data-k="header.ext" data-tone="header.ext_tone"></span></div></div>
 <div class="rng"><div class="ends"><b data-k="header.low52"></b><span class="mu">52-week range</span><b data-k="header.high52"></b></div><div class="rail"><i id="rfill"></i><u id="rdot"></u></div></div>
 <div class="mets" data-h="metrics"></div>
 </header>
