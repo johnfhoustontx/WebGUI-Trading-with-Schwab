@@ -5266,6 +5266,44 @@ _SYMBOL_SNAPSHOT = ConfigFile(
                   "Besides the trailing twelve months.", kind="int", min=1,
                   max=10, step=1, restart=()),
         )),
+        Section("Bull and bear case", "One Claude call per symbol after the "
+                "close, on the Claude subscription. Code writes the facts and "
+                "checks the answer; a refused answer is not stored.", (
+            Field("case.enabled", "Nightly case",
+                  "Off keeps the cases already stored.", kind="bool"),
+            Field("case.at", "Run at", "Central time, trading days.",
+                  kind="time"),
+            Field("case.model", "Model", "The model tier asked, such as sonnet.",
+                  kind="text"),
+            Field("case.kinds", "Kinds given a case",
+                  "Any of stock, fund, index.", kind="phrases"),
+            Field("case.retries", "Asked again after a refused answer", "",
+                  kind="int", min=0, max=3, step=1),
+            Field("case.line_chars", "Longest line", "What one card line may "
+                  "hold.", kind="int", unit="characters", min=40, max=240, step=5),
+            Field("case.reason_chars", "Longest reason", "", kind="int",
+                  unit="characters", min=40, max=300, step=5),
+            Field("case.headlines", "Headlines given",
+                  "From the public news view, newest first.", kind="int",
+                  min=0, max=20, step=1),
+            Field("case.headline_hours", "Headline age limit", "", kind="int",
+                  unit="h", min=1, max=720, step=1),
+            Field("case.posts", "X posts given",
+                  "Posts naming the symbol, from the public accounts only.",
+                  kind="int", min=0, max=20, step=1),
+            Field("case.post_hours", "Post age limit", "", kind="int",
+                  unit="h", min=1, max=720, step=1),
+            Field("case.timeout_sec", "Longest one call may run", "",
+                  kind="int", unit="s", min=30, max=900, step=10),
+            Field("case.pause_sec", "Wait between two symbols", "", kind="int",
+                  unit="s", min=0, max=600, step=1),
+        )),
+        Section("Logos", "The company logo on a tile and a board, from "
+                "Wikimedia Commons. With none, the ticker's letters.", (
+            Field("logos.enabled", "Logos", "", kind="bool"),
+            Field("logos.px", "Stored picture size", "Its longest side.",
+                  kind="int", unit="px", min=32, max=512, step=8),
+        )),
     ),
 )
 

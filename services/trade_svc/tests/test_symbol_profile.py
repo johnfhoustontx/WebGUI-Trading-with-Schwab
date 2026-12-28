@@ -182,11 +182,25 @@ def test_publish_writes_one_view_per_symbol_and_the_tiles(tmp_path, seams):
     tiles = bus.cache_get("cache:trade:symbol_tiles").payload
     assert tiles == {"symbols": [
         {"symbol": "TSLA", "name": "Tesla", "kind": "stock",
-         "sector": "Consumer Discretionary", "industry": "Automobiles"},
+         "sector": "Consumer Discretionary", "industry": "Automobiles",
+         "verdict": None},
         {"symbol": "SPY", "name": None, "kind": "fund", "sector": None,
-         "industry": None},
+         "industry": None, "verdict": None},
         {"symbol": "NVDA", "name": None, "kind": None, "sector": None,
-         "industry": None}]}
+         "industry": None, "verdict": None}]}
+
+
+def test_a_tile_carries_a_bull_or_bear_verdict_and_never_mixed(tmp_path):
+    conn = store.init_db(tmp_path / "p.db")
+    case = {"bull": ["a", "b", "c"], "bear": ["d", "e", "f"], "reason": "r"}
+    for sym, verdict in (("TSLA", "bull"), ("NVDA", "bear"), ("AMD", "mixed")):
+        store.put_profile(conn, sym, {"kind": "stock"}, "2026-12-28")
+        store.put_case(conn, sym, "2026-12-28", {**case, "verdict": verdict}, [])
+    bus = Bus()
+    sp.publish(bus, conn, ["TSLA", "NVDA", "AMD"])
+    tiles = bus.cache_get("cache:trade:symbol_tiles").payload["symbols"]
+    assert [t["verdict"] for t in tiles] == ["bull", "bear", None]
+    assert bus.cache_get(sp.view_key("AMD")).payload["case"]["verdict"] == "mixed"
 
 
 # ── the scheduler step ──────────────────────────────────────────────────────
@@ -307,3 +321,145 @@ def test_a_symbol_whose_rows_cannot_be_stored_does_not_stop_the_others(
     assert store.financials_day(conn, "BAD") is None            # asked again tomorrow
     assert store.get(conn, "TSLA")["financials"][0]["period"] == "2025"
     assert seen == [("trade.symbol_financials", "BAD")]
+
+
+# ── the nightly case and the logos, in the background ───────────────────────
+
+class _Done:
+    def is_alive(self):
+        return False
+
+
+class _Background:
+    """Drives ``case_step`` / ``logos_step`` with the thread run inline."""
+
+    def __init__(self, monkeypatch, *, now, enabled=True):
+        self.now, self.mono, self.memo, self.bus = now, 0.0, {}, object()
+        self.case_calls, self.logo_calls = 0, 0
+        self.case_done, self.logos_held, self.case_ran = True, 5, None
+        self.inline = True
+        monkeypatch.setattr(scheduler, "_utcnow", lambda: self.now)
+        monkeypatch.setattr(scheduler, "_monotonic", lambda: self.mono)
+        monkeypatch.setattr(scheduler, "case_config", lambda: {
+            "enabled": enabled, "at": "16:30"})
+        monkeypatch.setattr(scheduler, "logos_config", lambda: {"enabled": enabled})
+        monkeypatch.setattr(scheduler, "profile_config", lambda: {
+            "enabled": True, "at": "06:50", "retry_min": 15})
+        monkeypatch.setattr(scheduler, "_case_ran", lambda: self.case_ran)
+        monkeypatch.setattr(scheduler, "_case_job", self._case)
+        monkeypatch.setattr(scheduler, "_logos_job", self._logos)
+        monkeypatch.setattr(scheduler, "_start", self._start)
+
+    def _start(self, target):
+        if self.inline:
+            target()
+            return _Done()
+        self.pending = target
+
+        class Running:
+            def is_alive(self):
+                return True
+        return Running()
+
+    def _case(self, bus):
+        assert bus is self.bus
+        self.case_calls += 1
+        if isinstance(self.case_done, Exception):
+            raise self.case_done
+        return self.case_done
+
+    def _logos(self, bus):
+        self.logo_calls += 1
+        return self.logos_held
+
+    def case(self):
+        async def go():
+            await scheduler.case_step(asyncio.get_running_loop(), self.bus, self.memo)
+        asyncio.run(go())
+
+    def logos(self):
+        async def go():
+            await scheduler.logos_step(asyncio.get_running_loop(), self.bus, self.memo)
+        asyncio.run(go())
+
+
+def test_the_case_runs_once_a_trading_day_after_its_time(monkeypatch):
+    b = _Background(monkeypatch, now=ct("2026-12-07 16:29"))
+    b.case()
+    assert b.case_calls == 0
+    b.now = ct("2026-12-07 16:30")
+    b.case(), b.case(), b.case()
+    assert b.case_calls == 1 and b.memo["ran"] == "2026-12-07"
+    b.now = ct("2026-12-12 17:00")                           # Saturday
+    b.case()
+    b.now = ct("2026-11-26 17:00")                           # Thanksgiving
+    b.case()
+    assert b.case_calls == 1
+
+
+def test_a_case_pass_the_store_says_ran_today_is_not_run_again(monkeypatch):
+    b = _Background(monkeypatch, now=ct("2026-12-07 18:00"))
+    b.case_ran = "2026-12-07"
+    b.case()
+    assert b.case_calls == 0 and b.memo["ran"] == "2026-12-07"
+
+
+def test_the_case_is_not_started_twice_while_it_is_still_running(monkeypatch):
+    b = _Background(monkeypatch, now=ct("2026-12-07 16:30"))
+    b.inline = False
+    b.case(), b.case(), b.case()
+    assert b.case_calls == 0 and hasattr(b, "pending")
+    assert "ran" not in b.memo
+
+
+def test_a_case_pass_left_open_is_tried_again_after_retry_min(monkeypatch):
+    b = _Background(monkeypatch, now=ct("2026-12-07 16:30"))
+    b.case_done = False                                      # Claude was down
+    b.case()
+    b.mono = 14 * 60
+    b.case()
+    assert b.case_calls == 1
+    b.mono = 15 * 60
+    b.case()
+    assert b.case_calls == 2 and "ran" not in b.memo
+
+
+def test_a_case_job_that_raises_never_escapes_and_is_retried(monkeypatch):
+    b = _Background(monkeypatch, now=ct("2026-12-07 16:30"))
+    b.case_done = RuntimeError("boom")
+    b.case()
+    b.mono = 15 * 60
+    b.case()
+    assert b.case_calls == 2
+
+
+def test_a_switched_off_case_never_runs(monkeypatch):
+    b = _Background(monkeypatch, now=ct("2026-12-07 17:00"), enabled=False)
+    b.case()
+    assert b.case_calls == 0
+
+
+def test_logos_are_put_on_the_bus_at_start_and_once_a_day(monkeypatch):
+    b = _Background(monkeypatch, now=ct("2026-12-12 03:00"))  # any day, any hour
+    b.logos(), b.logos()
+    assert b.logo_calls == 1 and b.memo["day"] == "2026-12-12"
+    b.now = ct("2026-12-13 00:01")
+    b.logos()
+    assert b.logo_calls == 2
+
+
+def test_logos_wait_for_the_held_set(monkeypatch):
+    b = _Background(monkeypatch, now=ct("2026-12-12 03:00"))
+    b.logos_held = 0                                         # no matrix yet
+    b.logos()
+    assert "day" not in b.memo
+    b.mono = 60
+    b.logos_held = 4
+    b.logos()
+    assert b.logo_calls == 2 and b.memo["day"] == "2026-12-12"
+
+
+def test_switched_off_logos_never_run(monkeypatch):
+    b = _Background(monkeypatch, now=ct("2026-12-12 03:00"), enabled=False)
+    b.logos()
+    assert b.logo_calls == 0

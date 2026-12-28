@@ -94,3 +94,42 @@ def test_tiles_are_stocks_only_by_default_and_a_bad_list_reads_as_the_default(mo
         assert cfg.config()["tiles"]["kinds"] == ["stock"]
     monkeypatch.setattr(cfg, "load", lambda: {"tiles": {"kinds": ["Fund", "stock", "fund"]}})
     assert cfg.config()["tiles"]["kinds"] == ["fund", "stock"]
+
+
+# ── the nightly case and the logos ──────────────────────────────────────────
+
+def test_the_case_and_logo_defaults(monkeypatch):
+    monkeypatch.setattr(cfg, "load", lambda: {})
+    c = cfg.config()
+    assert c["case"] == {"enabled": True, "at": "16:30", "model": "sonnet",
+                         "kinds": ["stock", "fund", "index"], "retries": 1,
+                         "line_chars": 110, "reason_chars": 140,
+                         "headlines": 6, "headline_hours": 72, "posts": 4,
+                         "post_hours": 48, "timeout_sec": 240, "pause_sec": 2}
+    assert c["logos"] == {"enabled": True, "px": 96}
+
+
+def test_a_bad_case_value_reads_as_its_default(monkeypatch):
+    monkeypatch.setattr(cfg, "load", lambda: {
+        "case": {"enabled": "yes", "at": "25:00", "model": "", "kinds": ["bond"],
+                 "retries": 9, "line_chars": 5, "headlines": True},
+        "logos": {"enabled": 1, "px": 4000}})
+    c = cfg.config()
+    assert c["case"]["enabled"] is True and c["case"]["at"] == "16:30"
+    assert c["case"]["model"] == "sonnet"
+    assert c["case"]["kinds"] == ["stock", "fund", "index"]
+    assert c["case"]["retries"] == 1 and c["case"]["line_chars"] == 110
+    assert c["case"]["headlines"] == 6
+    assert c["logos"] == {"enabled": True, "px": 96}
+
+
+def test_case_values_that_are_set_are_read(monkeypatch):
+    monkeypatch.setattr(cfg, "load", lambda: {
+        "case": {"enabled": False, "at": "17:15", "model": "haiku",
+                 "kinds": ["stock"], "retries": 0, "pause_sec": 0},
+        "logos": {"enabled": False, "px": 64}})
+    c = cfg.config()
+    assert c["case"]["enabled"] is False and c["case"]["at"] == "17:15"
+    assert c["case"]["model"] == "haiku" and c["case"]["kinds"] == ["stock"]
+    assert c["case"]["retries"] == 0 and c["case"]["pause_sec"] == 0
+    assert c["logos"] == {"enabled": False, "px": 64}

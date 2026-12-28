@@ -25,11 +25,12 @@ is logged and retried after ``[calendar.dividends] retry_min`` minutes
 import asyncio
 import datetime as dt
 import logging
+import threading
 import time
 from zoneinfo import ZoneInfo
 
 from repo_paths import SWING_MODEL_TOML
-from services import _heartbeat
+from services import _degrade, _heartbeat
 from shared import market_calendar as mc
 from shared.config_toml import toml_loader
 
@@ -383,6 +384,156 @@ async def profile_step(ev, bus, memo) -> None:
         _log.exception("symbol snapshot refresh failed")
 
 
+# ── the nightly case and the logos (background threads) ─────────────────────
+# One Claude call per held symbol takes the better part of an hour, and a first
+# logo lookup several minutes. Neither may hold the loop, so each runs on a
+# thread of its own and the step only starts it and reads how it ended.
+
+def case_config() -> dict:
+    """``[case]`` of ``config/symbol_snapshot.toml``."""
+    from shared import symbol_snapshot_config
+    return symbol_snapshot_config.config()["case"]
+
+
+def logos_config() -> dict:
+    from shared import symbol_snapshot_config
+    return symbol_snapshot_config.config()["logos"]
+
+
+def _start(target):
+    thread = threading.Thread(target=target, daemon=True,
+                              name="symbol-snapshot-background")
+    thread.start()
+    return thread
+
+
+def _case_ran():
+    """The CT day the case pass last completed, or None."""
+    from services.trade_svc import symbol_profile_store as store
+    conn = store.init_db()
+    try:
+        return store.last_case_day(conn)
+    finally:
+        store.close_db(conn)
+
+
+def _case_job(bus) -> bool:
+    """Tonight's cases. True when the pass completed (Claude was reachable)."""
+    from services.trade_svc import (symbol_case, symbol_profile,
+                                    symbol_profile_store as store)
+    conn = store.init_db()
+    try:
+        today = _local(_utcnow()).date().isoformat()
+        n = symbol_case.run(bus, conn, symbol_profile.held_symbols(bus),
+                            today=today)
+        _log.info("symbol snapshot: %s cases stored", n)
+        return store.last_case_day(conn) == today
+    finally:
+        store.close_db(conn)
+
+
+def _logos_job(bus) -> int:
+    """Put the logos on the bus; how many symbols were held (0: no matrix)."""
+    from services.trade_svc import (symbol_logos, symbol_profile,
+                                    symbol_profile_store as store)
+    conn = store.init_db()
+    try:
+        symbols = symbol_profile.held_symbols(bus)
+        if symbols:
+            _log.info("symbol snapshot: %s logos on the bus",
+                      symbol_logos.refresh(bus, conn, symbols))
+        return len(symbols)
+    finally:
+        store.close_db(conn)
+
+
+def _background(memo, job, bus) -> None:
+    """Run ``job`` on its own thread; its result (or ``None`` after a raise)
+    is left in ``memo["result"]`` for the step's next pass."""
+    def target():
+        try:
+            memo["result"] = job(bus)
+        except Exception:  # a thread's own failure must never go unseen
+            _degrade.degraded("trade.symbol_snapshot_background")
+            memo["result"] = None
+    memo.pop("result", None)
+    memo["thread"] = _start(target)
+
+
+def _settled(memo):
+    """``(finished, result)`` of the last started thread, taken once."""
+    thread = memo.get("thread")
+    if thread is None or thread.is_alive():
+        return False, None
+    memo["thread"] = None
+    return True, memo.pop("result", None)
+
+
+async def case_step(ev, bus, memo) -> None:
+    """Start tonight's case pass when it is due: a trading day, at or after
+    ``[case] at``, not yet completed today, and not already running. A pass
+    that left the day open (Claude could not be reached) is tried again after
+    ``[refresh] retry_min``. Never raises."""
+    try:
+        thread = memo.get("thread")
+        if thread is not None and thread.is_alive():
+            return
+        cfg = case_config()
+        now = _utcnow()
+        today = _local(now).date().isoformat()
+        finished, done = _settled(memo)
+        if finished:
+            if done:
+                memo.update(ran=today, failed_at=None)
+            else:
+                memo["failed_at"] = _monotonic()
+        if not dividends_due(now, memo.get("ran"),
+                             {"enabled": cfg["enabled"], "refresh_at": cfg["at"]}):
+            return
+        failed_at = memo.get("failed_at")
+        if (failed_at is not None
+                and _monotonic() - failed_at < profile_config()["retry_min"] * 60):
+            return
+        if await ev.run_in_executor(None, _case_ran) == today:
+            memo["ran"] = today
+            return
+        _background(memo, _case_job, bus)
+        finished, done = _settled(memo)       # a job that already ended
+        if finished:
+            if done:
+                memo.update(ran=today, failed_at=None)
+            else:
+                memo["failed_at"] = _monotonic()
+    except asyncio.CancelledError:
+        raise
+    except Exception:  # never let the case kill the scheduler
+        memo["failed_at"] = _monotonic()
+        _log.exception("symbol snapshot case step failed")
+
+
+async def logos_step(ev, bus, memo) -> None:
+    """Put the logos on the bus once after a start and once each day after
+    that (a restart or a restore leaves Redis empty). Never raises."""
+    try:
+        thread = memo.get("thread")
+        if thread is not None and thread.is_alive():
+            return
+        today = _local(_utcnow()).date().isoformat()
+        finished, held = _settled(memo)
+        if finished and held:
+            memo["day"] = today
+        if not logos_config()["enabled"] or memo.get("day") == today:
+            return
+        _background(memo, _logos_job, bus)
+        finished, held = _settled(memo)
+        if finished and held:
+            memo["day"] = today
+    except asyncio.CancelledError:
+        raise
+    except Exception:  # never let a logo kill the scheduler
+        _log.exception("symbol snapshot logos step failed")
+
+
 async def loop(bus) -> None:
     ev = asyncio.get_running_loop()
     failed_at = None
@@ -392,11 +543,15 @@ async def loop(bus) -> None:
     earnings_memo = {}
     board_memo = {}
     profile_memo = {}
+    case_memo = {}
+    logos_memo = {}
     while True:
         _heartbeat.tick()
         await earnings_step(ev, earnings_memo)
         await board_step(ev, bus, board_memo)
         await profile_step(ev, bus, profile_memo)
+        await logos_step(ev, bus, logos_memo)
+        await case_step(ev, bus, case_memo)
         try:
             cfg = dividends_config()
             retry_s = retry_after_fail_s(cfg)

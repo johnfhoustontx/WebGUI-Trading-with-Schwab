@@ -38,3 +38,29 @@ signals_shown = 3
 alerts_shown = 3
 # Fiscal years of revenue drawn, besides the trailing twelve months.
 revenue_years = 5
+
+[case]
+# The bull and bear case: one Claude call per symbol, after the close on
+# trading days, on the Claude subscription (never the paid API). Code writes
+# the facts and checks the answer; an answer that fails is not stored and the
+# board keeps the last good case with its date.
+enabled = true
+at = "16:30"                  # Central time
+model = "sonnet"              # the model tier asked
+# Which kinds of held symbol get a case: any of "stock", "fund", "index".
+kinds = ["stock", "fund", "index"]
+retries = 1                   # asked again this many times after a refused answer
+line_chars = 110              # the longest line a card takes
+reason_chars = 140            # the longest one-line reason
+headlines = 6                 # public news headlines given, newest first
+headline_hours = 72           # how old a headline may be
+posts = 4                     # public X posts naming the symbol given
+post_hours = 48               # how old a post may be
+timeout_sec = 240             # the longest one call may run
+pause_sec = 2                 # the wait between two symbols' calls
+
+[logos]
+# The company logo on a tile and in a board's top bar, from Wikimedia Commons
+# (public domain files only). With no logo the ticker's letters are shown.
+enabled = true
+px = 96                       # the stored picture's longest side

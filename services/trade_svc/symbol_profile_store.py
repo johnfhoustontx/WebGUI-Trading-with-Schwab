@@ -45,6 +45,13 @@ CREATE TABLE IF NOT EXISTS performance (
     pct    REAL,
     PRIMARY KEY (symbol, days)
 );
+CREATE TABLE IF NOT EXISTS cases (
+    symbol TEXT NOT NULL,
+    day    TEXT NOT NULL,
+    body   TEXT NOT NULL,
+    facts  TEXT NOT NULL,
+    PRIMARY KEY (symbol, day)
+);
 CREATE TABLE IF NOT EXISTS meta (
     key   TEXT PRIMARY KEY,
     value TEXT
@@ -52,6 +59,8 @@ CREATE TABLE IF NOT EXISTS meta (
 """
 
 _LAST_RUN_KEY = "last_run_day"
+_LAST_CASE_KEY = "last_case_day"
+CASE_FIELDS = ("bull", "bear", "verdict", "reason")
 
 
 def init_db(db_path=None):
@@ -121,13 +130,59 @@ def get(conn, symbol):
         "SELECT days, pct FROM performance WHERE symbol = ? ORDER BY days",
         (symbol,))]
     fin_day = financials_day(conn, symbol)
-    if prof is None and not fin and not perf and fin_day is None:
+    latest = case(conn, symbol)
+    if (prof is None and not fin and not perf and fin_day is None
+            and latest is None):
         return None
     return {"symbol": symbol,
             "profile": json.loads(prof["fields"]) if prof else {},
             "profile_day": prof["day"] if prof else None,
             "financials": fin, "financials_day": fin_day,
-            "performance": perf}
+            "performance": perf, "case": latest}
+
+
+# ── the nightly case ────────────────────────────────────────────────────────
+
+def put_case(conn, symbol, day, body, facts):
+    """Keep ``symbol``'s case of ``day`` with the fact sentences it was built
+    from. A day's case replaces that day's; earlier days stay."""
+    kept = {f: body.get(f) for f in CASE_FIELDS}
+    with conn:
+        conn.execute("INSERT OR REPLACE INTO cases (symbol, day, body, facts) "
+                     "VALUES (?, ?, ?, ?)",
+                     (symbol, day, json.dumps(kept), json.dumps(list(facts))))
+
+
+def case(conn, symbol):
+    """The newest case: its day, lines, verdict and reason. Never the facts,
+    which are kept for a later review and not shown."""
+    row = conn.execute("SELECT day, body FROM cases WHERE symbol = ? "
+                       "ORDER BY day DESC LIMIT 1", (symbol,)).fetchone()
+    return {"day": row["day"], **json.loads(row["body"])} if row else None
+
+
+def case_day(conn, symbol):
+    row = conn.execute("SELECT MAX(day) AS day FROM cases WHERE symbol = ?",
+                       (symbol,)).fetchone()
+    return row["day"] if row else None
+
+
+def case_facts(conn, symbol, day):
+    row = conn.execute("SELECT facts FROM cases WHERE symbol = ? AND day = ?",
+                       (symbol, day)).fetchone()
+    return json.loads(row["facts"]) if row else None
+
+
+def set_last_case_day(conn, day):
+    with conn:
+        conn.execute("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)",
+                     (_LAST_CASE_KEY, day))
+
+
+def last_case_day(conn):
+    row = conn.execute("SELECT value FROM meta WHERE key = ?",
+                       (_LAST_CASE_KEY,)).fetchone()
+    return row["value"] if row else None
 
 
 def set_last_run_day(conn, day):

@@ -19,6 +19,12 @@ DEFAULTS = {
     "performance": {"periods_days": [21, 63, 126, 252]},
     "board": {"poll_sec": 3, "signals_shown": 3, "alerts_shown": 3,
               "revenue_years": 5},
+    "case": {"enabled": True, "at": "16:30", "model": "sonnet",
+             "kinds": ["stock", "fund", "index"], "retries": 1,
+             "line_chars": 110, "reason_chars": 140, "headlines": 6,
+             "headline_hours": 72, "posts": 4, "post_hours": 48,
+             "timeout_sec": 240, "pause_sec": 2},
+    "logos": {"enabled": True, "px": 96},
 }
 
 # (section, key) -> (minimum, maximum) for every whole-number setting.
@@ -29,6 +35,16 @@ _INT_RANGES = {
     ("board", "signals_shown"): (0, 6),
     ("board", "alerts_shown"): (0, 6),
     ("board", "revenue_years"): (1, 10),
+    ("case", "retries"): (0, 3),
+    ("case", "line_chars"): (40, 240),
+    ("case", "reason_chars"): (40, 300),
+    ("case", "headlines"): (0, 20),
+    ("case", "headline_hours"): (1, 720),
+    ("case", "posts"): (0, 20),
+    ("case", "post_hours"): (1, 720),
+    ("case", "timeout_sec"): (30, 900),
+    ("case", "pause_sec"): (0, 600),
+    ("logos", "px"): (32, 512),
 }
 
 load, reset_config = toml_loader(SYMBOL_SNAPSHOT_TOML, DEFAULTS,
@@ -47,6 +63,15 @@ def _int(raw, section, key):
     if isinstance(value, bool) or not isinstance(value, int) or not lo <= value <= hi:
         return default
     return value
+
+
+def _bool(raw, section, key):
+    value = _table(raw, section).get(key, DEFAULTS[section][key])
+    return value if isinstance(value, bool) else DEFAULTS[section][key]
+
+
+def _word(value, default):
+    return value.strip() if isinstance(value, str) and value.strip() else default
 
 
 def _hhmm(value, default):
@@ -102,8 +127,13 @@ def config() -> dict:
     out = {section: {} for section in DEFAULTS}
     for (section, key) in _INT_RANGES:
         out[section][key] = _int(raw, section, key)
-    enabled = _table(raw, "refresh").get("enabled", True)
-    out["refresh"]["enabled"] = enabled if isinstance(enabled, bool) else True
+    for section in ("refresh", "case", "logos"):
+        out[section]["enabled"] = _bool(raw, section, "enabled")
+    case = _table(raw, "case")
+    out["case"]["at"] = _hhmm(case.get("at"), DEFAULTS["case"]["at"])
+    out["case"]["model"] = _word(case.get("model"), DEFAULTS["case"]["model"])
+    out["case"]["kinds"] = _kinds(case.get("kinds", DEFAULTS["case"]["kinds"]),
+                                  DEFAULTS["case"]["kinds"])
     out["refresh"]["at"] = _hhmm(_table(raw, "refresh").get("at"),
                                  DEFAULTS["refresh"]["at"])
     out["tiles"]["kinds"] = _kinds(

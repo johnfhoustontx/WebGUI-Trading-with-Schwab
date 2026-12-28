@@ -228,17 +228,29 @@ def _refresh_financials(conn, symbol, today, conf):
 
 # ── publish ─────────────────────────────────────────────────────────────────
 
+_TILE_VERDICTS = ("bull", "bear")     # Mixed, or no case, marks no tile
+
+
+def publish_symbol(bus, conn, symbol):
+    """Write one symbol's stored figures (its newest case among them) and
+    return what was read, or ``None`` when nothing is stored."""
+    got = store.get(conn, symbol)
+    if got is not None:
+        bus.cache_set(view_key(symbol), got, skip_unchanged=True)
+    return got
+
+
 def publish(bus, conn, symbols) -> None:
     """Write each stored symbol's figures and the tile list. Neither view
     carries a timestamp, so an unchanged store bumps no version."""
     tiles = []
     for symbol in symbols:
-        got = store.get(conn, symbol)
+        got = publish_symbol(bus, conn, symbol)
         profile = (got or {}).get("profile") or {}
-        if got is not None:
-            bus.cache_set(view_key(symbol), got, skip_unchanged=True)
+        verdict = ((got or {}).get("case") or {}).get("verdict")
         tiles.append({"symbol": symbol, "name": profile.get("name"),
                       "kind": profile.get("kind"),
                       "sector": profile.get("sector"),
-                      "industry": profile.get("industry")})
+                      "industry": profile.get("industry"),
+                      "verdict": verdict if verdict in _TILE_VERDICTS else None})
     bus.cache_set(f"cache:{TILES_VIEW}", {"symbols": tiles}, skip_unchanged=True)
