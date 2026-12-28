@@ -544,11 +544,12 @@ def render():
     from pages import ui_kit as kit
     from pages.ui_guard import guard, guard_async
 
-    from .handoff import GAMMA_ROUTE, send_to_gamma
+    from .handoff import GAMMA_ROUTE, send_to_gamma, take_pending_symbol
     from .replay_hold import ReplayHold
 
     linked = _shell.can_navigate(GAMMA_ROUTE)
-    picks = _picks.start(app_settings.get(HIDDEN_KINDS_KEY))
+    picks = _picks.start(app_settings.get(HIDDEN_KINDS_KEY),
+                         symbol=take_pending_symbol("/options/flow"))
     hold = ReplayHold()
     views = (VIEW, SIDES_VIEW, FOLLOWUP_VIEW)
     state = {"vers": {}, "data": dict.fromkeys(views), "known": _picks.Known(),

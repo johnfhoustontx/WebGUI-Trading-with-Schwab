@@ -259,8 +259,10 @@ about that one name**: the company's figures beside the live options read.
 **Not covered** means the symbol is not one the app holds; pick a tile.
 
 **Back to tiles** returns to the grid. The links beside it open the pages that
-own what the board summarizes: Dealer Positioning (on this symbol), Option
-Signals, Flow Alerts and Headlines. Nothing on this page places a trade.
+own what the board summarizes, each **already on this symbol**: Dealer
+Positioning, Option Signals (its tables narrowed to the symbol, with *Show every
+symbol* to widen them again), Flow Alerts (the symbol picked, when it has alerts
+today) and Headlines (the ticker filter set). Nothing on this page places a trade.
 """,
     "/options/scanner": """
 **Option Signals — the simple version**

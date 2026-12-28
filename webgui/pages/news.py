@@ -886,7 +886,11 @@ def render(public=False):
                     "Refresh", kind="secondary", icon="refresh", on_click=_refresh,
                     tooltip="Poll every news feed and re-check the calendar now "
                             "instead of waiting for the next scheduled check.")
-        board = build_board(linked=linked, watchlist=watchlist)
+        # A symbol handed over by the Symbol board's Headlines link seeds the
+        # ticker filter (one-shot; the filter box shows it and clears it).
+        from pages.options import handoff as _handoff
+        board = build_board(linked=linked, watchlist=watchlist,
+                            symbol=_handoff.take_pending_symbol("/news") or "")
 
     def _take(payload):
         board.take(payload)

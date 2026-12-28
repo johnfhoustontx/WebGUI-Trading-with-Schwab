@@ -171,6 +171,34 @@ def take_pending_gamma():
 
 GAMMA_ROUTE = "/options/gamma"
 
+# ── a symbol for a page that can focus on one ───────────────────────────────
+# The Symbol board's links: Option Signals, Flow Alerts and Headlines open ON
+# the board's symbol. One-shot, keyed by the page's route, and the owner's app
+# only: this stash is one value for the whole process, which is one reader
+# there and every visitor on the public origin (where the board has no links).
+_pending_symbol = {}
+
+
+def set_pending_symbol(route, symbol):
+    if _shell.is_public():
+        return
+    _pending_symbol[route] = symbol
+
+
+def take_pending_symbol(route):
+    """Return and clear the symbol handed to ``route`` (one-shot), cleaned by
+    the shared allow-list; ``None`` when there is none or it is not a ticker."""
+    from shared.symbols import clean_symbol
+    return clean_symbol(_pending_symbol.pop(route, None))
+
+
+def send_symbol_to(route, symbol):
+    """Stash ``symbol`` for ``route`` and open it (same browser tab)."""
+    if not _shell.can_navigate(route):
+        return                      # nowhere to send it, and nothing stashed
+    set_pending_symbol(route, symbol)
+    _shell.navigate_to(route)
+
 
 def send_to_gamma(symbol):
     """Stash a symbol and open Dealer Positioning on it (same browser tab).

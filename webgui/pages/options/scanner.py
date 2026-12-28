@@ -56,6 +56,7 @@ import page_help as _page_help
 from nicegui import run, ui
 
 from pages.ui_guard import guard, guard_async
+from shared.symbols import display_symbol
 
 from . import detail, funnel_view, handoff
 from . import persistence as _persistence
@@ -936,6 +937,21 @@ def funnel_symbols(payload):
     return sorted(str(s) for s in symbols)
 
 
+SHOW_ALL = "Show every symbol"
+
+
+def only_symbol(rows, symbol):
+    """``rows`` for ``symbol`` alone; the SAME list when there is no symbol (the
+    rows are shared between tabs: never a copy that could be written to)."""
+    if not symbol:
+        return rows
+    return [r for r in rows if r.get("symbol") == symbol]
+
+
+def only_symbol_label(symbol) -> str:
+    return f"Showing {display_symbol(symbol)} only"
+
+
 def funnel_seed(payload_symbols, current=None):
     """Which symbol to show: the reader's own while the new payload still
     carries it, else the first. PURE; ``None`` when there is nothing to show."""
@@ -1117,6 +1133,16 @@ def render():
                 # page never checks.
                 kit.tip(_ONLY_CLEAR_TIP_PUBLIC if _public else _ONLY_CLEAR_TIP
                         ).props("delay=350")
+        # A symbol handed over by the Symbol board's link narrows the tables to
+        # it. A filter the reader did not set is SAID, with its way out beside it.
+        only = {"symbol": None if _public
+                else handoff.take_pending_symbol("/options/scanner")}
+        with ui.row().classes("w-full items-center gap-3") as only_box:
+            ui.label(only_symbol_label(only["symbol"]) if only["symbol"] else ""
+                     ).classes(f"text-sm font-semibold {LABEL}")
+            kit.button(SHOW_ALL, kind="quiet", icon="close",
+                       on_click=guard(lambda *_: _show_every_symbol()))
+        only_box.set_visibility(bool(only["symbol"]))
         # Only when something is off: the day-union note (stale date / day cap).
         # Named for the BOX, not ``day_note`` - that is the module's function.
         day_note_box = ui.row().classes("w-full")
@@ -1349,8 +1375,9 @@ def render():
         filtering = bool(clear_toggle.value)
         full_by, shown_by = {}, {}
         for key, table in tables.items():
-            full = painted[key]
-            shown = only_clear(painted[key]) if filtering else full
+            full = only_symbol(painted[key], only["symbol"])
+            shown = (only_symbol(only_clear(painted[key]), only["symbol"])
+                     if filtering else full)
             if key in groups_on:
                 # The family checkboxes narrow BOTH, so the tab count and the
                 # empty-state line below speak about the families on show.
@@ -1383,6 +1410,11 @@ def render():
                 box.set_visibility(chip is not None)
                 if chip is not None and box.text != chip["text"]:
                     box.text = chip["text"]
+
+    def _show_every_symbol():
+        only["symbol"] = None
+        only_box.set_visibility(False)
+        _paint_tables()             # the stored rows again; no bus read
 
     @guard
     def _on_clear_toggle(_event):
@@ -1472,6 +1504,8 @@ def render():
         with ui.element("div") as funnel_sel_box:
             funnel_sel = kit.select_field("Symbol", [], width="w-56", with_input=True)
         funnel_status = ui.label(FUNNEL_LOADING).classes(f"text-sm {MUTED}")
+        # The "why" cards open on the handed symbol too, once.
+        funnel_first = {"symbol": only["symbol"]} if only["symbol"] else {}
         funnel_box = ui.column().classes("w-full gap-3")
 
     def _paint_funnel_cards():
@@ -1503,7 +1537,8 @@ def render():
         funnel_state["scan_ts"] = (live or {}).get("timestamp")
         symbols = funnel_symbols(funnel_state["payload"])
         funnel_sel.set_options(kit.symbol_choices(symbols),
-                               value=funnel_seed(symbols, funnel_sel.value))
+                               value=funnel_seed(symbols, funnel_sel.value
+                                                 or funnel_first.pop("symbol", None)))
         funnel_sel_box.set_visibility(bool(symbols))
         funnel_chips_box.clear()
         with funnel_chips_box:

@@ -366,7 +366,10 @@ Pinned beside the Desk in the caption-less leading rail block. Design + plan:
   Three `watch_view`s at `[board] poll_sec` repaint it, and only when the rows
   changed;
 - `?symbol=TSLA` → a Back to tiles button, the owner's links row
-  (`symbol.board_links`, empty on the public process) and an `<iframe>` whose
+  (`symbol.board_links`, empty on the public process; each link hands the
+  symbol on, one-shot: `handoff.send_to_gamma`, and `handoff.send_symbol_to`
+  for Option Signals, Flow Alerts and Headlines, which each
+  `take_pending_symbol` in `render`) and an `<iframe>` whose
   source is `symbol.board_src` (`/symbol/board` or `/ticker/board`, through
   `shell.route_for`);
 - a string `clean_symbol` refuses, or a clean ticker outside a known held set →

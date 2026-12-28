@@ -438,7 +438,8 @@ def _open(route, symbol):
     if route == "/options/gamma":
         # Dealer Positioning opens on the symbol the board is showing.
         return lambda *_: _handoff.send_to_gamma(symbol)
-    return lambda *_: _shell.navigate_to(route)
+    # Every other link opens its page on the same symbol too.
+    return lambda *_: _handoff.send_symbol_to(route, symbol)
 
 
 def _read_tiles():

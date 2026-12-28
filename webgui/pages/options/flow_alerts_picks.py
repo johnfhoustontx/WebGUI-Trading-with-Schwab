@@ -38,11 +38,14 @@ class Known:
     ids: dict = field(default_factory=dict)     # alert id -> symbol
 
 
-def start(saved=None):
-    """A page's opening picks. Only the hidden types are remembered."""
+def start(saved=None, symbol=None):
+    """A page's opening picks. Only the hidden types are remembered. ``symbol``
+    is one handed over by another page (the Symbol board's link): it becomes
+    the pick the first time today's alerts hold it, and is then forgotten."""
     return {"view": "symbol", "side": "all", "order": "count", "sort": ("time", True),
             "saved": tuple(t for k in _m.hidden_kinds(saved) for t in _m.KINDS[k]),
             "symbol": None,     # the reader's own pick
+            "handed": symbol,   # another page's, until the alerts are read
             "shown": None,      # what the side list last showed, so it does not hop
             "cell": None,       # (symbol, column key)
             "open": None,       # an alert id; None is the symbol's biggest
@@ -112,6 +115,12 @@ def settle(picks, alerts, columns):
     kept = _m.keep(alerts, picks["side"], _m.hidden_kinds(picks["saved"]))
     known = Known(frozenset(a.symbol for a in kept), frozenset(c.key for c in columns),
                   {a.id: a.symbol for a in kept})
+    if picks.get("handed") and known.symbols:
+        # Used once, on the first paint that has alerts: the page's very first
+        # paint has read nothing, and a pick is dropped when nothing holds it.
+        handed, picks["handed"] = picks["handed"], None
+        if handed in known.symbols:
+            picks["symbol"] = handed
     if picks["symbol"] not in known.symbols:
         picks["symbol"] = None
     picks["shown"] = _m.chosen(_m.grid(kept, columns, picks["order"]),

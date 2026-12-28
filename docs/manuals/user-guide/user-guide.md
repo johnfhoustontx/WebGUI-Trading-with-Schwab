@@ -1022,7 +1022,11 @@ update on their own every few seconds, on the Macro Board's cadence. An index is
 shown without the `$` Schwab gives it (`SPX`).
 
 **How to use it:** click a tile. Its board opens in place of the grid. **Back to
-tiles** returns to the grid.
+tiles** returns to the grid. In the app, the links beside it open Dealer
+Positioning, Option Signals, Flow Alerts and Headlines already on that symbol:
+Option Signals shows *Showing TSLA only* with **Show every symbol** beside it,
+Flow Alerts picks the symbol if it has alerts today, and Headlines sets its
+ticker filter.
 
 **The board** is one 16:9 screen, a point-in-time picture that keeps its live
 figures current while it is open:
