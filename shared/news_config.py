@@ -78,7 +78,9 @@ DEFAULTS = {
     # How many headlines the Desk's Headlines panel draws (webgui, read at import).
     # ``dealer_symbols``: the Dealer Positioning panel's rows, in order. A future
     # (/ES, /NQ) draws a row only while the matrix carries one.
+    # ``board_rows``: how many names the Desk's Opportunity Board draws.
     "desk": {"headlines": 9,
+             "board_rows": 9,
              "dealer_symbols": ["$SPX", "SPY", "/ES", "$NDX", "QQQ", "/NQ"]},
     # One feed repeating one title within this many hours is ONE story (the
     # same WSJ piece under two Google redirect URLs). 0 = off. See store.py.
@@ -424,13 +426,27 @@ def desk_headlines(cfg=None) -> int:
     ``cfg`` is a loaded mapping (``load()`` when omitted). Anything that is not
     a real int from 1 to ``DESK_HEADLINES_MAX`` - a bool, a float, a string, 0,
     a missing table - is the built-in default, silently."""
-    default = DEFAULTS["desk"]["headlines"]
+    return _desk_count("headlines", DESK_HEADLINES_MAX, cfg)
+
+
+def _desk_count(key, most, cfg):
+    default = DEFAULTS["desk"][key]
     cfg = load() if cfg is None else cfg
     table = cfg.get("desk") if isinstance(cfg, dict) else None
-    value = table.get("headlines", default) if isinstance(table, dict) else default
+    value = table.get(key, default) if isinstance(table, dict) else default
     if isinstance(value, bool) or not isinstance(value, int):
         return default
-    return value if 1 <= value <= DESK_HEADLINES_MAX else default
+    return value if 1 <= value <= most else default
+
+
+DESK_BOARD_ROWS_MAX = 30
+
+
+def desk_board_rows(cfg=None) -> int:
+    """``[desk] board_rows``: how many names the Desk's Opportunity Board
+    draws, hottest first. The same rule as ``desk_headlines``: anything that
+    is not a real int from 1 to ``DESK_BOARD_ROWS_MAX`` is the default."""
+    return _desk_count("board_rows", DESK_BOARD_ROWS_MAX, cfg)
 
 
 def desk_dealer_symbols(cfg=None) -> tuple:

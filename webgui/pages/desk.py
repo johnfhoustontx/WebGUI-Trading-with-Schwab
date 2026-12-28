@@ -250,30 +250,16 @@ _ACCEL_PHRASE = {"hot": "hot", "cool": "cooling"}
 # read), because all three have to move together — the subtitle is built from it
 # and the tests assert against it.
 #
-# Six, not five. The rows became ONE line each (see ``_board_row``), which took a
-# row from 71px to 50px measured, and the panel had room for one more.
+# It is config (``config/news.toml [desk] board_rows``), read at import like
+# the Headlines count beside it.
 #
-# This panel is sized to the one it shares a grid row with. Its neighbour is
-# Dealer Positioning, which is ``len(DESK_SYMBOLS)`` rows (four with the futures off) — deterministic
-# — so the two genuinely can be squared off. Re-measured live at 1920px, on the
-# reference-scale type ladder (the panel chrome is common to both, so only the
-# head and the rows are counted):
-#
-#   dealer   24px column head + 4 x 62.5px rows = 274px of content
-#   board    24px column head + N x 44px rows
-#
-#   N = 5 -> 244px (30px SHORT of the dealer, and no extra rows at all)
-#   N = 6 -> 288px (14px OVER)
-#
-# `items-stretch` makes the two cards the same height either way, so this only
-# decides which panel carries the void — and six puts the smaller void in the
-# better place twice over. It is a third of a row, less than the panel's own
-# 16px bottom padding; and the dealer panel grows by a ~19px "walls withheld"
-# line whenever the GEX feed goes stale, which is most of the day, so six sits
-# BETWEEN the dealer's two heights rather than above both. ⚠ The 14px survived
-# the whole ladder being rescaled 0.8x — both panels shrank together — but that
-# is luck, not invariance: re-measure it, do not re-derive it.
-BOARD_ROWS_N = 6
+# This panel is sized to the one it shares a grid row with, Dealer Positioning,
+# which is ``len(DESK_SYMBOLS)`` rows. `items-stretch` makes the two cards the
+# same height either way, so the count only decides how much of the board's
+# card is empty. Measured 2026-12-28 at 1900px: a dealer row is 68px and a
+# board row 44px, so six dealer rows (408px) hold nine board rows (396px) and
+# four hold six. ⚠ Re-measure it, do not re-derive it.
+BOARD_ROWS_N = _news_config.desk_board_rows()
 
 
 def setup_word(dealer_regime):

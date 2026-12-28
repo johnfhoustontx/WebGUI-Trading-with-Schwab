@@ -30,6 +30,9 @@ window_h = 6               # the Trending chips count mentions in this window
 
 [desk]
 headlines = 9              # rows in the Desk's Headlines panel (1-30; web app restart)
+# Rows on the Desk's Opportunity Board, hottest first (1-30; web app restart).
+# Nine fills the panel beside six Dealer Positioning rows; six fits four.
+board_rows = 9
 # Dealer Positioning rows, in order. /ES and /NQ draw only while [futures] gamma = "show".
 dealer_symbols = ["$SPX", "SPY", "/ES", "$NDX", "QQQ", "/NQ"]
 

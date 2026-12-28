@@ -237,6 +237,25 @@ def test_opportunity_rows_takes_the_top_n_by_hotness_descending():
     assert len(rows) == n
 
 
+def test_the_board_row_count_is_read_from_config(monkeypatch):
+    """Reloaded under a patched accessor: equality with the shipped value
+    would pass on a literal too."""
+    import importlib
+
+    from shared import news_config
+    try:
+        monkeypatch.setattr(news_config, "desk_board_rows", lambda cfg=None: 4)
+        importlib.reload(d)
+        assert d.BOARD_ROWS_N == 4
+        assert "The 4 hottest names" in d.PANEL_HEADS["board"][1]
+        view = {"rows": [_mrow(f"S{i}", hotness=i) for i in range(12)]}
+        assert len(d.opportunity_rows(view)) == 4
+    finally:
+        monkeypatch.undo()
+        importlib.reload(d)
+    assert d.BOARD_ROWS_N == news_config.desk_board_rows() == 9
+
+
 def test_opportunity_rows_sorts_rows_without_hotness_to_the_bottom():
     view = {"rows": [_mrow("NOHOT", hotness=None), _mrow("HOT", hotness=1)]}
     assert [r["symbol"] for r in d.opportunity_rows(view)] == ["HOT", "NOHOT"]

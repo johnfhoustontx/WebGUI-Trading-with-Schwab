@@ -43,6 +43,18 @@ def test_desk_headlines_reads_the_shipped_file():
     assert nc.desk_headlines() == 9
 
 
+def test_desk_board_rows_reads_the_shipped_file_and_refuses_a_bad_value():
+    assert nc.DEFAULTS["desk"]["board_rows"] == 9
+    assert nc.desk_board_rows() == 9
+    assert nc.desk_board_rows({"desk": {"board_rows": 6}}) == 6
+    assert nc.desk_board_rows(
+        {"desk": {"board_rows": nc.DESK_BOARD_ROWS_MAX}}) == 30
+    for bad in (0, -1, 31, 6.0, True, "6", None, float("nan")):
+        assert nc.desk_board_rows({"desk": {"board_rows": bad}}) == 9, bad
+    for cfg in ({}, {"desk": None}, {"desk": {}}, None, "x"):
+        assert nc.desk_board_rows(cfg) == 9, cfg
+
+
 def test_desk_headlines_takes_a_whole_number_in_range():
     assert nc.desk_headlines({"desk": {"headlines": 1}}) == 1
     assert nc.desk_headlines({"desk": {"headlines": 12}}) == 12

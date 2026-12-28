@@ -359,7 +359,7 @@ magnitude only. The two can legitimately disagree, and when they do that is real
 information — but the screen will never print two conflicting regime claims in one
 row. See *Dealer Positioning* below for what these levels mean.
 
-**Opportunity Board.** The six hottest names, each with its score, a one-line reason,
+**Opportunity Board.** The nine hottest names, each with its score, a one-line reason,
 its at-the-money implied volatility **and whether that is rising or falling**, net
 premium, put/call ratio, its Buy / Neutral / Sell signal, and a setup tag when one is
 active. The **Buy / Neutral / Sell** counts in the panel's head are the Opportunity

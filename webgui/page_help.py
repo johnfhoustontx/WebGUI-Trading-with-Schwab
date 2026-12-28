@@ -123,8 +123,8 @@ on · what is being said.*
   showing.
   The **Buy / Neutral / Sell** counts in its header are the same ones the
   Opportunity Board page shows, and they cover **every symbol on the watchlist**
-  — not just the few rows listed beneath them. So "Buy 12" over six rows is not
-  a contradiction: twelve names are rated Buy, and you are looking at the
+  — not just the few rows listed beneath them. So "Buy 12" over a shorter list
+  is not a contradiction: twelve names are rated Buy, and you are looking at the
   hottest handful of all of them.
 - **Flow alerts** — the newest unusual-options events, one line each: when,
   which symbol, what kind, what traded, its size and how unusual it was. It is the

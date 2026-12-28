@@ -2802,6 +2802,11 @@ _NEWS = ConfigFile(
                   "How many of the newest stories the Desk's Headlines panel "
                   "shows. Nine matches the Flow alerts panel beside it.",
                   kind="int", min=1, max=30, step=1),
+            Field("desk.board_rows", "Opportunity Board rows on the Desk",
+                  "How many of the hottest names the Desk's Opportunity Board "
+                  "shows. Nine fills the panel beside six Dealer Positioning "
+                  "rows; six fits four.",
+                  kind="int", min=1, max=30, step=1),
             Field("desk.dealer_symbols", "Dealer Positioning rows on the Desk",
                   "The symbols the Dealer Positioning panel lists, in order. "
                   "/ES and /NQ appear only while the futures are switched on.",
