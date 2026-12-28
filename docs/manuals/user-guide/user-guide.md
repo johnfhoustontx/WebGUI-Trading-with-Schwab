@@ -4494,7 +4494,12 @@ Every card has the same three buttons:
   add the card, then press **Post**.
 - **Post to Meta** opens Meta Business Suite with the caption and the card filled
   in for both Facebook and Instagram. Wait for the green note at the top of that
-  window, then press **Publish**. A red note says what is missing.
+  window, then press **Publish**. A red note says what is missing. The post holds
+  no link, because Meta limits how many posts with links a Page may publish in a
+  month. The add-on puts **neuralstrike.co** under the picture instead.
+
+Every post on X, Facebook and Instagram ends with **#neuralstrike**, added by itself
+after the other hashtags.
 
 Neither button posts by itself: you press the last button, and the app cannot see
 whether you did. **Opened in X** under a card means only that its window was opened
