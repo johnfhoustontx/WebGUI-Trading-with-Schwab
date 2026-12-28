@@ -54,6 +54,8 @@ _number = finite
 def _kind(symbol, listing):
     if str(symbol).startswith("$"):
         return "index"
+    if str(symbol).startswith("/"):
+        return "future"
     return "stock" if listing else "fund"
 
 

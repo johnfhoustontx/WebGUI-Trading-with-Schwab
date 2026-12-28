@@ -6010,6 +6010,13 @@ the symbols in `cache:options:matrix`, in its order, less
 `config/symbol_snapshot.toml [scope] exclude` (ships `["$VIX"]`). The page, the
 quote poll and the daily refresh all use it.
 
+**Which of them get a tile.** `[tiles] kinds` (ships `["stock"]`; any of `stock`,
+`fund`, `index`, `future`). The kind is the stored profile's (`trade_svc`'s
+`symbol_profile._kind`: `$` is an index, `/` a future, a ticker in the
+listed-stocks roster a stock, anything else a fund); a symbol with no stored kind
+yet gets no tile. The setting filters the tiles only: the quote poll, the daily
+refresh and the board routes still cover every held symbol.
+
 | What | Source | Cadence | Where |
 |---|---|---|---|
 | Tile and board price, day change | `cache:market:held_quotes`: the held symbols ride the Macro Board's ONE quote request | the Macro Board's quote poll | `services/market_svc/held_quotes.py` |

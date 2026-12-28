@@ -712,7 +712,7 @@ are ticking, the gateway and `market_svc` are both healthy.
 
 ### What it is
 
-A tile for every symbol the app holds and, behind each tile, a one-screen board
+A tile for every stock the app holds (funds, indexes and futures get none) and, behind each tile, a one-screen board
 about that symbol: the company's figures beside the live options read. It
 replaced the Symbol Dossier on 2026-12-27.
 

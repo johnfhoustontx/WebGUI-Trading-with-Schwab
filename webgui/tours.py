@@ -874,9 +874,9 @@ _PAGES: dict[str, tuple[Step, ...]] = {
     ),
     "/symbol": (
         Step("ticker-tiles",
-             "This is the Symbol page. It holds one tile for every stock, "
-             "fund and index this site follows, and behind each tile a "
-             "one screen board about that symbol."),
+             "This is the Symbol page. It holds one tile for every stock "
+             "this site follows, and behind each tile a one screen board "
+             "about that stock."),
         Step("ticker-grid",
              "Each tile shows the ticker, the name, the last price and "
              "today's change, in green when it is up and red when it is "

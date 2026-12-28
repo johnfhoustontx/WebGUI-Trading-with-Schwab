@@ -84,3 +84,13 @@ def test_import_set_is_closed():
 def test_no_setting_is_offered_that_nothing_reads():
     """``[stale]`` was two knobs no code read: the stage's age is the Desk's."""
     assert "stale" not in cfg.config()
+
+
+def test_tiles_are_stocks_only_by_default_and_a_bad_list_reads_as_the_default(monkeypatch):
+    monkeypatch.setattr(cfg, "load", lambda: {})
+    assert cfg.config()["tiles"]["kinds"] == ["stock"]
+    for bad in ("stock", [], ["stock", "bond"], [1], None):
+        monkeypatch.setattr(cfg, "load", lambda bad=bad: {"tiles": {"kinds": bad}})
+        assert cfg.config()["tiles"]["kinds"] == ["stock"]
+    monkeypatch.setattr(cfg, "load", lambda: {"tiles": {"kinds": ["Fund", "stock", "fund"]}})
+    assert cfg.config()["tiles"]["kinds"] == ["fund", "stock"]

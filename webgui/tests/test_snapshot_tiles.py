@@ -172,3 +172,50 @@ def test_a_price_tick_updates_the_tiles_in_place():
     assert symbol.TXT_POS not in grid.change["TSLA"].classes
     grid.paint(moved[:2])                       # the held set changed: rebuild
     assert list(grid.cards) == ["TSLA", "$SPX"] and grid.cards["TSLA"] is not before["TSLA"]
+
+
+# ── which kinds get a tile ──────────────────────────────────────────────────
+
+_MIXED_MATRIX = {"rows": [{"symbol": s} for s in
+                          ("TSLA", "SPY", "$SPX", "/ES", "NVDA", "PLTR", "$NDX")]}
+_MIXED_TILES = {"symbols": [
+    {"symbol": "TSLA", "name": "Tesla, Inc.", "kind": "stock"},
+    {"symbol": "SPY", "name": "SPDR S&P 500 ETF Trust", "kind": "fund"},
+    {"symbol": "$SPX", "name": "S&P 500 Index", "kind": "index"},
+    {"symbol": "/ES", "name": "E-mini S&P 500", "kind": "future"},
+    {"symbol": "NVDA", "name": "NVIDIA Corporation", "kind": "stock"}]}
+
+
+def _shown(kinds, tiles_view=_MIXED_TILES):
+    return [r["symbol"] for r in tiles.rows(tiles_view, {}, _MIXED_MATRIX, [], kinds)]
+
+
+def test_only_stocks_get_a_tile_when_the_setting_says_stocks():
+    """No fund, no index, no future. PLTR has no stored kind yet, so nothing
+    says it is a stock: it waits. $NDX and a future are known by their names."""
+    assert _shown(["stock"]) == ["TSLA", "NVDA"]
+
+
+def test_the_setting_can_bring_a_kind_back():
+    assert _shown(["stock", "fund"]) == ["TSLA", "SPY", "NVDA"]
+    assert _shown(["index"]) == ["$SPX", "$NDX"]            # by its name alone
+    assert _shown(["future"]) == ["/ES"]
+    assert _shown(None) == ["TSLA", "SPY", "$SPX", "/ES", "NVDA", "PLTR", "$NDX"]
+
+
+def test_with_no_stored_kinds_an_index_and_a_future_are_still_left_out():
+    assert _shown(["stock"], tiles_view=None) == []
+    assert _shown(["stock", "fund", "index", "future"], tiles_view=None) == [
+        "$SPX", "/ES", "$NDX"]
+
+
+def test_the_page_asks_for_the_configured_kinds(monkeypatch):
+    seen = {}
+    monkeypatch.setattr(symbol._cfg, "config", lambda: {
+        "scope": {"exclude": ["$VIX"]}, "tiles": {"kinds": ["stock"]}})
+    monkeypatch.setattr(symbol.bus_client, "read", lambda view: None)
+    monkeypatch.setattr(symbol.bus_client, "read_shared", lambda view: None)
+    monkeypatch.setattr(symbol._tiles, "rows",
+                        lambda *a: seen.setdefault("args", a) and [])
+    symbol._read_tiles()
+    assert seen["args"][3] == ["$VIX"] and seen["args"][4] == ["stock"]

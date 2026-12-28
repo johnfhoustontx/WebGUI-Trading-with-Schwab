@@ -13,6 +13,7 @@ from shared.config_toml import toml_loader
 
 DEFAULTS = {
     "scope": {"exclude": ["$VIX"]},
+    "tiles": {"kinds": ["stock"]},
     "refresh": {"enabled": True, "at": "06:50", "retry_min": 15,
                 "financials_after_days": 7},
     "performance": {"periods_days": [21, 63, 126, 252]},
@@ -63,6 +64,29 @@ def _symbols(value, default):
     return [s.strip().upper() for s in value]
 
 
+# What a held symbol can be. trade_svc's symbol_profile._kind names them.
+KINDS = ("stock", "fund", "index", "future")
+
+
+def kind_by_name(symbol):
+    """``"index"`` / ``"future"`` when the symbol's own name says so, else
+    ``None``: a plain ticker may be a stock or a fund, and only the stored
+    profile knows which."""
+    text = str(symbol or "")
+    return "index" if text.startswith("$") else "future" if text.startswith("/") else None
+
+
+def _kinds(value, default):
+    if (not isinstance(value, list) or not value or not all(
+            isinstance(k, str) and k.strip().lower() in KINDS for k in value)):
+        return list(default)
+    out = []
+    for k in value:
+        if k.strip().lower() not in out:
+            out.append(k.strip().lower())
+    return out
+
+
 def _periods(value, default):
     if (not isinstance(value, list) or not value or not all(
             isinstance(n, int) and not isinstance(n, bool) and 1 <= n <= 2520
@@ -82,6 +106,9 @@ def config() -> dict:
     out["refresh"]["enabled"] = enabled if isinstance(enabled, bool) else True
     out["refresh"]["at"] = _hhmm(_table(raw, "refresh").get("at"),
                                  DEFAULTS["refresh"]["at"])
+    out["tiles"]["kinds"] = _kinds(
+        _table(raw, "tiles").get("kinds", DEFAULTS["tiles"]["kinds"]),
+        DEFAULTS["tiles"]["kinds"])
     out["scope"]["exclude"] = _symbols(
         _table(raw, "scope").get("exclude", DEFAULTS["scope"]["exclude"]),
         DEFAULTS["scope"]["exclude"])

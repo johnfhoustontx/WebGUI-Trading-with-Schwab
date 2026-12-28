@@ -17,7 +17,7 @@ from shared.symbols import display_symbol
 
 NO_READING = "No reading"
 # What stands where a sector would, for a symbol that has none.
-_KIND_WORD = {"fund": "Fund", "index": "Index"}
+_KIND_WORD = {"fund": "Fund", "index": "Index", "future": "Future"}
 
 
 def _by_symbol(tiles_view):
@@ -35,9 +35,18 @@ def _matrix_rows(matrix):
     return out
 
 
-def rows(tiles_view, quotes_view, matrix, exclude) -> list:
+def _kind(symbol, profile):
+    """The stored kind, else what the symbol's own name says (``$SPX`` is an
+    index, ``/ES`` a future), else ``None``: nothing says what it is yet."""
+    return profile.get("kind") or _cfg.kind_by_name(symbol)
+
+
+def rows(tiles_view, quotes_view, matrix, exclude, kinds=None) -> list:
     """``[{"symbol", "display", "name", "sector", "price", "change_pct",
-    "tone"}]`` in held order."""
+    "tone"}]`` in held order. ``kinds`` (``[tiles] kinds``) keeps only those
+    kinds of symbol; a symbol whose kind is not known yet is left out, because
+    nothing says it is one of them. ``None`` keeps every held symbol."""
+    wanted = None if kinds is None else set(kinds)
     held = _cfg.held_from_matrix(matrix if isinstance(matrix, dict) else None,
                                  exclude or [])
     profiles, live = _by_symbol(tiles_view), _matrix_rows(matrix)
@@ -46,6 +55,8 @@ def rows(tiles_view, quotes_view, matrix, exclude) -> list:
     out = []
     for symbol in held:
         profile = profiles.get(symbol) or {}
+        if wanted is not None and _kind(symbol, profile) not in wanted:
+            continue
         quote = quotes.get(symbol) if isinstance(quotes.get(symbol), dict) else {}
         last, pct = _num(quote.get("last")), _num(quote.get("change_pct"))
         if last is None:                  # the matrix's one-minute read

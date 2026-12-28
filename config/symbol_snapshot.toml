@@ -9,6 +9,12 @@
 # Held symbols that get no tile and no board.
 exclude = ["$VIX"]
 
+[tiles]
+# Which kinds of held symbol get a tile on the Symbol page: any of "stock",
+# "fund", "index", "future". A kind left out has no tile; its board still opens
+# from a link elsewhere in the app (the Opportunity Board).
+kinds = ["stock"]
+
 [refresh]
 # The stored figures (company profile, financials, price performance) are
 # pulled once per trading day at this Central time, by trade_svc.

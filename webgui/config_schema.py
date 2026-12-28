@@ -5228,6 +5228,13 @@ _SYMBOL_SNAPSHOT = ConfigFile(
             Field("scope.exclude", "Symbols left out",
                   "Held symbols with no tile and no board.", kind="symbols"),
         )),
+        Section("Tiles", "Which kinds of held symbol get a tile. A kind left "
+                "out has no tile; its board still opens from a link elsewhere "
+                "in the app.", (
+            Field("tiles.kinds", "Kinds shown",
+                  "Any of stock, fund, index, future. Ships as stock only.",
+                  kind="phrases", restart=()),
+        )),
         Section("Stored figures", "Company profile, financials and price "
                 "performance are pulled once per trading day, so opening a "
                 "board makes no Schwab call.", (

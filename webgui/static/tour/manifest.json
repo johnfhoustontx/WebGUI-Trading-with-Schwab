@@ -1202,8 +1202,8 @@
    },
    {
     "key": "ticker-tiles",
-    "text": "This is the Symbol page. It holds one tile for every stock, fund and index this site follows, and behind each tile a one screen board about that symbol.",
-    "clip": "0760f4e93cc0dedc.mp3"
+    "text": "This is the Symbol page. It holds one tile for every stock this site follows, and behind each tile a one screen board about that stock.",
+    "clip": "099dfe2fcb695e96.mp3"
    },
    {
     "key": "ticker-grid",

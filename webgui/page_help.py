@@ -227,7 +227,7 @@ not "the market is flat".
     "/symbol": """
 **Symbol — the simple version**
 
-A **tile for every symbol the app holds**, and behind each tile **one board
+A **tile for every stock the app holds**, and behind each tile **one board
 about that one name**: the company's figures beside the live options read.
 
 - **The tiles** — each shows the ticker, the company, the last price and today's

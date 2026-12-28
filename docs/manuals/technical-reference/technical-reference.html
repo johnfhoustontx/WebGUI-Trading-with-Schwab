@@ -9800,6 +9800,12 @@ publishes, or from the profile store below.</p>
 the symbols in <code>cache:options:matrix</code>, in its order, less
 <code>config/symbol_snapshot.toml [scope] exclude</code> (ships <code>["$VIX"]</code>). The page, the
 quote poll and the daily refresh all use it.</p>
+<p><strong>Which of them get a tile.</strong> <code>[tiles] kinds</code> (ships <code>["stock"]</code>; any of <code>stock</code>,
+<code>fund</code>, <code>index</code>, <code>future</code>). The kind is the stored profile's (<code>trade_svc</code>'s
+<code>symbol_profile._kind</code>: <code>$</code> is an index, <code>/</code> a future, a ticker in the
+listed-stocks roster a stock, anything else a fund); a symbol with no stored kind
+yet gets no tile. The setting filters the tiles only: the quote poll, the daily
+refresh and the board routes still cover every held symbol.</p>
 <table>
 <thead>
 <tr>

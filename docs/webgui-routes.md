@@ -360,7 +360,9 @@ Pinned beside the Desk in the caption-less leading rail block. Design + plan:
 
 - no `?symbol=` → the tile grid (`pages/snapshot_tiles.rows`: held order from
   `options:matrix`, names from `trade:symbol_tiles`, prices from
-  `market:held_quotes`, the matrix's one-minute price when the quote is absent).
+  `market:held_quotes`, the matrix's one-minute price when the quote is absent;
+  only the kinds in `[tiles] kinds`, which ships `["stock"]`, and a symbol whose
+  kind is not stored yet waits).
   Three `watch_view`s at `[board] poll_sec` repaint it, and only when the rows
   changed;
 - `?symbol=TSLA` → a Back to tiles button, the owner's links row

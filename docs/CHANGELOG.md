@@ -6,8 +6,9 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 **Last updated:** 2026-12-27 (**Symbol Snapshot: tiles and a one-screen board replace the Symbol Dossier.**)
 
-- **What.** `/symbol` (and `/ticker` on the website) opens on a tile for every symbol the app
-  holds. Clicking one opens its board: company figures, dealer levels with the expected move and
+- **What.** `/symbol` (and `/ticker` on the website) opens on a tile for every stock the app
+  holds (`[tiles] kinds`, ships `["stock"]`: no fund, index or future tile; their boards still
+  open from the Opportunity Board). Clicking one opens its board: company figures, dealer levels with the expected move and
   today's signals, revenue or performance, volatility, flow, and two cards for a bull and a bear
   case. The layout is the owner's reference file
   (`docs/plans/assets/symbol-snapshot-reference.html`).

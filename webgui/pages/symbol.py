@@ -384,6 +384,8 @@ NOT_COVERED = ("Not covered: that is not a symbol this page holds. "
                "Pick one of the tiles below.")
 NO_TILES = ("No symbols yet. The tiles appear once the options service has "
             "published its board.")
+NO_KINDS = ("No tiles yet. A symbol gets its tile once the app has stored what "
+            "kind of symbol it is.")
 BACK = "Back to tiles"
 BOARD_TITLE = "Symbol Snapshot board"
 
@@ -444,7 +446,8 @@ def _read_tiles():
     read-only here, as ``snapshot_tiles.rows`` treats it."""
     return _tiles.rows(bus_client.read(TILES_VIEW), bus_client.read(QUOTES_VIEW),
                        bus_client.read_shared(MATRIX_VIEW),
-                       _cfg.config()["scope"]["exclude"])
+                       _cfg.config()["scope"]["exclude"],
+                       _cfg.config()["tiles"]["kinds"])
 
 
 _TONES = (TXT_POS, TXT_NEG, MUTED)
@@ -523,8 +526,10 @@ def _tiles_now():
     rows = _read_tiles()
     text = ""
     if not rows:
+        # With the matrix published and still no tile, every held symbol is
+        # of a kind [tiles] kinds leaves out, or its kind is not stored yet.
         text = (NO_TILES if bus_client.read_version(MATRIX_VIEW) is None
-                else _copy.WAITING_OPTIONS)
+                else NO_KINDS)
     return rows, text
 
 

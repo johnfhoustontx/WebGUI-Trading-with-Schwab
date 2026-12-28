@@ -1013,8 +1013,10 @@ board directly, so a board can be linked and bookmarked. In the rail it sits
 under the Desk and the Macro Board, above the section captions: the Desk answers
 *what is happening*, Symbol answers *tell me about this one name*.
 
-**The tiles.** The page opens on one tile for every symbol the app holds (the
-symbols on the Opportunity Board, less `VIX`). A tile shows the ticker, the
+**The tiles.** The page opens on one tile for every **stock** the app holds (the
+stocks on the Opportunity Board). Funds, indexes and futures get no tile; their
+boards still open from the Opportunity Board, and Settings → Configuration →
+Symbol Snapshot → *Kinds shown* brings a kind back. A tile shows the ticker, the
 company or fund name, the last price, today's change and the sector. Prices
 update on their own every few seconds, on the Macro Board's cadence. An index is
 shown without the `$` Schwab gives it (`SPX`).

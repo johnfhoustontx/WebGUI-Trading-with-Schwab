@@ -283,3 +283,7 @@ def test_the_first_publish_is_tried_again_until_the_held_set_is_known(monkeypatc
     s.held = 4
     s.step(), s.step()
     assert s.published == 3
+
+
+def test_a_future_is_its_own_kind():
+    assert sp.profile_fields("/ES", None, None, None, None)["kind"] == "future"
