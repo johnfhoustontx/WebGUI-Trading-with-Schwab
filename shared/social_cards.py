@@ -92,14 +92,13 @@ def hashtag(tag):
 
 
 def blog_caption(title, summary, address, tags, max_hashtags):
-    """The post text: title, summary (if any), the address, then hashtags (if any)."""
+    """The post text: title, summary (if any), the address, then hashtags, ``#neuralstrike`` last."""
     parts = [str(title).strip()]
     if summary and str(summary).strip():
         parts.append(str(summary).strip())
     parts.append(f"Read it at {address}")
     tags = [h for h in (hashtag(t) for t in (tags or [])) if h][:max(0, int(max_hashtags))]
-    if tags:
-        parts.append(" ".join(tags))
+    parts.append(" ".join([*(t for t in tags if t.lower() != "#neuralstrike"), "#neuralstrike"]))
     return "\n\n".join(parts)
 
 

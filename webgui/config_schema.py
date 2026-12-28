@@ -4566,7 +4566,7 @@ _META_POST = ConfigFile(
             Field("facebook.daily_cap", "Posts a day",
                   "The most posts in a Central day.", kind="int", min=0, max=100, step=1),
             Field("facebook.max_tags", "Hashtags",
-                  "The most a post carries, the symbol's own included.",
+                  "The most a post carries, the symbol's own and #neuralstrike included.",
                   kind="int", min=0, max=10, step=1),
         )),
         Section("Instagram", "", (
@@ -4575,7 +4575,7 @@ _META_POST = ConfigFile(
                   "The most posts in a Central day. Instagram allows 100.",
                   kind="int", min=0, max=100, step=1),
             Field("instagram.max_tags", "Hashtags",
-                  "The most a caption carries, the symbol's own included. "
+                  "The most a caption carries, the symbol's own and #neuralstrike included. "
                   "Instagram allows 5.", kind="int", min=0, max=5, step=1),
             Field("instagram.max_chars", "Caption length",
                   "A longer caption is cut in its text, never in the address or "

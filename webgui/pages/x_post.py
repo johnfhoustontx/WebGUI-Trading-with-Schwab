@@ -98,7 +98,7 @@ def _unfitted(text, link, tags, max_tags):
     line, then the link and the tags on the lines under it."""
     body, link = str(text or "").strip(), str(link or "").strip()
     tail = "\n".join(p for p in (link, " ".join(
-        x_text.hashtags([], tags, max_tags=max_tags))) if p)
+        x_text.branded(x_text.hashtags([], tags, max_tags=max_tags)))) if p)
     return "\n\n".join(p for p in (body, tail) if p)
 
 

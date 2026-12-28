@@ -149,7 +149,7 @@ def test_ad_hoc_post_decodes_the_image_and_fits_the_text(env):
     assert call["kind"] == "marketing"
     assert call["text"].startswith("New: the public Gamma page")
     assert "https://neuralstrike.co/live.html" in call["text"]
-    assert call["text"].endswith("#options #gamma")
+    assert call["text"].endswith("#options #gamma #neuralstrike")
 
 
 def test_ad_hoc_post_without_an_image_or_tags(env):
@@ -157,7 +157,7 @@ def test_ad_hoc_post_without_an_image_or_tags(env):
         type="x_post", args={"text": "Hello", "tags": "not-a-list", "link": None}))
     [call] = env["poster"].calls
     assert call["png"] is None
-    assert call["text"] == "Hello"
+    assert call["text"] == "Hello\n\n#neuralstrike"
 
 
 def test_an_oversized_image_is_refused_and_logged(env):

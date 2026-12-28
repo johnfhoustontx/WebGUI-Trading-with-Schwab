@@ -36,7 +36,7 @@ def test_junk_tags_are_dropped():
 
 def test_fit_keeps_everything_when_it_fits():
     out = xt.fit_text("Body", "https://neuralstrike.co", ["#a", "#b"])
-    assert out == "Body\n\nhttps://neuralstrike.co\n#a #b"
+    assert out == "Body\n\nhttps://neuralstrike.co\n#a #b #neuralstrike"
     assert xt.weighted_len(out) <= 280
 
 
@@ -51,12 +51,18 @@ def test_fit_drops_tags_from_the_end_before_touching_the_body():
 def test_fit_truncates_the_body_with_an_ellipsis_only_when_no_tag_is_left():
     out = xt.fit_text("y" * 400, "https://neuralstrike.co", ["#a"])
     assert "…" in out and "#a" not in out
-    assert out.endswith("https://neuralstrike.co")
+    assert out.endswith("https://neuralstrike.co\n#neuralstrike")
     assert xt.weighted_len(out) <= 280
 
 
 def test_fit_without_a_link():
-    assert xt.fit_text("Hi", "", ["#a"]) == "Hi\n\n#a"
+    assert xt.fit_text("Hi", "", ["#a"]) == "Hi\n\n#a #neuralstrike"
+
+
+def test_the_brand_tag_is_on_every_post_once_and_last():
+    assert xt.fit_text("Hi") == "Hi\n\n#neuralstrike"
+    assert xt.fit_text("Hi", "", ["#NeuralStrike", "#a"]) == "Hi\n\n#a #neuralstrike"
+    assert xt.fit_text("", "", []) == ""
 
 
 PROBE = """
@@ -115,7 +121,7 @@ def test_a_long_body_with_a_short_link_and_no_tags_fits():
 
 
 def test_an_empty_body_is_omitted_like_an_empty_link():
-    assert xt.fit_text("   ", "https://a.co", ["#a"]) == "https://a.co\n#a"
+    assert xt.fit_text("   ", "https://a.co", ["#a"]) == "https://a.co\n#a #neuralstrike"
 
 
 def test_max_tags_none_means_the_default_four():

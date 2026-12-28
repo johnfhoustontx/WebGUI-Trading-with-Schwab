@@ -2,7 +2,7 @@
 
 Instagram allows five hashtags and 2,200 characters and does not make a link in a
 caption clickable, so its caption writes the address out as words and points at
-the profile's link. Facebook's post carries the link itself and two tags.
+the profile's link. Facebook's post carries the link itself and three tags.
 """
 import pathlib
 
@@ -20,7 +20,7 @@ def test_hashtag_strips_sigils():
 
 def test_instagram_tags_cap_at_five():
     assert M.tags("trade_idea", "instagram", "SPY") == [
-        "#SPY", "#optionstrading", "#stockmarket", "#trading", "#options"]
+        "#SPY", "#optionstrading", "#stockmarket", "#trading", "#neuralstrike"]
 
 
 def test_tags_dedupe_case_insensitively():
@@ -29,14 +29,14 @@ def test_tags_dedupe_case_insensitively():
     assert len(out) <= 5
 
 
-def test_facebook_tags_cap_at_two():
-    assert M.tags("trade_idea", "facebook", "QQQ") == ["#QQQ", "#optionstrading"]
-    assert len(M.tags("report", "facebook")) == 2
+def test_facebook_tags_cap_at_three():
+    assert M.tags("trade_idea", "facebook", "QQQ") == ["#QQQ", "#optionstrading", "#neuralstrike"]
+    assert len(M.tags("report", "facebook")) == 3
 
 
 def test_a_bad_cap_falls_back_and_a_bad_list_is_none():
     cfg = {"instagram": {"max_tags": "lots"}, "hashtags": {"instagram": {"report": 5}}}
-    assert M.tags("report", "instagram", "SPY", cfg=cfg) == ["#SPY"]
+    assert M.tags("report", "instagram", "SPY", cfg=cfg) == ["#SPY", "#neuralstrike"]
 
 
 def test_facebook_text_puts_the_tags_after_a_blank_line():
@@ -58,7 +58,7 @@ def test_instagram_text_writes_the_address_out():
 
 
 def test_instagram_text_cuts_the_body_not_the_tags():
-    tags = ["#SPY", "#optionstrading", "#stockmarket", "#trading", "#options"]
+    tags = ["#SPY", "#optionstrading", "#stockmarket", "#trading", "#neuralstrike"]
     out = M.instagram_text("x" * 3000, "trade_idea", ADDR, tags)
     assert len(out) <= 2200
     assert out.endswith(" ".join(tags))
@@ -101,4 +101,4 @@ def test_imports_stay_stdlib_and_config():
             names |= {a.name for a in node.names}
         elif isinstance(node, ast.ImportFrom):
             names.add(node.module)
-    assert names <= {"re", "repo_paths", "shared.config_toml"}, names
+    assert names <= {"re", "repo_paths", "shared.config_toml", "shared.x_text"}, names

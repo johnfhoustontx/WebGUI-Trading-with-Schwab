@@ -2331,6 +2331,8 @@ page has them all, newest first, each ready to post on X, or on Facebook and Ins
   press **Post**.
 - **Post to Meta** opens Meta Business Suite with the caption and the card filled in
   for Facebook and Instagram. Wait for the green note there, then press **Publish**.
+  The post holds no link, because Meta limits those: neuralstrike.co is put under the
+  picture instead.
   It needs the x-poster add-on in this browser (Edge on your PC): without it the post
   opens empty.
 - **Opened in X** means its window was opened from this page. Neither button posts
@@ -2357,9 +2359,10 @@ posted there.
 - **Text** is the post; **Link** and **Hashtags** go on the lines under it. The
   counter shows the length the way X counts it (a link is always 23, an emoji
   2). It turns **red** when the post is too long — the service will then drop
-  hashtags from the end first, and only then cut the text. The **Preview** is
+  hashtags from the end first, and only then cut the text. **#neuralstrike** is
+  added to every post by itself and is never dropped. The **Preview** is
   exactly what will be sent, unless `x.max_tags` is set to something other
-  than 4 (the page previews four hashtags at most).
+  than 4 (the page previews four hashtags at most, and #neuralstrike).
 - **Image** — optionally attach one PNG or JPEG of up to 5 MB.
 - **Open in X** opens X's own post window in a new tab, filled in with the
   Preview, and puts the image on your clipboard. Click in the post, press

@@ -4,8 +4,8 @@ from pages import x_post as page
 
 def test_preview_uses_the_service_rules():
     text, n = page.preview("Hello", "https://neuralstrike.co", ["options", "#trading"], 4)
-    assert text == "Hello\n\nhttps://neuralstrike.co\n#options #trading"
-    assert n == 5 + 2 + 23 + 1 + len("#options #trading")
+    assert text == "Hello\n\nhttps://neuralstrike.co\n#options #trading #neuralstrike"
+    assert n == 5 + 2 + 23 + 1 + len("#options #trading #neuralstrike")
 
 
 def test_over_limit_is_flagged_on_the_unfitted_text():
@@ -16,8 +16,8 @@ def test_over_limit_is_flagged_on_the_unfitted_text():
 
 
 def test_over_limit_counts_the_tags_the_post_would_carry():
-    # 270 characters of body fit alone; the tags push the UNFITTED post over.
-    body = "z" * 270
+    # 264 characters of body fit alone; the tags push the UNFITTED post over.
+    body = "z" * 264
     assert not page.over_limit(body, "", [])
     assert page.over_limit(body, "", ["#options", "#trading"])
 

@@ -13,7 +13,7 @@ test('text, images, alt text and tags reach X', async (t) => {
   assert.deepEqual(x.paths(), ['/media/upload', '/media/metadata', '/media/upload', '/tweets']);
   assert.deepEqual(x.calls[0].body, { media: base64, media_category: 'tweet_image' });
   assert.deepEqual(x.calls[1].body, { id: '1000', metadata: { alt_text: { text: 'A chart' } } });
-  assert.deepEqual(x.calls[3].body, { text: 'We now run on NVIDIA\n\n#ai #NVIDIA', media: { media_ids: ['1000', '1002'] }, made_with_ai: true });
+  assert.deepEqual(x.calls[3].body, { text: 'We now run on NVIDIA\n\n#ai #NVIDIA #neuralstrike', media: { media_ids: ['1000', '1002'] }, made_with_ai: true });
   assert.match(x.calls[3].auth, /^OAuth .*oauth_signature="/);
   assert.equal(out.status, 'posted');
   assert.equal(out.url, 'https://x.com/i/web/status/1003');
@@ -27,9 +27,9 @@ test('a dry run sends nothing, and a request cannot turn it off', async (t) => {
 
 test('tags are dropped to fit; the text is never cut', async (t) => {
   const { poster } = await setup(t);
-  const text = 'a'.repeat(270);
+  const text = 'a'.repeat(264);
   const out = await poster.post({ text, tags: ['short', 'toolongtofit'], dryRun: true });
-  assert.equal(out.text, `${text}\n\n#short`);
+  assert.equal(out.text, `${text}\n\n#neuralstrike`);
   await assert.rejects(poster.post({ text: 'a'.repeat(281) }), code('invalid'));
 });
 

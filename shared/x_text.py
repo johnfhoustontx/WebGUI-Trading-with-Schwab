@@ -14,6 +14,7 @@ import re
 LIMIT = 280
 URL_WEIGHT = 23
 DEFAULT_MAX_TAGS = 4
+BRAND = "#neuralstrike"  # on every post, after the capped tags and never dropped for them
 # A link as X sees one: a scheme, a www. prefix, or a bare domain on a common
 # TLD (optionally with a /path). The bare form is deliberately narrow, so a
 # word ending a sentence ("end. Next") is never taken for a link.
@@ -85,24 +86,33 @@ def hashtags(derived, configured, *, max_tags=DEFAULT_MAX_TAGS):
     return out[:max_tags]
 
 
+def branded(tags):
+    """``tags`` with ``BRAND`` once, at the end."""
+    return [*(t for t in tags or [] if t.lower() != BRAND), BRAND]
+
+
 def _assemble(body, link, tags):
     tail = "\n".join(p for p in (link, " ".join(tags)) if p)
     return "\n\n".join(p for p in (body, tail) if p)
 
 
 def fit_text(body, link="", tags=(), *, limit=LIMIT):
-    """``body`` + link + tags within ``limit``. Tags drop from the END first;
-    only with no tag left is the body cut, with an ellipsis. The link survives.
+    """``body`` + link + tags + ``BRAND`` within ``limit``. Tags drop from the END
+    first; only with none left is the body cut, with an ellipsis. The link and
+    ``BRAND`` survive. Nothing to post stays nothing.
 
     Precondition: the link must fit with room to spare (an ellipsis, the
     separators and the link). A link that cannot is returned over the limit
     rather than cut - callers pass one short site link, which always fits."""
     body, link, tags = str(body or "").strip(), str(link or "").strip(), list(tags or [])
-    while tags and weighted_len(_assemble(body, link, tags)) > limit:
-        tags.pop()
+    if not (body or link or tags):
+        return ""
+    tags = branded(tags)
+    while len(tags) > 1 and weighted_len(_assemble(body, link, tags)) > limit:
+        tags.pop(-2)
     out = _assemble(body, link, tags)
     if weighted_len(out) <= limit:
         return out
-    while body and weighted_len(_assemble(body + "…", link, [])) > limit:
+    while body and weighted_len(_assemble(body + "…", link, tags)) > limit:
         body = body[:-1]
-    return _assemble(body.rstrip() + "…", link, [])
+    return _assemble(body.rstrip() + "…", link, tags)

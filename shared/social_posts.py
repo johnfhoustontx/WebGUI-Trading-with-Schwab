@@ -11,7 +11,7 @@ and the page just opens them. Pure text in, text out.
 import datetime as _dt
 import re
 
-from shared.x_text import LIMIT, weighted_len
+from shared.x_text import BRAND, LIMIT, branded, weighted_len
 
 X_TAGS = 4
 # Instagram's limits. Facebook's are far higher, and both get the same text.
@@ -20,6 +20,8 @@ META_TAGS = 5
 
 _CASHTAG = re.compile(r"\$([A-Za-z]{1,6}(?:[._][A-Za-z]{1,2})?)")
 _LINK = re.compile(r"(?:https?://|www\.)\S+", re.IGNORECASE)
+_DOMAIN = re.compile(r"\b([a-z0-9-]+)\.(?:com|co|net|org|io|ai)\b(?:/\S*)?", re.IGNORECASE | re.ASCII)
+ON_PICTURE = "on our website. The address is on the picture."
 # Words that never make a useful tag, whatever their case.
 _STOP = frozenset("""a about after again all also am an and any are as at be because been
 before being below between both but by can could day days did do does doing down during each
@@ -99,28 +101,36 @@ def _tags(raw, limit):
 
 
 def fit(body, link, tags):
-    """Body, link and tags for X. Tags go first to make room, then whole words."""
+    """Body, link and tags for X, ``BRAND`` always among them. The other tags go first
+    to make room, then whole words."""
     def join(b, t):
         return f"{b}\n\n" + "\n".join(p for p in (link, " ".join(t)) if p)
 
-    kept = list(tags)
-    while kept and weighted_len(join(body, kept)) > LIMIT:
-        kept.pop()
+    kept = branded(tags)
+    while len(kept) > 1 and weighted_len(join(body, kept)) > LIMIT:
+        kept.pop(-2)
     if weighted_len(join(body, kept)) <= LIMIT:
         return join(body, kept)
     words = body.split(" ")
-    while len(words) > 1 and weighted_len(join(" ".join(words) + "…", [])) > LIMIT:
+    while len(words) > 1 and weighted_len(join(" ".join(words) + "…", kept)) > LIMIT:
         words.pop()
-    return join(" ".join(words) + "…", [])
+    return join(" ".join(words) + "…", kept)
 
 
-def caption(body, link_line, tags):
-    """The Facebook and Instagram caption. Neither has cashtags, so $SPY becomes #SPY."""
-    own = {}
+def _no_links(text):
+    """Meta limits a Page's posts with links, and turns a bare ``name.com`` into one too."""
+    return re.sub(r" {2,}", " ", _DOMAIN.sub(r"\1", _LINK.sub("", text))).strip()
+
+
+def caption(body, where, tags):
+    """The Facebook and Instagram caption. It never holds a link: the Edge add-on puts
+    the site's address on the picture. Neither network has cashtags, so $SPY becomes #SPY."""
+    body = _no_links(body)
+    own = {BRAND: None}
     for tag in tags:
         tag = re.sub(r"[^#\w]", "", re.sub(r"^\$", "#", tag))
         own.setdefault(tag.lower(), tag)
-    tail = f"\n\n{link_line}\n\n{' '.join(list(own.values())[:META_TAGS])}"
+    tail = f"\n\n{where}\n\n{' '.join([*list(own.values())[1:META_TAGS], BRAND])}"
     room = META_LIMIT - len(tail)
     return (body if len(body) <= room else body[:room - 1].rstrip() + "…") + tail
 
@@ -136,7 +146,7 @@ def idea_posts(text, symbol, link, posted, expiration):
     tags = [cash, *(["#0DTE"] if days is not None and days <= 1 else []),
             "#options", "#optionstrading", "#trading"]
     return {"x_text": fit(text, link, tags[:X_TAGS]),
-            "meta_text": caption(text, f"Full trade: {link}",
+            "meta_text": caption(text, f"Full trade {ON_PICTURE}",
                                  [cash, "#optionstrading", "#stockmarket", "#trading", "#options"])}
 
 
@@ -146,12 +156,12 @@ def blog_posts(title, summary, link, tags):
     body = "\n\n".join(p for p in (title, summary) if p)
     own = [*(tags or []), *names_in(summary)]
     return {"x_text": fit(body, link, _tags([*own, "#stocks", "#investing"], X_TAGS)),
-            "meta_text": caption(body, f"Read it: {link}",
+            "meta_text": caption(body, f"Read it {ON_PICTURE}",
                                  _tags([*own, "#stocks", "#investing", "#stockmarket"], META_TAGS))}
 
 
 def report_posts(title, link):
     """``{"x_text", "meta_text"}`` for one market report; ``title`` is its page's."""
     return {"x_text": fit(title, link, ["$SPY", "$QQQ", "#stocks", "#StockMarket"]),
-            "meta_text": caption(title, f"Full report: {link}",
+            "meta_text": caption(title, f"Full report {ON_PICTURE}",
                                  ["#stockmarket", "#trading", "#stocks", "#investing", "#SPY"])}

@@ -23,7 +23,7 @@ test('the compose window gets the text and tags, and X is never called', async (
   assert.equal(out.status, 'prepared');
   const url = new URL(opened[0].X_POSTER_URL);
   assert.equal(url.origin + url.pathname, 'https://x.com/intent/tweet');
-  assert.deepEqual([...url.searchParams], [['text', `${text}\n\n#ai`]]);
+  assert.deepEqual([...url.searchParams], [['text', `${text}\n\n#ai #neuralstrike`]]);
   assert.deepEqual(readFileSync(opened[0].X_POSTER_IMAGES), PNG);
   assert.equal(out.next.length, 4);
   assert.match(out.next[1], /A chart/);
@@ -38,7 +38,7 @@ test('several images are handed over together, and old ones are cleared', async 
   utimesSync(old, 1, 1);
   await poster.post({ images: [{ base64 }, { base64 }] });
   assert.equal(opened[0].X_POSTER_IMAGES.split('|').filter(existsSync).length, 2);
-  assert.equal(opened[0].X_POSTER_URL, composeUrl(''));
+  assert.equal(opened[0].X_POSTER_URL, composeUrl('#neuralstrike'));
   assert.equal(existsSync(old), false);
 });
 

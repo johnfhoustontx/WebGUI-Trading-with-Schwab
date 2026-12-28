@@ -75,8 +75,8 @@ test('the command line posts a local image, and takes JSON on stdin', async (t) 
   const out = JSON.parse(one.stdout);
   assert.equal(out.status, 'dry_run');
   assert.equal(out.images, 1);
-  assert.deepEqual(out.tags, ['#release', '#NodeJS']);
-  assert.equal(JSON.parse((await run(['--stdin'], '{"text":"hello"}')).stdout).text, 'hello');
+  assert.deepEqual(out.tags, ['#release', '#NodeJS', '#neuralstrike']);
+  assert.equal(JSON.parse((await run(['--stdin'], '{"text":"hello"}')).stdout).text, 'hello\n\n#neuralstrike');
   assert.equal((await run(['--image', '/no/such.png'])).code, 1);
   assert.equal((await run([])).code, 2);
 });

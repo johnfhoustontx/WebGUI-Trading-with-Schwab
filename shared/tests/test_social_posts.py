@@ -29,14 +29,22 @@ def test_the_posts_match_the_watchers(item):
 
 def test_an_idea_with_no_expiry_still_has_a_post():
     got = P.idea_posts("Trade idea: SPY", "SPY", SITE, None, None)
-    assert "#0DTE" not in got["x_text"] and got["x_text"].endswith("$SPY #options #optionstrading #trading")
+    assert "#0DTE" not in got["x_text"] and got["x_text"].endswith(
+        "$SPY #options #optionstrading #trading #neuralstrike")
 
 
-def test_a_very_long_caption_is_cut_and_keeps_its_link():
+def test_a_very_long_caption_is_cut_and_keeps_its_last_lines():
     got = P.blog_posts("T", "word " * 900, SITE, [])["meta_text"]
-    assert len(got) <= P.META_LIMIT and f"…\n\nRead it: {SITE}\n\n#" in got
+    assert len(got) <= P.META_LIMIT and f"…\n\nRead it {P.ON_PICTURE}\n\n#" in got
 
 
 def test_an_entry_with_no_summary_or_tags():
     got = P.blog_posts("A title", None, SITE, None)
-    assert got["x_text"] == f"A title\n\n{SITE}\n#stocks #investing"
+    assert got["x_text"] == f"A title\n\n{SITE}\n#stocks #investing #neuralstrike"
+
+
+def test_a_meta_caption_never_holds_a_link():
+    got = P.caption("See https://a.b/c now, or www.x.com. Amazon.com and C3.ai rose 1.5%. ", "W", ["#a"])
+    assert got == "See now, or Amazon and C3 rose 1.5%.\n\nW\n\n#a #neuralstrike"
+    assert "neuralstrike.co" not in P.report_posts("Stocks rose", SITE)["meta_text"]
+    assert SITE in P.report_posts("Stocks rose", SITE)["x_text"]

@@ -82,7 +82,7 @@ def test_the_reports_are_listed_for_the_social_page(report_env):  # noqa: F811
     assert row["jpg"] == f"r/{PID}/card.jpg" and row["png"] is None
     assert row["title"] and REPORT["headline"][:20] in row["title"]
     assert f"https://{repo_paths.SITE_HOST}/r/{PID}/" in row["x_text"]
-    assert "Full report:" in row["meta_text"] and "#stockmarket" in row["meta_text"]
+    assert "Full report on our website." in row["meta_text"] and "#stockmarket" in row["meta_text"]
     env = report_env["bus"].cache_get(report_pictures.CACHE_CARDS)
     assert [r["key"] for r in env.payload["cards"]] == [row["key"]]
 
@@ -90,5 +90,5 @@ def test_the_reports_are_listed_for_the_social_page(report_env):  # noqa: F811
 def test_the_wording_is_the_watchers():
     """The row's post is what ``x-poster`` writes for the same report."""
     js = (pathlib.Path(repo_paths.REPO_ROOT) / "x-poster" / "src" / "feeds.js").read_text(encoding="utf-8")
-    for tag in ("$SPY", "$QQQ", "#StockMarket", "#investing", "Full report: "):
+    for tag in ("$SPY", "$QQQ", "#StockMarket", "#investing", "Full report ", "on our website. The address is on the picture."):
         assert tag in js

@@ -58,7 +58,7 @@ def test_every_card_with_both_files_and_its_caption(tmp_path):
     # The day is the Central-time day of publication (02:30 UTC is the evening before).
     assert files["Blog/2026-11-03 palantir-stock-thesis.txt"].decode("utf-8") == (
         "Palantir a Buy?\n\nRevenue doubled.\n\n"
-        "Read it at https://example.test/blog/palantir-stock-thesis/\n\n#AI #Software\n")
+        "Read it at https://example.test/blog/palantir-stock-thesis/\n\n#AI #Software #neuralstrike\n")
     assert files["Trade Ideas/2026-11-06 1440-META.txt"] == b"Trade idea: META Put Debit Spread\n"
 
 
