@@ -63,17 +63,17 @@ def test_hashtag_strips_punctuation():
 
 def test_blog_caption_lines():
     out = S.blog_caption("T", "S", "https://neuralstrike.co/blog/t/", ["Gamma", "0-DTE"], 4)
-    assert out == "T\n\nS\n\nRead it at https://neuralstrike.co/blog/t/\n\n#Gamma #0DTE"
+    assert out == "T\n\nS\n\nRead it at https://neuralstrike.co/blog/t/\n\n#Gamma #0DTE #neuralstrike"
 
 
 def test_blog_caption_no_summary_no_tags():
     out = S.blog_caption("T", "  ", "https://x/t/", ["!!"], 4)
-    assert out == "T\n\nRead it at https://x/t/"
+    assert out == "T\n\nRead it at https://x/t/\n\n#neuralstrike"
 
 
 def test_blog_caption_caps_the_hashtags():
     out = S.blog_caption("T", "", "a", ["A", "B", "C"], 2)
-    assert out.endswith("#A #B")
+    assert out.endswith("#A #B #neuralstrike")
 
 
 def _row(key, at, **kw):
