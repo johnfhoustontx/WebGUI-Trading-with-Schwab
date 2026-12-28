@@ -1,4 +1,5 @@
 import { fill } from './fill.js';
+import { addStrip, stripLabel } from './strip.js';
 
 const SITE = 'https://neuralstrike.co';
 const KEEP_MS = 30 * 60_000;
@@ -18,6 +19,10 @@ async function download(url) {
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const bytes = new Uint8Array(await res.arrayBuffer());
   if (bytes.length > MAX_IMAGE || bytes[0] !== 0xff || bytes[1] !== 0xd8) throw new Error('not a JPEG under 5 MB');
+  return bytes;
+}
+
+function base64(bytes) {
   let s = '';
   for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return btoa(s);
@@ -36,7 +41,7 @@ async function handle(message, tabId) {
   if (!post) return undefined;
   if (Date.now() - post.at > KEEP_MS) return chrome.storage.session.remove(key);
   let jpeg = null;
-  if (post.image) try { jpeg = await download(post.image); } catch (err) { console.warn(`image: ${err.message}`); }
+  if (post.image) try { jpeg = base64(await addStrip(await download(post.image), stripLabel(post.image))); } catch (err) { console.warn(`image: ${err.message}`); }
   // The page's own world: only there can its file picker be answered.
   return chrome.scripting.executeScript({ target: { tabId }, world: 'MAIN', func: fill, args: [post.text, jpeg, post.image] });
 }
