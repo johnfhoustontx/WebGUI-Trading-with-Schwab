@@ -14,7 +14,7 @@ import requests
 from repo_paths import PROXY_URL
 from services import _degrade
 from services import _proxy  # noqa: F401 — also puts schwab-proxy on sys.path
-from services.market_svc import classify, futures_ref, symbols
+from services.market_svc import classify, futures_ref, held_quotes, symbols
 from shared import market_charts_config
 
 import proxy_client  # noqa: E402 — importable once services._proxy has loaded
@@ -504,12 +504,33 @@ def correct_futures(bus, raw, entries, now=None):
         return raw
 
 
+def _held_symbols(bus) -> list:
+    try:
+        return held_quotes.symbols(bus)
+    except Exception:  # noqa: BLE001
+        _degrade.degraded("market.held_quotes")
+        return []
+
+
+def _publish_held(bus, raw, held) -> None:
+    try:
+        held_quotes.publish(bus, raw, held)
+    except Exception:  # noqa: BLE001
+        _degrade.degraded("market.held_quotes")
+
+
 def collect(bus):
     """Fetch + build the full dashboard payload (the scheduler's per-tick call)."""
     # Resolved ONCE per poll: the futures tiles follow the front-month contract,
     # and the fetch and the build must agree on which one that is.
     entries = symbols.symbol_map()
-    raw = fetch_raw_quotes(symbols.quote_symbols(entries))
+    wanted = symbols.quote_symbols(entries)
+    # The Symbol Snapshot's held symbols ride this ONE request (held_quotes):
+    # never a second request, and never able to break the dashboard.
+    held = _held_symbols(bus)
+    asked = set(wanted)
+    raw = fetch_raw_quotes(wanted + [s for s in held if s not in asked])
+    _publish_held(bus, raw, held)
     raw = correct_futures(bus, raw, entries)
     pcr = read_sector_pcr(bus)
     net_prem = read_net_prem(bus)

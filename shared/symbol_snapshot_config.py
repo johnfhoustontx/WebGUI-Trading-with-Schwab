@@ -93,3 +93,18 @@ def config() -> dict:
                                        DEFAULTS["performance"]["periods_days"]),
         DEFAULTS["performance"]["periods_days"])
     return out
+
+
+def held_from_matrix(matrix, exclude) -> list:
+    """The held symbols: the options matrix's rows, in its order, without
+    repeats and without ``exclude``. One rule for the three readers (trade_svc's
+    refresh, market_svc's quote poll and the page), so none can hold a symbol
+    the others do not. Empty when the matrix is absent or malformed."""
+    rows = matrix.get("rows") if isinstance(matrix, dict) else None
+    skip = set(exclude or ())
+    out = []
+    for row in rows if isinstance(rows, list) else []:
+        sym = row.get("symbol") if isinstance(row, dict) else None
+        if isinstance(sym, str) and sym and sym not in skip and sym not in out:
+            out.append(sym)
+    return out

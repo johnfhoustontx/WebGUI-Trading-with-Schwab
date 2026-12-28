@@ -98,14 +98,8 @@ def held_symbols(bus) -> list:
     """The symbols the options service collects (its matrix rows, in order),
     less ``[scope] exclude``. Empty when the matrix is not published."""
     env = bus.cache_get(MATRIX_KEY)
-    rows = (env.payload or {}).get("rows") if env is not None else None
-    exclude = set(cfg.config()["scope"]["exclude"])
-    out = []
-    for row in rows if isinstance(rows, list) else []:
-        sym = row.get("symbol") if isinstance(row, dict) else None
-        if isinstance(sym, str) and sym and sym not in exclude and sym not in out:
-            out.append(sym)
-    return out
+    return cfg.held_from_matrix(env.payload if env is not None else None,
+                                cfg.config()["scope"]["exclude"])
 
 
 # ── outside reads (seams) ───────────────────────────────────────────────────

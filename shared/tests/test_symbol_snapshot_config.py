@@ -56,6 +56,17 @@ def test_the_result_is_a_fresh_mapping(monkeypatch):
     assert cfg.config()["scope"]["exclude"] == ["$VIX"]
 
 
+def test_held_from_matrix_keeps_order_drops_excluded_and_repeats():
+    matrix = {"rows": [{"symbol": "$SPX"}, {"symbol": "$VIX"}, {"symbol": "TSLA"},
+                       {"symbol": "TSLA"}, {"symbol": 7}, "junk", {}]}
+    assert cfg.held_from_matrix(matrix, ["$VIX"]) == ["$SPX", "TSLA"]
+
+
+def test_held_from_matrix_of_nothing_is_empty():
+    assert cfg.held_from_matrix(None, []) == []
+    assert cfg.held_from_matrix({"rows": "x"}, []) == []
+
+
 def test_import_set_is_closed():
     """Tier 1 imports this module: stdlib, the config loader and repo_paths only."""
     tree = ast.parse(pathlib.Path(cfg.__file__).read_text(encoding="utf-8"))
