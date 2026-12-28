@@ -5384,7 +5384,9 @@ with three buttons.
 |---|---|
 | **Download** | Saves the card as a JPEG, the format Instagram takes. |
 | **Post to X** | Opens X's own post window with the text, link and hashtags filled in, and copies the card to the clipboard. You paste it and press **Post** there. |
-| **Post to Meta** | Opens Meta Business Suite with the caption and the card filled in for Facebook and Instagram. You press **Publish** there. It needs the x-poster add-on in that browser. |
+| **Post to Meta** | Opens Meta Business Suite with the caption and the card filled in for Facebook and Instagram. The post holds no link; the add-on puts neuralstrike.co under the picture instead. You press **Publish** there. It needs the x-poster add-on in that browser. |
+
+Every post ends with **#neuralstrike**, added by itself after the other hashtags.
 
 Neither button posts anything itself, and neither is logged: the page cannot see
 whether you posted. The wording is the same as x-poster's when it opens a new item by
