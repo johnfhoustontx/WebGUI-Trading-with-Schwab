@@ -4,7 +4,24 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-28 (**The Trade Analyzer is removed; Symbol takes its two reports.**)
+**Last updated:** 2026-12-28 (**Meta posts carry no link; the address is on the picture; every post has #neuralstrike.**)
+
+- **Why.** Meta now limits how many posts with links a Page may publish in a month, and turns
+  Publish off past it. Every Facebook and Instagram post here had one.
+- **Text.** `shared/social_posts.caption` and its twin `x-poster/src/feeds.js` end with "Full
+  report on our website. The address is on the picture." and take any link or bare domain out
+  of the body, because Facebook makes a link of those too. X posts are unchanged.
+- **Picture.** The Edge add-on (1.1.0, `x-poster/edge-extension/strip.js`) draws a strip with
+  neuralstrike.co under the picture as it fills the post in, for the button and the watcher
+  alike. The site's and X's pictures are untouched.
+- **#neuralstrike** is the last hashtag of every post on X, Facebook and Instagram
+  (`shared.x_text.BRAND`; `BRAND` in `x-poster/src/tags.js`), kept when a long post drops the
+  others. X keeps its four other tags when they fit. Instagram takes five in all, so there it
+  replaces the fifth.
+- **Not changed.** Posting through Meta's API (`shared/notify/meta_post.py`), which is not set
+  up, still writes the address into its captions.
+
+**Prior —** 2026-12-28 (**The Trade Analyzer is removed; Symbol takes its two reports.**)
 
 - **Why.** An assessment of `/trade` on prod that day: the swing model's live rank correlation
   was negative over its 32 readings, positive only while the market rose, about zero once the
