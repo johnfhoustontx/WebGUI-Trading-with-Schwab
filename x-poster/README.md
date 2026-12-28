@@ -83,7 +83,11 @@ add-on (`edge-extension/`) fills the page in. Set it up once:
   never writes over a draft, and has no code that presses Publish.
 - It finds the page's parts by their English names. If Meta changes the page, the note
   turns red or does not appear, and the post can be made by hand.
-- The caption uses hashtags, never `$` tags, and at most five: Instagram's limit.
+- The caption holds no link, because Meta limits how many posts with links a Page may publish
+  in a month. The add-on puts neuralstrike.co in a strip under the picture instead, on the
+  picture for Meta only. Update the add-on together with the app: an older one adds no strip.
+- The caption uses hashtags, never `$` tags, and at most five: Instagram's limit. `#neuralstrike`
+  is always the last of them, as it is on every X post (`BRAND` in `src/tags.js`).
 - The post window for X opens last and in front, because its image is on the clipboard.
 - After an update of these files, press the reload arrow on the add-on's card.
 - **Post to Meta** on the app's Social Cards page uses the same add-on. The wording there is
