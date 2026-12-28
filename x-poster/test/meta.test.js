@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { checked } from '../edge-extension/background.js';
+import { stripLabel } from '../edge-extension/strip.js';
 import { Browser } from '../src/browser.js';
 import { loadConfig } from '../src/config.js';
 import { Feeds, caption } from '../src/feeds.js';
@@ -50,7 +51,7 @@ test('a new idea opens the composer with caption and image, and leaves the clipb
   assert.equal(program, 'msedge');
   const post = read(url);
   assert.deepEqual(post, {
-    text: `Trade idea: SPX · Risk $46\n\nFull trade: ${SITE}/t/2026-12-28-0910-SPX/\n\n#SPX #optionstrading #stockmarket #trading #options`,
+    text: `Trade idea: SPX · Risk $46\n\nFull trade on our website. The address is on the picture.\n\n#SPX #optionstrading #stockmarket #trading #neuralstrike`,
     image: `${SITE}/ideas/2026-12-28/0910-SPX.jpg`,
   });
   assert.deepEqual(checked(post), post); // the add-on takes what x-poster sends
@@ -81,9 +82,9 @@ test('the same key opens once, and the daily cap and a dry run hold', async (t) 
 });
 
 test('captions keep to the limits: five tags, no repeat, 2,200 characters, the link whole', () => {
-  assert.equal(caption('Body', 'Read it: L', ['$BRK/B', '#stocks', '#Stocks', '#a', '#b', '#c', '#d']).split('\n').at(-1), '#BRKB #Stocks #a #b #c');
+  assert.equal(caption('Body', 'Read it: L', ['$BRK/B', '#stocks', '#Stocks', '#a', '#b', '#c', '#d']).split('\n').at(-1), '#BRKB #Stocks #a #b #neuralstrike');
   const long = caption('😀'.repeat(3000), 'Read it: L', ['#a']);
-  assert.ok(long.length <= 2200 && long.isWellFormed() && long.endsWith('…\n\nRead it: L\n\n#a'));
+  assert.ok(long.length <= 2200 && long.isWellFormed() && long.endsWith('…\n\nRead it: L\n\n#a #neuralstrike'));
 });
 
 test('the add-on refuses images from anywhere but the site', () => {
@@ -103,4 +104,12 @@ test('WATCH_NETWORKS defaults to both and is checked', () => {
   assert.deepEqual(loadConfig({ WATCH_NETWORKS: 'x' }).watch.networks, ['x']);
   assert.throws(() => loadConfig({ WATCH_NETWORKS: 'tiktok' }), /WATCH_NETWORKS/);
   assert.ok(composerUrl({ text: `${'é'.repeat(2200)}`, image: null }).length < 32_000);
+});
+
+test('the caption holds no link, and the picture names the page', () => {
+  assert.equal(caption('See https://a.b/c now, or www.x.com. Amazon.com and C3.ai rose 1.5%. ', 'W', ['#a']), 'See now, or Amazon and C3 rose 1.5%.\n\nW\n\n#a #neuralstrike');
+  assert.equal(stripLabel(`${SITE}/r/2026-12-24-5-close/card.jpg`), 'Read the full report at');
+  assert.equal(stripLabel(`${SITE}/ideas/2026-12-28/0910-SPX.jpg`), 'See the full trade at');
+  assert.equal(stripLabel(`${SITE}/blog/x/card.jpg`), 'Read the full article at');
+  assert.equal(stripLabel(`${SITE}/other.jpg`), 'Read more at');
 });

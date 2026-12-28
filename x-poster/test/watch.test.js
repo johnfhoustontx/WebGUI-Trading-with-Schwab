@@ -63,9 +63,9 @@ test('the first look opens nothing; each new item then opens once, with its imag
   site.blog = [{ slug: 'new-one', title: 'A New One', summary: 'What Nvidia did is worth owning, and worth a look.', published: ago(3), card: true }];
   for (let i = 0; i < 5; i++) { await w.tick(); state.now += 1000; }
   assert.equal(opened.length, 3);
-  assert.equal(opened[0].text, `A New One\n\nWhat Nvidia did is worth owning, and worth a look.\n\n${SITE}/blog/new-one/\n#Nvidia #stocks #investing`);
-  assert.equal(opened[1].text, `Market open: A & B's day\n\n${SITE}/r/2026-12-28-2-open/\n$SPY $QQQ #stocks #StockMarket`);
-  assert.equal(opened[2].text, `Trade idea 0910\n\n${SITE}/t/2026-12-28-0910-SPY/\n$SPY #options #optionstrading #trading`);
+  assert.equal(opened[0].text, `A New One\n\nWhat Nvidia did is worth owning, and worth a look.\n\n${SITE}/blog/new-one/\n#Nvidia #stocks #investing #neuralstrike`);
+  assert.equal(opened[1].text, `Market open: A & B's day\n\n${SITE}/r/2026-12-28-2-open/\n$SPY $QQQ #stocks #StockMarket #neuralstrike`);
+  assert.equal(opened[2].text, `Trade idea 0910\n\n${SITE}/t/2026-12-28-0910-SPY/\n$SPY #options #optionstrading #trading #neuralstrike`);
   assert.ok(opened.every((o) => o.images));
 
   await start().tick(); // a restart
@@ -147,14 +147,14 @@ test('a same-day expiry adds #0DTE', async (t) => {
   const { site, start } = await rig(t);
   site.ideas = [idea('0910', 1, { expiration: '2026-12-28' })];
   const [item] = await start().feeds.idea();
-  assert.match((await item.x()).text, /\$SPY #0DTE #options #optionstrading$/);
+  assert.match((await item.x()).text, /\$SPY #0DTE #options #optionstrading #neuralstrike$/);
 });
 
 test('a long body gives up tags first, then words; the link stays', () => {
   const link = `${SITE}/blog/x/`;
   const out = fit('word '.repeat(80).trim(), link, ['#a']);
-  assert.ok(weightedLength(out) <= 280 && out.endsWith(`…\n\n${link}`));
-  assert.equal(fit('w'.repeat(253), link, ['#a']), `${'w'.repeat(253)}\n\n${link}`);
+  assert.ok(weightedLength(out) <= 280 && out.endsWith(`…\n\n${link}\n#neuralstrike`));
+  assert.equal(fit('w'.repeat(240), link, ['#a']), `${'w'.repeat(240)}\n\n${link}\n#neuralstrike`);
   assert.equal(ogTitle('<title>x</title>'), '');
 });
 
