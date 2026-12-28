@@ -49,7 +49,6 @@ Use this map to get from a screen to its numbers. Menu order matches the rail.
 | **Opening Scalp** | *Opening Scalp* — the direction, the alignment buckets, the modelled outcomes, the walk-forward verdict, the 08:36 call and the grading; *The 15-minute calls* — the slots and blocks, the price reading, the day-unit study, the confirmation reading, the recording and the intraday grading; *The chance of target* — the factors, the scaling, the priors, the fit, the weekly walk-forward check and the Saturday refit · *Black-Scholes & the Simulator* (the pricer it reuses) |
 | **Model Health** | *Opening Scalp* → **Model Health** |
 | **Headlines** · **X Feed** | *Market News* (sources, impact, the calendar); the X Feed's polling is in the cadence table (`xfeed_svc`) |
-| **Trade Analyzer** (Overview · Evidence · Rank Board · Trade Plan) | *Trade Analyzer* · *Technical Indicators* |
 | **Portfolio** | *Portfolio Analytics* |
 | **EOD Report** | Aggregation only; it computes nothing of its own. The *Trade ideas* book and the **Weekly idea review** read the Paper Ledger's trade-idea rows: *Trade ideas in the Paper Ledger* |
 | **Blog** | *Site Blog* — the limits, what cleaning removes, the typeface copy, the cadence |
@@ -2100,191 +2099,54 @@ into 20 price bins by volume (vectorized via `digitize`/`bincount`), returning t
 
 ---
 
-# Trade Analyzer
+# Trade service
 
-**File:** `trade-analyzer/src/analysis/scoring.py`. Each primitive returns an
-integer in `[−100, +100]`; verdict engines blend them into Position and Investor
-Buy/Hold/Sell verdicts.
+The Trade Analyzer (Overview, Evidence, Rank Board, Trade Plan), its swing
+factor model, the model's paper book and its outcome journal were **removed on
+2026-12-28**. Measured live, the model showed no usable edge: its ranking
+agreed with what stocks did next only while the market rose, and its own paper
+book lost on both the long and the short side. What it left behind:
 
-## Technical primitives
+- `services/trade_svc/data/rec_journal.db` and `model_book.db`: the record of
+  what the model said and how it did. Nothing writes them now. They stay on
+  disk and in the nightly backup.
+- `trade-analyzer/` (`src/analysis`, `research/`, `fit_swing_model.py`): the
+  factor library, the walk-forward harness and the fit, as research tools run
+  by hand. No service imports the fitted model and no timer runs the fit.
+- `trade_svc` itself, which now runs the Symbol Snapshot's daily
+  figures and nightly bull and bear case (see *Symbol Snapshot*), the two
+  calendars' pulls, and the two reports below.
 
-| Function | Mapping (abridged) |
-|----------|--------------------|
-| `score_rsi(rsi)` | <30 → −90, 30–40 → −60, 40–50 → −20, 50–60 → 60, 60–70 → 30, 70+ → −20 |
-| `score_adx_directional(adx, ema_slope)` | sign = EMA slope; ≥25 → 100·sign, ≥20 → 60·sign, ≥15 → 30·sign, else 0 |
-| `score_macd(hist, hist_prev)` | up&rising → 80, up&falling → 30, down&rising → −20, down&falling → −80 |
-| `score_relative_volume(rv, ema_slope)` | >1.5 → 60·sign, ≥1.0 → 20·sign, <0.7 → −30 |
-| `score_vwap(price, vwap)` | far above → 60/30, far below → −80/−40 by % distance |
-| `score_volume_profile_location(price, vp)` | at POC → 0, in value area above POC → 50, below VAL → −60 |
-| `score_relative_strength_percentile(p)` | `round((p − 0.5)·200)`, clamped ±100 |
-| `score_distance_from_52wk_high(d)` | ≤5% → 60, ≤15% → 20, ≤30% → −20, >30% → −60 |
+## Deep Dive and AI Query
 
-## Fundamental primitives
+**Files:** `services/trade_svc/deepdive/` (the engine), `compute.run_deep_dive`
+and `compute.build_deep_dive_query` (the wrappers), `webgui/pages/symbol_reports.py`
+(the two buttons on the Symbol page).
 
-| Function | Mapping |
-|----------|---------|
-| `score_pe_vs_sector(pe, sector_median)` | ratio ≤0.7 → 60, ≤1.0 → 30, ≤1.3 → −10, >1.3 → −50 |
-| `score_peg(peg)` | <1 → 40, ≤2 → 0, >2 → −40 |
-| `score_growth_metric(g)` | >0.15 → 80, ≥0.05 → 30, ≥0 → 0, ≥−0.05 → −30, else −80 |
-| `score_roe(roe)` | >0.15 → 60, ≥0.05 → 20, else −40 |
-| `score_earnings_surprise_streak(s)` | ≥4 beats >5% → 80, last miss <0% → −60, else 0 |
-| `score_guidance_direction(d)` | RAISED → 40, LOWERED/CUT → −60, else 0 |
+| Button | Command | View | What is built |
+|---|---|---|---|
+| **Deep Dive** | `deepdive {symbol}` | `cache:trade:deepdive` (`{symbol, html, ts}`) | One year of daily bars, the fundamentals, short interest and a 40-strike option chain for the symbol, through the proxy, rendered as one HTML report. Each run also records an implied and realized volatility snapshot in `iv_history.db`. |
+| **AI Query** | `deepdive_query {symbol}` | `cache:trade:deepdive_query` (`{symbol, markdown, ts}`) | The same figures written into a chat prompt. No Claude call is made: the page shows the prompt with a Copy button. |
 
-## Fundamentals parsing
+The page notes the view's version when a button is clicked, polls it every
+**2 s**, and opens `/symbol/deepdive` or `/symbol/deepdive-query` in a new tab
+when the version moves. It stops waiting after **300 s**. Both commands work
+for any ticker, held or not. They are the only commands the Symbol page sends,
+and the website's copy of the page builds neither button.
 
-**File:** `trade-analyzer/src/analysis/fundamentals.py`. The Schwab
-`/instruments?projection=fundamental` payload is parsed as a **superset**: the real
-Schwab fields are primary (`revChangeTTM`/`epsChangePercentTTM` as percent →
-fraction; `returnOnEquity` as percent via a `>2` magnitude heuristic;
-`operatingMarginTTM` vs `MRQ` for the margin trend), with legacy speculative names
-as fallback. Fields the payload does not carry (next-earnings date, EPS surprises,
-guidance, FCF) degrade to `None`, so those gates simply never fire.
-
-## Validated swing model (Position, 1–8 wk)
-
-**Files:** `trade-analyzer/src/analysis/factors.py` (factor library) +
-`trade-analyzer/src/analysis/backtest.py` (IC engine) +
-`trade-analyzer/fit_swing_model.py` (offline orchestrator) +
-`trade-analyzer/data/swing_model.json` (artifact) +
-`services/trade_svc/swing_model.py` (live scorer). The **Short Term** verdict's
-hand-weighted scoring is replaced by a **backtested, IC-weighted cross-sectional factor
-model** whose weights are learned from forward returns. Investing (months+) is deferred
-(no point-in-time fundamentals source). Architecture: **offline fit → versioned
-artifact → online score**.
-
-**Factor library.** Each factor is `(daily_df) → pd.Series`, **sign-corrected so higher
-= more bullish**, and **causal** — the value at bar *t* uses only data ≤ *t* (no
-look-ahead). Winsorization and standardization are applied **cross-sectionally at
-scoring** (across symbols per date), never per-factor over a symbol's own history (which
-would leak future bars into a past value and inflate measured IC). The live value is the
-Series' last element, so the same code feeds the backtest and the scorer.
-
-| Factor | Definition (sign-corrected) | Rationale |
-|--------|-----------------------------|-----------|
-| `mom_12_1` | 12-month return, skip the last month | Intermediate continuation; skip-month avoids short-term-reversal contamination |
-| `mom_6_1` | 6-month return, skip the last month | Shorter-memory momentum |
-| `pth` | price ÷ 252-day high | 52-week-high anchoring (George & Hwang) |
-| `str_5d` | −(5-day return) | Short-term reversal / entry timer |
-| `vol_adj_mom` | 3-month return ÷ 60-day realized vol | "Sharpe momentum" |
-| `trend_quality` | distance above the 50/200-EMA stack (+ slope) | Trend-following premium |
-| `low_vol` | −(60-day realized vol) | Low-volatility anomaly |
-| `rs_spy` | 63-day excess return vs SPY | Cross-sectional momentum |
-| `rs_sector` | 63-day excess return vs the sector ETF | Idiosyncratic strength |
-| `turnover` | volume ÷ 63-day average volume | Conditioning variable (turnover) |
-
-The `FACTORS` registry is the single source of truth; **the harness's IC decides which
-factors earn weight**, not the hand-picked list.
-
-**IC engine** (`backtest.py`, pure; operates on a `(date, symbol)`-MultiIndex factor
-panel + an aligned forward Series):
-
-- `factor_ic` — per-date cross-sectional **Spearman rank IC** of a factor vs the forward
-  excess return, summarized as `{mean_ic, icir, n_days}`. **ICIR = mean_ic / σ(daily IC)**
-  is only trusted with ≥ 5 IC-days and real daily-IC dispersion (else 0).
-- `zscore_by_date` — per date, across symbols: winsorize to the **2/98** cross-sectional
-  band, then standardize `(x − mean) / std`. Look-ahead-free (only same-date data).
-- **`signed_ic_weights`** — the production weighter: `weight_k = mean_ic_k / Σ|mean_ic|`,
-  **keeping the sign**, for factors whose `|mean_ic|` clears an n-independent noise floor.
-  A *wrong-sign-but-predictive* factor (e.g. low-vol with a negative IC in a high-beta
-  regime) gets a **negative** weight and contributes with the correct sign; the
-  `|weights|` sum to 1. Chosen over ICIR- or t-stat-weighting because those are
-  n-dependent (a daily-IC ICIR is ≈ √252× smaller than a monthly one) and unstable across
-  small per-fold samples.
-- `composite` — the weighted sum of z-scored factors.
-- **`walk_forward`** — rolling **train → test** (train/test/step **378 / 63 / 63**
-  trading days): fit weights on each train window, score the *unseen* next test window,
-  collect the composite's **out-of-sample IC**. Train and test never overlap within a
-  fold; test windows tile when step = test.
-- `calibrate` — bucket composite scores into 5 quantile bands; per band record the score
-  range, **mean forward return**, and **hit-rate = P(forward > 0)**. The mean-forward and
-  hit-rate are **isotonic (pool-adjacent-violators) smoothed** across the score-ordered
-  bands, so thin-signal sampling noise can't make a higher-ranked band show a lower stat.
-  This replaces the old ±40 score cuts — the BUY/SELL bands are the top/bottom calibrated
-  bands.
-
-**Offline fit** (`fit_swing_model.py`, run **monthly by a systemd timer (the 1st, 19:00
-CT) — never in the request path**; a fit replaces the live artifact only if it passes the
-ship gate in `config/swing_model.toml`, see the scheduled-jobs table): pulls ≈ 78 liquid symbols' **5-yr** daily history via the proxy (a curated
-`UNIVERSE_SECTOR` map → sector ETFs; concurrent), builds a `(date, symbol)` panel with
-**20-day forward EXCESS-return-vs-SPY** labels (the prediction target; factors are causal,
-so using the future H-bar return as the label is legitimate), computes per-factor IC +
-the signed weights + the calibration + the walk-forward OOS IC, and writes the artifact +
-a markdown research report (both gitignored under `trade-analyzer/data/`).
-
-**Artifact** `swing_model.json` (`repo_paths.SWING_MODEL`): `version` (the fit date),
-`fit_universe_n`, `horizon`, and per regime key (`"all"` today; the loader/scorer are
-**C-ready** for `"trend"/"chop"/"highvol"` later) the signed `weights`, per-factor
-`factor_ic` (`mean_ic`/`icir`/`n_days`), the cross-sectional `norm` (per-factor
-time-averaged winsorized cross-sectional mean/std — the basis the calibration was built
-on), the `calibration` bands, and `oos_ic` + `oos_ic_by_fold` + `n_folds`.
-
-**Live scorer** (`swing_model.py`, on-demand inside `analyze()`; **defensive** — returns
-`None` on any failure so `analyze()` falls back to the legacy verdict). For the symbol's
-current factor values it computes **cross-sectional** z-scores — each factor standardized
-against the SAME factor across the **current universe snapshot** (`cache:trade:universe_factors`,
-built over the artifact's `fit_universe`, ~78 names). This RE-CENTERS to today's regime,
-matching how the per-date calibration was built; the artifact's time-averaged `norm` is a
-FALLBACK only (used when the snapshot is too thin, <5 names). **(This re-centering fixed a
-"Position always BUY" bug — norm-primary scoring did not re-center, so in an elevated
-regime every symbol's z shifted positive into the top/BUY band.)** Each z is **clipped to
-±3** (`Z_CLIP`, matching the fit's per-date 2/98 winsorization, so a live outlier such as a
-turnover spike can't hijack the signed composite). Then:
-
-```
-composite  = Σ_k  signed_weight_k · clip(z_k, −3, +3)
-band       = the calibration band whose [score_lo, score_hi] contains the composite
-verdict    = BUY (top band) | SELL (bottom band) | HOLD (otherwise)
-percentile = band-quantile midpoint  (e.g. top band of 5 → ~90th)
-expected   = band.mean_fwd ;  hit_rate = band.hit_rate  (P beat-SPY over the horizon)
-```
-
-`analyze()` fetches **2-yr** daily history so every long-warmup factor (`mom_12_1` needs
-252 + 21 bars; `pth`/`low_vol` roll 252) populates at the last bar.
-
-**Honest caveats (acceptance gate = positive OOS IC + a meaningful spread on real data).**
-The current fit (`version` 2026-06-28) shows composite **OOS IC ≈ +0.0367** across **13**
-folds — but **5 of those folds are negative**, so the edge is thin and **regime-
-dependent**. Top quintile ≈ **+1.35% / 4 wk at 52.3% beat-SPY**; bottom ≈ **−0.80% /
-43.3%**. The signed weights that cleared the floor: **low_vol −0.34** (reclaimed with a
-*negative* weight — high-vol names outperformed in this large-cap bull-ish period),
-**mom_12_1 +0.21**, **mom_6_1 +0.17**, **trend_quality +0.12**, **rs_sector +0.08**,
-**turnover +0.07** (`pth`/`str_5d`/`vol_adj_mom`/`rs_spy` fell below the floor → 0).
-**Survivorship** (the fit universe is today's survivors) and **regime non-stationarity**
-caveats apply; the model leans on low_vol's inverted sign, which could flip. Validation
-reduces self-deception; it does not guarantee forward performance — which is why
-it is **refit monthly**, and why a refit ships only past the gate. Regime-conditional weighting is the planned next
-step (same harness, new regime keys).
-
-## Sector, industry, sub-industry and the industry's leaders
+## Sector, industry and sub-industry
 
 **File:** `services/trade_svc/listed_stocks.py`, reading
 `options-scanner/data/us_listed_stocks_classification.csv`
-(`repo_paths.LISTED_STOCKS_CSV`). `analyze` adds a `classification` block to the
-analysis; nothing here is fetched from Schwab.
+(`repo_paths.LISTED_STOCKS_CSV`). The Symbol Snapshot's daily refresh reads a
+symbol's `sector`, `industry` and `sub_industry` from it; nothing here is
+fetched from Schwab. A symbol the file does not list has none.
 
-| Field | Source |
-|-------|--------|
-| `sector`, `industry`, `sub_industry` | The file's `Sector`, `Industry` and `Sub_Industry` columns for the symbol, as written. Since 2026-10-24 `Sector` and `Industry` are Yahoo Finance's (Morningstar's taxonomy: 11 sectors, about 150 industries) for the 5,888 rows Yahoo profiles, with `Sector_Source = "Yahoo Finance"`; the Nasdaq screener's earlier values are kept in `Nasdaq_Sector` / `Nasdaq_Industry`. The 32 rows Yahoo does not profile (exchange-traded notes, trust certificates) keep the Nasdaq industry with the sector renamed into Yahoo's words. `Sub_Industry` is the SEC SIC description and does not nest under `Industry` |
-| `name` | The file's `Name` with the share-class wording dropped ("Apple Inc. Common Stock" -> "Apple Inc."); shown only when Schwab returns no name |
-| `industry_rank`, `industry_count` | The file's `Industry_Rank` and `Industry_Count` for the symbol |
-| `leaders[]` | The rows sharing the symbol's `Industry` that carry an `Industry_Rank`, in rank order, cut to `[display] industry_top` (5); each `{rank, symbol, name, market_cap}` |
-| `leaders[].market_cap` | `Market_Cap_Used_USD` (the cap the rank was computed on), else the file's own `Market_Cap_USD`, else absent |
-
-- **The rank is not computed here.** `Industry_Rank` is written by the Saturday
-  re-rank (`tools/rank_listed_stocks.py`): a blend of two percentiles across the
-  whole file, average dollar volume and market cap. It is popularity, not the swing
-  model's score.
-- **An industry with no ranks has no leaders.** Before the first re-rank the rank
-  columns are empty; the block then carries the three names and an empty list, and
-  the Overview hides the panel. File order is never presented as a ranking.
-- **A symbol the file does not list has no block** (`classification` is `None`): the
-  three fields in the command bar read as dashes.
-- **This is not `sector{}`.** That block is the built-in map of about 60 large caps
-  and its sector fund, which is what the sector-strength factor is scored against.
-  The two use different sector vocabularies and are never mixed on screen.
-- The file is re-read when its modification time changes, so the Saturday run is
-  picked up by a running service. `[display] industry_top` is read on every
-  analysis.
+`Industry_Rank` is written by the Saturday re-rank
+(`tools/rank_listed_stocks.py`): a blend of two percentiles across the whole
+file, average dollar volume and market cap. It is popularity, not a forecast.
+The file is re-read when its modification time changes, so the Saturday run is
+picked up by a running service.
 
 ## Chart-pattern research (no confirmed edge)
 
@@ -2583,12 +2445,7 @@ once per session. Push category `portfolio_event`; memory in
 earnings at 06:25 CT, one Alpha Vantage request for the market
 (`config/news.toml [calendar.earnings]`); dividends at 06:40 CT, one quote
 request per symbol, for the watchlist and the stocks under the open option
-trades (`[calendar.dividends]`). The same loop rebuilds the **Rank Board** at
-07:10 CT (`config/swing_model.toml [board] rebuild_at`): `handlers.rank_board`,
-then `handlers.model_book` only if the board came back `ok`, skipped when the
-published board is already an `ok` board for today (a Rebuild counts), and
-retried after `retry_min` (30) when it is not. Before the open on purpose: the
-universe snapshot's daily bars end at the previous session's close.
+trades (`[calendar.dividends]`).
 
 **Stop notices** (`services/portfolio_svc/stop_alerts.py`,
 `config/portfolio.toml [stop_alerts]`). Every `interval_sec` (5) while
@@ -5922,7 +5779,6 @@ A consolidated table of the load-bearing constants. The cited file governs.
 | EMA / RSI / ADX / MACD | 14 / 14 / 14 / (12,26,9) | `shared/analysis_lib/technical.py` |
 | Relative volume / vol profile | period 20 / 20 bins, 70% value area | `technical.py` |
 | GEX per strike | `gamma·OI·multiplier·spot²·0.01` (calls +, puts −); multiplier 100, or a futures option's own (/ES 50, /NQ 20) | `gamma_tool.py` |
-| Trade primitives range | integer −100..+100 | `trade-analyzer/src/analysis/scoring.py` |
 | Flow: crossover | band 2% of the larger side, cooldown 30 min, min premium $10k | `config/flow_alerts.toml` `[crossover]` |
 | Flow: unusual activity (UOA) | volume ≥ 3.0 × OI, vol floor 500, premium floor **$5M**, top 3 per symbol | `[uoa]` |
 | Flow: gamma flip | 0.15% hysteresis band, cooldown 60 min, watching `$SPX SPY QQQ IWM` | `[gamma_flip]` |
@@ -5963,7 +5819,7 @@ the source; this table is a summary of them.
 | sentiment_svc | Composite refresh every **120 s** (`REFRESH_INTERVAL_SEC`) in session, one per **15 min** off-hours (`_OFFHOURS_INTERVAL_MIN`); from the session close until the next trading day's pre-market start (03:00 Central, `config/sessions.toml [day_phases] premarket_start`) that refresh republishes the closing reading instead of scoring a new one (`config/sentiment.toml [after_close] hold`); directional trend recompute every **900 s** (`TREND_INTERVAL_SEC`), in session only while the hold is on; market-regime recompute every **5 min** (`REGIME_INTERVAL_MIN`); order-flow publish every **30 s** (`ORDER_FLOW_PUBLISH_SEC`); the Bull / Bear Map's live day moves every **30 s** while any session is open, one per **5 min** on a closed tape (`BULLBEAR_PUBLISH_SEC`, `BULLBEAR_CLOSED_INTERVAL_MIN`, `bullbear_due`); the sector and industry recompute once an hour in the regular session, at **:38** past it (`SECTORS_MINUTE`, `sectors_due`: about 80 chains, kept off the top of the hour); **momentum cascade once nightly at 16:20** (`momentum_due`, `[slots.momentum]`); rotation at startup / on demand. |
 | options_svc | Loop tick **30 s** (`POLL_INTERVAL_SEC`), landing on second **15** of the minute and 30 seconds after it (`collection.start_sec` in `config/marketdata.toml`, 0 to 29), so the one-minute collection starts on that second whatever second the service was restarted on; on the 5-minute marks (:00, :05, :10 ...) the first tick is at second **20** instead (`collection.mark_start_sec`, `mark_every_min` 5; 0 turns it off), past the first twenty seconds in which Schwab refuses most requests. A watchlist-only symbol whose chain Schwab still refuses after the proxy's one retry is carried from the proxy's stored copy (`collection.refused_carry`); a core symbol loses that minute. Auto-scan 15-min slots, 08:00–15:15 (`autoscan_due`); **GEX collection every 1 min**, 08:00–15:20 (`_GEX_INTERVAL_MIN`, mirroring `gex_collector.POLL_INTERVAL_MIN`); term structure every **5 min** (`TERM_POLL_INTERVAL_MIN`); **captured-signal** management every **5 min** (`_CAPTURED_MANAGE_INTERVAL_MIN`); **manual** paper entry+manage **hourly at the top of the hour, 09:00–14:00** (`_PAPER_HOURS`, `_PAPER_GRACE_MIN` = 20); paper **expiry settlement at 15:05** — a settle-only pass over the Account and the Ledger, and over the posted trade ideas' Ledger rows (`paper_settle_due`, `[slots.paper_settle]`, grace 120 min); the **trade ideas' Ledger rows** are marked every **5 min** (`idea_marks_due`, `[idea_trades] mark_interval_min`) inside 08:30–15:00 CT at minutes clear of the proxy's busy ones (the scan burst follows `[windows.scan] offset_min`), one slot at most per interval — see *Trade ideas in the Paper Ledger*; header + GEX status each tick in market hours, throttled to one per **5 min** off-hours (`periodic_refresh_due`, skip-unchanged); **Opening Scalp** morning call at **08:36** (`scalp_call_due`, `[slots.scalp]`, grace 20 min), a new 15-minute Opening Scalp call at each of **08:51, 09:06 ... 13:51** (`scalp_intraday_due`, `[intraday]`, grace 5 min) and, at **16:20**, a nightly pass of bar top-up, both study rebuilds, both gradings, the scorecard republish and Model Health (`scalp_bars_due`, `[slots.scalp_bars]`, grace 120 min) and, on **Saturday at 08:00**, the weekly refit of the chance-of-target weights (`scalp_prob_due`, `[slots.scalp_prob]`, grace 180 min) — see *Opening Scalp*. Also on this loop, each a slot in `config/sessions.toml`: the **/ES and /NQ gamma poll** while `config/feeds.toml [futures] gamma` is not `off` and Globex is open, every `day_interval_min` from `night_end` to the 16:00 halt and every `night_interval_min` at night (`futures_gex_due`); the **tracked rows'** marks every **15 min** at 10 past (`tracked_manage_due`, `config/trade_mgmt.toml` `mark_interval_min` / `mark_offset_min`); the scheduled **Analyze** briefings at **08:00, 08:48, 11:30 and 15:15** (`[slots.analyze]`) and the **action alerts** at **10:00, 13:00 and 15:00** (`[slots.action_alert]`); the **Income Window** scan at **08:52** (`[slots.income]`); the public Strategy Finder's warm scan at **09:08** (`[slots.finder_public]`); the **Market Snapshot** on each **:00 and :30** from 08:30 to 15:00 (`[windows.market_snapshot]`, grace 10 min); the **trade idea** at **08:40, 09:10, 09:40, 10:10, 10:40, 11:10, 11:40, 12:40, 13:40 and 14:40** (`[slots.trade_idea]`, grace 10 min), followed by the vetted idea; the **daily condor** at **08:45** (`[slots.daily_condor]`); the shadow ideas after each scan that published; and the **score calibration** at **16:30** (`[slots.calibration]`). The Ledger's **live marks** are not on the loop: two threads of their own price every open row every **3 s** in the regular session (`config/paper.toml [live_marks] interval_sec`) — see *The profit trail*. |
 | portfolio_svc | Live SSE ticks; throttled publish ≤ every **2 s** (`PUBLISH_INTERVAL_SEC`); full rebuild (the positions read again from Schwab) every **120 s** (`config/portfolio.toml [refresh] positions_sec`), or **3600 s** off-hours (`offhours_sec`), or on demand. Stop notices: checked every **5 s** in the regular session (`config/portfolio.toml [stop_alerts] interval_sec`), sent after **15 s** held (`confirm_sec`); each watched account's orders read every **60 s** (`orders_sec`). |
-| trade_svc | Analysis on demand. Three scheduled jobs, each once a trading day: the **earnings calendar** pull at or after **06:25 CT** (`[calendar.earnings] refresh_at` in `config/news.toml`; a pull that stored nothing is retried after `retry_min`, 240), the **dividend pull** for the watchlist and the stocks under the open option trades at or after **06:40 CT** (`[calendar.dividends] refresh_at`; a failed pull is retried after **15 min**), and the **Rank Board** rebuild, then the model book, at or after **07:10 CT** (`config/swing_model.toml [board] rebuild_at`, retry 30 min). The loop wakes every **60 s** (`TICK_S`). |
+| trade_svc | Deep Dive and AI Query on demand. Four scheduled jobs, each once a trading day: the **earnings calendar** pull at or after **06:25 CT** (`[calendar.earnings] refresh_at` in `config/news.toml`; a pull that stored nothing is retried after `retry_min`, 240), the **dividend pull** for the watchlist and the stocks under the open option trades at or after **06:40 CT** (`[calendar.dividends] refresh_at`; a failed pull is retried after **15 min**), the **Symbol Snapshot** refresh at or after **06:50 CT** (`config/symbol_snapshot.toml [refresh] at`), and the **bull and bear case** at **16:30 CT** (`[case] at`). The loop wakes every **60 s** (`TICK_S`). |
 | market_svc | Quote poll **3 s** RTH (`RTH_INTERVAL_SEC`), **15 s** off-hours (`OFFHOURS_INTERVAL_SEC`), **60 s** at weekends (`WEEKEND_INTERVAL_SEC`); report summary re-read when the published market report changes (a stat of `deploy/site/reports/latest.html` + `latest.txt` per poll) — no Claude call. |
 | news_svc | Three branches, launched every **30 s** tick (`TICK_S`) as keyed background tasks, so a slow one delays only itself and one still running is skipped, never doubled. **feeds**: every feed polled every **2 min** 08:30–15:00 CT (`[collector] rth_poll_min`), **5 min** in the extended sessions 06:30–08:25 and 15:00–15:15 CT (`eth_poll_min`), **30 min** otherwise on a trading day (`offhours_poll_min`) and **30 min** at weekends and holidays (`weekend_poll_min`), counted from the END of the last poll; nothing polls faster than **60 s** (`MIN_INTERVAL_S`). **calendar**: every tick, fetching only the sources whose own `refresh_min` is due (Fed 60 min, BLS / BEA / FRED calendar 720, Nasdaq 240, values 240). **watch**: every tick, fetching only a series whose release just passed — every **2 min** for up to **60 min**. All in `config/news.toml`, editable in Settings. One cycle of each at a time: a Refresh during one is skipped. |
 | xfeed_svc | The loop wakes every **5 s** (`[poller] tick_s`) to beat its heartbeat and decide whether a cycle is due: one starts when the last one ENDED at least `interval_s` (**60 s**, minimum 30, re-read every tick) ago, as a background task, never doubled. A cycle polls each watched account in turn (`account_gap_s` 1.0 apart), pages back at most `max_pages` (25) at `page_gap_s` 1.0, and backs off 60/120/300 s after an error. A new post is **live** (marked NEW, sorted at the moment it was seen) when its account's last good check is within `recent_factor` (3) times the interval plus the length of the last full cycle: with 30 accounts a cycle takes about 2 minutes, so the window is about 9 minutes, not 3 (an unexpected fault in one account's poll is counted and recorded on it as `internal error`, with the same backoff). Every cycle ends by republishing both views, so their freshness stamp moves even when no account was due. With `[discord] enabled`, each account's new posts (the ones the page shows, no older than **60 min**) go to a send queue as they are polled, and one thread posts them to Discord **2 s** apart (`send_gap_s`; a 429 waits Discord's `retry_after`, up to `max_retries` 3). Everything else is on demand: `add_account`, `remove_account`, `set_group` (these three on the stream's slow lane, so a `query` never waits behind a poll's account lock) and `query` on `cmd:xfeed`. |
@@ -5988,9 +5844,7 @@ firing just rewrites the previous trading day's report from the same stored minu
 | Weekly trade-idea review | **15:30**, Mon-Fri (`[slots.idea_review]`) | `tools/weekly_idea_review.py` via `trading-<env>-idea-review.timer` (`Persistent=false`, `TimeoutStartSec=900`): writes `webgui/data/idea_review/<YYYY-Www>/report.html` only on the **last trading day of the ISO week** (Friday, or Thursday when Friday is a holiday) and exits 0 on the other days. Reads the Paper Ledger view from Redis and makes one Claude Code CLI call (the subscription, no API key). Exit 2 = bus unreadable or Ledger view missing or holding no rows at all, nothing written; exit 3 = written without Claude's assessment, which fails the unit so the failure alert fires. |
 | Flow-delta instrumentation | **16:00** (`[slots.flow_delta]`) | The only measurement of the `[big_delta]` / UOA thresholds. |
 | HIRO-model validation report | **16:10** (`[slots.hiro_report]`) | `tools/hiro_report.py` via `trading-<env>-hiro-report.timer` (Monday to Friday, `Persistent=true`, so a missed run catches up at boot): replays the day's `hiro_surge` / `hiro_flip` rules and the `gamma_flip` (Hedging flip) alert and scores the 5- and 15-minute price move after each fire against the same-direction base rate, into `options-scanner/data/hiro_report/<date>/report.md` (plus `gamma_flip.json`, the day's saved Hedging flips). Reads `gex_history.db` only — no Schwab, no Redis, no Claude call. The only measurement of the `[hiro]` thresholds and of the Hedging flip. |
-| Trade Analyzer outcome labelling | **18:30** (`[slots.label_journal]`) | `tools/label_journal.py`: writes the realized 5/10/20-day forward returns (raw, beta-adjusted, and SPY's) onto recommendations whose horizon has passed. One daily-bar fetch per symbol through the proxy; labels everything outstanding, so a missed night catches up. |
 | Listed-stocks popularity re-rank | **Saturday, 08:00** (`[slots.stock_rank]`) | `tools/rank_listed_stocks.py` via `trading-<env>-stock-rank.timer` (`Persistent=true`): re-ranks `options-scanner/data/us_listed_stocks_classification.csv`. Each row's score (0–100) is a blend of two percentiles taken across the whole file — average **dollar** volume (Schwab's 3-month average share volume, the 10-day where there is none, times the previous close) and market cap (Schwab's, the file's own column where Schwab has none) — weighted by `config/listed_stocks.toml` `[blend] dollar_volume_weight` (0.5). A missing figure scores 0 for its half. Rank 1 is the highest score inside the row's `Industry` and, separately, inside its `Sub_Industry`. About 100 proxy calls two seconds apart. It rewrites only its own ten columns and never adds, drops or reorders a row; if Schwab answers for under `[safety] min_coverage` (90%) of the symbols it changes nothing and exits 1. |
-| Swing model refit | **1st of the month, 19:00** (`[slots.swing_refit]`) | `tools/refit_swing_model.sh`: archives the live `swing_model.json`, refits it on five years of history, and replaces it **only if** the fit passes `config/swing_model.toml` — at least 90% of the 78-symbol universe loaded and an out-of-sample IC above 0. A refused fit is kept as `swing_model.rejected.json` + its report, the live model is untouched, and the run shows as failed. |
 
 > **The GEX collection interval is 1 minute, not 2.** The serial per-symbol chain
 > fetch was measured dropping roughly 37% of its slots; fetching in a small pool
@@ -6029,6 +5883,7 @@ refresh and the board routes still cover every held symbol.
 | Profile: name, sector, industry, market cap, P/E, EPS, beta, 52-week range, short interest | Schwab fundamentals and the listed-stocks file, stored in `services/trade_svc/data/symbol_profile.db` | once per trading day at **06:50 CT** (`[refresh] at`) | `services/trade_svc/symbol_profile.py` |
 | Financials: revenue, net income, free cash flow, cash, debt by year; last EPS against its estimate | SEC EDGAR company facts, same store | when the stored copy is **7 days** old (`[refresh] financials_after_days`) | `services/trade_svc/edgar_financials.py` |
 | Performance over 21 / 63 / 126 / 252 sessions | daily closes, same store | once a day (`[performance] periods_days`) | `symbol_profile.py` |
+| Earnings record: the last quarter's EPS against its estimate, and how many of the last **4** quarters beat it (`[earnings] record_quarters`) | Alpha Vantage's earnings history, in `services/trade_svc/data/earnings_history.db` | a symbol's history is pulled again when it is **30 days** old, at most **4** symbols a day (`[earnings] refresh_per_day`), **15 s** apart (`pause_sec`), inside the store's own budget of 20 calls a day | `symbol_profile.refresh_eps`, `earnings_history.py` |
 | Walls, flip, net GEX, expected move, Vol Rank, IV vs HV, regime, quadrant, earnings, signals, flow alerts | the views the Opportunity Board, Option Signals, Flow Alerts and the Bull / Bear map already publish | each view's own | `webgui/pages/snapshot_facts.py` |
 
 **The bull and bear case** (`services/trade_svc/symbol_case.py`). One Claude

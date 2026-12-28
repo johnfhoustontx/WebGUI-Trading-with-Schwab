@@ -109,10 +109,6 @@ is hidden: tap the logo to slide it out.
 | ▸ Rescue | You have a credit spread going wrong and want ranked repair options. |
 | **Opening Scalp** | You want the 08:36 read of the open, and the 15-minute reads after it, for SPX, SPY, QQQ, /ES and /NQ. |
 | **Strategy Finder** | You have one symbol and want the best structure for it. |
-| **Trade Analyzer** ▸ Overview | You want a read on one stock over the next weeks and the longer term. |
-| ▸ Evidence | You want to know why that read says what it says, and how often it has been right. |
-| ▸ Rank Board | You want a ranked shortlist to pick a stock from. |
-| ▸ Trade Plan | You want the read as a plan: structure, entry, stop, target and time stop. |
 
 The autonomous Claude paper trader (*Claude Trades*) was removed on 2026-09-22.
 
@@ -761,9 +757,21 @@ tiles** returns.
 
 ### Things to know
 
-- **The page covers only the symbols the app holds** (the Opportunity Board's
-  symbols, less `VIX`). It never looks a ticker up, so it costs no Schwab call.
-  Any other ticker reads **Not covered**.
+- **The tiles and boards cover only the symbols the app holds** (the
+  Opportunity Board's symbols, less `VIX`), so opening one costs no Schwab
+  call. Any other ticker reads **Not covered**.
+- **Deep Dive and AI Query work for any ticker** (the app only). On a board
+  they act on that board's symbol; over the tile grid, **Any ticker** is a
+  Symbol box with the same two buttons, for a symbol the app does not hold.
+  Deep Dive builds a long written report (technicals, fundamentals, short
+  interest, options analytics, volatility rank) and opens it in a new browser
+  tab; it takes a little while and does call Schwab. AI Query opens a chat
+  prompt about the symbol with a Copy button; nothing is sent anywhere. Allow
+  pop-ups for the app. Both came from the Trade Analyzer, which was removed on
+  2026-12-28 because its model showed no measurable edge.
+- **EPS vs estimate carries a record** once the app has the stock's history:
+  *0.33 vs 0.32 · beat 3 of 4* means three of the last four quarters came in
+  above the estimate. The history is collected a few stocks a day.
 - **No reading is not zero.** A slot the app has no figure for says *No
   reading*.
 - **Company figures are a day old at most by design.** They are refreshed once
@@ -774,7 +782,9 @@ tiles** returns.
 - **The walls are withheld, never shown stale.** When the dealer collector has
   stopped, the stage says so.
 - **The public live site has the same page** at `/ticker`, without the row of
-  links to the app's other pages. Neither shows your positions.
+  links to the app's other pages (the last of them, Strategy Finder, opens the
+  Finder on the board's symbol) and without Deep Dive, AI Query or Any ticker.
+  Neither shows your positions.
 - **Nothing on this page can place, change, or close a trade.**
 
 ### Related pages
@@ -2450,7 +2460,7 @@ telling you which of those two states you are in *before* showing you the list.
 
 Practically, the highest-value output is **alignment** — a name where the whole hierarchy
 agrees. The green panel in section 2 lists every one of them, ranked, and those are the
-candidates worth taking to [Overview](#overview) or
+candidates worth taking to [Symbol](#symbol) or
 [Strategy Finder](#strategy-finder). The leaderboard's **Alignment** column shows the same
 thing per row, as three blocks, but only for the names inside its top/bottom slice.
 
@@ -2475,7 +2485,7 @@ because *suppressed* is a genuine stand-aside signal.
 ### Related pages
 
 [RRG](#rrg) · [Sector & Industry](#sector-industry) ·
-[Overview](#overview).
+[Symbol](#symbol).
 
 ---
 
@@ -2483,7 +2493,8 @@ because *suppressed* is a genuine stand-aside signal.
 
 This section turns market conditions into specific trades. It has a deliberate shape:
 **Strategy Tools** model legs *you* bring, the **Options** group works through signals
-the app *finds*, and **Trade Analyzer** judges a single stock.
+the app *finds*, and the **Strategy Finder** ranks the structures that fit one
+symbol. For a read on a single stock, open [Symbol](#symbol).
 
 ## Calculator
 
@@ -4895,293 +4906,7 @@ symbol, and any time you have a directional opinion and want the best way to exp
 ### Related pages
 
 [Option Signals](#option-signals) · [Calculator](#calculator) ·
-[Overview](#overview) (for the directional opinion itself).
-
----
-
-## Overview
-
-*Menu: STRATEGY -> Trade Analyzer -> Overview · Route `/trade`*
-
-### What it is
-
-The Trade Analyzer's landing screen: market state, both verdicts, dealer positioning and
-the leading stocks of the symbol's industry, under a command bar shared by all four
-tabs.
-
-### Where the data comes from
-
-| | |
-|---|---|
-| Service | `trade_svc` (:8213), `cache:trade:analysis` |
-| Trigger | Commit a symbol in the command bar - Enter, Tab, or blur |
-| State | The committed symbol persists across all four screens and across navigation |
-
-### Reading the screen
-
-**The command bar** carries a draft/committed distinction: the symbol box is ringed
-in amber while your typing differs from what is on screen, and an emptied box reverts
-rather than clearing. The company name, the **Sector**, **Industry** and
-**Sub-industry** beside it, and every panel below, follow the committed symbol. Those
-three come from the server's list of US listed stocks, not from the model: a dash
-means the list has nothing for the symbol (a fund, an index).
-
-**The last panel** names the symbol's industry and lists its top-ranked stocks, five
-by default, with the symbol's own place on the heading line. Use it to see who else
-is in the industry before settling on one name. The rank is popularity (dollar
-volume and market value, refreshed on Saturdays); the model's ranking of names
-against each other is the Rank Board.
-
-**Deep Dive** and **AI Query** sit in the header line, at its right. Each enqueues its report for the
-committed symbol and opens the result in a new tab when it lands; the cache version is
-baselined at click time, so a stale report from an earlier run never opens a tab.
-
-**Hover anything you do not recognise.** Every tile on these four screens
-carries its own plain-English explanation on hover: the clearance chips and side
-cards, each factor name, every table column on the Rank board and the Evidence
-screen, the trade-plan rows, the dealer levels, the panel titles and the two
-report buttons. The explanations say what the number is and where it misleads,
-not just what it is called - so `LONG CLEARED` explains that it is permission
-rather than a recommendation, and `SHORT RELATIVE ONLY` explains that the model
-predicts a LAG against the index rather than a fall, which is why a plain short
-on a correct read can still lose money.
-
-**Short Term** leads with a RECOMMENDATION - an action, a confidence chip and one
-line saying what to do - and keeps the ranking underneath as information.
-
-**The action is not the model's verdict.** It combines the verdict with what the
-broad market permits, which is why a name the model ranks at the very bottom can
-read "Pair short" rather than "Sell short": the model predicts the stock will LAG
-the index, and in a rising market a stock can lag and still go up. The six actions
-are Buy, Buy paired, Sell short, Pair short, Stand aside and No trade.
-
-**Read the confidence chip with the action, not after it.** It is the band's own
-historical hit rate expressed as DISTANCE from a coin flip - so a band that beat
-the index only 44% of the time reads Moderate on the short side, because lagging
-is what that side predicted. Moderate means at least 5 percentage points from
-50/50, Low at least 2, Very low is within noise. Even Moderate is a small edge; it
-shows up across many trades rather than in any one, so it argues about sizing more
-than about picking.
-
-The amber line beneath states what share of the model's weight sits on volatility
-factors. It used to appear only on the Evidence screen - a card that merely ranked
-could afford that, one that says "Buy" cannot.
-
-The ranking still appears below the rule, on the same rail: the band, the
-calibrated expectation against the S&P over 20 trading days, and the hit rate. **The band is not a percentile of today's names.** The
-score's inputs are today's cross-section - each factor measured against the same 78
-symbols the model was fitted on - but the five bands are fixed score thresholds cut
-from five years of the model's own output. So 90th means "top band", not "top 10% of
-the board", and the bands fill unevenly: on 2026-08-22 the 78 names landed 20 / 20 /
-12 / 14 / 12 from the weakest band to the strongest, where a true percentile would put
-about 15 or 16 in each. A defensive market can leave the top band nearly empty. Hover
-the rail for that explanation in the app. The two side cards state what the tape
-permits per side.
-
-**Long Term** puts its six factors on the same centred bar language used on the
-Evidence screen - right of centre is a positive contribution. A factor the engine did
-not return reads `n/a` with no bar, never a zero-length one.
-
-**Earnings trajectory scores the last four quarters of earnings surprises.** Four
-clear beats in a row is the strongest reading; a miss in the most recent quarter is
-the weakest, whatever came before it. That history comes from **Alpha Vantage**, not
-Schwab - Schwab's fundamentals payload carries 56 fields and no surprises at all,
-which is why this row contributed exactly 0 for every stock until that source was
-wired in. Forward guidance is still unavailable from any source here, so the
-component scores on the surprise record alone rather than averaging in a permanent
-zero, which used to halve it.
-
-A zero on that row now means what a zero means anywhere else - a genuinely mixed
-record - or that the vendor holds no history for the symbol, which the row cannot
-tell apart. Free cash flow is still absent, so the check that would cap a stock at
-HOLD on negative cash flow can never fire.
-
-**Dealer positioning** is withheld in full when uncollected or stale. That is the
-off-hours case, and an absent ladder is the honest rendering of it.
-
-### When to open it
-
-First, for any symbol. It is the orientation screen.
-
-### Related pages
-
-[Evidence](#evidence) · [Rank Board](#rank-board) · [Trade Plan](#trade-plan).
-
----
-
-## Evidence
-
-*Menu: STRATEGY -> Trade Analyzer -> Evidence · Route `/trade/evidence`*
-
-### What it is
-
-Why the Position verdict is what it is - every weighted factor, its z-score against
-the cross-section, its contribution, and its historical IC - plus how the model has
-been doing and what this name has done before.
-
-### Where the data comes from
-
-| | |
-|---|---|
-| Service | `trade_svc`, `cache:trade:analysis` (`swing_model.contributions`) |
-| Track record | The artifact's own OOS IC, plus the live monitor over `rec_journal.db` |
-| History | This symbol's journalled reads, labelled once their 20 days elapse |
-
-### Reading the screen
-
-The **contribution bar** is the same centred language as the Investor factors: right
-of the axis is a positive contribution to the composite, left negative, and the
-foot of the table is their weighted sum.
-
-⚠ **The two right-hand cards are not the same question.** Track record is about the
-MODEL across every symbol; history is about THIS symbol. Five reads of one name
-cannot support a correlation, so the history is a list of outcomes with `pending`
-where the horizon has not elapsed - never a statistic.
-
-The amber callout states what share of the model's weight sits on volatility
-factors. Read it before reading the table.
-
-### When to open it
-
-Before acting on a Position read you intend to size, and any time the verdict
-surprises you.
-
-### Related pages
-
-[Overview](#overview) · [Trade Plan](#trade-plan).
-
----
-
-## Rank Board
-
-*Menu: STRATEGY → Trade Analyzer → Rank Board · Route `/trade/board`*
-
-### What it is
-
-The same swing model as [Overview](#overview), run over **every name in the
-model's universe at once** and sorted. The Overview answers "what about this stock?"; the
-Rank Board answers "of everything the model can see, what is best and worst today?" —
-the shortlist you start from rather than the verdict you end on.
-
-### Where the data comes from
-
-| | |
-|---|---|
-| Service | `trade_svc` (:8213), `cache:trade:rank_board` |
-| Trigger | Rebuilt by `trade_svc` once a trading day before the open (`config/swing_model.toml [board] rebuild_at`, 07:10 CT), from the daily universe snapshot; **Rebuild** forces it |
-| Scoring | The *same* scorer the Overview uses — one code path, so the two can never disagree about a symbol |
-
-### Reading the screen
-
-**Deciles are today's ranking, not a historical grade.** A name in decile 10 is
-the best of *this* cross-section right now. That is a different question from the
-calibration band shown on the Overview, which asks where the score sat against
-five years — a universe where every name is mid-band still has a best and a worst.
-
-**Long candidates / Short candidates** are the top and bottom deciles. Each carries a
-note explaining its own state, because a thin short list has three quite different
-causes:
-
-- *"Express these RELATIVE…"* — the tape has not cleared the short side. The model
-  predicts **excess return versus SPY**, so a bottom-decile name in an uptrend is
-  predicted to **lag**, not to fall. Pair it against the index rather than shorting it
-  outright.
-- *"Too few names in today's cross-section…"* — a sample-size limit, not a reading of
-  the market. With fewer than ten names there is no bottom decile to speak of.
-- *"Directional expression is cleared"* — the tape permits the trade as stated.
-
-**Gates mark rows; they never remove them.** A gated row stays visible with its reasons,
-because "the top-ranked name reports earnings in two days" is exactly what you opened
-the board to find out. The line beneath the header names **which** gates were checked
-here — the board evaluates a *subset* of the Overview's, so a row with no gates has
-not cleared everything the Overview would test. **Hide gated** leaves only the
-ungated rows on screen; press it again to bring the rest back.
-
-### ⚠ What the ranking is actually sorted by
-
-An amber line states what share of the model's weight sits on **volatility factors** —
-currently about half. That matters more here than anywhere else in the app: it means
-**the top of this board is the high-beta end of the universe**. Measured over five
-years, this ordering works when the market rises and inverts when it falls. Treat the
-board as a starting shortlist to research, never as a ranked buy list.
-
-### The model paper book
-
-Beneath the board, an isolated paper book follows the board's own pools so the
-model accrues a track record nobody has to place. It takes the ungated names
-from each pool, applies the Trade Plan's stop, target and 20-trading-day time
-stop, and splits its reporting by side.
-
-| | |
-|---|---|
-| Service | `trade_svc`, `cache:trade:model_book`, store `model_book.db` |
-| Trigger | Advanced after each rebuild of the board, the daily one or **Rebuild** |
-| Scope | **Paper only**, and isolated from the other paper books |
-
-⚠ Two things about what it measures. It trades the **underlying**, not the
-options structure the plan suggests — a spread's theta and vega would swamp the
-question of whether the ranking works, so a book that lost money on correct
-calls would look identical to one whose calls were wrong. And a **relative**
-short is held as a pair against SPY, because return-versus-the-index is what the
-model actually predicts.
-
-### When to open it
-
-At the start of a research session, to pick what to analyze. Not as a signal in itself.
-
-### Related pages
-
-[Overview](#overview) (the per-symbol verdict) · [Momentum](#momentum) ·
-[Strategy Finder](#strategy-finder).
-
----
-
-## Trade Plan
-
-*Menu: STRATEGY -> Trade Analyzer -> Trade Plan · Route `/trade/plan`*
-
-### What it is
-
-The verdict rendered as something you could be wrong about: structure, legs, entry
-zone, stop, target, time stop and events - beside a card stating what would change
-the call.
-
-### Where the data comes from
-
-| | |
-|---|---|
-| Service | `trade_svc`, `cache:trade:analysis` (`trade_plan`) |
-| Structure | A pure lookup over side x IV state x dealer levels |
-| Stop | ATR or the nearer wall, whichever is TIGHTER; absent if neither exists |
-
-### Reading the screen
-
-**The time stop is highlighted deliberately.** It is the model's own 20-trading-day
-horizon, and it is the only field nothing else in the app enforces - a position
-opened on a 20-day edge and held three months is no longer being held for the
-reason it was opened.
-
-**The no-trade card is always present**, even when a plan is cleared. A refused side
-with its reasons is a research finding; hiding it would make the screen look like
-the model had nothing to say.
-
-⚠ Where the tape has not cleared a directional short, the alternative offered is a
-**pair against SPY**. The model predicts excess return versus the index, so that is
-the expression the prediction actually supports.
-
-**Two buttons end the plan card.** The plan names a structure and a tenor, never
-strikes. **Find strikes** opens the [Strategy Finder](#strategy-finder) on the
-symbol, which builds concrete trades you can paper-trade; **Open in calculator**
-opens the Calculator with the plan's structure selected, and is greyed out when
-the plan names no options structure.
-
-### When to open it
-
-After Overview and Evidence, when you have decided the read is worth acting on.
-
-### Related pages
-
-[Overview](#overview) · [Evidence](#evidence) · [Rank Board](#rank-board).
+[Symbol](#symbol) (for a read on the symbol itself).
 
 ---
 
@@ -5363,7 +5088,7 @@ useful decisions are.
 ### Related pages
 
 [Sector & Industry](#sector-industry) (context for the RS column) ·
-[Overview](#overview) (a verdict on any holding).
+[Symbol](#symbol) (a one-screen read on any holding).
 
 ---
 
@@ -6177,7 +5902,6 @@ Pages carrying their own subtab row, and what each subtab does.
 | **Dealer Positioning** | **Gamma** (hedging intensity) · **Charm** (time decay of hedges) · **Delta** (directional exposure) · **Vanna** (volatility sensitivity) |
 | **Net Premium & Flow** | **Net Premium** (net premium, up to 28 symbols) · **Flow** (call vs put premium ribbon) · **Open Interest** (open contracts by strike and expiration) |
 | **Simulator** | **Price & Time** (price and time sliders) · **Volatility** (volatility multiplier) · **History** (real historical path) |
-| **Trade Analyzer** | **Overview** · **Evidence** · **Rank Board** · **Trade Plan** (four screens sharing one symbol bar) |
 | **Portfolio** | **Holdings** · **Sectors** (weights vs S&P) · **Performance** (graded positions) |
 | **Rescue** | **At-Risk Board** · **Ad-hoc Trade** |
 | **EOD Report** | **Summary** · **Detailed** (`/eod/detail`) · **Weekly idea review** (`/eod/weekly`, a button on the report) |
@@ -6212,8 +5936,8 @@ What updates when. All times US Central.
 | Gamma Analyze briefings | **4× daily** | Premarket · ~18 min after open · midday · close | |
 | Momentum cascade | **nightly** | 16:20 | Daily bars change once a day |
 | Sector Rotation / RRG | **manual** | | Cached; press Refresh |
-| Trade Analyzer | **on demand** | | |
-| Symbol look-up | **on demand** | | Only on opening a name the app does not scan, or on Refresh; kept 15 min |
+| Symbol board figures | **daily**, live figures every few seconds | 06:50 | Company figures are stored once a day; price, dealer levels, signals and flow are live |
+| Deep Dive · AI Query | **on demand** | | Built when you click the button on Symbol |
 | Alert/badge watcher | **2 s** | | In the browser, on every page |
 
 # Appendix C — Moving between pages
@@ -6228,11 +5952,11 @@ workflow.
 | Option Signals · Strategy Finder · Paper · Captured · Calculator | **Expected Move** | Expected Move (new tab) | Symbol, expiry and strikes |
 | Calculator ⇄ Simulator ⇄ Expected Move | *(nothing to press)* | the other pages | One shared position: symbol, strategy, legs, selected expiration — whichever page was edited last (the Expected Move shares the symbol, expiry and strikes) |
 | Flow Alerts | **Dealer Positioning** (beside the chosen symbol) | Dealer Positioning | The chosen symbol |
-| Symbol | **→ Dealer Positioning** (names the app collects only) | Dealer Positioning | The dossier's symbol |
+| Symbol | **→ Dealer Positioning** · **→ Option Signals** · **→ Flow Alerts** · **→ Headlines** | Each of those pages | The board's symbol |
 | Opportunity Board | **click a symbol** | Symbol | That row's symbol |
-| Symbol | **Find trades** | Strategy Finder | The dossier's symbol; the scan starts straight away |
+| Symbol | **→ Strategy Finder** | Strategy Finder | The board's symbol, typed into the Finder |
+| Symbol | **Deep Dive** · **AI Query** | A new browser tab | The board's symbol, or the ticker typed into *Any ticker* |
 | Calculator | **Open in Simulator** | Simulator | The position on screen |
-| Trade Plan | **Find strikes** · **Open in calculator** | Strategy Finder · Calculator | The symbol and horizon; the plan's own legs |
 | Desk | **click the Regime tile, a sector chip, an Opportunity board row or a Flow alerts row** | Sentiment · Bull / Bear Map · Opportunity Board · Flow Alerts | Nothing: each opens the full page |
 | A trade's detail panel | **Send Live Order** (only while live orders are switched on) | The order ticket | That trade, to be previewed by Schwab before anything is sent |
 
@@ -6279,9 +6003,6 @@ damps moves; below it, hedging amplifies them.
 
 **IC** — iron condor. A call credit spread and a put credit spread together. Profits if
 price stays in a range.
-
-**IC (in the Trade Analyzer)** — *information coefficient*, a measure of how well a
-factor predicts forward returns. Unrelated to iron condors; context distinguishes them.
 
 **Implied volatility (IV)** — the volatility the option's market price implies. Higher
 IV means richer premium and wider expected ranges.

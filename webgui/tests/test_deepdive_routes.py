@@ -1,4 +1,4 @@
-"""Pure helpers behind the /trade/deepdive + /trade/deepdive-query serve routes."""
+"""Pure helpers behind the /symbol/deepdive + /symbol/deepdive-query serve routes."""
 from webgui import main
 
 

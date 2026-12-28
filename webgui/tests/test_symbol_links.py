@@ -51,6 +51,13 @@ def test_dealer_positioning_still_takes_its_own_hand_off(monkeypatch):
     assert sent == ["NVDA"]
 
 
+def test_the_strategy_finder_takes_its_own_hand_off(monkeypatch):
+    sent = []
+    monkeypatch.setattr(symbol._handoff, "send_to_swing", sent.append)
+    symbol._open(symbol.FINDER_ROUTE, "NVDA")()
+    assert sent == ["NVDA"]
+
+
 def test_nothing_is_stashed_for_a_page_this_origin_does_not_serve(monkeypatch):
     went = []
     monkeypatch.setattr(handoff._shell, "can_navigate", lambda r: False)

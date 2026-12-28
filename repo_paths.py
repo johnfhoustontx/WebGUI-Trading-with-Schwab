@@ -274,13 +274,11 @@ TRADE_SVC_DATA = REPO_ROOT / "services" / "trade_svc" / "data"
 # snapshot. On-demand only (no scheduled job yet).
 IV_HISTORY_DB = TRADE_SVC_DATA / "iv_history.db"
 
-# What the model SAID, per symbol per day — composite, band, percentile, both
-# verdicts, the gates and the artifact version. Phase 6's labeler attaches the
-# realized forward excess returns; the live-IC monitor reads the pair. A model's
-# historical output is unrecoverable after the fact (artifact, cross-section and
-# gates all move), so this is written from Phase 1 onward.
+# The Trade Analyzer's two stores, kept as the RECORD of its swing model: what
+# it said per symbol per day with the realized returns beside it, and its own
+# paper book. Nothing writes them since the Trade Analyzer was removed on
+# 2026-12-28; the files stay on disk and in the nightly backup.
 REC_JOURNAL_DB = TRADE_SVC_DATA / "rec_journal.db"
-# The model's own paper book (Phase 6) - isolated from the other paper books.
 MODEL_BOOK_DB = TRADE_SVC_DATA / "model_book.db"
 
 # Point-in-time fundamentals. Live-parsed ratios describe TODAY, so validating

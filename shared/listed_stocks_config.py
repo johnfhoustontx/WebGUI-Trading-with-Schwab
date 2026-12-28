@@ -2,7 +2,7 @@
 
 ``tools/rank_listed_stocks.py`` (the Saturday re-rank) reads ``[blend]``,
 ``[inputs]``, ``[fetch]`` and ``[safety]``; ``services/trade_svc/listed_stocks.py``
-(the Trade Analyzer's lookup) reads ``[display]``. They share this loader so the
+(the classification lookup) reads ``[display]``. They share this loader so the
 shipped file has ONE table of built-in defaults to match, rather than each
 reader carrying the half it uses.
 
@@ -12,7 +12,7 @@ from repo_paths import LISTED_STOCKS_TOML
 from shared.config_toml import toml_loader
 
 DEFAULTS = {
-    # How many of an industry's top-ranked stocks the Trade Analyzer lists.
+    # How many of an industry's top-ranked stocks a lookup returns by default.
     "display": {"industry_top": 5},
     "blend": {"dollar_volume_weight": 0.5},
     "inputs": {"market_cap": "schwab"},

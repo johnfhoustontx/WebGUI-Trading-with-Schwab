@@ -367,9 +367,11 @@ Pinned beside the Desk in the caption-less leading rail block. Design + plan:
   changed;
 - `?symbol=TSLA` → a Back to tiles button, the owner's links row
   (`symbol.board_links`, empty on the public process; each link hands the
-  symbol on, one-shot: `handoff.send_to_gamma`, and `handoff.send_symbol_to`
+  symbol on, one-shot: `handoff.send_to_gamma`, `handoff.send_symbol_to`
   for Option Signals, Flow Alerts and Headlines, which each
-  `take_pending_symbol` in `render`) and an `<iframe>` whose
+  `take_pending_symbol` in `render`, and `handoff.send_to_swing` for the
+  Strategy Finder), the owner's two report buttons
+  (`symbol_reports.board_actions`) and an `<iframe>` whose
   source is `symbol.board_src` (`/symbol/board` or `/ticker/board`, through
   `shell.route_for`);
 - a string `clean_symbol` refuses, or a clean ticker outside a known held set →
@@ -390,8 +392,28 @@ routes on each origin.
 
 **Rules that hold it together.**
 
-- It sends no command and makes no Schwab call on either origin, and reads no
-  paper book. `tests/test_snapshot_tiles.py` pins that at source level.
+- `pages/symbol.py` sends no command and makes no Schwab call on either
+  origin, and reads no paper book. `tests/test_snapshot_tiles.py` pins that at
+  source level.
+- **The page's only commands are in `pages/symbol_reports.py`** (2026-12-28,
+  from the removed Trade Analyzer): **Deep Dive** (`deepdive`) and **AI Query**
+  (`deepdive_query`) on `cmd:trade`. `board_actions(symbol)` puts the pair on
+  a board; `lookup(held, open_board)` puts them over the tile grid beside a
+  Symbol box (**Any ticker**), so a symbol with no tile can be looked up.
+  Both return `None` unless `shell.may_enqueue()`, so the website builds
+  neither. A click notes the view's version, holds the button
+  (`kit.set_busy`) and starts an idle timer (`POLL_SEC`, 2 s) that opens
+  `/symbol/deepdive` or `/symbol/deepdive-query` (`main.py`, the owner's
+  origin only) in a new tab when the version moves, and gives up after
+  `REPORT_TIMEOUT_SEC`. Enter in the box opens the board of a held symbol and
+  says so for any other.
+- **EPS vs estimate carries a record** (`snapshot_facts.eps_line`): "beat 3 of
+  4" from the profile's `eps_beats` / `eps_quarters`, which
+  `symbol_profile.eps_record` counts over `[earnings] record_quarters`. The
+  history (Alpha Vantage, `earnings_history.db`) is pulled by
+  `symbol_profile.refresh_eps`, at most `[earnings] refresh_per_day` symbols
+  a day, `pause_sec` apart. Until 2026-12-28 only the Trade Analyzer's
+  analyze pulled it.
 - The held set is ONE rule, `shared.symbol_snapshot_config.held_from_matrix`.
   A ticker outside it answers `not_covered` after reading only the matrix.
 - A missing figure is `None` to the last step and prints `No reading`.
@@ -1695,18 +1717,13 @@ Momentum (NEW tab 2026-07-28, `pages.sentiment_momentum`, last tab in the Trend 
 
 **Rebuilt** from a supplied design (`Momentum.html`), the fourth screen from that project; design doc: [momentum-guided-page](plans/2026-08-17-momentum-guided-page-design.md). Still a Tier-1 reader of `cache:sentiment:momentum` — **no service change**, the design binds to the payload as it already exists. The page becomes a **numbered argument** rather than a dashboard: **(1)** *Is momentum worth trading today?* — all three regime states side by side with the live one enlarged and each carrying an instruction line, then a dispersion strip (percentile + 0–100 bar + the service's own reason). Showing all three states at once is the point: the old banner named the live state and left the reader to remember what the other two would have meant, when the whole premise of the page is that momentum is only tradeable in some conditions. **(2)** *Three levels, and where they agree* — each universe's top-quartile count on a track whose width scales with **√size** (linear would make the stock track 27× the sector track and squash the smaller two to slivers), plus a headline count of stocks where industry **and** sector both confirm — **and, since 2026-08-18, the names behind that count**, ranked, as clickable chips (`aligned_names`). The count says how many tell one story; the value of the panel is *which*, because that is the list you take to Trade Analyzer, and a number with no membership was unactionable. `alignment_count` is now `len()` of that list, so the figure above the chips and the chips themselves come out of one filter. An aligned row exists only at the **stock** level, so picking one **switches the level selector** rather than stranding section 4 on a silent fallback; chips carry a `sector · industry` tooltip, since a ticker alone does not say what it is. **(3)** *Where the names sit* — the four quadrants as counts, shares and the strongest names, replacing the Highcharts scatter; all four render even when empty. **(4)** *What a score is made of* — the **top-ranked** row decomposed into diverging z-score bars (centred, because the sign is the reading; clamped at ±3 where the service caps them). Deterministic on purpose, so the anatomy card and the leaderboard's first row are always the same name. **(5)** *Rank over recent sessions* — a hand-built SVG replacing the ribbon. Then the **limits cards**, which state on the page the four ways this screen can be confidently wrong. **The ranked leaderboard survives behind a COLLAPSED expander** — and **sorts** from 2026-09-20, which it never did before (the kit's table makes every data column sortable; the rows still arrive pre-ranked top-15 / bottom-15) — deleting it (as the design does) turns a screener into an orientation page with nowhere to see which names to act on; leaving it open makes the argument above it read as preamble. ⚠ **Three design assumptions that would have shipped broken**, each caught against the live payload: **(a)** `rank_history` is **ragged** — symbols carry 15/10/7/**5** sessions, and the design's `i/(len-1)*100` would stretch a five-session symbol across the full width as a full-length trend; every series now shares ONE date axis (verified: AWAY has 10 of 15 and starts at x=35.7%). **(b)** The rank domain is **computed, not capped at 21** — live ranks reach 61 (industries) and 272 (stocks), and the most interesting name is usually the one climbing from deep: today GDX 60th→23rd and TER 272nd→52nd, both cut off entirely by a 21-deep window; the bottom tick is always labelled so a 1…272 axis cannot read as ending at 205. **(c)** **`vector-effect` is stripped by DOMPurify** (verified) — the design's `<polyline>` in a scaled viewBox relies on it, so the lines would render stretched; `points` cannot take percentages either, hence percentage-addressed `<line>`s. Pure builders in `webgui/pages/momentum_view.py` (`tests/test_momentum_view.py`); the leaderboard's own transforms stay in the page module. The Highcharts builders this replaced (`quadrant_figure`, `ribbon_figure`, `ribbon_subset`, `quadrant_label_bands`, `_zero_line`, `banner_parts`) were **deleted 2026-08-17**
 
-## `/trade`
+## `/trade` (removed 2026-12-28)
 
-**Since 2026-10-13:** the command bar (all four screens) carries **Sector**,
-**Industry** and **Sub-industry** after Company, and the Overview's last panel is
-**"Top N in <industry>"** in place of "Where it sits among its peers". Both read
-the analysis's `classification` block (`services/trade_svc/listed_stocks.py`, from
-the listed-stocks file), through `trade_terminal.command_bar` and
-`trade_terminal.industry_leaders`. The rank is the file's popularity rank, not the
-model's. The panel's heading follows the data, so it is built with
-`trade_shell.panel_head` inside a bare `panel()` and repainted.
-
-Trade Analyzer (nav label since 2026-07-11; on-demand single-symbol analysis: **Position (1–8wk)** + **Investor (months+)** Buy/Hold/Sell verdicts w/ score + top reasons + hard gates + expandable factor breakdown. The **Position** verdict is now a **backtested, IC-weighted cross-sectional factor model** (`swing_model.json` artifact → live `swing_model.py` scorer): the headline is the **validated** BUY/SELL/HOLD off a **calibration band** + an outcome line (percentile · expected fwd return / horizon · beat-SPY hit-rate) + a **"Why — validated factors"** evidence expander (per-factor z/weight/contribution/IC + model version & OOS IC), with the **legacy heuristic** verdict tucked into a collapsed expander (Investor unchanged); **MTF EMA alignment** (per-timeframe); momentum strip (RSI/ADX/MACD/VWAP/RelVol); sector strength; **Fundamentals card** (P/E/PEG/growth/ROE/margins via proxy `/instruments`); ~~Markov Forecast card~~ — **REMOVED from the page (2026-06)**: it forecast the LEGACY composite score and so contradicted the validated Position read beside it. `webgui/pages/trade.py` builds no Markov card (nor anything else — its `render` was deleted 2026-09-20, and the four Signal Desk screens are what `main.py` routes); the engine went too on 2026-12-06 (audit DC-201): the `markov{}` contract field, `cache:trade:markov_prior` and `trade-analyzer/src/analysis/markov.py` are gone; **dark-navy "dashboard" theme** (the app-wide surface both entrypoints paint under `ns-app`; the page-scoped `.calc-v2` wrap retired 2026-09-20 with `trade.py`’s unrouted `render`, the last element carrying it); **tab-out (`focusout`) = Analyze** (deduped); **persists last analyzed symbol** + analysis across nav. **Deep Dive + AI Query buttons (2026-08-04)** run the migrated **EquityDeepDive** engine (`services/trade_svc/deepdive/`) for the current symbol: **Deep Dive** opens a self-contained HTML report (technicals + fundamentals/short-interest + options analytics [ATM IV, implied move, max pain, 25Δ skew, IV term structure, cm30 IV, net GEX/flip, OI walls] + IV/RV rank) in a new tab via `/trade/deepdive`; **AI Query** opens a copyable chat-prompt (digest injected, no API call) via `/trade/deepdive-query`. On-demand IV history (`repo_paths.IV_HISTORY_DB`), IV rank "building" until snapshots accrue; `ai_analyst.py` NOT migrated — see the 2026-08-04 Last-updated entry)
+The Trade Analyzer's four screens (`/trade`, `/trade/evidence`, `/trade/board`,
+`/trade/plan`), the website's `/rank-board` and the swing model behind them are
+gone: [design](plans/2026-12-28-trade-analyzer-removal-design.md). Deep Dive
+and AI Query moved to `/symbol`; their report routes are `/symbol/deepdive` and
+`/symbol/deepdive-query`.
 
 ## The 2026-09-20 kit migration — Phase 6, the system pages (and the migration ends)
 
@@ -2316,7 +2333,6 @@ in [`plans/2026-09-07-public-live-screens-design.md`](plans/2026-09-07-public-li
 | `/expected-move` | `options.expected_move.render(public=True)` → `options.em_live` (`/options/expected-move`) | ⚠ **writes**, all on `cmd:tools_public` (the Calculator's stream, no new ACL selector): the chain (`chain`), one more expiration (`expiry`), and the cone (`em`: symbol, expiration, look-back - no legs, so the strike line is drawn page-side and costs nothing). The worker (`tools_public._tools_em`) sizes the cone off the HELD public chain cut to that one expiration (so `atm_iv_from_chain` cannot fall back to another expiry's vol) and spends ONE Schwab call, the price history; no forming bar, the cone anchors at today midnight CT once the session is open (`em_anchor_ms`). `load_first` (a restart forgot the held chain) is answered by one automatic chain reload, then the cone is asked again. Shares the Calculator's hourly `TOOLS` counter; reads the Calculator's tab hand-off, writes none. Draws the Strategy Tools tab strip |
 | `/ticker` | `symbol.render(symbol=…)` (`/symbol`), plus `/ticker/board` and `/ticker/board/data` from `snapshot_routes` | **writes nothing**; the one published screen with a query parameter (`?symbol=`, through `clean_symbol`). Tiles of the held symbols and one symbol's board. No look-up, no paper book, no links row. A ticker the app does not hold reads Not covered. |
 | `/opening-scalp` | `options.scalp.render()` (`/options/scalp`) | **writes nothing**: no Refresh. The Context fold is "Context: the report", with no headlines or flow rows. |
-| `/rank-board` | `trade_board.render()` (`/trade/board`) | **writes nothing**: no Rebuild, no command bar (Symbol box, Deep Dive, AI Query). Symbols are plain text, as in the app. The group's one published page, so no tab strip. |
 | `/income` | `options.income.render()` (`/options/income`) | **writes nothing**: no Actions column or open-in-account button (`income_columns(actions=False)`); `options:income_open` is never read. |
 | `/captured-signals` | `options.captured.render()` (`/options/captured`) | **writes nothing**: no Refresh, Reprice now, Close signal or Expected Move, no close dialog, no stop / target toasts. |
 | `/paper-ledger` | `options.paper.render()` (`/options/paper`) | **writes nothing**: no Refresh, Delete all closed, Delete, Expected Move, Analyze or Close trade, and no dialogs; a row click opens the detail panel and asks for no live analysis (`options:paper_analyze` never read). |

@@ -164,17 +164,6 @@ STRATEGY_TOOLS_CHILDREN = [
     _row("/options/expected-move", "candlestick_chart"),
 ]
 
-# Trade Analyzer became a GROUP on 2026-08-22 (Phase 5): the single-symbol
-# card and the ranked cross-section are the two halves of the same workflow —
-# find a candidate, then research it — so they are peer tabs rather than one
-# page hiding inside the other. (route, label, icon)
-TRADE_CHILDREN = [
-    _row("/trade", "query_stats"),
-    _row("/trade/evidence", "fact_check"),
-    _row("/trade/board", "leaderboard"),
-    _row("/trade/plan", "assignment"),
-]
-
 # Flat top-level items (single-page apps). (route, label, icon)
 FLAT_NAV = [
     _row("/desk", "space_dashboard"),
@@ -187,7 +176,7 @@ FLAT_NAV = [
     # points; everything else in the rail is a workflow step.
     _row("/symbol", "manage_search"),
     # Promoted out of the Options tab strip on 2026-09-13: it sits in the rail
-    # directly under the Options group and above Trade Analyzer. It is a
+    # directly under the Options group. It is a
     # one-symbol "which structure fits?" tool, used on its own rather than as a
     # step you tab into from the Scanner.
     _row("/options/swing", "swap_vert"),
@@ -258,7 +247,6 @@ _NAV_GROUPS = [
     ("Trend & Sentiment", "speed", SENTIMENT_CHILDREN),
     ("More", "more_horiz", MORE_CHILDREN + SETTINGS_CHILDREN),
     ("Strategy Tools", "build", STRATEGY_TOOLS_CHILDREN),
-    ("Trade Analyzer", "query_stats", TRADE_CHILDREN),
     ("Market News", "newspaper", MARKET_NEWS_CHILDREN),
 ]
 
@@ -320,7 +308,6 @@ NAV_SECTIONS = [
         _sec_group("Options"),
         _sec_page("/options/scalp"),      # Opening Scalp
         _sec_page("/options/swing"),      # Strategy Finder
-        _sec_group("Trade Analyzer"),
     ]),
     ("ACCOUNT", [
         _sec_page("/portfolio"),
@@ -567,7 +554,7 @@ def drawer_width(pinned: bool) -> int:
 
 _NAV_LABEL = {route: label for route, label, _icon in
               OPTIONS_CHILDREN + OPTIONS_RAIL + STRATEGY_TOOLS_CHILDREN
-              + SENTIMENT_CHILDREN + TRADE_CHILDREN + FLAT_NAV
+              + SENTIMENT_CHILDREN + FLAT_NAV
               + MORE_CHILDREN + SETTINGS_CHILDREN + SYSTEM_RAIL
               + MARKET_NEWS_CHILDREN}
 
@@ -1092,7 +1079,6 @@ NAV_ART = {
     "Options": "options",
     "/options/scalp": "opening-scalp",
     "/options/swing": "strategy-finder",
-    "Trade Analyzer": "trade-analyzer",
     "/status": "system-status",
     "/settings": "settings",
     "/terminate": "stop-all",
@@ -1401,8 +1387,8 @@ def build(active: str, *, owner: OwnerHooks | None,
     children = _group_children(active)
     if owner is None:
         children = [c for c in children or () if route_for(c[0]) is not None]
-        # A group the website publishes ONE page of (Trade Analyzer: only the
-        # Rank Board) gets no strip: a single tab leads nowhere. The page keeps
+        # A group the website publishes ONE page of gets no strip: a single
+        # tab leads nowhere. The page keeps
         # the flat pages' subtab slot below instead.
         if len(children) < 2:
             children = []

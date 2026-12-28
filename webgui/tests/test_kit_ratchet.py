@@ -154,10 +154,6 @@ CEILING = {
     "pages/settings.py": {"switch": 10, "tooltip": 1},
     "pages/status.py": {"card": 1, "link": 1},
     "pages/terminate.py": {"field": 1, "heading": 1},
-    "pages/trade_board.py": {"heading": 1, "off_scale": 1},
-    "pages/trade_overview.py": {"heading": 2, "off_scale": 1, "tooltip": 1},
-    "pages/trade_plan_screen.py": {"off_scale": 1},
-    "pages/trade_shell.py": {"tooltip": 1},
     "pages/xfeed.py": {"field": 4, "link": 1},
     "pages/xfeed_parts.py": {"link": 7, "off_scale": 2, "tooltip": 3},
 }

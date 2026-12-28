@@ -1,12 +1,12 @@
 """Runnable trade domain service (Task #26).
 
 Assembles the shared scaffold with this domain's command handler and its
-scheduler. Trade analysis is **on-demand only**: the GUI Trade page enqueues an
-``analyze`` command with a symbol and the consumer runs
-``handlers.handle_command`` → ``analyze`` → compute → cache + publish. The
-scheduler makes two daily pulls, the watchlist dividends and the earnings
-calendar, and rebuilds the Rank Board once a trading day before the open
-(``scheduler.py``), gated like every loop by the environment's ``schedulers`` flag.
+scheduler. The Symbol page's two reports are on demand: it enqueues a
+``deepdive`` or ``deepdive_query`` command with a symbol and the consumer runs
+``handlers.handle_command``. The scheduler makes two daily pulls, the watchlist
+dividends and the earnings calendar, and refreshes the Symbol Snapshot's
+figures and nightly case (``scheduler.py``), gated like every loop by the
+environment's ``schedulers`` flag.
 
 Importable without side effects; only starts uvicorn under ``__main__`` on the
 ``trade`` service port (8213) from ``repo_paths.SERVICE_PORTS``.

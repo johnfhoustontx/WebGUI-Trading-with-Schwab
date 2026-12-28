@@ -15,6 +15,7 @@ Design: docs/plans/2026-12-27-symbol-snapshot-design.md
 """
 import datetime as dt
 import logging
+import time
 
 from services import _degrade
 from services._parallel import parallel_map
@@ -63,7 +64,8 @@ def profile_fields(symbol, raw, short_pct, listing, eps) -> dict:
     """One symbol's profile row. ``raw`` is Schwab's ``fundamental`` dict,
     ``short_pct`` the percent of float short (never Schwab's own field),
     ``listing`` the listed-stocks classification, ``eps`` the last report's
-    ``{"actual", "estimate"}``; any of them may be ``None``."""
+    ``{"actual", "estimate"}`` with the record ``{"beats", "quarters"}``
+    (:func:`eps_record`); any of them may be ``None``."""
     raw = raw if isinstance(raw, dict) else {}
     listing = listing if isinstance(listing, dict) else {}
     eps = eps if isinstance(eps, dict) else {}
@@ -76,7 +78,32 @@ def profile_fields(symbol, raw, short_pct, listing, eps) -> dict:
     out["short_pct_float"] = _number(short_pct)
     out["eps_actual"] = _number(eps.get("actual"))
     out["eps_estimate"] = _number(eps.get("estimate"))
+    out["eps_beats"] = _count(eps.get("beats"))
+    out["eps_quarters"] = _count(eps.get("quarters"))
     return out
+
+
+def _count(value):
+    """A whole count of zero or more, or None (a bool is not a count)."""
+    return value if isinstance(value, int) and not isinstance(value, bool) \
+        and value >= 0 else None
+
+
+def eps_record(rows, quarters) -> dict:
+    """``{"actual", "estimate", "beats", "quarters"}`` from reported quarters,
+    NEWEST FIRST, each ``(reported, estimated)``; ``None`` with no row.
+
+    ``actual`` / ``estimate`` are the newest report's. The record counts only
+    quarters that carry BOTH figures, among the newest ``quarters`` of them: a
+    quarter with no estimate is not a miss. A beat is reported above estimate."""
+    rows = list(rows or [])
+    if not rows:
+        return None
+    both = [(_number(r), _number(e)) for r, e in rows]
+    both = [(r, e) for r, e in both if r is not None and e is not None][:quarters]
+    return {"actual": rows[0][0], "estimate": rows[0][1],
+            "beats": sum(1 for r, e in both if r > e) if both else None,
+            "quarters": len(both) or None}
 
 
 def performance_rows(closes, periods) -> list:
@@ -126,24 +153,75 @@ def _short(symbol, float_shares):
         Fundamentals(), symbol, float_shares).short_int_to_float
 
 
-def _eps(symbol):
-    """The last reported quarter's ``{"actual", "estimate"}`` from the
-    earnings-history store, or None. Reads only; it never fetches."""
+def _eps_db():
+    """The earnings-history store, or None under pytest when nothing pointed
+    it at a store of the test's own."""
     from services.trade_svc import compute
     from services.trade_svc import earnings_history as eh
     path = compute._eps_history_db_path()
     if compute._under_pytest() and path == eh.DEFAULT_DB_PATH:
         return None
-    conn = eh.init_db(path)
+    return eh.init_db(path)
+
+
+def _eps(symbol):
+    """The last report and the record (:func:`eps_record`) from the
+    earnings-history store, or None. Reads only; :func:`refresh_eps` fetches."""
+    from services.trade_svc import earnings_history as eh
+    conn = _eps_db()
+    if conn is None:
+        return None
+    quarters = cfg.config()["earnings"]["record_quarters"]
     try:
-        row = eh._cursor(conn).execute(
+        rows = eh._cursor(conn).execute(
             "SELECT reported_eps, estimated_eps FROM eps_surprises "
             "WHERE symbol = ? AND reported_eps IS NOT NULL "
-            "ORDER BY fiscal_date_ending DESC LIMIT 1", (symbol,)).fetchone()
+            "ORDER BY fiscal_date_ending DESC LIMIT ?",
+            (symbol, max(quarters * 2, 8))).fetchall()
     finally:
         conn.close()
-    return ({"actual": row["reported_eps"], "estimate": row["estimated_eps"]}
-            if row else None)
+    return eps_record([(r["reported_eps"], r["estimated_eps"]) for r in rows],
+                      quarters)
+
+
+def refresh_eps(symbols, *, sleep=time.sleep) -> int:
+    """Ask Alpha Vantage for the earnings history of the stocks that are due,
+    ONE AT A TIME, and return how many were asked for.
+
+    This is the only thing that fills the store ``_eps`` reads (the Trade
+    Analyzer's analyze did, until it was removed on 2026-12-28). At most
+    ``[earnings] refresh_per_day`` calls a run with ``pause_sec`` between
+    them: the vendor refuses more than 5 a minute, a refused call is still
+    counted against the day, and ``earnings_history`` keeps its own daily
+    budget under the vendor's so the earnings calendar always has its call.
+    Never raises."""
+    from services.trade_svc import earnings_history as eh
+    conf = cfg.config()["earnings"]
+    limit = conf["refresh_per_day"]
+    # With no key every call is refused before it is sent: wait for none.
+    if limit <= 0 or not eh.api_key():
+        return 0
+    asked = 0
+    try:
+        conn = _eps_db()
+        if conn is None:
+            return 0
+        try:
+            for symbol in symbols:
+                if asked >= limit or eh.budget_left(conn) <= 0:
+                    break
+                if cfg.kind_by_name(symbol) or not eh.is_due(conn, symbol) \
+                        or not _listing(symbol):
+                    continue
+                if asked:
+                    sleep(conf["pause_sec"])
+                eh.refresh(conn, symbol)
+                asked += 1
+        finally:
+            conn.close()
+    except Exception:
+        _degrade.degraded("trade.symbol_eps_refresh")
+    return asked
 
 
 def _listing(symbol):
@@ -185,6 +263,8 @@ def refresh(conn, symbols, *, today) -> int:
     marked done only when something was stored."""
     conf = cfg.config()
     periods = conf["performance"]["periods_days"]
+    # Before the pull, so a history fetched today is on today's profile.
+    refresh_eps(symbols)
 
     def one(symbol):
         try:

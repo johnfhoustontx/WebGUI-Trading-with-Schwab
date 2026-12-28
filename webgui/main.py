@@ -78,7 +78,7 @@ from frame import (  # noqa: F401,E402 -- re-exports, read by tests/test_shell.p
     LOGOUT_ROUTE, MARKET_NEWS_CHILDREN, MORE_CHILDREN, NAV_SECTIONS,
     NAV_WIDTH_OPEN, NAV_WIDTH_RAIL, OPTIONS_CHILDREN, OPTIONS_RAIL,
     SENTIMENT_CHILDREN, SETTINGS_CHILDREN, STRATEGY_TOOLS_CHILDREN,
-    SYSTEM_DANGER_ROUTE, SYSTEM_RAIL, SYSTEM_SECTION, TRADE_CHILDREN, FLAT_NAV,
+    SYSTEM_DANGER_ROUTE, SYSTEM_RAIL, SYSTEM_SECTION, FLAT_NAV,
     _NAV_CSS, _NAV_GROUPS, _NAV_LABEL, _PILL_BY_PHASE, _PILL_REFRESH_SEC, _alert_dot,
     _count_badge, _group_children, _help_tooltip, _nav_danger_link, _nav_icon,
     _nav_section_header, _sec_group, _sec_page, _set_alert, _set_badge,
@@ -634,11 +634,11 @@ def _serve_gamma_history():
     return HTMLResponse(analyze_html(bus_client.read("options:gamma_history")))
 
 
-# ── EquityDeepDive (Trade Analyzer) — Deep Dive report + AI Query serve routes ──
+# ── EquityDeepDive — the Symbol page's Deep Dive report + AI Query serve routes ──
 _DEEPDIVE_EMPTY = (
     "<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'><title>Deep Dive</title></head>"
     "<body style='font-family:system-ui,sans-serif;background:#0c0f15;color:#e9edf3;padding:40px'>"
-    "<h3>No Deep Dive generated yet</h3><p>Open the Trade Analyzer, enter a symbol, and click "
+    "<h3>No Deep Dive generated yet</h3><p>Open Symbol, type a ticker, and click "
     "<b>Deep Dive</b>.</p></body></html>")
 
 
@@ -657,7 +657,7 @@ def deepdive_query_html(payload):
     if not (isinstance(md, str) and md.strip()):
         return ("<!DOCTYPE html><html><head><meta charset='utf-8'><title>AI Query</title></head>"
                 "<body style='font-family:system-ui;background:#0c0f15;color:#e9edf3;padding:40px'>"
-                "<h3>No query generated yet</h3><p>Click <b>AI Query</b> on the Trade Analyzer.</p>"
+                "<h3>No query generated yet</h3><p>Click <b>AI Query</b> on the Symbol page.</p>"
                 "</body></html>")
     esc = _h.escape(md)
     return (
@@ -675,15 +675,15 @@ def deepdive_query_html(payload):
         f"<textarea id='q' readonly>{esc}</textarea></body></html>")
 
 
-@app.get("/trade/deepdive")
+@app.get("/symbol/deepdive")
 def _serve_deepdive():
     """Serve the latest Deep Dive report as a raw standalone page (its own <style>
-    applies). Opened in a new browser tab from the Trade page."""
+    applies). Opened in a new browser tab from the Symbol page."""
     import bus_client
     return HTMLResponse(deepdive_html(bus_client.read("trade:deepdive")))
 
 
-@app.get("/trade/deepdive-query")
+@app.get("/symbol/deepdive-query")
 def _serve_deepdive_query():
     """Serve the latest AI Query as a copyable page. Opened in a new tab."""
     import bus_client
@@ -860,7 +860,6 @@ _TAB_COLOR = {
     "/sentiment/rrg": "#a1887f",          # RRG — brown light
     "/sentiment/momentum": "#9ccc65",     # Momentum — light green
     "/market": "#00bfa5",                # Market Dashboard — teal-green
-    "/trade": "#26c6da",                 # Trade — cyan
     "/portfolio": "#9ccc65",             # Portfolio — light green
     "/eod": "#78909c",                   # EOD Report — blue grey
     "/send-order": "#66bb6a",            # Send Live Order — the Ledger's green
@@ -1892,34 +1891,6 @@ def sentiment_momentum_page(level: str = "industry") -> None:
     with _layout("/sentiment/momentum"):
         from pages import sentiment_momentum
         sentiment_momentum.render(level=level)
-
-
-@_page("/trade")
-def trade_page() -> None:
-    with _layout("/trade"):
-        from pages import trade_overview
-        trade_overview.render()
-
-
-@_page("/trade/evidence")
-def trade_evidence_page() -> None:
-    with _layout("/trade/evidence"):
-        from pages import trade_evidence
-        trade_evidence.render()
-
-
-@_page("/trade/board")
-def trade_board_page() -> None:
-    with _layout("/trade/board"):
-        from pages import trade_board
-        trade_board.render()
-
-
-@_page("/trade/plan")
-def trade_plan_page() -> None:
-    with _layout("/trade/plan"):
-        from pages import trade_plan_screen
-        trade_plan_screen.render()
 
 
 @_page("/portfolio")

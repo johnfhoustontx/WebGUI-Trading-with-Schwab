@@ -35,7 +35,73 @@ def test_profile_fields_maps_schwab_names():
         "eps": 0.91, "beta": 1.71, "high52": 489.09, "low52": 297.38,
         "shares": 3.2e9, "gross_margin": 19.3, "operating_margin": 3.4,
         "net_margin": 3.1, "short_pct_float": 1.45, "eps_actual": 0.72,
-        "eps_estimate": 0.58}
+        "eps_estimate": 0.58, "eps_beats": None, "eps_quarters": None}
+
+
+def test_profile_fields_carries_the_earnings_record():
+    f = sp.profile_fields("TSLA", RAW, 1.45, LISTING,
+                          {"actual": 0.72, "estimate": 0.58, "beats": 3, "quarters": 4})
+    assert (f["eps_beats"], f["eps_quarters"]) == (3, 4)
+    f = sp.profile_fields("TSLA", RAW, 1.45, LISTING,
+                          {"actual": 0.72, "estimate": 0.58, "beats": True, "quarters": -1})
+    assert (f["eps_beats"], f["eps_quarters"]) == (None, None)
+
+
+def test_the_earnings_record_counts_only_quarters_with_both_figures():
+    rows = [(0.33, 0.32), (0.40, None), (0.27, 0.30), (0.50, 0.50), (0.61, 0.55),
+            (0.90, 0.10)]
+    assert sp.eps_record(rows, 4) == {"actual": 0.33, "estimate": 0.32,
+                                      "beats": 2, "quarters": 4}
+    assert sp.eps_record([(0.33, None)], 4) == {"actual": 0.33, "estimate": None,
+                                                "beats": None, "quarters": None}
+    assert sp.eps_record([], 4) is None
+
+
+class _EpsStore:
+    def close(self):
+        pass
+
+
+def _eps_seams(monkeypatch, *, due, listed, budget=20, key="k"):
+    from services.trade_svc import earnings_history as eh
+    asked, waits = [], []
+    monkeypatch.setattr(sp, "_eps_db", lambda: _EpsStore())
+    monkeypatch.setattr(sp, "_listing", lambda s: {"name": s} if s in listed else None)
+    monkeypatch.setattr(eh, "api_key", lambda: key)
+    monkeypatch.setattr(eh, "is_due", lambda conn, s: s in due)
+    monkeypatch.setattr(eh, "budget_left", lambda conn: budget - len(asked))
+    monkeypatch.setattr(eh, "refresh", lambda conn, s: asked.append(s))
+    return asked, waits
+
+
+def test_the_earnings_refresh_asks_one_at_a_time_up_to_the_days_limit(monkeypatch):
+    symbols = ["AAA", "SPY", "$SPX", "BBB", "CCC", "DDD", "EEE", "FFF"]
+    asked, waits = _eps_seams(monkeypatch, due=set(symbols),
+                              listed={"AAA", "BBB", "CCC", "DDD", "EEE", "FFF"})
+    assert sp.refresh_eps(symbols, sleep=waits.append) == 4
+    # A fund (not listed) and an index are never asked for; the pause sits
+    # BETWEEN two calls, so four calls wait three times.
+    assert asked == ["AAA", "BBB", "CCC", "DDD"]
+    assert waits == [15, 15, 15]
+
+
+def test_the_earnings_refresh_skips_a_stock_that_is_not_due(monkeypatch):
+    asked, waits = _eps_seams(monkeypatch, due={"BBB"}, listed={"AAA", "BBB"})
+    assert sp.refresh_eps(["AAA", "BBB"], sleep=waits.append) == 1
+    assert asked == ["BBB"] and waits == []
+
+
+def test_the_earnings_refresh_stops_at_the_vendor_budget(monkeypatch):
+    asked, waits = _eps_seams(monkeypatch, due={"AAA", "BBB"},
+                              listed={"AAA", "BBB"}, budget=1)
+    assert sp.refresh_eps(["AAA", "BBB"], sleep=waits.append) == 1
+    assert asked == ["AAA"]
+
+
+def test_the_earnings_refresh_asks_nothing_without_a_key(monkeypatch):
+    asked, waits = _eps_seams(monkeypatch, due={"AAA"}, listed={"AAA"}, key="")
+    assert sp.refresh_eps(["AAA"], sleep=waits.append) == 0
+    assert asked == [] and waits == []
 
 
 def test_schwabs_short_interest_sentinel_is_never_used():

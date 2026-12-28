@@ -2,7 +2,7 @@
 
 > Written 2026-12-04 from the code on `main` (7e217e2), and corrected the same
 > day for the one frame both origins now wear (`webgui/frame.py`) and for the
-> read-only screens published after it (Symbol, Opening Scalp, Rank Board, then
+> read-only screens published after it (Symbol, Opening Scalp, then
 > Income, Captured Signals, Paper Ledger and Shares), and on 2026-12-05 for Net
 > Premium & Flow, which took Flow, Net Prem and Open Interest out of Dealer
 > Positioning on both origins. A living
@@ -48,7 +48,7 @@ for the site. The raster icons and the link-preview image are drawn by
 |---|---|---|---|---|
 | The Desk | `/desk` | `/desk` | same page | No spoken alerts; links go to Website screens |
 | Macro Board | `/market` | `/macro` | same page, skin pinned | Always opens on Instrument; skin choice not saved |
-| Symbol | `/symbol` | `/ticker` | same page | Covered symbols only; no look-up, Refresh, Find trades, Expected Move or Your position |
+| Symbol | `/symbol` | `/ticker` | same page | Covered symbols only; no links row, Deep Dive, AI Query or Any ticker |
 | Opportunity Board | `/options/matrix` | `/opportunity` | same page | Symbols open the Website's Symbol page |
 | Flow Alerts | `/options/flow` | `/flow` | same page | Type-chip choices not saved; non-public alerts dropped |
 | Dealer Positioning | `/options/gamma` | `/gamma` | same page, `public=True` | The same 4 subtabs; no Refresh / Explain / Analyze / Briefings / History; per-symbol public data |
@@ -60,7 +60,6 @@ for the site. The raster icons and the link-preview image are drawn by
 | Simulator | `/options/simulator` | `/simulator` | separate public page | Price & Time tab only; no Delta / Theta tiles |
 | Expected Move | `/options/expected-move` | `/expected-move` | separate public page | Strike left blank; reads the Calculator's position only |
 | Opening Scalp | `/options/scalp` | `/opening-scalp` | same page | No Refresh; context shows the report link only |
-| Rank Board | `/trade/board` | `/rank-board` | same page | No Rebuild, Symbol box, Deep Dive or AI Query; the other three Trade Analyzer screens are not published |
 | Income | `/options/income` | `/income` | same page | No open-in-account button |
 | Captured Signals | `/options/captured` | `/captured-signals` | same page | No Refresh, Reprice now, Close signal or Expected Move; no stop / target toasts |
 | Paper Ledger | `/options/paper` | `/paper-ledger` | same page | No Refresh, Delete, Delete all closed, Close trade, Analyze or Expected Move; a row click asks for no live analysis |
@@ -91,7 +90,7 @@ modes.
 |---|---|---|
 | Top of the page | Logo (pins the menu; on a phone opens it), brand, breadcrumb, session countdown, market-status pill | The same header; the logo is a link to the site's Home, and on a phone a menu button opens the rail |
 | Left menu | The full rail: Desk, Symbol, Markets, Strategy, Account, System Status, Settings, Stop All Services, Sign out | The same rail with only the published pages; no Account section, data-feed card or System rows (those routes do not exist in the Website process); the public site's menu at its foot |
-| Group tab strips | Trend & Sentiment, Options, Strategy Tools, Market News, Trade Analyzer, More | The same strips, with only the published tabs; a group with one published page (Trade Analyzer: the Rank Board) has no strip |
+| Group tab strips | Trend & Sentiment, Options, Strategy Tools, Market News, More | The same strips, with only the published tabs; a group with one published page has no strip |
 | Page title in the body | Drawn | Not drawn (the header's breadcrumb carries it) |
 | Hover help guides (`page_help.py`) | On the rail and the tab strip | The same, on the rows and tabs the Website shows |
 | New-signal, flow and service-health toasts, chimes and desktop notifications | Every 2 seconds on every page | None |
@@ -161,11 +160,13 @@ App `/symbol` · Website `/ticker` · same page module (`pages/symbol.py`). The
 ticker rides in the address (`?symbol=TSLA`) on both; without it both show the
 tiles.
 
-- **Look-ups.** Neither looks a ticker up. Both cover the symbols the app
-  holds; any other reads **Not covered**.
+- **Look-ups.** The tiles and boards cover the symbols the app holds on both;
+  any other reads **Not covered**.
 - **Controls.** App: beside **Back to tiles**, links to Dealer Positioning (on
-  this symbol), Option Signals, Flow Alerts and Headlines. Website: Back to
-  tiles only.
+  this symbol), Option Signals, Flow Alerts, Headlines and the Strategy
+  Finder, then **Deep Dive** and **AI Query** for the board's symbol; over the
+  tiles, **Any ticker** (a Symbol box with the same two buttons, for a symbol
+  with no tile). Website: Back to tiles only, and none of the report controls.
 - **Flow.** Website: an alert the service marks not public is left out.
 - **The same on both:** the tiles, the board and every figure on it. Neither
   shows positions.
@@ -446,18 +447,6 @@ App `/options/scalp` · Website `/opening-scalp` · same page module
 - **The same on both:** the call, its countdown, the per-symbol detail, the
   15-minute calls and the Scorecard.
 
-### Rank Board (Trade Analyzer)
-
-App `/trade/board` · Website `/rank-board` · same page module
-(`pages/trade_board.py`). The only Trade Analyzer screen on the Website; the
-other three show the owner's last analysis.
-
-- **Controls.** Website: no Rebuild, and no command bar: no Symbol box (Enter is
-  an analyze), no model stamp, no Deep Dive or AI Query (a paid Claude call
-  each). No tab strip, since it is the group's one published page.
-- **The same on both:** the long and short candidate tables, Hide gated, the
-  exposure notice and the model paper book (the model's, not the owner's).
-
 ### Income, Captured Signals, Paper Ledger and Shares (Options)
 
 Website `/income`, `/captured-signals`, `/paper-ledger`, `/shares` · the App's
@@ -555,7 +544,6 @@ cost a stranger must not drive.
 | Area | App screens |
 |---|---|
 | Options | Paper Account |
-| Trade Analyzer | Overview, Evidence, Trade Plan (each shows the owner's last analysis) |
 | Account | Portfolio (`/portfolio`) |
 | More | EOD Report (and its detail and weekly pages), Blog (authoring), Social Cards, Model Health, User Manuals |
 | Orders | Send Order ticket (`/send-order`), Live Orders (`/live-orders`) |

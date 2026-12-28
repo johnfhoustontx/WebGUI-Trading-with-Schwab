@@ -8,11 +8,15 @@ Two states of one route:
 * ``?symbol=TSLA``: that symbol's board, a 16:9 document of its own
   (``pages/snapshot_doc.py``, served by ``snapshot_routes.py``) held in a frame,
   with a Back to tiles control and, on the app only, a row of links to the
-  pages that own what the board summarizes.
+  pages that own what the board summarizes, and the Deep Dive and AI Query
+  buttons.
 
-It replaced the Symbol Dossier on 2026-12-27. Nothing here looks a ticker up:
-the page covers the held symbols only, sends no command on either origin, and
-reads no paper book. The board says "Not covered" for anything else.
+It replaced the Symbol Dossier on 2026-12-27. The tiles and the board cover the
+held symbols only and read no paper book; the board says "Not covered" for
+anything else. This module sends no command on either origin. The one place
+the page sends one from is ``pages/symbol_reports.py``: the owner's Deep Dive
+and AI Query, and the any-ticker bar over the tiles, which is how a symbol
+the app does not hold is still looked up. None of it is built on the website.
 
 ⚠ ``symbol`` arrives from an address anyone can type. It goes through
 ``shared.symbols.clean_symbol`` before it is part of a frame's address, and
@@ -40,6 +44,7 @@ from pages import copy as _copy  # the ONE copy (pages/copy.py)
 from pages import desk as _desk
 from pages import snapshot_tiles as _tiles
 from pages import symbol_facts as sf
+from pages import symbol_reports as _reports
 from pages import ui_kit as kit
 from pages.fmt import num as _num  # the ONE copy (pages/fmt.py)
 from pages.structure import (flip_read, regime_word, structure_positions,
@@ -391,8 +396,11 @@ NO_KINDS = ("No tiles yet. A symbol gets its tile once the app has stored what "
 BACK = "Back to tiles"
 BOARD_TITLE = "Symbol Snapshot board"
 
-# The pages that own what the board summarizes, in the board's own order.
-_LINK_ROUTES = ("/options/gamma", "/options/scanner", "/options/flow", "/news")
+# The pages that own what the board summarizes, in the board's own order,
+# then the Strategy Finder: the step from a read on a symbol to a structure.
+FINDER_ROUTE = "/options/swing"
+_LINK_ROUTES = ("/options/gamma", "/options/scanner", "/options/flow", "/news",
+                FINDER_ROUTE)
 
 # A tile's day change: a finite state to a FIXED class.
 _TONE_CLASS = {"pos": TXT_POS, "neg": TXT_NEG, "flat": MUTED}
@@ -446,6 +454,9 @@ def _open(route, symbol):
     if route == "/options/gamma":
         # Dealer Positioning opens on the symbol the board is showing.
         return lambda *_: _handoff.send_to_gamma(symbol)
+    if route == FINDER_ROUTE:
+        # The Finder keeps a stash of its own (it predates the shared one).
+        return lambda *_: _handoff.send_to_swing(symbol)
     # Every other link opens its page on the same symbol too.
     return lambda *_: _handoff.send_symbol_to(route, symbol)
 
@@ -580,6 +591,8 @@ def _build_board(sym):
         for label, route in board_links():
             ui.label(f"→ {label}").classes(kit.LINK).on(
                 "click", guard(_open(route, sym)))
+        # The owner's two reports on this symbol; nothing on the website.
+        _reports.board_actions(sym)
     # The board is a document of its own (its own typefaces and sizes), so it
     # is framed, not rebuilt from elements. 16:9, as the board is drawn, and
     # never taller than the window: it is one screen, so its width is capped
@@ -611,6 +624,8 @@ def render(symbol=None):
                 return
             if state == "not_covered":
                 kit.notice(NOT_COVERED)
+            # Any ticker, held or not (the owner's; nothing on the website).
+            _reports.lookup(_held, lambda s: _open_board(s)())
             _build_tiles()
 
     if state != "board":

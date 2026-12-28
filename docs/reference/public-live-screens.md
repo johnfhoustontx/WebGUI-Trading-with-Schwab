@@ -169,28 +169,27 @@ the **Desk** as well, a published screen: its Headlines panel reads through
 `desk.bus_key(view)`, which swaps `news:feed` for `news:feed_public` when
 `shell.is_public()`. Any new public reader of the news feed needs the same swap.
 
-**Symbol, Opening Scalp and the Rank Board (2026-12-04) are read-only renders of
-the app's own modules** at `/ticker`, `/opening-scalp` and `/rank-board` (none
-equal to its private route, so none shadows one in the auth sweep). Each command
+**Symbol and Opening Scalp (2026-12-04) are read-only renders of
+the app's own modules** at `/ticker` and `/opening-scalp` (neither
+equal to its private route, so neither shadows one in the auth sweep). Each command
 site opens with `if not _may_enqueue: return` and its control is never built.
 - **Symbol** is the ONE published page that takes a query parameter
   (`Screen.symbol_param`: `?symbol=`, allow-listed by `clean_symbol`), and the
   one with routes of its own beside it: `/ticker/board` and
   `/ticker/board/data` (`snapshot_routes.register(..., public=True)`), plain
-  GETs that take the same parameter and clean it again. It looks nothing up,
-  sends no command and reads no paper book or news feed; flow alerts pass
+  GETs that take the same parameter and clean it again. On the website it
+  looks nothing up, sends no command (the owner's Deep Dive, AI Query and
+  Any ticker bar are in `pages/symbol_reports.py` and are never built there)
+  and reads no paper book or news feed; flow alerts pass
   `flow._shown`. A ticker the app does not hold reads Not covered. The owner's
   row of links under the board is not built here.
 - **Opening Scalp** draws no Refresh, and its context fold lists neither
   headlines (the private feed) nor flow alerts (the context's rows carry no
   HIRO flag); the report link stays.
-- **The Rank Board** draws no Rebuild and no command bar (Symbol box, Deep Dive,
-  AI Query); `trade_shell.request` refuses on the public process. Overview,
-  Evidence and Trade Plan show the owner's last analysis and stay unpublished,
-  so the Trade Analyzer group has one published page and draws no tab strip.
+- **The Rank Board** (`/rank-board`) was published the same day and removed
+  from both origins on 2026-12-28 with the Trade Analyzer.
 - `shell.navigate_to` keeps a query string across the seam, so the Opportunity
-  Board's symbol links reach `/ticker?symbol=…`. The Rank Board's symbols are
-  plain text on both origins.
+  Board's symbol links reach `/ticker?symbol=…`.
 
 **Income, Captured Signals, the Paper Ledger and Shares (2026-12-04) are the
 owner's books, published read-only at the owner's request** at `/income`,

@@ -97,9 +97,6 @@ def test_subtab_help_texts_are_plain_nonempty():
 # describing something the app no longer does. Each check names the CURRENT truth,
 # so re-introducing the old wording fails here rather than in front of a user.
 _REMOVED_CLAIMS = [
-    # The Markov Forecast card was removed from /trade; the help still laid out
-    # "three equal cards" and explained a forecast nobody could see.
-    ("/trade", "Markov"),
     # /sentiment's four gauges became two Day/Week/Month rings, and the
     # percent-stacked regime chart became a ranked membership panel.
     ("/sentiment", "stacked chart"),
@@ -114,32 +111,6 @@ def test_guides_do_not_describe_removed_features():
     stale = [(route, phrase) for route, phrase in _REMOVED_CLAIMS
              if phrase in page_help.HELP_MD.get(route, "")]
     assert not stale, f"help text describes features that no longer exist: {stale}"
-
-
-def test_trade_guide_matches_the_cards_the_page_renders():
-    """The specific drift that prompted this: the guide promised a card the page
-    stopped rendering in 2026-06.
-
-    ⚠ It read ``pages/trade.py``, which has rendered nothing since 2026-09-20 —
-    ``/trade`` routes to ``trade_overview``, and the four Signal Desk screens
-    draw the family. A grep over a module with no ``render`` could not fail
-    whatever the guide said, so it reads the screens that do."""
-    import pathlib
-
-    import page_help
-    pages = pathlib.Path(__file__).resolve().parents[1] / "pages"
-    # Look for the BUILDERS, not the word: a comment recording why the card
-    # went is worth keeping.
-    builders = ("markov_band_chip(", "markov_metric_rows(",
-                "markov_drift_row(", "markov_forecast_figure(")
-    for screen in ("trade_overview", "trade_evidence", "trade_board",
-                   "trade_plan_screen", "trade_shell", "trade_terminal",
-                   "trade"):
-        src = (pages / f"{screen}.py").read_text(encoding="utf-8")
-        rendered = [name for name in builders if name in src]
-        assert not rendered, \
-            f"{screen}.py renders a Markov card again ({rendered}) — update the guide"
-    assert "Markov" not in page_help.HELP_MD["/trade"]
 
 
 def test_scanner_guide_lists_every_subtab_it_has_help_for():

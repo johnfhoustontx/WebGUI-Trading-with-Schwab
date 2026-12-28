@@ -37,17 +37,3 @@ def test_always_lands_on_a_session(n):
     d0 = dt.date(2026, 1, 1)
     for i in range(400):
         assert is_trading_day(add_trading_days(d0 + dt.timedelta(days=i), n))
-
-
-def test_the_plan_and_the_book_use_it():
-    from services.trade_svc import model_book, trade_plan
-    assert model_book._add_trading_days is add_trading_days
-    assert trade_plan._add_trading_days is add_trading_days
-
-
-@pytest.mark.parametrize("rel", ["services/trade_svc/model_book.py",
-                                 "services/trade_svc/trade_plan.py"])
-def test_no_weekday_counter_grows_back(rel):
-    tree = ast.parse((ROOT / rel).read_text(encoding="utf-8"))
-    names = {n.name for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)}
-    assert "_add_trading_days" not in names, f"{rel}: use market_calendar"

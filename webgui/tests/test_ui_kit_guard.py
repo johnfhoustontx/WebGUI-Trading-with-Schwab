@@ -10,15 +10,16 @@ the code. An entry may outlive the migration only with a written reason (a
 control that is not an action button: a segmented picker, a leg-table toggle).
 
 ⚠ SINCE PHASE 6 THERE IS NO PENDING ENTRY LEFT. Every page in the app has been
-migrated, so ALLOWED is exactly TEN written exceptions - each one a control that
+migrated, so ALLOWED is exactly NINE written exceptions - each one a control that
 is not an action button, with its reason above it: ``options/detail.py``
 (Phase 1), ``desk.py`` / ``market.py`` / ``sentiment_momentum.py``
 (Phases 3 & 4), five from Phase 2 - the three shared Options widgets
 ``options/entry_panel.py`` / ``options/leg_editor.py`` /
 ``options/strategy_menu.py``, plus ``options/simulator.py`` and
-``options/swing.py`` - and ``trade_board.py`` from Phase 5. So a file appearing
+``options/swing.py``. (``trade_board.py``, the tenth, went with the Trade
+Analyzer on 2026-12-28.) So a file appearing
 in ALLOWED from here on is not a page waiting its turn: either it is one of
-these ten, or the list has stopped describing the code.
+these nine, or the list has stopped describing the code.
 (The count read SEVEN and omitted ``options/simulator.py`` until 2026-09-20;
 corrected in place, as this paragraph was.)
 """
@@ -95,13 +96,6 @@ ALLOWED = {
     # hundreds of times. The page's ACTIONS (Refresh, Top ranked) go through
     # the kit.
     "sentiment_momentum.py": {"button": 1},
-    # The Hide gated toggle, and it stays: it carries a SELECTED state (a
-    # FILTER_ON / FILTER_OFF class swap) AND a label that changes with it
-    # ("Hide gated" ⇄ "Showing ungated only"), and kit.button's four kinds
-    # express neither - so routing it through them would mean a page-side swap
-    # over button_classes(...), the drift the kit exists to stop. The board's
-    # one ACTION, Rebuild, goes through the kit into the header's actions row.
-    "trade_board.py": {"button": 1},
 }
 
 
@@ -146,18 +140,18 @@ def test_the_kit_really_builds_what_it_guards():
         assert f"ui.{attr}(" in src, f"ui_kit no longer builds ui.{attr}"
 
 
-def test_allowed_is_exactly_the_ten_written_exceptions():
+def test_allowed_is_exactly_the_nine_written_exceptions():
     """The docstring's claim, made falsifiable - a MUST-NOT-CHANGE guard, green
     before and after Phase 6, because what it pins was already true the moment
     the last page migrated.
 
-    Since Phase 6 there is no pending entry left, so ALLOWED is exactly the ten
+    Since Phase 6 there is no pending entry left, so ALLOWED is exactly the nine
     permanents and every one of them is named, with a reason, in the paragraph
-    above. An eleventh added without writing its reason there fails here rather
+    above. A tenth added without writing its reason there fails here rather
     than quietly re-opening the ratchet as a list of pages waiting their turn.
     """
     doc = __doc__ or ""
-    assert len(ALLOWED) == 10, sorted(ALLOWED)
+    assert len(ALLOWED) == 9, sorted(ALLOWED)
     for f in ALLOWED:
         assert f"``{f}``" in doc, \
             f"{f} is in ALLOWED with no written reason in the module docstring"

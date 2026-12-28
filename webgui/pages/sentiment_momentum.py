@@ -360,7 +360,7 @@ def render(level="industry"):
                         ui.label("stocks whose sub-industry and sector both confirm") \
                             .classes(f"text-[13px] leading-[1.35] {_ALIGN_BODY}")
                     ui.label("The highest-conviction rows on the page — these are "
-                             "the ones to take to Trade Analyzer.").classes(
+                             "the ones to look up on Symbol.").classes(
                         f"text-[14px] leading-[1.5] {_ALIGN_BODY}")
                     # The names themselves, not just the count. Clicking one sends
                     # it to section 4 — and to the stock level, since that is the

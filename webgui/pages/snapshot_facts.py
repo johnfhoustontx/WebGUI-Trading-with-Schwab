@@ -293,6 +293,22 @@ def _latest(rows, field):
     return None
 
 
+def eps_line(profile):
+    """The last report against its estimate, then the record when the profile
+    carries one: ``0.33 vs 0.32 · beat 3 of 4``. A record of fewer than two
+    quarters says nothing the first half does not."""
+    actual, estimate = _num(profile.get("eps_actual")), _num(profile.get("eps_estimate"))
+    if None in (actual, estimate):
+        return NO_READING
+    text = f"{fmt.ratio(actual)} vs {fmt.ratio(estimate)}"
+    beats, quarters = profile.get("eps_beats"), profile.get("eps_quarters")
+    if (isinstance(beats, int) and isinstance(quarters, int)
+            and not isinstance(beats, bool) and not isinstance(quarters, bool)
+            and quarters >= 2 and 0 <= beats <= quarters):
+        text += f" · beat {beats} of {quarters}"
+    return text
+
+
 def _revenue_card(profile, rows, years):
     shown = [r for r in rows if _num(r.get("revenue")) is not None]
     trailing = [r for r in shown if r.get("period") == "TTM"]
@@ -315,10 +331,7 @@ def _revenue_card(profile, rows, years):
         out.append({"label": "Net cash surplus", "value": _big_money(net, signed=True),
                     "tone": "pos"} if net >= 0 else
                    {"label": "Net debt", "value": _big_money(-net), "tone": "neg"})
-    actual, estimate = _num(profile.get("eps_actual")), _num(profile.get("eps_estimate"))
-    out.append({"label": "EPS vs estimate", "tone": "",
-                "value": (f"{fmt.ratio(actual)} vs {fmt.ratio(estimate)}"
-                          if None not in (actual, estimate) else NO_READING)})
+    out.append({"label": "EPS vs estimate", "tone": "", "value": eps_line(profile)})
     return {"kind": "revenue",
             "title": f"Revenue reaches {_big_money(shown[-1]['revenue'])}",
             "sub": "$ billions, annual and trailing twelve months",

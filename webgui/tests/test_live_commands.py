@@ -256,7 +256,7 @@ def test_the_gate_check_rejects_anything_but_the_exact_shape(src):
     assert not _guarded(_fn(src))
 
 
-# --- Opening Scalp and the Rank Board (published 2026-12-04) -----------------
+# --- Opening Scalp (published 2026-12-04) ------------------------------------
 # Rendered as modules here, not through ``_screen``, so each test says what the
 # page itself does on the public origin whatever the table holds.
 
@@ -279,40 +279,8 @@ def test_the_published_scalp_draws_no_refresh(published):
     assert "Refresh" not in texts
 
 
-_TRADE_COMMANDS = ("Rebuild", "Deep Dive", "AI Query")
-
-
-def test_the_private_rank_board_still_draws_rebuild_and_the_reports():
-    made, texts = _module_buttons("trade_board")
-    for label in _TRADE_COMMANDS:
-        assert label in texts, label
-    from nicegui import ui
-    assert [e for e in made if isinstance(e, ui.input)], "no Symbol box"
-
-
-def test_the_published_rank_board_draws_no_command(published):
-    """No Rebuild (a universe-wide history fetch), no Deep Dive / AI Query (a
-    PAID Claude call each), and no Symbol box, whose Enter is an analyze."""
-    made, texts = _module_buttons("trade_board")
-    for label in _TRADE_COMMANDS:
-        assert label not in texts, label
-    assert not [e for e in made if type(e).__name__ == "Input"]
-
-
-def test_the_trade_shell_sends_nothing_on_the_public_origin(published, monkeypatch):
-    """The shell's own command sites are not in a published module's file, so
-    the source walk above never reads them: each declines here as well."""
-    import bus_client
-    from pages import trade_shell
-    sent = []
-    monkeypatch.setattr(bus_client, "request", lambda *a, **k: sent.append(a))
-    trade_shell.request("AAPL")
-    trade_shell._report({"draft": "AAPL"}, "deepdive", "trade:deepdive")()
-    assert sent == []
-
-
 @pytest.mark.parametrize("dotted,fn_name", [
-    ("options.scalp", "_on_refresh"), ("trade_board", "_rebuild"),
+    ("options.scalp", "_on_refresh"),
     ("options.captured", "_reload"), ("options.captured", "_reprice"),
     ("options.captured", "_confirm_close"),
     ("options.paper", "_request_analyze"), ("options.paper", "_reload"),

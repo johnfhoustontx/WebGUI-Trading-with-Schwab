@@ -48,11 +48,6 @@ NAMES = {
     "/options/calculator": "Calculator",
     "/options/simulator": "Simulator",
     "/options/expected-move": "Expected Move",
-    # Trade Analyzer.
-    "/trade": "Overview",
-    "/trade/evidence": "Evidence",
-    "/trade/board": "Rank Board",
-    "/trade/plan": "Trade Plan",
     # The rest of the rail.
     "/options/swing": "Strategy Finder",
     "/portfolio": "Portfolio",

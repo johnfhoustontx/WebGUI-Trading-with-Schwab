@@ -71,7 +71,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 <div class="titleblock">
   <div class="lockup"><svg class="mark" viewBox="0 0 64 64" width="34" height="34" aria-hidden="true"><rect x="5" y="30.75" width="54" height="2.5" rx="1.25" fill="#5d5294"/><path d="M20 11 L32 23 L44 11" fill="none" stroke="#5d5294" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 53 L32 41 L44 53" fill="none" stroke="#5d5294" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="word">NeuralStrike</span></div>
   <h1>API / Developer Reference</h1>
-  <div class="meta">NeuralStrike · Generated 2026-12-27</div>
+  <div class="meta">NeuralStrike · Generated 2026-12-28</div>
 </div>
 <div class="toc"><span class="toctitle">Contents</span><ul>
 <li><a href="#about-this-document">About this document</a><ul>
@@ -292,16 +292,6 @@ and cache keys that feed it. Rows follow the rail; a screen's name is the one in
 <td><strong>Strategy Finder</strong></td>
 <td><code>options_svc</code></td>
 <td><code>cache:options:swing</code></td>
-</tr>
-<tr>
-<td><strong>Overview</strong> · <strong>Evidence</strong> · <strong>Trade Plan</strong> (Trade Analyzer)</td>
-<td><code>trade_svc</code> :8213</td>
-<td><code>cache:trade:analysis</code>, <code>:deepdive</code>, <code>:deepdive_query</code></td>
-</tr>
-<tr>
-<td><strong>Rank Board</strong> (Trade Analyzer)</td>
-<td><code>trade_svc</code></td>
-<td><code>cache:trade:rank_board</code>, <code>:model_book</code></td>
 </tr>
 <tr>
 <td><strong>Portfolio</strong></td>
@@ -1150,12 +1140,6 @@ carries a default, so a payload Redis kept across a restart still validates.</p>
 <td><code>signals_0dte[]</code>, <code>signals_swing[]</code>, <code>vix_term_structure{}</code>, <code>timestamp</code>, <code>errors[]</code>, <code>warnings[]</code></td>
 </tr>
 <tr>
-<td><code>TradeAnalysis</code></td>
-<td><code>trade.py</code></td>
-<td><code>cache:trade:analysis</code></td>
-<td><code>symbol</code>, <code>description</code>, <code>price</code>, <code>volume</code>, <code>bias</code>, <code>ema_alignment{}</code>, <code>momentum{}</code>, <code>volume_profile{}</code>, <code>sector{}</code>, <code>position_verdict{}</code>, <code>investor_verdict{}</code>, <code>fundamentals{}</code>, <code>fundamentals_available</code>, <code>swing_model{}</code> (optional), <code>classification{}</code> (optional: <code>name</code>, <code>sector</code>, <code>industry</code>, <code>sub_industry</code>, <code>industry_rank</code>, <code>industry_count</code>, <code>leaders[]</code> of <code>{rank, symbol, name, market_cap}</code>; <code>null</code> for a symbol the listed-stocks file does not list), <code>timestamp</code>, <code>errors[]</code></td>
-</tr>
-<tr>
 <td><code>PortfolioModel</code></td>
 <td><code>portfolio.py</code></td>
 <td><code>cache:portfolio:positions</code></td>
@@ -1172,18 +1156,6 @@ carries a default, so a payload Redis kept across a restart still validates.</p>
 <td><code>market.py</code></td>
 <td><code>cache:market:summary</code></td>
 <td><code>headline</code> (the latest published market report's verdict title), <code>highlights</code> (its section headlines in report order, at most 5; the headline alone when the report has no sections), <code>slot</code> (<code>premarket</code> / <code>open</code> / <code>first_hour</code> / <code>midday</code> / <code>close</code>), <code>slot_label</code> (the report's own name for the slot, e.g. "Market close"), <code>report_date</code> (<code>YYYY-MM-DD</code>), <code>as_of</code> (the report's own time stamp, e.g. "16:20 CT"), <code>report_url</code> (<code>https://&lt;SITE_HOST&gt;/report.html</code>, the site's page for the report), <code>frame_url</code> (<code>https://&lt;SITE_HOST&gt;/reports/latest.html?v=&lt;report_date&gt;-&lt;slot&gt;</code>, the report itself, which the Desk frames in a dialog; the version changes with the report and is omitted when the stamp is unknown), <code>published_ts</code> (unix seconds <code>latest.html</code> was written, so a restart republishing the same report keeps its time; <code>0</code> = unknown). Since 2026-12-19 a six-page report also fills its page 1: <code>thesis</code>, <code>why</code>, <code>wrong_if</code> (strings) and <code>calls</code> (<code>[{call, confidence 0..100, invalidated_if}]</code>); for one, <code>highlights</code> are "Thesis: …", "Why: …", "Wrong if: …" then each call with its confidence, still at most 5. An older report leaves those four empty. Empty until a report has been published.</td>
-</tr>
-<tr>
-<td><code>RankBoard</code></td>
-<td><code>trade.py</code></td>
-<td><code>cache:trade:rank_board</code></td>
-<td><code>status</code> (<code>ok</code> / <code>no_snapshot</code> / <code>legacy_snapshot</code> / <code>no_artifact</code> / <code>unscoreable</code>: why the board is empty when it is), <code>as_of</code>, <code>model_version</code>, <code>regime_key</code>, <code>risk_share</code>, <code>horizon_days</code>, <code>n</code>, <code>thin_cross_section</code>, <code>rows[]</code>, <code>long_pool[]</code>, <code>short_pool[]</code>, <code>market_filter{}</code>, <code>short_expression</code>, <code>gates_evaluated[]</code></td>
-</tr>
-<tr>
-<td><code>ModelBook</code></td>
-<td><code>trade.py</code></td>
-<td><code>cache:trade:model_book</code></td>
-<td><code>as_of</code>, <code>positions[]</code>, <code>summary{}</code> (long and short apart). The swing model's own paper book: the underlying, never an options structure</td>
 </tr>
 <tr>
 <td><code>MarketRead</code></td>
@@ -2817,14 +2789,17 @@ digest (<code>digest.py</code>).</p>
 the <code>PortfolioModel</code> contract.</p>
 <h2 id="trade-service-8213">Trade service — :8213</h2>
 <p><strong>Entry:</strong> <code>services/trade_svc/app.py</code>. <strong>Scheduler:</strong> <code>services/trade_svc/scheduler.py</code>,
-three daily jobs. The dividend pull (<code>dividends.refresh</code>: the watchlist plus the
-stocks under the open option trades), once a trading day at or
+daily jobs on trading days. The dividend pull (<code>dividends.refresh</code>: the watchlist plus the
+stocks under the open option trades), at or
 after <code>[calendar.dividends] refresh_at</code> (06:40 CT) in <code>config/news.toml</code>, one proxy
 <code>/quotes</code> passthrough call per followed symbol, into <code>services/trade_svc/data/dividends.db</code>
 (<code>shared/dividends.py</code>). The earnings-calendar pull (<code>earnings_step</code>), the calendar
-every earnings gate reads. And the Rank Board rebuild, then the model book, before
-the open on trading days (<code>board_step</code>, <code>config/swing_model.toml [board]</code>). Gated by
+every earnings gate reads. The Symbol Snapshot refresh (<code>profile_step</code>,
+<code>config/symbol_snapshot.toml</code>) and the nightly bull and bear case. Gated by
 the environment's <code>schedulers</code> flag.</p>
+<p>The Trade Analyzer's commands (<code>analyze</code>, <code>rank_board</code>, <code>model_book</code>), their
+views and their contracts (<code>shared/contracts/trade.py</code>) were removed on
+2026-12-28 with the swing model. An old one still in the stream is ignored.</p>
 <p><strong>Commands (<code>cmd:trade</code>):</strong></p>
 <table>
 <thead>
@@ -2836,29 +2811,14 @@ the environment's <code>schedulers</code> flag.</p>
 </thead>
 <tbody>
 <tr>
-<td><code>analyze</code></td>
-<td><code>{symbol}</code></td>
-<td>MTF technical + fundamental analysis, plus the <strong>validated swing model</strong> verdict (Position) and the Investor verdict → <code>cache:trade:analysis</code>.</td>
-</tr>
-<tr>
 <td><code>deepdive</code></td>
 <td><code>{symbol}</code></td>
-<td>Runs the EquityDeepDive quant report for the symbol → <code>cache:trade:deepdive</code> (<code>{html, symbol, ts}</code>), which the webgui serves raw at <code>/trade/deepdive</code>.</td>
+<td>Runs the EquityDeepDive quant report for the symbol → <code>cache:trade:deepdive</code> (<code>{html, symbol, ts}</code>), which the webgui serves raw at <code>/symbol/deepdive</code>. Sent by the Symbol page's <strong>Deep Dive</strong> button.</td>
 </tr>
 <tr>
 <td><code>deepdive_query</code></td>
 <td><code>{symbol}</code></td>
-<td>Builds the chat-prompt query for the symbol → <code>cache:trade:deepdive_query</code> (markdown, served in a copyable page).</td>
-</tr>
-<tr>
-<td><code>rank_board</code></td>
-<td>none</td>
-<td>Rebuilds the ranked cross-section from the day's universe snapshot → <code>cache:trade:rank_board</code> (<code>RankBoard</code>, <code>skip_unchanged</code>). The scheduler runs the same rebuild before the open.</td>
-</tr>
-<tr>
-<td><code>model_book</code></td>
-<td>none</td>
-<td>Ticks the swing model's own paper book and publishes it → <code>cache:trade:model_book</code> (<code>ModelBook</code>, <code>skip_unchanged</code>). Paper only, the underlying, isolated from the other paper books.</td>
+<td>Builds the chat-prompt query for the symbol → <code>cache:trade:deepdive_query</code> (markdown, served in a copyable page at <code>/symbol/deepdive-query</code>). Sent by the Symbol page's <strong>AI Query</strong> button.</td>
 </tr>
 <tr>
 <td><code>dividends_refresh</code></td>
@@ -2878,95 +2838,15 @@ the environment's <code>schedulers</code> flag.</p>
 </thead>
 <tbody>
 <tr>
-<td><code>cache:trade:analysis</code></td>
-<td>—</td>
-<td><code>TradeAnalysis</code> — verdicts + momentum + sector + fundamentals + the optional <code>swing_model</code> block.</td>
-</tr>
-<tr>
-<td><code>cache:trade:rank_board</code></td>
-<td>—</td>
-<td><code>RankBoard</code> — today's whole cross-section, ranked, with <code>status</code> saying why it is empty when it is.</td>
-</tr>
-<tr>
-<td><code>cache:trade:model_book</code></td>
-<td>—</td>
-<td><code>ModelBook</code> — <code>{as_of, positions[], summary}</code>.</td>
-</tr>
-<tr>
 <td><code>cache:trade:deepdive</code> · <code>cache:trade:deepdive_query</code></td>
 <td>—</td>
 <td>Loose <code>{html \| markdown, symbol, ts}</code> dicts, not projected onto a contract.</td>
 </tr>
-<tr>
-<td><code>cache:trade:universe_factors</code></td>
-<td>—</td>
-<td>Daily swing-model factor snapshot <code>{factors{factor: [values]}, date}</code> across a curated universe; rebuilt lazily once/day and read by <code>analyze</code> as the <strong>secondary</strong> cross-sectional fallback basis (the artifact's <code>norm</code> is primary). No event.</td>
-</tr>
 </tbody>
 </table>
-<p><strong><code>swing_model</code> block</strong> (additive, optional — present when the artifact loaded and the
-symbol scored; absent → the page shows the legacy verdict). Produced by
-<code>services/trade_svc/swing_model.py:score_symbol</code>:</p>
-<table>
-<thead>
-<tr>
-<th>Field</th>
-<th>Meaning</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>verdict</code></td>
-<td><code>BUY</code> (top calibration band) / <code>SELL</code> (bottom) / <code>HOLD</code>.</td>
-</tr>
-<tr>
-<td><code>score</code></td>
-<td>The signed-IC-weighted composite (<code>Σ signed_weight · clip(z, ±3)</code>).</td>
-</tr>
-<tr>
-<td><code>percentile</code></td>
-<td>Band-quantile percentile (top band of 5 → ~90th).</td>
-</tr>
-<tr>
-<td><code>expected_fwd</code></td>
-<td>The band's mean forward excess return over the horizon.</td>
-</tr>
-<tr>
-<td><code>hit_rate</code></td>
-<td>The band's beat-SPY hit-rate (<code>P(forward &gt; 0)</code>).</td>
-</tr>
-<tr>
-<td><code>horizon_days</code></td>
-<td>The label horizon (20).</td>
-</tr>
-<tr>
-<td><code>contributions[]</code></td>
-<td>Per factor <code>{factor, z, weight, contribution, ic}</code>, sorted by |contribution|.</td>
-</tr>
-<tr>
-<td><code>model_version</code></td>
-<td>The artifact's <code>version</code> (fit date).</td>
-</tr>
-<tr>
-<td><code>oos_ic</code></td>
-<td>The artifact's walk-forward out-of-sample IC.</td>
-</tr>
-<tr>
-<td><code>source</code></td>
-<td><code>"validated"</code>.</td>
-</tr>
-</tbody>
-</table>
-<p><strong>Offline artifact (not a service view).</strong> <code>trade-analyzer/data/swing_model.json</code>
-(<code>repo_paths.SWING_MODEL</code>, gitignored) is fit <strong>offline</strong> by
-<code>trade-analyzer/fit_swing_model.py</code> (run monthly by <code>trading-&lt;env&gt;-swing-refit.timer</code>,
-shipping only past <code>config/swing_model.toml</code>'s gate — never imported by a
-service) using the pure <code>src/analysis/factors.py</code> + <code>src/analysis/backtest.py</code>. It
-stores, per regime key (<code>"all"</code>), the signed <code>weights</code>, per-factor <code>factor_ic</code>
-(<code>mean_ic</code>/<code>icir</code>/<code>n_days</code>), the cross-sectional <code>norm</code> (<code>{factor: {mean, std}}</code> — the
-live scorer's primary z-score basis), the <code>calibration</code> bands
-(<code>{band, score_lo, score_hi, mean_fwd, hit_rate, n}</code>), and <code>oos_ic</code>/<code>oos_ic_by_fold</code>/
-<code>n_folds</code>. A markdown research report is written alongside (<code>SWING_MODEL_REPORT</code>).
+<p>The Symbol Snapshot's own views (<code>cache:trade:symbol_profile:&lt;SYMBOL&gt;</code>,
+<code>cache:trade:symbol_tiles</code>, <code>cache:trade:symbol_logos</code>) are described in the
+Technical Reference, <em>Symbol Snapshot</em>.
 Re-running the fit (e.g. after a regime shift) is the supported maintenance path.</p>
 <h2 id="market-service-8215">Market service — :8215</h2>
 <p><strong>Entry:</strong> <code>services/market_svc/app.py</code>. Publishes the macro-ticker board that backs
@@ -4388,12 +4268,8 @@ window_impact, sigma, mult, unclassified_share}}}</code>, <code>ts</code> being 
 stored minute. Gate on <code>date</code> <strong>and</strong> each symbol's <code>ts</code> against the clock — a stalled
 collector also leaves a today-dated view.</p>
 <p><strong>Trade / Portfolio / Market:</strong></p>
-<pre><code>cache:trade:analysis                                          (TradeAnalysis)
-cache:trade:deepdive
+<pre><code>cache:trade:deepdive
 cache:trade:deepdive_query
-cache:trade:rank_board                                        (RankBoard - the Rank Board; daily before the open + rank_board)
-cache:trade:model_book                                        (ModelBook - the swing model's paper book)
-cache:trade:universe_factors
 cache:portfolio:positions                                     (PortfolioModel)
 cache:market:dashboard                                        (MarketDashboard)
 cache:market:summary           events:market:summary          (MarketSummary)
@@ -4644,31 +4520,30 @@ z
  </defs>
 </svg>
 <figcaption>One request, from a click to the repaint</figcaption></figure>
-<p><strong>User clicks "Analyze SPY" on the Trade page:</strong></p>
+<p><strong>User clicks "Deep Dive" on SPY's board on the Symbol page:</strong></p>
 <ol>
-<li>GUI: <code>bus_client.request("trade", {"type": "analyze", "args": {"symbol": "SPY"}})</code>,
-   which is <code>Bus.enqueue_command("cmd:trade", ...)</code>.</li>
+<li>GUI: <code>bus_client.request("trade", {"type": "deepdive", "args": {"symbol": "SPY"}})</code>,
+   which is <code>Bus.enqueue_command("cmd:trade", ...)</code>. The page first notes the
+   current <code>cache:trade:deepdive:ver</code>.</li>
 <li>The command lands in Redis Stream <code>cmd:trade</code>; the consumer group <code>trade-svc</code>
    is auto-created on first poll.</li>
 <li>The trade service consumer reads it and dispatches to
    <code>handlers.handle_command(bus, command)</code>.</li>
-<li>The handler runs <code>compute.analyze("SPY")</code> → a result dict (price, bias, momentum,
-   verdicts, fundamentals, errors).</li>
-<li>The dict is projected onto the <code>TradeAnalysis</code> contract (defaults filled, types
-   validated).</li>
-<li><code>bus.cache_set("cache:trade:analysis", payload)</code> increments
-   <code>cache:trade:analysis:ver</code> and stores the envelope.</li>
+<li>The handler runs <code>compute.run_deep_dive("SPY")</code>, which fetches the symbol's
+   history, fundamentals and chain through the proxy and renders the report.</li>
+<li><code>bus.cache_set("cache:trade:deepdive", payload)</code> increments
+   <code>cache:trade:deepdive:ver</code> and stores the envelope.</li>
 <li>The message is acked.</li>
-<li>The page's version poll (<code>view_watch.watch_view</code>, every 2 s on this page) sees
-   the new version, reads <code>cache:trade:analysis</code>, and repaints the verdict cards.</li>
+<li>The page's poll (every 2 s while a report is pending) sees the new version
+   and opens <code>/symbol/deepdive</code> in a new tab, which serves the stored HTML.</li>
 </ol>
 <p>A developer can drive this entire path headlessly — bypassing the browser — with:</p>
 <pre><code class="language-python">from shared.bus import Bus
 bus = Bus()
-bus.enqueue_command(&quot;cmd:trade&quot;, {&quot;type&quot;: &quot;analyze&quot;, &quot;args&quot;: {&quot;symbol&quot;: &quot;SPY&quot;}})
-# ...wait briefly...
-env = bus.cache_get(&quot;cache:trade:analysis&quot;)
-print(env.payload)
+bus.enqueue_command(&quot;cmd:trade&quot;, {&quot;type&quot;: &quot;deepdive&quot;, &quot;args&quot;: {&quot;symbol&quot;: &quot;SPY&quot;}})
+# ...wait for the report...
+env = bus.cache_get(&quot;cache:trade:deepdive&quot;)
+print(env.payload[&quot;symbol&quot;], len(env.payload[&quot;html&quot;]))
 </code></pre>
 <hr />
 <h1 id="ports-paths">Ports &amp; Paths</h1>

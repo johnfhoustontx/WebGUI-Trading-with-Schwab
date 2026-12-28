@@ -176,13 +176,6 @@ SCREENS = (
     # OPENING SCALP: the 08:36 call off cache:options:scalp, with no Refresh.
     Screen("opening-scalp", "/opening-scalp", name("/options/scalp"), "options.scalp",
            "/options/scalp"),
-    # TRADE ANALYZER's RANK BOARD, the one symbol-independent screen of the four
-    # (the other three show the owner's last analysis). No Rebuild, and the
-    # trade shell builds no command bar here: no Symbol box (Enter is an
-    # analyze) and no Deep Dive / AI Query (a paid Claude call each). The model
-    # paper book it shows is the model's, not the owner's.
-    Screen("rank-board", "/rank-board", name("/trade/board"), "trade_board",
-           "/trade/board"),
     # THE OPTIONS GROUP'S BOOKS (2026-12-04, the owner's decision): Income,
     # Captured Signals, Paper Ledger and Shares, READ-ONLY. Paper money only;
     # Paper Account was not asked for and stays private. Each page draws none

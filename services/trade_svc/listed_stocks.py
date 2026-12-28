@@ -1,4 +1,4 @@
-"""The listed-stocks classification file, read for the Trade Analyzer.
+"""The listed-stocks classification file, read for the Symbol Snapshot.
 
 ``options-scanner/data/us_listed_stocks_classification.csv``
 (``repo_paths.LISTED_STOCKS_CSV``) is a roster of US listed stocks a person
@@ -136,7 +136,7 @@ def _table(path):
         key = (str(path), os.stat(path).st_mtime)
     except OSError:
         if _CACHE["key"] != (str(path), None):
-            log.warning("%s is not there - the Trade Analyzer shows no "
+            log.warning("%s is not there - the Symbol Snapshot shows no "
                         "sector, industry or industry leaders", path)
             _CACHE.update(key=(str(path), None), table=None)
         return None

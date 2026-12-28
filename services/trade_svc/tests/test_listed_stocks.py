@@ -1,4 +1,4 @@
-"""Tests for the Trade Analyzer's read of the listed-stocks classification file.
+"""Tests for the trade service's read of the listed-stocks classification file.
 
 The file is a roster a person curated and a weekly tool ranks; this reader only
 looks things up in it. What is worth pinning is where a lookup could quietly

@@ -45,7 +45,7 @@ INSET, because `.q-tabs__content` is `overflow:hidden` and exactly a tab tall
 `NAV_SECTIONS` is a list of `(caption, entries)` — a **caption-less leading block**
 (Desk · Symbol) · **MARKETS** (Dealer
 Positioning · Opportunity Board · Flow Alerts · Market News · Trend & Sentiment) · **STRATEGY**
-(Strategy Tools · Options · Strategy Finder · Trade Analyzer) · **ACCOUNT**
+(Strategy Tools · Options · Strategy Finder) · **ACCOUNT**
 (Portfolio · More) — where an entry is either a GROUP (`_nav_group_link`) or a
 standalone rail page (`_nav_link`). **A caption of `None` means render NO header
 at all** — not an empty one — and the drawer loop skips `_nav_section_header` for
@@ -209,7 +209,6 @@ Routes:
 | `/sentiment/rotation` | Sector Rotation — verdict strip (regime · **diverging spread gauge** on a −3…+3 scale with both ±threshold triggers · the spread and how far past its trigger it sits), a **weight-proportional flow band**, and four quadrant panels. Quadrant map table + rotating-from/into lists retired. Cached, manual Refresh only. [Detail](../webgui-routes.md) | built |
 | `/sentiment/rrg` | RRG — **hand-drawn** relative-rotation plot (markers over an SVG trail layer, quadrant washes, fixed crosshair); **marker AREA = S&P weight**, trail = the **last 5 readings** resampled along a Catmull-Rom spline and labelled with the **sector name**. Domain is computed + symmetric about 100. Cached, manual Refresh only. [Detail](../webgui-routes.md) | built |
 | `/sentiment/momentum` | Momentum — a **numbered argument** (regime trio + dispersion · three levels + alignment · quadrant counts · one decomposed example · rank over recent sessions), with the ranked leaderboard behind a **collapsed expander**. Scatter + ribbon dropped. Recomputed **once nightly** (16:20 CT), not on the tick. [Detail](../webgui-routes.md) | built |
-| `/trade` · `/trade/evidence` · `/trade/board` · `/trade/plan` | Trade Analyzer — **four Signal Desk screens over ONE shared frame** (`pages/trade_shell.py`): **Overview** (the on-demand **Short Term** 1–8wk + **Long Term** months+ verdicts — Short Term runs the backtested IC-weighted factor model), **Evidence**, **Rank Board** (the universe-wide board, its own `trade:rank_board` view) and **Trade Plan**. Deep Dive and AI Query open separate reports. ⚠ The card names are **Short Term / Long Term**; "Position" and "Investor" survive only as ENGINE KEYS, and `test_trade_recommendation.py` fails on either as prose. ⚠ `pages/trade.py` is a **library, not a page** — its `render()` was deleted 2026-09-20 because no route ever reached it; the four screens above are what `main.py` routes. [Detail](../webgui-routes.md) | built |
 | `/settings` | Settings — three sub-tabs. **General**: alert/ticker preferences, Schwab + Claude API call counts, and maintenance actions. **Appearance** (2026-09-19): every colour and font in eight groups that follow the design standard rather than the TOML's sections, over a live preview, saved as a `config/local/theme.toml` override. **Configuration** (2026-09-19): every `config/*.toml` setting by purpose, from the `webgui/config_schema.py` catalogue, saved as `config/local/` overrides, with a restart offer. [Detail](../webgui-routes.md) | built |
 | `/portfolio` | Portfolio — Holdings / Sectors / Performance over the portfolio model, with live-streaming P&L via the service’s SSE consumer. | built |
 | `/social` | **Social Cards** (More tab, private only; absorbed Post to X 2026-11-08) — every market report, trade idea and blog card, one open on top of a filtered grid, with Download, Post to X and Post to Meta (each opens the prepared post in the reader's browser), ; **Write a post** holds the composer (text, link, hashtags, optional image, live 280 count, confirm, enqueue `x_post` on `cmd:options`) and **Post history** the log of EVERY X post from `cache:options:x_log`. `/x` now answers 308 to `/social`. The page never talks to X. [Design](../plans/2026-11-08-social-cards-design.md) |
@@ -406,7 +405,7 @@ injected a SECOND time by the three pages that wore that class — measured on 2
   column and inject `theme.APP_FIELD_CSS` + `theme.SURFACE_CSS`, so a page adds no
   scope class. `tests/test_ui_kit_guard.py` fails when a page builds a raw
   `ui.button` / `ui.dialog` / `ui.notify` / `ui.table` or loads its own font; its
-  `ALLOWED` ratchet is **exactly TEN written exceptions** since 2026-09-20 —
+  `ALLOWED` ratchet is **exactly NINE written exceptions** (ten until the Trade Analyzer went on 2026-12-28) —
   **every page in the app is migrated**, so an entry there is a control that is not
   an action button (a segmented picker, a stepper, a selected-state toggle), never a
   page waiting its turn. The standard is

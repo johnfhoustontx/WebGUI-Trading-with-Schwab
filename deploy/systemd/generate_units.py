@@ -229,6 +229,12 @@ RETIRED_UNITS = (
     # The Gallery's daily recapture, 2026-10-24 (removed by hand then, if at all).
     f"trading-{ENV_NAME}-gallery-capture.timer",
     f"trading-{ENV_NAME}-gallery-capture.service",
+    # The Trade Analyzer's outcome labeler and its model's monthly refit,
+    # removed with the Trade Analyzer on 2026-12-28.
+    f"trading-{ENV_NAME}-label-journal.timer",
+    f"trading-{ENV_NAME}-label-journal.service",
+    f"trading-{ENV_NAME}-swing-refit.timer",
+    f"trading-{ENV_NAME}-swing-refit.service",
 )
 
 
@@ -852,136 +858,6 @@ WantedBy=timers.target
             f"trading-{ENV_NAME}-gex-archive.timer": tmr}
 
 
-def _label_journal_units():
-    """The recommendation-journal labeler: a oneshot plus its timer.
-
-    **Orphaned by the Linux migration, found 2026-09-27.** `tools/label_journal.py`
-    ran under Windows Task Scheduler, and the 2026-08-29 move gave it no unit. The
-    Windows tasks kept firing against a frozen copy of the tree -- one found
-    "nothing due", the other could not reach a proxy -- so nothing labelled the
-    live journal for a month, and its first five matured readings sat
-    unlabelled with nothing saying so. Same shape as flow-delta's eleven
-    silent days.
-
-    **Persistent=true, unlike the EOD report.** The tool labels every matured,
-    unlabelled reading whenever it runs, so a late run is as good as an on-time
-    one; a catch-up at boot only shortens the gap.
-
-    **EnvironmentFile for PROXY_SHARED_SECRET** -- every history fetch goes
-    through the proxy, which checks it.
-
-    **No Restart=.** A run that cannot fetch SPY labels nothing and exits 1 (it
-    will not label without the market reference), so it lands in
-    `systemctl --user --failed`; tomorrow's run is the retry and loses nothing.
-    """
-    at = slot_times("label_journal")["at"]
-
-    svc = f"""[Unit]
-Description=NeuralStrike {ENV_NAME} - recommendation journal labeler
-# No PartOf and no [Install]: the timer owns this.
-# NOTE: these belong in [Unit]; systemd moved them there in v229
-# and silently ignores them in [Service].
-StartLimitIntervalSec={START_LIMIT_INTERVAL_SEC}
-StartLimitBurst={START_LIMIT_BURST}
-
-[Service]
-Type=oneshot
-WorkingDirectory={_workdir()}
-Environment=PYTHONUNBUFFERED=1
-Environment=TZ=America/Chicago
-# PROXY_SHARED_SECRET: every history fetch goes through the proxy.
-EnvironmentFile={_env_file()}
-TimeoutStartSec={LABEL_JOURNAL_TIMEOUT_SEC}
-ExecStart={_python()} -X utf8 tools/label_journal.py
-"""
-
-    tmr = f"""[Unit]
-Description=NeuralStrike {ENV_NAME} - recommendation journal labeler timer
-
-[Timer]
-# Derived from [slots.label_journal] in config/sessions.toml.
-# Mon..Fri: a weekend adds no daily bar. A holiday firing is harmless -- it
-# labels whatever has matured, which is what it would do the next day anyway.
-OnCalendar=Mon..Fri *-*-* {at.hour:02d}:{at.minute:02d}:00
-# Persistent=true: the tool labels everything matured and unlabelled, so a
-# catch-up run after downtime is exactly as good as the missed one.
-Persistent=true
-RandomizedDelaySec=60
-
-[Install]
-WantedBy=timers.target
-"""
-    return {f"trading-{ENV_NAME}-label-journal.service": svc,
-            f"trading-{ENV_NAME}-label-journal.timer": tmr}
-
-
-def _swing_refit_units():
-    """The monthly swing-model refit: a oneshot plus its timer.
-
-    **Orphaned by the Linux migration.** `tools/refit_swing_model.sh` carried a
-    COMMENT describing this timer; nothing installed it, so the live
-    `swing_model.json` stayed at its 2026-08-22 fit. Built 2026-09-27.
-
-    **The fit gates its own output** (`config/swing_model.toml`): trade_svc
-    re-reads the artifact on every call, so the write IS the deploy. A refused
-    fit exits 1 and lands in `systemctl --user --failed`, with the rejected copy
-    beside the live model.
-
-    **Runs the wrapper, not the Python** -- unlike flow-delta, the wrapper does
-    real work: it archives the live model under a dated folder, refuses without a
-    proxy, and diffs the new report against the old. Run by its path in THIS
-    checkout (the house rule every unit follows); git holds it as 100755 and
-    `.gitattributes` pins `*.sh` to LF, so it is directly executable.
-
-    **ExecStartPre waits for the proxy.** Persistent=true means a boot after a
-    missed 1st fires at once, before the proxy answers; the wrapper would then
-    refuse (correctly) and the month would be lost.
-
-    **Nice=10**: a CPU-bound pandas fit on the box that runs the stack.
-    **No Restart=**: a refused fit is a verdict, not a transient failure.
-    """
-    at = slot_times("swing_refit")["at"]
-
-    svc = f"""[Unit]
-Description=NeuralStrike {ENV_NAME} - monthly swing model refit
-# No PartOf and no [Install]: the timer owns this.
-# NOTE: these belong in [Unit]; systemd moved them there in v229
-# and silently ignores them in [Service].
-StartLimitIntervalSec={START_LIMIT_INTERVAL_SEC}
-StartLimitBurst={START_LIMIT_BURST}
-
-[Service]
-Type=oneshot
-WorkingDirectory={_workdir()}
-Environment=PYTHONUNBUFFERED=1
-Environment=TZ=America/Chicago
-# The stack .env, like every unit here: nothing inline, and a proxy that later
-# requires its shared secret on /pricehistory needs no second edit.
-EnvironmentFile={_env_file()}
-ExecStartPre={_python()} tools/wait_http.py --port {PROXY_PORT} --timeout {PROXY_WAIT_TIMEOUT_SEC} --label 'the proxy'
-TimeoutStartSec={SWING_REFIT_TIMEOUT_SEC}
-Nice=10
-ExecStart={_workdir()}/tools/refit_swing_model.sh
-"""
-
-    tmr = f"""[Unit]
-Description=NeuralStrike {ENV_NAME} - monthly swing model refit timer
-
-[Timer]
-# The 1st of every month at [slots.swing_refit] in config/sessions.toml. Weekends
-# and holidays do not matter: it reads history, not a live session.
-OnCalendar=*-*-01 {at.hour:02d}:{at.minute:02d}:00
-# Persistent=true: a refit a day late is as good as one on time.
-Persistent=true
-RandomizedDelaySec=60
-
-[Install]
-WantedBy=timers.target
-"""
-    return {f"trading-{ENV_NAME}-swing-refit.service": svc,
-            f"trading-{ENV_NAME}-swing-refit.timer": tmr}
-
-
 def _stock_rank_units():
     """The weekly re-rank of the listed-stocks classification file: a oneshot
     plus its timer.
@@ -1435,8 +1311,6 @@ def render_all():
     out.update(_flow_delta_units())
     out.update(_hiro_report_units())
     out.update(_gex_archive_units())
-    out.update(_label_journal_units())
-    out.update(_swing_refit_units())
     out.update(_token_watch_units())
     out.update(_standby_watch_units())
     out.update(_stock_rank_units())

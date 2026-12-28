@@ -247,14 +247,9 @@ def _bound_to(path, private_name):
     ("services/options_svc/perf_analytics.py", "_num", "finite"),
     ("webgui/pages/options/strategy_table.py", "_num", "finite"),
     # 2026-11-28, group 3: text-parsing helpers that refused NaN but passed an
-    # infinity. Measured to open and close model-book positions on an infinite
-    # price and to crash trade_plan.build. Pinned by
-    # services/trade_svc/tests/test_bad_numbers.py and test_classify.py.
-    # (calc_live binds pages.fmt.num instead: test_fmt.py pins it.)
-    ("services/trade_svc/dealer_context.py", "_num", "parsed_finite"),
-    ("services/trade_svc/live_ic.py", "_num", "parsed_finite"),
-    ("services/trade_svc/model_book.py", "_num", "parsed_finite"),
-    ("services/trade_svc/trade_plan.py", "_num", "parsed_finite"),
+    # infinity. Pinned by test_classify.py. (calc_live binds pages.fmt.num
+    # instead: test_fmt.py pins it. Four trade_svc modules on this list went
+    # with the Trade Analyzer on 2026-12-28.)
     ("services/options_svc/market_snapshot.py", "_num", "parsed_finite"),
     ("services/market_svc/classify.py", "_num_or_none", "parsed_finite"),
     # 2026-11-28, group 4: copies of parsed_finite save that a bool read as
