@@ -227,7 +227,11 @@ def _stage_stamp(state, gex_status):
 
 def _context(symbol, d):
     c = _symbol.context_band(sf.context_facts(symbol, d.get(REGIME), d.get(BULLBEAR)))
-    pairs = (("Regime", c.get("regime")), ("Quadrant", c.get("quadrant_label")),
+    # The regime is the Desk's whole reading (word, arrow, tip, confidence):
+    # the board prints its one line, as the Desk does.
+    regime = c.get("regime")
+    regime = regime.get("line") or regime.get("word") if isinstance(regime, dict) else None
+    pairs = (("Regime", regime), ("Quadrant", c.get("quadrant_label")),
              ("Momentum rank", c.get("rank_text")))
     return [{"label": label, "value": str(value)} for label, value in pairs if value]
 

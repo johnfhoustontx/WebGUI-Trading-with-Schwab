@@ -156,3 +156,16 @@ def test_two_years_that_still_share_a_name_keep_the_newer_one():
     periods = [r["period"] for r in rows]
     assert periods == ["2024", "2025"] and len(set(periods)) == len(periods)
     assert rows[0]["revenue"] == 6.0
+
+
+def test_a_trailing_twelve_months_from_a_quarterly_report_is_not_a_year():
+    """Seen on prod (AMZN): a 10-Q reports net income for the twelve months to
+    the quarter's end. It spans a year, but it is not a fiscal year: it became
+    a row named for a year that has not ended, with no revenue."""
+    ttm = {"start": "2025-10-01", "end": "2026-09-30", "val": 9.0,
+           "form": "10-Q", "filed": "2026-10-30"}
+    rows = ef.parse_financials(_body(**{
+        REV: [_year(2024, 1.0), _year(2025, 2.0)],
+        "NetIncomeLoss": [_year(2024, 0.1), _year(2025, 0.2), ttm]}), 5)
+    assert [r["period"] for r in rows] == ["2024", "2025"]
+    assert rows[-1]["net_income"] == 0.2

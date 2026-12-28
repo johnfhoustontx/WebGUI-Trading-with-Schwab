@@ -369,3 +369,25 @@ def test_only_this_symbols_alerts_are_formatted(monkeypatch):
          "text": "AMD", "ts": i} for i in range(50)]
     sn.board("TSLA", views, public=False, now=NOW)
     assert seen and max(seen) == mine
+
+
+def test_the_regime_line_is_its_words_never_the_whole_reading(monkeypatch):
+    """Seen on prod: the Desk's regime reading is a dict, and the board printed
+    all of it under the stage."""
+    reading = {"word": "Trending", "arrow": "", "mixed": True,
+               "line": "Trending · mixed", "tip": "Price is moving with persistence.",
+               "committed_label": "trending", "confidence": 0.367, "direction": 0}
+    monkeypatch.setattr(sn.sf._desk, "regime_display", lambda env: dict(reading))
+    b = sn.board("TSLA", _views(**{"sentiment:regime": {"any": 1}}),
+                 public=False, now=NOW)
+    regime = [c for c in b["stage"]["context"] if c["label"] == "Regime"]
+    assert regime == [{"label": "Regime", "value": "Trending · mixed"}]
+    for c in b["stage"]["context"]:
+        assert "{" not in c["value"] and "confidence" not in c["value"]
+
+
+def test_a_regime_reading_with_no_words_is_no_line(monkeypatch):
+    monkeypatch.setattr(sn.sf._desk, "regime_display", lambda env: {"word": "", "line": ""})
+    b = sn.board("TSLA", _views(**{"sentiment:regime": {"any": 1}}),
+                 public=False, now=NOW)
+    assert not [c for c in b["stage"]["context"] if c["label"] == "Regime"]

@@ -134,6 +134,14 @@ def _trailing(gaap, concepts, annual, last_end):
 _YEAR_END_SLACK_DAYS = 15
 
 
+def _fiscal_years(by_end) -> dict:
+    """``by_end`` without the spans a QUARTERLY report filed. Some filers give
+    net income for the twelve months to each quarter's end: a year long, but
+    not a fiscal year, and it would be drawn as a year that has not ended."""
+    return {end: fact for end, fact in by_end.items()
+            if not str(fact[1] or "").upper().startswith("10-Q")}
+
+
 def _year_name(end) -> str:
     day = dt.date.fromisoformat(end) - dt.timedelta(days=_YEAR_END_SLACK_DAYS)
     return str(day.year)
@@ -160,8 +168,8 @@ def parse_financials(body, years):
         return []
     if not isinstance(gaap, dict):
         return []
-    revenue = edgar._annual_by_period(gaap, _REVENUE)
-    income = edgar._annual_by_period(gaap, _NET_INCOME)
+    revenue = _fiscal_years(edgar._annual_by_period(gaap, _REVENUE))
+    income = _fiscal_years(edgar._annual_by_period(gaap, _NET_INCOME))
     fcf = {r["period_end"]: r["fcf"] for r in edgar.parse_annual_fcf(body)}
     cash, debt = _instants(gaap, _CASH), _debt(gaap)
     named = _named_years(set(revenue) | set(income))[-max(int(years), 1):]
