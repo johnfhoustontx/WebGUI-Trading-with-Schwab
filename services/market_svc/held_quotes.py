@@ -70,20 +70,27 @@ def extended(raw):
     return {"session": session, "pct": pct} if session else None
 
 
-def build(raw, held) -> dict:
+def _now():
+    return datetime.now(mc.CT)
+
+
+def build(raw, held, now=None) -> dict:
     """``{"quotes": {symbol: {"last", "change", "change_pct"[, "ext"]}}}``
-    (pure)."""
+    (pure). In the regular session (``now`` inside it) no ``ext`` is carried,
+    whatever a quote's last trade says: a stock that has not traded since the
+    open would otherwise show its pre-market move all morning."""
+    in_session = now is not None and mc.is_session_open(now)
     quotes = {}
     for symbol in held:
         got = classify.normalize_quote(raw.get(symbol) or {})
         if got is not None:
             last, change, pct = got
             quotes[symbol] = {"last": last, "change": change, "change_pct": pct}
-            ext = extended(raw.get(symbol))
+            ext = None if in_session else extended(raw.get(symbol))
             if ext is not None:
                 quotes[symbol]["ext"] = ext
     return {"quotes": quotes}
 
 
 def publish(bus, raw, held) -> None:
-    bus.cache_set(CACHE, build(raw, held), skip_unchanged=True)
+    bus.cache_set(CACHE, build(raw, held, now=_now()), skip_unchanged=True)

@@ -9606,7 +9606,8 @@ puts it on <code>cache:market:held_quotes</code> as <code>ext = {session, pct}</
 quote request, when the quote's last trade printed outside the regular session
 and has moved off the close. <code>session</code> is <code>pre</code> for a trade before a session's
 open or on a day with no session, and <code>post</code> for one after the close (a half
-day's early close counts). An index and a future carry no such figure.</p>
+day's early close counts). An index and a future carry no such figure, and in the regular session
+none is carried at all.</p>
 <p><strong>The bull and bear case</strong> (<code>services/trade_svc/symbol_case.py</code>). One Claude
 call per held symbol, on trading days at <strong>16:30 CT</strong> (<code>[case] at</code>), on the
 Claude subscription through the Claude Code CLI (<code>services/pictures/ask.py</code>:

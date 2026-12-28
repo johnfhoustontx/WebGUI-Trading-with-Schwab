@@ -136,3 +136,27 @@ def test_no_trade_outside_the_session_is_no_move_never_a_zero():
     raw = _ext("2026-12-28 07:24")
     raw["quote"]["tradeTime"] = None
     assert "ext" not in _one(raw)
+
+
+def _at(text):
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    return datetime.fromisoformat(text).replace(tzinfo=ZoneInfo("America/Chicago"))
+
+
+def test_the_regular_session_shows_no_extended_move_whatever_the_last_trade():
+    """A stock that has not traded since the open still carries its
+    pre-market trade; in the session that is not shown."""
+    raw = {"TSLA": _ext("2026-12-28 07:24")}
+    for now, shown in (("2026-12-28 08:29", True), ("2026-12-28 08:30", False),
+                       ("2026-12-28 12:00", False), ("2026-12-28 15:00", False),
+                       ("2026-12-28 15:01", True), ("2026-12-24 12:30", True)):
+        got = held_quotes.build(raw, ["TSLA"], now=_at(now))["quotes"]["TSLA"]
+        assert ("ext" in got) == shown, now
+
+
+def test_publish_reads_the_clock(monkeypatch):
+    bus = Bus(fake=True)
+    monkeypatch.setattr(held_quotes, "_now", lambda: _at("2026-12-28 10:00"))
+    held_quotes.publish(bus, {"TSLA": _ext("2026-12-28 07:24")}, ["TSLA"])
+    assert "ext" not in bus.cache_get(held_quotes.CACHE).payload["quotes"]["TSLA"]
