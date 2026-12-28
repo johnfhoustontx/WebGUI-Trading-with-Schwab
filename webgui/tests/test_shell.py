@@ -26,7 +26,6 @@ def test_shell_registers_all_pages():
         "/options/net-premium-flow",
         "/sentiment", "/sentiment/bullbear", "/sentiment/sectors", "/sentiment/rotation", "/sentiment/rrg",
         "/sentiment/momentum",
-        "/trade", "/trade/evidence", "/trade/board", "/trade/plan",
         "/portfolio", "/settings",
         "/eod", "/eod/detail", "/eod/weekly", "/send-order", "/live-orders", "/social", "/model-health", "/blog", "/status", "/manuals", "/terminate",
         "/market", "/desk", "/symbol", "/news", "/news/x",
@@ -124,11 +123,6 @@ def test_group_children_maps_routes_to_their_group():
     assert [r for r, _l, _i in main.MORE_CHILDREN] == ["/eod", "/blog", "/social", "/model-health"]
     assert ("/social", "Social Cards", "share") in more
     assert all(r != "/x" for r, _l, _i in main.MORE_CHILDREN)      # Post to X moved into it
-    # Trade Analyzer became a GROUP in Phase 5 — the single-symbol card and the
-    # ranked cross-section are peer tabs of one workflow, not one page hiding
-    # inside the other.
-    assert main._group_children("/trade") == main.TRADE_CHILDREN
-    assert main._group_children("/trade/board") == main.TRADE_CHILDREN
     # Market News became a group on 2026-11-13: Headlines | X Feed.
     assert main._group_children("/news") == main.MARKET_NEWS_CHILDREN
     assert main._group_children("/news/x") == main.MARKET_NEWS_CHILDREN
@@ -540,10 +534,6 @@ def test_breadcrumb_trail_starts_at_a_section_for_every_page():
     assert main.breadcrumb_trail("/options/matrix") == ["Markets", "Opportunity Board"]
     assert main.breadcrumb_trail("/options/flow") == ["Markets", "Flow Alerts"]
     assert main.breadcrumb_trail("/options/scalp") == ["Strategy", "Opening Scalp"]
-    assert main.breadcrumb_trail("/trade") == [
-        "Strategy", "Trade Analyzer", "Overview"]
-    assert main.breadcrumb_trail("/trade/board") == [
-        "Strategy", "Trade Analyzer", "Rank Board"]
     assert main.breadcrumb_trail("/options/swing") == ["Strategy", "Strategy Finder"]
     assert main.breadcrumb_trail("/portfolio") == ["Account", "Portfolio"]
     # The bottom-pinned block is not a NAV_SECTIONS caption, so it names its own.
@@ -827,7 +817,7 @@ def test_drawer_icons_are_present_and_distinct():
     a non-empty, distinct icon. ``_nav_link``/``_nav_group_link`` render the
     ``icon`` arg; the dot is retired. Scope is the 20 drawer items (the 16
     NAV_SECTIONS entries — the pinned landing block's Desk, Market Dashboard and
-    Symbol, plus the 13 workflow ones — + the 4 SYSTEM_RAIL rows at the foot);
+    Symbol, plus the 12 workflow ones — + the 4 SYSTEM_RAIL rows at the foot);
     child-page icons
     are not rail affordances (the tab strip renders labels only)."""
     from collections import Counter
@@ -835,7 +825,7 @@ def test_drawer_icons_are_present_and_distinct():
     items = _drawer_items()
     # Pinned count: all()/set-length are vacuously true on an empty list, so this
     # is the non-vacuity guard. A legitimate new drawer item should bump it.
-    assert len(items) == 21, f"expected 21 drawer items, got {len(items)}: {items}"
+    assert len(items) == 20, f"expected 20 drawer items, got {len(items)}: {items}"
     assert not [l for l, i in items if not i], \
         f"drawer items with no icon: {[l for l, i in items if not i]}"
     dupes = {i: [l for l, x in items if x == i]
@@ -844,7 +834,6 @@ def test_drawer_icons_are_present_and_distinct():
     by_label = dict(items)
     # The two curated changes (design doc 2026-07-15).
     assert by_label["Trend & Sentiment"] == "speed"
-    assert by_label["Trade Analyzer"] == "query_stats"
 
 
 def test_drawer_width_pinned_vs_rail():
@@ -949,12 +938,12 @@ def test_nav_link_mounts_a_dot_pair_and_registers_it_per_route():
 
     import main
     main._NAV_BADGES.clear()
-    main._NAV_BADGES["/trade"] = 3
+    main._NAV_BADGES["/portfolio"] = 3
     main._alert_refs.clear()
     with ui.card():
-        main._nav_link("/trade", "Trade Analyzer", "query_stats", "/trade")
+        main._nav_link("/portfolio", "Portfolio", "query_stats", "/portfolio")
 
-    rail_dot, open_dot = main._alert_refs["/trade"]     # registration, per route
+    rail_dot, open_dot = main._alert_refs["/portfolio"]     # registration, per route
     assert "nav-alert-rail" in rail_dot.classes and "absolute" in rail_dot.classes
     assert "nav-alert-open" in open_dot.classes
     assert "ml-auto" in open_dot.classes, \
@@ -985,9 +974,9 @@ def test_nav_link_dots_stay_off_at_zero_and_icon_idle_when_inactive():
     main._NAV_BADGES.clear()
     main._alert_refs.clear()
     with ui.card():
-        main._nav_link("/trade", "Trade Analyzer", "query_stats", "/market")
+        main._nav_link("/portfolio", "Portfolio", "query_stats", "/market")
 
-    rail_dot, open_dot = main._alert_refs["/trade"]
+    rail_dot, open_dot = main._alert_refs["/portfolio"]
     for dot in (rail_dot, open_dot):
         assert "nav-alert-on" not in dot.classes
     icons = [c for c in _nav_wrapper_of(rail_dot).default_slot.children
@@ -1005,8 +994,8 @@ def test_set_alert_toggles_both_dots_without_stacking_classes():
     main._NAV_BADGES.clear()
     main._alert_refs.clear()
     with ui.card():
-        main._nav_link("/trade", "Trade Analyzer", "query_stats", "/market")
-    dots = main._alert_refs["/trade"]
+        main._nav_link("/portfolio", "Portfolio", "query_stats", "/market")
+    dots = main._alert_refs["/portfolio"]
 
     main._set_alert(dots, 4)
     assert all("nav-alert-on" in d.classes for d in dots)
@@ -1670,9 +1659,9 @@ def test_nav_sections_partition_the_rail_with_nothing_lost_or_doubled():
     assert not [p for p, _l, _i in main.SYSTEM_RAIL if p in pages]
 
 
-def test_strategy_finder_is_a_rail_row_between_options_and_trade_analyzer():
+def test_strategy_finder_is_a_rail_row_under_the_options_group():
     """Strategy Finder moved OUT of the Options tab strip onto the main menu
-    (2026-09-13), under the Options group and above Trade Analyzer. Opening
+    (2026-09-13), under the Options group. Opening
     Scalp took the row directly under Options on 2026-10-18 (the operator's
     call), so Strategy Finder now sits one row below it.
 
@@ -1682,7 +1671,7 @@ def test_strategy_finder_is_a_rail_row_between_options_and_trade_analyzer():
     caption, entries = next(s for s in main.NAV_SECTIONS if s[0] == "STRATEGY")
     names = [e[1] if e[0] == "group" else e[2] for e in entries]
     assert names == ["Strategy Tools", "Options", "Opening Scalp",
-                     "Strategy Finder", "Trade Analyzer"]
+                     "Strategy Finder"]
     assert entries[2] == main._sec_page("/options/scalp")
     assert entries[3] == main._sec_page("/options/swing")
     assert not [r for r, _l, _i in main.OPTIONS_CHILDREN if r == "/options/swing"]
@@ -1701,7 +1690,7 @@ def test_nav_section_captions_and_their_derived_counts():
     import main
     assert [c for c, _e in main.NAV_SECTIONS] == [
         None, "MARKETS", "STRATEGY", "ACCOUNT", "HELP"]
-    assert [len(e) for _c, e in main.NAV_SECTIONS] == [3, 6, 5, 2, 1]
+    assert [len(e) for _c, e in main.NAV_SECTIONS] == [3, 6, 4, 2, 1]
     # The renderer takes the count as an argument; the drawer passes len(entries).
     src = inspect.getsource(frame.build)
     assert "_nav_section_header(caption, len(entries), first=(_i == 0))" in src

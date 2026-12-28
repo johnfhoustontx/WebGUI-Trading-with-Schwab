@@ -33,7 +33,8 @@ def test_there_are_exactly_twenty_seven_screens():
     # 23 -> 27 the same day: the Options group's Income, Captured Signals,
     # Paper Ledger and Shares, read-only (test_live_commands.py).
     # 27 -> 28 on 2026-12-20: How to Use This App (/how-to-use), pure content.
-    assert len(live_screens.SCREENS) == 28
+    # 28 -> 27 on 2026-12-28: the Rank Board went with Trade Analyzer.
+    assert len(live_screens.SCREENS) == 27
 
 
 def test_option_signals_is_the_scanner_with_no_pin():
@@ -342,14 +343,13 @@ def test_no_gamma_screen_reads_the_private_snapshot_slot():
             "symbol options_svc publishes (see PUBLISHED_GAMMA_HISTORY_VIEWS).")
 
 
-# --- Symbol, Opening Scalp and the Rank Board (2026-12-04, read-only) --------
+# --- Symbol and Opening Scalp (2026-12-04, read-only) -------------------------
 
-def test_the_three_read_only_screens_are_published_where_the_app_serves_them():
+def test_the_two_read_only_screens_are_published_where_the_app_serves_them():
     import live_screens
     by_module = {s.module: s for s in live_screens.SCREENS}
     want = {"symbol": ("/ticker", "/symbol"),
-            "options.scalp": ("/opening-scalp", "/options/scalp"),
-            "trade_board": ("/rank-board", "/trade/board")}
+            "options.scalp": ("/opening-scalp", "/options/scalp")}
     for module, (route, private) in want.items():
         s = by_module[module]
         assert (s.route, s.private_route) == (route, private), module

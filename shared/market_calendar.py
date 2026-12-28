@@ -343,9 +343,9 @@ _DEFAULTS = {
         # cash close and after [slots.action_alert] close + the 15:10 EOD push,
         # so the books it reads have settled; it costs no Schwab and no Claude
         # call, so sharing the minute with the last autoscan slot is free.
-        # ⚠ NINE of these slots are read by SYSTEMD rather than by a service
+        # ⚠ SEVEN of these slots are read by SYSTEMD rather than by a service
         # scheduler -- flow_delta, hiro_report, gex_archive, eod_report,
-        # idea_review, label_journal, swing_refit, token_watch and stock_rank:
+        # idea_review, token_watch and stock_rank:
         # deploy/systemd/generate_units.py turns each into a timer's OnCalendar
         # at unit-GENERATION time, so moving one needs
         # `generate_units --install` + `daemon-reload`, not a service restart.
@@ -356,16 +356,6 @@ _DEFAULTS = {
         # paper_settle pass so the week's ideas have settled. Read by SYSTEMD
         # (a timer's OnCalendar), like eod_report above.
         "idea_review": {"at": "15:30"},
-        # The recommendation-journal labeler (tools/label_journal.py): writes
-        # the realized 5/10/20-day forward returns onto readings that have
-        # matured. It reads daily closes, so any time after the close works;
-        # 18:30 is the time it ran under Windows Task Scheduler, and it sits
-        # before the 20:00 backup so a night's labels are in that night's copy.
-        "label_journal": {"at": "18:30"},
-        # The monthly swing-model refit (tools/refit_swing_model.sh), on the
-        # 1st of each month at this time. Only the time is configurable; the
-        # day is the unit's. After the labeler, before the 20:00 backup.
-        "swing_refit": {"at": "19:00"},
         # The daily Schwab sign-in check (tools/token_watch.py): a system alert
         # when the 7-day refresh token is inside its warning window. Early, so
         # there is time to sign in again before the open. Read by systemd.

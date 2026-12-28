@@ -47,14 +47,12 @@ def test_spearman_none_when_it_cannot_be_computed(xs, ys):
 def test_the_callers_keep_their_own_rules():
     # daily_direction's 0.0 rule is pinned in sentiment-dashboard/tests
     # (its `scoring` package collides with options-scanner's here).
-    from services.trade_svc import live_ic as li
-    assert li._spearman([(1, 1), (2, 2), (3, 3)]) is None   # under five pairs
-    assert li._spearman([(1, "x")] * 6) is None             # nothing parsed
+    # (trade_svc's live_ic, the other caller, went with the Trade Analyzer
+    # on 2026-12-28.)
     random.seed(11)
     xs = [random.gauss(0, 1) for _ in range(50)]
     ys = [x + random.gauss(0, 1) for x in xs]
-    r = metrics.spearman(xs, ys)
-    assert r == li._spearman(list(zip(xs, ys)))
+    assert metrics.spearman(xs, ys) == pytest.approx(metrics.spearman(ys, xs))
 
 
 def test_pearson_known_values_and_none():
@@ -79,8 +77,7 @@ def test_the_flow_tools_keep_their_own_rules():
         assert "statistics.correlation" not in src and "sxx" not in src, rel
 
 
-@pytest.mark.parametrize("rel", ["sentiment-dashboard/scoring/daily_direction.py",
-                                 "services/trade_svc/live_ic.py"])
+@pytest.mark.parametrize("rel", ["sentiment-dashboard/scoring/daily_direction.py"])
 def test_no_private_ranks_grows_back(rel):
     tree = ast.parse((ROOT / rel).read_text(encoding="utf-8"))
     names = {n.name for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)}

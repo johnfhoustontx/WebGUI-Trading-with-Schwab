@@ -18,8 +18,7 @@ is left out of the tour rather than drawn as a dead link.
 The text is written for the PUBLIC site's visitor - the pages as they appear
 there (no Refresh, no paper-trade buttons). In the private app the same pages
 carry more controls; their hover help (``page_help``) covers those. The pages
-only the private app serves (Paper Account, three Trade Analyzer screens and
-the ACCOUNT section) are described too: the website leaves them out by the
+only the private app serves (Paper Account and the ACCOUNT section) are described too: the website leaves them out by the
 rule above.
 
 ⚠ This is a manual (see CLAUDE.md, "The manuals rot silently"). A change that
@@ -396,36 +395,6 @@ STRATEGY = MenuSection(
                   ("Type a ticker and click Scan (or press Enter).",
                    "The top picks appear first, then the full ranked list. The "
                    "chips filter the list to one kind of strategy.")),
-        PageGuide("/trade",
-                  "A read on one stock",
-                  "Trade Analyzer's first screen: a read on one stock over the "
-                  "next one to eight weeks, and over the longer term.",
-                  ("Type a ticker in the bar at the top and press Enter. The same "
-                   "bar and the same stock are shared by all four Trade Analyzer "
-                   "tabs.",
-                   "The short-term read leads with what to do (buy, sell short, "
-                   "stand aside and so on) and how confident the model is.")),
-        PageGuide("/trade/evidence",
-                  "Why the read says what it says",
-                  "Why the read on the Overview says what it says, and how often "
-                  "reads like it have been right.",
-                  ("Each bar is one thing the model looks at, scored against "
-                   "today's other stocks.",)),
-        PageGuide("/trade/board",
-                  "Every stock, best to worst",
-                  "Rank Board: every stock the system follows, ranked, with its "
-                  "favourite buys and its favourite sells side by side.",
-                  ("Read the GATES column: a stock can rank at the top and still be "
-                   "held back by a safety check (an earnings report coming, for "
-                   "example). A gated stock is a ranking, not a trade.",)),
-        PageGuide("/trade/plan",
-                  "Entry, stop and target",
-                  "The read turned into a plan: the kind of trade, where to get "
-                  "in, the stop, the target and how long to hold.",
-                  ("The highlighted row is the time stop: past it the read has "
-                   "run out, whatever the price has done.",
-                   "When a side is blocked the card says what would change that. "
-                   "It is not an error.")),
     ),
 )
 

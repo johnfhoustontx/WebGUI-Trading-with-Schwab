@@ -94,44 +94,6 @@ def test_options_matrix_page_has_no_inline_style():
         assert ":style=" not in src, f"{fn} still uses a Vue :style= slot binding"
 
 
-# Phase 4: the Trade page (the last DASHBOARD_CSS consumer) on Tailwind tokens +
-# palette-maps. Verdict/bias dynamic colors became `text-[…]`/`bg-[…]` classes
-# (reactive verdict-card sites swapped via .classes(remove=…, add=…)), so the
-# page carried no `.style(` and no Vue `:style=` slot binding.
-# ⚠ That page's `render` was deleted on 2026-09-20 — nothing routed it — and the
-# module is now the family's pure builder library. The guard stays: it is what
-# stops a widget coming back here with a `.style(` attached.
-def test_trade_page_has_no_inline_style():
-    base = pathlib.Path(__file__).resolve().parents[1] / "pages"
-    src = (base / "trade.py").read_text(encoding="utf-8")
-    assert ".style(" not in src, "trade.py still uses .style()"
-    assert ":style=" not in src, "trade.py still uses a Vue :style= slot binding"
-
-
-# The Signal Desk terminal redesign: four screens plus their shared shell and
-# token vocabulary. The source design was authored entirely in inline styles, so
-# these are exactly the files where the standard could have quietly lapsed.
-@pytest.mark.parametrize("name", [
-    "terminal_theme.py", "trade_terminal.py", "trade_shell.py",
-    "trade_overview.py", "trade_evidence.py", "trade_plan_screen.py",
-])
-def test_signal_desk_screens_have_no_inline_style(name):
-    base = pathlib.Path(__file__).resolve().parents[1] / "pages"
-    src = (base / name).read_text(encoding="utf-8")
-    assert ".style(" not in src, f"{name} still uses .style()"
-    assert ":style=" not in src, f"{name} still uses a Vue :style= binding"
-
-
-# The Rank Board joined in Phase 5 and keeps its own guard: it is the one Signal
-# Desk screen with a Quasar table, so it has a slot-binding surface the others
-# do not.
-def test_trade_board_page_has_no_inline_style():
-    base = pathlib.Path(__file__).resolve().parents[1] / "pages"
-    src = (base / "trade_board.py").read_text(encoding="utf-8")
-    assert ".style(" not in src, "trade_board.py still uses .style()"
-    assert ":style=" not in src, "trade_board.py still uses a Vue :style= binding"
-
-
 # Phase 5: the top-level Sentiment + Sector-Rotation pages on Tailwind only. These
 # keep their OWN look (NOT the navy dashboard theme), so their dynamic colors map to
 # a LOCAL 5-color Tailwind class palette (not the theme tokens); reactive in-place

@@ -216,37 +216,6 @@ _PAGES: dict[str, tuple[Step, ...]] = {
              "within an hour, as modelled rather than as a real fill."),
         _closing("the Opening Scalp"),
     ),
-    "/trade/board": (
-        Step("rank-board-summary",
-             "The Rank Board ranks every stock the system follows by "
-             "whether its model expects it to beat or lag the S&P 500 "
-             "over the next 20 trading days. This line names the model, "
-             "how many stocks it scored, and the day the ranking was made "
-             "for. Hide gated leaves only the stocks that passed every "
-             "safety check."),
-        Step("rank-board-long",
-             "Long candidates are the model's favourite buys, the stocks "
-             "it expects to do better than the market. Score is the "
-             "model's raw reading. Band and Hit show how stocks with "
-             "similar scores have done in the past, and Exp shows their "
-             "average result against the S&P. Read the Gates column last: "
-             "a stock can rank at the top and still be held back by a "
-             "safety check, such as an earnings report coming. A gated "
-             "stock is a ranking, not a trade."),
-        Step("rank-board-short",
-             "Short candidates are the stocks the model expects to do "
-             "worse than the market. In a rising market, that means "
-             "lagging the index, not necessarily falling. DTC, days to "
-             "cover, shows how long it would take short sellers to buy "
-             "back their shares; a high number means a sharp rise is "
-             "possible."),
-        Step("rank-board-book",
-             "The model paper book follows the board's own picks with "
-             "pretend money, so the ranking builds a real record over "
-             "time. Each row is one position: its side, when it opened, "
-             "its profit or loss, and whether it is still open."),
-        _closing("the Rank Board"),
-    ),
     "/market": (
         Step("macro-header",
              "This is the Market Dashboard, a board of coloured tiles for "

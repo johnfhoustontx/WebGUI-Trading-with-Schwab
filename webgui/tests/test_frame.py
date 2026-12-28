@@ -21,7 +21,7 @@ def test_logout_route_matches_the_login_page():
 
 _MOVED = (
     "OPTIONS_CHILDREN", "SENTIMENT_CHILDREN", "OPTIONS_RAIL", "MARKET_NEWS_CHILDREN",
-    "STRATEGY_TOOLS_CHILDREN", "TRADE_CHILDREN", "FLAT_NAV", "MORE_CHILDREN",
+    "STRATEGY_TOOLS_CHILDREN", "FLAT_NAV", "MORE_CHILDREN",
     "SETTINGS_CHILDREN", "SYSTEM_RAIL", "SYSTEM_DANGER_ROUTE", "SYSTEM_SECTION",
     "_NAV_GROUPS", "_sec_group", "_sec_page", "NAV_SECTIONS", "_group_children",
     "_NAV_LABEL", "breadcrumb_trail", "nav_pin_tooltip", "window_title",
@@ -136,27 +136,26 @@ def test_public_frame_builds_no_account_or_system_rows(published):
 
 
 def test_public_frame_hides_unpublished_pages(published):
-    """Since 2026-12-04 every rail row of MARKETS and STRATEGY is published;
-    what stays hidden is three of Trade Analyzer's four screens (the owner's
-    last analysis), so the group lands on the Rank Board and links no other."""
+    """Since 2026-12-04 every rail row of MARKETS and STRATEGY is published.
+    Trade Analyzer and its Rank Board were removed from both origins on
+    2026-12-28."""
     made = _built("/options/gamma")
     texts = set(_texts(made))
-    for kept in ("Symbol", "Opening Scalp", "Trade Analyzer",
+    for kept in ("Symbol", "Opening Scalp",
                  "Dealer Positioning", "Flow Alerts", "Strategy Finder"):
         assert kept in texts, kept
+    assert "Trade Analyzer" not in texts
     targets = _targets(made)
-    assert "/rank-board" in targets
-    for gone in ("/trade", "/trade/evidence", "/trade/plan"):
+    for gone in ("/rank-board", "/trade", "/trade/board"):
         assert gone not in targets, gone
 
 
 def test_a_public_caption_counts_only_the_rows_it_keeps(published):
     import frame
     texts = _texts(_built("/options/gamma"))
-    # STRATEGY keeps all five since 2026-12-04 (Trade Analyzer by its Rank
-    # Board alone).
+    # STRATEGY keeps all four of its rows.
     i = texts.index("STRATEGY")
-    assert texts[i + 1] == "05"
+    assert texts[i + 1] == "04"
     assert frame.PUBLIC_HIDDEN_SECTIONS == ("ACCOUNT",)
 
 
@@ -296,7 +295,6 @@ _RAIL_ART = {
     "Trend & Sentiment": "trend-sentiment",
     "Strategy Tools": "strategy-tools", "Options": "options",
     "/options/scalp": "opening-scalp", "/options/swing": "strategy-finder",
-    "Trade Analyzer": "trade-analyzer",
     "/status": "system-status", "/settings": "settings",
     "/terminate": "stop-all", "/logout": "sign-out",
 }
@@ -330,7 +328,7 @@ def test_every_picture_is_a_96px_png_on_disk():
     import shell
     from PIL import Image
     stems = set(frame.NAV_ART.values()) | set(frame._SITE_ART.values())
-    assert len(stems) == 24     # Market Dashboard's joined on 2026-12-05
+    assert len(stems) == 23     # Trade Analyzer's left on 2026-12-28
     for stem in stems:
         path = shell._STATIC_DIR / "img" / "nav" / f"{stem}.png"
         assert path.is_file(), path
@@ -569,27 +567,21 @@ def test_a_tool_this_origin_does_not_serve_has_no_tab():
 
 
 def test_a_group_with_one_published_page_draws_no_strip():
-    """The website publishes ONE of Trade Analyzer's four screens (the Rank
-    Board). A strip of one tab is a control that goes nowhere; the page keeps
-    the flat pages' subtab slot instead."""
+    """A group the website publishes ONE page of. A strip of one tab is a
+    control that goes nowhere; the page keeps the flat pages' subtab slot
+    instead."""
     import shell
     from nicegui import ui
 
     import frame
-    shell.publish({"/trade/board": "/rank-board", "/desk": "/desk"})
+    shell.publish({"/options/calculator": "/calculator", "/desk": "/desk"})
     try:
-        made = _built("/trade/board")
+        made = _built("/options/calculator")
         slot = frame._SUBTAB_SLOT["el"]
     finally:
         shell.unpublish()
     assert not [e for e in made if isinstance(e, ui.tabs)]
     assert slot is not None, "the page lost its subtab slot"
-
-
-def test_the_app_keeps_every_trade_analyzer_tab():
-    import frame
-    _strip_el, names = _strip(_built("/trade/board", owner=_owner([])))
-    assert names == [r for r, _l, _i in frame.TRADE_CHILDREN]
 
 
 # --- the frame's fixed sizes (frame_geometry.py) -----------------------------

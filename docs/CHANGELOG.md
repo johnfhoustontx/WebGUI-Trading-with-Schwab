@@ -4,7 +4,40 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-28 (**Symbol Snapshot: the nightly bull and bear case with its check mark, and company logos.**)
+**Last updated:** 2026-12-28 (**The Trade Analyzer is removed; Symbol takes its two reports.**)
+
+- **Why.** An assessment of `/trade` on prod that day: the swing model's live rank correlation
+  was negative over its 32 readings, positive only while the market rose, about zero once the
+  market's own move was taken out, and its paper book had lost on both the long and the short
+  side. The owner's decision: keep what is useful on Symbol and drop the rest.
+  [Design](plans/2026-12-28-trade-analyzer-removal-design.md).
+- **Moved to Symbol** (`webgui/pages/symbol_reports.py`, the owner's origin only): **Deep Dive**
+  and **AI Query** on every board, and over the tiles an **Any ticker** box with the same two
+  buttons, for a symbol with no tile. Their report routes are now `/symbol/deepdive` and
+  `/symbol/deepdive-query`. The board's links row gains **Strategy Finder**.
+- **Earnings record.** "EPS vs estimate" reads "0.33 vs 0.32 · beat 3 of 4". The history it
+  needs was pulled only by the Trade Analyzer's analyze, so the Symbol Snapshot's daily refresh
+  now pulls it itself, a few symbols a day (`config/symbol_snapshot.toml [earnings]`).
+- **Removed from the app.** `/trade`, `/trade/evidence`, `/trade/board`, `/trade/plan`, the
+  website's `/rank-board`, the rail group, its tour, guide and hover help.
+- **Removed from `trade_svc`.** The `analyze`, `rank_board` and `model_book` commands and their
+  views and contracts, the swing model scorer, the Rank Board and its daily rebuild, the model
+  paper book, the recommendation journal and its labeler, the live rank-correlation monitor, the
+  trade plan, the market filter and the dealer context. `compute.py` keeps the price-history
+  fetch, the short-interest join and the Deep Dive wrappers.
+- **Removed timers.** `label-journal` and `swing-refit` (and `tools/label_journal.py`,
+  `tools/refit_swing_model.sh`, `tools/diff_swing_report.py`). Both are in
+  `generate_units.RETIRED_UNITS`, so `--install` stops and deletes them on the box.
+- **Kept.** `rec_journal.db` and `model_book.db` on disk and in the backup, as the record.
+  `trade-analyzer/` (factor library, walk-forward harness, `fit_swing_model.py`) as research
+  tools run by hand; `config/swing_model.toml` keeps only `[refit]`. The pattern research, the
+  listed-stocks re-rank, the calendars' pulls and everything the Symbol Snapshot stores.
+- **Old links.** A bookmark to `/trade` or `/rank-board` is now a 404.
+- **Unverified until prod.** No Deep Dive, AI Query or Alpha Vantage call was made in the build.
+
+---
+
+**Prior —** 2026-12-28 (**Symbol Snapshot: the nightly bull and bear case with its check mark, and company logos.**)
 
 - **The case.** `trade_svc` asks Claude once per held symbol after the close (16:30 CT, trading
   days, on the subscription, tier `sonnet`; `services/trade_svc/symbol_case.py`). Code writes the

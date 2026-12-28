@@ -227,48 +227,6 @@
     "clip": "c9207a4d34e73b66.mp3"
    }
   ],
-  "/trade/board": [
-   {
-    "key": "menu",
-    "text": "This is the menu. Every page on the site is listed here, grouped under headings such as Markets and Strategy. Point at it to see the page names, or on a phone, tap the menu button at the top left.",
-    "clip": "3bd3d907668e08b9.mp3"
-   },
-   {
-    "key": "trail",
-    "text": "Up here, the page trail shows where you are in the menu, so you always know which page you're looking at.",
-    "clip": "179b0497bbbd56df.mp3"
-   },
-   {
-    "key": "market",
-    "text": "On the right, the market status tells you whether the stock market is open or closed, and how long until it next opens or closes. All times on this site are Central time.",
-    "clip": "95362aaf18ec6902.mp3"
-   },
-   {
-    "key": "rank-board-summary",
-    "text": "The Rank Board ranks every stock the system follows by whether its model expects it to beat or lag the S&P 500 over the next 20 trading days. This line names the model, how many stocks it scored, and the day the ranking was made for. Hide gated leaves only the stocks that passed every safety check.",
-    "clip": "22eee9782be2bc20.mp3"
-   },
-   {
-    "key": "rank-board-long",
-    "text": "Long candidates are the model's favourite buys, the stocks it expects to do better than the market. Score is the model's raw reading. Band and Hit show how stocks with similar scores have done in the past, and Exp shows their average result against the S&P. Read the Gates column last: a stock can rank at the top and still be held back by a safety check, such as an earnings report coming. A gated stock is a ranking, not a trade.",
-    "clip": "b8a896db85795b94.mp3"
-   },
-   {
-    "key": "rank-board-short",
-    "text": "Short candidates are the stocks the model expects to do worse than the market. In a rising market, that means lagging the index, not necessarily falling. DTC, days to cover, shows how long it would take short sellers to buy back their shares; a high number means a sharp rise is possible.",
-    "clip": "ab9db85e605cc26f.mp3"
-   },
-   {
-    "key": "rank-board-book",
-    "text": "The model paper book follows the board's own picks with pretend money, so the ranking builds a real record over time. Each row is one position: its side, when it opened, its profit or loss, and whether it is still open.",
-    "clip": "b48d4c6feb1d3df1.mp3"
-   },
-   {
-    "key": "tour-button",
-    "text": "That's the Rank Board. You can replay this tour at any time with this button, and every other page has a tour of its own.",
-    "clip": "06417d2d466319dd.mp3"
-   }
-  ],
   "/market": [
    {
     "key": "menu",

@@ -133,8 +133,9 @@ SIGN_IN_TAILNET = "Or open the proxy's own sign-in page (Tailscale only)"
 _CARD_BORDER = theme.THEME["palette"]["card_border"]
 
 # A domain's published cache is considered "stale" past this age (services that
-# publish on a timer should refresh well inside this). Trade is on-demand, so its
-# row is allowed to be old without flagging.
+# publish on a timer should refresh well inside this). The trade service's
+# symbol figures are published once a day and only when they changed, so
+# their row is allowed to be old without flagging.
 _STALE_AFTER_SEC = 600
 
 # Per-domain representative cache view + whether it is published on a schedule
@@ -144,7 +145,7 @@ _FRESHNESS = [
     ("Options · Scanner", "options:scan", True),
     ("Options · Gamma collector", "options:gex_status", True),
     ("Portfolio", "portfolio:positions", True),
-    ("Trade (on-demand)", "trade:analysis", False),
+    ("Symbol figures (daily)", "trade:symbol_tiles", False),
     ("Macro Board", "market:dashboard", True),
 ]
 
@@ -180,7 +181,7 @@ def component_targets():
         "sentiment": "sentiment_svc (composite + rotation)",
         "options": "options_svc (scan / gamma / paper)",
         "portfolio": "portfolio_svc (holdings + live P/L)",
-        "trade": "trade_svc (on-demand analysis)",
+        "trade": "trade_svc (symbol figures + reports)",
         "market": "market_svc (macro-ticker dashboard)",
         "news": "news_svc (public news feeds)",
         "blog": "blog_svc (site blog drafts + entries)",

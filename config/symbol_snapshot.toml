@@ -70,3 +70,12 @@ plain_terms = ["S&P 500", "S&P 100", "Nasdaq-100", "Nasdaq 100", "Russell 2000",
 enabled = true
 px = 96                       # the stored picture's longest side
 pause_sec = 10                # the wait after a lookup that went to Wikimedia
+
+[earnings]
+# The earnings record under "EPS vs estimate" (how many of the last quarters
+# beat the estimate), from Alpha Vantage. The daily refresh asks for a few
+# stocks a day, one at a time: the vendor allows 5 calls a minute and 25 a
+# day, and a stock's history is asked for again only after 30 days.
+refresh_per_day = 4           # stocks asked for in one daily refresh; 0 asks none
+pause_sec = 15                # the wait between two stocks' calls
+record_quarters = 4           # the quarters the record counts

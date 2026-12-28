@@ -39,8 +39,6 @@ CEILING = {
     "pages/options/theme.py": 4,
     "pages/session_clock.py": 4,
     "pages/structure.py": 4,
-    "pages/terminal_theme.py": 16,
-    "pages/trade_overview.py": 2,
     "pages/xfeed.py": 1,
     "pages/xfeed_parts.py": 13,
     "shell.py": 2,

@@ -28,6 +28,7 @@ DEFAULTS = {
                              "Russell 2000", "Russell 1000", "Dow 30",
                              "52-week", "10-K", "10-Q", "Q1", "Q2", "Q3", "Q4"]},
     "logos": {"enabled": True, "px": 96, "pause_sec": 10},
+    "earnings": {"refresh_per_day": 4, "pause_sec": 15, "record_quarters": 4},
 }
 
 # (section, key) -> (minimum, maximum) for every whole-number setting.
@@ -49,6 +50,9 @@ _INT_RANGES = {
     ("case", "pause_sec"): (0, 600),
     ("logos", "px"): (32, 512),
     ("logos", "pause_sec"): (0, 120),
+    ("earnings", "refresh_per_day"): (0, 20),
+    ("earnings", "pause_sec"): (0, 120),
+    ("earnings", "record_quarters"): (2, 8),
 }
 
 load, reset_config = toml_loader(SYMBOL_SNAPSHOT_TOML, DEFAULTS,

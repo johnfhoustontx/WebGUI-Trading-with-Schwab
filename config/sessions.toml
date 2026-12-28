@@ -287,25 +287,6 @@ at = "16:10"
 # [slots.hiro_report]: moving it needs `generate_units --install` + `daemon-reload`.
 at = "17:00"
 
-[slots.label_journal]
-# The recommendation-journal labeler (tools/label_journal.py): fills in the realized
-# 5/10/20-trading-day forward returns (raw, beta-adjusted, and SPY's own move) on
-# Trade Analyzer readings whose horizon has matured. A systemd timer, like
-# [slots.flow_delta]: moving it needs `generate_units --install` + `daemon-reload`.
-# It labels EVERYTHING matured and unlabelled whenever it runs, so a missed night is
-# caught up by the next one. After the close (it reads daily bars) and before the
-# 20:00 backup, so a night's labels land in that night's copy.
-at = "18:30"
-
-[slots.swing_refit]
-# The monthly swing factor model refit (tools/refit_swing_model.sh ->
-# trade-analyzer/fit_swing_model.py), on the 1st of each month at this time. Only
-# the TIME is set here; the day is fixed by the timer. The new fit replaces the live
-# model only if it passes config/swing_model.toml's checks. ~90 five-year daily
-# histories through the proxy, then a walk-forward fit. A systemd timer, like
-# [slots.flow_delta]: moving it needs `generate_units --install` + `daemon-reload`.
-at = "19:00"
-
 [slots.token_watch]
 # The daily check on the Schwab sign-in (tools/token_watch.py). It lasts 7 days
 # and is renewed only by signing in again; when it lapses all market data stops.

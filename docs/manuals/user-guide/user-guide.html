@@ -166,13 +166,6 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 </ul>
 </li>
 <li><a href="#strategy-finder">Strategy Finder</a></li>
-<li><a href="#overview">Overview</a></li>
-<li><a href="#evidence">Evidence</a></li>
-<li><a href="#rank-board">Rank Board</a><ul>
-<li><a href="#the-model-paper-book">The model paper book</a></li>
-</ul>
-</li>
-<li><a href="#trade-plan">Trade Plan</a></li>
 <li><a href="#cross-page-actions">Cross-page actions</a></li>
 </ul>
 </li>
@@ -458,7 +451,7 @@ Bear Map, Sector &amp; Industry, Sector Rotation, RRG, Momentum, the <strong>Cal
 the <strong>Simulator</strong>, the <strong>Expected Move</strong>, <strong>Option Signals</strong>, the Options
 <strong>Income Window</strong>, <strong>Captured Signals</strong>, <strong>Paper Ledger</strong> and <strong>Shares</strong> pages,
 the Rescue ad-hoc form (published as <strong>Rescue my Sh*tty trade</strong>), the
-<strong>Opening Scalp</strong>, the <strong>Strategy Finder</strong>, Trade Analyzer's <strong>Rank Board</strong>, and
+<strong>Opening Scalp</strong>, the <strong>Strategy Finder</strong>, and
 <strong>How to Use This App</strong>. Each keeps the name it has in the app. Dealer
 Positioning shows its four views there, and Net Premium &amp; Flow shows Net
 Premium and Flow: Open Interest is left out because its wider chain costs
@@ -477,9 +470,6 @@ there at all. The logo goes to the site's Home page, and the site's own pages
   row of links to the app's other pages is not shown.</li>
 <li><strong>Opening Scalp</strong> (<code>/opening-scalp</code>) has no Refresh, and its Context fold
   shows only the report link, not your headlines or flow alerts.</li>
-<li><strong>Rank Board</strong> (<code>/rank-board</code>) has no Rebuild, no Symbol box and no Deep Dive
-  or AI Query. Trade Analyzer's Overview, Evidence and Trade Plan show your last
-  analysis, so they are not published, and the Rank Board has no tab strip there.</li>
 <li><strong>Income Window</strong> (<code>/income</code>), <strong>Captured Signals</strong> (<code>/captured-signals</code>), <strong>Paper
   Ledger</strong> (<code>/paper-ledger</code>) and <strong>Shares</strong> (<code>/shares</code>) show your books as they
   stand, under an Options tab strip with Option Signals and Rescue. Nothing on
@@ -792,10 +782,6 @@ screen about one ticker).</p>
 <tr>
 <td><strong>Strategy Finder</strong> (standalone)</td>
 <td>—</td>
-</tr>
-<tr>
-<td><strong>Trade Analyzer</strong> (group)</td>
-<td>Overview · Evidence · Rank Board · Trade Plan</td>
 </tr>
 </tbody>
 </table>
@@ -1381,7 +1367,39 @@ signal: nothing in the app trades on it.</p>
 </ul>
 <p><strong>The links beside Back to tiles</strong> (the app only) open the pages that own what
 the board summarizes: Dealer Positioning, already set to this symbol, Option
-Signals, Flow Alerts and Headlines.</p>
+Signals, Flow Alerts and Headlines. The last link, <strong>Strategy Finder</strong>, opens
+the Finder with this symbol typed in, ready to scan for structures.</p>
+<p><strong>Deep Dive and AI Query</strong> (the app only) are two report buttons. Each opens a
+separate screen in a new browser tab once its report is ready, so allow pop-ups
+for the app:</p>
+<table>
+<thead>
+<tr>
+<th>Button</th>
+<th>Opens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Deep Dive</strong></td>
+<td>A long written report on the symbol: technicals, fundamentals, short interest, options analytics and volatility rank. It takes a little while to build.</td>
+</tr>
+<tr>
+<td><strong>AI Query</strong></td>
+<td>A chat prompt describing the symbol from the app's own figures, with a <strong>Copy</strong> button. Nothing is sent anywhere: you paste it into a chat with Claude yourself.</td>
+</tr>
+</tbody>
+</table>
+<p>On a board they act on that board's symbol. <strong>Any ticker</strong> is the same pair over
+the tile grid, beside a Symbol box: type any ticker, held or not, and click a
+button. Pressing Enter in the box opens the board when the app holds the
+symbol, and says so when it does not. This is how a symbol with no tile is
+looked up.</p>
+<p><strong>EPS vs estimate</strong> on a stock's board shows the last quarter's reported
+earnings per share against the estimate, then the record, such as <em>beat 3 of
+4</em>: how many of the last four quarters came in above the estimate. The record
+appears once the app has that stock's history, which it collects a few stocks a
+day.</p>
 <p><strong>Where the figures come from.</strong> The company figures (name, sector, market cap,
 revenue and the rest) are stored once a day in the app's own database and read
 from there, so a board needs no call to Schwab. The price, the dealer levels,
@@ -2425,7 +2443,8 @@ table with every component column. Use the dropdown to switch between
 <hr />
 <h1 id="strategy-what-should-i-trade">STRATEGY — what should I trade?</h1>
 <p><strong>Strategy Tools</strong> model legs you bring; the <strong>Options</strong> group works through
-signals the app finds; and <strong>Trade Analyzer</strong> judges a single stock.</p>
+signals the app finds; and the <strong>Strategy Finder</strong> ranks the structures that
+fit one symbol. For a read on a single stock, open <strong>Symbol</strong>.</p>
 <h2 id="calculator">Calculator</h2>
 <p><strong>Route:</strong> <code>/options/calculator</code>.</p>
 <p>An options P/L calculator for <strong>any multi-leg structure</strong>, with a price/time matrix.
@@ -4548,163 +4567,6 @@ like any other.
 idea, calendars (both expirations) and share legs included — but clicking an
 expiration pill on the Calculator afterwards moves <strong>every</strong> option leg to that date,
 which collapses a calendar.</p>
-<h2 id="overview">Overview</h2>
-<p><strong>Route:</strong> <code>/trade</code>. The first tab of the Trade Analyzer group. The same command
-bar sits at the top of all four tabs (Overview, Evidence, Rank Board, Trade
-Plan), so the symbol you commit on one is the symbol on the others.</p>
-<p>The command bar is persistent: a <strong>Symbol</strong> box, the company's name, its
-<strong>Sector</strong>, <strong>Industry</strong> and <strong>Sub-industry</strong>, the last price and its change, and the
-multi-timeframe bias (<strong>MTF bias</strong>). The header line above it names the fitted
-model the numbers came from. Type a ticker and press <strong>Enter</strong> (or tab out) to commit it -
-the box is ringed in amber while your typing differs from the committed symbol, so a
-half-typed ticker never looks like the thing on screen.</p>
-<p>Sector, Industry and Sub-industry come from the list of US listed stocks kept on the
-server. A dash in any of them means the list has nothing for that symbol, which is
-normal for a fund or an index. The sector and the industry are Yahoo Finance's
-(Morningstar's classification, for example Technology and Software - Infrastructure).
-The sub-industry is the company's SEC filing code, a different and older system, so
-it is not always a finer cut of the industry.
-Clearing the box and leaving it reverts to the last good symbol rather than blanking
-the desk.</p>
-<p>Two report buttons sit in the header line, at its right, and each opens a separate
-screen in a new browser tab once its report is ready:</p>
-<table>
-<thead>
-<tr>
-<th>Button</th>
-<th>Opens</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><strong>Deep Dive</strong></td>
-<td>The EquityDeepDive quantitative report for the committed symbol</td>
-</tr>
-<tr>
-<td><strong>AI Query</strong></td>
-<td>A copyable chat prompt describing the symbol, for pasting into Claude</td>
-</tr>
-</tbody>
-</table>
-<p>They act on the <strong>committed</strong> symbol, so commit first if you have just typed a new
-ticker.</p>
-<p>The screen itself reads top to bottom:</p>
-<ul>
-<li><strong>Market state</strong> with a chip per side - <em>long cleared</em>, <em>short relative only</em>, and
-  so on. These are the same gates the rest of the app applies.</li>
-<li><strong>Short Term (1-8 weeks)</strong> - a <strong>recommendation</strong> first: an action (Buy, Buy
-  paired, Sell short, Pair short, Stand aside or No trade), a confidence chip, and
-  one line saying what to do. The action combines the model's ranking with what the
-  market permits, so a bottom-ranked name can read "Pair short" rather than "Sell
-  short" - the model predicts it will lag the S&amp;P, not that it will fall. Beneath
-  the rule the <strong>ranking</strong> remains as information: the band on its rail and what
-  that band has historically been worth. Two cards below say what each side is
-  permitted and why.</li>
-<li><strong>Long Term (months+)</strong> - the verdict with its six factor scores on centred bars.
-  A bar to the right of the middle line is a positive contribution, to the left
-  negative, and a factor with no data reads <strong>n/a</strong> with no bar at all.</li>
-<li><strong>Dealer positioning &amp; volatility</strong> - put wall, flip, spot and call wall on one
-  ladder, over the volatility stats. The ladder is <strong>absent entirely</strong> when the
-  data is not collected or is stale, because a drawn ladder is a much stronger
-  claim than a missing one.</li>
-<li><strong>Top 5 in <em>the symbol's industry</em></strong> - the five biggest and most actively traded
-  stocks in that industry, each with its rank, company name and market value. The
-  symbol on screen is highlighted when it is one of the five, and the line on the
-  right of the heading gives its own place ("COIN ranks 4 of 173"). The rank is
-  popularity - average dollar volume blended with market value, refreshed every
-  Saturday - and is <strong>not</strong> the model's opinion of those stocks; for the model's
-  ranking open the <strong>Rank Board</strong>. The heading reads "All 3 stocks in ..." when the
-  industry is smaller than the list, and the panel is absent for a symbol with no
-  industry. The number listed is a setting (<em>Settings -&gt; Configuration -&gt;
-  Listed-stocks re-rank</em>).</li>
-</ul>
-<hr />
-<h2 id="evidence">Evidence</h2>
-<p><strong>Route:</strong> <code>/trade/evidence</code>.</p>
-<p>The reasoning behind the Position verdict. Each validated factor appears with its
-<strong>z-score</strong> against today's cross-section, its <strong>weight</strong>, a zero-centred
-<strong>contribution bar</strong>, and its <strong>IC</strong> - the historical information coefficient. The
-weighted composite is footed at the bottom, and it is the sum of the contribution
-column.</p>
-<p>Two cards sit alongside, and they answer different questions:</p>
-<ul>
-<li><strong>Model track record</strong> - the artifact, its out-of-sample IC, which weight set
-  scored this symbol, and the live tracking line. The amber callout carries the
-  loudest thing the model has to say about itself: how much of its weight sits on
-  volatility factors.</li>
-<li><strong>This name's history</strong> - the last five reads of <em>this symbol</em> and what followed.
-  A read whose 20 days have not elapsed shows <strong>pending</strong> rather than a number.
-  Five reads can never support a correlation, which is why this is a list of
-  outcomes and not a statistic.</li>
-</ul>
-<hr />
-<h2 id="rank-board">Rank Board</h2>
-<p><strong>Route:</strong> <code>/trade/board</code>. The third tab of the Trade Analyzer group.</p>
-<p>Where the <strong>Overview</strong> judges one stock you already have in mind, the <strong>Rank Board</strong>
-runs the same model across every name in its universe and sorts them — so you can
-start a session by seeing what is best and worst today, then analyze the ones worth
-a closer look.</p>
-<p><strong>Deciles</strong> are today's ordering: decile 10 is the strongest of the current
-cross-section, decile 1 the weakest. <strong>Long candidates</strong> and <strong>Short candidates</strong> are
-those two ends.</p>
-<p>Each pool carries a line explaining its own state, and it is worth reading before
-acting on the list:</p>
-<ul>
-<li><strong>"Express these RELATIVE…"</strong> means the market filter has not cleared the short
-  side. The model predicts return <em>versus the S&amp;P 500</em>, so a bottom-decile name in a
-  rising market is expected to <strong>lag the index</strong>, not to fall. Pair it against the
-  index rather than shorting it outright.</li>
-<li><strong>"Too few names in today's cross-section…"</strong> means the universe is too small to
-  form deciles — a data limit, not a verdict on the market.</li>
-</ul>
-<p><strong>Gated rows stay on the board</strong> with their reasons shown, because "the top-ranked
-name reports earnings in two days" is exactly what you want to see. The line under the
-header tells you which gates were checked here; it is fewer than the Overview
-tests, so an unmarked row has not passed everything. <strong>Hide gated</strong> leaves only
-the ungated rows on screen; press it again to bring the rest back.</p>
-<p>⚠ <strong>Read the amber line before you read the ranking.</strong> It states how much of the
-model's weight sits on volatility, and that is currently about half — meaning <strong>the top
-of this board is the highest-beta end of the universe</strong>. That ordering has historically
-worked while the market rose and inverted when it fell. Use the board to pick what to
-research, not as a ranked buy list.</p>
-<p>The board rebuilds itself once a trading day before the open (07:10 CT as shipped;
-Settings → Configuration → Swing model refit → <em>Rank Board daily rebuild</em>), and
-the model paper book follows it. <strong>Rebuild</strong> forces a fresh scoring run at any
-time; one pressed earlier that day means the morning rebuild is skipped.</p>
-<h3 id="the-model-paper-book">The model paper book</h3>
-<p>Below the board sits an isolated <strong>paper book</strong> that follows the board's own
-pools, so the model builds a track record without you placing anything. It opens
-the ungated names from each pool, applies the Trade Plan's stop, target and
-20-trading-day time stop, and reports <strong>long and short separately</strong> — a model
-carried entirely by its longs is a different thing from one that works on both
-sides.</p>
-<p>Two details worth knowing before reading its P/L:</p>
-<ul>
-<li>It trades the <strong>underlying stock</strong>, not the options structure the Trade Plan
-  suggests. A spread's time decay and volatility swings would swamp the actual
-  question, which is whether the ranking works.</li>
-<li>A <strong>relative</strong> short is held as a pair against SPY. The model predicts return
-  versus the index, so that is what the book measures; holding it outright would
-  be recording the market's direction instead.</li>
-</ul>
-<p>It is paper only, and separate from the other paper books.</p>
-<hr />
-<h2 id="trade-plan">Trade Plan</h2>
-<p><strong>Route:</strong> <code>/trade/plan</code>.</p>
-<p>Two cards. The left one is the plan when a side is cleared: structure, legs, entry
-zone, stop, target, <strong>time stop</strong> and events. The time stop is highlighted in indigo
-because it is the model's own 20-trading-day horizon and nothing else in the app
-enforces it - past that date the read is unmodelled.</p>
-<p>The plan names a structure and a tenor, never strikes, so the card ends in two
-buttons that take it the last step. <strong>Find strikes</strong> opens the Strategy Finder on
-the symbol, which builds concrete trades you can paper-trade. <strong>Open in
-calculator</strong> opens the Calculator with the plan's structure selected; it is
-greyed out when the plan names no options structure.</p>
-<p>The right card is the other half, and it is always shown. It states plainly why
-there is no trade (or why one side is refused), lists <strong>what would change it</strong>, and
-tells you <strong>how to express the view anyway</strong> if you want the exposure - usually as a
-pair against SPY, since relative return is what the model actually predicts.</p>
-<hr />
 <h2 id="cross-page-actions">Cross-page actions</h2>
 <p>Three buttons act on the signal you clicked. They sit at the foot of the Trade
 detail panel (the Strategy Finder's top-pick cards carry <strong>Calculator</strong> and
@@ -5878,7 +5740,7 @@ a file on the server — in one place, grouped by what they do:</p>
 </tr>
 <tr>
 <td><strong>Model Health · Swing model refit · Listed-stocks re-rank · Pattern research · Gamma Archive · Raw feed and catch-up · Breadth history</strong></td>
-<td>The measuring and research jobs behind Model Health, the Rank Board and the archives</td>
+<td>The measuring and research jobs behind Model Health and the archives</td>
 </tr>
 <tr>
 <td><strong>Site blog · Social cards · Facebook and Instagram</strong></td>

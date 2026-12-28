@@ -9,8 +9,7 @@ app's route table, rather than incapable by inspection.
 
 Both entrypoints provide it: ``main.py`` populates the slots from ``_layout``;
 ``live_main.py`` leaves them empty, and every slot-backed function here is
-already a no-op without a mounted header. Not to be confused with
-``pages/trade_shell.py``, which is the Trade section's shared page body.
+already a no-op without a mounted header.
 
 ⚠ Not everything here is a slot. Since 2026-09-09 this module also owns the
 BRAND LOCKUP, which both entrypoints build their own header out of -- it is a

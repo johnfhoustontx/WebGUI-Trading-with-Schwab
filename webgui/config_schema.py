@@ -929,14 +929,6 @@ _SESSIONS = ConfigFile(
                   "Copies each closed session into the store that is never "
                   "purged. Must be after collection stops.",
                   kind="time", restart=(TIMERS,)),
-            Field("slots.label_journal.at", "Trade Analyzer outcome labelling",
-                  "Fills in how each recommendation actually did once its "
-                  "20-day horizon has passed. Must be after the close.",
-                  kind="time", restart=(TIMERS,)),
-            Field("slots.swing_refit.at", "Swing model refit (1st of the month)",
-                  "Refits the Short Term model. It replaces the live model only "
-                  "if it passes the checks under Swing model refit.",
-                  kind="time", restart=(TIMERS,)),
             Field("slots.stock_rank.at", "Listed-stocks popularity re-rank (Saturday)",
                   "Refreshes the ranks in the listed-stocks classification file. "
                   "Only the time is set here; the day is always Saturday.",
@@ -1924,25 +1916,14 @@ _PATTERN_LAB = ConfigFile(
 # Read by trade-analyzer/fit_swing_model.py at fit time: nothing to restart.
 _SWING_MODEL = ConfigFile(
     name="swing_model.toml", title="Swing model refit", icon="model_training",
-    summary="When a monthly refit of the Short Term model may replace the live "
-            "one, and when the Rank Board is rebuilt each day.",
+    summary="The checks a hand-run research fit of the swing model must pass "
+            "before its file is written. Nothing in the app reads that model "
+            "since the Trade Analyzer was removed.",
     restart=(),
     sections=(
-        Section("Rank Board daily rebuild", "The trade service rebuilds the Rank "
-                "Board, then the model paper book, once a trading day, as the "
-                "page's Rebuild button does. A Rebuild pressed earlier that day "
-                "counts. Read every minute: no restart.", (
-            Field("board.enabled", "Rebuild daily", "", kind="bool"),
-            Field("board.rebuild_at", "Rebuild at",
-                  "Central time, trading days. Before the open, so the board "
-                  "scores on the close just made.", kind="time"),
-            Field("board.retry_min", "Retry a failed rebuild after",
-                  "When no board could be built (for example no universe "
-                  "snapshot).", kind="int", unit="min", min=1, max=1440, step=1),
-        )),
-        Section("Replace the live model only if", "A fit that fails either check "
-                "is kept beside the live model as a rejected copy, and the live "
-                "model stays as it was.", (
+        Section("Write the fitted model only if", "A fit that fails either check "
+                "is kept as a rejected copy, and the last accepted file stays "
+                "as it was.", (
             Field("refit.min_coverage", "Share of symbols that loaded",
                   "Of the 78 symbols the model is fitted on. A symbol whose "
                   "history fails to load is dropped from the fit.",
@@ -1959,17 +1940,17 @@ _SWING_MODEL = ConfigFile(
 # Listed-stocks re-rank — config/listed_stocks.toml
 # ─────────────────────────────────────────────────────────────────────────────
 # Read by tools/rank_listed_stocks.py at run time, and [display] by
-# services/trade_svc/listed_stocks.py on every analysis: nothing to restart.
+# services/trade_svc/listed_stocks.py on every lookup: nothing to restart.
 _LISTED_STOCKS = ConfigFile(
     name="listed_stocks.toml", title="Listed-stocks re-rank", icon="leaderboard",
     summary="How the weekly re-rank scores the listed-stocks classification "
-            "file, and how much of it the Trade Analyzer shows.",
+            "file.",
     restart=(),
     sections=(
-        Section("Trade Analyzer", "The Overview lists the top-ranked stocks of "
-                "the industry the symbol on screen belongs to.", (
+        Section("Industry leaders", "How many top-ranked stocks of a symbol's "
+                "industry a classification lookup returns by default.", (
             Field("display.industry_top", "Stocks listed per industry",
-                  "The next analysis after a change uses the new count.",
+                  "Read on each lookup: no restart.",
                   kind="int", min=1, max=20, step=1),
         )),
         Section("Popularity score", "Each stock's average dollar volume and its "
@@ -5265,6 +5246,17 @@ _SYMBOL_SNAPSHOT = ConfigFile(
             Field("board.revenue_years", "Years of revenue drawn",
                   "Besides the trailing twelve months.", kind="int", min=1,
                   max=10, step=1, restart=()),
+        )),
+        Section("Earnings record", "How many of a stock's last quarters beat "
+                "the estimate, from Alpha Vantage. The daily refresh asks for "
+                "a few stocks a day, one at a time.", (
+            Field("earnings.refresh_per_day", "Stocks asked for a day",
+                  "0 asks none and keeps what is stored.", kind="int", min=0,
+                  max=20, step=1),
+            Field("earnings.pause_sec", "Wait between two stocks", "",
+                  kind="int", unit="s", min=0, max=120, step=1),
+            Field("earnings.record_quarters", "Quarters counted", "",
+                  kind="int", min=2, max=8, step=1),
         )),
         Section("Bull and bear case", "One Claude call per symbol after the "
                 "close, on the Claude subscription. Code writes the facts and "

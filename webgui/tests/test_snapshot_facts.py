@@ -248,6 +248,17 @@ def test_a_stock_shows_revenue():
     assert rows["EPS vs estimate"]["value"] == "0.72 vs 0.58"
 
 
+def test_the_eps_line_adds_the_record_when_the_profile_has_one():
+    base = {"eps_actual": 0.33, "eps_estimate": 0.32}
+    assert sn.eps_line({**base, "eps_beats": 3, "eps_quarters": 4}) == \
+        "0.33 vs 0.32 · beat 3 of 4"
+    assert sn.eps_line(base) == "0.33 vs 0.32"
+    # One quarter is the first half again; a count that cannot be is not shown.
+    assert sn.eps_line({**base, "eps_beats": 1, "eps_quarters": 1}) == "0.33 vs 0.32"
+    assert sn.eps_line({**base, "eps_beats": 5, "eps_quarters": 4}) == "0.33 vs 0.32"
+    assert sn.eps_line({"eps_beats": 3, "eps_quarters": 4}) == sn.NO_READING
+
+
 def test_more_debt_than_cash_is_named_and_red():
     p = _profile()
     p["financials"][-1].update(cash=10e9, debt=16.45e9)

@@ -71,8 +71,8 @@ def _shows_a_wait(src):
     ⚠ ``kit.set_busy(`` is the THIRD spelling and needs no second half: unlike
     a region, it is not a layout primitive and has no meaning except "hold this
     button and spin it". It is the right wait for a page whose command does not
-    replace a block — the Rank Board's Rebuild re-scores the universe behind a
-    board that stays readable meanwhile — and counting it is what let that
+    replace a block (the Symbol page's Deep Dive builds a report behind a board
+    that stays readable meanwhile), and counting it is what let that
     page's exemption be DELETED rather than reworded.
     """
     if "build_busy(" in src or "build_loading_overlay(" in src:
