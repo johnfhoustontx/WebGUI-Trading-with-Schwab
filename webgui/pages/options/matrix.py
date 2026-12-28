@@ -224,7 +224,7 @@ _SYMBOL_LINK_SLOT = (
     f'    <span v-if="props.row._dossier" class="{DOSSIER_LINK_CLASS}"\n'
     f'          @click.stop="() => $parent.$emit(\'{DOSSIER_EVENT}\', '
     'props.row._dossier)">{{ props.value }}'
-    '<q-tooltip>Open the Symbol Dossier</q-tooltip></span>\n'
+    '<q-tooltip>Open the Symbol Snapshot</q-tooltip></span>\n'
     '    <span v-else>{{ props.value }}</span>'
 ) + r'''
     <q-badge v-if="props.row._eth" :class="props.row._eth_class" label="ETH">

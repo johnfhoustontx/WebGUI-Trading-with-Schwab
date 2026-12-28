@@ -1,0 +1,153 @@
+"""The Symbol Snapshot's tile grid, and the page that holds it and the board."""
+import ast
+
+import pytest
+import inspect
+
+from pages import snapshot_tiles as tiles
+from pages import symbol
+
+MATRIX = {"rows": [{"symbol": "TSLA", "spot": 393.0, "day_pct": 1.0},
+                   {"symbol": "$SPX", "spot": 6000.0, "day_pct": -0.4},
+                   {"symbol": "$VIX", "spot": 14.0},
+                   {"symbol": "NVDA"}, {"symbol": "TSLA"}]}
+TILES = {"symbols": [
+    {"symbol": "NVDA", "name": "NVIDIA Corporation", "kind": "stock",
+     "sector": "Information Technology", "industry": "Semiconductors"},
+    {"symbol": "TSLA", "name": "Tesla, Inc.", "kind": "stock",
+     "sector": "Consumer Discretionary", "industry": "Automobiles"},
+    {"symbol": "$SPX", "name": "S&P 500 Index", "kind": "index",
+     "sector": None, "industry": None}]}
+QUOTES = {"quotes": {"TSLA": {"last": 393.52, "change": 4.18, "change_pct": 1.07},
+                     "$SPX": {"last": 5990.0, "change": -24.0, "change_pct": -0.4}}}
+
+
+def _rows(tiles_view=TILES, quotes=QUOTES, matrix=MATRIX, exclude=("$VIX",)):
+    return tiles.rows(tiles_view, quotes, matrix, list(exclude))
+
+
+def test_one_tile_per_held_symbol_in_the_matrix_order():
+    assert [r["symbol"] for r in _rows()] == ["TSLA", "$SPX", "NVDA"]
+
+
+def test_a_tile_carries_its_name_price_and_change():
+    tsla = _rows()[0]
+    assert tsla == {"symbol": "TSLA", "display": "TSLA", "name": "Tesla, Inc.",
+                    "sector": "Consumer Discretionary", "price": "$393.52",
+                    "change_pct": "+1.07%", "tone": "pos"}
+
+
+def test_an_index_shows_without_its_dollar_and_falls_in_red():
+    spx = _rows()[1]
+    assert spx["symbol"] == "$SPX" and spx["display"] == "SPX"
+    assert spx["price"] == "$5,990.00" and spx["change_pct"] == "-0.40%"
+    assert spx["tone"] == "neg" and spx["sector"] == "Index"
+
+
+def test_a_tile_with_no_quote_still_appears():
+    nvda = _rows()[2]
+    assert nvda["name"] == "NVIDIA Corporation"
+    assert nvda["price"] == "No reading" and nvda["change_pct"] == "" \
+        and nvda["tone"] == "flat"
+
+
+def test_the_matrix_price_stands_in_when_the_quote_view_is_cold():
+    tsla = _rows(quotes=None)[0]
+    assert tsla["price"] == "$393.00" and tsla["change_pct"] == "+1.00%"
+
+
+def test_a_symbol_with_no_stored_profile_is_still_a_tile():
+    rows = _rows(tiles_view=None)
+    assert [r["symbol"] for r in rows] == ["TSLA", "$SPX", "NVDA"]
+    assert rows[0]["name"] == "" and rows[0]["sector"] == ""
+
+
+def test_nothing_held_is_no_tiles_and_bad_views_never_raise():
+    assert _rows(matrix=None) == []
+    assert tiles.rows("x", ["y"], {"rows": "z"}, None) == []
+    assert _rows(quotes={"quotes": {"TSLA": {"last": float("nan")}}})[0]["price"] == "$393.00"
+
+
+def test_a_fund_is_labelled_a_fund():
+    view = {"symbols": [{"symbol": "TSLA", "name": "X", "kind": "fund"}]}
+    assert _rows(tiles_view=view)[0]["sector"] == "Fund"
+
+
+# ── the page ────────────────────────────────────────────────────────────────
+
+SOURCE = inspect.getsource(symbol)
+
+
+def _calls(source):
+    names = set()
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Call):
+            f = node.func
+            names.add(f.attr if isinstance(f, ast.Attribute) else getattr(f, "id", ""))
+    return names
+
+
+def test_the_page_sends_no_command_and_reads_no_book():
+    calls = _calls(SOURCE)
+    assert not calls & {"request", "enqueue", "request_public_gamma", "xadd"}
+    for banned in ("options:dossier", "dossier_view", "options:paper", "position_rows",
+                   "may_enqueue", "news_view"):
+        assert banned not in SOURCE, banned
+
+
+def test_board_address_follows_the_origin(monkeypatch):
+    monkeypatch.setattr(symbol._shell, "route_for", lambda route: route)
+    assert symbol.board_src("TSLA") == "/symbol/board?symbol=TSLA"
+    assert symbol.board_src("$SPX") == "/symbol/board?symbol=%24SPX"
+    monkeypatch.setattr(symbol._shell, "route_for",
+                        lambda route: {"/symbol": "/ticker"}.get(route))
+    assert symbol.board_src("TSLA") == "/ticker/board?symbol=TSLA"
+
+
+def test_the_links_row_is_the_owner_s(monkeypatch):
+    monkeypatch.setattr(symbol._shell, "is_public", lambda: False)
+    monkeypatch.setattr(symbol._shell, "can_navigate", lambda route: True)
+    assert [label for label, _ in symbol.board_links()] == [
+        "Dealer Positioning", "Option Signals", "Flow Alerts", "Headlines"]
+    monkeypatch.setattr(symbol._shell, "is_public", lambda: True)
+    assert symbol.board_links() == []
+
+
+def test_a_link_this_process_cannot_follow_is_not_offered(monkeypatch):
+    monkeypatch.setattr(symbol._shell, "is_public", lambda: False)
+    monkeypatch.setattr(symbol._shell, "can_navigate",
+                        lambda route: route != "/news")
+    assert "Headlines" not in [label for label, _ in symbol.board_links()]
+
+
+def test_the_page_states():
+    assert symbol.page_state(None) == ("tiles", None)
+    assert symbol.page_state("") == ("tiles", None)
+    assert symbol.page_state("tsla") == ("board", "TSLA")
+    assert symbol.page_state("spx") == ("board", "$SPX")
+    for bad in ("../etc", "X" * 200, "TS LA", "<script>"):
+        assert symbol.page_state(bad) == ("not_covered", None)
+
+
+def test_a_ticker_the_app_does_not_hold_is_not_covered_once_the_held_set_is_known():
+    held = ["TSLA", "$SPX"]
+    assert symbol.page_state("tsla", held) == ("board", "TSLA")
+    assert symbol.page_state("spx", held) == ("board", "$SPX")
+    assert symbol.page_state("ZZZZ", held) == ("not_covered", None)
+    # A cold feed knows no held set: the board itself then says what it can.
+    assert symbol.page_state("ZZZZ", None) == ("board", "ZZZZ")
+    assert symbol.page_state("ZZZZ", []) == ("board", "ZZZZ")
+
+
+@pytest.mark.parametrize("address", [None, "TSLA", "ZZZZ", "TS LA"])
+def test_the_build_itself_reads_no_payload_on_the_event_loop(monkeypatch, address):
+    """A payload read (the matrix is hundreds of KB) belongs on a timer through
+    ``run.io_bound``, never inside ``render``, which blocks the loop for every
+    other tab. Version probes are cheap and stay."""
+    import bus_client
+    reads = []
+    for name in ("read", "read_full", "read_gated", "read_shared"):
+        monkeypatch.setattr(bus_client, name,
+                            lambda *a, n=name, **k: reads.append(n))
+    symbol.render(address)
+    assert reads == []

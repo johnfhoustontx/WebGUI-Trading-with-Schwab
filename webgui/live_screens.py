@@ -34,7 +34,7 @@ class Screen:
     private_route: str   # where the PRIVATE app serves this same page
     kwargs: dict = field(default_factory=dict)   # pins passed to render()
     settings: dict = field(default_factory=dict)  # app_settings pins for this screen
-    # The ONE screen whose route takes ``?symbol=`` (the dossier: the board,
+    # The ONE screen whose route takes ``?symbol=`` (the Symbol Snapshot: the board,
     # the Desk and the flow tape link to a ticker's). ``live_main`` gives that
     # page function its one parameter; ``pages.symbol.render`` allow-lists it
     # through ``shared.symbols.clean_symbol``. Every other route takes none.
@@ -167,12 +167,10 @@ SCREENS = (
     # equal to a private one shadows it in the shared app's auth sweep, a set
     # tests/test_auth_covers_every_route.py holds closed.
     #
-    # The SYMBOL DOSSIER: only what the app publishes for everyone. It looks
-    # nothing up (no Schwab fetch) and reads no dossier (each is a ticker the
-    # OWNER looked up), no paper book and only the news feed's public pair; a
-    # symbol the app neither scans nor collects reads NOT COVERED. No Refresh,
-    # no Find trades, no Expected Move (both hand-offs share one stash across
-    # visitors), no Your position band. Gated on the process in pages/symbol.py.
+    # THE SYMBOL SNAPSHOT: a tile for every symbol the app holds and, for one
+    # symbol, its board (a framed document served at ``/ticker/board``). It
+    # looks nothing up and sends no command; the owner's row of links under the
+    # board is not built here. Gated on the process in pages/symbol.py.
     Screen("symbol", "/ticker", name("/symbol"), "symbol", "/symbol",
            symbol_param=True),
     # OPENING SCALP: the 08:36 call off cache:options:scalp, with no Refresh.

@@ -197,8 +197,11 @@ PHASE_8_FILES = ["status.py", "settings.py", "terminate.py", "manuals.py",
                  # The Desk's structure-bar geometry, shared with the Symbol
                  # Dossier — pure today; it joins the guard beside desk.py.
                  "structure.py",
-                 # The Symbol Dossier's pure fact-builders, and its page.
-                 "symbol_facts.py", "symbol.py",
+                 # The Symbol Snapshot: the pure fact-builders, the page, the
+                 # tiles and the board's figures. (The board's own document,
+                 # snapshot_doc.py, is a raw HTML page: out of scope.)
+                 "symbol_facts.py", "symbol.py", "snapshot_tiles.py",
+                 "snapshot_facts.py",
                  # Settings -> Configuration.
                  "config_editor.py",
                  # Post to X, and the Social Cards page that absorbed it.

@@ -227,64 +227,40 @@ not "the market is flat".
     "/symbol": """
 **Symbol — the simple version**
 
-Type a ticker, press **Enter**, and get **one screen about that one name** —
-what would otherwise take about eight pages. The bands link to the pages that
-own each fact, so this is an index, not a replacement.
+A **tile for every symbol the app holds**, and behind each tile **one board
+about that one name**: the company's figures beside the live options read.
 
-- **Structure** — where price sits between the **put wall** and the **call
-  wall**, and which side of the **gamma flip** it is on. Above the flip, dealer
-  hedging tends to damp moves (pins); below it, hedging amplifies them (runs).
-  Its **Dealer Positioning** link appears **only for names the app scans or
-  collects**: opening that page on any other name would make it re-fetch the
-  whole option chain from Schwab every minute for the rest of the session.
-- **Volatility** — **Vol Rank** (how today's implied vol compares with the past
-  year of *realised* movement — not a true IV rank), **IV vs HV** (is the market
-  charging more than the stock has been moving? *high* above 1.2×, *low* below
-  0.9×), ATM IV and whether it is rising, and the **expected move** for a day and
-  for a week.
-- **Context** — the market regime, the name's sector, industry and quadrant on
-  the Bull / Bear map with its rank, and the next **earnings** date. *Not
-  covered* means the calendar has no data for this name — it does **not** mean
-  no report is coming.
-- **Today** — this name's signals from the Option Signals screen, each with **when it
-  first showed up**, how many scans it has survived, and whether its score is
-  rising or fading (the small line is the score across the day), beside its flow
-  alerts, newest first.
-- **In the news** — the eight newest **Market News** items tagged with this
-  ticker; a headline opens the article in a new tab. A story that never writes
-  the ticker is not tagged, so an empty band is not proof of no news.
-- **Your position** — anything open in this name across the paper account, the
-  paper ledger and captured signals, with the rescue flag where one exists.
+- **The tiles** — each shows the ticker, the company, the last price and today's
+  change, and they update on their own every few seconds. **Click a tile** to
+  open its board. The page covers only the symbols the app already follows: it
+  never looks a new ticker up, so opening it costs no call to Schwab.
+- **The board's top line** — the company, its sector and industry, the price and
+  today's change, where the price sits in its 52-week range, and the headline
+  figures (market cap, P/E and the like). An index or a fund has no company
+  figures and shows its performance instead.
+- **The stage** (the large panel) — the **put wall**, the **gamma flip**, the
+  last price and the **call wall** on one price axis, with the **expected move**
+  for a day and a week and today's best signals as bars. Above the flip, dealer
+  hedging tends to damp moves; below it, hedging tends to amplify them. The
+  stamp says how old the dealer levels are: when the collector has stopped, the
+  walls are withheld, never shown stale.
+- **Revenue or performance** — five years of revenue with profit, cash flow,
+  margins, cash and debt beside it; for a fund or an index, its return over one, three,
+  six and twelve months.
+- **Volatility** — **Vol Rank** (today's implied volatility against the past
+  year of *realised* movement, not a true IV rank), implied and historical
+  volatility, and **IV vs HV**. The one-year IV rank reads *No reading* for now.
+- **Flow** — today's unusual options activity in this name: how many call and
+  put alerts, and the newest few with their time and premium.
+- **Bull case / Bear case** — reserved for a daily written case; until that is
+  switched on, both cards say *No case yet*.
 
-**Find trades** (top right, beside Refresh) opens the **Strategy Finder** on this
-name and starts its scan straight away — the step from "tell me about this
-ticker" to concrete trades you can paper. It appears only once the page has a
-real quote for the name, so it never sends you to a scan of a ticker Schwab does
-not know. The scan is the Finder's own work, not part of this page: a large
-option chain can take half a minute, and one listing more than 30 expirations
-asks which to load before it fetches anything.
+**No reading** means the app has no figure for that slot. It is never a zero.
+**Not covered** means the symbol is not one the app holds; pick a tile.
 
-The chip beside the price says where the numbers came from. **Scanned 09:30** —
-the app watches this name all day and everything is already here, as of that
-scan (after the close, that is how old the volatility numbers are). **Collected** —
-the app tracks its dealer structure but does not scan it. **Fetched 14:32** —
-the app did not know this name, so it looked it up on demand.
-
-⚠ **An on-demand look-up costs 4–5 calls to Schwab**, out of the same allowance
-the live dealer charts run on. So it happens **only** when you open a symbol the
-app does not already cover, or press **Refresh** — never on a timer. A repeat
-visit within 15 minutes reuses the last look-up and costs nothing. **Refresh**
-re-reads everything and, for a name the app does not scan, fetches it fresh.
-
-**Queued** means the look-up is still waiting behind other work on the options
-service — it will appear on its own when the service answers, so there is no
-need to press Refresh. Pressed within a minute of the last look-up, **Refresh**
-only re-reads the page and says *Fetched 14:32 — already current*: a second
-look-up that soon would be skipped anyway.
-
-*No quote for XYZQ — check the symbol* means Schwab answered and has no such
-ticker. *Couldn't fetch* means Schwab could not be reached — the ticker may be
-fine; try again in a minute.
+**Back to tiles** returns to the grid. The links beside it open the pages that
+own what the board summarizes: Dealer Positioning (on this symbol), Option
+Signals, Flow Alerts and Headlines. Nothing on this page places a trade.
 """,
     "/options/scanner": """
 **Option Signals — the simple version**
@@ -1101,9 +1077,9 @@ without opening each page.
   on altogether — the board's default sort.
 - **Click any column header** to sort — e.g. highest Score or biggest movers
   first.
-- **Click a symbol** (the dotted underline) to open its **Symbol Dossier** —
-  its dealer structure, volatility, today's signals and flow alerts, and your
-  positions in that one name.
+- **Click a symbol** (the dotted underline) to open its **Symbol Snapshot** —
+  its company figures, dealer structure, volatility, today's signals and flow
+  alerts on one board.
 - Green leans bullish, red leans bearish. Auto-refreshes as the data updates.
 """,
     "/options/flow": """

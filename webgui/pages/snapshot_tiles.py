@@ -1,0 +1,62 @@
+"""The Symbol Snapshot's tiles: one row of facts per held symbol.
+
+Pure. ``rows`` joins three views into what a tile shows: the held set and its
+order from the options matrix (the one rule,
+``shared.symbol_snapshot_config.held_from_matrix``), the name and sector from
+``trade:symbol_tiles``, and the price from ``market:held_quotes``, which moves
+on the Macro Board's cadence. A symbol whose quote has not arrived still gets a
+tile, with the matrix's one-minute price if it has one and ``No reading`` if
+not: a missing price is never a zero.
+
+Design: docs/plans/2026-12-27-symbol-snapshot-design.md
+"""
+from pages import fmt
+from pages.fmt import num as _num
+from shared import symbol_snapshot_config as _cfg
+from shared.symbols import display_symbol
+
+NO_READING = "No reading"
+# What stands where a sector would, for a symbol that has none.
+_KIND_WORD = {"fund": "Fund", "index": "Index"}
+
+
+def _by_symbol(tiles_view):
+    rows = tiles_view.get("symbols") if isinstance(tiles_view, dict) else None
+    return {r.get("symbol"): r for r in rows if isinstance(r, dict)} \
+        if isinstance(rows, list) else {}
+
+
+def _matrix_rows(matrix):
+    rows = matrix.get("rows") if isinstance(matrix, dict) else None
+    out = {}
+    for r in rows if isinstance(rows, list) else []:
+        if isinstance(r, dict):
+            out.setdefault(r.get("symbol"), r)
+    return out
+
+
+def rows(tiles_view, quotes_view, matrix, exclude) -> list:
+    """``[{"symbol", "display", "name", "sector", "price", "change_pct",
+    "tone"}]`` in held order."""
+    held = _cfg.held_from_matrix(matrix if isinstance(matrix, dict) else None,
+                                 exclude or [])
+    profiles, live = _by_symbol(tiles_view), _matrix_rows(matrix)
+    quotes = quotes_view.get("quotes") if isinstance(quotes_view, dict) else None
+    quotes = quotes if isinstance(quotes, dict) else {}
+    out = []
+    for symbol in held:
+        profile = profiles.get(symbol) or {}
+        quote = quotes.get(symbol) if isinstance(quotes.get(symbol), dict) else {}
+        last, pct = _num(quote.get("last")), _num(quote.get("change_pct"))
+        if last is None:                  # the matrix's one-minute read
+            row = live.get(symbol) or {}
+            last, pct = _num(row.get("spot")), _num(row.get("day_pct"))
+        out.append({
+            "symbol": symbol, "display": display_symbol(symbol),
+            "name": profile.get("name") or "",
+            "sector": profile.get("sector") or _KIND_WORD.get(profile.get("kind"), ""),
+            "price": NO_READING if last is None else f"${fmt.price(last)}",
+            "change_pct": "" if last is None or pct is None else fmt.pct(pct, signed=True),
+            "tone": "flat" if last is None or not pct else ("pos" if pct > 0 else "neg"),
+        })
+    return out

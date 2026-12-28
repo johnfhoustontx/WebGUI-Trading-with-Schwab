@@ -87,6 +87,9 @@ FORBIDDEN_ROUTES = ("/terminate", "/settings", "/status", "/driver", "/manuals",
 # the allowance in the route-set assertion below reads as a decision rather than
 # as a set literal someone widened. See the two tests beneath that assertion.
 ASSET_ROUTES = frozenset({"/static/{path:path}"})
+# The Symbol Snapshot's board: the document the /ticker screen frames, and the
+# figures it polls. Two plain GET routes, registered by ``snapshot_routes``.
+BOARD_ROUTES = frozenset({"/ticker/board", "/ticker/board/data"})
 
 
 @pytest.fixture(autouse=True, scope="module")
@@ -266,7 +269,7 @@ def test_a_real_public_process_holds_no_route_of_the_apps():
 
     import live_screens
     published = ({s.route for s in live_screens.SCREENS} | ASSET_ROUTES
-                 | set(live_screens.RETIRED_ROUTES))
+                 | BOARD_ROUTES | set(live_screens.RETIRED_ROUTES))
     # NiceGUI's own machinery (``/_nicegui/<ver>/...``, the websocket mount) is
     # the framework, not this app's surface. Everything else must be published.
     served = {p for p in ast.literal_eval(routes) if not p.startswith("/_nicegui")}
@@ -286,6 +289,20 @@ def test_the_static_mount_is_the_only_route_beyond_the_screens():
     mounted and must not be: those clips are synthesized on demand through
     ``edge_tts``, which is why ``PUBLIC_PINS`` switches voice off here at all."""
     assert ASSET_ROUTES == {"/static/{path:path}"}, ASSET_ROUTES
+
+
+def test_the_board_routes_hang_off_the_one_symbol_screen():
+    """Non-vacuity for ``BOARD_ROUTES``, the second allowance: the board lives
+    under the screen that takes ``?symbol=`` and nowhere else, and it is the
+    PUBLIC registration (the process gate, not the flag, hides a private alert;
+    the flag is what a later private-only figure would key on)."""
+    import live_main
+    import live_screens
+    (screen,) = [s for s in live_screens.SCREENS if s.symbol_param]
+    assert BOARD_ROUTES == {f"{screen.route}/board", f"{screen.route}/board/data"}
+    source = inspect.getsource(live_main)
+    assert 'snapshot_routes.register(nicegui_app, base=_symbol_screen.route, public=True)' \
+        in source
 
 
 def test_the_published_static_tree_holds_only_bundled_assets():

@@ -173,3 +173,10 @@ def test_no_level_stands_under_the_title():
     svg = sv.stage_svg(_stage(bars=[{"label": "Swing", "value": "Call credit spread",
                                      "lo": 600.0, "hi": 605.0, "kind": "signal"}]))
     assert min(x for x, _ in _label_boxes(svg)) > 450.0   # the title ends at 374
+
+
+def test_a_shade_is_the_theme_colour_mixed_never_a_second_colour():
+    assert sv.shade("#808080", 0.5) == "#c0c0c0"
+    assert sv.shade("#808080", -0.5) == "#404040"
+    assert sv.shade("#336699", 0) == "#336699"
+    assert sv.shade("nonsense", 0.5) == "nonsense"

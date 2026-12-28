@@ -12,6 +12,7 @@ strings go into the board's own document, not through ``ui.html``.
 
 Design: docs/plans/2026-12-27-symbol-snapshot-design.md
 """
+import re
 from html import escape
 
 from pages.options.theme import NEG_HEX, POS_HEX
@@ -46,6 +47,24 @@ _MUTED, _TEXT, _TICK = "#a7b6c0", "#eef4f6", "#c3d0d7"
 _PANES = (("put_wall", "Put wall", NEG_HEX), ("flip", "Gamma flip", "#dbe5ea"),
           ("spot", "Last", "#ffffff"), ("call_wall", "Call wall", POS_HEX))
 _BAR_FILL = {"move": ("#9fb4c2", "#56697a"), "signal": ("#ffd29a", "#e0761a")}
+
+
+def shade(colour, amount):
+    """``colour`` mixed toward white (``amount`` above 0) or black (below), so
+    a gradient's light and dark ends follow the theme's one green and one red
+    and the board never names a second pair. A value that is not ``#rrggbb``
+    comes back as it was."""
+    text = str(colour)
+    if not re.fullmatch(r"#[0-9a-fA-F]{6}", text):
+        return colour
+    target = 255 if amount > 0 else 0
+    k = min(1.0, abs(amount))
+    return "#" + "".join(
+        f"{round(int(text[i:i + 2], 16) * (1 - k) + target * k):02x}" for i in (1, 3, 5))
+
+
+POS_LIGHT, POS_DARK = shade(POS_HEX, 0.45), shade(POS_HEX, -0.45)
+NEG_LIGHT, NEG_DARK = shade(NEG_HEX, 0.45), shade(NEG_HEX, -0.45)
 
 
 def _project(x, y, z):
@@ -257,9 +276,9 @@ def bars_svg(left) -> str:
             h = max(1.0, abs(amount) / reach * room) if amount else 1.0
             y = base - h if amount >= 0 else base
             if signed:
-                light, dark = (POS_HEX, "#17694a") if amount >= 0 else (NEG_HEX, "#8a3a32")
+                light, dark = (POS_HEX, POS_DARK) if amount >= 0 else (NEG_HEX, NEG_DARK)
             elif b.get("current"):
-                light, dark = "#8df5c5", "#1d9c66"
+                light, dark = POS_LIGHT, POS_DARK
             else:
                 light, dark = "#a9bac6", "#52626f"
             out.append(_upright(i, x, y, width, h, light, dark, bool(b.get("current"))))

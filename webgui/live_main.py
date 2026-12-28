@@ -471,13 +471,13 @@ def _register(screen):
     title = f"{screen.title} · {theme.BRAND_NAME}"
     if screen.symbol_param:
         # The ONE deliberate query parameter (``Screen.symbol_param``): a
-        # dossier must be linkable. A string anyone can type, so it reaches
+        # symbol's board must be linkable. A string anyone can type, so it reaches
         # nothing until ``pages.symbol.render`` has allow-listed it through
         # ``shared.symbols.clean_symbol``, as the private ``/symbol`` does.
         @ui.page(screen.route, title=title)
-        def _dossier(symbol: str | None = None) -> None:
+        def _symbol(symbol: str | None = None) -> None:
             _render(screen, symbol=symbol)
-        return _dossier
+        return _symbol
 
     @ui.page(screen.route, title=title)
     def _page() -> None:
@@ -487,6 +487,18 @@ def _register(screen):
 
 for _screen in live_screens.SCREENS:
     _register(_screen)
+
+
+# The Symbol Snapshot's board: the document the symbol screen frames and the
+# figures it polls. Two plain GET routes under that screen's own path. Each
+# takes ``?symbol=``, a string anyone can type: ``snapshot_routes`` allow-lists
+# it (``clean_symbol``) before it names a view, and answers "Not covered"
+# for anything the app does not hold. Nothing here writes or enqueues.
+import snapshot_routes  # noqa: E402
+
+for _symbol_screen in live_screens.SCREENS:
+    if _symbol_screen.symbol_param:
+        snapshot_routes.register(nicegui_app, base=_symbol_screen.route, public=True)
 
 
 def _register_retired(route, target):

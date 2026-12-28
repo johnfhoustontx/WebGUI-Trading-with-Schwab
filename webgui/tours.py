@@ -873,59 +873,32 @@ _PAGES: dict[str, tuple[Step, ...]] = {
         _closing("the X Feed"),
     ),
     "/symbol": (
-        Step("ticker-subject",
-             "This is the Ticker page, everything the system knows about "
-             "one stock in one place. Type a ticker in this box and press "
-             "Enter. Beside it are the price and today's change. The tag "
-             "shows how well the site covers the stock: Scanned means it "
-             "is followed closely all day, and Not covered means this "
-             "site does not follow it, not that something is wrong."),
-        Step("ticker-structure",
-             "Structure shows where the big options dealers are "
-             "positioned in this stock. The bar runs from the put wall, a "
-             "likely floor, to the call wall, a likely ceiling, with "
-             "today's price and the flip marked on it. Above the flip, "
-             "dealers tend to calm moves; below it, they tend to make "
-             "them bigger. Net GEX, short for gamma exposure, sums up "
-             "which way that pull runs."),
-        Step("ticker-volatility",
-             "Volatility is how much the price is expected to swing. Vol "
-             "Rank shows where today's expected swing sits against this "
-             "stock's own past, from 0, quiet, to 100, wild. IV versus HV "
-             "compares the swing options prices expect with the swing the "
-             "stock actually had recently. Expected move turns that into "
-             "a typical up or down range for a day and a week."),
-        Step("ticker-context",
-             "Context places the stock in the bigger picture: what kind "
-             "of market we're in, its sector and industry, and its spot "
-             "on the Bull and Bear map, which says whether it is rising "
-             "or falling and leading or lagging the market. The last line "
-             "gives its next earnings date, when the company reports its "
-             "results."),
-        Step("ticker-signals",
-             "Today's signals lists any option setups the scanner found "
-             "in this stock today. The tag says which list it came from: "
-             "0-DTE options expire today, while Swing ones last days to "
-             "weeks. The score rates the setup, and the small line shows "
-             "how its score has moved since it was first seen. A quiet "
-             "day simply shows none."),
-        Step("ticker-flow",
-             "Flow alerts are today's unusually large options trades in "
-             "this stock, newest first: the time, whether they were calls "
-             "or puts, and how big they were."),
-        Step("ticker-news",
-             "In the news gathers the latest headlines and company "
-             "filings that name this stock, newest first, with the time "
-             "and the source. Click a headline to read the full story."),
-        _closing("the Ticker page"),
+        Step("ticker-tiles",
+             "This is the Symbol page. It holds one tile for every stock, "
+             "fund and index this site follows, and behind each tile a "
+             "one screen board about that symbol."),
+        Step("ticker-grid",
+             "Each tile shows the ticker, the name, the last price and "
+             "today's change, in green when it is up and red when it is "
+             "down. The prices update on their own every few seconds, so "
+             "there is nothing to refresh."),
+        Step("ticker-board",
+             "Click a tile and that symbol's board opens in its place. "
+             "Across the top are the company, its sector, the price and "
+             "its key figures. The large panel shows where the big "
+             "options dealers are positioned: the put wall, a likely "
+             "floor, the call wall, a likely ceiling, and the flip "
+             "between them, with the expected move and today's signals "
+             "drawn as bars. Below are revenue or performance, "
+             "volatility, and today's unusual options trades. Back to "
+             "tiles returns to this grid."),
+        _closing("the Symbol page"),
     ),
 }
 
 # Pages whose tour needs the page filled in from the address first: the tour
 # button and the guide's link add this query so every section is showing.
-SAMPLE_QUERY: dict[str, str] = {
-    "/symbol": "symbol=SPY",
-}
+SAMPLE_QUERY: dict[str, str] = {}
 
 
 def tour_mark(element, key: str):

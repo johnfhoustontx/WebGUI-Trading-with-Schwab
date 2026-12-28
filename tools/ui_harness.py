@@ -200,8 +200,7 @@ def main(argv=None):
         snapshot_routes.register(_app, base="/ticker" if args.public else "/symbol",
                                  public=args.public)
 
-    @ui.page("/")
-    def _index():
+    def _build(**render_kwargs):
         # The page-level CSS both entrypoints inject, in their order: the app
         # surface and fields BEFORE the subtab row, whose own rules must win.
         # With --frame, the frame's CSS first, as main._layout injects it.
@@ -229,7 +228,18 @@ def main(argv=None):
                         owner=None if args.public else harness_owner(),
                         site_links=site_nav.site_links() if args.public else ())
         with ui.column().classes("ns-app w-full p-4 gap-3 pb-10"):
-            importlib.import_module(f"pages.{args.page}").render(**args.render_kwargs)
+            importlib.import_module(f"pages.{args.page}").render(**render_kwargs)
+
+    @ui.page("/")
+    def _index():
+        _build(**args.render_kwargs)
+
+    if args.page == "symbol":
+        # A tile opens ``<route>?symbol=``: serve the page at its own route
+        # too, so a click in the harness lands where it does in the app.
+        @ui.page("/ticker" if args.public else "/symbol")
+        def _symbol(symbol: str | None = None):
+            _build(symbol=symbol)
 
     ui.run(**run_kwargs(args))
 

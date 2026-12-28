@@ -58,7 +58,7 @@ h1{margin:0;font-size:1.625rem;line-height:1.1;font-weight:600;white-space:nowra
 .rng .ends{display:flex;justify-content:space-between;font-size:.875rem}
 .rng .ends b{font-weight:600}
 .rail{position:relative;height:.625rem;margin-top:.5625rem;border-radius:.3125rem;background:#05080b;box-shadow:inset 0 .125rem .25rem rgba(0,0,0,.9),0 1px 0 rgba(255,255,255,.12)}
-.rail i{position:absolute;left:0;top:0;height:.625rem;border-radius:.3125rem;background:linear-gradient(#8df5c5,#1d9c66)}
+.rail i{position:absolute;left:0;top:0;height:.625rem;border-radius:.3125rem;background:linear-gradient(GLIGHT,GDARK)}
 .rail u{position:absolute;top:-.25rem;width:1.125rem;height:1.125rem;margin-left:-.5625rem;border-radius:.5625rem;background:radial-gradient(circle at 35% 30%,#fff,#a9b6bd);box-shadow:0 .1875rem .375rem rgba(0,0,0,.6)}
 .mets{display:flex;flex-wrap:wrap;gap:.5rem 1.625rem}
 .mets .l{font-size:.875rem;color:#a7b6c0}
@@ -79,11 +79,11 @@ h1{margin:0;font-size:1.625rem;line-height:1.1;font-weight:600;white-space:nowra
 .cs img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;object-position:50% 0;-webkit-mask-image:linear-gradient(#000 78%,transparent 99%);mask-image:linear-gradient(#000 78%,transparent 99%)}
 .cs .body{position:absolute;left:1.5rem;right:1.5rem;bottom:1.25rem}
 .cs h2{margin:0 0 .375rem;font-size:2.5rem;line-height:1.1}
-.cs.bull h2{color:#8df5c5}.cs.bear h2{color:#ffb0a6}
+.cs.bull h2{color:GLIGHT}.cs.bear h2{color:RLIGHT}
 .cs ul{margin:0;padding:0;list-style:none;font-size:1.1875rem;line-height:1.6875rem;font-weight:500}
 .cs .when{font-size:.8125rem;color:#a7b6c0;margin-top:.25rem;min-height:1rem}
-.ck{position:absolute;right:1.25rem;top:1.25rem;width:3.5rem;height:3.5rem;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:2.25rem;font-weight:600;color:#06140d;background:radial-gradient(circle at 35% 30%,#eafff5,#5fe0a6 55%,#1d9c66);box-shadow:0 .375rem .875rem rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.6)}
-.bear .ck{color:#190504;background:radial-gradient(circle at 35% 30%,#fff0ee,#ff8d80 55%,#b3382c)}
+.ck{position:absolute;right:1.25rem;top:1.25rem;width:3.5rem;height:3.5rem;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:2.25rem;font-weight:600;color:#06140d;background:radial-gradient(circle at 35% 30%,#eafff5,POS 55%,GDARK);box-shadow:0 .375rem .875rem rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.6)}
+.bear .ck{color:#190504;background:radial-gradient(circle at 35% 30%,#fff0ee,NEG 55%,RDARK)}
 .why{font-size:.875rem;line-height:1.125rem;color:#cdd8de;margin-top:.375rem}
 .pad{position:relative;padding:1.125rem 1.25rem 0}
 .leftsvg{position:absolute;left:.875rem;top:4.875rem;width:18.5rem;height:14.75rem}
@@ -199,10 +199,20 @@ def _script_literal(text):
         .replace("&", "\\u0026")
 
 
+def _tinted(css, pos_hex, neg_hex):
+    """The stylesheet with the theme's green and red, and their shades, in."""
+    from pages.snapshot_svg import shade
+    for token, colour in (("GLIGHT", shade(pos_hex, 0.45)), ("GDARK", shade(pos_hex, -0.45)),
+                          ("RLIGHT", shade(neg_hex, 0.45)), ("RDARK", shade(neg_hex, -0.45)),
+                          ("POS", pos_hex), ("NEG", neg_hex)):
+        css = css.replace(token, str(colour))
+    return css
+
+
 def document(*, data_url, asset_base, poll_sec, pos_hex, neg_hex) -> str:
     """The board's whole document. ``data_url`` already carries ``?symbol=``."""
     assets = escape(str(asset_base), quote=True)
-    css = _font_faces(assets) + _CSS.replace("POS", str(pos_hex)).replace("NEG", str(neg_hex))
+    css = _font_faces(assets) + _tinted(_CSS, pos_hex, neg_hex)
     script = _SCRIPT.replace("DATA_URL", _script_literal(data_url)) \
         .replace("POLL_MS", str(max(1, int(poll_sec)) * 1000))
     return ('<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
