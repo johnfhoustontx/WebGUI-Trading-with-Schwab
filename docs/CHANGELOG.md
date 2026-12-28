@@ -4,7 +4,31 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-27 (**Social Cards redesigned; pictures made from each report and entry; logos on trade ideas.**)
+**Last updated:** 2026-12-27 (**Symbol Snapshot: tiles and a one-screen board replace the Symbol Dossier.**)
+
+- **What.** `/symbol` (and `/ticker` on the website) opens on a tile for every symbol the app
+  holds. Clicking one opens its board: company figures, dealer levels with the expected move and
+  today's signals, revenue or performance, volatility, flow, and two cards for a bull and a bear
+  case. The layout is the owner's reference file
+  (`docs/plans/assets/symbol-snapshot-reference.html`).
+- **How.** The company figures are stored once a trading day in
+  `services/trade_svc/data/symbol_profile.db` (Schwab fundamentals, SEC EDGAR company facts,
+  daily closes) and published per symbol. The held symbols ride the Macro Board's one quote
+  request (`market:held_quotes`). The board is a document served by `webgui/snapshot_routes.py`
+  and framed by the page; it polls its figures every 3 seconds and repaints only when a view moved.
+- **Gone.** The ticker box, the on-demand look-up from this page, Refresh, Find trades, the news
+  band and the position band. The page sends no command and shows no positions on either origin.
+  `options_svc`'s `dossier` module stays: the Portfolio Review button uses it. Its `dossier`
+  command now has no sender in the app and can be removed in a later change.
+- **Not built yet.** The daily written bull and bear case with its check mark (the cards read
+  *No case yet*), company logos, the one-year IV rank (reads *No reading*), tastytrade figures.
+- **Config.** `config/symbol_snapshot.toml`, in Settings → Configuration.
+- **Unverified until the first prod refresh.** No Schwab or EDGAR call was made in the build:
+  which EDGAR tags each company files under is checked on the first morning's pull.
+
+---
+
+**Prior —** 2026-12-27 (**Social Cards redesigned; pictures made from each report and entry; logos on trade ideas.**)
 
 - **What.** `/social` has three tabs, with the market reports now among the cards, a preview of
   each post's exact text, filters, and what has been opened. Each new report and blog entry gets

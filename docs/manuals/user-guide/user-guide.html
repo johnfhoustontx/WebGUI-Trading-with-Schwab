@@ -471,11 +471,10 @@ there at all. The logo goes to the site's Home page, and the site's own pages
 (Market report, Trade ideas, Blog and the rest) are listed at the foot of the rail.</p>
 <p>Seven of them are your pages to read only:</p>
 <ul>
-<li><strong>Symbol</strong> (<code>/ticker?symbol=MU</code>) shows what the app already has for a ticker
-  it scans or collects; any other ticker reads <strong>NOT COVERED</strong>. A visitor's
-  ticker is never looked up, and the page shows no Refresh, no Find trades, no
-  Expected Move link and no <em>Your position</em> band. A dossier you fetched is never
-  shown there.</li>
+<li><strong>Symbol</strong> (<code>/ticker</code>, or <code>/ticker?symbol=TSLA</code> for one board) shows the same
+  tiles and the same board as the app, for the symbols the app holds; any other
+  ticker reads <strong>Not covered</strong>. A visitor's ticker is never looked up, and the
+  row of links to the app's other pages is not shown.</li>
 <li><strong>Opening Scalp</strong> (<code>/opening-scalp</code>) has no Refresh, and its Context fold
   shows only the report link, not your headlines or flow alerts.</li>
 <li><strong>Rank Board</strong> (<code>/rank-board</code>) has no Rebuild, no Symbol box and no Deep Dive
@@ -1299,106 +1298,74 @@ currency, credit and crypto.</p>
 <p>Updates about every 3 seconds during market hours, 15 seconds outside them, and 60
 seconds at weekends.</p>
 <h2 id="symbol">Symbol</h2>
-<p><strong>Route:</strong> <code>/symbol</code> — or <code>/symbol?symbol=MU</code> to open one name directly, which
-makes a dossier linkable and bookmarkable. In the rail it sits under the Desk
-and the Macro Board, above the section captions: the Desk answers <em>what is happening</em>, Symbol answers
-<em>tell me about this one name</em>.</p>
-<p><strong>How to use it:</strong> type a ticker in the box at the top left and press <strong>Enter</strong>
-(or tab out of the box). Letters, digits and <code>.</code> are accepted — <code>MU</code>,
-<code>BRK.B</code>, <code>SPX</code> all work (an index is typed and shown without the <code>$</code> Schwab gives it; a future keeps its slash, <code>/ES</code>). The page then fills six bands, each ending in a link
-to the page that owns those facts:</p>
+<p><strong>Route:</strong> <code>/symbol</code> shows the tiles; <code>/symbol?symbol=TSLA</code> opens one symbol's
+board directly, so a board can be linked and bookmarked. In the rail it sits
+under the Desk and the Macro Board, above the section captions: the Desk answers
+<em>what is happening</em>, Symbol answers <em>tell me about this one name</em>.</p>
+<p><strong>The tiles.</strong> The page opens on one tile for every symbol the app holds (the
+symbols on the Opportunity Board, less <code>VIX</code>). A tile shows the ticker, the
+company or fund name, the last price, today's change and the sector. Prices
+update on their own every few seconds, on the Macro Board's cadence. An index is
+shown without the <code>$</code> Schwab gives it (<code>SPX</code>).</p>
+<p><strong>How to use it:</strong> click a tile. Its board opens in place of the grid. <strong>Back to
+tiles</strong> returns to the grid.</p>
+<p><strong>The board</strong> is one 16:9 screen, a point-in-time picture that keeps its live
+figures current while it is open:</p>
 <table>
 <thead>
 <tr>
-<th>Band</th>
+<th>Part</th>
 <th>What it gives you</th>
-<th>Link</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><strong>Structure</strong></td>
-<td>A bar from the put wall to the call wall with spot and the gamma flip marked on it, which side of the flip price sits on and by how much, net gamma and the pins-or-runs word</td>
-<td>Dealer Positioning, already set to this symbol — shown only for a name the app already collects</td>
+<td><strong>Top line</strong></td>
+<td>Company name, sector and industry, last price and today's change, where the price sits in its 52-week range, and five headline figures (market cap, P/E, EPS, beta, short interest)</td>
+</tr>
+<tr>
+<td><strong>Stage</strong></td>
+<td>The put wall, the gamma flip, the last price and the call wall on one price axis; the one-day and one-week <strong>expected move</strong> and today's best signals as bars over it; the market regime, the Bull / Bear quadrant and the next earnings date in the corner. The stamp says how old the dealer levels are</td>
+</tr>
+<tr>
+<td><strong>Revenue</strong> (a stock)</td>
+<td>Five years of revenue as bars, with net income, free cash flow, gross and operating margin, cash, debt, the net of the two, and the last EPS against its estimate beside them</td>
+</tr>
+<tr>
+<td><strong>Performance</strong> (a fund or an index)</td>
+<td>The return over one, three, six and twelve months</td>
 </tr>
 <tr>
 <td><strong>Volatility</strong></td>
-<td><strong>Vol Rank</strong> as a bar, <strong>IV vs HV</strong> with its word (<em>high</em> at 1.2× or more, <em>low</em> at 0.9× or less, otherwise <em>mid</em>), ATM implied vol and whether it is rising or falling, and the one-standard-deviation <strong>expected move</strong> for a day and a week</td>
-<td>Expected Move</td>
+<td><strong>Vol Rank</strong> on a gauge, implied and historical volatility as bars, and <strong>IV vs HV</strong>. The one-year IV rank reads <em>No reading</em>: the app does not publish it to this page yet</td>
 </tr>
 <tr>
-<td><strong>Context</strong></td>
-<td>The market regime word, the name's sector and industry, its quadrant on the Bull / Bear map and its rank there (with last session's rank), and the next <strong>earnings</strong> date with how many days away it is</td>
-<td>Bull / Bear Map</td>
+<td><strong>Flow</strong></td>
+<td>How many call and put alerts fired in this name today, and the newest few with their time and premium</td>
 </tr>
 <tr>
-<td><strong>Today</strong></td>
-<td>Two columns. <strong>Signals</strong>: this name's rows from today's Option Signals, each with the time it was first seen and how many scans it has survived, its score trend, and a small line of the score across the day — plus one line per setup, such as <em>Live since 09:15 · 1 gap</em>. <strong>Flow alerts</strong>: this name's alerts, newest first</td>
-<td>Option Signals · Flow Alerts</td>
-</tr>
-<tr>
-<td><strong>In the news</strong></td>
-<td>The eight newest Market News items tagged with this ticker — time, feed and headline, which opens the article in a new tab. A story that never writes the ticker is not tagged, so an empty band is not proof of no news</td>
-<td>Market News</td>
-</tr>
-<tr>
-<td><strong>Your position</strong></td>
-<td>Anything open in this name in the paper account, the paper ledger or captured signals, with the rescue flag where the book carries one</td>
-<td>Paper Ledger · Rescue</td>
+<td><strong>Bull case / Bear case</strong></td>
+<td>Reserved for a written case made once a day. Until that is switched on, both cards read <em>No case yet</em></td>
 </tr>
 </tbody>
 </table>
-<p><strong>The chip beside the price says where the numbers came from:</strong></p>
+<p><strong>What the words mean.</strong></p>
 <ul>
-<li><strong>SCANNED 09:30</strong> — the app scans this name all day, so every band is filled
-  from what it already has, and nothing is fetched. The time is the last scan's,
-  so after the close you can see how old the Vol Rank and IV vs HV are.</li>
-<li><strong>COLLECTED</strong> — the app tracks this name's dealer structure (the <code>VIX</code> and
-  sector-ETF kind) but does not scan it, so Vol Rank, IV vs HV and earnings are
-  looked up on demand. After a look-up the chip reads <strong>COLLECTED · FETCHED
-  14:32</strong>.</li>
-<li><strong>FETCHED 14:32</strong> — the app did not know this name at all, so it looked
-  everything up on demand at that time.</li>
-<li><strong>NOT FOUND</strong> — Schwab answered and has no quote for that ticker. Check the
-  spelling.</li>
-<li><strong>FETCH FAILED</strong> — Schwab could not be reached. The ticker may be fine; press
-  <strong>Refresh</strong> in a minute.</li>
-<li><strong>QUEUED</strong> — the look-up has not answered after 30 seconds, usually because the
-  options service is busy with other work (a whole-chain Strategy Finder scan can
-  take 30–40 seconds). The request is still in line; the bands fill in when it
-  answers. Pressing Refresh here would only queue a second paid look-up behind the
-  first.</li>
+<li><strong>No reading</strong> — the app has no figure for that slot. It is never shown as zero.</li>
+<li><strong>Not covered</strong> — the symbol is not one the app holds. The page looks nothing
+  up: it covers the held symbols only, so opening a board costs no Schwab call.</li>
+<li><strong>Stale</strong> or withheld walls — the dealer collector has stopped or its data is
+  old; the stage says so instead of drawing old walls as current.</li>
 </ul>
-<p><strong>Finding trades on this name.</strong> The <strong>Find trades</strong> button beside Refresh opens the
-<strong>Strategy Finder</strong> with this symbol filled in and starts its scan at once, so you go
-from reading about a ticker to ranked, paper-tradeable candidates in one click. It
-appears only once the page has a real quote — scanned, collected, or a look-up that
-came back with a price — and stays hidden while a look-up is pending, for <strong>NOT
-FOUND</strong>, and for <strong>FETCH FAILED</strong>, since the scan could not work on any of those.
-The scan is the Finder's, with the Finder's cost: a large chain can take half a
-minute, and a chain listing more than 30 expirations asks which to load first.</p>
-<p>⚠ <strong>An on-demand look-up costs 4–5 Schwab calls</strong> from the same allowance the
-live dealer charts depend on. So the page looks a name up <strong>only</strong> when you open
-a symbol it does not already cover, or when you press <strong>Refresh</strong> — never on its
-own timer. A second visit within 15 minutes reuses the previous look-up and costs
-nothing. Pressing <strong>Refresh</strong> within a minute of the last look-up fetches nothing
-either — the page says the reading is already current — unless that look-up failed,
-which is always retried. For a <strong>scanned</strong> symbol Refresh just re-reads
-what the app already has.</p>
-<p><strong>Walls after the close.</strong> For a name the app collects, the walls disappear once the
-dealer collector stops for the day, and the band says why. Walls from an on-demand
-look-up stay, marked <em>walls fetched 14:32</em>. If net gamma reads exactly zero — what an
-empty after-hours chain looks like — the walls are withheld either way.</p>
-<p><strong>Three kinds of empty are worded differently on purpose.</strong> <em>No data yet — the
-options feed hasn't published this session</em> means the service has not produced
-anything; <em>No signals for MU today</em> means everything is working and there is
-simply nothing to show; <em>No quote for XYZQ — check the symbol</em> means the ticker
-itself is the problem.</p>
-<p>⚠ <strong>Earnings "not covered" is not "none scheduled".</strong> The first means the
-earnings calendar has no data for this name, so a report could still be coming;
-the second means the name is covered and nothing is on the calendar.</p>
-<p><strong>Nothing on this page can place or change a trade.</strong> It reads, looks up and
-links.</p>
+<p><strong>The links beside Back to tiles</strong> (the app only) open the pages that own what
+the board summarizes: Dealer Positioning, already set to this symbol, Option
+Signals, Flow Alerts and Headlines.</p>
+<p><strong>Where the figures come from.</strong> The company figures (name, sector, market cap,
+revenue and the rest) are stored once a day in the app's own database and read
+from there, so a board needs no call to Schwab. The price, the dealer levels,
+the signals and the flow alerts are the same live figures the other pages show.</p>
+<p><strong>The page shows no positions</strong>, on the app or on the website.</p>
+<p><strong>Nothing on this page can place or change a trade.</strong></p>
 <hr />
 <h1 id="markets-what-is-the-market-doing">MARKETS — what is the market doing?</h1>
 <p>The six rail entries in this section establish the conditions a trade would be
@@ -1835,7 +1802,7 @@ re-sort. Three chips at the top count how many symbols are currently Buy, Neutra
 Sell. A small <strong>ETH</strong> badge beside a symbol means its options trade in Cboe extended
 hours.</p>
 <p><strong>Click a symbol</strong> (it carries a dotted underline) to open its <a href="#symbol">Symbol</a>
-dossier at <code>/symbol?symbol=&lt;ticker&gt;</code>. On live.neuralstrike.co it opens the
+board at <code>/symbol?symbol=&lt;ticker&gt;</code>. On live.neuralstrike.co it opens the
 public Symbol page, <code>/ticker?symbol=&lt;ticker&gt;</code>.</p>
 <blockquote>
 <p><strong>The Score measures activity, not quality.</strong> Use it to decide <em>where to look</em>,

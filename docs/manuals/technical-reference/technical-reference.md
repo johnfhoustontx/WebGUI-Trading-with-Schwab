@@ -5263,7 +5263,7 @@ one.
 **What is kept away from idea rows.** The Ledger's risk caps and equity
 (`ledger_book_state`), the hourly manage pass, the user-Ledger expiry pass
 (`expire_ledger_trades`), the chain reprice, the *expiring today* action item, the
-`/symbol` dossier's held positions (`symbol_facts.position_rows`), and `/eod`'s *Paper
+held-position rows (`symbol_facts.position_rows`), and `/eod`'s *Paper
 Trades* table and *Paper trades* tile all skip them; the idea cycle is the only writer.
 Rescue and Analyze still read them.
 
@@ -5999,26 +5999,44 @@ firing just rewrites the previous trading day's report from the same stored minu
 > detector, which compares volume increments and reads a 2-minute delta as roughly
 > twice baseline.
 
-## Symbol Dossier look-up
+## Symbol Snapshot
 
-The one paid path on `/symbol`: the `dossier` command on `cmd:options`
-(`services/options_svc/dossier.py`), written to `cache:options:dossier:<SYMBOL>`.
+`/symbol` (and `/ticker` on the website) makes **no Schwab call and sends no
+command**. Everything on a board is read from a cache view some service already
+publishes, or from the profile store below.
+
+**The held set.** One rule, `shared/symbol_snapshot_config.held_from_matrix`:
+the symbols in `cache:options:matrix`, in its order, less
+`config/symbol_snapshot.toml [scope] exclude` (ships `["$VIX"]`). The page, the
+quote poll and the daily refresh all use it.
+
+| What | Source | Cadence | Where |
+|---|---|---|---|
+| Tile and board price, day change | `cache:market:held_quotes`: the held symbols ride the Macro Board's ONE quote request | the Macro Board's quote poll | `services/market_svc/held_quotes.py` |
+| Profile: name, sector, industry, market cap, P/E, EPS, beta, 52-week range, short interest | Schwab fundamentals and the listed-stocks file, stored in `services/trade_svc/data/symbol_profile.db` | once per trading day at **06:50 CT** (`[refresh] at`) | `services/trade_svc/symbol_profile.py` |
+| Financials: revenue, net income, free cash flow, cash, debt by year; last EPS against its estimate | SEC EDGAR company facts, same store | when the stored copy is **7 days** old (`[refresh] financials_after_days`) | `services/trade_svc/edgar_financials.py` |
+| Performance over 21 / 63 / 126 / 252 sessions | daily closes, same store | once a day (`[performance] periods_days`) | `symbol_profile.py` |
+| Walls, flip, net GEX, expected move, Vol Rank, IV vs HV, regime, quadrant, earnings, signals, flow alerts | the views the Opportunity Board, Option Signals, Flow Alerts and the Bull / Bear map already publish | each view's own | `webgui/pages/snapshot_facts.py` |
+
+The daily refresh publishes `cache:trade:symbol_profile:<SYMBOL>` per symbol and
+`cache:trade:symbol_tiles` for the grid. `symbol_profile.db` is kept and is in
+the nightly backup.
 
 | Constant | Value | Source |
 |---|---|---|
-| Schwab calls per look-up | **4**, **5** at most — quote · GEX chain (today..+7 d) · 1-year daily history · IV chain (+20..+45 d) · the IV analysis' today..+60 d fallback when that window is empty | `dossier.build_dossier` |
-| Calls when the quote fails or finds nothing | **1** — the other legs are skipped | same |
-| Cache lifetime | **900 s** (15 min) — a repeat visit inside it reuses the look-up | `handlers.DOSSIER_TTL_SEC` |
-| Duplicate window | **60 s** — a second command for a symbol written this recently fetches nothing, unless that write was a `fetch_failed` | `handlers.DOSSIER_DEDUP_SEC` |
-| Replay window | **180 s** — an older queued command is dropped | `handlers.STALE_OPEN_MAX_AGE_SEC` |
-| Page poll | **2 s**, one batched version read; the poll **never** enqueues a look-up | `pages/symbol.py:POLL_SEC`, `should_enqueue` |
-| Wait before **QUEUED** | **30 s** — the overlay drops and the chip reads QUEUED; the request stays on the stream and the poll picks up the answer. A look-up runs on `cmd:options`' slow lane (`handlers.SLOW_LANE`), which runs one command at a time, so it can sit behind a 26–40 s whole-chain Strategy Finder scan | `overlay.LOAD_TIMEOUT_SEC` |
+| Board poll | **3 s**; the board asks `…/board/data?symbol=&ver=` and gets `unchanged` when no view's version moved | `[board] poll_sec`, `webgui/snapshot_routes.py` |
+| Signals and alerts shown | **3** each | `[board] signals_shown`, `alerts_shown` |
+| Revenue years | **5** | `[board] revenue_years` |
+| Price called stale after | **60 s** | `[stale] price_sec` |
+| Dealer levels called stale after | **180 s** | `[stale] levels_sec` |
 
-A symbol the scanner covers costs nothing: every fact is already cached, and where the
-cache and a look-up both hold a fact the cache wins, since the Opportunity Board is a
-minute fresh and a look-up is a snapshot. A look-up is one or two chains on a click,
-not a scheduled fan-out, so it does not need the off-quarter-hour placement the
-scheduled chain bursts do.
+A missing figure is `None` through every layer and prints as *No reading*; it is
+never coerced to zero. A ticker is cleaned by `shared.symbols.clean_symbol`
+before it names a view, and a symbol outside the held set answers *Not covered*
+without reading any per-symbol view.
+
+The Portfolio **Review** button still uses `services/options_svc/dossier.py`
+for its own look-up; the page no longer does.
 
 ## Desk spoken alerts and the arrival glow
 

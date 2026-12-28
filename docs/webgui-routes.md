@@ -352,112 +352,50 @@ this page reading the private feed, so the swap is the only guard.
 
 ## `/symbol`
 
-**Symbol Dossier (NEW 2026-09-17)** — one screen per ticker, pinned beside the Desk
-in the caption-less leading rail block (icon `manage_search`; bare one-crumb
-breadcrumb). Desk answers *what is happening*, Symbol *tell me about X*. Built as an
-**index over the pages that own each fact**, never a replacement: every band ends
-in a link out, and every number comes from the builder its owning page uses.
-`webgui/pages/symbol.py` (widgets + band assembly) over the pure
-`pages/symbol_facts.py`; the wall/flip bar is `pages/structure.py`, shared with the
-Desk. Design + plan: [`2026-09-17-symbol-dossier-{design,plan}.md`](plans/2026-09-17-symbol-dossier-design.md).
+**Symbol Snapshot (2026-12-27; it replaced the Symbol Dossier of 2026-09-17).**
+Pinned beside the Desk in the caption-less leading rail block. Design + plan:
+[`2026-12-27-symbol-snapshot-{design,plan}.md`](plans/2026-12-27-symbol-snapshot-design.md).
 
-**The route takes `?symbol=`** (`symbol_page(symbol=None)`), so a dossier is
-linkable and bookmarkable. ⚠ That parameter is settable by anyone who reaches the
-app, and it names a view, a command and a Redis key — so it passes
-`shared.symbols.clean_symbol` (`[A-Z$][A-Z0-9$.]{0,7}` after upper/strip) first, the
-SAME allow-list the service applies; anything refused renders *"X is not a ticker
-symbol."* and enqueues nothing.
+**Two states of one route.** `symbol.page_state(symbol)` decides:
 
-**Bands**, one question each: **Structure** (put wall → call wall bar with spot and
-flip, flip side + distance, net GEX, pins-or-runs) · **Volatility** (Vol Rank bar,
-IV vs HV with the scorer's *high ≥ 1.2× / low ≤ 0.9× / mid* words, ATM IV + direction,
-1σ expected move for a day and a week) · **Context** (regime word, sector / industry
-+ Bull/Bear quadrant and rank, earnings) · **Today** (signals with age + score trend +
-sparkline, and flow alerts) · **Your position** (all three books — account, ledger,
-captured — with the rescue flag only where the book carries one). No
-Highcharts, the Desk's call.
+- no `?symbol=` → the tile grid (`pages/snapshot_tiles.rows`: held order from
+  `options:matrix`, names from `trade:symbol_tiles`, prices from
+  `market:held_quotes`, the matrix's one-minute price when the quote is absent).
+  Three `watch_view`s at `[board] poll_sec` repaint it, and only when the rows
+  changed;
+- `?symbol=TSLA` → a Back to tiles button, the owner's links row
+  (`symbol.board_links`, empty on the public process) and an `<iframe>` whose
+  source is `symbol.board_src` (`/symbol/board` or `/ticker/board`, through
+  `shell.route_for`);
+- a string `clean_symbol` refuses → a Not covered notice over the grid. It
+  never reaches an address.
 
-**Reads** 10 shared views (`options:matrix`, `:scan_funnel`, `:scan_day` via
-`read_gated`, `:gex_status`, `:flow_alerts`, the three books, `sentiment:regime`,
-`:bullbear`) + its own `options:dossier:<SYMBOL>` on ONE batched 2 s
-`read_versions`; `REGION_VIEWS` repaints only the bands whose views moved. The first
-read runs off the event loop (measured 37.6 ms against a 3.98 MB day union).
+**The board is a document of its own**, not NiceGUI elements:
+`webgui/snapshot_routes.register(app, base=, public=)` adds two plain GET
+routes on each origin.
 
-**Coverage is per FACT, not per symbol** (`symbol_coverage`): **scanned** (a matrix
-row + a funnel account — everything cached), **collected** (a matrix row only —
-`$VIX`, the sector ETFs — structure cached, Vol Rank / IV vs HV / earnings fetched),
-**unknown** (nothing cached). A funnel account with no matrix row is a cold matrix
-and reads unknown.
+| Route | Serves |
+|---|---|
+| `{base}/board?symbol=` | `pages/snapshot_doc.document`: the static 16:9 page (the owner's reference layout), its fonts and two images from `/static/snapshot/`, one inline poller |
+| `{base}/board/data?symbol=&ver=` | `snapshot_routes.payload`: the figures (`snapshot_facts.board`), the four SVGs (`snapshot_svg`) and the escaped HTML lists (`snapshot_doc.fragments`), or `{"unchanged": true}` when no view's version moved. `Cache-Control: no-store` |
 
-**The fetch rule — the one that costs money.** An on-demand `dossier` command on
-`cmd:options` (4–5 Schwab calls) is enqueued ONLY on navigation or an explicit
-Refresh, for a symbol that is not scanned, with a live options feed
-(`should_enqueue`); **the poll timer can never reach the enqueue**, pinned at
-source level. Navigation reuses a cached dossier inside its **15-min TTL** unless it
-recorded `fetch_failed`. The service adds a **60-s dedup**: a dossier written under
-a minute ago (and not `fetch_failed`) is not re-fetched, and the page answers that
-Refresh as already current. **Cache wins** (`merge_facts`): the fetch only fills
-gaps, since a one-minute matrix row beats a point-in-time snapshot; the per-fact
-`source` map is what lets the page say "fetched HH:MM" only beside facts that were.
+**Rules that hold it together.**
 
-**Find trades** (header, beside Refresh) hands the symbol to the Strategy Finder
-through the existing one-shot `handoff.send_to_swing` stash — the Trade Plan's path
-— and the Finder seeds its input and runs `swing_scan` at once. `finder_allowed`
-draws it only once the name has a **real quote** (scanned, collected, or a dossier
-with `error is None` and a finite spot): hidden while a look-up is pending and for
-`no_quote` / `fetch_failed`, re-checked at click time, and gated on
-`shell.can_navigate`. ⚠ Unlike the Dealer Positioning link it starts nothing
-recurring — a Finder scan is one-shot, and a chain listing more than 30 expirations
-asks before it fetches — so the gate is about not sending anyone to a scan that
-cannot work, not about cost.
-
-**Header chip**: `SCANNED HH:MM` (the funnel's scan time, so post-close Vol Rank
-reads its age) · `COLLECTED` / `COLLECTED · FETCHED HH:MM` · `FETCHED HH:MM` ·
-`FETCHING` · **`QUEUED`** (the 30 s `LOAD_TIMEOUT_SEC` backstop fired with no answer —
-`cmd:options` has one consumer, so a look-up can sit behind a 26–40 s whole-chain
-Finder scan; the page says it will appear when the service answers and does NOT
-invite Refresh, which would queue a second paid fetch) · `NOT FOUND` (`no_quote` —
-"check the symbol") · `FETCH FAILED` (an outage — never "check the symbol") ·
-`NO DATA`.
-
-**Walls are gated on where they came from.** A CACHED wall needs a live collector
-(`gex_freshness` → live / stopped / unknown, the Desk's rule, each worded apart); a
-FETCHED wall is shown with *walls fetched HH:MM*, because the collector never drew
-it. Both are withheld when net GEX reads exactly `0.0` — the after-hours all-zero
-grid, whose walls are an argmax tie-break — and the service refuses to publish walls
-for such a grid too (`dossier.zero_grid_walls_ok`, mirroring
-`structure.walls_trustworthy`). The bar needs BOTH walls, so a mixed-source or
-half-withheld pair draws no bar.
-
-**→ Dealer Positioning is drawn only for a scanned or collected symbol**
-(`gamma_link_allowed`). The Gamma page points the shared sticky
-`cache:options:gamma` slot at whatever it is handed and the service refreshes it
-every GEX tick; for an uncollected symbol that is a fresh chain fetch a minute, all
-session.
-
-**Empty states say different things**: a cold feed prints `copy.WAITING_OPTIONS` /
-`WAITING_SENTIMENT`; a quiet name prints its own line (*No signals for MU today.*,
-*No open position in MU.*); a previous session's day union prints the scanner's
-`day_note`, never live rows. Earnings keeps three values — `not_listed` reads *not
-covered by the calendar*, never *none scheduled*.
-
-**Private only**: it enqueues, which the public process refuses, so it is NOT in
-`live_screens.SCREENS`. Links in: the Opportunity Board's symbol cell.
-
-**In the news (2026-09-26).** A band between *Flow alerts* and *Your position*: the
-`SYMBOL_LIMIT` (8) newest items of `cache:news:feed` + `cache:news:sec` **tagged** with this ticker
-(`symbol.news_band` over `news_view.for_symbol`; untitled items are dropped BEFORE the
-cap, or they would use up the band's rows). Each row: time (CT) · source · the headline,
-linking to the article in a new tab under the same http(s)-only rule as the Desk. Three
-lines, worded apart: the feed never published (`copy.WAITING_NEWS`), the symbol does not
-clean (`NEWS_NO_SYMBOL`), and *No headlines for MU in the feed.* The band's link goes to
-`/news` — not pre-filtered. ⚠ An empty band is not "no news": tagging is explicit-only
-(a cashtag or a bracketed ticker in the text, EDGAR's own filer, or a Yahoo per-ticker
-fetch) and, for headlines, limited to the ticker set (an EDGAR filing carries its filer's
-ticker either way), so a story that only names the company is never
-here. `news:feed` and `news:sec` join the page's one batched `read_versions` and are
-merged newest first (the band is cold only when BOTH are); the page is private, so it
-has no public-key swap.
+- It sends no command and makes no Schwab call on either origin, and reads no
+  paper book. `tests/test_snapshot_tiles.py` pins that at source level.
+- The held set is ONE rule, `shared.symbol_snapshot_config.held_from_matrix`.
+  A ticker outside it answers `not_covered` after reading only the matrix.
+- A missing figure is `None` to the last step and prints `No reading`.
+- The board's greens and reds are the theme's pair and shades mixed from it
+  (`snapshot_svg.shade`); it names no second pair.
+- The pure band builders left in `pages/symbol.py` (`structure_band`,
+  `volatility_band`, `context_band`, `signal_band`, `flow_band`,
+  `earnings_line`, `gex_freshness`) are what `snapshot_facts` builds from, so a
+  wall or a regime word reads the same as on the page that owns it.
+- Flow alerts pass `flow._shown`, so an alert the service marks not public is
+  absent on the website.
+- The bull and bear cards are built empty (`No case yet`); the daily written
+  case is a later plan.
 
 ## Trade detail panel — Expected Move on captured signals (2026-08-25)
 
@@ -689,13 +627,13 @@ line. Design: [`2026-09-17-signal-persistence-design.md`](plans/2026-09-17-signa
 
 Opportunity Board (**NEW 2026-07-20** — a **main-menu (left-rail) item directly under the Options group** (`main.OPTIONS_RAIL`, standalone page, NOT an Options tab-strip entry): at-a-glance **sortable grid of every watchlist stock** (~45 symbols = `collection_symbols()` minus `$VIX`), one row/symbol — Ticker/Spot/Day %/**Intraday trend**/**Call+Put flow acceleration**/P/C ratio/Net premium $M/**GEX regime**/# Signals/# Flow alerts/**Buy-Neutral-Sell** flow composite/**Hotness** (default sort, hottest first). Pure Tier-1 reader of **`cache:options:matrix`** (`webgui/pages/options/matrix.py`, version-polls ~2 s, in-place sortable `ui.table`, Tailwind-first colored cells) published by a new `options_svc` aggregator — pure `services/options_svc/matrix.py` (trend/accel/composite/hotness) + `compute.build_matrix` over `gex_history.db` (`load_flow_series` + cheap `latest_flip`) + per-symbol counts from `scan_day` (signals) + the **uncapped** `flow_alert_cooldowns` seen-map (flow alerts — not the capped `flow_alerts` rolling list, `_FLOW_ALERTS_MAX`=300 since 2026-08-09); built on the 1-min GEX branch + a ~30 s live spot/day% overlay on the header tick. Counts gate on `session_date`. See the 2026-07-20 "Last updated" entry)
 
-**The symbol cell opens its `/symbol` dossier (2026-09-18).** A dotted-underline link
+**The symbol cell opens its `/symbol` board (2026-09-18).** A dotted-underline link
 (`matrix.dossier_route`, the symbol through `shared.symbols.clean_symbol` first; a
 refused symbol stays plain text), emitted from the table slot and navigated with
 `shell.navigate_to`. ⚠ The board is also published as the public `/opportunity`
 screen, where `/symbol` does not exist — so the link slot is used only where
 `shell.can_navigate("/symbol")` is true, and `matrix.py` names the route as a string
-rather than importing `pages.symbol`, which would pull the dossier into the public
+rather than importing `pages.symbol`, which would pull that page into the public
 process's import closure.
 
 ## `/options/flow`
@@ -2360,7 +2298,7 @@ in [`plans/2026-09-07-public-live-screens-design.md`](plans/2026-09-07-public-li
 | `/calculator` | `options.calculator.render(public=True)` → `options.calc_live` (`/options/calculator`) | ⚠ **writes**: Load, an extra expiration and Rate my trade go on `cmd:tools_public`; every price edit and the implied-volatility estimate on `cmd:tools_public_math`. While the quotes switch is off: no chain grid, no price source, no delta, and the checklist's cost-to-trade line greys out. Open in Simulator hands the position over through tab storage. Draws the Strategy Tools tab strip (`strategy_strip`) |
 | `/simulator` | `options.simulator.render(public=True)` → `options.sim_live` (`/options/simulator`) | ⚠ **writes**: a snapshot load goes on `cmd:tools_public`; each what-if sweep on `cmd:tools_public_math`. Price & Time only, without the Delta and Theta tiles; seeds from the Calculator's hand-off. Snapshots live in their own store, never the owner's. Draws the Strategy Tools tab strip |
 | `/expected-move` | `options.expected_move.render(public=True)` → `options.em_live` (`/options/expected-move`) | ⚠ **writes**, all on `cmd:tools_public` (the Calculator's stream, no new ACL selector): the chain (`chain`), one more expiration (`expiry`), and the cone (`em`: symbol, expiration, look-back - no legs, so the strike line is drawn page-side and costs nothing). The worker (`tools_public._tools_em`) sizes the cone off the HELD public chain cut to that one expiration (so `atm_iv_from_chain` cannot fall back to another expiry's vol) and spends ONE Schwab call, the price history; no forming bar, the cone anchors at today midnight CT once the session is open (`em_anchor_ms`). `load_first` (a restart forgot the held chain) is answered by one automatic chain reload, then the cone is asked again. Shares the Calculator's hourly `TOOLS` counter; reads the Calculator's tab hand-off, writes none. Draws the Strategy Tools tab strip |
-| `/ticker` | `symbol.render(symbol=…)` (`/symbol`) | **writes nothing**; the one published route with a query parameter (`?symbol=`, through `clean_symbol`). No look-up, no dossier read, no paper book; news at `news:feed_public` / `news:sec_public` (`symbol.bus_key`). No Refresh, Find trades, Expected Move link or Your position band. A ticker neither scanned nor collected reads NOT COVERED (NO DATA on a cold feed). |
+| `/ticker` | `symbol.render(symbol=…)` (`/symbol`), plus `/ticker/board` and `/ticker/board/data` from `snapshot_routes` | **writes nothing**; the one published screen with a query parameter (`?symbol=`, through `clean_symbol`). Tiles of the held symbols and one symbol's board. No look-up, no paper book, no links row. A ticker the app does not hold reads Not covered. |
 | `/opening-scalp` | `options.scalp.render()` (`/options/scalp`) | **writes nothing**: no Refresh. The Context fold is "Context: the report", with no headlines or flow rows. |
 | `/rank-board` | `trade_board.render()` (`/trade/board`) | **writes nothing**: no Rebuild, no command bar (Symbol box, Deep Dive, AI Query). Symbols are plain text, as in the app. The group's one published page, so no tab strip. |
 | `/income` | `options.income.render()` (`/options/income`) | **writes nothing**: no Actions column or open-in-account button (`income_columns(actions=False)`); `options:income_open` is never read. |

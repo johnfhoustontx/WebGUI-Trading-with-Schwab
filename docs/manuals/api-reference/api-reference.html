@@ -174,9 +174,9 @@ and cache keys that feed it. Rows follow the rail; a screen's name is the one in
 <td><code>cache:market:dashboard</code>, <code>:summary</code>, <code>:read</code> (the Desk's Market read), <code>:volume</code> (traded volume, for the Market read and the reports), <code>:holdings</code> (each fund tile's top holdings, quoted, for the hover card), <code>:new_highs</code> and <code>:new_highs_detail</code> (the new highs / new lows bar and the lists behind its counts)</td>
 </tr>
 <tr>
-<td><strong>Symbol</strong></td>
-<td><code>options_svc</code> (+ <code>sentiment_svc</code> for context)</td>
-<td><code>cache:options:matrix</code>, <code>:scan_funnel</code>, <code>:scan_day</code>, <code>:gex_status</code>, <code>:flow_alerts</code>, the four paper books, <code>cache:sentiment:regime</code>, <code>:bullbear</code>, <code>cache:news:feed</code>, <code>:sec</code>; <code>cache:options:dossier:&lt;SYMBOL&gt;</code> via the <code>dossier</code> command</td>
+<td><strong>Symbol</strong> (the Symbol Snapshot)</td>
+<td><code>options_svc</code>, <code>trade_svc</code>, <code>market_svc</code> (+ <code>sentiment_svc</code> for context)</td>
+<td><code>cache:options:matrix</code>, <code>:scan_funnel</code>, <code>:scan_day</code>, <code>:gex_status</code>, <code>:flow_alerts</code>, <code>cache:sentiment:regime</code>, <code>:bullbear</code>, <code>cache:market:held_quotes</code>, <code>cache:trade:symbol_tiles</code>, <code>cache:trade:symbol_profile:&lt;SYMBOL&gt;</code>. It sends no command and reads no paper book</td>
 </tr>
 <tr>
 <td><strong>Dealer Positioning</strong></td>
@@ -2053,7 +2053,7 @@ z
 </tr>
 <tr>
 <td><code>dossier</code></td>
-<td><code>{symbol}</code> — cleaned by <code>shared.symbols.clean_symbol</code> (upper-cased, <code>[A-Z$][A-Z0-9$.]{0,7}</code>); anything it refuses is logged and writes nothing, because the symbol becomes part of the key name. Replay-guarded (a command older than 180 s is dropped). <strong>Deduplicated</strong> (<code>DOSSIER_DEDUP_SEC</code> = 60): if that symbol's dossier was written less than 60 s ago — measured on the envelope's own <code>ts</code>, the write time — the command is dropped and nothing is fetched or re-published. A recent success or <code>no_quote</code> blocks the fetch; a recent <code>fetch_failed</code> does <strong>not</strong> (a retry costs at most one quote call). An unreadable envelope counts as no recent dossier. Otherwise one fetch of <strong>4 Schwab calls, 5 at most</strong> (quote · GEX chain today..+7 d · 1-year daily price history · IV chain +20..+45 d · the IV analysis' own today..+60 d fallback when that window is empty); a <code>no_quote</code> or <code>fetch_failed</code> answer spends one</td>
+<td>(No page sends it since 2026-12-27, when the Symbol Snapshot replaced the Symbol Dossier; the handler remains.) <code>{symbol}</code> — cleaned by <code>shared.symbols.clean_symbol</code> (upper-cased, <code>[A-Z$][A-Z0-9$.]{0,7}</code>); anything it refuses is logged and writes nothing, because the symbol becomes part of the key name. Replay-guarded (a command older than 180 s is dropped). <strong>Deduplicated</strong> (<code>DOSSIER_DEDUP_SEC</code> = 60): if that symbol's dossier was written less than 60 s ago — measured on the envelope's own <code>ts</code>, the write time — the command is dropped and nothing is fetched or re-published. A recent success or <code>no_quote</code> blocks the fetch; a recent <code>fetch_failed</code> does <strong>not</strong> (a retry costs at most one quote call). An unreadable envelope counts as no recent dossier. Otherwise one fetch of <strong>4 Schwab calls, 5 at most</strong> (quote · GEX chain today..+7 d · 1-year daily price history · IV chain +20..+45 d · the IV analysis' own today..+60 d fallback when that window is empty); a <code>no_quote</code> or <code>fetch_failed</code> answer spends one</td>
 <td><strong><code>cache:options:dossier:&lt;SYMBOL&gt;</code></strong>, <strong>TTL 900 s</strong>, per symbol so two tabs never share a slot — <code>{symbol, error, fetched_at, spot, day_pct, flip, put_wall, call_wall, net_gex, iv_rank, current_iv, hv_current, earnings_status, earnings_date}</code>. Every key is always present; an absent reading is <code>null</code>, never 0. <code>fetched_at</code> is naive Central ISO. <code>current_iv</code> / <code>hv_current</code> are <strong>percents</strong> (48.5 = 48.5%); <code>iv_rank</code> is the scan's Vol Rank; <code>day_pct</code> is always <code>null</code> (no day-change parser is shared for a raw quote). <code>earnings_status</code> is three-valued: <code>upcoming</code> · <code>none_scheduled</code> · <code>not_listed</code> (the calendar has no data — not "no report"). Walls are assigned by side of spot, and both are <code>null</code> when <code>net_gex</code> is exactly <code>0.0</code> (the after-hours all-zero grid, whose walls would be an argmax tie-break); <code>flip</code> is kept either way. <code>error</code> is <code>null</code> on success, <code>"no_quote"</code> when Schwab <strong>answered</strong> and quoted nothing usable for the symbol (a typo — the other legs are skipped), or <code>"fetch_failed"</code> when the quote request itself failed (non-200 or raised: proxy down, timeout, token) — the ticker may be fine. One of the three later legs failing blanks only its own keys and records a degrade (<code>options.dossier_gex</code> · <code>_vol</code> · <code>_earnings</code>)</td>
 </tr>
 <tr>
@@ -2177,7 +2177,7 @@ columns. Every multi-row reader in <code>signal_db</code> leaves them out unless
 <code>tracked=True</code>, which returns only them. A query of your own over <code>signals</code> must
 add <code>shared.structures.not_tracked_sql(prefix)</code> unless it means to read them.</p>
 <p><strong><code>cache:options:scan_day</code></strong> — the day union the Option Signals screen and the Symbol
-Dossier render: <code>{date, scan_seq, signals_0dte[], signals_swing[],
+Snapshot's board read: <code>{date, scan_seq, signals_0dte[], signals_swing[],
 signals_directional[], structures_0dte[], structures_swing[], setups, truncated?}</code>. <code>date</code> is the <strong>Central</strong> trading date —
 check it before trusting any row's <code>live</code>, because a failed first merge of a new day
 leaves yesterday's envelope in place. <code>scan_seq</code> is this scan's 1-based number within
@@ -4222,7 +4222,10 @@ cache:options:income                                        (IncomeScan; the Inc
 cache:options:income_open                                   (TTL 600 s; the Income Window's Open answer)
 cache:options:tracked                                       (the scanner's tracked structures: measured, never traded)
 cache:options:calibration                                   (realized-outcome calibration by bucket; nightly + calibration_refresh; read by the detail panels' checklist)
-cache:options:dossier:&lt;SYMBOL&gt;                                   (TTL 900 s; the Symbol Dossier's look-up)
+cache:options:dossier:&lt;SYMBOL&gt;                                   (TTL 900 s; the `dossier` command's look-up; no page reads it since 2026-12-27)
+cache:market:held_quotes                                    ({quotes: {SYMBOL: {last, change, change_pct}}}; the held symbols, on the Macro Board's quote poll; Symbol Snapshot)
+cache:trade:symbol_tiles                                    ({symbols: [{symbol, name, kind, sector, industry}]}; once a trading day; the Symbol page's tiles)
+cache:trade:symbol_profile:&lt;SYMBOL&gt;                         ({symbol, profile, profile_day, financials, financials_day, performance}; once a trading day, from symbol_profile.db)
 cache:options:matrix                                        (MatrixSnapshot; Opportunity Board; each 1-min GEX tick, spots overlaid by the periodic tick)
 cache:options:flow_alerts      events:options:flow_alerts   (Flow Alerts, today only)
 cache:options:flow_alert_cooldowns  (uncapped seen-map behind the per-symbol counts)

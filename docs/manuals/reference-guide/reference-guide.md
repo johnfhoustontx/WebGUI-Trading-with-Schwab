@@ -708,129 +708,67 @@ are ticking, the gateway and `market_svc` are both healthy.
 ## Symbol
 
 *Menu: pinned at the top of the rail, under the Desk · Route `/symbol`, or
-`/symbol?symbol=MU` to open one name directly*
+`/symbol?symbol=TSLA` to open one board directly*
 
 ### What it is
 
-One screen per ticker. Type a symbol and it answers what would otherwise take about
-eight pages: where price sits against the dealer structure, what the options market
-is charging for volatility, what the wider market and the name's sector are doing,
-what the scanner and the flow detectors found in it today, and whether you hold
-anything in it.
+A tile for every symbol the app holds and, behind each tile, a one-screen board
+about that symbol: the company's figures beside the live options read. It
+replaced the Symbol Dossier on 2026-12-27.
 
-It is built as an **index over the pages that own each fact**, never as a replacement
-for them. Every band ends in a link to the page that goes deeper, and every number is
-produced by the same function that produces it there — so the dossier cannot quietly
-disagree with the page it links to.
+The Desk answers *what is happening across the market*. This page answers *tell
+me about this one name*, in a form you can take in at a glance or put on a
+screen.
 
 ### When to open it
 
-When a name comes up — in a flow alert, on the Opportunity Board, in the news — and
-you want the whole picture before deciding whether it deserves a closer look. It is
-also the quickest way to check "do I already hold something in this?" before opening
-a new trade, because the position band searches all three books at once.
+- Before trading a name, to see its dealer levels, its volatility and today's
+  signals and flow against the size and health of the company.
+- To check quickly whether a move is near a wall or the flip.
+- To show one symbol's picture to someone else: the board is one 16:9 screen.
 
-### The bands
+### How to read it
 
-| Band | Question it answers | Goes deeper at |
-|---|---|---|
-| **Structure** | Where is price between the put wall and the call wall, and which side of the gamma flip? | [Dealer Positioning](#dealer-positioning), already set to the symbol — offered only for a name the app already collects (see the caveats) |
-| **Volatility** | Is option premium rich or cheap for this name right now, and how far is it expected to move? | [Expected Move](#expected-move) |
-| **Context** | What is the market doing, where does this name sit in its sector, and when does it report? | [Bull / Bear Map](#bull-bear-map) |
-| **Today — Signals** | Did the scanner find a trade here today, how long has it been live, and is its score improving? | [Option Signals](#option-signals) |
-| **Today — Flow alerts** | Did anything unusual trade in this name today? | [Flow Alerts](#flow-alerts) |
-| **In the news** | Has anything been published about this name? The eight newest items tagged with it | [Market News](#market-news) |
-| **Your position** | What do I already have on in this name, and is any of it in trouble? | [Paper Ledger](#paper-ledger) · [Rescue](#rescue) |
+**The tiles** show the ticker, the name, the last price, today's change and the
+sector, and update every few seconds. Click one to open its board; **Back to
+tiles** returns.
 
-**Structure.** The bar runs from the put wall at the left end to the call wall at the
-right, with spot as a ring and the gamma flip as a thin amber tick. Under it: which
-side of the flip price sits on and how far, net gamma, and the pins-or-runs word.
-Above the flip, dealer hedging tends to damp moves; below it, hedging tends to
-amplify them.
+**The board**, top to bottom:
 
-**Volatility.** **Vol Rank** is the app's variance-risk-premium reading — where today's
-at-the-money implied volatility sits against a year of *realised* volatility — and it
-is the same number the Option Signals screen shows. **IV vs HV** divides implied volatility by
-30-day realised volatility and names the result with the scorer's own words: *high* at
-1.2× or more, *low* at 0.9× or less, otherwise *mid*. The **expected move** is one
-standard deviation over one and seven calendar days.
+- **Top line.** Name, sector and industry, price and change, the 52-week range
+  with a marker for today's price, and five headline figures.
+- **Stage.** One price axis carrying the **put wall** (where dealer positioning
+  tends to support price), the **gamma flip** (above it dealer hedging tends to
+  damp moves, below it to amplify them), the last price and the **call wall**
+  (where it tends to cap price). Over the axis, bars show the expected move for
+  a day and a week (the one-standard-deviation range implied by option prices)
+  and today's best signals, each drawn across its own strikes.
+- **Revenue or performance.** A stock shows five years of revenue and its
+  profit, cash flow, margins, cash and debt. A fund or an index has no such figures and
+  shows its return over one, three, six and twelve months.
+- **Volatility.** Vol Rank on a gauge, with implied and historical volatility
+  as bars and the ratio between them. The one-year IV rank reads *No reading*
+  for now.
+- **Flow.** Today's call and put alert counts and the newest alerts.
+- **Bull case and Bear case.** Two cards reserved for a written case made once
+  a day; they read *No case yet* until that is switched on.
 
-**Context.** The market regime word is the one the Desk and the Sentiment page print.
-The sector, industry, quadrant and rank come from the nightly Bull / Bear map; a name
-the map does not rank says so rather than inventing a quadrant.
+### Things to know
 
-**Earnings.** Three different answers, worded three different ways:
-
-| Reads | Means |
-|---|---|
-| **Earnings Oct 23 · in 35 days** | A report is on the calendar. |
-| **Earnings: none scheduled** | The calendar covers this name and has nothing on it. |
-| **Earnings: not covered by the calendar** | The calendar has no data for this name. A report could still be coming. |
-
-**Signals.** Each row is a Option Signals signal for this name, with the time its
-setup was first seen and how many scans it has survived (*09:15 · 3x*), its score
-trend (*▲ +4.0* rising, *▼ −3.5* fading, *▬ +1.0* steady within two points, or *new*
-while there are fewer than four readings — an hour of scans — to name a direction), and a small line of the setup's best score across the day. Above the
-rows sits one line per setup — *Live since 09:15 · 1 gap* — because a setup can
-outlive any single row: the exact strikes change from scan to scan while the idea
-stays live. A dimmed row has dropped out of the latest scan; it keeps its age.
-
-**In the news.** A story appears here only when it is **tagged** with this ticker —
-the same explicit-only rule as Market News — so an empty band means nothing named
-the ticker, not that nothing happened. Headlines open the article in a new tab.
-
-### Where the data comes from
-
-| | |
-|---|---|
-| Views | `options:matrix`, `options:scan_funnel`, `options:scan_day`, `options:gex_status` (whether the walls are current), `options:flow_alerts`, the three books (paper account, paper ledger, captured signals), `sentiment:regime`, `sentiment:bullbear`, `news:feed`, `news:sec` — one batched poll every 2 s |
-| On-demand | `cmd:options` → `dossier` → `cache:options:dossier:<SYMBOL>`, kept 15 minutes |
-| Cost | Nothing for a scanned symbol. **4–5 Schwab calls** per on-demand look-up |
-
-**Coverage is a property of each fact, not of the symbol.** The chip beside the price
-names which case you are in:
-
-| Chip | Meaning |
-|---|---|
-| **SCANNED 09:30** | The app scans this name all day. Every band is filled from what it already has; nothing is fetched, not even on Refresh. The time is the last scan's, so after the close the Vol Rank and IV vs HV readings carry their age. |
-| **COLLECTED** | The app tracks the dealer structure (the `VIX` and sector-ETF kind) but does not scan it, so Vol Rank, IV vs HV and earnings are looked up. |
-| **FETCHED 14:32** | The app did not know the name, so it looked everything up at that time. |
-| **NOT FOUND** | Schwab answered and has no quote for the ticker. |
-| **FETCH FAILED** | Schwab could not be reached. The ticker may be fine. |
-| **QUEUED** | The look-up has not answered in 30 seconds — the options service handles one request at a time and may be busy (a whole-chain Strategy Finder scan takes 30–40 s). It is still in line and fills in when it answers; Refresh would only queue a second one. |
-
-Where the app already has a fact, **its own reading wins** over a look-up: the
-Opportunity Board refreshes every minute, a look-up is a snapshot.
-
-### Caveats and gotchas
-
-- **A look-up happens only when you open a name or press Refresh — never on a
-  timer.** Each one spends 4–5 calls from the same Schwab allowance the one-minute
-  dealer collection depends on. A second visit within 15 minutes reuses the previous
-  look-up. A Refresh within a minute of the last look-up fetches nothing either —
-  the service keeps what it wrote moments ago and the page says the reading is
-  already current — unless that look-up failed, which is always retried.
-- **Refresh on a scanned symbol fetches nothing.** It re-reads what the app has,
-  which is already fresher than a look-up would be.
-- **Find trades hands off; it does not scan here.** It opens the Strategy Finder on
-  the symbol and that page runs its own scan immediately, at the Finder's own cost
-  (a whole-chain scan; a chain with more than 30 expirations asks which to load
-  first). It is offered only once the name has a real quote, so a typo or an outage
-  never sends you to a scan that cannot work. Unlike the Dealer Positioning link,
-  it starts nothing recurring.
-- **Walls the app collected disappear once the collector stops rather than going
-  to zero**, by the same rule as on the Desk: the band says the walls are withheld,
-  because the last walls drawn are not a current read. Walls the look-up read itself
-  are shown with their time (*walls fetched 14:32*), since the collector never drew
-  them. Either kind is withheld when net gamma reads exactly zero — the empty
-  after-hours grid, whose "walls" are arbitrary — and the band says so.
-- **The link to Dealer Positioning appears only for a name the app already
-  collects.** Dealer Positioning keeps refreshing whatever symbol it is showing every
-  minute; for a name outside the collection each refresh would be a fresh Schwab
-  chain fetch, all session, so the dossier does not offer to start that.
-- **The public live site has a read-only copy** at `/ticker`. It looks nothing up,
-  so a ticker the app neither scans nor collects reads *NOT COVERED* there, and it
-  has no Refresh, Find trades, Expected Move link or *Your position* band.
+- **The page covers only the symbols the app holds** (the Opportunity Board's
+  symbols, less `VIX`). It never looks a ticker up, so it costs no Schwab call.
+  Any other ticker reads **Not covered**.
+- **No reading is not zero.** A slot the app has no figure for says *No
+  reading*.
+- **Company figures are a day old at most by design.** They are refreshed once
+  a day into the app's own database; revenue and the other reported figures
+  come from the company's SEC filings and change only when it reports.
+- **Vol Rank is not a true IV rank.** It places today's implied volatility
+  inside the past year of *realised* movement.
+- **The walls are withheld, never shown stale.** When the dealer collector has
+  stopped, the stage says so.
+- **The public live site has the same page** at `/ticker`, without the row of
+  links to the app's other pages. Neither shows your positions.
 - **Nothing on this page can place, change, or close a trade.**
 
 ### Related pages

@@ -174,13 +174,13 @@ the app's own modules** at `/ticker`, `/opening-scalp` and `/rank-board` (none
 equal to its private route, so none shadows one in the auth sweep). Each command
 site opens with `if not _may_enqueue: return` and its control is never built.
 - **Symbol** is the ONE published page that takes a query parameter
-  (`Screen.symbol_param`: `?symbol=`, allow-listed by `clean_symbol`). It looks
-  nothing up and reads no dossier (a dossier exists only for a ticker the owner
-  looked up) and no paper book; the news feed is read at its public pair
-  (`symbol.bus_key`), flow through `flow._shown`. A ticker the app neither scans
-  nor collects reads NOT COVERED. Find trades and Expected Move are not drawn:
-  their hand-offs go through `pages/options/handoff.py`'s module-level stash,
-  which every visitor of the process would share.
+  (`Screen.symbol_param`: `?symbol=`, allow-listed by `clean_symbol`), and the
+  one with routes of its own beside it: `/ticker/board` and
+  `/ticker/board/data` (`snapshot_routes.register(..., public=True)`), plain
+  GETs that take the same parameter and clean it again. It looks nothing up,
+  sends no command and reads no paper book or news feed; flow alerts pass
+  `flow._shown`. A ticker the app does not hold reads Not covered. The owner's
+  row of links under the board is not built here.
 - **Opening Scalp** draws no Refresh, and its context fold lists neither
   headlines (the private feed) nor flow alerts (the context's rows carry no
   HIRO flag); the report link stays.

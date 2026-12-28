@@ -158,23 +158,17 @@ App `/market` (Macro Board) · Website `/macro` · same page (`pages/market.py`)
 ### Symbol
 
 App `/symbol` · Website `/ticker` · same page module (`pages/symbol.py`). The
-ticker rides in the address (`?symbol=MU`) on both.
+ticker rides in the address (`?symbol=TSLA`) on both; without it both show the
+tiles.
 
-- **Look-ups.** App: opening or refreshing a ticker the app does not already
-  cover asks `options_svc` for a dossier (Schwab calls). Website: nothing is
-  looked up. A ticker the app scans or collects shows what the app already
-  publishes; any other reads **NOT COVERED** ("isn't one of the symbols this
-  site follows"), and **NO DATA** while the options feed is cold.
-- **What it reads.** Website: no dossier (each one is a ticker the owner looked
-  up), no paper book and the news feed's public pair (`news:feed_public`,
-  `news:sec_public`). App: all of them.
-- **Controls.** Website: no Refresh, no Find trades and no Expected Move link
-  (both hand-offs go through a stash every visitor would share), and no **Your
-  position** band. The Dealer Positioning link stays (its hand-off is per
-  browser tab).
-- **The same on both:** the Ticker box, the Structure, Volatility, Context,
-  Today's signals, Flow alerts and In the news bands, and their links to pages
-  this origin serves.
+- **Look-ups.** Neither looks a ticker up. Both cover the symbols the app
+  holds; any other reads **Not covered**.
+- **Controls.** App: beside **Back to tiles**, links to Dealer Positioning (on
+  this symbol), Option Signals, Flow Alerts and Headlines. Website: Back to
+  tiles only.
+- **Flow.** Website: an alert the service marks not public is left out.
+- **The same on both:** the tiles, the board and every figure on it. Neither
+  shows positions.
 
 ### Opportunity Board
 

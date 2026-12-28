@@ -288,7 +288,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 </li>
 <li><a href="#constants-appendix">Constants Appendix</a><ul>
 <li><a href="#service-cadences">Service cadences</a></li>
-<li><a href="#symbol-dossier-look-up">Symbol Dossier look-up</a></li>
+<li><a href="#symbol-snapshot">Symbol Snapshot</a></li>
 <li><a href="#desk-spoken-alerts-and-the-arrival-glow">Desk spoken alerts and the arrival glow</a></li>
 <li><a href="#commissions">Commissions</a></li>
 </ul>
@@ -8558,7 +8558,7 @@ one.</p>
 <p><strong>What is kept away from idea rows.</strong> The Ledger's risk caps and equity
 (<code>ledger_book_state</code>), the hourly manage pass, the user-Ledger expiry pass
 (<code>expire_ledger_trades</code>), the chain reprice, the <em>expiring today</em> action item, the
-<code>/symbol</code> dossier's held positions (<code>symbol_facts.position_rows</code>), and <code>/eod</code>'s <em>Paper
+held-position rows (<code>symbol_facts.position_rows</code>), and <code>/eod</code>'s <em>Paper
 Trades</em> table and <em>Paper trades</em> tile all skip them; the idea cycle is the only writer.
 Rescue and Analyze still read them.</p>
 <h2 id="the-weekly-review">The weekly review</h2>
@@ -9792,9 +9792,59 @@ tasks fixed it. A 2-minute figure also silently corrupted the flow-alert spike
 detector, which compares volume increments and reads a 2-minute delta as roughly
 twice baseline.</p>
 </blockquote>
-<h2 id="symbol-dossier-look-up">Symbol Dossier look-up</h2>
-<p>The one paid path on <code>/symbol</code>: the <code>dossier</code> command on <code>cmd:options</code>
-(<code>services/options_svc/dossier.py</code>), written to <code>cache:options:dossier:&lt;SYMBOL&gt;</code>.</p>
+<h2 id="symbol-snapshot">Symbol Snapshot</h2>
+<p><code>/symbol</code> (and <code>/ticker</code> on the website) makes <strong>no Schwab call and sends no
+command</strong>. Everything on a board is read from a cache view some service already
+publishes, or from the profile store below.</p>
+<p><strong>The held set.</strong> One rule, <code>shared/symbol_snapshot_config.held_from_matrix</code>:
+the symbols in <code>cache:options:matrix</code>, in its order, less
+<code>config/symbol_snapshot.toml [scope] exclude</code> (ships <code>["$VIX"]</code>). The page, the
+quote poll and the daily refresh all use it.</p>
+<table>
+<thead>
+<tr>
+<th>What</th>
+<th>Source</th>
+<th>Cadence</th>
+<th>Where</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Tile and board price, day change</td>
+<td><code>cache:market:held_quotes</code>: the held symbols ride the Macro Board's ONE quote request</td>
+<td>the Macro Board's quote poll</td>
+<td><code>services/market_svc/held_quotes.py</code></td>
+</tr>
+<tr>
+<td>Profile: name, sector, industry, market cap, P/E, EPS, beta, 52-week range, short interest</td>
+<td>Schwab fundamentals and the listed-stocks file, stored in <code>services/trade_svc/data/symbol_profile.db</code></td>
+<td>once per trading day at <strong>06:50 CT</strong> (<code>[refresh] at</code>)</td>
+<td><code>services/trade_svc/symbol_profile.py</code></td>
+</tr>
+<tr>
+<td>Financials: revenue, net income, free cash flow, cash, debt by year; last EPS against its estimate</td>
+<td>SEC EDGAR company facts, same store</td>
+<td>when the stored copy is <strong>7 days</strong> old (<code>[refresh] financials_after_days</code>)</td>
+<td><code>services/trade_svc/edgar_financials.py</code></td>
+</tr>
+<tr>
+<td>Performance over 21 / 63 / 126 / 252 sessions</td>
+<td>daily closes, same store</td>
+<td>once a day (<code>[performance] periods_days</code>)</td>
+<td><code>symbol_profile.py</code></td>
+</tr>
+<tr>
+<td>Walls, flip, net GEX, expected move, Vol Rank, IV vs HV, regime, quadrant, earnings, signals, flow alerts</td>
+<td>the views the Opportunity Board, Option Signals, Flow Alerts and the Bull / Bear map already publish</td>
+<td>each view's own</td>
+<td><code>webgui/pages/snapshot_facts.py</code></td>
+</tr>
+</tbody>
+</table>
+<p>The daily refresh publishes <code>cache:trade:symbol_profile:&lt;SYMBOL&gt;</code> per symbol and
+<code>cache:trade:symbol_tiles</code> for the grid. <code>symbol_profile.db</code> is kept and is in
+the nightly backup.</p>
 <table>
 <thead>
 <tr>
@@ -9805,47 +9855,38 @@ twice baseline.</p>
 </thead>
 <tbody>
 <tr>
-<td>Schwab calls per look-up</td>
-<td><strong>4</strong>, <strong>5</strong> at most — quote · GEX chain (today..+7 d) · 1-year daily history · IV chain (+20..+45 d) · the IV analysis' today..+60 d fallback when that window is empty</td>
-<td><code>dossier.build_dossier</code></td>
+<td>Board poll</td>
+<td><strong>3 s</strong>; the board asks <code>…/board/data?symbol=&amp;ver=</code> and gets <code>unchanged</code> when no view's version moved</td>
+<td><code>[board] poll_sec</code>, <code>webgui/snapshot_routes.py</code></td>
 </tr>
 <tr>
-<td>Calls when the quote fails or finds nothing</td>
-<td><strong>1</strong> — the other legs are skipped</td>
-<td>same</td>
+<td>Signals and alerts shown</td>
+<td><strong>3</strong> each</td>
+<td><code>[board] signals_shown</code>, <code>alerts_shown</code></td>
 </tr>
 <tr>
-<td>Cache lifetime</td>
-<td><strong>900 s</strong> (15 min) — a repeat visit inside it reuses the look-up</td>
-<td><code>handlers.DOSSIER_TTL_SEC</code></td>
+<td>Revenue years</td>
+<td><strong>5</strong></td>
+<td><code>[board] revenue_years</code></td>
 </tr>
 <tr>
-<td>Duplicate window</td>
-<td><strong>60 s</strong> — a second command for a symbol written this recently fetches nothing, unless that write was a <code>fetch_failed</code></td>
-<td><code>handlers.DOSSIER_DEDUP_SEC</code></td>
+<td>Price called stale after</td>
+<td><strong>60 s</strong></td>
+<td><code>[stale] price_sec</code></td>
 </tr>
 <tr>
-<td>Replay window</td>
-<td><strong>180 s</strong> — an older queued command is dropped</td>
-<td><code>handlers.STALE_OPEN_MAX_AGE_SEC</code></td>
-</tr>
-<tr>
-<td>Page poll</td>
-<td><strong>2 s</strong>, one batched version read; the poll <strong>never</strong> enqueues a look-up</td>
-<td><code>pages/symbol.py:POLL_SEC</code>, <code>should_enqueue</code></td>
-</tr>
-<tr>
-<td>Wait before <strong>QUEUED</strong></td>
-<td><strong>30 s</strong> — the overlay drops and the chip reads QUEUED; the request stays on the stream and the poll picks up the answer. A look-up runs on <code>cmd:options</code>' slow lane (<code>handlers.SLOW_LANE</code>), which runs one command at a time, so it can sit behind a 26–40 s whole-chain Strategy Finder scan</td>
-<td><code>overlay.LOAD_TIMEOUT_SEC</code></td>
+<td>Dealer levels called stale after</td>
+<td><strong>180 s</strong></td>
+<td><code>[stale] levels_sec</code></td>
 </tr>
 </tbody>
 </table>
-<p>A symbol the scanner covers costs nothing: every fact is already cached, and where the
-cache and a look-up both hold a fact the cache wins, since the Opportunity Board is a
-minute fresh and a look-up is a snapshot. A look-up is one or two chains on a click,
-not a scheduled fan-out, so it does not need the off-quarter-hour placement the
-scheduled chain bursts do.</p>
+<p>A missing figure is <code>None</code> through every layer and prints as <em>No reading</em>; it is
+never coerced to zero. A ticker is cleaned by <code>shared.symbols.clean_symbol</code>
+before it names a view, and a symbol outside the held set answers <em>Not covered</em>
+without reading any per-symbol view.</p>
+<p>The Portfolio <strong>Review</strong> button still uses <code>services/options_svc/dossier.py</code>
+for its own look-up; the page no longer does.</p>
 <h2 id="desk-spoken-alerts-and-the-arrival-glow">Desk spoken alerts and the arrival glow</h2>
 <p>Two Desk constants that are not derived from market data but are load-bearing, and
 both have a silent failure mode behind them.</p>
