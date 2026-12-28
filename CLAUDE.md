@@ -187,6 +187,9 @@ the ticker set, `[trending] window_h` and `[desk] headlines` from it) ·
 `shared.gamma_heat_config` (since 2026-10-09; `config/gamma_heat.toml`'s loader -
 stdlib + `shared.config_toml` + `repo_paths` only, pinned by
 `shared/tests/test_gamma_heat_config.py`) ·
+`shared.symbol_snapshot_config` (since 2026-12-27; `config/symbol_snapshot.toml`'s
+loader - the same import set, pinned by
+`shared/tests/test_symbol_snapshot_config.py`) ·
 `shared.social_cards` (since 2026-11-08; the card lists' view names, keys, caption
 and `listed` rule - stdlib + `shared.config_toml` + `repo_paths` only) ·
 `shared.blog_inbox` (since 2026-10-06; the Blog's command builders, validators,
@@ -542,7 +545,7 @@ maps, and anything whose change needs code to follow it.
   `blog`, `pattern_lab` (and one file per chart pattern in `config/patterns/`, overridden in
   `config/patterns/local/`; [writing one](docs/reference/pattern-plugins.md)), `social_cards`, `meta_post`, `gamma_heat`, `gex_archive`, `listed_stocks`, `login_push`, `scalp`, `model_health`, `tos_order`, `live_orders`, `portfolio`,
   `sentiment` (when the live composite refuses a pre-open input),
-  `net_premium`, `live_site` (the website's own defaults: the ticker ships off), and
+  `net_premium`, `symbol_snapshot`, `live_site` (the website's own defaults: the ticker ships off), and
   the public tools' files.
 - `shared/market_calendar.py` is the single source for the NYSE calendar and the
   session/window predicates. Add no holiday literal or window constant elsewhere.

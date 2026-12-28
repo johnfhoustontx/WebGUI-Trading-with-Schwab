@@ -5214,11 +5214,63 @@ _XFEED = ConfigFile(
     ),
 )
 
+# Symbol Snapshot — config/symbol_snapshot.toml
+# ─────────────────────────────────────────────────────────────────────────────
+# The page and its data route read it per request; trade_svc and market_svc
+# resolve it in their loops, so [refresh] and [scope] apply after a restart.
+_SYMBOL_SNAPSHOT = ConfigFile(
+    name="symbol_snapshot.toml", title="Symbol Snapshot", icon="dashboard",
+    summary="Which held symbols get a tile on the Symbol page, when their "
+            "stored company figures refresh, and how often a board updates.",
+    restart=("trade_svc", "market_svc"),
+    sections=(
+        Section("Scope", "Every symbol the app holds gets a tile, except these.", (
+            Field("scope.exclude", "Symbols left out",
+                  "Held symbols with no tile and no board.", kind="symbols"),
+        )),
+        Section("Stored figures", "Company profile, financials and price "
+                "performance are pulled once per trading day, so opening a "
+                "board makes no Schwab call.", (
+            Field("refresh.enabled", "Daily refresh",
+                  "Off leaves the stored figures as they are.", kind="bool"),
+            Field("refresh.at", "Refresh at", "Central time, trading days.",
+                  kind="time"),
+            Field("refresh.retry_min", "Retry after",
+                  "Wait after a pull that stored nothing.", kind="int",
+                  unit="min", min=1, max=1440, step=1),
+            Field("refresh.financials_after_days", "Financials refetched after",
+                  "A stock's filed financials are fetched again once this old.",
+                  kind="int", unit="days", min=1, max=365, step=1),
+            Field("performance.periods_days", "Performance periods",
+                  "Trading-day periods on the price performance card a fund "
+                  "or an index shows.", kind="numbers", unit="days",
+                  min=1, max=2520),
+        )),
+        Section("Board", "What one symbol's board shows and how often it asks "
+                "for new figures.", (
+            Field("board.poll_sec", "Update every", "", kind="int", unit="s",
+                  min=1, max=3600, step=1, restart=()),
+            Field("board.signals_shown", "Signals on the price stage",
+                  "Best score first.", kind="int", min=0, max=6, step=1,
+                  restart=()),
+            Field("board.alerts_shown", "Flow alerts listed", "Newest first.",
+                  kind="int", min=0, max=6, step=1, restart=()),
+            Field("board.revenue_years", "Years of revenue drawn",
+                  "Besides the trailing twelve months.", kind="int", min=1,
+                  max=10, step=1, restart=()),
+            Field("stale.price_sec", "Price is stale after", "", kind="int",
+                  unit="s", min=1, max=86400, step=1, restart=()),
+            Field("stale.levels_sec", "Dealer levels are stale after", "",
+                  kind="int", unit="s", min=1, max=86400, step=1, restart=()),
+        )),
+    ),
+)
+
 # Each chart pattern's own file, found by its folder (``pattern_catalogue``).
 PATTERNS = _pattern_files(PATTERN_SETTINGS_DIR, ConfigFile, Section, Field)
 
 FILES = (_COMMANDS, _SCANNER, _PAPER, _TRADE_MGMT, _FLOW, _NOTIFY, _NET_PREMIUM, _LOGIN_PUSH, _TOS_ORDER, _LIVE_ORDERS, _SESSIONS, _SYMBOLS, _NEWS, _BLOG, _XFEED, _SECTORS, _MOMENTUM, _SENTIMENT,
-         _FINDER_PUBLIC, _LIVE_SITE, _RESCUE_PUBLIC, _TOOLS_PUBLIC, _GAMMA_PUBLIC, _GAMMA_HEAT, _GEX_ARCHIVE, _MODEL_HEALTH, _BACKUP, _STANDBY, _SOCIAL_CARDS, _META_POST, _FEED, _SCALP, _EDGE, _SWING_MODEL, _PATTERN_LAB, *PATTERNS, _LISTED_STOCKS, _COMMISSIONS, _MARKETDATA, _FEEDS,
+         _FINDER_PUBLIC, _LIVE_SITE, _RESCUE_PUBLIC, _TOOLS_PUBLIC, _GAMMA_PUBLIC, _GAMMA_HEAT, _GEX_ARCHIVE, _MODEL_HEALTH, _BACKUP, _STANDBY, _SOCIAL_CARDS, _META_POST, _FEED, _SCALP, _EDGE, _SWING_MODEL, _PATTERN_LAB, *PATTERNS, _LISTED_STOCKS, _SYMBOL_SNAPSHOT, _COMMISSIONS, _MARKETDATA, _FEEDS,
          _MARKET_READ, _ETF_HOLDINGS, _NEW_HIGHS, _MARKET_CHARTS, _OVERNIGHT, _PORTFOLIO, _BREADTH, _PORTS, _ENVS)
 EDITABLE = tuple(f for f in FILES if f.editable)
 BY_NAME = {f.name: f for f in FILES}

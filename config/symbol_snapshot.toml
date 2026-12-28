@@ -1,0 +1,40 @@
+# config/symbol_snapshot.toml — THE SYMBOL SNAPSHOT PAGE
+#
+#   /symbol in the app and /ticker on the website: a tile per held symbol, and
+#   for each a one-screen board of company figures and the live options read.
+#   Loaded by shared/symbol_snapshot_config.py. A bad or missing value reads as
+#   the built-in default. Design: docs/plans/2026-12-27-symbol-snapshot-design.md
+
+[scope]
+# Held symbols that get no tile and no board.
+exclude = ["$VIX"]
+
+[refresh]
+# The stored figures (company profile, financials, price performance) are
+# pulled once per trading day at this Central time, by trade_svc.
+enabled = true
+at = "06:50"
+# Minutes to wait before trying again after a pull that stored nothing.
+retry_min = 15
+# A stock's filed financials are fetched again once this many days old.
+financials_after_days = 7
+
+[performance]
+# Trading-day periods of the price performance card a fund or an index shows.
+periods_days = [21, 63, 126, 252]
+
+[board]
+# Seconds between a board's requests for new figures.
+poll_sec = 3
+# Signals drawn on the price stage, best score first.
+signals_shown = 3
+# Flow alerts listed, newest first.
+alerts_shown = 3
+# Fiscal years of revenue drawn, besides the trailing twelve months.
+revenue_years = 5
+
+[stale]
+# A price older than this many seconds shows its own time.
+price_sec = 60
+# Dealer levels older than this many seconds show their own time.
+levels_sec = 180

@@ -113,6 +113,11 @@ GAMMA_HEAT_TOML = REPO_ROOT / "config" / "gamma_heat.toml"
 
 FEED_TOML = REPO_ROOT / "config" / "feed.toml"
 
+# The Symbol Snapshot page (/symbol, public /ticker): which held symbols get a
+# tile, when the stored figures refresh, how often a board asks for new figures.
+# Read by shared/symbol_snapshot_config.py.
+SYMBOL_SNAPSHOT_TOML = REPO_ROOT / "config" / "symbol_snapshot.toml"
+
 # The Gamma Archive: what is kept of each session past the 5-session purge. Read
 # by options-scanner/gex_archive.py.
 GEX_ARCHIVE_TOML = REPO_ROOT / "config" / "gex_archive.toml"
@@ -297,6 +302,11 @@ EARNINGS_CALENDAR_DB = TRADE_SVC_DATA / "earnings_calendar.db"
 # Forward ex-dividend dates, beside the earnings calendar and shaped like it
 # (``shared/dividends.py`` holds the store and its read path).
 DIVIDENDS_DB = TRADE_SVC_DATA / "dividends.db"
+
+# The Symbol Snapshot's slow figures: company profile, yearly financials and
+# price performance per held symbol, refreshed once a day by trade_svc so a
+# board opens without a Schwab call. Kept in the nightly backup.
+SYMBOL_PROFILE_DB = TRADE_SVC_DATA / "symbol_profile.db"
 
 # news_svc: the public-feed collector's own store (gitignored data/).
 NEWS_SVC_DATA = REPO_ROOT / "services" / "news_svc" / "data"
