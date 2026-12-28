@@ -45,8 +45,9 @@ _STAGE_STATE = {_symbol.LIVE: "live", _symbol.STOPPED: "stale",
 _VOL_TITLE = {"high": "Volatility runs high", "low": "Volatility runs low",
               "mid": "Volatility in line", "na": "No volatility reading"}
 _PERIOD_LABEL = {21: "1 month", 63: "3 months", 126: "6 months", 252: "1 year"}
-_STRIKE_KEYS = ("short_strike", "long_strike", "put_short", "put_long",
-                "call_short", "call_long")
+# A credit spread keeps its strikes in ``short_strike`` / ``long_strike``; an
+# iron condor adds ``call_short`` / ``call_long`` (shared/structures.py).
+_STRIKE_KEYS = ("short_strike", "long_strike", "call_short", "call_long")
 
 
 def profile_view(symbol) -> str:
@@ -191,8 +192,12 @@ def _signal_bars(symbol, day_env, today, limit):
         label = r.get("list") or "Signal"
         if score is not None:
             label += f", score {int(round(score))}"
+        # The bar's own ends, so the words and the bar say the same thing; the
+        # row's full strikes text is too long for the stage's margin.
+        ends = fmt.strike(span[0]) if span[0] == span[1] else \
+            f"{fmt.strike(span[0])}/{fmt.strike(span[1])}"
         bars.append({"label": label,
-                     "value": " ".join(x for x in (r.get("what"), r.get("strikes")) if x),
+                     "value": " ".join(x for x in (r.get("what"), ends) if x),
                      "lo": span[0], "hi": span[1], "kind": "signal"})
         if len(bars) >= limit:
             break

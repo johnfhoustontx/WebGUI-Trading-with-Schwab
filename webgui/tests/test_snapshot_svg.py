@@ -149,3 +149,27 @@ def test_spheres():
     assert sv.spheres_svg(0, 0).count("<circle") == 0
     for svg in (capped, mixed, sv.spheres_svg(0, 0), sv.spheres_svg(5, 2)):
         _parse(svg)
+
+
+def _label_boxes(svg):
+    """``(x, y)`` of each level label, in document order."""
+    return [(float(x), float(y)) for x, y in re.findall(
+        r'<text x="([-\d.]+)" y="([-\d.]+)" fill="[^"]+" text-anchor="middle"><tspan', svg)]
+
+
+def test_close_levels_do_not_share_a_label_line():
+    svg = sv.stage_svg(_stage({"put_wall": 392.0, "flip": 392.5, "spot": 393.0,
+                               "call_wall": 393.5}, bars=[]))
+    boxes = _label_boxes(svg)
+    assert len(boxes) == 4
+    for i, (x1, y1) in enumerate(boxes):
+        for x2, y2 in boxes[i + 1:]:
+            assert abs(y1 - y2) >= 17 or abs(x1 - x2) >= 150
+    assert min(y for _, y in boxes) > 12          # nothing is cut off at the top
+
+
+def test_no_level_stands_under_the_title():
+    # A signal far above the levels would otherwise push every pane to the left.
+    svg = sv.stage_svg(_stage(bars=[{"label": "Swing", "value": "Call credit spread",
+                                     "lo": 600.0, "hi": 605.0, "kind": "signal"}]))
+    assert min(x for x, _ in _label_boxes(svg)) > 450.0   # the title ends at 374

@@ -189,6 +189,17 @@ def main(argv=None):
         from nicegui import app
         app.add_static_files("/static", str(shell._STATIC_DIR))
 
+    if args.page == "symbol":
+        # The Symbol Snapshot frames a board that is a document of its own,
+        # served beside the page with its pictures and typefaces.
+        from nicegui import app as _app
+
+        import snapshot_routes
+        if not args.frame:
+            _app.add_static_files("/static", str(shell._STATIC_DIR))
+        snapshot_routes.register(_app, base="/ticker" if args.public else "/symbol",
+                                 public=args.public)
+
     @ui.page("/")
     def _index():
         # The page-level CSS both entrypoints inject, in their order: the app

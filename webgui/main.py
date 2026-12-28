@@ -556,6 +556,13 @@ def _logout():
     return response
 
 
+# The Symbol Snapshot board (/symbol/board and /symbol/board/data): a raw
+# document and its JSON, behind the same gate as every route here.
+import snapshot_routes  # noqa: E402
+
+snapshot_routes.register(app, base="/symbol", public=False)
+
+
 @app.get("/options/explain")
 def _serve_explain():
     """Serve the latest Gamma Explain infographic as a raw standalone page.

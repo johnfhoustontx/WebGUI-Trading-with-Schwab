@@ -213,7 +213,7 @@ def test_signals_become_bars_best_score_first(monkeypatch):
             {"id": "s4", "list": "0-DTE", "what": "Call credit spread",
              "strikes": "410.00/415.00", "score": 50}]
     raw = [{"id": "s1", "short_strike": 370.0, "long_strike": 365.0},
-           {"id": "s2", "put_short": 360.0, "put_long": 355.0,
+           {"id": "s2", "short_strike": 360.0, "long_strike": 355.0,
             "call_short": 420.0, "call_long": 425.0},
            {"id": "s3", "legs": [{"strike": 395.0}, {"strike": 405.0}]},
            {"id": "s4", "short_strike": 410.0, "long_strike": 415.0}]
@@ -223,7 +223,8 @@ def test_signals_become_bars_best_score_first(monkeypatch):
     bars = [b for b in _board()["stage"]["bars"] if b["kind"] == "signal"]
     assert [b["label"] for b in bars] == [
         "Swing, score 78", "Swing, score 71", "Directional, score 64"]
-    assert bars[0]["value"] == "Iron condor 360.00/420.00"
+    assert bars[0]["value"] == "Iron condor 355.00/425.00"     # the bar's own ends
+    assert bars[1]["value"] == "Put credit spread 365.00/370.00"
     assert (bars[0]["lo"], bars[0]["hi"]) == (355.0, 425.0)
     assert (bars[2]["lo"], bars[2]["hi"]) == (395.0, 405.0)
 

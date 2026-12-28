@@ -27,8 +27,15 @@ _M = ((3.158041, -0.639919, 0.0, 2.368528),
 STAGE_W, STAGE_H = 1080.0, 424.0
 _X_HALF = 5.0                    # the floor's half width, in world units
 _Y_NEAR, _Y_FAR = -2.2, 2.2
-_PANE_TOP = 1.6
+_PANE_TOP = 1.2
 _MARGIN = 0.08                   # of the price span, each side
+# The card's title sits over the floor's left end, so no pane stands left of
+# this world x: the axis is stretched to the left until the lowest level clears it.
+_PANE_LEFT = -1.4
+# Level labels are one line each, on three fixed lines above the panes: two
+# labels closer than the gap across never share a line.
+_LABEL_GAP = 150.0
+_LABEL_LINES = (40.0, 21.0, 59.0)
 _ROW_FIRST, _ROW_STEP = 2.0, 0.85    # where the bars lie, far to near
 _ROW_HALF = 0.2
 _MAX_BARS = 5
@@ -56,14 +63,19 @@ def _n(v):
     return f"{v:.2f}"
 
 
-def _span(values):
-    """``(mid, half)`` of the price axis: the values with a margin each side."""
+def _span(values, pane_low=None):
+    """``(mid, half)`` of the price axis: the values with a margin each side,
+    stretched left until ``pane_low`` (the lowest level) clears ``_PANE_LEFT``."""
     lo, hi = min(values), max(values)
     if hi - lo <= 0:
         pad = abs(lo) * 0.01 or 1.0
         lo, hi = lo - pad, hi + pad
     pad = (hi - lo) * _MARGIN
-    return (lo + hi) / 2.0, (hi - lo) / 2.0 + pad
+    lo, hi = lo - pad, hi + pad
+    if pane_low is not None:
+        k = -_PANE_LEFT / _X_HALF                      # its share of the half width
+        lo = min(lo, (2.0 * pane_low - (1.0 - k) * hi) / (1.0 + k))
+    return (lo + hi) / 2.0, (hi - lo) / 2.0
 
 
 def _ticks(mid, half):
@@ -133,21 +145,34 @@ def _bar(i, bar, to_x):
             '</g>']
 
 
-def _pane(i, n, key, label, colour, price, to_x):
+def _label_spots(tops):
+    """Where each level's label goes, left to right: over its pane, on the
+    first of three fixed lines that is clear of the labels already placed. The
+    lines are fixed because the panes are not: one farther right stands higher
+    on the screen, so a line measured from each pane's top would cross."""
+    placed = []
+    for x, _top in tops:
+        spots = [(x, y) for y in _LABEL_LINES]
+        clear = [s for s in spots
+                 if all(abs(s[0] - q[0]) >= _LABEL_GAP or s[1] != q[1] for q in placed)]
+        placed.append(clear[0] if clear else spots[len(placed) % len(spots)])
+    return placed
+
+
+def _pane(spot, key, label, colour, price, to_x):
     x = to_x(price)
     quad = _points((x, _Y_NEAR, 0), (x, _Y_FAR, 0), (x, _Y_FAR, _PANE_TOP),
                    (x, _Y_NEAR, _PANE_TOP))
-    tx, ty = _project(x, _Y_FAR, _PANE_TOP)
-    # Neighbouring labels sit on alternate tiers so close levels stay legible.
-    ty = max(34.0, ty - 12.0 - (22.0 if i % 2 else 0.0))
-    anchor = "end" if i == 0 and n > 1 else ("start" if i == n - 1 and n > 1 else "middle")
-    shift = {"end": -6.0, "start": 6.0, "middle": 0.0}[anchor]
+    top = _project(x, _Y_FAR, _PANE_TOP)[1]
+    tx, ty = spot
+    lead = (f'<line x1="{tx:.1f}" y1="{ty + 4:.1f}" x2="{tx:.1f}" y2="{top:.1f}" '
+            f'stroke="{colour}" stroke-opacity="0.5" stroke-width="1"/>') if top - ty > 12 else ""
     return [f'<g data-level="{key}" data-x="{_project(x, 0, 0)[0]:.1f}">',
             f'<polygon points="{quad}" fill="{colour}" fill-opacity="0.16" '
-            f'stroke="{colour}" stroke-opacity="0.85" stroke-width="1.5"/>',
-            _text(tx + shift, ty - 20, label, size=14, fill=colour, anchor=anchor),
-            _text(tx + shift, ty, f"${price:,.2f}", size=20, fill=colour, anchor=anchor,
-                  weight=600),
+            f'stroke="{colour}" stroke-opacity="0.85" stroke-width="1.5"/>', lead,
+            f'<text x="{tx:.1f}" y="{ty:.1f}" fill="{colour}" text-anchor="middle">'
+            f'<tspan font-size="14">{escape(label)} </tspan>'
+            f'<tspan font-size="18" font-weight="600">${price:,.2f}</tspan></text>',
             '</g>']
 
 
@@ -171,7 +196,7 @@ def stage_svg(stage) -> str:
            '<stop offset="0" stop-color="#1d2832"/><stop offset="1" stop-color="#0c1218"/>'
            '</linearGradient></defs>']
     if values:
-        mid, half = _span(values)
+        mid, half = _span(values, panes[0][3] if panes else None)
 
         def to_x(price):
             return (price - mid) / half * _X_HALF
@@ -179,8 +204,9 @@ def stage_svg(stage) -> str:
         out += _floor(to_x, _ticks(mid, half))
         for i, bar in enumerate(bars):
             out += _bar(i, bar, to_x)
-        for i, (key, label, colour, price) in enumerate(panes):
-            out += _pane(i, len(panes), key, label, colour, price, to_x)
+        spots = _label_spots([_project(to_x(p[3]), _Y_FAR, _PANE_TOP) for p in panes])
+        for spot, (key, label, colour, price) in zip(spots, panes):
+            out += _pane(spot, key, label, colour, price, to_x)
     else:
         out += _floor(lambda price: 0.0, [])
     out.append('</svg>')
