@@ -327,3 +327,94 @@ def test_run_reads_only_the_public_news_and_x_views(world):
            sleep=lambda s: None)
     assert "Public headline" in seen[0] and "Public post" in seen[0]
     assert "PRIVATE" not in seen[0]
+
+
+# ── the whole-change review's findings ──────────────────────────────────────
+
+@pytest.mark.parametrize("line", [
+    "Market value is $1.56 billion.", "Market value is $1.56Bn.",
+    "Market value is 1.56m.", "Market value is $1.56 trillion dollars more.",
+])
+def test_a_size_written_as_a_word_must_be_the_facts_own_size(line):
+    answer = {**GOOD, "bull": [line] + GOOD["bull"][1:]}
+    case, why = sc.check(answer, _facts(), CFG)
+    assert (case is None) == ("trillion" not in line)
+
+
+def test_a_figure_keeps_its_kind_a_count_is_not_a_price_or_a_percent():
+    given = ["Price is down 5.00% over 21 trading days.", "Beta is 1.71.",
+             "Price is $600.00."]
+    for line, ok in (("Down 5.00% over 21 trading days.", True),
+                     ("Shares trade at $21.00.", False),
+                     ("Beta of 1.71% is low.", False),
+                     ("It moved 600.00 points.", False),
+                     ("Price is $600.00 with a beta of 1.71.", True)):
+        answer = {**GOOD, "bull": [line, "b", "c"], "bear": ["d", "e", "f"],
+                  "reason": "r"}
+        assert (sc.check(answer, given, CFG)[0] is not None) == ok, line
+
+
+def test_a_loss_is_written_in_words_and_never_with_a_minus():
+    stored = {"profile": {"kind": "stock", "eps": -0.42},
+              "financials": [{"period": "2022", "net_income": -2.7e9,
+                              "fcf": -16.9e9}], "performance": []}
+    text = "\n".join(sc.facts("AMZN", stored, {"symbol": "AMZN", "spot": 90.0}))
+    assert "2022 negative $2.70B" in text and "negative $16.90B" in text
+    assert "negative $0.42" in text and "-$" not in text
+
+
+def test_an_index_or_company_name_with_digits_is_not_a_number():
+    given = ["Price is $600.00.", "Beta is 1.00.", "Price is up 3.20% over 21 trading days."]
+    answer = {"bull": ["Tracks the S&P 500 at $600.00.", "3M Company held up.",
+                       "The Q3 report and the 10-K were clean."],
+              "bear": ["The Nasdaq-100 leads it.", "The Russell 2000 lags.",
+                       "Near its 52-week high."],
+              "verdict": "mixed", "reason": "Salesforce.com is a peer."}
+    case, why = sc.check(answer, given, CFG, terms=("3M Company", "MMM"))
+    assert case is not None, why
+    assert sc.check({**answer, "reason": "Up 500 points."}, given, CFG)[0] is None
+
+
+def test_run_with_no_held_symbols_leaves_the_day_open(world):
+    bus, conn = world
+    assert sc.run(bus, conn, [], today="2026-12-28", ask=_ask_good, now=NOW,
+                  sleep=lambda s: None) == 0
+    assert store.last_case_day(conn) is None
+
+
+def test_one_failed_call_among_good_ones_still_ends_the_night(world):
+    bus, conn = world
+    store.put_profile(conn, "NVDA", {"kind": "stock", "pe": 50.0, "beta": 1.5,
+                                     "market_cap": 3e12}, "2026-12-28")
+
+    def ask(system, text, schema, *, model, timeout):
+        if "NVDA" in text:
+            raise sc.CliUnusable("timed out")
+        return dict(GOOD)
+    assert sc.run(bus, conn, ["NVDA", "TSLA"], today="2026-12-28", ask=ask,
+                  now=NOW, sleep=lambda s: None) == 1
+    assert store.last_case_day(conn) == "2026-12-28"
+
+
+def test_a_refused_symbol_is_not_asked_again_the_same_night(world):
+    bus, conn = world
+    asked = []
+
+    def ask(system, text, schema, *, model, timeout):
+        asked.append(1)
+        return {**GOOD, "verdict": "moon"}
+    for _ in range(2):
+        sc.run(bus, conn, ["TSLA"], today="2026-12-28", ask=ask, now=NOW,
+               sleep=lambda s: None)
+    assert len(asked) == 1 + CFG["retries"]
+    sc.run(bus, conn, ["TSLA"], today="2026-12-29", ask=ask, now=NOW,
+           sleep=lambda s: None)
+    assert len(asked) == 2 * (1 + CFG["retries"])
+
+
+def test_the_page_lays_out_as_many_lines_as_the_service_asks_for():
+    import pathlib
+    import re
+    page = pathlib.Path(sc.__file__).parents[2] / "webgui/pages/snapshot_facts.py"
+    found = re.search(r"^CASE_LINES = (\d+)", page.read_text(encoding="utf-8"), re.M)
+    assert int(found.group(1)) == sc.LINES

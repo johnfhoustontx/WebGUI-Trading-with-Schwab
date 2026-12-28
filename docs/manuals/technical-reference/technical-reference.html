@@ -9875,19 +9875,29 @@ thread of its own, so the service's loop keeps ticking.</p>
 <li><strong>Code checks the answer</strong> (<code>symbol_case.check</code>): exactly three lines a
    side, each at most <strong>70</strong> characters (<code>line_chars</code>), a reason of at most
    <strong>110</strong> (<code>reason_chars</code>), a verdict of <code>bull</code>, <code>bear</code> or <code>mixed</code>, no link
-   and no markup, and <strong>every number in a line must be a number a fact
-   carries</strong>, with the same size letter (<code>$103.57B</code> is not <code>$103.57T</code>). A
-   refused answer is asked once more (<code>retries</code>) and then dropped: the board
+   and no markup, and <strong>every figure in a line must be a figure a fact
+   carries</strong>: the same value, the same kind (a <code>$</code> amount, a <code>%</code>, or a plain
+   number) and the same size, however it is written (<code>$1.56T</code> is not
+   <code>$1.56 billion</code>, and the 21 of "21 trading days" is not <code>$21.00</code>). A
+   negative figure is written in words in the facts (<code>negative $2.70B</code>),
+   never with a minus. Names that hold digits are read as names: the symbol's
+   own name and ticker, and <code>[case] plain_terms</code> (S&amp;P 500, 10-K, 52-week).
+   A refused answer is asked once more (<code>retries</code>) and then dropped: the board
    keeps the last good case with its date.</li>
-<li>The case is stored in <code>symbol_profile.db</code> (<code>cases</code>, one row per symbol per
+</ol>
+<p>What the check cannot see is meaning. A figure can be copied faithfully
+   into a sentence that says something the facts do not ("up" for "down"),
+   and a line with no figure at all is checked only for its shape. The case
+   is a model's read and is labelled so.
+4. The case is stored in <code>symbol_profile.db</code> (<code>cases</code>, one row per symbol per
    day, with the facts it was given) and published inside
    <code>cache:trade:symbol_profile:&lt;SYMBOL&gt;</code> as <code>case</code>; the facts are not
-   published. The tile list carries <code>verdict</code> (<code>bull</code> / <code>bear</code>, never mixed).</li>
-</ol>
-<p>The pass is marked done for the day once every symbol was asked. If Claude
-cannot be reached <strong>3</strong> calls in a row the pass stops and is tried again after
-<code>[refresh] retry_min</code>; a symbol that already has today's case is not asked
-again.</p>
+   published. The tile list carries <code>verdict</code> (<code>bull</code> / <code>bear</code>, never mixed).</p>
+<p>The pass is marked done for the day once every symbol was asked. It is left
+open, and tried again after <code>[refresh] retry_min</code>, in two cases only: the held
+set was not published yet, or Claude could not be reached <strong>3</strong> calls in a row.
+One failed call among good ones costs that symbol tonight's case and nothing
+else. A symbol asked today is not asked again today, whatever came back.</p>
 <p><strong>Logos</strong> (<code>services/trade_svc/symbol_logos.py</code>). <code>services/pictures/logos.py</code>
 finds a stock's logo on Wikimedia Commons (the company Wikidata lists under the
 same ticker; a public domain file only) and keeps its answer on disk. After a

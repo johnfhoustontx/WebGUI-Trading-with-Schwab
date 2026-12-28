@@ -65,14 +65,20 @@ def _n(value):
     return float(value) if finite(value) else None
 
 
+# A negative figure is written in words, never with a minus: the check
+# compares a figure without its sign, so the sign has to be a word the model
+# reads, and a hyphen beside a figure ("380-400") is then never a sign.
+_NEGATIVE = "negative "
+
+
 def _usd(value) -> str:
-    """A price: ``$393.52``."""
-    return f"-${abs(value):,.2f}" if value < 0 else f"${value:,.2f}"
+    """A price: ``$393.52``; below zero, ``negative $0.42``."""
+    return f"{_NEGATIVE if value < 0 else ''}${abs(value):,.2f}"
 
 
 def _money(value) -> str:
-    """A total: ``$1.56T``, ``$103.57B``, ``-$2.70B``."""
-    size, sign = abs(value), "-" if value < 0 else ""
+    """A total: ``$1.56T``, ``$103.57B``, ``negative $2.70B``."""
+    size, sign = abs(value), _NEGATIVE if value < 0 else ""
     for cut, unit in ((1e12, "T"), (1e9, "B"), (1e6, "M"), (1e3, "K")):
         if size >= cut:
             return f"{sign}${size / cut:.2f}{unit}"
@@ -284,24 +290,38 @@ def question(symbol, name, given, news, said, case_cfg):
 
 # ── the check ───────────────────────────────────────────────────────────────
 
-_NUMBER = re.compile(r"(\d+(?:,\d{3})*(?:\.\d+)?)\s?([KMBT](?![A-Za-z])|%)?")
-_LINK = re.compile(r"https?:|www\.|\w\.(?:com|net|org|co|io)\b", re.I)
+_NUMBER = re.compile(
+    r"(\$)?(\d+(?:,\d{3})*(?:\.\d+)?)\s?"
+    r"(%|(?:thousand|million|billion|trillion|bn|mn|tn|[kmbt])(?![a-z]))?", re.I)
+_SIZES = {"k": "K", "thousand": "K", "m": "M", "mn": "M", "million": "M",
+          "b": "B", "bn": "B", "billion": "B", "t": "T", "tn": "T",
+          "trillion": "T"}
+_LINK = re.compile(r"https?:|www\.", re.I)
 _MARKUP = re.compile(r"[<>{}\[\]`]|\*\*")
 
 
-def _numbers(text):
-    """``(values, scaled)``: every number in ``text``, and each one written
-    with a size letter as ``(value, letter)``."""
-    values, scaled = set(), set()
-    for digits, unit in _NUMBER.findall(str(text)):
-        value = float(digits.replace(",", ""))
-        values.add(value)
-        if unit and unit != "%":
-            scaled.add((value, unit))
-    return values, scaled
+def _numbers(text) -> set:
+    """Every figure in ``text`` as ``(value, kind, size)``: kind is ``"$"``,
+    ``"%"`` or ``""``, size is K / M / B / T or ``""`` however it was written.
+    A figure is the facts' own only when all three match, so a count cannot
+    come back as a price, nor ``$1.56T`` as ``$1.56 billion``."""
+    out = set()
+    for dollar, digits, unit in _NUMBER.findall(str(text)):
+        unit = unit.lower()
+        kind = "$" if dollar else "%" if unit == "%" else ""
+        out.add((float(digits.replace(",", "")), kind, _SIZES.get(unit, "")))
+    return out
 
 
-def _line(value, limit, values, scaled):
+def _without(text, terms) -> str:
+    """``text`` with each of ``terms`` cut out, longest first: a name that
+    holds digits (S&P 500, 3M, 10-K) is a name, not a figure."""
+    for term in sorted((t for t in terms if t), key=len, reverse=True):
+        text = re.sub(re.escape(term), " ", text, flags=re.I)
+    return text
+
+
+def _line(value, limit, allowed, terms):
     """``(text, why)`` for one line of an answer."""
     if not isinstance(value, str):
         return None, "a line is not text"
@@ -314,18 +334,20 @@ def _line(value, limit, values, scaled):
         return None, "a line carries a link"
     if _MARKUP.search(text):
         return None, "a line carries markup"
-    got, got_scaled = _numbers(text)
-    if not got <= values or not got_scaled <= scaled:
+    if not _numbers(_without(text, terms)) <= allowed:
         return None, "a line carries a number the facts do not"
     return text, ""
 
 
-def check(answer, given, case_cfg):
+def check(answer, given, case_cfg, terms=()):
     """``(case, "")`` when ``answer`` may be shown, else ``(None, why)``. The
-    case holds the tidied lines, the verdict and the reason and nothing else."""
+    case holds the tidied lines, the verdict and the reason and nothing else.
+    ``terms`` are this symbol's own names; with ``[case] plain_terms`` they
+    are read as names, whatever digits they hold."""
     if not isinstance(answer, dict):
         return None, "the answer is not a mapping"
-    values, scaled = _numbers("\n".join(given))
+    terms = tuple(terms) + tuple(case_cfg.get("plain_terms") or ())
+    allowed = _numbers(_without("\n".join(given), terms))
     case = {}
     for side in ("bull", "bear"):
         lines = answer.get(side)
@@ -333,7 +355,7 @@ def check(answer, given, case_cfg):
             return None, f"the {side} case is not three lines"
         case[side] = []
         for value in lines:
-            text, why = _line(value, case_cfg["line_chars"], values, scaled)
+            text, why = _line(value, case_cfg["line_chars"], allowed, terms)
             if text is None:
                 return None, why
             case[side].append(text)
@@ -341,7 +363,7 @@ def check(answer, given, case_cfg):
         return None, "the verdict is not bull, bear or mixed"
     case["verdict"] = answer["verdict"]
     reason, why = _line(answer.get("reason"), case_cfg["reason_chars"],
-                        values, scaled)
+                        allowed, terms)
     if reason is None:
         return None, why
     case["reason"] = reason
@@ -366,7 +388,8 @@ def build(symbol, stored, row, feed_view, latest_view, case_cfg, *, ask, now):
     for _ in range(1 + case_cfg["retries"]):
         answer = ask(system, text, SCHEMA, model=case_cfg["model"],
                      timeout=case_cfg["timeout_sec"])
-        case, why = check(answer, given, case_cfg)
+        case, why = check(answer, given, case_cfg, terms=(name, symbol,
+                                                          str(symbol).lstrip("$/")))
         if case is not None:
             return case, given
         logger.info("case for %s refused: %s", symbol, why)
@@ -396,11 +419,15 @@ def _claude():
 
 def run(bus, conn, symbols, *, today, ask=None, now=None, sleep=time.sleep) -> int:
     """Build tonight's case for each of ``symbols`` that lacks one, store it
-    and publish it. Returns how many were stored. The pass is marked done
-    (``last_case_day``) unless Claude could not be reached, so a refused
-    answer is not asked again all night but an outage is tried again."""
+    and publish it. Returns how many were stored.
+
+    The pass is marked done (``last_case_day``) unless it had nothing to work
+    on (no held set yet) or ended on an outage (``DOWN_AFTER`` failed calls in
+    a row); either is tried again later. One failed call among good ones costs
+    that symbol tonight's case and nothing else. A symbol that was asked today
+    is never asked again today, whatever came back."""
     case_cfg = cfg.config()["case"]
-    if not case_cfg["enabled"]:
+    if not case_cfg["enabled"] or not symbols:
         return 0
     ask = ask or _claude()
     if ask is None:
@@ -408,31 +435,34 @@ def run(bus, conn, symbols, *, today, ask=None, now=None, sleep=time.sleep) -> i
     now = now or dt.datetime.now(dt.timezone.utc)
     matrix = _payload(bus, MATRIX_KEY)
     feed, latest = _payload(bus, NEWS_PUBLIC_KEY), _payload(bus, X_PUBLIC_KEY)
-    stored_n, down, unreached = 0, 0, False
+    stored_n, down, outage = 0, 0, False
     for symbol in symbols:
         stored = store.get(conn, symbol)
         kind = ((stored or {}).get("profile") or {}).get("kind") \
             or cfg.kind_by_name(symbol)
-        if kind not in case_cfg["kinds"] or store.case_day(conn, symbol) == today:
+        if kind not in case_cfg["kinds"] or today in (
+                store.case_day(conn, symbol), store.case_asked_day(conn, symbol)):
             continue
         try:
             case, given = build(symbol, stored, _row(matrix, symbol), feed,
                                 latest, case_cfg, ask=ask, now=now)
         except CliUnusable:
             _degrade.degraded("trade.symbol_case", detail=symbol)
-            unreached, down = True, down + 1
+            down += 1
             if down >= DOWN_AFTER:
                 logger.warning("case run stopped: Claude could not be reached")
+                outage = True
                 break
             continue
         down = 0
+        store.set_case_asked_day(conn, symbol, today)
         if case is not None:
             store.put_case(conn, symbol, today, case, given)
             profile_views.publish_symbol(bus, conn, symbol)
             stored_n += 1
         if case_cfg["pause_sec"]:
             sleep(case_cfg["pause_sec"])
-    if not unreached:
+    if not outage:
         store.set_last_case_day(conn, today)
     profile_views.publish(bus, conn, profile_views.held_symbols(bus))
     return stored_n

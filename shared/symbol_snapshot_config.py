@@ -23,7 +23,10 @@ DEFAULTS = {
              "kinds": ["stock", "fund", "index"], "retries": 1,
              "line_chars": 70, "reason_chars": 110, "headlines": 6,
              "headline_hours": 72, "posts": 4, "post_hours": 48,
-             "timeout_sec": 240, "pause_sec": 2},
+             "timeout_sec": 240, "pause_sec": 2,
+             "plain_terms": ["S&P 500", "S&P 100", "Nasdaq-100", "Nasdaq 100",
+                             "Russell 2000", "Russell 1000", "Dow 30",
+                             "52-week", "10-K", "10-Q", "Q1", "Q2", "Q3", "Q4"]},
     "logos": {"enabled": True, "px": 96},
 }
 
@@ -134,6 +137,11 @@ def config() -> dict:
     out["case"]["model"] = _word(case.get("model"), DEFAULTS["case"]["model"])
     out["case"]["kinds"] = _kinds(case.get("kinds", DEFAULTS["case"]["kinds"]),
                                   DEFAULTS["case"]["kinds"])
+    terms = case.get("plain_terms", DEFAULTS["case"]["plain_terms"])
+    out["case"]["plain_terms"] = (
+        [t.strip() for t in terms]
+        if isinstance(terms, list) and all(isinstance(t, str) and t.strip() for t in terms)
+        else list(DEFAULTS["case"]["plain_terms"]))
     out["refresh"]["at"] = _hhmm(_table(raw, "refresh").get("at"),
                                  DEFAULTS["refresh"]["at"])
     out["tiles"]["kinds"] = _kinds(

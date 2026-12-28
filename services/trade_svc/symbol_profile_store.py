@@ -173,6 +173,20 @@ def case_facts(conn, symbol, day):
     return json.loads(row["facts"]) if row else None
 
 
+def set_case_asked_day(conn, symbol, day):
+    """``symbol`` was asked about on ``day``, whatever came back: a refused
+    answer is not asked for again the same night."""
+    with conn:
+        conn.execute("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)",
+                     (f"case_asked:{symbol}", day))
+
+
+def case_asked_day(conn, symbol):
+    row = conn.execute("SELECT value FROM meta WHERE key = ?",
+                       (f"case_asked:{symbol}",)).fetchone()
+    return row["value"] if row else None
+
+
 def set_last_case_day(conn, day):
     with conn:
         conn.execute("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)",

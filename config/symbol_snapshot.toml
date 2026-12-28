@@ -58,9 +58,14 @@ posts = 4                     # public X posts naming the symbol given
 post_hours = 48               # how old a post may be
 timeout_sec = 240             # the longest one call may run
 pause_sec = 2                 # the wait between two symbols' calls
+# Names that hold digits. In a line they are read as names, not as figures the
+# facts must carry. A symbol's own name and ticker are always read that way.
+plain_terms = ["S&P 500", "S&P 100", "Nasdaq-100", "Nasdaq 100", "Russell 2000", "Russell 1000", "Dow 30", "52-week", "10-K", "10-Q", "Q1", "Q2", "Q3", "Q4"]
 
 [logos]
 # The company logo on a tile and in a board's top bar, from Wikimedia Commons
 # (public domain files only). With no logo the ticker's letters are shown.
+# The lookup is the trade idea cards' (services/pictures/logos.py), so
+# config/social_cards.toml [logos] enabled = false also finds none here.
 enabled = true
 px = 96                       # the stored picture's longest side

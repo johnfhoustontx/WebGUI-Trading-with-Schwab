@@ -336,7 +336,7 @@ class _Background:
     def __init__(self, monkeypatch, *, now, enabled=True):
         self.now, self.mono, self.memo, self.bus = now, 0.0, {}, object()
         self.case_calls, self.logo_calls = 0, 0
-        self.case_done, self.logos_held, self.case_ran = True, 5, None
+        self.case_done, self.logos_held, self.case_ran = "today", 5, None
         self.inline = True
         monkeypatch.setattr(scheduler, "_utcnow", lambda: self.now)
         monkeypatch.setattr(scheduler, "_monotonic", lambda: self.mono)
@@ -366,6 +366,8 @@ class _Background:
         self.case_calls += 1
         if isinstance(self.case_done, Exception):
             raise self.case_done
+        if self.case_done == "today":
+            return scheduler._local(self.now).date().isoformat()
         return self.case_done
 
     def _logos(self, bus):
@@ -414,7 +416,7 @@ def test_the_case_is_not_started_twice_while_it_is_still_running(monkeypatch):
 
 def test_a_case_pass_left_open_is_tried_again_after_retry_min(monkeypatch):
     b = _Background(monkeypatch, now=ct("2026-12-07 16:30"))
-    b.case_done = False                                      # Claude was down
+    b.case_done = None                                       # Claude was down
     b.case()
     b.mono = 14 * 60
     b.case()
@@ -454,12 +456,32 @@ def test_logos_wait_for_the_held_set(monkeypatch):
     b.logos()
     assert "day" not in b.memo
     b.mono = 60
+    b.logos()
+    assert b.logo_calls == 1                                 # no spinning
+    b.mono = 15 * 60
     b.logos_held = 4
     b.logos()
     assert b.logo_calls == 2 and b.memo["day"] == "2026-12-12"
 
 
-def test_switched_off_logos_never_run(monkeypatch):
+def test_switched_off_logos_still_run_once_to_clear_the_list(monkeypatch):
+    """``symbol_logos.refresh`` publishes an empty list when switched off;
+    a step that never ran would leave yesterday's logos on the bus."""
     b = _Background(monkeypatch, now=ct("2026-12-12 03:00"), enabled=False)
-    b.logos()
-    assert b.logo_calls == 0
+    b.logos(), b.logos()
+    assert b.logo_calls == 1
+
+
+def test_a_pass_that_ends_after_midnight_marks_the_day_it_was_for(monkeypatch):
+    b = _Background(monkeypatch, now=ct("2026-12-07 23:50"))
+    b.inline = False
+    b.case()                                                 # started Monday
+    b.memo["thread"] = _Done()
+    b.memo["result"] = "2026-12-07"
+    b.now = ct("2026-12-08 00:10")                           # settled Tuesday
+    b.inline = True
+    b.case()
+    assert b.memo["ran"] == "2026-12-07"
+    b.now = ct("2026-12-08 16:30")
+    b.case()
+    assert b.case_calls == 1 and b.memo["ran"] == "2026-12-08"

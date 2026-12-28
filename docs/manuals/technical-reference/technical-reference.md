@@ -6053,19 +6053,30 @@ thread of its own, so the service's loop keeps ticking.
 3. **Code checks the answer** (`symbol_case.check`): exactly three lines a
    side, each at most **70** characters (`line_chars`), a reason of at most
    **110** (`reason_chars`), a verdict of `bull`, `bear` or `mixed`, no link
-   and no markup, and **every number in a line must be a number a fact
-   carries**, with the same size letter (`$103.57B` is not `$103.57T`). A
-   refused answer is asked once more (`retries`) and then dropped: the board
+   and no markup, and **every figure in a line must be a figure a fact
+   carries**: the same value, the same kind (a `$` amount, a `%`, or a plain
+   number) and the same size, however it is written (`$1.56T` is not
+   `$1.56 billion`, and the 21 of "21 trading days" is not `$21.00`). A
+   negative figure is written in words in the facts (`negative $2.70B`),
+   never with a minus. Names that hold digits are read as names: the symbol's
+   own name and ticker, and `[case] plain_terms` (S&P 500, 10-K, 52-week).
+   A refused answer is asked once more (`retries`) and then dropped: the board
    keeps the last good case with its date.
+
+   What the check cannot see is meaning. A figure can be copied faithfully
+   into a sentence that says something the facts do not ("up" for "down"),
+   and a line with no figure at all is checked only for its shape. The case
+   is a model's read and is labelled so.
 4. The case is stored in `symbol_profile.db` (`cases`, one row per symbol per
    day, with the facts it was given) and published inside
    `cache:trade:symbol_profile:<SYMBOL>` as `case`; the facts are not
    published. The tile list carries `verdict` (`bull` / `bear`, never mixed).
 
-The pass is marked done for the day once every symbol was asked. If Claude
-cannot be reached **3** calls in a row the pass stops and is tried again after
-`[refresh] retry_min`; a symbol that already has today's case is not asked
-again.
+The pass is marked done for the day once every symbol was asked. It is left
+open, and tried again after `[refresh] retry_min`, in two cases only: the held
+set was not published yet, or Claude could not be reached **3** calls in a row.
+One failed call among good ones costs that symbol tonight's case and nothing
+else. A symbol asked today is not asked again today, whatever came back.
 
 **Logos** (`services/trade_svc/symbol_logos.py`). `services/pictures/logos.py`
 finds a stock's logo on Wikimedia Commons (the company Wikidata lists under the

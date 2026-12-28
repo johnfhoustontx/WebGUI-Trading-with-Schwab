@@ -105,7 +105,13 @@ def test_the_case_and_logo_defaults(monkeypatch):
                          "kinds": ["stock", "fund", "index"], "retries": 1,
                          "line_chars": 70, "reason_chars": 110,
                          "headlines": 6, "headline_hours": 72, "posts": 4,
-                         "post_hours": 48, "timeout_sec": 240, "pause_sec": 2}
+                         "post_hours": 48, "timeout_sec": 240, "pause_sec": 2,
+                         "plain_terms": cfg.DEFAULTS["case"]["plain_terms"]}
+    assert "S&P 500" in c["case"]["plain_terms"]
+    monkeypatch.setattr(cfg, "load", lambda: {"case": {"plain_terms": [7]}})
+    assert cfg.config()["case"]["plain_terms"] == cfg.DEFAULTS["case"]["plain_terms"]
+    monkeypatch.setattr(cfg, "load", lambda: {"case": {"plain_terms": []}})
+    assert cfg.config()["case"]["plain_terms"] == []
     assert c["logos"] == {"enabled": True, "px": 96}
 
 

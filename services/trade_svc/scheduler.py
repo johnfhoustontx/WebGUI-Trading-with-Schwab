@@ -417,8 +417,11 @@ def _case_ran():
         store.close_db(conn)
 
 
-def _case_job(bus) -> bool:
-    """Tonight's cases. True when the pass completed (Claude was reachable)."""
+def _case_job(bus):
+    """Tonight's cases. The CT day the pass completed, or ``None`` when it was
+    left open (no held set yet, or Claude could not be reached). The day is
+    the one the pass STARTED on: a pass that ends after midnight must not mark
+    the new day as run."""
     from services.trade_svc import (symbol_case, symbol_profile,
                                     symbol_profile_store as store)
     conn = store.init_db()
@@ -427,7 +430,7 @@ def _case_job(bus) -> bool:
         n = symbol_case.run(bus, conn, symbol_profile.held_symbols(bus),
                             today=today)
         _log.info("symbol snapshot: %s cases stored", n)
-        return store.last_case_day(conn) == today
+        return today if store.last_case_day(conn) == today else None
     finally:
         store.close_db(conn)
 
@@ -469,6 +472,22 @@ def _settled(memo):
     return True, memo.pop("result", None)
 
 
+def _case_settle(memo) -> None:
+    finished, day = _settled(memo)
+    if finished and day:
+        memo.update(ran=day, failed_at=None)
+    elif finished:
+        memo["failed_at"] = _monotonic()
+
+
+def _logos_settle(memo, today) -> None:
+    finished, held = _settled(memo)
+    if finished and held:
+        memo.update(day=today, failed_at=None)
+    elif finished:
+        memo["failed_at"] = _monotonic()
+
+
 async def case_step(ev, bus, memo) -> None:
     """Start tonight's case pass when it is due: a trading day, at or after
     ``[case] at``, not yet completed today, and not already running. A pass
@@ -481,12 +500,7 @@ async def case_step(ev, bus, memo) -> None:
         cfg = case_config()
         now = _utcnow()
         today = _local(now).date().isoformat()
-        finished, done = _settled(memo)
-        if finished:
-            if done:
-                memo.update(ran=today, failed_at=None)
-            else:
-                memo["failed_at"] = _monotonic()
+        _case_settle(memo)
         if not dividends_due(now, memo.get("ran"),
                              {"enabled": cfg["enabled"], "refresh_at": cfg["at"]}):
             return
@@ -498,12 +512,7 @@ async def case_step(ev, bus, memo) -> None:
             memo["ran"] = today
             return
         _background(memo, _case_job, bus)
-        finished, done = _settled(memo)       # a job that already ended
-        if finished:
-            if done:
-                memo.update(ran=today, failed_at=None)
-            else:
-                memo["failed_at"] = _monotonic()
+        _case_settle(memo)                    # a job that already ended
     except asyncio.CancelledError:
         raise
     except Exception:  # never let the case kill the scheduler
@@ -519,15 +528,17 @@ async def logos_step(ev, bus, memo) -> None:
         if thread is not None and thread.is_alive():
             return
         today = _local(_utcnow()).date().isoformat()
-        finished, held = _settled(memo)
-        if finished and held:
-            memo["day"] = today
-        if not logos_config()["enabled"] or memo.get("day") == today:
+        _logos_settle(memo, today)
+        if memo.get("day") == today:
             return
+        failed_at = memo.get("failed_at")
+        if (failed_at is not None
+                and _monotonic() - failed_at < profile_config()["retry_min"] * 60):
+            return
+        # Run even when switched off: the refresh then publishes an empty
+        # list, which is what takes yesterday's logos off the page.
         _background(memo, _logos_job, bus)
-        finished, held = _settled(memo)
-        if finished and held:
-            memo["day"] = today
+        _logos_settle(memo, today)
     except asyncio.CancelledError:
         raise
     except Exception:  # never let a logo kill the scheduler

@@ -5297,6 +5297,9 @@ _SYMBOL_SNAPSHOT = ConfigFile(
                   kind="int", unit="s", min=30, max=900, step=10),
             Field("case.pause_sec", "Wait between two symbols", "", kind="int",
                   unit="s", min=0, max=600, step=1),
+            Field("case.plain_terms", "Names that hold digits",
+                  "Read as names in a line, not as figures the facts must "
+                  "carry (S&P 500, 10-K).", kind="phrases"),
         )),
         Section("Logos", "The company logo on a tile and a board, from "
                 "Wikimedia Commons. With none, the ticker's letters.", (
