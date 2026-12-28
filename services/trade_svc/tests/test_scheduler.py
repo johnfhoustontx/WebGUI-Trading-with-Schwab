@@ -87,6 +87,8 @@ class _Harness:
         monkeypatch.setattr(scheduler, "dividends_config", lambda: dict(C))
         monkeypatch.setattr(scheduler, "earnings_config", lambda: {"enabled": False})
         monkeypatch.setattr(scheduler, "board_config", lambda: {"enabled": False})
+        monkeypatch.setattr(scheduler, "profile_config", lambda: {"enabled": False})
+        monkeypatch.setattr(scheduler, "_profile_publish", lambda bus: None)
         monkeypatch.setattr(scheduler, "_read_last_run", lambda: self.last_run)
         monkeypatch.setattr(scheduler, "_refresh", self.refresh)
         monkeypatch.setattr(scheduler._heartbeat, "tick", self.tick)
@@ -485,6 +487,18 @@ def test_the_loop_runs_the_board_step(monkeypatch):
 
     h = _Harness(monkeypatch, start=ct("2026-12-07 05:00"), passes=2, refresh=_ok)
     monkeypatch.setattr(scheduler, "board_step", step)
+    h.run()
+    assert len(seen) == 2
+
+
+def test_the_loop_runs_the_symbol_snapshot_step(monkeypatch):
+    seen = []
+
+    async def step(ev, bus, memo):
+        seen.append(bus)
+
+    h = _Harness(monkeypatch, start=ct("2026-12-07 05:00"), passes=2, refresh=_ok)
+    monkeypatch.setattr(scheduler, "profile_step", step)
     h.run()
     assert len(seen) == 2
 

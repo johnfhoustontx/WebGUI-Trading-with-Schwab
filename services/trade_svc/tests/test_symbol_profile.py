@@ -1,0 +1,271 @@
+"""The daily refresh of the Symbol Snapshot's stored figures, and its views."""
+import asyncio
+import datetime as dt
+from zoneinfo import ZoneInfo
+
+import pytest
+
+from services.trade_svc import scheduler
+from services.trade_svc import symbol_profile as sp
+from services.trade_svc import symbol_profile_store as store
+from shared.bus import Bus
+
+CT = ZoneInfo("America/Chicago")
+
+RAW = {"marketCap": 1.56e12, "peRatio": 397.5, "epsTTM": 0.91, "beta": 1.71,
+       "high52": 489.09, "low52": 297.38, "sharesOutstanding": 3.2e9,
+       "grossMarginTTM": 19.3, "operatingMarginTTM": 3.4,
+       "netProfitMarginTTM": 3.1, "shortIntToFloat": 0.0,
+       "marketCapFloat": 2.8e9}
+LISTING = {"name": "Tesla", "sector": "Consumer Discretionary",
+           "industry": "Automobiles"}
+
+
+def ct(text):
+    return dt.datetime.fromisoformat(text).replace(tzinfo=CT)
+
+
+# ── pure builders ───────────────────────────────────────────────────────────
+
+def test_profile_fields_maps_schwab_names():
+    f = sp.profile_fields("TSLA", RAW, 1.45, LISTING, {"actual": 0.72, "estimate": 0.58})
+    assert f == {
+        "name": "Tesla", "kind": "stock", "sector": "Consumer Discretionary",
+        "industry": "Automobiles", "market_cap": 1.56e12, "pe": 397.5,
+        "eps": 0.91, "beta": 1.71, "high52": 489.09, "low52": 297.38,
+        "shares": 3.2e9, "gross_margin": 19.3, "operating_margin": 3.4,
+        "net_margin": 3.1, "short_pct_float": 1.45, "eps_actual": 0.72,
+        "eps_estimate": 0.58}
+
+
+def test_schwabs_short_interest_sentinel_is_never_used():
+    f = sp.profile_fields("TSLA", RAW, None, LISTING, None)
+    assert f["short_pct_float"] is None
+    assert f["eps_actual"] is None and f["eps_estimate"] is None
+
+
+def test_a_dollar_symbol_is_an_index_and_an_unlisted_one_a_fund():
+    assert sp.profile_fields("$SPX", None, None, None, None)["kind"] == "index"
+    assert sp.profile_fields("SPY", RAW, None, None, None)["kind"] == "fund"
+    assert sp.profile_fields("TSLA", RAW, None, LISTING, None)["kind"] == "stock"
+
+
+def test_missing_and_unusable_figures_are_none():
+    f = sp.profile_fields("TSLA", {"peRatio": float("nan"), "beta": "high",
+                                   "marketCap": True}, None, LISTING, None)
+    assert f["pe"] is None and f["beta"] is None and f["market_cap"] is None
+    assert f["eps"] is None
+
+
+def test_performance_rows():
+    closes = [100.0] * 252 + [110.0]
+    assert sp.performance_rows(closes, [21, 252]) == [
+        {"days": 21, "pct": pytest.approx(10.0)},
+        {"days": 252, "pct": pytest.approx(10.0)}]
+
+
+def test_a_period_longer_than_the_history_is_none():
+    assert sp.performance_rows([100.0, 110.0], [1, 21]) == [
+        {"days": 1, "pct": pytest.approx(10.0)}, {"days": 21, "pct": None}]
+    assert sp.performance_rows([], [21]) == [{"days": 21, "pct": None}]
+    assert sp.performance_rows([0.0, 5.0], [1]) == [{"days": 1, "pct": None}]
+
+
+# ── the held list ───────────────────────────────────────────────────────────
+
+def _bus_with_matrix(symbols):
+    bus = Bus()
+    bus.cache_set("cache:options:matrix",
+                  {"rows": [{"symbol": s} for s in symbols]})
+    return bus
+
+
+def test_held_symbols_are_the_matrix_rows_less_the_excluded(monkeypatch):
+    monkeypatch.setattr(sp.cfg, "config", lambda: {"scope": {"exclude": ["$VIX"]}})
+    assert sp.held_symbols(_bus_with_matrix(["$SPX", "$VIX", "TSLA", "TSLA"])) == [
+        "$SPX", "TSLA"]
+
+
+def test_no_matrix_is_no_held_symbols():
+    assert sp.held_symbols(Bus()) == []
+
+
+# ── refresh ─────────────────────────────────────────────────────────────────
+
+@pytest.fixture
+def seams(monkeypatch):
+    calls = {"fund": [], "fin": [], "closes": []}
+
+    def fundamentals(symbol):
+        calls["fund"].append(symbol)
+        if symbol == "BAD":
+            raise OSError("proxy down")
+        return None if symbol.startswith("$") else dict(RAW)
+
+    def financials(symbol, years):
+        calls["fin"].append(symbol)
+        return [{"period": "2025", "revenue": 1.0, "net_income": 1.0,
+                 "fcf": None, "cash": None, "debt": None}]
+
+    def closes(symbol):
+        calls["closes"].append(symbol)
+        return [100.0] * 252 + [110.0]
+
+    monkeypatch.setattr(sp, "_fundamentals", fundamentals)
+    monkeypatch.setattr(sp, "_financials", financials)
+    monkeypatch.setattr(sp, "_closes", closes)
+    monkeypatch.setattr(sp, "_short", lambda symbol, float_shares: 1.45)
+    monkeypatch.setattr(sp, "_eps", lambda symbol: None)
+    monkeypatch.setattr(sp, "_listing",
+                        lambda symbol: LISTING if symbol in ("TSLA", "BAD") else None)
+    return calls
+
+
+def test_refresh_stores_each_symbol(tmp_path, seams):
+    conn = store.init_db(tmp_path / "p.db")
+    assert sp.refresh(conn, ["TSLA", "SPY", "$SPX"], today="2026-12-28") == 3
+    tsla, spy, spx = (store.get(conn, s) for s in ("TSLA", "SPY", "$SPX"))
+    assert tsla["profile"]["kind"] == "stock" and tsla["profile"]["pe"] == 397.5
+    assert tsla["financials"][0]["period"] == "2025"
+    assert spy["profile"]["kind"] == "fund" and spy["financials"] == []
+    assert spx["profile"]["kind"] == "index" and spx["profile"]["pe"] is None
+    assert spx["performance"][0] == {"days": 21, "pct": pytest.approx(10.0)}
+    assert store.last_run_day(conn) == "2026-12-28"
+
+
+def test_financials_are_fetched_for_stocks_only_and_only_when_old(tmp_path, seams):
+    conn = store.init_db(tmp_path / "p.db")
+    sp.refresh(conn, ["TSLA", "SPY"], today="2026-12-28")
+    assert seams["fin"] == ["TSLA"]
+    sp.refresh(conn, ["TSLA"], today="2026-12-30")          # 2 days: still fresh
+    assert seams["fin"] == ["TSLA"]
+    sp.refresh(conn, ["TSLA"], today="2027-01-05")          # 8 days: due
+    assert seams["fin"] == ["TSLA", "TSLA"]
+
+
+def test_a_failed_financials_fetch_keeps_the_old_rows(tmp_path, seams, monkeypatch):
+    conn = store.init_db(tmp_path / "p.db")
+    sp.refresh(conn, ["TSLA"], today="2026-12-01")
+    monkeypatch.setattr(sp, "_financials", lambda symbol, years: None)
+    sp.refresh(conn, ["TSLA"], today="2026-12-28")
+    assert store.get(conn, "TSLA")["financials"][0]["period"] == "2025"
+    assert store.financials_day(conn, "TSLA") == "2026-12-01"
+
+
+def test_one_failing_symbol_does_not_stop_the_others(tmp_path, seams, monkeypatch):
+    seen = []
+    monkeypatch.setattr(sp._degrade, "degraded",
+                        lambda area, **kw: seen.append((area, kw.get("detail"))))
+    conn = store.init_db(tmp_path / "p.db")
+    assert sp.refresh(conn, ["BAD", "TSLA"], today="2026-12-28") == 1
+    assert store.get(conn, "BAD") is None
+    assert store.get(conn, "TSLA")["profile"]["pe"] == 397.5
+    assert seen == [("trade.symbol_profile", "BAD")]
+
+
+def test_nothing_stored_does_not_mark_the_day(tmp_path, seams):
+    conn = store.init_db(tmp_path / "p.db")
+    assert sp.refresh(conn, ["BAD"], today="2026-12-28") == 0
+    assert store.last_run_day(conn) is None
+
+
+# ── publish ─────────────────────────────────────────────────────────────────
+
+def test_publish_writes_one_view_per_symbol_and_the_tiles(tmp_path, seams):
+    conn = store.init_db(tmp_path / "p.db")
+    sp.refresh(conn, ["TSLA", "SPY"], today="2026-12-28")
+    bus = Bus()
+    sp.publish(bus, conn, ["TSLA", "SPY", "NVDA"])
+    view = bus.cache_get("cache:trade:symbol_profile:TSLA").payload
+    assert view["profile"]["pe"] == 397.5 and view["symbol"] == "TSLA"
+    assert bus.cache_get("cache:trade:symbol_profile:NVDA") is None
+    tiles = bus.cache_get("cache:trade:symbol_tiles").payload
+    assert tiles == {"symbols": [
+        {"symbol": "TSLA", "name": "Tesla", "kind": "stock",
+         "sector": "Consumer Discretionary", "industry": "Automobiles"},
+        {"symbol": "SPY", "name": None, "kind": "fund", "sector": None,
+         "industry": None},
+        {"symbol": "NVDA", "name": None, "kind": None, "sector": None,
+         "industry": None}]}
+
+
+# ── the scheduler step ──────────────────────────────────────────────────────
+
+class _Step:
+    def __init__(self, monkeypatch, *, now, ran=None, stored=3, enabled=True):
+        self.now, self.ran, self.stored = now, ran, stored
+        self.calls, self.published, self.memo, self.mono = 0, 0, {}, 0.0
+        self.bus = object()
+        monkeypatch.setattr(scheduler, "_utcnow", lambda: self.now)
+        monkeypatch.setattr(scheduler, "_monotonic", lambda: self.mono)
+        monkeypatch.setattr(scheduler, "profile_config", lambda: {
+            "enabled": enabled, "at": "06:50", "retry_min": 15})
+        monkeypatch.setattr(scheduler, "_profile_ran", lambda: self.ran)
+        monkeypatch.setattr(scheduler, "_profile_refresh", self.refresh)
+        monkeypatch.setattr(scheduler, "_profile_publish", self.publish)
+
+    def refresh(self, bus):
+        assert bus is self.bus
+        self.calls += 1
+        if isinstance(self.stored, Exception):
+            raise self.stored
+        return self.stored
+
+    def publish(self, bus):
+        self.published += 1
+
+    def step(self):
+        async def go():
+            await scheduler.profile_step(asyncio.get_running_loop(), self.bus, self.memo)
+        asyncio.run(go())
+
+
+def test_the_refresh_runs_once_a_trading_day_at_its_time(monkeypatch):
+    s = _Step(monkeypatch, now=ct("2026-12-07 06:49"))
+    s.step()
+    assert s.calls == 0
+    s.now = ct("2026-12-07 06:50")
+    s.step(), s.step()
+    assert s.calls == 1 and s.memo["ran"] == "2026-12-07"
+    s.now = ct("2026-12-12 09:00")                           # Saturday
+    s.step()
+    assert s.calls == 1
+    s.now = ct("2026-11-26 09:00")                           # Thanksgiving
+    s.step()
+    assert s.calls == 1
+
+
+def test_a_store_already_refreshed_today_is_not_refreshed_again(monkeypatch):
+    s = _Step(monkeypatch, now=ct("2026-12-07 09:00"), ran="2026-12-07")
+    s.step()
+    assert s.calls == 0 and s.memo["ran"] == "2026-12-07"
+
+
+def test_the_first_pass_publishes_the_store_even_when_nothing_is_due(monkeypatch):
+    """A restart, or a restore: Redis is empty and the store is not."""
+    s = _Step(monkeypatch, now=ct("2026-12-12 09:00"))       # Saturday
+    s.step(), s.step()
+    assert s.published == 1 and s.calls == 0
+
+
+def test_a_refresh_that_stored_nothing_is_retried_after_retry_min(monkeypatch):
+    s = _Step(monkeypatch, now=ct("2026-12-07 07:00"), stored=0)
+    s.step()
+    s.mono = 14 * 60
+    s.step()
+    assert s.calls == 1
+    s.mono = 15 * 60
+    s.step()
+    assert s.calls == 2
+
+
+def test_a_raising_refresh_never_escapes(monkeypatch):
+    s = _Step(monkeypatch, now=ct("2026-12-07 07:00"), stored=RuntimeError("x"))
+    s.step()
+    assert s.calls == 1 and "ran" not in s.memo
+
+
+def test_disabled_never_refreshes(monkeypatch):
+    s = _Step(monkeypatch, now=ct("2026-12-07 07:00"), enabled=False)
+    s.step()
+    assert s.calls == 0

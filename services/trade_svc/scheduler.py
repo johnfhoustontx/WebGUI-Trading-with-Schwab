@@ -296,6 +296,87 @@ async def board_step(ev, bus, memo) -> None:
         _log.exception("rank board rebuild failed")
 
 
+# ── the daily Symbol Snapshot refresh ────────────────────────────────────────
+# The slow figures a symbol's board shows (company profile, filed financials,
+# price performance) are pulled once per trading day into
+# ``symbol_profile_store`` and published to Redis, so a board opens with no
+# Schwab call. The first pass after a start publishes the store as it stands:
+# a restart or a restore leaves Redis empty and the store full.
+
+def profile_config() -> dict:
+    """``[refresh]`` of ``config/symbol_snapshot.toml``, validated by its loader."""
+    from shared import symbol_snapshot_config
+    return symbol_snapshot_config.config()["refresh"]
+
+
+def _profile_ran():
+    """The CT day the stored figures were last pulled, or None."""
+    from services.trade_svc import symbol_profile_store as store
+    conn = store.init_db()
+    try:
+        return store.last_run_day(conn)
+    finally:
+        store.close_db(conn)
+
+
+def _profile_publish(bus) -> None:
+    from services.trade_svc import symbol_profile, symbol_profile_store as store
+    conn = store.init_db()
+    try:
+        symbol_profile.publish(bus, conn, symbol_profile.held_symbols(bus))
+    finally:
+        store.close_db(conn)
+
+
+def _profile_refresh(bus) -> int:
+    from services.trade_svc import symbol_profile, symbol_profile_store as store
+    conn = store.init_db()
+    try:
+        symbols = symbol_profile.held_symbols(bus)
+        n = symbol_profile.refresh(
+            conn, symbols, today=_local(_utcnow()).date().isoformat())
+        symbol_profile.publish(bus, conn, symbols)
+        return n
+    finally:
+        store.close_db(conn)
+
+
+async def profile_step(ev, bus, memo) -> None:
+    """One pass of the Symbol Snapshot refresh. ``memo`` is the loop's own dict
+    (``published`` once the store was put on the bus, ``ran`` the CT day done,
+    ``failed_at``). Never raises: a pull that stored nothing is retried after
+    ``retry_min``."""
+    try:
+        if not memo.get("published"):
+            memo["published"] = True
+            await ev.run_in_executor(None, _profile_publish, bus)
+        cfg = profile_config()
+        now = _utcnow()
+        if not dividends_due(now, memo.get("ran"),
+                             {"enabled": cfg["enabled"], "refresh_at": cfg["at"]}):
+            return
+        failed_at = memo.get("failed_at")
+        if failed_at is not None and _monotonic() - failed_at < cfg["retry_min"] * 60:
+            return
+        today = _local(now).date().isoformat()
+        if await ev.run_in_executor(None, _profile_ran) == today:
+            memo["ran"] = today
+            return
+        n = await ev.run_in_executor(None, _profile_refresh, bus)
+        if n:
+            memo.update(ran=today, failed_at=None)
+            _log.info("symbol snapshot: %s symbols' figures stored", n)
+        else:
+            memo["failed_at"] = _monotonic()
+            _log.warning("symbol snapshot: nothing stored - retrying in %s min",
+                         cfg["retry_min"])
+    except asyncio.CancelledError:
+        raise
+    except Exception:  # never let a bad pull kill the scheduler
+        memo["failed_at"] = _monotonic()
+        _log.exception("symbol snapshot refresh failed")
+
+
 async def loop(bus) -> None:
     ev = asyncio.get_running_loop()
     failed_at = None
@@ -304,10 +385,12 @@ async def loop(bus) -> None:
     retry_s = retry_after_fail_s(None)
     earnings_memo = {}
     board_memo = {}
+    profile_memo = {}
     while True:
         _heartbeat.tick()
         await earnings_step(ev, earnings_memo)
         await board_step(ev, bus, board_memo)
+        await profile_step(ev, bus, profile_memo)
         try:
             cfg = dividends_config()
             retry_s = retry_after_fail_s(cfg)
