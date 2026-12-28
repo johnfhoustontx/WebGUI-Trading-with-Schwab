@@ -1305,8 +1305,11 @@ under the Desk and the Macro Board, above the section captions: the Desk answers
 <p><strong>The tiles.</strong> The page opens on one tile for every <strong>stock</strong> the app holds (the
 stocks on the Opportunity Board). Funds, indexes and futures get no tile; their
 boards still open from the Opportunity Board, and Settings → Configuration →
-Symbol Snapshot → <em>Kinds shown</em> brings a kind back. A tile shows the ticker, the
-company or fund name, the last price, today's change and the sector. Prices
+Symbol Snapshot → <em>Kinds shown</em> brings a kind back. A tile shows the company's logo
+(the ticker alone when the app found none), the ticker, the company or fund
+name, the last price, today's change and the sector. A green <strong>✓ Bull</strong> or a red
+<strong>✓ Bear</strong> in its corner is last night's verdict; a tile with neither had a
+mixed read or has no case yet. Prices
 update on their own every few seconds, on the Macro Board's cadence. An index is
 shown without the <code>$</code> Schwab gives it (<code>SPX</code>).</p>
 <p><strong>How to use it:</strong> click a tile. Its board opens in place of the grid. <strong>Back to
@@ -1351,10 +1354,16 @@ figures current while it is open:</p>
 </tr>
 <tr>
 <td><strong>Bull case / Bear case</strong></td>
-<td>Reserved for a written case made once a day. Until that is switched on, both cards read <em>No case yet</em></td>
+<td>Three lines each, written once a day after the close by a model, from the figures on this board and the symbol's public headlines and posts. A <strong>check mark</strong> sits on the stronger card with a one-line reason, and the other card is dimmed. A <strong>Mixed</strong> read has no check and shows its reason on both cards. Each card carries the date of its case. A symbol with no case yet reads <em>No case yet</em></td>
 </tr>
 </tbody>
 </table>
+<p><strong>How far to trust the case.</strong> The app writes the facts as sentences and the
+model only weighs them: every number in a line must be one the app supplied, and
+an answer that carries any other number, a link, or a line too long for its card
+is thrown away and the last good case stays, with its date. It is still a
+model's read of one evening's figures, not advice, and the check mark is not a
+signal: nothing in the app trades on it.</p>
 <p><strong>What the words mean.</strong></p>
 <ul>
 <li><strong>No reading</strong> — the app has no figure for that slot. It is never shown as zero.</li>

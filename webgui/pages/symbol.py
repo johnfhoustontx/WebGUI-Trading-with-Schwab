@@ -379,6 +379,8 @@ def flow_band(symbol, flow_env):
 TILES_VIEW = "trade:symbol_tiles"
 QUOTES_VIEW = "market:held_quotes"
 MATRIX_VIEW = "options:matrix"
+LOGOS_VIEW = "trade:symbol_logos"
+_VERDICT_TEXT = {"bull": "✓ Bull", "bear": "✓ Bear"}
 
 NOT_COVERED = ("Not covered: that is not a symbol this page holds. "
                "Pick one of the tiles below.")
@@ -425,6 +427,12 @@ def board_src(symbol):
     return f"{base}/board?symbol={_quote(symbol, safe='')}"
 
 
+def logo_src(symbol):
+    """The logo's address in THIS process, for a CLEANED symbol."""
+    base = _shell.route_for(ROUTE) or ROUTE
+    return f"{base}/logo?symbol={_quote(symbol, safe='')}"
+
+
 def board_links():
     """``[(label, route)]`` for the row under the board: the owner's only, and
     only the routes this process can open."""
@@ -448,7 +456,8 @@ def _read_tiles():
     return _tiles.rows(bus_client.read(TILES_VIEW), bus_client.read(QUOTES_VIEW),
                        bus_client.read_shared(MATRIX_VIEW),
                        _cfg.config()["scope"]["exclude"],
-                       _cfg.config()["tiles"]["kinds"])
+                       _cfg.config()["tiles"]["kinds"],
+                       logos=bus_client.read(LOGOS_VIEW))
 
 
 _TONES = (TXT_POS, TXT_NEG, MUTED)
@@ -470,7 +479,8 @@ class _Tiles:
 
     @staticmethod
     def _split(rows):
-        fixed = [(r["symbol"], r["display"], r["name"], r["sector"]) for r in rows]
+        fixed = [(r["symbol"], r["display"], r["name"], r["sector"],
+                  r["verdict"], r["logo"]) for r in rows]
         moving = [(r["price"], r["change_pct"], r["tone"]) for r in rows]
         return fixed, moving
 
@@ -506,15 +516,26 @@ class _Tiles:
             f"{CARD} gap-1 min-w-0 cursor-pointer hover:brightness-125 transition")
         card.on("click", guard(_open_board(sym)))
         with card:
-            with ui.row().classes("w-full items-baseline justify-between gap-2 no-wrap"):
-                ui.label(row["display"]).classes(
-                    f"text-[20px] font-bold tracking-[.04em] leading-none {LABEL}")
+            with ui.row().classes("w-full items-center justify-between gap-2 no-wrap"):
+                with ui.row().classes("items-center gap-2 no-wrap min-w-0"):
+                    if row["logo"]:
+                        ui.element("img").classes(
+                            "w-7 h-7 flex-none rounded-[6px] bg-white p-[3px] "
+                            "object-contain").props(
+                            f'src="{logo_src(sym)}" alt="" loading="lazy"')
+                    ui.label(row["display"]).classes(
+                        f"text-[20px] font-bold tracking-[.04em] leading-none {LABEL}")
                 self.change[sym] = ui.label(row["change_pct"]).classes(
                     f"text-[13px] tabular-nums leading-none {_TONE_CLASS[row['tone']]}")
             ui.label(row["name"] or _DASH).classes(f"text-[12px] truncate w-full {MUTED}")
             self.price[sym] = ui.label(row["price"]).classes(
                 f"text-[22px] tabular-nums leading-tight {LABEL}")
-            ui.label(row["sector"]).classes(f"text-[11px] truncate w-full {MUTED}")
+            with ui.row().classes("w-full items-baseline justify-between gap-2 no-wrap"):
+                ui.label(row["sector"]).classes(f"text-[11px] truncate min-w-0 {MUTED}")
+                if row["verdict"]:
+                    ui.label(_VERDICT_TEXT[row["verdict"]]).classes(
+                        "text-[11px] font-semibold flex-none "
+                        f"{TXT_POS if row['verdict'] == 'bull' else TXT_NEG}")
         self.cards[sym] = card
 
 
@@ -544,7 +565,7 @@ def _build_tiles():
 
     ui.timer(0.01, _paint, once=True)
     poll = float(_cfg.config()["board"]["poll_sec"])
-    for view in (QUOTES_VIEW, TILES_VIEW, MATRIX_VIEW):
+    for view in (QUOTES_VIEW, TILES_VIEW, MATRIX_VIEW, LOGOS_VIEW):
         watch_view(view, _paint, interval=poll)
     return tiles.grid
 

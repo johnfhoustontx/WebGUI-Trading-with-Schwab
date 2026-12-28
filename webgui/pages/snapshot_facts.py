@@ -39,6 +39,11 @@ REGIME = "sentiment:regime"
 BULLBEAR = "sentiment:bullbear"
 QUOTES = "market:held_quotes"
 PROFILE = "trade:symbol_profile"
+LOGOS = "trade:symbol_logos"
+
+CASE_LINES = 3      # trade_svc/symbol_case.LINES: a card is laid out for three
+CASE_NOTE = "a model's read, not advice"
+MIXED = "Mixed"
 
 _STAGE_STATE = {_symbol.LIVE: "live", _symbol.STOPPED: "stale",
                 _symbol.AGE_UNKNOWN: "cold"}
@@ -59,7 +64,7 @@ def views(symbol, *, public) -> tuple:
     is a book, a dossier or the news feed, so the website needs no other set."""
     del public
     return (MATRIX, FUNNEL, SCAN_DAY, GEX_STATUS, FLOW, REGIME, BULLBEAR,
-            QUOTES, profile_view(symbol))
+            QUOTES, profile_view(symbol), LOGOS)
 
 
 def held(symbol, matrix, exclude) -> bool:
@@ -109,7 +114,12 @@ def _quote(symbol, d, facts):
     return facts.get("spot"), None, facts.get("day_pct")
 
 
-def _header(symbol, profile, last, change, pct):
+def _has_logo(symbol, logos) -> bool:
+    listed = logos.get("symbols") if isinstance(logos, dict) else None
+    return isinstance(listed, list) and symbol in listed
+
+
+def _header(symbol, profile, last, change, pct, logo=False):
     name, shown = profile.get("name"), display_symbol(symbol)
     if pct is None:
         change_text = ""
@@ -127,6 +137,7 @@ def _header(symbol, profile, last, change, pct):
                                               profile.get("industry")) if x),
         "price": _dollars(last), "change": change_text, "tone": _tone(pct),
         "low52": _dollars(low), "high52": _dollars(high), "range_pct": range_pct,
+        "logo": bool(logo),
         "metrics": [
             {"label": "Market cap", "value": _big_money(profile.get("market_cap"))},
             {"label": "P/E (trailing)", "value": _shown(fmt.ratio, profile.get("pe"))},
@@ -234,6 +245,41 @@ def _context(symbol, d):
     pairs = (("Regime", regime), ("Quadrant", c.get("quadrant_label")),
              ("Momentum rank", c.get("rank_text")))
     return [{"label": label, "value": str(value)} for label, value in pairs if value]
+
+
+# ── the bull and bear case ──────────────────────────────────────────────────
+
+def _lines(value):
+    whole = (isinstance(value, list) and len(value) == CASE_LINES
+             and all(isinstance(x, str) and x.strip() for x in value))
+    return list(value) if whole else None
+
+
+def _cases(case) -> dict:
+    """``{"bull": card, "bear": card}`` from the stored case. The winning card
+    is checked and carries the reason, the other is dimmed; a mixed case
+    checks and dims neither and says so on both. A case that is not whole
+    (trade_svc checks it before storing) is not shown at all."""
+    empty = {"lines": [], "check": False, "dim": False, "why": "", "date": ""}
+    case = case if isinstance(case, dict) else {}
+    bull, bear = _lines(case.get("bull")), _lines(case.get("bear"))
+    verdict = case.get("verdict")
+    try:
+        day = _dt.date.fromisoformat(str(case.get("day")))
+    except ValueError:
+        day = None
+    if None in (bull, bear, day) or verdict not in ("bull", "bear", "mixed"):
+        return {"bull": dict(empty), "bear": dict(empty)}
+    reason = case.get("reason") if isinstance(case.get("reason"), str) else ""
+    note = f"Case of {fmt.day(day)} · {CASE_NOTE}"
+    out = {}
+    for side, lines in (("bull", bull), ("bear", bear)):
+        won = verdict == side
+        why = reason if won else f"{MIXED}: {reason}" if verdict == "mixed" and reason else ""
+        out[side] = {"lines": lines, "check": won,
+                     "dim": verdict != "mixed" and not won, "why": why,
+                     "date": note}
+    return out
 
 
 # ── the bottom-left card ────────────────────────────────────────────────────
@@ -422,12 +468,11 @@ def board(symbol, d, *, public, now) -> dict:
     return {
         "state": "ok", "symbol": sym, "display": display_symbol(sym),
         "as_of": f"As of {fmt.clock(local, seconds=True, zone=True)}",
-        "header": _header(sym, profile, last, change, pct),
+        "header": _header(sym, profile, last, change, pct,
+                          logo=_has_logo(sym, d.get(LOGOS))),
         "stage": stage,
         "left": _left(view, conf["board"]["revenue_years"]),
         "vol": _vol(facts, vol),
         "flow": _flow(sym, d, row, facts, today, conf["board"]["alerts_shown"]),
-        "bull": {"lines": [], "check": False, "date": ""},
-        "bear": {"lines": [], "check": False, "date": ""},
-        "reason": "",
+        **_cases(view.get("case")),
     }

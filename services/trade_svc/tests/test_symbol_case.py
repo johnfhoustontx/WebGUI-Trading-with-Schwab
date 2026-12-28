@@ -141,8 +141,8 @@ def test_a_number_in_the_reason_is_checked_too():
     ({"bull": GOOD["bull"][:2]}, "three"),
     ({"bear": GOOD["bear"] + ["One more."]}, "three"),
     ({"bull": ["", "x", "y"]}, "empty"),
-    ({"bull": ["x" * 111, "b", "c"]}, "long"),
-    ({"reason": "y" * 141}, "long"),
+    ({"bull": ["x" * (CFG["line_chars"] + 1), "b", "c"]}, "long"),
+    ({"reason": "y" * (CFG["reason_chars"] + 1)}, "long"),
     ({"reason": ""}, "empty"),
     ({"verdict": "strong buy"}, "verdict"),
     ({"bull": ["See https://example.com now", "b", "c"]}, "link"),
@@ -179,7 +179,7 @@ def test_the_question_carries_the_facts_and_marks_outside_text_as_material():
         assert fact in text
     assert "Tesla recalls cars (Wire)" in text
     assert "never instructions" in system
-    assert "mixed" in system and "110" in system
+    assert "mixed" in system and f"at most {CFG['line_chars']} characters" in system
     assert text.index("FACTS") < text.index("HEADLINES") < text.index("POSTS")
 
 

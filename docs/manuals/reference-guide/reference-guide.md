@@ -729,8 +729,10 @@ screen.
 
 ### How to read it
 
-**The tiles** show the ticker, the name, the last price, today's change and the
-sector, and update every few seconds. Click one to open its board; **Back to
+**The tiles** show the company's logo (the ticker alone when there is none), the
+ticker, the name, the last price, today's change and the sector, and update
+every few seconds. A green **✓ Bull** or a red **✓ Bear** in the corner is last
+night's verdict; no mark means a mixed read or no case yet. Click one to open its board; **Back to
 tiles** returns.
 
 **The board**, top to bottom:
@@ -750,8 +752,12 @@ tiles** returns.
   as bars and the ratio between them. The one-year IV rank reads *No reading*
   for now.
 - **Flow.** Today's call and put alert counts and the newest alerts.
-- **Bull case and Bear case.** Two cards reserved for a written case made once
-  a day; they read *No case yet* until that is switched on.
+- **Bull case and Bear case.** Three lines each, written once a day after the
+  close by a model from the board's own figures and the symbol's public
+  headlines. The stronger card carries a **check mark** and a one-line reason
+  and the other is dimmed; a **Mixed** read checks neither. Every number in a
+  line is one the app supplied. Each card shows the date of its case. It is a
+  model's read, not advice, and nothing in the app trades on it.
 
 ### Things to know
 

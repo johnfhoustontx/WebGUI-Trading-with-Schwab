@@ -230,8 +230,11 @@ not "the market is flat".
 A **tile for every stock the app holds**, and behind each tile **one board
 about that one name**: the company's figures beside the live options read.
 
-- **The tiles** — each shows the ticker, the company, the last price and today's
-  change, and they update on their own every few seconds. **Click a tile** to
+- **The tiles** — each shows the company's logo (the ticker alone when there is
+  none), the ticker, the company, the last price and today's change, and they
+  update on their own every few seconds. A green **✓ Bull** or a red **✓ Bear**
+  in the corner is last night's verdict; a tile with neither had a mixed read
+  or has no case yet. **Click a tile** to
   open its board. The page covers only the symbols the app already follows: it
   never looks a new ticker up, so opening it costs no call to Schwab.
 - **The board's top line** — the company, its sector and industry, the price and
@@ -252,8 +255,14 @@ about that one name**: the company's figures beside the live options read.
   volatility, and **IV vs HV**. The one-year IV rank reads *No reading* for now.
 - **Flow** — today's unusual options activity in this name: how many call and
   put alerts, and the newest few with their strike, expiry and premium.
-- **Bull case / Bear case** — reserved for a daily written case; until that is
-  switched on, both cards say *No case yet*.
+- **Bull case / Bear case** — three lines each, written once a day after the
+  close by a model from the figures on this board and the symbol's public
+  headlines. Every number in a line is one the app supplied; an answer that
+  carries any other is thrown away. A **check mark** sits on the stronger
+  card with a one-line reason, and the other card is dimmed. When neither side
+  clearly outweighs the other the read is **Mixed**: no check, and the reason
+  is on both cards. Each card carries the date of its case; a symbol with no
+  case yet says *No case yet*. It is a model's read, not advice.
 
 **No reading** means the app has no figure for that slot. It is never a zero.
 **Not covered** means the symbol is not one the app holds; pick a tile.

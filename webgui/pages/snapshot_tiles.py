@@ -41,9 +41,20 @@ def _kind(symbol, profile):
     return profile.get("kind") or _cfg.kind_by_name(symbol)
 
 
-def rows(tiles_view, quotes_view, matrix, exclude, kinds=None) -> list:
+_VERDICTS = ("bull", "bear")     # what a tile marks; Mixed marks nothing
+
+
+def _with_logo(logos) -> frozenset:
+    listed = logos.get("symbols") if isinstance(logos, dict) else None
+    return frozenset(s for s in listed if isinstance(s, str)) \
+        if isinstance(listed, list) else frozenset()
+
+
+def rows(tiles_view, quotes_view, matrix, exclude, kinds=None, logos=None) -> list:
     """``[{"symbol", "display", "name", "sector", "price", "change_pct",
-    "tone"}]`` in held order. ``kinds`` (``[tiles] kinds``) keeps only those
+    "tone", "verdict", "logo"}]`` in held order. ``verdict`` is ``"bull"``,
+    ``"bear"`` or ``""``; ``logo`` says the symbol is on ``logos``
+    (``trade:symbol_logos``), so a tile asks for no picture that is not there. ``kinds`` (``[tiles] kinds``) keeps only those
     kinds of symbol; a symbol whose kind is not known yet is left out, because
     nothing says it is one of them. ``None`` keeps every held symbol."""
     wanted = None if kinds is None else set(kinds)
@@ -52,6 +63,7 @@ def rows(tiles_view, quotes_view, matrix, exclude, kinds=None) -> list:
     profiles, live = _by_symbol(tiles_view), _matrix_rows(matrix)
     quotes = quotes_view.get("quotes") if isinstance(quotes_view, dict) else None
     quotes = quotes if isinstance(quotes, dict) else {}
+    pictured = _with_logo(logos)
     out = []
     for symbol in held:
         profile = profiles.get(symbol) or {}
@@ -69,5 +81,7 @@ def rows(tiles_view, quotes_view, matrix, exclude, kinds=None) -> list:
             "price": NO_READING if last is None else f"${fmt.price(last)}",
             "change_pct": "" if last is None or pct is None else fmt.pct(pct, signed=True),
             "tone": "flat" if last is None or not pct else ("pos" if pct > 0 else "neg"),
+            "verdict": profile.get("verdict") if profile.get("verdict") in _VERDICTS else "",
+            "logo": symbol in pictured,
         })
     return out

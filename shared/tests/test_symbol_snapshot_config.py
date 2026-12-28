@@ -103,7 +103,7 @@ def test_the_case_and_logo_defaults(monkeypatch):
     c = cfg.config()
     assert c["case"] == {"enabled": True, "at": "16:30", "model": "sonnet",
                          "kinds": ["stock", "fund", "index"], "retries": 1,
-                         "line_chars": 110, "reason_chars": 140,
+                         "line_chars": 70, "reason_chars": 110,
                          "headlines": 6, "headline_hours": 72, "posts": 4,
                          "post_hours": 48, "timeout_sec": 240, "pause_sec": 2}
     assert c["logos"] == {"enabled": True, "px": 96}
@@ -118,7 +118,7 @@ def test_a_bad_case_value_reads_as_its_default(monkeypatch):
     assert c["case"]["enabled"] is True and c["case"]["at"] == "16:30"
     assert c["case"]["model"] == "sonnet"
     assert c["case"]["kinds"] == ["stock", "fund", "index"]
-    assert c["case"]["retries"] == 1 and c["case"]["line_chars"] == 110
+    assert c["case"]["retries"] == 1 and c["case"]["line_chars"] == 70
     assert c["case"]["headlines"] == 6
     assert c["logos"] == {"enabled": True, "px": 96}
 

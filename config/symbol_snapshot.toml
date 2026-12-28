@@ -50,8 +50,8 @@ model = "sonnet"              # the model tier asked
 # Which kinds of held symbol get a case: any of "stock", "fund", "index".
 kinds = ["stock", "fund", "index"]
 retries = 1                   # asked again this many times after a refused answer
-line_chars = 110              # the longest line a card takes
-reason_chars = 140            # the longest one-line reason
+line_chars = 70               # the longest line a card takes
+reason_chars = 110            # the longest one-line reason
 headlines = 6                 # public news headlines given, newest first
 headline_hours = 72           # how old a headline may be
 posts = 4                     # public X posts naming the symbol given

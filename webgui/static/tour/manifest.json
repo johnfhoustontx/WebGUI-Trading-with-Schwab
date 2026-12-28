@@ -1212,8 +1212,8 @@
    },
    {
     "key": "ticker-board",
-    "text": "Click a tile and that symbol's board opens in its place. Across the top are the company, its sector, the price and its key figures. The large panel shows where the big options dealers are positioned: the put wall, a likely floor, the call wall, a likely ceiling, and the flip between them, with the expected move and today's signals drawn as bars. Below are revenue or performance, volatility, and today's unusual options trades. Back to tiles returns to this grid.",
-    "clip": "cb77644952fa35dc.mp3"
+    "text": "Click a tile and that symbol's board opens in its place. Across the top are the company, its sector, the price and its key figures. The large panel shows where the big options dealers are positioned: the put wall, a likely floor, the call wall, a likely ceiling, and the flip between them. Below are revenue or performance, volatility and unusual options trades. On the right, a bull case and a bear case are written once a day by a model, with a check mark on the stronger one.",
+    "clip": "14d533ec876f027a.mp3"
    },
    {
     "key": "tour-button",

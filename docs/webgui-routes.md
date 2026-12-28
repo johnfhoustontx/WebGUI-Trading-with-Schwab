@@ -379,12 +379,13 @@ The grid is `symbol._Tiles`: a moved price sets two labels in place, and the
 grid is rebuilt only when the set of tiles changes.
 
 **The board is a document of its own**, not NiceGUI elements:
-`webgui/snapshot_routes.register(app, base=, public=)` adds two plain GET
+`webgui/snapshot_routes.register(app, base=, public=)` adds three plain GET
 routes on each origin.
 
 | Route | Serves |
 |---|---|
 | `{base}/board?symbol=` | `pages/snapshot_doc.document`: the static 16:9 page (the owner's reference layout), its fonts and two images from `/static/snapshot/`, one inline poller |
+| `{base}/logo?symbol=` | `snapshot_routes.logo_png`: the company's logo from `trade:symbol_logo:<SYM>`, a PNG; 404 for a symbol not on `trade:symbol_logos`, which is the allow-list, so a ticker off it names no view of its own |
 | `{base}/board/data?symbol=&ver=` | `snapshot_routes.payload`: the figures (`snapshot_facts.board`), the four SVGs (`snapshot_svg`) and the escaped HTML lists (`snapshot_doc.fragments`), or `{"unchanged": true}` when no view's version moved. `Cache-Control: no-store` |
 
 **Rules that hold it together.**
@@ -402,8 +403,15 @@ routes on each origin.
   wall or a regime word reads the same as on the page that owns it.
 - Flow alerts pass `flow._shown`, so an alert the service marks not public is
   absent on the website.
-- The bull and bear cards are built empty (`No case yet`); the daily written
-  case is a later plan.
+- The bull and bear cards are `snapshot_facts._cases` over the stored `case`
+  (`trade_svc/symbol_case.py`, one Claude call a symbol a night): the winning
+  card is checked and carries the reason, the other is dimmed; Mixed checks
+  neither and says so on both. A case that is not whole is not shown. The page
+  checks nothing about the wording: `symbol_case.check` did, before it was
+  stored.
+- A tile's logo and verdict are part of what `_Tiles` rebuilds on, so a new
+  one redraws the tile and a moved price still does not. A tile asks for a
+  logo only when `trade:symbol_logos` lists its symbol.
 
 ## Trade detail panel — Expected Move on captured signals (2026-08-25)
 

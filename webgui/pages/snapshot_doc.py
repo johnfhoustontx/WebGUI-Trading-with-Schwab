@@ -80,11 +80,17 @@ h1{margin:0;font-size:1.625rem;line-height:1.1;font-weight:600;white-space:nowra
 .cs .body{position:absolute;left:1.5rem;right:1.5rem;bottom:1.25rem}
 .cs h2{margin:0 0 .375rem;font-size:2.5rem;line-height:1.1}
 .cs.bull h2{color:GLIGHT}.cs.bear h2{color:RLIGHT}
-.cs ul{margin:0;padding:0;list-style:none;font-size:1.1875rem;line-height:1.6875rem;font-weight:500}
+.cs ul{margin:0;padding:0;list-style:none;font-size:1.125rem;line-height:1.5rem;font-weight:500}
+.cs li+li{margin-top:.3125rem}
 .cs .when{font-size:.8125rem;color:#a7b6c0;margin-top:.25rem;min-height:1rem}
 .ck{position:absolute;right:1.25rem;top:1.25rem;width:3.5rem;height:3.5rem;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:2.25rem;font-weight:600;color:#06140d;background:radial-gradient(circle at 35% 30%,#eafff5,POS 55%,GDARK);box-shadow:0 .375rem .875rem rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.6)}
 .bear .ck{color:#190504;background:radial-gradient(circle at 35% 30%,#fff0ee,NEG 55%,RDARK)}
 .why{font-size:.875rem;line-height:1.125rem;color:#cdd8de;margin-top:.375rem}
+.why:empty{display:none}
+.cs.dim img{filter:saturate(.45) brightness(.6)}
+.cs.dim .body{opacity:.62}
+.logo.has{background:#fff}
+.logo img{max-width:100%;max-height:100%;padding:.375rem;object-fit:contain}
 .pad{position:relative;padding:1.125rem 1.25rem 0}
 .leftsvg{position:absolute;left:.875rem;top:4.875rem;width:18.5rem;height:14.75rem}
 .fig{position:absolute;right:1.25rem;top:3.625rem;width:10.5rem;margin:0;font-size:.9375rem}
@@ -118,7 +124,7 @@ _BODY = """
 <div class="none" id="cold" hidden><b>Waiting for data</b>The options service has not published its board yet. This page fills in on its own when it does.</div>
 <main class="g" id="grid" hidden>
 <header class="hd card">
-<div class="who"><div class="logo" data-k="display"></div><div><h1 data-k="header.name"></h1><div class="sector" data-k="header.sector_line"></div></div></div>
+<div class="who"><div class="logo" id="lg"><span id="lgt" data-k="display"></span><img id="lgi" alt="" hidden></div><div><h1 data-k="header.name"></h1><div class="sector" data-k="header.sector_line"></div></div></div>
 <div class="px sc"><b data-k="header.price"></b><span data-k="header.change" data-tone="header.tone"></span></div>
 <div class="rng"><div class="ends"><b data-k="header.low52"></b><span class="mu">52-week range</span><b data-k="header.high52"></b></div><div class="rail"><i id="rfill"></i><u id="rdot"></u></div></div>
 <div class="mets" data-h="metrics"></div>
@@ -129,10 +135,10 @@ _BODY = """
 <div class="ctx sc" data-h="context"></div>
 <div class="foot sc"><span data-k="as_of"></span><b data-k="stage.stamp"></b></div>
 </section>
-<section aria-label="Bull case" class="cs bull card">
+<section aria-label="Bull case" class="cs bull card" id="bullcard">
 <img src="ASSETS/bull.webp" alt="">
 <div class="ck" id="bullck" hidden>&#10003;</div>
-<div class="body"><h2>Bull case</h2><ul data-h="bull"></ul><div class="why" data-k="reason" id="bullwhy" hidden></div><div class="when" data-k="bull.date"></div></div>
+<div class="body"><h2>Bull case</h2><ul data-h="bull"></ul><div class="why" data-k="bull.why"></div><div class="when" data-k="bull.date"></div></div>
 </section>
 <section aria-label="Company figures" class="p card">
 <div class="leftsvg sc" data-svg="left"></div>
@@ -150,10 +156,10 @@ _BODY = """
 <div class="counts" data-h="flow_counts"></div>
 <div class="fl sc"><table><tbody data-h="flow_rows"></tbody></table><div class="chip" data-k="flow.chip"></div></div>
 </section>
-<section aria-label="Bear case" class="cs bear card">
+<section aria-label="Bear case" class="cs bear card" id="bearcard">
 <img src="ASSETS/bear.webp" alt="">
 <div class="ck" id="bearck" hidden>&#10003;</div>
-<div class="body"><h2>Bear case</h2><ul data-h="bear"></ul><div class="why" data-k="reason" id="bearwhy" hidden></div><div class="when" data-k="bear.date"></div></div>
+<div class="body"><h2>Bear case</h2><ul data-h="bear"></ul><div class="why" data-k="bear.why"></div><div class="when" data-k="bear.date"></div></div>
 </section>
 </main>
 </div>
@@ -164,7 +170,7 @@ _BODY = """
 # and graphics go in as markup.
 _SCRIPT = """
 (function () {
-  var url = DATA_URL, every = POLL_MS, last = '';
+  var url = DATA_URL, logo = LOGO_URL, every = POLL_MS, last = '';
   var $ = function (id) { return document.getElementById(id); };
   function at(o, path) { return path.split('.').reduce(function (a, k) { return a == null ? a : a[k]; }, o); }
   function each(attr, fn) { Array.prototype.forEach.call(document.querySelectorAll('[' + attr + ']'), function (e) { fn(e, e.getAttribute(attr)); }); }
@@ -180,7 +186,10 @@ _SCRIPT = """
     $('rfill').style.width = shown ? pct + '%' : '0'; $('rdot').style.left = shown ? pct + '%' : '0'; $('rdot').hidden = !shown;
     $('st').setAttribute('data-stage', d.stage.state);
     $('bullck').hidden = !d.bull.check; $('bearck').hidden = !d.bear.check;
-    $('bullwhy').hidden = !(d.bull.check && d.reason); $('bearwhy').hidden = !(d.bear.check && d.reason);
+    $('bullcard').classList.toggle('dim', !!d.bull.dim); $('bearcard').classList.toggle('dim', !!d.bear.dim);
+    var on = !!d.header.logo && !!logo;
+    if (on && !$('lgi').getAttribute('src')) { $('lgi').src = logo; }
+    $('lgi').hidden = !on; $('lgt').hidden = on; $('lg').classList.toggle('has', on);
   }
   function poll() {
     fetch(url + '&ver=' + encodeURIComponent(last), { credentials: 'same-origin', cache: 'no-store' })
@@ -210,11 +219,14 @@ def _tinted(css, pos_hex, neg_hex):
     return css
 
 
-def document(*, data_url, asset_base, poll_sec, pos_hex, neg_hex) -> str:
-    """The board's whole document. ``data_url`` already carries ``?symbol=``."""
+def document(*, data_url, asset_base, poll_sec, pos_hex, neg_hex,
+             logo_url="") -> str:
+    """The board's whole document. ``data_url`` and ``logo_url`` already carry
+    ``?symbol=``; the logo is asked for only when the data says there is one."""
     assets = escape(str(asset_base), quote=True)
     css = _font_faces(assets) + _tinted(_CSS, pos_hex, neg_hex)
     script = _SCRIPT.replace("DATA_URL", _script_literal(data_url)) \
+        .replace("LOGO_URL", _script_literal(logo_url)) \
         .replace("POLL_MS", str(max(1, int(poll_sec)) * 1000))
     return ('<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
             '<meta name="viewport" content="width=device-width, initial-scale=1">\n'

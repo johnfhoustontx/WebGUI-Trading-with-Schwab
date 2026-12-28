@@ -325,9 +325,8 @@ def test_the_public_board_drops_an_alert_the_service_marked_private(monkeypatch)
 
 def test_the_cases_are_empty_until_the_nightly_call_exists():
     b = _board()
-    assert b["bull"] == {"lines": [], "check": False, "date": ""}
-    assert b["bear"] == {"lines": [], "check": False, "date": ""}
-    assert b["reason"] == ""
+    assert b["bull"]["lines"] == [] and b["bear"]["lines"] == []
+    assert "reason" not in b          # each card carries its own
 
 
 def test_as_of_and_state():
@@ -391,3 +390,62 @@ def test_a_regime_reading_with_no_words_is_no_line(monkeypatch):
     b = sn.board("TSLA", _views(**{"sentiment:regime": {"any": 1}}),
                  public=False, now=NOW)
     assert not [c for c in b["stage"]["context"] if c["label"] == "Regime"]
+
+
+# ── the bull and bear case ──────────────────────────────────────────────────
+
+CASE = {"day": "2026-12-28", "bull": ["b1", "b2", "b3"],
+        "bear": ["r1", "r2", "r3"], "verdict": "bull", "reason": "Calls lead."}
+NOTE = "Case of Dec 28 · a model's read, not advice"
+
+
+def _cased(**case):
+    view = dict(_profile(), case={**CASE, **case})
+    return _board(**{"trade:symbol_profile:TSLA": view})
+
+
+def test_the_winning_card_is_checked_and_the_other_dimmed():
+    b = _cased()
+    assert b["bull"] == {"lines": ["b1", "b2", "b3"], "check": True,
+                         "dim": False, "why": "Calls lead.", "date": NOTE}
+    assert b["bear"] == {"lines": ["r1", "r2", "r3"], "check": False,
+                         "dim": True, "why": "", "date": NOTE}
+    b = _cased(verdict="bear")
+    assert (b["bear"]["check"], b["bear"]["why"], b["bear"]["dim"]) == (
+        True, "Calls lead.", False)
+    assert (b["bull"]["check"], b["bull"]["why"], b["bull"]["dim"]) == (
+        False, "", True)
+
+
+def test_a_mixed_case_checks_neither_card_and_dims_neither():
+    b = _cased(verdict="mixed")
+    for side in ("bull", "bear"):
+        assert b[side]["check"] is False and b[side]["dim"] is False
+        assert b[side]["why"] == "Mixed: Calls lead."
+        assert len(b[side]["lines"]) == 3
+
+
+def test_no_case_is_two_empty_cards():
+    b = _board()
+    for side in ("bull", "bear"):
+        assert b[side] == {"lines": [], "check": False, "dim": False,
+                           "why": "", "date": ""}
+
+
+@pytest.mark.parametrize("bad", [
+    {"bull": "not a list"}, {"bear": [1, 2, 3]}, {"verdict": "moon"},
+    {"day": "yesterday"}, {"bull": ["only one"]}])
+def test_a_case_that_is_not_whole_is_not_shown(bad):
+    b = _cased(**bad)
+    assert b["bull"]["lines"] == [] and b["bear"]["lines"] == []
+    assert not b["bull"]["check"] and not b["bear"]["check"]
+
+
+# ── the logo ────────────────────────────────────────────────────────────────
+
+def test_the_header_says_whether_the_symbol_has_a_logo():
+    assert _board()["header"]["logo"] is False
+    b = _board(**{"trade:symbol_logos": {"symbols": ["NVDA", "TSLA"]}})
+    assert b["header"]["logo"] is True
+    assert _board(**{"trade:symbol_logos": {"symbols": "TSLA"}})["header"]["logo"] is False
+    assert sn.LOGOS in sn.views("TSLA", public=True)

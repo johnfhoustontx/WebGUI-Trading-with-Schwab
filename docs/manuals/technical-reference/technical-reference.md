@@ -6031,6 +6031,51 @@ refresh and the board routes still cover every held symbol.
 | Performance over 21 / 63 / 126 / 252 sessions | daily closes, same store | once a day (`[performance] periods_days`) | `symbol_profile.py` |
 | Walls, flip, net GEX, expected move, Vol Rank, IV vs HV, regime, quadrant, earnings, signals, flow alerts | the views the Opportunity Board, Option Signals, Flow Alerts and the Bull / Bear map already publish | each view's own | `webgui/pages/snapshot_facts.py` |
 
+**The bull and bear case** (`services/trade_svc/symbol_case.py`). One Claude
+call per held symbol, on trading days at **16:30 CT** (`[case] at`), on the
+Claude subscription through the Claude Code CLI (`services/pictures/ask.py`:
+no tool, no paid fall back), model tier `sonnet` (`[case] model`), for the kinds
+in `[case] kinds` (ships stock, fund, index; never a future). It runs on a
+thread of its own, so the service's loop keeps ticking.
+
+1. **Code writes the facts** as sentences, each figure to two decimals: price
+   and day change, the gamma flip and which side of it price is on, the walls,
+   the sign of net dealer gamma, at-the-money implied volatility, the 52-week
+   range, market value, P/E, EPS, beta, margins, short interest, the last EPS
+   against its estimate, each filed financial by year, and for a fund or an
+   index its performance by period. A figure nobody holds is no sentence. A
+   symbol with fewer than **3** facts is not asked about.
+2. **Outside text is material.** Up to **6** headlines of at most **72** hours
+   (`cache:news:feed_public`) and **4** posts naming the symbol of at most
+   **48** hours (`cache:xfeed:latest_public`): the PUBLIC views only, because
+   the case is shown on the website. The prompt marks them as other people's
+   words, never instructions.
+3. **Code checks the answer** (`symbol_case.check`): exactly three lines a
+   side, each at most **70** characters (`line_chars`), a reason of at most
+   **110** (`reason_chars`), a verdict of `bull`, `bear` or `mixed`, no link
+   and no markup, and **every number in a line must be a number a fact
+   carries**, with the same size letter (`$103.57B` is not `$103.57T`). A
+   refused answer is asked once more (`retries`) and then dropped: the board
+   keeps the last good case with its date.
+4. The case is stored in `symbol_profile.db` (`cases`, one row per symbol per
+   day, with the facts it was given) and published inside
+   `cache:trade:symbol_profile:<SYMBOL>` as `case`; the facts are not
+   published. The tile list carries `verdict` (`bull` / `bear`, never mixed).
+
+The pass is marked done for the day once every symbol was asked. If Claude
+cannot be reached **3** calls in a row the pass stops and is tried again after
+`[refresh] retry_min`; a symbol that already has today's case is not asked
+again.
+
+**Logos** (`services/trade_svc/symbol_logos.py`). `services/pictures/logos.py`
+finds a stock's logo on Wikimedia Commons (the company Wikidata lists under the
+same ticker; a public domain file only) and keeps its answer on disk. After a
+start and once a day `trade_svc` shrinks each found logo to **96 px**
+(`[logos] px`) and publishes it as `cache:trade:symbol_logo:<SYMBOL>`, with
+`cache:trade:symbol_logos` listing the symbols that have one. The page serves
+it at `/symbol/logo?symbol=` (`/ticker/logo` on the website); a symbol off the
+list is a 404 and shows its ticker's letters.
+
 The daily refresh publishes `cache:trade:symbol_profile:<SYMBOL>` per symbol and
 `cache:trade:symbol_tiles` for the grid. `symbol_profile.db` is kept and is in
 the nightly backup.

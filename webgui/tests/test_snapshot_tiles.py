@@ -34,7 +34,8 @@ def test_a_tile_carries_its_name_price_and_change():
     tsla = _rows()[0]
     assert tsla == {"symbol": "TSLA", "display": "TSLA", "name": "Tesla, Inc.",
                     "sector": "Consumer Discretionary", "price": "$393.52",
-                    "change_pct": "+1.07%", "tone": "pos"}
+                    "change_pct": "+1.07%", "tone": "pos", "verdict": "",
+                    "logo": False}
 
 
 def test_an_index_shows_without_its_dollar_and_falls_in_red():
@@ -213,9 +214,44 @@ def test_the_page_asks_for_the_configured_kinds(monkeypatch):
     seen = {}
     monkeypatch.setattr(symbol._cfg, "config", lambda: {
         "scope": {"exclude": ["$VIX"]}, "tiles": {"kinds": ["stock"]}})
-    monkeypatch.setattr(symbol.bus_client, "read", lambda view: None)
+    monkeypatch.setattr(symbol.bus_client, "read", lambda view: {"view": view})
     monkeypatch.setattr(symbol.bus_client, "read_shared", lambda view: None)
-    monkeypatch.setattr(symbol._tiles, "rows",
-                        lambda *a: seen.setdefault("args", a) and [])
+    monkeypatch.setattr(symbol._tiles, "rows", lambda *a, **k: seen.update(
+        args=a, kwargs=k) or [])
     symbol._read_tiles()
     assert seen["args"][3] == ["$VIX"] and seen["args"][4] == ["stock"]
+    assert seen["kwargs"] == {"logos": {"view": "trade:symbol_logos"}}
+
+
+# ── the verdict and the logo ────────────────────────────────────────────────
+
+def test_a_tile_carries_its_verdict_and_whether_it_has_a_logo():
+    view = {"symbols": [dict(r, verdict=v) for r, v in zip(
+        TILES["symbols"], ("bear", "bull", "mixed"))]}
+    got = {r["symbol"]: (r["verdict"], r["logo"]) for r in tiles.rows(
+        view, QUOTES, MATRIX, ["$VIX"], logos={"symbols": ["TSLA"]})}
+    assert got == {"TSLA": ("bull", True), "$SPX": ("", False),
+                   "NVDA": ("bear", False)}
+
+
+def test_a_logo_list_that_is_not_a_list_marks_no_tile():
+    for bad in (None, {}, {"symbols": "TSLA"}, ["TSLA"]):
+        assert not any(r["logo"] for r in tiles.rows(
+            TILES, QUOTES, MATRIX, ["$VIX"], logos=bad))
+
+
+def test_a_new_verdict_or_logo_redraws_the_tile_and_a_price_does_not():
+    row = {"symbol": "TSLA", "display": "TSLA", "name": "Tesla", "sector": "x",
+           "price": "$1.00", "change_pct": "", "tone": "flat", "verdict": "",
+           "logo": False}
+    fixed = symbol._Tiles._split([row])[0]
+    assert symbol._Tiles._split([dict(row, price="$2.00")])[0] == fixed
+    assert symbol._Tiles._split([dict(row, verdict="bull")])[0] != fixed
+    assert symbol._Tiles._split([dict(row, logo=True)])[0] != fixed
+
+
+def test_the_logo_address_is_this_process_own_and_encodes_the_symbol(monkeypatch):
+    monkeypatch.setattr(symbol._shell, "route_for", lambda route: "/ticker")
+    assert symbol.logo_src("BRK.B") == "/ticker/logo?symbol=BRK.B"
+    monkeypatch.setattr(symbol._shell, "route_for", lambda route: None)
+    assert symbol.logo_src("TSLA") == "/symbol/logo?symbol=TSLA"

@@ -21,7 +21,7 @@ DEFAULTS = {
               "revenue_years": 5},
     "case": {"enabled": True, "at": "16:30", "model": "sonnet",
              "kinds": ["stock", "fund", "index"], "retries": 1,
-             "line_chars": 110, "reason_chars": 140, "headlines": 6,
+             "line_chars": 70, "reason_chars": 110, "headlines": 6,
              "headline_hours": 72, "posts": 4, "post_hours": 48,
              "timeout_sec": 240, "pause_sec": 2},
     "logos": {"enabled": True, "px": 96},

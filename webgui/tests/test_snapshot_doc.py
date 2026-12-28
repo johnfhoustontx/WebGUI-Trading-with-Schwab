@@ -8,13 +8,15 @@ from pages import snapshot_facts as sn
 from test_snapshot_facts import NOW, _views
 
 DOC = doc.document(data_url="/symbol/board/data?symbol=TSLA",
+                   logo_url="/symbol/logo?symbol=TSLA",
                    asset_base="/static/snapshot", poll_sec=3,
                    pos_hex="#11aa55", neg_hex="#cc3322")
 
 # Leaves the page does not print as text: a state or tone picks a style, the
 # symbol is in the address, and the kind picks which card is drawn.
 _NOT_TEXT = {"state", "symbol", "header.tone", "stage.state", "left.kind",
-             "flow.tone"}
+             "flow.tone", "header.logo", "bull.check", "bull.dim",
+             "bear.check", "bear.dim"}
 # Lists and structures the server renders into a fragment or a graphic.
 _RENDERED = {"header.metrics": "metrics", "stage.context": "context",
              "left.rows": "left_rows", "vol.bars": "vol_bars",
@@ -107,3 +109,24 @@ def test_the_document_has_a_cold_state_of_its_own():
                         poll_sec=3, pos_hex="#00aa00", neg_hex="#aa0000")
     assert 'id="cold"' in html and "Waiting for data" in html
     assert "d.state === 'cold'" in html
+
+
+def test_the_logo_is_a_picture_the_script_turns_on():
+    assert '"/symbol/logo?symbol=TSLA"' in DOC
+    assert 'id="lgi"' in DOC and "d.header.logo" in DOC
+    # The letters stay in the document: they are what shows with no logo.
+    assert re.search(r'id="lgt"[^>]*data-k="display"', DOC)
+
+
+def test_a_logo_address_cannot_break_out_of_the_script():
+    html = doc.document(data_url="/x", logo_url='"</script><script>alert(1)',
+                        asset_base="/static/snapshot", poll_sec=3,
+                        pos_hex="#11aa55", neg_hex="#cc3322")
+    assert "</script><script>alert(1)" not in html
+
+
+def test_each_case_card_has_its_reason_its_date_and_a_dimmed_look():
+    for side in ("bull", "bear"):
+        assert f'data-k="{side}.why"' in DOC and f'data-k="{side}.date"' in DOC
+        assert f'id="{side}card"' in DOC
+    assert ".cs.dim" in DOC and "classList.toggle('dim'" in DOC

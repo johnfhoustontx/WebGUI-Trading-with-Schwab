@@ -888,10 +888,10 @@ _PAGES: dict[str, tuple[Step, ...]] = {
              "its key figures. The large panel shows where the big "
              "options dealers are positioned: the put wall, a likely "
              "floor, the call wall, a likely ceiling, and the flip "
-             "between them, with the expected move and today's signals "
-             "drawn as bars. Below are revenue or performance, "
-             "volatility, and today's unusual options trades. Back to "
-             "tiles returns to this grid."),
+             "between them. Below are revenue or performance, "
+             "volatility and unusual options trades. On the right, a "
+             "bull case and a bear case are written once a day by a "
+             "model, with a check mark on the stronger one."),
         _closing("the Symbol page"),
     ),
 }

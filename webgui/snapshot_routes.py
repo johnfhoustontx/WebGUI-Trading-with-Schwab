@@ -1,9 +1,11 @@
 """The Symbol Snapshot board's routes, for either origin.
 
-``register(app, base=..., public=...)`` adds two GET routes under ``base``
+``register(app, base=..., public=...)`` adds three GET routes under ``base``
 (``/symbol`` on the app, ``/ticker`` on the website):
 
 * ``{base}/board?symbol=``: the board's document (``pages/snapshot_doc.py``);
+* ``{base}/logo?symbol=``: the company's logo, a PNG trade_svc put on the bus
+  (404 for a symbol with none: the page shows the ticker's letters);
 * ``{base}/board/data?symbol=&ver=``: its figures as JSON. The answer carries a
   version built from the ``:ver`` counters of the views it read; a poll that
   sends the version it already has gets ``{"unchanged": true}`` and no payload
@@ -22,11 +24,13 @@ first use, as ``main`` does for every page.
 
 Design: docs/plans/2026-12-27-symbol-snapshot-design.md
 """
+import base64
+import binascii
 import datetime as _dt
 from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 
 import bus_client
 from pages.options.theme import NEG_HEX, POS_HEX
@@ -110,6 +114,33 @@ def payload(raw_symbol, ver, *, public) -> dict:
     return dict(board)
 
 
+LOGOS_VIEW = "trade:symbol_logos"
+LOGO_VIEW = "trade:symbol_logo"
+_PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
+LOGO_MAX_AGE = 3600        # seconds a browser may keep a logo
+
+
+def logo_url(base, symbol) -> str:
+    return f"{base}/logo?symbol={quote(symbol or '', safe='')}"
+
+
+def logo_png(raw_symbol):
+    """The stored logo's bytes, or ``None``. The list of symbols that have a
+    logo is the allow-list: a symbol off it names no view of its own."""
+    sym = clean_symbol(raw_symbol)
+    listed = _read(LOGOS_VIEW)
+    listed = listed.get("symbols") if isinstance(listed, dict) else None
+    if sym is None or not isinstance(listed, list) or sym not in listed:
+        return None
+    held = _read(f"{LOGO_VIEW}:{sym}")
+    text = held.get("png") if isinstance(held, dict) else None
+    try:
+        png = base64.b64decode(text, validate=True) if isinstance(text, str) else b""
+    except (binascii.Error, ValueError):
+        return None
+    return png if png.startswith(_PNG_MAGIC) else None
+
+
 def board_url(base, symbol) -> str:
     """The document's address for a CLEANED symbol (``$SPX`` is encoded)."""
     return f"{base}/board?symbol={quote(symbol or '', safe='')}"
@@ -124,9 +155,19 @@ def register(app, *, base, public) -> None:
         sym = clean_symbol(symbol) or ""
         return HTMLResponse(snapshot_doc.document(
             data_url=f"{base}/board/data?symbol={quote(sym, safe='')}",
+            logo_url=logo_url(base, sym),
             asset_base=ASSET_BASE,
             poll_sec=_cfg.config()["board"]["poll_sec"],
             pos_hex=POS_HEX, neg_hex=NEG_HEX))
+
+    @app.get(f"{base}/logo", include_in_schema=False)
+    def _logo(symbol: str | None = None) -> Response:
+        png = logo_png(symbol)
+        if png is None:
+            return Response(status_code=404)
+        return Response(png, media_type="image/png", headers={
+            "Cache-Control": f"max-age={LOGO_MAX_AGE}",
+            "X-Content-Type-Options": "nosniff"})
 
     @app.get(f"{base}/board/data", include_in_schema=False)
     def _data(symbol: str | None = None, ver: str | None = None) -> JSONResponse:

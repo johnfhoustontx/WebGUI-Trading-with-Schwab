@@ -168,3 +168,50 @@ def test_the_views_read_are_the_board_s_own_and_nothing_else(seeded, monkeypatch
     assert set(asked) <= set(sn.views("TSLA", public=True))
     assert not [v for v in asked if "paper" in v or "news" in v or "dossier" in v
                 or "xfeed" in v]
+
+
+# ── the logo ────────────────────────────────────────────────────────────────
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"pretend picture"
+
+
+@pytest.fixture
+def with_logo(seeded):
+    import base64
+    seeded.cache_set("cache:trade:symbol_logos", {"symbols": ["TSLA", "NVDA"]})
+    seeded.cache_set("cache:trade:symbol_logo:TSLA",
+                     {"png": base64.b64encode(PNG).decode("ascii")})
+    seeded.cache_set("cache:trade:symbol_logo:NVDA", {"png": "@@not base64@@"})
+    return seeded
+
+
+def test_the_logo_route_serves_the_stored_picture(with_logo):
+    for public, base in ((False, "/symbol"), (True, "/ticker")):
+        r = _client(public=public, base=base).get(f"{base}/logo?symbol=tsla")
+        assert r.status_code == 200 and r.content == PNG
+        assert r.headers["content-type"] == "image/png"
+        assert "max-age" in r.headers["cache-control"]
+
+
+@pytest.mark.parametrize("symbol", ["AAPL", "NVDA", "", "../etc", "$SPX",
+                                    "TSLA:x", "a" * 40])
+def test_the_logo_route_is_a_404_for_anything_else(with_logo, symbol):
+    r = _client().get("/symbol/logo", params={"symbol": symbol})
+    assert r.status_code == 404 and r.content == b""
+
+
+def test_a_symbol_off_the_logo_list_reads_no_view_of_its_own(with_logo, monkeypatch):
+    read = []
+    real = routes._read
+
+    def spy(view):
+        read.append(view)
+        return real(view)
+    monkeypatch.setattr(routes, "_read", spy)
+    assert routes.logo_png("AAPL") is None
+    assert read == ["trade:symbol_logos"]
+
+
+def test_the_document_is_given_its_symbols_logo_address(seeded):
+    html = _client(base="/ticker", public=True).get("/ticker/board?symbol=tsla").text
+    assert '"/ticker/logo?symbol=TSLA"' in html

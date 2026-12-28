@@ -4,7 +4,29 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-27 (**Symbol Snapshot: tiles and a one-screen board replace the Symbol Dossier.**)
+**Last updated:** 2026-12-28 (**Symbol Snapshot: the nightly bull and bear case with its check mark, and company logos.**)
+
+- **The case.** `trade_svc` asks Claude once per held symbol after the close (16:30 CT, trading
+  days, on the subscription, tier `sonnet`; `services/trade_svc/symbol_case.py`). Code writes the
+  facts as sentences and checks the answer: three lines a side, each inside its card, a verdict
+  of bull, bear or mixed, and no number the facts do not carry. A refused answer is asked once
+  more and then dropped. The board shows the lines, a check mark and the reason on the winning
+  card and dims the other; a tile shows **✓ Bull** or **✓ Bear**.
+- **Outside text.** Headlines and posts come from the PUBLIC news and X views only and reach
+  Claude as material, with no tool and a schema-shaped answer.
+- **Logos.** `services/trade_svc/symbol_logos.py` publishes each stock's logo (found by
+  `services/pictures/logos.py`) to Redis; `/symbol/logo` and `/ticker/logo` serve it. With none,
+  the ticker's letters.
+- **Store.** `symbol_profile.db` gains a `cases` table (one row per symbol per day, with the
+  facts given).
+- **Config.** `[case]` and `[logos]` in `config/symbol_snapshot.toml`.
+- **Cost.** About 150 calls a night on the subscription, one at a time with a 2 second pause.
+- **Unverified until the first prod night.** No Claude call and no logo lookup was made in the
+  build.
+
+---
+
+**Prior —** 2026-12-27 (**Symbol Snapshot: tiles and a one-screen board replace the Symbol Dossier.**)
 
 - **What.** `/symbol` (and `/ticker` on the website) opens on a tile for every stock the app
   holds (`[tiles] kinds`, ships `["stock"]`: no fund, index or future tile; their boards still

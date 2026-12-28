@@ -87,9 +87,11 @@ FORBIDDEN_ROUTES = ("/terminate", "/settings", "/status", "/driver", "/manuals",
 # the allowance in the route-set assertion below reads as a decision rather than
 # as a set literal someone widened. See the two tests beneath that assertion.
 ASSET_ROUTES = frozenset({"/static/{path:path}"})
-# The Symbol Snapshot's board: the document the /ticker screen frames, and the
-# figures it polls. Two plain GET routes, registered by ``snapshot_routes``.
-BOARD_ROUTES = frozenset({"/ticker/board", "/ticker/board/data"})
+# The Symbol Snapshot's board: the document the /ticker screen frames, the
+# figures it polls and a company's logo. Three plain GET routes, registered by
+# ``snapshot_routes``.
+BOARD_ROUTES = frozenset({"/ticker/board", "/ticker/board/data",
+                          "/ticker/logo"})
 
 
 @pytest.fixture(autouse=True, scope="module")
@@ -299,7 +301,8 @@ def test_the_board_routes_hang_off_the_one_symbol_screen():
     import live_main
     import live_screens
     (screen,) = [s for s in live_screens.SCREENS if s.symbol_param]
-    assert BOARD_ROUTES == {f"{screen.route}/board", f"{screen.route}/board/data"}
+    assert BOARD_ROUTES == {f"{screen.route}/board", f"{screen.route}/board/data",
+                            f"{screen.route}/logo"}
     source = inspect.getsource(live_main)
     assert 'snapshot_routes.register(nicegui_app, base=_symbol_screen.route, public=True)' \
         in source
