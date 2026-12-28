@@ -1,4 +1,6 @@
 """The Symbol Snapshot board's routes: the document and its data."""
+import time
+
 import pytest
 from fastapi import FastAPI
 from starlette.testclient import TestClient
@@ -69,6 +71,8 @@ def test_an_open_board_turns_stale_when_the_collector_stops(seeded, monkeypatch)
     """No view moves when the collector dies: the clock does. An open board
     must then be sent the board that withholds its walls."""
     from pages import symbol as sp
+    # The seed's own reading has a fixed date, and the route reads the real clock.
+    seeded.cache_set("cache:options:gex_status", {"last_ts": time.time() - 20})
     first = routes.payload("TSLA", None, public=False)
     assert first["stage"]["state"] == "live"
     monkeypatch.setattr(sp, "gex_freshness", lambda view: sp.STOPPED)
