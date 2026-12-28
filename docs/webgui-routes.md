@@ -77,6 +77,9 @@ module.
 - **The structure bar is positioned divs with runtime `left-[{pct}%]`, not SVG** —
   a scaled `viewBox` would need `vector-effect: non-scaling-stroke`, which DOMPurify
   strips, smearing strokes while the server-side string stays perfectly correct.
+  It is drawn with depth (`structure.structure_map`): a groove, the walls as
+  raised posts, spot as a bead. The groove and the posts' edges are black and
+  white at an alpha, so they follow the card's colour.
 
 **The overnight line (2026-12-14; `pages/overnight_strip.py`, also on `/sentiment`).**
 One row under the gauges from 20:00 to the open, reading `cache:market:overnight`. It

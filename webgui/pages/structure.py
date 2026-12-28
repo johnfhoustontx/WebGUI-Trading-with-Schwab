@@ -109,7 +109,16 @@ CALL_HEX = "#2dd4a7"                   # the call wall, and its marker on the ma
 PUT_HEX = "#fb5f7c"                    # the put wall, and its marker
 FLIP_HEX = "#f5b841"                   # the gamma flip tick
 SPOT_HEX = "#22d3ee"                   # the spot dot
-MAP_EDGE = "border-[#14202c]"          # the map's two end walls
+# The depth of the bar (the recessed channel, 2026-12-28). None of these is a
+# colour of the page's own: the groove and the posts' edges are black and white
+# at an alpha, so they sit on whatever the card's colour is, and the posts and
+# the bead take the four palette constants above.
+_GROOVE = ("absolute left-0 right-0 top-[10px] h-[14px] rounded-full "
+           "pointer-events-none")
+# A post's lit left edge, its dark right edge, and the shadow it throws.
+_POST_BEVEL = ("inset_1px_0_0_rgba(255,255,255,0.55),"
+               "inset_-2px_0_0_rgba(0,0,0,0.35),"
+               "2px_2px_3px_rgba(0,0,0,0.6)")
 
 
 def structure_map(pos):
@@ -118,6 +127,10 @@ def structure_map(pos):
     This is a CELL of the dealer row (the flexible 4th track), not a tier of its
     own: the whole reading is "where does price sit between the walls", which is
     only legible beside the symbol and the two wall prices it refers to.
+
+    Drawn with depth: a groove cut into the row, the two walls as raised posts
+    at its ends, and spot as a bead resting in it. The depth is drawing only;
+    it carries no reading the flat bar did not.
 
     Positioned divs at ``left-[{pct}%]``, NOT a scaled ``viewBox`` SVG: that
     would need ``vector-effect: non-scaling-stroke`` to stop the non-uniform
@@ -130,62 +143,62 @@ def structure_map(pos):
     documented exception to the map-to-a-finite-palette rule; every COLOUR below
     is a fixed palette constant.
     """
-    with ui.element("div").classes(
-            f"relative h-[34px] w-full border-l border-r {MAP_EDGE} px-[2px]"):
-        # ── the track, and it is NOT decoration ──────────────────────────────
-        # These two elements are the reference design's own, and they were lost
-        # because the reference markup was transcribed from a TRUNCATED extract
-        # that ended before them. Without them the map is four floating markers
-        # over empty space: there is nothing connecting the put wall to the call
-        # wall, so the row reads as scattered ticks rather than as one span with
-        # price somewhere along it — which is the entire reading this cell
-        # exists to give. They are the FIRST two children because painting order
-        # is what puts them BEHIND the markers; move them and the band covers
-        # the spot ring.
+    with ui.element("div").classes("relative h-[34px] w-full"):
+        # ── the groove, and it is NOT decoration ─────────────────────────────
+        # It is what connects the put wall to the call wall: without it the map
+        # is four floating markers over empty space rather than one span with
+        # price somewhere along it, which is the entire reading this cell
+        # exists to give. The FIRST two children, because painting order is
+        # what puts them BEHIND the markers.
         #
-        # 1. The hairline: the axis itself, running the full width so the span
-        #    is continuous even where the band's rounded ends fall short.
+        # 1. The groove itself: dark at the top and lighter at the bottom, with
+        #    a shadow under its upper lip and a thin light line under its lower
+        #    one, which is what makes it read as cut INTO the row.
         ui.element("div").classes(
-            "absolute left-0 right-0 top-[21px] h-px bg-[#1a2836]")
-        # 2. The band: rose at the put end fading to green at the call end, so
-        #    the DIRECTION of the span is legible before any number is read —
-        #    the spot ring's position on it then says which half price is in.
-        #    Both stops carry the wall hexes at .16 alpha; written as `rgba()`
-        #    with NO SPACES, because a Tailwind arbitrary value cannot contain
-        #    one (underscore is the escape, commas are fine).
+            f"{_GROOVE} bg-gradient-to-b from-black/70 to-white/[0.07] "
+            "shadow-[inset_0_2px_3px_rgba(0,0,0,0.8),"
+            "0_1px_0_rgba(255,255,255,0.08)]")
+        # 2. The tint lying in it: rose at the put end, clear in the middle,
+        #    green at the call end, so the DIRECTION of the span is legible
+        #    before any number is read. Both stops carry the wall hexes;
+        #    written as `rgba()` with NO SPACES, because a Tailwind arbitrary
+        #    value cannot contain one (underscore is the escape).
         ui.element("div").classes(
-            "absolute top-[14px] h-[8px] rounded-[1px] left-[2px] right-[2px] "
-            "bg-gradient-to-r from-[rgba(251,95,124,0.16)] "
-            "to-[rgba(45,212,167,0.16)]")
-        # The markers, painted over that track. Two hairline uprights for the
-        # walls: they are the span's ends, the only part of it that is a fixed
-        # fact.
-        ui.element("div").classes(
-            f"absolute top-[6px] bottom-[4px] w-[2px] bg-[{PUT_HEX}] "
-            f"shadow-[0_0_7px_rgba(251,95,124,0.7)] "
-            f"{_left_class(pos['put_wall'])}")
-        # The call wall sits at 100%, so without pulling it back by its own
-        # width it would hang past the map and widen the whole panel by 2px —
-        # enough to make the row report a horizontal overflow.
-        ui.element("div").classes(
-            f"absolute top-[6px] bottom-[4px] w-[2px] ml-[-2px] "
-            f"bg-[{CALL_HEX}] shadow-[0_0_7px_rgba(45,212,167,0.7)] "
-            f"{_left_class(pos['call_wall'])}")
+            f"{_GROOVE} bg-gradient-to-r from-[rgba(251,95,124,0.38)] "
+            "via-transparent to-[rgba(45,212,167,0.38)]")
+        # The flip before the posts and the bead, so the bead rides over it
+        # when price sits on the flip.
         if pos.get("flip") is not None:
             ui.element("div").classes(
-                f"absolute top-[2px] bottom-0 w-px bg-[{FLIP_HEX}] "
+                f"absolute top-[7px] h-[20px] w-px bg-[{FLIP_HEX}] "
                 f"opacity-[.85] {_left_class(pos['flip'])}")
-            # Named, because a lone amber hairline between two glowing walls is
-            # not self-explanatory. `ml-[-6px]` half-centres it on the tick.
+            # Named, because a lone amber hairline between two walls is not
+            # self-explanatory. `ml-[-7px]` half-centres it on the tick.
             ui.label("FLIP").classes(
-                f"absolute bottom-[-4px] ml-[-7px] text-[10px] "
+                f"absolute bottom-[-5px] ml-[-7px] text-[10px] "
                 f"text-[#4b6070] {_left_class(pos['flip'])}")
+        # The walls: two raised posts standing taller than the groove. They are
+        # the span's ends, the only part of it that is a fixed fact.
+        ui.element("div").classes(
+            f"absolute top-[3px] h-[28px] w-[6px] rounded-[2px] "
+            f"bg-[{PUT_HEX}] shadow-[{_POST_BEVEL}] "
+            f"{_left_class(pos['put_wall'])}")
+        # The call wall sits at 100%, so without pulling it back by its own
+        # width it would hang past the map and widen the whole panel —
+        # enough to make the row report a horizontal overflow.
+        ui.element("div").classes(
+            f"absolute top-[3px] h-[28px] w-[6px] ml-[-6px] rounded-[2px] "
+            f"bg-[{CALL_HEX}] shadow-[{_POST_BEVEL}] "
+            f"{_left_class(pos['call_wall'])}")
         if pos.get("spot") is not None:
-            # A ring, not a dot: it has to read as a position ON the span
-            # rather than as a third wall. `ml-[-5px]` centres its 11px on the
-            # percentage (a negative margin, so nothing overflows to the right).
+            # A bead, not a third post: lit from the upper left, with a shadow
+            # under it and a little of its own light around it. `ml-[-8px]`
+            # centres its 16px on the percentage (a negative margin, so
+            # nothing overflows to the right).
             ui.element("div").classes(
-                f"absolute top-[10px] w-[11px] h-[11px] ml-[-5px] rounded-full "
-                f"border-2 border-[{SPOT_HEX}] bg-[#06121a] "
-                f"shadow-[0_0_12px_rgba(34,211,238,0.75)] "
+                f"absolute top-[9px] w-[16px] h-[16px] ml-[-8px] rounded-full "
+                f"bg-[radial-gradient(circle_at_35%_30%,white_0%,"
+                f"{SPOT_HEX}_40%,rgb(7,72,92)_100%)] "
+                f"shadow-[0_3px_3px_rgba(0,0,0,0.65),"
+                f"0_0_9px_rgba(34,211,238,0.5)] "
                 f"{_left_class(pos['spot'])}")
