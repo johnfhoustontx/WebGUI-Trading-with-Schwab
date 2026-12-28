@@ -8,7 +8,7 @@ as words rather than as a link that does nothing, and points at the profile's
 link. Instagram allows 5 hashtags and 2,200 characters; a caption that would run
 over is cut in its BODY, never in the address or the tags.
 
-Stdlib, ``repo_paths`` and ``shared.config_toml`` only. The settings are
+Stdlib, ``repo_paths``, ``shared.config_toml`` and ``shared.x_text`` only. The settings are
 ``config/meta_post.toml``; the credentials and the on / dry-run switches are the
 ``meta`` block of the gitignored ``shared/notifications.json``.
 
@@ -18,10 +18,11 @@ import re
 
 from repo_paths import META_POST_TOML
 from shared.config_toml import toml_loader
+from shared.x_text import BRAND
 
 DEFAULTS = {
     "graph": {"version": "v26.0", "timeout_sec": 30, "ig_poll_tries": 5, "ig_poll_sec": 2},
-    "facebook": {"enabled": True, "daily_cap": 20, "max_tags": 2},
+    "facebook": {"enabled": True, "daily_cap": 20, "max_tags": 3},
     "instagram": {"enabled": True, "daily_cap": 20, "max_tags": 5, "max_chars": 2200},
     "kinds": {"trade_idea": True, "report": True},
     "hashtags": {
@@ -69,11 +70,12 @@ def hashtag(symbol):
 
 def tags(kind, network, symbol=None, cfg=None):
     """The symbol's own tag first, then ``[hashtags.<network>] <kind>``, without a
-    repeat (case does not matter), at most ``[<network>] max_tags``."""
+    repeat (case does not matter), then ``BRAND``: at most ``[<network>] max_tags``
+    with it."""
     cfg = cfg if cfg is not None else config()
     cap = _int(_section(cfg, network).get("max_tags"), DEFAULTS[network]["max_tags"])
     configured = _section(_section(cfg, "hashtags"), network).get(kind)
-    out, seen = [], set()
+    out, seen = [], {BRAND}
     for tag in [hashtag(symbol)] + (configured if isinstance(configured, list) else []):
         if not isinstance(tag, str):
             continue
@@ -84,7 +86,7 @@ def tags(kind, network, symbol=None, cfg=None):
             continue
         seen.add(tag.lower())
         out.append(tag)
-    return out[:cap]
+    return [*out[:cap - 1], BRAND] if cap else []
 
 
 def facebook_text(body, tags):
