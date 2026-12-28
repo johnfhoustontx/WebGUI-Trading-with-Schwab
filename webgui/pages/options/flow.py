@@ -311,6 +311,9 @@ def alert_rows(view, sides=None):
             "strike": a.get("strike"),
             "expiry": a.get("expiry"),
             "dte": a.get("dte"),
+            # The alert's own dollar premium, raw (the Symbol Snapshot's flow
+            # card prints it in its own column); None where the type has none.
+            "premium": a.get("premium"),
             "detail": alert_detail(a),
             # The bought / sold ESTIMATE: the session's share, and on a second
             # line what has traded since the alert. Additive, like the three
