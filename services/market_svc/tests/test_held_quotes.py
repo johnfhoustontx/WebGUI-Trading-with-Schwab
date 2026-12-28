@@ -87,3 +87,52 @@ def test_the_matrix_is_parsed_once_per_version_not_once_per_poll(monkeypatch):
     assert held_quotes.symbols(bus) == ["TSLA", "PLTR"] and len(gets) == 2
     held_quotes.symbols(bus).append("JUNK")     # a caller's list is its own
     assert held_quotes.symbols(bus) == ["TSLA", "PLTR"]
+
+
+# ── the pre-market and post-market move ─────────────────────────────────────
+
+def _ms(text):
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    return int(datetime.fromisoformat(text).replace(
+        tzinfo=ZoneInfo("America/Chicago")).timestamp() * 1000)
+
+
+def _ext(traded, move=-6.08, pct=-1.545, last=387.44):
+    return {"assetMainType": "EQUITY",
+            "quote": {"lastPrice": last, "netChange": move, "netPercentChange": pct,
+                      "postMarketChange": move, "postMarketPercentChange": pct,
+                      "tradeTime": _ms(traded)}}
+
+
+def _one(raw):
+    return held_quotes.build({"TSLA": raw}, ["TSLA"])["quotes"]["TSLA"]
+
+
+def test_a_trade_before_the_open_is_a_pre_market_move():
+    assert _one(_ext("2026-12-28 07:24"))["ext"] == {"session": "pre", "pct": -1.545}
+    # the overnight session, on a day with no session of its own
+    assert _one(_ext("2026-12-27 20:00"))["ext"]["session"] == "pre"
+
+
+def test_a_trade_after_the_close_is_a_post_market_move():
+    assert _one(_ext("2026-12-28 16:10", 1.2, 0.31))["ext"] == {
+        "session": "post", "pct": 0.31}
+    # a half day closes at noon: 12:30 is already after it
+    assert _one(_ext("2026-12-24 12:30"))["ext"]["session"] == "post"
+
+
+def test_a_trade_in_the_session_carries_no_extended_move():
+    assert "ext" not in _one(_ext("2026-12-28 10:00"))
+    assert "ext" not in _one(_ext("2026-12-28 15:00"))        # the close itself
+
+
+def test_no_trade_outside_the_session_is_no_move_never_a_zero():
+    """An index and a future carry no such figure; a stock that has not traded
+    since the close carries a change of exactly zero."""
+    assert "ext" not in _one(_ext("2026-12-28 07:24", move=None, pct=None))
+    assert "ext" not in _one(_ext("2026-12-28 07:24", move=0.0, pct=0.0))
+    assert "ext" not in _one(_ext("2026-12-28 07:24", pct=float("nan")))
+    raw = _ext("2026-12-28 07:24")
+    raw["quote"]["tradeTime"] = None
+    assert "ext" not in _one(raw)

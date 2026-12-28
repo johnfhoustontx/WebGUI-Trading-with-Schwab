@@ -14,7 +14,7 @@ DOC = doc.document(data_url="/symbol/board/data?symbol=TSLA",
 
 # Leaves the page does not print as text: a state or tone picks a style, the
 # symbol is in the address, and the kind picks which card is drawn.
-_NOT_TEXT = {"state", "symbol", "header.tone", "stage.state", "left.kind",
+_NOT_TEXT = {"state", "symbol", "header.tone", "header.ext_tone", "stage.state", "left.kind",
              "flow.tone", "header.logo", "bull.check", "bull.dim",
              "bear.check", "bear.dim"}
 # Lists and structures the server renders into a fragment or a graphic.

@@ -1018,7 +1018,11 @@ stocks on the Opportunity Board). Funds, indexes and futures get no tile; their
 boards still open from the Opportunity Board, and Settings → Configuration →
 Symbol Snapshot → *Kinds shown* brings a kind back. A tile shows the company's logo
 (the ticker alone when the app found none), the ticker, the company or fund
-name, the last price, today's change and the sector. A green **✓ Bull** or a red
+name, the last price, today's change and the sector. Outside the regular session a stock's tile and its board's top bar
+also show **Pre-market** or **Post-market** with a percent: how far the last
+trade is from the regular close. It is named by when that trade printed (before
+an open, or after a close), and a stock that has not traded since the close
+shows none, as do an index and a future. A green **✓ Bull** or a red
 **✓ Bear** in its corner is last night's verdict; a tile with neither had a
 mixed read or has no case yet. Prices
 update on their own every few seconds, on the Macro Board's cadence. An index is

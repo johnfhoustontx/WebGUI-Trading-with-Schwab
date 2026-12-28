@@ -71,7 +71,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 <div class="titleblock">
   <div class="lockup"><svg class="mark" viewBox="0 0 64 64" width="34" height="34" aria-hidden="true"><rect x="5" y="30.75" width="54" height="2.5" rx="1.25" fill="#5d5294"/><path d="M20 11 L32 23 L44 11" fill="none" stroke="#5d5294" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 53 L32 41 L44 53" fill="none" stroke="#5d5294" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="word">NeuralStrike</span></div>
   <h1>Technical Reference</h1>
-  <div class="meta">NeuralStrike · Generated 2026-12-27</div>
+  <div class="meta">NeuralStrike · Generated 2026-12-28</div>
 </div>
 <div class="toc"><span class="toctitle">Contents</span><ul>
 <li><a href="#about-this-document">About this document</a><ul>
@@ -9853,6 +9853,14 @@ refresh and the board routes still cover every held symbol.</p>
 </tr>
 </tbody>
 </table>
+<p><strong>The pre-market and post-market move.</strong> Schwab's quote for a stock carries
+<code>postMarketPercentChange</code>: the last trade against the regular close, filled
+before the open as well as after the close. <code>market_svc/held_quotes.extended</code>
+puts it on <code>cache:market:held_quotes</code> as <code>ext = {session, pct}</code>, from the same
+quote request, when the quote's last trade printed outside the regular session
+and has moved off the close. <code>session</code> is <code>pre</code> for a trade before a session's
+open or on a day with no session, and <code>post</code> for one after the close (a half
+day's early close counts). An index and a future carry no such figure.</p>
 <p><strong>The bull and bear case</strong> (<code>services/trade_svc/symbol_case.py</code>). One Claude
 call per held symbol, on trading days at <strong>16:30 CT</strong> (<code>[case] at</code>), on the
 Claude subscription through the Claude Code CLI (<code>services/pictures/ask.py</code>:

@@ -232,7 +232,10 @@ about that one name**: the company's figures beside the live options read.
 
 - **The tiles** — each shows the company's logo (the ticker alone when there is
   none), the ticker, the company, the last price and today's change, and they
-  update on their own every few seconds. A green **✓ Bull** or a red **✓ Bear**
+  update on their own every few seconds. Outside the regular session a stock's
+  tile also shows **Pre-market** or **Post-market** and how far its last trade
+  is from the regular close; a stock that has not traded since the close, an
+  index and a future show none. A green **✓ Bull** or a red **✓ Bear**
   in the corner is last night's verdict; a tile with neither had a mixed read
   or has no case yet. **Click a tile** to
   open its board. The page covers only the symbols the app already follows: it

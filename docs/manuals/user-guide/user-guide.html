@@ -71,7 +71,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 <div class="titleblock">
   <div class="lockup"><svg class="mark" viewBox="0 0 64 64" width="34" height="34" aria-hidden="true"><rect x="5" y="30.75" width="54" height="2.5" rx="1.25" fill="#5d5294"/><path d="M20 11 L32 23 L44 11" fill="none" stroke="#5d5294" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 53 L32 41 L44 53" fill="none" stroke="#5d5294" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="word">NeuralStrike</span></div>
   <h1>User Guide</h1>
-  <div class="meta">NeuralStrike · Generated 2026-12-27</div>
+  <div class="meta">NeuralStrike · Generated 2026-12-28</div>
 </div>
 <div class="toc"><span class="toctitle">Contents</span><ul>
 <li><a href="#introduction">Introduction</a></li>
@@ -1307,7 +1307,11 @@ stocks on the Opportunity Board). Funds, indexes and futures get no tile; their
 boards still open from the Opportunity Board, and Settings → Configuration →
 Symbol Snapshot → <em>Kinds shown</em> brings a kind back. A tile shows the company's logo
 (the ticker alone when the app found none), the ticker, the company or fund
-name, the last price, today's change and the sector. A green <strong>✓ Bull</strong> or a red
+name, the last price, today's change and the sector. Outside the regular session a stock's tile and its board's top bar
+also show <strong>Pre-market</strong> or <strong>Post-market</strong> with a percent: how far the last
+trade is from the regular close. It is named by when that trade printed (before
+an open, or after a close), and a stock that has not traded since the close
+shows none, as do an index and a future. A green <strong>✓ Bull</strong> or a red
 <strong>✓ Bear</strong> in its corner is last night's verdict; a tile with neither had a
 mixed read or has no case yet. Prices
 update on their own every few seconds, on the Macro Board's cadence. An index is

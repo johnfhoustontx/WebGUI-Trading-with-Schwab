@@ -21,8 +21,13 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
   facts given).
 - **Config.** `[case]` and `[logos]` in `config/symbol_snapshot.toml`.
 - **Cost.** About 150 calls a night on the subscription, one at a time with a 2 second pause.
-- **Unverified until the first prod night.** No Claude call and no logo lookup was made in the
-  build.
+- **First runs on prod (12-27 and 12-28).** Logos: Wikimedia refused 93 of 129 lookups made
+  back to back, so a lookup that goes to the network is now followed by `[logos] pause_sec`;
+  96 stocks have a logo. Cases: 144 of 149 stored, every refusal was a line a few characters
+  too long, and 127 read Mixed.
+- **Pre-market and post-market move.** A stock's tile and its board's top bar show the percent
+  its last trade is from the regular close, named by when that trade printed. It rides
+  `market:held_quotes` as `ext`, from the same quote request (`held_quotes.extended`).
 
 ---
 

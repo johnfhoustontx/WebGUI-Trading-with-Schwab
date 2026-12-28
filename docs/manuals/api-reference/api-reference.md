@@ -1858,7 +1858,7 @@ cache:options:income_open                                   (TTL 600 s; the Inco
 cache:options:tracked                                       (the scanner's tracked structures: measured, never traded)
 cache:options:calibration                                   (realized-outcome calibration by bucket; nightly + calibration_refresh; read by the detail panels' checklist)
 cache:options:dossier:<SYMBOL>                                   (TTL 900 s; the `dossier` command's look-up; no page reads it since 2026-12-27)
-cache:market:held_quotes                                    ({quotes: {SYMBOL: {last, change, change_pct}}}; the held symbols, on the Macro Board's quote poll; Symbol Snapshot)
+cache:market:held_quotes                                    ({quotes: {SYMBOL: {last, change, change_pct, ext?}}}; ext = {session: pre|post, pct}, a stock's move off the regular close, only outside the session; the held symbols, on the Macro Board's quote poll; Symbol Snapshot)
 cache:trade:symbol_tiles                                    ({symbols: [{symbol, name, kind, sector, industry, verdict}]}; once a trading day and after the nightly case; the Symbol page's tiles)
 cache:trade:symbol_profile:<SYMBOL>                         ({symbol, profile, profile_day, financials, financials_day, performance, case}; once a trading day, from symbol_profile.db; case = {day, bull[3], bear[3], verdict, reason} or null)
 cache:trade:symbol_logos                                    ({symbols: [SYMBOL]}; the stocks that have a logo; once a day and after a start)

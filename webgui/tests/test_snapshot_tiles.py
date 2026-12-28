@@ -34,8 +34,8 @@ def test_a_tile_carries_its_name_price_and_change():
     tsla = _rows()[0]
     assert tsla == {"symbol": "TSLA", "display": "TSLA", "name": "Tesla, Inc.",
                     "sector": "Consumer Discretionary", "price": "$393.52",
-                    "change_pct": "+1.07%", "tone": "pos", "verdict": "",
-                    "logo": False}
+                    "change_pct": "+1.07%", "tone": "pos", "ext": "",
+                    "ext_tone": "flat", "verdict": "", "logo": False}
 
 
 def test_an_index_shows_without_its_dollar_and_falls_in_red():
@@ -242,8 +242,8 @@ def test_a_logo_list_that_is_not_a_list_marks_no_tile():
 
 def test_a_new_verdict_or_logo_redraws_the_tile_and_a_price_does_not():
     row = {"symbol": "TSLA", "display": "TSLA", "name": "Tesla", "sector": "x",
-           "price": "$1.00", "change_pct": "", "tone": "flat", "verdict": "",
-           "logo": False}
+           "price": "$1.00", "change_pct": "", "tone": "flat", "ext": "",
+           "ext_tone": "flat", "verdict": "", "logo": False}
     fixed = symbol._Tiles._split([row])[0]
     assert symbol._Tiles._split([dict(row, price="$2.00")])[0] == fixed
     assert symbol._Tiles._split([dict(row, verdict="bull")])[0] != fixed
@@ -255,3 +255,34 @@ def test_the_logo_address_is_this_process_own_and_encodes_the_symbol(monkeypatch
     assert symbol.logo_src("BRK.B") == "/ticker/logo?symbol=BRK.B"
     monkeypatch.setattr(symbol._shell, "route_for", lambda route: None)
     assert symbol.logo_src("TSLA") == "/symbol/logo?symbol=TSLA"
+
+
+# ── the pre-market and post-market move ─────────────────────────────────────
+
+def _ext_rows(ext):
+    quotes = {"quotes": {"TSLA": {"last": 387.44, "change": -6.08,
+                                  "change_pct": -1.54, **ext}}}
+    return tiles.rows(TILES, quotes, MATRIX, [])[0]
+
+
+def test_a_tile_names_the_extended_session_and_its_move():
+    row = _ext_rows({"ext": {"session": "pre", "pct": -1.545}})
+    assert row["ext"] in ("Pre-market -1.54%", "Pre-market -1.55%")
+    assert row["ext_tone"] == "neg"
+    row = _ext_rows({"ext": {"session": "post", "pct": 0.31}})
+    assert (row["ext"], row["ext_tone"]) == ("Post-market +0.31%", "pos")
+
+
+def test_a_tile_with_no_extended_move_shows_none():
+    for ext in ({}, {"ext": None}, {"ext": {"session": "night", "pct": 1.0}},
+                {"ext": {"session": "pre", "pct": None}}, {"ext": "pre"}):
+        row = _ext_rows(ext)
+        assert (row["ext"], row["ext_tone"]) == ("", "flat"), ext
+
+
+def test_an_extended_move_is_part_of_what_a_tick_may_change():
+    rows = tiles.rows(TILES, QUOTES, MATRIX, [])
+    moved = [dict(r) for r in rows]
+    moved[0].update(ext="Pre-market +0.40%", ext_tone="pos")
+    assert symbol._Tiles._split(rows)[0] == symbol._Tiles._split(moved)[0]
+    assert symbol._Tiles._split(rows)[1] != symbol._Tiles._split(moved)[1]

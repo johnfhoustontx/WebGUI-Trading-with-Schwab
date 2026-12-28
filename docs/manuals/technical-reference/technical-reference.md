@@ -6031,6 +6031,15 @@ refresh and the board routes still cover every held symbol.
 | Performance over 21 / 63 / 126 / 252 sessions | daily closes, same store | once a day (`[performance] periods_days`) | `symbol_profile.py` |
 | Walls, flip, net GEX, expected move, Vol Rank, IV vs HV, regime, quadrant, earnings, signals, flow alerts | the views the Opportunity Board, Option Signals, Flow Alerts and the Bull / Bear map already publish | each view's own | `webgui/pages/snapshot_facts.py` |
 
+**The pre-market and post-market move.** Schwab's quote for a stock carries
+`postMarketPercentChange`: the last trade against the regular close, filled
+before the open as well as after the close. `market_svc/held_quotes.extended`
+puts it on `cache:market:held_quotes` as `ext = {session, pct}`, from the same
+quote request, when the quote's last trade printed outside the regular session
+and has moved off the close. `session` is `pre` for a trade before a session's
+open or on a day with no session, and `post` for one after the close (a half
+day's early close counts). An index and a future carry no such figure.
+
 **The bull and bear case** (`services/trade_svc/symbol_case.py`). One Claude
 call per held symbol, on trading days at **16:30 CT** (`[case] at`), on the
 Claude subscription through the Claude Code CLI (`services/pictures/ask.py`:

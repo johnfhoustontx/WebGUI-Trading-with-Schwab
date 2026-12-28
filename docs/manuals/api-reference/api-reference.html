@@ -71,7 +71,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 <div class="titleblock">
   <div class="lockup"><svg class="mark" viewBox="0 0 64 64" width="34" height="34" aria-hidden="true"><rect x="5" y="30.75" width="54" height="2.5" rx="1.25" fill="#5d5294"/><path d="M20 11 L32 23 L44 11" fill="none" stroke="#5d5294" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 53 L32 41 L44 53" fill="none" stroke="#5d5294" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="word">NeuralStrike</span></div>
   <h1>API / Developer Reference</h1>
-  <div class="meta">NeuralStrike · Generated 2026-12-27</div>
+  <div class="meta">NeuralStrike · Generated 2026-12-28</div>
 </div>
 <div class="toc"><span class="toctitle">Contents</span><ul>
 <li><a href="#about-this-document">About this document</a><ul>
@@ -4223,7 +4223,7 @@ cache:options:income_open                                   (TTL 600 s; the Inco
 cache:options:tracked                                       (the scanner's tracked structures: measured, never traded)
 cache:options:calibration                                   (realized-outcome calibration by bucket; nightly + calibration_refresh; read by the detail panels' checklist)
 cache:options:dossier:&lt;SYMBOL&gt;                                   (TTL 900 s; the `dossier` command's look-up; no page reads it since 2026-12-27)
-cache:market:held_quotes                                    ({quotes: {SYMBOL: {last, change, change_pct}}}; the held symbols, on the Macro Board's quote poll; Symbol Snapshot)
+cache:market:held_quotes                                    ({quotes: {SYMBOL: {last, change, change_pct, ext?}}}; ext = {session: pre|post, pct}, a stock's move off the regular close, only outside the session; the held symbols, on the Macro Board's quote poll; Symbol Snapshot)
 cache:trade:symbol_tiles                                    ({symbols: [{symbol, name, kind, sector, industry, verdict}]}; once a trading day and after the nightly case; the Symbol page's tiles)
 cache:trade:symbol_profile:&lt;SYMBOL&gt;                         ({symbol, profile, profile_day, financials, financials_day, performance, case}; once a trading day, from symbol_profile.db; case = {day, bull[3], bear[3], verdict, reason} or null)
 cache:trade:symbol_logos                                    ({symbols: [SYMBOL]}; the stocks that have a logo; once a day and after a start)

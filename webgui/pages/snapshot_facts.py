@@ -20,6 +20,7 @@ import datetime as _dt
 from zoneinfo import ZoneInfo
 
 from pages import fmt
+from pages import snapshot_tiles as _tiles
 from pages import symbol as _symbol
 from pages import symbol_facts as sf
 from pages.fmt import num as _num
@@ -105,11 +106,16 @@ def _signed_price(v):
 
 # ── the header ──────────────────────────────────────────────────────────────
 
-def _quote(symbol, d, facts):
-    """``(last, change, change_pct)``: the held-quotes view, else the matrix."""
+def _held_quote(symbol, d):
     quotes = (d.get(QUOTES) or {}).get("quotes")
     q = quotes.get(symbol) if isinstance(quotes, dict) else None
-    if isinstance(q, dict) and _num(q.get("last")) is not None:
+    return q if isinstance(q, dict) and _num(q.get("last")) is not None else None
+
+
+def _quote(symbol, d, facts):
+    """``(last, change, change_pct)``: the held-quotes view, else the matrix."""
+    q = _held_quote(symbol, d)
+    if q is not None:
         return _num(q["last"]), _num(q.get("change")), _num(q.get("change_pct"))
     return facts.get("spot"), None, facts.get("day_pct")
 
@@ -119,7 +125,7 @@ def _has_logo(symbol, logos) -> bool:
     return isinstance(listed, list) and symbol in listed
 
 
-def _header(symbol, profile, last, change, pct, logo=False):
+def _header(symbol, profile, last, change, pct, logo=False, ext=("", "flat")):
     name, shown = profile.get("name"), display_symbol(symbol)
     if pct is None:
         change_text = ""
@@ -136,6 +142,7 @@ def _header(symbol, profile, last, change, pct, logo=False):
         "sector_line": " / ".join(x for x in (profile.get("sector"),
                                               profile.get("industry")) if x),
         "price": _dollars(last), "change": change_text, "tone": _tone(pct),
+        "ext": ext[0], "ext_tone": ext[1],
         "low52": _dollars(low), "high52": _dollars(high), "range_pct": range_pct,
         "logo": bool(logo),
         "metrics": [
@@ -469,7 +476,8 @@ def board(symbol, d, *, public, now) -> dict:
         "state": "ok", "symbol": sym, "display": display_symbol(sym),
         "as_of": f"As of {fmt.clock(local, seconds=True, zone=True)}",
         "header": _header(sym, profile, last, change, pct,
-                          logo=_has_logo(sym, d.get(LOGOS))),
+                          logo=_has_logo(sym, d.get(LOGOS)),
+                          ext=_tiles.ext_move(_held_quote(sym, d))),
         "stage": stage,
         "left": _left(view, conf["board"]["revenue_years"]),
         "vol": _vol(facts, vol),

@@ -10,10 +10,21 @@ A symbol Schwab did not answer, or whose price is not a usable number, is left
 out of the view: absent, never zero. The view carries no timestamp, so an
 unchanged tape bumps no version.
 
+Outside the regular session a stock's quote also says how far its last trade
+is from the regular close (Schwab's ``postMarketPercentChange``, which it
+fills before the open as well as after the close). That rides the view as
+``ext``, named by WHEN the last trade printed: before a session's open is
+pre-market, after its close is post-market. An index or a future carries no
+such figure, and a stock that has not traded since the close carries none.
+
 Design: docs/plans/2026-12-27-symbol-snapshot-design.md
 """
+from datetime import datetime
+
 from services.market_svc import classify
+from shared import market_calendar as mc
 from shared import symbol_snapshot_config as cfg
+from shared.numeric import finite
 
 CACHE = "cache:market:held_quotes"
 MATRIX_KEY = "cache:options:matrix"
@@ -36,14 +47,41 @@ def symbols(bus) -> list:
     return list(_memo["held"])
 
 
+def _session(trade_ms):
+    """``"pre"`` / ``"post"`` for a last trade outside the regular session,
+    ``None`` for one inside it. A day with no session of its own (a weekend's
+    overnight trading) leads to the next open, so it is pre-market."""
+    at = datetime.fromtimestamp(trade_ms / 1000, tz=mc.CT)
+    day = at.date()
+    if not mc.is_trading_day(day) or at < mc.regular_open_on(day):
+        return "pre"
+    return "post" if at > mc.session_close_on(day) else None
+
+
+def extended(raw):
+    """``{"session", "pct"}`` when the quote's last trade is outside the
+    regular session and has moved off the close, else ``None`` (pure)."""
+    q = raw.get("quote", raw) if isinstance(raw, dict) else {}
+    pct, move = finite(q.get("postMarketPercentChange")), finite(q.get("postMarketChange"))
+    traded = finite(q.get("tradeTime"))
+    if pct is None or not move or traded is None:
+        return None
+    session = _session(traded)
+    return {"session": session, "pct": pct} if session else None
+
+
 def build(raw, held) -> dict:
-    """``{"quotes": {symbol: {"last", "change", "change_pct"}}}`` (pure)."""
+    """``{"quotes": {symbol: {"last", "change", "change_pct"[, "ext"]}}}``
+    (pure)."""
     quotes = {}
     for symbol in held:
         got = classify.normalize_quote(raw.get(symbol) or {})
         if got is not None:
             last, change, pct = got
             quotes[symbol] = {"last": last, "change": change, "change_pct": pct}
+            ext = extended(raw.get(symbol))
+            if ext is not None:
+                quotes[symbol]["ext"] = ext
     return {"quotes": quotes}
 
 

@@ -449,3 +449,19 @@ def test_the_header_says_whether_the_symbol_has_a_logo():
     assert b["header"]["logo"] is True
     assert _board(**{"trade:symbol_logos": {"symbols": "TSLA"}})["header"]["logo"] is False
     assert sn.LOGOS in sn.views("TSLA", public=True)
+
+
+# ── the pre-market and post-market move ─────────────────────────────────────
+
+def test_the_header_names_the_extended_session_and_its_move():
+    quotes = {"quotes": {"TSLA": {
+        "last": 387.44, "change": -6.08, "change_pct": -1.54,
+        "ext": {"session": "post", "pct": 0.31}}}}
+    head = sn.board("TSLA", _views(**{sn.QUOTES: quotes}), public=False,
+                    now=NOW)["header"]
+    assert (head["ext"], head["ext_tone"]) == ("Post-market +0.31%", "pos")
+
+
+def test_the_header_with_no_extended_move_shows_none():
+    head = sn.board("TSLA", _views(), public=False, now=NOW)["header"]
+    assert (head["ext"], head["ext_tone"]) == ("", "flat")

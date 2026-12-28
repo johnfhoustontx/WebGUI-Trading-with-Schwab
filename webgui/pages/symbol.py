@@ -473,7 +473,7 @@ class _Tiles:
         self.grid = kit.tour_mark(ui.element("div").classes(
             "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3 w-full"),
             "ticker-grid")
-        self.cards, self.price, self.change = {}, {}, {}
+        self.cards, self.price, self.change, self.ext = {}, {}, {}, {}
         self._fixed = None      # what a rebuild is decided on
         self._moving = None     # what a tick may change
 
@@ -481,7 +481,8 @@ class _Tiles:
     def _split(rows):
         fixed = [(r["symbol"], r["display"], r["name"], r["sector"],
                   r["verdict"], r["logo"]) for r in rows]
-        moving = [(r["price"], r["change_pct"], r["tone"]) for r in rows]
+        moving = [(r["price"], r["change_pct"], r["tone"], r["ext"],
+                   r["ext_tone"]) for r in rows]
         return fixed, moving
 
     def paint(self, rows, empty_text=""):
@@ -499,9 +500,12 @@ class _Tiles:
             label = self.change[sym]
             label.set_text(row["change_pct"])
             label.classes(remove=" ".join(_TONES), add=_TONE_CLASS[row["tone"]])
+            label = self.ext[sym]
+            label.set_text(row["ext"])
+            label.classes(remove=" ".join(_TONES), add=_TONE_CLASS[row["ext_tone"]])
 
     def _rebuild(self, rows, empty_text):
-        self.cards, self.price, self.change = {}, {}, {}
+        self.cards, self.price, self.change, self.ext = {}, {}, {}, {}
         self.grid.clear()
         with self.grid:
             if not rows and empty_text:
@@ -528,8 +532,13 @@ class _Tiles:
                 self.change[sym] = ui.label(row["change_pct"]).classes(
                     f"text-[13px] tabular-nums leading-none {_TONE_CLASS[row['tone']]}")
             ui.label(row["name"] or _DASH).classes(f"text-[12px] truncate w-full {MUTED}")
-            self.price[sym] = ui.label(row["price"]).classes(
-                f"text-[22px] tabular-nums leading-tight {LABEL}")
+            with ui.row().classes("w-full items-baseline justify-between gap-2 no-wrap"):
+                self.price[sym] = ui.label(row["price"]).classes(
+                    f"text-[22px] tabular-nums leading-tight {LABEL}")
+                # Pre-market or post-market move; empty in the session.
+                self.ext[sym] = ui.label(row["ext"]).classes(
+                    "text-[11px] tabular-nums leading-none whitespace-nowrap "
+                    f"{_TONE_CLASS[row['ext_tone']]}")
             with ui.row().classes("w-full items-baseline justify-between gap-2 no-wrap"):
                 ui.label(row["sector"]).classes(f"text-[11px] truncate min-w-0 {MUTED}")
                 if row["verdict"]:

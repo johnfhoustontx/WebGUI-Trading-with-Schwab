@@ -42,6 +42,21 @@ def _kind(symbol, profile):
 
 
 _VERDICTS = ("bull", "bear")     # what a tile marks; Mixed marks nothing
+# The extended session's name, by the key ``market:held_quotes`` carries.
+_EXT_WORD = {"pre": "Pre-market", "post": "Post-market"}
+
+
+def ext_move(quote):
+    """``(text, tone)`` for a quote's pre-market or post-market move, as
+    ``Pre-market -1.54%``; ``("", "flat")`` when it carries none. One wording
+    for the tiles and the board."""
+    ext = quote.get("ext") if isinstance(quote, dict) else None
+    ext = ext if isinstance(ext, dict) else {}
+    word, pct = _EXT_WORD.get(ext.get("session")), _num(ext.get("pct"))
+    if word is None or pct is None:
+        return "", "flat"
+    return (f"{word} {fmt.pct(pct, signed=True)}",
+            "flat" if not pct else ("pos" if pct > 0 else "neg"))
 
 
 def _with_logo(logos) -> frozenset:
@@ -52,7 +67,8 @@ def _with_logo(logos) -> frozenset:
 
 def rows(tiles_view, quotes_view, matrix, exclude, kinds=None, logos=None) -> list:
     """``[{"symbol", "display", "name", "sector", "price", "change_pct",
-    "tone", "verdict", "logo"}]`` in held order. ``verdict`` is ``"bull"``,
+    "tone", "ext", "ext_tone", "verdict", "logo"}]`` in held order. ``ext``
+    is the pre-market or post-market move in words, ``""`` with none. ``verdict`` is ``"bull"``,
     ``"bear"`` or ``""``; ``logo`` says the symbol is on ``logos``
     (``trade:symbol_logos``), so a tile asks for no picture that is not there. ``kinds`` (``[tiles] kinds``) keeps only those
     kinds of symbol; a symbol whose kind is not known yet is left out, because
@@ -71,6 +87,7 @@ def rows(tiles_view, quotes_view, matrix, exclude, kinds=None, logos=None) -> li
             continue
         quote = quotes.get(symbol) if isinstance(quotes.get(symbol), dict) else {}
         last, pct = _num(quote.get("last")), _num(quote.get("change_pct"))
+        ext, ext_tone = ext_move(quote)
         if last is None:                  # the matrix's one-minute read
             row = live.get(symbol) or {}
             last, pct = _num(row.get("spot")), _num(row.get("day_pct"))
@@ -81,6 +98,7 @@ def rows(tiles_view, quotes_view, matrix, exclude, kinds=None, logos=None) -> li
             "price": NO_READING if last is None else f"${fmt.price(last)}",
             "change_pct": "" if last is None or pct is None else fmt.pct(pct, signed=True),
             "tone": "flat" if last is None or not pct else ("pos" if pct > 0 else "neg"),
+            "ext": ext, "ext_tone": ext_tone,
             "verdict": profile.get("verdict") if profile.get("verdict") in _VERDICTS else "",
             "logo": symbol in pictured,
         })
