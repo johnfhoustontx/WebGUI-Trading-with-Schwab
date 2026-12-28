@@ -5306,6 +5306,9 @@ _SYMBOL_SNAPSHOT = ConfigFile(
             Field("logos.enabled", "Logos", "", kind="bool"),
             Field("logos.px", "Stored picture size", "Its longest side.",
                   kind="int", unit="px", min=32, max=512, step=8),
+            Field("logos.pause_sec", "Wait after a lookup",
+                  "Wikimedia refuses lookups that follow each other closely.",
+                  kind="int", unit="s", min=0, max=120, step=1),
         )),
     ),
 )

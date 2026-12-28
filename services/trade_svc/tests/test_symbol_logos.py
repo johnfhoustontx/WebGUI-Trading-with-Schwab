@@ -86,3 +86,14 @@ def test_switched_off_logos_publish_an_empty_list(world, monkeypatch):
     assert sl.refresh(bus, conn, ["TSLA"]) == 0
     assert asked == []
     assert bus.cache_get(sl.LIST_KEY).payload == {"symbols": []}
+
+
+def test_a_lookup_that_went_to_the_network_is_followed_by_a_pause(world, monkeypatch):
+    """Seen on prod: 129 lookups back to back and Wikimedia refused 93."""
+    bus, conn, _ = world
+    monkeypatch.setattr(cfg, "load", lambda: {"logos": {"pause_sec": 7}})
+    clock = iter([0.0, 0.01, 10.0, 12.5])          # TSLA from disk, NVDA fetched
+    monkeypatch.setattr(sl, "_monotonic", lambda: next(clock))
+    slept = []
+    sl.refresh(bus, conn, ["TSLA", "NVDA"], sleep=slept.append)
+    assert slept == [7]

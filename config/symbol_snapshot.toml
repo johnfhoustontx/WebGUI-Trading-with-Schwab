@@ -69,3 +69,4 @@ plain_terms = ["S&P 500", "S&P 100", "Nasdaq-100", "Nasdaq 100", "Russell 2000",
 # config/social_cards.toml [logos] enabled = false also finds none here.
 enabled = true
 px = 96                       # the stored picture's longest side
+pause_sec = 10                # the wait after a lookup that went to Wikimedia

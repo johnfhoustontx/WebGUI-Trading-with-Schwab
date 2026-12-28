@@ -27,7 +27,7 @@ DEFAULTS = {
              "plain_terms": ["S&P 500", "S&P 100", "Nasdaq-100", "Nasdaq 100",
                              "Russell 2000", "Russell 1000", "Dow 30",
                              "52-week", "10-K", "10-Q", "Q1", "Q2", "Q3", "Q4"]},
-    "logos": {"enabled": True, "px": 96},
+    "logos": {"enabled": True, "px": 96, "pause_sec": 10},
 }
 
 # (section, key) -> (minimum, maximum) for every whole-number setting.
@@ -48,6 +48,7 @@ _INT_RANGES = {
     ("case", "timeout_sec"): (30, 900),
     ("case", "pause_sec"): (0, 600),
     ("logos", "px"): (32, 512),
+    ("logos", "pause_sec"): (0, 120),
 }
 
 load, reset_config = toml_loader(SYMBOL_SNAPSHOT_TOML, DEFAULTS,

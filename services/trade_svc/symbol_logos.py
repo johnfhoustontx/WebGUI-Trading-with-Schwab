@@ -14,6 +14,7 @@ carries a time, so an unchanged logo bumps no version.
 import base64
 import io
 import logging
+import time
 
 from services import _degrade
 from services.trade_svc import symbol_profile_store as store
@@ -23,6 +24,10 @@ logger = logging.getLogger(__name__)
 
 VIEW = "trade:symbol_logo"
 LIST_KEY = "cache:trade:symbol_logos"
+# A lookup answered from the disk returns at once; one slower than this went
+# to the network, and Wikimedia refuses lookups that follow each other closely.
+_FETCHED_AFTER_SEC = 0.5
+_monotonic = time.monotonic
 
 
 def key(symbol) -> str:
@@ -52,20 +57,24 @@ def shrink(png, px):
         return None
 
 
-def refresh(bus, conn, symbols) -> int:
+def refresh(bus, conn, symbols, *, sleep=time.sleep) -> int:
     """Publish every held stock's logo and the list of those that have one.
-    Returns how many have one."""
+    Returns how many have one. A lookup that went to the network is followed
+    by ``[logos] pause_sec``."""
     logos_cfg = cfg.config()["logos"]
     have = []
     for symbol in symbols if logos_cfg["enabled"] else ():
         kind = ((store.get(conn, symbol) or {}).get("profile") or {}).get("kind")
         if kind != "stock":
             continue
+        began = _monotonic()
         try:
             small = shrink(_find(symbol), logos_cfg["px"])
         except Exception:  # noqa: BLE001 - one company's logo, never the run
             _degrade.degraded("trade.symbol_logo", detail=symbol)
             continue
+        if logos_cfg["pause_sec"] and _monotonic() - began > _FETCHED_AFTER_SEC:
+            sleep(logos_cfg["pause_sec"])
         if small:
             bus.cache_set(key(symbol),
                           {"png": base64.b64encode(small).decode("ascii")},

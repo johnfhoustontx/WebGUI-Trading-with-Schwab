@@ -112,7 +112,7 @@ def test_the_case_and_logo_defaults(monkeypatch):
     assert cfg.config()["case"]["plain_terms"] == cfg.DEFAULTS["case"]["plain_terms"]
     monkeypatch.setattr(cfg, "load", lambda: {"case": {"plain_terms": []}})
     assert cfg.config()["case"]["plain_terms"] == []
-    assert c["logos"] == {"enabled": True, "px": 96}
+    assert c["logos"] == {"enabled": True, "px": 96, "pause_sec": 10}
 
 
 def test_a_bad_case_value_reads_as_its_default(monkeypatch):
@@ -126,7 +126,7 @@ def test_a_bad_case_value_reads_as_its_default(monkeypatch):
     assert c["case"]["kinds"] == ["stock", "fund", "index"]
     assert c["case"]["retries"] == 1 and c["case"]["line_chars"] == 70
     assert c["case"]["headlines"] == 6
-    assert c["logos"] == {"enabled": True, "px": 96}
+    assert c["logos"] == {"enabled": True, "px": 96, "pause_sec": 10}
 
 
 def test_case_values_that_are_set_are_read(monkeypatch):
@@ -138,4 +138,4 @@ def test_case_values_that_are_set_are_read(monkeypatch):
     assert c["case"]["enabled"] is False and c["case"]["at"] == "17:15"
     assert c["case"]["model"] == "haiku" and c["case"]["kinds"] == ["stock"]
     assert c["case"]["retries"] == 0 and c["case"]["pause_sec"] == 0
-    assert c["logos"] == {"enabled": False, "px": 64}
+    assert c["logos"] == {"enabled": False, "px": 64, "pause_sec": 10}
