@@ -227,6 +227,18 @@ def newest_complete(remote: Remote) -> str | None:
     return None
 
 
+def previous_complete(remote: Remote, name: str) -> str | None:
+    """The newest generation before ``name`` carrying ``BACKUP_OK``: the one
+    prod's intraday copy sat on until ``name`` was made. Asked of the peer,
+    because a night this box missed is not among its own generations."""
+    older = [n for n in remote.generations()
+             if _stamp(n) is not None and _stamp(n) < _stamp(name)]
+    for found in sorted(older, key=lambda n: (_stamp(n), n), reverse=True):
+        if remote.has(found, bl.OK_MARKER):
+            return found
+    return None
+
+
 def generation_age_h(name: str, now: dt.datetime) -> float:
     """Hours since the generation was made. Both are naive Central."""
     stamp = _stamp(name)
@@ -595,7 +607,7 @@ def _sync(now, status, identity, remote, repo, home, settings, run_cmd):
     if summary["bad"] or refused:
         raise SyncError("restore failed: " + "; ".join((summary["bad"] + refused)[:5]))
     restore_neighbours(final, home, standby_config.neighbours(), run_cmd, repo=repo)
-    _prove_intraday(status, final, home, now)
+    _prove_intraday(status, remote, final, home, now)
     (final / SYNCED).write_text(now.isoformat(timespec="seconds"), encoding="utf-8")
     status["result"] = "synced"
     notes = [f"not restored (this box's own setting): {', '.join(skipped)}"] if skipped else []
@@ -606,12 +618,13 @@ def _sync(now, status, identity, remote, repo, home, settings, run_cmd):
     status["detail"] = "; ".join(notes)
 
 
-def _prove_intraday(status, final, home, now) -> None:
+def _prove_intraday(status, remote, final, home, now) -> None:
     """Compare the day's intraday copy with ``final``, just restored. It adds its
     own key to ``status`` and changes nothing else: a night is not failed by it."""
     try:
         from tools import intraday_proof      # it imports this module
-        entry = intraday_proof.nightly(home, final, now)
+        entry = intraday_proof.nightly(
+            home, final, now, lambda: previous_complete(remote, final.name))
     except Exception as exc:  # noqa: BLE001 - status.json is this tool's trace
         traceback.print_exc(file=sys.stdout)
         entry = {"result": "error", "base": None,

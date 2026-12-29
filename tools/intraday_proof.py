@@ -2,9 +2,11 @@
 the takeover's archive.
 
 After the standby's sync has restored a new generation, the set it held for the
-base before it is compared with that generation: the day's gamma rows key by key,
+base immediately before it is compared with that generation: the day's gamma rows key by key,
 and each small store's size. Nothing is written to either side. A difference is
-recorded for prod's morning watch; it never fails the night.
+recorded for prod's morning watch; it never fails the night. A set that differed,
+or could not be proved, is moved into the takeover's archive instead of being
+deleted, so there is something to examine.
 
 Rows the generation has that the set lacks are the loss this exists to catch.
 Rows the set has that the generation lacks are only counted: prod's purge or a
@@ -21,6 +23,7 @@ import re
 import shutil
 import sys
 import traceback
+from collections.abc import Callable
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
@@ -28,6 +31,7 @@ from shared import standby_config  # noqa: E402
 from shared.market_calendar import CT  # noqa: E402
 from tools import file_lock  # noqa: E402
 from tools import intraday_apply as ia  # noqa: E402
+from tools import intraday_copy as ic  # noqa: E402
 from tools import intraday_gex as ig  # noqa: E402
 from tools import intraday_pull as ip  # noqa: E402
 from tools import intraday_set as iset  # noqa: E402
@@ -38,6 +42,7 @@ KEY = "intraday_proof"           # this tool's key in status.json
 PROVED_MODES = ("measure", "on")
 DETAIL = 5                       # sentences of a difference kept in status.json
 ARCHIVE_DAY = re.compile(r"\d{4}-\d{2}-\d{2}")     # after ``ia.APPLIED``
+FAILED_PROOF = ".failed-proof"   # after the base, in the archive
 
 
 class ProofError(Exception):
@@ -88,7 +93,8 @@ def _shown(key, fmt: str) -> str:
 
 def _last_mark(block: dict, name: str, fmt: str):
     """The set's newest key of ``name``, or None; it came from another box."""
-    last = (block.get("last") or {}).get(name)
+    lasts = block.get("last")
+    last = lasts.get(name) if isinstance(lasts, dict) else None
     wanted = (int, float) if fmt == "epoch" else str
     if last is None or (isinstance(last, wanted) and not isinstance(last, bool)):
         return last
@@ -121,7 +127,10 @@ def _gamma(set_dir: pathlib.Path, store: pathlib.Path, block: dict,
                      f"pieces hold {len(keys)}"
                      if expected - len(keys) > tolerance else None)
             last = _last_mark(block, name, rule.fmt)
-            if not keys or last is None:
+            if keys and last is None:
+                raise ProofError(f"{iset.STATE} has no usable gex last key for {name} "
+                                 f"and the set's pieces hold {len(keys)} rows")
+            if not keys:
                 compared.append(f"{name}: no rows in the set to compare")
                 differences += [short] if short else []
                 continue
@@ -202,20 +211,45 @@ def _old_archives(standby: pathlib.Path, keep: int) -> list[str]:
     return dated[:-keep]
 
 
-def prune_sets(sets_root: pathlib.Path, restored: str) -> list[str]:
-    """Delete every set whose base is older than the generation ``restored``, and
-    every archive folder beyond the newest ``keep_sets``; returns their names.
-    The caller holds the pull's lock."""
+def prune_sets(sets_root: pathlib.Path, restored: str, *,
+               spare: tuple = ()) -> list[str]:
+    """Delete every set whose base is older than the generation ``restored``, but
+    for those in ``spare``, and every archive folder beyond the newest
+    ``keep_sets``; returns the names removed. One that cannot be removed is
+    reported and the rest are still tried. The caller holds the pull's lock."""
     sets_root = pathlib.Path(sets_root)
     if ip._stamp(restored) is None:
         return []
     keep = standby_config.intraday_settings()["keep_sets"]
-    doomed = [sets_root / name for name in _older_sets(sets_root, restored)]
+    doomed = [sets_root / name for name in _older_sets(sets_root, restored)
+              if name not in spare]
     doomed += [sets_root.parent / name
                for name in _old_archives(sets_root.parent, keep)]
+    removed = []
     for folder in doomed:
-        shutil.rmtree(folder)
-    return [folder.name for folder in doomed]
+        try:
+            shutil.rmtree(folder)
+        except OSError as exc:       # tried again on the next synced night
+            print(f"intraday proof: a set was not removed: {folder.name} ({exc})")
+        else:
+            removed.append(folder.name)
+    return removed
+
+
+def _keep_failed(sets_root: pathlib.Path, base: str, entry: dict,
+                 now: dt.datetime) -> None:
+    """Move the set that failed its proof into the archive, named and marked so."""
+    day = sets_root.parent / f"{ia.APPLIED}{now:%Y-%m-%d}"
+    kept, n = day / (base + FAILED_PROOF), 1
+    while kept.exists():
+        n += 1
+        kept = day / f"{base}{FAILED_PROOF}.{n}"
+    day.mkdir(exist_ok=True)
+    ic._rename(sets_root / base, kept)
+    why = entry["detail"][0] if entry["detail"] else "no detail recorded"
+    (kept / ia.NOT_APPLIED).write_text(f"failed its nightly proof: {why}\n",
+                                       encoding="utf-8")
+    print(f"intraday proof: kept the set on {base} in {day.name}/{kept.name}")
 
 
 # --- the night --------------------------------------------------------------------
@@ -236,14 +270,21 @@ def failed(home: pathlib.Path, now: dt.datetime, exc: BaseException, base=None) 
                   errors=errors + 1)
 
 
-def _prove(home, sets_root, generation, now) -> dict:
-    """The newest set older than ``generation``: the day it replaces."""
+def _prove(home, sets_root, generation, now, previous) -> dict:
+    """The set on the generation just before ``generation``: the day it replaces.
+    An older one covers an earlier day and would say nothing about this one."""
     base = None
     try:
         older = _older_sets(sets_root, generation.name)
         if not older:
             return _entry(now, "none", detail=["no set on an earlier base is held"])
         base = older[-1]
+        before = previous()
+        if before not in older:
+            return _entry(now, "none", base, [
+                f"the newest earlier set held is on {base} and the generation before "
+                f"{generation.name} is {before or 'not known'}, so it was not proved"])
+        base = before
         mode = (iset.read_state(sets_root / base) or {}).get("mode")
         if mode is not None and mode not in PROVED_MODES:
             return _entry(now, "none", base, [f"the set's mode is {mode}"])
@@ -256,10 +297,11 @@ def _prove(home, sets_root, generation, now) -> dict:
         return failed(home, now, exc, base)
 
 
-def nightly(home: pathlib.Path, generation: pathlib.Path,
-            now: dt.datetime) -> dict | None:
+def nightly(home: pathlib.Path, generation: pathlib.Path, now: dt.datetime,
+            previous: Callable[[], str | None]) -> dict | None:
     """Prove the day's set against ``generation``, just restored, then prune the
-    sets it replaces, both under the pull's lock. Returns ``status.json``'s
+    sets it replaces, both under the pull's lock. ``previous()`` names the
+    generation prod made before it. Returns ``status.json``'s
     ``intraday_proof``, or None on a box that never pulled a set."""
     home, generation = pathlib.Path(home), pathlib.Path(generation)
     sets_root = home / "standby" / ip.KEY
@@ -271,12 +313,20 @@ def nightly(home: pathlib.Path, generation: pathlib.Path,
                 entry = _entry(now, "none", detail=[
                     "the sets are in use; nothing was proved or pruned tonight"])
             else:
-                entry = _prove(home, sets_root, generation, now)
+                entry = _prove(home, sets_root, generation, now, previous)
+                spare = ()
+                if entry["result"] in ("differs", "error") and entry["base"]:
+                    try:
+                        _keep_failed(sets_root, entry["base"], entry, now)
+                    except OSError as exc:
+                        spare = (entry["base"],)
+                        print(f"intraday proof: the set on {entry['base']} could not "
+                              f"be moved to the archive and stays ({exc})")
                 try:
-                    gone = prune_sets(sets_root, generation.name)
+                    gone = prune_sets(sets_root, generation.name, spare=spare)
                 except OSError as exc:       # the verdict stands; tried next night
                     gone = []
-                    print(f"intraday proof: a set was not removed ({exc})")
+                    print(f"intraday proof: nothing was pruned ({exc})")
                 if gone:
                     print(f"intraday proof: removed {', '.join(gone)}")
     except Exception as exc:  # noqa: BLE001 - the night's result is not the proof's

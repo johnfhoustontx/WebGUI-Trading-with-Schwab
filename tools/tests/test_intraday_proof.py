@@ -29,6 +29,8 @@ from tools import intraday_gex as ig  # noqa: E402
 from tools import intraday_proof as proof  # noqa: E402
 from tools import intraday_pull as ip  # noqa: E402
 from tools import intraday_set as iset  # noqa: E402
+from tools import standby_status  # noqa: E402
+from tools import standby_sync as ss  # noqa: E402
 from tools import standby_watch as sw  # noqa: E402
 
 DAY = dt.date(2026, 12, 29)
@@ -252,8 +254,13 @@ def test_pruning_against_no_generation_removes_nothing(tmp_path):
 
 # --- the night ----------------------------------------------------------------
 
-def night(tmp_path, generation, **kw):
-    return proof.nightly(tmp_path / "home", generation, NIGHT, **kw)
+def night(tmp_path, generation, previous=BASE):
+    return proof.nightly(tmp_path / "home", generation, NIGHT, lambda: previous)
+
+
+def failed_sets(standby):
+    """The sets moved to the archive for failing their proof."""
+    return sorted(standby.glob("intraday.applied-*/*.failed-proof"))
 
 
 def test_the_night_records_ok_and_prunes(tmp_path):
@@ -283,7 +290,9 @@ def test_the_night_takes_its_tolerance_from_config(tmp_path, monkeypatch):
 
 
 def test_no_sets_folder_records_nothing(tmp_path):
-    assert proof.nightly(tmp_path, tmp_path / "gens" / RESTORED, NIGHT) is None
+    def asked():
+        raise AssertionError("the peer is not asked on a box without sets")
+    assert proof.nightly(tmp_path, tmp_path / "gens" / RESTORED, NIGHT, asked) is None
 
 
 def test_no_set_on_an_earlier_base_is_none(tmp_path):
@@ -311,6 +320,8 @@ def test_a_proof_that_cannot_run_says_why_and_still_prunes(tmp_path, capsys):
     assert iset.STATE in entry["detail"][0]
     assert "could not run" in capsys.readouterr().out
     assert not folder.exists()
+    assert [p.name for p in failed_sets(tmp_path / "home" / "standby")] == [
+        BASE + ".failed-proof"]
 
 
 def test_a_busy_lock_skips_the_proof_and_the_pruning(tmp_path):
@@ -327,13 +338,16 @@ def test_a_set_that_cannot_be_removed_keeps_the_nights_verdict(tmp_path, monkeyp
     folder, generation = build(tmp_path)
     drop_from_pieces(folder, ts(10, 0))
 
+    stuck = folder.parent / "prod_2026-12-24_2000"
+    stuck.mkdir()
+
     def refuse(path, *a, **k):
         raise OSError("permission denied")
     monkeypatch.setattr(proof.shutil, "rmtree", refuse)
     entry = night(tmp_path, generation)
     assert entry["result"] == "differs" and "missing" in entry["detail"][0]
     assert "a set was not removed" in capsys.readouterr().out
-    assert folder.is_dir()
+    assert stuck.is_dir()
 
 
 # --- the takeover's archive ------------------------------------------------------
@@ -415,3 +429,121 @@ def test_the_watch_is_quiet_when_the_lock_was_busy(tmp_path):
 def test_the_watch_is_quiet_with_no_set_to_prove(tmp_path, kw):
     _folder, generation = build(tmp_path, **kw)
     assert told(night(tmp_path, generation)) is None
+
+
+# --- which set is the previous night's ---------------------------------------------
+
+def test_a_set_two_bases_back_is_not_proved(tmp_path):
+    folder, generation = build(tmp_path, base="prod_2026-12-24_2000")
+    entry = night(tmp_path, generation)
+    assert (entry["result"], entry["base"]) == ("none", "prod_2026-12-24_2000")
+    assert "prod_2026-12-24_2000" in entry["detail"][0] and BASE in entry["detail"][0]
+    assert told(entry) is None
+    assert not folder.exists() and not failed_sets(tmp_path / "home" / "standby")
+
+
+def test_with_no_generation_before_the_new_one_nothing_is_proved(tmp_path):
+    _folder, generation = build(tmp_path)
+    assert night(tmp_path, generation, previous=None)["result"] == "none"
+
+
+def test_the_previous_base_is_proved_among_older_ones(tmp_path):
+    folder, generation = build(tmp_path)
+    (folder.parent / "prod_2026-12-24_2000").mkdir()
+    entry = night(tmp_path, generation)
+    assert (entry["result"], entry["base"]) == ("ok", BASE)
+
+
+def test_a_previous_base_that_cannot_be_asked_keeps_the_set(tmp_path):
+    folder, generation = build(tmp_path)
+
+    def asked():
+        raise ss.SyncError("the peer did not answer")
+    entry = proof.nightly(tmp_path / "home", generation, NIGHT, asked)
+    assert entry["result"] == "error" and "did not answer" in entry["detail"][0]
+    assert not folder.exists() and len(failed_sets(tmp_path / "home" / "standby")) == 1
+
+
+# --- what becomes of the proved set ------------------------------------------------
+
+def test_a_set_that_agreed_is_removed(tmp_path):
+    folder, generation = build(tmp_path)
+    assert night(tmp_path, generation)["result"] == "ok"
+    assert not folder.exists() and not list((tmp_path / "home" / "standby")
+                                            .glob("intraday.applied-*"))
+
+
+def test_a_set_that_differed_is_kept_in_the_archive(tmp_path):
+    folder, generation = build(tmp_path)
+    drop_from_pieces(folder, ts(10, 0))
+    assert night(tmp_path, generation)["result"] == "differs"
+    (kept,) = failed_sets(tmp_path / "home" / "standby")
+    assert kept.parent.name == "intraday.applied-2026-12-29"
+    assert (kept / iset.STATE).is_file() and not folder.exists()
+    why = (kept / "NOT_APPLIED.txt").read_text(encoding="utf-8")
+    assert "failed its nightly proof" in why and "missing" in why
+
+
+def test_the_failed_sets_are_capped_with_the_archive(tmp_path, monkeypatch):
+    folder, generation = build(tmp_path)
+    drop_from_pieces(folder, ts(10, 0))
+    standby = tmp_path / "home" / "standby"
+    archives(standby, "2026-09-30")
+    settings = {**standby_config.intraday_settings(), "keep_sets": 1}
+    monkeypatch.setattr(standby_config, "intraday_settings", lambda: settings)
+    night(tmp_path, generation)
+    assert [p.name for p in standby.glob("intraday.applied-*")] == [
+        "intraday.applied-2026-12-29"]
+
+
+def test_a_set_that_cannot_be_moved_is_not_deleted(tmp_path, monkeypatch, capsys):
+    folder, generation = build(tmp_path)
+    drop_from_pieces(folder, ts(10, 0))
+
+    def refuse(src, dst):
+        raise OSError("in use")
+    monkeypatch.setattr(proof.ic, "_rename", refuse)
+    assert night(tmp_path, generation)["result"] == "differs"
+    assert folder.is_dir()
+    assert "could not be moved" in capsys.readouterr().out
+
+
+def test_one_set_that_cannot_be_removed_does_not_stop_the_others(tmp_path, monkeypatch,
+                                                                capsys):
+    sets = tmp_path / "intraday"
+    stuck, other = sets / "prod_2026-12-24_2000", sets / BASE
+    stuck.mkdir(parents=True)
+    other.mkdir()
+    real = shutil.rmtree
+
+    def refuse(path, *a, **k):
+        if pathlib.Path(path) == stuck:
+            raise OSError("permission denied")
+        real(path, *a, **k)
+    monkeypatch.setattr(proof.shutil, "rmtree", refuse)
+    assert proof.prune_sets(sets, RESTORED) == [BASE]
+    assert stuck.is_dir() and not other.exists()
+    assert "prod_2026-12-24_2000" in capsys.readouterr().out
+
+
+# --- the count of proofs that could not run ----------------------------------------
+
+def test_the_error_count_carries_from_one_night_to_the_next(tmp_path):
+    folder, generation = build(tmp_path)
+    (folder / iset.STATE).write_text("not json", encoding="utf-8")
+    home = tmp_path / "home"
+    first = night(tmp_path, generation)
+    standby_status.update(home, lambda s: s.update(intraday_proof=first))
+    folder.mkdir()
+    second = night(tmp_path, generation)
+    assert (first["errors"], second["errors"]) == (1, 2)
+
+
+# --- a set whose STATE.json says nothing about gamma -------------------------------
+
+@pytest.mark.parametrize("block", [None, "junk", {}, {"last": "junk"}])
+def test_pieces_with_rows_and_no_usable_gamma_block_cannot_be_proved(tmp_path, block):
+    folder, generation = build(tmp_path)
+    iset.write_state(folder, {**iset.read_state(folder), "gex": block})
+    with pytest.raises(proof.ProofError):
+        proof.compare(folder, generation, tolerance_rows=0)

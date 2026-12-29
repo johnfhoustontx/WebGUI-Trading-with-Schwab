@@ -674,9 +674,14 @@ def _held_set(home, store_bytes):
     return folder
 
 
+def _with_previous(*between):
+    """A peer that also lists the set's base, and any later one before GEN."""
+    return FakeRemote({name: FakeRemote.make() for name in (PREV_BASE, *between, GEN)})
+
+
 def test_a_night_proves_the_days_set_and_prunes_it(tmp_path, env):
     folder = _held_set(env[1], _db(100_000))
-    status, _, _ = _go(tmp_path, env)
+    status, _, _ = _go(tmp_path, env, remote=_with_previous())
     saved = _saved(env[1])
     assert status["result"] == "synced"
     assert saved["intraday_proof"]["result"] == "ok"
@@ -686,7 +691,7 @@ def test_a_night_proves_the_days_set_and_prunes_it(tmp_path, env):
 
 def test_a_proof_that_differs_does_not_fail_the_night(tmp_path, env):
     _held_set(env[1], _db(900_000))          # the new copy is far smaller
-    status, _, _ = _go(tmp_path, env)
+    status, _, _ = _go(tmp_path, env, remote=_with_previous())
     assert status["result"] == "synced" and status["detail"] == ""
     proof = _saved(env[1])["intraday_proof"]
     assert proof["result"] == "differs" and "shrank" in proof["detail"][0]
@@ -704,6 +709,17 @@ def test_a_proof_that_raises_does_not_fail_the_night(tmp_path, env, monkeypatch,
     proof = _saved(env[1])["intraday_proof"]
     assert proof["result"] == "error" and "no proof today" in proof["detail"][0]
     assert "no proof today" in capsys.readouterr().out
+
+
+def test_a_night_the_standby_missed_is_not_proved_by_an_older_set(tmp_path, env):
+    # The standby never fetched the generation between, so only prod knows it.
+    _held_set(env[1], _db(900_000))
+    between = "prod_2026-11-19_2300"
+    status, _, _ = _go(tmp_path, env, remote=_with_previous(between))
+    proof = _saved(env[1])["intraday_proof"]
+    assert status["result"] == "synced"
+    assert (proof["result"], proof["base"]) == ("none", PREV_BASE)
+    assert between in proof["detail"][0]
 
 
 def test_a_box_without_sets_records_no_proof(tmp_path, env):
