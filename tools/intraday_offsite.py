@@ -16,15 +16,16 @@ Between the delete and the rename (two calls) ``NAME`` is absent and
 stopped there, until the next one.
 
 What happened is in ``~/backups/intraday.offsite.json``, beside the set and
-never inside it (the standby would refuse the set). Only the prod box with
-``[intraday] mode = "on"`` uploads anything.
+never inside it (the standby would refuse the set). Only the prod box does
+anything, and only ``[intraday] mode = "on"`` uploads. ``measure`` packs and
+encrypts the same way, records the size and the seconds, and uploads nothing.
 Design: docs/plans/2026-12-29-intraday-copy-design.md, section 6.
 
     .venv/bin/python tools/intraday_offsite.py
 
 Exit codes (a non-zero exit fires the failure push):
-  0  uploaded, or there was nothing to do
-  1  not uploaded: the reason is printed and recorded
+  0  uploaded or measured, or there was nothing to do
+  1  it failed: the reason is printed and recorded
 """
 from __future__ import annotations
 
@@ -135,8 +136,9 @@ def run(now: dt.datetime, *, identity, backups: pathlib.Path, settings: dict,
     """One Drive copy. Returns ``(ok, what happened)``; a skip is ok."""
     if identity is None or identity.role != "prod":
         return True, "not the prod box"
-    if settings["mode"] != "on":
-        return True, f"mode {settings['mode']}: nothing is uploaded"
+    mode = settings["mode"]
+    if mode not in ("measure", "on"):
+        return True, f"mode {mode}: nothing is packed or uploaded"
     if not settings["offsite_every_min"]:
         return True, "the Drive copy is turned off"
     backups = pathlib.Path(backups)
@@ -191,6 +193,9 @@ def run(now: dt.datetime, *, identity, backups: pathlib.Path, settings: dict,
             if size > limit * MB:
                 return done(False, "failed", f"{size / MB:.0f} MB over the limit "
                                              f"of {limit} MB; not uploaded")
+            if mode == "measure":
+                return done(True, "measured", f"measured {size / MB:.0f} MB, "
+                                              f"not uploaded, the set of {run_at}")
             ok, detail = bl.upload(archive, remote=REMOTE_DIR, run=run_cmd)
             if ok:
                 # Whatever happens next, NAME may no longer hold that set.

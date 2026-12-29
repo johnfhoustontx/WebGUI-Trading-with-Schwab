@@ -183,14 +183,52 @@ def test_no_set_is_not_a_failure(box):
     (None, _settings()),
     (types.SimpleNamespace(role="standby"), _settings()),
     (PROD, _settings(mode="off")),
-    (PROD, _settings(mode="measure")),
     (PROD, _settings(offsite_every_min=0)),
 ])
-def test_only_prod_in_mode_on_does_anything(box, identity, settings):
+def test_nothing_happens_off_prod_or_switched_off(box, identity, settings):
     fake = Fake(box.backups)
     ok, _ = _run(box, fake, identity=identity, settings=settings)
     assert ok and fake.calls == []
     assert not (box.backups / off.RECORD).exists()
+
+
+def test_measure_packs_and_records_but_calls_no_rclone(box):
+    fake = Fake(box.backups, size=2048)
+    before = _tree(box.folder)
+    ok, detail = _run(box, fake, settings=_settings(mode="measure"))
+    assert ok, detail
+    assert [c[0] for c in fake.calls] == ["bash"]
+    assert fake.packed == ["BASE", "STATE.json",
+                           "db/options-scanner/data/signals.db", "gex/live.db"]
+    assert fake.lock_free_at["pack"] is False
+    rec = _record(box)
+    assert rec["result"] == "measured" and "not uploaded" in rec["detail"]
+    assert rec["bytes"] == 2048 and isinstance(rec["seconds"], float)
+    assert rec["run_at"] == RUN_AT
+    assert rec["uploaded_at"] is None and rec["uploaded_run_at"] is None
+    assert not (box.backups / off.PACK).exists() and _tree(box.folder) == before
+
+
+def test_a_measured_set_is_still_uploaded_once_on(box):
+    _run(box, Fake(box.backups), settings=_settings(mode="measure"))
+    fake = Fake(box.backups)
+    ok, detail = _run(box, fake)
+    assert ok and fake.rclone("moveto"), detail
+
+
+@pytest.mark.parametrize("why,key,size", [
+    ("MB over the limit", "# public key: age1example\n", 51 * 1024 * 1024),
+    ("recipient", "no key line\n", 1000),
+])
+def test_measure_fails_as_on_does(box, why, key, size):
+    box.key.write_text(key, encoding="utf-8")
+    fake = Fake(box.backups, size=size)
+    ok, detail = _run(box, fake,
+                      settings=_settings(mode="measure", offsite_max_mb=50))
+    assert not ok and why in detail
+    assert not [c for c in fake.calls if c[0] == "rclone"]
+    assert _record(box)["result"] == "failed"
+    assert not (box.backups / off.PACK).exists()
 
 
 def test_no_recipient_uploads_nothing(box):
