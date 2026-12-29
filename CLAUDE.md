@@ -456,7 +456,8 @@ report) carries the site's top bar and has its own `.lockup` hidden
 
 **Social cards.** Every market report, published blog entry and posted trade idea has
 one card, drawn at 2400 x 1260 on the service side, never in Tier 1,
-its essentials inside the middle 3:4 strip for Instagram's grid. The private
+its essentials inside the middle 3:4 strip for Instagram's grid (a report's is wider,
+to the operator's own layout). The private
 `/social` page lists the cards from `blog:social_cards`, `options:social_cards` and
 `options:report_cards`
 and posts nothing by itself. A card from before `[cards] listed_from` is drawn for
@@ -464,7 +465,11 @@ the site but never listed ([design](docs/plans/2026-11-08-social-cards-design.md
 A report's or entry's picture is made from its text by `services/pictures/`
 ([design](docs/plans/2026-12-27-generated-pictures-design.md)): Claude only PLANS it,
 the app draws it, and `studio.make` returns nothing unless a separate checker passed
-it; the caller then uses the plain card. It runs on the worker's own thread, never a
+it; the caller then uses the plain card. A market report has a fixed layout of its own
+(`studio.make_report`, [design](docs/plans/2026-12-29-report-picture-design.md)): code
+reads every figure off the page (`report_facts.py`), Claude only words it, and without
+Claude it is drawn with the report's own sentences; never let Claude supply a figure
+there. It runs on the worker's own thread, never a
 command lane, and must be settled BEFORE a report's page is written or a new entry
 joins `blog.json`: the watcher takes a card's image once. A logo comes only from
 `services/pictures/logos.py` (same ticker on Wikidata, public domain file).
