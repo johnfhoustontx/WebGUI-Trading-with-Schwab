@@ -1840,3 +1840,60 @@ def test_restarting_the_feed_reports_success(monkeypatch):
 def test_restarting_the_feed_says_why_it_failed(monkeypatch):
     said = _restart_feed_answering(monkeypatch, (False, "HTTP 503"))
     assert said[-1][0] == "error" and "HTTP 503" in said[-1][1]
+
+
+# --- the intraday copy's line -------------------------------------------------
+_COPY_SUMMARY = "last copy 14:55, standby has it to 14:55, Drive 14:00"
+
+
+def _copy_view(**over):
+    now = _dt.datetime.now().isoformat(timespec="seconds")
+    return {"mode": "on", "state": "ok", "summary": _COPY_SUMMARY,
+            "checked_at": now, "problem": None, **over}
+
+
+def _copy_row(monkeypatch, view):
+    """The rendered line's texts and its dot's colour, over a fake bus."""
+    from nicegui import ui
+    from shared.bus.client import reset_fake_bus
+    reset_fake_bus()
+    status.bus_client.reset()      # its client holds the old store
+    if view is not None:
+        status.bus_client.bus().cache_set("cache:system:intraday_copy", view)
+    host = _render_status(monkeypatch)
+    _run_timer(host, "_refresh")
+    (label,) = [e for e in _labels(host) if e.text == "Intraday copy"]
+    row = label.parent_slot.parent
+    (dot,) = [e for e in row.descendants() if isinstance(e, ui.icon)]
+    return [e for e in _labels(row)], dot._props["color"]
+
+
+def test_intraday_line_when_healthy(monkeypatch):
+    labels, dot = _copy_row(monkeypatch, _copy_view())
+    assert labels[1].text.startswith(f"on · {_COPY_SUMMARY} · checked ")
+    assert len(labels) == 2 and dot == "positive"
+
+
+def test_intraday_line_when_behind(monkeypatch):
+    said = "the standby has not pulled since 10:15"
+    labels, dot = _copy_row(monkeypatch,
+                            _copy_view(state="problem", problem=said))
+    assert labels[2].text == said
+    assert status.theme.TXT_WARN.split()[0] in labels[2].classes
+    assert dot == "negative"
+
+
+@pytest.mark.parametrize("view", [None, {"mode": "off", "summary": "off"}])
+def test_intraday_line_when_off_or_absent(monkeypatch, view):
+    labels, dot = _copy_row(monkeypatch, view)
+    assert [e.text for e in labels] == ["Intraday copy", "off"]
+    assert dot == "grey"
+
+
+def test_intraday_line_dates_a_check_from_another_day():
+    now = _dt.datetime(2026, 8, 18, 11, 0)
+    line = status.intraday_line(
+        {"mode": "measure", "state": "warning", "summary": "x",
+         "checked_at": "2026-08-14T15:00:00"}, now)
+    assert line == {"state": "warning", "text": "measuring · x · checked Fri 15:00",
+                    "problem": ""}

@@ -150,7 +150,36 @@ _FRESHNESS = [
 ]
 
 
+# The intraday copy's line, from the view tools/intraday_watch.py publishes.
+_INTRADAY_VIEW = "system:intraday_copy"
+_INTRADAY_MODES = {"measure": "measuring", "on": "on"}
+# state -> the dot's Quasar colour name (the freshness table's own set).
+_INTRADAY_DOT = {"ok": "positive", "warning": "warning", "problem": "negative",
+                 "off": "grey"}
+
+
 # ── pure builders (unit-tested) ──────────────────────────────────────────────
+def intraday_line(view, now):
+    """``{"state", "text", "problem"}`` for the "Intraday copy" line. ``state``
+    is ok / warning / problem / off; an absent view reads as off. ``now`` is
+    naive Central, like the view's own times. PURE."""
+    view = view if isinstance(view, dict) else {}
+    word = _INTRADAY_MODES.get(view.get("mode"))
+    if word is None:
+        return {"state": "off", "text": "off", "problem": ""}
+    state = view.get("state")
+    text = f"{word} · {view.get('summary') or 'nothing reported'}"
+    try:
+        checked = _dt.datetime.fromisoformat(view.get("checked_at"))
+    except (TypeError, ValueError):
+        checked = None
+    if checked is not None:
+        fmt = "%H:%M" if checked.date() == now.date() else "%a %H:%M"
+        text = f"{text} · checked {checked.strftime(fmt)}"
+    return {"state": state if state in ("ok", "problem") else "warning",
+            "text": text, "problem": view.get("problem") or ""}
+
+
 def component_targets():
     """The ordered list of components the status sweep probes.
 
@@ -1104,6 +1133,7 @@ def render():
         banner = ui.row().classes("w-full")
         region = kit.region("Checking components…")
         comps = region.content
+        copy_box = ui.row().classes("w-full items-baseline gap-3 flex-wrap")
         kit.section_title("Data feeds")
         feeds_box = ui.column().classes("w-full gap-1")
         kit.section_title("Published data freshness")
@@ -1185,6 +1215,19 @@ def render():
                                 kit.button("Restart", kind="danger",
                                            icon="restart_alt",
                                            on_click=lambda t=r: _restart_clicked(t))
+
+    def _paint_intraday(view):
+        """One line for the copy the standby would take over from."""
+        line = intraday_line(view, _dt.datetime.now())
+        copy_box.clear()
+        with copy_box:
+            ui.icon("circle").props(
+                f"color={_INTRADAY_DOT[line['state']]}").classes("text-xs")
+            ui.label("Intraday copy").classes(
+                f"font-medium min-w-[200px] {theme.LABEL}")
+            ui.label(line["text"]).classes(f"text-sm {theme.MUTED}")
+            if line["problem"]:
+                ui.label(line["problem"]).classes(f"text-sm {theme.TXT_WARN}")
 
     def _paint_feeds():
         """The Data feeds rows, from the proxy card's own probe: no extra call."""
@@ -1444,6 +1487,7 @@ def render():
             state["results"] = await run.io_bound(_sweep) or []
             state["warn_hours"] = clock_warn_hours()
             _paint_components()
+            _paint_intraday(await run.io_bound(bus_client.read, _INTRADAY_VIEW))
             _paint_freshness(await run.io_bound(_freshness_rows) or ())
             # LAST, and only on a sweep that completed: a stamp that advanced
             # after a failed probe would report a health check that never
