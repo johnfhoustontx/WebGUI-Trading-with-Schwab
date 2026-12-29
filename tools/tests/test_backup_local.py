@@ -523,6 +523,39 @@ def test_an_offsite_delete_skips_the_drive_trash(tmp_path, monkeypatch):
     assert all("--drive-use-trash=false" in c for c in deletes), deletes
 
 
+def test_the_nightly_rotation_never_counts_or_deletes_the_intraday_copy(
+        tmp_path, monkeypatch):
+    """The hourly Drive copy lives in a folder of its own under an undated name,
+    so it takes none of the nightly's slots and is never deleted by it."""
+    from tools import intraday_offsite as off
+
+    assert off.REMOTE_DIR == bl.RCLONE_REMOTE + "/intraday"
+    for name in (off.NAME, off.NEW_NAME):
+        stem = bl.archive_stem(name)
+        assert stem and bl._generation_date(stem) is None
+    assert bl.archive_stem(off.NAME) == "intraday"
+    nights = _names("2026-12-23", "2026-12-24", "2026-12-25", "2026-12-28")
+    # Kept, and the three slots still go to three dated generations.
+    assert bl.select_keep(["intraday", *nights], 3) == {"intraday", *nights[-3:]}
+
+    listed = "".join(f"{n}.tar.zst.age\n" for n in nights)
+    calls = []
+
+    def run(cmd, **kw):
+        calls.append(cmd)
+        out = f"intraday/\n{off.NAME}\n{listed}" if cmd[1] == "lsf" else ""
+        return type("Done", (), {"returncode": 0, "stdout": out, "stderr": ""})()
+
+    monkeypatch.setattr(bl.subprocess, "run", run)
+    archive = tmp_path / "prod_2026-12-29_2000.tar.zst.age"
+    archive.write_bytes(b"x")
+    ok, _ = bl.upload(archive, keep=3)
+    deleted = [c[-1] for c in calls if c[1] == "deletefile"]
+    assert ok and deleted == [f"{bl.RCLONE_REMOTE}/{nights[0]}.tar.zst.age"]
+    listing = next(c for c in calls if c[1] == "lsf")
+    assert "-R" not in listing and "--recursive" not in listing
+
+
 @pytest.mark.parametrize("raw, want", [(None, 3), (5, 5), (0, 3), (20, 3), (True, 3), ("3", 3)])
 def test_the_zstd_level_is_read_from_config_and_bounded(monkeypatch, raw, want):
     cfg = {"offsite": {} if raw is None else {"zstd_level": raw}}

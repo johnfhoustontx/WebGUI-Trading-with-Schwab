@@ -421,13 +421,14 @@ def archive_stem(name):
     return None
 
 
-def encrypt_generation(gen_dir, out_path, recipient):
+def encrypt_generation(gen_dir, out_path, recipient, *, run=None):
     """tar the generation, compress it, age-encrypt it. Returns (ok, detail)."""
+    run = run or subprocess.run
     cmd = archive_command(gen_dir, out_path, recipient,
                           level=zstd_level(), threads=zstd_threads())
     try:
-        p = subprocess.run(["bash", "-o", "pipefail", "-c", cmd],
-                           capture_output=True, text=True, timeout=3600)
+        p = run(["bash", "-o", "pipefail", "-c", cmd],
+                capture_output=True, text=True, timeout=3600)
     except Exception as exc:  # noqa: BLE001
         return False, str(exc)
     if p.returncode != 0:
@@ -437,7 +438,7 @@ def encrypt_generation(gen_dir, out_path, recipient):
     return True, f"{out_path.stat().st_size:,} bytes"
 
 
-def upload(path, remote=RCLONE_REMOTE, keep=KEEP_REMOTE):
+def upload(path, remote=RCLONE_REMOTE, keep=KEEP_REMOTE, *, run=None):
     """rclone copy `path` to `remote`, verify by checksum, prune old. (ok, detail).
 
     ⚠ Verified with `rclone check`, not by exit code alone. A transfer can
@@ -448,24 +449,25 @@ def upload(path, remote=RCLONE_REMOTE, keep=KEEP_REMOTE):
     the quota: by 2026-11-11 the trash held 53.4 GiB of pruned archives and the
     upload failed with storageQuotaExceeded.
     """
+    run = run or subprocess.run
     try:
-        p = subprocess.run(["rclone", "copy", str(path), remote + "/", "--transfers", "1"],
-                           capture_output=True, text=True, timeout=7200)
+        p = run(["rclone", "copy", str(path), remote + "/", "--transfers", "1"],
+                capture_output=True, text=True, timeout=7200)
         if p.returncode != 0:
             return False, (p.stderr or "rclone copy failed").strip()[:300]
-        c = subprocess.run(["rclone", "check", str(path.parent), remote + "/",
-                            "--include", path.name, "--one-way"],
-                           capture_output=True, text=True, timeout=3600)
+        c = run(["rclone", "check", str(path.parent), remote + "/",
+                 "--include", path.name, "--one-way"],
+                capture_output=True, text=True, timeout=3600)
         if c.returncode != 0:
             return False, "uploaded but CHECKSUM MISMATCH: " + (c.stderr or "").strip()[:200]
-        listing = subprocess.run(["rclone", "lsf", remote + "/"],
-                                 capture_output=True, text=True, timeout=300)
+        listing = run(["rclone", "lsf", remote + "/"],
+                      capture_output=True, text=True, timeout=300)
         names = sorted(n for n in listing.stdout.split() if archive_stem(n))
         drop = remote_to_delete(names, keep=keep, keep_weekly=KEEP_REMOTE_WEEKLY)
         for old in drop:
-            subprocess.run(["rclone", "deletefile", "--drive-use-trash=false",
-                            f"{remote}/{old}"],
-                           capture_output=True, text=True, timeout=300)
+            run(["rclone", "deletefile", "--drive-use-trash=false",
+                 f"{remote}/{old}"],
+                capture_output=True, text=True, timeout=300)
         return True, f"verified; {len(names) - len(drop)} generation(s) offsite"
     except Exception as exc:  # noqa: BLE001
         return False, str(exc)

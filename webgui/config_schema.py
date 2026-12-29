@@ -4511,6 +4511,10 @@ _STANDBY = ConfigFile(
             Field("intraday.offsite_max_mb", "Largest Drive copy",
                   "A larger packed copy is not uploaded, and prod sends an alert.",
                   kind="int", unit="MB", min=50, max=20000, step=1),
+            Field("intraday.offsite_lock_wait_s", "Drive copy waits for a refresh",
+                  "How long the Drive copy waits while the copy is being "
+                  "refreshed. After that it is left for the next time. 0 tries "
+                  "once.", kind="int", unit="seconds", min=0, max=600, step=1),
             Field("intraday.proof_tolerance_rows",
                   "Rows the nightly check may differ",
                   "The standby compares the day's copy with the nightly one and "

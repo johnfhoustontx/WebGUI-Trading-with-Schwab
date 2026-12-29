@@ -60,6 +60,7 @@ DEFAULTS = {
         "apply_lock_wait_s": 240,
         "offsite_every_min": 60,
         "offsite_max_mb": 1500,
+        "offsite_lock_wait_s": 60,
         "proof_tolerance_rows": 0,
     },
     # The two boxes. Their addresses (ssh targets, public IP, the proxy's
@@ -186,6 +187,7 @@ INTRADAY_BOUNDS = {
     "apply_lock_wait_s": (0, 1800),      # 0: one try
     "offsite_every_min": (0, 1440),      # 0: no Drive copy
     "offsite_max_mb": (50, 20000),
+    "offsite_lock_wait_s": (0, 600),     # 0: one try
     "proof_tolerance_rows": (0, 1000000),
 }
 
