@@ -319,7 +319,44 @@ def test_a_late_rederive_makes_a_numbered_piece(gex, out):
     assert set(s4["pieces"]) == set(names(out))
 
 
-def test_an_hour_outside_the_recheck_window_is_not_compared(gex, out):
+def test_a_late_row_in_an_hour_past_the_recheck_window_is_still_exported(make, out):
+    """A run at 15:02 closes 14:00 with the rows it has; the rest of the hour
+    commits only when no run has succeeded for longer than the window."""
+    gex = make(*(ts(14, m) for m in range(0, 20)))
+    s1 = ig.export(gex, out, marks=MARKS_1359, now=at(15, 2), recheck_min=90, prior=None)
+    conn = sqlite3.connect(gex)
+    for stamp in range(ts(14, 20), ts(16, 32), 60):
+        add_minute(conn, stamp)
+    conn.close()
+    s2 = ig.export(gex, out, marks=MARKS_1359, now=at(16, 32), recheck_min=90,
+                   prior=through_json(s1))
+    assert names(out) == ["closed-20261229-14.1.db", "closed-20261229-14.db",
+                          "closed-20261229-15.db", "live.db"]
+    for table in APPEND:
+        held = {r for p in out.iterdir() for r in run(p, f"SELECT * FROM {table}")}
+        assert held == set(run(gex, f"SELECT * FROM {table}"))
+        assert s2["rows"][table] == len(held)
+    # and the numbered piece settles it
+    s3 = ig.export(gex, out, marks=MARKS_1359, now=at(16, 37), recheck_min=90, prior=s2)
+    assert set(s3["pieces"]) == set(s2["pieces"]) == set(names(out))
+
+
+@pytest.mark.parametrize("table", APPEND)
+def test_a_late_row_in_any_one_table_is_enough(gex, out, table):
+    s1 = ig.export(gex, out, marks=MARKS_1359, now=at(15, 12), recheck_min=90, prior=None)
+    conn = sqlite3.connect(gex)
+    add_minute(conn, ts(14, 50))
+    for other in set(APPEND) - {table}:
+        key = ig.GEX_TABLES[other].key
+        conn.execute(f"DELETE FROM {other} WHERE {key} = ?",
+                     (marks_at(ts(14, 50))[other],))
+    conn.commit()
+    conn.close()
+    ig.export(gex, out, marks=MARKS_1359, now=at(18, 0), recheck_min=90, prior=s1)
+    assert "closed-20261229-14.1.db" in names(out)
+
+
+def test_a_changed_value_outside_the_recheck_window_is_not_compared(gex, out):
     s1 = ig.export(gex, out, marks=MARKS_1359, now=at(15, 12), recheck_min=90, prior=None)
     run(gex, "UPDATE snapshots SET net_total = 123.0 WHERE ts = ?", ts(14, 40))
     ig.export(gex, out, marks=MARKS_1359, now=at(16, 30), recheck_min=90, prior=s1)
@@ -372,14 +409,52 @@ def test_the_source_is_read_in_one_read_only_transaction(gex, out, monkeypatch):
     assert {s.split()[0] for s in seen[1:]} == {"SELECT", "PRAGMA"}
 
 
+def test_a_store_without_one_of_the_tables_says_so(gex, out):
+    whole = ig.export(gex, out, marks=MARKS_1359, now=at(15, 12), recheck_min=90,
+                      prior=None)
+    assert whole["missing_tables"] == []
+    run(gex, "DROP TABLE hiro_minutes")
+    run(gex, "DROP TABLE flow_contract_days")
+    state = ig.export(gex, out, marks=MARKS_1359, now=at(15, 17), recheck_min=90,
+                      prior=whole)
+    assert state["missing_tables"] == ["flow_contract_days", "hiro_minutes"]
+    assert rows(out / "live.db", "snapshots") == VIEWS
+
+
+def test_the_collector_can_write_while_an_export_reads(gex, out, monkeypatch):
+    """Prod's store is in WAL mode: the read transaction stops no writer, and
+    does not see what was written after it began."""
+    assert run(gex, "PRAGMA journal_mode=WAL") == [("wal",)]
+    writer = sqlite3.connect(gex, timeout=0)
+    write_piece, wrote = ig._write_piece, []
+
+    def writing_meanwhile(*args):
+        stamp = ts(15, 11) + 60 * len(wrote)
+        add_minute(writer, stamp)               # raises if the store is locked
+        wrote.append(stamp)
+        write_piece(*args)
+
+    monkeypatch.setattr(ig, "_write_piece", writing_meanwhile)
+    state = ig.export(gex, out, marks=MARKS_1359, now=at(15, 12), recheck_min=90,
+                      prior=None)
+    writer.close()
+    assert len(wrote) == 3 and rows(gex, "hiro_minutes") == 4 + 3
+    assert rows(out / "live.db", "hiro_minutes") == 1
+    assert state["last"]["hiro_minutes"] == ts(15, 10)
+
+
 def test_every_read_by_time_seeks_in_the_primary_key(gex):
     conn = sqlite3.connect(gex)
     for name, table in ig._tables(conn).items():
         statements = []
         conn.set_trace_callback(statements.append)
-        for cur in table.select("*", low=_low(name)):
-            cur.fetchall()
+        assert table._groups() == table.groups
+        for what in ("*", "count(*)"):
+            for cur in table.select(what, low=_low(name)):
+                cur.fetchall()
         conn.set_trace_callback(None)
+        assert len(statements) == 2 * len(table.groups) + (
+            len(table.groups) + 1 if table.prefix else 0)
         for sql in statements:
             plan = conn.execute("EXPLAIN QUERY PLAN " + sql).fetchall()
             assert [p[3].split()[0] for p in plan] == ["SEARCH"], (sql, plan)

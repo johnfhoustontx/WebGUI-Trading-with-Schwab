@@ -90,15 +90,14 @@ class _Table:
     def _groups(self) -> list[tuple]:
         if not self.prefix:
             return [()]
-        cols = ", ".join(self.prefix)
-        sql = f"SELECT {cols} FROM {self.name}"
-        tail = f" ORDER BY {cols} LIMIT 1"
-        after = f" WHERE ({cols}) > ({', '.join('?' * len(self.prefix))})"
+        cols, marks = ", ".join(self.prefix), ", ".join("?" * len(self.prefix))
+        sql = (f"SELECT {cols} FROM {self.name} WHERE ({cols}) {{}} ({marks}) "
+               f"ORDER BY {cols} LIMIT 1")
         out = []
-        row = self.conn.execute(sql + tail).fetchone()
+        row = self.conn.execute(sql.format(">="), ("",) * len(self.prefix)).fetchone()
         while row is not None:
             out.append(row)
-            row = self.conn.execute(sql + after + tail, row).fetchone()
+            row = self.conn.execute(sql.format(">"), row).fetchone()
         return out
 
     def select(self, what: str, low=None, high=None):
@@ -153,6 +152,11 @@ class _Table:
         if not rows:
             return [0] * (self.rule.fingerprint.count("total(") + 1)
         return [sum(v or 0 for v in column) for column in zip(*rows)]
+
+    def count(self, hour: str, start=None) -> int:
+        """The fingerprint's first figure alone, read from the key without
+        opening a row."""
+        return sum(self.scalars("count(*)", **self.hour_bounds(hour, start)))
 
 
 def _user_tables(conn: sqlite3.Connection) -> dict[str, str]:
@@ -263,7 +267,8 @@ def export(src: pathlib.Path, gex_dir: pathlib.Path, *, marks: dict,
            timeout_s: float = 10.0) -> dict:
     """Write the pieces for the rows from ``recheck_min`` before ``marks`` on and
     return the ``gex`` block of ``STATE.json``, whose ``rows`` count that same
-    range. ``now`` is naive Central; ``prior`` is the last run's block.
+    range. ``missing_tables`` names the ruled tables the store does not have.
+    ``now`` is naive Central; ``prior`` is the last run's block.
     Raises ``GexBusy`` when the store stays locked for ``timeout_s``."""
     gex_dir = pathlib.Path(gex_dir)
     gex_dir.mkdir(parents=True, exist_ok=True)
@@ -296,6 +301,10 @@ def _export(tables: dict[str, _Table], gex_dir: pathlib.Path, marks: dict,
     def fingerprints(hour):
         return {n: t.fingerprint(hour, start[n]) for n, t in append.items()}
 
+    def rows_differ(hour, fp):
+        return any(t.count(hour, start[n]) != fp.get(n, [0])[0]
+                   for n, t in append.items())
+
     # The closed hours go first: a reader between the two writes then sees an
     # hour twice, never not at all.
     on_disk = _closed_pieces(gex_dir)
@@ -307,15 +316,18 @@ def _export(tables: dict[str, _Table], gex_dir: pathlib.Path, marks: dict,
     hours = set().union(*(t.hours(start[n], live_from[n]) for n, t in append.items()))
     for hour in sorted(hours):
         held = on_disk.get(hour)
-        if held and _hour_epochs(hour)[1] <= recheck_from:
-            continue
-        fp = fingerprints(hour)
         name = f"closed-{hour}.db"
         if held:
             latest = max(held)
-            if pieces[held[latest]]["fp"] == fp:
-                continue
+            written = pieces[held[latest]]["fp"]
             name = f"closed-{hour}.{latest + 1}.db"
+            # Past the window only the row counts are compared: a row that came
+            # late is still found, however long no run succeeded.
+            if _hour_epochs(hour)[1] <= recheck_from and not rows_differ(hour, written):
+                continue
+        fp = fingerprints(hour)
+        if held and written == fp:
+            continue
         _write_piece(gex_dir / name, tables,
                      {n: t.hour_bounds(hour, start[n]) for n, t in append.items()})
         pieces[name] = {"hour": hour, "fp": fp}
@@ -333,4 +345,5 @@ def _export(tables: dict[str, _Table], gex_dir: pathlib.Path, marks: dict,
         newest = t.newest(low=since[n])
         last[n] = marks.get(n) if newest is None else newest
         rows[n] = sum(t.scalars("count(*)", low=since[n]))
-    return {"pieces": pieces, "last": last, "rows": rows}
+    return {"pieces": pieces, "last": last, "rows": rows,
+            "missing_tables": sorted(set(GEX_TABLES) - set(tables))}
