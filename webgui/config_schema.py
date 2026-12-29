@@ -4517,7 +4517,8 @@ _SOCIAL_CARDS = ConfigFile(
         Section("Report and blog pictures", "Each market report and blog entry gets a "
                 "picture made from what it says. Claude plans it, a second Claude looks "
                 "at it and checks it against the text, and a picture that does not pass "
-                "is made again with the notes.", (
+                "is made again with the notes. A market report has one fixed "
+                "layout, and its figures are read from the report by the app.", (
             Field("pictures.enabled", "Make pictures",
                   "Off: every report and entry gets the plain card.", kind="bool"),
             Field("pictures.model", "Maker's model", "", kind="text"),
