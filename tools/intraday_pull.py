@@ -31,12 +31,14 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 import repo_paths  # noqa: E402
 from shared import market_calendar as mc  # noqa: E402
 from shared import standby_config  # noqa: E402
+from tools import file_lock  # noqa: E402
 from tools import intraday_copy as ic  # noqa: E402
 from tools import intraday_set as iset  # noqa: E402
 from tools import standby_status  # noqa: E402
 from tools import standby_sync as ss  # noqa: E402
 
 KEY = "intraday"                 # this tool's key in status.json
+LOCK = "intraday.lock"           # in ~/standby: held by a pull, and by a takeover's apply
 INCOMING = ".incoming"           # a fetch that has not passed its checks
 OLD = ".old"                     # the set being replaced, for the moment of the swap
 
@@ -343,8 +345,21 @@ def _silence(block: dict, now: dt.datetime, answered: bool, settings: dict, send
 
 def run(now: dt.datetime, *, identity, remote, home: pathlib.Path, repo: pathlib.Path,
         settings: dict, sync: dict, run_cmd=subprocess.run, send=None) -> dict:
-    """One pull. Writes ``status.json``'s ``intraday`` block and returns it."""
-    home, repo = pathlib.Path(home), pathlib.Path(repo)
+    """One pull. Writes ``status.json``'s ``intraday`` block and returns it. While
+    another pull or a takeover's apply holds the sets it does nothing, and the
+    status on disk stays as it was."""
+    home = pathlib.Path(home)
+    with file_lock.locked(home / "standby" / LOCK) as held:
+        if held:
+            return _run(now, identity, remote, home, pathlib.Path(repo), settings,
+                        sync, run_cmd, send)
+    last = standby_status.read(home).get(KEY)
+    return {"base": None, "accepted_state_at": None,
+            **(last if isinstance(last, dict) else {}), "result": "busy",
+            "reason": "the sets are in use; nothing was done"}
+
+
+def _run(now, identity, remote, home, repo, settings, sync, run_cmd, send) -> dict:
     root = home / "standby" / KEY
     before = standby_status.read(home).get(KEY)
     block = {"accepted_state_at": None, "base": None, "mode": None,

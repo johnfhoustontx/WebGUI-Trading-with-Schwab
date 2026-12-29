@@ -633,3 +633,25 @@ def test_the_sync_keeps_the_intraday_pulls_keys(tmp_path, env):
     saved = _saved(env[1])
     assert status["result"] == saved["result"] == "synced"
     assert saved["intraday"] == held["intraday"] and saved["intraday_proof"] == "ok"
+
+
+@pytest.mark.parametrize("local_first,fail,fetches,moved", [
+    (False, (), True, True), (False, ("fetch",), True, False),
+    (True, ("fetch",), False, True), (True, ("cat-file",), True, True),
+    (True, ("cat-file", "fetch"), True, False)])
+def test_move_code_fetches_unless_told_the_commit_may_be_here(
+        tmp_path, local_first, fail, fetches, moved):
+    calls = []
+
+    def git(argv, **kwargs):
+        calls.append(argv[3])
+        return subprocess.CompletedProcess(argv, int(argv[3] in fail), "", "no network")
+
+    kw = {"local_first": True} if local_first else {}
+    if moved:
+        assert ss.move_code("a" * 40, tmp_path, git, **kw) is False
+    else:
+        with pytest.raises(ss.SyncError):
+            ss.move_code("a" * 40, tmp_path, git, **kw)
+    assert ("fetch" in calls, "checkout" in calls) == (fetches, moved)
+    assert ("cat-file" in calls) is local_first

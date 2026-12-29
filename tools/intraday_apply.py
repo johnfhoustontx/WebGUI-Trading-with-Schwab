@@ -9,10 +9,16 @@ store that fails its check keeps its nightly copy and is named. The set on disk 
 not trusted: every path is checked again here.
 Design: docs/plans/2026-12-29-intraday-copy-design.md, section 4.
 
+Whatever happens, no set stays in the live folder after a takeover's apply:
+applied ones and the others are moved aside, the others with the reason in
+``NOT_APPLIED.txt``. A second takeover must not put a morning's set over stores
+the stack has written since; applying one of those is a deliberate act by hand.
+
 Run by ``tools/standby_failover.py`` (``takeover`` and ``drill``), not by hand.
 """
 from __future__ import annotations
 
+import contextlib
 import datetime as dt
 import fnmatch
 import os
@@ -37,12 +43,12 @@ from tools import intraday_set as iset  # noqa: E402
 from tools import restore_backup as rb  # noqa: E402
 from tools import standby_sync as ss  # noqa: E402
 
-LOCK = "intraday.lock"           # beside the sets' folder; the pull's own lock
 # A pull asking a dead prod waits up to 90 s for each of its two addresses, and a
 # dead prod is when a takeover runs. Giving up sooner would lose the day.
 LOCK_TRIES = 120
 LOCK_PAUSE_S = 2
-APPLIED = "intraday.applied-"    # + the date: where applied sets are kept
+APPLIED = "intraday.applied-"    # + the date: where a takeover moves the sets
+NOT_APPLIED = "NOT_APPLIED.txt"  # in a set moved aside unapplied: why
 TEMP = ".intraday"               # a file being placed, beside its name
 VENV_FILES = ("venv-freeze.txt", "venv-pins.txt", ss.PY_VERSION)
 
@@ -316,7 +322,7 @@ def _move_code(commit: str, repo: pathlib.Path, run, out) -> str:
             return "unchanged"
         out(f"  intraday copy: moving the code to {commit[:12]} "
             "(a changed requirements.lock is installed, which takes minutes)")
-        ss.move_code(commit, repo, run)
+        ss.move_code(commit, repo, run, local_first=True)
         return f"moved to {commit}"
     except Exception as exc:  # noqa: BLE001 - said by the caller, nothing is applied
         why = str(exc) or type(exc).__name__
@@ -333,23 +339,52 @@ def _move_code(commit: str, repo: pathlib.Path, run, out) -> str:
 
 # --- the apply -------------------------------------------------------------------
 
-def _archive(folder: pathlib.Path, now: dt.datetime) -> None:
-    """Move an applied set aside, so nothing applies it twice."""
-    kept = folder.parent.parent / f"{APPLIED}{now:%Y-%m-%d}"
-    kept.mkdir(parents=True, exist_ok=True)
-    dst, n = kept / folder.name, 1
-    while dst.exists():
-        n += 1
-        dst = kept / f"{folder.name}.{n}"
-    ic._rename(folder, dst)
+def _move_aside(sets_root: pathlib.Path, now: dt.datetime, result: dict) -> None:
+    """Empty the live folder into the dated archive, so no later takeover finds a
+    set there. One that was not applied is marked with the reason."""
+    reasons = dict(result["skipped"])
+    for folder in sorted(p for p in sets_root.iterdir() if p.is_dir()):
+        kept = sets_root.parent / f"{APPLIED}{now:%Y-%m-%d}"
+        dst, n = kept / folder.name, 1
+        while dst.exists():
+            n += 1
+            dst = kept / f"{folder.name}.{n}"
+        try:
+            kept.mkdir(parents=True, exist_ok=True)
+            ic._rename(folder, dst)
+            if folder.name not in result["applied"]:
+                why = reasons.get(folder.name, "not an accepted set, or the apply stopped")
+                (dst / NOT_APPLIED).write_text(why + "\n", encoding="utf-8")
+        except OSError as exc:
+            result["fell_back"].append(
+                f"{folder.name} (could not be moved aside: {exc}; delete {folder} "
+                "before running takeover again)")
 
 
-def _apply_all(result, repo, sets_root, generations, home, specs, init_schema, now,
+def _moved_before(sets_root: pathlib.Path, since: str | None) -> list:
+    """``[(base, why)]`` of the sets an earlier takeover moved aside that would
+    have been on this checkout's generation or a later one."""
+    found = []
+    for folder in sorted(sets_root.parent.glob(APPLIED + "*/*")):
+        base = folder.name.partition(".")[0]
+        if ip._stamp(base) is None or (since and ip._stamp(base) < ip._stamp(since)):
+            continue
+        try:
+            why = "not applied: " + (folder / NOT_APPLIED).read_text(encoding="utf-8").strip()
+        except OSError:
+            why = "applied then"
+        found.append((base, f"moved to {folder.parent.name} by an earlier takeover, {why}"))
+    return found
+
+
+def _apply_all(result, repo, sets_root, generations, home, specs, init_schema,
                run, out, archive, compare_with) -> None:
     if archive:
         ip._finish_swaps(sets_root)      # a pull killed between its two renames
-    sets, result["skipped"] = _sort_sets(sets_root, _checkout_generation(generations))
+    generation = _checkout_generation(generations)
+    sets, result["skipped"] = _sort_sets(sets_root, generation)
     if not sets:
+        result["skipped"] += _moved_before(sets_root, generation)
         return
     commit = ip._commit(sets[-1])
     if compare_with is not None:
@@ -383,12 +418,20 @@ def _apply_all(result, repo, sets_root, generations, home, specs, init_schema, n
         if verdict != "ok":
             fell_back.append(f"{iset.GEX_STORE} (DAMAGED after the merge: {verdict}; "
                              f"the nightly copy is under {generations})")
-    if archive:
-        for folder in sets:
-            try:
-                _archive(folder, now)
-            except OSError as exc:
-                fell_back.append(f"{folder.name} (applied but not moved aside: {exc})")
+
+
+@contextlib.contextmanager
+def _sets_held(sets_root: pathlib.Path, out):
+    """Yield True while holding the pull's lock, or False when it stayed taken."""
+    for attempt in range(LOCK_TRIES):
+        with file_lock.locked(sets_root.parent / ip.LOCK) as held:
+            if held:
+                yield True
+                return
+        if not attempt:
+            out("  intraday copy: waiting for a running pull to finish")
+        time.sleep(LOCK_PAUSE_S)
+    yield False
 
 
 def apply(repo: pathlib.Path, sets_root: pathlib.Path, *, generations: pathlib.Path,
@@ -397,7 +440,8 @@ def apply(repo: pathlib.Path, sets_root: pathlib.Path, *, generations: pathlib.P
           compare_with: pathlib.Path | None = None) -> dict:
     """Apply the held sets over ``repo`` and ``home``. Never raises. Returns
     ``applied`` (bases), ``skipped`` (``(base, why)``), ``fell_back`` (what kept
-    its nightly copy or was refused), ``code`` and ``current_to``.
+    its nightly copy or was refused), ``code`` and ``current_to``. With ``archive``
+    (a takeover) the live folder is empty afterwards.
 
     ``init_schema(conn)`` is called after the code has moved. ``compare_with`` is
     for a drill: the sets' commit is compared with that checkout's and no code
@@ -409,19 +453,38 @@ def apply(repo: pathlib.Path, sets_root: pathlib.Path, *, generations: pathlib.P
         return result
     specs = standby_config.neighbours() if specs is None else specs
     try:
-        for attempt in range(LOCK_TRIES):
-            with file_lock.locked(sets_root.parent / LOCK) as held:
+        with _sets_held(sets_root, out) as held:
+            try:
                 if held:
                     _apply_all(result, repo, sets_root, pathlib.Path(generations), home,
-                               specs, init_schema, now, run, out, archive, compare_with)
-                    return result
-            if not attempt:
-                out("  intraday copy: waiting for a running pull to finish")
-            time.sleep(LOCK_PAUSE_S)
-        result["skipped"] = [(base, "a pull still holds the sets' lock")
-                             for base in ip._held(sets_root)]
-    except Exception as exc:  # noqa: BLE001 - a takeover goes on; this is its trace
-        result["fell_back"].append(f"the apply stopped: {type(exc).__name__}: {exc}")
+                               specs, init_schema, run, out, archive, compare_with)
+                else:
+                    result["skipped"] = [(base, "a pull still holds the sets' lock")
+                                         for base in ip._held(sets_root)]
+            except Exception as exc:  # noqa: BLE001 - a takeover goes on
+                result["fell_back"].append(
+                    f"the apply stopped: {type(exc).__name__}: {exc}")
+            if archive:
+                _move_aside(sets_root, now, result)
+    except Exception as exc:  # noqa: BLE001 - this is its trace
+        result["fell_back"].append(f"the sets' folder: {type(exc).__name__}: {exc}")
+    return result
+
+
+def decline(sets_root: pathlib.Path, why: str, *, now: dt.datetime, out=print) -> dict:
+    """Apply nothing, because the operator said so, and still move the sets aside.
+    Never raises; returns what ``apply`` does."""
+    sets_root = pathlib.Path(sets_root)
+    result = {"applied": [], "skipped": [], "fell_back": [], "code": "unchanged",
+              "current_to": None}
+    if not sets_root.is_dir():
+        return result
+    try:
+        with _sets_held(sets_root, out):       # held or not: they must not stay
+            result["skipped"] = [(base, why) for base in ip._held(sets_root)]
+            _move_aside(sets_root, now, result)
+    except Exception as exc:  # noqa: BLE001 - this is its trace
+        result["fell_back"].append(f"the sets' folder: {type(exc).__name__}: {exc}")
     return result
 
 

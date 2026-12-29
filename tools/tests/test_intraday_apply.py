@@ -136,6 +136,15 @@ def delete_lines(folder, *lines):
         fh.writelines(f"{line}\n" for line in lines)
 
 
+def aside(env, day="2026-12-29"):
+    return env["home"] / "standby" / f"intraday.applied-{day}"
+
+
+def reason(env, name=GEN):
+    """Why a set moved aside was not applied."""
+    return read(aside(env) / name / "NOT_APPLIED.txt")
+
+
 def why(result, start):
     """The one ``fell_back`` entry that begins with ``start``."""
     (found,) = [f for f in result["fell_back"] if f.startswith(start)]
@@ -194,8 +203,16 @@ def test_older_base_is_skipped(env):
     r = ia.apply(**env)
     assert r["applied"] == [GEN]
     assert [base for base, _ in r["skipped"]] == [OLDER]
-    assert old.is_dir()                            # not applied, so not moved aside
-    assert ia.sets_to_apply(env["sets_root"], None) == [old]
+    assert "older than" in reason(env, OLDER) and list(env["sets_root"].iterdir()) == []
+
+
+def test_every_generation_counts_when_none_is_known(env):
+    folder = publish(env)
+    old = env["sets_root"] / OLDER
+    shutil.copytree(folder, old)
+    edit_state(old, base=OLDER)
+    assert ia.sets_to_apply(env["sets_root"], None) == [old, folder]
+    assert ia.sets_to_apply(env["sets_root"], GEN) == [folder]
 
 
 @pytest.mark.parametrize("changes", [
@@ -206,6 +223,7 @@ def test_a_set_that_is_not_to_be_used_is_skipped(env, changes):
     r = ia.apply(**env)
     assert r["applied"] == [] and r["skipped"][0][0] == GEN
     assert tree(env["repo"]) == before
+    assert reason(env).strip() == r["skipped"][0][1]
 
 
 def test_incoming_folder_is_never_applied(env):
@@ -224,16 +242,16 @@ def test_a_set_left_mid_swap_is_applied(env):
 def test_a_held_lock_applies_nothing_and_says_so(env):
     publish(env)
     before = tree(env["repo"])
-    with file_lock.locked(env["sets_root"].parent / ia.LOCK) as held:
+    with file_lock.locked(env["sets_root"].parent / ia.ip.LOCK) as held:
         assert held
         r = ia.apply(**env)
     assert r["applied"] == [] and "lock" in r["skipped"][0][1]
-    assert tree(env["repo"]) == before and (env["sets_root"] / GEN).is_dir()
+    assert tree(env["repo"]) == before and "lock" in reason(env)
 
 
 def test_the_lock_is_tried_again(env, monkeypatch):
     publish(env)
-    held = file_lock.locked(env["sets_root"].parent / ia.LOCK)
+    held = file_lock.locked(env["sets_root"].parent / ia.ip.LOCK)
     held.__enter__()
     monkeypatch.setattr(ia.time, "sleep", lambda s: held.__exit__(None, None, None))
     assert ia.apply(**env)["applied"] == [GEN]
@@ -244,7 +262,7 @@ def test_the_lock_is_held_while_a_set_is_read(env):
     seen = []
 
     def init_schema(conn):
-        with file_lock.locked(env["sets_root"].parent / ia.LOCK) as held:
+        with file_lock.locked(env["sets_root"].parent / ia.ip.LOCK) as held:
             seen.append(held)
         tc.gh.init_schema(conn)
 
@@ -327,16 +345,45 @@ def test_later_commit_moves_the_code_first(env):
     assert seen == [NEW_SHA]
 
 
-@pytest.mark.parametrize("fail", ["fetch", "merge-base", "checkout"])
+def test_a_commit_already_here_needs_no_network(env):
+    publish(env)
+    (env["sets_root"] / GEN / "GIT_HEAD").write_text(NEW_SHA, encoding="utf-8")
+    env.git.fail.add("fetch")
+    r = ia.apply(**env)
+    assert r["applied"] == [GEN] and env.git.head == NEW_SHA
+    assert "fetch" not in env.git.calls
+
+
+def test_a_commit_not_here_is_fetched(env):
+    publish(env)
+    (env["sets_root"] / GEN / "GIT_HEAD").write_text(NEW_SHA, encoding="utf-8")
+    env.git.fail.add("cat-file")
+    assert ia.apply(**env)["applied"] == [GEN] and "fetch" in env.git.calls
+
+
+@pytest.mark.parametrize("fail", [("cat-file", "fetch"), ("merge-base",), ("checkout",)])
 def test_failed_code_move_applies_nothing(env, fail):
     publish(env)
     (env["sets_root"] / GEN / "GIT_HEAD").write_text(NEW_SHA, encoding="utf-8")
-    env.git.fail.add(fail)
+    env.git.fail.update(fail)
     before = tree(env["repo"])
     r = ia.apply(**env)
     assert r["applied"] == [] and r["code"].startswith("move failed")
     assert r["fell_back"] == [] and tree(env["repo"]) == before
-    assert (env["sets_root"] / GEN).is_dir() and env.git.head == SHA
+    assert env.git.head == SHA and "code did not move" in reason(env)
+
+
+def test_a_second_apply_after_a_failed_move_finds_nothing(env):
+    folder = publish(env)
+    (folder / "GIT_HEAD").write_text(NEW_SHA, encoding="utf-8")
+    env.git.fail.add("checkout")
+    ia.apply(**env)
+    env.git.fail.clear()
+    tc.add_rows(env["repo"] / SIGNALS, "written since")
+    r = ia.apply(**env)
+    assert r["applied"] == [] and values(env["repo"]) == ["one", "written since"]
+    ((base, said),) = r["skipped"]
+    assert base == GEN and "earlier takeover, not applied: the code did not move" in said
 
 
 def test_a_failed_install_puts_the_code_back(env):
@@ -523,11 +570,27 @@ def test_what_a_neighbour_does_not_list_is_refused(env):
 def test_applied_sets_are_archived(env):
     held = tree(publish(env))
     ia.apply(**env)
-    aside = env["home"] / "standby/intraday.applied-2026-12-29"
-    assert tree(aside / GEN) == held and list(env["sets_root"].iterdir()) == []
+    assert tree(aside(env) / GEN) == held and list(env["sets_root"].iterdir()) == []
     publish(env)
     ia.apply(**env)                                # a second takeover on the same day
-    assert sorted(p.name for p in aside.iterdir()) == [GEN, GEN + ".2"]
+    assert sorted(p.name for p in aside(env).iterdir()) == [GEN, GEN + ".2"]
+
+
+def test_a_declined_set_is_moved_aside(env):
+    publish(env)
+    r = ia.decline(env["sets_root"], "--no-intraday", now=CRASH)
+    assert r["applied"] == [] and values(env["repo"]) == ["one"]
+    assert reason(env) == "--no-intraday\n" and list(env["sets_root"].iterdir()) == []
+
+
+def test_a_set_that_cannot_be_moved_aside_is_named(env, monkeypatch):
+    publish(env)
+
+    def refuse(src, dst):
+        raise PermissionError("in use")
+
+    monkeypatch.setattr(ia.ic, "_rename", refuse)
+    assert "before running takeover again" in why(ia.apply(**env), GEN)
 
 
 def test_a_failure_nobody_expected_is_reported_not_raised(env, monkeypatch):
@@ -535,6 +598,7 @@ def test_a_failure_nobody_expected_is_reported_not_raised(env, monkeypatch):
     monkeypatch.setattr(ia, "_sort_sets", lambda *a: 1 / 0)
     r = ia.apply(**env)
     assert r["applied"] == [] and "ZeroDivisionError" in r["fell_back"][0]
+    assert "the apply stopped" in reason(env)
 
 
 def test_the_report(env):

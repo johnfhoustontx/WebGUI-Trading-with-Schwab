@@ -1001,12 +1001,41 @@ def test_takeover_applies_before_any_change_and_goes_on_when_apply_reports_fallb
     assert not folder.exists()
 
 
-def test_takeover_goes_on_with_the_nightly_data_when_the_code_will_not_move(tmp_path):
+def test_takeover_goes_on_when_the_code_will_not_move_and_a_second_applies_nothing(
+        tmp_path):
     _home, repo, folder = _held_set(tmp_path)
     rc, _run, lines, *_ = _go(tmp_path, run=Fake(
-        fail=lambda a: a[0] == "curl" or "fetch" in a))
-    assert rc == 0 and _value(repo / SIGNALS) == "last night" and folder.is_dir()
+        fail=lambda a: a[0] == "curl" or "fetch" in a or "cat-file" in a))
+    assert rc == 0 and _value(repo / SIGNALS) == "last night" and not folder.exists()
     assert any(x.startswith("  intraday copy: none applied (move failed") for x in lines)
+    rc, _run, lines, *_ = _go(tmp_path, run=AtHead(fail=_curl_down))   # role set back by hand
+    assert rc == 0 and _value(repo / SIGNALS) == "last night"
+    (line,) = [x for x in lines if "intraday copy" in x]
+    assert "none applied" in line and "the code did not move" in line
+
+
+def test_takeover_stops_the_pull_before_the_apply(tmp_path, monkeypatch):
+    home, _repo, folder = _held_set(tmp_path)
+    _units(home, ["standby-intraday.service", "standby-intraday.timer"])
+    run, real, seen = AtHead(fail=_curl_down), sf.intraday_apply.apply, []
+
+    def apply(*args, **kw):
+        seen.extend(c[-1] for c in run.calls if "stop" in c)
+        return real(*args, **kw)
+
+    monkeypatch.setattr(sf.intraday_apply, "apply", apply)
+    rc, *_ = _go(tmp_path, run=run)
+    assert rc == 0 and seen == ["standby-intraday.timer", "standby-intraday.service"]
+    assert not [c for c in run.calls if c[-1] in seen and "stop" not in c]
+
+
+def test_a_pull_that_will_not_stop_does_not_stop_the_takeover(tmp_path):
+    home, _repo, folder = _held_set(tmp_path)
+    _units(home, ["standby-intraday.service"])
+    rc, _run, lines, *_ = _go(tmp_path, run=AtHead(
+        fail=lambda a: a[0] == "curl" or a[-1] == "standby-intraday.service"))
+    assert rc == 0 and not folder.exists()
+    assert any("could not stop standby-intraday.service" in x for x in lines)
 
 
 def test_takeover_that_moved_the_code_names_the_unit_step(tmp_path):
@@ -1018,7 +1047,7 @@ def test_takeover_that_moved_the_code_names_the_unit_step(tmp_path):
 def test_takeover_no_intraday_skips_it(tmp_path):
     _home, repo, folder = _held_set(tmp_path)
     rc, run, lines, *_ = _go(tmp_path, run=AtHead(fail=_curl_down), intraday=False)
-    assert rc == 0 and _value(repo / SIGNALS) == "last night" and folder.is_dir()
+    assert rc == 0 and _value(repo / SIGNALS) == "last night" and not folder.exists()
     assert not [c for c in run.calls if c[0] == "git"]
     assert any("none applied (--no-intraday)" in x for x in lines)
 

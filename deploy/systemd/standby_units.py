@@ -24,6 +24,9 @@ from shared import standby_config  # noqa: E402
 
 SERVICE = "standby-sync.service"
 TIMER = "standby-sync.timer"
+# The intraday pull (tools/intraday_pull.py); a takeover stops both by name.
+INTRADAY_SERVICE = "standby-intraday.service"
+INTRADAY_TIMER = "standby-intraday.timer"
 SYNC_TIMEOUT_SEC = 7200
 
 

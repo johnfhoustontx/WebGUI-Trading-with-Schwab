@@ -374,10 +374,21 @@ def takeover(identity, *, peer_is_down=False, home=None, repo=None, run=subproce
                 "data may be part-restored, and the result above is the night before's. "
                 "Read journalctl --user -u standby-sync before trusting the data.")
 
+    # The pull too, and it stays stopped: this box is about to be prod. A pull that
+    # will not stop does not stop the takeover: the apply waits for its lock.
+    for unit in (standby_units.INTRADAY_TIMER, standby_units.INTRADAY_SERVICE):
+        if (unit_dir / unit).exists():
+            ok, text = _ctl(run, "stop", unit)
+            out(f"  stopped {unit}" if ok else
+                f"  !! could not stop {unit} ({text[:200]}); stop it by hand")
+
     if intraday:
         _apply_intraday(home, repo, settings, specs, now, run, out)
     else:
         out("  intraday copy: none applied (--no-intraday)")
+        for line in intraday_apply.decline(home / "standby" / intraday_set.DIR,
+                                           "--no-intraday", now=now, out=out)["fell_back"]:
+            out(f"  !! {line}")
 
     def fail(what, not_done):
         out(f"\nFAILED: {what}")
@@ -807,7 +818,7 @@ def main(argv=None) -> int:
     t.add_argument("--peer-is-down", action="store_true",
                    help="go on although the peer still answers a probe")
     t.add_argument("--no-intraday", action="store_true",
-                   help="start from the nightly restore; leave the intraday copy alone")
+                   help="start from the nightly restore; the intraday copy is moved aside")
     sub.add_parser("drill", help="boot the restored stack as dev, then undo it")
     sub.add_parser("become-standby", help="turn a returned old prod into the standby")
     sub.add_parser("stand-down", help="stop this prod for a planned move (keeps its role)")

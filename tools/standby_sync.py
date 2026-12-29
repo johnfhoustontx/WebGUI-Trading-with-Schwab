@@ -282,19 +282,26 @@ def _git(run, repo, *args):
                timeout=600)
 
 
-def move_code(commit: str, repo: pathlib.Path, run=subprocess.run) -> bool:
+def move_code(commit: str, repo: pathlib.Path, run=subprocess.run, *,
+              local_first: bool = False) -> bool:
     """Check the checkout out at ``commit`` (detached), but only a commit that is
     on ``origin/main``. Returns whether ``requirements.lock`` changed, after
-    installing it when it did."""
+    installing it when it did. With ``local_first`` a commit already here and on
+    the ``origin/main`` last fetched needs no network."""
     if not COMMIT_RE.match(commit):
         raise SyncError(f"GIT_HEAD is not a commit id: {commit[:40]!r}")
-    p = _git(run, repo, "fetch", "origin")
-    if p.returncode != 0:
-        raise SyncError(f"git fetch failed: {(p.stderr or '').strip()[:200]}")
-    p = _git(run, repo, "merge-base", "--is-ancestor", commit, "origin/main")
-    if p.returncode != 0:
-        raise SyncError(f"commit {commit[:12]} is not on origin/main; "
-                        "the code is not moved")
+    here = local_first and all(
+        _git(run, repo, *args).returncode == 0
+        for args in (("cat-file", "-e", commit + "^{commit}"),
+                     ("merge-base", "--is-ancestor", commit, "origin/main")))
+    if not here:
+        p = _git(run, repo, "fetch", "origin")
+        if p.returncode != 0:
+            raise SyncError(f"git fetch failed: {(p.stderr or '').strip()[:200]}")
+        p = _git(run, repo, "merge-base", "--is-ancestor", commit, "origin/main")
+        if p.returncode != 0:
+            raise SyncError(f"commit {commit[:12]} is not on origin/main; "
+                            "the code is not moved")
     # 1 = the file differs between the checkout and the commit.
     changed = _git(run, repo, "diff", "--quiet", "HEAD", commit, "--",
                    "requirements.lock").returncode != 0

@@ -21,6 +21,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import test_intraday_copy as tc  # noqa: E402
 from shared import standby_config  # noqa: E402
 from shared.standby_config import Identity  # noqa: E402
+from tools import file_lock  # noqa: E402
 from tools import intraday_pull as ip  # noqa: E402
 from tools import standby_status  # noqa: E402
 from tools import standby_sync as ss  # noqa: E402
@@ -730,3 +731,39 @@ def test_quick_check_opens_without_side_files(env):
                            "?mode=ro&immutable=1", uri=True)
     assert conn.execute("SELECT count(*) FROM big").fetchone() == (1,)
     conn.close()
+
+
+# --- the lock a takeover's apply holds -------------------------------------------
+
+def test_a_held_lock_makes_the_pull_a_no_op(env):
+    ip.run(NOW, **env)
+    before, status = snapshot(accepted(env)), standby_status.read(env["home"])
+    prod_runs(env)
+    env["remote"].calls.clear()
+    with file_lock.locked(env["home"] / "standby" / ip.LOCK) as held:
+        assert held
+        b = ip.run(LATER, **env)
+    assert b["result"] == "busy" and env["remote"].calls == [] and env.sent == []
+    assert snapshot(accepted(env)) == before and folders(env) == [GEN]
+    assert standby_status.read(env["home"]) == status
+    assert ip.run(LATER, **env)["result"] == "accepted"
+
+
+def test_the_lock_is_held_through_the_fetch(env):
+    seen = []
+
+    def look():
+        with file_lock.locked(env["home"] / "standby" / ip.LOCK) as held:
+            seen.append(held)
+
+    env["remote"].before_copy = look
+    assert ip.run(NOW, **env)["result"] == "accepted" and seen == [False]
+
+
+def test_main_exits_clean_while_the_lock_is_held(env, monkeypatch, capsys):
+    monkeypatch.setattr(standby_config, "read_identity", lambda: env["identity"])
+    monkeypatch.setattr(standby_config, "peer", lambda identity: ("vps2", {"ssh": ["peer"]}))
+    monkeypatch.setattr(pathlib.Path, "home", classmethod(lambda cls: env["home"]))
+    with file_lock.locked(env["home"] / "standby" / ip.LOCK):
+        assert ip.main() == 0
+    assert "busy" in capsys.readouterr().out
