@@ -33,6 +33,7 @@ class Box:
             folder.mkdir(parents=True)
         self.lines, self.applied, self.rehearsed, self.asked = [], [], [], []
         self.state = "inactive"
+        self.units, self.listing = "", 0      # list-units: its rows and exit status
         self.role = "standby"
         self.result = {"applied": [BASE], "skipped": [], "fell_back": [],
                        "code": "unchanged", "current_to": "2026-12-29T14:52:00"}
@@ -55,6 +56,9 @@ class Box:
         self.asked.append(argv)
         if isinstance(self.state, Exception):
             raise self.state
+        if "list-units" in argv:
+            return subprocess.CompletedProcess(argv, self.listing, stdout=self.units,
+                                               stderr="")
         return subprocess.CompletedProcess(argv, 0, stdout=self.state + "\n", stderr="")
 
     def synced(self, name):
@@ -204,3 +208,56 @@ def test_the_real_dry_run_and_apply_take_these_arguments(env, monkeypatch):
     assert ia.main([*argv, "--apply"], run=env.git, out=lines.append) == 0, lines
     assert ta.values(env["repo"]) == ta.values(env.prod["repo"])
     assert (env["sets_root"] / ta.GEN / "STATE.json").is_file()
+
+
+def _unit(name, active):
+    return f"{name} loaded {active} running x\n"
+
+
+@pytest.mark.parametrize("unit", ["cos-hub.service", "neuralstrike-report-open.timer",
+                                  "neuralstrike-report@open.service"])
+@pytest.mark.parametrize("active", ["active", "activating", "deactivating", "reloading"])
+def test_a_running_neighbour_counts_as_the_stack_running(box, unit, active):
+    box.role, box.units = "prod", _unit(unit, active)
+    for flags in ((), ("--apply",)):
+        assert box.main(*flags) == 2
+    assert box.applied == [] and box.rehearsed == []
+    assert unit in box.said()
+    assert box.main("--apply", "--even-if-stack-running") == 0
+
+
+def test_neighbours_that_cannot_be_read_count_as_running(box):
+    box.role, box.listing = "prod", 1
+    assert box.main("--apply") == 2
+    assert box.applied == []
+
+
+def test_stopped_neighbours_are_no_bar_and_every_pattern_is_asked_for(box):
+    box.role = "prod"
+    box.units = _unit("cos-hub.service", "inactive") + _unit("x.service", "failed")
+    assert box.main("--apply") == 0
+    asked = next(a for a in box.asked if "list-units" in a)
+    for spec in standby_config.neighbours():
+        for pattern in spec["units"]:
+            if not pattern.endswith(".d"):
+                assert pattern.replace("@.", "@*.") in asked
+    assert not any(a.endswith(".d") for a in asked)
+
+
+@pytest.mark.parametrize("flags", [(), ("--apply",)])
+def test_an_archived_folder_that_applies_nothing_lists_each_set_once(env, monkeypatch, flags):
+    ta.publish(env)
+    archived = env["sets_root"].parent / f"{ia.APPLIED}2026-09-30"
+    env["sets_root"].rename(archived)
+    state = archived / ta.GEN / "STATE.json"
+    state.write_text(state.read_text(encoding="utf-8").replace('"on"', '"measure"'),
+                     encoding="utf-8")
+    monkeypatch.setattr(standby_config, "read_identity",
+                        lambda: Identity("vps3", "standby", False))
+    lines = []
+    assert ia.main(["--sets", str(archived), "--into", str(env["repo"]),
+                    "--home", str(env["home"]), "--generation", ta.GEN,
+                    *flags], run=env.git, out=lines.append) == 1
+    line = next(x for x in lines if "none applied" in x)
+    assert line.count(f"{ta.GEN}:") == 1, line
+    assert "its mode is measure" in line

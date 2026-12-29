@@ -29,6 +29,11 @@ under ``--into``, then runs ``PRAGMA integrity_check`` on every restored
 database. A file that already exists is LEFT ALONE and reported unless
 ``--force`` is given: a restore must never silently replace newer data.
 
+Before a SQLite store is replaced, its ``-wal``, ``-shm`` and ``-journal`` files
+are removed: SQLite would apply them to the restored store. So everything that
+opens the stores must be stopped, and rows only in a WAL go with it. A store
+whose side file cannot be removed is left as it was, and the run exits 1.
+
 WHAT IT DOES NOT DO. It does not restore Redis. The generation holds an RDB
 dump (``redis/db<N>.rdb``), and putting it back means stopping the system
 ``redis-server`` and replacing its dump file as root - see the runbook. The
@@ -50,6 +55,41 @@ OK_MARKER = "BACKUP_OK"
 REDIS_DIR = "redis"
 GIT_HEAD = "GIT_HEAD"          # restated from backup_local: no repo imports here
 NEIGHBOURS_DIR = "neighbours"
+# Restated too: SQLite's working files beside a store.
+SQLITE_SIDECARS = ("-wal", "-shm", "-journal")
+TEMP = ".restore-tmp"
+
+
+def _is_store(path: pathlib.Path) -> bool:
+    """A SQLite store, by its name or its header."""
+    if path.suffix == ".db":
+        return True
+    try:
+        with open(path, "rb") as fh:
+            return fh.read(16) == b"SQLite format 3\x00"
+    except OSError:
+        return False
+
+
+def _is_side_file(path: pathlib.Path) -> bool:
+    """A store's working file: never restored."""
+    for suffix in SQLITE_SIDECARS:
+        if path.name.endswith(suffix):
+            return _is_store(path.with_name(path.name[:-len(suffix)]))
+    return False
+
+
+def _replace_store(src: pathlib.Path, dst: pathlib.Path) -> None:
+    """Put ``src`` at ``dst``. The old side files go first, so no interruption
+    leaves the new store beside the old WAL. ``OSError`` leaves the old store."""
+    temp = dst.with_name(dst.name + TEMP)
+    try:
+        shutil.copy2(src, temp)
+        for suffix in SQLITE_SIDECARS:
+            dst.with_name(dst.name + suffix).unlink(missing_ok=True)
+        os.replace(temp, dst)
+    finally:
+        temp.unlink(missing_ok=True)
 
 
 def files_in(generation: pathlib.Path) -> list:
@@ -58,7 +98,7 @@ def files_in(generation: pathlib.Path) -> list:
     of the checkout."""
     out = []
     for p in sorted(generation.rglob("*")):
-        if not p.is_file():
+        if not p.is_file() or _is_side_file(p):
             continue
         rel = p.relative_to(generation)
         if rel.parts[0] in (REDIS_DIR, NEIGHBOURS_DIR):
@@ -109,7 +149,15 @@ def restore(generation, into, *, dry_run=False, force=False, out=print,
             out(f"  would restore  {rel}")
             continue
         dst.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(src, dst)
+        if _is_store(dst) or _is_store(src):
+            try:
+                _replace_store(src, dst)
+            except OSError as exc:
+                summary["bad"].append(f"{rel}: not replaced: {exc}")
+                out(f"  BAD {rel} (not replaced: {exc})")
+                continue
+        else:
+            shutil.copy2(src, dst)
         try:
             os.chmod(dst, 0o600)          # credentials and the trading record
         except OSError:
@@ -142,7 +190,8 @@ def main(argv=None) -> int:
                 dry_run=args.dry_run, force=args.force)
     verb = "would restore" if args.dry_run else "restored"
     print(f"\n{verb} {len(s['restored'])} file(s); left {len(s['kept'])} existing "
-          f"file(s) alone; {len(s['bad'])} database(s) failed their integrity check")
+          f"file(s) alone; {len(s['bad'])} database(s) failed: not replaced, or a "
+          "bad integrity check")
     for line in s["bad"]:
         print(f"  ! {line}")
     if s["refused"]:

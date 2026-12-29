@@ -222,3 +222,117 @@ def test_no_allow_keeps_old_behaviour(tmp_path):
     into = tmp_path / "into"
     s = rb.restore(g, into, out=lambda *_: None)
     assert s["refused"] == [] and (into / "tools" / "evil.py").is_file()
+
+
+# --- a store's side files --------------------------------------------------------
+# SQLite applies a -wal left by the OLD store to whatever now has its name.
+
+SIDES = ("-wal", "-shm", "-journal")
+
+
+def _side(path, suffix):
+    return path.with_name(path.name + suffix)
+
+
+def _stale_wal_store(path, scratch):
+    """A store at ``path`` whose newest rows are only in its -wal, as a stack
+    stopped without a checkpoint leaves it."""
+    live = scratch / "live.db"
+    scratch.mkdir(parents=True, exist_ok=True)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    con = sqlite3.connect(live)
+    try:
+        con.execute("PRAGMA journal_mode=WAL")
+        con.execute("PRAGMA wal_autocheckpoint=0")
+        con.execute("CREATE TABLE t (x)")
+        con.execute("INSERT INTO t VALUES (100)")
+        con.commit()
+        con.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        con.execute("INSERT INTO t VALUES (200)")
+        con.commit()
+        path.write_bytes(live.read_bytes())
+        _side(path, "-wal").write_bytes(_side(live, "-wal").read_bytes())
+    finally:
+        con.close()
+    assert _side(path, "-wal").stat().st_size > 0
+
+
+@pytest.fixture
+def stale(tmp_path):
+    """A generation holding one store, and a target whose store has a live WAL."""
+    gen, into = tmp_path / "gen", tmp_path / "into"
+    _db(gen / "data" / "s.db", [1, 2])
+    (gen / rb.OK_MARKER).write_text("ok", encoding="utf-8")
+    _stale_wal_store(into / "data" / "s.db", tmp_path / "scratch")
+    return gen, into, into / "data" / "s.db"
+
+
+def _read(path):
+    con = sqlite3.connect(path)          # read-write: a reader that applies a WAL
+    try:
+        return [r[0] for r in con.execute("SELECT x FROM t ORDER BY x")]
+    finally:
+        con.close()
+
+
+def test_a_forced_restore_is_not_overlaid_by_the_old_stores_wal(stale):
+    gen, into, store = stale
+    for suffix in ("-shm", "-journal"):
+        _side(store, suffix).write_bytes(b"left over")
+    summary = rb.restore(gen, into, force=True, out=lambda _l: None)
+    assert summary["bad"] == []
+    assert not any(_side(store, s).exists() for s in SIDES)
+    assert _read(store) == [1, 2]
+
+
+def test_a_store_that_is_not_replaced_keeps_its_side_files(stale):
+    gen, into, store = stale
+    before = _side(store, "-wal").read_bytes()
+    for kwargs in ({}, {"force": True, "dry_run": True},
+                   {"force": True, "allow": lambda _rel: False}):
+        rb.restore(gen, into, out=lambda _l: None, **kwargs)
+        assert _side(store, "-wal").read_bytes() == before, kwargs
+
+
+def test_a_store_that_was_missing_loses_the_wal_left_in_its_place(stale):
+    gen, into, store = stale
+    store.unlink()
+    rb.restore(gen, into, out=lambda _l: None)
+    assert not _side(store, "-wal").exists()
+    assert _read(store) == [1, 2]
+
+
+def test_a_side_file_that_cannot_be_removed_leaves_the_old_store(stale, capsys):
+    gen, into, store = stale
+    old = store.read_bytes()
+    _side(store, "-journal").mkdir()          # unlink refuses a folder
+    assert rb.main([str(gen), "--into", str(into), "--force"]) == 1
+    assert store.read_bytes() == old
+    assert "data" in capsys.readouterr().out
+    assert [p.name for p in store.parent.iterdir() if "restore" in p.name] == []
+    summary = rb.restore(gen, into, force=True, out=lambda _l: None)
+    assert summary["restored"] == [] and "not replaced" in summary["bad"][0]
+
+
+def test_side_files_in_a_generation_are_never_restored(tmp_path):
+    gen, into = tmp_path / "gen", tmp_path / "into"
+    _db(gen / "data" / "s.db", [1])
+    for suffix in SIDES:
+        _side(gen / "data" / "s.db", suffix).write_bytes(b"old")
+    (gen / "data" / "my-journal").write_text("a diary, not a side file", encoding="utf-8")
+    rb.restore(gen, into, force=True, out=lambda _l: None)
+    assert sorted(p.name for p in (into / "data").iterdir()) == ["my-journal", "s.db"]
+
+
+def test_a_file_that_is_not_a_store_leaves_its_neighbours_alone(tmp_path):
+    gen, into = tmp_path / "gen", tmp_path / "into"
+    for root, text in ((gen, "new"), (into, "old")):
+        root.mkdir()
+        (root / "notes.txt").write_text(text, encoding="utf-8")
+    (into / "notes.txt-wal").write_text("keep", encoding="utf-8")
+    rb.restore(gen, into, force=True, out=lambda _l: None)
+    assert (into / "notes.txt-wal").read_text(encoding="utf-8") == "keep"
+
+
+def test_the_side_file_names_are_the_backups():
+    assert rb.SQLITE_SIDECARS == bl.SQLITE_SIDECARS

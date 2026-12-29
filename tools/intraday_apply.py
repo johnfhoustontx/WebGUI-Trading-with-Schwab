@@ -605,6 +605,25 @@ def _stack_running(run) -> bool:
     return (p.stdout or "").strip() not in ("inactive", "failed")
 
 
+def _neighbours_running(run) -> list:
+    """The neighbour units a takeover starts that are not stopped, as
+    ``name (state)``. A box that cannot be asked gets one entry saying so."""
+    patterns = [p.replace("@.", "@*.") for spec in standby_config.neighbours()
+                for p in spec.get("units", []) if not p.endswith(".d")]
+    if not patterns:
+        return []
+    try:
+        p = run(["systemctl", "--user", "list-units", "--all", "--no-legend", "--plain",
+                 *patterns], capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        return ["the neighbour units (systemctl could not be asked)"]
+    if p.returncode != 0:
+        return ["the neighbour units (systemctl could not be asked)"]
+    rows = (line.split() for line in (p.stdout or "").splitlines())
+    return [f"{r[0]} ({r[2]})" for r in rows
+            if len(r) > 2 and r[2] not in ("inactive", "failed")]
+
+
 def _no_sets(sets_root: pathlib.Path, out) -> None:
     """Why ``--sets`` holds nothing to apply, and what to do."""
     state = iset.read_state(sets_root)
@@ -635,11 +654,15 @@ def main(argv=None, *, run=subprocess.run, out=print) -> int:
 
     identity = standby_config.read_identity()
     if ((identity is None or identity.role == "prod")
-            and not args.even_if_stack_running and _stack_running(run)):
-        out("REFUSED: this box may be prod and its stack may be running, which would "
-            "have the stores replaced under it. Stop it first (systemctl --user stop "
-            "trading-prod.target), or pass --even-if-stack-running.")
-        return 2
+            and not args.even_if_stack_running):
+        running = ["trading-prod.target"] if _stack_running(run) else []
+        running += _neighbours_running(run)
+        if running:
+            out("REFUSED: this box may be prod and its stack may be running, which would "
+                f"have files replaced under it: {', '.join(running)}. Stop them first "
+                "(systemctl --user stop trading-prod.target, and the neighbour units), "
+                "or pass --even-if-stack-running.")
+            return 2
     sets_root = pathlib.Path(args.sets).expanduser().resolve()
     into = pathlib.Path(args.into).expanduser().resolve()
     for what, folder in (("--sets", sets_root), ("--into", into)):
@@ -681,6 +704,11 @@ def main(argv=None, *, run=subprocess.run, out=print) -> int:
             result = apply(into, sets_root, home=home, archive=False, **common)
         else:
             result = rehearse(into, sets_root, **common)
+    # Given an archive folder itself, apply also finds its sets as "moved there by
+    # an earlier takeover": each is already listed with its own reason.
+    twice = f"moved to {sets_root.name} by an earlier takeover"
+    result["skipped"] = [(base, why) for base, why in result["skipped"]
+                         if not why.startswith(twice)]
     report(result, common["now"], out)
     if result["code"].startswith("moved to"):
         out("  !! the code moved. Before starting the stack run "
