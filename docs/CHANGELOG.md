@@ -4,7 +4,18 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-28 (**Meta posts carry no link; the address is on the picture; every post has #neuralstrike.**)
+**Last updated:** 2026-12-29 (**Every market report's picture has one 3D layout.**)
+
+- **Asked for.** The operator's brief and a picture to match: dark glass, two roads for the
+  S&P 500 and the Nasdaq-100, a chip in the middle, small tilted panes.
+- **How.** `services/pictures/report_facts.py` reads the figures off the report's page (both
+  formats), `report_plan.py` holds the words to it, `space.py` and `report_scene.py` draw it.
+  Claude words it and the separate check still applies; with no Claude the report's own
+  sentences are used, so a report no longer falls back to the plain card unless its page
+  cannot be read. Blog entries keep their layout.
+  [Design](plans/2026-12-29-report-picture-design.md).
+
+**Prior —** 2026-12-28 (**Meta posts carry no link; the address is on the picture; every post has #neuralstrike.**)
 
 - **Why.** Meta now limits how many posts with links a Page may publish in a month, and turns
   Publish off past it. Every Facebook and Instagram post here had one.
