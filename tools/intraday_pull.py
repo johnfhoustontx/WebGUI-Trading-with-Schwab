@@ -44,7 +44,8 @@ class Refused(Exception):
 
 
 class MixedSet(Refused):
-    """A set holding two of prod's bases: thrown away, not kept for reuse."""
+    """A set holding parts of two of prod's states: thrown away, not kept for
+    reuse."""
 
 
 class Unchanged(Exception):
@@ -136,6 +137,17 @@ def _check_stores(incoming: pathlib.Path, accepted: pathlib.Path) -> None:
                 raise Refused(f"quick_check of {rel.as_posix()}: {verdict}")
 
 
+def _check_pieces(incoming: pathlib.Path, state: dict) -> None:
+    """Every gamma piece ``STATE.json`` names is there. A piece it does not name
+    is fine, and a state with no list (gamma skipped) has nothing to compare."""
+    gex = state.get("gex")
+    named = gex.get("pieces") if isinstance(gex, dict) else None
+    gone = sorted(n for n in named or () if not (incoming / iset.GEX_DIR / n).is_file())
+    if gone:
+        raise MixedSet(f"mixed set: {iset.STATE} names gamma pieces the set lacks: "
+                       + ", ".join(gone[:5]))
+
+
 def _commit(folder: pathlib.Path) -> str:
     try:
         return (folder / iset.GIT_HEAD).read_text(encoding="utf-8").strip()
@@ -176,6 +188,7 @@ def _check(incoming, root, base: str, repo, sync: dict, run_cmd) -> None:
     if state["base"] != base or named != base:
         raise MixedSet(f"mixed set: asked for base {base}, fetched {iset.STATE} says "
                        f"{state['base']} and {iset.BASE} says {named}")
+    _check_pieces(incoming, state)
     # Prod may have run again since the first read, so these are asked anew.
     _check_newer(state, root)
     held = _held(root)
@@ -239,7 +252,8 @@ def _push(send, title: str, lines: list[str]) -> bool:
 
 def _silence(block: dict, now: dt.datetime, answered: bool, settings: dict, send) -> None:
     """One push when prod has not answered for ``peer_silent_min`` inside the
-    collection window, and one when it answers again."""
+    collection window, and one when it answers again. A standby that never
+    accepted a set stays quiet: the feature ships off."""
     if answered:
         if block["silent_alerted"]:
             _push(send, "Prod answers again", ["The standby reached prod again."])
@@ -251,7 +265,8 @@ def _silence(block: dict, now: dt.datetime, answered: bool, settings: dict, send
         since = now
     block["unreachable_since"] = since.isoformat(timespec="seconds")
     silent_min = (now - since).total_seconds() / 60
-    if (not block["silent_alerted"] and silent_min > settings["peer_silent_min"]
+    if (block["accepted_state_at"] and not block["silent_alerted"]
+            and silent_min > settings["peer_silent_min"]
             and mc.in_collection_window(now, eth_eligible=True)):
         block["silent_alerted"] = _push(
             send, "Prod has not answered",

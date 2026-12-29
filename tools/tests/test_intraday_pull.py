@@ -380,10 +380,57 @@ def test_a_fetch_prod_answered_is_refused_not_unreachable(env):
     assert b["unreachable_since"] is None and b["sets"] == []
 
 
+# --- a set missing a piece its STATE names --------------------------------------
+
+CLOSED = "closed-20261229-08.db"
+
+
+def with_a_closed_hour(env):
+    """Prod runs again with a finished hour of gamma rows since the base."""
+    tc.add_snapshot(env.prod["repo"], tc.epoch(29, 8, 30))
+    prod_runs(env)
+    assert (env["remote"].src / "gex" / CLOSED).is_file()
+
+
+def test_a_missing_named_piece_keeps_the_previous_set(env):
+    ip.run(NOW, **env)
+    before = snapshot(accepted(env))
+    with_a_closed_hour(env)
+    piece = env["remote"].src / "gex" / CLOSED
+    held_back = piece.read_bytes()
+    piece.unlink()
+    b = ip.run(LATER, **env)
+    assert b["result"] == "refused" and CLOSED in b["reason"], b["reason"]
+    assert snapshot(accepted(env)) == before and folders(env) == [GEN]
+    assert b["accepted_state_at"] == NOW.isoformat(timespec="seconds")
+    piece.write_bytes(held_back)
+    b = ip.run(LATER + 2 * MINUTE, **env)
+    assert b["result"] == "accepted", b["reason"]
+    assert (accepted(env) / "gex" / CLOSED).is_file()
+
+
+def test_a_piece_state_does_not_name_is_tolerated(env):
+    live = env["remote"].src / "gex" / "live.db"
+    shutil.copy2(live, live.with_name("closed-20261229-07.db"))
+    assert ip.run(NOW, **env)["result"] == "accepted"
+
+
+def test_a_state_without_a_piece_list_has_nothing_to_compare(env):
+    edit_state(env, gex={"skipped": "no gamma store"})
+    (env["remote"].src / "gex" / "live.db").unlink()
+    assert ip.run(NOW, **env)["result"] == "accepted"
+
+
 # --- prod silent ---------------------------------------------------------------
 
-def test_silent_prod_pushes_once_in_the_window_and_once_on_return(env):
+def pulled_once(env):
+    """A standby that has seen a set, and then loses prod."""
+    assert ip.run(NOW - 5 * MINUTE, **env)["result"] == "accepted"
     env["remote"].down = True
+
+
+def test_silent_prod_pushes_once_in_the_window_and_once_on_return(env):
+    pulled_once(env)
     first = ip.run(NOW, **env)
     assert first["result"] == "unreachable" and env.sent == []
     assert first["unreachable_since"] == NOW.isoformat(timespec="seconds")
@@ -399,8 +446,19 @@ def test_silent_prod_pushes_once_in_the_window_and_once_on_return(env):
     assert b["unreachable_since"] is None and b["silent_alerted"] is False
 
 
-def test_silent_prod_outside_the_window_does_not_push(env):
+def test_a_standby_that_never_saw_a_set_stays_quiet(env):
     env["remote"].down = True
+    ip.run(NOW, **env)
+    b = ip.run(NOW + 11 * MINUTE, **env)
+    env["remote"].down = False
+    env["remote"].src = env["home"] / "nothing"
+    ip.run(NOW + 13 * MINUTE, **env)
+    assert env.sent == [] and b["silent_alerted"] is False
+    assert b["unreachable_since"] == NOW.isoformat(timespec="seconds")
+
+
+def test_silent_prod_outside_the_window_does_not_push(env):
+    pulled_once(env)
     ip.run(NIGHT, **env)
     ip.run(NIGHT + 30 * MINUTE, **env)
     env["remote"].down = False
@@ -411,7 +469,7 @@ def test_silent_prod_outside_the_window_does_not_push(env):
 def test_a_send_that_raises_is_not_fatal_and_is_tried_again(env, capsys):
     def boom(title, lines):
         raise RuntimeError("no network")
-    env["remote"].down = True
+    pulled_once(env)
     env["send"] = boom
     ip.run(NOW, **env)
     b = ip.run(NOW + 11 * MINUTE, **env)
