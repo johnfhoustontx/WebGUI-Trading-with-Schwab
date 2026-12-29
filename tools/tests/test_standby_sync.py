@@ -622,3 +622,14 @@ def test_editable_self_helper(tmp_path):
     assert not ss.editable_self("a==1\n", home, SPEC[0])
     assert not ss.editable_self("-e file:///etc\n", home, SPEC[0])
     assert not ss.editable_self(_own(home) + _own(home), home, SPEC[0])
+
+
+def test_the_sync_keeps_the_intraday_pulls_keys(tmp_path, env):
+    folder = env[1] / "standby"
+    folder.mkdir()
+    held = {"intraday": {"result": "accepted"}, "intraday_proof": "ok"}
+    (folder / "status.json").write_text(json.dumps(held), encoding="utf-8")
+    status, _, _ = _go(tmp_path, env)
+    saved = _saved(env[1])
+    assert status["result"] == saved["result"] == "synced"
+    assert saved["intraday"] == held["intraday"] and saved["intraday_proof"] == "ok"

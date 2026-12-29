@@ -1,0 +1,495 @@
+"""The standby's pull of prod's intraday set. The set it pulls is made by the real
+prod run (``tools/intraday_copy.py``) on tmp_path; rsync, git and the push are
+faked. Design: docs/plans/2026-12-29-intraday-copy-design.md, section 3.
+"""
+import datetime as dt
+import json
+import pathlib
+import shutil
+import sqlite3
+import subprocess
+import sys
+
+import pytest
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+
+import test_intraday_copy as tc  # noqa: E402
+from shared import standby_config  # noqa: E402
+from shared.standby_config import Identity  # noqa: E402
+from tools import intraday_pull as ip  # noqa: E402
+from tools import standby_status  # noqa: E402
+from tools import standby_sync as ss  # noqa: E402
+
+prod_env = tc.env          # prod's scratch checkout, with one nightly generation
+
+GEN, GEN2 = tc.GEN, tc.GEN2
+OLDER = GEN.replace("12-28", "12-20")
+NOW = tc.NOW                                     # a trading day, 10:00
+PROD_AGAIN = NOW + dt.timedelta(minutes=5)
+LATER = NOW + dt.timedelta(minutes=6)
+NIGHT = dt.datetime(2026, 12, 29, 22, 0)
+SIGNALS_IN_SET = f"db/{tc.SIGNALS}"
+MINUTE = dt.timedelta(minutes=1)
+
+
+class FakeRemote:
+    """Prod's ``~/backups/intraday`` as the read-only key shows it."""
+
+    def __init__(self, src):
+        self.src = src
+        self.down = False
+        self.fetch_error = None
+        self.calls = []
+
+    def intraday_state(self):
+        self.calls.append("state")
+        if self.down:
+            raise ss.SyncError("the peer did not answer")
+        path = self.src / "STATE.json"
+        return path.read_text(encoding="utf-8") if path.is_file() else None
+
+    def fetch_intraday(self, dest, basis):
+        self.calls.append(("fetch", dest.name, basis.name if basis else None))
+        if self.fetch_error:
+            dest.mkdir(parents=True, exist_ok=True)
+            (dest / "BASE").write_text("half", encoding="utf-8")
+            raise self.fetch_error
+        if dest.exists():
+            shutil.rmtree(dest)
+        shutil.copytree(self.src, dest,
+                        ignore=shutil.ignore_patterns("*.partial", "*-wal", "*-shm"))
+        return 1
+
+
+class Git:
+    """Records argv; fails the git subcommands named in ``fail``."""
+
+    def __init__(self):
+        self.calls = []
+        self.fail = set()
+
+    def __call__(self, argv, **kwargs):
+        assert argv[0] == "git", argv
+        self.calls.append(argv[3])
+        rc = 1 if argv[3] in self.fail else 0
+        return subprocess.CompletedProcess(argv, rc, stdout="", stderr="boom" if rc else "")
+
+
+class Env(dict):
+    """The keywords of ``run``, plus what the tests read beside them."""
+
+
+def add_blob(path, size):
+    tc.sql(path, "CREATE TABLE IF NOT EXISTS big (v BLOB)")
+    tc.sql(path, "INSERT INTO big VALUES (?)", b"x" * size)
+
+
+@pytest.fixture
+def env(prod_env, tmp_path):
+    add_blob(prod_env["repo"] / tc.SIGNALS, 100_000)
+    tc.ic.run(NOW, **prod_env)
+    home, repo = tmp_path / "standby_home", tmp_path / "standby_repo"
+    home.mkdir()
+    repo.mkdir()
+    sent, git = [], Git()
+    out = Env(identity=Identity("vps3", "standby", False),
+              remote=FakeRemote(tc.intraday(prod_env)), home=home, repo=repo,
+              settings=dict(standby_config.DEFAULTS["intraday"], mode="measure"),
+              sync={"shrink_stores": [tc.SIGNALS], "max_shrink_pct": 50},
+              run_cmd=git, send=lambda title, lines: sent.append((title, lines)))
+    out.prod, out.sent, out.git = prod_env, sent, git
+    return out
+
+
+def pulled(env):
+    return env["home"] / "standby" / "intraday"
+
+
+def accepted(env, base=GEN):
+    return pulled(env) / base
+
+
+def folders(env):
+    return sorted(p.name for p in pulled(env).iterdir()) if pulled(env).is_dir() else []
+
+
+def snapshot(folder):
+    return {p.relative_to(folder).as_posix(): p.read_bytes()
+            for p in folder.rglob("*") if p.is_file()}
+
+
+def saved(env):
+    return standby_status.read(env["home"])["intraday"]
+
+
+def prod_runs(env, when=PROD_AGAIN):
+    tc.ic.run(when, **env.prod)
+
+
+def edit_state(env, **changes):
+    path = env["remote"].src / "STATE.json"
+    state = json.loads(path.read_text(encoding="utf-8"))
+    state.update(changes)
+    path.write_text(json.dumps(state), encoding="utf-8")
+
+
+# --- the ordinary pull ---------------------------------------------------------
+
+def test_idle_without_a_prod_set(env):
+    env["remote"].src = env["home"] / "nothing"
+    b = ip.run(NOW, **env)
+    assert b["result"] == "idle" and b["reason"] == "prod publishes no intraday set"
+    assert env["remote"].calls == ["state"] and folders(env) == []
+    assert saved(env) == b
+
+
+def test_first_pull_is_accepted(env):
+    b = ip.run(NOW, **env)
+    assert b["result"] == "accepted", b["reason"]
+    assert (accepted(env) / "STATE.json").is_file()
+    assert folders(env) == [GEN] and b["sets"] == [GEN]
+    assert b["base"] == GEN and b["mode"] == "measure"
+    assert b["accepted_state_at"] == NOW.isoformat(timespec="seconds")
+    assert b["attempt_at"] == NOW.isoformat(timespec="seconds")
+    assert b["unreachable_since"] is None and b["silent_alerted"] is False
+    assert env.git.calls == ["fetch", "merge-base"]
+    assert env["remote"].calls[1] == ("fetch", GEN + ".incoming", None)
+
+
+def test_the_accepted_copy_is_the_basis_and_a_seen_commit_is_not_fetched(env):
+    ip.run(NOW, **env)
+    env.git.calls.clear()
+    prod_runs(env)
+    b = ip.run(LATER, **env)
+    assert b["result"] == "accepted", b["reason"]
+    assert env["remote"].calls[-1] == ("fetch", GEN + ".incoming", GEN)
+    assert env.git.calls == [] and folders(env) == [GEN]
+    assert b["accepted_state_at"] == PROD_AGAIN.isoformat(timespec="seconds")
+
+
+def test_same_state_is_unchanged(env):
+    ip.run(NOW, **env)
+    before = snapshot(accepted(env))
+    (pulled(env) / (GEN + ".incoming")).mkdir()
+    env["remote"].calls.clear()
+    b = ip.run(LATER, **env)
+    assert b["result"] == "unchanged" and folders(env) == [GEN]
+    assert env["remote"].calls == ["state"] and snapshot(accepted(env)) == before
+
+
+def test_pull_keeps_the_syncs_keys(env):
+    standby_status.update(env["home"],
+                          lambda s: s.update(result="synced", generation=GEN))
+    ip.run(NOW, **env)
+    status = standby_status.read(env["home"])
+    assert status["result"] == "synced" and status["generation"] == GEN
+    assert status["intraday"]["result"] == "accepted"
+
+
+def test_promoted_box_refuses(env):
+    env["identity"] = Identity("vps3", "prod", False)
+    b = ip.run(NOW, **env)
+    assert b["result"] == "refused" and b["reason"] == "this box has been promoted"
+    assert env["remote"].calls == [] and folders(env) == []
+
+
+# --- refusals ------------------------------------------------------------------
+
+def plant(rel):
+    def damage(env):
+        tc.put(env["remote"].src, rel, "boo")
+    return damage
+
+
+def corrupt(rel):
+    def damage(env):
+        (env["remote"].src / rel).write_bytes(tc.bl.SQLITE_MAGIC + bytes([7]) * 4000)
+    return damage
+
+
+def shrink(rel):
+    def damage(env):
+        path = env["remote"].src / rel
+        path.unlink()
+        tc.add_rows(path, "small")
+    return damage
+
+
+def older_base(env):
+    edit_state(env, base=OLDER)
+    (env["remote"].src / "BASE").write_text(OLDER + "\n", encoding="utf-8")
+
+
+def bad_commit(env):
+    (env["remote"].src / "GIT_HEAD").write_text("nope\n", encoding="utf-8")
+
+
+def commit_off_main(env):
+    (env["remote"].src / "GIT_HEAD").write_text("b" * 40 + "\n", encoding="utf-8")
+    env.git.fail.add("merge-base")
+
+
+def git_fetch_fails(env):
+    (env["remote"].src / "GIT_HEAD").write_text("b" * 40 + "\n", encoding="utf-8")
+    env.git.fail.add("fetch")
+
+
+def no_git_head(env):
+    (env["remote"].src / "GIT_HEAD").unlink()
+
+
+def mixed(env):
+    (env["remote"].src / "BASE").write_text(GEN2 + "\n", encoding="utf-8")
+
+
+def bad_piece(env):
+    (env["remote"].src / "gex" / "live.db").write_bytes(b"not a database at all" * 99)
+
+
+@pytest.mark.parametrize("damage,word", [
+    (plant("files/tools/evil.py"), "path files/tools/evil.py"),
+    (plant("evil.sh"), "path evil.sh"),
+    (plant("neighbours/stranger/dir/a.txt"), "path neighbours/stranger/dir/a.txt"),
+    (corrupt(SIGNALS_IN_SET), "quick_check"),
+    (bad_piece, "quick_check"),
+    (shrink(SIGNALS_IN_SET), "shrank"),
+    (older_base, "older"),
+    (bad_commit, "GIT_HEAD"),
+    (no_git_head, "GIT_HEAD"),
+    (commit_off_main, "origin/main"),
+    (git_fetch_fails, "git fetch failed"),
+    (mixed, "mixed"),
+])
+def test_refusals_keep_the_accepted_set(env, damage, word):
+    ip.run(NOW, **env)
+    before = snapshot(accepted(env))
+    prod_runs(env)
+    damage(env)
+    b = ip.run(LATER, **env)
+    assert b["result"] == "refused" and word in b["reason"], b["reason"]
+    assert snapshot(accepted(env)) == before and b["sets"] == [GEN]
+    assert b["accepted_state_at"] == NOW.isoformat(timespec="seconds")
+
+
+def test_a_mixed_set_is_thrown_away(env):
+    mixed(env)
+    b = ip.run(NOW, **env)
+    assert b["result"] == "refused" and folders(env) == []
+
+
+def test_a_symlink_refuses_the_set(env, monkeypatch):
+    real = pathlib.Path.is_symlink
+    monkeypatch.setattr(pathlib.Path, "is_symlink",
+                        lambda self: self.name == "DELETED.txt" or real(self))
+    b = ip.run(NOW, **env)
+    assert b["result"] == "refused" and "symlink" in b["reason"]
+    assert b["sets"] == []
+
+
+def test_an_older_state_is_refused(env):
+    ip.run(NOW, **env)
+    edit_state(env, run_at="2026-12-29T09:00:00")
+    env["remote"].calls.clear()
+    b = ip.run(LATER, **env)
+    assert b["result"] == "refused" and "older" in b["reason"]
+    assert env["remote"].calls == ["state"]
+
+
+@pytest.mark.parametrize("text", [
+    "{", "[]", '{"base": "../../evil", "run_at": "2026-12-29T11:00:00"}',
+    f'{{"base": "{GEN}", "run_at": "soon"}}'])
+def test_an_unreadable_state_is_refused(env, text):
+    (env["remote"].src / "STATE.json").write_text(text, encoding="utf-8")
+    b = ip.run(NOW, **env)
+    assert b["result"] == "refused" and "STATE.json" in b["reason"]
+    assert env["remote"].calls == ["state"]
+
+
+# --- more than one base --------------------------------------------------------
+
+def new_base(env):
+    tc.make_generation(env.prod, GEN2)
+    prod_runs(env)
+
+
+def test_a_new_base_is_held_beside_the_old_one(env):
+    ip.run(NOW, **env)
+    new_base(env)
+    b = ip.run(LATER, **env)
+    assert b["result"] == "accepted", b["reason"]
+    assert b["sets"] == [GEN, GEN2] and b["base"] == GEN2
+    assert env["remote"].calls[-1] == ("fetch", GEN2 + ".incoming", None)
+
+
+def test_a_new_base_is_held_to_the_shrink_rule_too(env):
+    ip.run(NOW, **env)
+    new_base(env)
+    shrink(SIGNALS_IN_SET)(env)
+    b = ip.run(LATER, **env)
+    assert b["result"] == "refused" and "shrank" in b["reason"] and b["sets"] == [GEN]
+
+
+def test_another_bases_incoming_is_removed_and_the_same_bases_is_reused(env):
+    (pulled(env) / (OLDER + ".incoming")).mkdir(parents=True)
+    env["remote"].fetch_error = ss.SyncError("cut")
+    ip.run(NOW, **env)
+    assert folders(env) == [GEN + ".incoming"]
+
+
+def test_a_swap_cut_short_is_put_back(env):
+    ip.run(NOW, **env)
+    accepted(env).rename(pulled(env) / (GEN + ".old"))
+    b = ip.run(LATER, **env)
+    assert b["result"] == "unchanged" and folders(env) == [GEN]
+
+
+def test_too_many_sets_alerts_once_and_deletes_nothing(env):
+    env["settings"]["keep_sets"] = 1
+    ip.run(NOW, **env)
+    new_base(env)
+    b = ip.run(LATER, **env)
+    again = ip.run(LATER + 2 * MINUTE, **env)
+    for block in (b, again):
+        assert block["result"] == "refused" and "2 sets" in block["reason"]
+    assert folders(env) == [GEN, GEN2] and len(env.sent) == 1
+    shutil.rmtree(accepted(env))           # the nightly sync restored its successor
+    assert ip.run(LATER + 4 * MINUTE, **env)["result"] == "unchanged"
+    assert saved(env)["sets_alerted"] is False
+
+
+# --- a pull that did not finish ------------------------------------------------
+
+def test_a_killed_pull_is_not_a_set(env):
+    env["remote"].fetch_error = KeyboardInterrupt()
+    with pytest.raises(KeyboardInterrupt):
+        ip.run(NOW, **env)
+    assert folders(env) == [GEN + ".incoming"]
+    env["remote"].fetch_error = ss.SyncError("cut")
+    b = ip.run(LATER, **env)
+    assert b["result"] == "unreachable" and b["sets"] == []
+    assert folders(env) == [GEN + ".incoming"]
+
+
+def test_a_fetch_prod_answered_is_refused_not_unreachable(env):
+    env["remote"].fetch_error = ss.FetchError("rsync of intraday failed (11): disk full")
+    b = ip.run(NOW, **env)
+    assert b["result"] == "refused" and "disk full" in b["reason"]
+    assert b["unreachable_since"] is None and b["sets"] == []
+
+
+# --- prod silent ---------------------------------------------------------------
+
+def test_silent_prod_pushes_once_in_the_window_and_once_on_return(env):
+    env["remote"].down = True
+    first = ip.run(NOW, **env)
+    assert first["result"] == "unreachable" and env.sent == []
+    assert first["unreachable_since"] == NOW.isoformat(timespec="seconds")
+    ip.run(NOW + 11 * MINUTE, **env)
+    b = ip.run(NOW + 13 * MINUTE, **env)
+    assert [t for t, _ in env.sent] == ["Prod has not answered"]
+    assert "11 minutes" in env.sent[0][1][0]
+    assert b["silent_alerted"] is True
+    assert b["unreachable_since"] == first["unreachable_since"]
+    env["remote"].down = False
+    b = ip.run(NOW + 15 * MINUTE, **env)
+    assert [t for t, _ in env.sent] == ["Prod has not answered", "Prod answers again"]
+    assert b["unreachable_since"] is None and b["silent_alerted"] is False
+
+
+def test_silent_prod_outside_the_window_does_not_push(env):
+    env["remote"].down = True
+    ip.run(NIGHT, **env)
+    ip.run(NIGHT + 30 * MINUTE, **env)
+    env["remote"].down = False
+    b = ip.run(NIGHT + 32 * MINUTE, **env)
+    assert env.sent == [] and b["unreachable_since"] is None
+
+
+def test_a_send_that_raises_is_not_fatal_and_is_tried_again(env, capsys):
+    def boom(title, lines):
+        raise RuntimeError("no network")
+    env["remote"].down = True
+    env["send"] = boom
+    ip.run(NOW, **env)
+    b = ip.run(NOW + 11 * MINUTE, **env)
+    assert b["result"] == "unreachable" and b["silent_alerted"] is False
+    assert "push not sent" in capsys.readouterr().out
+
+
+def test_no_identity_does_nothing(monkeypatch):
+    monkeypatch.setattr(standby_config, "read_identity", lambda *a, **k: None)
+    assert ip.main() == 0
+
+
+# --- the rsync calls -----------------------------------------------------------
+
+class Rsync:
+    def __init__(self, rc=0, text=None):
+        self.calls, self.rc, self.text = [], rc, text
+
+    def __call__(self, argv, **kwargs):
+        self.calls.append(argv)
+        if "--list-only" in argv:
+            return subprocess.CompletedProcess(argv, 0, stdout="", stderr="")
+        if self.text is not None and self.rc == 0:
+            pathlib.Path(argv[-1]).write_text(self.text, encoding="utf-8")
+        return subprocess.CompletedProcess(
+            argv, self.rc, stdout="Total transferred file size: 1,234 bytes", stderr="boom")
+
+
+def test_intraday_state_reads_the_file(tmp_path):
+    run = Rsync(text="{}")
+    assert ss.RsyncRemote(["peer"], tmp_path, run=run).intraday_state() == "{}"
+    assert run.calls[-1][-2] == "peer:intraday/STATE.json"
+
+
+def test_intraday_state_is_none_when_prod_has_no_set(tmp_path):
+    assert ss.RsyncRemote(["peer"], tmp_path, run=Rsync(rc=23)).intraday_state() is None
+    with pytest.raises(ss.SyncError):
+        ss.RsyncRemote(["peer"], tmp_path, run=Rsync(rc=255)).intraday_state()
+
+
+def test_fetch_intraday_asks_for_exactly_this(tmp_path):
+    run = Rsync()
+    remote = ss.RsyncRemote(["peer"], tmp_path, run=run)
+    assert remote.fetch_intraday(tmp_path / "in", tmp_path / "basis") == 1234
+    args = run.calls[-1][3:]
+    assert args == ["-a", "--no-links", "--delete", "--partial", "--stats",
+                    "--exclude=*.partial", "--exclude=*-wal", "--exclude=*-shm",
+                    f"--link-dest={(tmp_path / 'basis').resolve()}",
+                    "peer:intraday/", f"{tmp_path / 'in'}/"]
+    remote.fetch_intraday(tmp_path / "in", None)
+    assert not any(a.startswith("--link-dest") for a in run.calls[-1])
+
+
+@pytest.mark.parametrize("rc,answered", [(11, True), (23, True), (24, True),
+                                         (30, False), (255, False)])
+def test_fetch_intraday_tells_an_outage_from_a_failed_copy(tmp_path, rc, answered):
+    remote = ss.RsyncRemote(["peer"], tmp_path, run=Rsync(rc=rc))
+    with pytest.raises(ss.SyncError) as caught:
+        remote.fetch_intraday(tmp_path / "in", None)
+    assert isinstance(caught.value, ss.FetchError) is answered
+
+
+def test_a_timeout_is_an_outage(tmp_path):
+    def run(argv, **kwargs):
+        if "--list-only" in argv:
+            return subprocess.CompletedProcess(argv, 0, stdout="", stderr="")
+        raise subprocess.TimeoutExpired(argv, 1)
+    remote = ss.RsyncRemote(["peer"], tmp_path, run=run)
+    with pytest.raises(ss.SyncError):
+        remote.intraday_state()
+    with pytest.raises(ss.SyncError):
+        remote.fetch_intraday(tmp_path / "in", None)
+
+
+def test_quick_check_opens_without_side_files(env):
+    ip.run(NOW, **env)
+    assert not list(accepted(env).rglob("*-wal"))
+    conn = sqlite3.connect(f"file:{(accepted(env) / SIGNALS_IN_SET).as_posix()}"
+                           "?mode=ro&immutable=1", uri=True)
+    assert conn.execute("SELECT count(*) FROM big").fetchone() == (1,)
+    conn.close()

@@ -41,7 +41,7 @@ from deploy.systemd import generate_units as gu  # noqa: E402
 from deploy.systemd import standby_units  # noqa: E402
 from shared import standby_config  # noqa: E402
 from shared.standby_config import Identity  # noqa: E402
-from tools import standby_fence, standby_sync  # noqa: E402
+from tools import standby_fence, standby_status, standby_sync  # noqa: E402
 from tools import wait_http  # noqa: E402
 
 CURL_TIMEOUT_S = 8
@@ -234,7 +234,7 @@ def _data_report(home, settings, now, out) -> None:
     """Print the newest synced generation, its age and the last sync status."""
     gens = [p for p in standby_sync._finished(pathlib.Path(settings["generations"]))
             if (p / standby_sync.SYNCED).is_file()]
-    status = standby_sync._read_status(home)
+    status = standby_status.read(home)
     limit = settings["max_age_h"]
     out("DATA ON THIS BOX")
     if not gens:

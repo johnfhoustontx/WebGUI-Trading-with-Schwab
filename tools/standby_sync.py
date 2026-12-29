@@ -21,7 +21,6 @@ from __future__ import annotations
 
 import datetime as dt
 import errno
-import json
 import os
 import pathlib
 import re
@@ -38,6 +37,7 @@ import repo_paths  # noqa: E402
 from shared import standby_config  # noqa: E402
 from tools import backup_local as bl  # noqa: E402
 from tools import restore_backup as rb  # noqa: E402
+from tools import standby_status  # noqa: E402
 
 GEN_RE = re.compile(r"^([A-Za-z]+)_(\d{4}-\d{2}-\d{2})_(\d{4})$")
 COMMIT_RE = re.compile(r"^[0-9a-f]{7,40}$")
@@ -46,6 +46,9 @@ PULL_KEY = "~/.ssh/standby_pull"
 PARTIAL = ".partial"
 SYNCED = "SYNCED"                # written last: the whole night finished
 RSYNC_NO_FILE = 23               # rsync's "file not found"; any other failure is an outage
+# rsync exits that mean the peer answered and the copy still failed: a local
+# write error, a partial transfer, a file that vanished while being read.
+RSYNC_COPY_FAILED = (11, 23, 24)
 # Settings the backup must never rewrite on the standby: they are the sync's own guards.
 SKIP_RESTORE = ("config/local/standby.toml",)
 # SQLite's own working files, never part of a store's copy. A generation made
@@ -57,6 +60,10 @@ SIDECAR_EXCLUDES = ("--exclude=*-wal", "--exclude=*-shm")
 
 class SyncError(Exception):
     """A night that must fail, with a sentence for ``status.json``."""
+
+
+class FetchError(SyncError):
+    """A copy that failed although the peer answered."""
 
 
 class Remote(Protocol):
@@ -154,6 +161,47 @@ class RsyncRemote:
         if p.returncode != 0:
             raise SyncError(f"rsync of {gen} failed ({p.returncode}): "
                             f"{(p.stderr or '').strip()[:200]}")
+        m = re.search(r"Total transferred file size:\s*([\d,]+)", p.stdout or "")
+        return int(m.group(1).replace(",", "")) if m else 0
+
+    def _run_or_outage(self, args, timeout):
+        try:
+            return self._rsync(args, timeout=timeout)
+        except (OSError, subprocess.SubprocessError) as exc:
+            raise SyncError(f"rsync did not finish: {exc}") from exc
+
+    def intraday_state(self) -> str | None:
+        """The text of the peer's ``intraday/STATE.json``; None when it has no
+        set. ``SyncError`` when it could not be asked."""
+        from tools import intraday_set as iset     # it imports this module
+        name = f"{iset.DIR}/{iset.STATE}"
+        target = self._pick()
+        with tempfile.TemporaryDirectory() as tmp:
+            out = pathlib.Path(tmp) / "f"
+            p = self._run_or_outage([f"{target}:{name}", str(out)], 300)
+            if p.returncode == RSYNC_NO_FILE:
+                return None
+            if p.returncode != 0 or not out.is_file():
+                raise SyncError(f"could not read {name} ({p.returncode}): "
+                                f"{(p.stderr or '').strip()[:200]}")
+            return out.read_text(encoding="utf-8", errors="replace")
+
+    def fetch_intraday(self, dest: pathlib.Path, basis: pathlib.Path | None) -> int:
+        """Make ``dest`` the peer's ``intraday/``, hard-linking what ``basis``
+        already holds; returns the bytes transferred."""
+        from tools import intraday_set as iset
+        target = self._pick()
+        args = ["-a", "--no-links", "--delete", "--partial", "--stats",
+                f"--exclude=*{PARTIAL}", *SIDECAR_EXCLUDES]
+        if basis is not None:
+            args.append(f"--link-dest={pathlib.Path(basis).resolve()}")
+        dest = pathlib.Path(dest)
+        dest.mkdir(parents=True, exist_ok=True)
+        p = self._run_or_outage([*args, f"{target}:{iset.DIR}/", f"{dest}/"], 7200)
+        if p.returncode != 0:
+            kind = FetchError if p.returncode in RSYNC_COPY_FAILED else SyncError
+            raise kind(f"rsync of {iset.DIR} failed ({p.returncode}): "
+                       f"{(p.stderr or '').strip()[:200]}")
         m = re.search(r"Total transferred file size:\s*([\d,]+)", p.stdout or "")
         return int(m.group(1).replace(",", "")) if m else 0
 
@@ -468,58 +516,32 @@ def prune(gen_root: pathlib.Path, keep: int) -> list[str]:
 
 # --- the run -------------------------------------------------------------------
 
-def _write_status(home: pathlib.Path, status: dict) -> None:
-    folder = pathlib.Path(home) / "standby"
-    folder.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=folder, prefix="status.json.")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
-            json.dump(status, fh, indent=2)
-            fh.write("\n")
-        os.replace(tmp, folder / "status.json")
-    except BaseException:
-        try:
-            os.unlink(tmp)
-        except OSError:
-            pass
-        raise
-
-
-def _read_status(home: pathlib.Path) -> dict:
-    try:
-        raw = json.loads((pathlib.Path(home) / "standby" / "status.json")
-                         .read_text(encoding="utf-8"))
-        return raw if isinstance(raw, dict) else {}
-    except (OSError, ValueError):
-        return {}
-
-
 def _promoted(identity, home: pathlib.Path) -> bool:
     return identity.role == "prod" or (pathlib.Path(home) / PROMOTED_TARGET).exists()
 
 
 def run(now: dt.datetime, *, identity, remote: Remote, repo: pathlib.Path,
         home: pathlib.Path, settings: dict, run=subprocess.run) -> dict:
-    """One night. Always writes ``~/standby/status.json`` and returns the dict."""
+    """One night. Always writes its keys into ``~/standby/status.json``, keeping
+    the intraday pull's, and returns them."""
     home, repo = pathlib.Path(home), pathlib.Path(repo)
     started = dt.datetime.now().isoformat(timespec="seconds")
     status = {"checked_at": now.isoformat(timespec="seconds"), "result": "failed",
               "generation": None, "commit": None, "bytes": 0, "started": started,
               "finished": None, "detail": ""}
-    previous = _read_status(home)
     try:
-        _sync(now, status, previous, identity, remote, repo, home, settings, run)
+        _sync(now, status, identity, remote, repo, home, settings, run)
     except SyncError as exc:
         status["result"], status["detail"] = "failed", str(exc)
     except Exception as exc:  # noqa: BLE001 - the status file is this tool's trace
         status["result"] = "failed"
         status["detail"] = f"{type(exc).__name__}: {exc}"
     status["finished"] = dt.datetime.now().isoformat(timespec="seconds")
-    _write_status(home, status)
+    standby_status.update(home, lambda s: s.update(status))
     return status
 
 
-def _sync(now, status, previous, identity, remote, repo, home, settings, run_cmd):
+def _sync(now, status, identity, remote, repo, home, settings, run_cmd):
     if _promoted(identity, home):
         status["result"] = "refused"
         status["detail"] = "this box has been promoted; the sync does not touch it"
@@ -612,7 +634,7 @@ def main() -> int:
         status = {"checked_at": dt.datetime.now().isoformat(timespec="seconds"),
                   "result": "failed", "generation": None, "commit": None, "bytes": 0,
                   "started": None, "finished": None, "detail": str(exc)}
-        _write_status(home, status)
+        standby_status.update(home, lambda s: s.update(status))
         print(f"standby sync: failed: {exc}")
         return 1
     remote = RsyncRemote(entry["ssh"], home, settings["connect_timeout_sec"])
