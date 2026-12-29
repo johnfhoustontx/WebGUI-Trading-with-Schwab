@@ -4,9 +4,11 @@ faked. Design: docs/plans/2026-12-29-intraday-copy-design.md, section 3.
 """
 import datetime as dt
 import json
+import os
 import pathlib
 import shutil
 import sqlite3
+import stat
 import subprocess
 import sys
 
@@ -285,13 +287,49 @@ def test_a_mixed_set_is_thrown_away(env):
     assert b["result"] == "refused" and folders(env) == []
 
 
-def test_a_symlink_refuses_the_set(env, monkeypatch):
-    real = pathlib.Path.is_symlink
-    monkeypatch.setattr(pathlib.Path, "is_symlink",
-                        lambda self: self.name == "DELETED.txt" or real(self))
+def fake_mode(monkeypatch, name, kind):
+    """The entry called ``name`` looks like a ``kind`` to ``lstat``."""
+    real = pathlib.Path.lstat
+
+    def lstat(self):
+        found = real(self)
+        if self.name != name:
+            return found
+        return os.stat_result((kind | 0o600, *tuple(found)[1:]))
+    monkeypatch.setattr(pathlib.Path, "lstat", lstat)
+
+
+@pytest.mark.parametrize("kind,word", [(stat.S_IFLNK, "symlink"),
+                                       (stat.S_IFIFO, "not a regular file"),
+                                       (stat.S_IFSOCK, "not a regular file"),
+                                       (stat.S_IFCHR, "not a regular file")])
+@pytest.mark.parametrize("name", ["DELETED.txt", "STATE.json", "signals.db"])
+def test_anything_but_a_file_or_a_folder_refuses_the_set(env, monkeypatch, kind,
+                                                         word, name):
+    fake_mode(monkeypatch, name, kind)
+    read = []
+    real = ip.iset.read_state
+    monkeypatch.setattr(ip.iset, "read_state", lambda f: read.append(f.name) or real(f))
     b = ip.run(NOW, **env)
-    assert b["result"] == "refused" and "symlink" in b["reason"]
-    assert b["sets"] == []
+    assert b["result"] == "refused" and word in b["reason"] and name in b["reason"]
+    assert b["sets"] == [] and read == []      # nothing was read from the fetch
+
+
+@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="no FIFOs on this platform")
+@pytest.mark.parametrize("rel", ["STATE.json", "files/webgui/data/pipe.json",
+                                 f"db/{tc.SIGNALS}"])
+def test_a_fifo_refuses_the_set_without_blocking(env, rel):
+    fetch = env["remote"].fetch_intraday
+
+    def fetch_then_pipe(dest, basis):
+        moved = fetch(dest, basis)
+        (dest / rel).parent.mkdir(parents=True, exist_ok=True)
+        (dest / rel).unlink(missing_ok=True)
+        os.mkfifo(dest / rel)
+        return moved
+    env["remote"].fetch_intraday = fetch_then_pipe
+    b = ip.run(NOW, **env)
+    assert b["result"] == "refused" and "not a regular file" in b["reason"]
 
 
 def test_an_older_state_is_refused(env):
@@ -311,6 +349,99 @@ def test_an_unreadable_state_is_refused(env, text):
     b = ip.run(NOW, **env)
     assert b["result"] == "refused" and "STATE.json" in b["reason"]
     assert env["remote"].calls == ["state"]
+
+
+# --- a STATE.json that cannot be right ------------------------------------------
+
+BAD_DATE = "prod_2026-99-99_9999"          # matches the name pattern, is no date
+
+
+def impossible_base(env):
+    edit_state(env, base=BAD_DATE)
+    (env["remote"].src / "BASE").write_text(BAD_DATE + "\n", encoding="utf-8")
+
+
+def state_with(**changes):
+    return lambda env: edit_state(env, **changes)
+
+
+BAD_STATES = [
+    (impossible_base, "base"),
+    (state_with(run_at="2026-12-29T10:05:00+00:00"), "run_at"),
+    (state_with(run_at="2099-01-01T00:00:00"), "clock"),
+    (state_with(run_at=20261229), "run_at"),
+    (state_with(gex={"pieces": 5}), "piece list"),
+    (state_with(gex={"pieces": [5]}), "piece list"),
+    (state_with(gex={"pieces": "live.db"}), "piece list"),
+]
+
+
+@pytest.mark.parametrize("held", [False, True])
+@pytest.mark.parametrize("damage,word", BAD_STATES)
+def test_a_bad_state_value_is_refused_and_the_next_set_accepted(env, damage, word,
+                                                                held):
+    if held:
+        ip.run(NOW - MINUTE, **env)
+        prod_runs(env)
+    good = (env["remote"].src / "STATE.json").read_bytes()
+    base = (env["remote"].src / "BASE").read_bytes()
+    damage(env)
+    b = ip.run(LATER, **env)
+    assert b["result"] == "refused" and word in b["reason"], b["reason"]
+    assert saved(env) == b and b["sets"] == ([GEN] if held else [])
+    (env["remote"].src / "STATE.json").write_bytes(good)
+    (env["remote"].src / "BASE").write_bytes(base)
+    b = ip.run(LATER + 2 * MINUTE, **env)
+    assert b["result"] == "accepted", b["reason"]
+
+
+@pytest.mark.parametrize("ahead,result", [(10, "accepted"), (11, "refused")])
+def test_prods_clock_may_be_ahead_by_the_margin_only(env, ahead, result):
+    edit_state(env, run_at=(NOW + ahead * MINUTE).isoformat())
+    assert ip.run(NOW, **env)["result"] == result
+
+
+def test_an_unexpected_error_is_recorded_and_the_next_run_starts_clean(
+        env, monkeypatch, capsys):
+    ip.run(NOW, **env)
+    before = snapshot(accepted(env))
+    prod_runs(env)
+
+    def broken(*args):
+        raise RuntimeError("something odd")
+    with monkeypatch.context() as patch:
+        patch.setattr(ip, "_check_stores", broken)
+        b = ip.run(LATER, **env)
+    assert b["result"] == "refused" and "RuntimeError: something odd" in b["reason"]
+    assert saved(env) == b and b["errors"] == 1
+    assert folders(env) == [GEN] and snapshot(accepted(env)) == before
+    assert "Traceback" in capsys.readouterr().out
+    b = ip.run(LATER + 2 * MINUTE, **env)
+    assert b["result"] == "accepted" and b["errors"] == 1
+
+
+def test_a_folder_that_is_no_date_does_not_stop_the_pull(env, capsys):
+    (pulled(env) / BAD_DATE).mkdir(parents=True)
+    b = ip.run(NOW, **env)
+    assert b["result"] == "accepted" and b["sets"] == [GEN]
+    assert BAD_DATE in capsys.readouterr().out
+
+
+def test_a_swap_whose_second_rename_fails_puts_the_old_set_back(env, monkeypatch):
+    ip.run(NOW, **env)
+    before = snapshot(accepted(env))
+    prod_runs(env)
+    real = ip.ic._rename
+
+    def rename(src, dst):
+        if src.name.endswith(".incoming"):
+            raise OSError("cannot rename")
+        real(src, dst)
+    monkeypatch.setattr(ip.ic, "_rename", rename)
+    b = ip.run(LATER, **env)
+    assert b["result"] == "refused" and "cannot rename" in b["reason"]
+    assert b["sets"] == [GEN] and snapshot(accepted(env)) == before
+    assert not (pulled(env) / (GEN + ".old")).exists()
 
 
 # --- more than one base --------------------------------------------------------
@@ -448,7 +579,7 @@ def test_prod_writing_during_the_pull_keeps_the_previous_set(env, when):
 def test_repeated_races_leave_the_copy_to_go_stale(env):
     ip.run(NOW, **env)
     env["remote"].after_copy = lambda: edit_state(
-        env, run_at=(NOW + (60 + len(env["remote"].calls)) * MINUTE).isoformat())
+        env, run_at=(PROD_AGAIN + dt.timedelta(seconds=len(env["remote"].calls))).isoformat())
     prod_runs(env)
     stale = env["settings"]["stale_min"]
     for minutes in range(6, stale + 8, 2):
@@ -549,6 +680,7 @@ def test_intraday_state_reads_the_file(tmp_path):
     run = Rsync(text="{}")
     assert ss.RsyncRemote(["peer"], tmp_path, run=run).intraday_state() == "{}"
     assert run.calls[-1][-2] == "peer:intraday/STATE.json"
+    assert {"--no-devices", "--no-specials"} <= set(run.calls[-1])
 
 
 def test_intraday_state_is_none_when_prod_has_no_set(tmp_path):
@@ -562,7 +694,7 @@ def test_fetch_intraday_asks_for_exactly_this(tmp_path):
     remote = ss.RsyncRemote(["peer"], tmp_path, run=run)
     assert remote.fetch_intraday(tmp_path / "in", tmp_path / "basis") == 1234
     args = run.calls[-1][3:]
-    assert args == ["-a", "--no-links", "--delete", "--partial", "--stats",
+    assert args == ["-a", "--no-links", "--no-devices", "--no-specials", "--delete", "--partial", "--stats",
                     "--exclude=*.partial", "--exclude=*-wal", "--exclude=*-shm",
                     f"--link-dest={(tmp_path / 'basis').resolve()}",
                     "peer:intraday/", f"{tmp_path / 'in'}/"]

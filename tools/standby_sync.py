@@ -49,6 +49,8 @@ RSYNC_NO_FILE = 23               # rsync's "file not found"; any other failure i
 # rsync exits that mean the peer answered and the copy still failed: a local
 # write error, a partial transfer, a file that vanished while being read.
 RSYNC_COPY_FAILED = (11, 23, 24)
+# ``-a`` carries device and special files; a pipe in a set would block its reader.
+NO_SPECIALS = ("--no-devices", "--no-specials")
 # Settings the backup must never rewrite on the standby: they are the sync's own guards.
 SKIP_RESTORE = ("config/local/standby.toml",)
 # SQLite's own working files, never part of a store's copy. A generation made
@@ -178,7 +180,7 @@ class RsyncRemote:
         target = self._pick()
         with tempfile.TemporaryDirectory() as tmp:
             out = pathlib.Path(tmp) / "f"
-            p = self._run_or_outage([f"{target}:{name}", str(out)], 300)
+            p = self._run_or_outage([*NO_SPECIALS, f"{target}:{name}", str(out)], 300)
             if p.returncode == RSYNC_NO_FILE:
                 return None
             if p.returncode != 0 or not out.is_file():
@@ -191,7 +193,7 @@ class RsyncRemote:
         already holds; returns the bytes transferred."""
         from tools import intraday_set as iset
         target = self._pick()
-        args = ["-a", "--no-links", "--delete", "--partial", "--stats",
+        args = ["-a", "--no-links", *NO_SPECIALS, "--delete", "--partial", "--stats",
                 f"--exclude=*{PARTIAL}", *SIDECAR_EXCLUDES]
         if basis is not None:
             args.append(f"--link-dest={pathlib.Path(basis).resolve()}")

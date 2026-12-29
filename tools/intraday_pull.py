@@ -21,8 +21,10 @@ import os
 import pathlib
 import shutil
 import sqlite3
+import stat
 import subprocess
 import sys
+import traceback
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
@@ -54,19 +56,36 @@ class Unchanged(Exception):
 
 # --- what is held ---------------------------------------------------------------
 
-def _held(root: pathlib.Path) -> list[str]:
-    """The accepted sets' bases, oldest first."""
+def _stamp(name: str) -> dt.datetime | None:
+    """When the generation ``name`` was made, or None when it is not one: the
+    name pattern also matches a date that does not exist."""
+    try:
+        return ss._stamp(name) if ss.GEN_RE.fullmatch(name) else None
+    except ValueError:
+        return None
+
+
+def _set_folders(root: pathlib.Path) -> list[str]:
+    """The folders named like an accepted set, whether or not the name is a date."""
     if not root.is_dir():
         return []
-    names = [p.name for p in root.iterdir() if p.is_dir() and ss.GEN_RE.fullmatch(p.name)]
-    return sorted(names, key=lambda n: (ss._stamp(n), n))
+    return [p.name for p in root.iterdir() if p.is_dir() and ss.GEN_RE.fullmatch(p.name)]
+
+
+def _held(root: pathlib.Path) -> list[str]:
+    """The accepted sets' bases, oldest first."""
+    names = [n for n in _set_folders(root) if _stamp(n) is not None]
+    return sorted(names, key=lambda n: (_stamp(n), n))
 
 
 def _run_at(state: dict | None) -> dt.datetime | None:
+    """The state's ``run_at``: naive Central time written as text, else None."""
+    raw = (state or {}).get("run_at")
     try:
-        return dt.datetime.fromisoformat(str((state or {}).get("run_at")))
+        when = dt.datetime.fromisoformat(raw) if isinstance(raw, str) else None
     except ValueError:
         return None
+    return None if when is None or when.tzinfo else when
 
 
 def _finish_swaps(root: pathlib.Path) -> None:
@@ -81,16 +100,20 @@ def _finish_swaps(root: pathlib.Path) -> None:
 
 # --- the checks ------------------------------------------------------------------
 
-def _parse_state(text: str) -> dict:
-    """``STATE.json``'s content. Its base names a folder here, so it must be a
-    generation's name and nothing else."""
+def _parse_state(text: str, latest: dt.datetime) -> dict:
+    """``STATE.json``'s content, from a box this one does not trust. Its base
+    names a folder here, so it must be a generation's name and nothing else; a
+    ``run_at`` after ``latest`` would have every later set refused as older."""
     try:
         state = json.loads(text)
     except ValueError:
         state = None
     base = state.get("base") if isinstance(state, dict) else None
-    if not isinstance(base, str) or not ss.GEN_RE.fullmatch(base) or _run_at(state) is None:
+    if not isinstance(base, str) or _stamp(base) is None or _run_at(state) is None:
         raise Refused(f"{iset.STATE} has no usable base and run_at")
+    if _run_at(state) > latest:
+        raise Refused(f"{iset.STATE} says it ran at {state['run_at']}, ahead of "
+                      "this box's clock by more than clock_skew_min")
     return state
 
 
@@ -98,7 +121,7 @@ def _check_newer(state: dict, root: pathlib.Path) -> None:
     """A set worth having: its base no older than the oldest held, and its run
     later than any accepted."""
     base, held = state["base"], _held(root)
-    if held and ss._stamp(base) < ss._stamp(held[0]):
+    if held and _stamp(base) < _stamp(held[0]):
         raise Refused(f"the set's base {base} is older than the oldest held, {held[0]}")
     newest = max((t for n in held if (t := _run_at(iset.read_state(root / n)))),
                  default=None)
@@ -110,14 +133,25 @@ def _check_newer(state: dict, root: pathlib.Path) -> None:
                           f"accepted {newest.isoformat()}")
 
 
+def _unreadable(exc: OSError) -> None:
+    raise Refused(f"a folder of the set cannot be read: {exc}")
+
+
 def _check_paths(folder: pathlib.Path) -> None:
-    for top, dirs, files in os.walk(folder):
+    """Only folders and regular files, each at a path a set holds. Run before
+    anything is opened: opening a pipe would block for good."""
+    for top, dirs, files in os.walk(folder, onerror=_unreadable):
         for name in dirs + files:
             path = pathlib.Path(top) / name
             rel = path.relative_to(folder).as_posix()
-            if path.is_symlink():
+            mode = path.lstat().st_mode
+            if stat.S_ISLNK(mode):
                 raise Refused(f"symlink in the set: {rel}")
-            if name in files and not iset.allowed_set_path(pathlib.PurePosixPath(rel)):
+            if stat.S_ISDIR(mode):
+                continue
+            if not stat.S_ISREG(mode):
+                raise Refused(f"not a regular file in the set: {rel}")
+            if not iset.allowed_set_path(pathlib.PurePosixPath(rel)):
                 raise Refused(f"refused path {rel}: not one an intraday set holds")
 
 
@@ -157,6 +191,10 @@ def _check_pieces(incoming: pathlib.Path, state: dict) -> None:
     is fine, and a state with no list (gamma skipped) has nothing to compare."""
     gex = state.get("gex")
     named = gex.get("pieces") if isinstance(gex, dict) else None
+    # The export writes a table keyed by piece name; a list of names reads the same.
+    if named is not None and not (isinstance(named, (dict, list))
+                                  and all(isinstance(n, str) for n in named)):
+        raise Refused(f"{iset.STATE}'s gamma piece list is not a list of names")
     gone = sorted(n for n in named or () if not (incoming / iset.GEX_DIR / n).is_file())
     if gone:
         raise MixedSet(f"mixed set: {iset.STATE} names gamma pieces the set lacks: "
@@ -189,11 +227,13 @@ def _check_commit(incoming, seen: str, repo, run_cmd) -> None:
         raise Refused(f"commit {commit[:12]} of {iset.GIT_HEAD} is not on origin/main")
 
 
-def _check(incoming, root, base: str, repo, sync: dict, run_cmd) -> None:
-    """Every check a fetched set passes before it may replace one."""
-    _check_paths(incoming)
+def _check(incoming, root, base: str, repo, sync: dict, run_cmd,
+           latest: dt.datetime) -> None:
+    """Every check a fetched set passes, after ``_check_paths``, before it may
+    replace one."""
     try:
-        state = _parse_state((incoming / iset.STATE).read_text(encoding="utf-8"))
+        state = _parse_state((incoming / iset.STATE).read_text(encoding="utf-8"),
+                             latest)
     except (OSError, UnicodeError) as exc:
         raise Refused(f"{iset.STATE} is missing from the set or unreadable") from exc
     try:
@@ -219,9 +259,10 @@ def _check(incoming, root, base: str, repo, sync: dict, run_cmd) -> None:
 
 # --- one pull --------------------------------------------------------------------
 
-def _pull(text: str, remote, root, repo, sync: dict, run_cmd) -> dict:
+def _pull(text: str, remote, root, repo, sync: dict, run_cmd,
+          latest: dt.datetime) -> dict:
     """Fetch, check and accept the set ``text`` describes; returns its state."""
-    state = _parse_state(text)
+    state = _parse_state(text, latest)
     try:
         _check_newer(state, root)
     except Unchanged:
@@ -237,16 +278,27 @@ def _pull(text: str, remote, root, repo, sync: dict, run_cmd) -> dict:
     remote.fetch_intraday(incoming, accepted if accepted.is_dir() else None)
     again = remote.intraday_state()
     try:
+        _check_paths(incoming)
         _check_same_run(state, iset.read_state(incoming), again)
-        _check(incoming, root, base, repo, sync, run_cmd)
+        _check(incoming, root, base, repo, sync, run_cmd, latest)
     except MixedSet:
         shutil.rmtree(incoming)
+        raise
+    except Refused:
+        raise                        # kept, so the next fetch is small
+    except Exception:
+        shutil.rmtree(incoming, ignore_errors=True)    # the next run starts clean
         raise
     state = iset.read_state(incoming)
     old = root / (base + OLD)
     if accepted.is_dir():
         ic._rename(accepted, old)
-    ic._rename(incoming, accepted)
+    try:
+        ic._rename(incoming, accepted)
+    except OSError:
+        if old.is_dir():
+            ic._rename(old, accepted)
+        raise
     shutil.rmtree(old, ignore_errors=True)
     return state
 
@@ -310,7 +362,8 @@ def run(now: dt.datetime, *, identity, remote, home: pathlib.Path, repo: pathlib
         if text is None:
             block.update(result="idle", reason="prod publishes no intraday set")
         else:
-            state = _pull(text, remote, root, repo, sync, run_cmd)
+            latest = now + dt.timedelta(minutes=settings["clock_skew_min"])
+            state = _pull(text, remote, root, repo, sync, run_cmd, latest)
             block.update(result="accepted", accepted_state_at=state["run_at"],
                          base=state["base"], mode=state.get("mode"))
     except Unchanged:
@@ -322,9 +375,16 @@ def run(now: dt.datetime, *, identity, remote, home: pathlib.Path, repo: pathlib
         block.update(result="unreachable", reason=str(exc))
     except OSError as exc:           # this box's own disk
         block["reason"] = f"{type(exc).__name__}: {exc}"
+    except Exception as exc:  # noqa: BLE001 - status.json is this tool's trace
+        traceback.print_exc(file=sys.stdout)
+        block["errors"] = block.get("errors", 0) + 1
+        block["reason"] = f"{type(exc).__name__}: {exc}"
 
     if answered is not None:
         _silence(block, now, answered, settings, send)
+    for name in _set_folders(root):
+        if _stamp(name) is None:
+            print(f"intraday pull: ignoring the folder {name}: its name is no date")
     block["sets"] = _held(root)
     if len(block["sets"]) <= settings["keep_sets"]:
         block["sets_alerted"] = False

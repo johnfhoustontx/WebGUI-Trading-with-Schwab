@@ -45,6 +45,7 @@ max_consecutive_skips = 3    # runs in a row one store may be skipped before an 
 min_free_gb = 10             # prod: below this free space a run writes nothing and alerts
 stale_min = 20               # prod alerts when the standby's copy is older than this
 peer_silent_min = 10         # standby alerts when prod has not answered for this long
+clock_skew_min = 10          # standby refuses a set dated further ahead than this
 offsite_every_min = 60       # how often the set goes to Drive; 0 = no Drive copy
 offsite_max_mb = 1500        # a packed set larger than this is not uploaded, and alerts
 proof_tolerance_rows = 0     # rows the nightly check may differ by before it alerts

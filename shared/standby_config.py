@@ -56,6 +56,7 @@ DEFAULTS = {
         "min_free_gb": 10,
         "stale_min": 20,
         "peer_silent_min": 10,
+        "clock_skew_min": 10,
         "offsite_every_min": 60,
         "offsite_max_mb": 1500,
         "proof_tolerance_rows": 0,
@@ -180,6 +181,7 @@ INTRADAY_BOUNDS = {
     "min_free_gb": (1, 500),
     "stale_min": (5, 720),
     "peer_silent_min": (2, 720),
+    "clock_skew_min": (1, 120),
     "offsite_every_min": (0, 1440),      # 0: no Drive copy
     "offsite_max_mb": (50, 20000),
     "proof_tolerance_rows": (0, 1000000),

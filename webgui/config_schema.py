@@ -4450,9 +4450,9 @@ _STANDBY = ConfigFile(
         )),
         Section("Intraday copy", "What changes during the day, copied to the "
                 "standby on top of the last nightly copy. The prod-side values "
-                "are read on prod. Pull every, Sets kept, Prod silent after and "
-                "Rows the nightly check may differ are read on the standby: set "
-                "those there.", (
+                "are read on prod. Pull every, Sets kept, Prod silent after, "
+                "Clock margin and Rows the nightly check may differ are read on "
+                "the standby: set those there.", (
             Field("intraday.mode", "Mode",
                   "off: nothing runs. measure: the copy is built, pulled and "
                   "checked, but a takeover does not use it. on: a takeover uses "
@@ -4497,6 +4497,10 @@ _STANDBY = ConfigFile(
             Field("intraday.peer_silent_min", "Prod silent after",
                   "The standby alerts when prod has not answered for this long."
                   + _ON_BOX, kind="int", unit="minutes", min=2, max=720, step=1),
+            Field("intraday.clock_skew_min", "Clock margin",
+                  "The standby refuses a copy dated further ahead of its own "
+                  "clock than this." + _ON_BOX, kind="int", unit="minutes",
+                  min=1, max=120, step=1),
             Field("intraday.offsite_every_min", "Drive copy every",
                   "How often prod uploads the copy to Drive. 0 means no Drive "
                   "copy.", kind="int", unit="minutes", min=0, max=1440, step=1),
