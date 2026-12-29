@@ -1124,6 +1124,32 @@ The drill below has been run by the test suite on every run since 2026-10-03
 restores it with the real tool). It has **not** been run against a real
 production generation: do step 3 into a scratch directory once, when convenient.
 
+**Before you start, on a rebuilt box only.** Everything below needs this to
+exist first:
+
+- the packages `git`, `age`, `zstd`, `rclone` and `redis-server`, and `uv`
+  (`curl -LsSf https://astral.sh/uv/install.sh | sh`, then open a new shell);
+- the private age key at `~/.config/age/backup-key.txt`, mode 600, from the
+  escrowed copy on the workstation;
+- an rclone remote named `gdrive` for the backup's Google Drive (`rclone
+  config`), if the generation comes from Drive;
+- the checkout and its venv:
+
+```bash
+git clone https://github.com/johnfhoustontx/WebGUI-Trading-with-Schwab.git /home/administrator/dev
+```
+
+```bash
+cd /home/administrator/dev && git config core.autocrlf false && git checkout main
+```
+
+```bash
+uv venv --seed --python 3.11 .venv && .venv/bin/python -m pip install -r requirements.lock
+```
+
+Every command from here on that starts `.venv/bin/python` or `tools/` is run in
+`/home/administrator/dev`.
+
 **1. Get a generation.** On the server they are already directories under
 `~/backups/`. From Drive:
 
@@ -1148,9 +1174,9 @@ read.
 .venv/bin/python tools/restore_backup.py /tmp/restore/prod_2026-10-02_2004 --into /home/administrator/dev --dry-run
 ```
 
-**3. Restore.** Into a live checkout, stop the stack first
-(`systemctl --user stop trading-prod.target`). Into a scratch directory, nothing
-needs stopping:
+**3. Restore.** Into a live checkout, stop everything that opens its stores
+first (the stack and its timers, the commands under "Stopping and starting a box
+for a restore" below). Into a scratch directory, nothing needs stopping:
 
 ```bash
 .venv/bin/python tools/restore_backup.py /tmp/restore/prod_2026-10-02_2004 --into /home/administrator/dev
@@ -1160,6 +1186,23 @@ A file that already exists is **left alone and listed**. Add `--force` to
 replace existing files, which is what a real recovery of damaged stores needs.
 Every restored database gets an integrity check; the command exits 1 and names
 any that fail. Restored files are set to owner-only (0600).
+
+Before it replaces a database, the tool removes that database's `-wal`, `-shm`
+and `-journal` files, so rows that were only in the old WAL are discarded with
+the old database (a database whose side file cannot be removed is left as it
+was, and the command exits 1).
+
+**`--force` over a box that has been running takes its sign-ins and settings
+back to the backup's day:** the Schwab tokens (`shared/tokens.json`,
+`schwab-proxy/proxy_tokens.json`), the Schwab API keys
+(`shared/appsettings.json`), the app's password and second factor
+(`shared/webgui_auth.json`), `shared/notifications.json`,
+`shared/anthropic_key.txt`, `shared/google_calendar_sa.json`,
+`shared/alphavantage_key.txt`, `shared/massive_key.txt`,
+`shared/proxy_secret.txt`, `.env`, `.env.live`, `config/env.local.toml` and
+everything in `config/local/`. After the stack is up, sign in to Schwab again
+(System Status, **Authorize**, as after a takeover), check `proxy_public_url` in
+`config/env.local.toml`, and check the `[intraday]` mode.
 
 **4. Redis is not restored by the tool.** The generation holds
 `redis/db0.rdb`, a dump of the whole Redis instance. The stack does not need
@@ -1171,8 +1214,7 @@ with the backup's, make it owned by `redis`, and start `redis-server`. If
 `appendonly yes` is set, turn it off for that start or Redis loads the
 append-only file and ignores the dump.
 
-**5. Bring it up.** On a rebuilt box, in order: create the venv and
-`pip install -r requirements.lock`, then
+**5. Bring it up.** The venv must exist (see "Before you start"):
 
 ```bash
 .venv/bin/python -m deploy.systemd.generate_units --install
@@ -1182,21 +1224,49 @@ append-only file and ignores the dump.
 systemctl --user start trading-prod.target
 ```
 
-Then sign in to Schwab again on the proxy's `/auth` page if the restored token
-is more than 7 days old.
+Then sign in to Schwab again (System Status, **Authorize**) if the restored token
+is more than 7 days old, and always after a `--force` restore.
+
+### Stopping and starting a box for a restore
+
+On a box that runs the stack (prod, including one that has taken over). The
+neighbour apps and every timer run outside `trading-prod.target`, so stopping the
+target alone is not enough.
+
+Stop:
+
+```bash
+systemctl --user stop trading-prod.target 'trading-prod-*.timer' 'trading-prod-*.service' cos-hub.service 'neuralstrike-report-*.timer' 'neuralstrike-report@*.service' 'neuralstrike-report-failed@*.service'
+```
+
+Start again, when the restore is done:
+
+```bash
+systemctl --user start trading-prod.target cos-hub.service
+```
+
+```bash
+for t in ~/.config/systemd/user/trading-prod-*.timer ~/.config/systemd/user/neuralstrike-report-*.timer; do [ -e "$t" ] && systemctl --user start "$(basename "$t")"; done
+```
+
+The neighbour unit names are the `units` lists under `[[neighbours]]` in
+`config/standby.toml`.
 
 ### Restoring with the Drive intraday archive
 
 For the case where both servers are lost: the nightly archive gets you last
-night, and the intraday archive adds what changed since. It exists only while
-`[intraday] mode = "on"` (section 13, "The intraday copy"). One file is kept,
-replaced hourly.
+night, and the intraday archive adds what changed since. It is refreshed only
+while `[intraday] mode = "on"` (section 13, "The intraday copy"), one file,
+replaced hourly, and no tool ever deletes it: **an old file can still be there**,
+so check its `run_at` (step 3).
 
-**You need the private age key** (`~/.config/age/backup-key.txt` on prod, or the
-escrowed copy on the workstation). A standby box holds only the public line and
+You need the private age key. A standby box holds only the public line and
 cannot decrypt.
 
-**1. Fetch and unpack the intraday archive.**
+**1. On a rebuilt box, do "Before you start" above first.** On a box that already
+runs the stack, stop it ("Stopping and starting a box for a restore").
+
+**2. Fetch and unpack the intraday archive.**
 
 ```bash
 mkdir -p ~/restore && rclone copy gdrive:TradingBackups/intraday/intraday.tar.zst.age ~/restore/
@@ -1208,56 +1278,91 @@ age -d -i ~/.config/age/backup-key.txt ~/restore/intraday.tar.zst.age | zstd -dc
 
 If the first command copies nothing, the upload was caught between deleting the
 old file and renaming the new one: copy
-`gdrive:TradingBackups/intraday/intraday.new.tar.zst.age` instead.
+`gdrive:TradingBackups/intraday/intraday.new.tar.zst.age` instead, and use that
+name in the second command.
 
-**2. Read which generation it sits on, and how current it is.**
+**3. Read which generation it sits on, and how current it is.**
 
 ```bash
 cat ~/restore/intraday/BASE; grep run_at ~/restore/intraday/STATE.json
 ```
 
-`BASE` is a generation's name, such as `prod_2026-12-28_2000`.
-
-**3. Restore that generation**, exactly as under "Restoring" above (steps 1 to
-3, with the stack stopped). On a checkout that already has data use `--force`.
-
-**4. Name the set's folder after its base.**
+`BASE` is a generation's name, such as `prod_2026-12-28_2000`. Keep it in a
+shell variable for the steps below (set it again if you open a new shell):
 
 ```bash
-BASE=$(cat ~/restore/intraday/BASE); mkdir -p ~/restore/sets && mv ~/restore/intraday ~/restore/sets/"$BASE"
+BASE=$(cat ~/restore/intraday/BASE)
 ```
 
-**5. Look first.** This is a dry run; it changes nothing in the checkout:
+**4. Fetch that generation** (skip if it is already in `~/backups/`, and put
+`~/backups/$BASE` where step 5 says `/tmp/restore/$BASE`):
+
+```bash
+mkdir -p /tmp/restore && rclone copy "gdrive:TradingBackups/$BASE.tar.zst.age" /tmp/restore/ && age -d -i ~/.config/age/backup-key.txt "/tmp/restore/$BASE.tar.zst.age" | zstd -dc | tar xf - -C /tmp/restore
+```
+
+Drive keeps few generations (`rclone lsf gdrive:TradingBackups` lists them). If
+this one is gone, take it from the workstation's copy.
+
+**5. Restore it.** Look first, then run the same line without `--dry-run`. Use
+`--force` on a checkout that already has data (read "`--force` over a box that
+has been running" above).
+
+```bash
+cd /home/administrator/dev && .venv/bin/python tools/restore_backup.py "/tmp/restore/$BASE" --into /home/administrator/dev --dry-run
+```
+
+**6. Name the set's folder after its base.**
+
+```bash
+mkdir -p ~/restore/sets && mv ~/restore/intraday ~/restore/sets/"$BASE"
+```
+
+**7. Look at what the set would change.** This changes nothing:
 
 ```bash
 cd /home/administrator/dev && .venv/bin/python tools/intraday_apply.py --sets ~/restore/sets --into /home/administrator/dev --generation "$BASE"
 ```
 
-**6. Apply.**
+**8. Apply.**
 
 ```bash
 .venv/bin/python tools/intraday_apply.py --sets ~/restore/sets --into /home/administrator/dev --generation "$BASE" --apply
 ```
 
-Then bring the stack up (step 5 of "Restoring").
+**9. Bring the stack up.**
 
-What it prints, and what the lines mean, is the same as a takeover's (section
-13, "What a takeover prints about the intraday copy"). Exit code 0: everything
-was placed. 1: nothing was applied, or something kept its nightly copy (read the
-`!!` lines). 2: refused, nothing was tried; the message says why.
+```bash
+.venv/bin/python -m deploy.systemd.generate_units --install
+```
+
+```bash
+systemctl --user start trading-prod.target
+```
+
+On a box that already had neighbour apps and timers, use "Start again" above for
+the second command. Then sign in to Schwab (System Status, **Authorize**).
+
+What the apply prints, and what the lines mean, is the same as a takeover's
+(section 13, "What a takeover prints about the intraday copy"). Exit code 0:
+everything was placed. 1: nothing was applied, or something kept its nightly copy
+(read the `!!` lines). 2: refused, nothing was tried; the message says why.
 
 About the tool:
 
-- It refuses on a box whose role is prod, or has no identity file, unless
-  `systemctl` says `trading-prod.target` is stopped.
-  `--even-if-stack-running` overrides that. Stop the stack instead.
+- It refuses on a box whose role is prod, or has no identity file, while
+  `systemctl` shows `trading-prod.target` or a neighbour unit not stopped, or
+  cannot be asked. `--even-if-stack-running` overrides that. Stop them instead.
 - `--generation` names the generation you restored. Without it the tool takes
   the newest one the standby's sync finished on this box, and refuses if there
   is none. A set on an older base than that is skipped.
 - Without `--apply` it only rehearses on a scratch copy.
 - It moves the checkout to the set's commit when they differ, and then tells you
   to run `generate_units --install`. Do that before starting the stack.
-- The neighbour apps' files go to your home folder (`--home` changes that).
+- The neighbour apps' files go to your home folder (`--home` changes that). The
+  restore skips a generation's `neighbours/`, and the set holds only the
+  neighbour files that changed, so on a rebuilt box the neighbour apps are not
+  rebuilt by these steps.
 - The same tool applies a set a takeover moved aside (section 13).
 
 ## 12. The site blog
@@ -1655,9 +1760,9 @@ mode = "measure"
 
 The mode takes effect on the next run: no restart, no unit install.
 
-**Set it on the standby too once it is `on`.** The nightly sync never copies
-`config/local/standby.toml`, so after a takeover the new prod uses its own file.
-Without the line there it is `off`, and the new prod makes no copy.
+**Set `[intraday] mode` on BOTH boxes.** The nightly sync never copies
+`config/local/standby.toml`, so a box that takes over uses its own file. Without
+the line there it is `off`, and **the new prod makes no copy**.
 
 A change to a cadence or time limit (`interval_min`, `pull_interval_min`,
 `watch_every_min`, `copy_start_sec`, `offsite_every_min`, any `*_timeout_s`) is
@@ -1686,8 +1791,15 @@ that, on the standby:
 cd /home/administrator/dev && .venv/bin/python -m deploy.systemd.standby_units --install
 ```
 
-Then `cat ~/standby/status.json`. The `intraday` block should read
-`"result": "idle"` with the reason *prod publishes no intraday set*.
+The `intraday` block appears in `status.json` only after the pull's first run,
+within 2 minutes. To run it now and read it:
+
+```bash
+systemctl --user start standby-intraday.service; cat ~/standby/status.json
+```
+
+The block should read `"result": "idle"` with the reason *prod publishes no
+intraday set*.
 
 **Step 3. `measure`.** Set it on prod. Keep it for at least one full session.
 Read:
@@ -1787,6 +1899,10 @@ The Status line also warns *not checked since HH:MM* when the watch itself has
 stopped. `measure` sends no in-session alert; the standby's pushes, the 07:40
 check and failed-unit alerts still arrive.
 
+A failed-unit alert is pushed at most once per unit per `failure_repeat_hours`
+(`config/notify.toml`, 6), so a unit that keeps failing after a takeover is quiet
+between pushes. Read its journal.
+
 #### What a takeover prints about the intraday copy
 
 Before the apply:
@@ -1808,20 +1924,38 @@ When it applied:
 
 The first line is how old the data is. The `code` line appears only when prod
 had been promoted since the backup. **If the last line appears, run that command
-once the stack answers.** Each `!!` line is something that stayed at last
-night's copy. A line ending *its nightly copy stays* names a store that failed
-its check.
+once the stack answers.**
 
-`!! ... DAMAGED after the merge` is the one that needs you at once: the gamma
-store is broken and the stack is starting on it. Put the backup's copy back:
+The `!!` lines are not all the same:
+
+| A `!!` line | What it means | What to do |
+|---|---|---|
+| a store or file with a reason in brackets (the line before it may end *its nightly copy stays*) | that one was not placed; what the nightly restore left is there | note it; nothing to run |
+| `options-scanner/gex_history.db (...)` | the day's gamma rows were not merged, or *prod's last run skipped it* and the store may be behind the time on the first line | note it |
+| `... (not deleted: ...)` | a file prod had removed is still here | remove it by hand if it matters |
+| `gex/... (ignored: not a gamma piece)` | a stray file in the set; nothing is lost | nothing |
+| `... DAMAGED after the merge ...` | the gamma store is broken and the stack is starting on it | see below, at once |
+| `the apply stopped: ...` or `the sets' folder: ...` | an unexpected error; some of the set may be in place and some not | read the lines above; treat the data as between last night's and the set's |
+| `... could not be moved aside ...` | the set is still in `~/standby/intraday/` | delete the folder it names before any second `takeover` |
+| `could not stop standby-intraday...` | the pull's unit is still running | stop it by hand |
+| `the code moved during this takeover ...` | the units are the older code's | run the command it prints |
+| `a sync WAS RUNNING ...`, `OLDER than the limit`, `NO synced generation` and `the last sync did not finish cleanly` | about the nightly copy, not this one | check `journalctl --user -u standby-sync` before trusting the data |
+
+**`DAMAGED after the merge`:** put the backup's copy of that one store back. Stop
+the box ("Stopping and starting a box for a restore", section 11), then, in
+`/home/administrator/dev`, with `<name>` the newest folder in
+`~/standby/generations/`:
 
 ```bash
-cd /home/administrator/dev
-systemctl --user stop trading-prod.target
-rm -f options-scanner/gex_history.db-wal options-scanner/gex_history.db-shm
-cp ~/standby/generations/<name>/options-scanner/gex_history.db options-scanner/gex_history.db
-systemctl --user start trading-prod.target
+mkdir -p ~/gex-restore/options-scanner && cp ~/standby/generations/<name>/options-scanner/gex_history.db ~/gex-restore/options-scanner/
 ```
+
+```bash
+.venv/bin/python tools/restore_backup.py ~/gex-restore --into /home/administrator/dev --force
+```
+
+It says the folder has no `BACKUP_OK` marker; that is expected here. It must end
+with the store `ok`. Delete `~/gex-restore`, then start the box again.
 
 When it says **`intraday copy: none applied (...)`**, the takeover goes on with
 last night's data. The reason is in the brackets:
@@ -1829,6 +1963,7 @@ last night's data. The reason is in the brackets:
 | Reason | What it means |
 |---|---|
 | `no set is held here` | the pull never accepted one; nothing to apply |
+| `its STATE.json is missing or unusable` | the set on disk is damaged; it is moved aside |
 | `its mode is measure, not on` | by design |
 | `older than the restored generation` | the nightly data is newer; nothing is lost |
 | `a pull still holds the sets' lock` | a pull did not finish within 4 minutes; the set is moved aside |
@@ -1853,36 +1988,41 @@ moved to `~/standby/intraday.applied-<date>/`; an unapplied one holds
 `NOT_APPLIED.txt` with the reason. A second `takeover` applies nothing. The
 nightly sync keeps the newest 4 dated folders.
 
-**Applying one later replaces stores with the set's copies.** On a stack that
-has run since the takeover that puts older data over newer. So restore the
-generation first, with the stack stopped. **That discards what this box has
-collected since it took over**; do it only when the set's data is worth more.
+**Applying one later puts that day's data over what this box has collected
+since it took over.** It replaces the stores, the plain files and **the neighbour
+apps' files** (`cos-hub`, the market reports) with the set's copies, and deletes
+the files prod had deleted. Do it only when the set's data is worth more than
+what you have. All of it is on the box that took over, in
+`/home/administrator/dev`; `<base>` is the set's folder name and `<date>` the
+dated folder's.
 
-```bash
-cd /home/administrator/dev
-systemctl --user stop trading-prod.target
-.venv/bin/python tools/restore_backup.py ~/standby/generations/<base> --into /home/administrator/dev --force
-.venv/bin/python tools/intraday_apply.py --sets ~/standby/intraday.applied-<date> --into /home/administrator/dev --generation <base>
-```
+1. **Stop the box** ("Stopping and starting a box for a restore", section 11).
+2. **Restore the generation the set sits on.** This also takes the sign-ins and
+   settings back ("`--force` over a box that has been running", section 11). If
+   `~/standby/generations/<base>` is gone, fetch it as in section 11 and give
+   that folder instead.
 
-Read the dry run. Then repeat the last command with `--apply`, and:
+   ```bash
+   cd /home/administrator/dev && .venv/bin/python tools/restore_backup.py ~/standby/generations/<base> --into /home/administrator/dev --force
+   ```
 
-```bash
-systemctl --user start trading-prod.target
-```
+3. **Look first.** This changes nothing:
 
-- The tool reads only folders named by a base. A folder named `<base>.2` or
-  `<base>.failed-proof` must be renamed to `<base>` first.
-- `restore_backup.py --force` also restores the old prod's
-  `config/env.local.toml` and `config/local/standby.toml`. Set
-  `proxy_public_url` and your `[intraday]` line again.
-- The restore does not remove a store's `-wal` and `-shm` files, and SQLite
-  would apply a leftover one to the restored store. Before the restore, with the
-  stack stopped:
+   ```bash
+   .venv/bin/python tools/intraday_apply.py --sets ~/standby/intraday.applied-<date> --into /home/administrator/dev --generation <base>
+   ```
 
-  ```bash
-  cd ~/standby/generations/<base> && find . -name '*.db' | while read -r f; do rm -f /home/administrator/dev/"$f"-wal /home/administrator/dev/"$f"-shm; done
-  ```
+4. **Apply:** the same line with `--apply` added.
+5. **If it printed `code moved to`**, run
+   `.venv/bin/python -m deploy.systemd.generate_units --install`. If you have
+   promoted since the takeover this moved the code back: promote again
+   afterwards.
+6. **Start the box again** ("Start again", section 11).
+7. **Sign in to Schwab** (System Status, **Authorize**), and check
+   `proxy_public_url` in `config/env.local.toml` and your `[intraday]` mode.
+
+The tool reads only folders named by a base. A folder named `<base>.2` or
+`<base>.failed-proof` must be renamed to `<base>` first.
 
 #### On a standby provisioned before the intraday copy
 
