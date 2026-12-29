@@ -57,10 +57,12 @@ def eyebrow(report):
 
 def make(report, root):
     """The report's picture as PNG bytes, or None."""
-    text = studio.text_of(_read(root / report_pages.REPORTS / "latest.html"))
-    top = eyebrow(report)
-    return studio.make(str(report.get("headline") or ""), text, eyebrow=top,
-                       extra=f"{top} {report.get('report_date') or ''}")
+    title, page = str(report.get("headline") or ""), _read(root / report_pages.REPORTS / "latest.html")
+    png = studio.make_report(title, page)
+    if png is not None:
+        return png
+    top = eyebrow(report)                        # a page in a form the report layout cannot read
+    return studio.make(title, studio.text_of(page), eyebrow=top, extra=f"{top} {report.get('report_date') or ''}")
 
 
 def _forget(bus, pid):

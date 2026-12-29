@@ -4,6 +4,9 @@
 report and blog entry made from what it says, "vibrant, catchy and informative"; cards that are
 on topic; the company's logo on a trade idea.
 
+**Since 2026-12-29** a market report has a fixed layout of its own:
+[report picture](2026-12-29-report-picture-design.md). The rest here still holds.
+
 ## Why Claude plans and the app draws
 
 An image model draws letters and figures wrongly, and a wrong number on a market picture is the

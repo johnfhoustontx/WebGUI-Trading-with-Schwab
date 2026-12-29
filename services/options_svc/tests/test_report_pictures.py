@@ -16,8 +16,10 @@ PID = "2026-09-22-4-midday"
 @pytest.fixture
 def studio(monkeypatch):
     """Pictures on, the worker's jobs held in a list, ``make`` scripted."""
-    got = {"jobs": [], "png": _card_png(), "asked": []}
+    got = {"jobs": [], "png": _card_png(), "asked": [], "reports": []}
     monkeypatch.setattr(report_pictures.studio, "available", lambda: True)
+    monkeypatch.setattr(report_pictures.studio, "make_report",
+                        lambda title, page: got["reports"].append((title, page)) or got.get("own"))
     monkeypatch.setattr(report_pictures.studio, "make",
                         lambda title, text, **k: got["asked"].append((title, text, k)) or got["png"])
     monkeypatch.setattr(report_pictures.worker, "submit", lambda key, fn: got["jobs"].append(fn) or True)
@@ -37,6 +39,14 @@ def test_the_page_waits_for_the_picture(report_env, studio, monkeypatch):  # noq
     assert f"/r/{PID}/" in report_env["texts"][0]
     title, _text, kw = studio["asked"][0]
     assert title == REPORT["headline"] and kw["eyebrow"] == "MIDDAY REPORT · SEP 22"
+
+
+def test_a_report_uses_the_report_layout_first(report_env, studio):  # noqa: F811
+    studio["own"] = _card_png()
+    handlers.handle_command(report_env["bus"], _cmd())
+    studio["jobs"][0]()
+    assert studio["reports"][0][0] == REPORT["headline"] and not studio["asked"]
+    assert (report_env["root"] / "r" / PID / "card.jpg").is_file()
 
 
 def test_no_picture_means_the_plain_card(report_env, studio):  # noqa: F811

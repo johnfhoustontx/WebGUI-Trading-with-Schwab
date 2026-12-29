@@ -22,6 +22,7 @@ def main(argv=None):
     p.add_argument("file")
     p.add_argument("--title", required=True)
     p.add_argument("--eyebrow")
+    p.add_argument("--report", action="store_true", help="FILE is a market report's page: use the report layout")
     p.add_argument("--out", required=True)
     a = p.parse_args(argv)
     out = pathlib.Path(a.out)
@@ -29,7 +30,10 @@ def main(argv=None):
     raw = pathlib.Path(a.file).read_text(encoding="utf-8")
     text = studio.text_of(raw) if "<" in raw[:2000] else raw
     trail = []
-    png = studio.make(a.title, text, eyebrow=a.eyebrow, extra=a.eyebrow or "", trail=trail)
+    if a.report:
+        png = studio.make_report(a.title, raw, trail=trail)
+    else:
+        png = studio.make(a.title, text, eyebrow=a.eyebrow, extra=a.eyebrow or "", trail=trail)
     for step in trail:
         im = step.pop("image", None)
         if im is not None:
