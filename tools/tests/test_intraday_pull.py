@@ -42,6 +42,7 @@ class FakeRemote:
         self.src = src
         self.down = False
         self.fetch_error = None
+        self.before_copy = self.after_copy = None     # prod writing mid-fetch
         self.calls = []
 
     def intraday_state(self):
@@ -59,8 +60,12 @@ class FakeRemote:
             raise self.fetch_error
         if dest.exists():
             shutil.rmtree(dest)
+        if self.before_copy:
+            self.before_copy()
         shutil.copytree(self.src, dest,
                         ignore=shutil.ignore_patterns("*.partial", "*-wal", "*-shm"))
+        if self.after_copy:
+            self.after_copy()
         return 1
 
 
@@ -165,7 +170,7 @@ def test_the_accepted_copy_is_the_basis_and_a_seen_commit_is_not_fetched(env):
     prod_runs(env)
     b = ip.run(LATER, **env)
     assert b["result"] == "accepted", b["reason"]
-    assert env["remote"].calls[-1] == ("fetch", GEN + ".incoming", GEN)
+    assert env["remote"].calls[-2:] == [("fetch", GEN + ".incoming", GEN), "state"]
     assert env.git.calls == [] and folders(env) == [GEN]
     assert b["accepted_state_at"] == PROD_AGAIN.isoformat(timespec="seconds")
 
@@ -321,7 +326,7 @@ def test_a_new_base_is_held_beside_the_old_one(env):
     b = ip.run(LATER, **env)
     assert b["result"] == "accepted", b["reason"]
     assert b["sets"] == [GEN, GEN2] and b["base"] == GEN2
-    assert env["remote"].calls[-1] == ("fetch", GEN2 + ".incoming", None)
+    assert env["remote"].calls[-2] == ("fetch", GEN2 + ".incoming", None)
 
 
 def test_a_new_base_is_held_to_the_shrink_rule_too(env):
@@ -419,6 +424,48 @@ def test_a_state_without_a_piece_list_has_nothing_to_compare(env):
     edit_state(env, gex={"skipped": "no gamma store"})
     (env["remote"].src / "gex" / "live.db").unlink()
     assert ip.run(NOW, **env)["result"] == "accepted"
+
+
+# --- prod writing during the pull -----------------------------------------------
+
+@pytest.mark.parametrize("when", ["before_copy", "after_copy"])
+def test_prod_writing_during_the_pull_keeps_the_previous_set(env, when):
+    ip.run(NOW, **env)
+    before = snapshot(accepted(env))
+    prod_runs(env)
+    setattr(env["remote"], when,
+            lambda: prod_runs(env, PROD_AGAIN + 5 * MINUTE))
+    b = ip.run(LATER, **env)
+    assert b["result"] == "refused" and "prod wrote during the pull" in b["reason"]
+    assert snapshot(accepted(env)) == before and folders(env) == [GEN]
+    assert env.sent == []
+    setattr(env["remote"], when, None)
+    b = ip.run(LATER + 2 * MINUTE, **env)
+    assert b["result"] == "accepted", b["reason"]
+    assert b["accepted_state_at"] == (PROD_AGAIN + 5 * MINUTE).isoformat(timespec="seconds")
+
+
+def test_repeated_races_leave_the_copy_to_go_stale(env):
+    ip.run(NOW, **env)
+    env["remote"].after_copy = lambda: edit_state(
+        env, run_at=(NOW + (60 + len(env["remote"].calls)) * MINUTE).isoformat())
+    prod_runs(env)
+    stale = env["settings"]["stale_min"]
+    for minutes in range(6, stale + 8, 2):
+        b = ip.run(NOW + minutes * MINUTE, **env)
+        assert b["result"] == "refused", b
+    assert b["accepted_state_at"] == NOW.isoformat(timespec="seconds")
+    assert dt.datetime.fromisoformat(b["attempt_at"]) - NOW > stale * MINUTE
+    assert env.sent == []
+
+
+def test_prod_vanishing_after_the_fetch_is_an_outage(env):
+    def lose():
+        env["remote"].down = True
+    env["remote"].after_copy = lose
+    b = ip.run(NOW, **env)
+    assert b["result"] == "unreachable" and b["sets"] == []
+    assert b["accepted_state_at"] is None
 
 
 # --- prod silent ---------------------------------------------------------------

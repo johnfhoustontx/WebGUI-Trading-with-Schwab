@@ -137,6 +137,21 @@ def _check_stores(incoming: pathlib.Path, accepted: pathlib.Path) -> None:
                 raise Refused(f"quick_check of {rel.as_posix()}: {verdict}")
 
 
+def _check_same_run(first: dict, fetched: dict | None, again: str | None) -> None:
+    """Prod did not write while the set was copied. rsync sends ``STATE.json``
+    early, so a set can hold newer files under an older one: prod's is asked for
+    again. An unreadable fetched one is left to ``_check``."""
+    try:
+        second = json.loads(again or "")
+    except ValueError:
+        second = None
+    runs = {_run_at(first), _run_at(second if isinstance(second, dict) else None)}
+    if fetched is not None:
+        runs.add(_run_at(fetched))
+    if len(runs) > 1:
+        raise MixedSet("prod wrote during the pull")
+
+
 def _check_pieces(incoming: pathlib.Path, state: dict) -> None:
     """Every gamma piece ``STATE.json`` names is there. A piece it does not name
     is fine, and a state with no list (gamma skipped) has nothing to compare."""
@@ -189,8 +204,6 @@ def _check(incoming, root, base: str, repo, sync: dict, run_cmd) -> None:
         raise MixedSet(f"mixed set: asked for base {base}, fetched {iset.STATE} says "
                        f"{state['base']} and {iset.BASE} says {named}")
     _check_pieces(incoming, state)
-    # Prod may have run again since the first read, so these are asked anew.
-    _check_newer(state, root)
     held = _held(root)
     accepted = root / base
     _check_stores(incoming, accepted)
@@ -222,9 +235,11 @@ def _pull(text: str, remote, root, repo, sync: dict, run_cmd) -> dict:
         if other != incoming:
             shutil.rmtree(other)
     remote.fetch_intraday(incoming, accepted if accepted.is_dir() else None)
+    again = remote.intraday_state()
     try:
+        _check_same_run(state, iset.read_state(incoming), again)
         _check(incoming, root, base, repo, sync, run_cmd)
-    except (MixedSet, Unchanged):
+    except MixedSet:
         shutil.rmtree(incoming)
         raise
     state = iset.read_state(incoming)
