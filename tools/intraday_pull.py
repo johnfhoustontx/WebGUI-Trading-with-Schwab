@@ -47,9 +47,9 @@ class Refused(Exception):
     """A set that is not accepted, with the sentence for ``status.json``."""
 
 
-class MixedSet(Refused):
-    """A set holding parts of two of prod's states: thrown away, not kept for
-    reuse."""
+class ProdWrote(Refused):
+    """Prod refreshed its set while it was fetched. The one refusal whose folder is
+    kept: nothing in it was found bad, and the next pull fetches only the rest."""
 
 
 class Unchanged(Exception):
@@ -185,7 +185,7 @@ def _check_same_run(first: dict, fetched: dict | None, again: str | None) -> Non
     if fetched is not None:
         runs.add(_run_at(fetched))
     if len(runs) > 1:
-        raise MixedSet("prod wrote during the pull")
+        raise ProdWrote("prod wrote during the pull")
 
 
 def _check_pieces(incoming: pathlib.Path, state: dict) -> None:
@@ -199,8 +199,8 @@ def _check_pieces(incoming: pathlib.Path, state: dict) -> None:
         raise Refused(f"{iset.STATE}'s gamma piece list is not a list of names")
     gone = sorted(n for n in named or () if not (incoming / iset.GEX_DIR / n).is_file())
     if gone:
-        raise MixedSet(f"mixed set: {iset.STATE} names gamma pieces the set lacks: "
-                       + ", ".join(gone[:5]))
+        raise Refused(f"mixed set: {iset.STATE} names gamma pieces the set lacks: "
+                      + ", ".join(gone[:5]))
 
 
 def _commit(folder: pathlib.Path) -> str:
@@ -243,8 +243,8 @@ def _check(incoming, root, base: str, repo, sync: dict, run_cmd,
     except (OSError, UnicodeError):
         named = None
     if state["base"] != base or named != base:
-        raise MixedSet(f"mixed set: asked for base {base}, fetched {iset.STATE} says "
-                       f"{state['base']} and {iset.BASE} says {named}")
+        raise Refused(f"mixed set: asked for base {base}, fetched {iset.STATE} says "
+                      f"{state['base']} and {iset.BASE} says {named}")
     _check_pieces(incoming, state)
     held = _held(root)
     accepted = root / base
@@ -277,19 +277,21 @@ def _pull(text: str, remote, root, repo, sync: dict, run_cmd,
     for other in root.glob("*" + INCOMING):
         if other != incoming:
             shutil.rmtree(other)
-    remote.fetch_intraday(incoming, accepted if accepted.is_dir() else None)
+    # On a new base the newest set there is stands in: rsync links what is the same
+    # file and sends only the differences of what is not.
+    held = _held(root)
+    basis = accepted if accepted.is_dir() else (root / held[-1] if held else None)
+    remote.fetch_intraday(incoming, basis)
     again = remote.intraday_state()
     try:
         _check_paths(incoming)
         _check_same_run(state, iset.read_state(incoming), again)
         _check(incoming, root, base, repo, sync, run_cmd, latest)
-    except MixedSet:
-        shutil.rmtree(incoming)
-        raise
-    except Refused:
-        raise                        # kept, so the next fetch is small
+    except ProdWrote:
+        raise                        # kept: every check runs again on the whole of it
     except Exception:
-        shutil.rmtree(incoming, ignore_errors=True)    # the next run starts clean
+        # Refused for what it holds, or a check that broke: no basis for a later one.
+        shutil.rmtree(incoming, ignore_errors=True)
         raise
     state = iset.read_state(incoming)
     old = root / (base + OLD)

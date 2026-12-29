@@ -11,6 +11,7 @@ import sqlite3
 import stat
 import subprocess
 import sys
+import time
 
 import pytest
 
@@ -280,6 +281,8 @@ def test_refusals_keep_the_accepted_set(env, damage, word):
     assert b["result"] == "refused" and word in b["reason"], b["reason"]
     assert snapshot(accepted(env)) == before and b["sets"] == [GEN]
     assert b["accepted_state_at"] == NOW.isoformat(timespec="seconds")
+    # Refused for what it holds, so nothing of it is left for a later pull to reuse.
+    assert folders(env) == [GEN]
 
 
 def test_a_mixed_set_is_thrown_away(env):
@@ -458,7 +461,8 @@ def test_a_new_base_is_held_beside_the_old_one(env):
     b = ip.run(LATER, **env)
     assert b["result"] == "accepted", b["reason"]
     assert b["sets"] == [GEN, GEN2] and b["base"] == GEN2
-    assert env["remote"].calls[-2] == ("fetch", GEN2 + ".incoming", None)
+    # Nothing is held on the new base yet: the newest set there is stands in.
+    assert env["remote"].calls[-2] == ("fetch", GEN2 + ".incoming", GEN)
 
 
 def test_a_new_base_is_held_to_the_shrink_rule_too(env):
@@ -569,11 +573,13 @@ def test_prod_writing_during_the_pull_keeps_the_previous_set(env, when):
             lambda: prod_runs(env, PROD_AGAIN + 5 * MINUTE))
     b = ip.run(LATER, **env)
     assert b["result"] == "refused" and "prod wrote during the pull" in b["reason"]
-    assert snapshot(accepted(env)) == before and folders(env) == [GEN]
-    assert env.sent == []
+    # The fetched folder stays, so that the next pull has less to fetch.
+    assert snapshot(accepted(env)) == before and folders(env) == [GEN, GEN + ".incoming"]
+    assert env.sent == [] and b["sets"] == [GEN]
     setattr(env["remote"], when, None)
     b = ip.run(LATER + 2 * MINUTE, **env)
     assert b["result"] == "accepted", b["reason"]
+    assert folders(env) == [GEN]
     assert b["accepted_state_at"] == (PROD_AGAIN + 5 * MINUTE).isoformat(timespec="seconds")
 
 
@@ -598,6 +604,128 @@ def test_prod_vanishing_after_the_fetch_is_an_outage(env):
     b = ip.run(NOW, **env)
     assert b["result"] == "unreachable" and b["sets"] == []
     assert b["accepted_state_at"] is None
+
+
+class SlowRemote(FakeRemote):
+    """rsync over a slow link: it sends only what neither the folder nor the basis
+    holds at the same size and second, leaves the names it was told to exclude
+    alone, and prod refreshes during any fetch of more than ``budget`` bytes."""
+
+    EXCLUDED = (".partial", "-wal", "-shm")
+
+    def __init__(self, src, refresh, budget):
+        super().__init__(src)
+        self.refresh, self.budget, self.sent = refresh, budget, []
+
+    @staticmethod
+    def same(a, b):
+        return (b.is_file() and a.stat().st_size == b.stat().st_size
+                and int(a.stat().st_mtime) == int(b.stat().st_mtime))
+
+    def fetch_intraday(self, dest, basis):
+        self.calls.append(("fetch", dest.name, basis.name if basis else None))
+        dest.mkdir(parents=True, exist_ok=True)
+        for path in [p for p in dest.rglob("*") if p.is_file()]:
+            if (not path.name.endswith(self.EXCLUDED)
+                    and not (self.src / path.relative_to(dest)).is_file()):
+                path.unlink()
+        moved = 0
+        for path in [p for p in self.src.rglob("*") if p.is_file()]:
+            rel = path.relative_to(self.src)
+            if path.name.endswith(self.EXCLUDED) or self.same(path, dest / rel):
+                continue
+            (dest / rel).parent.mkdir(parents=True, exist_ok=True)
+            (dest / rel).unlink(missing_ok=True)
+            if basis is not None and self.same(path, basis / rel):
+                shutil.copy2(basis / rel, dest / rel)
+                continue
+            shutil.copy2(path, dest / rel)
+            moved += path.stat().st_size
+        self.sent.append(moved)
+        if moved > self.budget:
+            self.refresh()
+        return moved
+
+
+def prod_runs_at(env, when):
+    """A refresh whose files carry its own time. rsync compares whole seconds, and
+    two refreshes of a test share one; prod's are minutes apart."""
+    before = {p: p.stat().st_mtime_ns for p in env["remote"].src.rglob("*") if p.is_file()}
+    start = time.time_ns()
+    prod_runs(env, when)
+    for path in [p for p in env["remote"].src.rglob("*") if p.is_file()]:
+        stamp = path.stat().st_mtime_ns
+        if before.get(path) != stamp and stamp > start - 10**9:
+            os.utime(path, (when.timestamp(), when.timestamp()))
+
+
+@pytest.fixture
+def slow(env):
+    """``env`` over a link that takes longer than a refresh to send a whole set."""
+    env.clock = [PROD_AGAIN]
+
+    def refresh():
+        env.clock[0] += 5 * MINUTE
+        prod_runs_at(env, env.clock[0])
+    env["remote"] = SlowRemote(env["remote"].src, refresh, budget=100_000)
+    return env
+
+
+def pulls(env, count):
+    """``count`` pulls two minutes apart; returns their results."""
+    out = []
+    for _ in range(count):
+        env.clock[0] += 2 * MINUTE
+        out.append(ip.run(env.clock[0], **env)["result"])
+    return out
+
+
+def test_pulls_slower_than_prods_refresh_still_end_accepted(slow):
+    assert pulls(slow, 2) == ["refused", "accepted"], saved(slow)["reason"]
+    first, second = slow["remote"].sent
+    assert first > 100_000 > second
+    assert folders(slow) == [GEN]
+    held = accepted(slow)
+    assert snapshot(held) == snapshot(slow["remote"].src)
+
+
+def test_a_new_base_over_a_slow_link_ends_accepted_too(slow):
+    pulls(slow, 2)
+    tc.make_generation(slow.prod, GEN2)
+    prod_runs_at(slow, slow.clock[0])
+    slow["remote"].calls.clear()
+    assert pulls(slow, 2) == ["refused", "accepted"], saved(slow)["reason"]
+    fetches = [c for c in slow["remote"].calls if c != "state"]
+    assert fetches == [("fetch", GEN2 + ".incoming", GEN)] * 2
+    assert folders(slow) == [GEN, GEN2]
+
+
+def test_the_folder_kept_from_a_race_goes_when_prod_moves_to_a_new_base(slow):
+    assert pulls(slow, 1) == ["refused"] and folders(slow) == [GEN + ".incoming"]
+    tc.make_generation(slow.prod, GEN2)
+    prod_runs_at(slow, slow.clock[0])
+    assert pulls(slow, 1) == ["refused"] and folders(slow) == [GEN2 + ".incoming"]
+
+
+def test_a_kept_folder_is_checked_whole_before_it_is_accepted(slow):
+    pulls(slow, 1)
+    kept = pulled(slow) / (GEN + ".incoming") / SIGNALS_IN_SET
+    times = kept.stat()
+    data = bytearray(kept.read_bytes())
+    data[100:] = bytes([255]) * (len(data) - 100)
+    kept.write_bytes(bytes(data))          # damaged, and rsync sees no difference
+    os.utime(kept, ns=(times.st_atime_ns, times.st_mtime_ns))
+    assert pulls(slow, 1) == ["refused"] and "quick_check" in saved(slow)["reason"]
+    assert folders(slow) == []
+    assert pulls(slow, 2) == ["refused", "accepted"], saved(slow)["reason"]
+
+
+def test_a_leftover_rsync_never_deletes_does_not_refuse_every_pull(slow):
+    pulls(slow, 1)
+    (pulled(slow) / (GEN + ".incoming") / (SIGNALS_IN_SET + "-wal")).write_bytes(b"x")
+    assert pulls(slow, 1) == ["refused"] and "refused path" in saved(slow)["reason"]
+    assert folders(slow) == []
+    assert pulls(slow, 2) == ["refused", "accepted"], saved(slow)["reason"]
 
 
 # --- prod silent ---------------------------------------------------------------
