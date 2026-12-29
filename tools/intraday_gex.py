@@ -1,0 +1,318 @@
+"""The intraday copy's gamma delta: ``gex_history.db``'s rows since the last
+nightly generation, as small SQLite pieces.
+
+The store is gigabytes and written every minute, so it is never snapshotted
+whole during the day. Each run writes ``closed-<YYYYMMDD>-<HH>.db`` once for an
+hour that has ended and replaces ``live.db``, which holds the current hour.
+Every piece is written beside its name and renamed, so a file the standby can
+see is complete. Design: docs/plans/2026-12-29-intraday-copy-design.md,
+section 2.
+"""
+from __future__ import annotations
+
+import datetime as _dt
+import os
+import pathlib
+import sqlite3
+import sys
+from collections import namedtuple
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
+
+from shared.market_calendar import CT  # noqa: E402
+from tools.intraday_set import PARTIAL, PIECE_RE  # noqa: E402
+
+Rule = namedtuple("Rule", "kind key fmt fingerprint")
+
+# How each table of gex_history.db is copied. ``append``: by its time key, in
+# hourly pieces. ``whole_from``: updated in place, so every row from the base's
+# day on goes whole into live.db each run. ``fingerprint`` is the SQL aggregate
+# that shows an hour already written was derived again since.
+GEX_TABLES: dict[str, Rule] = {
+    "snapshots": Rule("append", "ts", "epoch",
+                      "count(*), total(net_total), total(length(gex_json))"),
+    "gex_term_snapshots": Rule("append", "timestamp_ct", "text_ct",
+                               "count(*), total(net_gex_usd)"),
+    "hiro_minutes": Rule("append", "ts", "epoch", "count(*), total(impact)"),
+    "flow_contract_days": Rule("whole_from", "session_date", "date", None),
+}
+
+LIVE = "live.db"
+_HOUR = "%Y%m%d-%H"
+
+
+class GexBusy(Exception):
+    """The gamma store stayed locked past the timeout: skip it this run."""
+
+
+# --- hours ---------------------------------------------------------------------
+
+def _hour_of(key, fmt: str) -> str:
+    """The Central clock hour of a time key, as ``YYYYMMDD-HH``."""
+    if fmt == "epoch":
+        return _dt.datetime.fromtimestamp(key, CT).strftime(_HOUR)
+    return f"{key[:4]}{key[5:7]}{key[8:10]}-{key[11:13]}"
+
+
+def _hour_epochs(hour: str) -> tuple[float, float]:
+    """The hour's first second and the next hour's. The hour the clocks repeat
+    in November has one name, so it is two hours long here."""
+    start = _dt.datetime.strptime(hour, _HOUR)
+    after = start + _dt.timedelta(hours=1)
+    return (start.replace(tzinfo=CT).timestamp(),
+            after.replace(tzinfo=CT).timestamp())
+
+
+def _hour_keys(hour: str, fmt: str) -> tuple:
+    """``(low, high)`` in the table's own key format: low <= key < high."""
+    if fmt == "epoch":
+        return _hour_epochs(hour)
+    low = _dt.datetime.strptime(hour, _HOUR).strftime("%Y-%m-%dT%H")
+    return low, low + ";"           # ";" is the character after ":"
+
+
+# --- reading a store -----------------------------------------------------------
+
+class _Table:
+    """One table and the values of the primary-key columns AHEAD of its time key
+    (``symbol, view`` for snapshots). A read by time names each of those, so it
+    seeks in the primary key: there is no index on the time alone."""
+
+    def __init__(self, conn: sqlite3.Connection, name: str, create_sql: str):
+        self.conn, self.name, self.create_sql = conn, name, create_sql
+        self.rule = GEX_TABLES[name]
+        info = conn.execute(f'PRAGMA table_info("{name}")').fetchall()
+        self.columns = [r[1] for r in info]
+        pk = [r[1] for r in sorted((r for r in info if r[5]), key=lambda r: r[5])]
+        self.prefix = pk[:pk.index(self.rule.key)]
+        self.groups = self._groups()
+
+    def _groups(self) -> list[tuple]:
+        if not self.prefix:
+            return [()]
+        cols = ", ".join(self.prefix)
+        sql = f"SELECT {cols} FROM {self.name}"
+        tail = f" ORDER BY {cols} LIMIT 1"
+        after = f" WHERE ({cols}) > ({', '.join('?' * len(self.prefix))})"
+        out = []
+        row = self.conn.execute(sql + tail).fetchone()
+        while row is not None:
+            out.append(row)
+            row = self.conn.execute(sql + after + tail, row).fetchone()
+        return out
+
+    def select(self, what: str, low=None, high=None, mark=None):
+        """One cursor per group: ``what`` over the keys after ``mark``, from
+        ``low`` and before ``high``. None is no bound."""
+        where, bounds = [f"{c} = ?" for c in self.prefix], []
+        key = self.rule.key
+        if mark is not None and (low is None or mark >= low):
+            where.append(f"{key} > ?")
+            bounds.append(mark)
+        elif low is not None:
+            where.append(f"{key} >= ?")
+            bounds.append(low)
+        if high is not None:
+            where.append(f"{key} < ?")
+            bounds.append(high)
+        sql = f"SELECT {what} FROM {self.name}"
+        if where:
+            sql += " WHERE " + " AND ".join(where)
+        for group in self.groups:
+            yield self.conn.execute(sql, (*group, *bounds))
+
+    def scalars(self, what: str, **bounds) -> list:
+        """The groups' single values that are not NULL."""
+        values = (cur.fetchone()[0] for cur in self.select(what, **bounds))
+        return [v for v in values if v is not None]
+
+    def newest(self, **bounds):
+        return max(self.scalars(f"max({self.rule.key})", **bounds), default=None)
+
+    def hours(self, mark, before) -> set[str]:
+        """The hours holding a row after ``mark`` and before the key ``before``,
+        found by jumping from each hour's first row to the next hour's."""
+        found = set()
+        low = None
+        while True:
+            first = min(self.scalars(f"min({self.rule.key})",
+                                     low=low, high=before, mark=mark), default=None)
+            if first is None:
+                return found
+            hour = _hour_of(first, self.rule.fmt)
+            found.add(hour)
+            low = _hour_keys(hour, self.rule.fmt)[1]
+
+    def fingerprint(self, hour: str, mark=None) -> list:
+        """The hour's aggregate, summed group by group in primary-key order, so
+        the store and a piece holding the same rows give the same floats."""
+        low, high = _hour_keys(hour, self.rule.fmt)
+        rows = [cur.fetchone() for cur in
+                self.select(self.rule.fingerprint, low=low, high=high, mark=mark)]
+        if not rows:
+            return [0] * (self.rule.fingerprint.count("total(") + 1)
+        return [sum(v or 0 for v in column) for column in zip(*rows)]
+
+
+def _user_tables(conn: sqlite3.Connection) -> dict[str, str]:
+    return dict(conn.execute(
+        "SELECT name, sql FROM sqlite_master WHERE type = 'table' "
+        "AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' ORDER BY name"))
+
+
+def unnamed_tables(conn: sqlite3.Connection) -> list[str]:
+    """The store's tables ``GEX_TABLES`` has no rule for."""
+    return [name for name in _user_tables(conn) if name not in GEX_TABLES]
+
+
+def _tables(conn: sqlite3.Connection) -> dict[str, _Table]:
+    present = _user_tables(conn)
+    return {name: _Table(conn, name, present[name])
+            for name in GEX_TABLES if name in present}
+
+
+def base_marks(gex_copy: pathlib.Path) -> dict:
+    """Where the delta starts: each append table's newest key in the
+    generation's copy (None when it has none), and ``day``, the Central date of
+    its newest snapshot (today when it has none)."""
+    # immutable: a finished generation has no writer, and gains no -shm file.
+    conn = sqlite3.connect(
+        f"file:{pathlib.Path(gex_copy).as_posix()}?mode=ro&immutable=1", uri=True)
+    try:
+        tables = _tables(conn)
+        marks = {name: tables[name].newest() if name in tables else None
+                 for name, rule in GEX_TABLES.items() if rule.kind == "append"}
+    finally:
+        conn.close()
+    ts = marks["snapshots"]
+    newest = (_dt.datetime.now(CT) if ts is None
+              else _dt.datetime.fromtimestamp(ts, CT))
+    return {**marks, "day": newest.strftime("%Y-%m-%d")}
+
+
+# --- writing pieces ------------------------------------------------------------
+
+def _write_piece(path: pathlib.Path, tables: dict[str, _Table],
+                 bounds: dict[str, dict]) -> None:
+    """Write ``path`` whole and rename it into place. It gets every table, as
+    the source defines it, and the rows of those named in ``bounds``."""
+    partial = path.with_name(path.name + PARTIAL)
+    partial.unlink(missing_ok=True)
+    piece = sqlite3.connect(partial, isolation_level=None)
+    try:
+        piece.execute("PRAGMA journal_mode=MEMORY")     # no -journal file beside it
+        piece.execute("BEGIN")
+        for name, table in tables.items():
+            piece.execute(table.create_sql)
+            if name not in bounds:
+                continue
+            cols = ", ".join(f'"{c}"' for c in table.columns)
+            insert = (f"INSERT INTO {name} ({cols}) "
+                      f"VALUES ({', '.join('?' * len(table.columns))})")
+            for rows in table.select(cols, **bounds[name]):
+                piece.executemany(insert, rows)
+        piece.execute("COMMIT")
+    finally:
+        piece.close()
+    os.replace(partial, path)
+
+
+def _closed_pieces(gex_dir: pathlib.Path) -> dict[str, dict[int, str]]:
+    """``{hour: {n: file name}}`` of the closed pieces on disk; the file with no
+    number is n = 0."""
+    out: dict[str, dict[int, str]] = {}
+    for path in gex_dir.iterdir():
+        if path.name == LIVE or not PIECE_RE.fullmatch(path.name):
+            continue
+        hour, _, n = path.name[len("closed-"):-len(".db")].partition(".")
+        out.setdefault(hour, {})[int(n or 0)] = path.name
+    return out
+
+
+def _piece_fingerprint(path: pathlib.Path, hour: str) -> dict[str, list]:
+    """A closed piece's own fingerprint, for one a killed run finished and never
+    recorded."""
+    conn = sqlite3.connect(f"file:{path.as_posix()}?mode=ro&immutable=1", uri=True)
+    try:
+        return {name: t.fingerprint(hour) for name, t in _tables(conn).items()
+                if t.rule.kind == "append"}
+    finally:
+        conn.close()
+
+
+def export(src: pathlib.Path, gex_dir: pathlib.Path, *, marks: dict,
+           now: _dt.datetime, recheck_min: int, prior: dict | None,
+           timeout_s: float = 10.0) -> dict:
+    """Write the pieces for the rows after ``marks`` and return the ``gex`` block
+    of ``STATE.json``. ``now`` is naive Central; ``prior`` is the last run's
+    block. Raises ``GexBusy`` when the store stays locked for ``timeout_s``."""
+    gex_dir = pathlib.Path(gex_dir)
+    gex_dir.mkdir(parents=True, exist_ok=True)
+    for stale in gex_dir.glob("*" + PARTIAL):       # a killed run's
+        stale.unlink()
+    conn = sqlite3.connect(f"file:{pathlib.Path(src).as_posix()}?mode=ro", uri=True,
+                           isolation_level=None, timeout=timeout_s)
+    try:
+        conn.execute("BEGIN")           # one snapshot: a minute is whole or absent
+        return _export(_tables(conn), gex_dir, marks, now, recheck_min,
+                       (prior or {}).get("pieces", {}))
+    except sqlite3.OperationalError as exc:
+        if "locked" in str(exc) or "busy" in str(exc):
+            raise GexBusy(str(exc)) from exc
+        raise
+    finally:
+        conn.close()
+
+
+def _export(tables: dict[str, _Table], gex_dir: pathlib.Path, marks: dict,
+            now: _dt.datetime, recheck_min: int, recorded: dict) -> dict:
+    append = {n: t for n, t in tables.items() if t.rule.kind == "append"}
+    whole = {n: t for n, t in tables.items() if t.rule.kind == "whole_from"}
+    this_hour = now.strftime(_HOUR)
+    live_from = {n: _hour_keys(this_hour, t.rule.fmt)[0] for n, t in append.items()}
+    recheck_from = now.replace(tzinfo=CT).timestamp() - recheck_min * 60
+
+    def fingerprints(hour):
+        return {n: t.fingerprint(hour, marks.get(n)) for n, t in append.items()}
+
+    # The closed hours go first: a reader between the two writes then sees an
+    # hour twice, never not at all.
+    on_disk = _closed_pieces(gex_dir)
+    pieces = {}
+    for hour, names in on_disk.items():
+        for name in names.values():
+            pieces[name] = recorded.get(name) or {
+                "hour": hour, "fp": _piece_fingerprint(gex_dir / name, hour)}
+    hours = set().union(*(t.hours(marks.get(n), live_from[n])
+                          for n, t in append.items()))
+    for hour in sorted(hours):
+        held = on_disk.get(hour)
+        if held and _hour_epochs(hour)[1] <= recheck_from:
+            continue
+        fp = fingerprints(hour)
+        name = f"closed-{hour}.db"
+        if held:
+            latest = max(held)
+            if pieces[held[latest]]["fp"] == fp:
+                continue
+            name = f"closed-{hour}.{latest + 1}.db"
+        bounds = {}
+        for n, t in append.items():
+            low, high = _hour_keys(hour, t.rule.fmt)
+            bounds[n] = {"low": low, "high": high, "mark": marks.get(n)}
+        _write_piece(gex_dir / name, tables, bounds)
+        pieces[name] = {"hour": hour, "fp": fp}
+
+    # The live piece has no upper bound: a row stamped after ``now`` is in it.
+    since = {n: {"mark": marks.get(n)} for n in append}
+    since.update({n: {"low": marks["day"]} for n in whole})
+    live = {n: {**since[n], "low": live_from[n]} for n in append}
+    _write_piece(gex_dir / LIVE, tables, {**since, **live})
+    pieces[LIVE] = {"hour": this_hour, "fp": fingerprints(this_hour)}
+
+    last, rows = {}, {}
+    for n, t in tables.items():
+        newest = t.newest(**since[n])
+        last[n] = marks.get(n) if newest is None else newest
+        rows[n] = sum(t.scalars("count(*)", **since[n]))
+    return {"pieces": pieces, "last": last, "rows": rows}
