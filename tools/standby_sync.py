@@ -29,6 +29,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import traceback
 from typing import Protocol
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
@@ -594,6 +595,7 @@ def _sync(now, status, identity, remote, repo, home, settings, run_cmd):
     if summary["bad"] or refused:
         raise SyncError("restore failed: " + "; ".join((summary["bad"] + refused)[:5]))
     restore_neighbours(final, home, standby_config.neighbours(), run_cmd, repo=repo)
+    _prove_intraday(status, final, home, now)
     (final / SYNCED).write_text(now.isoformat(timespec="seconds"), encoding="utf-8")
     status["result"] = "synced"
     notes = [f"not restored (this box's own setting): {', '.join(skipped)}"] if skipped else []
@@ -602,6 +604,21 @@ def _sync(now, status, identity, remote, repo, home, settings, run_cmd):
         notes.append(f"synced, but {name} is {age:.0f} h old "
                      f"(limit {settings['max_age_h']} h)")
     status["detail"] = "; ".join(notes)
+
+
+def _prove_intraday(status, final, home, now) -> None:
+    """Compare the day's intraday copy with ``final``, just restored. It adds its
+    own key to ``status`` and changes nothing else: a night is not failed by it."""
+    try:
+        from tools import intraday_proof      # it imports this module
+        entry = intraday_proof.nightly(home, final, now)
+    except Exception as exc:  # noqa: BLE001 - status.json is this tool's trace
+        traceback.print_exc(file=sys.stdout)
+        entry = {"result": "none", "base": None,
+                 "detail": [f"the proof could not run: {type(exc).__name__}: {exc}"],
+                 "at": now.isoformat(timespec="seconds")}
+    if entry is not None:
+        status["intraday_proof"] = entry
 
 
 def _fetch(remote, name, final, gen_root, settings, status) -> None:

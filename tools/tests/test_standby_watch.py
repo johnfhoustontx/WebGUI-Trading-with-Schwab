@@ -280,3 +280,26 @@ def test_watch_survives_a_failed_send(monkeypatch, capsys):
     monkeypatch.setattr(sw, "_send", boom)
     assert sw.main() == 0
     assert "not sent" in capsys.readouterr().out.lower()
+
+
+# --- the nightly proof of the intraday copy -----------------------------------
+
+def _proof(result, *detail):
+    return {"result": result, "base": "prod_2026-11-19_2000", "detail": list(detail)}
+
+
+def test_assess_a_proof_that_differs():
+    text = _text(intraday_proof=_proof("differs", "snapshots: 3 rows missing", "more"))
+    assert sw.assess(text, NOW, 80) == (
+        "the intraday copy differed from the nightly backup: snapshots: 3 rows missing")
+
+
+def test_assess_any_other_proof_adds_nothing():
+    for value in (_proof("ok"), _proof("none", "x"), "junk", None):
+        assert sw.assess(_text(intraday_proof=value), NOW, 80) is None
+
+
+def test_assess_a_failed_run_is_said_before_the_proof():
+    text = _text(result="failed", detail="disk full",
+                 intraday_proof=_proof("differs", "x"))
+    assert sw.assess(text, NOW, 80) == "last run failed: disk full"

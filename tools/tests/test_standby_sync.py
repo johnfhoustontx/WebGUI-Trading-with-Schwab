@@ -655,3 +655,57 @@ def test_move_code_fetches_unless_told_the_commit_may_be_here(
             ss.move_code("a" * 40, tmp_path, git, **kw)
     assert ("fetch" in calls, "checkout" in calls) == (fetches, moved)
     assert ("cat-file" in calls) is local_first
+
+
+# --- the nightly proof of the intraday copy -----------------------------------
+
+PREV_BASE = "prod_2026-11-19_2000"
+
+
+def _held_set(home, store_bytes):
+    """A pulled set on the previous base holding ``store_bytes`` as its one
+    small store."""
+    folder = home / "standby" / "intraday" / PREV_BASE
+    (folder / "db" / PAPER).parent.mkdir(parents=True)
+    (folder / "db" / PAPER).write_bytes(store_bytes)
+    (folder / "STATE.json").write_text(
+        json.dumps({"base": PREV_BASE, "mode": "on",
+                    "run_at": "2026-11-20T19:55:00"}), encoding="utf-8")
+    return folder
+
+
+def test_a_night_proves_the_days_set_and_prunes_it(tmp_path, env):
+    folder = _held_set(env[1], _db(100_000))
+    status, _, _ = _go(tmp_path, env)
+    saved = _saved(env[1])
+    assert status["result"] == "synced"
+    assert saved["intraday_proof"]["result"] == "ok"
+    assert saved["intraday_proof"]["base"] == PREV_BASE
+    assert not folder.exists()
+
+
+def test_a_proof_that_differs_does_not_fail_the_night(tmp_path, env):
+    _held_set(env[1], _db(900_000))          # the new copy is far smaller
+    status, _, _ = _go(tmp_path, env)
+    assert status["result"] == "synced" and status["detail"] == ""
+    proof = _saved(env[1])["intraday_proof"]
+    assert proof["result"] == "differs" and "shrank" in proof["detail"][0]
+    assert (tmp_path / "gens" / GEN / ss.SYNCED).is_file()
+
+
+def test_a_proof_that_raises_does_not_fail_the_night(tmp_path, env, monkeypatch, capsys):
+    from tools import intraday_proof
+
+    def boom(*a, **k):
+        raise RuntimeError("no proof today")
+    monkeypatch.setattr(intraday_proof, "nightly", boom)
+    status, _, _ = _go(tmp_path, env)
+    assert status["result"] == "synced" and status["detail"] == ""
+    proof = _saved(env[1])["intraday_proof"]
+    assert proof["result"] == "none" and "no proof today" in proof["detail"][0]
+    assert "no proof today" in capsys.readouterr().out
+
+
+def test_a_box_without_sets_records_no_proof(tmp_path, env):
+    _go(tmp_path, env)
+    assert "intraday_proof" not in _saved(env[1])
