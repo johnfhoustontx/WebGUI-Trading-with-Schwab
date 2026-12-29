@@ -29,7 +29,7 @@ def _status(accepted_min=2, result="accepted", reason="", now=NOW):
 
 def _settings(**over):
     return {"mode": "on", "stale_min": 20, "max_consecutive_skips": 3,
-            "offsite_every_min": 60, **over}
+            "offsite_every_min": 60, "watch_every_min": 15, **over}
 
 
 def _prod_files(backups, *, run_min=3, offsite_min=30, now=NOW, state=None,
@@ -129,7 +129,7 @@ def test_healthy_publishes_and_sends_nothing(box):
     assert box.run() is None
     assert box.sent == []
     assert box.view == {
-        "mode": "on", "state": "ok",
+        "mode": "on", "state": "ok", "fresh_for_min": 30,
         "summary": "last copy 10:57, standby has it to 10:58, Drive 10:30",
         "market_closed": False, "checked_at": NOW.isoformat(timespec="seconds"),
         "last_run": _at(3), "run_seconds": 4.2, "run_age_min": 3,
@@ -154,7 +154,7 @@ def test_alert_once_then_silence_then_recovery_once(box):
 
 
 def test_a_problem_that_comes_back_is_sent_again(box):
-    for text in (None, _status(1), None):
+    for text in (None, None, _status(1), None, None):
         box.text = text
         box.run()
     assert [t for t, _ in box.sent] == [iw.TITLE, iw.CAUGHT_UP, iw.TITLE]
@@ -162,6 +162,7 @@ def test_a_problem_that_comes_back_is_sent_again(box):
 
 def test_a_new_problem_beside_an_old_one_is_sent(box):
     box.text = None
+    box.run()
     box.run()
     _prod_files(box.backups, state={"refused": 2})
     box.run()
@@ -171,6 +172,7 @@ def test_a_new_problem_beside_an_old_one_is_sent(box):
 
 def test_a_push_that_did_not_go_is_tried_again(box):
     box.text, box.delivers = None, False
+    box.run()
     box.run()
     box.delivers = True
     box.run()
@@ -182,6 +184,7 @@ def test_a_push_that_raises_does_not_stop_the_view(box):
     def boom(title, lines):
         raise RuntimeError("no")
     box.text, box.send = None, boom
+    box.run()
     assert box.run() == "standby did not answer"
     assert box.view["problem"] == "standby did not answer"
 
@@ -227,6 +230,66 @@ def test_not_prod_does_nothing(box, identity):
     assert box.fetched == 0 and box.sent == [] and box.views == []
 
 
+# --- one failed ssh --------------------------------------------------------------
+
+def test_one_miss_then_an_answer_sends_nothing(box):
+    box.text = None
+    assert box.run() == "standby did not answer"
+    assert box.view["state"] == "problem"          # the view says it at once
+    box.text = _status(1)
+    box.run()
+    box.text = None
+    box.run()                                      # not two in a row
+    assert box.sent == []
+
+
+def test_two_misses_send_one_push_and_one_recovery(box):
+    box.text = None
+    for _ in range(4):
+        box.run()
+    assert [t for t, _ in box.sent] == [iw.TITLE]
+    box.text = _status(1)
+    box.run()
+    box.run()
+    assert [t for t, _ in box.sent] == [iw.TITLE, iw.CAUGHT_UP]
+
+
+def test_a_miss_outside_the_window_is_not_counted(box):
+    box.text = None
+    box.run()
+    box.run(now=CLOSED)
+    box.run()
+    assert box.sent == []
+
+
+def test_one_miss_does_not_say_an_older_problem_has_cleared(box):
+    box.text = _status(45, result="unchanged")
+    box.run()
+    box.text = None
+    box.run()
+    box.text = _status(50, result="unchanged")
+    box.run()
+    assert [t for t, _ in box.sent] == [iw.TITLE]
+
+
+# --- switching on ----------------------------------------------------------------
+
+def test_switching_off_to_on_waits_for_the_first_upload(box):
+    (box.backups / "intraday.offsite.json").unlink()
+    box.run(mode="off")
+    for later in (0, 30, 60, 75):
+        now = NOW + dt.timedelta(minutes=later)
+        _prod_files(box.backups, now=now)
+        (box.backups / "intraday.offsite.json").unlink()
+        box.text = _status(2, now=now)
+        assert box.run(now=now) is None, later
+    now = NOW + dt.timedelta(minutes=95)
+    _prod_files(box.backups, now=now)
+    (box.backups / "intraday.offsite.json").unlink()
+    box.text = _status(2, now=now)
+    assert box.run(now=now) == "no Drive copy has been uploaded"
+
+
 # --- prod's own half -------------------------------------------------------------
 
 def test_prod_has_not_made_a_copy(box):
@@ -267,9 +330,9 @@ def test_drive_copy_off_is_not_judged(box):
     assert box.view["summary"].endswith("no Drive copy")
 
 
-def test_drive_copy_that_never_ran(box):
-    (box.backups / "intraday.offsite.json").unlink()
-    assert box.run() == "no Drive copy has been uploaded"
+def test_drive_copy_never_uploaded_and_not_just_switched_on():
+    assert [f.text for f in iw.assess_offsite({}, NOW, _settings())] == [
+        "no Drive copy has been uploaded"]
 
 
 def test_measured_is_healthy_in_measure_mode_and_just_after_it(box):
@@ -318,12 +381,43 @@ def test_main_publishes_on_the_bus_and_exits_zero(tmp_path, monkeypatch):
     assert Bus().cache_get(iw.VIEW_KEY).payload["mode"] == "off"
 
 
-def test_main_exits_zero_when_it_breaks(monkeypatch, capsys):
-    def boom():
+def test_main_fails_when_it_breaks_and_the_view_says_so(tmp_path, monkeypatch,
+                                                        capsys):
+    from shared.bus import Bus
+
+    def boom(*_a, **_k):
+        raise RuntimeError("broken")
+
+    monkeypatch.setattr(iw.standby_config, "read_identity", lambda: PROD)
+    monkeypatch.setattr(iw.standby_config, "intraday_settings",
+                        lambda: _settings())
+    monkeypatch.setattr(iw.pathlib.Path, "home", classmethod(lambda _c: tmp_path))
+    monkeypatch.setattr(iw, "run", boom)
+    assert iw.main() == 1
+    assert "RuntimeError: broken" in capsys.readouterr().out
+    view = Bus().cache_get(iw.VIEW_KEY).payload
+    assert view["state"] == "problem" and view["problem"] == iw.FAILED
+    assert "broken" not in json.dumps(view)
+
+
+def test_main_fails_even_when_the_view_cannot_be_written(monkeypatch, capsys):
+    def boom(*_a):
         raise RuntimeError("broken")
     monkeypatch.setattr(iw.standby_config, "read_identity", boom)
-    assert iw.main() == 0
+    monkeypatch.setattr(iw, "_publish", boom)
+    assert iw.main() == 1
     assert "broken" in capsys.readouterr().out
+
+
+def test_main_exits_zero_when_the_standby_does_not_answer(tmp_path, monkeypatch):
+    monkeypatch.setattr(iw.standby_config, "read_identity", lambda: PROD)
+    monkeypatch.setattr(iw.standby_config, "intraday_settings",
+                        lambda: _settings(mode="measure"))
+    monkeypatch.setattr(iw.standby_config, "peer",
+                        lambda _i: ("vps3", {"ssh": []}))
+    monkeypatch.setattr(iw.standby_watch, "fetch_status", lambda *_a: None)
+    monkeypatch.setattr(iw.pathlib.Path, "home", classmethod(lambda _c: tmp_path))
+    assert iw.main() == 0
 
 
 def test_main_fetches_through_the_standby_watch(tmp_path, monkeypatch):

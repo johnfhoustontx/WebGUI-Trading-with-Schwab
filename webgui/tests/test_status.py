@@ -1849,7 +1849,7 @@ _COPY_SUMMARY = "last copy 14:55, standby has it to 14:55, Drive 14:00"
 def _copy_view(**over):
     now = _dt.datetime.now().isoformat(timespec="seconds")
     return {"mode": "on", "state": "ok", "summary": _COPY_SUMMARY,
-            "checked_at": now, "problem": None, **over}
+            "checked_at": now, "fresh_for_min": 30, "problem": None, **over}
 
 
 def _copy_row(monkeypatch, view):
@@ -1883,8 +1883,10 @@ def test_intraday_line_when_behind(monkeypatch):
     assert dot == "negative"
 
 
-@pytest.mark.parametrize("view", [None, {"mode": "off", "summary": "off"}])
+@pytest.mark.parametrize("view", [None, "off"])
 def test_intraday_line_when_off_or_absent(monkeypatch, view):
+    if view == "off":
+        view = _copy_view(mode="off", state="off", summary="off")
     labels, dot = _copy_row(monkeypatch, view)
     assert [e.text for e in labels] == ["Intraday copy", "off"]
     assert dot == "grey"
@@ -1894,6 +1896,30 @@ def test_intraday_line_dates_a_check_from_another_day():
     now = _dt.datetime(2026, 8, 18, 11, 0)
     line = status.intraday_line(
         {"mode": "measure", "state": "warning", "summary": "x",
-         "checked_at": "2026-08-14T15:00:00"}, now)
+         "checked_at": "2026-08-14T15:00:00", "fresh_for_min": 10000}, now)
     assert line == {"state": "warning", "text": "measuring · x · checked Fri 15:00",
                     "problem": ""}
+
+
+@pytest.mark.parametrize("over", [{}, {"mode": "off", "state": "off",
+                                      "summary": "off"}])
+def test_a_reading_that_is_too_old_says_the_check_stopped(over):
+    now = _dt.datetime(2026, 8, 18, 11, 0)
+    view = _copy_view(checked_at="2026-08-18T10:15:00", **over)
+    line = status.intraday_line(view, now)
+    assert line["state"] == "warning"
+    assert line["problem"] == "not checked since 10:15: the check itself has stopped"
+    assert "checked 10:15" not in line["text"]
+
+
+def test_a_reading_within_its_time_is_left_alone():
+    now = _dt.datetime(2026, 8, 18, 11, 0)
+    line = status.intraday_line(_copy_view(checked_at="2026-08-18T10:30:00"), now)
+    assert line["state"] == "ok" and line["problem"] == ""
+
+
+@pytest.mark.parametrize("over", [{"checked_at": None}, {"fresh_for_min": None}])
+def test_a_reading_of_unknown_age_is_not_healthy(over):
+    line = status.intraday_line(_copy_view(**over), _dt.datetime.now())
+    assert line["state"] == "warning"
+    assert "the check itself has stopped" in line["problem"]

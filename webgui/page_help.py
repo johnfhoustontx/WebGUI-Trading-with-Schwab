@@ -2479,7 +2479,9 @@ the last check ran — the page re-checks itself every 15 seconds, and
   last made it, how far the standby has it and when it last went to Drive, with
   the problem in amber when something is behind. A takeover uses this copy, so
   while it is on the standby starts from today's data rather than last night's;
-  *measuring* means it is checked but a takeover does not use it yet.
+  *measuring* means it is checked but a takeover does not use it yet. *Not
+  checked since* means the check itself has stopped, so the line says nothing
+  about the copy until it runs again.
 - **Data feeds** — under the cards. One line, *Schwab only*, while the second
   market data feed (tastytrade) is off, which is how it ships. With it in
   *shadow* or *on* it shows each feed's state and reason, which feed serves

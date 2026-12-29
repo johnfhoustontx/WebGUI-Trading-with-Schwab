@@ -35,6 +35,7 @@ status_max_age_h = 26        # alert when the standby's status.json was last wri
 mode = "off"                 # off | measure (build and check, a takeover ignores it) | on
 interval_min = 5             # prod: how often the set is refreshed
 pull_interval_min = 2        # standby: how often it pulls
+watch_every_min = 15         # prod: how often the copy is checked
 large_store_mb = 200         # a store above this is snapshotted less often
 large_every_n_runs = 3       # such a store is snapshotted every this many runs
 rederive_window_min = 90     # gamma minutes checked again for a late re-derive

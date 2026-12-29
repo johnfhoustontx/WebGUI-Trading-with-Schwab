@@ -15,7 +15,11 @@ What it found goes to ``cache:system:intraday_copy`` for the Status page. That
 key is readable by the PUBLIC site's process, so it holds no path, host name or
 address: the standby's own words go only into the push.
 
-Exit code 0 always; a failure of the watch itself is printed.
+Exit codes:
+  0  it ran, whatever it found (mode off, market closed, no answer from the
+     standby included)
+  1  the watch itself failed: the trace is printed, the view says so, and the
+     failed unit sends the usual push
 """
 from __future__ import annotations
 
@@ -42,6 +46,11 @@ TITLE = "The intraday copy is behind"
 CAUGHT_UP = "The intraday copy has caught up"
 
 SILENT = "standby did not answer"
+FAILED = "the check itself failed"
+# One failed ssh is not news: this many runs in a row before it is pushed.
+SILENT_RUNS = 2
+# A reading is good for this many of the watch's intervals (one run missed).
+FRESH_INTERVALS = 2
 UNREADABLE = "standby status unreadable"
 
 RESULTS = ("accepted", "unchanged", "idle", "refused", "unreachable", "busy")
@@ -199,10 +208,12 @@ def assess_prod(state: dict, now: dt.datetime, settings: dict) -> list[Finding]:
     return found
 
 
-def assess_offsite(record: dict, now: dt.datetime, settings: dict) -> list[Finding]:
+def assess_offsite(record: dict, now: dt.datetime, settings: dict,
+                   on_since: dt.datetime | None = None) -> list[Finding]:
     """The Drive copy, from ``intraday.offsite.json``. Late is the interval plus
     ``stale_min``. ``measure`` uploads nothing, so there it is the run itself
-    that is judged."""
+    that is judged. With no upload ever, the age counts from ``on_since``, the
+    first run that saw the mode ``on``."""
     every = settings["offsite_every_min"]
     if not every:
         return []
@@ -215,9 +226,9 @@ def assess_offsite(record: dict, now: dt.datetime, settings: dict) -> list[Findi
         return [_finding("offsite", "the Drive copy could not be measured")]
     if uploaded is not None and not _stale(uploaded, now, limit):
         return []
-    if ran_lately and record.get("result") == "measured":
-        return []       # just switched on: the first upload has not come round
     if uploaded is None:
+        if on_since is not None and not _stale(on_since, now, limit):
+            return []       # the first upload has not come round
         return [_finding("offsite", "no Drive copy has been uploaded")]
     return [_finding("offsite", "the Drive copy was last uploaded at "
                                 f"{_clock(uploaded, now)}")]
@@ -225,9 +236,11 @@ def assess_offsite(record: dict, now: dt.datetime, settings: dict) -> list[Findi
 
 # --- the view --------------------------------------------------------------------
 
-def _view(mode: str, now: dt.datetime, **values) -> dict:
+def _view(mode: str, now: dt.datetime, settings: dict, **values) -> dict:
     view = {"mode": mode, "state": "off", "summary": "off", "market_closed": False,
-            "checked_at": now.isoformat(timespec="seconds"), "last_run": None,
+            "checked_at": now.isoformat(timespec="seconds"),
+            "fresh_for_min": FRESH_INTERVALS * settings["watch_every_min"],
+            "last_run": None,
             "run_seconds": None, "run_age_min": None, "standby_accepted": None,
             "standby_age_min": None, "standby_result": None, "offsite_at": None,
             "offsite_age_min": None, "offsite_mb": None, "problem": None}
@@ -270,7 +283,8 @@ def _build_view(now, settings, *, state, record, block, held, market_closed,
 
     bad = "warning" if mode == "measure" else "problem"
     view = _view(
-        mode, now, state=bad if found else "ok", market_closed=market_closed,
+        mode, now, settings, state=bad if found else "ok",
+        market_closed=market_closed,
         last_run=iso(made), run_age_min=_age_min(made, now),
         run_seconds=seconds if isinstance(seconds, (int, float)) else None,
         standby_accepted=iso(accepted), standby_age_min=_age_min(accepted, now),
@@ -304,10 +318,18 @@ def _push(send, title: str, lines: list[str]) -> bool:
     return bool(sent)
 
 
-def _alert(send, found: list[Finding], alerted: set) -> set:
+def _alert(send, found: list[Finding], alerted: set, *,
+           unsure: bool = False) -> set:
     """Push what is new, and one "caught up" when nothing is left; returns the
-    problems the operator has now been told about."""
-    keys = {f.key for f in found}
+    problems the operator has now been told about.
+
+    ``unsure``: the standby has missed too few runs to say so. Its miss is not
+    pushed, and nothing already told about the standby counts as cleared."""
+    held = set()
+    if unsure:
+        found = [f for f in found if f.key != "standby_silent"]
+        held = {k for k in alerted if k.startswith("standby_")}
+    keys = {f.key for f in found} | held
     if keys - alerted:
         lines = [f.text for f in found]
         lines.append("A takeover would use an older copy until this is fixed.")
@@ -329,7 +351,7 @@ def run(now: dt.datetime, *, identity, settings: dict, fetch, send,
     mode = settings["mode"]
     if mode not in ("measure", "on"):
         state_path.unlink(missing_ok=True)      # a later problem is a new one
-        publish(_view(mode, now))
+        publish(_view(mode, now, settings))
         return None
     backups = pathlib.Path(backups)
     in_window = mc.in_collection_window(now, eth_eligible=True)
@@ -338,11 +360,17 @@ def run(now: dt.datetime, *, identity, settings: dict, fetch, send,
     memory = _read_json(state_path)
     text = fetch()
     block = (_pull_block(text) if text is not None else None) or {}
+    on_since = None
+    if mode == "on":
+        on_since = _when(memory.get("on_since")) or now
+    silent = memory.get("silent_runs")
+    silent = silent if isinstance(silent, int) else 0
+    silent = silent + 1 if in_window and text is None else 0
 
     found = []
     if in_window:
         found = assess_prod(state, now, settings)
-        found += assess_offsite(record, now, settings)
+        found += assess_offsite(record, now, settings, on_since)
         theirs = _standby_finding(text, now, settings["stale_min"], True)
         if theirs is not None:
             found.append(theirs)
@@ -351,13 +379,16 @@ def run(now: dt.datetime, *, identity, settings: dict, fetch, send,
     if mode != "on":
         alerted = set()
     elif in_window:
-        alerted = _alert(send, found, alerted)
+        alerted = _alert(send, found, alerted,
+                         unsure=0 < silent < SILENT_RUNS)
 
     view = _build_view(now, settings, state=state, record=record, block=block,
                        held=memory.get("standby_accepted"),
                        market_closed=not in_window, found=found)
-    _write_state(state_path, {"alerted": sorted(alerted),
-                              "standby_accepted": view["standby_accepted"]})
+    _write_state(state_path, {
+        "alerted": sorted(alerted), "silent_runs": silent,
+        "on_since": on_since and on_since.isoformat(timespec="seconds"),
+        "standby_accepted": view["standby_accepted"]})
     publish(view)
     return "; ".join(f.text for f in found) or None
 
@@ -367,7 +398,21 @@ def _publish(view: dict) -> None:
     Bus().cache_set(VIEW_KEY, view)
 
 
+def _publish_failure(settings: dict | None, identity) -> None:
+    """Say on the Status page that the check failed, if that can still be done."""
+    if identity is not None and identity.role != "prod":
+        return
+    try:
+        settings = settings or standby_config.intraday_settings()
+        mode = settings["mode"] if settings["mode"] != "off" else "on"
+        _publish(_view(mode, dt.datetime.now(), settings, state="problem",
+                       summary="no reading", problem=FAILED))
+    except Exception:  # noqa: BLE001 - the exit code still says it failed
+        print(f"intraday watch: view not written\n{traceback.format_exc()}")
+
+
 def main() -> int:
+    identity = settings = None
     try:
         identity = standby_config.read_identity()
         backups = pathlib.Path.home() / "backups"
@@ -383,13 +428,16 @@ def main() -> int:
                 targets, standby_config.sync_settings()["connect_timeout_sec"])
 
         from shared.notify import system_alert
+        settings = standby_config.intraday_settings()
         problem = run(dt.datetime.now(), identity=identity,
-                      settings=standby_config.intraday_settings(), fetch=fetch,
+                      settings=settings, fetch=fetch,
                       send=system_alert.send, state_path=backups / STATE_NAME,
                       backups=backups, publish=_publish)
         print(f"intraday watch: {problem or 'nothing to report'}")
-    except Exception:  # noqa: BLE001 - the unit always succeeds; the trace is its record
+    except Exception:  # noqa: BLE001 - the trace and the exit code are the record
         print(f"intraday watch: failed\n{traceback.format_exc()}")
+        _publish_failure(settings, identity)
+        return 1
     return 0
 
 

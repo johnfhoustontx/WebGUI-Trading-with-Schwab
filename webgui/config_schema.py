@@ -4464,6 +4464,10 @@ _STANDBY = ConfigFile(
             Field("intraday.pull_interval_min", "Pull every",
                   "How often the standby fetches the copy." + _ON_BOX, kind="int",
                   unit="minutes", min=1, max=30, step=1),
+            Field("intraday.watch_every_min", "Check every",
+                  "How often prod checks that the copy is up to date. The Status "
+                  "page calls a reading older than two of these stopped.",
+                  kind="int", unit="minutes", min=1, max=60, step=1),
             Field("intraday.large_store_mb", "Large store above",
                   "A store above this size is copied less often.", kind="int",
                   unit="MB", min=1, max=100000, step=1),

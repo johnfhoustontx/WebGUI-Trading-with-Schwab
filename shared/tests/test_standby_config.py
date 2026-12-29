@@ -78,6 +78,12 @@ def test_intraday_defaults(monkeypatch):
     assert set(s) == set(sc.DEFAULTS["intraday"])
 
 
+def test_intraday_watch_interval(monkeypatch):
+    monkeypatch.setattr(sc, "load", lambda: {})
+    assert sc.intraday_settings()["watch_every_min"] == 15
+    assert sc.INTRADAY_BOUNDS["watch_every_min"] == (1, 60)
+
+
 def test_intraday_clock_skew(monkeypatch):
     monkeypatch.setattr(sc, "load", lambda: {})
     assert sc.intraday_settings()["clock_skew_min"] == 10

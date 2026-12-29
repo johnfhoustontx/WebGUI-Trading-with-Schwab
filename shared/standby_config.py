@@ -45,6 +45,7 @@ DEFAULTS = {
         "mode": "off",
         "interval_min": 5,
         "pull_interval_min": 2,
+        "watch_every_min": 15,
         "large_store_mb": 200,
         "large_every_n_runs": 3,
         "rederive_window_min": 90,
@@ -172,6 +173,7 @@ INTRADAY_MODES = ("off", "measure", "on")
 INTRADAY_BOUNDS = {
     "interval_min": (1, 60),
     "pull_interval_min": (1, 30),
+    "watch_every_min": (1, 60),
     "large_store_mb": (1, 100000),
     "large_every_n_runs": (1, 100),
     "rederive_window_min": (0, 1440),

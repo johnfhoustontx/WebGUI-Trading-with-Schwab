@@ -162,20 +162,32 @@ _INTRADAY_DOT = {"ok": "positive", "warning": "warning", "problem": "negative",
 def intraday_line(view, now):
     """``{"state", "text", "problem"}`` for the "Intraday copy" line. ``state``
     is ok / warning / problem / off; an absent view reads as off. ``now`` is
-    naive Central, like the view's own times. PURE."""
-    view = view if isinstance(view, dict) else {}
-    word = _INTRADAY_MODES.get(view.get("mode"))
-    if word is None:
+    naive Central, like the view's own times. A reading older than the view's
+    own ``fresh_for_min`` is a warning whatever it says: the watch has stopped,
+    so it can no longer be trusted. PURE."""
+    if not isinstance(view, dict):
         return {"state": "off", "text": "off", "problem": ""}
-    state = view.get("state")
-    text = f"{word} · {view.get('summary') or 'nothing reported'}"
+    word = _INTRADAY_MODES.get(view.get("mode"))
+    text = ("off" if word is None
+            else f"{word} · {view.get('summary') or 'nothing reported'}")
     try:
         checked = _dt.datetime.fromisoformat(view.get("checked_at"))
     except (TypeError, ValueError):
         checked = None
+    when = None
     if checked is not None:
-        fmt = "%H:%M" if checked.date() == now.date() else "%a %H:%M"
-        text = f"{text} · checked {checked.strftime(fmt)}"
+        when = checked.strftime("%H:%M" if checked.date() == now.date()
+                                else "%a %H:%M")
+    good_for = view.get("fresh_for_min")
+    if (when is None or not isinstance(good_for, (int, float))
+            or (now - checked).total_seconds() > good_for * 60):
+        since = f"not checked since {when}" if when else "not checked"
+        return {"state": "warning", "text": text,
+                "problem": f"{since}: the check itself has stopped"}
+    if word is None:
+        return {"state": "off", "text": "off", "problem": ""}
+    state = view.get("state")
+    text = f"{text} · checked {when}"
     return {"state": state if state in ("ok", "problem") else "warning",
             "text": text, "problem": view.get("problem") or ""}
 
