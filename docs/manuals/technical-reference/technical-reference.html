@@ -9497,9 +9497,34 @@ firing just rewrites the previous trading day's report from the same stored minu
 <td>Runs on the STANDBY box only (<code>standby-sync.timer</code>, <code>Persistent=true</code>): <code>tools/standby_sync.py</code> pulls prod's newest complete backup generation (it carries <code>BACKUP_OK</code> and <code>GIT_HEAD</code>) through a read-only rsync key, refuses a path the backup does not itself produce, a main store that shrank past <code>max_shrink_pct</code> (50), a commit not on <code>origin/main</code>, and a generation older than the last one synced; then moves the checkout to the commit, restores the data and integrity-checks every database. Keeps 3 generations; writes <code>~/standby/status.json</code>. A failure, or a newest generation older than <code>max_age_h</code> (80), sends a Server alert. Refuses on a promoted box.</td>
 </tr>
 <tr>
+<td>Intraday copy</td>
+<td>every <strong>5 min</strong> at second 40, every day (<code>[intraday] interval_min</code>, <code>copy_start_sec</code> in <code>config/standby.toml</code>)</td>
+<td>Prod only (<code>trading-&lt;env&gt;-intraday-copy.timer</code>), and does nothing while <code>[intraday] mode</code> is <code>off</code> (the shipped value): <code>tools/intraday_copy.py</code> keeps in <code>~/backups/intraday/</code> what differs from the newest nightly generation: changed stores as whole snapshots (one above 200 MB every third run), changed files, and <code>gex_history.db</code>'s new rows as hourly pieces, from 90 minutes before the generation's last minute.</td>
+</tr>
+<tr>
+<td>Intraday pull</td>
+<td>every <strong>2 min</strong> (<code>[intraday] pull_interval_min</code>, on the standby)</td>
+<td>Standby only (<code>standby-intraday.timer</code>): <code>tools/intraday_pull.py</code> fetches that folder, checks it and keeps it in <code>~/standby/intraday/&lt;base&gt;/</code>. It applies nothing. A takeover applies it over the restored backup when its mode is <code>on</code>.</td>
+</tr>
+<tr>
+<td>Intraday Drive copy</td>
+<td>hourly at <strong>:07</strong> (<code>[intraday] offsite_every_min</code>)</td>
+<td>Prod only: <code>tools/intraday_offsite.py</code> packs, compresses and encrypts the folder and replaces <code>gdrive:TradingBackups/intraday/intraday.tar.zst.age</code>; skipped when unchanged, refused above 1500 MB. In <code>measure</code> it records the size and uploads nothing.</td>
+</tr>
+<tr>
+<td>Intraday check</td>
+<td>every <strong>15 min</strong> (<code>[intraday] watch_every_min</code>)</td>
+<td>Prod only: <code>tools/intraday_watch.py</code> publishes <code>cache:system:intraday_copy</code> for System Status and, in mode <code>on</code> during collection hours, sends a Server alert when the copy is more than 20 minutes old (<code>stale_min</code>), on this server or the standby, or the Drive copy is more than 80 minutes old.</td>
+</tr>
+<tr>
+<td>Intraday proof</td>
+<td>with the standby's nightly sync</td>
+<td>After a new generation is restored, <code>tools/intraday_proof.py</code> compares it with the set on the generation before: gamma rows key by key and each small store's size. The result goes to <code>status.json</code>; the 07:40 check reports a difference.</td>
+</tr>
+<tr>
 <td>Standby sync check</td>
 <td><strong>07:40</strong>, every day (<code>[slots.standby_watch]</code>)</td>
-<td>Runs on PROD only (<code>trading-&lt;env&gt;-standby-watch.timer</code>): <code>tools/standby_watch.py</code> reads the standby's <code>status.json</code> over a read-only ssh key and sends a Server alert when the standby does not answer, the file is unreadable, the file itself is older than <code>[watch] status_max_age_h</code> (26 h: the sync has not run), the last good sync is older than <code>max_age_h</code>, or the last run failed or was refused. Needed because a switched-off standby sends nothing itself. On a box still marked <code>taking_over</code> it first looks the public name up: pointing here, it clears the mark; not yet, it sends <em>This box is still marked as taking over</em>. A systemd timer, so moving it needs <code>generate_units --install</code>.</td>
+<td>Runs on PROD only (<code>trading-&lt;env&gt;-standby-watch.timer</code>): <code>tools/standby_watch.py</code> reads the standby's <code>status.json</code> over a read-only ssh key and sends a Server alert when the standby does not answer, the file is unreadable, the file itself is older than <code>[watch] status_max_age_h</code> (26 h: the sync has not run), the last good sync is older than <code>max_age_h</code>, the last run failed or was refused, or the intraday proof differed or could not run. Needed because a switched-off standby sends nothing itself. On a box still marked <code>taking_over</code> it first looks the public name up: pointing here, it clears the mark; not yet, it sends <em>This box is still marked as taking over</em>. A systemd timer, so moving it needs <code>generate_units --install</code>.</td>
 </tr>
 <tr>
 <td>Failure alert</td>

@@ -71,7 +71,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 <div class="titleblock">
   <div class="lockup"><svg class="mark" viewBox="0 0 64 64" width="34" height="34" aria-hidden="true"><rect x="5" y="30.75" width="54" height="2.5" rx="1.25" fill="#5d5294"/><path d="M20 11 L32 23 L44 11" fill="none" stroke="#5d5294" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 53 L32 41 L44 53" fill="none" stroke="#5d5294" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="word">NeuralStrike</span></div>
   <h1>Reference Guide</h1>
-  <div class="meta">NeuralStrike · Generated 2026-12-28</div>
+  <div class="meta">NeuralStrike · Generated 2026-12-29</div>
 </div>
 <div class="toc"><span class="toctitle">Contents</span><ul>
 <li><a href="#the-app-in-one-page">The app in one page</a><ul>
@@ -7335,6 +7335,11 @@ cold, subscriptions used per connection, switches per symbol, and in shadow how 
 contracts the two feeds' chains share. <em>Fallbacks</em> and <em>Schwab bad Greeks</em> appear only
 when a feed flapped. Open it when a chain looks wrong or Schwab has
 had a bad day; it is read-only.</p>
+<p><strong>Intraday copy</strong> is one line under the cards, for the copy of the day's data kept on
+the standby server. <em>off</em> is how it ships. <em>measuring</em> means it is made and checked but a
+failover would not use it; <em>on</em> means a failover starts from it. It gives the time of
+this server's last copy, how far the standby has it and the last Drive upload, with the
+problem underneath when one is behind. Look at it before a planned failover.</p>
 <p><strong>Component cards</strong> — one per process:</p>
 <table>
 <thead>

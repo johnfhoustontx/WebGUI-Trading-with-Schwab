@@ -54,7 +54,9 @@ Target: the stack serving again about 15 minutes after the decision, plus DNS.
 - **More often than daily.** A mid-session failover loses that day's data since
   the previous trading night's backup: the minute gamma history, the day's
   paper-book changes, the day's flow alerts. The operator asked for "at least once
-  a day"; more frequent copies can come later on the same path.
+  a day"; more frequent copies can come later on the same path. They now have:
+  [the intraday copy](2026-12-29-intraday-copy-design.md), which ships switched
+  off.
 - **Automatic role changes.** A returning old prod stops itself, but it becomes
   the standby only when the operator says so. Moving prod back later is a planned
   failover the other way, run by the operator.

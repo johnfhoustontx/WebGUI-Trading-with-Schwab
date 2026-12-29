@@ -4836,6 +4836,14 @@ A health board for the whole stack.
   unusable Greeks). Nothing on it is a control; the setting is
   under **Settings → Configuration → Market-data feeds**. The tastytrade state is as last
   checked, not live to the second.
+- An **Intraday copy** line under the cards. The intraday copy sends what changes
+  during the day to the standby server, so a failover starts from today's data
+  and not last night's. The line says whether it is **off** (the way it ships),
+  **measuring** (copied and checked, but a failover would not use it) or **on**,
+  then when this server last made the copy, how far the standby has it, and when
+  it last went to Drive. A problem shows under it in amber or red. *Not checked
+  since* means the check itself has stopped. Outside market data collection hours
+  it says *market closed* and nothing counts as late.
 - A **data-freshness** table showing each domain's latest cache write and its age.
   This is the more informative half: a service can be *online* and still not be
   publishing, and only this table shows that.
@@ -4878,7 +4886,10 @@ notifications (Discord and Telegram, both ticked as shipped):
 | **A scheduled job failed** | The nightly backup, the end-of-day report or another timed job exited with an error. |
 | **The Schwab sign-in is about to run out** | Checked every day at 07:30 CT, weekends included. Sent when 48 hours or fewer are left, when it has already expired or been rejected, and when the check cannot read the answer. |
 | **The standby box could not copy last night's backup** | Sent by the standby itself when its nightly sync (22:15 CT) fails or is refused, or when the newest backup it can see on the main box is older than 80 hours. It arrives with the title of the failed unit. |
-| **The standby is not in step with prod** | Checked every day at 07:40 CT, weekends included, from the main box. The first line says why: *standby did not answer* (it is switched off, suspended or unreachable), *standby status unreadable*, *the standby has not run since <time>* (its status file is more than 26 hours old: the nightly sync itself has stopped), *last good sync N h ago* (more than 80 hours), or *last run failed* / *last run refused* with the reason. A second title, *The standby check is unusable*, means the standby's addresses are wrong; a third, *The box addresses are missing*, names the ones absent. Each box keeps its addresses in its own `config/local/standby.toml`, which is not in the repository. |
+| **The standby is not in step with prod** | Checked every day at 07:40 CT, weekends included, from the main box. The first line says why: *standby did not answer* (it is switched off, suspended or unreachable), *standby status unreadable*, *the standby has not run since <time>* (its status file is more than 26 hours old: the nightly sync itself has stopped), *last good sync N h ago* (more than 80 hours), *last run failed* / *last run refused* with the reason, or *the intraday copy differed from the nightly backup* / *the intraday proof could not run*. A second title, *The standby check is unusable*, means the standby's addresses are wrong; a third, *The box addresses are missing*, names the ones absent. Each box keeps its addresses in its own `config/local/standby.toml`, which is not in the repository. |
+| **The intraday copy is behind** / **has caught up** | Only while the intraday copy is **on**, during collection hours. The first push names what is behind: this server's copy, the standby's (*refused*, *has not pulled since*, *did not answer* twice running) or the Drive copy. Until it catches up, a failover would use an older copy. |
+| **Prod has not answered** / **Prod answers again** | Sent by the standby when it has not reached the main box for 10 minutes during collection hours. It starts nothing. |
+| **The standby is holding too many intraday sets** | Sent by the standby: its nightly sync has been failing for several days. |
 | **This box is still marked as taking over** | Checked every day at 07:40 CT on a box that took over as prod: the public name does not point at it yet (or could not be looked up). Point the Wix A records at it; the mark clears itself the first morning they do, and the alert stops. |
 
 The Schwab sign-in lasts 7 days and only you can renew it (**Re-authorize** on

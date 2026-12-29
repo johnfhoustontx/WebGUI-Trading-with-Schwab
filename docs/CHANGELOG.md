@@ -4,7 +4,28 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-29 (**Every market report's picture has one 3D layout.**)
+**Last updated:** 2026-12-29 (**The intraday copy: built, ships off, not promoted.**)
+
+- **Why.** Every copy of prod's data was nightly, so a prod failure late in a session lost
+  the whole day. The operator asked for a continuous copy to the warm standby.
+  [Design](plans/2026-12-29-intraday-copy-design.md); operator steps in the
+  [runbook, section 13](dev-prod-environments.md).
+- **What.** Prod keeps `~/backups/intraday/` (changed stores, changed files, new gamma
+  rows) every 5 minutes; the standby pulls and checks it every 2; a takeover applies it
+  over the nightly restore (`--no-intraday` skips it). A nightly proof compares it with
+  the next generation, an hourly encrypted copy goes to Drive, an in-session watch and a
+  System Status line report it, and `tools/intraday_apply.py` applies an archived set by
+  hand (a dry run unless `--apply`). `[intraday] mode = "off"` as shipped.
+- **The nightly backup changed too.** SQLite `-wal`, `-shm` and `-journal` files are no
+  longer copied by its sweep or from a neighbour; a neighbour store's copy keeps its
+  source's write time; a file removed by its service during the run is skipped instead
+  of failing it.
+- **Not yet exercised.** The tests fake rsync, rclone, git and systemd; `measure` mode is
+  the first real run.
+- **Open.** A backup of the standby's Mailcow mail; whether the hourly Drive upload size
+  is acceptable (`measure` records it).
+
+**Prior —** 2026-12-29 (**Every market report's picture has one 3D layout.**)
 
 - **Asked for.** The operator's brief and a picture to match: dark glass, two roads for the
   S&P 500 and the Nasdaq-100, a chip in the middle, small tilted panes.

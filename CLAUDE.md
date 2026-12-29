@@ -671,6 +671,10 @@ places. A cancel reaches only an order a ticket
   live in its own `config/local/standby.toml`; the tracked file holds none.
 - The nightly backup's file list is derived from `.gitignore` by a test; restore
   with `tools/restore_backup.py`. It does not restore Redis.
+- The intraday copy (`tools/intraday_*.py`) follows the nightly sweep; a new
+  `gex_history.db` table needs a rule in `intraday_gex.GEX_TABLES`;
+  `~/backups/intraday` is never a generation; its `mode` is set on each box
+  ([runbook section 13](docs/dev-prod-environments.md)).
 - Never name a service module after a stdlib module (`secrets`, `token`, `types`,
   `queue`, …): a service's own folder is on `sys.path` when its `app.py` runs as a
   script, so the module shadows the stdlib one and the service dies on launch

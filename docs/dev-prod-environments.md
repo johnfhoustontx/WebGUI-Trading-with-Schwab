@@ -1185,6 +1185,81 @@ systemctl --user start trading-prod.target
 Then sign in to Schwab again on the proxy's `/auth` page if the restored token
 is more than 7 days old.
 
+### Restoring with the Drive intraday archive
+
+For the case where both servers are lost: the nightly archive gets you last
+night, and the intraday archive adds what changed since. It exists only while
+`[intraday] mode = "on"` (section 13, "The intraday copy"). One file is kept,
+replaced hourly.
+
+**You need the private age key** (`~/.config/age/backup-key.txt` on prod, or the
+escrowed copy on the workstation). A standby box holds only the public line and
+cannot decrypt.
+
+**1. Fetch and unpack the intraday archive.**
+
+```bash
+mkdir -p ~/restore && rclone copy gdrive:TradingBackups/intraday/intraday.tar.zst.age ~/restore/
+```
+
+```bash
+age -d -i ~/.config/age/backup-key.txt ~/restore/intraday.tar.zst.age | zstd -dc | tar xf - -C ~/restore
+```
+
+If the first command copies nothing, the upload was caught between deleting the
+old file and renaming the new one: copy
+`gdrive:TradingBackups/intraday/intraday.new.tar.zst.age` instead.
+
+**2. Read which generation it sits on, and how current it is.**
+
+```bash
+cat ~/restore/intraday/BASE; grep run_at ~/restore/intraday/STATE.json
+```
+
+`BASE` is a generation's name, such as `prod_2026-12-28_2000`.
+
+**3. Restore that generation**, exactly as under "Restoring" above (steps 1 to
+3, with the stack stopped). On a checkout that already has data use `--force`.
+
+**4. Name the set's folder after its base.**
+
+```bash
+BASE=$(cat ~/restore/intraday/BASE); mkdir -p ~/restore/sets && mv ~/restore/intraday ~/restore/sets/"$BASE"
+```
+
+**5. Look first.** This is a dry run; it changes nothing in the checkout:
+
+```bash
+cd /home/administrator/dev && .venv/bin/python tools/intraday_apply.py --sets ~/restore/sets --into /home/administrator/dev --generation "$BASE"
+```
+
+**6. Apply.**
+
+```bash
+.venv/bin/python tools/intraday_apply.py --sets ~/restore/sets --into /home/administrator/dev --generation "$BASE" --apply
+```
+
+Then bring the stack up (step 5 of "Restoring").
+
+What it prints, and what the lines mean, is the same as a takeover's (section
+13, "What a takeover prints about the intraday copy"). Exit code 0: everything
+was placed. 1: nothing was applied, or something kept its nightly copy (read the
+`!!` lines). 2: refused, nothing was tried; the message says why.
+
+About the tool:
+
+- It refuses on a box whose role is prod, or has no identity file, unless
+  `systemctl` says `trading-prod.target` is stopped.
+  `--even-if-stack-running` overrides that. Stop the stack instead.
+- `--generation` names the generation you restored. Without it the tool takes
+  the newest one the standby's sync finished on this box, and refuses if there
+  is none. A set on an older base than that is skipped.
+- Without `--apply` it only rehearses on a scratch copy.
+- It moves the checkout to the set's commit when they differ, and then tells you
+  to run `generate_units --install`. Do that before starting the stack.
+- The neighbour apps' files go to your home folder (`--home` changes that).
+- The same tool applies a set a takeover moved aside (section 13).
+
 ## 12. The site blog
 
 The Blog (`blog_svc`, port 8217, and the **More → Blog** page) needs **one**
@@ -1338,7 +1413,9 @@ until a replacement was restored by hand. Design and reasons:
 **What it is, in one paragraph.** Every night the standby pulls the newest
 complete backup generation from prod and the commit prod was running, restores
 both into a ready, **stopped** checkout at `/home/administrator/dev` (the same
-path as prod), and checks every database. Nothing of the stack runs on it. If
+path as prod), and checks every database. With the intraday copy switched on
+(below) it also pulls, every couple of minutes, what has changed since that
+backup. Nothing of the stack runs on it. If
 prod fails, the operator runs **one command** on the standby and changes the
 addresses at Wix. A failed or silent standby reaches the phone as a Server alert.
 Failover is manual on purpose: a box that wrongly decides the other is dead
@@ -1383,6 +1460,10 @@ box must be set on the other by hand.
 | Stack (`trading-prod.target`) | running | **not installed** |
 | `standby-sync.timer` | absent | **22:15 CT** daily, `Persistent=true` |
 | `trading-prod-standby-watch.timer` | **07:40 CT** daily | absent |
+| `trading-prod-intraday-copy.timer` | every **5 min**, at second 40 | absent |
+| `trading-prod-intraday-offsite.timer` | hourly at **:07** | absent |
+| `trading-prod-intraday-watch.timer` | every **15 min** | absent |
+| `standby-intraday.timer` | absent | every **2 min** |
 | Start fence | on every stack service | nothing to fence |
 | Redis | the stack's | installed and empty |
 | Caddy | serving every host | serving **the mail host only** (see "The standby's mail host") |
@@ -1502,6 +1583,312 @@ as taking over* every morning until the Wix records move. The watch always exits
 (a failed alert is printed, never a second failure) and does nothing on a box that
 is not prod.
 
+### The intraday copy
+
+The nightly backup alone loses a whole day when prod fails at 14:55. The
+intraday copy keeps what changed since that backup on the standby, a few minutes
+old, and a takeover puts it on top. Design and reasons:
+[the intraday copy design](plans/2026-12-29-intraday-copy-design.md). It ships
+switched off.
+
+**It does not cover:**
+
+- **The minutes while prod is down.** Schwab serves no past option chain, so
+  what nobody collected is gone for good.
+- **A second Schwab sign-in.** Only one box may hold it. Nothing on the standby
+  calls Schwab, and the copy never starts anything there.
+- Redis, the raw chain store (`services/feed_svc/data/raw`), and the Gamma
+  Archive's work since the last nightly backup.
+- The standby's own Mailcow mail. No backup in this repo takes it, and none was
+  built here.
+
+**Known losses, even when everything works:**
+
+- Up to 5 minutes (refresh) plus 2 (pull) of writes before the failure; up to 15
+  minutes for a store above 200 MB, which is copied every third refresh.
+- A few seconds at each hour boundary: prod has written the new gamma pieces but
+  not yet `STATE.json` when the pull reads it. A takeover within that one pull
+  cycle can lack the hour just closed.
+- A gamma value changed (same row count) in an hour older than 90 minutes is not
+  carried until the nightly backup.
+- A re-derive that changes only some columns (`flip`, `spot`, `atm_iv`,
+  `call_prem`, `classified_vol`) is not noticed until the nightly backup.
+- Rows a re-derive or the purge removed on prod stay in a merged store.
+
+**Never exercised by the tests**, so the first real run is the test: real rsync
+through the read-only key, real rclone, age and Drive, real git and systemd on
+Linux, how long prod's copy takes against the 2.4 GB gamma store, and the memory
+and time of the nightly proof on the standby. `measure` mode exists to find
+these out.
+
+#### What runs where
+
+| What | Where | How often | Writes |
+|---|---|---|---|
+| `tools/intraday_copy.py` | prod | every 5 min, all week | `~/backups/intraday/` |
+| `tools/intraday_pull.py` | standby | every 2 min | `~/standby/intraday/<base>/`, `status.json` |
+| `tools/intraday_offsite.py` | prod | hourly | `gdrive:TradingBackups/intraday/`, `~/backups/intraday.offsite.json` |
+| `tools/intraday_watch.py` | prod | every 15 min | the Status page line, `~/backups/intraday.watch.json` |
+| the nightly proof, inside `standby_sync.py` | standby | 22:15 CT, when a new generation is restored | `status.json` |
+
+`<base>` is the nightly generation a copy sits on. `~/backups/intraday` is never
+a generation: the rotation, the workstation pull and the standby's sync all
+match only `prod_YYYY-MM-DD_HHMM` names.
+
+#### The three modes (`config/standby.toml [intraday] mode`)
+
+| Mode | prod | standby | A takeover |
+|---|---|---|---|
+| `off` (shipped) | the timers fire and the tools do nothing | the pull finds no set | has nothing new to apply |
+| `measure` | builds the copy; packs and encrypts the Drive file and uploads nothing | pulls, checks, proves nightly | does not apply it |
+| `on` | builds; uploads hourly; the in-session watch sends alerts | the same | applies it |
+
+The standby reads the mode from prod's copy, not from its own settings. Set it
+on prod under Settings, Configuration, Warm standby, Intraday copy, or in
+`config/local/standby.toml` (the file already holds `[boxes.*]`; add one
+section):
+
+```toml
+[intraday]
+mode = "measure"
+```
+
+The mode takes effect on the next run: no restart, no unit install.
+
+**Set it on the standby too once it is `on`.** The nightly sync never copies
+`config/local/standby.toml`, so after a takeover the new prod uses its own file.
+Without the line there it is `off`, and the new prod makes no copy.
+
+A change to a cadence or time limit (`interval_min`, `pull_interval_min`,
+`watch_every_min`, `copy_start_sec`, `offsite_every_min`, any `*_timeout_s`) is
+written into the units. Run `generate_units --install` on prod, or
+`standby_units --install` on the standby. `pull_interval_min`, `pull_timeout_s`,
+`keep_sets`, `peer_silent_min`, `clock_skew_min`, `apply_lock_wait_s` and
+`proof_tolerance_rows` are read on the standby: set those there.
+
+#### Rolling it out
+
+Go `off`, then `measure`, then `on`. Never straight to `on`: before the first
+copy and pull exist the watch would alert about their absence.
+
+**Step 1. Promote** (still `off`). The promote installs and arms prod's three
+timers. Check on prod:
+
+```bash
+systemctl --user list-timers --all | grep intraday
+```
+
+**Step 2. Install the standby's pull, once.** The standby's checkout gets the
+new code from the first nightly sync of a backup made after the promote. After
+that, on the standby:
+
+```bash
+cd /home/administrator/dev && .venv/bin/python -m deploy.systemd.standby_units --install
+```
+
+Then `cat ~/standby/status.json`. The `intraday` block should read
+`"result": "idle"` with the reason *prod publishes no intraday set*.
+
+**Step 3. `measure`.** Set it on prod. Keep it for at least one full session.
+Read:
+
+- **The Status page line** (System Status, under the cards): *measuring · last
+  copy HH:MM, standby has it to HH:MM, Drive size measured HH:MM · checked
+  HH:MM*.
+- **The refresh's run time.** `run_seconds` should stay well under half the
+  interval (150 s):
+
+  ```bash
+  grep run_seconds ~/backups/intraday/STATE.json; journalctl --user -u trading-prod-intraday-copy -n 40
+  ```
+
+  The first run on each new base is the long one: it copies every store.
+- **The Drive file's size.** It is measured once an hour. To measure now:
+
+  ```bash
+  systemctl --user start trading-prod-intraday-offsite.service; cat ~/backups/intraday.offsite.json
+  ```
+
+  Want `"result": "measured"`; `bytes` is the packed size and `seconds` the time
+  it took. It needs `age`, `zstd` and the public key line in
+  `~/.config/age/backup-key.txt`.
+- **The standby took it.** On the standby, `cat ~/standby/status.json`: under
+  `intraday`, `result` is `accepted` or `unchanged`, `mode` is `measure`, and
+  `accepted_state_at` is a few minutes old. Some `refused` with *prod wrote
+  during the pull* is normal.
+- **The collector was not slowed.** Nothing records its poll times. Compare the
+  session with the week before, for example
+  `journalctl --user -u trading-prod-options_svc | grep "still running"`, and
+  look for new gaps on Dealer Positioning.
+- **The nightly proof**, next morning after a weeknight: `intraday_proof` in the
+  standby's `status.json` reads `"result": "ok"`.
+
+**Step 4. `on`.** Set it on prod and on the standby. Read:
+
+- the Status line starts *on*;
+- `STATE.json` and the standby's `intraday` block both say `"mode": "on"`;
+- after the next hourly run, `intraday.offsite.json` says `"result":
+  "uploaded"`, and `rclone lsl gdrive:TradingBackups/intraday` lists
+  `intraday.tar.zst.age`;
+- on the standby, run the drill. It prints what a takeover would print about the
+  copy.
+
+**The way back:** set `mode = "off"` (on both boxes). Nothing else needs
+undoing. What is left behind (prod's `~/backups/intraday/`, the Drive file, the
+standby's last set) stops being used once a newer nightly backup is restored.
+Until then a takeover would still apply a set that says `on`; to refuse it, use
+`takeover --no-intraday`.
+
+#### Reading `STATE.json` (prod, `~/backups/intraday/STATE.json`)
+
+| Field | Meaning |
+|---|---|
+| `mode`, `base`, `git_head` | the mode, the generation under the copy, the commit prod runs |
+| `run_at`, `run_seconds`, `run_no` | when the last refresh ran and how long it took |
+| `stores` | each small store: `result` (`ok`, `unchanged`, `skipped: ...`), `bytes`, `skips` in a row |
+| `files`, `deleted`, `refused` | plain files held, files gone since the base, paths left out |
+| `gex` | `rows` and `last` per table, `pieces`; `skipped`, `missing_tables`, `unnamed_tables` when something is wrong |
+| `failures` | what failed this run; any entry makes the unit fail and push |
+
+A table in `gex_history.db` with no rule in `intraday_gex.GEX_TABLES` stops the
+whole gamma copy and fails the run.
+
+#### Reading the standby's `status.json`
+
+The `intraday` block:
+
+| Field | Meaning |
+|---|---|
+| `result` | `accepted` (a new set), `unchanged`, `idle` (prod publishes none), `refused`, `unreachable` |
+| `reason` | why, for `refused`, `unreachable` and `idle` |
+| `accepted_state_at`, `base`, `mode` | the last set taken: the time prod made it |
+| `attempt_at`, `sets` | the last try, and the bases held |
+
+A refused set never replaces a good one. `intraday_proof` beside it holds
+`result`: `ok`, `differs` (the backup has gamma rows the copy lacked, or a store
+is much smaller in the backup than in the copy), `error` (could not run) or
+`none` (no set from the night before), with `detail`. A set that differed or
+could not be proved is kept under `~/standby/intraday.applied-<date>/` as
+`<base>.failed-proof`.
+
+#### The alerts
+
+| Alert | From | What it means and what to do |
+|---|---|---|
+| **The intraday copy is behind** | prod, in collection hours on trading days, `on` only | The lines under it say which part. *this server has not made a copy since*: read the copy unit's journal. *standby did not answer* (two misses in a row) or *has not pulled since*: check the standby. *the standby refused the copy*: its `status.json` has the reason. *Drive copy*: read `intraday.offsite.json`. Until fixed, a takeover uses an older copy. |
+| **The intraday copy has caught up** | prod | Everything is current again. |
+| **Prod has not answered** | standby, after 10 min in collection hours | The standby cannot reach prod. It starts nothing. Check prod; if it is really down, see "Failing over". |
+| **Prod answers again** | standby | The pull reached prod again. |
+| **The standby is holding too many intraday sets** | standby | More than 4 sets (`keep_sets`): the nightly sync has been failing. Read `status.json`. None is deleted. |
+| **The standby is not in step with prod** | prod, 07:40 | Now also says *the intraday copy differed from the nightly backup* or *the intraday proof could not run*, with the first difference. |
+| A scheduled job failed | prod | The copy, Drive copy or watch unit exited with an error, for example low disk space (under 10 GB), a store skipped three times running, or a Drive file over 1500 MB. |
+
+The Status line also warns *not checked since HH:MM* when the watch itself has
+stopped. `measure` sends no in-session alert; the standby's pushes, the 07:40
+check and failed-unit alerts still arrive.
+
+#### What a takeover prints about the intraday copy
+
+Before the apply:
+
+```text
+  stopped standby-intraday.timer
+  stopped standby-intraday.service
+```
+
+When it applied:
+
+```text
+  intraday copy: data is current to 2026-12-29 14:52 CT (6 minutes ago)
+  intraday copy: code moved to 1a2b3c...
+  intraday copy: skipped prod_2026-12-23_2000: older than the restored generation prod_2026-12-28_2000
+  !! options-scanner/gex_history.db (missing gamma pieces: ...)
+  !! the code moved during this takeover, so the units below are the older code's. Once the stack answers, run .venv/bin/python -m deploy.systemd.generate_units --install
+```
+
+The first line is how old the data is. The `code` line appears only when prod
+had been promoted since the backup. **If the last line appears, run that command
+once the stack answers.** Each `!!` line is something that stayed at last
+night's copy. A line ending *its nightly copy stays* names a store that failed
+its check.
+
+`!! ... DAMAGED after the merge` is the one that needs you at once: the gamma
+store is broken and the stack is starting on it. Put the backup's copy back:
+
+```bash
+cd /home/administrator/dev
+systemctl --user stop trading-prod.target
+rm -f options-scanner/gex_history.db-wal options-scanner/gex_history.db-shm
+cp ~/standby/generations/<name>/options-scanner/gex_history.db options-scanner/gex_history.db
+systemctl --user start trading-prod.target
+```
+
+When it says **`intraday copy: none applied (...)`**, the takeover goes on with
+last night's data. The reason is in the brackets:
+
+| Reason | What it means |
+|---|---|
+| `no set is held here` | the pull never accepted one; nothing to apply |
+| `its mode is measure, not on` | by design |
+| `older than the restored generation` | the nightly data is newer; nothing is lost |
+| `a pull still holds the sets' lock` | a pull did not finish within 4 minutes; the set is moved aside |
+| `move failed: ...` | the code could not move to the set's commit, so nothing newer was applied |
+| `moved to intraday.applied-... by an earlier takeover` | this is a second run; the first already dealt with them |
+| `--no-intraday` | you asked for it |
+
+`--no-intraday` starts from the nightly backup alone and still moves the sets
+aside:
+
+```bash
+.venv/bin/python tools/standby_failover.py takeover --no-intraday
+```
+
+**The drill** runs the same apply on a scratch copy and prints the same lines
+(with *would move to* for the code). It changes nothing.
+
+#### Applying a set that was moved aside
+
+A takeover leaves no set in the live folder. Applied ones and unapplied ones are
+moved to `~/standby/intraday.applied-<date>/`; an unapplied one holds
+`NOT_APPLIED.txt` with the reason. A second `takeover` applies nothing. The
+nightly sync keeps the newest 4 dated folders.
+
+**Applying one later replaces stores with the set's copies.** On a stack that
+has run since the takeover that puts older data over newer. So restore the
+generation first, with the stack stopped. **That discards what this box has
+collected since it took over**; do it only when the set's data is worth more.
+
+```bash
+cd /home/administrator/dev
+systemctl --user stop trading-prod.target
+.venv/bin/python tools/restore_backup.py ~/standby/generations/<base> --into /home/administrator/dev --force
+.venv/bin/python tools/intraday_apply.py --sets ~/standby/intraday.applied-<date> --into /home/administrator/dev --generation <base>
+```
+
+Read the dry run. Then repeat the last command with `--apply`, and:
+
+```bash
+systemctl --user start trading-prod.target
+```
+
+- The tool reads only folders named by a base. A folder named `<base>.2` or
+  `<base>.failed-proof` must be renamed to `<base>` first.
+- `restore_backup.py --force` also restores the old prod's
+  `config/env.local.toml` and `config/local/standby.toml`. Set
+  `proxy_public_url` and your `[intraday]` line again.
+- The restore does not remove a store's `-wal` and `-shm` files, and SQLite
+  would apply a leftover one to the restored store. Before the restore, with the
+  stack stopped:
+
+  ```bash
+  cd ~/standby/generations/<base> && find . -name '*.db' | while read -r f; do rm -f /home/administrator/dev/"$f"-wal /home/administrator/dev/"$f"-shm; done
+  ```
+
+#### On a standby provisioned before the intraday copy
+
+Run step 2 of the rollout once. `deploy/standby/provision.sh` installs the pull
+on a new box.
+
 ### Setting a standby up (once, with the operator)
 
 Everything root-owned is the operator's; nothing here needs passwordless sudo.
@@ -1528,7 +1915,8 @@ Everything root-owned is the operator's; nothing here needs passwordless sudo.
    venv, the pull key `~/.ssh/standby_pull`, the status-read `authorized_keys`
    line, **the peer's ssh host keys** in `~/.ssh/known_hosts`, the age **public**
    line (the standby never holds the private key), the identity file
-   (`role = "standby"`), and the one unit pair `standby-sync.service` + `.timer`.
+   (`role = "standby"`), and two unit pairs: `standby-sync.service` + `.timer`
+   and `standby-intraday.service` + `.timer`.
    It installs **no** stack unit and leaves Caddy disabled (run again later, it
    leaves a Caddy that already runs the generated config alone). Putting the
    mail host behind Caddy is a separate, one-time step: "The standby's mail host".
@@ -1638,8 +2026,10 @@ Then it prints the data's age and the last sync result (loudly if older than
 
 1. stops `standby-sync.service` if it is running (and **refuses**, changing
    nothing, if that stop fails: a sync would move the checkout under the new
-   stack), removes the standby sync units and writes the identity as `prod` with
-   `taking_over = true` **before** anything starts (the fence reads it);
+   stack), stops the intraday pull, puts the intraday copy on top of the restored
+   backup ("The intraday copy", above), removes the standby units and writes the
+   identity as `prod` with `taking_over = true` **before** anything starts (the
+   fence reads it);
 2. points `proxy_public_url` in `config/env.local.toml` at this box's tailnet name;
 3. installs the neighbour units, fenced, and each neighbour's editable install;
 4. runs `generate_units --install`, enables and starts `trading-prod.target` and
@@ -1673,9 +2063,12 @@ DONE steps by hand, or set `role = "standby"` and run it again.
 8. When the old prod comes back, run `become-standby` on it **before** it starts
    anything
 
-The data is as of the last synced backup (a weeknight 20:00 generation): a
-mid-session failover loses that day's minute gamma history, paper-book changes and
-flow alerts. Redis is rebuilt by the stack. The neighbours' code came from the
+With the intraday copy `on`, the data is as of the last set the standby accepted
+(usually minutes old; the takeover prints it). Otherwise it is as of the last
+synced backup (a weeknight 20:00 generation), and a mid-session failover loses
+that day's minute gamma history, paper-book changes and flow alerts. Either way
+the minutes while prod is down are never recovered. Redis is rebuilt by the
+stack. The neighbours' code came from the
 backup, not from GitHub (neither is a git repo), the one place a compromised old
 prod could influence what the new one runs.
 
@@ -1700,8 +2093,8 @@ It needs **positive** evidence that the public name no longer points at this box
 takes one local backup of its own data kept under `backups/predemote/` (never
 pruned by the rotation: the only copy of the day it went down; whether any of it is
 merged back is a manual decision), stops and removes the `trading-prod-*` units
-and timers, disables the target and the neighbour services, sets
-`role = "standby"` and installs the standby sync units. Its next 22:15 sync
+and timers, disables the target and the neighbour services, deletes its own stale
+`~/backups/intraday/`, sets `role = "standby"` and installs the standby units. Its next 22:15 sync
 replaces its data with the new prod's. Then exchange the keys (next section).
 Moving prod back later, while the current prod is alive, is a **planned move**
 (below), not this procedure.
@@ -1799,6 +2192,19 @@ with its role kept. In this order:
   cd /home/administrator/dev && git switch -C main HEAD && git branch -u origin/main
   ```
 
+- **Check the intraday mode on the new prod.** It reads its own
+  `config/local/standby.toml`; without `mode = "on"` there it makes no copy.
+  With it on, the first run sits on the last synced generation, and the watch
+  alerts *standby did not answer* until the old prod is back as the standby.
+- **A promote that rolls back past the intraday copy** leaves its timers armed
+  over tools that are gone, and each firing fails. Disable them:
+
+  ```bash
+  systemctl --user disable --now trading-prod-intraday-copy.timer trading-prod-intraday-offsite.timer trading-prod-intraday-watch.timer
+  rm -f ~/.config/systemd/user/trading-prod-intraday-*
+  systemctl --user daemon-reload
+  ```
+
 - **A promote of this branch that rolls back** leaves the new watch timer armed:
   the rollback re-renders the older units but deletes nothing. Disable it by
   hand:
@@ -1833,6 +2239,10 @@ with its role kept. In this order:
   .venv/bin/python -m deploy.systemd.standby_units --install
   systemctl --user start standby-sync.service && cat ~/standby/status.json
   ```
+
+  The intraday sets were moved to `~/standby/intraday.applied-<date>/`, and what
+  was applied stays in the checkout until the sync restores a newer generation.
+  The install above brings the pull back, and it fetches prod's set afresh.
 
   If `proxy_public_url` in `config/env.local.toml` was changed, the next sync's
   restore puts prod's copy back. If `sudo tailscale serve` or Caddy were already
@@ -1907,6 +2317,8 @@ second hub or a second set of reports.
 | The fence | `tools/standby_fence.py`, `generate_units._fence_unit` / `_with_fence` |
 | Takeover, drill, demotion, stand-down, neighbour fences | `tools/standby_failover.py` |
 | One-time provisioning | `deploy/standby/provision.sh` |
+| The intraday copy | `tools/intraday_set.py` (what belongs), `intraday_gex.py`, `intraday_copy.py`, `intraday_pull.py`, `intraday_apply.py`, `intraday_proof.py`, `intraday_offsite.py`, `intraday_watch.py` |
+| Its units | `generate_units._intraday_units`, `deploy/systemd/standby_units.py` |
 
 
 ## 14. The second market-data feed (tastytrade)

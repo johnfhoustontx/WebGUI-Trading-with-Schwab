@@ -5575,6 +5575,14 @@ in a trading workflow, which is why they sit apart.</p>
   unusable Greeks). Nothing on it is a control; the setting is
   under <strong>Settings → Configuration → Market-data feeds</strong>. The tastytrade state is as last
   checked, not live to the second.</li>
+<li>An <strong>Intraday copy</strong> line under the cards. The intraday copy sends what changes
+  during the day to the standby server, so a failover starts from today's data
+  and not last night's. The line says whether it is <strong>off</strong> (the way it ships),
+  <strong>measuring</strong> (copied and checked, but a failover would not use it) or <strong>on</strong>,
+  then when this server last made the copy, how far the standby has it, and when
+  it last went to Drive. A problem shows under it in amber or red. <em>Not checked
+  since</em> means the check itself has stopped. Outside market data collection hours
+  it says <em>market closed</em> and nothing counts as late.</li>
 <li>A <strong>data-freshness</strong> table showing each domain's latest cache write and its age.
   This is the more informative half: a service can be <em>online</em> and still not be
   publishing, and only this table shows that.</li>
@@ -5635,7 +5643,19 @@ notifications (Discord and Telegram, both ticked as shipped):</p>
 </tr>
 <tr>
 <td><strong>The standby is not in step with prod</strong></td>
-<td>Checked every day at 07:40 CT, weekends included, from the main box. The first line says why: <em>standby did not answer</em> (it is switched off, suspended or unreachable), <em>standby status unreadable</em>, <em>the standby has not run since <time></em> (its status file is more than 26 hours old: the nightly sync itself has stopped), <em>last good sync N h ago</em> (more than 80 hours), or <em>last run failed</em> / <em>last run refused</em> with the reason. A second title, <em>The standby check is unusable</em>, means the standby's addresses are wrong; a third, <em>The box addresses are missing</em>, names the ones absent. Each box keeps its addresses in its own <code>config/local/standby.toml</code>, which is not in the repository.</td>
+<td>Checked every day at 07:40 CT, weekends included, from the main box. The first line says why: <em>standby did not answer</em> (it is switched off, suspended or unreachable), <em>standby status unreadable</em>, <em>the standby has not run since <time></em> (its status file is more than 26 hours old: the nightly sync itself has stopped), <em>last good sync N h ago</em> (more than 80 hours), <em>last run failed</em> / <em>last run refused</em> with the reason, or <em>the intraday copy differed from the nightly backup</em> / <em>the intraday proof could not run</em>. A second title, <em>The standby check is unusable</em>, means the standby's addresses are wrong; a third, <em>The box addresses are missing</em>, names the ones absent. Each box keeps its addresses in its own <code>config/local/standby.toml</code>, which is not in the repository.</td>
+</tr>
+<tr>
+<td><strong>The intraday copy is behind</strong> / <strong>has caught up</strong></td>
+<td>Only while the intraday copy is <strong>on</strong>, during collection hours. The first push names what is behind: this server's copy, the standby's (<em>refused</em>, <em>has not pulled since</em>, <em>did not answer</em> twice running) or the Drive copy. Until it catches up, a failover would use an older copy.</td>
+</tr>
+<tr>
+<td><strong>Prod has not answered</strong> / <strong>Prod answers again</strong></td>
+<td>Sent by the standby when it has not reached the main box for 10 minutes during collection hours. It starts nothing.</td>
+</tr>
+<tr>
+<td><strong>The standby is holding too many intraday sets</strong></td>
+<td>Sent by the standby: its nightly sync has been failing for several days.</td>
 </tr>
 <tr>
 <td><strong>This box is still marked as taking over</strong></td>

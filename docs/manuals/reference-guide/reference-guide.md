@@ -5648,6 +5648,12 @@ contracts the two feeds' chains share. *Fallbacks* and *Schwab bad Greeks* appea
 when a feed flapped. Open it when a chain looks wrong or Schwab has
 had a bad day; it is read-only.
 
+**Intraday copy** is one line under the cards, for the copy of the day's data kept on
+the standby server. *off* is how it ships. *measuring* means it is made and checked but a
+failover would not use it; *on* means a failover starts from it. It gives the time of
+this server's last copy, how far the standby has it and the last Drive upload, with the
+problem underneath when one is behind. Look at it before a planned failover.
+
 **Component cards** — one per process:
 
 | Component | Tier | Port |
