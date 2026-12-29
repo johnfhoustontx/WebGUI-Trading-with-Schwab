@@ -71,6 +71,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 from repo_paths import BACKUP_TOML, ENV_NAME, MEMURAI_PORT, REDIS_DB, REPO_ROOT  # noqa: E402
 from shared import standby_config  # noqa: E402
 from shared.config_toml import toml_loader  # noqa: E402
+from tools.restore_backup import TEMP as RESTORE_TEMP  # noqa: E402
 
 # config/backup.toml: the offsite archive's zstd level and threads. Read on each
 # run, so a change applies to the next night with no restart.
@@ -256,13 +257,15 @@ def _nonempty(path):
 
 
 def db_paths(root):
-    """Every non-empty SQLite store in the checkout, but those in ``DB_EXCLUDE``."""
+    """Every non-empty SQLite store in the checkout, but those in ``DB_EXCLUDE``
+    and a restore's leftover temp copy, which may be half a store."""
     def _excluded(p):
         rel = p.relative_to(root).as_posix()
         return any(rel == x or rel.startswith(x + "/") for x in DB_EXCLUDE)
 
     return sorted(p for p in root.rglob("*.db")
-                  if ".git" not in p.parts and _nonempty(p) and not _excluded(p))
+                  if ".git" not in p.parts and not p.name.endswith(RESTORE_TEMP)
+                  and _nonempty(p) and not _excluded(p))
 
 
 # Stores that, once unchanged, are HARD-LINKED from the last clean generation

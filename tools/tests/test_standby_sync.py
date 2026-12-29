@@ -397,7 +397,8 @@ def test_rsync_fetch_leaves_sqlite_sidecars_on_the_peer(tmp_path):
     r._target = "up"
     r.fetch(GEN, tmp_path / "d", None)
     assert "--exclude=*-wal" in fake.argv and "--exclude=*-shm" in fake.argv
-    assert "--exclude=*-journal" in fake.argv
+    # An rsync pattern matches folders too, and a blog entry's folder is its slug.
+    assert not any("journal" in a for a in fake.argv)
     assert not ss.allowed_path(pathlib.PurePosixPath("options-scanner/gex_history.db-wal"))
     assert not ss.allowed_path(pathlib.PurePosixPath("options-scanner/gex_history.db-shm"))
 

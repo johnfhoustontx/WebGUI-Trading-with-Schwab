@@ -942,3 +942,12 @@ def test_a_store_that_vanishes_while_listed_is_skipped(tmp_path, monkeypatch):
 
     monkeypatch.setattr(pathlib.Path, "is_file", is_file)
     assert [p.name for p in bl.db_paths(tmp_path)] == ["kept.db"]
+
+
+def test_a_restores_leftover_temp_copy_is_not_backed_up(tmp_path):
+    """A killed restore leaves it beside the store; half a database would fail
+    the night."""
+    from tools import restore_backup as rb
+    for name in ("a.db", "a.db" + rb.TEMP):
+        (tmp_path / name).write_bytes(b"x")
+    assert [p.name for p in bl.db_paths(tmp_path)] == ["a.db"]

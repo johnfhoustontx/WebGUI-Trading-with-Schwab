@@ -56,9 +56,12 @@ NO_SPECIALS = ("--no-devices", "--no-specials")
 SKIP_RESTORE = ("config/local/standby.toml",)
 # SQLite's own working files, never part of a store's copy. A generation made
 # before 2026-11-29 holds a pair beside every store (the backup's integrity
-# check created them); they are left on the peer. One that arrives some other
-# way is not restored: ``restore_backup`` leaves it out and counts it.
-SIDECAR_EXCLUDES = ("--exclude=*-wal", "--exclude=*-shm", "--exclude=*-journal")
+# check created them); they are left on the peer. No ``*-journal`` pattern: rsync
+# matches folders too, and a blog entry's folder is its slug
+# ("weekly-trading-journal"). A ``-journal`` file that arrives is pulled; the
+# restore leaves it out and counts it when it sits beside a store, and restores it
+# as an ordinary file when it does not.
+SIDECAR_EXCLUDES = ("--exclude=*-wal", "--exclude=*-shm")
 
 
 class SyncError(Exception):

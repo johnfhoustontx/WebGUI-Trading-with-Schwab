@@ -171,3 +171,32 @@ def test_a_failed_state_write_keeps_the_old_one_and_leaves_nothing(tmp_path,
 def test_a_journal_is_refused(rel):
     """Beside a restored store it is hot: SQLite would roll the store back."""
     assert not iset.allowed_set_path(pathlib.PurePosixPath(rel))
+
+
+# A side-file rule is about a FILE's name. A blog entry's folder is its slug, and
+# "weekly-trading-journal" is one.
+JOURNAL = "services/blog_svc/data/entries/weekly-trading-journal/page.html"
+
+
+def test_a_folder_named_like_a_journal_survives_every_filter(tmp_path):
+    from tools import intraday_pull as ip
+    from tools import restore_backup as rb
+    checkout, held = tmp_path / "checkout", tmp_path / "set"
+    for path in (checkout / JOURNAL, held / iset.FILES_DIR / JOURNAL):
+        path.parent.mkdir(parents=True)
+        path.write_text("an entry", encoding="utf-8")
+    assert checkout / JOURNAL in bl.swept_files(checkout)
+    assert checkout / JOURNAL in iset.plain_files(checkout)
+    assert iset.allowed_set_path(pathlib.PurePosixPath(iset.FILES_DIR) / JOURNAL)
+    ip._check_paths(held)                     # raises Refused on a path it drops
+    assert pathlib.Path(JOURNAL) in rb.files_in(checkout)
+
+
+def test_a_restores_leftover_temp_copy_is_not_a_store(tmp_path):
+    from tools import restore_backup as rb
+    for name in ("a.db", "a.db" + rb.TEMP):
+        path = tmp_path / "webgui" / "data" / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"half a store")
+    assert [p.name for p in bl.db_paths(tmp_path)] == ["a.db"]
+    assert [p.name for p in iset.small_stores(tmp_path)] == ["a.db"]
