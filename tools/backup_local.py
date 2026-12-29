@@ -761,9 +761,14 @@ def main(argv=None):
     for src in swept_files(REPO_ROOT):
         dst = out / src.relative_to(REPO_ROOT)
         dst.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(src, dst)
+        try:
+            shutil.copy2(src, dst)
+        except FileNotFoundError:
+            if src.exists():
+                raise
+            continue          # removed by its service since it was listed
         swept += 1
-        swept_bytes += src.stat().st_size
+        swept_bytes += dst.stat().st_size
     print(f"  ok  swept {swept} files from the data trees "
           f"({swept_bytes / 1e6:.1f} MB)")
 

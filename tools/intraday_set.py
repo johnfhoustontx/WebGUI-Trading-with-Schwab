@@ -68,6 +68,30 @@ def changed_since(src: pathlib.Path, base_copy: pathlib.Path) -> bool:
 
 # --- the allow-list ------------------------------------------------------------
 
+def _allowed_neighbour_path(inner: pathlib.PurePosixPath) -> bool:
+    """``<name>/...`` under ``neighbours/``, held to what ``backup_neighbour``
+    writes. The apply copies this over the home folder, and the nightly path's
+    checks run at restore time, not at fetch, so they are made here: a
+    configured name, and under ``files/`` only that neighbour's listed files."""
+    if len(inner.parts) < 2:
+        return False
+    name, kind, rest = inner.parts[0], inner.parts[1], inner.parts[2:]
+    spec = next((s for s in standby_config.neighbours() if s["name"] == name), None)
+    if spec is None:
+        return False
+    if kind in ("venv-freeze.txt", standby_sync.PY_VERSION):
+        return not rest
+    if not rest:
+        return False
+    if kind == "dir":
+        return ".venv" not in rest and ".git" not in rest
+    if kind == "units":
+        return True
+    if kind == "files":
+        return "/".join(rest) in spec.get("files", [])
+    return False
+
+
 def allowed_set_path(rel: pathlib.PurePosixPath) -> bool:
     """True for a path an intraday set may hold, relative to the set's folder."""
     rel = pathlib.PurePosixPath(rel)
@@ -83,10 +107,7 @@ def allowed_set_path(rel: pathlib.PurePosixPath) -> bool:
     if top == GEX_DIR:
         return len(inner.parts) == 1 and PIECE_RE.fullmatch(inner.name) is not None
     if top == NEIGHBOURS_DIR:
-        # The nightly fetch runs no path list over neighbours/; its restore takes
-        # only the configured names, so a set may hold those and no other.
-        names = {spec["name"] for spec in standby_config.neighbours()}
-        return len(inner.parts) > 1 and inner.parts[0] in names
+        return _allowed_neighbour_path(inner)
     return False
 
 
@@ -105,7 +126,9 @@ def write_state(folder: pathlib.Path, state: dict) -> None:
     """Replace ``STATE.json`` whole: a reader sees the old one or the new one."""
     folder = pathlib.Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=folder, prefix=STATE + ".")
+    # *.partial: the pull leaves those out, so a killed writer's leftover does
+    # not get the whole set refused.
+    fd, tmp = tempfile.mkstemp(dir=folder, prefix=STATE + ".", suffix=PARTIAL)
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
             json.dump(state, fh, indent=2)

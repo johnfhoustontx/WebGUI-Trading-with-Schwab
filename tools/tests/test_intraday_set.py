@@ -42,7 +42,10 @@ def checkout(tmp_path):
 @pytest.fixture(autouse=True)
 def _one_neighbour(monkeypatch):
     monkeypatch.setattr(iset.standby_config, "neighbours",
-                        lambda: [{"name": "cos-hub", "dir": "cos-hub"}])
+                        lambda: [
+                            {"name": "cos-hub", "dir": "cos-hub", "files": []},
+                            {"name": "reports", "dir": "reports",
+                             "files": [".config/neuralstrike/claude.env"]}])
 
 
 def _rels(root, paths):
@@ -101,6 +104,20 @@ def test_changed_since(tmp_path):
     ("neighbours/cos-hub/dir/store.db", True),
     ("neighbours/cos-hub/units/cos-hub.service", True),
     ("neighbours/cos-hub/venv-freeze.txt", True),
+    ("neighbours/cos-hub/python-version", True),
+    ("neighbours/reports/files/.config/neuralstrike/claude.env", True),
+    ("neighbours/cos-hub/files/.config/neuralstrike/claude.env", False),
+    ("neighbours/reports/files/.ssh/authorized_keys", False),
+    ("neighbours/reports/files/.bashrc", False), ("neighbours/reports/files", False),
+    ("neighbours/cos-hub/dir/.venv/bin/python", False),
+    ("neighbours/cos-hub/dir/a/.venv/x", False),
+    ("neighbours/cos-hub/dir/.git/hooks/post-checkout", False),
+    ("neighbours/cos-hub/dir", False), ("neighbours/cos-hub/units", False),
+    ("neighbours/cos-hub/.bashrc", False), ("neighbours/cos-hub/other/x", False),
+    ("neighbours/cos-hub/venv-freeze.txt/x", False),
+    ("files/webgui/data/.venv/x", False), ("db/options-scanner/.git/x.db", False),
+    ("files/webgui/data/voice/x.mp3", False),
+    ("db/services/feed_svc/data/raw/x.db", False),
     ("neighbours/cos-hub/dir/store.db-wal", False),
     ("neighbours/stranger/dir/a", False), ("neighbours/units/a", False),
     ("neighbours/cos-hub", False), ("neighbours/cos-hub/../x", False),
@@ -124,8 +141,22 @@ def test_state_round_trips_and_an_unreadable_one_is_none(tmp_path):
     assert iset.read_state(folder) is None
 
 
-def test_a_failed_state_write_keeps_the_old_one_and_leaves_nothing(tmp_path):
+def test_a_failed_state_write_keeps_the_old_one_and_leaves_nothing(tmp_path,
+                                                                  monkeypatch):
     iset.write_state(tmp_path, {"mode": "on"})
+    # A killed writer leaves its temp file behind: it must be a *.partial, which
+    # the standby's pull excludes instead of refusing the whole set.
+    seen = []
+
+    def replace(src, dst):
+        seen.append(pathlib.Path(src).name)
+        raise OSError("killed")
+
+    with monkeypatch.context() as m:
+        m.setattr(iset.os, "replace", replace)
+        with pytest.raises(OSError):
+            iset.write_state(tmp_path, {"mode": "shadow"})
+    assert seen[0].startswith(iset.STATE + ".") and seen[0].endswith(iset.PARTIAL)
     with pytest.raises(TypeError):
         iset.write_state(tmp_path, {"bad": object()})
     assert iset.read_state(tmp_path) == {"mode": "on"}

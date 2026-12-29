@@ -126,6 +126,27 @@ def test_swept_files_takes_the_root_it_is_given(tmp_path):
         "config/local/a.toml", "webgui/data/settings.json"}
 
 
+def test_a_swept_file_gone_by_copy_time_does_not_stop_the_run(tmp_path, monkeypatch):
+    """The trees belong to running services that write temp-then-rename files,
+    and the sweep lists everything before it copies anything."""
+    monkeypatch.setattr(bl, "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(bl, "DATA_TREES", ("webgui/data",))
+    monkeypatch.setattr(bl, "EXTRA_FILES", ())
+    monkeypatch.setattr(bl, "backup_redis", lambda dst: (True, "stubbed"))
+    kept = tmp_path / "webgui" / "data" / "settings.json"
+    kept.parent.mkdir(parents=True)
+    kept.write_text("{}", encoding="utf-8")
+    gone = kept.with_name("a.tmp")          # listed, then removed
+    monkeypatch.setattr(bl, "swept_files", lambda root: [gone, kept])
+
+    dest = tmp_path / "out"
+    assert bl.main(["--dest", str(dest), "--no-offsite"]) == 0
+    gen = next(dest.iterdir())
+    assert (gen / "webgui/data/settings.json").is_file()
+    assert not (gen / "webgui/data/a.tmp").exists()
+    assert (gen / bl.OK_MARKER).is_file()
+
+
 def test_databases_are_not_swept_as_plain_files(tmp_path, monkeypatch):
     """*.db goes through the ONLINE BACKUP API. Sweeping one as a plain file
     would copy it mid-write -- a torn database that passes a size check and
