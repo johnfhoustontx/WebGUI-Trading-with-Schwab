@@ -62,11 +62,16 @@ class Env(dict):
     """The keywords of ``apply``, plus what the tests read beside them."""
 
 
+def lock_wait(monkeypatch, seconds):
+    monkeypatch.setattr(standby_config, "load",
+                        lambda: {"intraday": {"apply_lock_wait_s": seconds}})
+
+
 @pytest.fixture
 def env(prod_env, tmp_path, monkeypatch):
     monkeypatch.setattr(standby_config, "neighbours", lambda: [dict(SPEC)])
-    monkeypatch.setattr(ia, "LOCK_PAUSE_S", 0)
-    monkeypatch.setattr(ia, "LOCK_TRIES", 3)
+    monkeypatch.setattr(ia, "LOCK_PAUSE_S", 0.01)
+    lock_wait(monkeypatch, 1)
     prod_env["settings"]["mode"] = "on"
     home, repo = tmp_path / "standby_home", tmp_path / "standby_repo"
     generations = home / "standby" / "generations"
@@ -249,6 +254,24 @@ def test_a_held_lock_applies_nothing_and_says_so(env):
     assert tree(env["repo"]) == before and "lock" in reason(env)
 
 
+@pytest.mark.parametrize("seconds, pauses", [(0, 0), (6, 3)])
+def test_the_wait_for_the_lock_is_the_setting(env, monkeypatch, seconds, pauses):
+    publish(env)
+    lock_wait(monkeypatch, seconds)
+    monkeypatch.setattr(ia, "LOCK_PAUSE_S", 2)
+    clock, slept = [100.0], []
+
+    def sleep(s):
+        slept.append(s)
+        clock[0] += s
+
+    monkeypatch.setattr(ia.time, "sleep", sleep)
+    monkeypatch.setattr(ia.time, "monotonic", lambda: clock[0])
+    with file_lock.locked(env["sets_root"].parent / ia.ip.LOCK):
+        assert ia.apply(**env)["applied"] == []
+    assert len(slept) == pauses
+
+
 def test_the_lock_is_tried_again(env, monkeypatch):
     publish(env)
     held = file_lock.locked(env["sets_root"].parent / ia.ip.LOCK)
@@ -395,6 +418,24 @@ def test_a_failed_install_puts_the_code_back(env):
     assert "pip" in env.git.calls and env.git.head == SHA
 
 
+@pytest.mark.parametrize("broken", ["exit code", "exception"])
+def test_a_failed_move_from_an_unknown_commit_says_so(env, broken):
+    publish(env)
+    env.git.fail |= {"rev-parse", "diff", "pip"}
+    if broken == "exception":
+        real = env.git
+
+        def git(argv, **kwargs):
+            if "rev-parse" in argv:
+                raise OSError("no git")
+            return real(argv, **kwargs)
+
+        env["run"] = git
+    code = ia.apply(**env)["code"]
+    assert code.startswith("move failed")
+    assert "could NOT be put back" in code and "newer than the stores" in code
+
+
 def test_a_set_without_a_commit_applies_nothing(env):
     (publish(env) / "GIT_HEAD").unlink()
     r = ia.apply(**env)
@@ -455,6 +496,25 @@ def test_a_merge_that_raises_does_not_stop_the_apply(env, error):
     env["init_schema"] = init_schema
     r = ia.apply(**env)
     assert str(error) in why(r, GEX) and r["applied"] == [GEN]
+
+
+def test_an_unreadable_gamma_folder_does_not_stop_the_other_sets(env, monkeypatch):
+    first = publish(env)
+    second = env["sets_root"] / GEN2
+    shutil.copytree(first, second)
+    edit_state(second, base=GEN2)
+    real = pathlib.Path.iterdir
+
+    def iterdir(path):
+        if path == first / "gex":
+            raise PermissionError("denied")
+        return real(path)
+
+    monkeypatch.setattr(pathlib.Path, "iterdir", iterdir)
+    r = ia.apply(**env)
+    assert r["applied"] == [GEN, GEN2] and "denied" in why(r, f"{GEN} gamma")
+    assert len(dump(env["repo"] / GEX)) == 3       # the second set's rows
+    assert not (aside(env) / GEN / "NOT_APPLIED.txt").exists()
 
 
 def test_a_gamma_export_prod_skipped_is_reported(env):
@@ -531,6 +591,31 @@ def test_standby_toml_override_is_never_overwritten(env):
     delete_lines(folder, "config/local/standby.toml")
     r = ia.apply(**env)
     assert read(mine) == "mine" and r["fell_back"] == []
+
+
+@pytest.mark.parametrize("line", [
+    "config/local//standby.toml", "config/./local/standby.toml", "./config/local/standby.toml",
+    "config/local/standby.toml/", "config/local/../local/standby.toml",
+    "config\\local\\standby.toml"])
+def test_no_other_spelling_reaches_the_standby_toml(env, line):
+    mine = tc.put(env["repo"], "config/local/standby.toml", "mine")
+    folder = publish(env)
+    tc.put(folder, "files/" + line.replace("\\", "/").rstrip("/"), "prod's")
+    delete_lines(folder, line)
+    r = ia.apply(**env)
+    assert read(mine) == "mine"
+    assert "refused" in why(r, line)
+
+
+@pytest.mark.parametrize("line", [
+    "neighbours/cos-hub/dir//notes.txt", "neighbours/./cos-hub/dir/notes.txt",
+    "neighbours//cos-hub/dir/notes.txt", ".", "webgui/data/./old.json"])
+def test_a_line_prod_would_not_write_deletes_nothing(env, line):
+    delete_lines(publish(env), line)
+    r = ia.apply(**env)
+    assert (env["home"] / "cos-hub/notes.txt").exists()
+    assert (env["repo"] / "webgui/data/old.json").exists()
+    assert "not deleted" in why(r, line)
 
 
 def test_neighbours_are_placed_where_the_nightly_puts_them(env):
@@ -646,6 +731,13 @@ def test_the_rehearsal_reports_a_bad_piece_and_cleans_up(env):
     corrupt(publish(env) / "gex/live.db")
     assert "live.db" in why(rehearse(env), GEX)
     assert not list((env["home"] / "standby").glob("intraday.drill-*"))
+
+
+def test_a_rehearsal_without_a_deletion_list_goes_on(env):
+    (publish(env) / "DELETED.txt").unlink()
+    r = rehearse(env)
+    assert r["applied"] == [GEN] and "unreadable" in why(r, "DELETED.txt")
+    assert len(r["fell_back"]) == 1
 
 
 def test_a_rehearsal_that_cannot_copy_says_so(env, monkeypatch):

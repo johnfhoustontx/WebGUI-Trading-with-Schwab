@@ -1038,6 +1038,19 @@ def test_a_pull_that_will_not_stop_does_not_stop_the_takeover(tmp_path):
     assert any("could not stop standby-intraday.service" in x for x in lines)
 
 
+def test_a_report_that_fails_does_not_stop_the_takeover(tmp_path, monkeypatch):
+    _home, repo, _folder = _held_set(tmp_path)
+
+    def report(*args):
+        raise ValueError("bad time")
+
+    monkeypatch.setattr(sf.intraday_apply, "report", report)
+    rc, _run, lines, *_ = _go(tmp_path, run=AtHead(fail=_curl_down))
+    assert rc == 0 and _value(repo / SIGNALS) == "today"
+    (line,) = [x for x in lines if "bad time" in x]
+    assert line.startswith("  !!") and SET_BASE in line and PAPER in line
+
+
 def test_takeover_that_moved_the_code_names_the_unit_step(tmp_path):
     _held_set(tmp_path)
     rc, _run, lines, *_ = _go(tmp_path)            # this checkout is at no known commit

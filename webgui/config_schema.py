@@ -4501,6 +4501,10 @@ _STANDBY = ConfigFile(
                   "The standby refuses a copy dated further ahead of its own "
                   "clock than this." + _ON_BOX, kind="int", unit="minutes",
                   min=1, max=120, step=1),
+            Field("intraday.apply_lock_wait_s", "Takeover waits for a pull",
+                  "How long a takeover waits for a running pull to finish. After "
+                  "that it starts from the nightly copy alone. 0 tries once."
+                  + _ON_BOX, kind="int", unit="seconds", min=0, max=1800, step=1),
             Field("intraday.offsite_every_min", "Drive copy every",
                   "How often prod uploads the copy to Drive. 0 means no Drive "
                   "copy.", kind="int", unit="minutes", min=0, max=1440, step=1),

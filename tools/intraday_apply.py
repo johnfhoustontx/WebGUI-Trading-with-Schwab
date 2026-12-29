@@ -43,10 +43,7 @@ from tools import intraday_set as iset  # noqa: E402
 from tools import restore_backup as rb  # noqa: E402
 from tools import standby_sync as ss  # noqa: E402
 
-# A pull asking a dead prod waits up to 90 s for each of its two addresses, and a
-# dead prod is when a takeover runs. Giving up sooner would lose the day.
-LOCK_TRIES = 120
-LOCK_PAUSE_S = 2
+LOCK_PAUSE_S = 2                 # between two tries; [intraday] apply_lock_wait_s in all
 APPLIED = "intraday.applied-"    # + the date: where a takeover moves the sets
 NOT_APPLIED = "NOT_APPLIED.txt"  # in a set moved aside unapplied: why
 TEMP = ".intraday"               # a file being placed, beside its name
@@ -97,8 +94,18 @@ def _checkout_generation(generations: pathlib.Path) -> str | None:
 
 # --- one file --------------------------------------------------------------------
 
+def _canonical(line: str) -> bool:
+    """True when ``line`` is spelled as prod writes a path. Any other spelling of
+    a protected file would get past a comparison with its name."""
+    rel = pathlib.PurePosixPath(line)
+    return bool(rel.parts) and str(rel) == line and ".." not in rel.parts and (
+        "\\" not in line)
+
+
 def _target(root: pathlib.Path, inner: pathlib.PurePosixPath) -> pathlib.Path:
     """``root/inner``, or ``NotApplied`` when that could be outside ``root``."""
+    # ``root`` itself may be a symlink (a neighbour's folder kept elsewhere): it is
+    # followed, as ``standby_sync.restore_neighbours`` does.
     if (not inner.parts or inner.is_absolute() or ".." in inner.parts
             or "\\" in str(inner)):
         raise NotApplied("refused: the path leaves its folder")
@@ -181,8 +188,9 @@ def _neighbour_target(rel: pathlib.PurePosixPath, home: pathlib.Path,
 class _Apply:
     """The apply of one set, adding what went wrong to ``fell_back``."""
 
-    def __init__(self, folder, state, repo, home, specs, fell_back, out):
-        self.folder, self.state = folder, state
+    def __init__(self, folder, state, repo, home, specs, init_schema, fell_back, out):
+        self.folder, self.state, self.init_schema = folder, state, init_schema
+        self.merged = False              # gamma rows went in
         self.repo, self.home, self.specs = repo, home, specs
         self.fell_back, self.out = fell_back, out
 
@@ -246,9 +254,11 @@ class _Apply:
             return
         for line in filter(None, lines):
             rel = pathlib.PurePosixPath(line)
-            if line in ss.SKIP_RESTORE:
-                continue
             try:
+                if not _canonical(line):
+                    raise NotApplied("refused: not a path as prod writes it")
+                if str(rel) in ss.SKIP_RESTORE:
+                    continue
                 if rel.parts[:1] == (iset.NEIGHBOURS_DIR,):
                     path = _neighbour_target(rel, self.home, self.repo, self.specs)
                 elif ss.allowed_path(rel) and rel.suffix != ".db":
@@ -270,8 +280,8 @@ class _Apply:
             except (NotApplied, OSError) as exc:
                 self.note(str(rel), exc)
 
-    def gamma(self, init_schema) -> bool:
-        """Merge the gamma pieces; True when rows went in."""
+    def gamma(self) -> None:
+        """Merge the gamma pieces."""
         store, gex_dir = self.repo / iset.GEX_STORE, self.folder / iset.GEX_DIR
         block = self.state.get("gex")
         block = block if isinstance(block, dict) else {}
@@ -280,13 +290,13 @@ class _Apply:
         named = block.get("pieces") or {}
         if not isinstance(named, (dict, list)) or not all(isinstance(n, str) for n in named):
             self.note(iset.GEX_STORE, f"{iset.STATE}'s piece list is unusable")
-            return False
+            return
         held = {p.name: p for p in gex_dir.iterdir()} if gex_dir.is_dir() else {}
         pieces = {n for n in held if iset.PIECE_RE.fullmatch(n)}
         for name in sorted(set(held) - pieces):
             self.note(f"{iset.GEX_DIR}/{name}", "ignored: not a gamma piece")
         if not pieces and not named:
-            return False
+            return
         try:
             missing = sorted(set(named) - pieces)
             if missing:
@@ -296,14 +306,12 @@ class _Apply:
                 raise NotApplied(f"not a regular file: {', '.join(odd) or iset.GEX_DIR}")
             if not store.is_file():
                 raise NotApplied("no restored store to merge into")
-            intraday_gex.merge(gex_dir, store, init_schema=init_schema)
+            intraday_gex.merge(gex_dir, store, init_schema=self.init_schema)
+            self.merged = True
         except (NotApplied, intraday_gex.MergeError) as exc:
             self.note(iset.GEX_STORE, exc)
-            return False
         except Exception as exc:  # noqa: BLE001 - locked, disk full, a bad import
             self.note(iset.GEX_STORE, f"not merged: {type(exc).__name__}: {exc}")
-            return False
-        return True
 
 
 # --- the code --------------------------------------------------------------------
@@ -316,6 +324,7 @@ def _head(repo: pathlib.Path, run) -> str:
 def _move_code(commit: str, repo: pathlib.Path, run, out) -> str:
     """Move the checkout to ``commit``. A move that fails part-way goes back:
     the nightly stores stay, so the nightly code must."""
+    before = ""
     try:
         before = _head(repo, run)
         if commit and commit == before:
@@ -327,7 +336,10 @@ def _move_code(commit: str, repo: pathlib.Path, run, out) -> str:
     except Exception as exc:  # noqa: BLE001 - said by the caller, nothing is applied
         why = str(exc) or type(exc).__name__
     try:
-        if before and _head(repo, run) != before:
+        if not before:
+            why += ("; the commit it started from is unknown, so the checkout could NOT be "
+                    "put back: the code may now be newer than the stores")
+        elif _head(repo, run) != before:
             p = ss._git(run, repo, "checkout", "--detach", before)
             why += (f"; the code is back at {before[:12]}, the venv may hold newer packages"
                     if p.returncode == 0 else
@@ -400,14 +412,14 @@ def _apply_all(result, repo, sets_root, generations, home, specs, init_schema,
     fell_back, merged = result["fell_back"], False
     for folder in sets:
         state = iset.read_state(folder) or {}
-        one = _Apply(folder, state, repo, home, specs, fell_back, out)
-        for step in (one.stores, one.plain, one.deletions, one.neighbours):
+        one = _Apply(folder, state, repo, home, specs, init_schema, fell_back, out)
+        for step in (one.stores, one.plain, one.deletions, one.neighbours, one.gamma):
             try:
                 step()
             except Exception as exc:  # noqa: BLE001 - the next step still runs
                 one.note(f"{folder.name} {step.__name__}",
                          f"stopped part-way: {type(exc).__name__}: {exc}")
-        merged |= one.gamma(init_schema)
+        merged |= one.merged
         result["applied"].append(folder.name)
         result["current_to"] = state.get("run_at")
     if merged:
@@ -423,13 +435,18 @@ def _apply_all(result, repo, sets_root, generations, home, specs, init_schema,
 @contextlib.contextmanager
 def _sets_held(sets_root: pathlib.Path, out):
     """Yield True while holding the pull's lock, or False when it stayed taken."""
-    for attempt in range(LOCK_TRIES):
+    deadline = time.monotonic() + standby_config.intraday_settings()["apply_lock_wait_s"]
+    waiting = False
+    while True:
         with file_lock.locked(sets_root.parent / ip.LOCK) as held:
             if held:
                 yield True
                 return
-        if not attempt:
+        if time.monotonic() >= deadline:
+            break
+        if not waiting:
             out("  intraday copy: waiting for a running pull to finish")
+        waiting = True
         time.sleep(LOCK_PAUSE_S)
     yield False
 
@@ -515,7 +532,11 @@ def _touched(folder: pathlib.Path) -> set[str]:
     rels = {path.relative_to(folder / top).as_posix()
             for top in (iset.DB_DIR, iset.FILES_DIR)
             for path in (folder / top).rglob("*") if path.is_file()}
-    rels |= set((folder / iset.DELETED).read_text(encoding="utf-8").splitlines())
+    try:
+        lines = (folder / iset.DELETED).read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeError):      # the apply itself names it
+        lines = []
+    rels.update(filter(_canonical, lines))
     if (folder / iset.GEX_DIR).is_dir():
         rels.add(iset.GEX_STORE)
     return {r for r in rels if ss.allowed_path(pathlib.PurePosixPath(r))}

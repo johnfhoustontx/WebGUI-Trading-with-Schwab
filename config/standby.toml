@@ -28,8 +28,9 @@ status_max_age_h = 26        # alert when the standby's status.json was last wri
 
 # The intraday copy (docs/plans/2026-12-29-intraday-copy-design.md): what changes
 # during a day, copied to the standby on top of the last nightly copy.
-# pull_interval_min, keep_sets, peer_silent_min and proof_tolerance_rows are read
-# on the standby; set those there. The rest are read on prod.
+# pull_interval_min, keep_sets, peer_silent_min, clock_skew_min, apply_lock_wait_s
+# and proof_tolerance_rows are read on the standby; set those there. The rest are
+# read on prod.
 [intraday]
 mode = "off"                 # off | measure (build and check, a takeover ignores it) | on
 interval_min = 5             # prod: how often the set is refreshed
@@ -46,6 +47,7 @@ min_free_gb = 10             # prod: below this free space a run writes nothing 
 stale_min = 20               # prod alerts when the standby's copy is older than this
 peer_silent_min = 10         # standby alerts when prod has not answered for this long
 clock_skew_min = 10          # standby refuses a set dated further ahead than this
+apply_lock_wait_s = 240      # a takeover waits this long for a running pull before it applies nothing; 0 = one try
 offsite_every_min = 60       # how often the set goes to Drive; 0 = no Drive copy
 offsite_max_mb = 1500        # a packed set larger than this is not uploaded, and alerts
 proof_tolerance_rows = 0     # rows the nightly check may differ by before it alerts

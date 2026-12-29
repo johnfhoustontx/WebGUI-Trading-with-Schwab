@@ -264,13 +264,23 @@ def _init_gamma_schema(conn) -> None:
     gex_history_db.init_schema(conn)
 
 
+def _report_intraday(result, now, out) -> None:
+    """Print what the apply did. A printout that fails must not end a takeover."""
+    try:
+        intraday_apply.report(result, now, out)
+    except Exception as exc:  # noqa: BLE001 - said here, the caller goes on
+        out(f"  !! the intraday copy's report failed ({type(exc).__name__}: {exc}); "
+            f"applied: {result.get('applied')}, not applied: {result.get('skipped')}, "
+            f"problems: {result.get('fell_back')}")
+
+
 def _apply_intraday(home, repo, settings, specs, now, run, out) -> None:
     """Put the intraday copy on top of the nightly restore. Whatever it finds,
     the takeover goes on: old data beats none."""
     result = intraday_apply.apply(
         repo, home / "standby" / intraday_set.DIR, generations=settings["generations"],
         home=home, init_schema=_init_gamma_schema, now=now, specs=specs, run=run, out=out)
-    intraday_apply.report(result, now, out)
+    _report_intraday(result, now, out)
     if result["code"].startswith("moved to"):
         out("  !! the code moved during this takeover, so the units below are the older "
             "code's. Once the stack answers, run "
@@ -615,7 +625,7 @@ def drill(identity, *, home=None, repo=None, run=subprocess.run, wait=None,
         out("REFUSED: trading-prod.target is installed here; this box has been promoted.")
         return 1
     settings, now = settings or standby_config.sync_settings(), now or dt.datetime.now()
-    intraday_apply.report(intraday_apply.rehearse(
+    _report_intraday(intraday_apply.rehearse(
         repo, home / "standby" / intraday_set.DIR, generations=settings["generations"],
         init_schema=_init_gamma_schema, now=now, specs=specs, run=run, out=out), now, out)
     env_path = repo / "config" / "env.local.toml"

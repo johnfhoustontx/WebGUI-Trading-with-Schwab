@@ -57,6 +57,7 @@ DEFAULTS = {
         "stale_min": 20,
         "peer_silent_min": 10,
         "clock_skew_min": 10,
+        "apply_lock_wait_s": 240,
         "offsite_every_min": 60,
         "offsite_max_mb": 1500,
         "proof_tolerance_rows": 0,
@@ -182,6 +183,7 @@ INTRADAY_BOUNDS = {
     "stale_min": (5, 720),
     "peer_silent_min": (2, 720),
     "clock_skew_min": (1, 120),
+    "apply_lock_wait_s": (0, 1800),      # 0: one try
     "offsite_every_min": (0, 1440),      # 0: no Drive copy
     "offsite_max_mb": (50, 20000),
     "proof_tolerance_rows": (0, 1000000),
