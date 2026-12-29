@@ -4386,6 +4386,9 @@ _BACKUP = ConfigFile(
 _ON_BOX = (" Acts on the server where it is set; prod's override is never copied "
            "to the standby.")
 
+# The intraday copy's cadences and time limits are written into systemd units.
+_UNITS = " Takes effect when that server's units are installed again."
+
 _STANDBY = ConfigFile(
     name="standby.toml", title="Warm standby", icon="content_copy",
     summary="The nightly copy of the stack to the second server, and the two "
@@ -4459,15 +4462,32 @@ _STANDBY = ConfigFile(
                   "it. Set it on prod; the standby reads it from the copy.",
                   kind="choice", choices=("off", "measure", "on")),
             Field("intraday.interval_min", "Refresh every",
-                  "How often prod refreshes the copy.", kind="int",
+                  "How often prod refreshes the copy." + _UNITS, kind="int",
                   unit="minutes", min=1, max=60, step=1),
             Field("intraday.pull_interval_min", "Pull every",
-                  "How often the standby fetches the copy." + _ON_BOX, kind="int",
+                  "How often the standby fetches the copy." + _ON_BOX + _UNITS,
+                  kind="int",
                   unit="minutes", min=1, max=30, step=1),
             Field("intraday.watch_every_min", "Check every",
                   "How often prod checks that the copy is up to date. The Status "
-                  "page calls a reading older than two of these stopped.",
+                  "page calls a reading older than two of these stopped."
+                  + _UNITS,
                   kind="int", unit="minutes", min=1, max=60, step=1),
+            Field("intraday.copy_start_sec", "Refresh starts at second",
+                  "The second of the minute a refresh starts, so that the "
+                  "minute's gamma rows are already written." + _UNITS,
+                  kind="int", unit="seconds", min=0, max=59, step=1),
+            Field("intraday.copy_timeout_s", "Time limit for a refresh",
+                  "A refresh running longer is stopped and prod sends an alert."
+                  + _UNITS, kind="int", unit="seconds", min=60, max=3000, step=1),
+            Field("intraday.pull_timeout_s", "Time limit for a pull",
+                  "A pull running longer is stopped. The next one carries on "
+                  "from what it fetched." + _ON_BOX + _UNITS, kind="int",
+                  unit="seconds", min=300, max=7200, step=1),
+            Field("intraday.offsite_timeout_s", "Time limit for a Drive copy",
+                  "A Drive copy running longer is stopped and prod sends an "
+                  "alert." + _UNITS, kind="int", unit="seconds", min=300,
+                  max=3300, step=1),
             Field("intraday.large_store_mb", "Large store above",
                   "A store above this size is copied less often.", kind="int",
                   unit="MB", min=1, max=100000, step=1),
@@ -4511,7 +4531,8 @@ _STANDBY = ConfigFile(
                   + _ON_BOX, kind="int", unit="seconds", min=0, max=1800, step=1),
             Field("intraday.offsite_every_min", "Drive copy every",
                   "How often prod uploads the copy to Drive. 0 means no Drive "
-                  "copy.", kind="int", unit="minutes", min=0, max=1440, step=1),
+                  "copy." + _UNITS, kind="int", unit="minutes", min=0,
+                  max=1440, step=1),
             Field("intraday.offsite_max_mb", "Largest Drive copy",
                   "A larger packed copy is not uploaded, and prod sends an alert.",
                   kind="int", unit="MB", min=50, max=20000, step=1),

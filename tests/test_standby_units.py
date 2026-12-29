@@ -64,6 +64,7 @@ def test_sync_service_is_not_start_fenced():
 def test_no_trading_prod_unit_rendered():
     out = su.render()
     assert set(out) == {"standby-sync.service", "standby-sync.timer",
+                        "standby-intraday.service", "standby-intraday.timer",
                         gu.notifier_name()}
     for name, text in out.items():
         assert ".target" not in name

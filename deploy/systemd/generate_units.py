@@ -46,6 +46,7 @@ from repo_paths import (ENV_NAME, IS_DEV, NICEGUI_LIVE_PORT,  # noqa: E402
 from shared.market_calendar import slot_times  # noqa: E402
 import repo_paths  # noqa: E402
 from shared import service_limits  # noqa: E402 - the memory caps, config/services.toml [memory]
+from shared import standby_config  # noqa: E402 - the intraday copy's cadences and limits
 
 
 
@@ -1058,6 +1059,98 @@ WantedBy=timers.target
             f"trading-{ENV_NAME}-standby-watch.timer": tmr}
 
 
+def _every(minutes, *, offset=0, hour_minute=0, second=None):
+    """``OnCalendar=`` for "every ``minutes``". Under an hour: from minute
+    ``offset``. An hour or more: at ``hour_minute`` past every whole number of
+    hours, rounded DOWN, so it never fires less often than asked."""
+    sec = "" if second is None else f":{second:02d}"
+    if minutes < 60:
+        return f"*:{offset % minutes}/{minutes}{sec}"
+    hours = minutes // 60
+    hour = "*" if hours == 1 else ("0" if hours >= 24 else f"0/{hours}")
+    return f"{hour}:{hour_minute:02d}{sec}"
+
+
+def _intraday_units():
+    """Prod's three units of the intraday copy, each a oneshot plus its timer:
+    the copy, the hourly Drive copy and the in-session watch.
+
+    Design: docs/plans/2026-12-29-intraday-copy-design.md. Cadences and time
+    limits are config/standby.toml [intraday], read when the units are RENDERED:
+    after changing one, run ``generate_units --install`` again (a promote does).
+
+    **Not PartOf the stack target**: a promote must not stop them, and they read
+    the stores whether the stack is up or not. They carry the start fence like
+    every prod service (``_with_fence``), and each tool also exits at once unless
+    this box's role is prod. Every day: collection includes Sunday evening, and
+    a run with nothing to do ends at once. With ``[intraday] mode = "off"`` the
+    units stay armed and do nothing.
+
+    **The copy starts some seconds past the minute** (``copy_start_sec``): the
+    gamma export closes an hourly piece, and a run that reads before the hour's
+    last minute is written makes that piece a second time. AccuracySec is 1s and
+    there is no random delay, so systemd does not move the start.
+
+    The copy and the Drive copy run at low CPU and idle disk priority, to yield
+    to the collector. ``offsite_every_min = 0`` renders no Drive timer.
+    """
+    s = standby_config.intraday_settings()
+    note = ("# From config/standby.toml [intraday]; after changing it, run\n"
+            "# generate_units --install again.\n")
+    low = ("# Yield the processor and the disk to the services.\n"
+           "Nice=10\nIOSchedulingClass=idle\n")
+
+    def service(what, tool, timeout, extra=""):
+        return f"""[Unit]
+Description=NeuralStrike {ENV_NAME} - {what}
+# No PartOf and no [Install]: the timer owns this.
+
+[Service]
+Type=oneshot
+WorkingDirectory={_workdir()}
+Environment=PYTHONUNBUFFERED=1
+Environment=TZ=America/Chicago
+# The notification credentials and MEMURAI_PASSWORD live here.
+EnvironmentFile={_env_file()}
+{extra}{note}TimeoutStartSec={timeout}
+ExecStart={_python()} tools/{tool}
+"""
+
+    def timer(what, calendar, accuracy="AccuracySec=10s\n"):
+        return f"""[Unit]
+Description=NeuralStrike {ENV_NAME} - {what} timer
+
+[Timer]
+{note}OnCalendar={calendar}
+{accuracy}
+[Install]
+WantedBy=timers.target
+"""
+
+    stem = f"trading-{ENV_NAME}-intraday"
+    out = {
+        f"{stem}-copy.service": service(
+            "intraday copy", "intraday_copy.py", s["copy_timeout_s"], low),
+        f"{stem}-copy.timer": timer(
+            "intraday copy",
+            _every(s["interval_min"], second=s["copy_start_sec"]),
+            "AccuracySec=1s\nRandomizedDelaySec=0\n"),
+        f"{stem}-offsite.service": service(
+            "intraday Drive copy", "intraday_offsite.py", s["offsite_timeout_s"], low),
+        f"{stem}-watch.service": service(
+            "intraday copy check", "intraday_watch.py", NOTIFY_TIMEOUT_SEC),
+        # Every day: the Status page calls a reading older than two intervals
+        # stopped.
+        f"{stem}-watch.timer": timer(
+            "intraday copy check", _every(s["watch_every_min"])),
+    }
+    every = s["offsite_every_min"]
+    if every:
+        out[f"{stem}-offsite.timer"] = timer(
+            "intraday Drive copy", _every(every, offset=2, hour_minute=7))
+    return out
+
+
 def fence_name():
     """The start fence: a oneshot every stack service requires."""
     return f"trading-{ENV_NAME}-fence.service"
@@ -1313,6 +1406,7 @@ def render_all():
     out.update(_gex_archive_units())
     out.update(_token_watch_units())
     out.update(_standby_watch_units())
+    out.update(_intraday_units())
     out.update(_stock_rank_units())
     out.update(_notifier_unit())
     out.update(_fence_unit())

@@ -10,7 +10,7 @@
 #   <age line>    the "# public key: age1..." line of prod's backup key (the
 #                 public line only; this box never holds the private key)
 #
-# It installs the one standby unit pair and NO stack unit. It signs in to
+# It installs the two standby unit pairs and NO stack unit. It signs in to
 # nothing and starts nothing of the stack. Redis passwords and the rclone config
 # need files from vps2 and from the first sync: they are PRINTED at the end for
 # you to run, never run here.
@@ -225,8 +225,8 @@ PYEOF
   sed 's/^/    /' "$IDENT"
 fi
 
-# ---------------------------------------------------------------- the unit pair
-step "the standby unit pair"
+# ---------------------------------------------------------------- the unit pairs
+step "the standby unit pairs"
 # Without linger a --user timer stops at logout and never starts at boot.
 sudo loginctl enable-linger "$USER"
 "$PY" -m deploy.systemd.standby_units --install
@@ -238,6 +238,12 @@ cat <<EOF
 ============================================================================
 DONE on this box. Four things are left, all yours. First check that every
 fingerprint printed under "the peer's ssh host keys" matched the peer's own.
+
+Installed here: standby-sync.timer (the nightly pull) and standby-intraday.timer
+(the intraday pull, which does nothing until prod publishes a set). A standby
+provisioned before the intraday pull existed gets it with, once:
+    cd $DEV && .venv/bin/python -m deploy.systemd.standby_units --install
+Run it again after changing [intraday] pull_interval_min or pull_timeout_s here.
 
 (1) ON THE PEER (prod), add this line to ~/.ssh/authorized_keys (it can only
     read the backups):

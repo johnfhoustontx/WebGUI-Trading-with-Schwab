@@ -28,14 +28,21 @@ status_max_age_h = 26        # alert when the standby's status.json was last wri
 
 # The intraday copy (docs/plans/2026-12-29-intraday-copy-design.md): what changes
 # during a day, copied to the standby on top of the last nightly copy.
-# pull_interval_min, keep_sets, peer_silent_min, clock_skew_min, apply_lock_wait_s
-# and proof_tolerance_rows are read on the standby; set those there. The rest are
-# read on prod.
+# pull_interval_min, pull_timeout_s, keep_sets, peer_silent_min, clock_skew_min,
+# apply_lock_wait_s and proof_tolerance_rows are read on the standby; set those
+# there. The rest are read on prod.
+# The cadences, copy_start_sec and the *_timeout_s values are written into the
+# systemd units: after changing one, run generate_units --install on prod, or
+# standby_units --install on the standby.
 [intraday]
 mode = "off"                 # off | measure (build and check, a takeover ignores it) | on
 interval_min = 5             # prod: how often the set is refreshed
 pull_interval_min = 2        # standby: how often it pulls
 watch_every_min = 15         # prod: how often the copy is checked
+copy_start_sec = 40          # prod: the second of the minute a refresh starts, after that minute's gamma rows
+copy_timeout_s = 240         # prod: a refresh running longer is stopped and alerts
+pull_timeout_s = 1800        # standby: a pull running longer is stopped; the next one carries on
+offsite_timeout_s = 1800     # prod: a Drive copy running longer is stopped and alerts
 large_store_mb = 200         # a store above this is snapshotted less often
 large_every_n_runs = 3       # such a store is snapshotted every this many runs
 rederive_window_min = 90     # gamma minutes checked again for a late re-derive

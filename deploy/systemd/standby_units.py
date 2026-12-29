@@ -1,4 +1,5 @@
-"""The standby box's one unit pair: the nightly pull (`tools/standby_sync.py`).
+"""The standby box's two unit pairs: the nightly pull (`tools/standby_sync.py`)
+and the intraday pull (`tools/intraday_pull.py`).
 
     .venv/bin/python -m deploy.systemd.standby_units --install     # write + arm
     .venv/bin/python -m deploy.systemd.standby_units --uninstall
@@ -9,9 +10,15 @@ reads `trading-prod.target`, which a takeover installs and a standby never has.
 The one `trading-*` file it does carry is the failure notifier TEMPLATE, so a
 failed night sends the same push every other unit's failure does.
 
-The service has NO start fence (`generate_units._with_fence`): the fence refuses
-every stack unit on a box that is not prod, and this unit exists to run on one.
-Design: docs/plans/2026-11-22-warm-standby-design.md, section 2.
+Neither service has the start fence (`generate_units._with_fence`): the fence
+refuses every stack unit on a box that is not prod, and these exist to run on one.
+The intraday pull has no failure alert: an unreachable prod or a refused set is
+recorded in status.json and pushed by the tools, not a failed unit.
+Its cadence and time limit are read when the units are written: after changing
+``[intraday] pull_interval_min`` or ``pull_timeout_s`` on this box, run
+``--install`` again.
+Design: docs/plans/2026-11-22-warm-standby-design.md, section 2, and
+docs/plans/2026-12-29-intraday-copy-design.md, section 3.
 """
 import argparse
 import pathlib
@@ -65,8 +72,44 @@ RandomizedDelaySec=60
 WantedBy=timers.target
 """
     out = {SERVICE: gu._with_failure_alert(SERVICE, svc), TIMER: tmr}
+    out.update(_intraday_units())
     out.update(gu._notifier_unit())
     return out
+
+
+def _intraday_units() -> dict:
+    """The intraday pull and its timer. The time limit covers a first fetch of a
+    whole set; a fetch that is cut off resumes from what rsync kept."""
+    s = standby_config.intraday_settings()
+    svc = f"""[Unit]
+Description=NeuralStrike standby - intraday pull from prod
+# No PartOf, no [Install], no start fence and no OnFailure: the timer owns this.
+
+[Service]
+Type=oneshot
+WorkingDirectory={gu._workdir()}
+Environment=PYTHONUNBUFFERED=1
+Environment=TZ=America/Chicago
+# The push for a silent prod takes its credentials from here (the first nightly
+# sync restores the file).
+EnvironmentFile={gu._env_file()}
+# From config/standby.toml [intraday] pull_timeout_s.
+TimeoutStartSec={s["pull_timeout_s"]}
+ExecStart={gu._python()} tools/intraday_pull.py
+"""
+    tmr = f"""[Unit]
+Description=NeuralStrike standby - intraday pull timer
+
+[Timer]
+# From config/standby.toml [intraday] pull_interval_min; after changing it, run
+# standby_units --install again.
+OnCalendar={gu._every(s["pull_interval_min"])}
+AccuracySec=10s
+
+[Install]
+WantedBy=timers.target
+"""
+    return {INTRADAY_SERVICE: svc, INTRADAY_TIMER: tmr}
 
 
 def _dest(dest):
@@ -86,20 +129,27 @@ def install(dest=None) -> list:
 
 
 def activate(runner=None) -> list:
-    """``daemon-reload``, then ``enable --now`` the timer. ``[(unit, status)]``."""
+    """``daemon-reload``, then ``enable --now`` both timers. ``[(unit, status)]``."""
+    timers = (TIMER, INTRADAY_TIMER)
     ok, out = gu._run_systemctl(["daemon-reload"], runner)
     if not ok:
-        return [(TIMER, f"FAILED daemon-reload: {out}")]
-    ok, out = gu._run_systemctl(["enable", "--now", TIMER], runner)
-    return [(TIMER, "ENABLED" if ok else f"FAILED: {out}")]
+        return [(t, f"FAILED daemon-reload: {out}") for t in timers]
+    results = []
+    for t in timers:
+        ok, out = gu._run_systemctl(["enable", "--now", t], runner)
+        results.append((t, "ENABLED" if ok else f"FAILED: {out}"))
+    return results
 
 
 def uninstall(dest=None, runner=None) -> list:
-    """Disable the timer and delete the files. Returns the paths removed."""
+    """Disable both timers, stop a running intraday pull and delete the files.
+    Returns the paths removed."""
     gu._run_systemctl(["disable", "--now", TIMER], runner)
+    gu._run_systemctl(["disable", "--now", INTRADAY_TIMER], runner)
+    gu._run_systemctl(["stop", INTRADAY_SERVICE], runner)
     dest = _dest(dest)
     removed = []
-    for name in (SERVICE, TIMER):
+    for name in (SERVICE, TIMER, INTRADAY_SERVICE, INTRADAY_TIMER):
         p = dest / name
         if p.exists():
             p.unlink()
@@ -111,9 +161,9 @@ def uninstall(dest=None, runner=None) -> list:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--install", action="store_true",
-                    help="write the units and arm the timer")
+                    help="write the units and arm the timers")
     ap.add_argument("--uninstall", action="store_true",
-                    help="disable the timer and delete the units")
+                    help="disable the timers and delete the units")
     args = ap.parse_args(argv)
     if args.install and args.uninstall:
         ap.error("--install and --uninstall are exclusive")
