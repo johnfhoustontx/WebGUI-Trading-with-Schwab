@@ -696,7 +696,7 @@ def test_fetch_intraday_asks_for_exactly_this(tmp_path):
     assert remote.fetch_intraday(tmp_path / "in", tmp_path / "basis") == 1234
     args = run.calls[-1][3:]
     assert args == ["-a", "--no-links", "--no-devices", "--no-specials", "--delete", "--partial", "--stats",
-                    "--exclude=*.partial", "--exclude=*-wal", "--exclude=*-shm",
+                    "--exclude=*.partial", "--exclude=*-wal", "--exclude=*-shm", "--exclude=*-journal",
                     f"--link-dest={(tmp_path / 'basis').resolve()}",
                     "peer:intraday/", f"{tmp_path / 'in'}/"]
     remote.fetch_intraday(tmp_path / "in", None)
