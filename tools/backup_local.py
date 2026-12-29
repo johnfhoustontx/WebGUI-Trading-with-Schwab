@@ -697,13 +697,16 @@ def backup_neighbour(spec, home, out, run=subprocess.run, wanted=None):
         for hit in hits:
             src = pathlib.Path(hit)
             label = f"{name}/units/{src.name}"
-            if src.is_dir():
-                for f in sorted(src.rglob("*")):
-                    if f.is_file():
-                        carry(f, base / "units" / src.name / f.relative_to(src),
-                              label, _copy_private)
-            else:
-                carry(src, base / "units" / src.name, label, _copy_private)
+            try:                      # listing a folder can fail too
+                if src.is_dir():
+                    for f in sorted(src.rglob("*")):
+                        if f.is_file():
+                            carry(f, base / "units" / src.name / f.relative_to(src),
+                                  label, _copy_private)
+                else:
+                    carry(src, base / "units" / src.name, label, _copy_private)
+            except Exception as exc:  # noqa: BLE001
+                failures.append(f"{label}: {exc}")
     for rel in spec.get("files", []):
         src = home / rel
         if not src.is_file():

@@ -734,6 +734,35 @@ def test_neighbour_units_and_files_copied(tmp_path):
         assert f.stat().st_mode & 0o777 == 0o600
 
 
+@pytest.mark.parametrize("broken", ["is_dir", "rglob"])
+def test_an_unreadable_drop_in_folder_is_one_failure_line(tmp_path, monkeypatch, broken):
+    """Listing a unit's folder can fail as well as copying from it: an OSError
+    that escaped would end the whole nightly run before its marker and upload."""
+    home, out = tmp_path / "home", tmp_path / "gen"
+    (home / "cos-hub").mkdir(parents=True)
+    (home / "cos-hub" / "app.py").write_text("x")
+    ud = home / ".config" / "systemd" / "user"
+    (ud / "a.service.d").mkdir(parents=True)
+    (ud / "a.service.d" / "o.conf").write_text("[Service]")
+    (ud / "b.service").write_text("[Unit]")
+    (home / "k.env").write_text("K=1")
+    real = getattr(pathlib.Path, broken)
+
+    def refuse(self, *args, **kwargs):
+        if self.name == "a.service.d":
+            raise PermissionError("denied")
+        return real(self, *args, **kwargs)
+
+    monkeypatch.setattr(pathlib.Path, broken, refuse)
+    failures = bl.backup_neighbour(
+        _spec(units=["a.service.d", "b.service"], files=["k.env"]), home, out,
+        run=lambda c, **k: _Done())
+    assert failures == ["cos-hub/units/a.service.d: denied"]
+    base = out / bl.NEIGHBOURS_DIR / "cos-hub"
+    assert (base / "units" / "b.service").is_file()
+    assert (base / "files" / "k.env").is_file() and (base / "dir" / "app.py").is_file()
+
+
 def test_absent_neighbour_is_not_a_failure(tmp_path, capsys):
     out = tmp_path / "gen"
     assert bl.backup_neighbour(_spec(), tmp_path / "home", out, run=lambda c, **k: _Done()) == []
