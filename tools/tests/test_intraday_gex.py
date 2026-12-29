@@ -8,6 +8,7 @@ Design: docs/plans/2026-12-29-intraday-copy-design.md, section 2.
 import datetime as dt
 import json
 import pathlib
+import shutil
 import sqlite3
 import sys
 
@@ -497,3 +498,199 @@ def test_a_killed_run_leaves_no_partial_as_a_piece(gex, out, monkeypatch):
     assert names(out) == ["closed-20261229-13.db.partial"]
     ig.export(gex, out, marks=MARKS_1359, now=at(15, 17), recheck_min=90, prior=None)
     assert names(out) == ["closed-20261229-13.db", "closed-20261229-14.db", "live.db"]
+
+
+# --- the merge -----------------------------------------------------------------
+
+def copy_of(src):
+    """The nightly generation's copy of the store, as it was at this moment."""
+    dest = src.with_name("base.db")
+    shutil.copy2(src, dest)
+    return dest
+
+
+def dump(path, table):
+    return sorted(run(path, f"SELECT * FROM {table}"), key=repr)
+
+
+def keep(_conn):
+    """An ``init_schema`` that changes nothing."""
+
+
+def totals(path, stamp):
+    return run(path, "SELECT DISTINCT net_total FROM snapshots WHERE ts = ?", stamp)
+
+
+def set_total(path, stamp, value):
+    run(path, "UPDATE snapshots SET net_total = ? WHERE ts = ?", value, stamp)
+
+
+def test_export_then_merge_reproduces_the_source(gex, out):
+    base = copy_of(gex)                     # the "nightly generation" copy
+    marks = ig.base_marks(base)
+    state = None
+    for step, now in enumerate((at(15, 22), at(15, 47), at(16, 2), at(16, 17),
+                                at(16, 32), at(17, 2))):
+        conn = sqlite3.connect(gex)         # new minutes
+        add_minute(conn, int(now.replace(tzinfo=CT).timestamp()) - 120, ("SPY", "QQQ"))
+        if step == 1:
+            flow_row(conn, "2026-12-29", "a", 1.0)
+        if step == 3:                       # a tally update
+            flow_row(conn, "2026-12-29", "a", 9.0)
+        conn.close()
+        if step == 3:                       # a re-derive of a closed hour
+            set_total(gex, ts(15, 10), 123.0)
+        state = ig.export(gex, out, marks=marks, now=now, recheck_min=90,
+                          prior=state)
+    assert any(".1." in n for n in names(out))
+    merged = ig.merge(out, base, init_schema=gh.init_schema)
+    for table in ig.GEX_TABLES:
+        assert dump(base, table) == dump(gex, table) and dump(gex, table)
+        assert merged[table] >= 1
+    assert merged.skipped == []
+
+
+def test_pieces_are_ordered_by_hour_and_number_with_live_last(out):
+    out.mkdir(parents=True)
+    want = ["closed-20261228-23.db", "closed-20261229-09.db",
+            "closed-20261229-09.1.db", "closed-20261229-09.2.db",
+            "closed-20261229-09.10.db", "closed-20261229-10.db", "live.db"]
+    for name in [*reversed(want), "closed-20261229-10.db.partial", "notes.txt"]:
+        (out / name).touch()
+    assert [p.name for p in ig.piece_order(out)] == want
+
+
+def test_a_folder_with_no_live_piece_orders_the_closed_ones(out):
+    out.mkdir(parents=True)
+    (out / "closed-20261229-09.db").touch()
+    assert [p.name for p in ig.piece_order(out)] == ["closed-20261229-09.db"]
+
+
+def test_numbered_piece_wins_over_the_original(gex, out):
+    base = copy_of(gex)
+    s1 = ig.export(gex, out, marks=MARKS_1359, now=at(15, 12), recheck_min=90, prior=None)
+    set_total(gex, ts(14, 40), 123.0)
+    ig.export(gex, out, marks=MARKS_1359, now=at(15, 17), recheck_min=90, prior=s1)
+    assert "closed-20261229-14.1.db" in names(out)
+    ig.merge(out, base, init_schema=gh.init_schema)
+    assert totals(base, ts(14, 40)) == [(123.0,)]
+
+
+def test_every_piece_is_merged_so_a_removed_row_stays(gex, out):
+    """A re-derive that removed a row: the earlier piece still holds it."""
+    base = copy_of(gex)
+    conn = sqlite3.connect(gex)
+    add_minute(conn, ts(14, 50))
+    conn.close()
+    s1 = ig.export(gex, out, marks=MARKS_1359, now=at(15, 12), recheck_min=90, prior=None)
+    run(gex, "DELETE FROM snapshots WHERE ts = ?", ts(14, 50))
+    set_total(gex, ts(14, 40), 123.0)
+    ig.export(gex, out, marks=MARKS_1359, now=at(15, 17), recheck_min=90, prior=s1)
+    assert rows(out / "closed-20261229-14.1.db", "snapshots") == 2 * VIEWS
+    ig.merge(out, base, init_schema=gh.init_schema)
+    assert run(base, "SELECT count(*) FROM snapshots WHERE ts = ?",
+               ts(14, 50)) == [(VIEWS,)]
+    assert totals(base, ts(14, 40)) == [(123.0,)]
+
+
+def test_the_live_piece_is_merged_over_the_closed_ones(gex, out):
+    base = copy_of(gex)
+    ig.export(gex, out, marks=MARKS_1359, now=at(15, 12), recheck_min=90, prior=None)
+    shutil.copy2(out / "closed-20261229-14.db", out / "live.db")
+    set_total(out / "live.db", ts(14, 40), 55.0)
+    ig.merge(out, base, init_schema=gh.init_schema)
+    assert totals(base, ts(14, 40)) == [(55.0,)]
+
+
+def test_merge_says_what_it_skipped_and_counts_rows(gex, out, make):
+    ig.export(gex, out, marks=MARKS_1359, now=at(15, 12), recheck_min=90, prior=None)
+    (out / "closed-20261229-16.db.partial").write_bytes(b"half")
+    (out / "notes.txt").write_text("x", encoding="utf-8")
+    dest = make(name="dest.db")
+    merged = ig.merge(out, dest, init_schema=gh.init_schema)
+    assert merged.skipped == ["closed-20261229-16.db.partial", "notes.txt"]
+    assert merged == {"snapshots": 4 * VIEWS, "gex_term_snapshots": 4,
+                      "hiro_minutes": 4, "flow_contract_days": 0}
+
+
+def test_merge_initialises_the_destination_first(gex, out, tmp_path):
+    ig.export(gex, out, marks=MARKS_1359, now=at(15, 12), recheck_min=90, prior=None)
+    dest = tmp_path / "dest.db"
+    ig.merge(out, dest, init_schema=gh.init_schema)
+    assert rows(dest, "snapshots") == 4 * VIEWS
+
+
+def test_the_pieces_are_only_read(gex, out, monkeypatch):
+    base = copy_of(gex)
+    ig.export(gex, out, marks=MARKS_1359, now=at(15, 12), recheck_min=90, prior=None)
+    before = {p.name: p.read_bytes() for p in out.iterdir()}
+    opened, connect = [], sqlite3.connect
+
+    def tracing(database, *a, **kw):
+        opened.append(str(database))
+        return connect(database, *a, **kw)
+
+    monkeypatch.setattr(sqlite3, "connect", tracing)
+    ig.merge(out, base, init_schema=gh.init_schema)
+    pieces = [u for u in opened if "/set/gex/" in u]
+    assert pieces and all(u.endswith("?mode=ro&immutable=1") for u in pieces)
+    assert {p.name: p.read_bytes() for p in out.iterdir()} == before
+
+
+def extra_column(path):
+    run(path, "ALTER TABLE snapshots ADD COLUMN extra REAL")
+
+
+def extra_table(path):
+    run(path, "CREATE TABLE new_thing (a)")
+
+
+def not_a_database(path):
+    path.write_bytes(b"not a database" * 500)
+
+
+def truncated(path):
+    path.write_bytes(path.read_bytes()[:len(path.read_bytes()) // 2])
+
+
+def emptied(path):
+    path.write_bytes(b"")
+
+
+def fails_quick_check(path):
+    """A file every table of which reads, and the check still refuses: its
+    header counts free pages it does not have."""
+    data = bytearray(path.read_bytes())
+    data[36:40] = (5).to_bytes(4, "big")
+    path.write_bytes(data)
+    conn = sqlite3.connect(f"file:{path.as_posix()}?mode=ro", uri=True)
+    assert conn.execute("SELECT count(*) FROM snapshots").fetchone()[0]
+    assert conn.execute("PRAGMA quick_check").fetchall() != [("ok",)]
+    conn.close()
+
+
+@pytest.mark.parametrize("damage", [extra_column, extra_table, not_a_database,
+                                    truncated, emptied, fails_quick_check])
+def test_a_bad_piece_refuses_the_whole_merge(gex, out, damage):
+    base = copy_of(gex)
+    set_total(gex, ts(14, 5), 77.0)         # an earlier piece would change the base
+    ig.export(gex, out, marks=MARKS_1359, now=at(15, 12), recheck_min=90, prior=None)
+    damage(out / "live.db")                 # the last one merged
+    before = {t: dump(base, t) for t in ig.GEX_TABLES}
+    with pytest.raises(ig.MergeError) as raised:
+        ig.merge(out, base, init_schema=keep)
+    assert raised.value.piece_name == "live.db" and raised.value.reason
+    assert {t: dump(base, t) for t in ig.GEX_TABLES} == before
+
+
+def test_a_write_that_fails_part_way_rolls_everything_back(gex, out):
+    base = copy_of(gex)
+    set_total(gex, ts(14, 5), 77.0)
+    ig.export(gex, out, marks=MARKS_1359, now=at(15, 12), recheck_min=90, prior=None)
+    run(base, "CREATE TRIGGER stop BEFORE INSERT ON hiro_minutes WHEN NEW.ts = "
+              f"{ts(15, 10)} BEGIN SELECT RAISE(ABORT, 'full'); END")
+    before = {t: dump(base, t) for t in ig.GEX_TABLES}
+    with pytest.raises(ig.MergeError) as raised:
+        ig.merge(out, base, init_schema=gh.init_schema)
+    assert raised.value.piece_name == "live.db" and "full" in raised.value.reason
+    assert {t: dump(base, t) for t in ig.GEX_TABLES} == before

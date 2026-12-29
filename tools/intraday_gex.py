@@ -1,5 +1,6 @@
 """The intraday copy's gamma delta: ``gex_history.db``'s rows since the last
-nightly generation, as small SQLite pieces.
+nightly generation, as small SQLite pieces (``export``), and their merge into a
+restored copy of the store on the standby (``merge``).
 
 The store is gigabytes and written every minute, so it is never snapshotted
 whole during the day. Each run writes ``closed-<YYYYMMDD>-<HH>.db`` once for an
@@ -43,6 +44,21 @@ _HOUR = "%Y%m%d-%H"
 
 class GexBusy(Exception):
     """The gamma store stayed locked past the timeout: skip it this run."""
+
+
+class MergeError(Exception):
+    """A piece could not be merged. The destination's rows are as they were."""
+
+    def __init__(self, piece_name: str, reason: str):
+        super().__init__(f"{piece_name}: {reason}")
+        self.piece_name, self.reason = piece_name, reason
+
+
+class Merged(dict):
+    """``{table: rows written}``, a row two pieces hold counted twice.
+    ``skipped`` names what was in the folder and is not a piece."""
+
+    skipped: list[str]
 
 
 # --- hours ---------------------------------------------------------------------
@@ -170,6 +186,16 @@ def unnamed_tables(conn: sqlite3.Connection) -> list[str]:
     return [name for name in _user_tables(conn) if name not in GEX_TABLES]
 
 
+def _columns(conn: sqlite3.Connection, table: str) -> list[str]:
+    return [r[1] for r in conn.execute(f'PRAGMA table_info("{table}")')]
+
+
+def _frozen(path: pathlib.Path) -> sqlite3.Connection:
+    """A finished file that has no writer: read-only, and it gains no -shm."""
+    return sqlite3.connect(
+        f"file:{pathlib.Path(path).as_posix()}?mode=ro&immutable=1", uri=True)
+
+
 def _tables(conn: sqlite3.Connection) -> dict[str, _Table]:
     present = _user_tables(conn)
     return {name: _Table(conn, name, present[name])
@@ -182,9 +208,7 @@ def base_marks(gex_copy: pathlib.Path) -> dict:
     its newest snapshot (today when it has none) or its newest flow session,
     whichever is earlier. The next session writes its verdicts into that flow
     session's rows, and futures gamma can date a snapshot on a holiday."""
-    # immutable: a finished generation has no writer, and gains no -shm file.
-    conn = sqlite3.connect(
-        f"file:{pathlib.Path(gex_copy).as_posix()}?mode=ro&immutable=1", uri=True)
+    conn = _frozen(gex_copy)
     try:
         tables = _tables(conn)
         marks = {name: tables[name].newest() if name in tables else None
@@ -254,7 +278,7 @@ def _closed_pieces(gex_dir: pathlib.Path) -> dict[str, dict[int, str]]:
 def _piece_fingerprint(path: pathlib.Path, hour: str) -> dict[str, list]:
     """A closed piece's own fingerprint, for one a killed run finished and never
     recorded."""
-    conn = sqlite3.connect(f"file:{path.as_posix()}?mode=ro&immutable=1", uri=True)
+    conn = _frozen(path)
     try:
         return {name: t.fingerprint(hour) for name, t in _tables(conn).items()
                 if t.rule.kind == "append"}
@@ -347,3 +371,96 @@ def _export(tables: dict[str, _Table], gex_dir: pathlib.Path, marks: dict,
         rows[n] = sum(t.scalars("count(*)", low=since[n]))
     return {"pieces": pieces, "last": last, "rows": rows,
             "missing_tables": sorted(set(GEX_TABLES) - set(tables))}
+
+
+# --- merging pieces ------------------------------------------------------------
+
+def piece_order(gex_dir: pathlib.Path) -> list[pathlib.Path]:
+    """The folder's pieces in the order they are merged: closed ones by
+    ``(date, hour, n)``, the unnumbered file as n = 0, then ``live.db``. A later
+    piece's row wins, so name order would be wrong: ``.1.db`` sorts before
+    ``.db``."""
+    gex_dir = pathlib.Path(gex_dir)
+    order = [gex_dir / names[n]
+             for _hour, names in sorted(_closed_pieces(gex_dir).items())
+             for n in sorted(names)]
+    if (gex_dir / LIVE).exists():
+        order.append(gex_dir / LIVE)
+    return order
+
+
+def _check_piece(path: pathlib.Path, have: dict[str, set]) -> None:
+    """Refuse a piece that is damaged, or holds a table or a column there is no
+    place for. It is another box's file. ``have`` is the destination's columns."""
+    try:
+        conn = _frozen(path)
+        try:
+            verdict = [r[0] for r in conn.execute("PRAGMA quick_check")]
+            if verdict != ["ok"]:
+                raise MergeError(path.name, "quick_check: " + "; ".join(verdict[:3]))
+            tables = _user_tables(conn)
+            if not tables:
+                raise MergeError(path.name, "holds no table")
+            for name in tables:
+                if name not in GEX_TABLES:
+                    raise MergeError(path.name, f"unknown table {name}")
+                extra = sorted(set(_columns(conn, name)) - have[name])
+                if extra:
+                    raise MergeError(path.name, f"the destination's {name} has no "
+                                                f"column {', '.join(extra)}")
+        finally:
+            conn.close()
+    except sqlite3.Error as exc:
+        raise MergeError(path.name, str(exc)) from exc
+
+
+def _merge_piece(conn: sqlite3.Connection, path: pathlib.Path, rows: dict) -> None:
+    """Write one checked piece's rows over ``conn``'s, adding to ``rows``. Read
+    through its own connection: ``ATTACH`` is limited to a few databases, and one
+    read in a transaction cannot be detached before it ends."""
+    try:
+        piece = _frozen(path)
+        try:
+            for name in _user_tables(piece):
+                columns = _columns(piece, name)
+                cols = ", ".join(f'"{c}"' for c in columns)
+                before = conn.total_changes
+                conn.executemany(
+                    f"INSERT OR REPLACE INTO {name} ({cols}) "
+                    f"VALUES ({', '.join('?' * len(columns))})",
+                    piece.execute(f"SELECT {cols} FROM {name}"))
+                rows[name] += conn.total_changes - before
+        finally:
+            piece.close()
+    except sqlite3.Error as exc:
+        raise MergeError(path.name, str(exc)) from exc
+
+
+def merge(gex_dir: pathlib.Path, dest: pathlib.Path, *, init_schema) -> Merged:
+    """Merge every piece in ``gex_dir`` into ``dest``, a restored copy of the
+    store, never a live one. ``init_schema(conn)`` is called on it first. Every
+    piece is checked before a row is written, and the rows are one transaction:
+    on ``MergeError`` none of them is there. A row a re-derive removed is still in
+    an earlier piece, so it stays."""
+    gex_dir = pathlib.Path(gex_dir)
+    pieces = piece_order(gex_dir)
+    result = Merged.fromkeys(GEX_TABLES, 0)
+    result.skipped = sorted({p.name for p in gex_dir.iterdir()}
+                            - {p.name for p in pieces})
+    conn = sqlite3.connect(dest, isolation_level=None)
+    try:
+        init_schema(conn)
+        have = {name: set(_columns(conn, name)) for name in GEX_TABLES}
+        for path in pieces:
+            _check_piece(path, have)
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            for path in pieces:
+                _merge_piece(conn, path, result)
+            conn.execute("COMMIT")
+        finally:
+            if conn.in_transaction:
+                conn.execute("ROLLBACK")
+    finally:
+        conn.close()
+    return result
