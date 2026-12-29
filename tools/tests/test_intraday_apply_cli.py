@@ -210,6 +210,30 @@ def test_the_real_dry_run_and_apply_take_these_arguments(env, monkeypatch):
     assert (env["sets_root"] / ta.GEN / "STATE.json").is_file()
 
 
+def test_the_real_run_prints_a_gap_and_a_skipped_store_and_exits_one(env, monkeypatch):
+    ta.evening(env, ta.NOW)
+    ta.shutil.rmtree(env["sets_root"] / ta.GEN)
+    ta.skip(env["sets_root"] / ta.GEN2, result="skipped: large, taken every 3 runs",
+            at="2026-12-29T20:10:40")
+    monkeypatch.setattr(standby_config, "read_identity",
+                        lambda: Identity("vps3", "standby", False))
+    argv = ["--sets", str(env["sets_root"]), "--into", str(env["repo"]),
+            "--home", str(env["home"]), "--generation", ta.GEN]
+    for flags in ((), ("--apply",)):
+        lines = []
+        assert ia.main([*argv, *flags], run=env.git, out=lines.append) == 1
+        (first,) = [x for x in lines if "data is current to" in x]
+        assert "GAP" in first
+        assert any(x.startswith("  !! GAP: nothing is held") for x in lines)
+        assert any(ta.SIGNALS in x and "expected" in x for x in lines)
+
+
+def test_a_large_store_between_its_turns_alone_exits_zero(box):
+    box.result = {**box.result, "expected": ["scalp.db: the copy used is from 09:50"]}
+    assert box.main("--apply") == 0
+    assert "!! scalp.db" in box.said()
+
+
 def _unit(name, active):
     return f"{name} loaded {active} running x\n"
 

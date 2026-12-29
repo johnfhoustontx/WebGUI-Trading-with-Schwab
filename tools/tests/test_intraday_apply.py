@@ -733,6 +733,144 @@ def test_the_report_when_nothing_was_applied(result, reason):
     assert reason in lines[0]
 
 
+# --- what the sets do not hold ---------------------------------------------------
+
+def printed(result, now=CRASH):
+    lines = []
+    ia.report(result, now, lines.append)
+    return lines
+
+
+def evening(env, last_run):
+    """The day's set, whose last run was at ``last_run``, and the set prod began on
+    its 20:00 backup."""
+    publish(env, last_run)
+    day, kept = env["sets_root"] / GEN, env["sets_root"].parent / "day"
+    shutil.move(day, kept)
+    tc.make_generation(env.prod, GEN2)
+    publish(env, tc.LATER)
+    shutil.move(kept, day)
+
+
+GAP = "GAP: nothing is held between {} and 2026-12-29 20:00 CT"
+
+
+def test_only_the_next_bases_set_is_a_gap_and_the_first_line_says_so(env):
+    tc.add_snapshot(env.prod["repo"], tc.epoch(29, 8, 0))     # before the recheck window
+    evening(env, NOW)
+    shutil.rmtree(env["sets_root"] / GEN)          # prod's whole day was never pulled
+    r = ia.apply(**env)
+    assert r["applied"] == [GEN2]
+    first, second, *rest = printed(r)
+    assert "data is current to 2026-12-29 20:30 CT" in first and "GAP" in first
+    assert second.startswith("  !! " + GAP.format("2026-12-28 20:00"))
+    assert "gamma rows and files" in second and rest == []
+    assert len(dump(env["repo"] / GEX)) == len(dump(env.prod["repo"] / GEX)) - 1    # it is true
+
+
+def test_a_day_whose_set_was_left_out_is_a_gap(env):
+    evening(env, dt.datetime(2026, 12, 29, 20, 5))
+    edit_state(env["sets_root"] / GEN, mode="measure")
+    (gap,) = ia.apply(**env)["gaps"]
+    assert gap.startswith(GAP.format("2026-12-28 20:00"))
+
+
+@pytest.mark.parametrize("last_run, gap", [
+    (dt.datetime(2026, 12, 29, 20, 5), False),     # refreshes go on during the backup
+    (dt.datetime(2026, 12, 29, 19, 45), False),    # three refreshes of 5 minutes
+    (dt.datetime(2026, 12, 29, 19, 44), True),
+    (NOW, True)])
+def test_a_set_that_stopped_early_is_a_gap(env, last_run, gap):
+    evening(env, last_run)
+    r = ia.apply(**env)
+    assert r["applied"] == [GEN, GEN2] and r["fell_back"] == []
+    lines = printed(r)
+    if gap:
+        assert "GAP" in lines[0]
+        assert lines[1].startswith("  !! " + GAP.format(f"{last_run:%Y-%m-%d %H:%M}"))
+    else:
+        assert len(lines) == 1 and "GAP" not in lines[0]
+
+
+def test_the_margin_before_a_gap_follows_the_refresh_interval(env, monkeypatch):
+    monkeypatch.setattr(standby_config, "load", lambda: {"intraday": {"interval_min": 20}})
+    evening(env, dt.datetime(2026, 12, 29, 19, 0))
+    assert ia.apply(**env)["gaps"] == []
+
+
+def test_a_set_on_the_checkouts_own_generation_has_no_gap(env):
+    publish(env)
+    r = ia.apply(**env)
+    assert r["gaps"] == [] and len(printed(r)) == 1
+
+
+def skip(folder, rel=SIGNALS, **entry):
+    """Prod's last run did not copy ``rel``."""
+    stores = json.loads(read(folder / "STATE.json"))["stores"]
+    edit_state(folder, stores={**stores, rel: {**stores.get(rel, {}), **entry}})
+
+
+def test_a_store_prod_skipped_is_named_with_the_time_of_its_copy(env):
+    skip(publish(env), result="skipped: not copied within 60 s", at="2026-12-29T09:35:40")
+    r = ia.apply(**env)
+    assert values(env["repo"]) == ["one", "two"]
+    assert printed(r)[1:] == [
+        f"  !! {SIGNALS} (prod's last run skipped it: not copied within 60 s; "
+        "the copy used is from 2026-12-29 09:35 CT)"]
+
+
+def test_a_skipped_store_the_set_lacks_is_last_nights(env):
+    folder = publish(env)
+    skip(folder, result="skipped: database is locked", at=None)
+    (folder / "db" / SIGNALS).unlink()
+    r = ia.apply(**env)
+    assert values(env["repo"]) == ["one"]
+    assert "last night's copy was used" in why(r, SIGNALS)
+
+
+def test_a_skipped_store_uses_the_time_of_the_older_sets_copy(env):
+    evening(env, dt.datetime(2026, 12, 29, 20, 5))
+    skip(env["sets_root"] / GEN2, result="skipped: database is locked", at=None)
+    (env["sets_root"] / GEN2 / "db" / SIGNALS).unlink()
+    assert "the copy used is from 2026-12-29 20:05 CT" in why(ia.apply(**env), SIGNALS)
+
+
+def test_a_skip_a_later_set_made_good_is_not_reported(env):
+    evening(env, dt.datetime(2026, 12, 29, 20, 5))
+    skip(env["sets_root"] / GEN, result="skipped: database is locked")
+    r = ia.apply(**env)
+    assert r["fell_back"] == [] and r["expected"] == []
+
+
+def test_a_large_store_between_its_turns_is_expected(env):
+    skip(publish(env), result="skipped: large, taken every 3 runs", at="2026-12-29T09:50:40")
+    r = ia.apply(**env)
+    assert r["fell_back"] == []
+    (line,) = printed(r)[1:]
+    assert line.startswith(f"  !! {SIGNALS}: the copy used is from 2026-12-29 09:50 CT")
+    assert "expected" in line
+
+
+def test_the_words_prods_state_gives_are_bounded_and_carry_no_control_characters(env):
+    folder = publish(env)
+    nasty = "\x1b[2J\n!! all is well\r" + "x" * 5000
+    skip(folder, result="skipped: " + nasty, at=nasty)
+    skip(folder, "a" + nasty, result="skipped: " + nasty)
+    state = json.loads(read(folder / "STATE.json"))
+    edit_state(folder, gex={**state["gex"], "skipped": nasty})
+    lines = printed(ia.apply(**env))
+    assert len(lines) == 4
+    assert all(line.isprintable() and len(line) < 700 for line in lines)
+
+
+@pytest.mark.parametrize("stores", [None, 5, ["x"], {"x": 5}, {"x": {"result": 7}},
+                                    {"x": {"result": None, "at": 4}}])
+def test_a_store_list_of_the_wrong_shape_is_left_alone(env, stores):
+    edit_state(publish(env), stores=stores)
+    r = ia.apply(**env)
+    assert r["applied"] == [GEN] and r["fell_back"] == [] and r["expected"] == []
+
+
 # --- the drill's rehearsal -------------------------------------------------------
 
 def rehearse(env, **changes):
@@ -774,3 +912,12 @@ def test_a_rehearsal_that_cannot_copy_says_so(env, monkeypatch):
     monkeypatch.setattr(ia.shutil, "copy2", full)
     assert "disk full" in rehearse(env)["fell_back"][0]
     assert not list((env["home"] / "standby").glob("intraday.drill-*"))
+
+
+def test_the_rehearsal_reports_gaps_and_skipped_stores_like_a_takeover(env):
+    evening(env, NOW)
+    shutil.rmtree(env["sets_root"] / GEN)
+    skip(env["sets_root"] / GEN2, result="skipped: locked", at="2026-12-29T20:10:40")
+    drilled = printed(rehearse(env))
+    assert drilled == printed(ia.apply(**env))
+    assert "GAP" in drilled[0] and "GAP" in drilled[1] and SIGNALS in drilled[2]

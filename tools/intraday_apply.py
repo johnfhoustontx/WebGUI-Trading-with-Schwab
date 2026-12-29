@@ -26,8 +26,9 @@ archive, onto a checkout just restored from a generation
 where they are. It replaces the checkout's stores with the set's copies, so on a
 checkout the stack has written since, it puts older data over newer.
 
-Exit codes: 0 applied (or would be), everything placed; 1 nothing applied, or
-something fell back; 2 refused, nothing was tried.
+Exit codes: 0 applied (or would be), everything placed; 1 nothing applied,
+something fell back, or there is a gap in what the sets hold; 2 refused, nothing
+was tried.
 """
 from __future__ import annotations
 
@@ -61,6 +62,16 @@ LOCK_PAUSE_S = 2                 # between two tries; [intraday] apply_lock_wait
 APPLIED = "intraday.applied-"    # + the date: where a takeover moves the sets
 NOT_APPLIED = "NOT_APPLIED.txt"  # in a set moved aside unapplied: why
 TEMP = ".intraday"               # a file being placed, beside its name
+# Refreshes a set's last run may be before the next set's base without a warning.
+# The base is named when its backup STARTS, and refreshes on the old base go on
+# until it ends, so on a normal evening the last one is after that time. Before it
+# by up to one interval when the backup was quick, and one more for each refresh
+# the standby did not pull or prod left out.
+GAP_INTERVALS = 3
+STATE_TEXT_MAX = 160             # characters of a STATE.json value that are printed
+LINE_MAX = 1000                  # and of any line of the report
+STORE_LINES_MAX = 50             # stores named as skipped
+LARGE_SKIP = "skipped: large, "  # how intraday_copy words a skip that is no fault
 VENV_FILES = ("venv-freeze.txt", "venv-pins.txt", ss.PY_VERSION)
 
 
@@ -70,6 +81,18 @@ class NotApplied(Exception):
 
 class MoveFailed(Exception):
     """The code did not move to the set's commit."""
+
+
+def _nothing() -> dict:
+    """A result with nothing applied yet; ``apply`` says what each key holds."""
+    return {"applied": [], "skipped": [], "gaps": [], "fell_back": [], "expected": [],
+            "code": "unchanged", "current_to": None}
+
+
+def _clean(text, limit: int = STATE_TEXT_MAX) -> str:
+    """``text`` for the operator's terminal: prod's words are not trusted."""
+    text = "".join(c if c.isprintable() else " " for c in str(text)[:limit + 1])
+    return text if len(text) <= limit else text[:limit] + "..."
 
 
 # --- which sets ------------------------------------------------------------------
@@ -84,7 +107,7 @@ def _sort_sets(sets_root: pathlib.Path, checkout_generation: str | None):
         if state is None or state.get("base") != base or ip._run_at(state) is None:
             skipped.append((base, f"its {iset.STATE} is missing or unusable"))
         elif state.get("mode") != "on":
-            skipped.append((base, f"its mode is {state.get('mode')}, not on"))
+            skipped.append((base, f"its mode is {_clean(state.get('mode'))}, not on"))
         elif since is not None and ip._stamp(base) < since:
             skipped.append((base, "older than the restored generation "
                                   f"{checkout_generation}"))
@@ -104,6 +127,57 @@ def _checkout_generation(generations: pathlib.Path) -> str | None:
     """The newest generation the nightly sync finished restoring."""
     done = [n for n in ip._held(generations) if (generations / n / ss.SYNCED).is_file()]
     return done[-1] if done else None
+
+
+def _gaps(sets: list[pathlib.Path], generation: str | None) -> list[str]:
+    """One line for each span no applied set covers. A set holds what changed since
+    ITS base, so a missing or early-stopped set before it leaves a hole."""
+    allowed = dt.timedelta(
+        minutes=GAP_INTERVALS * standby_config.intraday_settings()["interval_min"])
+    lines = []
+    end, margin = ip._stamp(generation) if generation else None, dt.timedelta(0)
+    for folder in sets:
+        base = ip._stamp(folder.name)
+        if end is not None and base - end > margin:
+            lines.append(f"GAP: nothing is held between {end:%Y-%m-%d %H:%M} and "
+                         f"{base:%Y-%m-%d %H:%M} CT; gamma rows and files changed "
+                         "in that time are missing")
+        end, margin = ip._run_at(iset.read_state(folder)), allowed
+    return lines
+
+
+def _skipped_stores(sets: list[tuple[dict, set]]) -> tuple[list[str], list[str]]:
+    """The stores prod's newest applied run did not copy, with the age of the copy
+    in use: ``(faults, expected ones)``. ``sets`` is ``[(state, stores placed)]``,
+    oldest first."""
+    used, why = {}, {}
+    for state, placed in sets:
+        stores = state.get("stores")
+        for rel, entry in (stores.items() if isinstance(stores, dict) else ()):
+            if not isinstance(entry, dict):
+                continue
+            if rel in placed:
+                used[rel] = ip._run_at({"run_at": entry.get("at")})
+            why.pop(rel, None)
+            if str(entry.get("result")).startswith("skipped:"):
+                why[rel] = str(entry["result"])
+    faults, expected = [], []
+    for rel in sorted(why)[:STORE_LINES_MAX]:
+        if rel not in used:
+            copy = "last night's copy was used"
+        elif used[rel] is None:
+            copy = "the time of the copy used is unknown"
+        else:
+            copy = f"the copy used is from {used[rel]:%Y-%m-%d %H:%M} CT"
+        if rel in used and why[rel].startswith(LARGE_SKIP):
+            expected.append(f"{_clean(rel)}: {copy} (expected: a large store is copied "
+                            "only every few refreshes)")
+        else:
+            reason = _clean(why[rel].removeprefix("skipped:").strip())
+            faults.append(f"{_clean(rel)} (prod's last run skipped it: {reason}; {copy})")
+    if len(why) > STORE_LINES_MAX:
+        faults.append(f"{len(why) - STORE_LINES_MAX} more stores prod's last run skipped")
+    return faults, expected
 
 
 # --- one file --------------------------------------------------------------------
@@ -205,6 +279,7 @@ class _Apply:
     def __init__(self, folder, state, repo, home, specs, init_schema, fell_back, out):
         self.folder, self.state, self.init_schema = folder, state, init_schema
         self.merged = False              # gamma rows went in
+        self.placed = set()              # the stores that were replaced
         self.repo, self.home, self.specs = repo, home, specs
         self.fell_back, self.out = fell_back, out
 
@@ -247,9 +322,12 @@ class _Apply:
                 continue
             try:
                 _place(path, _target(self.repo, inner), self.mode(iset.DB_DIR, inner))
+                self.placed.add(str(inner))
             except (NotApplied, OSError) as exc:
                 self.fell_back.append(str(inner))
-                self.out(f"  intraday copy: {inner}: {exc}; its nightly copy stays")
+                self.out("  intraday copy: "
+                         + _clean(f"{inner}: {exc}", LINE_MAX)
+                         + "; its nightly copy stays")
 
     def plain(self) -> None:
         for path, rel in self.files(iset.FILES_DIR):
@@ -303,7 +381,7 @@ class _Apply:
         block = self.state.get("gex")
         block = block if isinstance(block, dict) else {}
         if block.get("skipped"):
-            self.note(iset.GEX_STORE, f"prod's last run skipped it: {block['skipped']}")
+            self.note(iset.GEX_STORE, f"prod's last run skipped it: {_clean(block['skipped'])}")
         named = block.get("pieces") or {}
         if not isinstance(named, (dict, list)) or not all(isinstance(n, str) for n in named):
             self.note(iset.GEX_STORE, f"{iset.STATE}'s piece list is unusable")
@@ -426,7 +504,8 @@ def _apply_all(result, repo, sets_root, generations, home, specs, init_schema,
             result["code"] = f"move failed: {exc}"
             result["skipped"] += [(s.name, "the code did not move") for s in sets]
             return
-    fell_back, merged = result["fell_back"], False
+    result["gaps"] = _gaps(sets, generation)
+    fell_back, merged, done = result["fell_back"], False, []
     for folder in sets:
         state = iset.read_state(folder) or {}
         one = _Apply(folder, state, repo, home, specs, init_schema, fell_back, out)
@@ -437,8 +516,11 @@ def _apply_all(result, repo, sets_root, generations, home, specs, init_schema,
                 one.note(f"{folder.name} {step.__name__}",
                          f"stopped part-way: {type(exc).__name__}: {exc}")
         merged |= one.merged
+        done.append((state, one.placed))
         result["applied"].append(folder.name)
         result["current_to"] = state.get("run_at")
+    late, result["expected"] = _skipped_stores(done)
+    fell_back += late
     if merged:
         try:
             verdict = ic._quick_check(repo / iset.GEX_STORE)
@@ -473,16 +555,17 @@ def apply(repo: pathlib.Path, sets_root: pathlib.Path, *, generations: pathlib.P
           run=subprocess.run, out=print, archive: bool = True,
           compare_with: pathlib.Path | None = None) -> dict:
     """Apply the held sets over ``repo`` and ``home``. Never raises. Returns
-    ``applied`` (bases), ``skipped`` (``(base, why)``), ``fell_back`` (what kept
-    its nightly copy or was refused), ``code`` and ``current_to``. With ``archive``
-    (a takeover) the live folder is empty afterwards.
+    ``applied`` (bases), ``skipped`` (``(base, why)``), ``gaps`` (a line per span
+    no set covers), ``fell_back`` (what kept an older copy or was refused),
+    ``expected`` (large stores whose copy is a few refreshes old), ``code`` and
+    ``current_to``. With ``archive`` (a takeover) the live folder is empty
+    afterwards.
 
     ``init_schema(conn)`` is called after the code has moved. ``compare_with`` is
     for a drill: the sets' commit is compared with that checkout's and no code
     moves."""
     repo, sets_root, home = map(pathlib.Path, (repo, sets_root, home))
-    result = {"applied": [], "skipped": [], "fell_back": [], "code": "unchanged",
-              "current_to": None}
+    result = _nothing()
     if not sets_root.is_dir():
         return result
     specs = standby_config.neighbours() if specs is None else specs
@@ -509,8 +592,7 @@ def decline(sets_root: pathlib.Path, why: str, *, now: dt.datetime, out=print) -
     """Apply nothing, because the operator said so, and still move the sets aside.
     Never raises; returns what ``apply`` does."""
     sets_root = pathlib.Path(sets_root)
-    result = {"applied": [], "skipped": [], "fell_back": [], "code": "unchanged",
-              "current_to": None}
+    result = _nothing()
     if not sets_root.is_dir():
         return result
     try:
@@ -524,12 +606,20 @@ def decline(sets_root: pathlib.Path, why: str, *, now: dt.datetime, out=print) -
 
 def report(result: dict, now: dt.datetime, out=print) -> None:
     """What the operator reads: how current the data is, then one ``!!`` line for
-    each thing that is not."""
+    each thing that is not. A gap is said in the first line too."""
+    write, gaps = out, result.get("gaps", [])
+
+    def out(line):
+        write(_clean(line, LINE_MAX))
+
     skipped = [f"{base}: {why}" for base, why in result["skipped"]]
     if result["applied"]:
         when = dt.datetime.fromisoformat(result["current_to"])
         out(f"  intraday copy: data is current to {when:%Y-%m-%d %H:%M} CT "
-            f"({(now - when).total_seconds() / 60:.0f} minutes ago)")
+            f"({(now - when).total_seconds() / 60:.0f} minutes ago)"
+            + (", BUT WITH A GAP before that: read the !! lines" if gaps else ""))
+        for line in gaps:
+            out(f"  !! {line}")
         if result["code"] != "unchanged":
             out(f"  intraday copy: code {result['code']}")
         for line in skipped:
@@ -538,7 +628,7 @@ def report(result: dict, now: dt.datetime, out=print) -> None:
         why = (result["code"] if result["code"].startswith("move failed")
                else "; ".join(skipped) or "no set is held here")
         out(f"  intraday copy: none applied ({why})")
-    for line in result["fell_back"]:
+    for line in (*result["fell_back"], *result.get("expected", [])):
         out(f"  !! {line}")
 
 
@@ -567,8 +657,7 @@ def rehearse(repo: pathlib.Path, sets_root: pathlib.Path, *, generations: pathli
     are. Never raises."""
     repo, sets_root = pathlib.Path(repo), pathlib.Path(sets_root)
     generations = pathlib.Path(generations)
-    result = {"applied": [], "skipped": [], "fell_back": [], "code": "unchanged",
-              "current_to": None}
+    result = _nothing()
     if not sets_root.is_dir():
         return result
     scratch = None
@@ -716,7 +805,8 @@ def main(argv=None, *, run=subprocess.run, out=print) -> int:
     if result["code"].startswith("moved to"):
         out("  !! the code moved. Before starting the stack run "
             ".venv/bin/python -m deploy.systemd.generate_units --install")
-    return 0 if result["applied"] and not result["fell_back"] else 1
+    clean = not result["fell_back"] and not result.get("gaps")
+    return 0 if result["applied"] and clean else 1
 
 
 if __name__ == "__main__":
