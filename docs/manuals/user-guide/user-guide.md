@@ -4531,6 +4531,12 @@ Each new **market report** and **blog entry** gets a picture made from what it s
 3. A picture that fails is made again with the checker's notes, up to three times. If
    none passes, the plain card is used.
 
+Every **market report**, weekday or weekend, has the same 3D layout: the headline, two
+glass roads for the S&P 500 and the Nasdaq-100, the chip (or another object) the story
+turns on, the main call with its confidence, sentiment, the VIX and the key risks. The
+app reads the figures from the report itself, so Claude only writes the short lines. If
+Claude is not available, the same picture is drawn with the report's own sentences.
+
 This takes about one to four minutes. A report's page and its post wait for it. A new
 blog entry's page is up at once, but the entry joins the Blog list when its picture is
 ready; the picture is started when you upload the file, so it is usually done before
