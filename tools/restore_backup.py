@@ -61,6 +61,25 @@ NEIGHBOURS_DIR = "neighbours"
 # Restated too: SQLite's working files beside a store.
 SQLITE_SIDECARS = ("-wal", "-shm", "-journal")
 TEMP = ".restore-tmp.db"    # ignored by git (*.db): a killed run leaves one behind
+SITE_DIR = ("deploy", "site")    # the public site: Caddy serves it as another user
+
+
+def restored_mode(rel: pathlib.PurePosixPath, *roots: pathlib.Path) -> int:
+    """The mode of a restored file, by its path relative to the checkout: 0644 in
+    the public site's folder, which the web server must read, and owner-only
+    everywhere else (credentials and the trading record). A path that could lead
+    out of the site, by ``..`` or by a symlink under any of ``roots``, is
+    owner-only. ``tools/intraday_apply.py`` uses it too."""
+    parts = rel.parts
+    if parts[:2] != SITE_DIR or len(parts) < 3 or ".." in parts:
+        return 0o600
+    for root in roots:
+        path = pathlib.Path(root)
+        for part in parts:
+            path = path / part
+            if path.is_symlink():
+                return 0o600
+    return 0o644
 
 
 def _is_store(path: pathlib.Path) -> bool:
@@ -158,6 +177,8 @@ def restore(generation, into, *, dry_run=False, force=False, out=print,
             summary["restored"].append(str(rel))
             out(f"  would restore  {rel}")
             continue
+        # Asked before the copy, which would write through a symlink at ``dst``.
+        mode = restored_mode(pathlib.PurePosixPath(*rel.parts), generation, into)
         dst.parent.mkdir(parents=True, exist_ok=True)
         if _is_store(dst) or _is_store(src):
             try:
@@ -169,7 +190,7 @@ def restore(generation, into, *, dry_run=False, force=False, out=print,
         else:
             shutil.copy2(src, dst)
         try:
-            os.chmod(dst, 0o600)          # credentials and the trading record
+            os.chmod(dst, mode)
         except OSError:
             pass
         summary["restored"].append(str(rel))

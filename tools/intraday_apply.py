@@ -235,6 +235,9 @@ class _Apply:
                     self.note(str(rel), "refused: not a file an intraday set holds")
         return found
 
+    def mode(self, top: str, inner: pathlib.PurePosixPath) -> int:
+        return rb.restored_mode(inner, self.folder / top, self.repo)
+
     def stores(self) -> None:
         for path, rel in self.files(iset.DB_DIR):
             inner = rel.relative_to(iset.DB_DIR)
@@ -243,7 +246,7 @@ class _Apply:
                 self.note(str(rel), "refused: never copied whole")
                 continue
             try:
-                _place(path, _target(self.repo, inner))
+                _place(path, _target(self.repo, inner), self.mode(iset.DB_DIR, inner))
             except (NotApplied, OSError) as exc:
                 self.fell_back.append(str(inner))
                 self.out(f"  intraday copy: {inner}: {exc}; its nightly copy stays")
@@ -256,7 +259,7 @@ class _Apply:
             try:
                 if inner.suffix == ".db":
                     raise NotApplied("refused: a store among the plain files")
-                _place(path, _target(self.repo, inner))
+                _place(path, _target(self.repo, inner), self.mode(iset.FILES_DIR, inner))
             except (NotApplied, OSError) as exc:
                 self.note(str(inner), exc)
 

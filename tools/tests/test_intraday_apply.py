@@ -351,6 +351,31 @@ def test_a_path_the_run_never_writes_is_refused(env, rel):
         assert (inner.read_bytes() if inner.exists() else None) == before
 
 
+def test_the_public_sites_files_are_readable_by_others_and_nothing_else_is(env, monkeypatch):
+    """Caddy serves deploy/site as another user. The modes asked for are recorded,
+    so this runs on Windows too."""
+    page = "deploy/site/ideas/2026-12-29/0940-SPY.html"
+    tc.put(env.prod["repo"], page, "<p>idea</p>")
+    folder, modes = publish(env), {}
+    real = ia.os.chmod
+
+    def chmod(path, mode, **kwargs):
+        modes[pathlib.Path(path).name.removesuffix(ia.TEMP)] = mode
+        real(path, mode, **kwargs)
+
+    monkeypatch.setattr(ia.os, "chmod", chmod)
+    r = ia.apply(**env)
+    assert r["fell_back"] == [] and read(env["repo"] / page) == "<p>idea</p>"
+    assert modes.pop("0940-SPY.html") == 0o644
+    assert "tokens.json" in modes and "signals.db" in modes
+    assert set(modes.values()) == {0o600}
+    if os.name != "nt":
+        assert (env["repo"] / page).stat().st_mode & 0o777 == 0o644
+        assert (env["repo"] / "shared/tokens.json").stat().st_mode & 0o777 == 0o600
+        kept = aside(env) / folder.name / "files" / page
+        assert kept.stat().st_mode & 0o777 == 0o600       # the copy stays private
+
+
 # --- the code --------------------------------------------------------------------
 
 def test_later_commit_moves_the_code_first(env):

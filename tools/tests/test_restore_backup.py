@@ -397,3 +397,59 @@ def test_the_side_files_left_out_are_counted_in_one_line(tmp_path):
     _db(tmp_path / "clean" / "data" / "s.db", [1])
     rb.restore(tmp_path / "clean", tmp_path / "into2", out=lines.append)
     assert not [x for x in lines if "side file" in x]
+
+
+# --- the public site's files -----------------------------------------------------
+# Caddy runs as another user, so what it serves must be readable by others.
+
+@pytest.mark.parametrize("rel,mode", [
+    ("deploy/site/ideas/2026-10-02/SPY-0935.webp", 0o644),
+    ("deploy/site/ideas.json", 0o644),
+    ("deploy/site/reports/latest.html", 0o644),
+    ("shared/tokens.json", 0o600),
+    ("webgui/data/settings.json", 0o600),
+    ("deploy/site", 0o600),
+    ("deploy/sites/a.html", 0o600),
+    ("deploy/caddy/a.html", 0o600),
+    ("x/deploy/site/a.html", 0o600),
+    ("deploy/site/../../shared/tokens.json", 0o600),
+    ("deploy/site/ideas/../../../shared/tokens.json", 0o600),
+    ("/deploy/site/a.html", 0o600),
+])
+def test_only_the_public_sites_files_are_readable_by_others(rel, mode):
+    assert rb.restored_mode(pathlib.PurePosixPath(rel)) == mode
+
+
+@pytest.mark.parametrize("link", ["deploy/site/ideas/a.html", "deploy/site/ideas",
+                                  "deploy/site", "deploy"])
+def test_nothing_reached_through_a_symlink_is_readable_by_others(tmp_path, monkeypatch,
+                                                                 link):
+    real = pathlib.Path.is_symlink
+    monkeypatch.setattr(pathlib.Path, "is_symlink",
+                        lambda p: p == tmp_path / "b" / link or real(p))
+    rel = pathlib.PurePosixPath("deploy/site/ideas/a.html")
+    assert rb.restored_mode(rel, tmp_path / "a") == 0o644
+    assert rb.restored_mode(rel, tmp_path / "a", tmp_path / "b") == 0o600
+
+
+def test_a_restore_sets_each_files_mode(tmp_path, checkout, monkeypatch):
+    """The modes asked for are recorded, so this runs on Windows too."""
+    gen, into, modes = _backup(tmp_path), tmp_path / "scratch", {}
+    real = rb.os.chmod
+
+    def chmod(path, mode, **kwargs):
+        if pathlib.Path(path).is_relative_to(into):
+            modes[pathlib.Path(path).relative_to(into).as_posix()] = mode
+        real(path, mode, **kwargs)
+
+    monkeypatch.setattr(rb.os, "chmod", chmod)
+    rb.restore(gen, into, out=lambda line: None)
+    modes = {rel: mode for rel, mode in modes.items() if (into / rel).is_file()}
+    public = {rel for rel, mode in modes.items() if mode == 0o644}
+    assert public == {"deploy/site/ideas.json",
+                      "deploy/site/ideas/2026-10-02/SPY-0935.webp"}
+    assert {mode for rel, mode in modes.items() if rel not in public} == {0o600}
+    assert "shared/tokens.json" in modes and "options-scanner/data/signals.db" in modes
+    if rb.os.name != "nt":
+        for rel, mode in modes.items():
+            assert (into / rel).stat().st_mode & 0o777 == mode
