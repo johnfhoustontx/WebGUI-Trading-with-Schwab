@@ -14,10 +14,24 @@ applied ones and the others are moved aside, the others with the reason in
 ``NOT_APPLIED.txt``. A second takeover must not put a morning's set over stores
 the stack has written since; applying one of those is a deliberate act by hand.
 
-Run by ``tools/standby_failover.py`` (``takeover`` and ``drill``), not by hand.
+``tools/standby_failover.py`` runs it (``takeover`` and ``drill``). By hand it is
+for one job: a set a takeover moved aside, or one unpacked from the Drive
+archive, onto a checkout just restored from a generation
+(docs/dev-prod-environments.md, section 11).
+
+    intraday_apply.py --sets FOLDER --into CHECKOUT            # prints, changes nothing
+    intraday_apply.py --sets FOLDER --into CHECKOUT --apply    # does it
+
+``FOLDER`` holds sets in folders named by their base generation. The sets stay
+where they are. It replaces the checkout's stores with the set's copies, so on a
+checkout the stack has written since, it puts older data over newer.
+
+Exit codes: 0 applied (or would be), everything placed; 1 nothing applied, or
+something fell back; 2 refused, nothing was tried.
 """
 from __future__ import annotations
 
+import argparse
 import contextlib
 import datetime as dt
 import fnmatch
@@ -575,3 +589,104 @@ def rehearse(repo: pathlib.Path, sets_root: pathlib.Path, *, generations: pathli
     finally:
         if scratch is not None:
             shutil.rmtree(scratch, ignore_errors=True)
+
+
+# --- by hand ----------------------------------------------------------------------
+
+def _stack_running(run) -> bool:
+    """True unless systemd says the prod stack is down. A box that cannot be
+    asked counts as running."""
+    target = pathlib.PurePosixPath(ss.PROMOTED_TARGET).name
+    try:
+        p = run(["systemctl", "--user", "is-active", target],
+                capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        return True
+    return (p.stdout or "").strip() not in ("inactive", "failed")
+
+
+def _no_sets(sets_root: pathlib.Path, out) -> None:
+    """Why ``--sets`` holds nothing to apply, and what to do."""
+    state = iset.read_state(sets_root)
+    base = str((state or {}).get("base") or "")
+    if ip._stamp(base) is not None:
+        out(f"REFUSED: {sets_root} is one set, not a folder of sets. Move it into a "
+            f"folder of its own, named {base}, and give --sets the folder above it.")
+        return
+    other = sorted(p.name for p in sets_root.iterdir() if p.is_dir())
+    out(f"REFUSED: no set in {sets_root}. A set's folder is named by its base, like "
+        "prod_2026-12-28_2000." + (f" Folders here: {', '.join(other)}" if other else ""))
+
+
+def main(argv=None, *, run=subprocess.run, out=print) -> int:
+    ap = argparse.ArgumentParser(
+        description="Put intraday sets on a restored checkout. Prints what it would "
+                    "do; --apply does it.")
+    ap.add_argument("--sets", required=True, help="the folder holding the sets' folders")
+    ap.add_argument("--into", required=True, help="the checkout to apply them to")
+    ap.add_argument("--apply", action="store_true", help="do it; without this, a dry run")
+    ap.add_argument("--generation",
+                    help="the generation restored into --into (default: the newest the "
+                         "standby's sync finished here)")
+    ap.add_argument("--home", help="where the neighbour apps are (default: your home)")
+    ap.add_argument("--even-if-stack-running", action="store_true",
+                    help="go on although the prod stack may be running")
+    args = ap.parse_args(argv)
+
+    identity = standby_config.read_identity()
+    if ((identity is None or identity.role == "prod")
+            and not args.even_if_stack_running and _stack_running(run)):
+        out("REFUSED: this box may be prod and its stack may be running, which would "
+            "have the stores replaced under it. Stop it first (systemctl --user stop "
+            "trading-prod.target), or pass --even-if-stack-running.")
+        return 2
+    sets_root = pathlib.Path(args.sets).expanduser().resolve()
+    into = pathlib.Path(args.into).expanduser().resolve()
+    for what, folder in (("--sets", sets_root), ("--into", into)):
+        if not folder.is_dir():
+            out(f"REFUSED: {what} {folder} is not a folder.")
+            return 2
+    held = ip._held(sets_root)
+    if not held:
+        _no_sets(sets_root, out)
+        return 2
+    generations = pathlib.Path(standby_config.sync_settings()["generations"])
+    name = args.generation or _checkout_generation(generations)
+    if name is None or ip._stamp(name) is None:
+        out("REFUSED: which generation was restored into the checkout is not known. "
+            "Name it: --generation prod_YYYY-MM-DD_HHMM")
+        return 2
+
+    out(f"intraday apply: checkout {into}, taken to be restored from {name}")
+    for base in held:
+        try:
+            why = (sets_root / base / NOT_APPLIED).read_text(encoding="utf-8").strip()
+        except OSError:
+            continue
+        out(f"  note: {base} was moved aside unapplied: {why}")
+    if not args.apply:
+        out("DRY RUN: nothing in the checkout changes. Add --apply to do it. "
+            "What --apply would print:")
+    # Imported here: standby_failover imports this module.
+    from tools.standby_failover import _init_gamma_schema
+    with tempfile.TemporaryDirectory() as tmp:
+        if args.generation:                 # apply asks a folder of synced generations
+            generations = pathlib.Path(tmp)
+            (generations / name).mkdir()
+            (generations / name / ss.SYNCED).write_text(name, encoding="utf-8")
+        common = {"generations": generations, "init_schema": _init_gamma_schema,
+                  "now": dt.datetime.now(), "run": run, "out": out}
+        if args.apply:
+            home = pathlib.Path(args.home or pathlib.Path.home()).expanduser()
+            result = apply(into, sets_root, home=home, archive=False, **common)
+        else:
+            result = rehearse(into, sets_root, **common)
+    report(result, common["now"], out)
+    if result["code"].startswith("moved to"):
+        out("  !! the code moved. Before starting the stack run "
+            ".venv/bin/python -m deploy.systemd.generate_units --install")
+    return 0 if result["applied"] and not result["fell_back"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
