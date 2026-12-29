@@ -109,12 +109,42 @@ def test_copy_schedule_follows_the_settings(monkeypatch, minutes, second, want):
 
 
 @pytest.mark.parametrize("minutes, want", [
-    (15, "*:2/15"), (1, "*:0/1"), (2, "*:0/2"), (59, "*:2/59"), (60, "*:07"),
+    (15, "*:2/15"), (1, "*:0/1"), (2, "*:0/2"), (57, "*:2/57"), (58, "*:0/58"),
+    (59, "*:0/59"), (60, "*:07"),
     (90, "*:07"),          # never less often than asked
     (120, "0/2:07"), (360, "0/6:07"), (1440, "0:07")])
 def test_offsite_schedule_follows_the_settings(monkeypatch, minutes, want):
     _set(monkeypatch, offsite_every_min=minutes)
     assert _calendar(gu.render_all(), OFFSITE) == want
+
+
+def _systemd_takes(line):
+    """systemd (calendarspec.c, chain_valid) refuses a field whose start is past
+    the field's last value, or whose start plus step is: ``*:2/59`` does not load."""
+    fields = line.split(":")
+    assert 2 <= len(fields) <= 3, line
+    for field, last in zip(fields, (23, 59, 59)):
+        if field == "*":
+            continue
+        start, _, step = field.partition("/")
+        assert int(start) <= last, line
+        if step:
+            assert int(step) > 0 and int(start) + int(step) <= last, line
+
+
+# Every way _every() is called: the offsets, and the copy's seconds.
+@pytest.mark.parametrize("offset, hour_minute", [(0, 0), (2, 7)])
+def test_every_accepted_cadence_renders_a_line_systemd_takes(offset, hour_minute):
+    for minutes in range(1, 1441):
+        _systemd_takes(gu._every(minutes, offset=offset, hour_minute=hour_minute))
+
+
+def test_every_copy_start_second_renders_a_line_systemd_takes():
+    for minutes in range(1, 61):
+        for second in range(60):
+            line = gu._every(minutes, second=second)
+            _systemd_takes(line)
+            assert line.endswith(f":{second:02d}"), line
 
 
 def test_no_offsite_timer_when_the_drive_copy_is_off(monkeypatch):

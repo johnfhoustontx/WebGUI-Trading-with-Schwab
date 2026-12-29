@@ -1061,11 +1061,16 @@ WantedBy=timers.target
 
 def _every(minutes, *, offset=0, hour_minute=0, second=None):
     """``OnCalendar=`` for "every ``minutes``". Under an hour: from minute
-    ``offset``. An hour or more: at ``hour_minute`` past every whole number of
-    hours, rounded DOWN, so it never fires less often than asked."""
+    ``offset``, or from 0 when start plus step would pass 59, which systemd
+    refuses to load (``*:2/58``). An hour or more: at ``hour_minute`` past every
+    whole number of hours, rounded DOWN, so it never fires less often than
+    asked."""
     sec = "" if second is None else f":{second:02d}"
     if minutes < 60:
-        return f"*:{offset % minutes}/{minutes}{sec}"
+        start = offset % minutes
+        if start + minutes > 59:
+            start = 0
+        return f"*:{start}/{minutes}{sec}"
     hours = minutes // 60
     hour = "*" if hours == 1 else ("0" if hours >= 24 else f"0/{hours}")
     return f"{hour}:{hour_minute:02d}{sec}"
