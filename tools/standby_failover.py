@@ -1,7 +1,8 @@
 #!/usr/bin/env python
 """What the operator runs by hand on the warm standby's two boxes.
 
-    standby_failover.py takeover [--peer-is-down]   turn THIS standby into prod
+    standby_failover.py takeover [--peer-is-down] [--no-intraday]
+                                                turn THIS standby into prod
     standby_failover.py drill                       boot the restored stack as dev, then undo it
     standby_failover.py become-standby              turn a returned old prod into the standby
     standby_failover.py stand-down                  stop this prod for a planned move (role kept)
@@ -41,6 +42,7 @@ from deploy.systemd import generate_units as gu  # noqa: E402
 from deploy.systemd import standby_units  # noqa: E402
 from shared import standby_config  # noqa: E402
 from shared.standby_config import Identity  # noqa: E402
+from tools import intraday_apply, intraday_copy, intraday_set  # noqa: E402
 from tools import standby_fence, standby_status, standby_sync  # noqa: E402
 from tools import wait_http  # noqa: E402
 
@@ -252,6 +254,29 @@ def _data_report(home, settings, now, out) -> None:
         out("  !! the last sync did not finish cleanly; check the data before trusting it.")
 
 
+def _init_gamma_schema(conn) -> None:
+    """The checkout's own ``gex_history_db.init_schema``. Imported here and not at
+    the top: the apply can move the code first, and the gamma rows need the new
+    code's columns."""
+    if str(repo_paths.OPTIONS_SCANNER) not in sys.path:
+        sys.path.insert(0, str(repo_paths.OPTIONS_SCANNER))
+    import gex_history_db
+    gex_history_db.init_schema(conn)
+
+
+def _apply_intraday(home, repo, settings, specs, now, run, out) -> None:
+    """Put the intraday copy on top of the nightly restore. Whatever it finds,
+    the takeover goes on: old data beats none."""
+    result = intraday_apply.apply(
+        repo, home / "standby" / intraday_set.DIR, generations=settings["generations"],
+        home=home, init_schema=_init_gamma_schema, now=now, specs=specs, run=run, out=out)
+    intraday_apply.report(result, now, out)
+    if result["code"].startswith("moved to"):
+        out("  !! the code moved during this takeover, so the units below are the older "
+            "code's. Once the stack answers, run "
+            ".venv/bin/python -m deploy.systemd.generate_units --install")
+
+
 def _steps_report(done, not_done, out):
     out("\nDONE:")
     for s in done:
@@ -287,8 +312,10 @@ def _operator_steps(box: dict, out) -> None:
 
 def takeover(identity, *, peer_is_down=False, home=None, repo=None, run=subprocess.run,
              connect=socket.create_connection, wait=None, identity_path=None,
-             settings=None, specs=None, now=None, app_host=None, out=print) -> int:
-    """Turn this standby into prod. 0 on success, 1 on any refusal or failure."""
+             settings=None, specs=None, now=None, app_host=None, intraday=True,
+             out=print) -> int:
+    """Turn this standby into prod. 0 on success, 1 on any refusal or failure.
+    ``intraday=False`` starts from the nightly restore alone."""
     home = pathlib.Path(home or pathlib.Path.home())
     repo = pathlib.Path(repo or ROOT)
     wait = wait or (lambda url, timeout: wait_http.wait_for(url, timeout=timeout))
@@ -327,7 +354,8 @@ def takeover(identity, *, peer_is_down=False, home=None, repo=None, run=subproce
 
     settings = settings or standby_config.sync_settings()
     specs = standby_config.neighbours() if specs is None else specs
-    _data_report(home, settings, now or dt.datetime.now(), out)
+    now = now or dt.datetime.now()
+    _data_report(home, settings, now, out)
 
     done, unit_dir = [], _unit_dir(home)
     env_path = repo / "config" / "env.local.toml"
@@ -346,6 +374,11 @@ def takeover(identity, *, peer_is_down=False, home=None, repo=None, run=subproce
                 "data may be part-restored, and the result above is the night before's. "
                 "Read journalctl --user -u standby-sync before trusting the data.")
 
+    if intraday:
+        _apply_intraday(home, repo, settings, specs, now, run, out)
+    else:
+        out("  intraday copy: none applied (--no-intraday)")
+
     def fail(what, not_done):
         out(f"\nFAILED: {what}")
         _steps_report(done, not_done, out)
@@ -354,7 +387,7 @@ def takeover(identity, *, peer_is_down=False, home=None, repo=None, run=subproce
             "and run `takeover` again).")
         return 1
 
-    # 2. from here on something has changed.
+    # 2. from here on the box's role and units change.
     removed = standby_units.uninstall(dest=unit_dir, runner=_runner(run))
     done.append(f"removed the standby sync units ({len(removed)} files)")
     standby_config.write_identity(Identity(identity.self_name, "prod", True), identity_path)
@@ -554,9 +587,11 @@ def _drill_cleanup(run, unit_dir, env_path, original, before, out) -> bool:
 
 
 def drill(identity, *, home=None, repo=None, run=subprocess.run, wait=None,
-          out=print) -> int:
+          settings=None, specs=None, now=None, out=print) -> int:
     """Boot the restored stack under the dev profile, probe it, and put everything
-    back. The dev profile owns no proxy, so nothing here touches Schwab."""
+    back. The dev profile owns no proxy, so nothing here touches Schwab. The
+    intraday copy is applied to a scratch copy first, which shows what a takeover
+    would print and changes nothing here."""
     home = pathlib.Path(home or pathlib.Path.home())
     repo = pathlib.Path(repo or ROOT)
     wait = wait or (lambda url, timeout: wait_http.wait_for(url, timeout=timeout))
@@ -568,6 +603,10 @@ def drill(identity, *, home=None, repo=None, run=subprocess.run, wait=None,
     if (unit_dir / "trading-prod.target").exists():
         out("REFUSED: trading-prod.target is installed here; this box has been promoted.")
         return 1
+    settings, now = settings or standby_config.sync_settings(), now or dt.datetime.now()
+    intraday_apply.report(intraday_apply.rehearse(
+        repo, home / "standby" / intraday_set.DIR, generations=settings["generations"],
+        init_schema=_init_gamma_schema, now=now, specs=specs, run=run, out=out), now, out)
     env_path = repo / "config" / "env.local.toml"
     original = env_path.read_bytes() if env_path.is_file() else None
     before = _snapshot(unit_dir)
@@ -669,6 +708,14 @@ def become_standby(identity, *, home=None, repo=None, run=subprocess.run,
         for p in problems:
             out(f"  - {p}")
         return 1
+    # This box's own rolling set is now old: the next prod must never pull it.
+    for name in (intraday_set.DIR, intraday_copy.NEXT, intraday_copy.PREV):
+        folder = home / "backups" / name
+        if folder.exists():
+            try:
+                shutil.rmtree(folder)
+            except OSError as exc:
+                out(f"!! could not remove {folder} ({exc}): delete it by hand.")
     for name in mine:
         try:
             (unit_dir / name).unlink()
@@ -759,6 +806,8 @@ def main(argv=None) -> int:
     t = sub.add_parser("takeover", help="turn this standby into prod")
     t.add_argument("--peer-is-down", action="store_true",
                    help="go on although the peer still answers a probe")
+    t.add_argument("--no-intraday", action="store_true",
+                   help="start from the nightly restore; leave the intraday copy alone")
     sub.add_parser("drill", help="boot the restored stack as dev, then undo it")
     sub.add_parser("become-standby", help="turn a returned old prod into the standby")
     sub.add_parser("stand-down", help="stop this prod for a planned move (keeps its role)")
@@ -766,7 +815,8 @@ def main(argv=None) -> int:
     args = ap.parse_args(argv)
     identity = standby_config.read_identity()
     if args.cmd == "takeover":
-        return takeover(identity, peer_is_down=args.peer_is_down)
+        return takeover(identity, peer_is_down=args.peer_is_down,
+                        intraday=not args.no_intraday)
     if args.cmd == "drill":
         return drill(identity)
     if args.cmd == "become-standby":

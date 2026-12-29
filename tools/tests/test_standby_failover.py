@@ -3,7 +3,9 @@
 Everything external (systemctl, curl, uv, python, the socket) is a fake; the home
 and the checkout are tmp_path folders."""
 import datetime as dt
+import json
 import pathlib
+import sqlite3
 import subprocess
 import sys
 
@@ -919,3 +921,162 @@ def test_neither_step_down_touches_sudo_without_a_system_unit(tmp_path, monkeypa
     monkeypatch.setattr(gu, "live_is_system_unit", lambda: False)
     _rc, run, *_ = _stand_down(tmp_path)
     assert not [c for c in run.calls if c[:1] == ["sudo"]]
+
+
+# --- the intraday copy ----------------------------------------------------------
+
+SET_BASE = "prod_2026-11-21_2000"
+SIGNALS = "options-scanner/data/signals.db"
+PAPER = "options-scanner/data/paper_account.db"
+
+
+def _store(path, value):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(path)
+    conn.execute("CREATE TABLE t (v TEXT)")
+    conn.execute("INSERT INTO t VALUES (?)", (value,))
+    conn.commit()
+    conn.close()
+
+
+def _value(path):
+    conn = sqlite3.connect(path)
+    try:
+        return conn.execute("SELECT v FROM t").fetchone()[0]
+    finally:
+        conn.close()
+
+
+def _files(folder):
+    return {p.relative_to(folder).as_posix(): p.read_bytes()
+            for p in folder.rglob("*") if p.is_file()}
+
+
+def _held_set(tmp_path):
+    """A restored checkout and one accepted set on it, one of its stores damaged."""
+    home, repo = _app(tmp_path)
+    folder = home / "standby" / "intraday" / SET_BASE
+    for rel in (SIGNALS, PAPER):
+        _store(repo / rel, "last night")
+        _store(folder / "db" / rel, "today")
+    (folder / "db" / PAPER).write_bytes(b"SQLite format 3\x00 and then nothing")
+    for name, text in (("BASE", SET_BASE), ("GIT_HEAD", "a" * 40), ("DELETED.txt", ""),
+                       ("STATE.json", json.dumps({
+                           "mode": "on", "base": SET_BASE, "gex": {},
+                           "run_at": "2026-11-22T07:52:00"}))):
+        (folder / name).write_text(text, encoding="utf-8")
+    return home, repo, folder
+
+
+class AtHead(Fake):
+    """A Fake whose checkout is at the set's commit."""
+
+    def __call__(self, argv, **kw):
+        p = super().__call__(argv, **kw)
+        if "rev-parse" in argv:
+            p.stdout = "a" * 40 + "\n"
+        return p
+
+
+def test_takeover_applies_before_any_change_and_goes_on_when_apply_reports_fallbacks(
+        tmp_path, monkeypatch):
+    home, repo, folder = _held_set(tmp_path)
+    d = _units(home, ["standby-sync.service", "standby-sync.timer"])
+    run, real, seen = AtHead(fail=_curl_down), sf.intraday_apply.apply, []
+
+    def apply(*args, **kw):
+        seen.append((run.has("stop", "standby-sync.service") != [],
+                     (d / "standby-sync.timer").exists(),
+                     sc.read_identity(tmp_path / "box.toml")))
+        return real(*args, **kw)
+
+    monkeypatch.setattr(sf.intraday_apply, "apply", apply)
+    rc, _run, lines, *_ = _go(tmp_path, run=run)
+    assert rc == 0, lines
+    assert seen == [(True, True, STANDBY)]
+    assert _value(repo / SIGNALS) == "today" and _value(repo / PAPER) == "last night"
+    at = lines.index("  intraday copy: data is current to 2026-11-22 07:52 CT "
+                     "(8 minutes ago)")
+    assert lines[at + 1] == f"  !! {PAPER}"
+    assert not folder.exists()
+
+
+def test_takeover_goes_on_with_the_nightly_data_when_the_code_will_not_move(tmp_path):
+    _home, repo, folder = _held_set(tmp_path)
+    rc, _run, lines, *_ = _go(tmp_path, run=Fake(
+        fail=lambda a: a[0] == "curl" or "fetch" in a))
+    assert rc == 0 and _value(repo / SIGNALS) == "last night" and folder.is_dir()
+    assert any(x.startswith("  intraday copy: none applied (move failed") for x in lines)
+
+
+def test_takeover_that_moved_the_code_names_the_unit_step(tmp_path):
+    _held_set(tmp_path)
+    rc, _run, lines, *_ = _go(tmp_path)            # this checkout is at no known commit
+    assert rc == 0 and any("generate_units --install" in x for x in lines)
+
+
+def test_takeover_no_intraday_skips_it(tmp_path):
+    _home, repo, folder = _held_set(tmp_path)
+    rc, run, lines, *_ = _go(tmp_path, run=AtHead(fail=_curl_down), intraday=False)
+    assert rc == 0 and _value(repo / SIGNALS) == "last night" and folder.is_dir()
+    assert not [c for c in run.calls if c[0] == "git"]
+    assert any("none applied (--no-intraday)" in x for x in lines)
+
+
+def test_main_passes_no_intraday(monkeypatch):
+    got = []
+    monkeypatch.setattr(sc, "read_identity", lambda: STANDBY)
+    monkeypatch.setattr(sf, "takeover", lambda identity, **kw: got.append(kw) or 0)
+    sf.main(["takeover"])
+    sf.main(["takeover", "--no-intraday", "--peer-is-down"])
+    assert got == [{"peer_is_down": False, "intraday": True},
+                   {"peer_is_down": True, "intraday": False}]
+
+
+def test_the_gamma_schema_comes_from_the_checkout(tmp_path):
+    conn = sqlite3.connect(tmp_path / "gex.db")
+    sf._init_gamma_schema(conn)
+    names = {r[0] for r in conn.execute("SELECT name FROM sqlite_master")}
+    conn.close()
+    assert {"snapshots", "flow_contract_days"} <= names
+
+
+def test_drill_leaves_checkout_and_sets_unchanged(tmp_path):
+    home, repo, folder = _held_set(tmp_path)
+    before = _files(repo), _files(folder)
+    rc, run, lines, *_ = _drill(tmp_path, run=Render(
+        home / ".config" / "systemd" / "user"))
+    assert rc == 0, lines
+    after = {k: v for k, v in _files(repo).items() if not k.startswith("config/")}
+    assert (after, _files(folder)) == before
+    assert any("data is current to 2026-11-22 07:52" in x for x in lines)
+    assert f"  !! {PAPER}" in lines
+    assert not [c for c in run.calls if "checkout" in c]
+    assert sorted(p.name for p in (home / "standby").iterdir()) == [
+        "intraday", "intraday.lock"]
+
+
+def _own_sets(home):
+    folders = [home / "backups" / n for n in ("intraday", "intraday.next", "intraday.prev")]
+    for folder in folders:
+        folder.mkdir(parents=True)
+        (folder / "STATE.json").write_text("{}", encoding="utf-8")
+    return folders
+
+
+def test_become_standby_removes_the_stale_set(tmp_path):
+    home, _repo = _app(tmp_path)
+    folders = _own_sets(home)
+    nightly = home / "backups" / SET_BASE
+    nightly.mkdir()
+    rc, *_ = _demote(tmp_path)
+    assert rc == 0 and not any(f.exists() for f in folders) and nightly.is_dir()
+
+
+@pytest.mark.parametrize("fails", ["tools/backup_local.py", "trading-prod-webgui.service"])
+def test_a_refused_demotion_keeps_the_set(tmp_path, fails):
+    home, _repo = _app(tmp_path)
+    folders = _own_sets(home)
+    _units(home, ["trading-prod-webgui.service"])
+    rc, *_ = _demote(tmp_path, run=Fake(fail=lambda a: fails in a))
+    assert rc == 1 and all(f.is_dir() for f in folders)
