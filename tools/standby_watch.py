@@ -111,9 +111,12 @@ def assess(status_text, now, max_age_h, status_max_age_h=None):
     if age > max_age_h:
         return f"last good sync {int(age)} h ago ({generation})"
     proof = status.get("intraday_proof")
-    if isinstance(proof, dict) and proof.get("result") == "differs":
+    result = proof.get("result") if isinstance(proof, dict) else None
+    if result in ("differs", "error"):
         said = proof.get("detail")
         first = said[0] if isinstance(said, list) and said else "no detail recorded"
+        if result == "error":
+            return f"the intraday proof could not run: {first}"
         return f"the intraday copy differed from the nightly backup: {first}"
     return None
 

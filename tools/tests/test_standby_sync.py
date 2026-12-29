@@ -702,7 +702,7 @@ def test_a_proof_that_raises_does_not_fail_the_night(tmp_path, env, monkeypatch,
     status, _, _ = _go(tmp_path, env)
     assert status["result"] == "synced" and status["detail"] == ""
     proof = _saved(env[1])["intraday_proof"]
-    assert proof["result"] == "none" and "no proof today" in proof["detail"][0]
+    assert proof["result"] == "error" and "no proof today" in proof["detail"][0]
     assert "no proof today" in capsys.readouterr().out
 
 

@@ -5,6 +5,7 @@ The sets are built by the real export, so a change to the pieces is proved here
 too. Design: docs/plans/2026-12-29-intraday-copy-design.md, section 5.
 """
 import datetime as dt
+import json
 import pathlib
 import shutil
 import sqlite3
@@ -28,6 +29,7 @@ from tools import intraday_gex as ig  # noqa: E402
 from tools import intraday_proof as proof  # noqa: E402
 from tools import intraday_pull as ip  # noqa: E402
 from tools import intraday_set as iset  # noqa: E402
+from tools import standby_watch as sw  # noqa: E402
 
 DAY = dt.date(2026, 12, 29)
 BASE = "prod_2026-12-28_2000"
@@ -275,8 +277,8 @@ def test_the_night_records_the_first_five_differences(tmp_path, monkeypatch):
 def test_the_night_takes_its_tolerance_from_config(tmp_path, monkeypatch):
     folder, generation = build(tmp_path)
     drop_from_pieces(folder, ts(10, 0))
-    monkeypatch.setattr(standby_config, "intraday_settings",
-                        lambda: {"proof_tolerance_rows": 5})
+    settings = {**standby_config.intraday_settings(), "proof_tolerance_rows": 5}
+    monkeypatch.setattr(standby_config, "intraday_settings", lambda: settings)
     assert night(tmp_path, generation)["result"] == "ok"
 
 
@@ -305,8 +307,7 @@ def test_a_proof_that_cannot_run_says_why_and_still_prunes(tmp_path, capsys):
     folder, generation = build(tmp_path)
     (folder / iset.STATE).write_text("not json", encoding="utf-8")
     entry = night(tmp_path, generation)
-    assert entry["result"] == "none" and entry["errors"] == 1
-    assert entry["detail"][0].startswith("the proof could not run:")
+    assert entry["result"] == "error" and entry["errors"] == 1
     assert iset.STATE in entry["detail"][0]
     assert "could not run" in capsys.readouterr().out
     assert not folder.exists()
@@ -333,3 +334,84 @@ def test_a_set_that_cannot_be_removed_keeps_the_nights_verdict(tmp_path, monkeyp
     assert entry["result"] == "differs" and "missing" in entry["detail"][0]
     assert "a set was not removed" in capsys.readouterr().out
     assert folder.is_dir()
+
+
+# --- the takeover's archive ------------------------------------------------------
+
+def archives(standby, *days):
+    for day in days:
+        (standby / f"intraday.applied-{day}" / BASE).mkdir(parents=True)
+
+
+def test_pruning_keeps_the_newest_archive_folders(tmp_path, monkeypatch):
+    sets = tmp_path / "intraday"
+    sets.mkdir()
+    days = ("2026-09-30", "2026-10-02", "2026-11-05", "2026-12-20")
+    archives(tmp_path, *days)
+    (tmp_path / "intraday.applied-notes").mkdir()
+    (tmp_path / "intraday.drill-x").mkdir()
+    monkeypatch.setattr(standby_config, "intraday_settings", lambda: {"keep_sets": 2})
+    assert proof.prune_sets(sets, RESTORED) == ["intraday.applied-2026-09-30",
+                                                "intraday.applied-2026-10-02"]
+    assert sorted(p.name for p in tmp_path.iterdir()) == [
+        "intraday", "intraday.applied-2026-11-05", "intraday.applied-2026-12-20",
+        "intraday.applied-notes", "intraday.drill-x"]
+
+
+def test_archive_pruning_does_not_follow_a_symlink(tmp_path, monkeypatch):
+    outside = tmp_path / "outside"
+    (outside / "keep").mkdir(parents=True)
+    standby = tmp_path / "standby"
+    (standby / "intraday").mkdir(parents=True)
+    archives(standby, "2026-12-20")
+    try:
+        (standby / "intraday.applied-2026-09-30").symlink_to(
+            outside, target_is_directory=True)
+    except OSError:
+        pytest.skip("this box cannot make a symlink")
+    monkeypatch.setattr(standby_config, "intraday_settings", lambda: {"keep_sets": 1})
+    assert proof.prune_sets(standby / "intraday", RESTORED) == []
+    assert (outside / "keep").is_dir()
+
+
+def test_a_busy_lock_leaves_the_archive(tmp_path, monkeypatch):
+    _folder, generation = build(tmp_path)
+    standby = tmp_path / "home" / "standby"
+    archives(standby, "2026-09-30", "2026-12-20")
+    monkeypatch.setattr(standby_config, "intraday_settings",
+                        lambda: {"keep_sets": 1, "proof_tolerance_rows": 0})
+    with file_lock.locked(standby / ip.LOCK):
+        night(tmp_path, generation)
+    assert (standby / "intraday.applied-2026-09-30").is_dir()
+    night(tmp_path, generation)
+    assert not (standby / "intraday.applied-2026-09-30").exists()
+    assert (standby / "intraday.applied-2026-12-20").is_dir()
+
+
+# --- what prod's watch is told, from the night's own record ----------------------
+
+def told(entry):
+    status = {"result": "synced", "generation": RESTORED, "detail": "",
+              "intraday_proof": entry}
+    return sw.assess(json.dumps(status), NIGHT, 80)
+
+
+def test_the_watch_reports_a_proof_that_could_not_run(tmp_path):
+    folder, generation = build(tmp_path)
+    (folder / iset.STATE).write_text("not json", encoding="utf-8")
+    said = told(night(tmp_path, generation))
+    assert said.startswith("the intraday proof could not run: ProofError:")
+    assert iset.STATE in said and "differed" not in said
+
+
+def test_the_watch_is_quiet_when_the_lock_was_busy(tmp_path):
+    _folder, generation = build(tmp_path)
+    with file_lock.locked(tmp_path / "home" / "standby" / ip.LOCK):
+        entry = night(tmp_path, generation)
+    assert told(entry) is None
+
+
+@pytest.mark.parametrize("kw", [{"base": RESTORED}, {"mode": "off"}])
+def test_the_watch_is_quiet_with_no_set_to_prove(tmp_path, kw):
+    _folder, generation = build(tmp_path, **kw)
+    assert told(night(tmp_path, generation)) is None

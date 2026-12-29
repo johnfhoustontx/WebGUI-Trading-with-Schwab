@@ -614,8 +614,8 @@ def _prove_intraday(status, final, home, now) -> None:
         entry = intraday_proof.nightly(home, final, now)
     except Exception as exc:  # noqa: BLE001 - status.json is this tool's trace
         traceback.print_exc(file=sys.stdout)
-        entry = {"result": "none", "base": None,
-                 "detail": [f"the proof could not run: {type(exc).__name__}: {exc}"],
+        entry = {"result": "error", "base": None,
+                 "detail": [f"{type(exc).__name__}: {exc}"],
                  "at": now.isoformat(timespec="seconds")}
     if entry is not None:
         status["intraday_proof"] = entry

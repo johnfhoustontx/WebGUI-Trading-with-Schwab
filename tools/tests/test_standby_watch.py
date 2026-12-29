@@ -303,3 +303,8 @@ def test_assess_a_failed_run_is_said_before_the_proof():
     text = _text(result="failed", detail="disk full",
                  intraday_proof=_proof("differs", "x"))
     assert sw.assess(text, NOW, 80) == "last run failed: disk full"
+
+
+def test_assess_a_proof_that_could_not_run():
+    text = _text(intraday_proof=_proof("error", "OSError: disk"))
+    assert sw.assess(text, NOW, 80) == "the intraday proof could not run: OSError: disk"
