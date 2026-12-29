@@ -4,6 +4,8 @@ The maker's rules are the ones the operator's mockup was tested against: four
 makers each drew an entry they had never seen, and a checker who saw only the
 picture named what it was about before reading a word of the text.
 """
+import json
+
 from services.pictures import objects
 from services.pictures.scene import PALETTES
 
@@ -66,14 +68,42 @@ JUDGE_SCHEMA = {"type": "object", "additionalProperties": False,
                 "required": ["text_main_point", "on_topic", "numbers_right", "readable", "passes", "problems"]}
 
 
+REPORT_MAKER = """You choose the words for ONE social picture of a market report. The layout is fixed and the app draws it: two glass roads for the S&P 500 and the Nasdaq-100, one solid object and a few small panes, with every index level, price, change, confidence and sentiment figure filled in by code from the report. You write the short lines around those figures and choose what stands out. Someone scrolling X or Instagram must get the report's point in two seconds.
+
+Read the whole report first and decide its single main point. Then send:
+- main_point: that point in one sentence.
+- headline: 3 to 7 plain words, up to 44 characters, a full thought that says THE main point. Same direction and same strength as the report, never stronger. No clickbait, no question. It is printed in capitals.
+- subtitle: one line, up to 70 characters, that adds the next most important fact. Not the headline again.
+- thesis: the report's own main call in as few words as keep it true, up to 46 characters, with its time, and worded as the forecast it is, not as a thing that happened ("Nasdaq-100 to trail S&P 500 today"). When it hangs on a price, say whose and from when ("Chip stocks to end at or under Thursday's 447.29"). Its confidence is printed beside it by code, so do not write it. In a weekly review, say what the week did instead.
+- focus: which of the report's tiles the object in the middle stands for: the one the story turns on. Not the S&P 500 or the Nasdaq-100, which have the two roads.
+- object: "chip" for the chip stocks tile and for nothing else. Otherwise the ready object that truly fits the story, or the rising or falling arrow in the direction that tile moved.
+- sp_note and nasdaq_note: up to 26 characters under each index, the one fact that matters: a level ("Dealer flip level 7,399.47"), or how it did against the other ("Third session behind"). Empty when there is none.
+- movers: 3 or 4 keys from the list you are given, the ones that show the story, both sides when the report has both. They are printed with the period their moves cover. With the chip in the middle and stocks in the list, the app shows the chip stocks instead.
+- risks: 4 rows, what could change the story: the report's own catalysts and risks, the most important first. title up to 28 characters in plain words ("Cuba tension", "$44B 7-year note auction"). detail up to 24: when it is ("12:00 PM CT", "Wed Dec 30"), or a few words of why. A risk is a thing that may happen: do not write it as if it had.
+
+RULES
+1. Every number and date you write must be in the report. Copy it exactly or round it. Never compute one, and never write a number as a word when the report has the figure.
+2. Nothing you write may contradict a figure beside it, or tie a figure to news that came after it: figures marked "last close" are from before a Sunday report. Keep the report's own limits: "mostly reversed" is not "reversed". Say "largest tech stocks", not "Big Ten", which few readers know. Futures are not the index, and pre-market is not the session: keep the words right.
+3. No advice. No jargon a newcomer would not know: say "chip stocks", not "semis".
+4. Count the characters, spaces included, before you send."""
+
+
+def report(title, text, facts, keys, problems=(), last=None):
+    tiles = "\n".join(f"- {t['name']}: {t['value']} {t['change']} {t['note']}".rstrip() for t in facts["tiles"])
+    ask = (f"THE REPORT'S HEADLINE\n{title}\n\nITS TILES (names for focus)\n{tiles}\n\nMOVERS TO CHOOSE FROM\n"
+           + "\n".join(f"- {m['key']}: {m['change']}" for m in keys) + f"\n\nTHE REPORT\n{text}\n\nSend the plan.")
+    return ask + _again(problems, last)
+
+
+def _again(problems, last):
+    if not problems:
+        return ""
+    return ("\n\nYour last plan was turned down. Fix every point, and change anything else that follows from it.\n"
+            + "\n".join(f"- {p}" for p in problems) + "\n\nYour last plan:\n" + json.dumps(last, ensure_ascii=False))
+
+
 def make(title, text, problems=(), last=None):
-    ask = f"TITLE\n{title}\n\nTEXT\n{text}\n\nSend the plan."
-    if problems:
-        import json
-        ask += ("\n\nYour last plan was turned down. Fix every point, and change anything else that follows "
-                "from it.\n" + "\n".join(f"- {p}" for p in problems)
-                + "\n\nYour last plan:\n" + json.dumps(last, ensure_ascii=False))
-    return ask
+    return f"TITLE\n{title}\n\nTEXT\n{text}\n\nSend the plan." + _again(problems, last)
 
 
 def judge(title, text, blind):

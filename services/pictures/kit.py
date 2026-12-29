@@ -41,6 +41,8 @@ def face(size, weight=800, family="archivo", width=108):
     """A font at ``size`` layout px. ``weight`` is 100..900."""
     from PIL import ImageFont
     px = max(1, int(round(size * S)))
+    if family == "narrow":                   # Archivo again, its condensed cut
+        family, width = "archivo", 84
     path = {"archivo": _ARCHIVO, "inter": D._INTER, "montserrat": _MONTSERRAT}[family]
     try:
         f = ImageFont.truetype(str(path), px)
