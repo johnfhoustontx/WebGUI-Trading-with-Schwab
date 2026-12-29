@@ -40,6 +40,26 @@ DEFAULTS = {
     "watch": {
         "status_max_age_h": 26,
     },
+    # The intraday copy (docs/plans/2026-12-29-intraday-copy-design.md).
+    "intraday": {
+        "mode": "off",
+        "interval_min": 5,
+        "pull_interval_min": 2,
+        "large_store_mb": 200,
+        "large_every_n_runs": 3,
+        "rederive_window_min": 90,
+        "keep_sets": 4,
+        "store_timeout_s": 60,
+        "backup_pages": 2000,
+        "backup_sleep_ms": 20,
+        "max_consecutive_skips": 3,
+        "min_free_gb": 10,
+        "stale_min": 20,
+        "peer_silent_min": 10,
+        "offsite_every_min": 60,
+        "offsite_max_mb": 1500,
+        "proof_tolerance_rows": 0,
+    },
     # The two boxes. Their addresses (ssh targets, public IP, the proxy's
     # tailnet health URL) are NOT here or in the tracked file: the repo is
     # public (audit SE-202). Each box keeps them in its own
@@ -139,6 +159,42 @@ def watch_settings() -> dict:
     raw, d = _table("watch"), DEFAULTS["watch"]
     return {"status_max_age_h": _int(raw.get("status_max_age_h"),
                                      d["status_max_age_h"], 1, 24 * 60)}
+
+
+# off: nothing runs. measure: the set is built, pulled and proved, but a takeover
+# does not apply it. on: a takeover applies it.
+INTRADAY_MODES = ("off", "measure", "on")
+
+# (lowest, highest) accepted for each [intraday] number.
+INTRADAY_BOUNDS = {
+    "interval_min": (1, 60),
+    "pull_interval_min": (1, 30),
+    "large_store_mb": (1, 100000),
+    "large_every_n_runs": (1, 100),
+    "rederive_window_min": (0, 1440),
+    "keep_sets": (1, 30),
+    "store_timeout_s": (5, 900),
+    "backup_pages": (100, 1000000),
+    "backup_sleep_ms": (0, 1000),
+    "max_consecutive_skips": (1, 100),
+    "min_free_gb": (1, 500),
+    "stale_min": (5, 720),
+    "peer_silent_min": (2, 720),
+    "offsite_every_min": (0, 1440),      # 0: no Drive copy
+    "offsite_max_mb": (50, 20000),
+    "proof_tolerance_rows": (0, 1000000),
+}
+
+
+def intraday_settings() -> dict:
+    """The ``[intraday]`` table: ``mode`` one of ``INTRADAY_MODES`` and each
+    number within ``INTRADAY_BOUNDS``; a bad value is its default."""
+    raw, d = _table("intraday"), DEFAULTS["intraday"]
+    mode = raw.get("mode")
+    out = {"mode": mode if mode in INTRADAY_MODES else d["mode"]}
+    out.update({k: _int(raw.get(k), d[k], lo, hi)
+                for k, (lo, hi) in INTRADAY_BOUNDS.items()})
+    return out
 
 
 def boxes() -> dict:
@@ -278,6 +334,7 @@ def peer(identity: Identity) -> tuple[str, dict]:
 
 
 __all__ = ["DEFAULTS", "load", "reset_cache", "sync_settings", "fence_settings",
-           "watch_settings", "FENCE_BOUNDS", "boxes", "neighbours", "mail_site",
+           "watch_settings", "FENCE_BOUNDS", "intraday_settings",
+           "INTRADAY_MODES", "INTRADAY_BOUNDS", "boxes", "neighbours", "mail_site",
            "MAIL_HTTP_PORT", "MAIL_PORTS_FORBIDDEN", "MAIL_HOST_RE",
            "Identity", "read_identity", "write_identity", "peer", "ROLES"]

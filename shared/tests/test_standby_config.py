@@ -70,6 +70,39 @@ def test_fence_value_past_its_bound_is_its_default(monkeypatch, tmp_path):
     assert sc.watch_settings()["status_max_age_h"] == 26
 
 
+def test_intraday_defaults(monkeypatch):
+    monkeypatch.setattr(sc, "load", lambda: {})
+    s = sc.intraday_settings()
+    assert s["mode"] == "off" and s["interval_min"] == 5 and s["pull_interval_min"] == 2
+    assert s["rederive_window_min"] == 90 and s["keep_sets"] == 4 and s["min_free_gb"] == 10
+    assert set(s) == set(sc.DEFAULTS["intraday"])
+
+
+def test_intraday_bad_values_fall_back(monkeypatch):
+    monkeypatch.setattr(sc, "load", lambda: {"intraday": {
+        "mode": "ON", "interval_min": 0, "stale_min": True, "offsite_every_min": 0}})
+    s = sc.intraday_settings()
+    assert s["mode"] == "off" and s["interval_min"] == 5 and s["stale_min"] == 20
+    assert s["offsite_every_min"] == 0          # 0 is a real value: no Drive copy
+
+
+def test_intraday_bounds_are_inclusive(monkeypatch):
+    for key, default in sc.DEFAULTS["intraday"].items():
+        if key == "mode":
+            continue
+        lo, hi = sc.INTRADAY_BOUNDS[key]
+        for raw, want in ((lo, lo), (hi, hi), (lo - 1, default), (hi + 1, default)):
+            monkeypatch.setattr(sc, "load", lambda: {"intraday": {key: raw}})
+            assert sc.intraday_settings()[key] == want, (key, raw)
+
+
+def test_shipped_file_matches_the_intraday_defaults():
+    import tomllib
+    import repo_paths
+    with open(repo_paths.STANDBY_TOML, "rb") as fh:
+        assert tomllib.load(fh)["intraday"] == sc.DEFAULTS["intraday"]
+
+
 def test_identity_round_trip(tmp_path):
     p = tmp_path / "sub" / "box.toml"
     sc.write_identity(Identity("vps3", "standby", False), p)

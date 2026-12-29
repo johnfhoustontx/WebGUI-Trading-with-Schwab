@@ -4448,6 +4448,67 @@ _STANDBY = ConfigFile(
                   "this: its sync has not run at all.", kind="int", unit="hours",
                   min=1, max=1440, step=1),
         )),
+        Section("Intraday copy", "What changes during the day, copied to the "
+                "standby on top of the last nightly copy. The prod-side values "
+                "are read on prod. Pull every, Sets kept, Prod silent after and "
+                "Rows the nightly check may differ are read on the standby: set "
+                "those there.", (
+            Field("intraday.mode", "Mode",
+                  "off: nothing runs. measure: the copy is built, pulled and "
+                  "checked, but a takeover does not use it. on: a takeover uses "
+                  "it. Set it on prod; the standby reads it from the copy.",
+                  kind="choice", choices=("off", "measure", "on")),
+            Field("intraday.interval_min", "Refresh every",
+                  "How often prod refreshes the copy.", kind="int",
+                  unit="minutes", min=1, max=60, step=1),
+            Field("intraday.pull_interval_min", "Pull every",
+                  "How often the standby fetches the copy." + _ON_BOX, kind="int",
+                  unit="minutes", min=1, max=30, step=1),
+            Field("intraday.large_store_mb", "Large store above",
+                  "A store above this size is copied less often.", kind="int",
+                  unit="MB", min=1, max=100000, step=1),
+            Field("intraday.large_every_n_runs", "Copy a large store every",
+                  "A large store is copied once in this many refreshes.",
+                  kind="int", unit="runs", min=1, max=100, step=1),
+            Field("intraday.rederive_window_min", "Gamma minutes checked again",
+                  "How far back each refresh looks for gamma minutes that were "
+                  "worked out again after they were copied.", kind="int",
+                  unit="minutes", min=0, max=1440, step=1),
+            Field("intraday.keep_sets", "Sets kept",
+                  "How many days of copies the standby holds while its nightly "
+                  "sync is failing." + _ON_BOX, kind="int", min=1, max=30, step=1),
+            Field("intraday.store_timeout_s", "Time limit for one store",
+                  "A store not copied within this is left for the next refresh.",
+                  kind="int", unit="seconds", min=5, max=900, step=1),
+            Field("intraday.backup_pages", "Pages per copy step",
+                  "How much of a store is copied before pausing.", kind="int",
+                  unit="pages", min=100, max=1000000, step=1),
+            Field("intraday.backup_sleep_ms", "Pause between copy steps", "",
+                  kind="int", unit="milliseconds", min=0, max=1000, step=1),
+            Field("intraday.max_consecutive_skips", "Skips before an alert",
+                  "Refreshes in a row one store may be left out before prod "
+                  "sends an alert.", kind="int", min=1, max=100, step=1),
+            Field("intraday.min_free_gb", "Least free disk space",
+                  "Below this, a refresh writes nothing and prod sends an alert.",
+                  kind="int", unit="GB", min=1, max=500, step=1),
+            Field("intraday.stale_min", "Standby copy too old after",
+                  "Prod alerts when the standby's copy is older than this.",
+                  kind="int", unit="minutes", min=5, max=720, step=1),
+            Field("intraday.peer_silent_min", "Prod silent after",
+                  "The standby alerts when prod has not answered for this long."
+                  + _ON_BOX, kind="int", unit="minutes", min=2, max=720, step=1),
+            Field("intraday.offsite_every_min", "Drive copy every",
+                  "How often prod uploads the copy to Drive. 0 means no Drive "
+                  "copy.", kind="int", unit="minutes", min=0, max=1440, step=1),
+            Field("intraday.offsite_max_mb", "Largest Drive copy",
+                  "A larger packed copy is not uploaded, and prod sends an alert.",
+                  kind="int", unit="MB", min=50, max=20000, step=1),
+            Field("intraday.proof_tolerance_rows",
+                  "Rows the nightly check may differ",
+                  "The standby compares the day's copy with the nightly one and "
+                  "alerts past this many rows." + _ON_BOX, kind="int",
+                  unit="rows", min=0, max=1000000, step=1),
+        )),
         Section("Servers", "Read-only here: each server's addresses are "
                 "written by hand in its own config/local/standby.toml, which is "
                 "not in the repository (blank means not set; the morning check "
