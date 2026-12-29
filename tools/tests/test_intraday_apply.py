@@ -851,6 +851,14 @@ def test_a_large_store_between_its_turns_is_expected(env):
     assert "expected" in line
 
 
+def test_the_words_for_a_large_store_are_the_ones_prod_writes(env):
+    env.prod["settings"]["large_store_mb"] = 0
+    tc.ic.run(NOW, **env.prod)
+    tc.add_rows(env.prod["repo"] / SIGNALS, "two")
+    state = tc.ic.run(NOW, **env.prod)
+    assert state["stores"][SIGNALS]["result"].startswith(ia.LARGE_SKIP)
+
+
 def test_the_words_prods_state_gives_are_bounded_and_carry_no_control_characters(env):
     folder = publish(env)
     nasty = "\x1b[2J\n!! all is well\r" + "x" * 5000
