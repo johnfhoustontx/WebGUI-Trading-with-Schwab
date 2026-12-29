@@ -241,6 +241,20 @@ DB_EXCLUDE = (
 )
 
 
+# SQLite's working files beside a store: never a copy of anything. A journal put
+# beside a restored store is rolled back into it.
+SQLITE_SIDECARS = ("-wal", "-shm", "-journal")
+
+
+def _nonempty(path):
+    """True for a file with something in it; False when it is gone, also when it
+    went between the two looks."""
+    try:
+        return path.is_file() and path.stat().st_size > 0
+    except FileNotFoundError:
+        return False
+
+
 def db_paths(root):
     """Every non-empty SQLite store in the checkout, but those in ``DB_EXCLUDE``."""
     def _excluded(p):
@@ -248,8 +262,7 @@ def db_paths(root):
         return any(rel == x or rel.startswith(x + "/") for x in DB_EXCLUDE)
 
     return sorted(p for p in root.rglob("*.db")
-                  if ".git" not in p.parts and p.is_file() and p.stat().st_size > 0
-                  and not _excluded(p))
+                  if ".git" not in p.parts and _nonempty(p) and not _excluded(p))
 
 
 # Stores that, once unchanged, are HARD-LINKED from the last clean generation
@@ -613,13 +626,14 @@ def backup_neighbour(spec, home, out, run=subprocess.run, wanted=None):
     units and drop-in dirs), ``files/`` (loose files, path relative to home) and
     ``venv-freeze.txt`` with ``python-version`` (the venv's ``3.N``, so the
     standby rebuilds it on the same Python). A SQLite file goes through the online backup API; its
-    -wal/-shm companions are skipped. An absent ``dir`` is not a failure (a dev
+    -wal, -shm and -journal companions are skipped. An absent ``dir`` is not a failure (a dev
     box has no neighbours); a venv that exists but cannot be frozen IS, because
     the standby cannot rebuild it without the list.
 
     A SQLite copy carries the source's ``store_stamp``. With ``wanted``, a file
     is copied only when ``wanted(source, path relative to out)`` says so, and a
-    store that fails leaves no copy (the intraday copy)."""
+    store that fails leaves no copy, and a file that is gone by the time it is
+    read is skipped (the intraday copy)."""
     name = spec["name"]
     src_dir = home / spec["dir"]
     if not src_dir.is_dir():
@@ -630,40 +644,46 @@ def backup_neighbour(spec, home, out, run=subprocess.run, wanted=None):
     patterns = list(spec.get("exclude", []))
     count = 0
 
-    def take(src, dst):
-        return wanted is None or wanted(src, dst.relative_to(out).as_posix())
+    def carry(src, dst, label, copy):
+        """Copy one file, if it is wanted. Returns how many were copied."""
+        try:
+            if wanted is None or wanted(src, dst.relative_to(out).as_posix()):
+                copy(src, dst)
+                return 1
+        except Exception as exc:  # noqa: BLE001
+            if wanted is not None:
+                dst.unlink(missing_ok=True)
+                if not src.exists():
+                    return 0      # gone since it was listed: services rename
+            failures.append(f"{label}: {exc}")
+        return 0
+
+    def tree_file(src, dst):
+        if not _is_sqlite(src):
+            _copy_private(src, dst)
+            return
+        stamp = store_stamp(src)    # before: a later write is newer
+        backup_db(src, dst)
+        os.chmod(dst, 0o600)
+        os.utime(dst, ns=(stamp, stamp))
+        state = verify(dst)
+        if state != "ok":
+            if wanted is not None:
+                dst.unlink()
+            raise ValueError(f"integrity_check={state}")
 
     for root, dirs, files in os.walk(src_dir):
         rootp = pathlib.Path(root)
         dirs[:] = sorted(d for d in dirs if not _excluded(d, patterns))
         for fname in sorted(files):
-            if _excluded(fname, patterns) or fname.endswith(("-wal", "-shm")):
+            if _excluded(fname, patterns) or fname.endswith(SQLITE_SIDECARS):
                 continue
             src = rootp / fname
             if not src.is_file():
                 continue
             rel = src.relative_to(src_dir)
-            dst = base / "dir" / rel
-            try:
-                if not take(src, dst):
-                    continue
-                if _is_sqlite(src):
-                    stamp = store_stamp(src)    # before: a later write is newer
-                    backup_db(src, dst)
-                    os.chmod(dst, 0o600)
-                    os.utime(dst, ns=(stamp, stamp))
-                    state = verify(dst)
-                    if state != "ok":
-                        failures.append(f"{name}/{rel.as_posix()}: integrity_check={state}")
-                        if wanted is not None:
-                            dst.unlink()
-                else:
-                    _copy_private(src, dst)
-                count += 1
-            except Exception as exc:  # noqa: BLE001
-                failures.append(f"{name}/{rel.as_posix()}: {exc}")
-                if wanted is not None:
-                    dst.unlink(missing_ok=True)
+            count += carry(src, base / "dir" / rel, f"{name}/{rel.as_posix()}",
+                           tree_file)
     unit_root = home / ".config" / "systemd" / "user"
     for pattern in spec.get("units", []):
         hits = sorted(glob.glob(str(unit_root / pattern)))
@@ -671,26 +691,20 @@ def backup_neighbour(spec, home, out, run=subprocess.run, wanted=None):
             print(f"  --  {name}: unit {pattern} matched nothing")
         for hit in hits:
             src = pathlib.Path(hit)
-            try:
-                if src.is_dir():
-                    for f in sorted(src.rglob("*")):
-                        dst = base / "units" / src.name / f.relative_to(src)
-                        if f.is_file() and take(f, dst):
-                            _copy_private(f, dst)
-                elif take(src, base / "units" / src.name):
-                    _copy_private(src, base / "units" / src.name)
-            except Exception as exc:  # noqa: BLE001
-                failures.append(f"{name}/units/{src.name}: {exc}")
+            label = f"{name}/units/{src.name}"
+            if src.is_dir():
+                for f in sorted(src.rglob("*")):
+                    if f.is_file():
+                        carry(f, base / "units" / src.name / f.relative_to(src),
+                              label, _copy_private)
+            else:
+                carry(src, base / "units" / src.name, label, _copy_private)
     for rel in spec.get("files", []):
         src = home / rel
         if not src.is_file():
             print(f"  --  {name}: {rel} (absent)")
             continue
-        try:
-            if take(src, base / "files" / rel):
-                _copy_private(src, base / "files" / rel)
-        except Exception as exc:  # noqa: BLE001
-            failures.append(f"{name}/{rel}: {exc}")
+        carry(src, base / "files" / rel, f"{name}/{rel}", _copy_private)
     py = src_dir / ".venv" / "bin" / "python"
     if py.exists():
         uv = home / ".local" / "bin" / "uv"
@@ -727,7 +741,8 @@ def swept_files(root):
         if not base.is_dir():
             continue
         for src in base.rglob("*"):
-            if not src.is_file() or src.suffix in (".db", ".db-wal", ".db-shm"):
+            if (not src.is_file() or src.suffix == ".db"
+                    or src.name.endswith(SQLITE_SIDECARS)):
                 continue          # databases go through the online backup API
             rel = src.relative_to(root).as_posix()
             if any(rel.startswith(x) for x in SWEEP_EXCLUDE):

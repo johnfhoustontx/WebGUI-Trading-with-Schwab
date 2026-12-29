@@ -45,6 +45,7 @@ NEXT = "intraday.next"          # a new base's set, until it is swapped in
 PREV = "intraday.prev"          # the set it replaces, for the moment of the swap
 SCRATCH = "intraday.scratch"    # neighbours and GIT_HEAD, before they enter a set
 PARTIAL = iset.PARTIAL
+UNITS = pathlib.Path(".config", "systemd", "user")
 MB = 1024 * 1024
 GB = 1024 ** 3
 
@@ -69,6 +70,12 @@ def _quick_check(path: pathlib.Path) -> str:
         conn.close()
 
 
+def _create_private(path: pathlib.Path) -> int:
+    """A new file only its owner can read, from the first byte; an open handle."""
+    path.unlink(missing_ok=True)
+    return os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+
+
 def snapshot_store(src: pathlib.Path, dst: pathlib.Path, *, pages: int,
                    sleep_ms: int, timeout_s: int) -> int:
     """Online backup of ``src`` over ``dst``; returns the bytes. ``dst`` is
@@ -76,7 +83,7 @@ def snapshot_store(src: pathlib.Path, dst: pathlib.Path, *, pages: int,
     the previous one is untouched."""
     dst.parent.mkdir(parents=True, exist_ok=True)
     partial = dst.with_name(dst.name + PARTIAL)
-    partial.unlink(missing_ok=True)
+    os.close(_create_private(partial))         # sqlite opens the empty file
     deadline = time.monotonic() + timeout_s
     nap = sleep_ms / 1000
 
@@ -179,7 +186,8 @@ class _Run:
         dst.parent.mkdir(parents=True, exist_ok=True)
         partial = dst.with_name(dst.name + PARTIAL)
         try:
-            shutil.copyfile(src, partial)
+            with open(src, "rb") as source, open(_create_private(partial), "wb") as copy:
+                shutil.copyfileobj(source, copy)
             os.chmod(partial, mode)
             os.utime(partial, ns=(mtime_ns, mtime_ns))
             os.replace(partial, dst)
@@ -275,7 +283,7 @@ def _write_deleted(run: _Run, repo: pathlib.Path, base: pathlib.Path,
     for path in base.rglob("*"):
         rel = pathlib.PurePosixPath(path.relative_to(base).as_posix())
         if (rel.suffix != ".db" and standby_sync.allowed_path(rel)
-                and not rel.name.endswith(("-wal", "-shm"))
+                and not rel.name.endswith(bl.SQLITE_SIDECARS)
                 and path.is_file() and not (repo / rel).is_file()):
             gone.append(rel.as_posix())
     run.write_text(iset.DELETED, "".join(f"{rel}\n" for rel in sorted(gone)))
@@ -299,19 +307,30 @@ def _same_content(a: pathlib.Path, b: pathlib.Path) -> bool:
     return b.is_file() and filecmp.cmp(a, b, shallow=False)
 
 
-def _neighbour_gone(run: _Run, spec: dict, base: pathlib.Path,
+def _missing_roots(spec: dict, base: pathlib.Path,
+                   home: pathlib.Path) -> list[str]:
+    """The folders the base copied this neighbour from that are not there now:
+    moved or being reinstalled, not emptied."""
+    top = base / iset.NEIGHBOURS_DIR / spec["name"]
+    return [f"the {what} {root} is missing" for what, held, root in (
+        ("folder", top, home / spec["dir"]),
+        ("units folder", top / "units", home / UNITS))
+        if held.is_dir() and not root.is_dir()]
+
+
+def _neighbour_gone(spec: dict, base: pathlib.Path,
                     home: pathlib.Path) -> list[str]:
     """The base's files of one neighbour that are no longer where they came from."""
     top = base / iset.NEIGHBOURS_DIR / spec["name"]
-    roots = {"dir": home / spec["dir"], "files": home,
-             "units": home / ".config" / "systemd" / "user"}
+    roots = {"dir": home / spec["dir"], "files": home, "units": home / UNITS}
     gone = []
     for kind, root in roots.items():
         for path in (top / kind).rglob("*"):
             rel = path.relative_to(base).as_posix()
-            if (path.is_file() and not path.name.endswith(("-wal", "-shm"))
-                    and not (root / path.relative_to(top / kind)).is_file()
-                    and run.allowed(rel)):
+            # Asked of the allow-list itself: a file that is merely gone was
+            # never refused a copy.
+            if (path.is_file() and not (root / path.relative_to(top / kind)).is_file()
+                    and iset.allowed_set_path(pathlib.PurePosixPath(rel))):
                 gone.append(rel)
     return gone
 
@@ -322,10 +341,11 @@ def _copy_neighbours(run: _Run, base: pathlib.Path, home: pathlib.Path,
     files that are gone. A file is compared where it is, so one that did not
     change is never read for copying."""
     kept, gone = set(), []
+    scratch.mkdir(mode=0o700, parents=True, exist_ok=True)    # holds secrets
     for spec in standby_config.neighbours():
         name = f"{iset.NEIGHBOURS_DIR}/{spec['name']}"
         work = scratch / spec["name"]
-        sources = set()
+        sources = {}
 
         def wanted(src, rel):
             try:
@@ -336,7 +356,7 @@ def _copy_neighbours(run: _Run, base: pathlib.Path, home: pathlib.Path,
                     return False
             except FileNotFoundError:
                 return False
-            sources.add(rel)
+            sources[rel] = src
             return True
 
         try:
@@ -354,7 +374,14 @@ def _copy_neighbours(run: _Run, base: pathlib.Path, home: pathlib.Path,
                 info = src.stat()
                 run.place(src, rel, mtime_ns=info.st_mtime_ns,
                           mode=(info.st_mode & 0o700) | 0o600)
-            gone.extend(_neighbour_gone(run, spec, base, home))
+            # Gone between being chosen and being copied: no copy to keep.
+            kept.difference_update(r for r, s in sources.items() if not s.exists())
+            missing = _missing_roots(spec, base, home)
+            if missing:
+                failures += [f"{spec['name']}: {why}; its copy is kept and nothing "
+                             "is listed as gone" for why in missing]
+            else:
+                gone.extend(_neighbour_gone(spec, base, home))
         except Exception as exc:  # noqa: BLE001 - one neighbour, not the run
             failures = [f"{spec['name']}: {exc}"]
         if failures:
@@ -376,7 +403,10 @@ def _copy_gamma(run: _Run, repo: pathlib.Path, base: pathlib.Path,
     names = {}
 
     def skipped(why, *, counts=True):
-        block = {"skipped": why, **names}
+        # The pieces stay in the folder, so their list stays beside the reason.
+        block = {k: v for k, v in (prior or {}).items()
+                 if k in ("pieces", "last", "rows")}
+        block.update(skipped=why, **names)
         run.out(f"intraday copy: gamma skipped: {why}")
         if counts:
             block["skips"] = (prior or {}).get("skips", 0) + 1

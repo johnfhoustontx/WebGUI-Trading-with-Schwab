@@ -884,3 +884,28 @@ def test_a_neighbour_stores_copy_carries_the_source_time(tmp_path):
     assert bl.backup_neighbour(spec, home, tmp_path / "out") == []
     copy = tmp_path / "out" / "neighbours" / "hub" / "dir" / "hub.db"
     assert copy.stat().st_mtime_ns == bl.store_stamp(home / "hub" / "hub.db")
+
+
+def test_a_journal_is_never_swept_or_taken_from_a_neighbour(tmp_path):
+    for rel in ("root/webgui/data/x.db-journal", "home/hub/x.db-journal"):
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_bytes(b"journal")
+    assert bl.swept_files(tmp_path / "root") == []
+    spec = {"name": "hub", "dir": "hub"}
+    assert bl.backup_neighbour(spec, tmp_path / "home", tmp_path / "out") == []
+    assert not (tmp_path / "out" / "neighbours" / "hub" / "dir" / "x.db-journal").exists()
+
+
+def test_a_store_that_vanishes_while_listed_is_skipped(tmp_path, monkeypatch):
+    for name in ("gone.db", "kept.db"):
+        (tmp_path / name).write_bytes(b"x")
+    real = pathlib.Path.is_file
+
+    def is_file(self):
+        found = real(self)
+        if self.name == "gone.db":
+            self.unlink(missing_ok=True)
+        return found
+
+    monkeypatch.setattr(pathlib.Path, "is_file", is_file)
+    assert [p.name for p in bl.db_paths(tmp_path)] == ["kept.db"]

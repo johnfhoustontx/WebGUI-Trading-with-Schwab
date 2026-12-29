@@ -480,6 +480,112 @@ def test_the_venv_list_is_in_the_set_only_when_it_differs(env):
     assert listed.read_text(encoding="utf-8") == "a==2\n"
 
 
+# --- journals, vanished files and missing folders --------------------------------
+
+def test_an_open_transactions_journal_never_reaches_the_set(env):
+    store = env["repo"] / "services/options_svc/data/alert_log.db"
+    add_rows(store, "one")                          # rollback journal, not WAL
+    journals = [store, env["home"] / "cos-hub" / "hub.db"]
+    writers = [sqlite3.connect(p, isolation_level=None) for p in journals]
+    try:
+        for writer in writers:
+            writer.execute("BEGIN")
+            writer.execute("INSERT INTO t VALUES ('uncommitted')")
+        assert all(p.with_name(p.name + "-journal").is_file() for p in journals)
+        state = ic.run(NOW, **env)
+    finally:
+        for writer in writers:
+            writer.close()
+    assert state["failures"] == [] and state["refused"] == 0
+    assert not [r for r in set_files(env) if r.endswith("-journal")]
+
+
+def vanishing(monkeypatch, name):
+    """The file goes away between being chosen and being copied."""
+    real = bl._copy_private
+
+    def copy(src, dst):
+        if pathlib.Path(src).name == name:
+            pathlib.Path(src).unlink()
+        return real(src, dst)
+
+    monkeypatch.setattr(bl, "_copy_private", copy)
+
+
+@pytest.mark.parametrize("rel", [
+    "cos-hub/notes.txt",
+    ".config/systemd/user/cos-hub.service",
+    ".config/neuralstrike/claude.env",
+])
+def test_a_neighbour_file_that_vanishes_is_skipped(env, monkeypatch, rel):
+    spec = dict(NEIGHBOUR, units=["cos-hub.service"],
+                files=[".config/neuralstrike/claude.env"])
+    monkeypatch.setattr(standby_config, "neighbours", lambda: [spec])
+    put(env["home"], rel, "changed since base")
+    vanishing(monkeypatch, pathlib.Path(rel).name)
+    state = ic.run(NOW, **env)
+    assert state["failures"] == []
+    assert not [r for r in set_files(env) if r.startswith("neighbours/")]
+
+
+def test_a_missing_neighbour_folder_is_not_delete_everything(env):
+    put(env["home"], "cos-hub/notes.txt", "more notes")
+    ic.run(NOW, **env)
+    (env["home"] / "cos-hub").rename(env["home"] / "cos-hub.moved")
+    state = ic.run(NOW, **env)
+    assert any("cos-hub" in line and "missing" in line for line in state["failures"])
+    assert state["deleted"] == 0
+    assert (intraday(env) / "neighbours/cos-hub/dir/notes.txt").is_file()
+
+
+def test_a_missing_units_folder_is_not_delete_everything(env, monkeypatch):
+    spec = dict(NEIGHBOUR, units=["cos-hub.service"])
+    monkeypatch.setattr(standby_config, "neighbours", lambda: [spec])
+    put(env["backups"] / GEN, "neighbours/cos-hub/units/cos-hub.service", "[Unit]")
+    put(env["home"], ".config/systemd/user/cos-hub.service", "[Unit] changed")
+    ic.run(NOW, **env)
+    (env["home"] / ".config").rename(env["home"] / "config.moved")
+    state = ic.run(NOW, **env)
+    assert any("units" in line and "missing" in line for line in state["failures"])
+    assert state["deleted"] == 0
+    assert (intraday(env) / "neighbours/cos-hub/units/cos-hub.service").is_file()
+
+
+def test_a_gone_neighbour_file_is_not_counted_as_refused(env):
+    put(env["backups"] / GEN, "neighbours/cos-hub/dir/.git/config", "x")
+    state = ic.run(NOW, **env)
+    assert state["refused"] == 0 and state["deleted"] == 0
+
+
+# --- modes -----------------------------------------------------------------------
+
+def test_what_the_set_holds_is_created_owner_only(env, monkeypatch):
+    put(env["repo"], "shared/tokens.json", '{"changed": 1}')
+    created, real = {}, os.open
+
+    def spy(path, flags, mode=0o777, **kwargs):
+        if str(path).endswith(".partial") and flags & os.O_CREAT:
+            created[pathlib.Path(path).name] = mode
+        return real(path, flags, mode, **kwargs)
+
+    monkeypatch.setattr(ic.os, "open", spy)
+    ic.run(NOW, **env)
+    assert created["signals.db.partial"] == 0o600
+    assert created["tokens.json.partial"] == 0o600
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows has no owner-only mode")
+def test_the_copies_are_readable_by_their_owner_only(env):
+    put(env["repo"], "shared/tokens.json", '{"changed": 1}')
+    old = os.umask(0)
+    try:
+        ic.run(NOW, **env)
+    finally:
+        os.umask(old)
+    for rel in ("db/" + SIGNALS, "files/shared/tokens.json"):
+        assert (intraday(env) / rel).stat().st_mode & 0o777 == 0o600
+
+
 # --- gamma -----------------------------------------------------------------------
 
 def test_busy_gex_skips_gamma_and_keeps_the_rest(env, monkeypatch):
@@ -536,6 +642,18 @@ def test_the_export_is_given_the_last_runs_block(env, monkeypatch):
     assert seen[0]["now"] == NOW
 
 
+@pytest.mark.parametrize("why", [
+    ig.GexBusy("locked"), sqlite3.DatabaseError("malformed")])
+def test_a_skipped_gamma_run_keeps_the_piece_list(env, monkeypatch, why):
+    first = ic.run(NOW, **env)["gex"]
+    monkeypatch.setattr(ig, "export", raise_(why))
+    for _ in range(2):
+        block = ic.run(NOW, **env)["gex"]
+        assert block["skipped"]
+        for key in ("pieces", "last", "rows"):
+            assert block[key] == first[key]
+
+
 # --- a new base ------------------------------------------------------------------
 
 def test_new_generation_starts_a_new_set_swapped_whole(env):
@@ -550,6 +668,19 @@ def test_new_generation_starts_a_new_set_swapped_whole(env):
     assert not (intraday(env) / "gex" / "closed-20261228-09.db").exists()
     assert not (env["backups"] / "intraday.next").exists()
     assert not (env["backups"] / "intraday.prev").exists()
+
+
+def test_a_build_killed_on_a_new_base_leaves_the_old_set(env, monkeypatch):
+    first = ic.run(NOW, **env)
+    before = set_files(env)
+    put(env["repo"], "webgui/data/settings.json", "later")
+    make_generation(env, GEN2)
+    monkeypatch.setattr(ic, "_copy_gamma", raise_(KeyboardInterrupt()))
+    with pytest.raises(KeyboardInterrupt):
+        ic.run(LATER, **env)
+    assert iset.read_state(intraday(env)) == first
+    assert (intraday(env) / "BASE").read_text().strip() == GEN
+    assert set_files(env) == before
 
 
 def test_a_killed_swap_leaves_a_set_in_place(env, monkeypatch):

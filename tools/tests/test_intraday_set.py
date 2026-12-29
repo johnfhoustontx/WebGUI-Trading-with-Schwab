@@ -161,3 +161,13 @@ def test_a_failed_state_write_keeps_the_old_one_and_leaves_nothing(tmp_path,
         iset.write_state(tmp_path, {"bad": object()})
     assert iset.read_state(tmp_path) == {"mode": "on"}
     assert [p.name for p in tmp_path.iterdir()] == [iset.STATE]
+
+
+@pytest.mark.parametrize("rel", [
+    "files/services/options_svc/data/alert_log.db-journal",
+    "db/services/options_svc/data/alert_log.db-journal",
+    "neighbours/cos-hub/dir/hub.db-journal",
+])
+def test_a_journal_is_refused(rel):
+    """Beside a restored store it is hot: SQLite would roll the store back."""
+    assert not iset.allowed_set_path(pathlib.PurePosixPath(rel))

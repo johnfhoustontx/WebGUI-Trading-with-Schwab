@@ -96,8 +96,9 @@ def allowed_set_path(rel: pathlib.PurePosixPath) -> bool:
     """True for a path an intraday set may hold, relative to the set's folder."""
     rel = pathlib.PurePosixPath(rel)
     parts = rel.parts
+    # A journal beside a restored store is hot: SQLite rolls the store back.
     if (not parts or rel.is_absolute() or ".." in parts
-            or rel.name.endswith(("-wal", "-shm"))):
+            or rel.name.endswith(bl.SQLITE_SIDECARS)):
         return False
     if len(parts) == 1:
         return parts[0] in (BASE, GIT_HEAD, STATE, DELETED)
