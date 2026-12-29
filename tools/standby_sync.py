@@ -57,8 +57,8 @@ SKIP_RESTORE = ("config/local/standby.toml",)
 # SQLite's own working files, never part of a store's copy. A generation made
 # before 2026-11-29 holds a pair beside every store (the backup's integrity
 # check created them); they are left on the peer. One that arrives some other
-# way is still refused by ``allowed_path``.
-SIDECAR_EXCLUDES = ("--exclude=*-wal", "--exclude=*-shm")
+# way is not restored: ``restore_backup`` leaves it out and counts it.
+SIDECAR_EXCLUDES = ("--exclude=*-wal", "--exclude=*-shm", "--exclude=*-journal")
 
 
 class SyncError(Exception):

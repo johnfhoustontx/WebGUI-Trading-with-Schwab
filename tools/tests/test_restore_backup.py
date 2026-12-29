@@ -336,3 +336,64 @@ def test_a_file_that_is_not_a_store_leaves_its_neighbours_alone(tmp_path):
 
 def test_the_side_file_names_are_the_backups():
     assert rb.SQLITE_SIDECARS == bl.SQLITE_SIDECARS
+
+
+def _leftover(store):
+    return store.with_name(store.name + rb.TEMP)
+
+
+def test_the_temp_copy_is_a_name_git_ignores():
+    """A killed restore leaves it in the checkout; untracked, it blocks a promote."""
+    assert rb.TEMP.endswith(".db")
+    ignored = (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
+    assert "*.db" in ignored
+
+
+def test_a_leftover_temp_copy_goes_before_the_next_copy(stale, monkeypatch):
+    gen, into, store = stale
+    _leftover(store).write_bytes(b"half a store from a killed run")
+    seen, real = [], rb.shutil.copy2
+    monkeypatch.setattr(rb.shutil, "copy2", lambda src, dst: (
+        seen.append(pathlib.Path(dst).exists()), real(src, dst))[1])
+    rb.restore(gen, into, force=True, out=lambda _l: None)
+    assert seen == [False]
+    assert not _leftover(store).exists()
+    assert _read(store) == [1, 2]
+
+
+@pytest.mark.parametrize("failure", [OSError(28, "No space left on device"),
+                                     KeyboardInterrupt()])
+def test_a_copy_that_fails_leaves_the_store_and_its_wal(stale, monkeypatch, failure):
+    gen, into, store = stale
+    old, wal = store.read_bytes(), _side(store, "-wal").read_bytes()
+
+    def partial(src, dst):
+        pathlib.Path(dst).write_bytes(b"part of it")
+        raise failure
+
+    monkeypatch.setattr(rb.shutil, "copy2", partial)
+    if isinstance(failure, OSError):
+        summary = rb.restore(gen, into, force=True, out=lambda _l: None)
+        assert "not replaced" in summary["bad"][0] and summary["restored"] == []
+    else:
+        with pytest.raises(KeyboardInterrupt):
+            rb.restore(gen, into, force=True, out=lambda _l: None)
+    assert store.read_bytes() == old
+    assert _side(store, "-wal").read_bytes() == wal
+    assert not _leftover(store).exists()
+
+
+def test_the_side_files_left_out_are_counted_in_one_line(tmp_path):
+    gen, into = tmp_path / "gen", tmp_path / "into"
+    _db(gen / "data" / "s.db", [1])
+    for suffix in SIDES:
+        _side(gen / "data" / "s.db", suffix).write_bytes(b"old")
+    (gen / rb.OK_MARKER).write_text("ok", encoding="utf-8")
+    lines = []
+    rb.restore(gen, into, out=lines.append)
+    assert [x for x in lines if "side file" in x] == [
+        "  --  3 database side file(s) in the generation not restored"]
+    lines.clear()
+    _db(tmp_path / "clean" / "data" / "s.db", [1])
+    rb.restore(tmp_path / "clean", tmp_path / "into2", out=lines.append)
+    assert not [x for x in lines if "side file" in x]

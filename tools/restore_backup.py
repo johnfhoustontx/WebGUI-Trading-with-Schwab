@@ -32,7 +32,10 @@ database. A file that already exists is LEFT ALONE and reported unless
 Before a SQLite store is replaced, its ``-wal``, ``-shm`` and ``-journal`` files
 are removed: SQLite would apply them to the restored store. So everything that
 opens the stores must be stopped, and rows only in a WAL go with it. A store
-whose side file cannot be removed is left as it was, and the run exits 1.
+that cannot be replaced is reported and the run exits 1. When the copy fails (a
+full disk) nothing of it has been touched; when a side file cannot be removed,
+those removed before it are gone, so the old store may have lost rows held only
+in its WAL.
 
 WHAT IT DOES NOT DO. It does not restore Redis. The generation holds an RDB
 dump (``redis/db<N>.rdb``), and putting it back means stopping the system
@@ -57,7 +60,7 @@ GIT_HEAD = "GIT_HEAD"          # restated from backup_local: no repo imports her
 NEIGHBOURS_DIR = "neighbours"
 # Restated too: SQLite's working files beside a store.
 SQLITE_SIDECARS = ("-wal", "-shm", "-journal")
-TEMP = ".restore-tmp"
+TEMP = ".restore-tmp.db"    # ignored by git (*.db): a killed run leaves one behind
 
 
 def _is_store(path: pathlib.Path) -> bool:
@@ -80,10 +83,12 @@ def _is_side_file(path: pathlib.Path) -> bool:
 
 
 def _replace_store(src: pathlib.Path, dst: pathlib.Path) -> None:
-    """Put ``src`` at ``dst``. The old side files go first, so no interruption
-    leaves the new store beside the old WAL. ``OSError`` leaves the old store."""
+    """Put ``src`` at ``dst``. The new copy is made first, then the old side files
+    go, so no interruption leaves the new store beside the old WAL. ``OSError``
+    leaves the old store file in place."""
     temp = dst.with_name(dst.name + TEMP)
     try:
+        temp.unlink(missing_ok=True)          # a killed run's
         shutil.copy2(src, temp)
         for suffix in SQLITE_SIDECARS:
             dst.with_name(dst.name + suffix).unlink(missing_ok=True)
@@ -134,6 +139,11 @@ def restore(generation, into, *, dry_run=False, force=False, out=print,
     if not summary["marked_ok"]:
         out(f"  !  {generation.name} has no {OK_MARKER} marker: the backup run "
             "that made it reported a failure (or predates the marker)")
+    sides = sum(1 for p in generation.rglob("*")
+                if p.is_file() and _is_side_file(p)
+                and p.relative_to(generation).parts[0] not in (REDIS_DIR, NEIGHBOURS_DIR))
+    if sides:
+        out(f"  --  {sides} database side file(s) in the generation not restored")
     for rel in files_in(generation):
         src, dst = generation / rel, into / rel
         if allow is not None and not allow(pathlib.PurePosixPath(*rel.parts)):
