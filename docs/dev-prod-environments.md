@@ -1189,8 +1189,11 @@ any that fail. Restored files are set to owner-only (0600).
 
 Before it replaces a database, the tool removes that database's `-wal`, `-shm`
 and `-journal` files, so rows that were only in the old WAL are discarded with
-the old database (a database whose side file cannot be removed is left as it
-was, and the command exits 1).
+the old database. A database that cannot be replaced is named and the command
+exits 1. If the disk is too full for the copy, nothing of that database has been
+touched. If one of its side files cannot be removed, the old database file stays,
+but side files removed before the failure are gone, so it may have lost rows that
+were only in its WAL.
 
 **`--force` over a box that has been running takes its sign-ins and settings
 back to the backup's day:** the Schwab tokens (`shared/tokens.json`,
@@ -1224,6 +1227,10 @@ append-only file and ignores the dump.
 systemctl --user start trading-prod.target
 ```
 
+On a box that already had neighbour apps and timers (you stopped it in step 3),
+use "Start again" below for the second command: it also starts `cos-hub` and the
+market report timers, which the target does not.
+
 Then sign in to Schwab again (System Status, **Authorize**) if the restored token
 is more than 7 days old, and always after a `--force` restore.
 
@@ -1251,6 +1258,10 @@ for t in ~/.config/systemd/user/trading-prod-*.timer ~/.config/systemd/user/neur
 
 The neighbour unit names are the `units` lists under `[[neighbours]]` in
 `config/standby.toml`.
+
+**If you give up part way through any procedure after stopping the box, still run
+"Start again"**, or the hub stays down and no market report is made. Whatever was
+restored by then stays restored.
 
 ### Restoring with the Drive intraday archive
 
@@ -1633,7 +1644,8 @@ Things to know when reading it:
   (the name would not resolve to either box's IP). It must be a plain A record.
 - **A fence that passed stays passed** until the next reboot or an explicit
   `systemctl --user stop trading-prod-fence.service` (which also stops every
-  service that requires it). Changing the identity does not re-run it.
+  service that requires it, the fenced neighbour services included: start them
+  with "Start again", section 11). Changing the identity does not re-run it.
 - "no box identity" in its status is the expected state on a box that has not
   been configured.
 
@@ -1955,7 +1967,8 @@ mkdir -p ~/gex-restore/options-scanner && cp ~/standby/generations/<name>/option
 ```
 
 It says the folder has no `BACKUP_OK` marker; that is expected here. It must end
-with the store `ok`. Delete `~/gex-restore`, then start the box again.
+with the store `ok`. Delete `~/gex-restore`, then start the box again ("Start
+again", section 11), also if the restore did not work.
 
 When it says **`intraday copy: none applied (...)`**, the takeover goes on with
 last night's data. The reason is in the brackets:
@@ -1996,29 +2009,39 @@ what you have. All of it is on the box that took over, in
 `/home/administrator/dev`; `<base>` is the set's folder name and `<date>` the
 dated folder's.
 
-1. **Stop the box** ("Stopping and starting a box for a restore", section 11).
-2. **Restore the generation the set sits on.** This also takes the sign-ins and
-   settings back ("`--force` over a box that has been running", section 11). If
-   `~/standby/generations/<base>` is gone, fetch it as in section 11 and give
-   that folder instead.
+1. **Check the generation is here, before you stop anything:**
+
+   ```bash
+   ls ~/standby/generations/<base>
+   ```
+
+   If it is not there, do not fetch it from Drive here: that needs the private
+   age key, which a standby does not hold. Copy the folder `<base>` from the
+   workstation (`E:\TradingBackups`, plain folders) to this box, or bring the
+   private key over and fetch it as in section 11. In step 3 give the folder you
+   got (the other steps only need the name `<base>`).
+2. **Stop the box** ("Stopping and starting a box for a restore", section 11).
+3. **Restore the generation the set sits on.** This also takes the sign-ins and
+   settings back ("`--force` over a box that has been running", section 11).
 
    ```bash
    cd /home/administrator/dev && .venv/bin/python tools/restore_backup.py ~/standby/generations/<base> --into /home/administrator/dev --force
    ```
 
-3. **Look first.** This changes nothing:
+4. **Look first.** This changes nothing:
 
    ```bash
    .venv/bin/python tools/intraday_apply.py --sets ~/standby/intraday.applied-<date> --into /home/administrator/dev --generation <base>
    ```
 
-4. **Apply:** the same line with `--apply` added.
-5. **If it printed `code moved to`**, run
+5. **Apply:** the same line with `--apply` added.
+6. **If it printed `code moved to`**, run
    `.venv/bin/python -m deploy.systemd.generate_units --install`. If you have
    promoted since the takeover this moved the code back: promote again
    afterwards.
-6. **Start the box again** ("Start again", section 11).
-7. **Sign in to Schwab** (System Status, **Authorize**), and check
+7. **Start the box again** ("Start again", section 11). Do this too if a step
+   above failed and you stop there.
+8. **Sign in to Schwab** (System Status, **Authorize**), and check
    `proxy_public_url` in `config/env.local.toml` and your `[intraday]` mode.
 
 The tool reads only folders named by a base. A folder named `<base>.2` or
@@ -2302,6 +2325,25 @@ with its role kept. In this order:
    fence. It refuses on a box whose role is not prod, and it does **not** change
    the role. Caddy (a system unit) keeps answering with an error page until Wix
    moves.
+   **To call it off** (or if `stand-down` stopped part way and the move will not
+   happen), before the other box has taken over: the neighbour units and the
+   target are disabled, so enable them again as well as starting them.
+
+   ```bash
+   cd /home/administrator/dev && .venv/bin/python -m deploy.systemd.generate_units --install
+   ```
+
+   ```bash
+   systemctl --user enable --now trading-prod.target cos-hub.service
+   ```
+
+   ```bash
+   for t in ~/.config/systemd/user/neuralstrike-report-*.timer; do [ -e "$t" ] && systemctl --user enable --now "$(basename "$t")"; done
+   ```
+
+   If the public website runs as a system unit (section 8), also:
+   `sudo -n /usr/bin/systemctl start trading-prod-webgui_live.service`.
+
 2. *(To carry today's data)* still on the current prod, take a backup with the
    stack stopped, then on the other box pull it:
 

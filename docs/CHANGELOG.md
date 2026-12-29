@@ -22,8 +22,10 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
   of failing it.
 - **The restore tool changed.** Before `tools/restore_backup.py` replaces a SQLite store it
   now removes that store's `-wal`, `-shm` and `-journal` files, which SQLite would otherwise
-  apply to the restored database; a store whose side file cannot be removed is left as it
-  was. The nightly standby sync restores through the same code.
+  apply to the restored database; a store whose side file cannot be removed is not replaced.
+  It copies to `<store>.restore-tmp.db` first, and counts the side files it leaves out of a
+  generation. The nightly standby sync restores through the same code, and no longer pulls
+  `-journal` files.
 - **Not yet exercised.** The tests fake rsync, rclone, git and systemd; `measure` mode is
   the first real run.
 - **Open.** A backup of the standby's Mailcow mail; whether the hourly Drive upload size
