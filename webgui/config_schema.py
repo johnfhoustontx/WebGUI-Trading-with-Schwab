@@ -4388,6 +4388,8 @@ _ON_BOX = (" Acts on the server where it is set; prod's override is never copied
 
 # The intraday copy's cadences and time limits are written into systemd units.
 _UNITS = " Takes effect when that server's units are installed again."
+_HOURLY = (" The count starts again each hour, so a value that does not divide 60 "
+           "also runs sooner at the turn of the hour.")
 
 _STANDBY = ConfigFile(
     name="standby.toml", title="Warm standby", icon="content_copy",
@@ -4462,16 +4464,17 @@ _STANDBY = ConfigFile(
                   "it. Set it on prod; the standby reads it from the copy.",
                   kind="choice", choices=("off", "measure", "on")),
             Field("intraday.interval_min", "Refresh every",
-                  "How often prod refreshes the copy." + _UNITS, kind="int",
+                  "How often prod refreshes the copy." + _HOURLY + _UNITS, kind="int",
                   unit="minutes", min=1, max=60, step=1),
             Field("intraday.pull_interval_min", "Pull every",
-                  "How often the standby fetches the copy." + _ON_BOX + _UNITS,
+                  "How often the standby fetches the copy." + _HOURLY + _ON_BOX
+                  + _UNITS,
                   kind="int",
                   unit="minutes", min=1, max=30, step=1),
             Field("intraday.watch_every_min", "Check every",
                   "How often prod checks that the copy is up to date. The Status "
                   "page calls a reading older than two of these stopped."
-                  + _UNITS,
+                  + _HOURLY + _UNITS,
                   kind="int", unit="minutes", min=1, max=60, step=1),
             Field("intraday.copy_start_sec", "Refresh starts at second",
                   "The second of the minute a refresh starts, so that the "
@@ -4507,7 +4510,9 @@ _STANDBY = ConfigFile(
             Field("intraday.backup_pages", "Pages per copy step",
                   "How much of a store is copied before pausing.", kind="int",
                   unit="pages", min=100, max=1000000, step=1),
-            Field("intraday.backup_sleep_ms", "Pause between copy steps", "",
+            Field("intraday.backup_sleep_ms", "Pause between copy steps",
+                  "The wait after each step, so that a copy leaves the disk to "
+                  "the services. A longer pause makes each copy take longer.",
                   kind="int", unit="milliseconds", min=0, max=1000, step=1),
             Field("intraday.max_consecutive_skips", "Skips before an alert",
                   "Refreshes in a row one store may be left out before prod "
@@ -4531,7 +4536,10 @@ _STANDBY = ConfigFile(
                   + _ON_BOX, kind="int", unit="seconds", min=0, max=1800, step=1),
             Field("intraday.offsite_every_min", "Drive copy every",
                   "How often prod uploads the copy to Drive. 0 means no Drive "
-                  "copy." + _UNITS, kind="int", unit="minutes", min=0,
+                  "copy. An hour or more is rounded down to whole hours. Under "
+                  "an hour, the count starts again each hour, so a value that "
+                  "does not divide 60 also runs sooner at the turn of the hour."
+                  + _UNITS, kind="int", unit="minutes", min=0,
                   max=1440, step=1),
             Field("intraday.offsite_max_mb", "Largest Drive copy",
                   "A larger packed copy is not uploaded, and prod sends an alert.",

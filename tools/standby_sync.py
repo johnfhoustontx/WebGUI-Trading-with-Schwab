@@ -60,7 +60,8 @@ SKIP_RESTORE = ("config/local/standby.toml",)
 # matches folders too, and a blog entry's folder is its slug
 # ("weekly-trading-journal"). A ``-journal`` file that arrives is pulled; the
 # restore leaves it out and counts it when it sits beside a store, and restores it
-# as an ordinary file when it does not.
+# as an ordinary file when it does not. The intraday pull is stricter: it refuses a
+# set that holds a ``-journal`` file.
 SIDECAR_EXCLUDES = ("--exclude=*-wal", "--exclude=*-shm")
 
 

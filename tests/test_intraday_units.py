@@ -84,8 +84,8 @@ def test_prod_timer_shape(unit):
 
 def test_default_schedules():
     out = gu.render_all()
-    assert _calendar(out, COPY) == "*:0/5:40"
-    assert _calendar(out, OFFSITE) == "*:07"
+    assert _calendar(out, COPY) == "*:2/5:40"
+    assert _calendar(out, OFFSITE) == "*:09"
     assert _calendar(out, WATCH) == "*:0/15"
 
 
@@ -102,20 +102,41 @@ def test_the_watch_and_copy_run_every_day():
 
 
 @pytest.mark.parametrize("minutes, second, want", [
-    (1, 40, "*:0/1:40"), (7, 40, "*:0/7:40"), (60, 40, "*:00:40"), (10, 5, "*:0/10:05")])
+    (1, 40, "*:0/1:40"), (2, 40, "*:0/2:40"), (7, 40, "*:2/7:40"), (10, 5, "*:2/10:05"),
+    (57, 40, "*:2/57:40"), (58, 40, "*:0/58:40"), (59, 40, "*:0/59:40"),
+    (60, 40, "*:02:40")])
 def test_copy_schedule_follows_the_settings(monkeypatch, minutes, second, want):
     _set(monkeypatch, interval_min=minutes, copy_start_sec=second)
     assert _calendar(gu.render_all(), COPY) == want
 
 
 @pytest.mark.parametrize("minutes, want", [
-    (15, "*:2/15"), (1, "*:0/1"), (2, "*:0/2"), (57, "*:2/57"), (58, "*:0/58"),
-    (59, "*:0/59"), (60, "*:07"),
-    (90, "*:07"),          # never less often than asked
-    (120, "0/2:07"), (360, "0/6:07"), (1440, "0:07")])
+    (15, "*:4/15"), (1, "*:0/1"), (2, "*:0/2"), (55, "*:4/55"), (56, "*:0/56"),
+    (59, "*:0/59"), (60, "*:09"),
+    (90, "*:09"),          # never less often than asked
+    (120, "0/2:09"), (360, "0/6:09"), (1440, "0:09")])
 def test_offsite_schedule_follows_the_settings(monkeypatch, minutes, want):
     _set(monkeypatch, offsite_every_min=minutes)
     assert _calendar(gu.render_all(), OFFSITE) == want
+
+
+def _fires(line):
+    """The seconds of the hour an hourly-or-faster line fires at."""
+    minute, _, second = line.removeprefix("*:").partition(":")
+    start, _, step = minute.partition("/")
+    minutes = range(int(start), 60, int(step)) if step else [int(start)]
+    return [m * 60 + int(second or 0) for m in minutes]
+
+
+def test_a_refresh_keeps_off_the_heavy_gamma_minutes_and_the_drive_copy():
+    """The heavy gamma poll starts at second 20 of minutes 0, 5, 10. The Drive copy
+    holds the set's lock while it packs, and a refresh that meets it is left out."""
+    out = gu.render_all()
+    refreshes = _fires(_calendar(out, COPY))
+    assert len(refreshes) == 12 and not [s for s in refreshes if s // 60 % 5 == 0]
+    (drive,) = _fires(_calendar(out, OFFSITE))
+    assert max(s - drive for s in refreshes if s < drive) <= -60
+    assert min(s - drive for s in refreshes if s > drive) >= 180
 
 
 def _systemd_takes(line):
@@ -133,7 +154,7 @@ def _systemd_takes(line):
 
 
 # Every way _every() is called: the offsets, and the copy's seconds.
-@pytest.mark.parametrize("offset, hour_minute", [(0, 0), (2, 7)])
+@pytest.mark.parametrize("offset, hour_minute", [(0, 0), (4, 9)])
 def test_every_accepted_cadence_renders_a_line_systemd_takes(offset, hour_minute):
     for minutes in range(1, 1441):
         _systemd_takes(gu._every(minutes, offset=offset, hour_minute=hour_minute))
@@ -142,7 +163,7 @@ def test_every_accepted_cadence_renders_a_line_systemd_takes(offset, hour_minute
 def test_every_copy_start_second_renders_a_line_systemd_takes():
     for minutes in range(1, 61):
         for second in range(60):
-            line = gu._every(minutes, second=second)
+            line = gu._every(minutes, offset=2, hour_minute=2, second=second)
             _systemd_takes(line)
             assert line.endswith(f":{second:02d}"), line
 
@@ -265,6 +286,12 @@ def test_uninstall_stops_disables_and_removes_the_pull(tmp_path):
     assert {p.name for p in removed} == {su.SERVICE, su.TIMER, PULL, PULL_TIMER}
     assert not (tmp_path / PULL).exists() and not (tmp_path / PULL_TIMER).exists()
     assert calls[-1] == ["daemon-reload"]
+
+
+def test_provision_prints_the_step_that_lets_caddy_reach_the_site():
+    text = (ROOT / "deploy" / "standby" / "provision.sh").read_text(encoding="utf-8")
+    closing = text[text.rindex("cat <<EOF"):]
+    assert "setfacl -m u:caddy:--x ~" in closing and "acl" in text.split("PKGS=")[1][:400]
 
 
 def test_provision_names_the_pull_timer_and_how_to_add_it():

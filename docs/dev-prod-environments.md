@@ -1185,7 +1185,8 @@ for a restore" below). Into a scratch directory, nothing needs stopping:
 A file that already exists is **left alone and listed**. Add `--force` to
 replace existing files, which is what a real recovery of damaged stores needs.
 Every restored database gets an integrity check; the command exits 1 and names
-any that fail. Restored files are set to owner-only (0600).
+any that fail. Restored files are set to owner-only (0600), except the public
+site's (`deploy/site/`), which are 0644 because Caddy reads them as another user.
 
 Before it replaces a database, the tool removes that database's `-wal`, `-shm`
 and `-journal` files, so rows that were only in the old WAL are discarded with
@@ -1356,8 +1357,8 @@ the second command. Then sign in to Schwab (System Status, **Authorize**).
 
 What the apply prints, and what the lines mean, is the same as a takeover's
 (section 13, "What a takeover prints about the intraday copy"). Exit code 0:
-everything was placed. 1: nothing was applied, or something kept its nightly copy
-(read the `!!` lines). 2: refused, nothing was tried; the message says why.
+everything was placed. 1: nothing was applied, something kept an older copy, or
+the data has a gap (read the `!!` lines). 2: refused, nothing was tried; the message says why.
 
 About the tool:
 
@@ -1576,8 +1577,8 @@ box must be set on the other by hand.
 | Stack (`trading-prod.target`) | running | **not installed** |
 | `standby-sync.timer` | absent | **22:15 CT** daily, `Persistent=true` |
 | `trading-prod-standby-watch.timer` | **07:40 CT** daily | absent |
-| `trading-prod-intraday-copy.timer` | every **5 min**, at second 40 | absent |
-| `trading-prod-intraday-offsite.timer` | hourly at **:07** | absent |
+| `trading-prod-intraday-copy.timer` | every **5 min** from minute 2, at second 40 | absent |
+| `trading-prod-intraday-offsite.timer` | hourly at **:09** | absent |
 | `trading-prod-intraday-watch.timer` | every **15 min** | absent |
 | `standby-intraday.timer` | absent | every **2 min** |
 | Start fence | on every stack service | nothing to fence |
@@ -1781,7 +1782,9 @@ A change to a cadence or time limit (`interval_min`, `pull_interval_min`,
 written into the units. Run `generate_units --install` on prod, or
 `standby_units --install` on the standby. `pull_interval_min`, `pull_timeout_s`,
 `keep_sets`, `peer_silent_min`, `clock_skew_min`, `apply_lock_wait_s` and
-`proof_tolerance_rows` are read on the standby: set those there.
+`proof_tolerance_rows` are read on the standby: set those there. Set
+`interval_min` on both: a takeover uses its own box's value to judge whether the
+copy has a gap.
 
 #### Rolling it out
 
@@ -1839,7 +1842,8 @@ Read:
 - **The standby took it.** On the standby, `cat ~/standby/status.json`: under
   `intraday`, `result` is `accepted` or `unchanged`, `mode` is `measure`, and
   `accepted_state_at` is a few minutes old. Some `refused` with *prod wrote
-  during the pull* is normal.
+  during the pull* is normal: what was fetched is kept, and the next pull fetches
+  only the rest.
 - **The collector was not slowed.** Nothing records its poll times. Compare the
   session with the week before, for example
   `journalctl --user -u trading-prod-options_svc | grep "still running"`, and
@@ -1888,7 +1892,8 @@ The `intraday` block:
 | `accepted_state_at`, `base`, `mode` | the last set taken: the time prod made it |
 | `attempt_at`, `sets` | the last try, and the bases held |
 
-A refused set never replaces a good one. `intraday_proof` beside it holds
+A refused set never replaces a good one, and it is deleted, except after *prod
+wrote during the pull*. `intraday_proof` beside it holds
 `result`: `ok`, `differs` (the backup has gamma rows the copy lacked, or a store
 is much smaller in the backup than in the copy), `error` (could not run) or
 `none` (no set from the night before), with `detail`. A set that differed or
@@ -1934,7 +1939,21 @@ When it applied:
   !! the code moved during this takeover, so the units below are the older code's. Once the stack answers, run .venv/bin/python -m deploy.systemd.generate_units --install
 ```
 
-The first line is how old the data is. The `code` line appears only when prod
+The first line is how old the newest data is. **It does not say that everything
+before that time is there.** When it ends *BUT WITH A GAP before that*, a `!!`
+line under it names the span that is missing:
+
+```text
+  intraday copy: data is current to 2026-12-29 20:30 CT (30 minutes ago), BUT WITH A GAP before that: read the !! lines
+  !! GAP: nothing is held between 2026-12-28 20:00 and 2026-12-29 20:00 CT; gamma rows and files changed in that time are missing
+  !! services/options_svc/data/scalp.db: the copy used is from 2026-12-29 20:20 CT (expected: a large store is copied only every few refreshes)
+```
+
+A gap means the standby holds the set of prod's newest backup but not the finished
+set of the day before it. The databases in the newest set are whole copies, so they
+are current; the gamma rows and the files are not. A set that ended up to three
+refresh intervals (15 minutes) before the next backup's time is not called a gap.
+The `code` line appears only when prod
 had been promoted since the backup. **If the last line appears, run that command
 once the stack answers.**
 
@@ -1942,6 +1961,9 @@ The `!!` lines are not all the same:
 
 | A `!!` line | What it means | What to do |
 |---|---|---|
+| `GAP: nothing is held between ...` | no set covers that time: its gamma rows and changed files are missing | nothing to run. A set of that day that was held and left out is named *skipped* above and is now in `~/standby/intraday.applied-<date>/`. If the old prod's disk comes back, its data for that time is still on it |
+| `... (prod's last run skipped it: ...; the copy used is from HH:MM ...)` | prod could not copy that store on its last run, so it is older than the first line says; *last night's copy was used* when the set holds none | note the time |
+| `...: the copy used is from ... (expected: ...)` | a large store between its turns | nothing |
 | a store or file with a reason in brackets (the line before it may end *its nightly copy stays*) | that one was not placed; what the nightly restore left is there | note it; nothing to run |
 | `options-scanner/gex_history.db (...)` | the day's gamma rows were not merged, or *prod's last run skipped it* and the store may be behind the time on the first line | note it |
 | `... (not deleted: ...)` | a file prod had removed is still here | remove it by hand if it matters |
@@ -2118,7 +2140,16 @@ Everything root-owned is the operator's; nothing here needs passwordless sudo.
    - **after the first good sync**, the Redis block: the stack's `requirepass`,
      the read-only `live` ACL user and the `cos` user, copied from prod's
      `ACL GETUSER` with passwords through a pipe, never an argument, then
-     `CONFIG REWRITE`.
+     `CONFIG REWRITE`;
+   - **once, on the standby**, let Caddy pass through the home folder. The website's
+     files are under it and Caddy runs as its own user, so without this every
+     static page answers 403 after a takeover. Prod has it. No sudo:
+
+     ```bash
+     setfacl -m u:caddy:--x ~ && getfacl ~ | grep caddy
+     ```
+
+     Want `user:caddy:--x`.
 4. **Identity on prod.** Write `~/.config/neuralstrike/box.toml` with
    `self = "vps2"`, `role = "prod"` and `taking_over = false`. Then check what
    the fence would decide with a **dry run** on prod, which starts and stops
@@ -2345,7 +2376,9 @@ with its role kept. In this order:
    `sudo -n /usr/bin/systemctl start trading-prod-webgui_live.service`.
 
 2. *(To carry today's data)* still on the current prod, take a backup with the
-   stack stopped, then on the other box pull it:
+   stack stopped, then on the other box pull it. **Do not skip it because the
+   intraday copy is on:** `stand-down` disables the copy's timer, so without this
+   backup the last minutes before it are in no set and are lost.
 
    ```bash
    cd /home/administrator/dev && .venv/bin/python tools/backup_local.py
@@ -2362,6 +2395,15 @@ with its role kept. In this order:
    prod: `become-standby`, then the keys (above).
 
 ### After a takeover: things to know
+
+- **Check that the website's pages open**, not only the app: `https://neuralstrike.co`
+  and one trade idea or market report on it. If they answer **403**, Caddy cannot
+  pass through the home folder. Run this on the new prod, no sudo, and reload the
+  page:
+
+  ```bash
+  setfacl -m u:caddy:--x ~
+  ```
 
 - **The new prod's checkout is on a detached HEAD** (the nightly sync checks a
   commit out with `--detach`). `tools/promote.sh` works on it as it is: it

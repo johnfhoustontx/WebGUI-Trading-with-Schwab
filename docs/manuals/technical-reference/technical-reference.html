@@ -9498,7 +9498,7 @@ firing just rewrites the previous trading day's report from the same stored minu
 </tr>
 <tr>
 <td>Intraday copy</td>
-<td>every <strong>5 min</strong> at second 40, every day (<code>[intraday] interval_min</code>, <code>copy_start_sec</code> in <code>config/standby.toml</code>)</td>
+<td>every <strong>5 min</strong> from minute 2, at second 40 (02:40, 07:40), every day (<code>[intraday] interval_min</code>, <code>copy_start_sec</code> in <code>config/standby.toml</code>)</td>
 <td>Prod only (<code>trading-&lt;env&gt;-intraday-copy.timer</code>), and does nothing while <code>[intraday] mode</code> is <code>off</code> (the shipped value): <code>tools/intraday_copy.py</code> keeps in <code>~/backups/intraday/</code> what differs from the newest nightly generation: changed stores as whole snapshots (one above 200 MB every third run), changed files, and <code>gex_history.db</code>'s new rows as hourly pieces, from 90 minutes before the generation's last minute.</td>
 </tr>
 <tr>
@@ -9508,7 +9508,7 @@ firing just rewrites the previous trading day's report from the same stored minu
 </tr>
 <tr>
 <td>Intraday Drive copy</td>
-<td>hourly at <strong>:07</strong> (<code>[intraday] offsite_every_min</code>)</td>
+<td>hourly at <strong>:09</strong> (<code>[intraday] offsite_every_min</code>)</td>
 <td>Prod only: <code>tools/intraday_offsite.py</code> packs, compresses and encrypts the folder and replaces <code>gdrive:TradingBackups/intraday/intraday.tar.zst.age</code>; skipped when unchanged, refused above 1500 MB. In <code>measure</code> it records the size and uploads nothing.</td>
 </tr>
 <tr>

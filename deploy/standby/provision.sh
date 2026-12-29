@@ -236,7 +236,7 @@ PULL_PUB="$(cat "$HOME/.ssh/standby_pull.pub")"
 cat <<EOF
 
 ============================================================================
-DONE on this box. Four things are left, all yours. First check that every
+DONE on this box. Five things are left, all yours. First check that every
 fingerprint printed under "the peer's ssh host keys" matched the peer's own.
 
 Installed here: standby-sync.timer (the nightly pull) and standby-intraday.timer
@@ -298,5 +298,12 @@ restrict,command="/usr/bin/rrsync -ro /home/administrator/backups" $PULL_PUB
     # d) persist all of it (ACL SAVE does not work here; users live in redis.conf):
     redis-cli CONFIG REWRITE
     redis-cli ACL LIST        # read the result: every user present, none with a plain password
+
+(4) LET CADDY REACH THE WEBSITE'S FILES. It runs as its own user and the site is
+    under this home folder, so without this every static page answers 403 after a
+    takeover. Run once on this box, no sudo:
+
+    setfacl -m u:caddy:--x ~
+    getfacl ~ | grep caddy    # want: user:caddy:--x
 ============================================================================
 EOF

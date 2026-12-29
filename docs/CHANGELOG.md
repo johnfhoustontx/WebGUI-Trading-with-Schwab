@@ -11,8 +11,11 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
   [Design](plans/2026-12-29-intraday-copy-design.md); operator steps in the
   [runbook, section 13](dev-prod-environments.md).
 - **What.** Prod keeps `~/backups/intraday/` (changed stores, changed files, new gamma
-  rows) every 5 minutes; the standby pulls and checks it every 2; a takeover applies it
-  over the nightly restore (`--no-intraday` skips it). A nightly proof compares it with
+  rows) every 5 minutes, from minute 2 of the hour, off the gamma poll's heaviest minutes;
+  the standby pulls and checks it every 2, and keeps a fetch that prod's refresh
+  interrupted, so a slow link still finishes; a takeover applies it over the nightly
+  restore (`--no-intraday` skips it) and says when the sets leave a gap or a store is older
+  than the rest. A nightly proof compares it with
   the next generation, an hourly encrypted copy goes to Drive, an in-session watch and a
   System Status line report it, and `tools/intraday_apply.py` applies an archived set by
   hand (a dry run unless `--apply`). `[intraday] mode = "off"` as shipped.
@@ -25,7 +28,9 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
   apply to the restored database; a store whose side file cannot be removed is not replaced.
   It copies to `<store>.restore-tmp.db` first, and counts the side files it leaves out of a
   generation. The nightly standby sync restores through the same code. A leftover temp copy is
-  not backed up.
+  not backed up. The public site's files (`deploy/site/`) come back 0644 instead of 0600,
+  because Caddy reads them as another user; a standby also needs one `setfacl` step (runbook,
+  section 13).
 - **Not yet exercised.** The tests fake rsync, rclone, git and systemd; `measure` mode is
   the first real run.
 - **Open.** A backup of the standby's Mailcow mail; whether the hourly Drive upload size

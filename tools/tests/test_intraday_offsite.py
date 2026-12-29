@@ -6,6 +6,7 @@ reaches the network.
 import datetime as dt
 import json
 import pathlib
+import shlex
 import sys
 import types
 
@@ -124,6 +125,21 @@ def test_an_upload_publishes_under_the_one_name(box):
     assert off.NAME == "intraday.tar.zst.age"
     assert _tree(box.folder) == before          # nothing written inside the set
     assert not (box.backups / off.PACK).exists()
+
+
+def test_only_the_encrypted_archive_leaves_the_box(box):
+    fake = Fake(box.backups)
+    ok, detail = _run(box, fake)
+    assert ok, detail
+    (pack,) = [c for c in fake.calls if c[0] == "bash"]
+    assert pack[:3] == ["bash", "-o", "pipefail"]
+    stages = [s.strip() for s in pack[-1].split("|")]
+    encrypt, written = stages[-1].split(">")
+    assert shlex.split(encrypt) == ["age", "-r", "age1example"]
+    assert not [s for s in stages[:-1] if ">" in s]      # nothing written in the clear
+    (sent,) = fake.rclone("copy")
+    assert shlex.split(written) == [sent[2]]
+    assert pathlib.Path(sent[2]) == box.backups / off.PACK / off.NEW_NAME
 
 
 def test_only_what_belongs_in_a_set_is_packed(box):

@@ -1062,7 +1062,9 @@ WantedBy=timers.target
 def _every(minutes, *, offset=0, hour_minute=0, second=None):
     """``OnCalendar=`` for "every ``minutes``". Under an hour: from minute
     ``offset``, or from 0 when start plus step would pass 59, which systemd
-    refuses to load (``*:2/58``). An hour or more: at ``hour_minute`` past every
+    refuses to load (``*:2/58``). The count starts again each hour, so a value
+    that does not divide 60 also fires sooner at the turn of the hour (7 fires at
+    minute 58, then at 2). An hour or more: at ``hour_minute`` past every
     whole number of hours, rounded DOWN, so it never fires less often than
     asked."""
     sec = "" if second is None else f":{second:02d}"
@@ -1094,7 +1096,9 @@ def _intraday_units():
     **The copy starts some seconds past the minute** (``copy_start_sec``): the
     gamma export closes an hourly piece, and a run that reads before the hour's
     last minute is written makes that piece a second time. AccuracySec is 1s and
-    there is no random delay, so systemd does not move the start.
+    there is no random delay, so systemd does not move the start. It also starts
+    two minutes past the 5-minute marks, where the gamma poll is heaviest. The
+    Drive copy packs under the set's lock, so it starts between two refreshes.
 
     The copy and the Drive copy run at low CPU and idle disk priority, to yield
     to the collector. ``offsite_every_min = 0`` renders no Drive timer.
@@ -1142,7 +1146,7 @@ WantedBy=timers.target
                   "# fires again only delays the next run.\n"),
         f"{stem}-copy.timer": timer(
             "intraday copy",
-            _every(s["interval_min"], second=s["copy_start_sec"]),
+            _every(s["interval_min"], offset=2, hour_minute=2, second=s["copy_start_sec"]),
             "AccuracySec=1s\nRandomizedDelaySec=0\n"),
         f"{stem}-offsite.service": service(
             "intraday Drive copy", "intraday_offsite.py", s["offsite_timeout_s"], low),
@@ -1156,7 +1160,7 @@ WantedBy=timers.target
     every = s["offsite_every_min"]
     if every:
         out[f"{stem}-offsite.timer"] = timer(
-            "intraday Drive copy", _every(every, offset=2, hour_minute=7))
+            "intraday Drive copy", _every(every, offset=4, hour_minute=9))
     return out
 
 

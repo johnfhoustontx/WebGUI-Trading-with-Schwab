@@ -33,10 +33,12 @@ status_max_age_h = 26        # alert when the standby's status.json was last wri
 # there. The rest are read on prod.
 # The cadences, copy_start_sec and the *_timeout_s values are written into the
 # systemd units: after changing one, run generate_units --install on prod, or
-# standby_units --install on the standby.
+# standby_units --install on the standby. The timers count from the start of each
+# hour, so a cadence that does not divide 60 also fires sooner at the turn of the
+# hour.
 [intraday]
 mode = "off"                 # off | measure (build and check, a takeover ignores it) | on
-interval_min = 5             # prod: how often the set is refreshed
+interval_min = 5             # prod: how often the set is refreshed; a takeover also judges gaps by its own box's value
 pull_interval_min = 2        # standby: how often it pulls
 watch_every_min = 15         # prod: how often the copy is checked
 copy_start_sec = 40          # prod: the second of the minute a refresh starts, after that minute's gamma rows
