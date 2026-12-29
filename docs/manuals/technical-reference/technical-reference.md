@@ -5679,6 +5679,16 @@ answer and passes or fails it on topic, numbers and readability. At most `[pictu
 rounds` (3) pictures are looked at and `hold_min` (15) minutes spent; then the plain card
 is used. The price bars are the proxy's `/pricehistory`, labelled by their own dates.
 
+**A market report's picture** has one fixed layout (`report_scene.py`). `report_facts.py`
+reads every level, change, confidence and sentiment figure off the report's own page, for
+the six-page reports and the weekly review alike, so Claude supplies none of them: it
+writes the headline, the line under it, the main call and the risks, and picks the object
+and up to four movers. The same checks follow. The two roads leave from one height and
+each end is as high or low as its index's move, to one scale; when the ends would touch,
+they are set apart in their real order. The VIX pane's line is its own daily closes over
+about a month. When Claude is not available or no wording passes, the picture is drawn
+with the report's own sentences. Design: `docs/plans/2026-12-29-report-picture-design.md`.
+
 **A company's logo** (`services/pictures/logos.py`) is looked up on Wikidata by the
 listed name and used only when the entity carries the same ticker on a US exchange with
 no end date, and the file on Wikimedia Commons is public domain or CC0. It is kept for
