@@ -147,34 +147,54 @@ def test_base_marks_of_an_empty_store(make):
         "day": dt.datetime.now(CT).date().isoformat()}
 
 
+def test_a_base_taken_on_a_holiday_starts_the_flow_rows_at_the_last_session(make):
+    """Futures gamma writes on an exchange holiday, and the next session still
+    writes its verdicts into the flow rows of the session before it."""
+    gex = make(ts(17, 5, dt.date(2026, 12, 25)))
+    conn = sqlite3.connect(gex)
+    flow_row(conn, "2026-12-23", "older", 1.0)
+    flow_row(conn, "2026-12-24", "a", 1.0)
+    assert ig.base_marks(gex)["day"] == "2026-12-24"
+    flow_row(conn, "2026-12-28", "b", 1.0)      # and never later than the snapshots
+    conn.close()
+    assert ig.base_marks(gex)["day"] == "2026-12-25"
+
+
 # --- hourly pieces -------------------------------------------------------------
 
 def test_hours_before_now_are_closed_and_the_current_hour_is_live(gex, out):
     state = ig.export(gex, out, marks=MARKS_1359, now=at(15, 12), recheck_min=90,
                       prior=None)
-    assert names(out) == ["closed-20261229-14.db", "live.db"]
+    # 13: the base's own last minute, exported again (see the recheck window below)
+    assert names(out) == ["closed-20261229-13.db", "closed-20261229-14.db", "live.db"]
     for table, per_minute in (("snapshots", VIEWS), ("gex_term_snapshots", 1),
                               ("hiro_minutes", 1)):
         assert rows(out / "closed-20261229-14.db", table) == 2 * per_minute
         assert rows(out / "live.db", table) == 1 * per_minute
-        assert state["rows"][table] == 3 * per_minute
+        assert state["rows"][table] == 4 * per_minute
     assert state["last"]["snapshots"] == ts(15, 10)
     assert state["last"]["gex_term_snapshots"] == iso(ts(15, 10))
     assert {n: p["hour"] for n, p in state["pieces"].items()} == {
+        "closed-20261229-13.db": "20261229-13",
         "closed-20261229-14.db": "20261229-14", "live.db": "20261229-15"}
     assert all(PIECE_RE.fullmatch(n) for n in state["pieces"])
     assert state["pieces"]["closed-20261229-14.db"]["fp"]["snapshots"][0] == 2 * VIEWS
 
 
-def test_the_pieces_together_are_the_source_after_the_base(make, out):
+@pytest.mark.parametrize("recheck,first,oldest", [
+    (0, (13, 29), "13"), (30, (12, 59), "12"), (90, (11, 59), "12")])
+def test_the_pieces_together_are_the_source_from_the_window_on(
+        make, out, recheck, first, oldest):
     gex = make(*(ts(h, m) for h in (12, 13, 14, 15) for m in (0, 29, 30, 59)),
                symbols=("SPY", "$SPX", "QQQ"))
     marks = marks_at(ts(13, 29))                    # a base in the middle of an hour
-    ig.export(gex, out, marks=marks, now=at(15, 59), recheck_min=90, prior=None)
-    assert names(out) == ["closed-20261229-13.db", "closed-20261229-14.db", "live.db"]
+    ig.export(gex, out, marks=marks, now=at(15, 59), recheck_min=recheck, prior=None)
+    assert names(out) == [f"closed-20261229-{h}.db" for h in
+                          ("12", "13", "14") if h >= oldest] + ["live.db"]
     for table in APPEND:
         key = ig.GEX_TABLES[table].key
-        want = run(gex, f"SELECT * FROM {table} WHERE {key} > ?", marks[table])
+        want = run(gex, f"SELECT * FROM {table} WHERE {key} >= ?",
+                   marks_at(ts(*first))[table])
         got = [r for p in out.iterdir() for r in run(p, f"SELECT * FROM {table}")]
         assert sorted(got, key=repr) == sorted(want, key=repr) and want
 
@@ -186,17 +206,50 @@ def test_an_empty_base_exports_everything(gex, out):
     assert state["rows"]["snapshots"] == 4 * VIEWS
 
 
-def test_nothing_new_since_the_base_keeps_the_marks(gex, out):
+def test_nothing_new_since_the_base_exports_only_its_last_minute(gex, out):
     state = ig.export(gex, out, marks=marks_at(ts(15, 10)), now=at(16, 0),
-                      recheck_min=90, prior=None)
+                      recheck_min=0, prior=None)
+    assert names(out) == ["closed-20261229-15.db", "live.db"]
+    assert state["last"]["snapshots"] == ts(15, 10)
+    assert state["rows"]["snapshots"] == VIEWS
+
+
+def test_an_empty_source_keeps_the_marks(make, out):
+    state = ig.export(make(), out, marks=MARKS_1359, now=at(16, 0), recheck_min=90,
+                      prior=None)
     assert names(out) == ["live.db"]
-    assert state["last"]["snapshots"] == ts(15, 10) and state["rows"]["snapshots"] == 0
+    assert state["last"]["snapshots"] == ts(13, 59) and state["rows"]["snapshots"] == 0
+
+
+@pytest.mark.parametrize("recheck", [0, 90])
+def test_a_minute_the_base_holds_half_of_is_completed(make, out, recheck):
+    minute = ts(20, 0)
+    base = make(ts(19, 59), minute, name="base.db", symbols=("SPY",))
+    marks = ig.base_marks(base)
+    assert marks["snapshots"] == minute
+    gex = make(ts(19, 59), minute, symbols=("SPY", "QQQ"))      # QQQ came later
+    ig.export(gex, out, marks=marks, now=at(20, 4), recheck_min=recheck, prior=None)
+    for table, per_symbol in (("snapshots", VIEWS), ("hiro_minutes", 1)):
+        assert run(out / "live.db", f"SELECT symbol, count(*) FROM {table} "
+                   "WHERE ts = ? GROUP BY symbol", minute) == [
+            ("QQQ", per_symbol), ("SPY", per_symbol)]
+
+
+def test_a_minute_before_the_base_derived_again_after_it_is_exported(make, out):
+    gex = make(ts(19, 40), ts(20, 0))
+    marks = ig.base_marks(gex)
+    s1 = ig.export(gex, out, marks=marks, now=at(20, 4), recheck_min=90, prior=None)
+    run(gex, "UPDATE snapshots SET net_total = 123.0 WHERE ts = ?", ts(19, 40))
+    ig.export(gex, out, marks=marks, now=at(20, 9), recheck_min=90, prior=s1)
+    assert run(out / "closed-20261229-19.1.db",
+               "SELECT DISTINCT net_total FROM snapshots") == [(123.0,)]
 
 
 def test_a_row_stamped_after_now_is_in_the_live_piece(gex, out):
     # A run that starts at 14:59 can read the 15:10 row's hour already.
     ig.export(gex, out, marks=MARKS_1359, now=at(14, 59), recheck_min=90, prior=None)
-    assert names(out) == ["live.db"] and rows(out / "live.db", "snapshots") == 3 * VIEWS
+    assert names(out) == ["closed-20261229-13.db", "live.db"]
+    assert rows(out / "live.db", "snapshots") == 3 * VIEWS
 
 
 def test_the_same_clock_hour_on_two_days_does_not_collide(make, out):
@@ -204,7 +257,8 @@ def test_the_same_clock_hour_on_two_days_does_not_collide(make, out):
     gex = make(ts(15, 0, friday), ts(17, 5, sunday), ts(17, 5, monday))
     ig.export(gex, out, marks=marks_at(ts(15, 0, friday)), now=at(18, 0, monday),
               recheck_min=90, prior=None)
-    assert names(out) == ["closed-20261227-17.db", "closed-20261228-17.db", "live.db"]
+    assert names(out) == ["closed-20261225-15.db", "closed-20261227-17.db",
+                          "closed-20261228-17.db", "live.db"]
 
 
 def test_the_repeated_november_hour_is_one_piece(make, out):
@@ -255,7 +309,8 @@ def test_a_late_rederive_makes_a_numbered_piece(gex, out):
     # The numbered piece is now the one compared: no change writes nothing, and
     # another change (here a minute that arrived late) takes the next number.
     s3 = ig.export(gex, out, marks=MARKS_1359, now=at(15, 22), recheck_min=90, prior=s2)
-    assert names(out) == ["closed-20261229-14.1.db", "closed-20261229-14.db", "live.db"]
+    assert names(out) == ["closed-20261229-13.db", "closed-20261229-14.1.db",
+                          "closed-20261229-14.db", "live.db"]
     conn = sqlite3.connect(gex)
     add_minute(conn, ts(14, 59))
     conn.close()
@@ -322,7 +377,7 @@ def test_every_read_by_time_seeks_in_the_primary_key(gex):
     for name, table in ig._tables(conn).items():
         statements = []
         conn.set_trace_callback(statements.append)
-        for cur in table.select("*", low=_low(name), mark=None):
+        for cur in table.select("*", low=_low(name)):
             cur.fetchall()
         conn.set_trace_callback(None)
         for sql in statements:
@@ -364,6 +419,6 @@ def test_a_killed_run_leaves_no_partial_as_a_piece(gex, out, monkeypatch):
         with pytest.raises(KeyboardInterrupt):
             ig.export(gex, out, marks=MARKS_1359, now=at(15, 12), recheck_min=90,
                       prior=None)
-    assert names(out) == ["closed-20261229-14.db.partial"]
+    assert names(out) == ["closed-20261229-13.db.partial"]
     ig.export(gex, out, marks=MARKS_1359, now=at(15, 17), recheck_min=90, prior=None)
-    assert names(out) == ["closed-20261229-14.db", "live.db"]
+    assert names(out) == ["closed-20261229-13.db", "closed-20261229-14.db", "live.db"]
