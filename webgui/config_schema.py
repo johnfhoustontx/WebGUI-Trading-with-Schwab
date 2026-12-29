@@ -4479,7 +4479,7 @@ _STANDBY = ConfigFile(
                   kind="int", unit="seconds", min=0, max=59, step=1),
             Field("intraday.copy_timeout_s", "Time limit for a refresh",
                   "A refresh running longer is stopped and prod sends an alert."
-                  + _UNITS, kind="int", unit="seconds", min=60, max=3000, step=1),
+                  + _UNITS, kind="int", unit="seconds", min=60, max=3300, step=1),
             Field("intraday.pull_timeout_s", "Time limit for a pull",
                   "A pull running longer is stopped. The next one carries on "
                   "from what it fetched." + _ON_BOX + _UNITS, kind="int",

@@ -1130,7 +1130,11 @@ WantedBy=timers.target
     stem = f"trading-{ENV_NAME}-intraday"
     out = {
         f"{stem}-copy.service": service(
-            "intraday copy", "intraday_copy.py", s["copy_timeout_s"], low),
+            "intraday copy", "intraday_copy.py", s["copy_timeout_s"],
+            # Long enough for the first set on a new base: a run stopped part
+            # way starts that set again from nothing.
+            low + "# A oneshot does not overlap itself: a run still going when the timer\n"
+                  "# fires again only delays the next run.\n"),
         f"{stem}-copy.timer": timer(
             "intraday copy",
             _every(s["interval_min"], second=s["copy_start_sec"]),

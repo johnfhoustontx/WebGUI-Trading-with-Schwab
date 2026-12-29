@@ -133,13 +133,18 @@ def test_watch_schedule_follows_the_settings(monkeypatch, minutes, want):
 
 def test_prod_time_limits(monkeypatch):
     out = gu.render_all()
-    assert _one(out[f"{COPY}.service"], "TimeoutStartSec") == "240"
+    assert _one(out[f"{COPY}.service"], "TimeoutStartSec") == "1800"
     assert _one(out[f"{OFFSITE}.service"], "TimeoutStartSec") == "1800"
     assert _one(out[f"{WATCH}.service"], "TimeoutStartSec") == str(gu.NOTIFY_TIMEOUT_SEC)
     _set(monkeypatch, copy_timeout_s=600, offsite_timeout_s=900)
     out = gu.render_all()
     assert _one(out[f"{COPY}.service"], "TimeoutStartSec") == "600"
     assert _one(out[f"{OFFSITE}.service"], "TimeoutStartSec") == "900"
+
+
+def test_the_copy_unit_says_a_long_run_is_not_overlapped():
+    text = gu.render_all()[f"{COPY}.service"]
+    assert "does not overlap itself" in text
 
 
 def test_copy_and_offsite_yield_to_the_stack():

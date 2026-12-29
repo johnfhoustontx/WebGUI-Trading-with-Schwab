@@ -47,7 +47,7 @@ DEFAULTS = {
         "pull_interval_min": 2,
         "watch_every_min": 15,
         "copy_start_sec": 40,
-        "copy_timeout_s": 240,
+        "copy_timeout_s": 1800,
         "pull_timeout_s": 1800,
         "offsite_timeout_s": 1800,
         "large_store_mb": 200,
@@ -179,7 +179,7 @@ INTRADAY_BOUNDS = {
     "pull_interval_min": (1, 30),
     "watch_every_min": (1, 60),
     "copy_start_sec": (0, 59),
-    "copy_timeout_s": (60, 3000),
+    "copy_timeout_s": (60, 3300),
     "pull_timeout_s": (300, 7200),
     "offsite_timeout_s": (300, 3300),    # under an hour: it can hold the set lock
     "large_store_mb": (1, 100000),

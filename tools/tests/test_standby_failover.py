@@ -1026,7 +1026,9 @@ def test_takeover_stops_the_pull_before_the_apply(tmp_path, monkeypatch):
     monkeypatch.setattr(sf.intraday_apply, "apply", apply)
     rc, *_ = _go(tmp_path, run=run)
     assert rc == 0 and seen == ["standby-intraday.timer", "standby-intraday.service"]
-    assert not [c for c in run.calls if c[-1] in seen and "stop" not in c]
+    assert not [c for c in run.calls if c[-1] in seen and not {"stop", "disable"} & set(c)]
+    assert not [c for c in run.calls
+                if set(seen) & set(c) and {"start", "enable", "restart"} & set(c)]
 
 
 def test_a_pull_that_will_not_stop_does_not_stop_the_takeover(tmp_path):
