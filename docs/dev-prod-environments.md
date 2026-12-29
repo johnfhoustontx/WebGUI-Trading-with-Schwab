@@ -873,8 +873,8 @@ GDPR among them); the 90-day age-out is why.
 ### The Chief of Staff host (cos.neuralstrike.co)
 
 The generator also emits `cos.neuralstrike.co`, although no code behind it is in
-this repo: the whole host is cos-hub (the Chief of Staff repo's system unit
-`cos-hub`, :8787), which the phone app and the PC sync with. It was added by
+this repo: the whole host is cos-hub (the Chief of Staff repo's `systemd --user`
+unit `cos-hub.service`, :8787), which the phone app and the PC sync with. It was added by
 hand on 2026-11-07, and the visitor-log install on 2026-11-18 deleted it,
 because `--install` rewrites the whole file. Caddy then had no certificate for
 the name and the phone app was offline until 2026-11-22.
@@ -2398,7 +2398,9 @@ with its role kept. In this order:
   ```
 
 - **Aborting a half-finished takeover** (it failed after the identity write, and
-  the peer is to stay prod after all). On the box that was taking over:
+  the peer is to stay prod after all). If this was a planned move, the peer was
+  stood down and is still stopped: after the steps below, do "To call it off"
+  there ("Moving prod on purpose"). On the box that was taking over:
 
   ```bash
   cd /home/administrator/dev
