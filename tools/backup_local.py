@@ -595,7 +595,18 @@ def venv_python_version(venv):
     return f"{m.group(1)}.{m.group(2)}" if m else None
 
 
-def backup_neighbour(spec, home, out, run=subprocess.run):
+def store_stamp(path):
+    """When a store was last written: its file's time, or its write-ahead log's
+    when that holds something newer. A neighbour store's copy carries it."""
+    stamp = path.stat().st_mtime_ns
+    try:
+        wal = path.with_name(path.name + "-wal").stat()
+    except FileNotFoundError:
+        return stamp
+    return max(stamp, wal.st_mtime_ns) if wal.st_size else stamp
+
+
+def backup_neighbour(spec, home, out, run=subprocess.run, wanted=None):
     """Carry one neighbouring project into ``out/neighbours/<name>/``. Returns failures.
 
     Layout: ``dir/`` (its tree, less ``exclude``), ``units/`` (systemd user
@@ -604,7 +615,11 @@ def backup_neighbour(spec, home, out, run=subprocess.run):
     standby rebuilds it on the same Python). A SQLite file goes through the online backup API; its
     -wal/-shm companions are skipped. An absent ``dir`` is not a failure (a dev
     box has no neighbours); a venv that exists but cannot be frozen IS, because
-    the standby cannot rebuild it without the list."""
+    the standby cannot rebuild it without the list.
+
+    A SQLite copy carries the source's ``store_stamp``. With ``wanted``, a file
+    is copied only when ``wanted(source, path relative to out)`` says so, and a
+    store that fails leaves no copy (the intraday copy)."""
     name = spec["name"]
     src_dir = home / spec["dir"]
     if not src_dir.is_dir():
@@ -614,6 +629,10 @@ def backup_neighbour(spec, home, out, run=subprocess.run):
     base = out / NEIGHBOURS_DIR / name
     patterns = list(spec.get("exclude", []))
     count = 0
+
+    def take(src, dst):
+        return wanted is None or wanted(src, dst.relative_to(out).as_posix())
+
     for root, dirs, files in os.walk(src_dir):
         rootp = pathlib.Path(root)
         dirs[:] = sorted(d for d in dirs if not _excluded(d, patterns))
@@ -626,17 +645,25 @@ def backup_neighbour(spec, home, out, run=subprocess.run):
             rel = src.relative_to(src_dir)
             dst = base / "dir" / rel
             try:
+                if not take(src, dst):
+                    continue
                 if _is_sqlite(src):
+                    stamp = store_stamp(src)    # before: a later write is newer
                     backup_db(src, dst)
                     os.chmod(dst, 0o600)
+                    os.utime(dst, ns=(stamp, stamp))
                     state = verify(dst)
                     if state != "ok":
                         failures.append(f"{name}/{rel.as_posix()}: integrity_check={state}")
+                        if wanted is not None:
+                            dst.unlink()
                 else:
                     _copy_private(src, dst)
                 count += 1
             except Exception as exc:  # noqa: BLE001
                 failures.append(f"{name}/{rel.as_posix()}: {exc}")
+                if wanted is not None:
+                    dst.unlink(missing_ok=True)
     unit_root = home / ".config" / "systemd" / "user"
     for pattern in spec.get("units", []):
         hits = sorted(glob.glob(str(unit_root / pattern)))
@@ -647,9 +674,10 @@ def backup_neighbour(spec, home, out, run=subprocess.run):
             try:
                 if src.is_dir():
                     for f in sorted(src.rglob("*")):
-                        if f.is_file():
-                            _copy_private(f, base / "units" / src.name / f.relative_to(src))
-                else:
+                        dst = base / "units" / src.name / f.relative_to(src)
+                        if f.is_file() and take(f, dst):
+                            _copy_private(f, dst)
+                elif take(src, base / "units" / src.name):
                     _copy_private(src, base / "units" / src.name)
             except Exception as exc:  # noqa: BLE001
                 failures.append(f"{name}/units/{src.name}: {exc}")
@@ -659,7 +687,8 @@ def backup_neighbour(spec, home, out, run=subprocess.run):
             print(f"  --  {name}: {rel} (absent)")
             continue
         try:
-            _copy_private(src, base / "files" / rel)
+            if take(src, base / "files" / rel):
+                _copy_private(src, base / "files" / rel)
         except Exception as exc:  # noqa: BLE001
             failures.append(f"{name}/{rel}: {exc}")
     py = src_dir / ".venv" / "bin" / "python"

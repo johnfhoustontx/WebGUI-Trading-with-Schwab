@@ -128,18 +128,17 @@ def _signature(path: pathlib.Path) -> list[int]:
 
 def pick_base(backups: pathlib.Path,
               standby_generations: pathlib.Path) -> pathlib.Path | None:
-    """This box's newest clean generation; with none (a standby just promoted),
-    the newest one it synced; else None."""
-    if backups.is_dir():
-        own = bl.last_clean_generation(backups, None)
-        if own is not None:
-            return own
-    if not standby_generations.is_dir():
-        return None
-    synced = sorted(d for d in standby_generations.iterdir()
-                    if standby_sync.GEN_RE.match(d.name)
-                    and (d / standby_sync.SYNCED).is_file())
-    return synced[-1] if synced else None
+    """The newest generation by its date, of this box's clean ones and the ones
+    it synced as a standby; its own when both hold it; None when neither does."""
+    found = []
+    for folder, marker in ((backups, bl.OK_MARKER),
+                           (standby_generations, standby_sync.SYNCED)):
+        if folder.is_dir():
+            for path in folder.iterdir():
+                m = standby_sync.GEN_RE.match(path.name)
+                if m and (path / marker).is_file():
+                    found.append((m.group(2, 3), path))
+    return max(found, key=lambda f: f[0])[1] if found else None
 
 
 def _rename(src: pathlib.Path, dst: pathlib.Path) -> None:
@@ -172,7 +171,8 @@ class _Run:
         self.refused += 1
         return False
 
-    def place(self, src: pathlib.Path, rel: str, *, mtime_ns: int) -> None:
+    def place(self, src: pathlib.Path, rel: str, *, mtime_ns: int,
+              mode: int = 0o600) -> None:
         """Copy ``src`` to the set's ``rel``, readable by its owner only, whole or
         not at all, carrying the time it had when it was compared."""
         dst = self.folder / rel
@@ -180,7 +180,7 @@ class _Run:
         partial = dst.with_name(dst.name + PARTIAL)
         try:
             shutil.copyfile(src, partial)
-            os.chmod(partial, 0o600)
+            os.chmod(partial, mode)
             os.utime(partial, ns=(mtime_ns, mtime_ns))
             os.replace(partial, dst)
         finally:
@@ -267,10 +267,11 @@ def _copy_files(run: _Run, repo: pathlib.Path, base: pathlib.Path) -> int:
     return sum(1 for rel in kept if (run.folder / rel).is_file())
 
 
-def _write_deleted(run: _Run, repo: pathlib.Path, base: pathlib.Path) -> int:
-    """``DELETED.txt``: the base's plain files the checkout no longer has. A
-    store is never named."""
-    gone = []
+def _write_deleted(run: _Run, repo: pathlib.Path, base: pathlib.Path,
+                   gone: list[str]) -> int:
+    """``DELETED.txt``: the base's plain files the checkout no longer has, after
+    the neighbours' ``gone``. A checkout store is never named."""
+    gone = list(gone)
     for path in base.rglob("*"):
         rel = pathlib.PurePosixPath(path.relative_to(base).as_posix())
         if (rel.suffix != ".db" and standby_sync.allowed_path(rel)
@@ -281,34 +282,79 @@ def _write_deleted(run: _Run, repo: pathlib.Path, base: pathlib.Path) -> int:
     return len(gone)
 
 
-def _same(a: pathlib.Path, b: pathlib.Path) -> bool:
-    """True when both exist and hold the same thing. By content when the times
-    differ: a neighbour's store is backed up anew each run."""
+def _unchanged(src: pathlib.Path, copy: pathlib.Path) -> bool:
+    """True when ``copy`` already holds ``src``: by size and time, and for a store
+    by the write time its copy carries, its log's included."""
     try:
-        first, second = a.stat(), b.stat()
+        then = copy.stat().st_mtime_ns
     except FileNotFoundError:
         return False
-    if first.st_size != second.st_size:
-        return False
-    return first.st_mtime_ns == second.st_mtime_ns or filecmp.cmp(a, b, shallow=False)
+    stamp = bl.store_stamp(src)
+    if stamp == src.stat().st_mtime_ns and not iset.changed_since(src, copy):
+        return True
+    return then == stamp and bl._is_sqlite(src)
+
+
+def _same_content(a: pathlib.Path, b: pathlib.Path) -> bool:
+    return b.is_file() and filecmp.cmp(a, b, shallow=False)
+
+
+def _neighbour_gone(run: _Run, spec: dict, base: pathlib.Path,
+                    home: pathlib.Path) -> list[str]:
+    """The base's files of one neighbour that are no longer where they came from."""
+    top = base / iset.NEIGHBOURS_DIR / spec["name"]
+    roots = {"dir": home / spec["dir"], "files": home,
+             "units": home / ".config" / "systemd" / "user"}
+    gone = []
+    for kind, root in roots.items():
+        for path in (top / kind).rglob("*"):
+            rel = path.relative_to(base).as_posix()
+            if (path.is_file() and not path.name.endswith(("-wal", "-shm"))
+                    and not (root / path.relative_to(top / kind)).is_file()
+                    and run.allowed(rel)):
+                gone.append(rel)
+    return gone
 
 
 def _copy_neighbours(run: _Run, base: pathlib.Path, home: pathlib.Path,
-                     scratch: pathlib.Path, command) -> None:
-    kept = set()
+                     scratch: pathlib.Path, command) -> list[str]:
+    """Each neighbour's files that differ from the base's copy; returns the base's
+    files that are gone. A file is compared where it is, so one that did not
+    change is never read for copying."""
+    kept, gone = set(), []
     for spec in standby_config.neighbours():
         name = f"{iset.NEIGHBOURS_DIR}/{spec['name']}"
         work = scratch / spec["name"]
+        sources = set()
+
+        def wanted(src, rel):
+            try:
+                if not run.allowed(rel) or _unchanged(src, base / rel):
+                    return False
+                kept.add(rel)
+                if _unchanged(src, run.folder / rel):
+                    return False
+            except FileNotFoundError:
+                return False
+            sources.add(rel)
+            return True
+
         try:
             with contextlib.redirect_stdout(io.StringIO()):     # a line per run
-                failures = bl.backup_neighbour(spec, home, work, run=command)
+                failures = bl.backup_neighbour(spec, home, work, run=command,
+                                               wanted=wanted)
             for src in sorted(p for p in work.rglob("*") if p.is_file()):
                 rel = src.relative_to(work).as_posix()
-                if not run.allowed(rel) or _same(src, base / rel):
-                    continue
-                if not _same(src, run.folder / rel):
-                    run.place(src, rel, mtime_ns=src.stat().st_mtime_ns)
-                kept.add(rel)
+                if rel not in sources:      # written by the tool: the venv's list
+                    if not run.allowed(rel) or _same_content(src, base / rel):
+                        continue
+                    kept.add(rel)
+                    if _same_content(src, run.folder / rel):
+                        continue
+                info = src.stat()
+                run.place(src, rel, mtime_ns=info.st_mtime_ns,
+                          mode=(info.st_mode & 0o700) | 0o600)
+            gone.extend(_neighbour_gone(run, spec, base, home))
         except Exception as exc:  # noqa: BLE001 - one neighbour, not the run
             failures = [f"{spec['name']}: {exc}"]
         if failures:
@@ -320,6 +366,7 @@ def _copy_neighbours(run: _Run, base: pathlib.Path, home: pathlib.Path,
                         for p in (run.folder / name).rglob("*") if p.is_file())
         shutil.rmtree(work, ignore_errors=True)
     run.sweep(iset.NEIGHBOURS_DIR, kept)
+    return gone
 
 
 def _copy_gamma(run: _Run, repo: pathlib.Path, base: pathlib.Path,
@@ -379,8 +426,8 @@ def _build(run: _Run, *, repo, base, previous: dict, now, settings, home,
 
     stores = _copy_stores(run, repo, previous.get("stores", {}), run_no, now, settings)
     files = _copy_files(run, repo, base)
-    deleted = _write_deleted(run, repo, base)
-    _copy_neighbours(run, base, home, scratch, command)
+    gone = _copy_neighbours(run, base, home, scratch, command)
+    deleted = _write_deleted(run, repo, base, gone)
     gex = _copy_gamma(run, repo, base, previous.get("gex"), now, settings)
 
     scratch.mkdir(parents=True, exist_ok=True)

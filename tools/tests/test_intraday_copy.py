@@ -364,6 +364,36 @@ def test_a_path_the_standby_would_refuse_is_never_written(env):
 
 # --- neighbours ------------------------------------------------------------------
 
+@pytest.fixture
+def copies(monkeypatch):
+    """Every neighbour file the tools read in order to copy it."""
+    seen = []
+    for name in ("_copy_private", "backup_db"):
+        def spy(src, dst, _real=getattr(bl, name)):
+            seen.append(pathlib.Path(src).name)
+            return _real(src, dst)
+        monkeypatch.setattr(bl, name, spy)
+    return seen
+
+
+def test_unchanged_neighbour_files_are_never_copied(env, copies, monkeypatch):
+    placed, real = [], ic._Run.place
+
+    def place(self, src, rel, **kwargs):
+        placed.append(rel)
+        return real(self, src, rel, **kwargs)
+
+    monkeypatch.setattr(ic._Run, "place", place)
+    ic.run(NOW, **env)
+    assert copies == [] and placed == []
+    put(env["home"], "cos-hub/notes.txt", "more notes")
+    ic.run(NOW, **env)
+    assert copies == ["notes.txt"]
+    assert placed == ["neighbours/cos-hub/dir/notes.txt"]
+    ic.run(NOW, **env)                       # the set has it already
+    assert copies == ["notes.txt"] and len(placed) == 1
+
+
 def test_only_neighbour_files_that_differ_from_base_are_kept(env):
     ic.run(NOW, **env)
     assert not [r for r in set_files(env) if r.startswith("neighbours/")]
@@ -375,6 +405,52 @@ def test_only_neighbour_files_that_differ_from_base_are_kept(env):
     assert len(sql(base / "hub.db", "SELECT v FROM t")) == 2
 
 
+def test_a_store_with_a_live_log_is_copied_only_once_written(env, copies):
+    writer = sqlite3.connect(env["home"] / "cos-hub" / "hub.db")
+    try:
+        writer.execute("PRAGMA journal_mode=WAL")
+        writer.execute("INSERT INTO t VALUES ('two')")
+        writer.commit()
+        make_generation(env, GEN2)
+        copies.clear()
+        ic.run(LATER, **env)
+        assert copies == []                  # the base holds the log's rows
+        writer.execute("INSERT INTO t VALUES ('three')")
+        writer.commit()
+        ic.run(LATER, **env)
+        ic.run(LATER, **env)
+    finally:
+        writer.close()
+    assert copies == ["hub.db"]
+    copy = intraday(env) / "neighbours/cos-hub/dir/hub.db"
+    assert len(sql(copy, "SELECT v FROM t")) == 3
+
+
+def test_a_neighbour_file_gone_since_base_is_listed(env):
+    (env["home"] / "cos-hub" / "notes.txt").unlink()
+    state = ic.run(NOW, **env)
+    listed = (intraday(env) / "DELETED.txt").read_text(encoding="utf-8")
+    assert listed == "neighbours/cos-hub/dir/notes.txt\n"
+    assert state["deleted"] == 1
+
+
+def test_a_neighbour_file_now_excluded_is_not_listed_as_gone(env, monkeypatch):
+    spec = dict(NEIGHBOUR, exclude=[".venv", "notes.txt"])
+    monkeypatch.setattr(standby_config, "neighbours", lambda: [spec])
+    assert ic.run(NOW, **env)["deleted"] == 0
+
+
+def test_a_neighbour_store_that_fails_to_copy_is_not_placed(env, monkeypatch):
+    add_rows(env["home"] / "cos-hub" / "hub.db", "two")
+    ic.run(NOW, **env)
+    add_rows(env["home"] / "cos-hub" / "hub.db", "three")
+    monkeypatch.setattr(bl, "verify", lambda path: "row 1 missing")
+    state = ic.run(NOW, **env)
+    assert any("hub.db" in line for line in state["failures"])
+    copy = intraday(env) / "neighbours/cos-hub/dir/hub.db"
+    assert len(sql(copy, "SELECT v FROM t")) == 2
+
+
 def test_a_neighbour_failure_keeps_the_copy_it_had(env, monkeypatch):
     put(env["home"], "cos-hub/notes.txt", "more notes")
     ic.run(NOW, **env)
@@ -383,6 +459,25 @@ def test_a_neighbour_failure_keeps_the_copy_it_had(env, monkeypatch):
     state = ic.run(NOW, **env)
     assert state["failures"] == ["cos-hub/notes.txt: unreadable"]
     assert (intraday(env) / "neighbours/cos-hub/dir/notes.txt").is_file()
+
+
+def test_the_venv_list_is_in_the_set_only_when_it_differs(env):
+    put(env["home"], "cos-hub/.venv/bin/python")
+    put(env["backups"] / GEN, "neighbours/cos-hub/venv-freeze.txt", "a==1\n")
+    freeze, git = ["a==1\n"], env["command"]
+
+    def command(cmd, **kwargs):
+        if "freeze" in cmd:
+            return subprocess.CompletedProcess(cmd, 0, stdout=freeze[0], stderr="")
+        return git(cmd, **kwargs)
+
+    env["command"] = command
+    listed = intraday(env) / "neighbours/cos-hub/venv-freeze.txt"
+    ic.run(NOW, **env)
+    assert not listed.exists()
+    freeze[0] = "a==2\n"
+    ic.run(NOW, **env)
+    assert listed.read_text(encoding="utf-8") == "a==2\n"
 
 
 # --- gamma -----------------------------------------------------------------------
@@ -476,13 +571,18 @@ def test_promoted_box_uses_the_last_synced_generation(env):
     assert state["base"] == GEN and state["failures"] == []
 
 
-def test_pick_base_prefers_this_boxes_own(tmp_path):
+@pytest.mark.parametrize("own_name, synced_name, winner", [
+    (GEN, GEN2, "synced"),      # an old generation of its own never wins
+    (GEN2, GEN, "own"),
+    (GEN, GEN, "own"),
+])
+def test_pick_base_takes_the_newest_of_both(tmp_path, own_name, synced_name, winner):
     own, synced = tmp_path / "backups", tmp_path / "generations"
     assert ic.pick_base(own, synced) is None
-    put(synced, f"{GEN2}/SYNCED")
-    assert ic.pick_base(own, synced) == synced / GEN2
-    put(own, f"{GEN}/{bl.OK_MARKER}")
-    assert ic.pick_base(own, synced) == own / GEN
+    put(synced, f"{synced_name}/SYNCED")
+    put(own, f"{own_name}/{bl.OK_MARKER}")
+    expected = own / own_name if winner == "own" else synced / synced_name
+    assert ic.pick_base(own, synced) == expected
 
 
 # --- STATE and GIT_HEAD ----------------------------------------------------------

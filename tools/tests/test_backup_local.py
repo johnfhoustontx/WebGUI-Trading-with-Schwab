@@ -869,3 +869,18 @@ def test_a_failed_link_falls_back_to_a_full_copy(tmp_path, monkeypatch):
     second = _run(tmp_path, monkeypatch, "2026-12-08 20:00")
     assert not os.path.samefile(first / MONTH, second / MONTH)
     assert bl.verify(second / MONTH) == "ok"
+
+
+def test_a_neighbour_stores_copy_carries_the_source_time(tmp_path):
+    """The intraday copy compares a neighbour's store with this copy in place."""
+    home = tmp_path / "home"
+    (home / "hub").mkdir(parents=True)
+    con = sqlite3.connect(home / "hub" / "hub.db")
+    con.execute("CREATE TABLE t (v)")
+    con.commit()
+    con.close()
+    os.utime(home / "hub" / "hub.db", ns=(1_700_000_000 * 10**9,) * 2)
+    spec = {"name": "hub", "dir": "hub"}
+    assert bl.backup_neighbour(spec, home, tmp_path / "out") == []
+    copy = tmp_path / "out" / "neighbours" / "hub" / "dir" / "hub.db"
+    assert copy.stat().st_mtime_ns == bl.store_stamp(home / "hub" / "hub.db")
