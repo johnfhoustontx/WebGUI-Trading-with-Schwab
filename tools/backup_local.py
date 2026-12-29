@@ -689,6 +689,24 @@ def backup_neighbour(spec, home, out, run=subprocess.run):
     return failures
 
 
+def swept_files(root):
+    """The plain files of ``DATA_TREES`` under ``root``, sorted: everything but
+    the databases and their working files, less ``SWEEP_EXCLUDE``."""
+    out = []
+    for tree in DATA_TREES:
+        base = root / tree
+        if not base.is_dir():
+            continue
+        for src in base.rglob("*"):
+            if not src.is_file() or src.suffix in (".db", ".db-wal", ".db-shm"):
+                continue          # databases go through the online backup API
+            rel = src.relative_to(root).as_posix()
+            if any(rel.startswith(x) for x in SWEEP_EXCLUDE):
+                continue
+            out.append(src)
+    return sorted(out)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--dest", default=str(pathlib.Path.home() / "backups"))
@@ -740,21 +758,12 @@ def main(argv=None):
         print(f"  ok  {rel}")
 
     swept = swept_bytes = 0
-    for tree in DATA_TREES:
-        root = REPO_ROOT / tree
-        if not root.is_dir():
-            continue
-        for src in sorted(root.rglob("*")):
-            if not src.is_file() or src.suffix in (".db", ".db-wal", ".db-shm"):
-                continue          # databases went through the online backup API
-            rel = src.relative_to(REPO_ROOT)
-            if any(str(rel).replace("\\", "/").startswith(x) for x in SWEEP_EXCLUDE):
-                continue
-            dst = out / rel
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(src, dst)
-            swept += 1
-            swept_bytes += src.stat().st_size
+    for src in swept_files(REPO_ROOT):
+        dst = out / src.relative_to(REPO_ROOT)
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src, dst)
+        swept += 1
+        swept_bytes += src.stat().st_size
     print(f"  ok  swept {swept} files from the data trees "
           f"({swept_bytes / 1e6:.1f} MB)")
 

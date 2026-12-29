@@ -112,6 +112,20 @@ def test_a_file_nested_deep_in_a_tree_is_picked_up(tmp_path, monkeypatch):
         encoding="utf-8") == "<html>report</html>"
 
 
+def test_swept_files_takes_the_root_it_is_given(tmp_path):
+    """The intraday copy asks for the same files ``main`` sweeps."""
+    for rel in ("webgui/data/settings.json", "webgui/data/voice/x.mp3",
+                "webgui/data/store.db", "webgui/data/store.db-wal",
+                "webgui/data/store.db-shm", "config/local/a.toml",
+                "tools/not_data.py"):
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_bytes(b"x")
+    got = bl.swept_files(tmp_path)
+    assert got == sorted(got)
+    assert {p.relative_to(tmp_path).as_posix() for p in got} == {
+        "config/local/a.toml", "webgui/data/settings.json"}
+
+
 def test_databases_are_not_swept_as_plain_files(tmp_path, monkeypatch):
     """*.db goes through the ONLINE BACKUP API. Sweeping one as a plain file
     would copy it mid-write -- a torn database that passes a size check and
