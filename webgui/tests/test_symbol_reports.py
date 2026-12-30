@@ -135,7 +135,11 @@ def test_only_an_answer_after_the_click_settles_it():
 
 def _drive_tick(made):
     timer = next(e for e in made if isinstance(e, ui.timer))
-    asyncio.run(timer.callback())
+
+    async def tick():
+        with timer.parent_slot:             # as NiceGUI runs a timer
+            await timer.callback()
+    asyncio.run(tick())
     return timer
 
 
@@ -160,7 +164,7 @@ def test_a_ready_public_report_opens_its_own_symbols_address(asked, monkeypatch,
     assert timer.active is False
 
 
-def test_each_finished_report_keeps_a_link_that_names_its_symbol(asked, monkeypatch):
+def test_each_finished_report_opens_its_own_popup_and_adds_nothing_to_the_page(asked, monkeypatch):
     async def now(fn, *a):
         return fn(*a)
     monkeypatch.setattr(reports.run, "io_bound", now)
@@ -169,25 +173,14 @@ def test_each_finished_report_keeps_a_link_that_names_its_symbol(asked, monkeypa
     later = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=1)).isoformat()
     monkeypatch.setattr(bus_client, "read",
                         lambda view: {"outcome": "done", "at": later})
-    slots = []
-    real = reports._link_slots
-    monkeypatch.setattr(reports, "_link_slots",
-                        lambda: slots.append(real()) or slots[-1])
     buttons, made = _buttons(lambda: reports.board_actions("$SPX"))
     _click(buttons["Deep Dive"])
     _click(buttons["AI Query"])
+    before = set(ui.context.client.elements)
     _drive_tick(made)
-    both = [("SPX Deep Dive", "/ticker/deepdive?symbol=%24SPX"),
-            ("SPX AI Query", "/ticker/deepdive-query?symbol=%24SPX")]
-    assert shown == both
-    links = [slots[0][cmd].default_slot.children[0]
-             for cmd in ("deepdive", "deepdive_query")]
-    assert [e.text for e in links] == ["→ Open SPX Deep Dive", "→ Open SPX AI Query"]
-    for each in links:
-        _click(each)
-    assert shown == both + both             # the link opens the pop-up again
-    # Two places, so the second report's link cannot replace the first's.
-    assert slots[0]["deepdive"] is not slots[0]["deepdive_query"]
+    assert shown == [("SPX Deep Dive", "/ticker/deepdive?symbol=%24SPX"),
+                     ("SPX AI Query", "/ticker/deepdive-query?symbol=%24SPX")]
+    assert set(ui.context.client.elements) == before
 
 
 def test_a_refused_public_report_says_why_and_opens_nothing(asked, monkeypatch):

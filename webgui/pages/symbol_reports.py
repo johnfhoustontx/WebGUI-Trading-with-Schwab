@@ -131,12 +131,6 @@ def _visitor():
         return "unknown"
 
 
-def open_label(label, symbol):
-    """The words of a finished report's link. It names the symbol, because the
-    ticker box beside it may have moved on to another one. PURE."""
-    return f"→ Open {display_symbol(symbol)} {label}"
-
-
 def _popup(title, href):
     """Show the report at ``href`` in a pop-up over the page. ``kit.window`` is
     built at the client's top level, so a repaint of the page behind it cannot
@@ -151,25 +145,13 @@ def _popup(title, href):
     return win
 
 
-def _open_report(link_slot, label, symbol, address):
-    """Open a finished report in a pop-up, and leave a link that opens it again.
-    ``link_slot`` belongs to this report alone, so the other one's stays."""
+def _open_report(label, symbol, address):
+    """Open a finished report in a pop-up. Nothing is added to the page behind
+    it (the owner's choice, 2026-12-30)."""
     path, sep, query = address.partition("?")
     target = _shell.route_for(path)
-    link_slot.clear()
-    if target is None:
-        return
-    title, href = f"{display_symbol(symbol)} {label}", f"{target}{sep}{query}"
-    with link_slot:
-        ui.label(open_label(label, symbol)).classes(kit.LINK).on(
-            "click", guard(lambda *_: _popup(title, href)))
-        _popup(title, href)
-
-
-def _link_slots():
-    """One empty place per report for its link, in the buttons' own order."""
-    with ui.row().classes("items-center gap-3"):
-        return {cmd: ui.row().classes("items-center") for _l, cmd, _v, _r in REPORTS}
+    if target is not None:
+        _popup(f"{display_symbol(symbol)} {label}", f"{target}{sep}{query}")
 
 
 def _buttons(get_symbol):
@@ -207,7 +189,6 @@ def _public_buttons(get_symbol):
             wait = _pr.limits()["max_wait_sec"] + PUBLIC_ALLOWANCE_SEC
             waiting[cmd] = {"symbol": sym, "since": since, "label": label,
                             "route": route, "until": time.monotonic() + wait}
-            links[cmd].clear()
             kit.set_busy(buttons[cmd], timeout=wait)
             watch.active = True
         return _go
@@ -216,7 +197,6 @@ def _public_buttons(get_symbol):
         buttons[cmd] = kit.button(label, kind="secondary",
                                   on_click=_click(label, cmd, route),
                                   tooltip=HELP[cmd])
-    links = _link_slots()
 
     def _done(cmd):
         waiting.pop(cmd, None)
@@ -232,7 +212,7 @@ def _public_buttons(get_symbol):
             outcome = answered(answer, ask["since"])
             if outcome in _pr.READY:
                 _done(cmd)
-                _open_report(links[cmd], ask["label"], ask["symbol"],
+                _open_report(ask["label"], ask["symbol"],
                              f"{ask['route']}?symbol={_quote(ask['symbol'], safe='')}")
             elif outcome is not None:
                 _done(cmd)
@@ -263,7 +243,6 @@ def _owner_buttons(get_symbol):
             state[f"{cmd}_ver"] = bus_client.read_version(view)
             state[f"{cmd}_pending"] = True
             state[f"{cmd}_symbol"] = sym
-            links[cmd].clear()
             bus_client.request("trade", {"type": cmd, "args": {"symbol": sym}})
             kit.set_busy(state[f"{cmd}_btn"], timeout=REPORT_TIMEOUT_SEC)
             watch.active = True
@@ -273,7 +252,6 @@ def _owner_buttons(get_symbol):
         state[f"{cmd}_btn"] = kit.button(
             label, kind="secondary", on_click=_click(cmd, view),
             tooltip=HELP[cmd])
-    links = _link_slots()
 
     @guard
     def _tick():
@@ -285,7 +263,7 @@ def _owner_buttons(get_symbol):
             if should_open(True, version, state.get(f"{cmd}_ver")):
                 state[f"{cmd}_pending"] = False
                 kit.set_busy(state[f"{cmd}_btn"], False)
-                _open_report(links[cmd], label, state[f"{cmd}_symbol"],
+                _open_report(label, state[f"{cmd}_symbol"],
                              f"{route}?v={version}")
             else:
                 waiting = True

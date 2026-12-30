@@ -1165,8 +1165,8 @@
    },
    {
     "key": "ticker-lookup",
-    "text": "Now the buttons. Any ticker is for a stock with no tile: type its symbol, then pick a report. Deep Dive builds a long written report on the stock. AI Query writes a question about it, full of its latest figures, for you to copy into an AI chat. Each opens in a pop-up on this page when it is ready, and a link to it appears beside the buttons. Open a stock's board and you'll find the same two buttons, plus links to other pages about that stock.",
-    "clip": "7e2b103d26217063.mp3"
+    "text": "Now the buttons. Any ticker is for a stock with no tile: type its symbol, then pick a report. Deep Dive builds a long written report on the stock. AI Query writes a question about it, full of its latest figures, for you to copy into an AI chat. Each opens in a pop-up on this page when it is ready. Open a stock's board and you'll find the same two buttons, plus links to other pages about that stock.",
+    "clip": "0c655ee3932e7886.mp3"
    },
    {
     "key": "ticker-grid",
@@ -1175,8 +1175,8 @@
    },
    {
     "key": "ticker-controls",
-    "text": "Now the buttons and links. Back to tiles returns to every stock. The links open this stock on other pages: dealer positioning, option signals, flow alerts, headlines and the strategy finder. Deep Dive builds a long written report on it. AI Query writes a question about it, full of its latest figures, for you to copy into an AI chat. Each report opens in a pop-up on this page when it is ready, and a link to it appears beside the buttons.",
-    "clip": "6f5625104a4bb557.mp3"
+    "text": "Now the buttons and links. Back to tiles returns to every stock. The links open this stock on other pages: dealer positioning, option signals, flow alerts, headlines and the strategy finder. Deep Dive builds a long written report on it. AI Query writes a question about it, full of its latest figures, for you to copy into an AI chat. Each report opens in a pop-up on this page when it is ready.",
+    "clip": "223609954c4e2d52.mp3"
    },
    {
     "key": "ticker-board",

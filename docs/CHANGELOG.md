@@ -4,7 +4,13 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-29 (**Deep Dive and AI Query open in a pop-up.**)
+**Last updated:** 2026-12-30 (**No link is left beside Deep Dive and AI Query.**)
+
+- **Why.** The owner did not need the *Open TSLA AI Query* link once the pop-up opens.
+- **What.** A finished report opens its pop-up and adds nothing to the page, on both
+  origins. The two tour lines that mentioned the link were re-recorded.
+
+**Prior —** 2026-12-29 (**Deep Dive and AI Query open in a pop-up.**)
 
 - **Why.** The owner asked for a pop-up on the Symbol page instead of a new browser window.
 - **What.** On both origins a finished report opens over the page in a `kit.window` framing

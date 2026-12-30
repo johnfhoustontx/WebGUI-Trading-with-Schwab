@@ -1070,9 +1070,7 @@ the Finder with this symbol typed in, ready to scan for structures.
 
 **Deep Dive and AI Query** are two report buttons. Each opens in a
 pop-up over the page once its report is ready; close it with the ✕ or by clicking
-outside it. A link such as *Open TSLA Deep Dive* also appears beside the buttons and
-shows the report again, and **Open in a new tab** inside the pop-up gives it a tab of
-its own:
+outside it. **Open in a new tab** inside the pop-up gives the report a tab of its own:
 
 | Button | Opens |
 | --- | --- |

@@ -769,9 +769,8 @@ tiles** returns.
   Deep Dive builds a long written report (technicals, fundamentals, short
   interest, options analytics, volatility rank) and opens it in a pop-up
   over the page; it takes a little while and does call Schwab. AI Query opens a chat
-  prompt about the symbol with a Copy button; nothing is sent anywhere. A
-  link to each finished report appears beside the buttons and shows it again, and
-  **Open in a new tab** inside the pop-up gives it a tab of its own. Both came from the Trade Analyzer, which was removed on
+  prompt about the symbol with a Copy button; nothing is sent anywhere.
+  **Open in a new tab** inside the pop-up gives the report a tab of its own. Both came from the Trade Analyzer, which was removed on
   2026-12-28 because its model showed no measurable edge.
 - **EPS vs estimate carries a record** once the app has the stock's history:
   *0.33 vs 0.32 · beat 3 of 4* means three of the last four quarters came in

@@ -411,8 +411,8 @@ routes on each origin.
   `/symbol/deepdive` or `/symbol/deepdive-query` (`main.py`, the owner's
   origin only) in a pop-up (`_popup`: a `kit.window` framing the
   report, with an *Open in a new tab* link) when the version moves, and gives up after
-  `REPORT_TIMEOUT_SEC`. On both, a finished report also leaves a link naming
-  its symbol (`open_label`), one per report, which opens the pop-up again. Enter in the box opens the board of a held symbol and
+  `REPORT_TIMEOUT_SEC`. Neither adds
+  anything to the page behind the pop-up. Enter in the box opens the board of a held symbol and
   says so for any other.
 - **EPS vs estimate carries a record** (`snapshot_facts.eps_line`): "beat 3 of
   4" from the profile's `eps_beats` / `eps_quarters`, which

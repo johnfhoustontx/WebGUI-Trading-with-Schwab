@@ -854,8 +854,8 @@ _PAGES: dict[str, tuple[Step, ...]] = {
              "its symbol, then pick a report. Deep Dive builds a long "
              "written report on the stock. AI Query writes a question about "
              "it, full of its latest figures, for you to copy into an AI "
-             "chat. Each opens in a pop-up on this page when it is ready, and "
-             "a link to it appears beside the buttons. Open a stock's board "
+             "chat. Each opens in a pop-up on this page when it is ready. "
+             "Open a stock's board "
              "and you'll find the same two buttons, plus links to other "
              "pages about that stock."),
         Step("ticker-grid",
@@ -870,8 +870,7 @@ _PAGES: dict[str, tuple[Step, ...]] = {
              "strategy finder. Deep Dive builds a long written report on "
              "it. AI Query writes a question about it, full of its latest "
              "figures, for you to copy into an AI chat. Each report opens "
-             "in a pop-up on this page when it is ready, and a link to it "
-             "appears beside the buttons."),
+             "in a pop-up on this page when it is ready."),
         Step("ticker-board",
              "Click a tile and that symbol's board opens in its place. "
              "Across the top are the company, its sector, the price and "
