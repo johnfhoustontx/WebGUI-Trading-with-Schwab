@@ -4,7 +4,15 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-30 (**The chance thermometer moved from Rescue to Review.**)
+**Last updated:** 2026-12-30 (**Dec 31, 2027 is a trading day.**)
+
+- **Fixed.** The calendar closed the market on Friday Dec 31, 2027, as New Year's Day moved
+  from Saturday Jan 1, 2028. NYSE does not observe a Saturday New Year's Day
+  ([its calendar](https://www.nyse.com/markets/hours-calendars)), so that day is a full session.
+- **Checked.** The ten 2027 closures and the Nov 26 half day were already right; a test now
+  walks the whole year.
+
+**Prior —** 2026-12-30 (**The chance thermometer moved from Rescue to Review.**)
 
 - **Why.** The owner meant the Review button to be the thermometer.
 - **What.** Review is the thermometer on every option trade, and a click opens the review.

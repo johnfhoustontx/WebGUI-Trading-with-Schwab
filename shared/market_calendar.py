@@ -124,12 +124,12 @@ def nyse_holidays(year: int) -> frozenset:
     such as Hurricane Sandy. If one of those matters, it must be handled by the
     caller.
 
-    Note the year-boundary spill: when 1 Jan falls on a Saturday, the observed
-    holiday is 31 Dec of the *previous* year, so ``nyse_holidays(y)`` can
-    contain a date in ``y - 1``. See ``is_holiday`` for how that is handled.
+    **A Saturday New Year's Day is not observed at all.** The other fixed-date
+    holidays move to the Friday before, but NYSE keeps 31 December, the last
+    session of the year, open (its published calendar for 1 Jan 2028: "no New
+    Year's Day holiday is observed"). So every date here is in ``year``.
     """
     holidays = {
-        _observed(date(year, 1, 1)),                  # New Year's Day
         _nth_weekday(year, 1, 0, 3),                  # MLK Day (3rd Mon Jan)
         _nth_weekday(year, 2, 0, 3),                  # Presidents Day
         _easter(year) - timedelta(days=2),            # Good Friday
@@ -140,6 +140,9 @@ def nyse_holidays(year: int) -> frozenset:
         _nth_weekday(year, 11, 3, 4),                 # Thanksgiving
         _observed(date(year, 12, 25)),                # Christmas
     }
+    new_year = date(year, 1, 1)
+    if new_year.weekday() != 5:                       # a Saturday: not observed
+        holidays.add(_observed(new_year))
     # Juneteenth didn't become a federal holiday until 2021 (NYSE 2022).
     if year < 2022:
         holidays.discard(_observed(date(year, 6, 19)))
@@ -160,17 +163,8 @@ def is_holiday(d) -> bool:
     """True if ``d`` (a ``date``) is an NYSE full-closure holiday.
 
     Derived per-year, so any year works -- there is no set to update.
-
-    **Both ``nyse_holidays(d.year)`` and ``nyse_holidays(d.year + 1)`` are
-    consulted**, which is what catches the year-boundary spill: when 1 Jan falls
-    on a Saturday the NYSE observes New Year's Day on the PRIOR 31 December, so
-    that closure lives in the *next* year's set (next occurrence 2027-12-31, for
-    New Year's 2028). Checking only the date's own year read those days as
-    trading days. No holiday spills the other way -- Christmas observed is the
-    latest in-year closure and never lands in January -- so the two lookups are
-    sufficient.
     """
-    return d in nyse_holidays(d.year) or d in nyse_holidays(d.year + 1)
+    return d in nyse_holidays(d.year)
 
 
 def is_trading_day(d) -> bool:

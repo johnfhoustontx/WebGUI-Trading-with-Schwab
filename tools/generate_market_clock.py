@@ -60,21 +60,7 @@ def _holidays() -> list:
     """Every NYSE full-day closure in the covered years, as ISO strings.
 
     Straight out of ``market_calendar.nyse_holidays`` -- this function invents
-    nothing and must not start to. Note the module's year-boundary spill: when
-    1 Jan falls on a Saturday the observed closure is 31 Dec of the PREVIOUS
-    year, so a year's set can contain a date outside it.
-
-    ⚠ The union handles that spill at the NEAR end only, and an earlier draft of
-    this docstring claimed it handled both. It does not. A closure belonging to
-    the year AFTER the window is simply absent: ``2027-12-31`` is a real closure
-    (1 Jan 2028 is a Saturday) and lives in ``nyse_holidays(2028)``, which a
-    2026+2027 window never asks for.
-
-    That is accepted rather than fixed, because widening the window here would
-    break the test that pins this file to exactly the two-year union -- and it
-    self-heals: the artifact regenerated during 2027 covers 2027+2028 and picks
-    the date up. ``test_the_committed_file_matches_what_the_generator_emits``
-    starts failing on 1 Jan 2027 and is what forces that regeneration.
+    nothing and must not start to.
     """
     days = set()
     for offset in range(YEARS_EMITTED):
