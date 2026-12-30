@@ -324,8 +324,8 @@ harmless.
 Without this selector every public scan request fails with `NOPERM`, which the
 public page words as an error rather than a permissions problem.
 
-**4d. The live ACL user's SECOND write (public Rescue form).** ⚠ **Not yet
-applied on prod.** Since 2026-09-21 the `live` user needs one more selector,
+**4d. The live ACL user's SECOND write (public Rescue form).** Applied on prod and on the standby (checked 2026-12-29).
+Since 2026-09-21 the `live` user needs one more selector,
 for `cmd:rescue_public`: a visitor's request for a symbol's strikes, or for the
 rescue menu of one trade (`shared/public_rescue.py`, which validates every
 field before anything is written). options_svc answers it on a third consumer
@@ -352,7 +352,7 @@ Without this selector the public Rescue page's Load and Compute both fail with
 `NOPERM`, which the page words as "The request could not be sent".
 
 **4e. The live ACL user's THIRD write (public Calculator and Simulator,
-Schwab-spending requests).** ⚠ **Not yet applied on prod.** Since 2026-09-21
+Schwab-spending requests).** Applied on prod and on the standby (checked 2026-12-29). Since 2026-09-21
 the `live` user needs a selector for `cmd:tools_public`: a visitor's request for
 a symbol's chain, one more expiration, a trade rating, or a Simulator snapshot
 and its expirations (`shared/public_tools.py`, which validates every field
@@ -381,7 +381,7 @@ public Simulator's snapshot load, all fail with `NOPERM`, which both pages word
 as "The request could not be sent".
 
 **4f. The live ACL user's FOURTH write (public Calculator and Simulator,
-pricing).** ⚠ **Not yet applied on prod.** The same pages put their pricing
+pricing).** Applied on prod and on the standby (checked 2026-12-29). The same pages put their pricing
 requests - reprice a position, imply one contract's volatility, run a Simulator
 what-if sweep - on a stream of their own, `cmd:tools_public_math`, so a
 snapshot fetch never stalls the reprice every edit triggers. These spend no
@@ -412,7 +412,7 @@ entry left on either stream has no `data` field, so options_svc dead-letters it
 to `<stream>:dead` on its next read, where it is harmless.
 
 **4g. The live ACL user's FIFTH write (public Gamma page, live symbols).**
-⚠ **Not yet applied on prod.** A visitor's pick on the public Gamma page puts one
+Applied on prod and on the standby (checked 2026-12-29). A visitor's pick on the public Gamma page puts one
 dropdown symbol on `cmd:gamma_public` (`bus_client.request_public_gamma`), and
 options_svc keeps it live on the 1-minute GEX tick (`services/options_svc/
 gamma_public.py`). It spends no Schwab call, but it is a write, so it needs its
@@ -438,8 +438,7 @@ the public Gamma page still draws $SPX, SPY and QQQ, but no other symbol ever
 goes live.
 
 **4h. The live ACL user's SIXTH write (the Symbol page's reports).**
-⚠ **Not yet applied on prod; apply it BEFORE the promote that ships the
-buttons.** A visitor's Deep Dive or AI Query click puts one symbol on
+Applied on prod and on the standby 2026-12-29. A visitor's Deep Dive or AI Query click puts one symbol on
 `cmd:reports_public` (`bus_client.request_public_report`), and trade_svc answers
 it (`services/trade_svc/reports_public.py`):
 
@@ -460,7 +459,7 @@ these two lines, and expect `ALLOWED` then `NOPERM`:
 
 Remove the probe entry afterwards with `XDEL`, as in 4c. Without this selector
 both buttons answer "The report could not be requested"; the rest of the page
-works. The standby's `live` user needs the same line.
+works. A rebuilt box needs all six lines.
 
 **What the quotes switch does once these are applied.** Settings →
 Configuration → **Show per-leg bid and ask** (`show_leg_quotes` in

@@ -4,7 +4,7 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-29 (**The website's Symbol page has the app's links and buttons. Not promoted.**)
+**Last updated:** 2026-12-29 (**The website's Symbol page has the app's links and buttons.**)
 
 - **Why.** The owner asked for `/symbol` and the website's `/ticker` to be the same, buttons
   included. [Design](plans/2026-12-29-public-symbol-reports-design.md).
@@ -19,8 +19,9 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 - **AI Query** no longer ends on the "Data: Schwab market data API…" line.
 - **Page tour.** The Symbol page's controls have a recorded line of their own, one for the
   tiles and one for a board.
-- ⚠ **Owed before the promote:** the `live` Redis user's sixth write selector,
-  [runbook step 4h](dev-prod-environments.md), on prod and on the standby.
+- **Promoted 2026-12-29.** The `live` Redis user's sixth write selector
+  ([runbook step 4h](dev-prod-environments.md)) was added after the promote, on prod and the
+  standby; until then both buttons were refused. A real SPCX report then worked on the site.
 
 **Prior —** 2026-12-29 (**The intraday copy: built, ships off, not promoted.**)
 
