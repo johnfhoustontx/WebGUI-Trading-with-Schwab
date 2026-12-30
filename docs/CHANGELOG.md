@@ -4,7 +4,15 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-30 (**ANT (Anthropic) is followed.**)
+**Last updated:** 2026-12-30 (**The Symbol tiles' price line is raised and filled.**)
+
+- **Why.** The owner supplied a second version of the tile mock-up, for the website's tiles.
+- **What.** Each stretch is filled to the close, its line has a shadow and a highlight, and the
+  dot is a lit ball (`webgui/pages/tile_line.py`, so both origins have it). The highlight and
+  shade are worked out from the `[semantic]` pair, and every tile has gradient ids of its own.
+- **Fixed.** After the close, the *Post-market* caption no longer breaks over two lines.
+
+**Prior —** 2026-12-30 (**ANT (Anthropic) is followed.**)
 
 - **Why.** The owner asked for ANT in the list of stocks. It listed on 2026-11-19.
 - **On the server, not in git.** A row in the watchlist (`Top 20.xlsx`) and one in

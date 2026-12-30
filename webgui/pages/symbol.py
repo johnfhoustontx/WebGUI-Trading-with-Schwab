@@ -566,7 +566,8 @@ class _Tiles:
                         f"leading-[14px] tabular-nums {MUTED}"):
                     part["closed"] = ui.label()
                     with ui.row().classes("items-center justify-between gap-1 no-wrap"):
-                        part["phase"] = ui.label().classes(f"font-semibold {LABEL}")
+                        part["phase"] = ui.label().classes(
+                            f"font-semibold whitespace-nowrap {LABEL}")
                         part["end"] = ui.label()
         self._set(part, row)
         self.cards[sym], self.parts[sym] = card, part

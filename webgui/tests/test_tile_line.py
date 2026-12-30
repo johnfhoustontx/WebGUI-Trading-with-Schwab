@@ -64,3 +64,34 @@ def test_the_page_keeps_every_tag_and_attribute():
     svg = _of("pre")["svg"]
     names = set(re.findall(r"<([a-zA-Z]+)", svg)) | set(re.findall(r'([a-zA-Z-]+)="', svg))
     assert not [n for n in names if n.lower() not in allow and not n.startswith("aria-")]
+
+
+def test_two_tiles_never_share_an_id_and_every_reference_resolves():
+    """An SVG id is the page's, not the drawing's: a shared one would paint a
+    falling stock with the first tile's green."""
+    view = {"phase": "pre", "ends": "8:30", "lines": {
+        "$SPX": LINE, "/ES": dict(LINE, right=[[0.0, 155.0], [0.4, 150.0]])}}
+    lines, seen = tl.Lines(view), set()
+    for symbol in ("$SPX", "/ES"):
+        svg = lines.of(symbol)["svg"]
+        ids = re.findall(r'\sid="([^"]+)"', svg)
+        assert len(ids) == len(set(ids)) == 4 and not seen & set(ids)
+        assert set(re.findall(r"url\(#([^)]+)\)", svg)) == set(ids)
+        assert all(re.fullmatch(r"[a-z0-9-]+", i) for i in ids)
+        seen |= set(ids)
+
+
+def test_the_fill_closes_on_the_rule_above_and_below_the_close():
+    for right in ([[0.0, 155.0], [0.5, 156.0]], [[0.0, 152.0], [0.5, 151.0]]):
+        svg = _of("pre", dict(LINE, right=right))["svg"]
+        base = re.search(r'd="M0 ([\d.]+) L320', svg).group(1)
+        areas = re.findall(r'd="M([^"]+) Z"', svg)
+        assert len(areas) == 2
+        for area in areas:
+            ends = area.split(" L")
+            assert ends[0].split()[1] == ends[-1].split()[1] == base
+
+
+def test_before_the_first_price_of_the_stretch_there_is_no_dot():
+    svg = _of("pre", dict(LINE, right=[]))["svg"]
+    assert "<circle" not in svg and "-now" not in svg and "-dot" not in svg

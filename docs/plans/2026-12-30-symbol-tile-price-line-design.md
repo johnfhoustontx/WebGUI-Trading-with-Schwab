@@ -19,6 +19,19 @@ dollars and percent on the right; then a 320 x 64 price line with two captions.
 - Colours and type are the app's own (`config/theme.toml`), not the mock-up's Archivo and hex values.
 - The mock-up has no sector and no bull or bear mark, so the tiles lost both; the board has them.
 
+### The raised line (second mock-up, same day)
+
+The owner's second file changes only the drawing: a fill between each line and the close, a line
+with a dark copy, a shadow and a highlight, and a lit ball for the newest price.
+
+- The mock-up shows a price above its close. Below it, the fill hangs from the rule and takes the
+  loss colour. Each fill is strongest at the point furthest from the close.
+- The light and dark shades are mixed from the theme's colours, so a changed `[semantic]` pair
+  carries through.
+- An SVG id is the whole page's. Each tile's four ids carry a digest of its symbol; a shared id
+  would paint every tile with the first one's colours.
+- It costs about 3.4 KB of markup a tile, sent again only when that tile's line moves.
+
 ## Where the line comes from
 
 `market_svc/held_lines.py` publishes `cache:market:held_lines`. Schwab's 15-minute bars, extended
