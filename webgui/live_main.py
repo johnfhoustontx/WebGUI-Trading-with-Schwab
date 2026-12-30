@@ -307,7 +307,7 @@ from pages import ticker                             # noqa: E402
 # serve. The map is DERIVED from the screen table — see
 # ``live_screens._public_routes`` — and passed IN rather than imported by
 # ``shell``, which must stay a leaf module.
-shell.publish(live_screens.PUBLIC_ROUTES)
+shell.publish({**live_screens.PUBLIC_ROUTES, **live_screens.REPORT_ROUTES})
 
 # NiceGUI's benign "parent slot of the element has been deleted" record - a
 # timer meeting a disconnect (CLAUDE.md, ``ui_guard``) - dropped here as main.py
@@ -493,12 +493,16 @@ for _screen in live_screens.SCREENS:
 # figures it polls. Two plain GET routes under that screen's own path. Each
 # takes ``?symbol=``, a string anyone can type: ``snapshot_routes`` allow-lists
 # it (``clean_symbol``) before it names a view, and answers "Not covered"
-# for anything the app does not hold. Nothing here writes or enqueues.
+# for anything the app does not hold. ``report_pages`` adds the two addresses a
+# finished Deep Dive and AI Query open at, under the same path and the same
+# allow-list; opening one builds nothing. Nothing here writes or enqueues.
+import report_pages  # noqa: E402
 import snapshot_routes  # noqa: E402
 
 for _symbol_screen in live_screens.SCREENS:
     if _symbol_screen.symbol_param:
         snapshot_routes.register(nicegui_app, base=_symbol_screen.route, public=True)
+        report_pages.register_public(nicegui_app, base=_symbol_screen.route)
 
 
 def _register_retired(route, target):

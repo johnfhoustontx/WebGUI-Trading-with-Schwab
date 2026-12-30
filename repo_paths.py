@@ -106,6 +106,10 @@ FINDER_PUBLIC_TOML = REPO_ROOT / "config" / "finder_public.toml"
 # The public Gamma page's hot set (visitor-picked symbols kept live). Read by
 # shared/public_gamma.py from both options_svc (the worker) and the public site.
 GAMMA_PUBLIC_TOML = REPO_ROOT / "config" / "gamma_public.toml"
+# Deep Dive and AI Query on the public Symbol page: the reuse window, the daily
+# run budget, the per-visitor limit. Read by shared/public_reports.py from both
+# trade_svc (the worker) and the public site.
+REPORTS_PUBLIC_TOML = REPO_ROOT / "config" / "reports_public.toml"
 
 # The Dealer Positioning heatmap's controls: which strikes it marks and how its
 # colour scale is set. Read by shared/gamma_heat_config.py.

@@ -97,7 +97,7 @@ under pytest). Connection from `repo_paths.MEMURAI_URL` (default
 | `cache:{domain}:{view}:ts` | ISO freshness stamp, `SET` by `cache_set` in the same pipeline. |
 | `cache:{domain}:{view}:sig` | Digest of the stored payload, kept only by `skip_unchanged` writes (below). |
 | `events:{domain}:{view}` | Pub/sub channel, `{"version": int}`. Only THREE are published, for the cos-hub outside this repo: `events:options:flow_alerts`, `events:sentiment:regime`, `events:market:summary`. Nothing in this repo subscribes; a page learns of a change from `:ver`. |
-| `cmd:{domain}` | Redis Stream of commands (GUI → service RPC). `options_svc` reads six more besides `cmd:options`: `cmd:live_order` and the public site's five (`cmd:finder_public`, `cmd:rescue_public`, `cmd:tools_public`, `cmd:tools_public_math`, `cmd:gamma_public`). |
+| `cmd:{domain}` | Redis Stream of commands (GUI → service RPC). `options_svc` reads six more besides `cmd:options`: `cmd:live_order` and the public site's five (`cmd:finder_public`, `cmd:rescue_public`, `cmd:tools_public`, `cmd:tools_public_math`, `cmd:gamma_public`). `trade_svc` reads the public site's `cmd:reports_public` besides `cmd:trade`. |
 | `cmd:{domain}:dead` | Dead-letter list for commands that could not be parsed or handled (`Bus.dead_letter_key(stream)` = `{stream}:dead`). |
 
 **Why two side keys.** `:ver` answers *"has this changed?"* and `:ts` answers
@@ -926,9 +926,10 @@ five streams, each XADD-only for its Redis user and each read by `options_svc` o
 loop of its own, so a visitor's request never queues with the owner's commands on
 `cmd:options` or with another public tool's. The request builders, validators, key
 helpers and config loaders are in `shared/public_scan.py`, `public_rescue.py`,
-`public_tools.py` and `public_gamma.py`; `webgui/bus_client.py` holds the only
+`public_tools.py`, `public_gamma.py` and `public_reports.py`; `webgui/bus_client.py` holds the only
 writers (`request_public_scan`, `request_public_ladder`, `request_public_rescue`,
-`request_public_tool`, `request_public_math`, `request_public_gamma`).
+`request_public_tool`, `request_public_math`, `request_public_gamma`,
+`request_public_report`).
 
 | Stream | Command `type` | Handler | Answers on |
 |---|---|---|---|
@@ -937,6 +938,7 @@ writers (`request_public_scan`, `request_public_ladder`, `request_public_rescue`
 | `cmd:tools_public` | `public_tool`, kind `chain` · `expiry` · `rate` · `sim_snapshot` · `sim_expiry` · `em` | `tools_public.handle_tools` — the requests that spend Schwab calls | `cache:options:tools_pub:<request key>` and `cache:options:tools_pub_answer:<request key>`; `cache:options:tools_public_status` |
 | `cmd:tools_public_math` | `public_math`, kind `price` · `iv` · `sweep` | `tools_public.handle_math` — pure pricing over data already held | the same two key families |
 | `cmd:gamma_public` | `gamma_public` `{symbol}` | `gamma_public.handle` — leases the symbol into the hot set the one-minute GEX branch publishes; it spends no Schwab call itself | `cache:options:gamma_pub:<SYMBOL>` and `cache:options:gamma_pub_hist_<SYMBOL>_<view>` from the next tick (a TTL on a visitor-picked symbol; `$SPX`, `SPY` and `QQQ` are always published); `cache:options:gamma_public_status`; the dropdown's list is `cache:options:gamma_pub_symbols` |
+| `cmd:reports_public` | `public_report` `{symbol}` | `trade_svc`'s `reports_public.handle` — one run builds the Symbol page's Deep Dive and AI Query, inside a daily budget of its own | `cache:trade:reports_pub:<SYMBOL>` (`{symbol, html, markdown, built_at}`, a TTL); how the request ended in `cache:trade:reports_pub_answer:<SYMBOL>`; the day's count in `cache:trade:reports_public_status` |
 
 Every request ends in exactly one outcome from the module's `OUTCOMES`, and the
 refusals are decided before any Schwab call, in a fixed order: `invalid` (the shared
@@ -1926,7 +1928,10 @@ cache:options:gamma_pub:<SYMBOL>                            (a published Gamma s
 cache:options:gamma_pub_hist_<SYMBOL>_<view>                (its per-view history)
 cache:options:gamma_pub_symbols                             (the public dropdown's list)
 cache:options:gamma_public_status                           (the hot set: which symbols are live, the cap, the window)
-cmd:finder_public   cmd:rescue_public   cmd:tools_public   cmd:tools_public_math   cmd:gamma_public
+cache:trade:reports_pub:<SYMBOL>                            (a public Deep Dive and AI Query; expires)
+cache:trade:reports_pub_answer:<SYMBOL>                     (how that request ended)
+cache:trade:reports_public_status                           (the day's run count)
+cmd:finder_public   cmd:rescue_public   cmd:tools_public   cmd:tools_public_math   cmd:gamma_public   cmd:reports_public
 ```
 
 **Facebook and Instagram** go through `shared/notify/meta_post.post`, the only

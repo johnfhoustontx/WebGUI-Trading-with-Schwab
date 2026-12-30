@@ -1484,7 +1484,7 @@ z
     <text style="font-style: italic; font-size: 8.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: start; fill: #5f5e5a" x="223.2" y="234.04834" transform="rotate(-0 223.2 234.04834)">reads, subscribes, sends commands</text>
    </g>
    <g id="system-overview-text_13">
-    <text style="font-style: italic; font-size: 8.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: start; fill: #5f5e5a" x="511.2" y="234.04834" transform="rotate(-0 511.2 234.04834)">reads; three public request paths</text>
+    <text style="font-style: italic; font-size: 8.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: start; fill: #5f5e5a" x="511.2" y="234.04834" transform="rotate(-0 511.2 234.04834)">reads; five public request paths</text>
    </g>
    <g id="system-overview-text_14">
     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: start; fill: #0f6e56" x="40.32" y="332.228145" transform="rotate(-0 40.32 332.228145)">Tier 2 · services: each owns its scheduler, commands and engines</text>
@@ -4854,8 +4854,15 @@ and <code>compute.build_deep_dive_query</code> (the wrappers), <code>webgui/page
 <p>The page notes the view's version when a button is clicked, polls it every
 <strong>2 s</strong>, and opens <code>/symbol/deepdive</code> or <code>/symbol/deepdive-query</code> in a new tab
 when the version moves. It stops waiting after <strong>300 s</strong>. Both commands work
-for any ticker, held or not. They are the only commands the Symbol page sends,
-and the website's copy of the page builds neither button.</p>
+for any ticker, held or not. They are the only commands the Symbol page sends.</p>
+<p><strong>On the website</strong> the same two buttons send <code>public_report {symbol}</code> on
+<code>cmd:reports_public</code>, answered by <code>services/trade_svc/reports_public.py</code>. One run
+builds both reports into <code>cache:trade:reports_pub:&lt;SYMBOL&gt;</code>; how the request ended
+is in <code>cache:trade:reports_pub_answer:&lt;SYMBOL&gt;</code>. Limits
+(<code>config/reports_public.toml</code>): <strong>150</strong> runs a day, <strong>20</strong> clicks an hour for each
+visitor, reports reused for <strong>15 minutes</strong> and kept for <strong>120</strong>. A visitor's run
+adds nothing to <code>iv_history.db</code>. With <code>show_leg_quotes</code> off in
+<code>config/finder_public.toml</code>, the straddle price and implied move read n/a.</p>
 <h2 id="sector-industry-and-sub-industry">Sector, industry and sub-industry</h2>
 <p><strong>File:</strong> <code>services/trade_svc/listed_stocks.py</code>, reading
 <code>options-scanner/data/us_listed_stocks_classification.csv</code>
@@ -9567,8 +9574,8 @@ detector, which compares volume increments and reads a 2-minute delta as roughly
 twice baseline.</p>
 </blockquote>
 <h2 id="symbol-snapshot">Symbol Snapshot</h2>
-<p><code>/symbol</code> (and <code>/ticker</code> on the website) makes <strong>no Schwab call and sends no
-command</strong>. Everything on a board is read from a cache view some service already
+<p>A tile or a board on <code>/symbol</code> (and <code>/ticker</code> on the website) makes <strong>no Schwab
+call and sends no command</strong>; only the two report buttons do. Everything on a board is read from a cache view some service already
 publishes, or from the profile store below.</p>
 <p><strong>The held set.</strong> One rule, <code>shared/symbol_snapshot_config.held_from_matrix</code>:
 the symbols in <code>cache:options:matrix</code>, in its order, less

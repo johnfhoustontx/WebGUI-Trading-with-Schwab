@@ -48,7 +48,7 @@ for the site. The raster icons and the link-preview image are drawn by
 |---|---|---|---|---|
 | The Desk | `/desk` | `/desk` | same page | No spoken alerts; links go to Website screens |
 | Macro Board | `/market` | `/macro` | same page, skin pinned | Always opens on Instrument; skin choice not saved |
-| Symbol | `/symbol` | `/ticker` | same page | Covered symbols only; no links row, Deep Dive, AI Query or Any ticker |
+| Symbol | `/symbol` | `/ticker` | same page | The same controls; the Website's reports have a daily and an hourly limit |
 | Opportunity Board | `/options/matrix` | `/opportunity` | same page | Symbols open the Website's Symbol page |
 | Flow Alerts | `/options/flow` | `/flow` | same page | Type-chip choices not saved; non-public alerts dropped |
 | Dealer Positioning | `/options/gamma` | `/gamma` | same page, `public=True` | The same 4 subtabs; no Refresh / Explain / Analyze / Briefings / History; per-symbol public data |
@@ -162,11 +162,14 @@ tiles.
 
 - **Look-ups.** The tiles and boards cover the symbols the app holds on both;
   any other reads **Not covered**.
-- **Controls.** App: beside **Back to tiles**, links to Dealer Positioning (on
+- **Controls.** The same on both: beside **Back to tiles**, links to Dealer Positioning (on
   this symbol), Option Signals, Flow Alerts, Headlines and the Strategy
   Finder, then **Deep Dive** and **AI Query** for the board's symbol; over the
   tiles, **Any ticker** (a Symbol box with the same two buttons, for a symbol
-  with no tile). Website: Back to tiles only, and none of the report controls.
+  with no tile).
+- **Reports.** Website: 150 a day over all visitors and 20 clicks an hour each
+  (`config/reports_public.toml`); a symbol's reports are reused for 15 minutes;
+  with the quotes switch off, the straddle price and implied move read n/a.
 - **Flow.** Website: an alert the service marks not public is left out.
 - **The same on both:** the tiles, the board and every figure on it. Neither
   shows positions.

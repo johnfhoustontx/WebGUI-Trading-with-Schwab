@@ -763,14 +763,15 @@ tiles** returns.
 - **The tiles and boards cover only the symbols the app holds** (the
   Opportunity Board's symbols, less `VIX`), so opening one costs no Schwab
   call. Any other ticker reads **Not covered**.
-- **Deep Dive and AI Query work for any ticker** (the app only). On a board
+- **Deep Dive and AI Query work for any ticker.** On a board
   they act on that board's symbol; over the tile grid, **Any ticker** is a
   Symbol box with the same two buttons, for a symbol the app does not hold.
   Deep Dive builds a long written report (technicals, fundamentals, short
   interest, options analytics, volatility rank) and opens it in a new browser
   tab; it takes a little while and does call Schwab. AI Query opens a chat
-  prompt about the symbol with a Copy button; nothing is sent anywhere. Allow
-  pop-ups for the app. Both came from the Trade Analyzer, which was removed on
+  prompt about the symbol with a Copy button; nothing is sent anywhere. A
+  link to each finished report appears beside the buttons, for when the browser
+  blocks the new tab. Both came from the Trade Analyzer, which was removed on
   2026-12-28 because its model showed no measurable edge.
 - **EPS vs estimate carries a record** once the app has the stock's history:
   *0.33 vs 0.32 · beat 3 of 4* means three of the last four quarters came in
@@ -784,10 +785,11 @@ tiles** returns.
   inside the past year of *realised* movement.
 - **The walls are withheld, never shown stale.** When the dealer collector has
   stopped, the stage says so.
-- **The public live site has the same page** at `/ticker`, without the row of
-  links to the app's other pages (the last of them, Strategy Finder, opens the
-  Finder on the board's symbol) and without Deep Dive, AI Query or Any ticker.
-  Neither shows your positions.
+- **The public live site has the same page** at `/ticker`, with the same links
+  (the last of them, Strategy Finder, opens the Finder on the board's symbol)
+  and buttons. Its reports are limited to 20 clicks an hour for each visitor and
+  150 a day in all, and one symbol's reports are reused for 15 minutes. Neither
+  shows your positions.
 - **Nothing on this page can place, change, or close a trade.**
 
 ### Related pages

@@ -2,6 +2,8 @@
     .venv\\Scripts\\python -m pytest services\\trade_svc\\tests\\test_deepdive.py -v
 (never `pytest services` over all services — cross-app module-name collisions.)"""
 
+import pathlib
+
 import pytest
 import types
 
@@ -261,3 +263,14 @@ def test_the_deep_dive_client_uses_only_endpoints_the_passthrough_allows():
                 and isinstance(node.args[0], ast.Constant)):
             used.add(node.args[0].value)
     assert used and used <= allowed, used - allowed
+
+
+def test_the_ai_query_text_ends_on_its_last_question():
+    """The owner had the closing data-source line removed (2026-12-29); the
+    template is what both the app and the website send."""
+    from services.trade_svc.deepdive import chat_prompt
+    folder = pathlib.Path(chat_prompt.__file__).parent
+    text = (folder / chat_prompt.TEMPLATE_NAME).read_text(encoding="utf-8")
+    assert "Schwab" not in text.split("{{QUANT_DATA}}")[-1]
+    assert "investment advice" not in text.lower()
+    assert text.rstrip().endswith("it change my mind?")

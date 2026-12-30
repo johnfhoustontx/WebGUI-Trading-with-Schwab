@@ -182,7 +182,7 @@ def main(argv=None):
         # read which origin it is at import. The seed above is already in.
         import live_screens
         bus_client.set_read_only(True)
-        shell.publish(live_screens.PUBLIC_ROUTES)
+        shell.publish({**live_screens.PUBLIC_ROUTES, **live_screens.REPORT_ROUTES})
 
     if args.frame:
         # The frame's logo is a /static file, served as both entrypoints serve it.
@@ -199,6 +199,9 @@ def main(argv=None):
             _app.add_static_files("/static", str(shell._STATIC_DIR))
         snapshot_routes.register(_app, base="/ticker" if args.public else "/symbol",
                                  public=args.public)
+        if args.public:
+            import report_pages
+            report_pages.register_public(_app, base="/ticker")
 
     def _build(**render_kwargs):
         # The page-level CSS both entrypoints inject, in their order: the app

@@ -17,6 +17,7 @@ import bus_client
 # somewhere else and most of them nowhere at all, so the route is RESOLVED
 # rather than emitted. In the private app the resolution is the identity.
 import shell as _shell
+from pages import address as _address
 from pages import fmt as _fmt
 from pages import ui_kit as kit
 
@@ -175,7 +176,8 @@ GAMMA_ROUTE = "/options/gamma"
 # The Symbol board's links: Option Signals, Flow Alerts and Headlines open ON
 # the board's symbol. One-shot, keyed by the page's route, and the owner's app
 # only: this stash is one value for the whole process, which is one reader
-# there and every visitor on the public origin (where the board has no links).
+# there and every visitor on the public origin. There the symbol rides in the
+# ADDRESS instead (``pages/address.py``), read back from the visitor's own request.
 _pending_symbol = {}
 
 
@@ -188,6 +190,8 @@ def set_pending_symbol(route, symbol):
 def take_pending_symbol(route):
     """Return and clear the symbol handed to ``route`` (one-shot), cleaned by
     the shared allow-list; ``None`` when there is none or it is not a ticker."""
+    if _shell.is_public():
+        return _address.address_symbol()
     from shared.symbols import clean_symbol
     return clean_symbol(_pending_symbol.pop(route, None))
 
@@ -196,6 +200,9 @@ def send_symbol_to(route, symbol):
     """Stash ``symbol`` for ``route`` and open it (same browser tab)."""
     if not _shell.can_navigate(route):
         return                      # nowhere to send it, and nothing stashed
+    if _shell.is_public():
+        _shell.navigate_to(_address.with_symbol(route, symbol))
+        return
     set_pending_symbol(route, symbol)
     _shell.navigate_to(route)
 
@@ -246,6 +253,9 @@ def send_to_swing(symbol):
     inventing the strikes it declines to specify."""
     if not symbol:
         kit.toast("warn", "No symbol for the Strategy Finder.")
+        return
+    if _shell.is_public():
+        _shell.navigate_to(_address.with_symbol("/options/swing", symbol))
         return
     set_pending_swing(symbol)
     _shell.navigate_to("/options/swing")

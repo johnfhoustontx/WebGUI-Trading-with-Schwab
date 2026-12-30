@@ -437,6 +437,31 @@ Remove the probe entry afterwards with `XDEL`, as in 4c. Without this selector
 the public Gamma page still draws $SPX, SPY and QQQ, but no other symbol ever
 goes live.
 
+**4h. The live ACL user's SIXTH write (the Symbol page's reports).**
+⚠ **Not yet applied on prod; apply it BEFORE the promote that ships the
+buttons.** A visitor's Deep Dive or AI Query click puts one symbol on
+`cmd:reports_public` (`bus_client.request_public_report`), and trade_svc answers
+it (`services/trade_svc/reports_public.py`):
+
+```bash
+cd /home/administrator/dev && set -a && . ./.env && set +a
+REDISCLI_AUTH="$MEMURAI_PASSWORD" redis-cli ACL SETUSER live '(%W~cmd:reports_public +xadd)'
+REDISCLI_AUTH="$MEMURAI_PASSWORD" redis-cli CONFIG REWRITE
+REDISCLI_AUTH="$MEMURAI_PASSWORD" redis-cli ACL GETUSER live
+```
+
+`ACL GETUSER` must now list **six** selectors. Verify with the 4c probe, adding
+these two lines, and expect `ALLOWED` then `NOPERM`:
+
+```python
+    ("XADD cmd:reports_public (allowed)", lambda: r.xadd("cmd:reports_public", {"probe": "1"})),
+    ("XRANGE cmd:reports_public", lambda: r.xrange("cmd:reports_public")),
+```
+
+Remove the probe entry afterwards with `XDEL`, as in 4c. Without this selector
+both buttons answer "The report could not be requested"; the rest of the page
+works. The standby's `live` user needs the same line.
+
 **What the quotes switch does once these are applied.** Settings →
 Configuration → **Show per-leg bid and ask** (`show_leg_quotes` in
 `config/finder_public.toml`) is read by the pages on every chain they land, so

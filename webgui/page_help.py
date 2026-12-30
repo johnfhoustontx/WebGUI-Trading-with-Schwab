@@ -274,7 +274,14 @@ about that one name**: the company's figures beside the live options read.
 own what the board summarizes, each **already on this symbol**: Dealer
 Positioning, Option Signals (its tables narrowed to the symbol, with *Show every
 symbol* to widen them again), Flow Alerts (the symbol picked, when it has alerts
-today) and Headlines (the ticker filter set). Nothing on this page places a trade.
+today), Headlines (the ticker filter set) and the Strategy Finder (the symbol
+typed in). Nothing on this page places a trade.
+
+**Deep Dive** writes a long report on the symbol and **AI Query** writes a chat
+prompt about it, with a Copy button; nothing is sent anywhere. Each opens in a new
+browser tab when it is ready, and leaves an **Open** link beside the buttons in case
+the browser blocked the tab. Over the tiles, **Any ticker** offers the same two
+buttons for a symbol with no tile.
 """,
     "/options/scanner": """
 **Option Signals — the simple version**

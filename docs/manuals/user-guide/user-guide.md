@@ -262,12 +262,13 @@ the data-feed card, System Status, Settings, Stop All Services and Sign out are 
 there at all. The logo goes to the site's Home page, and the site's own pages
 (Market report, Trade ideas, Blog and the rest) are listed at the foot of the rail.
 
-Seven of them are your pages to read only:
+Seven of them are your own pages:
 
 - **Symbol** (`/ticker`, or `/ticker?symbol=TSLA` for one board) shows the same
   tiles and the same board as the app, for the symbols the app holds; any other
-  ticker reads **Not covered**. A visitor's ticker is never looked up, and the
-  row of links to the app's other pages is not shown.
+  ticker reads **Not covered**. It has the same links, **Deep Dive**, **AI
+  Query** and **Any ticker** as the app. Reports there are limited: 20 clicks an
+  hour for each visitor and 150 reports a day in all.
 - **Opening Scalp** (`/opening-scalp`) has no Refresh, and its Context fold
   shows only the report link, not your headlines or flow alerts.
 - **Income Window** (`/income`), **Captured Signals** (`/captured-signals`), **Paper
@@ -1062,14 +1063,15 @@ signal: nothing in the app trades on it.
   old; the stage says so instead of drawing old walls as current. A board that
   is already open changes over on its next refresh.
 
-**The links beside Back to tiles** (the app only) open the pages that own what
+**The links beside Back to tiles** open the pages that own what
 the board summarizes: Dealer Positioning, already set to this symbol, Option
 Signals, Flow Alerts and Headlines. The last link, **Strategy Finder**, opens
 the Finder with this symbol typed in, ready to scan for structures.
 
-**Deep Dive and AI Query** (the app only) are two report buttons. Each opens a
-separate screen in a new browser tab once its report is ready, so allow pop-ups
-for the app:
+**Deep Dive and AI Query** are two report buttons. Each opens a separate
+screen in a new browser tab once its report is ready. A link such as *Open TSLA
+Deep Dive* also appears beside the buttons, for when your browser blocks the new
+tab:
 
 | Button | Opens |
 | --- | --- |

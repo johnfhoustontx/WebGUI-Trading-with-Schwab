@@ -443,3 +443,23 @@ def request_public_gamma(raw_symbol) -> str:
     if command is None:
         raise ValueError(f"not a symbol the Gamma page offers: {raw_symbol!r}")
     return bus().enqueue_command(public_gamma.STREAM, command)
+
+
+def request_public_report(raw_symbol) -> str:
+    """Ask trade_svc for one symbol's Deep Dive and AI Query, for the public
+    Symbol page; returns the message id. One run builds both.
+
+    One of the public origin's permitted writes, and for the same reason as
+    :func:`request_public_scan` NOT a path through :func:`request`: it writes
+    exactly ``{"symbol": <SYMBOL>}``, validated by ``shared.symbols.clean_symbol``,
+    on ``cmd:reports_public``, and takes no stream or command type from its
+    caller. The live Redis ACL user may XADD there (docs/dev-prod-environments.md).
+
+    Raises ``ValueError`` for a string the allow-list refuses, before anything
+    is written. The service re-validates, and holds the daily budget.
+    """
+    from shared import public_reports  # Tier-1 allow-listed: config + validator only
+    command = public_reports.request_command(raw_symbol)
+    if command is None:
+        raise ValueError(f"not a symbol a report can be built for: {raw_symbol!r}")
+    return bus().enqueue_command(public_reports.STREAM, command)

@@ -1114,6 +1114,41 @@ _GAMMA_PUBLIC = ConfigFile(
 )
 
 # ─────────────────────────────────────────────────────────────────────────────
+# Public Symbol reports — config/reports_public.toml
+# ─────────────────────────────────────────────────────────────────────────────
+# Read per request by trade_svc and the public site through the mtime-cached
+# loader, so a saved change applies with no restart.
+_REPORTS_PUBLIC = ConfigFile(
+    name="reports_public.toml", title="Public Symbol reports", icon="article",
+    summary="Deep Dive and AI Query on the public site's Symbol page: how long a "
+            "report is reused, and how many visitors may ask for.",
+    restart=(),
+    caution="Each run costs about four Schwab calls. The daily limit is the cap "
+            "on that spend across every visitor.",
+    sections=(
+        Section("Limits", "One run builds both reports for a symbol.", (
+            Field("limits.daily_budget", "Runs a day, all visitors", "",
+                  kind="int", min=1, max=5000, step=10),
+            Field("limits.result_ttl_min", "Reuse a report for", "",
+                  kind="int", unit="min", min=1, max=1440, step=5),
+            Field("limits.negative_ttl_min", "Do not retry a failed symbol for",
+                  "A symbol with no market data, or a run that failed.",
+                  kind="int", unit="min", min=1, max=1440, step=5),
+            Field("limits.max_wait_sec", "Drop a request that waited",
+                  "Reports run one at a time and can take over a minute.",
+                  kind="int", unit="s", min=10, max=900, step=10),
+            Field("limits.result_keep_min", "Keep a report's address working for",
+                  "", kind="int", unit="min", min=1, max=1440, step=10),
+        )),
+        Section("Visitors", "", (
+            Field("visitor.reports_per_hour", "Report clicks per visitor per hour",
+                  "Counted by address in memory; no address is stored.",
+                  kind="int", min=1, max=500, step=1),
+        )),
+    ),
+)
+
+# ─────────────────────────────────────────────────────────────────────────────
 # Dealer Positioning heatmap — config/gamma_heat.toml
 # ─────────────────────────────────────────────────────────────────────────────
 # Read per paint by the page through the mtime-cached loader, so a saved change
@@ -5421,7 +5456,7 @@ _SYMBOL_SNAPSHOT = ConfigFile(
 PATTERNS = _pattern_files(PATTERN_SETTINGS_DIR, ConfigFile, Section, Field)
 
 FILES = (_COMMANDS, _SCANNER, _PAPER, _TRADE_MGMT, _FLOW, _NOTIFY, _NET_PREMIUM, _LOGIN_PUSH, _TOS_ORDER, _LIVE_ORDERS, _SESSIONS, _SYMBOLS, _NEWS, _BLOG, _XFEED, _SECTORS, _MOMENTUM, _SENTIMENT,
-         _FINDER_PUBLIC, _LIVE_SITE, _RESCUE_PUBLIC, _TOOLS_PUBLIC, _GAMMA_PUBLIC, _GAMMA_HEAT, _GEX_ARCHIVE, _MODEL_HEALTH, _BACKUP, _STANDBY, _SOCIAL_CARDS, _META_POST, _FEED, _SCALP, _EDGE, _SWING_MODEL, _PATTERN_LAB, *PATTERNS, _LISTED_STOCKS, _SYMBOL_SNAPSHOT, _COMMISSIONS, _MARKETDATA, _FEEDS,
+         _FINDER_PUBLIC, _LIVE_SITE, _RESCUE_PUBLIC, _TOOLS_PUBLIC, _GAMMA_PUBLIC, _REPORTS_PUBLIC, _GAMMA_HEAT, _GEX_ARCHIVE, _MODEL_HEALTH, _BACKUP, _STANDBY, _SOCIAL_CARDS, _META_POST, _FEED, _SCALP, _EDGE, _SWING_MODEL, _PATTERN_LAB, *PATTERNS, _LISTED_STOCKS, _SYMBOL_SNAPSHOT, _COMMISSIONS, _MARKETDATA, _FEEDS,
          _MARKET_READ, _ETF_HOLDINGS, _NEW_HIGHS, _MARKET_CHARTS, _OVERNIGHT, _PORTFOLIO, _BREADTH, _PORTS, _ENVS)
 EDITABLE = tuple(f for f in FILES if f.editable)
 BY_NAME = {f.name: f for f in FILES}

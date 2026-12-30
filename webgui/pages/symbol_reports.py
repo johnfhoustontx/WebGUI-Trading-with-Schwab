@@ -1,7 +1,7 @@
 """The Symbol page's two on-demand reports: Deep Dive and AI Query.
 
-The owner's only. Both came from the Trade Analyzer's command bar when those
-screens were removed (2026-12-28): they have an engine of their own
+Both came from the Trade Analyzer's command bar when those screens were removed
+(2026-12-28): they have an engine of their own
 (``services/trade_svc/deepdive/``) and never depended on the swing model.
 
 * **Deep Dive** builds a long-form report (technicals, fundamentals, options
@@ -11,8 +11,18 @@ screens were removed (2026-12-28): they have an engine of their own
 
 This module is the ONLY place the Symbol page sends a command from, so
 ``pages/symbol.py`` itself still sends none (``test_snapshot_tiles.py`` pins
-that), and nothing here is built on the public origin: a report spends Schwab
-calls (``shell.may_enqueue``).
+that).
+
+The controls are the same on both origins (2026-12-29). What a click SENDS is
+not, because a report spends Schwab calls:
+
+* the app puts ``deepdive`` / ``deepdive_query`` on ``cmd:trade`` and opens the
+  owner's last report (:func:`_owner_buttons`);
+* the website asks through ``bus_client.request_public_report``, the one write
+  this page may make there, under a per-visitor limit here and a daily budget in
+  ``services/trade_svc/reports_public.py``. Each symbol has a result of its own,
+  so no visitor is shown a report another one asked for on a different symbol
+  (:func:`_public_buttons`).
 
 Two places draw the buttons:
 
@@ -21,13 +31,22 @@ Two places draw the buttons:
   cover only the symbols the app holds, and this is how a symbol outside them
   is still looked up.
 """
+import datetime as _dt
+import logging
+import time
+from urllib.parse import quote as _quote
+
 import bus_client
 import shell as _shell
-from nicegui import run, ui
+import visitor_limit
+from nicegui import context, run, ui
 
 from pages import ui_kit as kit
 from pages.ui_guard import guard, guard_async
+from shared import public_reports as _pr
 from shared.symbols import clean_symbol, display_symbol
+
+log = logging.getLogger(__name__)
 
 POLL_SEC = 2.0
 # A report takes tens of seconds; the kit's 30 s default would hand the button
@@ -52,6 +71,15 @@ HELP = {
         "sent anywhere: you paste the prompt into a chat yourself."),
 }
 
+# On the website: how long past the queue's own limit a click waits (one run was
+# measured past 90 s), what it says when nothing came, and one limiter for the
+# whole process, shared by every visitor's page.
+PUBLIC_ALLOWANCE_SEC = 180
+NO_ANSWER = ("No answer yet. Reports may be busy or offline; please try again "
+             "in a few minutes.")
+REQUEST_FAILED = "The report could not be requested. Please try again later."
+LIMITER = visitor_limit.Limiter(_pr.reports_per_hour)
+
 LOOKUP_LABEL = "Any ticker"
 NO_SYMBOL = "Type a ticker first."
 NOT_A_TICKER = "That is not a ticker."
@@ -71,9 +99,136 @@ def should_open_tab(pending, version, baseline):
     return bool(pending) and version is not None and version != baseline
 
 
+def answered(answer, since):
+    """The outcome of a public answer recorded at or after ``since`` (an aware
+    datetime), or ``None`` while there is none. An answer left by an earlier
+    request never settles this one. PURE."""
+    a = answer if isinstance(answer, dict) else {}
+    try:
+        at = _dt.datetime.fromisoformat(str(a.get("at")))
+    except ValueError:
+        return None
+    if at.tzinfo is None or at < since:
+        return None
+    return a.get("outcome")
+
+
+def limit_text():
+    """What a visitor over the hourly limit reads."""
+    return (f"You have reached the limit of {_pr.reports_per_hour()} reports an "
+            "hour. Please try again later.")
+
+
+def _visitor():
+    try:
+        return visitor_limit.client_key(context.client.request)
+    except Exception:  # noqa: BLE001 - no request is one bucket, not a crash
+        return "unknown"
+
+
+def open_label(label, symbol):
+    """The words of a finished report's link. It names the symbol, because the
+    ticker box beside it may have moved on to another one. PURE."""
+    return f"→ Open {display_symbol(symbol)} {label}"
+
+
+def _open_report(link_slot, label, symbol, address):
+    """Open a finished report in a new tab, and leave a link to it: a browser
+    blocks a tab that opens long after the click, and a report takes a while.
+    ``link_slot`` belongs to this report alone, so the other one's stays."""
+    _shell.navigate_to(address, new_tab=True)
+    path, sep, query = address.partition("?")
+    target = _shell.route_for(path)
+    link_slot.clear()
+    if target is None:
+        return
+    with link_slot:
+        kit.link(open_label(label, symbol), f"{target}{sep}{query}", new_tab=True)
+
+
+def _link_slots():
+    """One empty place per report for its link, in the buttons' own order."""
+    with ui.row().classes("items-center gap-3"):
+        return {cmd: ui.row().classes("items-center") for _l, cmd, _v, _r in REPORTS}
+
+
 def _buttons(get_symbol):
-    """The two buttons, acting on ``get_symbol()`` at click time, and the
-    timer that opens each answer. Call inside the row they belong to."""
+    """The two buttons, acting on ``get_symbol()`` at click time, and the timer
+    that opens each answer. Call inside the row they belong to."""
+    build = _public_buttons if _shell.is_public() else _owner_buttons
+    return build(get_symbol)
+
+
+def _public_buttons(get_symbol):
+    """The website's pair: a validated symbol on the public stream, answered
+    per symbol."""
+    visitor = _visitor()
+    waiting, buttons = {}, {}
+
+    def _click(label, cmd, route):
+        @guard
+        def _go(*_):
+            sym = clean_symbol(get_symbol())
+            if not sym:
+                kit.toast("warn", NO_SYMBOL)
+                return
+            if cmd in waiting:
+                return                              # one of each at a time
+            if not LIMITER.allow(visitor):
+                kit.toast("warn", limit_text())
+                return
+            since = _dt.datetime.now(_dt.timezone.utc)
+            try:
+                bus_client.request_public_report(sym)
+            except Exception:  # noqa: BLE001 - worded for the visitor, logged for us
+                log.warning("public report request for %s failed", sym, exc_info=True)
+                kit.toast("error", REQUEST_FAILED)
+                return
+            wait = _pr.limits()["max_wait_sec"] + PUBLIC_ALLOWANCE_SEC
+            waiting[cmd] = {"symbol": sym, "since": since, "label": label,
+                            "route": route, "until": time.monotonic() + wait}
+            links[cmd].clear()
+            kit.set_busy(buttons[cmd], timeout=wait)
+            watch.active = True
+        return _go
+
+    for label, cmd, _view, route in REPORTS:
+        buttons[cmd] = kit.button(label, kind="secondary",
+                                  on_click=_click(label, cmd, route),
+                                  tooltip=HELP[cmd])
+    links = _link_slots()
+
+    def _done(cmd):
+        waiting.pop(cmd, None)
+        kit.set_busy(buttons[cmd], False)
+
+    @guard_async
+    async def _tick():
+        for cmd, ask in list(waiting.items()):
+            answer = await run.io_bound(bus_client.read,
+                                        _pr.answer_view(ask["symbol"]))
+            if cmd not in waiting:
+                continue                            # settled by an overlapping tick
+            outcome = answered(answer, ask["since"])
+            if outcome in _pr.READY:
+                _done(cmd)
+                _open_report(links[cmd], ask["label"], ask["symbol"],
+                             f"{ask['route']}?symbol={_quote(ask['symbol'], safe='')}")
+            elif outcome is not None:
+                _done(cmd)
+                kit.toast("warn", _pr.OUTCOME_TEXT.get(
+                    outcome, _pr.OUTCOME_TEXT["error"]))
+            elif time.monotonic() > ask["until"]:
+                _done(cmd)
+                kit.toast("warn", NO_ANSWER)
+        watch.active = bool(waiting)
+
+    watch = ui.timer(POLL_SEC, _tick, active=False)
+    return buttons
+
+
+def _owner_buttons(get_symbol):
+    """The app's pair: a command on ``cmd:trade``, answered on one view each."""
     state = {}
 
     def _click(cmd, view):
@@ -87,6 +242,8 @@ def _buttons(get_symbol):
                 return
             state[f"{cmd}_ver"] = bus_client.read_version(view)
             state[f"{cmd}_pending"] = True
+            state[f"{cmd}_symbol"] = sym
+            links[cmd].clear()
             bus_client.request("trade", {"type": cmd, "args": {"symbol": sym}})
             kit.set_busy(state[f"{cmd}_btn"], timeout=REPORT_TIMEOUT_SEC)
             watch.active = True
@@ -96,18 +253,20 @@ def _buttons(get_symbol):
         state[f"{cmd}_btn"] = kit.button(
             label, kind="secondary", on_click=_click(cmd, view),
             tooltip=HELP[cmd])
+    links = _link_slots()
 
     @guard
     def _tick():
         waiting = False
-        for _label, cmd, view, route in REPORTS:
+        for label, cmd, view, route in REPORTS:
             if not state.get(f"{cmd}_pending"):
                 continue
             version = bus_client.read_version(view)
             if should_open_tab(True, version, state.get(f"{cmd}_ver")):
                 state[f"{cmd}_pending"] = False
                 kit.set_busy(state[f"{cmd}_btn"], False)
-                _shell.navigate_to(f"{route}?v={version}", new_tab=True)
+                _open_report(links[cmd], label, state[f"{cmd}_symbol"],
+                             f"{route}?v={version}")
             else:
                 waiting = True
         watch.active = waiting
@@ -119,10 +278,7 @@ def _buttons(get_symbol):
 
 
 def board_actions(symbol):
-    """Deep Dive and AI Query for a board's own symbol. Builds nothing on the
-    public origin."""
-    if not _shell.may_enqueue():
-        return None
+    """Deep Dive and AI Query for a board's own symbol."""
     return _buttons(lambda: symbol)
 
 
@@ -131,10 +287,7 @@ def lookup(held, open_board):
     buttons. Enter opens the board of a held symbol and says so for any other.
 
     ``held()`` returns the held set (read off the event loop, on Enter only);
-    ``open_board(symbol)`` opens a held symbol's board. Builds nothing on the
-    public origin."""
-    if not _shell.may_enqueue():
-        return None
+    ``open_board(symbol)`` opens a held symbol's board."""
 
     @guard_async
     async def _resolve(sym):

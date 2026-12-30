@@ -2131,8 +2131,16 @@ and `compute.build_deep_dive_query` (the wrappers), `webgui/pages/symbol_reports
 The page notes the view's version when a button is clicked, polls it every
 **2 s**, and opens `/symbol/deepdive` or `/symbol/deepdive-query` in a new tab
 when the version moves. It stops waiting after **300 s**. Both commands work
-for any ticker, held or not. They are the only commands the Symbol page sends,
-and the website's copy of the page builds neither button.
+for any ticker, held or not. They are the only commands the Symbol page sends.
+
+**On the website** the same two buttons send `public_report {symbol}` on
+`cmd:reports_public`, answered by `services/trade_svc/reports_public.py`. One run
+builds both reports into `cache:trade:reports_pub:<SYMBOL>`; how the request ended
+is in `cache:trade:reports_pub_answer:<SYMBOL>`. Limits
+(`config/reports_public.toml`): **150** runs a day, **20** clicks an hour for each
+visitor, reports reused for **15 minutes** and kept for **120**. A visitor's run
+adds nothing to `iv_history.db`. With `show_leg_quotes` off in
+`config/finder_public.toml`, the straddle price and implied move read n/a.
 
 ## Sector, industry and sub-industry
 
@@ -5870,8 +5878,8 @@ firing just rewrites the previous trading day's report from the same stored minu
 
 ## Symbol Snapshot
 
-`/symbol` (and `/ticker` on the website) makes **no Schwab call and sends no
-command**. Everything on a board is read from a cache view some service already
+A tile or a board on `/symbol` (and `/ticker` on the website) makes **no Schwab
+call and sends no command**; only the two report buttons do. Everything on a board is read from a cache view some service already
 publishes, or from the profile store below.
 
 **The held set.** One rule, `shared/symbol_snapshot_config.held_from_matrix`:

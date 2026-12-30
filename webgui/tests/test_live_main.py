@@ -92,6 +92,8 @@ ASSET_ROUTES = frozenset({"/static/{path:path}"})
 # ``snapshot_routes``.
 BOARD_ROUTES = frozenset({"/ticker/board", "/ticker/board/data",
                           "/ticker/logo"})
+# The two addresses a finished Deep Dive and AI Query open at (``report_pages``).
+REPORT_ROUTES = frozenset({"/ticker/deepdive", "/ticker/deepdive-query"})
 
 
 @pytest.fixture(autouse=True, scope="module")
@@ -271,7 +273,7 @@ def test_a_real_public_process_holds_no_route_of_the_apps():
 
     import live_screens
     published = ({s.route for s in live_screens.SCREENS} | ASSET_ROUTES
-                 | BOARD_ROUTES | set(live_screens.RETIRED_ROUTES))
+                 | BOARD_ROUTES | REPORT_ROUTES | set(live_screens.RETIRED_ROUTES))
     # NiceGUI's own machinery (``/_nicegui/<ver>/...``, the websocket mount) is
     # the framework, not this app's surface. Everything else must be published.
     served = {p for p in ast.literal_eval(routes) if not p.startswith("/_nicegui")}
@@ -306,6 +308,15 @@ def test_the_board_routes_hang_off_the_one_symbol_screen():
     source = inspect.getsource(live_main)
     assert 'snapshot_routes.register(nicegui_app, base=_symbol_screen.route, public=True)' \
         in source
+
+
+def test_the_report_routes_are_the_ones_the_shell_resolves():
+    import live_main
+    import live_screens
+    assert REPORT_ROUTES == set(live_screens.REPORT_ROUTES.values())
+    assert "report_pages.register_public(nicegui_app, base=_symbol_screen.route)" \
+        in inspect.getsource(live_main)
+    assert "**live_screens.REPORT_ROUTES" in inspect.getsource(live_main)
 
 
 def test_the_published_static_tree_holds_only_bundled_assets():

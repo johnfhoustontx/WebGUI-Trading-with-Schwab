@@ -462,12 +462,13 @@ strip under it. A visitor sees only the published pages in it. Your Account page
 the data-feed card, System Status, Settings, Stop All Services and Sign out are not
 there at all. The logo goes to the site's Home page, and the site's own pages
 (Market report, Trade ideas, Blog and the rest) are listed at the foot of the rail.</p>
-<p>Seven of them are your pages to read only:</p>
+<p>Seven of them are your own pages:</p>
 <ul>
 <li><strong>Symbol</strong> (<code>/ticker</code>, or <code>/ticker?symbol=TSLA</code> for one board) shows the same
   tiles and the same board as the app, for the symbols the app holds; any other
-  ticker reads <strong>Not covered</strong>. A visitor's ticker is never looked up, and the
-  row of links to the app's other pages is not shown.</li>
+  ticker reads <strong>Not covered</strong>. It has the same links, <strong>Deep Dive</strong>, <strong>AI
+  Query</strong> and <strong>Any ticker</strong> as the app. Reports there are limited: 20 clicks an
+  hour for each visitor and 150 reports a day in all.</li>
 <li><strong>Opening Scalp</strong> (<code>/opening-scalp</code>) has no Refresh, and its Context fold
   shows only the report link, not your headlines or flow alerts.</li>
 <li><strong>Income Window</strong> (<code>/income</code>), <strong>Captured Signals</strong> (<code>/captured-signals</code>), <strong>Paper
@@ -1365,13 +1366,14 @@ signal: nothing in the app trades on it.</p>
   old; the stage says so instead of drawing old walls as current. A board that
   is already open changes over on its next refresh.</li>
 </ul>
-<p><strong>The links beside Back to tiles</strong> (the app only) open the pages that own what
+<p><strong>The links beside Back to tiles</strong> open the pages that own what
 the board summarizes: Dealer Positioning, already set to this symbol, Option
 Signals, Flow Alerts and Headlines. The last link, <strong>Strategy Finder</strong>, opens
 the Finder with this symbol typed in, ready to scan for structures.</p>
-<p><strong>Deep Dive and AI Query</strong> (the app only) are two report buttons. Each opens a
-separate screen in a new browser tab once its report is ready, so allow pop-ups
-for the app:</p>
+<p><strong>Deep Dive and AI Query</strong> are two report buttons. Each opens a separate
+screen in a new browser tab once its report is ready. A link such as <em>Open TSLA
+Deep Dive</em> also appears beside the buttons, for when your browser blocks the new
+tab:</p>
 <table>
 <thead>
 <tr>

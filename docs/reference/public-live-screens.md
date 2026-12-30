@@ -61,9 +61,9 @@ screens refuse at the page as well: `gamma.may_enqueue(symbol, view)` gates ever
 enqueue site (a *total* proof, pinned by an AST walk over the source) **and** no
 control that reaches one is built. Both, not either.
 
-⚠ **Since 2026-09-21 the origin has exactly THREE write paths, and none is a
+⚠ **Since 2026-09-21 the origin has write paths, FIVE since 2026-12-29, and none is a
 hole in layer 2.** `test_bus_client.py` pins the set of writing functions to
-`request` plus the five public writers below. The first:
+`request` plus the public writers. The first:
 `bus_client.request_public_scan(symbol)` puts `{"symbol": <SYMBOL>}`
 on `cmd:finder_public` for the public Strategy Finder; `request()` stays refused
 for every domain, that stream's included. The function takes one argument, runs
@@ -178,11 +178,21 @@ site opens with `if not _may_enqueue: return` and its control is never built.
   one with routes of its own beside it: `/ticker/board` and
   `/ticker/board/data` (`snapshot_routes.register(..., public=True)`), plain
   GETs that take the same parameter and clean it again. On the website it
-  looks nothing up, sends no command (the owner's Deep Dive, AI Query and
-  Any ticker bar are in `pages/symbol_reports.py` and are never built there)
-  and reads no paper book or news feed; flow alerts pass
-  `flow._shown`. A ticker the app does not hold reads Not covered. The owner's
-  row of links under the board is not built here.
+  has the app's links and buttons since 2026-12-29 and reads no paper book
+  or news feed; flow alerts pass
+  `flow._shown`. A ticker the app does not hold reads Not covered.
+  **Its links** carry the symbol in the address (`pages/address.py`), because the
+  app's stash in `handoff.py` is one value for every visitor. **Deep Dive, AI
+  Query and Any ticker** are the origin's fifth write path:
+  `bus_client.request_public_report(symbol)` on `cmd:reports_public`, answered by
+  `services/trade_svc/reports_public.py` on its own consumer loop behind its own
+  ACL selector (runbook step 4h). One run builds both reports; results are per
+  symbol, expire, and are never the owner's. The limits are in
+  `config/reports_public.toml`; a visitor's run writes nothing to
+  `iv_history.db` and follows the quotes switch. The answers are served at
+  `/ticker/deepdive` and `/ticker/deepdive-query` (`webgui/report_pages.py`), two
+  more plain GETs that read only a public result.
+  [Design](../plans/2026-12-29-public-symbol-reports-design.md).
 - **Opening Scalp** draws no Refresh, and its context fold lists neither
   headlines (the private feed) nor flow alerts (the context's rows carry no
   HIRO flag); the report link stays.

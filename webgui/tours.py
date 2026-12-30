@@ -846,11 +846,32 @@ _PAGES: dict[str, tuple[Step, ...]] = {
              "This is the Symbol page. It holds one tile for every stock "
              "this site follows, and behind each tile a one screen board "
              "about that stock."),
+        # The controls, a line of their own. The tiles and a board carry
+        # different ones, and the player skips the line whose part is not
+        # on screen.
+        Step("ticker-lookup",
+             "Now the buttons. Any ticker is for a stock with no tile: type "
+             "its symbol, then pick a report. Deep Dive builds a long "
+             "written report on the stock. AI Query writes a question about "
+             "it, full of its latest figures, for you to copy into an AI "
+             "chat. Each opens in a new browser tab when it is ready, and a "
+             "link to it appears beside the buttons. Open a stock's board "
+             "and you'll find the same two buttons, plus links to other "
+             "pages about that stock."),
         Step("ticker-grid",
              "Each tile shows the ticker, the name, the last price and "
              "today's change, in green when it is up and red when it is "
              "down. The prices update on their own every few seconds, so "
              "there is nothing to refresh."),
+        Step("ticker-controls",
+             "Now the buttons and links. Back to tiles returns to every "
+             "stock. The links open this stock on other pages: dealer "
+             "positioning, option signals, flow alerts, headlines and the "
+             "strategy finder. Deep Dive builds a long written report on "
+             "it. AI Query writes a question about it, full of its latest "
+             "figures, for you to copy into an AI chat. Each report opens "
+             "in a new browser tab when it is ready, and a link to it "
+             "appears beside the buttons."),
         Step("ticker-board",
              "Click a tile and that symbol's board opens in its place. "
              "Across the top are the company, its sector, the price and "

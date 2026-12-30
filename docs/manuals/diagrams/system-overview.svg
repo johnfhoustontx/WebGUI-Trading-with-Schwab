@@ -410,7 +410,7 @@ z
     <text style="font-style: italic; font-size: 8.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: start; fill: #5f5e5a" x="223.2" y="234.04834" transform="rotate(-0 223.2 234.04834)">reads, subscribes, sends commands</text>
    </g>
    <g id="text_13">
-    <text style="font-style: italic; font-size: 8.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: start; fill: #5f5e5a" x="511.2" y="234.04834" transform="rotate(-0 511.2 234.04834)">reads; three public request paths</text>
+    <text style="font-style: italic; font-size: 8.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: start; fill: #5f5e5a" x="511.2" y="234.04834" transform="rotate(-0 511.2 234.04834)">reads; five public request paths</text>
    </g>
    <g id="text_14">
     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: start; fill: #0f6e56" x="40.32" y="332.228145" transform="rotate(-0 40.32 332.228145)">Tier 2 · services: each owns its scheduler, commands and engines</text>

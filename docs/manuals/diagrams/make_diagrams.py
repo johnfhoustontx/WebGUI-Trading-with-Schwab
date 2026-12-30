@@ -139,7 +139,7 @@ def system_overview():
     arrow(ax, (300, 278), (300, 343), both=True)
     arrow(ax, (700, 278), (700, 343), both=True)
     note(ax, 310, 322, "reads, subscribes, sends commands")
-    note(ax, 710, 322, "reads; three public request paths")
+    note(ax, 710, 322, "reads; five public request paths")
 
     container(ax, 40, 440, 920, 150, "Tier 2 · services: each owns its scheduler, commands and engines", "teal")
     services = [("sentiment", ":8210"), ("options", ":8211"), ("portfolio", ":8212"),

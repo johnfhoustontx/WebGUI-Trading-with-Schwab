@@ -168,9 +168,12 @@ SCREENS = (
     # tests/test_auth_covers_every_route.py holds closed.
     #
     # THE SYMBOL SNAPSHOT: a tile for every symbol the app holds and, for one
-    # symbol, its board (a framed document served at ``/ticker/board``). It
-    # looks nothing up and sends no command; the owner's row of links under the
-    # board is not built here. Gated on the process in pages/symbol.py.
+    # symbol, its board (a framed document served at ``/ticker/board``). The
+    # same page as the app's since 2026-12-29: the links row, Deep Dive, AI Query
+    # and the Any ticker box. It WRITES: a report click puts one symbol on
+    # cmd:reports_public (bus_client.request_public_report; the live ACL user's
+    # sixth write selector) and trade_svc answers it under a daily budget.
+    # Design: docs/plans/2026-12-29-public-symbol-reports-design.md.
     Screen("symbol", "/ticker", name("/symbol"), "symbol", "/symbol",
            symbol_param=True),
     # OPENING SCALP: the 08:36 call off cache:options:scalp, with no Refresh.
@@ -242,6 +245,12 @@ def _public_routes() -> dict:
 
 
 PUBLIC_ROUTES = _public_routes()
+
+# The two report DOCUMENTS the Symbol page opens in a new tab, by the app's
+# address for each. Not screens (no page, no rail row), so not in the table
+# above; ``live_main`` hands both maps to ``shell.publish``.
+REPORT_ROUTES = {f"/symbol/{doc}": f"{PUBLIC_ROUTES['/symbol']}/{doc}"
+                 for doc in ("deepdive", "deepdive-query")}
 
 
 # Pins that belong to the ORIGIN rather than to any one screen.

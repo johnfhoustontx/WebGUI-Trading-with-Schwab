@@ -105,14 +105,14 @@ def test_board_address_follows_the_origin(monkeypatch):
     assert symbol.board_src("TSLA") == "/ticker/board?symbol=TSLA"
 
 
-def test_the_links_row_is_the_owner_s(monkeypatch):
-    monkeypatch.setattr(symbol._shell, "is_public", lambda: False)
-    monkeypatch.setattr(symbol._shell, "can_navigate", lambda route: True)
-    assert [label for label, _ in symbol.board_links()] == [
-        "Dealer Positioning", "Option Signals", "Flow Alerts", "Headlines",
-        "Strategy Finder"]
-    monkeypatch.setattr(symbol._shell, "is_public", lambda: True)
-    assert symbol.board_links() == []
+def test_the_links_row_is_the_same_on_both_origins(monkeypatch):
+    import live_screens
+    want = ["Dealer Positioning", "Option Signals", "Flow Alerts", "Headlines",
+            "Strategy Finder"]
+    assert [label for label, _ in symbol.board_links()] == want
+    monkeypatch.setattr(symbol._shell, "_ORIGIN",
+                        {"public": True, "routes": dict(live_screens.PUBLIC_ROUTES)})
+    assert [label for label, _ in symbol.board_links()] == want
 
 
 def test_a_link_this_process_cannot_follow_is_not_offered(monkeypatch):

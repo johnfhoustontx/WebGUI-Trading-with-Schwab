@@ -1135,8 +1135,7 @@ def render():
                         ).props("delay=350")
         # A symbol handed over by the Symbol board's link narrows the tables to
         # it. A filter the reader did not set is SAID, with its way out beside it.
-        only = {"symbol": None if _public
-                else handoff.take_pending_symbol("/options/scanner")}
+        only = {"symbol": handoff.take_pending_symbol("/options/scanner")}
         with ui.row().classes("w-full items-center gap-3") as only_box:
             ui.label(only_symbol_label(only["symbol"]) if only["symbol"] else ""
                      ).classes(f"text-sm font-semibold {LABEL}")

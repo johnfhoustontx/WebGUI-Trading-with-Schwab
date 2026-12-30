@@ -161,9 +161,10 @@ def _open_iv_conn():
     return ivh.init_db(IV_HISTORY_DB)
 
 
-def _deep_dive_result(symbol):
+def _deep_dive_result(symbol, open_conn=None):
     """Run the migrated EquityDeepDive engine for one symbol → (result dict | None,
-    normalized symbol). Records an IV/RV snapshot as a side effect. Never raises."""
+    normalized symbol). Records an IV/RV snapshot in the store ``open_conn`` opens
+    (the real one by default; the public worker passes a scratch copy). Never raises."""
     from types import SimpleNamespace
 
     from services.trade_svc.deepdive import engine
@@ -175,7 +176,7 @@ def _deep_dive_result(symbol):
     conn = None
     try:
         client = engine.SchwabClient()  # proxy mode (repo_paths.PROXY_URL)
-        conn = _open_iv_conn()
+        conn = (open_conn or _open_iv_conn)()
         result = engine.analyze_symbol(client, symbol, args, conn)
     except Exception:
         result = None

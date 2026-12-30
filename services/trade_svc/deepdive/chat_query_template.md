@@ -150,8 +150,3 @@ failure modes this kind of analysis actually has — do not skip it or soften it
 5. Which specific claims in this note rest on a single source?
 6. What is the strongest argument against my own recommendation, and why didn't
    it change my mind?
-
----
-
-*Data: Schwab market data API via EquityDeepDive. This is analysis, not
-investment advice.*

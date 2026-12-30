@@ -508,7 +508,8 @@ def test_the_public_origin_has_exactly_six_write_functions():
         and any(isinstance(n, ast.Call) and getattr(n.func, "attr", None)
                 == "enqueue_command" for n in ast.walk(f)))
     assert writers == ["request", "request_public_gamma", "request_public_ladder",
-                       "request_public_math", "request_public_rescue",
+                       "request_public_math", "request_public_report",
+                       "request_public_rescue",
                        "request_public_scan", "request_public_tool"]
 
 
@@ -552,6 +553,47 @@ def test_the_gamma_request_takes_one_argument_and_writes_one_place():
               and getattr(n.func, "attr", None) == "enqueue_command"]
     assert len(writes) == 1
     assert ast.unparse(writes[0].args[0]) == "public_gamma.STREAM"
+
+
+# ── the public Symbol page's one write ──────────────────────────────────────
+
+def _report_stream_commands():
+    from shared import public_reports
+    return bus_client.bus().consume_commands(
+        public_reports.STREAM, group="g", consumer="c", block_ms=50)
+
+
+def test_a_public_report_request_is_allowed_on_a_read_only_process():
+    from shared import public_reports
+    bus_client.set_read_only(True)
+    assert bus_client.request_public_report(" oklo ")
+    cmds = _report_stream_commands()
+    assert [(c.type, c.args) for _id, c in cmds] == [
+        (public_reports.COMMAND_TYPE, {"symbol": "OKLO"})]
+    assert bus_client.bus().consume_commands(
+        "cmd:trade", group="g", consumer="c", block_ms=50) == []
+
+
+@pytest.mark.parametrize("bad", ["", None, "spy; flushall", "../x", "TOOLONGSYM"])
+def test_an_invalid_report_symbol_is_refused_before_anything_is_written(bad):
+    bus_client.set_read_only(True)
+    with pytest.raises(ValueError):
+        bus_client.request_public_report(bad)
+    assert _report_stream_commands() == []
+
+
+def test_the_report_request_takes_one_argument_and_writes_one_place():
+    import ast
+    import inspect
+    import textwrap
+    fn = ast.parse(textwrap.dedent(inspect.getsource(
+        bus_client.request_public_report))).body[0]
+    params = [a.arg for a in fn.args.args + fn.args.kwonlyargs]
+    assert params == ["raw_symbol"] and not fn.args.vararg and not fn.args.kwarg
+    writes = [n for n in ast.walk(fn) if isinstance(n, ast.Call)
+              and getattr(n.func, "attr", None) == "enqueue_command"]
+    assert len(writes) == 1
+    assert ast.unparse(writes[0].args[0]) == "public_reports.STREAM"
 
 
 # ── the public Calculator and Simulator's two writes ───────────────────────

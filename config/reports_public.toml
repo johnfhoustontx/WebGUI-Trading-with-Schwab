@@ -1,0 +1,32 @@
+# Deep Dive and AI Query on the public site's Symbol page
+# (live.neuralstrike.co/ticker). Design:
+# docs/plans/2026-12-29-public-symbol-reports-design.md
+#
+# A visitor's click asks trade_svc for one symbol's reports. One run builds
+# both, so the second button on the same symbol is answered at once. Every value
+# here is read by shared/public_reports.py on each request, so a saved change
+# applies with no restart.
+#
+# The one quotes switch, [display] show_leg_quotes in config/finder_public.toml,
+# decides whether the reports carry the at-the-money straddle price and the
+# implied move that is read from it.
+
+[limits]
+# Minutes a symbol's reports are reused instead of being built again.
+result_ttl_min = 15
+# Minutes a symbol that could not be read is not tried again. Without it, one
+# visitor typing junk tickers could spend the day's runs.
+negative_ttl_min = 15
+# Seconds a request may wait in the queue before it is dropped. A report can
+# take over a minute and they run one at a time. This is also the replay guard.
+max_wait_sec = 300
+# Runs per day across ALL visitors. Each costs about four Schwab calls.
+daily_budget = 150
+# Minutes a symbol's reports stay readable at their address. Visitors choose
+# the symbols, so the keys must expire or they would grow without limit.
+result_keep_min = 120
+
+[visitor]
+# Report clicks one visitor may make an hour. Counted in the public process by
+# address, in memory only; no address is written anywhere.
+reports_per_hour = 20

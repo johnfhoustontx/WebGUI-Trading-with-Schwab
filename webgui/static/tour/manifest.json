@@ -1164,9 +1164,19 @@
     "clip": "099dfe2fcb695e96.mp3"
    },
    {
+    "key": "ticker-lookup",
+    "text": "Now the buttons. Any ticker is for a stock with no tile: type its symbol, then pick a report. Deep Dive builds a long written report on the stock. AI Query writes a question about it, full of its latest figures, for you to copy into an AI chat. Each opens in a new browser tab when it is ready, and a link to it appears beside the buttons. Open a stock's board and you'll find the same two buttons, plus links to other pages about that stock.",
+    "clip": "212885026853ec73.mp3"
+   },
+   {
     "key": "ticker-grid",
     "text": "Each tile shows the ticker, the name, the last price and today's change, in green when it is up and red when it is down. The prices update on their own every few seconds, so there is nothing to refresh.",
     "clip": "2fb283bda34de279.mp3"
+   },
+   {
+    "key": "ticker-controls",
+    "text": "Now the buttons and links. Back to tiles returns to every stock. The links open this stock on other pages: dealer positioning, option signals, flow alerts, headlines and the strategy finder. Deep Dive builds a long written report on it. AI Query writes a question about it, full of its latest figures, for you to copy into an AI chat. Each report opens in a new browser tab when it is ready, and a link to it appears beside the buttons.",
+    "clip": "518d18b8af8b6b28.mp3"
    },
    {
     "key": "ticker-board",

@@ -39,6 +39,7 @@ from nicegui import context, run, ui
 from shared import public_scan as ps
 from shared.symbols import clean_symbol
 
+from pages import address as _address
 from pages import fmt as _fmt
 from pages import ui_kit as kit
 from pages.ui_guard import guard, guard_async
@@ -173,6 +174,8 @@ def render():
     ui.add_css(swing.FINDER_CSS)
     visitor = _visitor()
     pin = ps.scan_pin()
+    # The Symbol board's link opens this page on its symbol (``?symbol=``).
+    opening = _address.address_symbol() or DEFAULT_SYMBOL
     state = {"symbol": None, "payload": None, "active": None, "since": None,
              "t0": None, "rows": [], "row_signal": {}, "memo": {}}
 
@@ -180,7 +183,7 @@ def render():
         kit.header(screen_names.name("/options/swing"))
         ui.label(intro_text(pin, _window())).classes(f"text-sm {MUTED}")
         with kit.tour_mark(kit.control_bar(), "finder-scan"):
-            symbol_in = kit.symbol_field(value=DEFAULT_SYMBOL, tab=False,
+            symbol_in = kit.symbol_field(value=opening, tab=False,
                                          on_load=lambda: _request())
             scan_btn = kit.button("Scan", kind="primary", icon="search",
                                   on_click=lambda: _request())
@@ -349,9 +352,9 @@ def render():
 
     @guard_async
     async def _load_default():
-        # A page load never spends a scan: it shows the default symbol's last
+        # A page load never spends a scan: it shows the opening symbol's last
         # public result, if there is one, and waits for the visitor to ask.
-        payload = await run.io_bound(bus_client.read, ps.result_view(DEFAULT_SYMBOL))
+        payload = await run.io_bound(bus_client.read, ps.result_view(opening))
         if payload:
             _paint(payload)
 

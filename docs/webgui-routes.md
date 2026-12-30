@@ -403,12 +403,16 @@ routes on each origin.
   (`deepdive_query`) on `cmd:trade`. `board_actions(symbol)` puts the pair on
   a board; `lookup(held, open_board)` puts them over the tile grid beside a
   Symbol box (**Any ticker**), so a symbol with no tile can be looked up.
-  Both return `None` unless `shell.may_enqueue()`, so the website builds
-  neither. A click notes the view's version, holds the button
+  The website draws the same controls (2026-12-29) but sends
+  `bus_client.request_public_report` on `cmd:reports_public` and polls that
+  symbol's own answer, `trade:reports_pub_answer:<SYM>`; it opens
+  `/ticker/deepdive` or `/ticker/deepdive-query` (`report_pages.py`). In the app a click notes the view's version, holds the button
   (`kit.set_busy`) and starts an idle timer (`POLL_SEC`, 2 s) that opens
   `/symbol/deepdive` or `/symbol/deepdive-query` (`main.py`, the owner's
   origin only) in a new tab when the version moves, and gives up after
-  `REPORT_TIMEOUT_SEC`. Enter in the box opens the board of a held symbol and
+  `REPORT_TIMEOUT_SEC`. On both, a finished report also leaves a link naming
+  its symbol (`open_label`), one per report, because a browser may block a tab
+  opened long after the click. Enter in the box opens the board of a held symbol and
   says so for any other.
 - **EPS vs estimate carries a record** (`snapshot_facts.eps_line`): "beat 3 of
   4" from the profile's `eps_beats` / `eps_quarters`, which
@@ -2338,7 +2342,7 @@ in [`plans/2026-09-07-public-live-screens-design.md`](plans/2026-09-07-public-li
 | `/calculator` | `options.calculator.render(public=True)` → `options.calc_live` (`/options/calculator`) | ⚠ **writes**: Load, an extra expiration and Rate my trade go on `cmd:tools_public`; every price edit and the implied-volatility estimate on `cmd:tools_public_math`. While the quotes switch is off: no chain grid, no price source, no delta, and the checklist's cost-to-trade line greys out. Open in Simulator hands the position over through tab storage. Draws the Strategy Tools tab strip (`strategy_strip`) |
 | `/simulator` | `options.simulator.render(public=True)` → `options.sim_live` (`/options/simulator`) | ⚠ **writes**: a snapshot load goes on `cmd:tools_public`; each what-if sweep on `cmd:tools_public_math`. Price & Time only, without the Delta and Theta tiles; seeds from the Calculator's hand-off. Snapshots live in their own store, never the owner's. Draws the Strategy Tools tab strip |
 | `/expected-move` | `options.expected_move.render(public=True)` → `options.em_live` (`/options/expected-move`) | ⚠ **writes**, all on `cmd:tools_public` (the Calculator's stream, no new ACL selector): the chain (`chain`), one more expiration (`expiry`), and the cone (`em`: symbol, expiration, look-back - no legs, so the strike line is drawn page-side and costs nothing). The worker (`tools_public._tools_em`) sizes the cone off the HELD public chain cut to that one expiration (so `atm_iv_from_chain` cannot fall back to another expiry's vol) and spends ONE Schwab call, the price history; no forming bar, the cone anchors at today midnight CT once the session is open (`em_anchor_ms`). `load_first` (a restart forgot the held chain) is answered by one automatic chain reload, then the cone is asked again. Shares the Calculator's hourly `TOOLS` counter; reads the Calculator's tab hand-off, writes none. Draws the Strategy Tools tab strip |
-| `/ticker` | `symbol.render(symbol=…)` (`/symbol`), plus `/ticker/board` and `/ticker/board/data` from `snapshot_routes` | **writes nothing**; the one published screen with a query parameter (`?symbol=`, through `clean_symbol`). Tiles of the held symbols and one symbol's board. No look-up, no paper book, no links row. A ticker the app does not hold reads Not covered. |
+| `/ticker` | `symbol.render(symbol=…)` (`/symbol`), plus `/ticker/board` and `/ticker/board/data` from `snapshot_routes`, and `/ticker/deepdive` and `/ticker/deepdive-query` from `report_pages` | ⚠ **writes**: Deep Dive and AI Query put one symbol on `cmd:reports_public`; the one published screen with a query parameter (`?symbol=`, through `clean_symbol`). Tiles of the held symbols and one symbol's board. The app's links, buttons and Any ticker box; no paper book. A ticker the app does not hold reads Not covered. |
 | `/opening-scalp` | `options.scalp.render()` (`/options/scalp`) | **writes nothing**: no Refresh. The Context fold is "Context: the report", with no headlines or flow rows. |
 | `/income` | `options.income.render()` (`/options/income`) | **writes nothing**: no Actions column or open-in-account button (`income_columns(actions=False)`); `options:income_open` is never read. |
 | `/captured-signals` | `options.captured.render()` (`/options/captured`) | **writes nothing**: no Refresh, Reprice now, Close signal or Expected Move, no close dialog, no stop / target toasts. |

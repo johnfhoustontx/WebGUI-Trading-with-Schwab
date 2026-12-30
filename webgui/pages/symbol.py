@@ -7,16 +7,17 @@ Two states of one route:
   quote poll publishes;
 * ``?symbol=TSLA``: that symbol's board, a 16:9 document of its own
   (``pages/snapshot_doc.py``, served by ``snapshot_routes.py``) held in a frame,
-  with a Back to tiles control and, on the app only, a row of links to the
-  pages that own what the board summarizes, and the Deep Dive and AI Query
-  buttons.
+  with a Back to tiles control, a row of links to the pages that own what the
+  board summarizes, and the Deep Dive and AI Query buttons.
+
+The page is the SAME on both origins, controls included (2026-12-29).
 
 It replaced the Symbol Dossier on 2026-12-27. The tiles and the board cover the
 held symbols only and read no paper book; the board says "Not covered" for
 anything else. This module sends no command on either origin. The one place
-the page sends one from is ``pages/symbol_reports.py``: the owner's Deep Dive
-and AI Query, and the any-ticker bar over the tiles, which is how a symbol
-the app does not hold is still looked up. None of it is built on the website.
+the page sends one from is ``pages/symbol_reports.py``: Deep Dive and AI Query,
+and the any-ticker bar over the tiles, which is how a symbol the app does not
+hold is still looked up. It picks the command each origin may send.
 
 ⚠ ``symbol`` arrives from an address anyone can type. It goes through
 ``shared.symbols.clean_symbol`` before it is part of a frame's address, and
@@ -442,10 +443,8 @@ def logo_src(symbol):
 
 
 def board_links():
-    """``[(label, route)]`` for the row under the board: the owner's only, and
-    only the routes this process can open."""
-    if _shell.is_public():
-        return []
+    """``[(label, route)]`` for the row over the board: only the routes this
+    process can open."""
     return [(screen_names.name(route), route) for route in _LINK_ROUTES
             if _shell.can_navigate(route)]
 
@@ -591,7 +590,9 @@ def _build_tiles():
 
 
 def _build_board(sym):
-    with ui.row().classes("w-full items-center gap-x-4 gap-y-2 flex-wrap"):
+    with kit.tour_mark(
+            ui.row().classes("w-full items-center gap-x-4 gap-y-2 flex-wrap"),
+            "ticker-controls"):
         kit.button(BACK, kind="secondary", icon="arrow_back",
                    on_click=guard(lambda *_: _shell.navigate_to(ROUTE)))
         ui.label(display_symbol(sym)).classes(
@@ -600,7 +601,7 @@ def _build_board(sym):
         for label, route in board_links():
             ui.label(f"→ {label}").classes(kit.LINK).on(
                 "click", guard(_open(route, sym)))
-        # The owner's two reports on this symbol; nothing on the website.
+        # The two reports on this symbol.
         _reports.board_actions(sym)
     # The board is a document of its own (its own typefaces and sizes), so it
     # is framed, not rebuilt from elements. 16:9, as the board is drawn, and
@@ -633,8 +634,9 @@ def render(symbol=None):
                 return
             if state == "not_covered":
                 kit.notice(NOT_COVERED)
-            # Any ticker, held or not (the owner's; nothing on the website).
-            _reports.lookup(_held, lambda s: _open_board(s)())
+            # Any ticker, held or not.
+            kit.tour_mark(_reports.lookup(_held, lambda s: _open_board(s)()),
+                          "ticker-lookup")
             _build_tiles()
 
     if state != "board":

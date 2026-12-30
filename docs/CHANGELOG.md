@@ -4,7 +4,25 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-29 (**The intraday copy: built, ships off, not promoted.**)
+**Last updated:** 2026-12-29 (**The website's Symbol page has the app's links and buttons. Not promoted.**)
+
+- **Why.** The owner asked for `/symbol` and the website's `/ticker` to be the same, buttons
+  included. [Design](plans/2026-12-29-public-symbol-reports-design.md).
+- **Links.** Dealer Positioning, Option Signals, Flow Alerts, Headlines and Strategy Finder,
+  each on the board's symbol. On the website the symbol rides in the address
+  (`pages/address.py`).
+- **Deep Dive, AI Query, Any ticker.** A new public stream, `cmd:reports_public`, answered by
+  `trade_svc` on a loop of its own: 150 runs a day, 20 clicks an hour a visitor, reports
+  reused for 15 minutes (`config/reports_public.toml`, Settings → Configuration).
+- **Both origins.** A finished report also leaves a link naming its symbol, because a
+  browser may block a tab opened long after the click.
+- **AI Query** no longer ends on the "Data: Schwab market data API…" line.
+- **Page tour.** The Symbol page's controls have a recorded line of their own, one for the
+  tiles and one for a board.
+- ⚠ **Owed before the promote:** the `live` Redis user's sixth write selector,
+  [runbook step 4h](dev-prod-environments.md), on prod and on the standby.
+
+**Prior —** 2026-12-29 (**The intraday copy: built, ships off, not promoted.**)
 
 - **Why.** Every copy of prod's data was nightly, so a prod failure late in a session lost
   the whole day. The operator asked for a continuous copy to the warm standby.

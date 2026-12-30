@@ -7,7 +7,7 @@ import inspect
 
 import pytest
 
-from pages import news, symbol
+from pages import address, news, symbol
 from pages.options import flow, flow_alerts_picks as picks, handoff, scanner
 
 
@@ -64,6 +64,41 @@ def test_nothing_is_stashed_for_a_page_this_origin_does_not_serve(monkeypatch):
     monkeypatch.setattr(handoff._shell, "navigate_to", went.append)
     handoff.send_symbol_to("/news", "NVDA")
     assert went == [] and handoff.take_pending_symbol("/news") is None
+
+
+# ── the website: the symbol rides in the address ────────────────────────────
+
+@pytest.mark.parametrize("route,want", [
+    ("/options/scanner", "/signals?symbol=%24SPX"),
+    ("/options/flow", "/flow?symbol=%24SPX"),
+    ("/news", "/news?symbol=%24SPX"),
+    ("/options/swing", "/finder?symbol=%24SPX")])
+def test_a_public_link_carries_the_symbol_and_stashes_nothing(route, want, monkeypatch):
+    """The stash is one value for the process: on the website one visitor's
+    click would move the next visitor's page."""
+    import live_screens
+    from nicegui import ui
+    monkeypatch.setattr(handoff._shell, "_ORIGIN",
+                        {"public": True, "routes": dict(live_screens.PUBLIC_ROUTES)})
+    went = []
+    monkeypatch.setattr(ui.navigate, "to", lambda t, new_tab=False: went.append(t))
+    symbol._open(route, "$SPX")()
+    assert went == [want]
+    assert handoff._pending_symbol == {} and handoff._pending["swing"] is None
+
+
+def test_a_public_page_reads_its_own_request_through_the_allow_list(monkeypatch):
+    from types import SimpleNamespace as NS
+    monkeypatch.setattr(handoff._shell, "is_public", lambda: True)
+
+    def page(raw):
+        ctx = NS(client=NS(request=NS(query_params={"symbol": raw} if raw else {})))
+        monkeypatch.setattr(address, "context", ctx)
+        return handoff.take_pending_symbol("/options/flow")
+    assert page("nvda") == "NVDA"
+    assert page("../x") is None and page(None) is None
+    handoff._pending_symbol["/options/flow"] = "TSLA"
+    assert page(None) is None               # never the shared stash
 
 
 # ── what each page does with it ─────────────────────────────────────────────
