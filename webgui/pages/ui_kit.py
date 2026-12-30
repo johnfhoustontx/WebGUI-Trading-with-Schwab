@@ -942,9 +942,34 @@ def slot_button(icon, emit, tooltip, *, gate=None, color="secondary"):
             f'  </q-btn>')
 
 
-def slot_tooltip(text):
-    """A tooltip inside a slot string, in the kit's one treatment."""
-    return f'<q-tooltip class="{TIP}">{text}</q-tooltip>'
+def slot_meter_button(emit, *, gate, text, value, tone, tip, says, classes=""):
+    """A button drawn as a thermometer in a ``body-cell`` slot: a bulb, then a
+    tube filled to a level with its reading written over it. Emits ``emit``
+    with the row.
+
+    ``text``, ``value`` (0 to 1), ``tone`` (a FIXED text-colour class) and
+    ``tip`` (lines) name ``props.row`` fields. ``gate`` is the whole ``v-if``
+    expression; ``says`` is what a click does, for a screen reader."""
+    return f'''<q-btn v-if="{gate}" dense no-caps unelevated
+             :aria-label="props.row.{text} + '. {says}'"
+             class="{button_classes("secondary")} {classes}"
+             @click.stop="() => $parent.$emit('{emit}', props.row)">
+        <span class="flex flex-row flex-nowrap items-center w-full">
+          <span class="w-[14px] h-[14px] shrink-0 rounded-full bg-current" :class="props.row.{tone}"></span>
+          <span class="relative flex-1 h-[16px] -ml-[3px] overflow-hidden rounded-r-full bg-white/5">
+            <q-linear-progress :value="props.row.{value}" size="16px" track-color="transparent"
+                               class="opacity-50" :class="props.row.{tone}"></q-linear-progress>
+            <span class="absolute inset-0 text-center text-xs leading-[16px] whitespace-nowrap {_t.LABEL}">{{{{ props.row.{text} }}}}</span>
+          </span>
+        </span>
+        {slot_tooltip(f"{{{{ props.row.{tip} }}}}", lines=True)}
+      </q-btn>'''
+
+
+def slot_tooltip(text, *, lines=False):
+    """A tooltip inside a slot string, in the kit's one treatment. ``lines``
+    keeps the text's own line breaks."""
+    return f'<q-tooltip class="{TIP}{" whitespace-pre-line" if lines else ""}">{text}</q-tooltip>'
 
 
 def slot_badge(field, *, color="primary"):

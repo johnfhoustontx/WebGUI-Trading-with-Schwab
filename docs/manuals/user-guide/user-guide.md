@@ -4053,8 +4053,27 @@ comes back only if both are gone again. It is shown only where the app reads the
 account's orders (Settings → Configuration → Portfolio → stop notices set to
 *schwab*), and never for an account left out of that reading, such as the IRA.
 
-**Rescue an at-risk trade.** A trade whose progress is *At risk* has a
-**Rescue** button at the far right of its row. Click it and a window opens on
+**The thermometer: where the trade is heading.** At the far right of an option
+trade's row is a thermometer from 0 to 100. It shows the **largest** of three
+chances, with its name:
+
+| On the thermometer | Colour | The chance that |
+|---|---|---|
+| **Assign** | Blue | a short option finishes in the money at expiration |
+| **Stop** | Red | the trade reaches its stop before its target, by expiration |
+| **Target** | Green | the trade reaches its target before its stop, by expiration |
+
+Hover over it to see all three. The stop and target are the ones Progress uses.
+*Assign* does not apply to a trade with no short option, or to index options,
+which settle in cash. A trade already at its stop or target reads 100.
+
+⚠ These are estimates from the volatility in the trade's own option prices.
+They assume no price gaps and no early assignment, and they do not know about
+earnings or news. They are worked out again every 30 seconds. When there is no
+usable price the button reads **Rescue** instead. The switch is under
+Settings → Configuration → *Portfolio* → *Chance thermometer*.
+
+**Rescue a trade.** Click the thermometer and a window opens on
 the Portfolio page, named after the trade, with the rescue choices for it,
 best first: close it, close part of it, roll it down or out, narrow it, and so
 on. They are the same choices the Rescue page's *Ad-hoc Trade* tab gives for
@@ -4158,8 +4177,8 @@ the button, and the on/off switch, are under Settings → Configuration →
 *Portfolio* → *Rescue button*.
 
 **Review: Claude's read of any trade.** Every option trade on the Holdings tab
-has a **Review** button in the last column, whatever its progress (an *At risk*
-trade also has **Rescue**, in faded red, at the column's far right). It asks Claude which moves would keep more of
+has a **Review** button in the last column, whatever its progress. The window
+shows the thermometer's three chances as bars straight away. Then it asks Claude which moves would keep more of
 the gain or cut the loss from here. It takes up to two minutes. If nothing
 has come back after four, the dialog says so: close it and press Review again,
 and reload the page if it happens twice.

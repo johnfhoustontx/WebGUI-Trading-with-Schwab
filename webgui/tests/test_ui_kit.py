@@ -1015,6 +1015,15 @@ def test_the_kit_controls_carry_their_one_treatment():
     assert set(theme.CARD.split()) <= set(cd.classes) and "w-full" in cd.classes
 
 
+def test_a_slot_meter_button_draws_the_rows_reading_and_emits_the_row():
+    html = kit.slot_meter_button("go", gate="props.row.ok", text="_t", value="_v",
+                                 tone="_c", tip="_tip", says="Opens it")
+    assert 'v-if="props.row.ok"' in html and "$emit('go', props.row)" in html
+    assert ':value="props.row._v"' in html and html.count(':class="props.row._c"') == 2
+    assert "{{ props.row._t }}" in html and "{{ props.row._tip }}" in html
+    assert "whitespace-pre-line" in html and "style" not in html
+
+
 def test_a_slot_button_is_gated_and_emits_the_row():
     html = kit.slot_button("calculate", "to_calc", "Send to Calculator", gate="_ok")
     assert 'v-if="props.row._ok"' in html and "$emit('to_calc', props.row)" in html

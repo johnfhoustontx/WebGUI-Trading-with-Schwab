@@ -202,6 +202,33 @@ def test_only_the_configured_verdicts_get_a_rescue_button(config):
     assert "rescue_spec" not in _rescue_row(config, 1.60)
 
 
+def test_a_readable_trade_carries_its_three_chances(config, monkeypatch):
+    seen = []
+
+    def get(trade, qtys, spot, stop, target, now, settings):
+        seen.append((qtys, spot, stop, target))
+        return {"assign": 41, "stop": 58, "target": 30}
+    monkeypatch.setattr(pg.chances.READER, "get", get)
+    row = _rescue_row(config, 1.30)
+    assert row["chances"] == {"assign": 41, "stop": 58, "target": 30}
+    assert row["chance_top"] == "stop"
+    # the levels Progress is judged against; no stock price was streamed
+    assert seen == [([1, 1], None, pytest.approx(2.00), pytest.approx(0.50))]
+    monkeypatch.setattr(pg.chances.READER, "get", lambda *a: None)
+    assert "chances" not in _rescue_row(config, 1.30)
+
+
+def test_a_fault_in_the_chances_leaves_the_rest_of_the_row(config, monkeypatch):
+    def boom(*a):
+        raise RuntimeError("x")
+    counted = []
+    monkeypatch.setattr(pg.chances.READER, "get", boom)
+    monkeypatch.setattr(pg._degrade, "degraded", lambda area, **k: counted.append(area))
+    row = _rescue_row(config, 1.60)
+    assert "chances" not in row and row["rescue_spec"] and row["review_spec"]
+    assert counted == ["portfolio.chances"]
+
+
 def test_every_readable_trade_carries_what_its_review_button_sends(config):
     """Review is on every verdict, not only the Rescue ones, and carries the
     trade's own Progress so the review can read it."""

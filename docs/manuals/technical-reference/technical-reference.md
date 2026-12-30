@@ -2290,9 +2290,29 @@ order  = Past its stop · At risk · Behind · Target reached · Near target ·
 Sent slots are kept in `portfolio-analyzer/data/progress_digest.json`. Push
 category `portfolio_digest`.
 
+**The three chances** (`services/portfolio_svc/chances.py`,
+`config/portfolio.toml [chances]`), shown on the Rescue button and in Review:
+
+```
+σ_leg  = volatility implied by the leg's mark (none → the nearest solved leg's)
+σ      = σ_leg of the strike nearest the stock price;  r = 4.5%;  T = years left
+Assign = N(d2) for the lowest short call + N(−d2) for the highest short put, at most 100
+Stop   = P(trade value reaches the stop before the target, by expiration)
+Target = P(trade value reaches the target before the stop, by expiration)
+```
+
+Stop and Target come from one backward finite-difference pass (601 prices over
+±5 σ√T, 80 time steps) with the trade revalued by Black-Scholes at every point;
+the model is shifted to the current mark, the shift fading to zero at
+expiration. They agree with the closed-form one-touch chance within about 1.5
+points. The levels are the Progress column's; a trailing stop is taken where it
+stands. The stock price is the quote stream's, an index's
+`cache:market:held_quotes`. The largest is shown; a tie goes to Stop, then
+Assign. Each trade is worked out again every `refresh_sec` (30 s).
+
 **The Rescue button** (`services/portfolio_svc/rescue_spec.py`,
 `config/portfolio.toml [rescue]`). An option row whose progress is one of
-`verdicts` (shipped: At risk) carries the trade as the rescue engine reads it:
+`verdicts` (shipped: every word) carries the trade as the rescue engine reads it:
 
 ```
 put spread, short the higher strike   → PCS               entry = +credit

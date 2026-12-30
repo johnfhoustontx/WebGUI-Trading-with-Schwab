@@ -4954,9 +4954,20 @@ half an hour after the open and half an hour before the close. The same hover te
 lists what is **coming up**: earnings before the trade expires, an ex-dividend date for a short call, and a
 short leg that could be assigned; a warning there is also pushed.
 
-**Rescue.** A trade that reads *At risk* has a **Rescue** button at the far right of its
-row. It opens the rescue choices for that trade (close, roll, narrow and so on) in a
-window on this page. Open it when a trade is losing and you want to see what each way
+**The thermometer.** At the far right of an option trade's row is a thermometer, 0 to
+100, showing the **largest** of three chances. The colour and the word say which one it is:
+
+- **Assign** (blue): a short option finishes in the money at expiration. Left out for a
+  trade with no short option and for index options, which settle in cash.
+- **Stop** (red): the price reaches the trade's stop before its target, by expiration.
+- **Target** (green): it reaches the target before the stop, by expiration.
+
+Hover over it for all three. A high number is good news only when it is green. The
+chances are estimates worked out from the trade's own option prices; they know nothing of
+earnings, news or price gaps. With no usable price the button just reads **Rescue**.
+
+**Rescue.** Click the thermometer for the rescue choices for that trade (close, roll,
+narrow and so on), in a window on this page. Open it when a trade is losing and you want to see what each way
 out would cost before you act. Nothing is sent to Schwab: each choice that is an order
 has a **Copy** button with the ThinkorSwim order text for you to paste and place
 yourself. A roll is two orders, a close and an open. Every choice gives the whole trade's
@@ -4978,7 +4989,8 @@ Schwab holds. It goes once both orders are working. Open it right after a trade
 opens, or whenever an exit has been cancelled or has filled and the other is left.
 It shows only for the accounts whose orders the app reads (not the IRA).
 
-**Review.** Every option trade on Holdings also has a **Review** button: Claude
+**Review.** Every option trade on Holdings also has a **Review** button. It shows the
+thermometer's three chances as bars at once, and then Claude
 reads the trade (its progress, dealer positioning, volatility, earnings, the market
 regime and the symbol's recent headlines) and picks up to three moves, each with
 why. The moves are the app's, priced from the live chain: the rescue menu, plus,

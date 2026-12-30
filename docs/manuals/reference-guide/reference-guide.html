@@ -5393,7 +5393,10 @@ row is selected: <strong>Delete</strong> · <strong>Expected Move</strong> · <s
 (records an exit).</p>
 <p><strong>Analyze</strong> opens a dialog with a verdict, a written rationale, and the metrics behind
 it — unrealized P/L and percentage, current price, DTE, target and breakeven. Clicking a
-row updates the detail panel silently instead.</p>
+row updates the detail panel silently instead. For a trade that is not a put credit
+spread, a call credit spread or an iron condor, the verdict is the Ledger's own exit
+rule: a trade idea is judged on its stop and target, your own debit trade on the rules
+that would close it.</p>
 <blockquote>
 <p>In the detail panel, the speedometer falls back to <strong>probability of profit</strong> for paper
 trades, because a hand-entered trade has no stored composite score.</p>
@@ -6550,9 +6553,19 @@ sends one push while the market is open, and a summary of every open trade is pu
 half an hour after the open and half an hour before the close. The same hover text
 lists what is <strong>coming up</strong>: earnings before the trade expires, an ex-dividend date for a short call, and a
 short leg that could be assigned; a warning there is also pushed.</p>
-<p><strong>Rescue.</strong> A trade that reads <em>At risk</em> has a <strong>Rescue</strong> button at the far right of its
-row. It opens the rescue choices for that trade (close, roll, narrow and so on) in a
-window on this page. Open it when a trade is losing and you want to see what each way
+<p><strong>The thermometer.</strong> At the far right of an option trade's row is a thermometer, 0 to
+100, showing the <strong>largest</strong> of three chances. The colour and the word say which one it is:</p>
+<ul>
+<li><strong>Assign</strong> (blue): a short option finishes in the money at expiration. Left out for a
+  trade with no short option and for index options, which settle in cash.</li>
+<li><strong>Stop</strong> (red): the price reaches the trade's stop before its target, by expiration.</li>
+<li><strong>Target</strong> (green): it reaches the target before the stop, by expiration.</li>
+</ul>
+<p>Hover over it for all three. A high number is good news only when it is green. The
+chances are estimates worked out from the trade's own option prices; they know nothing of
+earnings, news or price gaps. With no usable price the button just reads <strong>Rescue</strong>.</p>
+<p><strong>Rescue.</strong> Click the thermometer for the rescue choices for that trade (close, roll,
+narrow and so on), in a window on this page. Open it when a trade is losing and you want to see what each way
 out would cost before you act. Nothing is sent to Schwab: each choice that is an order
 has a <strong>Copy</strong> button with the ThinkorSwim order text for you to paste and place
 yourself. A roll is two orders, a close and an open. Every choice gives the whole trade's
@@ -6572,7 +6585,8 @@ priced off the fill when the app watched it fill, else off the opening price
 Schwab holds. It goes once both orders are working. Open it right after a trade
 opens, or whenever an exit has been cancelled or has filled and the other is left.
 It shows only for the accounts whose orders the app reads (not the IRA).</p>
-<p><strong>Review.</strong> Every option trade on Holdings also has a <strong>Review</strong> button: Claude
+<p><strong>Review.</strong> Every option trade on Holdings also has a <strong>Review</strong> button. It shows the
+thermometer's three chances as bars at once, and then Claude
 reads the trade (its progress, dealer positioning, volatility, earnings, the market
 regime and the symbol's recent headlines) and picks up to three moves, each with
 why. The moves are the app's, priced from the live chain: the rescue menu, plus,

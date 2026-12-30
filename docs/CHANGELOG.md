@@ -4,7 +4,19 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-30 (**Analyze on the Paper Ledger works for every structure.**)
+**Last updated:** 2026-12-30 (**The Portfolio page's Rescue button is a chance thermometer.**)
+
+- **Why.** The owner asked for the button to show, 0 to 100, the largest of three chances:
+  assignment, the stop being reached, the target being reached.
+- **What.** Every option trade the rescue engine can read has it, not only an *At risk* one:
+  blue Assign, red Stop, green Target, all three on hover. A click still opens the rescue
+  choices, and Review shows the three as bars above what it showed before.
+- **How.** `services/portfolio_svc/chances.py` works them out from the volatility the trade's
+  own option prices imply, against Progress's stop and target; no Schwab call
+  ([design](plans/2026-12-30-portfolio-chance-meter-design.md)). Estimates, not a measured edge.
+- **Config.** `[chances]` in `config/portfolio.toml`; `[rescue] verdicts` now ships every word.
+
+**Prior —** 2026-12-30 (**Analyze on the Paper Ledger works for every structure.**)
 
 - **Fixed.** Analyze answered *Live data unavailable: Unknown strategy: BEAR_PUT*. Its engine
   (`trade_analyzer`) knows only PCS, CCS and IC, so every debit trade and every trade idea of

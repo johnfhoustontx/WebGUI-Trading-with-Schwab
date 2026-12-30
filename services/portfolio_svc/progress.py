@@ -40,7 +40,7 @@ import threading
 
 from repo_paths import PORTFOLIO_ANALYZER
 from services import _degrade
-from services.portfolio_svc import events, rescue_spec, stop_alerts
+from services.portfolio_svc import chances, events, rescue_spec, stop_alerts
 from shared import market_calendar as _mc
 from shared import portfolio_config, tos_order_config
 
@@ -153,17 +153,21 @@ def read(trade, stop, stop_words, target, today, settings) -> dict:
 
 
 def read_trade(trade, today, settings, tos, stop_of) -> dict:
-    """:func:`read` for ``trade`` against the stop ``stop_of(trade)`` gives
-    (``(stop, rule)`` from the stop monitor), or the computed fixed stop when
-    it gives None."""
+    """:func:`read` for ``trade`` against its :func:`levels`."""
+    stop, rule, target = levels(trade, tos, stop_of)
+    return read(trade, stop, stop_alerts.stop_words(rule), target, today, settings)
+
+
+def levels(trade, tos, stop_of):
+    """``(stop, stop rule, target)``: the two prices ``trade`` is measured
+    against. The stop is the one ``stop_of(trade)`` gives (``(stop, rule)`` from
+    the stop monitor), or the computed fixed stop when it gives None."""
     got = stop_of(trade)
     if got is None:
         rule = stop_alerts.computed_rules("fixed", tos)[trade["side"]]
         got = (stop_alerts.stop_level(trade["side"], trade["entry"],
                                       trade["entry"], rule)[0], rule)
-    stop, rule = got
-    return read(trade, stop, stop_alerts.stop_words(rule),
-                target_level(trade["side"], trade["entry"], tos), today, settings)
+    return (*got, target_level(trade["side"], trade["entry"], tos))
 
 
 def coming_up(trades, prices, now) -> dict:
@@ -224,6 +228,27 @@ def rescue_cells(group, verdict, settings) -> dict:
     if spec is None:
         return {}
     return {"rescue_spec": spec, "rescue_title": rescue_spec.title_for(group)}
+
+
+def chance_cells(group, trade, tos, stop_of, prices, indexes, now) -> dict:
+    """The thermometer's three chances for an Options row (``chances``), empty
+    when they cannot be told. Never raises: a fault leaves the plain button and
+    is counted."""
+    try:
+        got = exit_legs(group)
+        if got is None:
+            return {}
+        stop, _rule, target = levels(trade, tos, stop_of)
+        spot = chances.price_of(
+            trade["underlying"],
+            events.price_of(prices, trade["underlying"], now, portfolio_config.events()),
+            indexes)
+        return chances.cells(chances.READER.get(
+            trade, [leg["qty"] for leg in got[0]], spot, stop, target, now,
+            portfolio_config.chances()))
+    except Exception:  # noqa: BLE001
+        _degrade.degraded("portfolio.chances")
+        return {}
 
 
 def review_cells(group, row, settings) -> dict:
@@ -290,7 +315,8 @@ def exits_cells(group, trade, have) -> dict:
         "title": f"{trade['underlying']} {trade['label']} {trade['strikes']} · {trade['expiry']}"}}
 
 
-def attach(payload, model, today=None, monitor=None, prices=None, now=None) -> None:
+def attach(payload, model, today=None, monitor=None, prices=None, now=None,
+           bus=None) -> None:
     """Give each account section of ``payload`` its ``progress_rows``, and each
     of its ``option_rows`` its trade's progress (:func:`option_cells`): the
     page shows it as the Options table's last column. Mutates
@@ -314,6 +340,16 @@ def attach(payload, model, today=None, monitor=None, prices=None, now=None) -> N
         stop_settings = portfolio_config.stop_alerts()
         rescue = portfolio_config.rescue()
         review = portfolio_config.review()
+        indexes = {}
+        if bus is not None:
+            try:
+                indexes = chances.index_prices(bus, now, portfolio_config.events())
+            except Exception:  # noqa: BLE001 - an index trade then has no chances
+                _degrade.degraded("portfolio.index_prices")
+
+        def stop_of(trade):
+            return monitor.stop_of(trade, stop_settings)
+
         for n, (acct, group) in enumerate(zip(accounts, groups)):
             # The account's option groups in the order the Options table's
             # rows were built in (``view_model.format_account_groups``): the
@@ -327,8 +363,7 @@ def attach(payload, model, today=None, monitor=None, prices=None, now=None) -> N
                 and not monitor.ended(trade)]
             trades = [trade for _i, trade in watched]
             rows = rows_for(
-                f"a{n}", trades, today, settings, tos,
-                lambda trade: monitor.stop_of(trade, stop_settings),
+                f"a{n}", trades, today, settings, tos, stop_of,
                 coming_up(trades, prices, now))
             group["progress_rows"] = rows
             on_row = {r.get("row_id"): r for r in group.get("option_rows") or []}
@@ -338,6 +373,9 @@ def attach(payload, model, today=None, monitor=None, prices=None, now=None) -> N
                     target.update(option_cells(row))
                     target.update(rescue_cells(option_groups[i], row["verdict"], rescue))
                     target.update(review_cells(option_groups[i], target, review))
+                    if "rescue_spec" in target or "review_spec" in target:
+                        target.update(chance_cells(option_groups[i], _trade, tos, stop_of,
+                                                   prices, indexes, now))
                     target.update(exits_cells(option_groups[i], _trade,
                                               monitor.exits_of(_trade, stop_settings)))
     except Exception:  # noqa: BLE001 - the page keeps its other tables

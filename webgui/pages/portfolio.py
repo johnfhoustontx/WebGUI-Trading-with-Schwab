@@ -14,8 +14,12 @@ made of two spreads (the pairing is the service's,
 whole-book, keyed by symbol.
 
 **Rescue** (2026-12-01): an Options row the service gave a ``rescue_spec``
-(its Progress is one of ``[rescue] verdicts``, shipped "At risk") has a Rescue
-button in the table's last column. It opens ONE dialog with the ranked rescue
+(its Progress is one of ``[rescue] verdicts``, shipped as every word) has a
+Rescue button in the table's last column. **The button is a thermometer**
+(2026-12-30): it shows the LARGEST of the row's three ``chances``
+(``portfolio_svc/chances.py``: assignment, the stop reached first, the target
+reached first) with its name and colour, all three on hover, and reads plain
+"Rescue" on a row with none. The Review dialog draws the three as bars. It opens ONE dialog with the ranked rescue
 menu for that trade: the page sends the spec back as ``rescue_adhoc`` with
 ``slot = "portfolio"`` on ``cmd:options`` and reads the answer from
 ``options:rescue:portfolio``, a key of its own, so the Rescue page's Ad-hoc
@@ -98,6 +102,11 @@ REVIEW_LATE_TEXT = ("No review came back for this trade. Close this and press "
                     "Review again; if it happens twice, reload the page.")
 REVIEW_FAILED_TEXT = ("The review came back but could not be drawn. Reload the "
                       "page and press Review again.")
+CHANCES_TITLE = "The chances, by expiration"
+CHANCES_NOTE = ("Estimates from the volatility in this trade's option prices, "
+                "as of when you opened this.")
+CHANCES_EMPTY_TEXT = "No chances for this trade right now."
+CHANCE_NO_ASSIGN_TEXT = "Does not apply"
 REVIEW_READ_TITLE = "Claude's read"
 REVIEW_WATCH_TITLE = "Watch"
 REVIEW_PICKS_TITLE = "Claude's picks"
@@ -169,23 +178,23 @@ OPTION_COLS = [
 # browser keeps them whatever the cells hold. Fixed classes, one per width.
 _W = {6: "w-[6%]", 7: "w-[7%]", 8: "w-[8%]", 9: "w-[9%]", 10: "w-[10%]",
       11: "w-[11%]", 12: "w-[12%]", 13: "w-[13%]", 15: "w-[15%]", 19: "w-[19%]",
-      23: "w-[23%]", 26: "w-[26%]", 27: "w-[27%]", 14: "w-[14%]"}
+      17: "w-[17%]", 24: "w-[24%]", 25: "w-[25%]"}
 _SHARED_WIDTHS = {"price": 7, "trade_price": 7,
                   "total_pl": 8, "total_pl_pct": 8, "day_pl": 7}
 COLUMN_WIDTHS = {
-    "HOLDINGS": {"symbol": 8, "name": 26, "quantity": 6, **_SHARED_WIDTHS,
-                 "pad": 23},
-    # The last column holds Exits, Review and Rescue side by side: 15% is
-    # 180 px at the table's 1200 px floor.
-    "OPTION": {"name": 14, "strikes": 11, "expiry": 9, "contracts": 6,
-               **_SHARED_WIDTHS, "verdict": 8, "rescue": 15},
+    "HOLDINGS": {"symbol": 8, "name": 24, "quantity": 6, **_SHARED_WIDTHS,
+                 "pad": 25},
+    # The last column holds Exits, Review and the thermometer side by side:
+    # 17% is 214 px at the table's 1260 px floor, room for "72% Target" whole.
+    "OPTION": {"name": 13, "strikes": 11, "expiry": 8, "contracts": 6,
+               **_SHARED_WIDTHS, "verdict": 8, "rescue": 17},
 }
 # On the q-table, for the <table> inside it (Quasar's ``table-class`` prop
 # lands on the scroll wrapper, not the table). The fixed layout squeezes
 # rather than scrolls, so below the minimum the card scrolls sideways
 # instead of wrapping every cell. The body cells are tighter than the kit's
 # dense table (2 px above and below, rows 24 px), matching the short buttons.
-ACCOUNT_TABLE_CLASS = ("[&_table]:table-fixed [&_table]:min-w-[1200px] "
+ACCOUNT_TABLE_CLASS = ("[&_table]:table-fixed [&_table]:min-w-[1260px] "
                        "[&_tbody_td]:!py-0.5 [&_tbody_td]:!h-[24px] [&_tbody_tr]:!h-[24px]")
 
 
@@ -397,6 +406,14 @@ TONE_CLASSES = f"{TXT_UP} {TXT_DOWN}"
 # An option that expires today (0 DTE): its date as an amber badge.
 EXPIRY_TODAY_CLASS = f"{_t.BADGE_WARN} px-1.5 py-0.5 font-semibold"
 
+# The three chances: kind -> (word on the thermometer, name in the hover text
+# and the Review dialog, fixed colour class). In the order they are listed.
+CHANCES = {
+    "assign": ("Assign", "Assignment risk", f"!{_t.TXT_PRIMARY}"),
+    "stop": ("Stop", "Chance the stop is reached first", f"!{TXT_DOWN}"),
+    "target": ("Target", "Chance the target is reached first", f"!{TXT_UP}"),
+}
+
 # Cell slots. ⚠ A ``body-cell-<name>`` slot gets the FORMATTED text as
 # ``props.value``; the colour comes from a class the page stamped on the row
 # (``stamp_rows``), never a style binding (test_no_inline_style).
@@ -430,10 +447,14 @@ _VERDICT_SLOT = rf'''
 # kit's ghost danger, only on a row it gave a ``rescue_spec`` (its Progress is
 # one of ``[rescue] verdicts`` and the rescue engine can read the trade). The
 # whole row goes back with the click; the page reads its spec.
-# Both are short and wide (2026-12-15, the operator): ``ROW_BUTTON`` drops the
+# Rescue is the thermometer: a bulb, then a tube filled to the largest chance
+# with its figure and name written over it. The fill's colour is a FIXED class
+# per kind; ``q-linear-progress`` draws the level, so no style is bound here.
+# All are short and wide (2026-12-15, the operator): ``ROW_BUTTON`` drops the
 # kit's 34 px button height to 20 px and lets each button share the cell's width,
 # so a row with buttons is no taller than one without.
-ROW_BUTTON = "!min-h-[20px] !py-0 !px-3 flex-1 text-xs"
+ROW_BUTTON = "!min-h-[20px] !py-0 !px-2 flex-1 text-xs"
+METER_BUTTON = "!min-h-[20px] !py-0 !px-1 flex-[2] min-w-[92px] text-xs"
 _RESCUE_SLOT = rf'''
   <q-td :props="props">
     <div class="flex flex-row flex-nowrap items-center justify-between gap-1">
@@ -447,7 +468,10 @@ _RESCUE_SLOT = rf'''
              @click.stop="() => $parent.$emit('{REVIEW_EVENT}', props.row)">
         {kit.slot_tooltip('Ask Claude for ways to keep more of the gain or cut the loss')}
       </q-btn>
-      <q-btn v-if="props.row.rescue_spec" dense no-caps unelevated label="Rescue"
+      {kit.slot_meter_button(RESCUE_EVENT, gate="props.row.rescue_spec && props.row._chance_text",
+                             text="_chance_text", value="_chance_value", tone="_chance_class",
+                             tip="_chance_tip", says="Rescue choices", classes=METER_BUTTON)}
+      <q-btn v-else-if="props.row.rescue_spec" dense no-caps unelevated label="Rescue"
              class="{kit.button_classes("danger")} {ROW_BUTTON}"
              @click.stop="() => $parent.$emit('{RESCUE_EVENT}', props.row)">
         {kit.slot_tooltip('See the rescue choices for this trade')}
@@ -479,6 +503,31 @@ _EXPIRY_SLOT = r'''
 '''
 
 
+def chance_lines(row):
+    """``[(name, percent or None, colour class)]`` for a row's three chances,
+    or [] when the service gave it none. PURE."""
+    chances = row.get("chances") if isinstance(row, dict) else None
+    if not isinstance(chances, dict):
+        return []
+    return [(name, chances.get(kind), cls)
+            for kind, (_word, name, cls) in CHANCES.items()]
+
+
+def chance_stamps(row) -> dict:
+    """What the thermometer's slot reads: the largest chance as text, as a 0 to
+    1 level and as a colour class, and all three as hover text. Empty on a row
+    with no reading, which then draws the plain Rescue button. PURE."""
+    lines, top = chance_lines(row), (row or {}).get("chance_top")
+    if not lines or top not in CHANCES or row["chances"].get(top) is None:
+        return {}
+    value = row["chances"][top]
+    tip = [f"{name}: {CHANCE_NO_ASSIGN_TEXT.lower() if pct is None else f'{pct}%'}"
+           for name, pct, _cls in lines]
+    return {"_chance_text": f"{value}% {CHANCES[top][0]}", "_chance_value": value / 100,
+            "_chance_class": CHANCES[top][2],
+            "_chance_tip": "\n".join(tip + ["Click for the rescue choices."])}
+
+
 def stamp_rows(rows):
     """The rows with the classes their slots read: ``_<field>_class`` for each
     of :data:`TONED_FIELDS` from the service's tones, ``_expiry_class`` when an
@@ -489,6 +538,7 @@ def stamp_rows(rows):
             r[f"_{field}_class"] = TONE_CLASS.get(r.get(f"{field}_tone"), "")
         r["_expiry_class"] = EXPIRY_TODAY_CLASS if r.get("expires_today") else ""
         r["_verdict_class"] = VERDICT_CLASS.get(r.get("verdict_tone"), "")
+        r.update(chance_stamps(r))
     return rows or []
 
 
@@ -690,6 +740,9 @@ def render():
         review_dlg.content.classes("max-h-[75vh] overflow-y-auto no-wrap")
         with review_dlg.content:
             ui.label(REVIEW_NOTE).classes(f"text-sm {_t.MUTED}")
+            # The clicked row's three chances: drawn at the click, so they are
+            # there while Claude is still reading.
+            review_chances = ui.column().classes("w-full gap-1")
             review_hold = ui.column().classes("w-full gap-1")
             # The poll gives up at REVIEW_WAIT_SEC and says so; the spinner's
             # own backstop sits just past it, for a poll that has stopped.
@@ -750,6 +803,26 @@ def render():
                 container, card,
                 footer=lambda move=move: _copy_buttons(review["spec"], move))
 
+        def _paint_chances(row):
+            review_chances.clear()
+            lines = chance_lines(row)
+            with review_chances:
+                ui.label(CHANCES_TITLE).classes(f"text-sm font-semibold {_t.LABEL}")
+                if not lines:
+                    ui.label(CHANCES_EMPTY_TEXT).classes(f"text-sm {_t.MUTED}")
+                    return
+                for name, pct, cls in lines:
+                    with ui.row().classes("w-full items-center gap-3 flex-nowrap"):
+                        ui.label(name).classes(f"text-sm w-[230px] shrink-0 {_t.LABEL}")
+                        if pct is None:
+                            ui.label(CHANCE_NO_ASSIGN_TEXT).classes(f"text-sm {_t.MUTED}")
+                            continue
+                        ui.linear_progress(pct / 100, size="12px", show_value=False,
+                                           color=None).props("rounded").classes(f"flex-1 {cls}")
+                        ui.label(f"{pct}%").classes(
+                            f"text-sm font-semibold w-[44px] text-right {cls}")
+                ui.label(CHANCES_NOTE).classes(f"text-xs {_t.MUTED}")
+
         def _paint_review(answer):
             review_body.busy.hide()
             review_body.content.clear()
@@ -806,6 +879,7 @@ def render():
                           waiting=True, started=_clock())
             title = command["args"]["spec"].get("title") or row.get("name") or ""
             review_dlg.title.text = f"Review: {title}".strip()
+            _paint_chances(row)
             review_hold.clear()
             review_body.content.clear()
             review_body.busy.show()

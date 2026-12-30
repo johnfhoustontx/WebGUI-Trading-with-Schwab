@@ -56,8 +56,15 @@ DEFAULTS = {
     },
     "rescue": {
         "enabled": True,
-        # The Progress words whose Options row gets a Rescue button.
-        "verdicts": ["At risk"],
+        # The Progress words whose Options row gets a Rescue button: every one,
+        # because the button is also the chance thermometer.
+        "verdicts": ["Target reached", "Near target", "On track", "Little change",
+                     "Behind", "At risk", "Past its stop", "No price"],
+    },
+    "chances": {
+        "enabled": True,
+        # Seconds one trade's three chances are kept before they are worked out again.
+        "refresh_sec": 30,
     },
     "review": {
         "enabled": True,
@@ -114,6 +121,10 @@ _PROGRESS_RANGES = {"near_target_pct": (1.0, 99.0), "flat_pct": (0.0, 50.0),
 #: The verdicts a push may be asked for ("No price" is no verdict).
 NOTIFY_VERDICTS = ("Target reached", "Near target", "On track", "Little change",
                    "Behind", "At risk", "Past its stop")
+
+#: The words a Rescue button may be asked for.
+RESCUE_VERDICTS = NOTIFY_VERDICTS + ("No price",)
+_CHANCES_REFRESH = (5, 3600)
 
 #: The computed stops: "thinkorswim" follows the stop type the ThinkorSwim
 #: paste order uses (config/tos_order.toml ``stop_type``).
@@ -261,7 +272,7 @@ def progress() -> dict:
 def rescue() -> dict:
     """The Rescue button on a Holdings option row (``[rescue]``): whether it
     is shown at all, and for which Progress words. A word that is not one of
-    :data:`NOTIFY_VERDICTS` is dropped; an empty list is a real answer (no
+    :data:`RESCUE_VERDICTS` is dropped; an empty list is a real answer (no
     button)."""
     base = DEFAULTS["rescue"]
     raw = load_raw().get("rescue")
@@ -270,12 +281,25 @@ def rescue() -> dict:
            else base["enabled"]}
     wanted = raw.get("verdicts")
     if isinstance(wanted, list):
-        by_name = {v.lower(): v for v in NOTIFY_VERDICTS}
+        by_name = {v.lower(): v for v in RESCUE_VERDICTS}
         out["verdicts"] = [by_name[w.strip().lower()] for w in wanted
                            if isinstance(w, str) and w.strip().lower() in by_name]
     else:
         out["verdicts"] = list(base["verdicts"])
     return out
+
+
+def chances() -> dict:
+    """The chance thermometer on the Rescue button (``[chances]``): whether it
+    is worked out, and how long each trade's reading is kept."""
+    base = DEFAULTS["chances"]
+    raw = load_raw().get("chances")
+    raw = raw if isinstance(raw, dict) else {}
+    v = raw.get("refresh_sec")
+    lo, hi = _CHANCES_REFRESH
+    return {"enabled": raw["enabled"] if isinstance(raw.get("enabled"), bool)
+            else base["enabled"],
+            "refresh_sec": v if type(v) is int and lo <= v <= hi else base["refresh_sec"]}
 
 
 def review() -> dict:

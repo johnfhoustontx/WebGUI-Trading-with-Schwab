@@ -2091,8 +2091,13 @@ Your **real** Schwab holdings, with context.
   watched it fill, else off the price it opened at. It goes once both are
   working at Schwab. Not shown for an account whose orders the app does not
   read (the IRA).
-- **Rescue** — a trade whose progress is *At risk* has a **Rescue** button at
-  the far right of its row. It opens the rescue choices for that trade (close,
+- **The thermometer** — at the far right of each option trade's row, filled
+  from 0 to 100 with the **largest** of three chances: **Assign** (blue: a
+  short option ends in the money at expiration), **Stop** (red: the stop is
+  reached before the target) or **Target** (green: the target is reached
+  before the stop). Hover over it for all three. They are estimates from the
+  trade's own option prices. With no usable price it reads *Rescue*.
+- **Rescue** — click the thermometer. It opens the rescue choices for that trade (close,
   roll, narrow and so on), priced from the live option chain. Each choice that
   is an order has a **Copy** button with the ThinkorSwim order text; a roll has
   two, *Copy close* and *Copy open*. Nothing is sent to Schwab from here: you
@@ -2116,7 +2121,7 @@ Your **real** Schwab holdings, with context.
   to take cash out, or taking part of a debit spread off. Every figure is the
   app's; a read that writes one of its own is withheld. Outside market hours
   it says the prices are the last close. Same Copy buttons; nothing is sent to
-  Schwab. Up to two minutes. Rescue, in faded red, sits at the far right.
+  Schwab. Up to two minutes. The three chances are at the top, as bars.
 - **Stop notices** — in market hours you get one push when an open option trade
   is close to its stop, one when it reaches it, and one when a stop order
   fills. The stop is your working stop order at Schwab, re-read every minute

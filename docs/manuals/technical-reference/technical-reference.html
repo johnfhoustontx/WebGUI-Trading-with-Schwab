@@ -4980,9 +4980,25 @@ order  = Past its stop · At risk · Behind · Target reached · Near target ·
 </code></pre>
 <p>Sent slots are kept in <code>portfolio-analyzer/data/progress_digest.json</code>. Push
 category <code>portfolio_digest</code>.</p>
+<p><strong>The three chances</strong> (<code>services/portfolio_svc/chances.py</code>,
+<code>config/portfolio.toml [chances]</code>), shown on the Rescue button and in Review:</p>
+<pre><code>σ_leg  = volatility implied by the leg's mark (none → the nearest solved leg's)
+σ      = σ_leg of the strike nearest the stock price;  r = 4.5%;  T = years left
+Assign = N(d2) for the lowest short call + N(−d2) for the highest short put, at most 100
+Stop   = P(trade value reaches the stop before the target, by expiration)
+Target = P(trade value reaches the target before the stop, by expiration)
+</code></pre>
+<p>Stop and Target come from one backward finite-difference pass (601 prices over
+±5 σ√T, 80 time steps) with the trade revalued by Black-Scholes at every point;
+the model is shifted to the current mark, the shift fading to zero at
+expiration. They agree with the closed-form one-touch chance within about 1.5
+points. The levels are the Progress column's; a trailing stop is taken where it
+stands. The stock price is the quote stream's, an index's
+<code>cache:market:held_quotes</code>. The largest is shown; a tie goes to Stop, then
+Assign. Each trade is worked out again every <code>refresh_sec</code> (30 s).</p>
 <p><strong>The Rescue button</strong> (<code>services/portfolio_svc/rescue_spec.py</code>,
 <code>config/portfolio.toml [rescue]</code>). An option row whose progress is one of
-<code>verdicts</code> (shipped: At risk) carries the trade as the rescue engine reads it:</p>
+<code>verdicts</code> (shipped: every word) carries the trade as the rescue engine reads it:</p>
 <pre><code>put spread, short the higher strike   → PCS               entry = +credit
 call spread, short the lower strike   → CCS               entry = +credit
 call spread, long the lower strike    → VERT_CALL_DEBIT   entry = −debit

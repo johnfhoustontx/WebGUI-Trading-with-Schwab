@@ -546,7 +546,8 @@ def test_the_rescue_button_is_the_options_tables_last_column():
 
 def test_the_button_shows_only_on_a_row_the_service_gave_a_spec():
     tpl = portfolio._RESCUE_SLOT
-    assert 'v-if="props.row.rescue_spec"' in tpl
+    assert 'v-if="props.row.rescue_spec && props.row._chance_text"' in tpl
+    assert 'v-else-if="props.row.rescue_spec"' in tpl
     assert 'label="Rescue"' in tpl and "style" not in tpl
     assert "$parent.$emit('rescue', props.row)" in tpl
     # Rescue is the faded red (the kit's ghost danger), Review the plain one
@@ -554,6 +555,39 @@ def test_the_button_shows_only_on_a_row_the_service_gave_a_spec():
     assert kit.button_classes("danger") in rescue_btn.split("</q-btn>")[0]
     review_btn = tpl[tpl.index('label="Review"'):]
     assert kit.button_classes("secondary") in review_btn.split("</q-btn>")[0]
+
+
+_CHANCES = {"chances": {"assign": 41, "stop": 35, "target": 72}, "chance_top": "target"}
+
+
+def test_the_rescue_button_is_a_thermometer_of_the_largest_chance():
+    (row,) = portfolio.stamp_rows([dict(_CHANCES, rescue_spec=_SPEC)])
+    assert row["_chance_text"] == "72% Target" and row["_chance_value"] == 0.72
+    assert portfolio.TXT_UP in row["_chance_class"]
+    assert row["_chance_tip"].splitlines()[:3] == [
+        "Assignment risk: 41%", "Chance the stop is reached first: 35%",
+        "Chance the target is reached first: 72%"]
+    tpl = portfolio._RESCUE_SLOT
+    meter = tpl[tpl.index("props.row._chance_text"):].split("</q-btn>")[0]
+    assert "<q-linear-progress" in meter and "$emit('rescue', props.row)" in meter
+
+
+def test_each_chance_has_its_own_colour_and_assignment_is_blue():
+    from pages.options import theme
+    assert theme.THEME["palette"]["primary"] in portfolio.CHANCES["assign"][2]
+    assert portfolio.TXT_DOWN in portfolio.CHANCES["stop"][2]
+    assert portfolio.TXT_UP in portfolio.CHANCES["target"][2]
+
+
+def test_a_row_with_no_chances_keeps_the_plain_rescue_button():
+    for row in ({}, {"chances": None}, {"chances": {}, "chance_top": None}):
+        assert portfolio.chance_stamps(row) == {}
+    assert 'v-else-if="props.row.rescue_spec"' in portfolio._RESCUE_SLOT
+
+
+def test_no_assignment_chance_says_it_does_not_apply():
+    row = {"chances": {"assign": None, "stop": 60, "target": 20}, "chance_top": "stop"}
+    assert "Assignment risk: does not apply" in portfolio.chance_stamps(row)["_chance_tip"]
 
 
 def test_a_rescue_click_sends_the_rows_own_spec_to_the_portfolio_slot():
@@ -728,8 +762,10 @@ def test_review_is_in_the_last_column_on_every_row_with_a_spec():
 
 
 def test_the_last_column_is_wide_enough_for_three_buttons():
-    # Exits, Review and Rescue side by side: at the 1200 px floor, 15% is 180 px
-    assert portfolio.COLUMN_WIDTHS["OPTION"]["rescue"] >= 15
+    # Exits, Review and the thermometer side by side: 17% of 1260 px is 214 px
+    assert portfolio.COLUMN_WIDTHS["OPTION"]["rescue"] >= 17
+    assert "min-w-[1260px]" in portfolio.ACCOUNT_TABLE_CLASS
+    assert "min-w-[92px]" in portfolio.METER_BUTTON
 
 
 def test_exits_shows_only_on_a_row_with_an_exits_spec():
@@ -804,7 +840,7 @@ def test_a_closed_market_note_shows_whether_or_not_claude_answered():
         assert parts["session"] == note
 
 
-def _review_clicked(monkeypatch):
+def _review_clicked(monkeypatch, **extra):
     """The Portfolio page with one Review click made. Returns ``(views, tick,
     new_elements, sent)``: set ``views[REVIEW_VIEW]`` and call ``tick()`` to run
     every page timer once."""
@@ -812,7 +848,7 @@ def _review_clicked(monkeypatch):
     from types import SimpleNamespace
     before = set(ui.context.client.elements)
     row = {"row_id": "a0:opt:0", "name": "NVDA Put Credit Spread",
-           "strategy": "Put Credit Spread", "review_spec": _REVIEW_SPEC}
+           "strategy": "Put Credit Spread", "review_spec": _REVIEW_SPEC, **extra}
     group = dict(_group(options=0), option_rows=[row])
     views = {portfolio.VIEW: {"account_groups": [group]}}
     sent, timers = [], []
@@ -908,6 +944,28 @@ def test_the_review_dialog_shows_the_read_the_picks_and_copy_buttons(monkeypatch
     copies = [e.text for e in els if isinstance(e, ui.button) and e.text.startswith("Copy")]
     assert copies == ["Copy close", "Copy open", "Copy order"]
     assert not [e for e in els if isinstance(e, ui.button) and e.text == "Apply"]
+
+
+def test_the_review_dialog_shows_all_three_chances_before_and_after_claude(monkeypatch):
+    views, tick, new, _sent = _review_clicked(
+        monkeypatch, chances={"assign": None, "stop": 35, "target": 72}, chance_top="target")
+    names = [name for _word, name, _cls in portfolio.CHANCES.values()]
+
+    def shown():
+        texts = _labels(new())
+        assert portfolio.CHANCES_TITLE in texts and set(names) <= set(texts)
+        assert "35%" in texts and "72%" in texts
+        assert portfolio.CHANCE_NO_ASSIGN_TEXT in texts
+        return texts
+    assert "Working well." not in shown()
+    views[portfolio.REVIEW_VIEW] = _ANSWER
+    tick()
+    assert "Working well." in shown()
+
+
+def test_the_review_dialog_says_when_there_are_no_chances(monkeypatch):
+    _views, _tick, new, _sent = _review_clicked(monkeypatch)
+    assert portfolio.CHANCES_EMPTY_TEXT in _labels(new())
 
 
 def test_a_withheld_review_says_why_and_still_lists_the_moves(monkeypatch):

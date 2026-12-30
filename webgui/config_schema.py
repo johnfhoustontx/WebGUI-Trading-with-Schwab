@@ -4959,8 +4959,17 @@ _PORTFOLIO = ConfigFile(
             Field("rescue.enabled", "Show the Rescue button", "", kind="bool"),
             Field("rescue.verdicts", "Show it when the progress is",
                   "Any of: Target reached, Near target, On track, Little "
-                  "change, Behind, At risk, Past its stop.",
+                  "change, Behind, At risk, Past its stop, No price.",
                   kind="phrases", optional=True),
+        )),
+        Section("Chance thermometer", "The Rescue button shows the largest of "
+                "three chances: assignment, the stop reached first, the target "
+                "reached first. Estimates from the trade's own option prices.", (
+            Field("chances.enabled", "Show the chances",
+                  "Off, the button reads Rescue.", kind="bool"),
+            Field("chances.refresh_sec", "Work them out again every",
+                  "At once when the trade's stop or target moves.",
+                  kind="int", unit="s", min=5, max=3600, step=5),
         )),
         Section("Scheduled summary", "One push listing every open option "
                 "trade and how it is doing, worst first, with its open profit "

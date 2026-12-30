@@ -438,6 +438,8 @@ def build_tokens(theme):
         "TXT_WARN": state_txt[1],
         "TXT_NEG": state_txt[2],
         "TXT_NEUTRAL": state_txt[3],
+        # The blue accent as a text colour: a reading that is neither good nor bad.
+        "TXT_PRIMARY": f"text-[{p['primary']}]",
         "STATE_TEXT_CLASSES": " ".join(state_txt),
         # Semantic BADGE fills (Deep Slate) — a translucent tint background + the
         # matching colored foreground, as ONE Tailwind class for a q-badge/pill.
@@ -1351,6 +1353,7 @@ TXT_POS = _TOKENS["TXT_POS"]
 TXT_WARN = _TOKENS["TXT_WARN"]
 TXT_NEG = _TOKENS["TXT_NEG"]
 TXT_NEUTRAL = _TOKENS["TXT_NEUTRAL"]
+TXT_PRIMARY = _TOKENS["TXT_PRIMARY"]
 STATE_TEXT_CLASSES = _TOKENS["STATE_TEXT_CLASSES"]
 BADGE_POS = _TOKENS["BADGE_POS"]
 BADGE_WARN = _TOKENS["BADGE_WARN"]
