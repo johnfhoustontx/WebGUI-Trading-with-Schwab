@@ -2291,7 +2291,7 @@ Sent slots are kept in `portfolio-analyzer/data/progress_digest.json`. Push
 category `portfolio_digest`.
 
 **The three chances** (`services/portfolio_svc/chances.py`,
-`config/portfolio.toml [chances]`), shown on the Rescue button and in Review:
+`config/portfolio.toml [chances]`), shown on the Review button and in its window:
 
 ```
 σ_leg  = volatility implied by the leg's mark (none → the nearest solved leg's)
@@ -2312,7 +2312,7 @@ Assign. Each trade is worked out again every `refresh_sec` (30 s).
 
 **The Rescue button** (`services/portfolio_svc/rescue_spec.py`,
 `config/portfolio.toml [rescue]`). An option row whose progress is one of
-`verdicts` (shipped: every word) carries the trade as the rescue engine reads it:
+`verdicts` (shipped: At risk) carries the trade as the rescue engine reads it:
 
 ```
 put spread, short the higher strike   → PCS               entry = +credit

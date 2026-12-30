@@ -14,12 +14,8 @@ made of two spreads (the pairing is the service's,
 whole-book, keyed by symbol.
 
 **Rescue** (2026-12-01): an Options row the service gave a ``rescue_spec``
-(its Progress is one of ``[rescue] verdicts``, shipped as every word) has a
-Rescue button in the table's last column. **The button is a thermometer**
-(2026-12-30): it shows the LARGEST of the row's three ``chances``
-(``portfolio_svc/chances.py``: assignment, the stop reached first, the target
-reached first) with its name and colour, all three on hover, and reads plain
-"Rescue" on a row with none. The Review dialog draws the three as bars. It opens ONE dialog with the ranked rescue
+(its Progress is one of ``[rescue] verdicts``, shipped "At risk") has a Rescue
+button in the table's last column. It opens ONE dialog with the ranked rescue
 menu for that trade: the page sends the spec back as ``rescue_adhoc`` with
 ``slot = "portfolio"`` on ``cmd:options`` and reads the answer from
 ``options:rescue:portfolio``, a key of its own, so the Rescue page's Ad-hoc
@@ -28,7 +24,12 @@ Schwab; each card that is an order has its ThinkorSwim text behind a Copy
 button (``pages/options/tos_rescue.py``).
 
 **Review** (2026-12-02): EVERY Options row the service gave a
-``review_spec`` has a Review button in the same column. It opens ONE dialog:
+``review_spec`` has a Review button in the same column. **The button is a
+thermometer** (2026-12-30): it shows the LARGEST of the row's three ``chances``
+(``portfolio_svc/chances.py``: assignment, the stop reached first, the target
+reached first) with its name and colour, all three on hover, and reads plain
+"Review" on a row with none. It opens ONE dialog, the three chances as bars at
+its top:
 the page sends ``trade_review`` with the spec and a fresh ``request_id`` on
 ``cmd:options`` and paints ``options:trade_review`` only when its
 ``request_id`` is that click's. The app prices the moves (the rescue menu,
@@ -184,7 +185,7 @@ _SHARED_WIDTHS = {"price": 7, "trade_price": 7,
 COLUMN_WIDTHS = {
     "HOLDINGS": {"symbol": 8, "name": 24, "quantity": 6, **_SHARED_WIDTHS,
                  "pad": 25},
-    # The last column holds Exits, Review and the thermometer side by side:
+    # The last column holds Exits, the Review thermometer and Rescue side by side:
     # 17% is 214 px at the table's 1260 px floor, room for "72% Target" whole.
     "OPTION": {"name": 13, "strikes": 11, "expiry": 8, "contracts": 6,
                **_SHARED_WIDTHS, "verdict": 8, "rescue": 17},
@@ -447,7 +448,7 @@ _VERDICT_SLOT = rf'''
 # kit's ghost danger, only on a row it gave a ``rescue_spec`` (its Progress is
 # one of ``[rescue] verdicts`` and the rescue engine can read the trade). The
 # whole row goes back with the click; the page reads its spec.
-# Rescue is the thermometer: a bulb, then a tube filled to the largest chance
+# Review is the thermometer: a bulb, then a tube filled to the largest chance
 # with its figure and name written over it. The fill's colour is a FIXED class
 # per kind; ``q-linear-progress`` draws the level, so no style is bound here.
 # All are short and wide (2026-12-15, the operator): ``ROW_BUTTON`` drops the
@@ -463,15 +464,15 @@ _RESCUE_SLOT = rf'''
              @click.stop="() => $parent.$emit('{EXITS_EVENT}', props.row)">
         {kit.slot_tooltip('This trade has no working stop or take-profit at Schwab: copy them for ThinkorSwim')}
       </q-btn>
-      <q-btn v-if="props.row.review_spec" dense no-caps unelevated label="Review"
+      {kit.slot_meter_button(REVIEW_EVENT, gate="props.row.review_spec && props.row._chance_text",
+                             text="_chance_text", value="_chance_value", tone="_chance_class",
+                             tip="_chance_tip", says="Review this trade", classes=METER_BUTTON)}
+      <q-btn v-else-if="props.row.review_spec" dense no-caps unelevated label="Review"
              class="{kit.button_classes("secondary")} {ROW_BUTTON}"
              @click.stop="() => $parent.$emit('{REVIEW_EVENT}', props.row)">
         {kit.slot_tooltip('Ask Claude for ways to keep more of the gain or cut the loss')}
       </q-btn>
-      {kit.slot_meter_button(RESCUE_EVENT, gate="props.row.rescue_spec && props.row._chance_text",
-                             text="_chance_text", value="_chance_value", tone="_chance_class",
-                             tip="_chance_tip", says="Rescue choices", classes=METER_BUTTON)}
-      <q-btn v-else-if="props.row.rescue_spec" dense no-caps unelevated label="Rescue"
+      <q-btn v-if="props.row.rescue_spec" dense no-caps unelevated label="Rescue"
              class="{kit.button_classes("danger")} {ROW_BUTTON}"
              @click.stop="() => $parent.$emit('{RESCUE_EVENT}', props.row)">
         {kit.slot_tooltip('See the rescue choices for this trade')}
@@ -516,7 +517,7 @@ def chance_lines(row):
 def chance_stamps(row) -> dict:
     """What the thermometer's slot reads: the largest chance as text, as a 0 to
     1 level and as a colour class, and all three as hover text. Empty on a row
-    with no reading, which then draws the plain Rescue button. PURE."""
+    with no reading, which then draws the plain Review button. PURE."""
     lines, top = chance_lines(row), (row or {}).get("chance_top")
     if not lines or top not in CHANCES or row["chances"].get(top) is None:
         return {}
@@ -525,7 +526,7 @@ def chance_stamps(row) -> dict:
            for name, pct, _cls in lines]
     return {"_chance_text": f"{value}% {CHANCES[top][0]}", "_chance_value": value / 100,
             "_chance_class": CHANCES[top][2],
-            "_chance_tip": "\n".join(tip + ["Click for the rescue choices."])}
+            "_chance_tip": "\n".join(tip + ["Click to review this trade."])}
 
 
 def stamp_rows(rows):

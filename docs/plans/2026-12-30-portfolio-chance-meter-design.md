@@ -1,11 +1,13 @@
-# The Rescue button as a chance thermometer: design and plan
+# The Review button as a chance thermometer: design and plan
 
 2026-12-30. Status: approved by the operator 2026-12-30 (Assign is blue; the
-Review dialog shows all three chances above what it showed before).
+Review dialog shows all three chances above what it showed before). Corrected the
+same day: the thermometer is the REVIEW button, and Rescue keeps its original
+role (a red button on an At risk trade).
 
 ## Intent
 
-On the Portfolio page's Holdings tab, each option trade's Rescue button is a
+On the Portfolio page's Holdings tab, each option trade's Review button is a
 0 to 100 thermometer showing the LARGEST of three chances, so a glance says
 where the trade is heading:
 
@@ -14,8 +16,8 @@ where the trade is heading:
 2. **Stop** (red): the stop is reached before the target, by expiration.
 3. **Target** (green): the target is reached before the stop, by expiration.
 
-Hover gives all three; a click still opens the rescue menu; Review shows all
-three as bars. A trade with no usable price reads plain "Rescue", never 0%.
+Hover gives all three; a click opens the review, which shows all
+three as bars. A trade with no usable price reads plain "Review", never 0%.
 
 Non-goals: advice, a push, a trade decision, or a claim of a measured edge.
 
@@ -47,8 +49,7 @@ Non-goals: advice, a push, a trade decision, or a claim of a measured edge.
 ## Plan
 
 1. `chances.py` + tests against the closed-form one-touch and N(d2).
-2. `[chances]` in `config/portfolio.toml`, loader, catalogue; `[rescue]
-   verdicts` ships every word plus "No price", so every readable trade has it.
+2. `[chances]` in `config/portfolio.toml`, loader, catalogue.
 3. `progress.attach` puts `chances` + `chance_top` on the row.
 4. The page: the thermometer in `_RESCUE_SLOT`, the three bars in Review.
 5. Browser check, manuals, routes, changelog.

@@ -1,4 +1,4 @@
-"""The three chances behind the Rescue thermometer."""
+"""The three chances behind the Review thermometer."""
 import datetime as dt
 import math
 

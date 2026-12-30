@@ -4,7 +4,14 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-30 (**The Portfolio page's Rescue button is a chance thermometer.**)
+**Last updated:** 2026-12-30 (**The chance thermometer moved from Rescue to Review.**)
+
+- **Why.** The owner meant the Review button to be the thermometer.
+- **What.** Review is the thermometer on every option trade, and a click opens the review.
+  Rescue is again a plain red button on an *At risk* trade only; `[rescue] verdicts` ships
+  that one word again.
+
+**Prior —** 2026-12-30 (**The Portfolio page's Rescue button is a chance thermometer.**)
 
 - **Why.** The owner asked for the button to show, 0 to 100, the largest of three chances:
   assignment, the stop being reached, the target being reached.

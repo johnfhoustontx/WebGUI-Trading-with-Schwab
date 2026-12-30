@@ -546,8 +546,7 @@ def test_the_rescue_button_is_the_options_tables_last_column():
 
 def test_the_button_shows_only_on_a_row_the_service_gave_a_spec():
     tpl = portfolio._RESCUE_SLOT
-    assert 'v-if="props.row.rescue_spec && props.row._chance_text"' in tpl
-    assert 'v-else-if="props.row.rescue_spec"' in tpl
+    assert '<q-btn v-if="props.row.rescue_spec"' in tpl
     assert 'label="Rescue"' in tpl and "style" not in tpl
     assert "$parent.$emit('rescue', props.row)" in tpl
     # Rescue is the faded red (the kit's ghost danger), Review the plain one
@@ -560,8 +559,8 @@ def test_the_button_shows_only_on_a_row_the_service_gave_a_spec():
 _CHANCES = {"chances": {"assign": 41, "stop": 35, "target": 72}, "chance_top": "target"}
 
 
-def test_the_rescue_button_is_a_thermometer_of_the_largest_chance():
-    (row,) = portfolio.stamp_rows([dict(_CHANCES, rescue_spec=_SPEC)])
+def test_the_review_button_is_a_thermometer_of_the_largest_chance():
+    (row,) = portfolio.stamp_rows([dict(_CHANCES, review_spec=_SPEC)])
     assert row["_chance_text"] == "72% Target" and row["_chance_value"] == 0.72
     assert portfolio.TXT_UP in row["_chance_class"]
     assert row["_chance_tip"].splitlines()[:3] == [
@@ -569,7 +568,8 @@ def test_the_rescue_button_is_a_thermometer_of_the_largest_chance():
         "Chance the target is reached first: 72%"]
     tpl = portfolio._RESCUE_SLOT
     meter = tpl[tpl.index("props.row._chance_text"):].split("</q-btn>")[0]
-    assert "<q-linear-progress" in meter and "$emit('rescue', props.row)" in meter
+    assert "<q-linear-progress" in meter and "$emit('review', props.row)" in meter
+    assert 'v-if="props.row.review_spec && props.row._chance_text"' in tpl
 
 
 def test_each_chance_has_its_own_colour_and_assignment_is_blue():
@@ -579,10 +579,10 @@ def test_each_chance_has_its_own_colour_and_assignment_is_blue():
     assert portfolio.TXT_UP in portfolio.CHANCES["target"][2]
 
 
-def test_a_row_with_no_chances_keeps_the_plain_rescue_button():
+def test_a_row_with_no_chances_keeps_the_plain_review_button():
     for row in ({}, {"chances": None}, {"chances": {}, "chance_top": None}):
         assert portfolio.chance_stamps(row) == {}
-    assert 'v-else-if="props.row.rescue_spec"' in portfolio._RESCUE_SLOT
+    assert 'v-else-if="props.row.review_spec"' in portfolio._RESCUE_SLOT
 
 
 def test_no_assignment_chance_says_it_does_not_apply():
@@ -752,7 +752,7 @@ _REVIEW_SPEC = dict(_SPEC, title="NVDA Put Credit Spread 170.00 / 165.00 · 2026
 
 def test_review_is_in_the_last_column_on_every_row_with_a_spec():
     tpl = portfolio._RESCUE_SLOT
-    assert 'v-if="props.row.review_spec"' in tpl and 'label="Review"' in tpl
+    assert 'v-else-if="props.row.review_spec"' in tpl and 'label="Review"' in tpl
     assert "$parent.$emit('review', props.row)" in tpl
     # side by side, Review first and Rescue at the far right of the cell
     assert tpl.index('label="Review"') < tpl.index('label="Rescue"')
@@ -762,7 +762,7 @@ def test_review_is_in_the_last_column_on_every_row_with_a_spec():
 
 
 def test_the_last_column_is_wide_enough_for_three_buttons():
-    # Exits, Review and the thermometer side by side: 17% of 1260 px is 214 px
+    # Exits, the Review thermometer and Rescue side by side: 17% of 1260 px is 214 px
     assert portfolio.COLUMN_WIDTHS["OPTION"]["rescue"] >= 17
     assert "min-w-[1260px]" in portfolio.ACCOUNT_TABLE_CLASS
     assert "min-w-[92px]" in portfolio.METER_BUTTON

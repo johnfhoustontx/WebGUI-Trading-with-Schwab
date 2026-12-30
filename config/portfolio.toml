@@ -109,13 +109,10 @@ notify_hold_sec = 60           # the new verdict must hold this long before the 
 # Nothing is sent to Schwab. A trade the rescue engine cannot read (no
 # expiration, no strike, no opening price) gets no button.
 enabled = true
-# The Progress words that get the button. Every word is listed because the
-# button is also the chance thermometer ([chances]); shorten the list to show it
-# on fewer trades.
-verdicts = ["Target reached", "Near target", "On track", "Little change", "Behind", "At risk", "Past its stop", "No price"]
+verdicts = ["At risk"]         # the Progress words that get the button; any of the seven listed under [progress]
 
 [chances]
-# The thermometer on the Rescue button: the LARGEST of three chances, each 0 to
+# The thermometer on the Review button: the LARGEST of three chances, each 0 to
 # 100 percent (services/portfolio_svc/chances.py). Hover shows all three, and
 # so does the Review dialog.
 #   Assign  a short option finishes in the money at expiration (not for index
@@ -124,7 +121,7 @@ verdicts = ["Target reached", "Near target", "On track", "Little change", "Behin
 #   Target  the target is reached before the stop, by expiration
 # Estimates from the volatility the trade's own option prices imply; the stop
 # and target are the Progress column's. Nothing is asked of Schwab. With no
-# usable price the button reads "Rescue".
+# usable price the button reads "Review".
 enabled = true
 refresh_sec = 30               # each trade's chances are worked out again after this long (5 to 3600); at once when its stop or target moves
 

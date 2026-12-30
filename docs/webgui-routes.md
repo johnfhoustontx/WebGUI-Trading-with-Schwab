@@ -2028,15 +2028,8 @@ then Shares / Options / Other tables inside it. The rows are the service's
 - **Rescue button (2026-12-01).** The Options table's last column, `rescue`.
   `progress.rescue_cells` puts `rescue_spec` (the ad-hoc rescue spec, from
   `portfolio_svc/rescue_spec.py`) and `rescue_title` on a row whose verdict is
-  in `config/portfolio.toml [rescue] verdicts` (every word as shipped); the slot
-  draws the button only where `rescue_spec` is set. **It is a thermometer
-  (2026-12-30):** `progress.chance_cells` puts `chances` (`assign` / `stop` /
-  `target`, whole percent, `assign` None where it does not apply) and
-  `chance_top` on the row; `chance_stamps` turns them into the text, level,
-  colour class and hover text the slot reads. A row with none draws the plain
-  Rescue button. `_paint_chances` draws the three as bars in the Review dialog
-  at the click, from the clicked row
-  ([design](plans/2026-12-30-portfolio-chance-meter-design.md)). A click emits the row; the page enqueues
+  in `config/portfolio.toml [rescue] verdicts` (shipped: At risk); the slot draws the button only
+  where `rescue_spec` is set. A click emits the row; the page enqueues
   `rescue_adhoc` with `slot = "portfolio"` on `cmd:options` and a 1 s poll
   paints `options:rescue:portfolio` into ONE `kit.info_dialog` built at page
   level. The poll paints only after the key's version has moved past the one
@@ -2055,7 +2048,14 @@ then Shares / Options / Other tables inside it. The rows are the service's
   (`rescue.raises_risk`, `card["raises_risk"]`). `tos_rescue._split` counts
   what each contract still holds, so a roll one width over (selling the held
   long's strike twice) is one close and one open.
-- **Review button (2026-12-02).** In the same last column, beside Rescue (one flex row, `justify-between`: Review on the left, the Rescue thermometer at the far right):
+- **Review button (2026-12-02).** In the same last column, beside Rescue (one flex row, `justify-between`: Review on the left, Rescue at the far right in the kit's `danger` ghost style).
+  **Review is a thermometer (2026-12-30):** `progress.chance_cells` puts
+  `chances` (`assign` / `stop` / `target`, whole percent, `assign` None where it
+  does not apply) and `chance_top` on the row; `chance_stamps` turns them into
+  the text, level, colour class and hover text the slot reads. A row with none
+  draws the plain Review button. `_paint_chances` draws the three as bars in
+  the dialog at the click, from the clicked row
+  ([design](plans/2026-12-30-portfolio-chance-meter-design.md)).
   `progress.review_cells` puts `review_spec` on every option row the rescue
   engine can read (`[review] enabled`). A click emits the row; the page sends
   `trade_review` with `uuid4().hex` as `request_id` on `cmd:options`, and a 1 s

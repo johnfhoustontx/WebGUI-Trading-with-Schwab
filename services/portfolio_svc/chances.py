@@ -1,4 +1,4 @@
-"""The three chances behind the Rescue thermometer on a Holdings option row.
+"""The three chances behind the Review thermometer on a Holdings option row.
 
 For one open option trade, in whole percent:
 

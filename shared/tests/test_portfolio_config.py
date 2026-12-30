@@ -150,9 +150,7 @@ def test_progress_settings_are_read_and_a_bad_value_is_that_keys_default(monkeyp
 # ── [rescue] ─────────────────────────────────────────────────────────────────
 
 def test_the_shipped_rescue_settings():
-    # Every word: the button is also the chance thermometer.
-    assert pc.rescue() == {"enabled": True, "verdicts": list(pc.RESCUE_VERDICTS)}
-    assert "No price" in pc.RESCUE_VERDICTS and "No price" not in pc.NOTIFY_VERDICTS
+    assert pc.rescue() == {"enabled": True, "verdicts": ["At risk"]}
 
 
 def test_the_chance_settings_are_read_and_a_bad_value_is_that_keys_default(monkeypatch):

@@ -4981,7 +4981,7 @@ order  = Past its stop · At risk · Behind · Target reached · Near target ·
 <p>Sent slots are kept in <code>portfolio-analyzer/data/progress_digest.json</code>. Push
 category <code>portfolio_digest</code>.</p>
 <p><strong>The three chances</strong> (<code>services/portfolio_svc/chances.py</code>,
-<code>config/portfolio.toml [chances]</code>), shown on the Rescue button and in Review:</p>
+<code>config/portfolio.toml [chances]</code>), shown on the Review button and in its window:</p>
 <pre><code>σ_leg  = volatility implied by the leg's mark (none → the nearest solved leg's)
 σ      = σ_leg of the strike nearest the stock price;  r = 4.5%;  T = years left
 Assign = N(d2) for the lowest short call + N(−d2) for the highest short put, at most 100
@@ -4998,7 +4998,7 @@ stands. The stock price is the quote stream's, an index's
 Assign. Each trade is worked out again every <code>refresh_sec</code> (30 s).</p>
 <p><strong>The Rescue button</strong> (<code>services/portfolio_svc/rescue_spec.py</code>,
 <code>config/portfolio.toml [rescue]</code>). An option row whose progress is one of
-<code>verdicts</code> (shipped: every word) carries the trade as the rescue engine reads it:</p>
+<code>verdicts</code> (shipped: At risk) carries the trade as the rescue engine reads it:</p>
 <pre><code>put spread, short the higher strike   → PCS               entry = +credit
 call spread, short the lower strike   → CCS               entry = +credit
 call spread, long the lower strike    → VERT_CALL_DEBIT   entry = −debit

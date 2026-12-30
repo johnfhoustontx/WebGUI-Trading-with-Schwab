@@ -4726,8 +4726,8 @@ both a stop and a take-profit are working at Schwab, the button goes, and it
 comes back only if both are gone again. It is shown only where the app reads the
 account's orders (Settings → Configuration → Portfolio → stop notices set to
 <em>schwab</em>), and never for an account left out of that reading, such as the IRA.</p>
-<p><strong>The thermometer: where the trade is heading.</strong> At the far right of an option
-trade's row is a thermometer from 0 to 100. It shows the <strong>largest</strong> of three
+<p><strong>The thermometer: where the trade is heading.</strong> Every option
+trade's <strong>Review</strong> button is a thermometer from 0 to 100. It shows the <strong>largest</strong> of three
 chances, with its name:</p>
 <table>
 <thead>
@@ -4761,9 +4761,10 @@ which settle in cash. A trade already at its stop or target reads 100.</p>
 <p>⚠ These are estimates from the volatility in the trade's own option prices.
 They assume no price gaps and no early assignment, and they do not know about
 earnings or news. They are worked out again every 30 seconds. When there is no
-usable price the button reads <strong>Rescue</strong> instead. The switch is under
+usable price the button reads <strong>Review</strong> instead. The switch is under
 Settings → Configuration → <em>Portfolio</em> → <em>Chance thermometer</em>.</p>
-<p><strong>Rescue a trade.</strong> Click the thermometer and a window opens on
+<p><strong>Rescue an at-risk trade.</strong> A trade whose progress is <em>At risk</em> has a
+<strong>Rescue</strong> button at the far right of its row. Click it and a window opens on
 the Portfolio page, named after the trade, with the rescue choices for it,
 best first: close it, close part of it, roll it down or out, narrow it, and so
 on. They are the same choices the Rescue page's <em>Ad-hoc Trade</em> tab gives for
@@ -4922,7 +4923,8 @@ shown as one row is rescued as one trade. Which progress words show
 the button, and the on/off switch, are under Settings → Configuration →
 <em>Portfolio</em> → <em>Rescue button</em>.</p>
 <p><strong>Review: Claude's read of any trade.</strong> Every option trade on the Holdings tab
-has a <strong>Review</strong> button in the last column, whatever its progress. The window
+has the thermometer in the last column, whatever its progress (an <em>At risk</em>
+trade also has <strong>Rescue</strong>, in faded red, at the far right). Click it: the window
 shows the thermometer's three chances as bars straight away. Then it asks Claude which moves would keep more of
 the gain or cut the loss from here. It takes up to two minutes. If nothing
 has come back after four, the dialog says so: close it and press Review again,
