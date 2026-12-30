@@ -17,6 +17,11 @@ fills before the open as well as after the close). That rides the view as
 pre-market, after its close is post-market. An index or a future carries no
 such figure, and a stock that has not traded since the close carries none.
 
+⚠ In those hours Schwab's quote falls back to the regular close for some
+seconds and returns (measured 2026-12-30: TSLA 387, 384.24 with a change of 0,
+387.05, each with a fresh trade time). ``fell_back`` names it, and ``publish``
+keeps the symbol's last extended price through one.
+
 Design: docs/plans/2026-12-27-symbol-snapshot-design.md
 """
 from datetime import datetime
@@ -70,6 +75,33 @@ def extended(raw):
     return {"session": session, "pct": pct} if session else None
 
 
+def fell_back(raw) -> bool:
+    """True when a quote says its price IS the regular close, no change: a
+    fall-back or a trade at exactly the close, which cannot be told apart
+    (pure). It means nothing inside the regular session."""
+    q = raw.get("quote", raw) if isinstance(raw, dict) else {}
+    last = finite(q.get("lastPrice"))
+    return (last is not None and last == finite(q.get("closePrice"))
+            and finite(q.get("postMarketChange")) == 0)
+
+
+# symbol -> (the stretch it was read in, its last extended reading).
+_extended = {}
+
+
+def _keep_extended(quotes, raw, now) -> None:
+    """Put each fallen-back symbol's last extended reading back, when it is
+    from this same stretch of the day (changes ``quotes``)."""
+    stretch = (now.date(), mc.day_phase(now))
+    for symbol, quote in quotes.items():
+        if "ext" in quote:
+            _extended[symbol] = (stretch, quote)
+        elif fell_back(raw.get(symbol)):
+            kept = _extended.get(symbol)
+            if kept and kept[0] == stretch:
+                quotes[symbol] = kept[1]
+
+
 def _now():
     return datetime.now(mc.CT)
 
@@ -93,4 +125,8 @@ def build(raw, held, now=None) -> dict:
 
 
 def publish(bus, raw, held) -> None:
-    bus.cache_set(CACHE, build(raw, held, now=_now()), skip_unchanged=True)
+    now = _now()
+    view = build(raw, held, now=now)
+    if not mc.is_session_open(now):
+        _keep_extended(view["quotes"], raw, now)
+    bus.cache_set(CACHE, view, skip_unchanged=True)

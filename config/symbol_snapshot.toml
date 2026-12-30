@@ -62,6 +62,16 @@ pause_sec = 2                 # the wait between two symbols' calls
 # facts must carry. A symbol's own name and ticker are always read that way.
 plain_terms = ["S&P 500", "S&P 100", "Nasdaq-100", "Nasdaq 100", "Russell 2000", "Russell 1000", "Dow 30", "52-week", "10-K", "10-Q", "Q1", "Q2", "Q3", "Q4"]
 
+[line]
+# The price line on a tile: the last finished session, then the pre-market, the
+# session or the post-market of now. Schwab's bars are fetched once per symbol
+# after a start and after each close; the quote poll adds the newest price.
+bar_min = 15                  # minutes per point: 5, 10, 15 or 30
+premarket_from = "06:00"      # Central: where the pre-market part starts (Schwab's bars do)
+publish_sec = 60              # how often the lines are republished
+fetch_batch = 4               # symbols' bars fetched beside one quote poll
+retry_min = 10                # the wait before a failed symbol is asked again
+
 [logos]
 # The company logo on a tile and in a board's top bar, from Wikimedia Commons
 # (public domain files only). With no logo the ticker's letters are shown.
@@ -70,6 +80,22 @@ plain_terms = ["S&P 500", "S&P 100", "Nasdaq-100", "Nasdaq 100", "Russell 2000",
 enabled = true
 px = 96                       # the stored picture's longest side
 pause_sec = 10                # the wait after a lookup that went to Wikimedia
+# A file the owner supplied (services/trade_svc/logo_files/<TICKER>.png) comes
+# first. Then, for companies with no usable file there: "TICKER address", the
+# icon from the company's own pages (the owner's choice, 2026-12-30). ⚠ These are the
+# companies' own marks, not public domain: they name the company here and on
+# the website's Symbol page, and never go on a card the app posts. https only.
+sites = [
+  "IREN https://iren.com/favicon.ico",
+  "AAL https://www.aa.com/apple-touch-icon.png",
+  "CMG https://www.chipotle.com/etc.clientlibs/cmgaemacs/clientlibs/clientlib-base/resources/apple-touch-icon-180x180.png",
+  "CRDO https://credosemi.com/wp-content/uploads/cropped-credo-logo-no-tagline-rgb-1-180x180.png",
+  "AAOI https://ao-inc.com/apple-touch-icon.png",
+  "ASML https://www.asml.com/favicon.ico",
+  "AXTI https://www.axt.com/apple-icon.png",
+  "CEG https://www.constellationenergy.com/apple-touch-icon.png",
+  "APP https://github.com/AppLovin.png?size=200",
+]
 
 [earnings]
 # The earnings record under "EPS vs estimate" (how many of the last quarters

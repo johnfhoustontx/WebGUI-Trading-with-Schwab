@@ -25,6 +25,7 @@ def world(tmp_path, monkeypatch):
                       ("$SPX", "index")):
         store.put_profile(conn, sym, {"kind": kind}, "2026-12-28")
     monkeypatch.setattr(cfg, "load", lambda: {})
+    monkeypatch.setattr(sl, "FILES", tmp_path / "logo_files")
     asked = []
 
     def find(symbol):
@@ -97,3 +98,52 @@ def test_a_lookup_that_went_to_the_network_is_followed_by_a_pause(world, monkeyp
     slept = []
     sl.refresh(bus, conn, ["TSLA", "NVDA"], sleep=slept.append)
     assert slept == [7]
+
+
+# ── the owner's files and the companies' own icons ──────────────────────────
+
+def _size(bus, symbol):
+    raw = base64.b64decode(bus.cache_get(sl.key(symbol)).payload["png"])
+    with Image.open(io.BytesIO(raw)) as im:
+        return im.size
+
+
+def test_a_supplied_file_comes_before_every_lookup(world):
+    bus, conn, asked = world
+    sl.FILES.mkdir()
+    (sl.FILES / "NVDA.png").write_bytes(_png(60, 30))
+    assert sl.refresh(bus, conn, ["NVDA"]) == 1
+    assert asked == [] and _size(bus, "NVDA") == (60, 30)
+
+
+def test_the_shipped_files_are_pictures():
+    folder = sl.pathlib.Path(sl.__file__).with_name("logo_files")
+    names = sorted(p.stem for p in folder.glob("*.png"))
+    assert names == ["COHR", "NVDA"]
+    for name in names:
+        assert sl.shrink((folder / f"{name}.png").read_bytes(), 96), name
+
+
+def test_a_company_with_a_site_gets_its_own_icon_and_no_lookup(world, monkeypatch):
+    bus, conn, asked = world
+    monkeypatch.setattr(cfg, "load", lambda: {
+        "logos": {"sites": ["NVDA https://example.test/i.png"]}})
+    got = []
+    monkeypatch.setattr(sl, "_get", lambda url: got.append(url) or _png(180, 180))
+    slept = []
+    sl.refresh(bus, conn, ["NVDA"], sleep=slept.append)
+    assert got == ["https://example.test/i.png"] and asked == [] and slept == []
+    assert _size(bus, "NVDA") == (96, 96)
+
+
+def test_an_icon_that_cannot_be_fetched_keeps_the_one_on_the_bus(world, monkeypatch):
+    bus, conn, _ = world
+    monkeypatch.setattr(cfg, "load", lambda: {
+        "logos": {"sites": ["NVDA https://example.test/i.png"]}})
+    monkeypatch.setattr(sl, "_get", lambda url: _png(50, 50))
+    sl.refresh(bus, conn, ["NVDA"])
+
+    def down(url):
+        raise sl.requests.ConnectionError("down")
+    monkeypatch.setattr(sl, "_get", down)
+    assert sl.refresh(bus, conn, ["NVDA"]) == 1 and _size(bus, "NVDA") == (50, 50)

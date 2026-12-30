@@ -5903,6 +5903,7 @@ refresh and the board routes still cover every held symbol.
 | What | Source | Cadence | Where |
 |---|---|---|---|
 | Tile and board price, day change | `cache:market:held_quotes`: the held symbols ride the Macro Board's ONE quote request | the Macro Board's quote poll | `services/market_svc/held_quotes.py` |
+| Tile price line | `cache:market:held_lines`: Schwab's **15-minute** bars (`[line] bar_min`), extended hours included, once per symbol after a start and after each close; every newer price comes from the quote request above, placed at the time it traded | republished every **60 s** (`[line] publish_sec`) | `services/market_svc/held_lines.py`, drawn by `webgui/pages/tile_line.py` |
 | Profile: name, sector, industry, market cap, P/E, EPS, beta, 52-week range, short interest | Schwab fundamentals and the listed-stocks file, stored in `services/trade_svc/data/symbol_profile.db` | once per trading day at **06:50 CT** (`[refresh] at`) | `services/trade_svc/symbol_profile.py` |
 | Financials: revenue, net income, free cash flow, cash, debt by year; last EPS against its estimate | SEC EDGAR company facts, same store | when the stored copy is **7 days** old (`[refresh] financials_after_days`) | `services/trade_svc/edgar_financials.py` |
 | Performance over 21 / 63 / 126 / 252 sessions | daily closes, same store | once a day (`[performance] periods_days`) | `symbol_profile.py` |
@@ -5974,6 +5975,11 @@ start and once a day `trade_svc` shrinks each found logo to **96 px**
 `cache:trade:symbol_logos` listing the symbols that have one. The page serves
 it at `/symbol/logo?symbol=` (`/ticker/logo` on the website); a symbol off the
 list is a 404 and shows its ticker's letters.
+
+A file in `services/trade_svc/logo_files/` comes before that lookup, and a company
+with no public domain logo has its own icon named in `[logos] sites`, fetched daily
+(the last one is kept when the site cannot be reached). These name the company on
+the Symbol page only; a card the app posts never carries one.
 
 The daily refresh publishes `cache:trade:symbol_profile:<SYMBOL>` per symbol and
 `cache:trade:symbol_tiles` for the grid. `symbol_profile.db` is kept and is in

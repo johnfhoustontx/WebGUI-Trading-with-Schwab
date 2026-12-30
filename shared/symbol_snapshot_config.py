@@ -7,6 +7,7 @@ it, and ``shared/tests/test_symbol_snapshot_config.py`` pins that set. Design:
 docs/plans/2026-12-27-symbol-snapshot-design.md
 """
 import datetime as dt
+import re
 
 from repo_paths import SYMBOL_SNAPSHOT_TOML
 from shared.config_toml import toml_loader
@@ -27,7 +28,22 @@ DEFAULTS = {
              "plain_terms": ["S&P 500", "S&P 100", "Nasdaq-100", "Nasdaq 100",
                              "Russell 2000", "Russell 1000", "Dow 30",
                              "52-week", "10-K", "10-Q", "Q1", "Q2", "Q3", "Q4"]},
-    "logos": {"enabled": True, "px": 96, "pause_sec": 10},
+    "line": {"bar_min": 15, "premarket_from": "06:00", "publish_sec": 60,
+             "fetch_batch": 4, "retry_min": 10},
+    "logos": {"enabled": True, "px": 96, "pause_sec": 10,
+              "sites": [
+                       "IREN https://iren.com/favicon.ico",
+                       "AAL https://www.aa.com/apple-touch-icon.png",
+                       "CMG "
+                       "https://www.chipotle.com/etc.clientlibs/cmgaemacs/clientlibs/clientlib-base/resources/apple-touch-icon-180x180.png",
+                       "CRDO "
+                       "https://credosemi.com/wp-content/uploads/cropped-credo-logo-no-tagline-rgb-1-180x180.png",
+                       "AAOI https://ao-inc.com/apple-touch-icon.png",
+                       "ASML https://www.asml.com/favicon.ico",
+                       "AXTI https://www.axt.com/apple-icon.png",
+                       "CEG https://www.constellationenergy.com/apple-touch-icon.png",
+                       "APP https://github.com/AppLovin.png?size=200",
+              ]},
     "earnings": {"refresh_per_day": 4, "pause_sec": 15, "record_quarters": 4},
 }
 
@@ -48,6 +64,10 @@ _INT_RANGES = {
     ("case", "post_hours"): (1, 720),
     ("case", "timeout_sec"): (30, 900),
     ("case", "pause_sec"): (0, 600),
+    ("line", "bar_min"): (5, 30),
+    ("line", "publish_sec"): (15, 3600),
+    ("line", "fetch_batch"): (0, 20),
+    ("line", "retry_min"): (1, 1440),
     ("logos", "px"): (32, 512),
     ("logos", "pause_sec"): (0, 120),
     ("earnings", "refresh_per_day"): (0, 20),
@@ -128,6 +148,20 @@ def _periods(value, default):
     return list(value)
 
 
+# The bar lengths Schwab serves that fit a session's half hours.
+BAR_MINUTES = (5, 10, 15, 30)
+_SITE = re.compile(r"([A-Z][A-Z.]{0,7}) (https://[^\s\"<>]+)")
+
+
+def _sites(value, default) -> dict:
+    """``{ticker: address}`` from ``"TICKER https://..."`` entries. One entry
+    that is not that is left out; a value that is no list is the default."""
+    if not isinstance(value, list):
+        value = default
+    found = (_SITE.fullmatch(v.strip()) for v in value if isinstance(v, str))
+    return {m.group(1): m.group(2) for m in found if m}
+
+
 def config() -> dict:
     """The whole file, validated: every value is of its default's type and
     inside its range, or it is the default. A fresh mapping on every call."""
@@ -137,6 +171,13 @@ def config() -> dict:
         out[section][key] = _int(raw, section, key)
     for section in ("refresh", "case", "logos"):
         out[section]["enabled"] = _bool(raw, section, "enabled")
+    if out["line"]["bar_min"] not in BAR_MINUTES:
+        out["line"]["bar_min"] = DEFAULTS["line"]["bar_min"]
+    out["line"]["premarket_from"] = _hhmm(
+        _table(raw, "line").get("premarket_from"),
+        DEFAULTS["line"]["premarket_from"])
+    out["logos"]["sites"] = _sites(_table(raw, "logos").get("sites"),
+                                   DEFAULTS["logos"]["sites"])
     case = _table(raw, "case")
     out["case"]["at"] = _hhmm(case.get("at"), DEFAULTS["case"]["at"])
     out["case"]["model"] = _word(case.get("model"), DEFAULTS["case"]["model"])

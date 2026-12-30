@@ -5,7 +5,7 @@ import pytest
 import inspect
 
 from pages import snapshot_tiles as tiles
-from pages import symbol
+from pages import symbol, tile_line
 
 MATRIX = {"rows": [{"symbol": "TSLA", "spot": 393.0, "day_pct": 1.0},
                    {"symbol": "$SPX", "spot": 6000.0, "day_pct": -0.4},
@@ -33,16 +33,16 @@ def test_one_tile_per_held_symbol_in_the_matrix_order():
 def test_a_tile_carries_its_name_price_and_change():
     tsla = _rows()[0]
     assert tsla == {"symbol": "TSLA", "display": "TSLA", "name": "Tesla, Inc.",
-                    "sector": "Consumer Discretionary", "price": "$393.52",
-                    "change_pct": "+1.07%", "tone": "pos", "ext": "",
-                    "ext_tone": "flat", "verdict": "", "logo": False}
+                    "price": "$393.52", "change": "+4.18",
+                    "change_pct": "+1.07%", "tone": "pos", "logo": False,
+                    "line": tile_line.Lines(None).of("TSLA")}
 
 
 def test_an_index_shows_without_its_dollar_and_falls_in_red():
     spx = _rows()[1]
     assert spx["symbol"] == "$SPX" and spx["display"] == "SPX"
     assert spx["price"] == "$5,990.00" and spx["change_pct"] == "-0.40%"
-    assert spx["tone"] == "neg" and spx["sector"] == "Index"
+    assert spx["tone"] == "neg" and spx["change"] == "-24.00"
 
 
 def test_a_tile_with_no_quote_still_appears():
@@ -60,18 +60,13 @@ def test_the_matrix_price_stands_in_when_the_quote_view_is_cold():
 def test_a_symbol_with_no_stored_profile_is_still_a_tile():
     rows = _rows(tiles_view=None)
     assert [r["symbol"] for r in rows] == ["TSLA", "$SPX", "NVDA"]
-    assert rows[0]["name"] == "" and rows[0]["sector"] == ""
+    assert rows[0]["name"] == ""
 
 
 def test_nothing_held_is_no_tiles_and_bad_views_never_raise():
     assert _rows(matrix=None) == []
     assert tiles.rows("x", ["y"], {"rows": "z"}, None) == []
     assert _rows(quotes={"quotes": {"TSLA": {"last": float("nan")}}})[0]["price"] == "$393.00"
-
-
-def test_a_fund_is_labelled_a_fund():
-    view = {"symbols": [{"symbol": "TSLA", "name": "X", "kind": "fund"}]}
-    assert _rows(tiles_view=view)[0]["sector"] == "Fund"
 
 
 # ── the page ────────────────────────────────────────────────────────────────
@@ -165,13 +160,14 @@ def test_a_price_tick_updates_the_tiles_in_place():
     grid.paint(rows)
     before = dict(grid.cards)
     moved = [dict(r) for r in rows]
-    moved[0].update(price="$400.00", change_pct="-1.00%", tone="neg")
+    moved[0].update(price="$400.00", change="-4.04", change_pct="-1.00%", tone="neg")
     grid.paint(moved)
     assert grid.cards == before and list(grid.cards) == ["TSLA", "$SPX", "NVDA"]
-    assert grid.price["TSLA"].text == "$400.00"
-    assert grid.change["TSLA"].text == "-1.00%"
-    assert symbol.TXT_NEG in grid.change["TSLA"].classes
-    assert symbol.TXT_POS not in grid.change["TSLA"].classes
+    part = grid.parts["TSLA"]
+    assert [part[k].text for k in ("price", "arrow", "change", "change_pct")] == [
+        "$400.00", "▼", "-4.04", "-1.00%"]
+    assert symbol.TXT_NEG in part["move"].classes
+    assert symbol.TXT_POS not in part["move"].classes
     grid.paint(moved[:2])                       # the held set changed: rebuild
     assert list(grid.cards) == ["TSLA", "$SPX"] and grid.cards["TSLA"] is not before["TSLA"]
 
@@ -221,19 +217,10 @@ def test_the_page_asks_for_the_configured_kinds(monkeypatch):
         args=a, kwargs=k) or [])
     symbol._read_tiles()
     assert seen["args"][3] == ["$VIX"] and seen["args"][4] == ["stock"]
-    assert seen["kwargs"] == {"logos": {"view": "trade:symbol_logos"}}
+    assert seen["kwargs"] == {"logos": {"view": "trade:symbol_logos"}, "lines": None}
 
 
-# ── the verdict and the logo ────────────────────────────────────────────────
-
-def test_a_tile_carries_its_verdict_and_whether_it_has_a_logo():
-    view = {"symbols": [dict(r, verdict=v) for r, v in zip(
-        TILES["symbols"], ("bear", "bull", "mixed"))]}
-    got = {r["symbol"]: (r["verdict"], r["logo"]) for r in tiles.rows(
-        view, QUOTES, MATRIX, ["$VIX"], logos={"symbols": ["TSLA"]})}
-    assert got == {"TSLA": ("bull", True), "$SPX": ("", False),
-                   "NVDA": ("bear", False)}
-
+# ── the logo ────────────────────────────────────────────────
 
 def test_a_logo_list_that_is_not_a_list_marks_no_tile():
     for bad in (None, {}, {"symbols": "TSLA"}, ["TSLA"]):
@@ -241,14 +228,25 @@ def test_a_logo_list_that_is_not_a_list_marks_no_tile():
             TILES, QUOTES, MATRIX, ["$VIX"], logos=bad))
 
 
-def test_a_new_verdict_or_logo_redraws_the_tile_and_a_price_does_not():
-    row = {"symbol": "TSLA", "display": "TSLA", "name": "Tesla", "sector": "x",
-           "price": "$1.00", "change_pct": "", "tone": "flat", "ext": "",
-           "ext_tone": "flat", "verdict": "", "logo": False}
+def test_a_new_logo_redraws_the_grid_and_a_price_or_a_line_does_not():
+    row = _rows()[0]
     fixed = symbol._Tiles._split([row])[0]
-    assert symbol._Tiles._split([dict(row, price="$2.00")])[0] == fixed
-    assert symbol._Tiles._split([dict(row, verdict="bull")])[0] != fixed
+    for moving in ({"price": "$2.00"}, {"change": "+9.00"}, {"line": {"svg": "x"}}):
+        assert symbol._Tiles._split([dict(row, **moving)])[0] == fixed
+        assert symbol._Tiles._split([dict(row, **moving)])[1] != \
+            symbol._Tiles._split([row])[1]
     assert symbol._Tiles._split([dict(row, logo=True)])[0] != fixed
+
+
+def test_a_symbol_with_no_logo_shows_its_first_letters():
+    from nicegui import ui
+    with ui.column():
+        grid = symbol._Tiles()
+    before = set(ui.context.client.elements)
+    grid.paint([_rows()[0]])
+    texts = [getattr(e, "text", None) for k, e in ui.context.client.elements.items()
+             if k not in before]
+    assert "TS" in texts
 
 
 def test_the_logo_address_is_this_process_own_and_encodes_the_symbol(monkeypatch):
@@ -258,32 +256,13 @@ def test_the_logo_address_is_this_process_own_and_encodes_the_symbol(monkeypatch
     assert symbol.logo_src("TSLA") == "/symbol/logo?symbol=TSLA"
 
 
-# ── the pre-market and post-market move ─────────────────────────────────────
+# ── the pre-market and post-market move (the board's wording) ───────────────
 
-def _ext_rows(ext):
-    quotes = {"quotes": {"TSLA": {"last": 387.44, "change": -6.08,
-                                  "change_pct": -1.54, **ext}}}
-    return tiles.rows(TILES, quotes, MATRIX, [])[0]
-
-
-def test_a_tile_names_the_extended_session_and_its_move():
-    row = _ext_rows({"ext": {"session": "pre", "pct": -1.545}})
-    assert row["ext"] in ("Pre-market -1.54%", "Pre-market -1.55%")
-    assert row["ext_tone"] == "neg"
-    row = _ext_rows({"ext": {"session": "post", "pct": 0.31}})
-    assert (row["ext"], row["ext_tone"]) == ("Post-market +0.31%", "pos")
-
-
-def test_a_tile_with_no_extended_move_shows_none():
+def test_the_extended_move_names_its_session():
+    assert tiles.ext_move({"ext": {"session": "pre", "pct": -1.2}}) == (
+        "Pre-market -1.20%", "neg")
+    assert tiles.ext_move({"ext": {"session": "post", "pct": 0.31}}) == (
+        "Post-market +0.31%", "pos")
     for ext in ({}, {"ext": None}, {"ext": {"session": "night", "pct": 1.0}},
                 {"ext": {"session": "pre", "pct": None}}, {"ext": "pre"}):
-        row = _ext_rows(ext)
-        assert (row["ext"], row["ext_tone"]) == ("", "flat"), ext
-
-
-def test_an_extended_move_is_part_of_what_a_tick_may_change():
-    rows = tiles.rows(TILES, QUOTES, MATRIX, [])
-    moved = [dict(r) for r in rows]
-    moved[0].update(ext="Pre-market +0.40%", ext_tone="pos")
-    assert symbol._Tiles._split(rows)[0] == symbol._Tiles._split(moved)[0]
-    assert symbol._Tiles._split(rows)[1] != symbol._Tiles._split(moved)[1]
+        assert tiles.ext_move(ext) == ("", "flat"), ext

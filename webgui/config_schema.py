@@ -5440,6 +5440,21 @@ _SYMBOL_SNAPSHOT = ConfigFile(
                   "Read as names in a line, not as figures the facts must "
                   "carry (S&P 500, 10-K).", kind="phrases"),
         )),
+        Section("Price line", "The line on a tile: the last finished session, "
+                "then the pre-market, session or post-market of now.", (
+            Field("line.bar_min", "Minutes per point", "5, 10, 15 or 30.",
+                  kind="int", unit="min", min=5, max=30, step=5),
+            Field("line.premarket_from", "Pre-market drawn from",
+                  "Central time. Schwab's pre-market bars begin at 06:00.",
+                  kind="time"),
+            Field("line.publish_sec", "Republished every", "", kind="int",
+                  unit="s", min=15, max=3600, step=15),
+            Field("line.fetch_batch", "Symbols fetched at a time",
+                  "Bars are fetched once per symbol after a start and after "
+                  "each close.", kind="int", min=0, max=20, step=1),
+            Field("line.retry_min", "Retry a failed symbol after", "",
+                  kind="int", unit="min", min=1, max=1440, step=1),
+        )),
         Section("Logos", "The company logo on a tile and a board, from "
                 "Wikimedia Commons. With none, the ticker's letters.", (
             Field("logos.enabled", "Logos", "", kind="bool"),
@@ -5448,6 +5463,9 @@ _SYMBOL_SNAPSHOT = ConfigFile(
             Field("logos.pause_sec", "Wait after a lookup",
                   "Wikimedia refuses lookups that follow each other closely.",
                   kind="int", unit="s", min=0, max=120, step=1),
+            Field("logos.sites", "Companies' own icons",
+                  "For a company with no public domain logo: its ticker, a "
+                  "space, and the https address of its icon.", kind="phrases"),
         )),
     ),
 )

@@ -380,7 +380,8 @@ Pinned beside the Desk in the caption-less leading rail block. Design + plan:
 - a string `clean_symbol` refuses, or a clean ticker outside a known held set →
   a Not covered notice over the grid. It never reaches an address.
 
-The grid is `symbol._Tiles`: a moved price sets two labels in place, and the
+The grid is `symbol._Tiles`: a moved price sets a few labels in place (a moved line,
+  `market:held_lines` through `pages/tile_line.py`, its one drawing), and the
 grid is rebuilt only when the set of tiles changes.
 
 **The board is a document of its own**, not NiceGUI elements:
@@ -442,9 +443,9 @@ routes on each origin.
   for the tile and the board's header, from the quote's `ext`. In the header it sits under
   the day change, never beside it. It is part of
   what a tick may change, so it never rebuilds a tile.
-- A tile's logo and verdict are part of what `_Tiles` rebuilds on, so a new
-  one redraws the tile and a moved price still does not. A tile asks for a
-  logo only when `trade:symbol_logos` lists its symbol.
+- A tile's logo is part of what `_Tiles` rebuilds on; its price, change and line are
+  not. The page asks for a logo only when `trade:symbol_logos` lists its symbol, and
+  shows the first two letters otherwise.
 
 ## Trade detail panel — Expected Move on captured signals (2026-08-25)
 

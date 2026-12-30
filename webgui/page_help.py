@@ -230,14 +230,13 @@ not "the market is flat".
 A **tile for every stock the app holds**, and behind each tile **one board
 about that one name**: the company's figures beside the live options read.
 
-- **The tiles** — each shows the company's logo (the ticker alone when there is
-  none), the ticker, the company, the last price and today's change, and they
-  update on their own every few seconds. Outside the regular session a stock's
-  tile also shows **Pre-market** or **Post-market** and how far its last trade
-  is from the regular close; a stock that has not traded since the close, an
-  index and a future show none. A green **✓ Bull** or a red **✓ Bear**
-  in the corner is last night's verdict; a tile with neither had a mixed read
-  or has no case yet. **Click a tile** to
+- **The tiles** — each shows the company's logo (its first two letters when there
+  is none), the ticker, the company, the last price and today's change in dollars
+  and percent, and they update on their own every few seconds. **The line**: grey
+  is the last full session, the dotted rule is where it closed, and the coloured
+  part on the panel is what has happened since: the pre-market, today's session or
+  the post-market, green above that close and red below it. After the close the
+  panel's caption is the **post-market** move. **Click a tile** to
   open its board. The page covers only the symbols the app already follows: it
   never looks a new ticker up, so opening it costs no call to Schwab.
 - **The board's top line** — the company, its sector and industry, the price and

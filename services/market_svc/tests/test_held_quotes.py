@@ -160,3 +160,34 @@ def test_publish_reads_the_clock(monkeypatch):
     monkeypatch.setattr(held_quotes, "_now", lambda: _at("2026-12-28 10:00"))
     held_quotes.publish(bus, {"TSLA": _ext("2026-12-28 07:24")}, ["TSLA"])
     assert "ext" not in bus.cache_get(held_quotes.CACHE).payload["quotes"]["TSLA"]
+
+
+def test_a_price_that_falls_back_to_the_close_before_the_open_is_held(monkeypatch):
+    """Schwab, 2026-12-30: TSLA 387.0, then 384.24 unchanged, then 387.05."""
+    import datetime as dt
+
+    from services.market_svc import held_quotes as hq
+    from shared import market_calendar as mc
+    from shared.bus import Bus
+    clock = {"now": dt.datetime(2026, 12, 30, 6, 37, tzinfo=mc.CT)}
+    monkeypatch.setattr(hq, "_now", lambda: clock["now"])
+    monkeypatch.setattr(hq, "_extended", {})
+    bus = Bus()
+
+    def publish(last):
+        move = round(last - 384.24, 2)
+        hq.publish(bus, {"TSLA": {"assetMainType": "EQUITY", "quote": {
+            "lastPrice": last, "netChange": move, "closePrice": 384.24,
+            "netPercentChange": move / 3.8424, "postMarketChange": move,
+            "postMarketPercentChange": move / 3.8424,
+            "tradeTime": clock["now"].timestamp() * 1000}}}, ["TSLA"])
+        return bus.cache_get(hq.CACHE).payload["quotes"]["TSLA"]["last"]
+
+    assert publish(384.24) == 384.24              # nothing seen yet: as it is
+    assert publish(387.0) == 387.0
+    assert publish(384.24) == 387.0
+    assert publish(387.05) == 387.05
+    clock["now"] = dt.datetime(2026, 12, 30, 9, 0, tzinfo=mc.CT)
+    assert publish(384.24) == 384.24              # in the session a price is a price
+    clock["now"] = dt.datetime(2026, 12, 30, 15, 30, tzinfo=mc.CT)
+    assert publish(384.24) == 384.24              # the morning's is not the evening's

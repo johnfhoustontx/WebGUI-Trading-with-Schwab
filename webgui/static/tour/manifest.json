@@ -1170,8 +1170,8 @@
    },
    {
     "key": "ticker-grid",
-    "text": "Each tile shows the ticker, the name, the last price and today's change, in green when it is up and red when it is down. The prices update on their own every few seconds, so there is nothing to refresh.",
-    "clip": "2fb283bda34de279.mp3"
+    "text": "Each tile shows the ticker, the name, the last price and today's change, in green when it is up and red when it is down. The grey line is the last full session, and the colored line beside it is what the stock has done since. The prices update on their own, so there is nothing to refresh.",
+    "clip": "e590f06cca038212.mp3"
    },
    {
     "key": "ticker-controls",

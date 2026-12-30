@@ -481,6 +481,8 @@ there. It runs on the worker's own thread, never a
 command lane, and must be settled BEFORE a report's page is written or a new entry
 joins `blog.json`: the watcher takes a card's image once. A logo comes only from
 `services/pictures/logos.py` (same ticker on Wikidata, public domain file).
+The Symbol page alone may also show a company's own icon (`symbol_snapshot.toml [logos] sites`,
+`trade_svc/logo_files/`; the owner's choice): never on a card the app posts.
 
 ## Sentiment and regime scoring
 

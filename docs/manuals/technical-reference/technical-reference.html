@@ -71,7 +71,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 <div class="titleblock">
   <div class="lockup"><svg class="mark" viewBox="0 0 64 64" width="34" height="34" aria-hidden="true"><rect x="5" y="30.75" width="54" height="2.5" rx="1.25" fill="#5d5294"/><path d="M20 11 L32 23 L44 11" fill="none" stroke="#5d5294" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 53 L32 41 L44 53" fill="none" stroke="#5d5294" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="word">NeuralStrike</span></div>
   <h1>Technical Reference</h1>
-  <div class="meta">NeuralStrike · Generated 2026-12-29</div>
+  <div class="meta">NeuralStrike · Generated 2026-12-30</div>
 </div>
 <div class="toc"><span class="toctitle">Contents</span><ul>
 <li><a href="#about-this-document">About this document</a><ul>
@@ -9609,6 +9609,12 @@ refresh and the board routes still cover every held symbol.</p>
 <td><code>services/market_svc/held_quotes.py</code></td>
 </tr>
 <tr>
+<td>Tile price line</td>
+<td><code>cache:market:held_lines</code>: Schwab's <strong>15-minute</strong> bars (<code>[line] bar_min</code>), extended hours included, once per symbol after a start and after each close; every newer price comes from the quote request above, placed at the time it traded</td>
+<td>republished every <strong>60 s</strong> (<code>[line] publish_sec</code>)</td>
+<td><code>services/market_svc/held_lines.py</code>, drawn by <code>webgui/pages/tile_line.py</code></td>
+</tr>
+<tr>
 <td>Profile: name, sector, industry, market cap, P/E, EPS, beta, 52-week range, short interest</td>
 <td>Schwab fundamentals and the listed-stocks file, stored in <code>services/trade_svc/data/symbol_profile.db</code></td>
 <td>once per trading day at <strong>06:50 CT</strong> (<code>[refresh] at</code>)</td>
@@ -9702,6 +9708,10 @@ start and once a day <code>trade_svc</code> shrinks each found logo to <strong>9
 <code>cache:trade:symbol_logos</code> listing the symbols that have one. The page serves
 it at <code>/symbol/logo?symbol=</code> (<code>/ticker/logo</code> on the website); a symbol off the
 list is a 404 and shows its ticker's letters.</p>
+<p>A file in <code>services/trade_svc/logo_files/</code> comes before that lookup, and a company
+with no public domain logo has its own icon named in <code>[logos] sites</code>, fetched daily
+(the last one is kept when the site cannot be reached). These name the company on
+the Symbol page only; a card the app posts never carries one.</p>
 <p>The daily refresh publishes <code>cache:trade:symbol_profile:&lt;SYMBOL&gt;</code> per symbol and
 <code>cache:trade:symbol_tiles</code> for the grid. <code>symbol_profile.db</code> is kept and is in
 the nightly backup.</p>

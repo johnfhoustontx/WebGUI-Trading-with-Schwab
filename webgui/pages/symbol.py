@@ -46,6 +46,7 @@ from pages import desk as _desk
 from pages import snapshot_tiles as _tiles
 from pages import symbol_facts as sf
 from pages import symbol_reports as _reports
+from pages import tile_line
 from pages import ui_kit as kit
 from pages.fmt import num as _num  # the ONE copy (pages/fmt.py)
 from pages.structure import (flip_read, regime_word, structure_positions,
@@ -386,7 +387,7 @@ TILES_VIEW = "trade:symbol_tiles"
 QUOTES_VIEW = "market:held_quotes"
 MATRIX_VIEW = "options:matrix"
 LOGOS_VIEW = "trade:symbol_logos"
-_VERDICT_TEXT = {"bull": "✓ Bull", "bear": "✓ Bear"}
+LINES_VIEW = "market:held_lines"
 
 NOT_COVERED = ("Not covered: that is not a symbol this page holds. "
                "Pick one of the tiles below.")
@@ -405,7 +406,7 @@ _LINK_ROUTES = ("/options/gamma", "/options/scanner", "/options/flow", "/news",
 
 # A tile's day change: a finite state to a FIXED class.
 _TONE_CLASS = {"pos": TXT_POS, "neg": TXT_NEG, "flat": MUTED}
-_TONE_CLASSES = " ".join(sorted(set(_TONE_CLASS.values())))
+_ARROW = {"pos": "▲", "neg": "▼", "flat": ""}
 
 
 def page_state(symbol, held=None):
@@ -467,32 +468,34 @@ def _read_tiles():
                        bus_client.read_shared(MATRIX_VIEW),
                        _cfg.config()["scope"]["exclude"],
                        _cfg.config()["tiles"]["kinds"],
-                       logos=bus_client.read(LOGOS_VIEW))
+                       logos=bus_client.read(LOGOS_VIEW),
+                       lines=bus_client.read_shared(LINES_VIEW))
 
 
 _TONES = (TXT_POS, TXT_NEG, MUTED)
 
 
 class _Tiles:
-    """The tile grid. A moved price sets two labels in place; the grid is
-    rebuilt only when the set of tiles (or what a tile is called) changes.
-    Rebuilding it on every quote tick resent every tile every few seconds, and
-    a click that landed during a rebuild could be lost."""
+    """The tile grid. A moved price sets a few labels in place and a moved line
+    its one drawing; the grid is rebuilt only when the set of tiles (or what a
+    tile is called) changes. Rebuilding it on every quote tick resent every tile
+    every few seconds, and a click that landed during a rebuild could be lost.
+
+    The tile's design: docs/plans/2026-12-30-symbol-tile-price-line-design.md"""
 
     def __init__(self):
         self.grid = kit.tour_mark(ui.element("div").classes(
-            "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3 w-full"),
+            "grid grid-cols-[repeat(auto-fill,minmax(min(100%,300px),1fr))] gap-3 w-full"),
             "ticker-grid")
-        self.cards, self.price, self.change, self.ext = {}, {}, {}, {}
+        self.cards, self.parts = {}, {}
         self._fixed = None      # what a rebuild is decided on
-        self._moving = None     # what a tick may change
+        self._moving = {}       # symbol -> what a tick may change
 
     @staticmethod
     def _split(rows):
-        fixed = [(r["symbol"], r["display"], r["name"], r["sector"],
-                  r["verdict"], r["logo"]) for r in rows]
-        moving = [(r["price"], r["change_pct"], r["tone"], r["ext"],
-                   r["ext_tone"]) for r in rows]
+        fixed = [(r["symbol"], r["display"], r["name"], r["logo"]) for r in rows]
+        moving = {r["symbol"]: (r["price"], r["change"], r["change_pct"], r["tone"],
+                                r["line"]) for r in rows}
         return fixed, moving
 
     def paint(self, rows, empty_text=""):
@@ -501,21 +504,27 @@ class _Tiles:
             self._fixed, self._moving = fixed, moving
             self._rebuild(rows, empty_text)
             return
-        if moving == self._moving:
-            return
-        self._moving = moving
+        before, self._moving = self._moving, moving
         for row in rows:
-            sym = row["symbol"]
-            self.price[sym].set_text(row["price"])
-            label = self.change[sym]
-            label.set_text(row["change_pct"])
-            label.classes(remove=" ".join(_TONES), add=_TONE_CLASS[row["tone"]])
-            label = self.ext[sym]
-            label.set_text(row["ext"])
-            label.classes(remove=" ".join(_TONES), add=_TONE_CLASS[row["ext_tone"]])
+            if moving[row["symbol"]] != before.get(row["symbol"]):
+                self._set(self.parts[row["symbol"]], row)
+
+    @staticmethod
+    def _set(part, row):
+        """Bring one tile's moving parts in line with ``row``."""
+        part["price"].set_text(row["price"])
+        for name, text in (("arrow", _ARROW[row["tone"]] if row["change_pct"] else ""),
+                           ("change", row["change"]), ("change_pct", row["change_pct"])):
+            part[name].set_text(text)
+        part["move"].classes(remove=" ".join(_TONES), add=_TONE_CLASS[row["tone"]])
+        line = row["line"]
+        part["line"].set_content(line["svg"])
+        for name in ("closed", "phase", "end"):
+            part[name].set_text(line[name])
+        part["end"].classes(remove=" ".join(_TONES), add=_TONE_CLASS[line["end_tone"]])
 
     def _rebuild(self, rows, empty_text):
-        self.cards, self.price, self.change, self.ext = {}, {}, {}, {}
+        self.cards, self.parts = {}, {}
         self.grid.clear()
         with self.grid:
             if not rows and empty_text:
@@ -525,37 +534,54 @@ class _Tiles:
 
     def _tile(self, row):
         """One tile: the whole card opens the symbol's board."""
-        sym = row["symbol"]
+        sym, part = row["symbol"], {}
         card = ui.column().classes(
-            f"{CARD} gap-1 min-w-0 cursor-pointer hover:brightness-125 transition")
+            f"{CARD} !p-5 !rounded-[14px] !gap-[14px] min-w-0 cursor-pointer "
+            "hover:brightness-125 transition")
         card.on("click", guard(_open_board(sym)))
         with card:
-            with ui.row().classes("w-full items-center justify-between gap-2 no-wrap"):
-                with ui.row().classes("items-center gap-2 no-wrap min-w-0"):
-                    if row["logo"]:
-                        ui.element("img").classes(
-                            "w-7 h-7 flex-none rounded-[6px] bg-white p-[3px] "
-                            "object-contain").props(
-                            f'src="{logo_src(sym)}" alt="" loading="lazy"')
-                    ui.label(row["display"]).classes(
-                        f"text-[20px] font-bold tracking-[.04em] leading-none {LABEL}")
-                self.change[sym] = ui.label(row["change_pct"]).classes(
-                    f"text-[13px] tabular-nums leading-none {_TONE_CLASS[row['tone']]}")
-            ui.label(row["name"] or _DASH).classes(f"text-[12px] truncate w-full {MUTED}")
-            with ui.row().classes("w-full items-baseline justify-between gap-2 no-wrap"):
-                self.price[sym] = ui.label(row["price"]).classes(
-                    f"text-[22px] tabular-nums leading-tight {LABEL}")
-                # Pre-market or post-market move; empty in the session.
-                self.ext[sym] = ui.label(row["ext"]).classes(
-                    "text-[11px] tabular-nums leading-none whitespace-nowrap "
-                    f"{_TONE_CLASS[row['ext_tone']]}")
-            with ui.row().classes("w-full items-baseline justify-between gap-2 no-wrap"):
-                ui.label(row["sector"]).classes(f"text-[11px] truncate min-w-0 {MUTED}")
-                if row["verdict"]:
-                    ui.label(_VERDICT_TEXT[row["verdict"]]).classes(
-                        "text-[11px] font-semibold flex-none "
-                        f"{TXT_POS if row['verdict'] == 'bull' else TXT_NEG}")
-        self.cards[sym] = card
+            with ui.row().classes("w-full items-start justify-between gap-3 no-wrap"):
+                with ui.column().classes("gap-1 min-w-0"):
+                    with ui.row().classes("items-center gap-2 no-wrap"):
+                        self._logo(row)
+                        ui.label(row["display"]).classes(
+                            f"text-[24px] leading-[30px] font-bold {LABEL}")
+                    ui.label(row["name"] or _DASH).classes(
+                        f"text-[12px] leading-[16px] truncate w-full {MUTED}")
+                with ui.column().classes("gap-1 items-end flex-none"):
+                    part["price"] = ui.label().classes(
+                        f"text-[28px] leading-[30px] font-semibold tabular-nums {LABEL}")
+                    part["move"] = ui.row().classes(
+                        "items-center gap-[6px] no-wrap text-[13px] leading-[16px] "
+                        "font-semibold tabular-nums")
+                    with part["move"]:
+                        for name in ("arrow", "change", "change_pct"):
+                            part[name] = ui.label()
+                        part["arrow"].classes("text-[10px]")
+            with ui.column().classes("w-full gap-2"):
+                part["line"] = ui.html("").classes("w-full")
+                # The two captions sit under the two stretches of the line.
+                with ui.element("div").classes(
+                        f"{tile_line.CAPTION_COLUMNS} w-full text-[11px] "
+                        f"leading-[14px] tabular-nums {MUTED}"):
+                    part["closed"] = ui.label()
+                    with ui.row().classes("items-center justify-between gap-1 no-wrap"):
+                        part["phase"] = ui.label().classes(f"font-semibold {LABEL}")
+                        part["end"] = ui.label()
+        self._set(part, row)
+        self.cards[sym], self.parts[sym] = card, part
+
+    @staticmethod
+    def _logo(row):
+        """The company's logo, or its first letters on the same plate."""
+        plate = "w-7 h-7 flex-none rounded-[6px] bg-white"
+        if row["logo"]:
+            ui.element("img").classes(f"{plate} p-[3px] object-contain").props(
+                f'src="{logo_src(row["symbol"])}" alt="" loading="lazy"')
+            return
+        ui.label(row["display"][:2]).classes(
+            f"{plate} flex items-center justify-center text-[11px] font-semibold "
+            "text-slate-900")
 
 
 def _open_board(sym):
@@ -584,7 +610,7 @@ def _build_tiles():
 
     ui.timer(0.01, _paint, once=True)
     poll = float(_cfg.config()["board"]["poll_sec"])
-    for view in (QUOTES_VIEW, TILES_VIEW, MATRIX_VIEW, LOGOS_VIEW):
+    for view in (QUOTES_VIEW, TILES_VIEW, MATRIX_VIEW, LOGOS_VIEW, LINES_VIEW):
         watch_view(view, _paint, interval=poll)
     return tiles.grid
 

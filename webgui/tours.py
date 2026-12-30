@@ -861,8 +861,9 @@ _PAGES: dict[str, tuple[Step, ...]] = {
         Step("ticker-grid",
              "Each tile shows the ticker, the name, the last price and "
              "today's change, in green when it is up and red when it is "
-             "down. The prices update on their own every few seconds, so "
-             "there is nothing to refresh."),
+             "down. The grey line is the last full session, and the colored "
+             "line beside it is what the stock has done since. The prices "
+             "update on their own, so there is nothing to refresh."),
         Step("ticker-controls",
              "Now the buttons and links. Back to tiles returns to every "
              "stock. The links open this stock on other pages: dealer "

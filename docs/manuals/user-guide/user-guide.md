@@ -1014,14 +1014,19 @@ under the Desk and the Macro Board, above the section captions: the Desk answers
 stocks on the Opportunity Board). Funds, indexes and futures get no tile; their
 boards still open from the Opportunity Board, and Settings → Configuration →
 Symbol Snapshot → *Kinds shown* brings a kind back. A tile shows the company's logo
-(the ticker alone when the app found none), the ticker, the company or fund
-name, the last price, today's change and the sector. Outside the regular session a stock's tile and its board's top bar
-also show **Pre-market** or **Post-market** with a percent: how far the last
-trade is from the regular close. It is named by when that trade printed (before
-an open, or after a close), and a stock that has not traded since the close
-shows none, as do an index and a future. A green **✓ Bull** or a red
-**✓ Bear** in its corner is last night's verdict; a tile with neither had a
-mixed read or has no case yet. Prices
+(its first two letters when the app has none), the ticker, the company or fund
+name, the last price and today's change in dollars and percent.
+
+Under them is the **price line**, in two parts:
+
+| Part | What it shows |
+| --- | --- |
+| Grey, on the left | The last full session. The dotted rule is its close, named underneath. |
+| Green or red, on the panel | What has happened since: **Pre-market** (from 06:00), **Today**, or **Post-market**. Green is above that close, red is below it. The dot is the newest price. |
+
+The caption at the right is when that part ends, in Central time; after the close it
+is the post-market move instead. A stock that has not traded since the close shows an
+empty panel. The board's top bar also names the pre-market or post-market move. Prices
 update on their own every few seconds, on the Macro Board's cadence. An index is
 shown without the `$` Schwab gives it (`SPX`).
 

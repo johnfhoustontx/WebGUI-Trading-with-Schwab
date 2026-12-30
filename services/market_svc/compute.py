@@ -14,7 +14,7 @@ import requests
 from repo_paths import PROXY_URL
 from services import _degrade
 from services import _proxy  # noqa: F401 — also puts schwab-proxy on sys.path
-from services.market_svc import classify, futures_ref, held_quotes, symbols
+from services.market_svc import classify, futures_ref, held_lines, held_quotes, symbols
 from shared import market_charts_config
 
 import proxy_client  # noqa: E402 — importable once services._proxy has loaded
@@ -70,10 +70,11 @@ def fetch_raw_quotes(syms, *, timeout=8.0):
         return {}
 
 
-def fetch_bars(symbol, *, period_days, frequency, end_ms=None, timeout=15.0):
+def fetch_bars(symbol, *, period_days, frequency, end_ms=None, extended=False,
+               timeout=15.0):
     """Schwab's minute candles for ``symbol`` over the last ``period_days``
-    trading days up to ``end_ms`` (epoch ms, default now), regular session only,
-    or None when the fetch failed: a failure is not a session with no volume.
+    trading days up to ``end_ms`` (epoch ms, default now), regular session only
+    unless ``extended``, or None when the fetch failed: a failure is not a session with no volume.
     Never raises.
 
     Sent through the proxy's ``/passthrough`` because it must carry ``endDate``,
@@ -84,7 +85,7 @@ def fetch_bars(symbol, *, period_days, frequency, end_ms=None, timeout=15.0):
         end_ms = int(time.time() * 1000)
     query = (f"symbol={symbol},periodType=day,period={int(period_days)},"
              f"frequencyType=minute,frequency={int(frequency)},"
-             f"endDate={int(end_ms)},needExtendedHoursData=false")
+             f"endDate={int(end_ms)},needExtendedHoursData={str(bool(extended)).lower()}")
     try:
         resp = _SESSION.get(f"{PROXY_URL}/passthrough",
                             params={"endpoint": "/pricehistory", "params": query},
@@ -517,6 +518,10 @@ def _publish_held(bus, raw, held) -> None:
         held_quotes.publish(bus, raw, held)
     except Exception:  # noqa: BLE001
         _degrade.degraded("market.held_quotes")
+    try:
+        held_lines.observe(raw, held)
+    except Exception:  # noqa: BLE001
+        _degrade.degraded("market.held_lines")
 
 
 def collect(bus):

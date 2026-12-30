@@ -24,6 +24,8 @@ beside the poll like the volume and holdings fetches, on their own cadence.
 So does the daily breadth row (``breadth_daily.refresh``): written once after
 the close from the closing quotes, corrected next morning from Schwab's bar.
 And the overnight reading (``overnight.refresh``), from 20:00 to the open.
+And the Symbol page tiles' price lines (``held_lines.refresh``): a few symbols'
+bars at a time, then the view about once a minute.
 """
 import asyncio
 import datetime as _dt
@@ -33,7 +35,7 @@ from datetime import time as _time
 from zoneinfo import ZoneInfo
 
 from services import _degrade, _heartbeat
-from services.market_svc import (breadth_daily, compute, handlers, holdings, market_read, new_highs,
+from services.market_svc import (breadth_daily, compute, handlers, held_lines, holdings, market_read, new_highs,
                                  overnight, report_summary, site_weather, volume_read)
 from shared import market_calendar as mc
 from shared import market_read_config
@@ -325,6 +327,8 @@ async def loop(bus) -> None:
     breadth_fetch = None
     overnight_state: dict = {}
     overnight_fetch = None
+    lines_state: dict = {}
+    lines_fetch = None
     while True:
         _heartbeat.tick()
         interval = poll_interval()
@@ -352,6 +356,10 @@ async def loop(bus) -> None:
         if overnight_fetch is None or overnight_fetch.done():
             overnight_fetch = loop_.run_in_executor(None, overnight.refresh, bus,
                                                     overnight_state)
+        # The Symbol page tiles' price lines (never raises).
+        if lines_fetch is None or lines_fetch.done():
+            lines_fetch = loop_.run_in_executor(None, held_lines.refresh, bus,
+                                                lines_state)
         try:
             payload = await loop_.run_in_executor(None, compute.collect, bus)
             await loop_.run_in_executor(None, handlers.publish, bus, payload)

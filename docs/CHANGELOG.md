@@ -4,7 +4,22 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-30 (**No link is left beside Deep Dive and AI Query.**)
+**Last updated:** 2026-12-30 (**Symbol tiles draw a price line; eleven missing logos.**)
+
+- **Why.** The owner supplied a tile mock-up and a list of stocks with no logo.
+  [Design](plans/2026-12-30-symbol-tile-price-line-design.md).
+- **Tiles.** Price and change on the right, then the last session's line beside the
+  pre-market, session or post-market of now, on both origins. New view
+  `cache:market:held_lines` (`market_svc/held_lines.py`), settings in
+  `config/symbol_snapshot.toml [line]`. The sector and the bull or bear mark left the tile;
+  the board has both.
+- **Fixed.** Before the open and after the close a tile's price no longer flickers to the
+  regular close and back: Schwab's quote does that for seconds at a time.
+- **Logos.** NVDA and COHR from the owner's files, and AAL, IREN, CMG, CRDO, AAOI, ASML,
+  AXTI, CEG and APP from the companies' own sites (`[logos] sites`). A stock with
+  no logo shows its first two letters.
+
+**Prior —** 2026-12-30 (**No link is left beside Deep Dive and AI Query.**)
 
 - **Why.** The owner did not need the *Open TSLA AI Query* link once the pop-up opens.
 - **What.** A finished report opens its pop-up and adds nothing to the page, on both

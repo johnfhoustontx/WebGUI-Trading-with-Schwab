@@ -92,7 +92,7 @@ h1{margin:0;font-size:1.625rem;line-height:1.1;font-weight:600;white-space:nowra
 .cs.dim img{filter:saturate(.45) brightness(.6)}
 .cs.dim .body{opacity:.62}
 .logo.has{background:#fff}
-.logo img{max-width:100%;max-height:100%;padding:.375rem;object-fit:contain}
+.logo img{width:100%;height:100%;padding:.375rem;object-fit:contain}
 .pad{position:relative;padding:1.125rem 1.25rem 0}
 .leftsvg{position:absolute;left:.875rem;top:4.875rem;width:18.5rem;height:14.75rem}
 .fig{position:absolute;right:1.25rem;top:3.625rem;width:10.5rem;margin:0;font-size:.9375rem}

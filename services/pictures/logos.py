@@ -66,7 +66,7 @@ def full_name(symbol):
     """The listed name with the kind of share taken off."""
     name = _listed().get(str(symbol).upper(), "")
     return re.sub(r"\s*(\(The\)|(Class [A-Z] )?(Common|Ordinary|Capital) (Stock|Shares?)|American Depositary.*"
-                  r"|New$).*", "", name, flags=re.I).strip()
+                  r"|New York Registry.*|New$).*", "", name, flags=re.I).strip()
 
 
 def short_name(symbol):
