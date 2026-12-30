@@ -3947,7 +3947,10 @@ row is selected: **Delete** · **Expected Move** · **Analyze** · **Close trade
 
 **Analyze** opens a dialog with a verdict, a written rationale, and the metrics behind
 it — unrealized P/L and percentage, current price, DTE, target and breakeven. Clicking a
-row updates the detail panel silently instead.
+row updates the detail panel silently instead. For a trade that is not a put credit
+spread, a call credit spread or an iron condor, the verdict is the Ledger's own exit
+rule: a trade idea is judged on its stop and target, your own debit trade on the rules
+that would close it.
 
 > In the detail panel, the speedometer falls back to **probability of profit** for paper
 > trades, because a hand-entered trade has no stored composite score.

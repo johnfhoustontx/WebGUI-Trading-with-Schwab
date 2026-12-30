@@ -64,6 +64,7 @@ from services.options_svc import futures_matrix as _fm  # noqa: E402  (/ES, /NQ 
 from services.options_svc import packed_grid as _pg  # noqa: E402  (the gamma memo's packed grids, audit EF-01)
 from services.options_svc import greeks_census as _census  # noqa: E402  (a chain with no Greeks at all)
 from services.options_svc import idea_ledger as _ideas  # noqa: E402  (posted-idea rows stay out of the user's book)
+from services.options_svc import ledger_analysis as _ledger_analysis  # noqa: E402  (Analyze on a row that is not a credit spread)
 from services.options_svc import ledger_exits as _ledger_exits  # noqa: E402  (the Ledger's exit decision, hourly and live)
 from services.options_svc import oi_expiries as _oi_expiries  # noqa: E402  (the Open Interest tab's expirations)
 from services.options_svc import profit_trail as _trail  # noqa: E402  (the books' profit-trail inputs)
@@ -3129,7 +3130,7 @@ def _analyze_detail(result) -> dict | None:
         "dte": pos.get("dte_remaining"),
         "unrealized_pnl": pos.get("unrealized_pnl"),
         # PoP ≈ 1 − |live short-leg delta|.
-        "pop_pct": round((1.0 - abs(delta)) * 100, 1) if isinstance(delta, (int, float)) and delta else None,
+        "pop_pct": round((1.0 - abs(delta)) * 100, 1) if isinstance(delta, (int, float)) and delta and result.get("delta_is_odds", True) else None,
     }
 
 
@@ -3184,8 +3185,8 @@ def analyze_paper(trade_id) -> dict:
     note = None
     try:
         _cov, earnings_date = scan_earnings(t.get("symbol"))
-        result = trade_analyzer.analyze_trade(_proxy.schwab_py_client, t, None,
-                                              earnings_date=earnings_date)
+        result = (_ledger_analysis.analyze(_proxy.schwab_py_client, t) if _ledger_analysis.handles(t)
+                  else trade_analyzer.analyze_trade(_proxy.schwab_py_client, t, None, earnings_date=earnings_date))
     except Exception as exc:
         result = None
         note = f"Live data unavailable: {exc}"

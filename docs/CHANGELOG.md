@@ -4,7 +4,17 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-30 (**The Symbol tiles' price line is raised and filled.**)
+**Last updated:** 2026-12-30 (**Analyze on the Paper Ledger works for every structure.**)
+
+- **Fixed.** Analyze answered *Live data unavailable: Unknown strategy: BEAR_PUT*. Its engine
+  (`trade_analyzer`) knows only PCS, CCS and IC, so every debit trade and every trade idea of
+  another structure failed.
+- **What.** Such a row is priced from its own legs, and the verdict is what would close it: a
+  self-managed row's stop, target and trail, or the Ledger's exit rules for the operator's own
+  (`services/options_svc/ledger_analysis.py`). The panel's Greeks are the position's own; no
+  probability is shown, because one less the net delta is not one for a debit trade.
+
+**Prior —** 2026-12-30 (**The Symbol tiles' price line is raised and filled.**)
 
 - **Why.** The owner supplied a second version of the tile mock-up, for the website's tiles.
 - **What.** Each stretch is filled to the close, its line has a shadow and a highlight, and the
