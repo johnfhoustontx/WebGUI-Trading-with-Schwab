@@ -2129,7 +2129,7 @@ and `compute.build_deep_dive_query` (the wrappers), `webgui/pages/symbol_reports
 | **AI Query** | `deepdive_query {symbol}` | `cache:trade:deepdive_query` (`{symbol, markdown, ts}`) | The same figures written into a chat prompt. No Claude call is made: the page shows the prompt with a Copy button. |
 
 The page notes the view's version when a button is clicked, polls it every
-**2 s**, and opens `/symbol/deepdive` or `/symbol/deepdive-query` in a new tab
+**2 s**, and opens `/symbol/deepdive` or `/symbol/deepdive-query` in a pop-up
 when the version moves. It stops waiting after **300 s**. Both commands work
 for any ticker, held or not. They are the only commands the Symbol page sends.
 

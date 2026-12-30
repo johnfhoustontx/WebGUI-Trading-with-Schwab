@@ -767,11 +767,11 @@ tiles** returns.
   they act on that board's symbol; over the tile grid, **Any ticker** is a
   Symbol box with the same two buttons, for a symbol the app does not hold.
   Deep Dive builds a long written report (technicals, fundamentals, short
-  interest, options analytics, volatility rank) and opens it in a new browser
-  tab; it takes a little while and does call Schwab. AI Query opens a chat
+  interest, options analytics, volatility rank) and opens it in a pop-up
+  over the page; it takes a little while and does call Schwab. AI Query opens a chat
   prompt about the symbol with a Copy button; nothing is sent anywhere. A
-  link to each finished report appears beside the buttons, for when the browser
-  blocks the new tab. Both came from the Trade Analyzer, which was removed on
+  link to each finished report appears beside the buttons and shows it again, and
+  **Open in a new tab** inside the pop-up gives it a tab of its own. Both came from the Trade Analyzer, which was removed on
   2026-12-28 because its model showed no measurable edge.
 - **EPS vs estimate carries a record** once the app has the stock's history:
   *0.33 vs 0.32 · beat 3 of 4* means three of the last four quarters came in
@@ -5968,7 +5968,7 @@ workflow.
 | Symbol | **→ Dealer Positioning** · **→ Option Signals** · **→ Flow Alerts** · **→ Headlines** | Each of those pages | The board's symbol |
 | Opportunity Board | **click a symbol** | Symbol | That row's symbol |
 | Symbol | **→ Strategy Finder** | Strategy Finder | The board's symbol, typed into the Finder |
-| Symbol | **Deep Dive** · **AI Query** | A new browser tab | The board's symbol, or the ticker typed into *Any ticker* |
+| Symbol | **Deep Dive** · **AI Query** | A pop-up over the page | The board's symbol, or the ticker typed into *Any ticker* |
 | Calculator | **Open in Simulator** | Simulator | The position on screen |
 | Desk | **click the Regime tile, a sector chip, an Opportunity board row or a Flow alerts row** | Sentiment · Bull / Bear Map · Opportunity Board · Flow Alerts | Nothing: each opens the full page |
 | A trade's detail panel | **Send Live Order** (only while live orders are switched on) | The order ticket | That trade, to be previewed by Schwab before anything is sent |

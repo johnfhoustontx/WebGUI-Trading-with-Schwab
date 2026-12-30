@@ -4545,7 +4545,7 @@ z
    <code>cache:trade:deepdive:ver</code> and stores the envelope.</li>
 <li>The message is acked.</li>
 <li>The page's poll (every 2 s while a report is pending) sees the new version
-   and opens <code>/symbol/deepdive</code> in a new tab, which serves the stored HTML.</li>
+   and opens <code>/symbol/deepdive</code> in a pop-up frame, which serves the stored HTML.</li>
 </ol>
 <p>A developer can drive this entire path headlessly — bypassing the browser — with:</p>
 <pre><code class="language-python">from shared.bus import Bus

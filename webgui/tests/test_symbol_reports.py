@@ -45,11 +45,11 @@ def _click(button):
             listener.handler(None)
 
 
-def test_a_tab_opens_only_for_a_pending_click_whose_view_moved():
-    assert reports.should_open_tab(True, 5, 4) is True
-    assert reports.should_open_tab(True, 4, 4) is False
-    assert reports.should_open_tab(False, 9, 4) is False
-    assert reports.should_open_tab(True, None, None) is False
+def test_a_report_opens_only_for_a_pending_click_whose_view_moved():
+    assert reports.should_open(True, 5, 4) is True
+    assert reports.should_open(True, 4, 4) is False
+    assert reports.should_open(False, 9, 4) is False
+    assert reports.should_open(True, None, None) is False
 
 
 def test_every_report_has_its_help_and_a_symbol_route():
@@ -144,15 +144,19 @@ def test_a_ready_public_report_opens_its_own_symbols_address(asked, monkeypatch,
     async def now(fn, *a):
         return fn(*a)
     monkeypatch.setattr(reports.run, "io_bound", now)
-    went = []
-    monkeypatch.setattr(ui.navigate, "to", lambda t, new_tab=False: went.append((t, new_tab)))
+    went, before = [], set(ui.context.client.elements)
+    monkeypatch.setattr(ui.navigate, "to", lambda *a, **k: went.append(a))
     later = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=1)).isoformat()
     monkeypatch.setattr(bus_client, "read",
                         lambda view: {"outcome": outcome, "at": later})
     buttons, made = _buttons(lambda: reports.board_actions("$SPX"))
     _click(buttons["AI Query"])
     timer = _drive_tick(made)
-    assert went == [("/ticker/deepdive-query?symbol=%24SPX", True)]
+    popup = [e for key, e in ui.context.client.elements.items() if key not in before]
+    frames = [e for e in popup if e.tag == "iframe"]
+    assert [f.props["src"] for f in frames] == ["/ticker/deepdive-query?symbol=%24SPX"]
+    assert [d.value for d in popup if isinstance(d, ui.dialog)] == [True]
+    assert went == []                       # a pop-up over the page, never a new tab
     assert timer.active is False
 
 
@@ -160,10 +164,8 @@ def test_each_finished_report_keeps_a_link_that_names_its_symbol(asked, monkeypa
     async def now(fn, *a):
         return fn(*a)
     monkeypatch.setattr(reports.run, "io_bound", now)
-    monkeypatch.setattr(ui.navigate, "to", lambda *a, **k: None)
-    drawn = []
-    monkeypatch.setattr(reports.kit, "link",
-                        lambda text, target, **k: drawn.append((text, target)))
+    shown = []
+    monkeypatch.setattr(reports, "_popup", lambda *a: shown.append(a))
     later = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=1)).isoformat()
     monkeypatch.setattr(bus_client, "read",
                         lambda view: {"outcome": "done", "at": later})
@@ -175,9 +177,15 @@ def test_each_finished_report_keeps_a_link_that_names_its_symbol(asked, monkeypa
     _click(buttons["Deep Dive"])
     _click(buttons["AI Query"])
     _drive_tick(made)
-    assert drawn == [
-        ("→ Open SPX Deep Dive", "/ticker/deepdive?symbol=%24SPX"),
-        ("→ Open SPX AI Query", "/ticker/deepdive-query?symbol=%24SPX")]
+    both = [("SPX Deep Dive", "/ticker/deepdive?symbol=%24SPX"),
+            ("SPX AI Query", "/ticker/deepdive-query?symbol=%24SPX")]
+    assert shown == both
+    links = [slots[0][cmd].default_slot.children[0]
+             for cmd in ("deepdive", "deepdive_query")]
+    assert [e.text for e in links] == ["→ Open SPX Deep Dive", "→ Open SPX AI Query"]
+    for each in links:
+        _click(each)
+    assert shown == both + both             # the link opens the pop-up again
     # Two places, so the second report's link cannot replace the first's.
     assert slots[0]["deepdive"] is not slots[0]["deepdive_query"]
 
@@ -187,7 +195,7 @@ def test_a_refused_public_report_says_why_and_opens_nothing(asked, monkeypatch):
         return fn(*a)
     monkeypatch.setattr(reports.run, "io_bound", now)
     went, said = [], []
-    monkeypatch.setattr(ui.navigate, "to", lambda *a, **k: went.append(a))
+    monkeypatch.setattr(reports, "_popup", lambda *a: went.append(a))
     monkeypatch.setattr(reports.kit, "toast", lambda kind, text: said.append(text))
     later = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=1)).isoformat()
     monkeypatch.setattr(bus_client, "read",

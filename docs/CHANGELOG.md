@@ -4,7 +4,14 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-29 (**The website's Symbol page has the app's links and buttons.**)
+**Last updated:** 2026-12-29 (**Deep Dive and AI Query open in a pop-up.**)
+
+- **Why.** The owner asked for a pop-up on the Symbol page instead of a new browser window.
+- **What.** On both origins a finished report opens over the page in a `kit.window` framing
+  its own address, with an **Open in a new tab** link inside. The link beside the buttons
+  opens the pop-up again. The two tour lines that said "new browser tab" were re-recorded.
+
+**Prior —** 2026-12-29 (**The website's Symbol page has the app's links and buttons.**)
 
 - **Why.** The owner asked for `/symbol` and the website's `/ticker` to be the same, buttons
   included. [Design](plans/2026-12-29-public-symbol-reports-design.md).

@@ -409,10 +409,10 @@ routes on each origin.
   `/ticker/deepdive` or `/ticker/deepdive-query` (`report_pages.py`). In the app a click notes the view's version, holds the button
   (`kit.set_busy`) and starts an idle timer (`POLL_SEC`, 2 s) that opens
   `/symbol/deepdive` or `/symbol/deepdive-query` (`main.py`, the owner's
-  origin only) in a new tab when the version moves, and gives up after
+  origin only) in a pop-up (`_popup`: a `kit.window` framing the
+  report, with an *Open in a new tab* link) when the version moves, and gives up after
   `REPORT_TIMEOUT_SEC`. On both, a finished report also leaves a link naming
-  its symbol (`open_label`), one per report, because a browser may block a tab
-  opened long after the click. Enter in the box opens the board of a held symbol and
+  its symbol (`open_label`), one per report, which opens the pop-up again. Enter in the box opens the board of a held symbol and
   says so for any other.
 - **EPS vs estimate carries a record** (`snapshot_facts.eps_line`): "beat 3 of
   4" from the profile's `eps_beats` / `eps_quarters`, which

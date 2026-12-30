@@ -278,9 +278,10 @@ today), Headlines (the ticker filter set) and the Strategy Finder (the symbol
 typed in). Nothing on this page places a trade.
 
 **Deep Dive** writes a long report on the symbol and **AI Query** writes a chat
-prompt about it, with a Copy button; nothing is sent anywhere. Each opens in a new
-browser tab when it is ready, and leaves an **Open** link beside the buttons in case
-the browser blocked the tab. Over the tiles, **Any ticker** offers the same two
+prompt about it, with a Copy button; nothing is sent anywhere. Each opens in a
+pop-up over the page when it is ready, and leaves an **Open** link beside the buttons
+that shows it again. **Open in a new tab** inside the pop-up gives it a tab of its
+own. Over the tiles, **Any ticker** offers the same two
 buttons for a symbol with no tile.
 """,
     "/options/scanner": """

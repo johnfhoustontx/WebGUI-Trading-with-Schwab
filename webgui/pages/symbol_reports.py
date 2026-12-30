@@ -5,9 +5,9 @@ Both came from the Trade Analyzer's command bar when those screens were removed
 (``services/trade_svc/deepdive/``) and never depended on the swing model.
 
 * **Deep Dive** builds a long-form report (technicals, fundamentals, options
-  analytics, volatility rank) and opens it in a new tab.
-* **AI Query** writes a chat prompt from the same digest and opens it in a new
-  tab with a Copy button. Nothing is sent to a model.
+  analytics, volatility rank) and opens it in a pop-up over the page.
+* **AI Query** writes a chat prompt from the same digest and opens it in a
+  pop-up with a Copy button. Nothing is sent to a model.
 
 This module is the ONLY place the Symbol page sends a command from, so
 ``pages/symbol.py`` itself still sends none (``test_snapshot_tiles.py`` pins
@@ -63,13 +63,18 @@ REPORTS = (
 HELP = {
     "deepdive": (
         "Builds a long-form written report on this symbol and opens it in a "
-        "new browser tab. It takes a little while. If nothing appears, check "
-        "that your browser did not block the new tab."),
+        "pop-up on this page. It takes a little while."),
     "deepdive_query": (
         "Writes a chat prompt describing this symbol from the app's own data, "
-        "and opens it in a new browser tab with a Copy button. Nothing is "
-        "sent anywhere: you paste the prompt into a chat yourself."),
+        "and opens it in a pop-up on this page with a Copy button. Nothing "
+        "is sent anywhere: you paste the prompt into a chat yourself."),
 }
+
+OPEN_TAB = "Open in a new tab"
+# The report is a page of its own, with its own scroll. The height is the window
+# less the dialog's margin, head and padding, so the pop-up never grows a second
+# scrollbar around it.
+FRAME = "w-full h-[calc(100vh-200px)] min-h-[240px] border-0 rounded"
 
 # On the website: how long past the queue's own limit a click waits (one run was
 # measured past 90 s), what it says when nothing came, and one limiter for the
@@ -92,10 +97,10 @@ def no_tile_text(symbol):
             "ticker.")
 
 
-def should_open_tab(pending, version, baseline):
-    """Open the report tab only when a click is pending AND the view's version
+def should_open(pending, version, baseline):
+    """Open the report only when a click is pending AND the view's version
     moved past the one read at click time, so a report cached by an earlier
-    run never opens a tab. PURE."""
+    run never opens a pop-up. PURE."""
     return bool(pending) and version is not None and version != baseline
 
 
@@ -132,18 +137,33 @@ def open_label(label, symbol):
     return f"→ Open {display_symbol(symbol)} {label}"
 
 
+def _popup(title, href):
+    """Show the report at ``href`` in a pop-up over the page. ``kit.window`` is
+    built at the client's top level, so a repaint of the page behind it cannot
+    take it away, and is deleted on closing, so each open is a new one."""
+    win = kit.window(title, width="w-[1100px]")
+    win.close_on_outside_click()                # nothing in it to lose
+    with win.content:
+        kit.link(OPEN_TAB, href, new_tab=True)
+        ui.element("iframe").classes(FRAME).props(
+            f'src="{href}" title="{title}" referrerpolicy="no-referrer"')
+    win.open()
+    return win
+
+
 def _open_report(link_slot, label, symbol, address):
-    """Open a finished report in a new tab, and leave a link to it: a browser
-    blocks a tab that opens long after the click, and a report takes a while.
+    """Open a finished report in a pop-up, and leave a link that opens it again.
     ``link_slot`` belongs to this report alone, so the other one's stays."""
-    _shell.navigate_to(address, new_tab=True)
     path, sep, query = address.partition("?")
     target = _shell.route_for(path)
     link_slot.clear()
     if target is None:
         return
+    title, href = f"{display_symbol(symbol)} {label}", f"{target}{sep}{query}"
     with link_slot:
-        kit.link(open_label(label, symbol), f"{target}{sep}{query}", new_tab=True)
+        ui.label(open_label(label, symbol)).classes(kit.LINK).on(
+            "click", guard(lambda *_: _popup(title, href)))
+        _popup(title, href)
 
 
 def _link_slots():
@@ -262,7 +282,7 @@ def _owner_buttons(get_symbol):
             if not state.get(f"{cmd}_pending"):
                 continue
             version = bus_client.read_version(view)
-            if should_open_tab(True, version, state.get(f"{cmd}_ver")):
+            if should_open(True, version, state.get(f"{cmd}_ver")):
                 state[f"{cmd}_pending"] = False
                 kit.set_busy(state[f"{cmd}_btn"], False)
                 _open_report(links[cmd], label, state[f"{cmd}_symbol"],

@@ -2110,7 +2110,7 @@ The scaffold provides:
    `cache:trade:deepdive:ver` and stores the envelope.
 6. The message is acked.
 7. The page's poll (every 2 s while a report is pending) sees the new version
-   and opens `/symbol/deepdive` in a new tab, which serves the stored HTML.
+   and opens `/symbol/deepdive` in a pop-up frame, which serves the stored HTML.
 
 A developer can drive this entire path headlessly — bypassing the browser — with:
 
