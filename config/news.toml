@@ -23,7 +23,7 @@ sec_view_items    = 100
 
 [tickers]
 # Followed but not scanned. The base set is the GEX collection list (config/symbols.toml).
-extras = []
+extras = ["ANT"]
 
 [trending]
 window_h = 6               # the Trending chips count mentions in this window

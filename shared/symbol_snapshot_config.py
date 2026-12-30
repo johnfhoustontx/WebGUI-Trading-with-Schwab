@@ -43,6 +43,7 @@ DEFAULTS = {
                        "AXTI https://www.axt.com/apple-icon.png",
                        "CEG https://www.constellationenergy.com/apple-touch-icon.png",
                        "APP https://github.com/AppLovin.png?size=200",
+                       "ANT https://www.anthropic.com/images/icons/apple-touch-icon.png",
               ]},
     "earnings": {"refresh_per_day": 4, "pause_sec": 15, "record_quarters": 4},
 }

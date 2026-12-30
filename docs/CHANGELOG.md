@@ -4,7 +4,16 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-30 (**Symbol tiles draw a price line; eleven missing logos.**)
+**Last updated:** 2026-12-30 (**ANT (Anthropic) is followed.**)
+
+- **Why.** The owner asked for ANT in the list of stocks. It listed on 2026-11-19.
+- **On the server, not in git.** A row in the watchlist (`Top 20.xlsx`) and one in
+  `us_listed_stocks_classification.csv`. Without the second the Symbol page takes a
+  stock for a fund and gives it no tile.
+- **Settings.** Its sector (`config/sectors.toml`), its own icon (`[logos] sites`) and the
+  news extras (`config/news.toml [tickers]`), so headlines are tagged with it.
+
+**Prior —** 2026-12-30 (**Symbol tiles draw a price line; eleven missing logos.**)
 
 - **Why.** The owner supplied a tile mock-up and a list of stocks with no logo.
   [Design](plans/2026-12-30-symbol-tile-price-line-design.md).
