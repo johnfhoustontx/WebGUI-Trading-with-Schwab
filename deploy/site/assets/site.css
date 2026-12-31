@@ -903,6 +903,52 @@ a.ns-brand:hover { color: var(--color-accent); text-decoration: none; }
 }
 .ns-ideas-day:empty { display: none; }
 
+/* The performance tile (ideas.js renderPerformance): the closed ideas' realized
+ * P/L by period, laid out as the app's End of Day table. */
+.ns-ideas-perf {
+  --ns-up: #34d399; --ns-down: #f87171;
+  margin: 0 0 28px;
+  padding: 16px 18px;
+  border: 1px solid color-mix(in srgb, var(--color-text) 12%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--color-text) 3%, transparent);
+}
+.ns-ideas-perf[hidden] { display: none; }
+.ns-ideas-perf-title {
+  font-family: var(--font-heading);
+  font-weight: 500;
+  font-size: clamp(16px, 1.8vw, 19px);
+  margin: 0 0 10px;
+}
+.ns-ideas-perf-scroll { overflow-x: auto; }
+.ns-ideas-perf-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.ns-ideas-perf-table th,
+.ns-ideas-perf-table td {
+  padding: 8px 10px;
+  text-align: left;
+  white-space: nowrap;
+  border-top: 1px solid color-mix(in srgb, var(--color-text) 10%, transparent);
+}
+.ns-ideas-perf-table thead th {
+  border-top: 0;
+  font-weight: 500;
+  color: color-mix(in srgb, var(--color-text) 60%, transparent);
+}
+.ns-ideas-perf-table tbody th { font-weight: 600; }
+.ns-ideas-perf-table td.is-up { color: var(--ns-up); }
+.ns-ideas-perf-table td.is-down { color: var(--ns-down); }
+.ns-ideas-perf-note {
+  margin: 10px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: color-mix(in srgb, var(--color-text) 60%, transparent);
+}
+
 /* How the idea did (ideas.js resultBlock). Up/down are the app's own P&L pair,
  * the same green and red the cards themselves print; the site palette has none. */
 .ns-idea-card { --ns-up: #34d399; --ns-down: #f87171; }

@@ -109,6 +109,47 @@ def test_a_non_finite_pnl_is_dropped_to_None_not_carried():
     assert row["realized_pnl"] is None
 
 
+# ── the year-to-date totals ──────────────────────────────────────────────────
+def test_the_ytd_window_starts_at_new_year_but_never_before_the_epoch():
+    from services.options_svc.captured_score import captured_ytd_window
+    assert captured_ytd_window(dt.date(2026, 12, 31)) == (
+        compute.CAPTURED_SCORE_EPOCH, dt.date(2026, 12, 31))
+    assert captured_ytd_window(dt.date(2027, 3, 5)) == (
+        dt.date(2027, 1, 1), dt.date(2027, 3, 5))
+
+
+def test_ytd_carries_the_totals_a_win_rate_and_its_start():
+    seen = []
+
+    def read(lo, hi):
+        seen.append((lo, hi))
+        return {"realized": 120.0, "closed": 5, "wins": 3, "losses": 1, "opened": 6}
+
+    out = compute.captured_ytd(read, dt.date(2027, 3, 5))
+    assert seen == [("2027-01-01", "2027-03-05")]
+    assert out == {"realized": 120.0, "closed": 5, "wins": 3, "losses": 1,
+                   "opened": 6, "win_rate": 0.75, "start": "2027-01-01"}
+
+
+def test_a_ytd_that_cannot_be_read_is_none_not_zeros():
+    def boom(lo, hi):
+        raise RuntimeError("locked")
+    assert compute.captured_ytd(boom, dt.date(2027, 3, 5)) is None
+    assert compute.captured_ytd(None, dt.date(2027, 3, 5)) is None
+
+
+def test_the_published_score_carries_the_ytd_totals(monkeypatch):
+    import sys
+    stub = type(sys)("signal_db")
+    stub.get_outcomes_in_range = lambda lo, hi: []
+    stub.get_open_signals = lambda: []
+    stub.get_score_totals = lambda lo, hi: {
+        "realized": -10.0, "closed": 2, "wins": 0, "losses": 2, "opened": 2}
+    monkeypatch.setitem(sys.modules, "signal_db", stub)
+    ytd = compute.captured_performance()["ytd"]
+    assert ytd["closed"] == 2 and ytd["win_rate"] == 0.0
+
+
 # ── publishing ───────────────────────────────────────────────────────────────
 def test_the_manage_cycle_publishes_the_score_beside_the_closed_view():
     """It rides the path that already republishes the captured views, so a close

@@ -373,11 +373,12 @@ def normalize_trades(raw, *, kind):
 
 
 def _period_ranges(today):
-    """(start_date, end_date) inclusive for daily / weekly(WTD) / mtd."""
+    """(start_date, end_date) inclusive for daily / weekly(WTD) / mtd / ytd."""
     return {
         "daily": (today, today),
         "weekly": (today - dt.timedelta(days=today.weekday()), today),  # Monday→today
         "mtd": (today.replace(day=1), today),
+        "ytd": (today.replace(month=1, day=1), today),
     }
 
 
@@ -394,7 +395,7 @@ def _in_range(date_str, lo, hi):
 
 
 def period_buckets(norm_trades, today):
-    """{daily, weekly, mtd} each {realized, closed, wins, losses, win_rate, opened}.
+    """{daily, weekly, mtd, ytd} each {realized, closed, wins, losses, win_rate, opened}.
     Realized/closed bucket by EXIT date; opened by ENTRY date."""
     out = {}
     for name, (lo, hi) in _period_ranges(today).items():
@@ -470,14 +471,22 @@ def details_section(anchor, title, body, *, open=True):
             f'<summary>{escape(title)}</summary>{body}</details>')
 
 
-_PERIOD_LABELS = [("daily", "Daily"), ("weekly", "Weekly (WTD)"), ("mtd", "MTD")]
+_PERIOD_LABELS = [("daily", "Daily"), ("weekly", "Weekly (WTD)"), ("mtd", "MTD"),
+                  ("ytd", "YTD")]
 
 
 def performance_table_html(buckets):
-    """Daily/Weekly/MTD rows: Realized | Closed (W-L) | Win% | Opened."""
+    """Daily/Weekly/MTD/YTD rows: Realized | Closed (W-L) | Win% | Opened.
+
+    A period whose bucket is None was not read (the captured book's YTD when
+    the service sent no totals): its row is dashes, never zeros."""
     buckets = buckets or {}
     rows = []
     for key, label in _PERIOD_LABELS:
+        if key in buckets and buckets[key] is None:
+            rows.append(f"<tr><td><b>{escape(label)}</b></td>"
+                        + "<td>—</td>" * 4 + "</tr>")
+            continue
         b = buckets.get(key) or {}
         wl = f'{int(b.get("wins", 0))}-{int(b.get("losses", 0))}'
         rows.append(
@@ -812,6 +821,23 @@ CAPTURED_BASIS_NOTE = (
 )
 
 
+def _captured_ytd(snap):
+    """The captured book's year-to-date bucket, or None (a row of dashes).
+
+    The service sends it as TOTALS (``captured_perf.ytd``): the rows it sends
+    reach back about five weeks, so a year-to-date summed from them would be a
+    month's figure under a year's label."""
+    y = ((snap or {}).get("captured_perf") or {}).get("ytd")
+    if not isinstance(y, dict) or _num(y.get("closed")) is None:
+        return None
+    return {"realized": _num(y.get("realized")),
+            "closed": int(_num(y.get("closed"), 0)),
+            "wins": int(_num(y.get("wins"), 0)),
+            "losses": int(_num(y.get("losses"), 0)),
+            "win_rate": _num(y.get("win_rate")),
+            "opened": int(_num(y.get("opened"), 0))}
+
+
 def _book_slug(label):
     """Deterministic anchor slug from a book label ('Manual paper' → 'manual')."""
     return label.split()[0].lower()
@@ -826,8 +852,10 @@ def _performance_block(snap, today):
     for label, norm, now_snap in _books(snap):
         anchor = "perf-" + _book_slug(label)
         toc_entries.append((anchor, label))
-        body = _book_now_line(now_snap) + performance_table_html(
-            period_buckets(norm, today))
+        buckets = period_buckets(norm, today)
+        if label == "Captured signals":
+            buckets["ytd"] = _captured_ytd(snap)
+        body = _book_now_line(now_snap) + performance_table_html(buckets)
         if label == "Captured signals":
             body += f'<p class="book-note">{escape(CAPTURED_BASIS_NOTE)}</p>'
         elif label == "Trade ideas":

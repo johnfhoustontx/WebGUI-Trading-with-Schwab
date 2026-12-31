@@ -2217,7 +2217,8 @@ A live grid of macro tickers, grouped into framed panels by category.
 An end-of-day summary of the day's options activity and paper trading.
 
 - **Summary tiles** plus per-section tables (scanner, captured, paper).
-- **Five books, each with its own Daily / Weekly / MTD table:** your **Manual
+- **Five books, each with its own Daily / Weekly / MTD / YTD table** (YTD is the
+  calendar year so far; the captured book's score begins 2026-09-01): your **Manual
   paper** trades, the **Captured signals**, the **Trade ideas**, the **Shadow
   ideas** and the **Vetted ideas**. While **Book the posted ideas** is on (Settings -> Configuration), every
   idea the app posts is booked on the Paper Ledger and tagged, and it is counted in

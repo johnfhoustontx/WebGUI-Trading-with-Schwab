@@ -1633,3 +1633,23 @@ def test_the_thermometer_stays_neutral():
     css = _css("assets/site.css")
     assert re.search(r"\.ns-wx-liquid \{ fill: #c3c8da; \}", css)
     assert not re.search(r"is-(warm|cold) \.ns-wx-liquid", css)
+
+
+def test_the_ideas_page_has_a_performance_tile_that_ships_hidden():
+    """The closed ideas' realized P/L by period (Daily, Weekly, MTD, YTD), the
+    rows of the app's End of Day report, drawn by ideas.js from the manifest's
+    ``performance``. With no figures there is nothing to show, so it ships
+    hidden; and the manifest is data, so every cell is textContent."""
+    markup = _markup("ideas.html")
+    box = re.findall(r"<section[^>]*data-ideas-performance[^>]*>", markup)
+    assert len(box) == 1 and " hidden" in box[0]
+    assert "data-ideas-performance-rows" in markup
+    for head in ("Period", "Realized P/L", "Closed (W-L)", "Win %"):
+        assert f'<th scope="col">{head}</th>' in markup
+    js = _text("assets/ideas.js")
+    fn = re.search(r"function renderPerformance\(perf\)\s*\{(.*?)\n  \}", js, re.S).group(1)
+    assert "innerHTML" not in js
+    assert "box.hidden = false" in fn
+    labels = re.search(r"var PERIODS = (.*?);", js, re.S).group(1)
+    assert [labels.index(w) for w in ('"Daily"', '"Weekly (WTD)"', '"MTD"', '"YTD"')] \
+        == sorted(labels.index(w) for w in ('"Daily"', '"Weekly (WTD)"', '"MTD"', '"YTD"'))

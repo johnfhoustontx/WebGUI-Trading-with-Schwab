@@ -405,6 +405,60 @@ def apply_ledger(manifest, ledger, withhold_single=True) -> dict:
     return manifest
 
 
+# ── The ideas' performance by period (the page's tile) ───────────────────────
+# The same four rows, counted the same way, as the EOD Report's "Trade ideas -
+# performance" table (``webgui/pages/eod.period_buckets``): a closed idea is
+# counted on the Central day it closed, at the Ledger's realized P&L as booked.
+PERIODS = ("daily", "weekly", "mtd", "ytd")
+
+
+def _exit_day(row):
+    """The Central date a Ledger row closed, or None."""
+    try:
+        when = _dt.datetime.fromisoformat(str(row.get("exit_time") or ""))
+    except ValueError:
+        return None
+    return (when.astimezone(_CT) if when.tzinfo else when).date()
+
+
+def performance(ledger, today) -> dict:
+    """PURE. ``{"as_of": day, "periods": {daily|weekly|mtd|ytd: {realized,
+    closed, wins, losses, win_rate}}}`` over the posted ideas' Ledger rows. The
+    week starts Monday, the year 1 January. A closed row with no P&L is counted
+    closed and adds nothing; ``win_rate`` is None with nothing won or lost."""
+    starts = {"daily": today,
+              "weekly": today - _dt.timedelta(days=today.weekday()),
+              "mtd": today.replace(day=1), "ytd": today.replace(month=1, day=1)}
+    tot = {k: {"realized": 0.0, "closed": 0, "wins": 0, "losses": 0} for k in PERIODS}
+    for row in (ledger or {}).values():
+        day = _exit_day(row) if isinstance(row, dict) else None
+        if day is None or day > today:
+            continue
+        pnl = _finite(row.get("realized_pnl"))
+        for k in PERIODS:
+            if day < starts[k]:
+                continue
+            t = tot[k]
+            t["closed"] += 1
+            if pnl is not None:
+                t["realized"] += pnl
+                t["wins"] += pnl > 0
+                t["losses"] += pnl < 0
+    for t in tot.values():
+        decided = t["wins"] + t["losses"]
+        t["realized"] = round(t["realized"], 2)
+        t["win_rate"] = round(t["wins"] / decided, 4) if decided else None
+    return {"as_of": today.isoformat(), "periods": tot}
+
+
+def _stamp_performance(manifest, ledger, today):
+    """``manifest`` carrying the Ledger's performance; an unread or empty Ledger
+    leaves whatever it says."""
+    if ledger:
+        manifest["performance"] = performance(ledger, today)
+    return manifest
+
+
 def _ledger_backed(i):
     return (i.get("result") or {}).get("basis") == "ledger"
 
@@ -546,7 +600,7 @@ def _stamp_live(manifest, live_sec):
     return manifest
 
 
-def refresh_ledger(ledger_fn, *, root=None, live_sec=None) -> int:
+def refresh_ledger(ledger_fn, *, root=None, live_sec=None, now=None) -> int:
     """The LIGHT pass: every idea's Ledger result re-read (with the live marks
     ``ledger_fn`` folds in) and the manifest and the trade pages rewritten where it
     moved. No quote, candle or close is fetched, so it can run every
@@ -564,6 +618,7 @@ def refresh_ledger(ledger_fn, *, root=None, live_sec=None) -> int:
             withhold = _withhold_single()
             out = _stamp_live(apply_ledger(json.loads(json.dumps(manifest)), ledger,
                                            withhold), live_sec)
+            _stamp_performance(out, ledger, (now or _dt.datetime.now(_CT)).date())
             out = {**out, "days": _valid_days(out)}
             if out != before:
                 _write_atomic(path, json.dumps(out, indent=1).encode("utf-8"))
@@ -594,6 +649,8 @@ def refresh(quote_fn, close_fn, now, *, root=None, minutes_fn=None, ledger_fn=No
             withhold = _withhold_single() if ledger else True
             work = _stamp_live(apply_ledger(json.loads(json.dumps(manifest)), ledger,
                                             withhold), live_sec if _valid_days(manifest) else None)
+            if _valid_days(manifest):
+                _stamp_performance(work, ledger, now.date())
             symbols, settle, since = due(work, now)
             if not symbols and not settle and work == before:
                 _sync_pages(path.parent, work, ledger, withhold)
@@ -832,8 +889,11 @@ def _publish(idea, png, caption_text, now, root, keep_days, approx, glow_min=0):
         row["img"] = row["full"]
     _trade_page(row, png, root)
     path = root / MANIFEST
-    manifest = merge_manifest(_read_manifest(path), f"{now:%Y-%m-%d}", row,
+    old = _read_manifest(path)
+    manifest = merge_manifest(old, f"{now:%Y-%m-%d}", row,
                               keep_days, now.isoformat(timespec="seconds"))
+    if isinstance(old, dict) and isinstance(old.get("performance"), dict):
+        manifest["performance"] = old["performance"]     # the page's tile stays up
     if glow_min and glow_min > 0:
         manifest["new_until"] = (now + _dt.timedelta(minutes=glow_min)).isoformat(
             timespec="seconds")

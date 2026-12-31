@@ -256,6 +256,50 @@
     box.hidden = false;
   }
 
+  // ── The performance tile (ideas.html) ──────────────────────────────────────
+  // The manifest's `performance` (site_ideas.performance): the closed ideas'
+  // realized P/L by period, as the Paper Ledger booked them. The same four rows
+  // as the app's End of Day report, so the figures print as it prints them.
+  var PERIODS = [["daily", "Daily"], ["weekly", "Weekly (WTD)"], ["mtd", "MTD"],
+                 ["ytd", "YTD"]];
+
+  function dollars(v) {
+    return (v < 0 ? "-" : "") + "$" + Math.abs(v).toLocaleString("en-US",
+      { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function count(v) {
+    var n = num(v);
+    return n === null || n < 0 ? 0 : Math.round(n);
+  }
+
+  function renderPerformance(perf) {
+    var box = document.querySelector("[data-ideas-performance]");
+    var body = box && box.querySelector("[data-ideas-performance-rows]");
+    var periods = perf && perf.periods;
+    if (!body || !periods || typeof periods !== "object") return;   // stays as it is
+    var rows = [];
+    PERIODS.forEach(function (p) {
+      var b = periods[p[0]];
+      if (!b || num(b.realized) === null) return;
+      var tr = el("tr");
+      var th = el("th", "", p[1]);
+      th.scope = "row";
+      tr.appendChild(th);
+      tr.appendChild(el("td", b.realized > 0 ? "is-up" : b.realized < 0 ? "is-down" : "",
+        dollars(b.realized)));
+      tr.appendChild(el("td", "", count(b.closed) + " (" + count(b.wins) + "-"
+        + count(b.losses) + ")"));
+      tr.appendChild(el("td", "", num(b.win_rate) === null ? "—"
+        : (b.win_rate * 100).toFixed(2) + "%"));
+      rows.push(tr);
+    });
+    if (!rows.length) return;
+    while (body.firstChild) body.removeChild(body.firstChild);
+    rows.forEach(function (tr) { body.appendChild(tr); });
+    box.hidden = false;
+  }
+
   // ── Open or closed, as an icon on each card ─────────────────────────────────
   // Open = the result is still live ("open"); closed = it reached its target,
   // stop or trailing stop, was closed by hand in the Paper Ledger, or settled at
@@ -503,6 +547,7 @@
     var page = document.querySelector("[data-ideas-page]");
     if (strip) renderStrip(strip, days);
     if (page) renderPage(page, days);
+    if (page && manifest) renderPerformance(manifest.performance);
     if (!(strip || page) || !anyOpen(allIdeas(days))) return;
     every("ideas.json", manifest.live_sec, function (fresh) {
       var next = clean(fresh);
@@ -512,6 +557,7 @@
       if (live.retitle) live.retitle();
       var recordBox = document.querySelector("[data-ideas-record]");
       if (recordBox) renderRecord(recordBox, next);
+      renderPerformance(fresh.performance);
       return anyOpen(allIdeas(next)) ? liveDelay(fresh.live_sec) : 0;
     });
   }

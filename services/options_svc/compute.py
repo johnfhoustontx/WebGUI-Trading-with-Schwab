@@ -3667,7 +3667,7 @@ def run_captured_manage_cycle(now_ct=None) -> dict:
 # ── the captured score (Daily / Weekly / MTD): pure helpers, re-exported ──────
 from services.options_svc.captured_score import (  # noqa: E402,F401
     CAPTURED_SCORE_EPOCH, captured_perf_rows, captured_score_window,
-)
+    captured_ytd)
 
 
 def captured_performance() -> dict:
@@ -3704,7 +3704,8 @@ def captured_performance() -> dict:
         log.exception("captured_performance open-signal read degraded -> empty")
         open_rows = []
     return {"rows": captured_perf_rows(list(raw) + open_rows),
-            "window": {"start": lo.isoformat(), "end": hi.isoformat()}}
+            "window": {"start": lo.isoformat(), "end": hi.isoformat()},
+            "ytd": captured_ytd(getattr(signal_db, "get_score_totals", None), today)}
 
 
 def captured_closed_today() -> dict:

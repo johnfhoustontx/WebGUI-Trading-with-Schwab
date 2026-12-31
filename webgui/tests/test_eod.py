@@ -249,6 +249,49 @@ def test_period_buckets_daily_weekly_mtd():
     assert b["daily"]["opened"] == 1
     assert b["weekly"]["opened"] == 3      # 06-27, 06-23, 06-26
     assert b["mtd"]["opened"] == 4         # + 06-02
+    # Year to date: 1 January to today, so last month's trade is in it.
+    assert b["ytd"]["realized"] == 50.0 - 20.0 + 200.0 + 999.0
+    assert b["ytd"]["closed"] == 4 and b["ytd"]["opened"] == 5
+
+
+def test_ytd_stops_at_the_first_of_january():
+    b = eod.period_buckets([_nt("2025-12-30", "2025-12-31", 70.0),
+                            _nt("2026-01-01", "2026-01-02", 5.0)],
+                           _dt.date(2026, 6, 27))
+    assert b["ytd"]["realized"] == 5.0 and b["ytd"]["opened"] == 1
+
+
+def test_the_ytd_row_sits_right_below_mtd():
+    html = eod.performance_table_html(
+        eod.period_buckets([_nt("2026-06-27", "2026-06-27", 50.0)],
+                           _dt.date(2026, 6, 27)))
+    assert html.index("Weekly") < html.index("MTD") < html.index("YTD")
+    assert "<b>YTD</b></td></tr>" not in html and html.count("<tr>") >= 4
+
+
+_CAP_ROW = {"symbol": "SPY", "strategy": "PCS", "scanner_type": "SWING",
+            "status": "CLOSED", "first_seen_ts": "2026-10-26T10:00:00-05:00",
+            "close_ts": "2026-10-27T14:00:00-05:00", "realized_pnl": 40.0}
+
+
+def test_the_captured_ytd_row_is_the_services_totals_not_a_sum_of_its_rows():
+    """The captured rows reach back about five weeks. A year-to-date summed
+    from them would be a month's figure under a year's label."""
+    snap = {"captured_perf": {"rows": [_CAP_ROW], "ytd": {
+        "realized": -1234.5, "closed": 77, "wins": 40, "losses": 30,
+        "win_rate": 40 / 70, "opened": 81, "start": "2026-09-01"}}}
+    _toc, html = eod._performance_block(snap, _dt.date(2026, 10, 27))
+    cap = html.split('id="perf-captured"')[1].split("</details>")[0]
+    ytd = cap.split("<b>YTD</b>")[1]
+    assert "1,234.50" in ytd and "77 (40-30)" in ytd and "<td>81</td>" in ytd
+
+
+def test_a_captured_ytd_the_service_did_not_send_is_dashes_never_zeros():
+    for perf in ({"rows": [_CAP_ROW]}, {"rows": [_CAP_ROW], "ytd": None}):
+        _toc, html = eod._performance_block({"captured_perf": perf},
+                                            _dt.date(2026, 10, 27))
+        cap = html.split('id="perf-captured"')[1].split("</details>")[0]
+        assert cap.split("<b>YTD</b>")[1].startswith("</td>" + "<td>—</td>" * 4)
 
 
 # --- Task 4: breakdown_rows --------------------------------------------------

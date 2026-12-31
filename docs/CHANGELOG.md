@@ -4,7 +4,22 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-30 (**Dec 31, 2027 is a trading day.**)
+**Last updated:** 2026-12-31 (**The EOD report has a YTD line.**)
+
+- **Why.** The owner asked for a year-to-date line under MTD in the summary.
+- **What.** Every book's performance table, in the summary and the detail, ends in a
+  **YTD** row: 1 January to the report's day.
+- **How.** The Ledger books sum it from their own trades. The captured book's comes from the
+  service as totals (`captured_perf.ytd`, `signal_db.get_score_totals`), floored at the
+  score's start (2026-09-01): its rows reach back about five weeks, and a year of them would
+  make the view about ten times larger. With no totals the row is dashes, never zeros.
+- **The website too.** `neuralstrike.co/ideas.html` has a **Trade ideas — performance** tile
+  above the day picker: Daily, Weekly (WTD), MTD and YTD, each with realized P/L, closed
+  (wins-losses) and win %. `site_ideas.performance` counts the ideas' Ledger rows the way the
+  report does and stamps the totals on `ideas.json` at every result refresh; `ideas.js` draws
+  them. The totals are the Ledger's, as booked, and include single-option ideas.
+
+**Prior —** 2026-12-30 (**Dec 31, 2027 is a trading day.**)
 
 - **Fixed.** The calendar closed the market on Friday Dec 31, 2027, as New Year's Day moved
   from Saturday Jan 1, 2028. NYSE does not observe a Saturday New Year's Day

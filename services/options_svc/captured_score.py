@@ -4,6 +4,9 @@ Pure: no bus, no database, no engine import. Moved out of ``compute`` on
 2026-10-04; ``compute`` re-exports every name here.
 """
 import datetime as _dt
+import logging
+
+_log = logging.getLogger(__name__)
 
 # A bool is no reading (``float(True)`` is 1.0), and an int too large for a
 # float is None rather than an OverflowError (audit CQ-07, group 4).
@@ -35,6 +38,32 @@ def captured_score_window(today):
     month_start = today.replace(day=1)
     week_start = today - _dt.timedelta(days=today.weekday())      # Monday
     return max(min(month_start, week_start), CAPTURED_SCORE_EPOCH), today
+
+
+def captured_ytd_window(today):
+    """``(lo, hi)`` INCLUSIVE dates of the year-to-date line: 1 January to
+    today, floored at ``CAPTURED_SCORE_EPOCH`` like every other period."""
+    return max(today.replace(month=1, day=1), CAPTURED_SCORE_EPOCH), today
+
+
+def captured_ytd(read_totals, today):
+    """The year-to-date line as TOTALS, or None when it cannot be read.
+
+    ``read_totals(lo_iso, hi_iso)`` is ``signal_db.get_score_totals``. Totals,
+    never rows: a year of closes would make the payload about ten times the
+    five weeks ``captured_score_window`` bounds it to. None makes the report
+    print dashes; a zero would be a claim that nothing closed.
+    """
+    lo, hi = captured_ytd_window(today)
+    try:
+        out = dict(read_totals(lo.isoformat(), hi.isoformat()))
+        decided = int(out["wins"]) + int(out["losses"])
+        out["win_rate"] = (out["wins"] / decided) if decided else None
+        out["start"] = lo.isoformat()
+        return out
+    except Exception:
+        _log.exception("captured year-to-date read degraded -> none")
+        return None
 
 
 def captured_perf_rows(raw):

@@ -604,6 +604,40 @@ def get_outcomes_in_range(lo_iso, hi_iso, db_path=DEFAULT_DB_PATH, *, tracked=Fa
         conn.close()
 
 
+def get_score_totals(lo_iso, hi_iso, db_path=DEFAULT_DB_PATH, *, tracked=False):
+    """One period's captured score as TOTALS, both ends INCLUSIVE:
+    ``{realized, closed, wins, losses, opened}``.
+
+    The aggregate sibling of ``get_outcomes_in_range``, for a period too long to
+    ship row by row (the EOD report's YTD line). It counts as the report's own
+    ``period_buckets`` does: ``closed`` and ``realized`` by ``close_date``, a
+    NULL P&L closed but neither won nor lost, and ``opened`` by
+    ``first_seen_date`` whatever became of the signal.
+
+    Tracked structures are excluded; ``tracked=True`` returns only them.
+    """
+    args = (str(lo_iso), str(hi_iso))
+    conn = connect(db_path)
+    try:
+        closed, realized, wins, losses = conn.execute("""
+            SELECT COUNT(*),
+                   COALESCE(SUM(o.realized_pnl), 0.0),
+                   COALESCE(SUM(o.realized_pnl > 0), 0),
+                   COALESCE(SUM(o.realized_pnl < 0), 0)
+            FROM signal_outcomes o
+            JOIN signals s ON s.signal_id = o.signal_id
+            WHERE o.close_date >= ? AND o.close_date <= ?
+              AND """ + _tracked_sql("s.", tracked), args).fetchone()
+        opened = conn.execute(
+            "SELECT COUNT(*) FROM signals WHERE first_seen_date >= ? AND "
+            "first_seen_date <= ? AND " + _tracked_sql(tracked=tracked),
+            args).fetchone()[0]
+        return {"realized": round(float(realized), 2), "closed": int(closed),
+                "wins": int(wins), "losses": int(losses), "opened": int(opened)}
+    finally:
+        conn.close()
+
+
 def get_outcomes_for_date(date_iso, db_path=DEFAULT_DB_PATH, *, tracked=False):
     """Closed-signal outcomes for a given ``close_date`` (YYYY-MM-DD), newest first.
 

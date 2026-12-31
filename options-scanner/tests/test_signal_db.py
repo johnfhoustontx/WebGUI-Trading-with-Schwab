@@ -579,6 +579,27 @@ def test_get_outcomes_in_range_spans_dates_and_carries_the_open_date(tmp_path):
     assert rows[0]["entry_credit"] == 1.00
 
 
+def test_get_score_totals_counts_as_the_report_does(tmp_path):
+    """Closed and realized by the close date, opened by the first-seen date
+    whatever became of the signal, both ends inclusive."""
+    db_path = tmp_path / "signals.db"
+    signal_db.init_db(db_path)
+    conn = sqlite3.connect(db_path)
+    _seed(conn, "before", seen_date="2026-08-30", close_date="2026-08-31")
+    _seed(conn, "straddles", seen_date="2026-08-31", close_date="2026-09-01")
+    _seed(conn, "win", seen_date="2026-09-02", close_date="2026-09-30", pnl=25.5)
+    _seed(conn, "loss", seen_date="2026-09-02", close_date="2026-09-03", pnl=-80.0)
+    _seed(conn, "flat", seen_date="2026-09-30", close_date="2026-10-02", pnl=0.0)
+    conn.close()
+
+    t = signal_db.get_score_totals("2026-09-01", "2026-09-30", db_path=db_path)
+    assert t == {"realized": round(50.0 + 25.5 - 80.0, 2), "closed": 3,
+                 "wins": 2, "losses": 1, "opened": 3}
+    assert signal_db.get_score_totals("2027-01-01", "2027-01-31",
+                                      db_path=db_path) == {
+        "realized": 0.0, "closed": 0, "wins": 0, "losses": 0, "opened": 0}
+
+
 def test_get_outcomes_in_range_is_inclusive_at_both_ends(tmp_path):
     """A half-open range would silently drop the newest day — which is exactly
     the day the Daily row is made of."""
