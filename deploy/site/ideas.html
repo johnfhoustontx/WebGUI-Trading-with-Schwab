@@ -86,8 +86,9 @@
     </div>
 
     <!-- The ideas' closed results by period, drawn by ideas.js from the
-         manifest's `performance` (site_ideas.performance): the same rows as the
-         app's End of Day report. Ships hidden; with no figures it stays hidden. -->
+         manifest's `performance`: the app's End of Day report sends its own
+         Trade ideas rows each time it is generated (site_ideas.set_performance).
+         Ships hidden; with no figures it stays hidden. -->
     <section class="ns-ideas-perf" aria-labelledby="ideas-perf-title" data-ideas-performance hidden>
       <h2 class="ns-ideas-perf-title" id="ideas-perf-title">Trade ideas — performance</h2>
       <div class="ns-ideas-perf-scroll">
@@ -101,7 +102,7 @@
       </div>
       <p class="ns-ideas-perf-note">Every posted trade idea, booked on the Paper Ledger and
         not held to its risk limits. Realized profit and the closed count include only
-        trades that have closed.</p>
+        trades that have closed. <span data-ideas-performance-asof></span></p>
     </section>
 
     <div class="ns-day-picker" role="group" aria-label="Days" data-ideas-days hidden></div>

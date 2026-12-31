@@ -257,9 +257,10 @@
   }
 
   // ── The performance tile (ideas.html) ──────────────────────────────────────
-  // The manifest's `performance` (site_ideas.performance): the closed ideas'
-  // realized P/L by period, as the Paper Ledger booked them. The same four rows
-  // as the app's End of Day report, so the figures print as it prints them.
+  // The manifest's `performance`: the closed ideas' realized P/L by period, as
+  // the Paper Ledger booked them. The figures ARE the app's End of Day report's:
+  // it sends its Trade ideas rows each time it is generated, and `as_of` is that
+  // report's day. So they print as the report prints them.
   var PERIODS = [["daily", "Daily"], ["weekly", "Weekly (WTD)"], ["mtd", "MTD"],
                  ["ytd", "YTD"]];
 
@@ -297,6 +298,11 @@
     if (!rows.length) return;
     while (body.firstChild) body.removeChild(body.firstChild);
     rows.forEach(function (tr) { body.appendChild(tr); });
+    var asof = box.querySelector("[data-ideas-performance-asof]");
+    if (asof) {
+      asof.textContent = DAY.test(str(perf.as_of))
+        ? "From the End of Day report of " + shortDate(perf.as_of) + "." : "";
+    }
     box.hidden = false;
   }
 

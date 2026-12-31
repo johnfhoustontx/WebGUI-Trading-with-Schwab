@@ -406,57 +406,67 @@ def apply_ledger(manifest, ledger, withhold_single=True) -> dict:
 
 
 # ── The ideas' performance by period (the page's tile) ───────────────────────
-# The same four rows, counted the same way, as the EOD Report's "Trade ideas -
-# performance" table (``webgui/pages/eod.period_buckets``): a closed idea is
-# counted on the Central day it closed, at the Ledger's realized P&L as booked.
+# The figures are the EOD Report's own: when a report is generated the webgui
+# sends its "Trade ideas - performance" rows (``webgui/pages/eod.py``
+# ``idea_performance``) on ``cmd:options`` and ``set_performance`` writes them
+# into the manifest. Nothing here counts a trade, so the tile and the report
+# cannot disagree; a result refresh leaves the block as it is.
 PERIODS = ("daily", "weekly", "mtd", "ytd")
 
 
-def _exit_day(row):
-    """The Central date a Ledger row closed, or None."""
-    try:
-        when = _dt.datetime.fromisoformat(str(row.get("exit_time") or ""))
-    except ValueError:
+def _count(v):
+    n = _finite(v)
+    return int(n) if n is not None and n >= 0 and n == int(n) else None
+
+
+def clean_performance(raw):
+    """PURE. ``raw`` as the manifest block ``{"as_of": day, "periods": {...}}``,
+    or None when it is not one: a bad day, a missing period, a realized figure
+    that is no number, a count that is no whole number. ``win_rate`` is a
+    fraction 0..1 or None."""
+    periods = raw.get("periods") if isinstance(raw, dict) else None
+    if not isinstance(periods, dict) or not _DAY_RE.match(str(raw.get("as_of") or "")):
         return None
-    return (when.astimezone(_CT) if when.tzinfo else when).date()
+    out = {}
+    for k in PERIODS:
+        p = periods.get(k)
+        if not isinstance(p, dict):
+            return None
+        realized = _finite(p.get("realized"))
+        counts = [_count(p.get(c)) for c in ("closed", "wins", "losses")]
+        if realized is None or None in counts:
+            return None
+        rate = _finite(p.get("win_rate"))
+        out[k] = {"realized": round(realized, 2), "closed": counts[0],
+                  "wins": counts[1], "losses": counts[2],
+                  "win_rate": round(rate, 4) if rate is not None and 0 <= rate <= 1
+                  else None}
+    return {"as_of": str(raw["as_of"]), "periods": out}
 
 
-def performance(ledger, today) -> dict:
-    """PURE. ``{"as_of": day, "periods": {daily|weekly|mtd|ytd: {realized,
-    closed, wins, losses, win_rate}}}`` over the posted ideas' Ledger rows. The
-    week starts Monday, the year 1 January. A closed row with no P&L is counted
-    closed and adds nothing; ``win_rate`` is None with nothing won or lost."""
-    starts = {"daily": today,
-              "weekly": today - _dt.timedelta(days=today.weekday()),
-              "mtd": today.replace(day=1), "ytd": today.replace(month=1, day=1)}
-    tot = {k: {"realized": 0.0, "closed": 0, "wins": 0, "losses": 0} for k in PERIODS}
-    for row in (ledger or {}).values():
-        day = _exit_day(row) if isinstance(row, dict) else None
-        if day is None or day > today:
-            continue
-        pnl = _finite(row.get("realized_pnl"))
-        for k in PERIODS:
-            if day < starts[k]:
-                continue
-            t = tot[k]
-            t["closed"] += 1
-            if pnl is not None:
-                t["realized"] += pnl
-                t["wins"] += pnl > 0
-                t["losses"] += pnl < 0
-    for t in tot.values():
-        decided = t["wins"] + t["losses"]
-        t["realized"] = round(t["realized"], 2)
-        t["win_rate"] = round(t["wins"] / decided, 4) if decided else None
-    return {"as_of": today.isoformat(), "periods": tot}
-
-
-def _stamp_performance(manifest, ledger, today):
-    """``manifest`` carrying the Ledger's performance; an unread or empty Ledger
-    leaves whatever it says."""
-    if ledger:
-        manifest["performance"] = performance(ledger, today)
-    return manifest
+def set_performance(raw, *, root=None) -> bool:
+    """Write the EOD Report's idea totals into the manifest. False, and nothing
+    written, when ``raw`` is not a performance block, there is no manifest, or
+    the manifest already holds a LATER day's (a replayed command). Never raises."""
+    try:
+        perf = clean_performance(raw)
+        if perf is None:
+            return False
+        path = (pathlib.Path(root) if root is not None else SITE_ROOT) / MANIFEST
+        with _LOCK:
+            manifest = _read_manifest(path)
+            if not isinstance(manifest, dict):
+                return False
+            old = manifest.get("performance")
+            if isinstance(old, dict) and str(old.get("as_of") or "") > perf["as_of"]:
+                return False
+            if old != perf:
+                manifest["performance"] = perf
+                _write_atomic(path, json.dumps(manifest, indent=1).encode("utf-8"))
+            return True
+    except Exception:  # noqa: BLE001 -- a site write must never cost the command lane
+        _degrade.degraded("options.site_ideas.performance")
+        return False
 
 
 def _ledger_backed(i):
@@ -600,7 +610,7 @@ def _stamp_live(manifest, live_sec):
     return manifest
 
 
-def refresh_ledger(ledger_fn, *, root=None, live_sec=None, now=None) -> int:
+def refresh_ledger(ledger_fn, *, root=None, live_sec=None) -> int:
     """The LIGHT pass: every idea's Ledger result re-read (with the live marks
     ``ledger_fn`` folds in) and the manifest and the trade pages rewritten where it
     moved. No quote, candle or close is fetched, so it can run every
@@ -618,7 +628,6 @@ def refresh_ledger(ledger_fn, *, root=None, live_sec=None, now=None) -> int:
             withhold = _withhold_single()
             out = _stamp_live(apply_ledger(json.loads(json.dumps(manifest)), ledger,
                                            withhold), live_sec)
-            _stamp_performance(out, ledger, (now or _dt.datetime.now(_CT)).date())
             out = {**out, "days": _valid_days(out)}
             if out != before:
                 _write_atomic(path, json.dumps(out, indent=1).encode("utf-8"))
@@ -649,8 +658,6 @@ def refresh(quote_fn, close_fn, now, *, root=None, minutes_fn=None, ledger_fn=No
             withhold = _withhold_single() if ledger else True
             work = _stamp_live(apply_ledger(json.loads(json.dumps(manifest)), ledger,
                                             withhold), live_sec if _valid_days(manifest) else None)
-            if _valid_days(manifest):
-                _stamp_performance(work, ledger, now.date())
             symbols, settle, since = due(work, now)
             if not symbols and not settle and work == before:
                 _sync_pages(path.parent, work, ledger, withhold)

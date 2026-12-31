@@ -15,9 +15,11 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
   make the view about ten times larger. With no totals the row is dashes, never zeros.
 - **The website too.** `neuralstrike.co/ideas.html` has a **Trade ideas — performance** tile
   above the day picker: Daily, Weekly (WTD), MTD and YTD, each with realized P/L, closed
-  (wins-losses) and win %. `site_ideas.performance` counts the ideas' Ledger rows the way the
-  report does and stamps the totals on `ideas.json` at every result refresh; `ideas.js` draws
-  them. The totals are the Ledger's, as booked, and include single-option ideas.
+  (wins-losses) and win %. The figures are the report's own: each time a report is generated
+  (15:15 CT, or the Generate button) the webgui sends its Trade ideas rows on `cmd:options`
+  (`site_idea_performance`) and `site_ideas.set_performance` writes them into `ideas.json`;
+  `ideas.js` draws them and names the report's day. A result refresh leaves them alone. The
+  totals are the Ledger's, as booked, and include single-option ideas.
 
 **Prior —** 2026-12-30 (**Dec 31, 2027 is a trading day.**)
 

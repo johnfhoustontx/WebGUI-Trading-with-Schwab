@@ -1139,6 +1139,37 @@ def has_data(snap: dict) -> bool:
     return any(bool(snap.get(k)) for k in _CACHE_VIEWS)
 
 
+IDEA_PERFORMANCE_COMMAND = "site_idea_performance"
+
+
+def idea_performance(snap: dict, today=None) -> dict:
+    """The report's "Trade ideas - performance" rows as the public Ideas page's
+    tile takes them: ``{"as_of": day, "periods": {daily|weekly|mtd|ytd: {realized,
+    closed, wins, losses, win_rate}}}``. The SAME buckets the report prints."""
+    today = today or _parse_date((snap or {}).get("date")) or dt.datetime.now(_CT).date()
+    books = {label: norm for label, norm, _s in _books(snap)}
+    buckets = period_buckets(books["Trade ideas"], today)
+    return {"as_of": today.isoformat(),
+            "periods": {k: {f: b[f] for f in ("realized", "closed", "wins",
+                                              "losses", "win_rate")}
+                        for k, b in buckets.items()}}
+
+
+def send_idea_performance(snap: dict) -> bool:
+    """Hand the report's Trade ideas rows to the options service, which writes
+    them to the public Ideas page. Skipped when the Ledger view was not read (a
+    tile of zeros would be a claim). Never raises: the report is already saved."""
+    try:
+        if not isinstance((snap or {}).get("paper_trades"), dict) \
+                or "trades" not in snap["paper_trades"]:
+            return False
+        bus_client.request("options", {"type": IDEA_PERFORMANCE_COMMAND,
+                                       "args": idea_performance(snap)})
+        return True
+    except Exception:  # noqa: BLE001 -- the archive is written; the tile keeps its last figures
+        return False
+
+
 def generate(snap: dict | None = None) -> dict:
     """Snapshot caches, build both standalone docs, write the dated archive.
 
@@ -1154,6 +1185,7 @@ def generate(snap: dict | None = None) -> dict:
     detail_doc = wrap_document(
         detail_fragment(snap), EOD_CSS, f"EOD Detail {date}")
     write_archive(ARCHIVE_ROOT, date, summary_doc, detail_doc)
+    send_idea_performance(snap)
     return {"date": date}
 
 

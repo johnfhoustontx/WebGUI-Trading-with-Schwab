@@ -439,6 +439,7 @@ one-minute GEX collection and the raw feed* has the diagrams and fields.
 | `captured_reload` | — | `cache:options:captured` |
 | `captured_reprice` | — | `cache:options:captured` + `cache:options:captured_flags` |
 | `captured_close` | `{signal_id, exit_val, reason}` | `cache:options:captured` |
+| `site_idea_performance` | `{as_of, periods}` — the EOD Report's Trade ideas rows (Daily, Weekly, MTD, YTD), sent each time a report is generated; a block that is malformed, or older than the one held, is refused | the `performance` block of the site's `ideas.json` (no cache view) |
 | `set_autoclose` | `{enabled}` (default true) — the Settings switch for the scheduled captured-signal auto-manage cycle; also saved to disk. Replay-guarded | `cache:options:autoclose_enabled` |
 | `set_manual_paper_lifecycle` | `{enabled}` (default false) — the Settings switch for the Paper Account's opt-in break-even lifecycle; also saved to disk. Replay-guarded | `cache:options:manual_paper_lifecycle` |
 | `gamma_refresh` | `{symbol}` | `cache:options:gamma` + `cache:options:gamma_hist_{view}` |

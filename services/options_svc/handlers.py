@@ -4370,6 +4370,14 @@ def _cmd_captured_close(bus, command):
     remove_closed_from_captured(bus, sid)
 
 
+@_command("site_idea_performance")
+def _cmd_site_idea_performance(bus, command):
+    # The EOD Report's Trade ideas rows, for the public Ideas page's tile.
+    from services.options_svc import site_ideas
+    if not site_ideas.set_performance(command.args or {}):
+        log.info("site idea performance: not written")
+
+
 @_command("set_autoclose")
 def _cmd_set_autoclose(bus, command):
     # Settings toggle write-through: gate the SCHEDULED captured-manage cycle.
@@ -4673,6 +4681,8 @@ def handle_command(bus, command) -> None:
     ``captured_reprice`` → reprice all open signals, cache the repriced list +
     flags (two views) + publish both; ``captured_close`` → manually close a signal
     then refresh; ``set_autoclose`` (args enabled) → write the auto-close master toggle;
+    ``site_idea_performance`` (args as_of, periods) → the EOD Report's Trade ideas
+    rows, written to the public Ideas page's tile;
     ``set_manual_paper_lifecycle`` (args enabled) → write the MANUAL paper
     account's opt-in break-even-lifecycle toggle (default OFF);
     ``gamma_refresh`` (args symbol, default ``$SPX``) → recompute the

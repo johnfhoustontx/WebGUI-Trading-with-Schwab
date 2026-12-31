@@ -1471,3 +1471,55 @@ def test_detail_fragment_and_summary_show_vetted_rows():
     summary = eod.summary_fragment(snap, "/eod/detail", today=_TODAY)
     tile = summary.split("Vetted idea P/L today", 1)[1].split("</div></div>", 1)[0]
     assert "$40.00" in tile and "1 closed" in tile
+
+
+# --- the public Ideas page's tile takes the report's Trade ideas rows ----------
+_IDEA = {"symbol": "MU", "strategy": "PCS", "trade_type": "SWING", "status": "CLOSED",
+         "source": "trade_idea", "entry_time": "2026-10-26T09:40:00",
+         "exit_time": "2026-10-27T11:35:00", "realized_pnl": 120.0}
+_OWN = {**_IDEA, "source": None, "realized_pnl": -999.0}
+
+
+def test_idea_performance_is_the_reports_own_trade_ideas_rows():
+    snap = {"date": "2026-10-27", "paper_trades": {"trades": [_IDEA, _OWN]}}
+    perf = eod.idea_performance(snap)
+    assert perf["as_of"] == "2026-10-27"
+    assert list(perf["periods"]) == ["daily", "weekly", "mtd", "ytd"]
+    books = {label: n for label, n, _s in eod._books(snap)}
+    want = eod.period_buckets(books["Trade ideas"], _dt.date(2026, 10, 27))
+    for key, row in perf["periods"].items():
+        assert row == {f: want[key][f] for f in row}
+    assert perf["periods"]["ytd"] == {"realized": 120.0, "closed": 1, "wins": 1,
+                                      "losses": 0, "win_rate": 1.0}
+
+
+def test_generate_sends_the_idea_rows_to_the_options_service(tmp_path, monkeypatch):
+    sent = []
+    monkeypatch.setattr(eod, "ARCHIVE_ROOT", tmp_path)
+    monkeypatch.setattr(eod.bus_client, "request",
+                        lambda domain, cmd: sent.append((domain, cmd)))
+    snap = {"date": "2026-10-27", "generated_at": "x",
+            "paper_trades": {"trades": [_IDEA]}}
+    eod.generate(snap)
+    assert sent == [("options", {"type": "site_idea_performance",
+                                 "args": eod.idea_performance(snap)})]
+
+
+def test_a_report_with_no_ledger_read_sends_no_totals(tmp_path, monkeypatch):
+    """Zeros on the public page would be a claim that nothing closed."""
+    sent = []
+    monkeypatch.setattr(eod, "ARCHIVE_ROOT", tmp_path)
+    monkeypatch.setattr(eod.bus_client, "request", lambda *a: sent.append(a))
+    eod.generate({"date": "2026-10-27", "generated_at": "x", "paper_trades": {}})
+    assert sent == []
+
+
+def test_a_failed_send_never_costs_the_saved_report(tmp_path, monkeypatch):
+    def boom(*a):
+        raise RuntimeError("redis down")
+    monkeypatch.setattr(eod, "ARCHIVE_ROOT", tmp_path)
+    monkeypatch.setattr(eod.bus_client, "request", boom)
+    out = eod.generate({"date": "2026-10-27", "generated_at": "x",
+                        "paper_trades": {"trades": [_IDEA]}})
+    assert out == {"date": "2026-10-27"}
+    assert (tmp_path / "2026-10-27" / "summary.html").is_file()

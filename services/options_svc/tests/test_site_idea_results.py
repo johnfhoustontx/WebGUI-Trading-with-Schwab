@@ -763,58 +763,76 @@ def test_the_live_pass_rewrites_the_trade_page_with_its_cadence(tmp_path, monkey
 
 
 # ── The performance tile (the manifest's ``performance``) ────────────────────
-def _closed(key, day, pnl):
-    return {key: {"symbol": key, "source": "trade_idea", "status": "CLOSED",
-                  "realized_pnl": pnl, "exit_time": f"{day}T10:05:00-05:00"}}
+# The figures are the EOD Report's: the webgui sends them, this writes them.
+def _perf(as_of="2026-09-30", **over):
+    row = {"realized": 61.0, "closed": 3, "wins": 2, "losses": 1, "win_rate": 2 / 3}
+    periods = {k: dict(row) for k in S.PERIODS}
+    periods.update(over)
+    return {"as_of": as_of, "periods": periods}
 
 
-def test_performance_counts_a_closed_idea_on_the_day_it_closed():
-    """The EOD Report's four rows, counted its way: week from Monday, month from
-    the 1st, year from 1 January; an open row and last year's are in none."""
-    led = {}
-    for key, day, pnl in (("a", "2026-06-27", 50.0), ("b", "2026-06-23", -20.0),
-                          ("c", "2026-06-02", 200.0), ("d", "2026-05-31", 999.0),
-                          ("e", "2025-12-31", 7000.0), ("f", "2026-06-10", None)):
-        led.update(_closed(key, day, pnl))
-    led["open"] = {"status": "OPEN", "realized_pnl": None, "exit_time": None}
-    p = S.performance(led, dt.date(2026, 6, 27))          # a Saturday
-    assert p["as_of"] == "2026-06-27" and list(p["periods"]) == list(S.PERIODS)
-    per = p["periods"]
-    assert per["daily"] == {"realized": 50.0, "closed": 1, "wins": 1, "losses": 0,
-                            "win_rate": 1.0}
-    assert per["weekly"]["realized"] == 30.0 and per["weekly"]["win_rate"] == 0.5
-    assert per["mtd"]["realized"] == 230.0
-    assert per["mtd"]["closed"] == 4                      # the one with no P&L too
-    assert (per["mtd"]["wins"], per["mtd"]["losses"]) == (2, 1)
-    assert per["ytd"]["realized"] == 1229.0 and per["ytd"]["closed"] == 5
+def test_the_reports_totals_are_written_as_sent(tmp_path):
+    (tmp_path / S.MANIFEST).write_text(json.dumps(_manifest(_row(_pcs()))))
+    assert S.set_performance(_perf(), root=tmp_path) is True
+    m = json.loads((tmp_path / S.MANIFEST).read_text())
+    assert m["performance"]["as_of"] == "2026-09-30"
+    assert m["performance"]["periods"]["ytd"] == {
+        "realized": 61.0, "closed": 3, "wins": 2, "losses": 1, "win_rate": 0.6667}
+    assert m["days"][0]["ideas"]                          # the ideas are untouched
 
 
-def test_performance_with_nothing_closed_is_zeros_and_no_win_rate():
-    per = S.performance({}, dt.date(2026, 6, 27))["periods"]
-    assert per["ytd"] == {"realized": 0.0, "closed": 0, "wins": 0, "losses": 0,
-                          "win_rate": None}
+@pytest.mark.parametrize("bad", [
+    None, {}, {"as_of": "today", "periods": {}},
+    {"as_of": "2026-09-30", "periods": {"daily": {}}},
+    _perf(ytd={"realized": "<b>", "closed": 1, "wins": 1, "losses": 0}),
+    _perf(mtd={"realized": 5.0, "closed": 1.5, "wins": 1, "losses": 0}),
+    _perf(daily={"realized": float("nan"), "closed": 1, "wins": 1, "losses": 0}),
+])
+def test_a_block_that_is_not_the_reports_is_refused(tmp_path, bad):
+    (tmp_path / S.MANIFEST).write_text(json.dumps(_manifest(_row(_pcs()))))
+    before = (tmp_path / S.MANIFEST).read_bytes()
+    assert S.set_performance(bad, root=tmp_path) is False
+    assert (tmp_path / S.MANIFEST).read_bytes() == before
 
 
-def test_a_refresh_stamps_the_performance_and_a_post_keeps_it(tmp_path, monkeypatch):
+def test_an_older_report_never_replaces_a_newer_ones_totals(tmp_path):
+    (tmp_path / S.MANIFEST).write_text(json.dumps(_manifest(_row(_pcs()))))
+    S.set_performance(_perf("2026-09-30"), root=tmp_path)
+    assert S.set_performance(_perf("2026-09-29"), root=tmp_path) is False
+    assert S.set_performance(_perf("2026-09-30", daily={
+        "realized": 9.0, "closed": 1, "wins": 1, "losses": 0, "win_rate": 1.0}),
+        root=tmp_path) is True                            # the same day, generated again
+    perf = json.loads((tmp_path / S.MANIFEST).read_text())["performance"]
+    assert perf["as_of"] == "2026-09-30" and perf["periods"]["daily"]["realized"] == 9.0
+
+
+def test_no_manifest_means_nothing_to_write_to(tmp_path):
+    assert S.set_performance(_perf(), root=tmp_path) is False
+    assert not (tmp_path / S.MANIFEST).exists()
+
+
+def test_a_refresh_and_a_post_leave_the_reports_totals_alone(tmp_path, monkeypatch):
     monkeypatch.setattr(S, "_withhold_single", lambda: True)
     (tmp_path / S.MANIFEST).write_text(json.dumps(_manifest(_row(_pcs()))))
-    led = _ledger_row(_pcs(), status="CLOSED", exit_reason="TARGET", realized_pnl=61.0,
+    S.set_performance(_perf(), root=tmp_path)
+    want = json.loads((tmp_path / S.MANIFEST).read_text())["performance"]
+    led = _ledger_row(_pcs(), status="CLOSED", exit_reason="TARGET", realized_pnl=900.0,
                       exit_time="2026-09-30T10:05:00-05:00")
-    now = dt.datetime(2026, 9, 30, 12, 0, tzinfo=S._CT)
-    S.refresh_ledger(lambda: led, root=tmp_path, live_sec=30, now=now)
-    perf = json.loads((tmp_path / S.MANIFEST).read_text())["performance"]
-    assert perf["as_of"] == "2026-09-30"
-    assert perf["periods"]["daily"]["realized"] == 61.0
-
-    # The full refresh stamps it too, from the same Ledger read.
-    (tmp_path / S.MANIFEST).write_text(json.dumps(_manifest(_row(_pcs()))))
-    S.refresh(lambda syms: {}, lambda s, d: None, now, root=tmp_path,
+    S.refresh_ledger(lambda: led, root=tmp_path, live_sec=30)
+    S.refresh(lambda syms: {}, lambda s, d: None,
+              dt.datetime(2026, 9, 30, 12, 0, tzinfo=S._CT), root=tmp_path,
               ledger_fn=lambda: led)
-    assert json.loads((tmp_path / S.MANIFEST).read_text())[
-        "performance"]["periods"]["ytd"]["closed"] == 1
+    assert json.loads((tmp_path / S.MANIFEST).read_text())["performance"] == want
 
-    # An unreadable Ledger leaves the tile's figures as they were.
-    def broken():
-        raise RuntimeError("trades.db locked")
-    S.refresh(lambda syms: {}, lambda s, d: None, now, root=tmp_path, ledger_fn=broken)
-    assert "performance" in json.loads((tmp_path / S.MANIFEST).read_text())
+
+def test_the_command_writes_the_reports_totals(tmp_path, monkeypatch):
+    from shared.contracts.envelope import Command
+
+    from services.options_svc import handlers
+    monkeypatch.setattr(S, "SITE_ROOT", tmp_path)
+    (tmp_path / S.MANIFEST).write_text(json.dumps(_manifest(_row(_pcs()))))
+    now = dt.datetime.now(dt.timezone.utc).isoformat()
+    handlers.handle_command(None, Command(type="site_idea_performance",
+                                          args=_perf(), ts=now))
+    assert json.loads((tmp_path / S.MANIFEST).read_text())[
+        "performance"]["periods"]["weekly"]["closed"] == 3
