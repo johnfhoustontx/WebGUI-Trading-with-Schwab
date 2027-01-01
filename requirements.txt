@@ -24,17 +24,17 @@
 # --- Web / API server (P, O, D) ---
 # Security-sensitive direct deps are PINNED (==) to the currently-tested versions
 # (matches requirements.lock). Bump deliberately + re-run the suites + refresh the lock.
-fastapi==0.168.3          # pinned (was >=0.111.0)
+fastapi==0.170.9          # pinned (was >=0.111.0)
 uvicorn==0.58.0           # pinned (was >=0.31.1)
 starlette==1.11.2          # ASGI framework under fastapi — pinned explicitly (security-sensitive)
 
 # --- HTTP client (P, O, S, D) ---
 requests==2.34.2          # pinned (was >=2.31.0)
-httpx==0.28.1             # pinned (was unpinned) — async HTTP client used by the FastAPI services (P, O)
+httpx==0.29.0             # pinned (was unpinned) — async HTTP client used by the FastAPI services (P, O)
 
 # --- Market news feeds (news_svc) ---
-feedparser==6.0.11        # news_svc: parses the free public RSS/Atom feeds it polls
-sgmllib3k==1.0.0          # feedparser's only dependency - pinned so the lock stays complete
+feedparser==6.0.14        # news_svc: parses the free public RSS/Atom feeds it polls
+feedparser-sgmllib==2.2.0 # feedparser's only dependency (it replaced sgmllib3k) - pinned so the lock stays complete
 
 # --- Site blog (blog_svc) ---
 # Both were already installed, and locked, as dependencies of nicegui. They are
@@ -42,19 +42,19 @@ sgmllib3k==1.0.0          # feedparser's only dependency - pinned so the lock st
 # that drops one must not take the blog's cleaner with it.
 lxml==6.2.1               # blog_svc: parses a submitted entry (the document cleaner)
 tinycss2==1.5.1           # blog_svc: tokenizes an entry's CSS, so an escaped url() is still a url()
-webencodings==0.5.1       # tinycss2's only dependency - pinned so the lock stays complete
+webencodings==0.6.1       # tinycss2's only dependency - pinned so the lock stays complete
 
 # --- User manuals build (docs/manuals/build_docs.py) ---
 # tests/test_manual_diagrams.py imports build_docs, so CI needs all four. bs4 was
 # dropped from the lock on 2026-08-29 as an orphan of yfinance; from 2026-10-15, when
 # that test arrived, repo-tests failed in CI while local venvs still held the old copy.
-Markdown==3.10.2          # build_docs: Markdown -> HTML
+Markdown==3.11.5          # build_docs: Markdown -> HTML
 beautifulsoup4==4.15.0    # build_docs: walks the HTML into the .docx
-soupsieve==4.0.0          # beautifulsoup4's CSS selectors - pinned so the lock stays complete
+soupsieve==4.1.6          # beautifulsoup4's CSS selectors - pinned so the lock stays complete
 python-docx==1.2.0        # build_docs: writes the .docx manuals
 
 # --- Schwab API SDK (P, O, S) ---
-schwab-py==1.5.1          # pinned (was unpinned) — provides the `schwab` package (auth, streaming)
+schwab-py==1.6.0          # pinned (was unpinned) — provides the `schwab` package (auth, streaming)
 
 # --- Data / numerics (O, S, D) ---
 pandas>=2.0.0
@@ -71,7 +71,7 @@ openpyxl                  # sentiment-dashboard: reads Sectors_Industries_ETFs.x
 # --- Windows desktop notifications (O, S) ---
 
 # --- Claude API (Gamma Analyze and the other Claude calls in options_svc) ---
-anthropic==2.23.0         # pinned (was >=0.40) — Anthropic SDK; 2.x sends API version 2026-10-21 over httpx2
+anthropic==2.25.0         # pinned (was >=0.40) — Anthropic SDK; 2.x sends API version 2026-10-21 over httpx2
 
 # --- Web GUI (NEW: this repo's NiceGUI front-end) ---
 nicegui[highcharts]>=2.0.0   # single multi-page web UI replacing the old Dash/React/Tk UIs.
@@ -82,7 +82,7 @@ nicegui[highcharts]>=2.0.0   # single multi-page web UI replacing the old Dash/R
 
 # --- Web GUI login (NEW: password + TOTP auth for the NiceGUI app) ---
 argon2-cffi==25.1.0       # webgui login: Argon2id password hashing
-pyotp==2.10.0             # webgui login: TOTP second factor
+pyotp==2.12.5             # webgui login: TOTP second factor
 qrcode>=8.0               # tools/webgui_credentials.py: the terminal QR square for TOTP
                           #   enrolment. Pure Python; on Linux it needs NOTHING (its only
                           #   Requires-Dist is colorama, marked sys_platform == "win32", and

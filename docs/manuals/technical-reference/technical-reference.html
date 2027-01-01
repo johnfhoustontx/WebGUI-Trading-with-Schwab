@@ -71,7 +71,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 <div class="titleblock">
   <div class="lockup"><svg class="mark" viewBox="0 0 64 64" width="34" height="34" aria-hidden="true"><rect x="5" y="30.75" width="54" height="2.5" rx="1.25" fill="#5d5294"/><path d="M20 11 L32 23 L44 11" fill="none" stroke="#5d5294" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 53 L32 41 L44 53" fill="none" stroke="#5d5294" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="word">NeuralStrike</span></div>
   <h1>Technical Reference</h1>
-  <div class="meta">NeuralStrike · Generated 2026-12-30</div>
+  <div class="meta">NeuralStrike · Generated 2027-01-01</div>
 </div>
 <div class="toc"><span class="toctitle">Contents</span><ul>
 <li><a href="#about-this-document">About this document</a><ul>
@@ -501,7 +501,7 @@ because <code>pip-audit</code> audits the whole environment. Detail:
 <td>The web GUI and its charts. Dealer Positioning draws with Plotly (plotly.js, MIT licence, shipped inside NiceGUI); the other pages draw with Highcharts.</td>
 </tr>
 <tr>
-<td><code>fastapi==0.168.3</code>, <code>uvicorn==0.58.0</code>, <code>starlette==1.11.2</code></td>
+<td><code>fastapi==0.170.9</code>, <code>uvicorn==0.58.0</code>, <code>starlette==1.11.2</code></td>
 <td>The proxy + the eight services.</td>
 </tr>
 <tr>
@@ -513,11 +513,11 @@ because <code>pip-audit</code> audits the whole environment. Detail:
 <td>The typed cross-tier contracts.</td>
 </tr>
 <tr>
-<td><code>schwab-py==1.5.1</code></td>
+<td><code>schwab-py==1.6.0</code></td>
 <td>Schwab auth / market data / streaming.</td>
 </tr>
 <tr>
-<td><code>requests==2.34.2</code>, <code>httpx==0.28.1</code></td>
+<td><code>requests==2.34.2</code>, <code>httpx==0.29.0</code></td>
 <td>HTTP clients.</td>
 </tr>
 <tr>
@@ -529,7 +529,7 @@ because <code>pip-audit</code> audits the whole environment. Detail:
 <td>Reads the sector/watchlist workbooks.</td>
 </tr>
 <tr>
-<td><code>feedparser==6.0.11</code> (+ <code>sgmllib3k</code>)</td>
+<td><code>feedparser==6.0.14</code> (+ <code>feedparser-sgmllib</code>)</td>
 <td><code>news_svc</code> parses the public RSS / Atom feeds it polls.</td>
 </tr>
 <tr>
@@ -537,11 +537,11 @@ because <code>pip-audit</code> audits the whole environment. Detail:
 <td><code>blog_svc</code> parses a submitted entry and tokenizes its CSS. Both were already installed as dependencies of NiceGUI; they are named because the cleaner now imports them itself.</td>
 </tr>
 <tr>
-<td><code>anthropic==2.23.0</code></td>
+<td><code>anthropic==2.25.0</code></td>
 <td>Claude tool-use calls (imported lazily — the suite runs without it configured).</td>
 </tr>
 <tr>
-<td><code>argon2-cffi==25.1.0</code>, <code>pyotp==2.10.0</code>, <code>itsdangerous</code></td>
+<td><code>argon2-cffi==25.1.0</code>, <code>pyotp==2.12.5</code>, <code>itsdangerous</code></td>
 <td>The web app's sign-in: password hashing, the TOTP second factor, the signed session cookies.</td>
 </tr>
 <tr>

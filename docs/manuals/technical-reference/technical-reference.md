@@ -102,17 +102,17 @@ Load-bearing runtime packages:
 | Package | Role |
 |---------|------|
 | `nicegui[highcharts]>=2.0.0` | The web GUI and its charts. Dealer Positioning draws with Plotly (plotly.js, MIT licence, shipped inside NiceGUI); the other pages draw with Highcharts. |
-| `fastapi==0.168.3`, `uvicorn==0.58.0`, `starlette==1.11.2` | The proxy + the eight services. |
+| `fastapi==0.170.9`, `uvicorn==0.58.0`, `starlette==1.11.2` | The proxy + the eight services. |
 | `redis==8.2.1` | Client for the Redis backbone. `fakeredis>=2.41` backs the tests (no live server needed). |
 | `pydantic>=2.0` | The typed cross-tier contracts. |
-| `schwab-py==1.5.1` | Schwab auth / market data / streaming. |
-| `requests==2.34.2`, `httpx==0.28.1` | HTTP clients. |
+| `schwab-py==1.6.0` | Schwab auth / market data / streaming. |
+| `requests==2.34.2`, `httpx==0.29.0` | HTTP clients. |
 | `pandas>=2.0`, `numpy>=1.24`, `scipy` | Analytics; `scipy.stats.norm` powers Black-Scholes. |
 | `openpyxl` | Reads the sector/watchlist workbooks. |
-| `feedparser==6.0.11` (+ `sgmllib3k`) | `news_svc` parses the public RSS / Atom feeds it polls. |
+| `feedparser==6.0.14` (+ `feedparser-sgmllib`) | `news_svc` parses the public RSS / Atom feeds it polls. |
 | `lxml==6.2.1`, `tinycss2==1.5.1` (+ `webencodings`) | `blog_svc` parses a submitted entry and tokenizes its CSS. Both were already installed as dependencies of NiceGUI; they are named because the cleaner now imports them itself. |
-| `anthropic==2.23.0` | Claude tool-use calls (imported lazily — the suite runs without it configured). |
-| `argon2-cffi==25.1.0`, `pyotp==2.10.0`, `itsdangerous` | The web app's sign-in: password hashing, the TOTP second factor, the signed session cookies. |
+| `anthropic==2.25.0` | Claude tool-use calls (imported lazily — the suite runs without it configured). |
+| `argon2-cffi==25.1.0`, `pyotp==2.12.5`, `itsdangerous` | The web app's sign-in: password hashing, the TOTP second factor, the signed session cookies. |
 | `requests-oauthlib>=2.0` | OAuth 1.0a for posts to X (`shared/notify/x_post.py`). |
 | `edge-tts>=7.4.2` | The Desk's spoken alerts (`webgui/voice.py`; absent, the Desk does not speak). |
 | `Markdown`, `beautifulsoup4`, `python-docx` | `docs/manuals/build_docs.py` builds these manuals; a repo test imports it, so they are locked. |

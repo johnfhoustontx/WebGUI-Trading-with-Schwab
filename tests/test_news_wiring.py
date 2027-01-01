@@ -31,7 +31,7 @@ def _pins(path, pkg):
 
 
 def test_feedparser_is_locked():
-    for pkg in ("feedparser", "sgmllib3k"):
+    for pkg in ("feedparser", "feedparser-sgmllib"):
         assert _pins("requirements.txt", pkg), pkg
         assert _pins("requirements.lock", pkg), (
             f"{pkg} missing from requirements.lock — prod would not install it")
