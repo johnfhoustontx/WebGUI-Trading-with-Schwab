@@ -21,7 +21,8 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 - **Confidence is a score, not a chance.** It says how well a call is holding up.
   The page, the hover guide and the document all say it is not a measured chance
   of profit.
-- **Seeded by hand.** The 67 calls come from the 14 posts as read on 2026-12-31;
+- **Seeded by hand.** The 169 calls are every rated row of the 14 posts that makes
+  a call (the file's header says which ratings count and which are left out);
   a new post's calls are added to the file by hand.
 - **Checked.** The tool run on 2026-12-30's real closes from prod's proxy (saved
   the day before), and the page's suites. Not yet run on the box.
