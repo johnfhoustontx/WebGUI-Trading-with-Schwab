@@ -4,7 +4,22 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2027-01-01 (**A weekly review of the Blog's stock calls, under More.**)
+**Last updated:** 2027-01-01 (**Settings → Configuration: a grouped menu and a Save bar that stays in view.**)
+
+- **Why.** The owner asked for the Configuration menu's entries grouped by category
+  and collapsible, and for Save to be always visible instead of at the end of the page.
+- **Menu.** The left menu's sixty-odd files sit in eleven collapsible categories
+  (`config_schema.NAV_GROUPS`, drawn from `nav_groups()`). The open file's category
+  starts expanded; a closed category shows its unsaved / changed count. The page
+  now opens on Trade selection.
+- **Save bar.** It was `sticky bottom-0`, which never stuck: the page is inside a
+  Quasar tab panel, an overflow box of its own. It is a `ui.page_sticky` now, fixed
+  to the bottom of the window and clear of the rail.
+- **Checked.** The page's suites, and the page in a browser on the local harness
+  (bar in view at the top and the bottom of a 5,800px page, categories open and
+  close). The Appearance tab's bar has the same fault and was not changed.
+
+**Prior —** 2027-01-01 (**A weekly review of the Blog's stock calls, under More.**)
 
 - **Why.** The owner asked for a scheduled weekly review of the Blog's stock
   recommendations, measured against the week and month before, with a confidence

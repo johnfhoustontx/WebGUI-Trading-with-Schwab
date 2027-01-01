@@ -68,6 +68,21 @@ def test_every_shipped_value_round_trips_through_its_own_field(cfg):
             assert back == value, (path, value, back)
 
 
+def test_the_menu_holds_every_file_exactly_once_and_none_under_other():
+    """The Configuration menu's categories. A file added to ``FILES`` and not to
+    ``NAV_GROUPS`` lands under "Other": add it to the category it belongs to."""
+    groups = cs.nav_groups()
+    listed = [c.name for _caption, cfgs in groups for c in cfgs]
+    assert sorted(listed) == sorted(f.name for f in cs.FILES)
+    assert cs.NAV_OTHER not in [caption for caption, _cfgs in groups]
+    named = [n for _caption, names in cs.NAV_GROUPS for n in names]
+    assert len(named) == len(set(named)), "a file is named in two categories"
+    assert not [n for n in named if n not in cs.BY_NAME], "a category names no file"
+    by_caption = dict(groups)
+    assert by_caption[cs.NAV_PATTERNS] == list(cs.PATTERNS)
+    assert all(not c.editable for c in by_caption[cs.NAV_READONLY])
+
+
 def test_every_restart_target_is_a_known_unit():
     for cfg in cs.FILES:
         for sec in cfg.sections:

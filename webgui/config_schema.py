@@ -5547,6 +5547,63 @@ FILES = (_COMMANDS, _SCANNER, _PAPER, _TRADE_MGMT, _FLOW, _NOTIFY, _NET_PREMIUM,
 EDITABLE = tuple(f for f in FILES if f.editable)
 BY_NAME = {f.name: f for f in FILES}
 
+# The Configuration tab's left menu: every editable file under ONE category, in
+# the order the menu shows them. The chart patterns (found by folder) and the
+# read-only files get their own categories in ``nav_groups``. A new file is
+# added here too: ``test_config_schema.py`` fails on one that is in no category.
+NAV_GROUPS = (
+    ("Trading", (
+        "scanner.toml", "paper.toml", "trade_mgmt.toml", "commissions.toml",
+        "portfolio.toml", "scalp.toml", "live_orders.toml", "tos_order.toml")),
+    ("Alerts & notifications", (
+        "flow_alerts.toml", "notify.toml")),
+    ("Market hours & symbols", (
+        "sessions.toml", "symbols.toml", "sectors.toml", "etf_holdings.toml",
+        "listed_stocks.toml")),
+    ("Market screens", (
+        "gamma_heat.toml", "net_premium.toml", "sentiment.toml", "momentum.toml",
+        "market_read.toml", "new_highs.toml", "market_charts.toml",
+        "overnight.toml", "symbol_snapshot.toml")),
+    ("Market data", (
+        "marketdata.toml", "feeds.toml", "feed.toml", "gex_archive.toml",
+        "breadth.toml")),
+    ("News & social", (
+        "news.toml", "xfeed.toml", "blog.toml", "social_cards.toml",
+        "meta_post.toml")),
+    ("Public website", (
+        "live_site.toml", "finder_public.toml", "rescue_public.toml",
+        "tools_public.toml", "gamma_public.toml", "reports_public.toml",
+        "edge.toml")),
+    ("Research & models", (
+        "model_health.toml", "stock_review.toml", "swing_model.toml",
+        "pattern_lab.toml")),
+    ("Server & services", (
+        "services.toml", "backup.toml", "standby.toml", "login_push.toml")),
+)
+NAV_PATTERNS = "Chart patterns"
+NAV_OTHER = "Other"
+NAV_READONLY = "System (read-only)"
+
+
+def nav_groups():
+    """``[(category, [ConfigFile, ...])]`` for the Configuration menu. PURE.
+
+    Every file appears exactly once. An editable file ``NAV_GROUPS`` does not
+    name is still reachable, under "Other", so a forgotten entry costs a tidy
+    menu and never a setting; an empty category is left out."""
+    patterns = set(id(c) for c in PATTERNS)
+    out, placed = [], set()
+    for caption, names in NAV_GROUPS:
+        cfgs = [BY_NAME[n] for n in names
+                if n in BY_NAME and BY_NAME[n].editable and n not in placed]
+        placed.update(c.name for c in cfgs)
+        out.append((caption, cfgs))
+    out.insert(len(out) - 1, (NAV_PATTERNS, list(PATTERNS)))
+    out.append((NAV_OTHER, [c for c in EDITABLE
+                            if c.name not in placed and id(c) not in patterns]))
+    out.append((NAV_READONLY, [c for c in FILES if not c.editable]))
+    return [(caption, cfgs) for caption, cfgs in out if cfgs]
+
 # Appearance lives in its own editor (Settings -> Appearance).
 NOT_HERE = {"theme.toml": "Settings → Appearance",
             "stock_calls.toml": "a list of the Blog's calls, edited by hand",

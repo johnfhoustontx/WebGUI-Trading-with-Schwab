@@ -1829,15 +1829,21 @@ Design: [app-ui-consistency](plans/2026-09-19-app-ui-consistency-design.md); pla
 bound): **General** — everything below — **Appearance** (`pages/appearance.py`, the
 theme editor lifted out of General) and **Configuration**
 (`pages/config_editor.py`). Configuration draws every `config/*.toml` setting from
-the `webgui/config_schema.py` catalogue, grouped by purpose (Trade selection · Exits
-& trade management · Paper books · Flow alerts · Market hours & schedules ·
-Symbols & watchlists · Local market data · Sector map · Commissions, plus Ports and
-Environments read-only): plain-English label and help per key, unit suffixes, fractions typed as
+the `webgui/config_schema.py` catalogue, one menu entry per file (Trade selection ·
+Paper books · Flow alerts · Market hours & schedules · …). The left menu groups
+the files into collapsible categories (`config_schema.NAV_GROUPS` → `nav_groups()`:
+Trading · Alerts & notifications · Market hours & symbols · Market screens · Market
+data · News & social · Public website · Research & models · Chart patterns · Server
+& services · System (read-only)); only the open file's category starts expanded, a
+closed one still shows its unsaved / changed count, and a new file must be added to
+a category (`test_config_schema.py` fails on one left under "Other"). Each setting has a plain-English label and help per key, unit suffixes, fractions typed as
 percents, inline validation that says why a value is refused, cross-field checks on
 Save, a per-key **Shipped: X** chip with a reset button, a per-category reset (it
 returns the editable keys only — `config_editor.reset_plan` carries a hand-written
 read-only entry such as a `[[feeds]]` list through), a
-search box across every setting, and a sticky Save / Discard bar. Save writes only
+search box across every setting, and a Save / Discard bar pinned to the bottom of
+the window (`ui.page_sticky`; a CSS `sticky` bar does not work inside a tab panel,
+which is its own overflow box). Save writes only
 the differences to `config/local/<name>.toml` (`config_store`, never the tracked
 file), logs each change to `config/local/changes.jsonl` (the "Recent changes"
 panel), and opens a restart dialog listing the units the changed keys need

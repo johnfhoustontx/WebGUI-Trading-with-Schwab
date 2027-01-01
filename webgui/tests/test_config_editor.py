@@ -224,6 +224,57 @@ def test_the_footer_follows_the_counts(monkeypatch):
     assert save.enabled is False and discard.enabled is False
 
 
+def test_the_save_bar_is_pinned_to_the_window_not_sticky(monkeypatch):
+    """A ``sticky`` bar inside a tab panel sticks to the panel's own overflow
+    box and so sat at the very end of the page. Save and Discard live in a
+    ``ui.page_sticky`` (fixed to the page area), and nothing is ``sticky``."""
+    from nicegui import ui
+    host = _render(monkeypatch)
+    (bar,) = [e for e in host.descendants() if isinstance(e, ui.page_sticky)]
+    assert bar._props.get("position") == "bottom" and bar._props.get("expand")
+    inside = [b.text for b in bar.descendants() if isinstance(b, ui.button)]
+    assert inside == ["Discard", "Save changes"]
+    assert not [e for e in host.descendants() if "sticky" in e.classes]
+
+
+def _menu(host):
+    """The left menu's categories: ``[(expansion, caption)]`` in page order."""
+    from nicegui import ui
+    out = []
+    for e in host.descendants():
+        if isinstance(e, ui.expansion) and "header" in e.slots:
+            labels = [c.text for c in e.slots["header"].children[0].descendants()
+                      if isinstance(c, ui.label)]
+            out.append((e, labels[0]))
+    return out
+
+
+def test_the_menu_is_one_collapsible_category_per_group(monkeypatch):
+    host = _render(monkeypatch)
+    menu = _menu(host)
+    assert [caption for _e, caption in menu] == [c for c, _f in cs.nav_groups()]
+    # only the open file's category starts expanded
+    assert [e.value for e, _c in menu] == [True] + [False] * (len(menu) - 1)
+    texts = _texts(host)
+    for _caption, cfgs in cs.nav_groups():
+        for cfg in cfgs:
+            assert cfg.title in texts
+
+
+def test_an_opened_category_stays_open_through_an_edit(monkeypatch):
+    """The menu is rebuilt on every edit; a category the reader opened must not
+    snap shut under them, and a closed one's header carries the unsaved count."""
+    host = _render(monkeypatch)
+    second = _menu(host)[1]
+    second[0].value = True                      # the reader opens it
+    _edit_a_number(host)                        # ... and the menu is rebuilt
+    menu = _menu(host)
+    assert menu[1][0] is not second[0], "the menu was not rebuilt"
+    assert [e.value for e, _c in menu[:2]] == [True, True]
+    header = [c.text for c in menu[0][0].slots["header"].children[0].descendants()]
+    assert "1" in header                        # the first category's unsaved chip
+
+
 def test_save_writes_through_config_store_and_nothing_else(monkeypatch):
     """The ``config/local/`` write path is guarded below the page by
     shared/tests/test_config_overrides.py::test_the_tracked_file_is_never_written.

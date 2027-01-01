@@ -54,6 +54,14 @@ _CHIP_CHANGED = f"{_CHIP} {BADGE_ACCENT}"
 _CHIP_COUNT = f"{_CHIP} {BADGE_MUTED}"
 _ROW = (f"w-full items-start gap-3 py-2 border-b "
         f"border-[{_P['card_border']}] last:border-b-0")
+# The Save / Discard bar, pinned to the bottom of the window, and the room the
+# page leaves under its last row so the bar never covers a setting.
+_FOOTER = (f"w-full items-center gap-3 bg-[{_P['page_bg2']}] border-t "
+           f"border-[{_P['card_border']}] px-4 py-2 shadow-lg")
+_FOOTER_ROOM = "pb-20"
+# One collapsible category in the left menu, and one file's row inside it.
+_NAV_GROUP = f"w-full rounded-lg border border-[{_P['card_border']}]"
+_NAV_ROW = "w-full items-center gap-2 px-3 py-2 rounded-lg cursor-pointer no-wrap "
 # A unit restart is a subprocess with its own 60 s (120 s for the timers)
 # ceiling, and the dialog now waits for ALL of them - so the confirm's spinner
 # needs a backstop longer than the kit's 30 s default, or it would report
@@ -295,8 +303,11 @@ def _restart_webgui():
 
 # ── page ─────────────────────────────────────────────────────────────────────
 def render():
+    groups = cs.nav_groups()
     state = {
-        "cat": cs.EDITABLE[0].name,
+        "cat": groups[0][1][0].name,
+        # the menu categories that are expanded; the open file's is always one
+        "open": {groups[0][0]},
         "query": "",
         "files": {},      # name -> {"shipped", "over", "base", "values", "labels"}
         "edits": {},      # name -> {path: parsed value}
@@ -338,9 +349,16 @@ def render():
             nav = ui.column().classes("w-60 shrink-0 gap-1")
             body = ui.column().classes("grow min-w-0 gap-4")
 
-        footer = ui.row().classes(
-            f"w-full items-center gap-3 sticky bottom-0 z-10 bg-[{_P['page_bg2']}] "
-            f"border-t border-[{_P['card_border']}] px-4 py-2 rounded-t-lg")
+        # ⚠ PINNED TO THE WINDOW, not ``sticky``. This page sits inside a Quasar
+        # tab panel, which is its own overflow box (``.q-panel.scroll``) that
+        # never scrolls: a ``sticky bottom-0`` bar sticks to THAT box and so
+        # rides at the very end of the page, a long scroll below the field just
+        # edited. ``ui.page_sticky`` is fixed to the layout's page area, so it
+        # stays clear of the left rail at every rail width. The page column
+        # keeps room under its last row (``_FOOTER_ROOM``) for the bar.
+        page_col.classes(_FOOTER_ROOM)
+        with ui.page_sticky(position="bottom", expand=True):
+            footer = ui.row().classes(_FOOTER)
         # Built ONCE and mutated (_paint_footer). Rebuilding them swallowed the
         # click that caused a field's change: mousedown → change → repaint → the
         # button the reader pressed no longer exists when mouseup lands. This is
@@ -601,37 +619,58 @@ def render():
 
     # ── left navigation ─────────────────────────────────────────────────────
     def _paint_nav():
+        """The left menu: one collapsible category per ``cs.nav_groups`` entry.
+
+        It is rebuilt on every edit (the chips count), so which categories are
+        open lives in ``state["open"]`` and each rebuild puts it back. A closed
+        category still shows its unsaved / changed count on its own header, so
+        collapsing one never hides that it holds work."""
         nav.clear()
         with nav:
-            groups = (("Settings", [c for c in cs.EDITABLE if c not in cs.PATTERNS]),
-                      ("Chart patterns", cs.PATTERNS),
-                      ("System (read-only)", [c for c in cs.FILES if not c.editable]))
             for caption, cfgs in groups:
-                ui.label(caption).classes(f"{EYEBROW} pt-2")
-                for cfg in cfgs:
-                    active = cfg.name == state["cat"] and not state["query"]
-                    unsaved = len(state["edits"].get(cfg.name, {}))
-                    f = state["files"][cfg.name]
-                    changed = sum(1 for p, v in f["values"].items()
-                                  if f["base"].get(p) != v)
-                    cls = ("w-full items-center gap-2 px-3 py-2 rounded-lg "
-                           "cursor-pointer no-wrap ")
-                    cls += (f"bg-[{_P['btn_hover']}] text-[{_P['title']}]" if active
+                counts = {c.name: _counts(c.name) for c in cfgs}
+                unsaved = sum(u for u, _c in counts.values())
+                changed = sum(c for _u, c in counts.values())
+                exp = ui.expansion(value=caption in state["open"]) \
+                    .classes(_NAV_GROUP).props("dense")
+                exp.on_value_change(lambda e, c=caption: _toggle_group(c, e.value))
+                with exp.add_slot("header"):
+                    with ui.row().classes("w-full items-center gap-2 no-wrap"):
+                        ui.label(caption).classes(f"{EYEBROW} grow")
+                        _count_chip(unsaved, changed)
+                with exp:
+                    for cfg in cfgs:
+                        active = cfg.name == state["cat"] and not state["query"]
+                        cls = _NAV_ROW + (
+                            f"bg-[{_P['btn_hover']}] text-[{_P['title']}]" if active
                             else f"hover:bg-[{_P['btn_bg']}] text-[{_P['text']}]")
-                    with ui.row().classes(cls).on(
-                            "click", lambda c=cfg: _select(c.name)):
-                        ui.icon(cfg.icon).classes(f"text-lg text-[{_P['icon']}]")
-                        ui.label(cfg.title).classes("text-sm grow")
-                        if unsaved:
-                            ui.label(str(unsaved)).classes(_CHIP_UNSAVED) \
-                                .tooltip("unsaved changes")
-                        elif changed:
-                            ui.label(str(changed)).classes(_CHIP_CHANGED) \
-                                .tooltip("values changed from shipped")
+                        with ui.row().classes(cls).on(
+                                "click", lambda c=cfg: _select(c.name)):
+                            ui.icon(cfg.icon).classes(f"text-lg text-[{_P['icon']}]")
+                            ui.label(cfg.title).classes("text-sm grow")
+                            _count_chip(*counts[cfg.name])
+
+    def _counts(name):
+        """``(unsaved edits, values changed from shipped)`` for one file."""
+        f = state["files"][name]
+        return (len(state["edits"].get(name, {})),
+                sum(1 for p, v in f["values"].items() if f["base"].get(p) != v))
+
+    def _count_chip(unsaved, changed):
+        if unsaved:
+            ui.label(str(unsaved)).classes(_CHIP_UNSAVED).tooltip("unsaved changes")
+        elif changed:
+            ui.label(str(changed)).classes(_CHIP_CHANGED) \
+                .tooltip("values changed from shipped")
+
+    def _toggle_group(caption, is_open):
+        (state["open"].add if is_open else state["open"].discard)(caption)
 
     @guard
     def _select(name):
         state["cat"] = name
+        state["open"].update(c for c, cfgs in groups
+                             if any(cfg.name == name for cfg in cfgs))
         state["query"] = ""
         search.value = ""
         _paint_nav()
