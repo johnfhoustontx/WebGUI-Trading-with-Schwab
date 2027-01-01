@@ -55,11 +55,13 @@ def test_every_list_has_a_holder_and_every_graphic_too():
 def test_the_document_is_a_point_in_time_board_with_no_controls():
     low = DOC.lower()
     for banned in ("<input", "test a price", "fonts.googleapis", "fonts.gstatic",
-                   "<button", "stock analysis and market insights",
+                   "stock analysis and market insights",
                    "data:font", "data:image"):
         assert banned not in low, banned
     assert not re.search(r'data-k="[^"]*position', DOC)
     assert DOC.count("<script") == 1
+    # The one control is the turned stage's way back.
+    assert re.findall(r"<button[^>]*>([^<]*)</button>", DOC) == ["Reset view"]
     assert "http://" not in DOC.replace("http://www.w3.org", "") and "https://" not in DOC
 
 
@@ -139,3 +141,36 @@ def test_the_extended_move_sits_under_the_day_change_not_beside_it():
     assert re.findall(r'data-k="([\w.]+)"', found.group(1)) == [
         "header.change", "header.ext"]
     assert re.search(r"\.chg\{[^}]*flex-direction:column", DOC)
+
+
+# -- the stage that turns ------------------------------------------------------
+
+def test_the_stage_script_is_in_the_document_and_is_handed_the_scene():
+    assert "window.snStage = { mount: mount, unmount: unmount }" in DOC
+    assert "window.snStage.mount(host, d.scene" in DOC
+    assert "window.snStage.unmount(host)" in DOC
+    assert 'id="turn" hidden' in DOC and 'id="home" type="button" hidden' in DOC
+
+
+def test_a_scene_keeps_the_server_drawing_out_of_the_stage():
+    assert "if (k !== 'stage' || !d.scene)" in DOC
+
+
+def test_the_stage_script_holds_no_camera_and_escapes_what_it_writes():
+    js = doc._STAGE_JS
+    assert "</script" not in js.lower()
+    assert "3.158041" not in js and "1080" not in js     # the camera comes with the scene
+    assert "M = c.m; W = c.w; H = c.h" in js
+    for written in ("esc(t)", "esc(b.label)", "esc(b.value)", "esc(l.label)",
+                    "esc(l.price)", "esc(l.colour)", "esc(b.light)", "esc(b.dark)"):
+        assert written in js, written
+    assert "http://www.w3.org/2000/svg" in js and js.count("http") == 1
+
+
+def test_the_notes_go_in_as_text():
+    assert "e.textContent = n; notes.appendChild(e)" in DOC
+
+
+def test_a_finger_on_a_narrow_upright_phone_scrolls_the_stage():
+    assert "(max-width:480px) and (orientation:portrait)" in doc._STAGE_JS
+    assert ".stage.live{touch-action:auto}" in DOC

@@ -118,3 +118,4 @@ bins = 61                     # price steps across that span
 max_dte = 45                  # the farthest expiration drawn, in days (the scan fetches 45)
 keep_hours = 96               # a terrain older than this is dropped (a weekend is about 66)
 smooth_bins = 2               # how far each strike's gamma is spread when drawn; 0 draws it raw
+smooth_rows = 1               # how far the mesh is eased from one expiration to the next; 0 joins them straight

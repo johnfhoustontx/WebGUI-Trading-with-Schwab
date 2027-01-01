@@ -495,6 +495,7 @@ def test_the_board_reads_its_own_terrain_view():
     t = _board(**{"options:gamma_terrain:TSLA": _terrain_view()})["stage"]["terrain"]
     assert (t["lo"], t["hi"], len(t["rows"])) == (334.5, 452.5, 2)
     assert t["smooth"] == sn._cfg.config()["terrain"]["smooth_bins"]
+    assert t["smooth_rows"] == sn._cfg.config()["terrain"]["smooth_rows"]
     assert t["stamp"] == "Gamma terrain from the 10:30 scan"
 
 

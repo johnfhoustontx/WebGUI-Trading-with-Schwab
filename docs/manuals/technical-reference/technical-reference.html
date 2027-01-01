@@ -9789,9 +9789,12 @@ put) into <code>[terrain] bins</code> equal price steps across the price plus an
 <code>band_pct</code>, one row per expiration out to <code>max_dte</code>. Fewer than two expirations
 holding any gamma is no terrain. The page (<code>snapshot_svg._grid</code>) spreads each
 row by a normal curve <code>smooth_bins</code> steps wide, joins two expirations by a
-straight line, and scales the largest reading to the mesh's full height; the
-stage names that reading in dollars. A view that is not whole draws the flat
-stage.</p>
+straight line over depth lines even in time, eases each price step along the
+depth by <code>smooth_rows</code> lines, and scales the largest reading to the mesh's full
+height; the stage names that reading in dollars. The board is sent these shapes
+in world units with the camera (<code>stage_scene</code>), and its own script
+(<code>pages/snapshot_stage.js</code>) projects them, so a drag turns the stage in the
+browser with no request. A view that is not whole draws the flat stage.</p>
 <p>The Portfolio <strong>Review</strong> button still uses <code>services/options_svc/dossier.py</code>
 for its own look-up; the page no longer does.</p>
 <h2 id="desk-spoken-alerts-and-the-arrival-glow">Desk spoken alerts and the arrival glow</h2>

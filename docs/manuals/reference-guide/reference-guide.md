@@ -793,8 +793,15 @@ tiles** returns.
   of the stage says which scan it is from. The four levels on it (walls, flip,
   last price) are still the live ones, from the one-minute dealer reading over
   the nearest week, so the terrain's own pale zero line need not pass through
-  the gamma flip. Between two expirations the mesh is a straight join, and each
-  strike's gamma is spread a little so the mesh reads as a surface.
+  the gamma flip. Each strike's gamma is spread a little, and the mesh is eased
+  from one expiration to the next, so it reads as a surface: the mesh at a
+  labelled expiration is a blend with its neighbours, not that expiration's
+  exact figures.
+- **The terrain turns.** Drag it left or right to turn it all the way round;
+  with a mouse, up and down tilts it. Double-click or **Reset view** returns to
+  the starting view. The depth edge names each expiration with its date and
+  days, placed by time, and shows as many as fit at the current angle. On a
+  phone held upright a sideways swipe scrolls the stage instead of turning it.
 - **The public live site has the same page** at `/ticker`, with the same links
   (the last of them, Strategy Finder, opens the Finder on the board's symbol)
   and buttons. Its reports are limited to 20 clicks an hour for each visitor and

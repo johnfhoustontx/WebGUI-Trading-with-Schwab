@@ -252,8 +252,11 @@ about that one name**: the company's figures beside the live options read.
   **gamma terrain**: price across, days to expiration into the depth, and net
   dealer gamma as the height, green where it is positive and red where it is
   negative. It comes from the last 15-minute scan (the corner says which), and
-  each level is a line falling to a bright point. A symbol with fewer than two
-  expirations holding gamma keeps the flat stage.
+  each level is a line falling to a bright point. **Drag the terrain to turn
+  it** (up and down tilts it with a mouse); double-click or **Reset view** puts
+  it back. The depth edge names each expiration with its date, spaced by time.
+  A symbol with fewer than two expirations holding gamma keeps the flat stage,
+  which does not turn.
 - **Revenue or performance** — five years of revenue with profit, cash flow,
   margins, cash and debt beside it; for a fund or an index, its return over one, three,
   six and twelve months.

@@ -1,4 +1,6 @@
 """The Symbol Snapshot's four drawn graphics."""
+import json
+import math
 import re
 import xml.etree.ElementTree as ET
 
@@ -182,7 +184,7 @@ def test_a_shade_is_the_theme_colour_mixed_never_a_second_colour():
     assert sv.shade("nonsense", 0.5) == "nonsense"
 
 
-# -- the gamma terrain ---------------------------------------------------------
+# -- the gamma terrain: a scene the board's script draws ------------------------
 
 def _terrain(rows=None, **over):
     """Spot 393.52 plus and minus 15%, 40 price steps: a hill at the call wall
@@ -196,7 +198,8 @@ def _terrain(rows=None, **over):
                         -7e6 if abs(lo + (k + 0.5) * step - 380.0) < 3 else 0.0)
                 for k in range(n)]
 
-    t = {"lo": lo, "hi": hi, "smooth": 2, "stamp": "Gamma terrain from the 14:30 scan",
+    t = {"lo": lo, "hi": hi, "smooth": 2, "smooth_rows": 1,
+         "stamp": "Gamma terrain from the 14:30 scan",
          "rows": rows if rows is not None else [
              {"exp": "2027-01-08", "dte": 4, "net": net(4)},
              {"exp": "2027-01-15", "dte": 11, "net": net(11)},
@@ -205,55 +208,80 @@ def _terrain(rows=None, **over):
     return t
 
 
-def _terrain_stage(**over):
-    return dict(_stage(), terrain=_terrain(**over))
+def _scene(**over):
+    return sv.stage_scene(dict(_stage(), terrain=_terrain(**over)))
 
 
-def test_terrain_draws_a_mesh_and_four_meteors():
-    svg = sv.stage_svg(_terrain_stage())
-    _parse(svg)
-    assert re.search(r'data-terrain="1" data-rows="15" data-cols="\d+"', svg)
-    assert POS_HEX in svg and NEG_HEX in svg and 'data-zero="1"' in svg
-    assert _panes(svg) == ["put_wall", "flip", "spot", "call_wall"]
-    assert svg.count('data-meteor="1"') == 4
-    assert "<polygon" in svg and 'fill-opacity="0.16"' not in svg    # no upright pane
+def _flat_numbers(value):
+    if isinstance(value, dict):
+        return [n for v in value.values() for n in _flat_numbers(v)]
+    if isinstance(value, list):
+        return [n for v in value for n in _flat_numbers(v)]
+    return [value] if isinstance(value, float) else []
 
 
-def test_a_wall_meteor_lands_on_the_mesh_and_the_others_on_the_floor():
-    svg = sv.stage_svg(_terrain_stage())
-
-    def head(level):
-        g = re.search(rf'data-level="{level}".*?</g>', svg).group(0)
-        return float(re.search(r'<circle cx="[-\d.]+" cy="([-\d.]+)" r="4.5"', g).group(1))
-
-    flat = sv.stage_svg(_terrain_stage(rows=[
-        {"exp": "a", "dte": 4, "net": [0.0] * 27 + [1.0] + [0.0] * 12},
-        {"exp": "b", "dte": 11, "net": [0.0] * 27 + [1.0] + [0.0] * 12}], smooth=0))
-
-    def flat_head(level):
-        g = re.search(rf'data-level="{level}".*?</g>', flat).group(0)
-        return float(re.search(r'cy="([-\d.]+)" r="4.5"', g).group(1))
-
-    assert head("call_wall") < flat_head("call_wall")      # up on the hill
-    assert head("put_wall") > flat_head("put_wall")        # down in the valley
-    assert head("flip") == flat_head("flip")
-    assert head("spot") == flat_head("spot")
+def test_a_terrain_makes_a_scene_the_script_can_draw():
+    scene = _scene()
+    json.dumps(scene, allow_nan=False)               # finite, and plain data
+    assert all(math.isfinite(n) for n in _flat_numbers(scene))
+    grid = scene["grid"]
+    assert len(grid["ys"]) == len(grid["z"]) == 15
+    assert all(len(row) == len(grid["xs"]) for row in grid["z"])
+    assert max(abs(v) for row in grid["z"] for v in row) == grid["top"]
+    assert [lv["key"] for lv in scene["levels"]] == ["put_wall", "flip", "spot", "call_wall"]
+    assert (scene["pos"], scene["neg"]) == (POS_HEX, NEG_HEX)
 
 
-def test_terrain_says_what_its_depth_and_height_are():
-    svg = sv.stage_svg(_terrain_stage())
-    assert ">4 days<" in svg and ">46 days to expiration<" in svg
-    assert "Height is net gamma; the tallest point is $" in svg
-    assert "Gamma terrain from the 14:30 scan" in svg
+def test_the_scene_carries_its_own_camera():
+    cam = _scene()["cam"]
+    assert cam["m"] == [list(row) for row in sv._M]
+    assert (cam["w"], cam["h"]) == (sv.STAGE_W, sv.STAGE_H)
+    assert (cam["xh"], cam["yn"], cam["yf"], cam["top"]) == (
+        sv._X_HALF, sv._Y_NEAR, sv._Y_FAR, sv._PANE_TOP)
 
 
-def test_terrain_bar_words_take_the_bar_colour_on_one_line():
-    svg = sv.stage_svg(_terrain_stage())
-    bar = re.search(r'data-bar="1".*?</g>', svg).group(0)
-    light = sv._BAR_FILL["signal"][0]
-    assert bar.count("<text") == 1 and f'<text x' in bar
-    assert re.search(rf'<text [^>]*fill="{light}"', bar)
-    assert "Swing, score 78" in bar and "Iron condor 360.00/420.00" in bar
+def test_a_wall_sits_on_the_mesh_and_the_others_on_the_floor():
+    heights = {lv["key"]: lv["h"] for lv in _scene()["levels"]}
+    assert heights["call_wall"] > 0 > heights["put_wall"]
+    assert heights["flip"] == heights["spot"] == 0.0
+    assert [lv["price"] for lv in _scene()["levels"]][0].startswith("$")
+
+
+def test_each_expiration_is_marked_where_it_lies_in_time():
+    grid = _scene()["grid"]
+    marks = grid["marks"]
+    assert [m["t"] for m in marks] == ["Jan 8 · 4 days", "Jan 15 · 11 days",
+                                       "Feb 19 · 46 days to expiration"]
+    assert (marks[0]["y"], marks[-1]["y"]) == (grid["near"], grid["far"])
+    share = (marks[1]["y"] - grid["near"]) / (grid["far"] - grid["near"])
+    assert share == pytest.approx((11 - 4) / (46 - 4), abs=1e-3)
+
+
+def test_an_expiration_without_a_date_still_says_its_days():
+    rows = [{"dte": 1, "net": [1.0] * 40}, {"exp": "soon", "dte": 8, "net": [1.0] * 40}]
+    assert [m["t"] for m in _scene(rows=rows)["grid"]["marks"]] == [
+        "1 day", "8 days to expiration"]
+
+
+def test_the_scene_says_what_the_height_is_and_which_scan():
+    notes = _scene()["notes"]
+    assert notes[0].startswith("Height is net gamma; the tallest point is $")
+    assert notes[1] == "Gamma terrain from the 14:30 scan"
+    assert len(_scene(stamp="")["notes"]) == 1
+
+
+def test_the_bars_lie_in_front_of_the_mesh_in_their_own_colour():
+    scene = _scene()
+    bar = scene["bars"][1]
+    assert bar["y"] < scene["grid"]["near"] and bar["x0"] < bar["x1"]
+    assert (bar["light"], bar["dark"]) == sv._BAR_FILL["signal"]
+    assert (bar["label"], bar["value"]) == ("Swing, score 78", "Iron condor 360.00/420.00")
+
+
+def test_easing_between_expirations_changes_the_mesh_and_zero_leaves_it():
+    straight, eased = _scene(smooth_rows=0)["grid"]["z"], _scene(smooth_rows=2)["grid"]["z"]
+    assert straight != eased
+    assert _scene(smooth_rows=0)["grid"]["z"] == straight
 
 
 @pytest.mark.parametrize("broken", [
@@ -270,15 +298,17 @@ def test_terrain_bar_words_take_the_bar_colour_on_one_line():
     {"lo": 9000.0, "hi": 9100.0, "rows": [{"dte": 4, "net": [1.0] * 40},
                                           {"dte": 11, "net": [1.0] * 40}]},
 ])
-def test_a_terrain_that_is_not_whole_leaves_the_flat_stage(broken):
-    stage = dict(_stage(), terrain=broken)
-    assert sv.stage_svg(stage) == sv.stage_svg(_stage())
+def test_a_terrain_that_is_not_whole_makes_no_scene(broken):
+    assert sv.stage_scene(dict(_stage(), terrain=broken)) is None
 
 
-def test_terrain_text_is_escaped():
-    svg = sv.stage_svg(_terrain_stage(stamp="<b>&</b>"))
-    _parse(svg)
-    assert "<b>" not in svg
+def test_no_scene_without_a_stage_or_a_level():
+    assert sv.stage_scene(None) is None
+    assert sv.stage_scene({"terrain": _terrain()}) is None
+
+
+def test_the_flat_stage_is_the_same_with_or_without_a_terrain():
+    assert sv.stage_svg(dict(_stage(), terrain=_terrain())) == sv.stage_svg(_stage())
 
 
 def test_smoothing_spreads_a_strike_and_zero_leaves_it():

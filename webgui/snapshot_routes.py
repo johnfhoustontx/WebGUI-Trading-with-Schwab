@@ -100,8 +100,11 @@ def payload(raw_symbol, ver, *, public) -> dict:
     board = snapshot_facts.board(sym, data, public=public, now=_dt.datetime.now(_CT))
     if board.get("state") != "ok":
         return dict(board, ver=now_ver)
+    # A stage with a terrain goes as a scene the board's script draws and the
+    # viewer can turn; the flat stage goes as a finished drawing.
+    board["scene"] = snapshot_svg.stage_scene(board["stage"])
     board["svg"] = {
-        "stage": snapshot_svg.stage_svg(board["stage"]),
+        "stage": "" if board["scene"] else snapshot_svg.stage_svg(board["stage"]),
         "left": snapshot_svg.bars_svg(board["left"]),
         "gauge": snapshot_svg.gauge_svg(board["vol"]["rank"]),
         "spheres": snapshot_svg.spheres_svg(board["flow"]["calls"], board["flow"]["puts"]),

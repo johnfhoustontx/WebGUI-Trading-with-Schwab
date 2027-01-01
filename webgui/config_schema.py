@@ -5432,6 +5432,10 @@ _SYMBOL_SNAPSHOT = ConfigFile(
             Field("terrain.smooth_bins", "Smoothing",
                   "How far each strike's gamma is spread when drawn. 0 draws "
                   "it raw.", kind="int", min=0, max=6, step=1, restart=()),
+            Field("terrain.smooth_rows", "Smoothing between expirations",
+                  "How far the mesh is eased from one expiration to the "
+                  "next. 0 joins them with straight lines.", kind="int",
+                  min=0, max=4, step=1, restart=()),
         )),
         Section("Earnings record", "How many of a stock's last quarters beat "
                 "the estimate, from Alpha Vantage. The daily refresh asks for "

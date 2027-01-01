@@ -263,7 +263,8 @@ def _terrain(symbol, view, conf, local):
                  if made.date() == local.date()
                  else f"Gamma terrain from {fmt.day(made.date())}, {fmt.clock(made)}")
     return {"lo": view.get("lo"), "hi": view.get("hi"), "rows": view.get("rows"),
-            "smooth": conf["smooth_bins"], "stamp": stamp}
+            "smooth": conf["smooth_bins"], "smooth_rows": conf["smooth_rows"],
+            "stamp": stamp}
 
 
 def _context(symbol, d):

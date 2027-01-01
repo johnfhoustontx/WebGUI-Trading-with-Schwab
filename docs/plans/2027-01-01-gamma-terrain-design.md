@@ -56,7 +56,7 @@ is already public on the website's Dealer Positioning page.
 
 ## The drawing
 
-`snapshot_svg.stage_svg` keeps its camera and floor. With a whole terrain:
+The stage keeps its camera and floor. With a whole terrain:
 
 - the mesh stands on the far part of the floor (`_T_NEAR`..`_T_FAR`); the bars
   lie on the near part, one line of words each, beside the bar;
@@ -65,14 +65,34 @@ is already public on the website's Dealer Positioning page.
 - the largest reading is the full height, and the stage prints it in dollars;
 - lines of one colour and strength share one `<path>`: about 45 KB a board.
 
-The SVG is static, as the board is: no rotation. A terrain that is not whole
-(wrong shape, a non-finite number, all zero, outside the price axis) draws the
-flat stage, byte for byte what it was.
+A terrain that is not whole (wrong shape, a non-finite number, all zero,
+outside the price axis) draws the flat stage, byte for byte what it was. Who
+draws the terrain, and how it turns, is the next section.
+
+## Turning it (added the same day)
+
+The owner asked for drag and rotate after seeing the static stage. A picture
+drawn on the server cannot turn, so the terrain's drawing moved to the browser:
+
+- `snapshot_svg.stage_scene` gives the shapes in world units and the camera;
+  `pages/snapshot_stage.js` (inlined in the board's document) projects them.
+  The script holds no camera number, so the two cannot drift.
+- The Python mesh and meteor drawing was removed: the terrain is drawn in one
+  place. The flat stage stays server-drawn and does not turn.
+- Drag sideways turns about the floor's centre; a mouse's up and down tilts
+  within limits; double-click or Reset view goes home. The floor seen end-on
+  is drawn smaller so it fits the card. The view is kept across polls.
+- Touch: the stage keeps the page's vertical scroll (`touch-action: pan-y`).
+  On a narrow upright phone the stage already scrolls sideways, so a finger
+  there scrolls and does not turn.
+- Depth: even lines by time, a dated label per expiration on the edge (as many
+  as fit), and each price step eased along the depth (`smooth_rows`), by the
+  owner's choice over marking the real expirations with brighter lines.
 
 ## Settings
 
 `config/symbol_snapshot.toml [terrain]`: `enabled`, `band_pct`, `bins`,
-`max_dte`, `keep_hours`, `smooth_bins`. All in Settings → Configuration.
+`max_dte`, `keep_hours`, `smooth_bins`, `smooth_rows`. All in Settings → Configuration.
 
 ## Steps taken
 
@@ -86,6 +106,6 @@ flat stage, byte for byte what it was.
 
 ## Not done
 
-- No rotation or drag on the page.
+- No zoom, and no tilt by touch.
 - No implied-volatility height.
 - Not yet seen on live chains.

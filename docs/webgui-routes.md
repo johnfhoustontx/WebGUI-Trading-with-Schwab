@@ -396,12 +396,16 @@ routes on each origin.
 
 **Rules that hold it together.**
 
-- **The stage is a gamma terrain** (2027-01-01) when
-  `options:gamma_terrain:<SYM>` holds a whole one: `snapshot_svg.stage_svg`
-  draws the mesh (`_grid`, `_mesh`), a meteor per level (`_meteor`) and the bars
-  in front with their words in the bar's colour. Anything less draws the flat
-  stage with its four panes. The mesh's lines share one `<path>` per colour and
-  strength, so the drawing stays near 45 KB.
+- **The stage is a gamma terrain the viewer can turn** (2027-01-01) when
+  `options:gamma_terrain:<SYM>` holds a whole one. The payload then carries
+  `scene` (`snapshot_svg.stage_scene`: the camera, the mesh, a meteor per
+  level, the bars, the expiration marks and two notes, in world units) and an
+  empty `svg.stage`; `pages/snapshot_stage.js`, inlined in the document,
+  projects it and redraws on a drag. The script holds no camera number and no
+  figure, and escapes every text and colour. The view is kept across polls.
+  Anything less than a whole terrain sends `scene: null` and the server-drawn
+  flat stage (`stage_svg`), which does not turn. The board's one control is
+  the Reset view button; on a narrow upright phone a finger scrolls the stage.
 - `pages/symbol.py` sends no command and makes no Schwab call on either
   origin, and reads no paper book. `tests/test_snapshot_tiles.py` pins that at
   source level.

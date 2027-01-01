@@ -9,6 +9,10 @@ has a figure typed in, this document has an empty element:
 * ``data-h="metrics"``: a list the server renders (:func:`fragments`);
 * ``data-svg="stage"``: a graphic the server draws (``pages/snapshot_svg.py``).
 
+A stage with a gamma terrain comes as a ``scene`` instead, and
+``snapshot_stage.js`` (inlined here) draws it so the viewer can drag it round:
+the board's one control, with a Reset view button that shows once it is turned.
+
 The reference's "Test a price" slider is gone by the owner's decision: the
 board is a point-in-time display. Its pictures and typefaces are served as
 files from ``asset_base``; nothing is loaded from another site.
@@ -20,10 +24,12 @@ Design: docs/plans/2026-12-27-symbol-snapshot-design.md
 """
 import json
 from html import escape
+from pathlib import Path
 
 _FONTS = (("Barlow", "barlow"), ("Barlow Semi Condensed", "barlow-semi-condensed"))
 _WEIGHTS = (400, 500, 600)
 NO_CASE = "No case yet"
+_STAGE_JS = (Path(__file__).with_name("snapshot_stage.js")).read_text(encoding="utf-8")
 
 
 def _font_faces(asset_base):
@@ -68,7 +74,12 @@ h1{margin:0;font-size:1.625rem;line-height:1.1;font-weight:600;white-space:nowra
 .st{grid-column:1/4}
 .stage{position:absolute;left:0;top:0;width:67.5rem;height:26.5rem}
 .st[data-stage=stale] .stage,.st[data-stage=cold] .stage{opacity:.55}
-.sthead{position:absolute;left:1.5rem;top:1.25rem;width:21.875rem}
+.stage.live{cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.stage.live.turning{cursor:grabbing}
+.sthead{position:absolute;left:1.5rem;top:1.25rem;width:21.875rem;pointer-events:none}
+.turn{position:absolute;right:1.5rem;top:1.125rem;display:flex;align-items:center;gap:.75rem;font-size:.875rem;color:#a7b6c0}
+.turn button{font:inherit;color:#eef4f6;padding:.25rem .75rem;border-radius:.5rem;border:1px solid rgba(255,255,255,.22);background:linear-gradient(#303e49,#1d2830);cursor:pointer}
+.tnote{position:absolute;left:1.5rem;bottom:2.625rem;font-size:.8125rem;line-height:1.125rem;color:#a7b6c0;pointer-events:none}
 .sthead h2{font-size:1.5625rem}
 .sthead .s{margin-top:.5rem;font-size:1rem;color:#cdd8de}
 .ctx{position:absolute;right:1.5rem;bottom:1.125rem;text-align:right;white-space:nowrap;font-size:.9375rem;line-height:1.25rem}
@@ -117,7 +128,7 @@ h1{margin:0;font-size:1.625rem;line-height:1.1;font-weight:600;white-space:nowra
 .chip:empty{display:none}
 .none{font-size:1.5rem;color:#a7b6c0;text-align:center;max-width:36rem}
 .none b{display:block;font-size:2.25rem;color:#eef4f6;margin-bottom:.5rem}
-@media (max-width:480px) and (orientation:portrait){html{font-size:15px}.g{display:flex;flex-direction:column;width:100%;height:auto}.hd{flex-wrap:wrap;padding:16px}.st{overflow-x:auto;min-height:26.5rem}.p{min-height:22rem}.g>.cs{height:24rem;align-self:stretch}.fig{position:static;width:auto;margin:15.5rem 20px 16px}}
+@media (max-width:480px) and (orientation:portrait){html{font-size:15px}.g{display:flex;flex-direction:column;width:100%;height:auto}.hd{flex-wrap:wrap;padding:16px}.st{overflow-x:auto;min-height:26.5rem}.stage.live{touch-action:auto}.p{min-height:22rem}.g>.cs{height:24rem;align-self:stretch}.fig{position:static;width:auto;margin:15.5rem 20px 16px}}
 """
 
 _BODY = """
@@ -134,6 +145,8 @@ _BODY = """
 <section aria-label="Price levels and options signals" class="st card" id="st">
 <div class="stage sc" data-svg="stage"></div>
 <div class="sthead"><h2 data-k="stage.title"></h2><div class="s" data-k="stage.sub"></div></div>
+<div class="turn sc" id="turn" hidden><span>Drag to turn</span><button id="home" type="button" hidden>Reset view</button></div>
+<div class="tnote sc" id="tnote"></div>
 <div class="ctx sc" data-h="context"></div>
 <div class="foot sc"><span data-k="as_of"></span><b data-k="stage.stamp"></b></div>
 </section>
@@ -183,7 +196,14 @@ _SCRIPT = """
     each('data-k', function (e, k) { var v = at(d, k); e.textContent = v == null ? '' : v; });
     each('data-tone', function (e, k) { e.setAttribute('data-t', at(d, k) || ''); });
     each('data-h', function (e, k) { e.innerHTML = (d.html || {})[k] || ''; });
-    each('data-svg', function (e, k) { e.innerHTML = (d.svg || {})[k] || ''; });
+    each('data-svg', function (e, k) { if (k !== 'stage' || !d.scene) { e.innerHTML = (d.svg || {})[k] || ''; } });
+    var host = document.querySelector('[data-svg=stage]'), notes = $('tnote');
+    notes.textContent = ''; $('turn').hidden = !d.scene; host.classList.toggle('live', !!d.scene);
+    if (d.scene) {
+      var st = window.snStage.mount(host, d.scene, function (moved) { $('home').hidden = !moved; });
+      $('home').onclick = st.home;
+      (d.scene.notes || []).forEach(function (n) { var e = document.createElement('div'); e.textContent = n; notes.appendChild(e); });
+    } else { window.snStage.unmount(host); $('home').hidden = true; }
     var pct = d.header.range_pct, shown = typeof pct === 'number';
     $('rfill').style.width = shown ? pct + '%' : '0'; $('rdot').style.left = shown ? pct + '%' : '0'; $('rdot').hidden = !shown;
     $('st').setAttribute('data-stage', d.stage.state);
@@ -234,7 +254,7 @@ def document(*, data_url, asset_base, poll_sec, pos_hex, neg_hex,
             '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
             '<title>Symbol Snapshot</title>\n'
             f'<style>{css}</style>\n</head>\n<body>{_BODY.replace("ASSETS", assets)}'
-            f'<script>{script}</script>\n</body>\n</html>\n')
+            f'<script>{_STAGE_JS}{script}</script>\n</body>\n</html>\n')
 
 
 # ── the lists, rendered here so every text is escaped once, on the server ──

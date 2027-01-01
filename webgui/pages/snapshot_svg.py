@@ -6,12 +6,18 @@ board: the stage (a floor in perspective with a price axis, an upright pane per
 level and a bar per expected move or signal), the revenue or performance bars,
 the Vol Rank gauge and the flow spheres.
 
+A stage with a gamma terrain is not drawn here: :func:`stage_scene` gives its
+shapes in world units, and the board's own script (``snapshot_stage.js``)
+projects them, so the viewer can turn the stage. The camera goes with the
+scene, so the script holds no number of its own.
+
 Pure functions: a dict in, one ``<svg>`` string out. A figure that is not a
 finite number is left out, never drawn at zero. Every text is escaped. The
 strings go into the board's own document, not through ``ui.html``.
 
 Design: docs/plans/2026-12-27-symbol-snapshot-design.md
 """
+import datetime as _dt
 import math
 import re
 from html import escape
@@ -51,15 +57,13 @@ _PANES = (("put_wall", "Put wall", NEG_HEX), ("flip", "Gamma flip", "#dbe5ea"),
 _BAR_FILL = {"move": ("#9fb4c2", "#56697a"), "signal": ("#ffd29a", "#e0761a")}
 
 # The terrain: net dealer gamma as a wire mesh on the far part of the floor,
-# price across, days to expiration into the depth, gamma as the height. The
-# bars move to the near part, one line each, in their own colour.
+# price across, days to expiration into the depth (spaced by time), gamma as
+# the height. The bars move to the near part, one line each, in their own colour.
 _T_NEAR, _T_FAR = 0.0, _Y_FAR        # the depth the mesh covers
 _T_TOP = 0.8                         # the height of the largest reading
 _T_ROWS = 14                         # depth lines drawn between the two ends
 _T_OPACITY = (0.22, 0.42, 0.62, 0.85)    # a line's strength, by its height
-_T_ZERO = "#dbe5ea"                  # where the mesh crosses zero
 _T_ROW_FIRST, _T_ROW_STEP, _T_ROW_HALF = -0.5, 0.4, 0.12
-_T_CHAR = 7.2                       # a label character's width, for fitting
 
 
 def shade(colour, amount):
@@ -167,12 +171,26 @@ def _smooth(net, sigma):
             for k in range(n)]
 
 
+def _expiry_words(dte, exp, last):
+    """``Jan 8 · 11 days``: an expiration's date and how far off it is."""
+    days = f"{dte:.0f} day{'' if round(dte) == 1 else 's'}"
+    try:
+        day = _dt.date.fromisoformat(str(exp))
+        days = f"{day:%b} {day.day} · {days}"
+    except ValueError:
+        pass
+    return days + (" to expiration" if last else "")
+
+
 def _grid(terrain, to_x):
     """The mesh to draw, or ``None``: world ``xs`` (the price steps inside the
     axis), ``ys`` (``_T_ROWS + 1`` depths from the nearest expiration to the
-    farthest) and ``z`` heights, the largest reading at ``_T_TOP``. A depth
-    between two expirations is the straight line between them. Anything that
-    is not a whole, finite terrain of two expirations or more is ``None``."""
+    farthest, even in time) and ``z`` heights, the largest reading at
+    ``_T_TOP``. A depth between two expirations is the straight line between
+    them, and each price step is then eased along the depth (``smooth_rows``)
+    so no line kinks where one expiration hands over to the next. ``marks``
+    says where each expiration lies. Anything that is not a whole, finite
+    terrain of two expirations or more is ``None``."""
     if not isinstance(terrain, dict):
         return None
     lo, hi = finite(terrain.get("lo")), finite(terrain.get("hi"))
@@ -189,7 +207,7 @@ def _grid(terrain, to_x):
         values = [finite(v) for v in net]
         if None in values or (clean and len(values) != len(clean[0][1])):
             return None
-        clean.append((dte, _smooth(values, sigma)))
+        clean.append((dte, _smooth(values, sigma), row.get("exp")))
     clean.sort(key=lambda r: r[0])
     if len(clean) < 2 or clean[-1][0] <= clean[0][0]:
         return None
@@ -205,16 +223,21 @@ def _grid(terrain, to_x):
         d = d0 + (d1 - d0) * j / _T_ROWS
         while at < len(clean) - 2 and clean[at + 1][0] < d:
             at += 1
-        (da, a), (db, b) = clean[at], clean[at + 1]
+        (da, a, _), (db, b, _) = clean[at], clean[at + 1]
         t = min(1.0, max(0.0, (d - da) / (db - da))) if db > da else 0.0
         z.append([a[k] + (b[k] - a[k]) * t for k, _ in cols])
+    along = finite(terrain.get("smooth_rows")) or 0.0
+    if along > 0:
+        z = [list(row) for row in zip(*[_smooth(list(col), along) for col in zip(*z)])]
     peak = max(abs(v) for row in z for v in row)
     if peak <= 0:
         return None
     return {"xs": [x for _, x in cols],
             "ys": [_T_NEAR + (_T_FAR - _T_NEAR) * j / _T_ROWS for j in range(_T_ROWS + 1)],
             "z": [[v / peak * _T_TOP for v in row] for row in z],
-            "peak": peak, "d0": d0, "d1": d1}
+            "peak": peak,
+            "marks": [{"y": _T_NEAR + (_T_FAR - _T_NEAR) * (d - d0) / (d1 - d0),
+                       "t": _expiry_words(d, exp, d == d1)} for d, _, exp in clean]}
 
 
 def _height_at(grid, x):
@@ -229,99 +252,9 @@ def _height_at(grid, x):
     return row[-1]
 
 
-def _seg(a, b):
-    return f"M{a[0]:.1f},{a[1]:.1f}L{b[0]:.1f},{b[1]:.1f}"
-
-
-def _mesh(grid):
-    """The wire mesh: green above zero and red below, stronger the farther
-    from zero, and a pale line where it crosses zero. Lines of one colour and
-    strength share one path, so the drawing stays small."""
-    xs, ys, z = grid["xs"], grid["ys"], grid["z"]
-    pts = [[_project(x, y, z[j][k]) for k, x in enumerate(xs)] for j, y in enumerate(ys)]
-    paths: dict = {}
-
-    def add(j0, k0, j1, k1):
-        v = (z[j0][k0] + z[j1][k1]) / 2.0
-        level = min(len(_T_OPACITY) - 1, int(abs(v) / _T_TOP * len(_T_OPACITY)))
-        paths.setdefault((v >= 0, level), []).append(_seg(pts[j0][k0], pts[j1][k1]))
-
-    zero = []
-    for j in range(len(ys)):
-        for k in range(len(xs)):
-            if k + 1 < len(xs):
-                add(j, k, j, k + 1)
-            if j + 1 < len(ys):
-                add(j, k, j + 1, k)
-            if k + 1 < len(xs) and j + 1 < len(ys):
-                corners = ((j, k), (j, k + 1), (j + 1, k + 1), (j + 1, k))
-                cuts = []
-                for (ja, ka), (jb, kb) in zip(corners, corners[1:] + corners[:1]):
-                    za, zb = z[ja][ka], z[jb][kb]
-                    if (za < 0) != (zb < 0):
-                        t = za / (za - zb)
-                        cuts.append(_project(xs[ka] + (xs[kb] - xs[ka]) * t,
-                                             ys[ja] + (ys[jb] - ys[ja]) * t, 0.0))
-                if len(cuts) >= 2:
-                    zero.append(_seg(cuts[0], cuts[1]))
-    out = [f'<g data-terrain="1" data-rows="{len(ys)}" data-cols="{len(xs)}" fill="none">']
-    for (above, level), segs in sorted(paths.items()):
-        out.append(f'<path d="{"".join(segs)}" stroke="{POS_HEX if above else NEG_HEX}" '
-                   f'stroke-opacity="{_T_OPACITY[level]}" stroke-width="0.8"/>')
-    if zero:
-        out.append(f'<path data-zero="1" d="{"".join(zero)}" stroke="{_T_ZERO}" '
-                   'stroke-opacity="0.75" stroke-width="1.2"/>')
-    out.append('</g>')
-    return out
-
-
-def _terrain_axes(grid, stamp):
-    """What the depth and the height mean: the two ends of the depth in days
-    to expiration, the size of the tallest point, and which scan it is from."""
-    out = []
-    for depth, days, words in ((_T_NEAR, grid["d0"], " days"),
-                               (_T_FAR, grid["d1"], " days to expiration")):
-        x, y = _project(_X_HALF + 0.45, depth, 0)
-        out.append(_text(x, y + 4, f"{days:.0f}{words}", size=13, fill=_TICK))
-    out.append(_text(STAGE_W - 12, STAGE_H - 24,
-                     f"Height is net gamma; the tallest point is {fmt.money_short(grid['peak'])}",
-                     size=12, fill=_MUTED, anchor="end"))
-    if stamp:
-        out.append(_text(STAGE_W - 12, STAGE_H - 8, stamp, size=12, fill=_MUTED,
-                         anchor="end"))
-    return out
-
-
-def _meteor(spot, key, label, colour, price, to_x, grid):
-    """A level as a falling line: a tail that fades in under its label and a
-    bright head. A wall's head lands on the mesh, at its peak or its valley;
-    the flip's and the price's land on the floor."""
-    x = to_x(price)
-    height = _height_at(grid, x) if key in ("put_wall", "call_wall") else 0.0
-    hx, hy = _project(x, _T_NEAR, height)
-    (fx, fy), (nx, ny) = _project(x, _T_NEAR, 0), _project(x, _Y_NEAR, 0)
-    tx, ty = spot
-    return [f'<g data-level="{key}" data-meteor="1" data-x="{_project(x, 0, 0)[0]:.1f}">',
-            f'<linearGradient id="sn-m-{key}" gradientUnits="userSpaceOnUse" '
-            f'x1="{tx:.1f}" y1="{ty + 6:.1f}" x2="{hx:.1f}" y2="{hy:.1f}">'
-            f'<stop offset="0" stop-color="{colour}" stop-opacity="0.05"/>'
-            f'<stop offset="0.6" stop-color="{colour}" stop-opacity="0.5"/>'
-            f'<stop offset="1" stop-color="{colour}"/></linearGradient>',
-            f'<line x1="{fx:.1f}" y1="{fy:.1f}" x2="{nx:.1f}" y2="{ny:.1f}" '
-            f'stroke="{colour}" stroke-opacity="0.3" stroke-width="1"/>',
-            f'<path d="M{tx:.1f},{ty + 6:.1f}L{hx:.1f},{hy:.1f}" fill="none" '
-            f'stroke="url(#sn-m-{key})" stroke-width="2.2" stroke-linecap="round"/>',
-            f'<circle cx="{hx:.1f}" cy="{hy:.1f}" r="9" fill="{colour}" fill-opacity="0.22"/>',
-            f'<circle cx="{hx:.1f}" cy="{hy:.1f}" r="4.5" fill="{colour}"/>',
-            f'<text x="{tx:.1f}" y="{ty:.1f}" fill="{colour}" text-anchor="middle">'
-            f'<tspan font-size="14">{escape(label)} </tspan>'
-            f'<tspan font-size="18" font-weight="600">${price:,.2f}</tspan></text>',
-            '</g>']
-
-
-def _bar(i, bar, to_x, terrain=False):
-    y = (_T_ROW_FIRST - _T_ROW_STEP * i) if terrain else (_ROW_FIRST - _ROW_STEP * i)
-    half = _T_ROW_HALF if terrain else _ROW_HALF
+def _bar(i, bar, to_x):
+    y = _ROW_FIRST - _ROW_STEP * i
+    half = _ROW_HALF
     x0, x1 = to_x(bar["lo"]), to_x(bar["hi"])
     if x1 - x0 < 0.12:                       # a single strike is still a mark
         mid = (x0 + x1) / 2.0
@@ -334,21 +267,8 @@ def _bar(i, bar, to_x, terrain=False):
     front = _points((x0, y - half, 0), (x1, y - half, 0),
                     (x1, y - half, z), (x0, y - half, z))
     lx, ly = _project(-_X_HALF - 0.4, y, 0)
-    if terrain:
-        # One line, in the bar's own colour, beside the bar on the floor: to
-        # its left where the words fit there, else to its right.
-        label, value = str(bar.get("label", "")), str(bar.get("value", ""))
-        edge = _project(-_X_HALF, y, 0)[0]
-        fits = px0 - 10 - (len(label) + len(value) + 1) * _T_CHAR >= edge
-        lx, ly = (px0 - 10, _project(x0, y, 0)[1]) if fits else (px1 + 10, _project(x1, y, 0)[1])
-        words = [f'<text x="{lx:.1f}" y="{ly + 4:.1f}" fill="{light}" '
-                 f'text-anchor="{"end" if fits else "start"}">'
-                 f'<tspan font-size="13">{escape(str(bar.get("label", "")))} </tspan>'
-                 f'<tspan font-size="13.5" font-weight="600">'
-                 f'{escape(str(bar.get("value", "")))}</tspan></text>']
-    else:
-        words = [_text(lx, ly - 3, bar.get("label", ""), size=13.5, fill=_MUTED, anchor="end"),
-                 _text(lx, ly + 12, bar.get("value", ""), size=15, anchor="end", weight=600)]
+    words = [_text(lx, ly - 3, bar.get("label", ""), size=13.5, fill=_MUTED, anchor="end"),
+             _text(lx, ly + 12, bar.get("value", ""), size=15, anchor="end", weight=600)]
     return [f'<g data-bar="{i}" data-x0="{px0:.1f}" data-x1="{px1:.1f}">',
             f'<polygon points="{front}" fill="{dark}"/>',
             f'<polygon points="{top}" fill="{light}" fill-opacity="0.92"/>',
@@ -386,12 +306,9 @@ def _pane(spot, key, label, colour, price, to_x):
             '</g>']
 
 
-def stage_svg(stage) -> str:
-    """The floor, the price axis, a bar per ``bars`` entry and a mark per level.
-
-    With a usable ``terrain`` the stage is the gamma mesh: the bars lie in
-    front of it and each level is a meteor. Without one it is the flat stage,
-    an upright pane per level."""
+def _layout(stage):
+    """``(panes, bars, values)``: the levels that have a price, low to high,
+    the bars that have two ends, and every price the axis must hold."""
     stage = stage if isinstance(stage, dict) else {}
     levels = stage.get("levels") if isinstance(stage.get("levels"), dict) else {}
     panes = [(key, label, colour, finite(levels.get(key)))
@@ -403,7 +320,14 @@ def stage_svg(stage) -> str:
         if lo is not None and hi is not None:
             bars.append(dict(b, lo=min(lo, hi), hi=max(lo, hi)))
     bars = bars[:_MAX_BARS]
-    values = [p[3] for p in panes] + [v for b in bars for v in (b["lo"], b["hi"])]
+    return panes, bars, [p[3] for p in panes] + [v for b in bars for v in (b["lo"], b["hi"])]
+
+
+def stage_svg(stage) -> str:
+    """The flat stage: the floor, the price axis, a bar per ``bars`` entry and
+    an upright pane per level. A board with a terrain shows
+    :func:`stage_scene` in its place."""
+    panes, bars, values = _layout(stage)
     out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {STAGE_W:.0f} {STAGE_H:.0f}" '
            'width="100%" height="100%" preserveAspectRatio="xMidYMid meet">',
            '<defs><linearGradient id="sn-floor" x1="0" y1="0" x2="0" y2="1">'
@@ -415,23 +339,68 @@ def stage_svg(stage) -> str:
         def to_x(price):
             return (price - mid) / half * _X_HALF
 
-        terrain = stage.get("terrain")
-        grid = _grid(terrain, to_x)
         out += _floor(to_x, _ticks(mid, half))
-        if grid is not None:
-            out += _mesh(grid)
-            out += _terrain_axes(grid, terrain.get("stamp"))
         for i, bar in enumerate(bars):
-            out += _bar(i, bar, to_x, terrain=grid is not None)
-        depth = _T_NEAR if grid is not None else _Y_FAR
-        spots = _label_spots([_project(to_x(p[3]), depth, _PANE_TOP) for p in panes])
+            out += _bar(i, bar, to_x)
+        spots = _label_spots([_project(to_x(p[3]), _Y_FAR, _PANE_TOP) for p in panes])
         for spot, (key, label, colour, price) in zip(spots, panes):
-            out += (_meteor(spot, key, label, colour, price, to_x, grid)
-                    if grid is not None else _pane(spot, key, label, colour, price, to_x))
+            out += _pane(spot, key, label, colour, price, to_x)
     else:
         out += _floor(lambda price: 0.0, [])
     out.append('</svg>')
     return "".join(out)
+
+
+def stage_scene(stage):
+    """The terrain stage as shapes in world units, for the board's script to
+    project and the viewer to turn, or ``None`` when there is no whole terrain
+    (the board then shows :func:`stage_svg`).
+
+    Everything the script draws is here: the camera, the price figures, the
+    mesh, a meteor per level (a wall's head at the mesh's height there, the
+    flip's and the price's on the floor), the bars with their words, and the
+    two notes. Every number is finite and every text is plain: the script
+    escapes what it writes."""
+    panes, bars, values = _layout(stage)
+    terrain = stage.get("terrain") if isinstance(stage, dict) else None
+    if not values or not isinstance(terrain, dict):
+        return None
+    mid, half = _span(values, panes[0][3] if panes else None)
+
+    def to_x(price):
+        return (price - mid) / half * _X_HALF
+
+    grid = _grid(terrain, to_x)
+    if grid is None:
+        return None
+
+    def r(v):
+        return round(v, 3)
+
+    notes = [f"Height is net gamma; the tallest point is {fmt.money_short(grid['peak'])}"]
+    if terrain.get("stamp"):
+        notes.append(str(terrain["stamp"]))
+    return {
+        "cam": {"m": [list(row) for row in _M], "w": STAGE_W, "h": STAGE_H,
+                "xh": _X_HALF, "yn": _Y_NEAR, "yf": _Y_FAR, "top": _PANE_TOP},
+        "pos": POS_HEX, "neg": NEG_HEX, "opacity": list(_T_OPACITY),
+        "ticks": [{"x": r(to_x(t)), "t": _tick_text(t)} for t in _ticks(mid, half)],
+        "grid": {"xs": [r(x) for x in grid["xs"]], "ys": [r(y) for y in grid["ys"]],
+                 "z": [[r(v) for v in row] for row in grid["z"]],
+                 "top": _T_TOP, "near": _T_NEAR, "far": _T_FAR,
+                 "marks": [{"y": r(m["y"]), "t": m["t"]} for m in grid["marks"]]},
+        "levels": [{"key": key, "label": label, "colour": colour, "x": r(to_x(price)),
+                    "h": r(_height_at(grid, to_x(price))
+                           if key in ("put_wall", "call_wall") else 0.0),
+                    "price": f"${price:,.2f}"} for key, label, colour, price in panes],
+        "bars": [{"x0": r(to_x(b["lo"])), "x1": r(to_x(b["hi"])),
+                  "y": r(_T_ROW_FIRST - _T_ROW_STEP * i), "half": _T_ROW_HALF,
+                  "light": _BAR_FILL.get(b.get("kind"), _BAR_FILL["move"])[0],
+                  "dark": _BAR_FILL.get(b.get("kind"), _BAR_FILL["move"])[1],
+                  "label": str(b.get("label", "")), "value": str(b.get("value", ""))}
+                 for i, b in enumerate(bars)],
+        "notes": notes,
+    }
 
 
 # ── revenue or performance bars ─────────────────────────────────────────────

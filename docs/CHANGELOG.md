@@ -4,7 +4,24 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2027-01-01 (**The Symbol board's stage is a gamma terrain.**)
+**Last updated:** 2027-01-01 (**The gamma terrain turns: drag and rotate on the Symbol board.**)
+
+- **Why.** The owner asked for full drag and rotate, approved a full-page
+  preview, then asked for each expiration to be marked by time and for the
+  mesh to be smoothed along the depth.
+- **How.** A board with a terrain is sent a scene in world units with its
+  camera (`snapshot_svg.stage_scene`), and `pages/snapshot_stage.js`, inlined
+  in the board's document, draws it and redraws on a drag. The server still
+  draws the flat stage for a board without a terrain. The Python mesh and
+  meteor drawing of the morning's release is gone: one drawing of the terrain.
+- **Also.** Dated labels on the depth edge; `[terrain] smooth_rows`; the two
+  terrain notes moved to the bottom left, where they no longer sit under the
+  regime and earnings lines; level labels take four lines.
+- **Checked.** The page suites; the real board route on a fake bus in a
+  browser: turn, tilt, reset, the view kept across polls, and the swap back to
+  the flat stage when the terrain goes. Not checked: a real phone, and live chains.
+
+**Prior —** 2027-01-01 (**The Symbol board's stage is a gamma terrain.**)
 
 - **Why.** The owner asked for the stage's gamma flip graphic as a 3D wire
   terrain, and settled the look on drawn samples: a green and red mesh, each

@@ -47,6 +47,21 @@ def test_payload_carries_the_board_its_graphics_and_fragments(seeded):
     assert set(p["svg"]) == {"stage", "left", "gauge", "spheres"}
     assert all(s.startswith("<svg") for s in p["svg"].values())
     assert "metrics" in p["html"] and p["ver"]
+    assert p["scene"] is None
+
+
+def test_a_board_with_a_terrain_sends_a_scene_and_no_stage_drawing(seeded):
+    step = (452.5 - 334.5) / 40
+    net = [9e6 if abs(334.5 + (k + 0.5) * step - 400.0) < 3 else 0.0 for k in range(40)]
+    seeded.cache_set("cache:options:gamma_terrain:TSLA", {
+        "symbol": "TSLA", "lo": 334.5, "hi": 452.5, "ts": time.time(),
+        "rows": [{"exp": "2027-01-08", "dte": 4, "net": net},
+                 {"exp": "2027-01-15", "dte": 11, "net": net}]})
+    p = routes.payload("TSLA", None, public=False)
+    assert p["scene"]["grid"]["marks"] and p["svg"]["stage"] == ""
+    assert all(s.startswith("<svg") for k, s in p["svg"].items() if k != "stage")
+    import json
+    json.dumps(p["scene"], allow_nan=False)
 
 
 def test_lower_case_is_the_same_board(seeded):

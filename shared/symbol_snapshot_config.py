@@ -47,7 +47,7 @@ DEFAULTS = {
               ]},
     "earnings": {"refresh_per_day": 4, "pause_sec": 15, "record_quarters": 4},
     "terrain": {"enabled": True, "band_pct": 15, "bins": 61, "max_dte": 45,
-                "keep_hours": 96, "smooth_bins": 2},
+                "keep_hours": 96, "smooth_bins": 2, "smooth_rows": 1},
 }
 
 # (section, key) -> (minimum, maximum) for every whole-number setting.
@@ -81,6 +81,7 @@ _INT_RANGES = {
     ("terrain", "max_dte"): (7, 60),
     ("terrain", "keep_hours"): (1, 240),
     ("terrain", "smooth_bins"): (0, 6),
+    ("terrain", "smooth_rows"): (0, 4),
 }
 
 load, reset_config = toml_loader(SYMBOL_SNAPSHOT_TOML, DEFAULTS,
