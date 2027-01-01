@@ -106,3 +106,15 @@ sites = [
 refresh_per_day = 4           # stocks asked for in one daily refresh; 0 asks none
 pause_sec = 15                # the wait between two stocks' calls
 record_quarters = 4           # the quarters the record counts
+
+[terrain]
+# The board's stage drawn as a terrain: price across, days to expiration into
+# the depth, net dealer gamma as the height. options_svc builds it from the
+# chains each 15-minute scan already fetches, so it adds no Schwab call. A
+# symbol with fewer than two expirations holding gamma keeps the flat stage.
+enabled = true
+band_pct = 15                 # the terrain spans the price plus and minus this
+bins = 61                     # price steps across that span
+max_dte = 45                  # the farthest expiration drawn, in days (the scan fetches 45)
+keep_hours = 96               # a terrain older than this is dropped (a weekend is about 66)
+smooth_bins = 2               # how far each strike's gamma is spread when drawn; 0 draws it raw

@@ -1966,8 +1966,14 @@ def _record_iv_snapshot(symbol, chain_iv, hist, spot=None):
 
 
 def run_full_scan(client, symbols=None, account_size=100000, max_risk_pct=0.05,
-                  collect_funnel=True):
+                  collect_funnel=True, on_chains=None):
     """Execute one full scan cycle. Returns structured results dict.
+
+    ``on_chains(symbol, {"zero", "swing", "iv"}, price)`` is called once per
+    symbol with the three chains this scan fetched for it, on the calling
+    thread, so a caller can reuse them without a second fetch (the options
+    service builds the Symbol board's gamma terrain from them). A hook that
+    raises is logged and never stops the scan.
 
     ``results["funnel"]`` is a PER-SYMBOL account of why that symbol did or did
     not produce a signal, so a page can answer "why was there no trade on this
@@ -2201,6 +2207,13 @@ def run_full_scan(client, symbols=None, account_size=100000, max_risk_pct=0.05,
             for symbol, data in ex.map(_fetch_symbol_data, active):
                 if data is not None:
                     per_sym[symbol] = data
+    if on_chains is not None:
+        for _sym, _data in per_sym.items():
+            try:
+                on_chains(_sym, {"zero": _data["chain_0"], "swing": _data["chain_s"],
+                                 "iv": _data["chain_iv"]}, _data["price"])
+            except Exception:  # noqa: BLE001 - a reuse hook must not stop the scan
+                log.warning("on_chains hook failed for %s", _sym, exc_info=True)
 
     # One calendar read for the whole scan, ahead of the loop. Before this the
     # live scan passed no earnings_date at all, so screen_spreads' gate --

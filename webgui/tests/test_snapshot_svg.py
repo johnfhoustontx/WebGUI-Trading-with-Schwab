@@ -180,3 +180,109 @@ def test_a_shade_is_the_theme_colour_mixed_never_a_second_colour():
     assert sv.shade("#808080", -0.5) == "#404040"
     assert sv.shade("#336699", 0) == "#336699"
     assert sv.shade("nonsense", 0.5) == "nonsense"
+
+
+# -- the gamma terrain ---------------------------------------------------------
+
+def _terrain(rows=None, **over):
+    """Spot 393.52 plus and minus 15%, 40 price steps: a hill at the call wall
+    and a valley at the put wall, fading with the days to expiration."""
+    lo, hi, n = 334.5, 452.5, 40
+    step = (hi - lo) / n
+
+    def net(dte):
+        fade = 1.0 - dte / 90.0
+        return [fade * (9e6 if abs(lo + (k + 0.5) * step - 400.0) < 3 else
+                        -7e6 if abs(lo + (k + 0.5) * step - 380.0) < 3 else 0.0)
+                for k in range(n)]
+
+    t = {"lo": lo, "hi": hi, "smooth": 2, "stamp": "Gamma terrain from the 14:30 scan",
+         "rows": rows if rows is not None else [
+             {"exp": "2027-01-08", "dte": 4, "net": net(4)},
+             {"exp": "2027-01-15", "dte": 11, "net": net(11)},
+             {"exp": "2027-02-19", "dte": 46, "net": net(46)}]}
+    t.update(over)
+    return t
+
+
+def _terrain_stage(**over):
+    return dict(_stage(), terrain=_terrain(**over))
+
+
+def test_terrain_draws_a_mesh_and_four_meteors():
+    svg = sv.stage_svg(_terrain_stage())
+    _parse(svg)
+    assert re.search(r'data-terrain="1" data-rows="15" data-cols="\d+"', svg)
+    assert POS_HEX in svg and NEG_HEX in svg and 'data-zero="1"' in svg
+    assert _panes(svg) == ["put_wall", "flip", "spot", "call_wall"]
+    assert svg.count('data-meteor="1"') == 4
+    assert "<polygon" in svg and 'fill-opacity="0.16"' not in svg    # no upright pane
+
+
+def test_a_wall_meteor_lands_on_the_mesh_and_the_others_on_the_floor():
+    svg = sv.stage_svg(_terrain_stage())
+
+    def head(level):
+        g = re.search(rf'data-level="{level}".*?</g>', svg).group(0)
+        return float(re.search(r'<circle cx="[-\d.]+" cy="([-\d.]+)" r="4.5"', g).group(1))
+
+    flat = sv.stage_svg(_terrain_stage(rows=[
+        {"exp": "a", "dte": 4, "net": [0.0] * 27 + [1.0] + [0.0] * 12},
+        {"exp": "b", "dte": 11, "net": [0.0] * 27 + [1.0] + [0.0] * 12}], smooth=0))
+
+    def flat_head(level):
+        g = re.search(rf'data-level="{level}".*?</g>', flat).group(0)
+        return float(re.search(r'cy="([-\d.]+)" r="4.5"', g).group(1))
+
+    assert head("call_wall") < flat_head("call_wall")      # up on the hill
+    assert head("put_wall") > flat_head("put_wall")        # down in the valley
+    assert head("flip") == flat_head("flip")
+    assert head("spot") == flat_head("spot")
+
+
+def test_terrain_says_what_its_depth_and_height_are():
+    svg = sv.stage_svg(_terrain_stage())
+    assert ">4 days<" in svg and ">46 days to expiration<" in svg
+    assert "Height is net gamma; the tallest point is $" in svg
+    assert "Gamma terrain from the 14:30 scan" in svg
+
+
+def test_terrain_bar_words_take_the_bar_colour_on_one_line():
+    svg = sv.stage_svg(_terrain_stage())
+    bar = re.search(r'data-bar="1".*?</g>', svg).group(0)
+    light = sv._BAR_FILL["signal"][0]
+    assert bar.count("<text") == 1 and f'<text x' in bar
+    assert re.search(rf'<text [^>]*fill="{light}"', bar)
+    assert "Swing, score 78" in bar and "Iron condor 360.00/420.00" in bar
+
+
+@pytest.mark.parametrize("broken", [
+    None, "x", {}, {"lo": 1.0, "hi": 1.0, "rows": []},
+    {"lo": 334.5, "hi": 452.5, "rows": [{"dte": 4, "net": [1.0, 2.0]}]},
+    {"lo": 334.5, "hi": 452.5, "rows": [{"dte": 4, "net": [0.0] * 40},
+                                        {"dte": 11, "net": [0.0] * 40}]},
+    {"lo": 334.5, "hi": 452.5, "rows": [{"dte": 4, "net": [1.0] * 40},
+                                        {"dte": 11, "net": [1.0] * 39}]},
+    {"lo": 334.5, "hi": 452.5, "rows": [{"dte": 4, "net": [float("nan")] * 40},
+                                        {"dte": 11, "net": [1.0] * 40}]},
+    {"lo": 334.5, "hi": 452.5, "rows": [{"dte": 4, "net": [1.0] * 40},
+                                        {"dte": 4, "net": [1.0] * 40}]},
+    {"lo": 9000.0, "hi": 9100.0, "rows": [{"dte": 4, "net": [1.0] * 40},
+                                          {"dte": 11, "net": [1.0] * 40}]},
+])
+def test_a_terrain_that_is_not_whole_leaves_the_flat_stage(broken):
+    stage = dict(_stage(), terrain=broken)
+    assert sv.stage_svg(stage) == sv.stage_svg(_stage())
+
+
+def test_terrain_text_is_escaped():
+    svg = sv.stage_svg(_terrain_stage(stamp="<b>&</b>"))
+    _parse(svg)
+    assert "<b>" not in svg
+
+
+def test_smoothing_spreads_a_strike_and_zero_leaves_it():
+    net = [0.0, 0.0, 10.0, 0.0, 0.0]
+    assert sv._smooth(net, 0) == net
+    spread = sv._smooth(net, 1)
+    assert spread[2] == max(spread) and spread[1] == spread[3] > 0

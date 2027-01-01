@@ -41,6 +41,7 @@ BULLBEAR = "sentiment:bullbear"
 QUOTES = "market:held_quotes"
 PROFILE = "trade:symbol_profile"
 LOGOS = "trade:symbol_logos"
+TERRAIN = "options:gamma_terrain"
 
 CASE_LINES = 3      # trade_svc/symbol_case.LINES: a card is laid out for three
 CASE_NOTE = "a model's read, not advice"
@@ -60,12 +61,16 @@ def profile_view(symbol) -> str:
     return f"{PROFILE}:{symbol}"
 
 
+def terrain_view(symbol) -> str:
+    return f"{TERRAIN}:{symbol}"
+
+
 def views(symbol, *, public) -> tuple:
     """The views one board reads. The same names on both origins: none of them
     is a book, a dossier or the news feed, so the website needs no other set."""
     del public
     return (MATRIX, FUNNEL, SCAN_DAY, GEX_STATUS, FLOW, REGIME, BULLBEAR,
-            QUOTES, profile_view(symbol), LOGOS)
+            QUOTES, profile_view(symbol), LOGOS, terrain_view(symbol))
 
 
 def held(symbol, matrix, exclude) -> bool:
@@ -241,6 +246,24 @@ def _stage_stamp(state, gex_status):
     if last is None:
         return ""
     return f"Last reading {fmt.clock(_dt.datetime.fromtimestamp(last, _CT))}"
+
+
+def _terrain(symbol, view, conf, local):
+    """The stage's gamma terrain from options_svc's view, or ``None``: the
+    grid as published, how far the page smooths it, and which scan it is
+    from. The drawing checks the grid itself; here only the owner, the switch
+    and the words are settled."""
+    if not conf["enabled"] or not isinstance(view, dict) or view.get("symbol") != symbol:
+        return None
+    ts = _num(view.get("ts"))
+    stamp = ""
+    if ts is not None:
+        made = _dt.datetime.fromtimestamp(ts, _CT)
+        stamp = (f"Gamma terrain from the {fmt.clock(made)} scan"
+                 if made.date() == local.date()
+                 else f"Gamma terrain from {fmt.day(made.date())}, {fmt.clock(made)}")
+    return {"lo": view.get("lo"), "hi": view.get("hi"), "rows": view.get("rows"),
+            "smooth": conf["smooth_bins"], "stamp": stamp}
 
 
 def _context(symbol, d):
@@ -484,7 +507,8 @@ def board(symbol, d, *, public, now) -> dict:
         "levels": levels,
         "bars": _move_bars(last, vol) + _signal_bars(
             sym, d.get(SCAN_DAY), today, conf["board"]["signals_shown"]),
-        "context": _context(sym, d)}
+        "context": _context(sym, d),
+        "terrain": _terrain(sym, d.get(terrain_view(sym)), conf["terrain"], local)}
     return {
         "state": "ok", "symbol": sym, "display": display_symbol(sym),
         "as_of": f"As of {fmt.clock(local, seconds=True, zone=True)}",

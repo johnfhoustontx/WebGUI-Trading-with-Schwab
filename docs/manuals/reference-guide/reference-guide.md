@@ -786,6 +786,15 @@ tiles** returns.
   inside the past year of *realised* movement.
 - **The walls are withheld, never shown stale.** When the dealer collector has
   stopped, the stage says so.
+- **The gamma terrain is a picture of the last scan, not a live reading.** Its
+  width is price, its depth is days to expiration and its height is net dealer
+  gamma at that price and expiration: a hill is positive gamma, a valley is
+  negative. It is rebuilt every 15 minutes in the scan's hours, and the corner
+  of the stage says which scan it is from. The four levels on it (walls, flip,
+  last price) are still the live ones, from the one-minute dealer reading over
+  the nearest week, so the terrain's own pale zero line need not pass through
+  the gamma flip. Between two expirations the mesh is a straight join, and each
+  strike's gamma is spread a little so the mesh reads as a surface.
 - **The public live site has the same page** at `/ticker`, with the same links
   (the last of them, Strategy Finder, opens the Finder on the board's symbol)
   and buttons. Its reports are limited to 20 clicks an hour for each visitor and

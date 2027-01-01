@@ -5407,6 +5407,32 @@ _SYMBOL_SNAPSHOT = ConfigFile(
                   "Besides the trailing twelve months.", kind="int", min=1,
                   max=10, step=1, restart=()),
         )),
+        Section("Gamma terrain", "The board's stage drawn as a terrain: price "
+                "across, days to expiration into the depth, net dealer gamma "
+                "as the height. Built from the chains each scan already "
+                "fetches, so it adds no Schwab call.", (
+            Field("terrain.enabled", "Draw the terrain",
+                  "Off keeps the flat stage with its four upright panes.",
+                  kind="bool", restart=("options_svc",)),
+            Field("terrain.band_pct", "Price span",
+                  "The terrain covers the price plus and minus this.",
+                  kind="int", unit="%", min=5, max=50, step=1,
+                  restart=("options_svc",)),
+            Field("terrain.bins", "Price steps", "Across that span.",
+                  kind="int", min=21, max=121, step=2,
+                  restart=("options_svc",)),
+            Field("terrain.max_dte", "Farthest expiration",
+                  "The scan fetches chains out to 45 days.", kind="int",
+                  unit="days", min=7, max=60, step=1,
+                  restart=("options_svc",)),
+            Field("terrain.keep_hours", "Kept for",
+                  "A terrain older than this is dropped. A weekend is about "
+                  "66 hours.", kind="int", unit="h", min=1, max=240, step=1,
+                  restart=("options_svc",)),
+            Field("terrain.smooth_bins", "Smoothing",
+                  "How far each strike's gamma is spread when drawn. 0 draws "
+                  "it raw.", kind="int", min=0, max=6, step=1, restart=()),
+        )),
         Section("Earnings record", "How many of a stock's last quarters beat "
                 "the estimate, from Alpha Vantage. The daily refresh asks for "
                 "a few stocks a day, one at a time.", (

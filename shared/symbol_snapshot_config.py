@@ -1,8 +1,8 @@
 """``config/symbol_snapshot.toml``: the Symbol Snapshot page's tunables.
 
 Read by the page and its data route (Tier 1), by trade_svc (the daily refresh
-of the stored figures) and by market_svc (which held symbols ride the quote
-poll). Stdlib, ``shared.config_toml`` and ``repo_paths`` only: Tier 1 imports
+of the stored figures), by market_svc (which held symbols ride the quote
+poll) and by options_svc (the stage's gamma terrain). Stdlib, ``shared.config_toml`` and ``repo_paths`` only: Tier 1 imports
 it, and ``shared/tests/test_symbol_snapshot_config.py`` pins that set. Design:
 docs/plans/2026-12-27-symbol-snapshot-design.md
 """
@@ -46,6 +46,8 @@ DEFAULTS = {
                        "ANT https://www.anthropic.com/images/icons/apple-touch-icon.png",
               ]},
     "earnings": {"refresh_per_day": 4, "pause_sec": 15, "record_quarters": 4},
+    "terrain": {"enabled": True, "band_pct": 15, "bins": 61, "max_dte": 45,
+                "keep_hours": 96, "smooth_bins": 2},
 }
 
 # (section, key) -> (minimum, maximum) for every whole-number setting.
@@ -74,6 +76,11 @@ _INT_RANGES = {
     ("earnings", "refresh_per_day"): (0, 20),
     ("earnings", "pause_sec"): (0, 120),
     ("earnings", "record_quarters"): (2, 8),
+    ("terrain", "band_pct"): (5, 50),
+    ("terrain", "bins"): (21, 121),
+    ("terrain", "max_dte"): (7, 60),
+    ("terrain", "keep_hours"): (1, 240),
+    ("terrain", "smooth_bins"): (0, 6),
 }
 
 load, reset_config = toml_loader(SYMBOL_SNAPSHOT_TOML, DEFAULTS,
@@ -170,7 +177,7 @@ def config() -> dict:
     out = {section: {} for section in DEFAULTS}
     for (section, key) in _INT_RANGES:
         out[section][key] = _int(raw, section, key)
-    for section in ("refresh", "case", "logos"):
+    for section in ("refresh", "case", "logos", "terrain"):
         out[section]["enabled"] = _bool(raw, section, "enabled")
     if out["line"]["bar_min"] not in BAR_MINUTES:
         out["line"]["bar_min"] = DEFAULTS["line"]["bar_min"]

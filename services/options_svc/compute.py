@@ -85,10 +85,10 @@ def run_scan() -> dict:
     """Run one full scan cycle against the live proxy. Returns the engine dict.
 
     Thin wrapper: ``run_full_scan`` needs the schwab-py-compatible client, so we
-    pass ``_proxy.schwab_py_client`` (mirrors the page). Any exception is left to
-    propagate — the handler catches it (matching the sentiment compute, whose
-    loaders likewise let the handler own error handling)."""
-    return run_full_scan(_proxy.schwab_py_client)
+    pass ``_proxy.schwab_py_client``. Any exception is left to propagate: the
+    handler owns it. The chains also feed the Symbol board's gamma terrain."""
+    from services.options_svc import gamma_terrain
+    return run_full_scan(_proxy.schwab_py_client, on_chains=gamma_terrain.collect)
 
 
 # ── Day-persistent scan union ───────────────────────────────────────────────

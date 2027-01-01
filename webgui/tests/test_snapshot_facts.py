@@ -476,3 +476,44 @@ def test_the_header_names_the_extended_session_and_its_move():
 def test_the_header_with_no_extended_move_shows_none():
     head = sn.board("TSLA", _views(), public=False, now=NOW)["header"]
     assert (head["ext"], head["ext_tone"]) == ("", "flat")
+
+
+# -- the stage's gamma terrain -------------------------------------------------
+
+def _terrain_view(**over):
+    view = {"symbol": "TSLA", "date": "2026-12-28", "lo": 334.5, "hi": 452.5,
+            "ts": NOW.timestamp() - 720,
+            "rows": [{"exp": "2027-01-08", "dte": 11, "net": [1, 2]},
+                     {"exp": "2027-01-15", "dte": 18, "net": [3, 4]}]}
+    view.update(over)
+    return view
+
+
+def test_the_board_reads_its_own_terrain_view():
+    assert "options:gamma_terrain:TSLA" in sn.views("TSLA", public=False)
+    assert "options:gamma_terrain:TSLA" in sn.views("TSLA", public=True)
+    t = _board(**{"options:gamma_terrain:TSLA": _terrain_view()})["stage"]["terrain"]
+    assert (t["lo"], t["hi"], len(t["rows"])) == (334.5, 452.5, 2)
+    assert t["smooth"] == sn._cfg.config()["terrain"]["smooth_bins"]
+    assert t["stamp"] == "Gamma terrain from the 10:30 scan"
+
+
+def test_an_older_terrain_names_its_day():
+    old = _terrain_view(ts=NOW.timestamp() - 3 * 86400)
+    t = _board(**{"options:gamma_terrain:TSLA": old})["stage"]["terrain"]
+    assert t["stamp"] == "Gamma terrain from Dec 25, 10:42"
+
+
+def test_no_terrain_without_the_view_or_for_another_symbol():
+    assert _board()["stage"]["terrain"] is None
+    other = _terrain_view(symbol="SPY")
+    assert _board(**{"options:gamma_terrain:TSLA": other})["stage"]["terrain"] is None
+    assert _board(**{"options:gamma_terrain:TSLA": "x"})["stage"]["terrain"] is None
+
+
+def test_the_terrain_switch_turns_it_off(monkeypatch):
+    conf = sn._cfg.config()
+    conf["terrain"]["enabled"] = False
+    monkeypatch.setattr(sn._cfg, "config", lambda: conf)
+    board = _board(**{"options:gamma_terrain:TSLA": _terrain_view()})
+    assert board["stage"]["terrain"] is None

@@ -4,7 +4,25 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2027-01-01 (**Settings → Configuration: a grouped menu and a Save bar that stays in view.**)
+**Last updated:** 2027-01-01 (**The Symbol board's stage is a gamma terrain.**)
+
+- **Why.** The owner asked for the stage's gamma flip graphic as a 3D wire
+  terrain, and settled the look on drawn samples: a green and red mesh, each
+  level as a meteor line, every text of the old stage kept.
+- **Data.** `services/options_svc/gamma_terrain.py` builds net gamma by price
+  step and expiration from the chains the 15-minute scan already fetches
+  (`run_full_scan(on_chains=)`), so it adds no Schwab call, and publishes
+  `cache:options:gamma_terrain:<SYMBOL>`.
+- **Drawing.** `snapshot_svg.stage_svg` draws the mesh, four meteors and the
+  bars in front of it; without a whole terrain it draws the flat stage as before.
+- **Settings.** `config/symbol_snapshot.toml [terrain]`, in Settings →
+  Configuration.
+- **Checked.** The suites of the three folders touched, and the drawing in a
+  browser on made-up data. Not yet seen on live chains: the first scan after
+  the promote is the first real terrain.
+- Design: `docs/plans/2027-01-01-gamma-terrain-design.md`.
+
+**Prior —** 2027-01-01 (**Settings → Configuration: a grouped menu and a Save bar that stays in view.**)
 
 - **Why.** The owner asked for the Configuration menu's entries grouped by category
   and collapsible, and for Save to be always visible instead of at the end of the page.

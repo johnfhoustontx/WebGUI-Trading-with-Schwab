@@ -30,6 +30,7 @@ from services.options_svc import gain_moves
 from services.options_svc import flow_alerts
 from services.options_svc import flow_sides_tick
 from services.options_svc import gamma_public
+from services.options_svc import gamma_terrain
 # HIRO-model hedging flow rules (design 2026-10-01). Pure, stdlib only.
 from services.options_svc import hiro
 from services.options_svc import push_notify
@@ -762,6 +763,13 @@ def rescan(bus) -> None:
                       skip_unchanged=True)
     except Exception:  # noqa: BLE001
         _degrade.degraded("options.scan_funnel")
+
+    # The Symbol board's gamma terrain, built by the scan from the chains it
+    # fetched (gamma_terrain.collect). A picture: it must never break the scan.
+    try:
+        gamma_terrain.publish(bus, gamma_terrain.take(), time.time())
+    except Exception:  # noqa: BLE001
+        _degrade.degraded("options.gamma_terrain")
 
     # Server-side phone push on genuinely-new signals (Telegram/Discord/Fi-SMS).
     # Best-effort; must never break the scan/publish path. First run after start

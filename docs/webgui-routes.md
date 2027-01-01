@@ -396,6 +396,12 @@ routes on each origin.
 
 **Rules that hold it together.**
 
+- **The stage is a gamma terrain** (2027-01-01) when
+  `options:gamma_terrain:<SYM>` holds a whole one: `snapshot_svg.stage_svg`
+  draws the mesh (`_grid`, `_mesh`), a meteor per level (`_meteor`) and the bars
+  in front with their words in the bar's colour. Anything less draws the flat
+  stage with its four panes. The mesh's lines share one `<path>` per colour and
+  strength, so the drawing stays near 45 KB.
 - `pages/symbol.py` sends no command and makes no Schwab call on either
   origin, and reads no paper book. `tests/test_snapshot_tiles.py` pins that at
   source level.

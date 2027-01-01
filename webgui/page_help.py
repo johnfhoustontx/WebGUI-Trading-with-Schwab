@@ -248,7 +248,12 @@ about that one name**: the company's figures beside the live options read.
   for a day and a week and today's best signals as bars. Above the flip, dealer
   hedging tends to damp moves; below it, hedging tends to amplify them. The
   stamp says how old the dealer levels are: when the collector has stopped, the
-  walls are withheld, never shown stale.
+  walls are withheld, never shown stale. Behind the bars the stage draws a
+  **gamma terrain**: price across, days to expiration into the depth, and net
+  dealer gamma as the height, green where it is positive and red where it is
+  negative. It comes from the last 15-minute scan (the corner says which), and
+  each level is a line falling to a bright point. A symbol with fewer than two
+  expirations holding gamma keeps the flat stage.
 - **Revenue or performance** — five years of revenue with profit, cash flow,
   margins, cash and debt beside it; for a fund or an index, its return over one, three,
   six and twelve months.

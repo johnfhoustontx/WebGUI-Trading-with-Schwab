@@ -176,7 +176,7 @@ and cache keys that feed it. Rows follow the rail; a screen's name is the one in
 <tr>
 <td><strong>Symbol</strong> (the Symbol Snapshot)</td>
 <td><code>options_svc</code>, <code>trade_svc</code>, <code>market_svc</code> (+ <code>sentiment_svc</code> for context)</td>
-<td><code>cache:options:matrix</code>, <code>:scan_funnel</code>, <code>:scan_day</code>, <code>:gex_status</code>, <code>:flow_alerts</code>, <code>cache:sentiment:regime</code>, <code>:bullbear</code>, <code>cache:market:held_quotes</code>, <code>cache:market:held_lines</code>, <code>cache:trade:symbol_tiles</code>, <code>cache:trade:symbol_profile:&lt;SYMBOL&gt;</code>. It sends no command and reads no paper book</td>
+<td><code>cache:options:matrix</code>, <code>:scan_funnel</code>, <code>:scan_day</code>, <code>:gex_status</code>, <code>:flow_alerts</code>, <code>cache:sentiment:regime</code>, <code>:bullbear</code>, <code>cache:market:held_quotes</code>, <code>cache:market:held_lines</code>, <code>cache:trade:symbol_tiles</code>, <code>cache:trade:symbol_profile:&lt;SYMBOL&gt;</code>, <code>cache:options:gamma_terrain:&lt;SYMBOL&gt;</code>. It sends no command and reads no paper book</td>
 </tr>
 <tr>
 <td><strong>Dealer Positioning</strong></td>
@@ -4118,6 +4118,7 @@ cache:options:dossier:&lt;SYMBOL&gt;                                   (TTL 900 
 cache:market:held_quotes                                    ({quotes: {SYMBOL: {last, change, change_pct, ext?}}}; ext = {session: pre|post, pct}, a stock's move off the regular close, only outside the session; the held symbols, on the Macro Board's quote poll; Symbol Snapshot)
 cache:market:held_lines                                     ({phase: pre|session|post, ends: &quot;8:30&quot;, lines: {SYMBOL: {close, left: [price], right: [[0..1, price]]}}}; the Symbol tiles' price lines, about once a minute)
 cache:trade:symbol_tiles                                    ({symbols: [{symbol, name, kind, sector, industry, verdict}]}; once a trading day and after the nightly case; the Symbol page's tiles)
+cache:options:gamma_terrain:&lt;SYMBOL&gt;                        ({symbol, date, spot, lo, hi, rows: [{exp, dte, net[bins]}], ts}; net gamma in dollars per price step and expiration; each 15-minute scan, kept [terrain] keep_hours)
 cache:trade:symbol_profile:&lt;SYMBOL&gt;                         ({symbol, profile, profile_day, financials, financials_day, performance, case}; once a trading day, from symbol_profile.db; case = {day, bull[3], bear[3], verdict, reason} or null)
 cache:trade:symbol_logos                                    ({symbols: [SYMBOL]}; the stocks that have a logo; once a day and after a start)
 cache:trade:symbol_logo:&lt;SYMBOL&gt;                            ({png: base64}; the logo, shrunk; served by /symbol/logo and /ticker/logo)

@@ -6011,6 +6011,7 @@ the nightly backup.
 | Board poll | **3 s**; the board asks `…/board/data?symbol=&ver=` and gets `unchanged` when no view's version moved | `[board] poll_sec`, `webgui/snapshot_routes.py` |
 | Signals and alerts shown | **3** each | `[board] signals_shown`, `alerts_shown` |
 | Revenue years | **5** | `[board] revenue_years` |
+| Gamma terrain | rebuilt by each **15-minute scan** from the chains it fetched (today to +45 days), no Schwab call of its own; kept **96 h** | `[terrain]`, `services/options_svc/gamma_terrain.py` |
 | Dealer levels called stale | on the Desk's own threshold for `options:gex_status`; an open board is sent the withheld walls on its next poll | `pages/symbol.gex_freshness`, `snapshot_routes.payload` |
 
 A missing figure is `None` through every layer and prints as *No reading*; it is
@@ -6025,6 +6026,16 @@ collector's freshness (`live` / `stopped` / `unknown`): the stage's state is rea
 off the clock, so the counters alone would leave an open board showing old walls
 as live after the collector stops. A built board is kept per (symbol, version,
 origin), 64 entries, so every viewer of one board at one version shares one build.
+
+**The stage's gamma terrain.** For each scan symbol, `gamma_terrain.build` sums
+`GammaEngine.compute_term_grid`'s net gamma (per 1% move, dollars; call minus
+put) into `[terrain] bins` equal price steps across the price plus and minus
+`band_pct`, one row per expiration out to `max_dte`. Fewer than two expirations
+holding any gamma is no terrain. The page (`snapshot_svg._grid`) spreads each
+row by a normal curve `smooth_bins` steps wide, joins two expirations by a
+straight line, and scales the largest reading to the mesh's full height; the
+stage names that reading in dollars. A view that is not whole draws the flat
+stage.
 
 The Portfolio **Review** button still uses `services/options_svc/dossier.py`
 for its own look-up; the page no longer does.
