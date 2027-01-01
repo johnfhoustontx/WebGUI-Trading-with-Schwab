@@ -19,7 +19,7 @@ When it takes effect
     the options service while the gamma collector runs costs collection minutes,
     so the dialog says so during market hours.
 
-⚠ ``_PENDING`` and ``_restart_webgui`` are a de-facto public API between the two
+⚠ ``_PENDING``, ``_restart_webgui``, ``FOOTER`` and ``FOOTER_ROOM`` are shared by the two
 Settings tabs: ``pages/appearance.py`` reads and writes the set in three places
 and calls the restart. They keep their names, their module and the set type.
 """
@@ -56,9 +56,9 @@ _ROW = (f"w-full items-start gap-3 py-2 border-b "
         f"border-[{_P['card_border']}] last:border-b-0")
 # The Save / Discard bar, pinned to the bottom of the window, and the room the
 # page leaves under its last row so the bar never covers a setting.
-_FOOTER = (f"w-full items-center gap-3 bg-[{_P['page_bg2']}] border-t "
+FOOTER = (f"w-full items-center gap-3 bg-[{_P['page_bg2']}] border-t "
            f"border-[{_P['card_border']}] px-4 py-2 shadow-lg")
-_FOOTER_ROOM = "pb-20"
+FOOTER_ROOM = "pb-20"
 # One collapsible category in the left menu, and one file's row inside it.
 _NAV_GROUP = f"w-full rounded-lg border border-[{_P['card_border']}]"
 _NAV_ROW = "w-full items-center gap-2 px-3 py-2 rounded-lg cursor-pointer no-wrap "
@@ -355,10 +355,10 @@ def render():
         # rides at the very end of the page, a long scroll below the field just
         # edited. ``ui.page_sticky`` is fixed to the layout's page area, so it
         # stays clear of the left rail at every rail width. The page column
-        # keeps room under its last row (``_FOOTER_ROOM``) for the bar.
-        page_col.classes(_FOOTER_ROOM)
+        # keeps room under its last row (``FOOTER_ROOM``) for the bar.
+        page_col.classes(FOOTER_ROOM)
         with ui.page_sticky(position="bottom", expand=True):
-            footer = ui.row().classes(_FOOTER)
+            footer = ui.row().classes(FOOTER)
         # Built ONCE and mutated (_paint_footer). Rebuilding them swallowed the
         # click that caused a field's change: mousedown → change → repaint → the
         # button the reader pressed no longer exists when mouseup lands. This is

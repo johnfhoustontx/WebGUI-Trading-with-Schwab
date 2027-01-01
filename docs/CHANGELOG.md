@@ -17,7 +17,11 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
   to the bottom of the window and clear of the rail.
 - **Checked.** The page's suites, and the page in a browser on the local harness
   (bar in view at the top and the bottom of a 5,800px page, categories open and
-  close). The Appearance tab's bar has the same fault and was not changed.
+  close).
+- **Appearance too.** The Appearance tab's bar had the same fault and takes the
+  same fix in a second commit; the two tabs share the bar's classes
+  (`config_editor.FOOTER`, `FOOTER_ROOM`). Its preview column is still
+  `lg:sticky` inside the same panel and was not changed.
 
 **Prior —** 2027-01-01 (**A weekly review of the Blog's stock calls, under More.**)
 

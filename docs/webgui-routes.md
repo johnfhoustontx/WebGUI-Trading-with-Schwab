@@ -1873,7 +1873,7 @@ left, a **live preview** right that draws the kit's own pieces from the EDITED t
 colour can be seen — the theme loads once at startup. ⚠ **Three groups say so under
 their own heading** (`GROUP_NOTES`): Charts colours are Highcharts option dicts, the
 Menu is the shell around this page, and only two of Type's eight knobs are drawn — a
-group that later grows a preview drops its entry. A sticky footer carries **Reset to
+group that later grows a preview drops its entry. A bar pinned to the bottom of the window (`ui.page_sticky`, as on Configuration) carries **Reset to
 shipped values** (confirm-gated, `theme.reset_theme` drops the override), the unsaved
 count, **Discard** and **Save changes** (`theme.save_theme_values` → the
 `config/local/theme.toml` override, never the tracked file; a failed write is reported

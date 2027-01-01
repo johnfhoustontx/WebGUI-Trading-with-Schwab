@@ -200,7 +200,8 @@ def updates_from(edits):
 
 def render():
     """The Appearance tab: grouped editors left, the live preview right, a
-    sticky Discard / Save footer, and the shared pending-restart banner."""
+    Discard / Save bar pinned to the bottom of the window, and the shared
+    pending-restart banner."""
     from pages import config_editor      # its pending-restart set is the app's one
     P = theme.THEME["palette"]           # the editor itself wears the RUNNING theme
     state = {"base": theme.load_theme(), "edits": {}, "errors": {}}
@@ -209,7 +210,7 @@ def render():
     def effective(sec, key):
         return state["edits"].get((sec, key), state["base"][sec][key])
 
-    with kit.page():
+    with kit.page() as page_col:
         kit.header("Appearance")
         banner = ui.row().classes("w-full")
         # Wraps below lg: at 380px fixed and no-wrap, the preview squeezed the
@@ -220,9 +221,12 @@ def render():
                                      "lg:sticky lg:top-2"):
                 ui.label("Preview — unsaved colours show here first").classes(theme.EYEBROW)
                 preview = ui.column().classes("w-full gap-3")
-        footer = ui.row().classes(
-            f"w-full items-center gap-3 sticky bottom-0 z-10 bg-[{P['page_bg2']}] "
-            f"border-t border-[{P['card_border']}] px-4 py-2 rounded-t-lg")
+        # Pinned to the WINDOW, the Configuration tab's bar and its classes: a
+        # ``sticky bottom-0`` bar never stuck inside the tab panel (the note in
+        # config_editor.render says why), so Save sat at the end of the page.
+        page_col.classes(config_editor.FOOTER_ROOM)
+        with ui.page_sticky(position="bottom", expand=True):
+            footer = ui.row().classes(config_editor.FOOTER)
         # Built ONCE and mutated (_paint_footer). Rebuilding them swallowed the
         # click that caused a field's blur: mousedown → blur → repaint → the
         # button the reader pressed no longer exists when mouseup lands.

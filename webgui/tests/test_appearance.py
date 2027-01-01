@@ -319,6 +319,19 @@ def test_the_footer_buttons_survive_an_edit(monkeypatch):
         assert after[name] is before[name], f"{name} was rebuilt"
 
 
+def test_the_save_bar_is_pinned_to_the_window(monkeypatch):
+    """The Configuration tab's fix, here too: a ``sticky bottom-0`` bar never
+    stuck inside the tab panel, so the three buttons live in a
+    ``ui.page_sticky`` and the bar itself is not ``sticky``."""
+    from nicegui import ui
+    host = _render(monkeypatch)
+    (bar,) = [e for e in host.descendants() if isinstance(e, ui.page_sticky)]
+    assert bar._props.get("position") == "bottom" and bar._props.get("expand")
+    inside = [b.text for b in bar.descendants() if isinstance(b, ui.button)]
+    assert inside == ["Reset to shipped values", "Discard", "Save changes"]
+    assert not [e for e in bar.descendants() if "sticky" in e.classes]
+
+
 def test_the_footer_follows_the_counts(monkeypatch):
     host = _render(monkeypatch)
     save, discard = _buttons(host)["Save changes"], _buttons(host)["Discard"]
