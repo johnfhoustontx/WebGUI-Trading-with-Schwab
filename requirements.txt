@@ -109,5 +109,18 @@ edge-tts>=7.4.2           # Microsoft neural TTS for the Desk's spoken alerts â€
                           #   Pulls only aiohttp (already required) + tabulate. webgui/voice.py
                           #   guards the import â€” absent it, the Desk simply does not speak.
 
+# --- Imported directly, installed by another package ---
+# Each was already in the lock as some other package's dependency. They are named
+# here, at the lock's versions, because our own code imports them: a later release
+# of the parent that drops one must not take our import with it (bs4 left the lock
+# that way on 2026-08-29).
+itsdangerous==2.2.0       # webgui/auth.py: the signed session and remember-device cookies
+websockets==17.4          # schwab-proxy/dxlink_feed.py: the tastytrade DXLink stream
+cryptography==51.0.1      # shared/notify/gcal.py
+urllib3==2.8.1            # shared/http_watchdog.py, blog_svc/fonts.py, trade_svc/symbol_logos.py
+meteorjson==3.13.0        # options-scanner/gex_history_db.py (lazy import)
+psutil==7.2.2             # tools/check_env.py, tools/db_admin.py (lazy imports)
+pydantic_core==2.50.5     # shared/bus/client.py; must stay the version the locked pydantic needs
+
 # --- Testing (P, O, S, D) ---
 pytest
