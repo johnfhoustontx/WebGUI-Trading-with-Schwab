@@ -55,6 +55,7 @@ NAMES = {
     "/blog": "Blog",
     "/social": "Social Cards",
     "/model-health": "Model Health",
+    "/stock-review": "Stock Calls Review",
     "/manuals": "User Manuals",
     # Help.
     "/guide": "How to Use This App",

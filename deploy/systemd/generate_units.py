@@ -636,6 +636,61 @@ WantedBy=timers.target
             f"trading-{ENV_NAME}-idea-review.timer": tmr}
 
 
+def _stock_review_units():
+    """The weekly review of the Blog's stock calls: a oneshot plus its timer.
+
+    tools/weekly_stock_review.py prices every call in config/stock_calls.toml
+    and writes webgui/data/stock_review/<week>/report.html for More -> Stock
+    Calls Review. Built 2027-01-01.
+
+    **Saturday, from [slots.stock_review]**, after [slots.stock_rank]: it reads
+    the week's closes, and the proxy's shared budget is idle then.
+
+    **ExecStartPre waits for the proxy**, and **Persistent=true**: the review is
+    computed from price history alone, so a run a day or two late writes the
+    same week's document. **No Restart=**: a refused run (too few calls priced)
+    exits 1, writes nothing and shows as a failed unit.
+    """
+    at = slot_times("stock_review")["at"]
+
+    svc = f"""[Unit]
+Description=NeuralStrike {ENV_NAME} - weekly stock-call review
+# No PartOf and no [Install]: the timer owns this.
+# NOTE: these belong in [Unit]; systemd moved them there in v229
+# and silently ignores them in [Service].
+StartLimitIntervalSec={START_LIMIT_INTERVAL_SEC}
+StartLimitBurst={START_LIMIT_BURST}
+
+[Service]
+Type=oneshot
+WorkingDirectory={_workdir()}
+Environment=PYTHONUNBUFFERED=1
+Environment=TZ=America/Chicago
+EnvironmentFile={_env_file()}
+ExecStartPre={_python()} tools/wait_http.py --port {PROXY_PORT} --timeout {PROXY_WAIT_TIMEOUT_SEC} --label 'the proxy'
+TimeoutStartSec={STOCK_RANK_TIMEOUT_SEC}
+ExecStart={_python()} -X utf8 tools/weekly_stock_review.py
+"""
+
+    tmr = f"""[Unit]
+Description=NeuralStrike {ENV_NAME} - weekly stock-call review timer
+
+[Timer]
+# Saturday at [slots.stock_review] in config/sessions.toml. A holiday does not
+# matter: it reads daily closes, not a live session.
+OnCalendar=Sat *-*-* {at.hour:02d}:{at.minute:02d}:00
+# Persistent=true: the review is built from price history, so a late run is
+# the same document.
+Persistent=true
+RandomizedDelaySec=60
+
+[Install]
+WantedBy=timers.target
+"""
+    return {f"trading-{ENV_NAME}-stock-review.service": svc,
+            f"trading-{ENV_NAME}-stock-review.timer": tmr}
+
+
 def _flow_delta_units():
     """The delta-notional flow-alert instrumentation: a oneshot plus its timer.
 
@@ -1237,6 +1292,7 @@ SYSTEMCTL = "/usr/bin/systemctl"                      # the path the sudoers rul
 LIVE_READS = ("repo_paths.py", "webgui", "shared", "config", "deploy/site", ".venv")
 # Inside the folders above, what it never reads and must not see.
 LIVE_HIDDEN = ("shared/data", "webgui/data/eod", "webgui/data/idea_review",
+               "webgui/data/stock_review",
                "webgui/data/voice")
 # The redis server's unit: ordered after, never required (a missing name is
 # harmless to After=).
@@ -1421,6 +1477,7 @@ def render_all():
     out.update(_standby_watch_units())
     out.update(_intraday_units())
     out.update(_stock_rank_units())
+    out.update(_stock_review_units())
     out.update(_notifier_unit())
     out.update(_fence_unit())
     return {name: _with_failure_alert(name, _with_fence(name, text))

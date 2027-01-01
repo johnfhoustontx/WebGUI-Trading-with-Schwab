@@ -1,0 +1,84 @@
+# The stock calls the Blog's posts made, one row per stock per post. The weekly
+# stock-call review (tools/weekly_stock_review.py, More -> Stock Calls Review)
+# scores each one. Edited by hand: add a post's calls when the post is published.
+#
+#   symbol     the ticker
+#   date       the last session whose close the post was written on (YYYY-MM-DD)
+#   kind       "buy"   own it from that close
+#              "avoid" do not own it (also underweight, or wait with no price)
+#              "wait"  buy at or under zone_high; needs zone_high
+#   zone_low   optional, shown only
+#   post/slug  the post's name and its address under /blog/
+#
+# A row that cannot be scored (no symbol, no date, an unknown kind, a wait with
+# no zone_high) is left out of the review. Not in Settings -> Configuration: it
+# is a list of records, not a setting.
+call = [
+  {symbol = "CEG", date = 2026-10-06, kind = "buy", post = "Nuclear", slug = "nuclear-stocks-thesis"},
+  {symbol = "VST", date = 2026-10-06, kind = "buy", post = "Nuclear", slug = "nuclear-stocks-thesis"},
+  {symbol = "TLN", date = 2026-10-06, kind = "buy", post = "Nuclear", slug = "nuclear-stocks-thesis"},
+  {symbol = "CCJ", date = 2026-10-06, kind = "buy", post = "Nuclear", slug = "nuclear-stocks-thesis"},
+  {symbol = "LEU", date = 2026-10-06, kind = "buy", post = "Nuclear", slug = "nuclear-stocks-thesis"},
+  {symbol = "BWXT", date = 2026-10-06, kind = "buy", post = "Nuclear", slug = "nuclear-stocks-thesis"},
+  {symbol = "OKLO", date = 2026-10-06, kind = "avoid", post = "Nuclear", slug = "nuclear-stocks-thesis"},
+  {symbol = "SMR", date = 2026-10-06, kind = "avoid", post = "Nuclear", slug = "nuclear-stocks-thesis"},
+  {symbol = "NNE", date = 2026-10-06, kind = "avoid", post = "Nuclear", slug = "nuclear-stocks-thesis"},
+  {symbol = "VRT", date = 2026-10-07, kind = "buy", post = "Data Center", slug = "data-center-stocks-thesis"},
+  {symbol = "ETN", date = 2026-10-07, kind = "buy", post = "Data Center", slug = "data-center-stocks-thesis"},
+  {symbol = "STRL", date = 2026-10-07, kind = "buy", post = "Data Center", slug = "data-center-stocks-thesis"},
+  {symbol = "GEV", date = 2026-10-07, kind = "buy", post = "Data Center", slug = "data-center-stocks-thesis"},
+  {symbol = "PWR", date = 2026-10-07, kind = "buy", post = "Data Center", slug = "data-center-stocks-thesis"},
+  {symbol = "ANET", date = 2026-10-07, kind = "buy", post = "Data Center", slug = "data-center-stocks-thesis"},
+  {symbol = "NBIS", date = 2026-10-07, kind = "avoid", post = "Data Center", slug = "data-center-stocks-thesis"},
+  {symbol = "IREN", date = 2026-10-07, kind = "avoid", post = "Data Center", slug = "data-center-stocks-thesis"},
+  {symbol = "V", date = 2026-10-09, kind = "buy", post = "Fintech", slug = "fintech-stocks-thesis"},
+  {symbol = "MA", date = 2026-10-09, kind = "buy", post = "Fintech", slug = "fintech-stocks-thesis"},
+  {symbol = "AXP", date = 2026-10-09, kind = "buy", post = "Fintech", slug = "fintech-stocks-thesis"},
+  {symbol = "IBKR", date = 2026-10-09, kind = "buy", post = "Fintech", slug = "fintech-stocks-thesis"},
+  {symbol = "SCHW", date = 2026-10-09, kind = "buy", post = "Fintech", slug = "fintech-stocks-thesis"},
+  {symbol = "COIN", date = 2026-10-09, kind = "avoid", post = "Fintech", slug = "fintech-stocks-thesis"},
+  {symbol = "CRCL", date = 2026-10-09, kind = "avoid", post = "Fintech", slug = "fintech-stocks-thesis"},
+  {symbol = "UPST", date = 2026-10-09, kind = "avoid", post = "Fintech", slug = "fintech-stocks-thesis"},
+  {symbol = "DAVE", date = 2026-10-09, kind = "avoid", post = "Fintech", slug = "fintech-stocks-thesis"},
+  {symbol = "AFRM", date = 2026-10-09, kind = "avoid", post = "Fintech", slug = "fintech-stocks-thesis"},
+  {symbol = "FIS", date = 2026-10-09, kind = "avoid", post = "Fintech", slug = "fintech-stocks-thesis"},
+  {symbol = "CBRS", date = 2026-10-13, kind = "avoid", post = "Cerebras", slug = "cerebras-stock-analysis"},
+  {symbol = "HOOD", date = 2026-10-20, kind = "buy", post = "Robinhood", slug = "robinhood-stock-analysis"},
+  {symbol = "NOW", date = 2026-10-20, kind = "wait", zone_high = 135.00, post = "ServiceNow", slug = "servicenow-stock-analysis"},
+  {symbol = "NVDA", date = 2026-10-23, kind = "buy", post = "CoreWeave", slug = "coreweave-stocks-thesis"},
+  {symbol = "VRT", date = 2026-10-23, kind = "buy", post = "CoreWeave", slug = "coreweave-stocks-thesis"},
+  {symbol = "NBIS", date = 2026-10-23, kind = "buy", post = "CoreWeave", slug = "coreweave-stocks-thesis"},
+  {symbol = "CRWV", date = 2026-10-23, kind = "avoid", post = "CoreWeave", slug = "coreweave-stocks-thesis"},
+  {symbol = "VCIT", date = 2026-10-26, kind = "buy", post = "Credit Markets", slug = "credit-markets-thesis"},
+  {symbol = "IGIB", date = 2026-10-26, kind = "buy", post = "Credit Markets", slug = "credit-markets-thesis"},
+  {symbol = "JAAA", date = 2026-10-26, kind = "buy", post = "Credit Markets", slug = "credit-markets-thesis"},
+  {symbol = "CLOA", date = 2026-10-26, kind = "buy", post = "Credit Markets", slug = "credit-markets-thesis"},
+  {symbol = "PLTR", date = 2026-11-02, kind = "wait", zone_low = 140.00, zone_high = 150.00, post = "Palantir", slug = "palantir-stock-thesis"},
+  {symbol = "XLV", date = 2026-11-03, kind = "buy", post = "Sector Outlook", slug = "sector-outlook-2027"},
+  {symbol = "XLF", date = 2026-11-03, kind = "buy", post = "Sector Outlook", slug = "sector-outlook-2027"},
+  {symbol = "XLI", date = 2026-11-03, kind = "buy", post = "Sector Outlook", slug = "sector-outlook-2027"},
+  {symbol = "CBOE", date = 2026-11-03, kind = "buy", post = "Sector Outlook", slug = "sector-outlook-2027"},
+  {symbol = "ANET", date = 2026-11-03, kind = "buy", post = "Sector Outlook", slug = "sector-outlook-2027"},
+  {symbol = "XLY", date = 2026-11-03, kind = "avoid", post = "Sector Outlook", slug = "sector-outlook-2027"},
+  {symbol = "XLC", date = 2026-11-03, kind = "avoid", post = "Sector Outlook", slug = "sector-outlook-2027"},
+  {symbol = "XLRE", date = 2026-11-03, kind = "avoid", post = "Sector Outlook", slug = "sector-outlook-2027"},
+  {symbol = "LEN", date = 2026-11-03, kind = "avoid", post = "Sector Outlook", slug = "sector-outlook-2027"},
+  {symbol = "DOW", date = 2026-11-03, kind = "avoid", post = "Sector Outlook", slug = "sector-outlook-2027"},
+  {symbol = "LYB", date = 2026-11-03, kind = "avoid", post = "Sector Outlook", slug = "sector-outlook-2027"},
+  {symbol = "NKE", date = 2026-11-03, kind = "avoid", post = "Sector Outlook", slug = "sector-outlook-2027"},
+  {symbol = "QCOM", date = 2026-11-05, kind = "wait", zone_low = 150.00, zone_high = 157.00, post = "Qualcomm", slug = "qualcomm-stock-analysis"},
+  {symbol = "HD", date = 2026-11-05, kind = "wait", zone_low = 310.00, zone_high = 330.00, post = "Home Depot & Lowe's", slug = "home-depot-lowe-s-thesis"},
+  {symbol = "LOW", date = 2026-11-05, kind = "wait", zone_low = 195.00, zone_high = 210.00, post = "Home Depot & Lowe's", slug = "home-depot-lowe-s-thesis"},
+  {symbol = "NVDA", date = 2026-11-23, kind = "buy", post = "AI", slug = "ai-stocks-thesis"},
+  {symbol = "MSFT", date = 2026-11-23, kind = "buy", post = "AI", slug = "ai-stocks-thesis"},
+  {symbol = "AVGO", date = 2026-11-23, kind = "buy", post = "AI", slug = "ai-stocks-thesis"},
+  {symbol = "GOOGL", date = 2026-11-23, kind = "buy", post = "AI", slug = "ai-stocks-thesis"},
+  {symbol = "AMZN", date = 2026-11-23, kind = "buy", post = "AI", slug = "ai-stocks-thesis"},
+  {symbol = "GEV", date = 2026-11-23, kind = "buy", post = "AI", slug = "ai-stocks-thesis"},
+  {symbol = "ETN", date = 2026-11-23, kind = "buy", post = "AI", slug = "ai-stocks-thesis"},
+  {symbol = "VRT", date = 2026-11-23, kind = "buy", post = "AI", slug = "ai-stocks-thesis"},
+  {symbol = "PWR", date = 2026-11-23, kind = "buy", post = "AI", slug = "ai-stocks-thesis"},
+  {symbol = "FTNT", date = 2026-12-23, kind = "wait", zone_high = 160.00, post = "Cybersecurity", slug = "cybersecurity-stocks-thesis"},
+  {symbol = "PANW", date = 2026-12-23, kind = "wait", zone_high = 310.00, post = "Cybersecurity", slug = "cybersecurity-stocks-thesis"},
+  {symbol = "CRWD", date = 2026-12-23, kind = "wait", zone_high = 190.00, post = "Cybersecurity", slug = "cybersecurity-stocks-thesis"},
+]

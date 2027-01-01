@@ -121,6 +121,7 @@ The autonomous Claude paper trader (*Claude Trades*) was removed on 2026-09-22.
 | ▸ Blog | You want to put an entry on the public site's Blog, or take one off. |
 | ▸ Social Cards | You want to post a market report, trade idea or blog entry to X, Facebook or Instagram. |
 | ▸ Model Health | You want to know whether the chances the app states have matched what happened. |
+| ▸ Stock Calls Review | You want to know how the Blog's stock calls are holding up this week, against last week and last month. |
 | ▸ User Manuals | You want this guide and the other four. |
 
 ### HELP — *how do I use this?*
@@ -5580,6 +5581,24 @@ fire on busy days, and a busy day widens every window, so only a gap between the
 two says the alert itself told you something. It is the number that would decide
 whether HIRO and big delta earn a place in the rankings or a phone push; until it
 reads *Beats* over 40 days, nothing changes.
+
+## Stock Calls Review
+
+*Menu: ACCOUNT → More → Stock Calls Review · Route `/stock-review`*
+
+**What it is for.** Every Saturday the app re-reads each stock call the Blog's
+posts made and writes one review for the week. Open it to see which calls are
+holding up, which are not, and how that compares with a week and a month ago.
+
+**How to read it.** Each call has a confidence score from 0 to 100. 50 is
+neutral. The score rises when the stock has done what the call said, measured
+against SPY since the call and over the last month, and against the stock's own
+50-day average. For an *Avoid* call a falling stock raises the score. It is a
+score of how the call is holding up, not a measured chance of profit.
+
+**When to open it.** On the weekend, before deciding which of the Blog's calls
+deserve fresh work. A call that has lost confidence for a month running is a
+reason to re-read its post, not an instruction to act.
 
 ## User Manuals
 

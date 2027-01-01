@@ -337,9 +337,9 @@ _DEFAULTS = {
         # cash close and after [slots.action_alert] close + the 15:10 EOD push,
         # so the books it reads have settled; it costs no Schwab and no Claude
         # call, so sharing the minute with the last autoscan slot is free.
-        # ⚠ SEVEN of these slots are read by SYSTEMD rather than by a service
+        # ⚠ EIGHT of these slots are read by SYSTEMD rather than by a service
         # scheduler -- flow_delta, hiro_report, gex_archive, eod_report,
-        # idea_review, token_watch and stock_rank:
+        # idea_review, token_watch, stock_rank and stock_review:
         # deploy/systemd/generate_units.py turns each into a timer's OnCalendar
         # at unit-GENERATION time, so moving one needs
         # `generate_units --install` + `daemon-reload`, not a service restart.
@@ -362,6 +362,9 @@ _DEFAULTS = {
         # time is configurable; the day is the unit's. After token_watch, so a
         # lapsing Schwab sign-in has already been reported. Read by systemd.
         "stock_rank": {"at": "08:00"},
+        # The weekly review of the Blog's stock calls (tools/weekly_stock_review.py),
+        # on Saturday, after stock_rank has finished with the proxy. Read by systemd.
+        "stock_review": {"at": "08:30"},
         # The public trade idea (options_svc). Ten past a quarter hour, after
         # that quarter's autoscan has published (at :35 it raced it): every 30
         # minutes from 08:40 to 11:40, then hourly to 14:40. No Schwab call and

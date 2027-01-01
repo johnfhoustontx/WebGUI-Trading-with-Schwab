@@ -194,6 +194,7 @@ MORE_CHILDREN = [
     _row("/blog", "article"),
     _row("/social", "share"),
     _row("/model-health", "monitor_heart"),
+    _row("/stock-review", "fact_check"),
 ]
 
 # Sub-menu items that used to nest under the Settings entry; Settings is now a

@@ -71,7 +71,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 <div class="titleblock">
   <div class="lockup"><svg class="mark" viewBox="0 0 64 64" width="34" height="34" aria-hidden="true"><rect x="5" y="30.75" width="54" height="2.5" rx="1.25" fill="#5d5294"/><path d="M20 11 L32 23 L44 11" fill="none" stroke="#5d5294" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 53 L32 41 L44 53" fill="none" stroke="#5d5294" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="word">NeuralStrike</span></div>
   <h1>User Guide</h1>
-  <div class="meta">NeuralStrike · Generated 2026-12-30</div>
+  <div class="meta">NeuralStrike · Generated 2027-01-01</div>
 </div>
 <div class="toc"><span class="toctitle">Contents</span><ul>
 <li><a href="#introduction">Introduction</a></li>
@@ -187,6 +187,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 </ul>
 </li>
 <li><a href="#model-health">Model Health</a></li>
+<li><a href="#stock-calls-review">Stock Calls Review</a></li>
 <li><a href="#user-manuals">User Manuals</a></li>
 <li><a href="#how-to-use-this-app">How to Use This App</a></li>
 </ul>
@@ -802,7 +803,7 @@ screen about one ticker).</p>
 </tr>
 <tr>
 <td><strong>More</strong> (group)</td>
-<td>EOD Report · Blog · Social Cards · Model Health · User Manuals</td>
+<td>EOD Report · Blog · Social Cards · Model Health · Stock Calls Review · User Manuals</td>
 </tr>
 </tbody>
 </table>
@@ -5539,9 +5540,35 @@ symbol's usual range at that time of day.</p>
   months. Gamma flip alerts are recorded but not scored until the gamma regime
   study has read. No alert, push or ranking changes.</li>
 </ul>
+<h2 id="stock-calls-review">Stock Calls Review</h2>
+<p><strong>Route:</strong> <code>/stock-review</code> — a tab in the <strong>More</strong> group, after Model Health.</p>
+<p>A weekly review of every stock call the Blog's posts made. It is written every
+Saturday at 08:30 from the week's closing prices, and it only reports: nothing
+here changes a signal or a trade.</p>
+<ul>
+<li>Pick a <strong>Week</strong> to read that week's review, or open it in a new tab.</li>
+<li><strong>Each row is one call:</strong> the stock, what the post said (<em>Buy</em>, <em>Avoid</em> or
+  <em>Wait for price</em>), the price, and its move over the week, the month and since
+  the call. <em>Against SPY</em> is the move since the call less SPY's over the same days.</li>
+<li><strong>Confidence now</strong> is a score from 0 to 100 of how well the call is holding up
+  today. 50 is neutral. It is <strong>not</strong> a measured chance of profit: there are too
+  few calls and too little history to measure one.</li>
+<li><strong>A week ago</strong> and <strong>A month ago</strong> are the same score on that day's prices, with
+  the change since then in brackets.</li>
+<li><strong>Reading</strong> is <em>Holding up</em> at 65 or more, <em>Not working</em> under 40 and <em>Mixed</em>
+  in between.</li>
+<li>A <em>Wait for price</em> call is read as <em>Avoid</em> until a day's low reaches the buy
+  price, and as <em>Buy</em> from that price afterwards.</li>
+<li><strong>What changed this week</strong> names the calls that gained or lost the most
+  confidence, the buy prices reached and the calls that are new.</li>
+</ul>
+<p>The calls are a list in <code>config/stock_calls.toml</code>. When a new post is published,
+add its calls there: the stock, the date, the kind, and the buy price for a
+<em>Wait for price</em> call. The scoring is in Settings → Configuration → Stock Calls
+Review, and the time in Settings → Configuration → Sessions.</p>
 <h2 id="user-manuals">User Manuals</h2>
 <p><strong>Route:</strong> <code>/manuals</code> — the last tab in the <strong>More</strong> group, after EOD Report, Blog,
-Social Cards and Model Health.</p>
+Social Cards, Model Health and Stock Calls Review.</p>
 <p>A simple index that links the five manuals — each opens in a new browser tab:</p>
 <ul>
 <li><strong>User Guide</strong> — how to use the app (this document).</li>

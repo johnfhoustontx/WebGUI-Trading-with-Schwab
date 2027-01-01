@@ -71,7 +71,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 <div class="titleblock">
   <div class="lockup"><svg class="mark" viewBox="0 0 64 64" width="34" height="34" aria-hidden="true"><rect x="5" y="30.75" width="54" height="2.5" rx="1.25" fill="#5d5294"/><path d="M20 11 L32 23 L44 11" fill="none" stroke="#5d5294" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 53 L32 41 L44 53" fill="none" stroke="#5d5294" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="word">NeuralStrike</span></div>
   <h1>Reference Guide</h1>
-  <div class="meta">NeuralStrike · Generated 2026-12-30</div>
+  <div class="meta">NeuralStrike · Generated 2027-01-01</div>
 </div>
 <div class="toc"><span class="toctitle">Contents</span><ul>
 <li><a href="#the-app-in-one-page">The app in one page</a><ul>
@@ -411,6 +411,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
 <li><a href="#alert-quality-shadow">Alert quality (shadow)</a></li>
 </ul>
 </li>
+<li><a href="#stock-calls-review">Stock Calls Review</a></li>
 <li><a href="#user-manuals">User Manuals</a></li>
 </ul>
 </li>
@@ -676,6 +677,10 @@ is hidden: tap the logo to slide it out.</p>
 <tr>
 <td>▸ Model Health</td>
 <td>You want to know whether the chances the app states have matched what happened.</td>
+</tr>
+<tr>
+<td>▸ Stock Calls Review</td>
+<td>You want to know how the Blog's stock calls are holding up this week, against last week and last month.</td>
 </tr>
 <tr>
 <td>▸ User Manuals</td>
@@ -7239,6 +7244,19 @@ fire on busy days, and a busy day widens every window, so only a gap between the
 two says the alert itself told you something. It is the number that would decide
 whether HIRO and big delta earn a place in the rankings or a phone push; until it
 reads <em>Beats</em> over 40 days, nothing changes.</p>
+<h2 id="stock-calls-review">Stock Calls Review</h2>
+<p><em>Menu: ACCOUNT → More → Stock Calls Review · Route <code>/stock-review</code></em></p>
+<p><strong>What it is for.</strong> Every Saturday the app re-reads each stock call the Blog's
+posts made and writes one review for the week. Open it to see which calls are
+holding up, which are not, and how that compares with a week and a month ago.</p>
+<p><strong>How to read it.</strong> Each call has a confidence score from 0 to 100. 50 is
+neutral. The score rises when the stock has done what the call said, measured
+against SPY since the call and over the last month, and against the stock's own
+50-day average. For an <em>Avoid</em> call a falling stock raises the score. It is a
+score of how the call is holding up, not a measured chance of profit.</p>
+<p><strong>When to open it.</strong> On the weekend, before deciding which of the Blog's calls
+deserve fresh work. A call that has lost confidence for a month running is a
+reason to re-read its post, not an instruction to act.</p>
 <h2 id="user-manuals">User Manuals</h2>
 <p><em>Menu: ACCOUNT → More → User Manuals · Route <code>/manuals</code></em></p>
 <p>Links to the five manuals, each opening in a new tab:</p>

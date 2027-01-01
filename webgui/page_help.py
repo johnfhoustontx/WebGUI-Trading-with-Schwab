@@ -2253,6 +2253,30 @@ An end-of-day summary of the day's options activity and paper trading.
 - **Archive** — pick a month to list that month's saved reports, newest first;
   each day opens its **Summary** or **Detail** in a new tab.
 """,
+    "/stock-review": """
+**Stock Calls Review — the simple version**
+
+A weekly review of every stock call the Blog's posts made. **It only reports:**
+nothing here changes a signal, a trade or another page.
+
+- **Written every Saturday** from the week's closing prices. Pick a **Week** to
+  read that week's review, or open it in a new tab.
+- **Each row is one call:** the stock, what the post said (Buy, Avoid, or Wait
+  for price), the price now, and its move over the week, the month and since
+  the call, with the last one also shown against SPY.
+- **Confidence now** is a score from 0 to 100 of how well the call is holding
+  up. 50 is neutral. It is **not** a measured chance of profit: there are too
+  few calls and too little history to measure one.
+- **A week ago** and **A month ago** are the same score on that day's prices,
+  with the change since then in brackets.
+- **Reading:** *Holding up* at 65 or more, *Not working* under 40, *Mixed* in
+  between.
+- **Wait for price** calls are read as Avoid until a day's low reaches the buy
+  price, and as Buy from that price afterwards.
+- **The calls** are listed in `config/stock_calls.toml`. A new post's calls are
+  added there by hand. The scoring is in Settings, Configuration, Stock Calls
+  Review.
+""",
     "/model-health": """
 **Model Health — the simple version**
 

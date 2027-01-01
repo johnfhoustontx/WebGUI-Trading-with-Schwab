@@ -27,7 +27,7 @@ def test_shell_registers_all_pages():
         "/sentiment", "/sentiment/bullbear", "/sentiment/sectors", "/sentiment/rotation", "/sentiment/rrg",
         "/sentiment/momentum",
         "/portfolio", "/settings",
-        "/eod", "/eod/detail", "/eod/weekly", "/send-order", "/live-orders", "/social", "/model-health", "/blog", "/status", "/manuals", "/terminate",
+        "/eod", "/eod/detail", "/eod/weekly", "/send-order", "/live-orders", "/social", "/model-health", "/stock-review", "/blog", "/status", "/manuals", "/terminate",
         "/market", "/desk", "/symbol", "/news", "/news/x",
     )
     for path in expected:
@@ -120,7 +120,7 @@ def test_group_children_maps_routes_to_their_group():
     assert main._group_children("/market") is None
     more = main._group_children("/manuals")                        # Settings child
     assert ("/eod", "EOD Report", "summarize") in more             # merged into More
-    assert [r for r, _l, _i in main.MORE_CHILDREN] == ["/eod", "/blog", "/social", "/model-health"]
+    assert [r for r, _l, _i in main.MORE_CHILDREN] == ["/eod", "/blog", "/social", "/model-health", "/stock-review"]
     assert ("/social", "Social Cards", "share") in more
     assert all(r != "/x" for r, _l, _i in main.MORE_CHILDREN)      # Post to X moved into it
     # Market News became a group on 2026-11-13: Headlines | X Feed.

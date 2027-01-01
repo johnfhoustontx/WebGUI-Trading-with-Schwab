@@ -384,6 +384,14 @@ at = "15:15"     # 16:15 ET
 # the day's expiries settled.
 half_day_at = "12:15"     # 13:15 ET
 
+[slots.stock_review]
+# The weekly review of the Blog's stock calls (tools/weekly_stock_review.py ->
+# More -> Stock Calls Review), on SATURDAY at this time. Only the TIME is set
+# here; the day is fixed by the timer. About 70 paced Schwab price calls, after
+# [slots.stock_rank] has finished with the proxy. A systemd timer: moving it
+# needs `generate_units --install` + `daemon-reload`.
+at = "08:30"
+
 [slots.idea_review]
 # The weekly review of the booked trade ideas (what the Paper Ledger's idea trades
 # did, and a written judgment): once a week at this time, on the week's last

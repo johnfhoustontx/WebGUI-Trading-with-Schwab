@@ -181,7 +181,9 @@ PHASE_8_FILES = ["status.py", "settings.py", "terminate.py", "manuals.py",
                  # X Feed - the pure view model, its page and the page's parts.
                  "xfeed_view.py", "xfeed.py", "xfeed_parts.py",
                  # Model Health (More), ML roadmap Phase 1.
-                 "model_health.py"]
+                 "model_health.py",
+                 # Stock Calls Review (More): the weekly archive page.
+                 "stock_review.py"]
 
 
 def test_utility_pages_have_no_inline_style():

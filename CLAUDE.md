@@ -561,7 +561,8 @@ maps, and anything whose change needs code to follow it.
   `blog`, `pattern_lab` (and one file per chart pattern in `config/patterns/`, overridden in
   `config/patterns/local/`; [writing one](docs/reference/pattern-plugins.md)), `social_cards`, `meta_post`, `gamma_heat`, `gex_archive`, `listed_stocks`, `login_push`, `scalp`, `model_health`, `tos_order`, `live_orders`, `portfolio`,
   `sentiment` (when the live composite refuses a pre-open input),
-  `net_premium`, `symbol_snapshot`, `live_site` (the website's own defaults: the ticker ships off), and
+  `net_premium`, `symbol_snapshot`, `stock_review` (and `stock_calls`, the Blog's
+  calls it scores: a hand-edited list, not in Settings), `live_site` (the website's own defaults: the ticker ships off), and
   the public tools' files.
 - `shared/market_calendar.py` is the single source for the NYSE calendar and the
   session/window predicates. Add no holiday literal or window constant elsewhere.

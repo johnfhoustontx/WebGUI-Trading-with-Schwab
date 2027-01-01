@@ -436,6 +436,13 @@ ACCOUNT = MenuSection(
                    "better.",
                    "It only reports. Nothing here changes a signal or a "
                    "setting.")),
+        PageGuide("/stock-review",
+                  "How are the Blog's stock calls doing?",
+                  "A weekly review of every stock call the Blog made, with a "
+                  "confidence score for each.",
+                  ("Written every Saturday. Pick a week to read its review.",
+                   "Confidence says how well a call is holding up. It is not "
+                   "a measured chance of profit.")),
         PageGuide("/manuals",
                   "The five full manuals",
                   "Links to the five full manuals: the User Guide, the Reference "

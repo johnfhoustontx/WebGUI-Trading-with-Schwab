@@ -1302,6 +1302,46 @@ RANK_SVC = f"trading-{ENV_NAME}-stock-rank.service"
 RANK_TMR = f"trading-{ENV_NAME}-stock-rank.timer"
 
 
+# --- the weekly stock-call review ----------------------------------------------
+SR_SVC = f"trading-{ENV_NAME}-stock-review.service"
+SR_TMR = f"trading-{ENV_NAME}-stock-review.timer"
+
+
+def test_the_stock_review_fires_on_saturday_at_its_slot_and_is_armed(monkeypatch):
+    import datetime as _dt
+
+    from shared import market_calendar as mc
+    at = mc.slot_times("stock_review")["at"]
+    text = units.render_all()[SR_TMR]
+    assert _directives(text, "OnCalendar") == [
+        f"Sat *-*-* {at.hour:02d}:{at.minute:02d}:00"]
+    assert SR_TMR in units.timer_units()
+    assert at > mc.slot_times("stock_rank")["at"]
+    monkeypatch.setattr(units, "slot_times", lambda name: {"at": _dt.time(21, 4)})
+    assert _directives(units.render_all()[SR_TMR], "OnCalendar") == [
+        "Sat *-*-* 21:04:00"]
+
+
+def test_the_stock_review_service_is_a_oneshot_that_waits_for_the_proxy(rendered):
+    """Built from price history alone, so a late run is the same document
+    (Persistent); a refused run exits 1 and must show as failed (no Restart)."""
+    svc, tmr = rendered[SR_SVC], rendered[SR_TMR]
+    s = svc["Service"]
+    assert s["Type"] == "oneshot" and "Restart" not in s
+    assert s["ExecStart"].endswith("tools/weekly_stock_review.py")
+    assert "tools/wait_http.py" in s["ExecStartPre"]
+    assert f"--port {PROXY_PORT}" in s["ExecStartPre"]
+    assert s["EnvironmentFile"].endswith(".env")
+    assert "PartOf" not in svc["Unit"] and "Install" not in svc
+    assert SR_SVC not in stack_services()
+    assert tmr["Timer"]["Persistent"].lower() == "true"
+    assert tmr["Install"]["WantedBy"] == "timers.target"
+
+
+def test_the_public_site_cannot_see_the_stock_reviews():
+    assert "webgui/data/stock_review" in units.LIVE_HIDDEN
+
+
 def test_the_stock_rank_units_are_generated_and_armed():
     assert {RANK_SVC, RANK_TMR} <= set(units.render_all())
     assert RANK_TMR in units.timer_units()

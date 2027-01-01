@@ -580,7 +580,7 @@ The autonomous Claude paper trader (*Claude Trades*) was removed on 2026-09-22.
 | Rail item | Pages |
 |-----------|-------|
 | **Portfolio** (standalone) | — |
-| **More** (group) | EOD Report · Blog · Social Cards · Model Health · User Manuals |
+| **More** (group) | EOD Report · Blog · Social Cards · Model Health · Stock Calls Review · User Manuals |
 
 **HELP — how do I use this?**
 
@@ -4760,10 +4760,39 @@ symbol's usual range at that time of day.
   months. Gamma flip alerts are recorded but not scored until the gamma regime
   study has read. No alert, push or ranking changes.
 
+## Stock Calls Review
+
+**Route:** `/stock-review` — a tab in the **More** group, after Model Health.
+
+A weekly review of every stock call the Blog's posts made. It is written every
+Saturday at 08:30 from the week's closing prices, and it only reports: nothing
+here changes a signal or a trade.
+
+- Pick a **Week** to read that week's review, or open it in a new tab.
+- **Each row is one call:** the stock, what the post said (*Buy*, *Avoid* or
+  *Wait for price*), the price, and its move over the week, the month and since
+  the call. *Against SPY* is the move since the call less SPY's over the same days.
+- **Confidence now** is a score from 0 to 100 of how well the call is holding up
+  today. 50 is neutral. It is **not** a measured chance of profit: there are too
+  few calls and too little history to measure one.
+- **A week ago** and **A month ago** are the same score on that day's prices, with
+  the change since then in brackets.
+- **Reading** is *Holding up* at 65 or more, *Not working* under 40 and *Mixed*
+  in between.
+- A *Wait for price* call is read as *Avoid* until a day's low reaches the buy
+  price, and as *Buy* from that price afterwards.
+- **What changed this week** names the calls that gained or lost the most
+  confidence, the buy prices reached and the calls that are new.
+
+The calls are a list in `config/stock_calls.toml`. When a new post is published,
+add its calls there: the stock, the date, the kind, and the buy price for a
+*Wait for price* call. The scoring is in Settings → Configuration → Stock Calls
+Review, and the time in Settings → Configuration → Sessions.
+
 ## User Manuals
 
 **Route:** `/manuals` — the last tab in the **More** group, after EOD Report, Blog,
-Social Cards and Model Health.
+Social Cards, Model Health and Stock Calls Review.
 
 A simple index that links the five manuals — each opens in a new browser tab:
 

@@ -933,6 +933,10 @@ _SESSIONS = ConfigFile(
                   "Refreshes the ranks in the listed-stocks classification file. "
                   "Only the time is set here; the day is always Saturday.",
                   kind="time", restart=(TIMERS,)),
+            Field("slots.stock_review.at", "Stock calls review (Saturday)",
+                  "Writes the week's review of the Blog's stock calls. Only the "
+                  "time is set here; the day is always Saturday.",
+                  kind="time", restart=(TIMERS,)),
             Field("slots.momentum.at", "Momentum recompute",
                   "Earlier than ~80 minutes after the close scores stale bars.",
                   kind="time", restart=(SENTIMENT, TRADE, WEBGUI)),
@@ -5479,17 +5483,73 @@ _SYMBOL_SNAPSHOT = ConfigFile(
     ),
 )
 
+# Stock Calls Review: config/stock_review.toml. Read at each Saturday run by
+# tools/weekly_stock_review.py, so a saved change needs no restart.
+_STOCK_REVIEW = ConfigFile(
+    name="stock_review.toml", title="Stock Calls Review", icon="fact_check",
+    summary="How the weekly review scores each Blog stock call. Confidence is a "
+            "score of how well a call is holding up, not a measured chance. It "
+            "only reports: nothing here changes a signal or a trade.",
+    restart=(),
+    sections=(
+        Section("The confidence score",
+                "50 is neutral. Each part adds or takes points in the call's "
+                "own direction.", (
+            Field("score.since_points", "Points for the return since the call",
+                  "Measured against the benchmark.",
+                  kind="float", min=0, max=50, step=1),
+            Field("score.since_cap_pct", "Return that earns all of those points",
+                  "", kind="float", min=1, max=200, step=1),
+            Field("score.month_points", "Points for the last month's return",
+                  "Measured against the benchmark.",
+                  kind="float", min=0, max=50, step=1),
+            Field("score.month_cap_pct", "Monthly return that earns all of those points",
+                  "", kind="float", min=1, max=200, step=1),
+            Field("score.trend_points", "Points for the price against its average",
+                  "", kind="float", min=0, max=50, step=1),
+            Field("score.trend_cap_pct", "Gap from the average that earns all of those points",
+                  "", kind="float", min=1, max=100, step=1),
+            Field("score.trend_days", "Sessions in the average",
+                  "", kind="int", min=2, max=250, step=1),
+            Field("score.holding", "Holding up at or over",
+                  "", kind="float", min=0, max=100, step=1),
+            Field("score.failing", "Not working under",
+                  "", kind="float", min=0, max=100, step=1),
+        )),
+        Section("Looking back", "", (
+            Field("windows.week_sessions", "Sessions in a week",
+                  "", kind="int", min=1, max=10, step=1),
+            Field("windows.month_sessions", "Sessions in a month",
+                  "", kind="int", min=2, max=30, step=1),
+        )),
+        Section("Prices", "", (
+            Field("fetch.benchmark", "Benchmark",
+                  "What every call is measured against.", kind="text"),
+            Field("fetch.years", "Years of daily prices to read",
+                  "Enough to reach the oldest call.",
+                  kind="int", min=1, max=10, step=1),
+            Field("fetch.pause_sec", "Pause between price requests",
+                  "", kind="float", min=0, max=10, step=0.1),
+            Field("fetch.timeout_sec", "Time limit for one request",
+                  "", kind="int", min=1, max=120, step=1),
+            Field("fetch.min_priced_pct", "Fewest calls priced to write a review",
+                  "Under this share nothing is written and the run fails.",
+                  kind="float", min=0, max=100, step=5),
+        )),
+    ))
+
 # Each chart pattern's own file, found by its folder (``pattern_catalogue``).
 PATTERNS = _pattern_files(PATTERN_SETTINGS_DIR, ConfigFile, Section, Field)
 
 FILES = (_COMMANDS, _SCANNER, _PAPER, _TRADE_MGMT, _FLOW, _NOTIFY, _NET_PREMIUM, _LOGIN_PUSH, _TOS_ORDER, _LIVE_ORDERS, _SESSIONS, _SYMBOLS, _NEWS, _BLOG, _XFEED, _SECTORS, _MOMENTUM, _SENTIMENT,
-         _FINDER_PUBLIC, _LIVE_SITE, _RESCUE_PUBLIC, _TOOLS_PUBLIC, _GAMMA_PUBLIC, _REPORTS_PUBLIC, _GAMMA_HEAT, _GEX_ARCHIVE, _MODEL_HEALTH, _BACKUP, _STANDBY, _SOCIAL_CARDS, _META_POST, _FEED, _SCALP, _EDGE, _SWING_MODEL, _PATTERN_LAB, *PATTERNS, _LISTED_STOCKS, _SYMBOL_SNAPSHOT, _COMMISSIONS, _MARKETDATA, _FEEDS,
+         _FINDER_PUBLIC, _LIVE_SITE, _RESCUE_PUBLIC, _TOOLS_PUBLIC, _GAMMA_PUBLIC, _REPORTS_PUBLIC, _GAMMA_HEAT, _GEX_ARCHIVE, _MODEL_HEALTH, _STOCK_REVIEW, _BACKUP, _STANDBY, _SOCIAL_CARDS, _META_POST, _FEED, _SCALP, _EDGE, _SWING_MODEL, _PATTERN_LAB, *PATTERNS, _LISTED_STOCKS, _SYMBOL_SNAPSHOT, _COMMISSIONS, _MARKETDATA, _FEEDS,
          _MARKET_READ, _ETF_HOLDINGS, _NEW_HIGHS, _MARKET_CHARTS, _OVERNIGHT, _PORTFOLIO, _BREADTH, _PORTS, _ENVS)
 EDITABLE = tuple(f for f in FILES if f.editable)
 BY_NAME = {f.name: f for f in FILES}
 
 # Appearance lives in its own editor (Settings -> Appearance).
 NOT_HERE = {"theme.toml": "Settings → Appearance",
+            "stock_calls.toml": "a list of the Blog's calls, edited by hand",
             "env.local.example.toml": "a template, not a setting"}
 
 

@@ -683,6 +683,17 @@ def _serve_weekly_file(week: str = ""):
     return HTMLResponse(path.read_text(encoding="utf-8"))
 
 
+@app.get("/stock-review/file")
+def _serve_stock_review(week: str = ""):
+    """Serve an archived stock-call review raw, so its own <style> applies.
+    ``week`` must be ``YYYY-Www``; the shape is checked before disk is touched."""
+    from pages import stock_review
+    path = stock_review.report_file(week)
+    if path is None:
+        return HTMLResponse("<h1>No review for that week.</h1>", status_code=404)
+    return HTMLResponse(path.read_text(encoding="utf-8"))
+
+
 @app.get("/manuals/file")
 def _serve_manual(name: str):
     """Serve a generated online manual (self-contained HTML) raw, so its own
@@ -1889,6 +1900,13 @@ def eod_weekly_page() -> None:
     with _layout("/eod"):
         from pages import idea_review
         idea_review.render()
+
+
+@_page("/stock-review")
+def stock_review_page() -> None:
+    with _layout("/stock-review"):
+        from pages import stock_review
+        stock_review.render()
 
 
 @_page("/send-order")

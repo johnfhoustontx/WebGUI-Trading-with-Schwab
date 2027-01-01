@@ -1,0 +1,37 @@
+# The weekly stock-call review (tools/weekly_stock_review.py): how each Blog call
+# in config/stock_calls.toml is scored. Read at each run, so a change needs no
+# restart. The confidence figure is a SCORE of how well a call is holding up,
+# never a measured probability: 50 is neutral and the three terms below move it,
+# each signed by the call's direction (a stock that falls lifts an "avoid").
+
+[score]
+# Return against the benchmark since the call: at since_cap_pct (or more) it
+# adds or takes all of since_points.
+since_points = 25.0
+since_cap_pct = 30.0
+# Return against the benchmark over the last month of sessions.
+month_points = 15.0
+month_cap_pct = 15.0
+# The price against its own moving average of trend_days sessions.
+trend_points = 10.0
+trend_cap_pct = 10.0
+trend_days = 50
+# At or over `holding` a call reads "Holding up"; under `failing`, "Not working".
+holding = 65.0
+failing = 40.0
+
+[windows]
+# How many sessions back "a week ago" and "a month ago" are.
+week_sessions = 5
+month_sessions = 21
+
+[fetch]
+# What every call is measured against.
+benchmark = "SPY"
+# Years of daily bars asked of the proxy: enough to reach the oldest call.
+years = 2
+# Seconds between price requests, and each request's time limit.
+pause_sec = 0.4
+timeout_sec = 25
+# Under this share of the calls priced, nothing is written and the run fails.
+min_priced_pct = 80.0

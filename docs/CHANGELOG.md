@@ -4,7 +4,29 @@ The running log of dated session entries ("**Last updated** / **Prior —**") th
 
 ---
 
-**Last updated:** 2026-12-31 (**The EOD report has a YTD line.**)
+**Last updated:** 2027-01-01 (**A weekly review of the Blog's stock calls, under More.**)
+
+- **Why.** The owner asked for a scheduled weekly review of the Blog's stock
+  recommendations, measured against the week and month before, with a confidence
+  percentage for each, as a static report in a new More tab.
+- **What.** More → **Stock Calls Review** (`/stock-review`) frames one document per
+  week. Each call shows its price, its move over the week, the month and since the
+  call, that last move against SPY, and a confidence score now, a week ago and a
+  month ago.
+- **How.** `tools/weekly_stock_review.py` runs on a Saturday 08:30 timer
+  (`[slots.stock_review]`), prices every call in `config/stock_calls.toml` through
+  the proxy and scores it with `shared/stock_review.py`. It keeps no store: the
+  earlier readings are the same arithmetic on the bars cut at the earlier day. No
+  Claude call. The scoring is `config/stock_review.toml`.
+- **Confidence is a score, not a chance.** It says how well a call is holding up.
+  The page, the hover guide and the document all say it is not a measured chance
+  of profit.
+- **Seeded by hand.** The 67 calls come from the 14 posts as read on 2026-12-31;
+  a new post's calls are added to the file by hand.
+- **Checked.** The tool run on 2026-12-30's real closes from prod's proxy (saved
+  the day before), and the page's suites. Not yet run on the box.
+
+**Prior —** 2026-12-31 (**The EOD report has a YTD line.**)
 
 - **Why.** The owner asked for a year-to-date line under MTD in the summary.
 - **What.** Every book's performance table, in the summary and the detail, ends in a
