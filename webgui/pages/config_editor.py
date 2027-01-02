@@ -631,8 +631,8 @@ def render():
                 counts = {c.name: _counts(c.name) for c in cfgs}
                 unsaved = sum(u for u, _c in counts.values())
                 changed = sum(c for _u, c in counts.values())
-                exp = ui.expansion(value=caption in state["open"]) \
-                    .classes(_NAV_GROUP).props("dense")
+                exp = kit.expansion(caption, value=caption in state["open"]) \
+                    .classes(_NAV_GROUP)
                 exp.on_value_change(lambda e, c=caption: _toggle_group(c, e.value))
                 with exp.add_slot("header"):
                     with ui.row().classes("w-full items-center gap-2 no-wrap"):
